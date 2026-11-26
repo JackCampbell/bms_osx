@@ -18,7 +18,7 @@ STREAMS = {
     'FA': 'server_bms',
     'FB': 'client_bms',
     'FD': 'stdshader_dx9 vphysics materialsystem studiorender shaderapidx9 tier0 vstdlib datacache inputsystem '
-          'filesystem_stdio vvis_launcher vtex_launcher',
+          'filesystem_stdio vvis_launcher vtex_launcher captioncompiler AdminServer elementviewer',
 }
 
 args = [a for a in sys.argv[1:] if a != '--md']

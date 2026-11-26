@@ -1,8 +1,74 @@
-# Windows whole-tree match report: integration 9 (`bms-int-9`)
+# Windows match report: integration 10 (`bms-int-10`)
+
+Retail: Black Mesa build 26713286 (depot 362894). Toolchain, maps (`.w2e`) and metric are integration 9's (below). Report only: Linux is the matching target in round 3, so Windows losses are listed, not chased.
+
+## Bottom line
+
+- Every module rebuilt links; **no Windows build break** from the round-3 merges or the applied requests. The only compile failures are the ones integration 9 had (`dedicated/sys_linux.cpp`; elementviewer's `common/debug_lib_check.cpp` and five `sfmobjects` TUs).
+- **Core-16 aggregate: 102,187 / 102,984 found (99.23%), 14,592,631 / 15,161,678 B = 96.2468% B, 85,596 exact, 85,345 strict** (integration 9: 102,186 / 102,980, 96.2598% B, 85,591 exact, 85,340 strict). Retail non-CRT covered 82.80% B (82.81%).
+- Exact gained / lost by function: `server.dll` +6 / -2, `client.dll` +0 / -1, `engine.dll` +2 / -0, everything else +0 / -0. `server.dll` and `client.dll` % B drop by 0.02 point each because of the functions below; `stdshader_dx9.dll` finds 6 more functions (the restored morph shader combo registrations).
+- Whole file after `bms-r3-wholefile/pe_identity.py`'s metadata patch: `unitlib.dll`, `vvis.exe` and `vtex.exe` are byte-identical to retail (checked on this tree; the two launchers only with the default builder, `build9.py vvis_launcher vtex_launcher` without `--r1`: the `--r1` link's Rich records differ).
+
+## Lost functions (not fixed)
+
+| module | function | bytes | status now | source change on this tree |
+|---|---|---:|---|---|
+| `server.dll` | `CC_Prop_Dynamic_Create` (`props.obj`) | 1,615 | not found | `bms-r3-server` `227e246bd` (`game/server/props.cpp`; made the Linux function exact, 2,189 B) |
+| `server.dll` | `CFuncTank::NPC_Fire` (`func_tank.obj`) | 1,081 | not found | `bms-r3-server` `227e246bd` (`game/server/hl2/func_tank.cpp`; made the Linux `NPC_Fire` exact, 1,288 B) |
+| `client.dll` | `C_BaseFlex::AddFlexAnimation` (`c_baseflex.obj`) | 855 | not found | `bms-r3-client` `6a94c4f09` (`C_BaseFlex` constructor, 6,855 B exact on Linux; also changes the TU's inlining) |
+| `server.dll` | `CalculateBulletDamage` (`te_bullet.obj`) | 187 | no longer found (was found, not exact) | `bms-r3-crowbar-client` `51aa308a0` (`game/shared/bms/te_bullet.cpp`; already lost in pass 1, before that lane's second commit pair) |
+
+The owners' shared-code edits are unguarded; per the round-3 rule (Linux gains kept) they were not split. A `#ifdef _MSC_VER` split of each hunk is the likely fix.
+
+## Changes vs integration 9, every rebuilt module
+
+| module | int10 found / total (% B) | int9 found / total (% B) | exact int9 → int10 | strict int9 → int10 | exact gained / lost | found gained / lost |
+|---|---|---|---|---|---|---|
+| `engine` | 16587 / 16780 (95.5447%) | 16587 / 16780 (95.5447%) | 16169 → 16171 | 16150 → 16152 | +2 / -0 | +0 / -0 |
+| `gameui` | 6495 / 6591 (99.0889%) | 6495 / 6591 (99.0889%) | 6087 → 6087 | 6068 → 6068 | +0 / -0 | +0 / -0 |
+| `vgui2` | 1136 / 1137 (99.9951%) | 1136 / 1137 (99.9951%) | 1124 → 1124 | 1123 → 1123 | +0 / -0 | +0 / -0 |
+| `vguimatsurface` | 3397 / 3398 (99.9988%) | 3397 / 3398 (99.9988%) | 3358 → 3358 | 3355 → 3355 | +0 / -0 | +0 / -0 |
+| `serverbrowser` | 3719 / 3719 (100.0000%) | 3719 / 3719 (100.0000%) | 3693 → 3693 | 3693 → 3693 | +0 / -0 | +0 / -0 |
+| `launcher` | 377 / 377 (100.0000%) | 377 / 377 (100.0000%) | 375 → 375 | 375 → 375 | +0 / -0 | +0 / -0 |
+| `launcher_main` | 7 / 7 (100.0000%) | 7 / 7 (100.0000%) | 6 → 6 | 6 → 6 | +0 / -0 | +0 / -0 |
+| `unitlib` | 32 / 34 (99.5367%) | 32 / 34 (99.5367%) | 31 → 31 | 31 → 31 | +0 / -0 | +0 / -0 |
+| `shaderapiempty` | 621 / 621 (100.0000%) | 621 / 621 (100.0000%) | 621 → 621 | 621 → 621 | +0 / -0 | +0 / -0 |
+| `soundemittersystem` | 323 / 323 (100.0000%) | 323 / 323 (100.0000%) | 320 → 320 | 320 → 320 | +0 / -0 | +0 / -0 |
+| `stdshader_dbg` | 384 / 384 (100.0000%) | 384 / 384 (100.0000%) | 274 → 274 | 274 → 274 | +0 / -0 | +0 / -0 |
+| `scenefilecache` | 186 / 186 (100.0000%) | 186 / 186 (100.0000%) | 175 → 175 | 175 → 175 | +0 / -0 | +0 / -0 |
+| `replay` | 1502 / 1502 (100.0000%) | 1502 / 1502 (100.0000%) | 1462 → 1462 | 1461 → 1461 | +0 / -0 | +0 / -0 |
+| `dedicated` | 4118 / 4119 (99.9830%) | 4118 / 4119 (99.9830%) | 4055 → 4055 | 4055 → 4055 | +0 / -0 | +0 / -0 |
+| `server_bms` | 38009 / 38330 (95.3484%) | 38007 / 38326 (95.3693%) | 26978 → 26982 | 26858 → 26862 | +6 / -2 | +5 / -3 |
+| `client_bms` | 25294 / 25476 (95.1912%) | 25295 / 25476 (95.2133%) | 20863 → 20862 | 20775 → 20774 | +0 / -1 | +0 / -1 |
+| `stdshader_dx9` | 7467 / 7490 (73.1553%) | 7461 / 7484 (73.1596%) | 2749 → 2749 | 2749 → 2749 | +0 / -0 | +6 / -0 |
+| `vphysics` | 3171 / 3179 (99.0211%) | 3171 / 3179 (99.0211%) | 3089 → 3089 | 3089 → 3089 | +0 / -0 | +0 / -0 |
+| `materialsystem` | 4491 / 4497 (96.0799%) | 4491 / 4497 (96.0799%) | 4434 → 4434 | 4434 → 4434 | +0 / -0 | +0 / -0 |
+| `studiorender` | 1120 / 1124 (97.5584%) | 1120 / 1124 (97.5584%) | 1100 → 1100 | 1100 → 1100 | +0 / -0 | +0 / -0 |
+| `shaderapidx9` | 1636 / 1641 (98.9585%) | 1636 / 1641 (98.9585%) | 1604 → 1604 | 1604 → 1604 | +0 / -0 | +0 / -0 |
+| `tier0` | 867 / 867 (100.0000%) | 867 / 867 (100.0000%) | 851 → 851 | 851 → 851 | +0 / -0 | +0 / -0 |
+| `vstdlib` | 494 / 494 (100.0000%) | 494 / 494 (100.0000%) | 481 → 481 | 481 → 481 | +0 / -0 | +0 / -0 |
+| `datacache` | 814 / 814 (100.0000%) | 814 / 814 (100.0000%) | 668 → 668 | 668 → 668 | +0 / -0 | +0 / -0 |
+| `inputsystem` | 241 / 242 (99.9744%) | 241 / 242 (99.9744%) | 237 → 237 | 237 → 237 | +0 / -0 | +0 / -0 |
+| `filesystem_stdio` | 1409 / 1410 (99.9968%) | 1409 / 1410 (99.9968%) | 1355 → 1355 | 1355 → 1355 | +0 / -0 | +0 / -0 |
+| `vvis_launcher` | 38 / 38 (100.0000%) | 38 / 38 (100.0000%) | 36 → 36 | 36 → 36 | +0 / -0 | +0 / -0 |
+| `vtex_launcher` | 36 / 37 (98.7839%) | 36 / 37 (98.7839%) | 0 → 0 | 0 → 0 | +0 / -0 | +0 / -0 |
+| `captioncompiler` | 358 / 390 (99.5764%) | 358 / 390 (99.5764%) | 238 → 238 | 238 → 238 | +0 / -0 | +0 / -0 |
+| `AdminServer` | 3100 / 3424 (99.4208%) | 3100 / 3424 (99.4208%) | 0 → 0 | 0 → 0 | +0 / -0 | +0 / -0 |
+| `elementviewer` | 11277 / 12767 (94.4712%) | 11277 / 12767 (94.4712%) | 0 → 0 | 0 → 0 | +0 / -0 | +0 / -0 |
+
+## What was rebuilt
+
+- Private headless prefix `windows/prefix-int10` (clone of `prefix-int9`, `Graphics=null`), outputs `windows/int10-out/{FA,FB,FC,FD}/` started from APFS clones of integration 9's `Release` objects; `wineserver -k` after every link and at the end.
+- Pass 1 (`integration/int10/win_int10.sh <worktree> FC FD FA FB`): changed TUs recompiled, libraries re-archived, affected modules relinked (includes the changed `tier1` and the whole-file lane's link-order, PDB-path and launcher-manifest changes).
+- Pass 2, after the second merge's `vgui_controls` header changes (`Panel.h` and friends): every source of the Core-16 modules and their libraries recompiled (`FULL=1 win_int10.sh <worktree> FC FA FB`); `stdshader_dx9` re-measured after the last shader commit; `captioncompiler`, `AdminServer` and `elementviewer` (the tools that include those headers) rebuilt with `build9.py --r1`.
+- Not rebuilt: the other 30 SDK tool PEs of integration 9's table; their sources are unchanged apart from linking `tier1` (`KeyValues.cpp` moves `IsEmpty` on MSVC), so integration 9's rows below still stand for them but were not re-measured.
+- Compare: `python3 devtools/bytematch/bms/integration/int10/compare_win10.py [--md]`.
+
+## Windows whole-tree match report: integration 9 (`bms-int-9`)
 
 Generated for `bms-int-9` (final SHA in `/Volumes/Storage/sco/bms-survey/integration-9.md`). Retail: Black Mesa build 26713286 (depot 362894). Toolchain: MSVC 2013 Update 5 + SDK 7.1A under native wine 11 (headless, `Graphics=null`), Valve's plain Release configuration, `/Z7`, `/MP2`. Maps: `.w2e` (`bms-symbols-r3 a3b250aa4`). Every number below was built and measured from the merged tree with the lanes' own builders (`win/build.py`, `win2/build2.py` as used by win-r2/r3/r5) through `devtools/bytematch/bms/win9/build9.py` and `measure9.py` (same flags, same stand-ins, `OVERLAYS = []`), and compared function by function (`win9/compare_win.py`) with each lane's final measurement JSON.
 
-## Bottom line
+### Bottom line
 
 - **Core-16 aggregate (same 16 modules and metric as `bms-win-r2`; its own table reproduces to the byte from the JSONs)**:
 
@@ -23,7 +89,7 @@ Generated for `bms-int-9` (final SHA in `/Volumes/Storage/sco/bms-survey/integra
 - Gains where one lane's fixes benefit another's module: `server.dll` +417 exact vs win-r5's final JSON (206 of them in the 57 `SERVER_USES_VGUI` TUs win-r5's set did not contain, e.g. `Panel.obj` +110, `TextImage.obj` +18, `BuildGroup.obj` +13; 211 in the shared TU set: `bms_player.obj` +18, `bm_mp_gamerules.obj` +16, `KeyValues.obj` +15, `misc_xen_shield.obj` +9, `bms_weapon_base.obj` +7, `bm_mp_teamplay_gamerules.obj` +6, ...: win-r2's timer/tier1 landings and the owners' later Crowbar fixes reaching win-r5's NPC/weapon TUs), `client.dll` +4, `dedicated.dll` +1 (`CPackedStore::CPackedStore`, 2,168 B, from the `packedstore.cpp` fix).
 - All Windows processes stopped: `wineserver -k` ran after every link and for each prefix at the end; no Docker was used for Windows.
 
-## Core-16 per module (int9 vs win-r2's final JSONs)
+### Core-16 per module (int9 vs win-r2's final JSONs)
 
 | module | int9 found fns / total (% B) | lane found fns / total (% B) | exact (lane → int9) | strict (lane → int9) | exact gained / lost | found gained / lost | lane baseline |
 |---|---|---|---|---|---|---|---|
@@ -46,9 +112,9 @@ Generated for `bms-int-9` (final SHA in `/Volumes/Storage/sco/bms-survey/integra
 
 
 
-## `client.dll` and `server.dll` against their own lanes
+### `client.dll` and `server.dll` against their own lanes
 
-### `client.dll` vs `bms-win-r3` (59eed543b) and `server.dll` vs `bms-win-r5` (1fe60c559)
+#### `client.dll` vs `bms-win-r3` (59eed543b) and `server.dll` vs `bms-win-r5` (1fe60c559)
 
 | module | int9 found fns / total (% B) | lane found fns / total (% B) | exact (lane → int9) | strict (lane → int9) | exact gained / lost | found gained / lost | lane baseline |
 |---|---|---|---|---|---|---|---|
@@ -58,9 +124,9 @@ Generated for `bms-int-9` (final SHA in `/Volumes/Storage/sco/bms-survey/integra
 
 Function sets: win-r5 measured 35,686 functions in 789 TUs; the win-r2/builder set has 38,326 functions in 846 TUs (57 more TUs: `vgui_controls`, NavUI, `vgui_gamedll_int`, ... from `SERVER_USES_VGUI`, see lane-win-r2.md). Reported both ways above.
 
-## Render, physics and the remaining win-r1/win-r4 DLLs
+### Render, physics and the remaining win-r1/win-r4 DLLs
 
-### Render / physics DLLs vs `bms-win-r4` (r5-final)
+#### Render / physics DLLs vs `bms-win-r4` (r5-final)
 
 | module | int9 found fns / total (% B) | lane found fns / total (% B) | exact (lane → int9) | strict (lane → int9) | exact gained / lost | found gained / lost | lane baseline |
 |---|---|---|---|---|---|---|---|
@@ -71,7 +137,7 @@ Function sets: win-r5 measured 35,686 functions in 789 TUs; the win-r2/builder s
 | `shaderapidx9` | 1636 / 1641 (98.9585%) | 1636 / 1641 (98.9585%) | 1604 → 1604 | 1604 → 1604 | +0 / -0 | +0 / -0 | win-r4 |
 
 
-### Other `bms-win-r1` DLLs vs win-r1 final (`measure-w2e`)
+#### Other `bms-win-r1` DLLs vs win-r1 final (`measure-w2e`)
 
 | module | int9 found fns / total (% B) | lane found fns / total (% B) | exact (lane → int9) | strict (lane → int9) | exact gained / lost | found gained / lost | lane baseline |
 |---|---|---|---|---|---|---|---|
@@ -82,7 +148,7 @@ Function sets: win-r5 measured 35,686 functions in 789 TUs; the win-r2/builder s
 | `filesystem_stdio` | 1409 / 1410 (99.9968%) | 1409 / 1410 (99.9968%) | 1355 → 1355 | 1355 → 1355 | +0 / -0 | +0 / -0 | win-r1 |
 
 
-## 35 SDK tool PEs vs win-r1 (`win/build.py` set)
+### 35 SDK tool PEs vs win-r1 (`win/build.py` set)
 
 | module | int9 found fns / total (% B) | lane found fns / total (% B) | exact (lane → int9) | strict (lane → int9) | exact gained / lost | found gained / lost | lane baseline |
 |---|---|---|---|---|---|---|---|
@@ -124,7 +190,7 @@ Function sets: win-r5 measured 35,686 functions in 789 TUs; the win-r2/builder s
 
 `vpk`: 9 found COMDAT copies (`CUtlMemory<...>::IsIdxValid`, 27 B each, in `packtest.obj`) are no longer emitted separately; no exact function changed. Gains in `captioncompiler`, `studiomdl`, `dmxconvert`, `elementviewer`, `hlmv` are one `CPackedStore` or `CUtlVector` instance each that now matches. `hammer_dll`, `FileSystemOpenDialog`, `QC_Eyes` (MFC) and `hlfaceposer`, `dmxedit`, `soundsystem` (missing third-party libs) still do not build, as in win-r1.
 
-## The 13 PEs win-r2 reported at 100%
+### The 13 PEs win-r2 reported at 100%
 
 | PE | found fns / total (% B) | exact / strict | `.text` size ours = retail | file bytes ours / retail |
 |---|---|---|---|---|
@@ -144,7 +210,7 @@ Function sets: win-r5 measured 35,686 functions in 789 TUs; the win-r2/builder s
 
 `.text` section sizes are equal in 7 of 13; file sizes differ by the retail Authenticode/overlay data. `unitlib.dll` differs in 33 bytes of 78,336, `shaderapiempty.dll` in 4,043 bytes of 102,400, as in win-r2's whole-file measurements; `vtex.exe` shows 36 / 37 found here and in win-r1's final, while win-r2's 37 / 37 used an older `utlbuffer.obj` (dated Nov 20 15:23, before later tier1 landings).
 
-## Losses and fixes (per-function comparison, first measurement -> final)
+### Losses and fixes (per-function comparison, first measurement -> final)
 
 First full measurement of the merged tree (before any fix) lost exact functions in three groups; each was investigated against both lanes' sources and fixed so that GCC output is unchanged:
 
@@ -160,7 +226,7 @@ Two sources of apparent loss are not code changes:
 - **`ParseKeyvalue` (`saverestore_gamedll.obj`, 556 B)**: the 0x1e4 code bytes and the 12-entry jump table are identical to retail; the winmatch decoder walks the bytes after the table as instructions and, depending on the absolute table addresses, flags a `rel` field at offset 532 for ours but not for retail. `saverestore_gamedll.cpp` is byte-identical in win-r2, win-r5 and int9. Counted as 1 lost exact vs win-r5, listed as an artifact.
 - **MSVC anonymous-namespace / lambda hash names** (`?A0x401ddd0a` -> `?A0xc378ce29`, `<lambda_...>`) change with the build and break name pairing; `compare_win.py` normalises `?A0x<hash>` and treats an exact COMDAT copy that moved to another TU as kept (`Q_UnicodeConvertT`, `CHandle::operator->`).
 
-## Other facts for the next integration
+### Other facts for the next integration
 
 - `bms-win-r4`'s `win-r4-bms-render-gb-r5.patch` and `...studiorender-r5.patch` landed upstream (the first with its `gbprop` hunks under `#ifdef _MSC_VER`) and were deleted; every Windows `OVERLAYS` list is empty and `build9.py` has none.
 - Windows lane "final" objects can be stale: the builders have no dependency tracking, so win-r1's `filesystem_stdio` (13:16) and win-r4's `hinge_constraint.obj` (06:13) were older than later landings. All int9 numbers come from a clean rebuild of every module from the merged tree (streams FA..FD under `windows/int9-out/`, objects, DLLs, PDBs and measurement JSONs for every module are kept there).
