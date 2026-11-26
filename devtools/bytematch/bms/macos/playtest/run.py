@@ -45,8 +45,22 @@ def private_stage(source, destination):
             Path(dst).symlink_to(Path(src).resolve(strict=True))
             return dst
         return shutil.copy2(src, dst)
-    shutil.copytree(source, destination, copy_function=copy, ignore=shutil.ignore_patterns(
-        "console.log", "*.log", "screenshots", "save", "SAVE", "cache", "*.dmp"))
+    skip = shutil.ignore_patterns("console.log", "*.log", "screenshots", "save", "SAVE", "cache", "*.dmp")
+    linked = []
+
+    def ignore(directory, names):
+        skipped = set(skip(directory, names))
+        # Directory links lead to read-only dependencies (Qt). Link them, do not copy them.
+        for name in set(names) - skipped:
+            path = Path(directory, name)
+            if path.is_symlink() and path.is_dir():
+                linked.append(path)
+                skipped.add(name)
+        return skipped
+
+    shutil.copytree(source, destination, copy_function=copy, ignore=ignore)
+    for path in linked:
+        (destination / path.relative_to(source)).symlink_to(path.resolve(strict=True))
     (destination / "bms/cfg").mkdir(exist_ok=True)
 
 
