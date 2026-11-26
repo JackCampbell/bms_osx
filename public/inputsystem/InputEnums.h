@@ -30,6 +30,8 @@ enum
 	MAX_NOVINT_DEVICES = 2,
 };
 
+#define TOUCH_FINGER_MAX_COUNT 10
+
 #if defined( LINUX )
 // Linux has a slightly different mapping order on the joystick axes
 enum JoystickAxis_t
@@ -76,6 +78,9 @@ enum InputEventType_t
 	IE_ButtonReleased,		// m_nData contains a ButtonCode_t
 	IE_ButtonDoubleClicked,	// m_nData contains a ButtonCode_t
 	IE_AnalogValueChanged,	// m_nData contains an AnalogCode_t, m_nData2 contains the value
+	IE_FingerDown,
+	IE_FingerUp,
+	IE_FingerMotion,
 
 	IE_FirstSystemEvent = 100,
 	IE_Quit = IE_FirstSystemEvent,

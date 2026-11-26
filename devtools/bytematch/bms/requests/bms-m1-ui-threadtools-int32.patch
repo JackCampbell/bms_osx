@@ -1,0 +1,13 @@
+diff --git a/public/tier0/threadtools.h b/public/tier0/threadtools.h
+index b0b9b1d27..a8d728b3f 100644
+--- a/public/tier0/threadtools.h
++++ b/public/tier0/threadtools.h
+@@ -477,7 +477,7 @@ template <typename T>
+ class CInterlockedIntT
+ {
+ public:
+-	CInterlockedIntT() : m_value( 0 ) 				{ COMPILE_TIME_ASSERT( sizeof(T) == sizeof(long) ); }
++	CInterlockedIntT() : m_value( 0 ) 				{ COMPILE_TIME_ASSERT( sizeof(T) == sizeof(int32) ); }
+ 	CInterlockedIntT( T value ) : m_value( value ) 	{}
+ 
+ 	T GetRaw() const				{ return m_value; }

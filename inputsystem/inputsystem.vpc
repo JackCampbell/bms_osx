@@ -31,7 +31,7 @@ $Project "inputsystem"
 		$File	"inputsystem.h"
 		$File	"inputsystem_linux32.cpp"	[$LINUX]
 		$File	"inputsystem_win32.cpp"		[$WIN32]
-		$File	"joystick_sdl.cpp"		[!$POSIX&&!$WIN32]
+		$File	"joystick_sdl.cpp"		[$OSXALL]
 		$File	"key_translation.cpp"
 		$File	"key_translation.h"
 		$File	"steamcontroller.cpp"

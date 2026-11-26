@@ -16,10 +16,12 @@
 #include <QJsonObject>
 #include <QJsonDocument>
 #include <QVector>
+#include <QList>
 #include <QSet>
 #include <QJsonValue>
 #include <algorithm>
 
+#ifndef Q_OS_MAC
 namespace std
 {
 	// QJsonArray::iterator dereferences to a QJsonValueRef proxy, which std::swap can't take
@@ -31,6 +33,7 @@ namespace std
 		*b = value;
 	}
 }
+#endif
 
 void BlackMesaUIEngineClient::updateSimpleProperties()
 {
@@ -283,38 +286,73 @@ void BlackMesaUIEngineClient::activateSteamOverlayToWebPage( const QString &url 
 
 void BlackMesaUIEngineClient::matchmakingCancelQuery( const QString &queryHandle )
 {
+#ifdef Q_OS_MAC
+	void *hQuery = (void *)queryHandle.toULongLong( NULL, 16 );
+#else
 	void *hQuery = (void *)queryHandle.toUInt( NULL, 16 );
+#endif
 	m_pEngineClient->MatchmakingCancelQuery( hQuery );
 }
 
+#ifdef Q_OS_MAC
+static QString HandleToHex( void *p )
+{
+	return QString::number( (qulonglong)p, 16 );
+}
+#endif
+
 QString BlackMesaUIEngineClient::requestFavoritesServerList()
 {
+#ifdef Q_OS_MAC
+	return HandleToHex( m_pEngineClient->RequestFavoritesServerList() );
+#else
 	return QString::number( (uint)m_pEngineClient->RequestFavoritesServerList(), 16 );
+#endif
 }
 
 QString BlackMesaUIEngineClient::requestFriendsServerList()
 {
+#ifdef Q_OS_MAC
+	return HandleToHex( m_pEngineClient->RequestFriendsServerList() );
+#else
 	return QString::number( (uint)m_pEngineClient->RequestFriendsServerList(), 16 );
+#endif
 }
 
 QString BlackMesaUIEngineClient::requestHistoryServerList()
 {
+#ifdef Q_OS_MAC
+	return HandleToHex( m_pEngineClient->RequestHistoryServerList() );
+#else
 	return QString::number( (uint)m_pEngineClient->RequestHistoryServerList(), 16 );
+#endif
 }
 
 QString BlackMesaUIEngineClient::requestInternetServerList()
 {
+#ifdef Q_OS_MAC
+	return HandleToHex( m_pEngineClient->RequestInternetServerList() );
+#else
 	return QString::number( (uint)m_pEngineClient->RequestInternetServerList(), 16 );
+#endif
 }
 
 QString BlackMesaUIEngineClient::requestLANServerList()
 {
+#ifdef Q_OS_MAC
+	return HandleToHex( m_pEngineClient->RequestLANServerList() );
+#else
 	return QString::number( (uint)m_pEngineClient->RequestLANServerList(), 16 );
+#endif
 }
 
 QString BlackMesaUIEngineClient::requestSpectatorServerList()
 {
+#ifdef Q_OS_MAC
+	return HandleToHex( m_pEngineClient->RequestSpectatorServerList() );
+#else
 	return QString::number( (uint)m_pEngineClient->RequestSpectatorServerList(), 16 );
+#endif
 }
 
 QString BlackMesaUIEngineClient::readAllText( const QString &fileName, const QString &pathId )
@@ -800,9 +838,23 @@ QJsonArray BlackMesaUIEngineClient::listCampaignEntries()
 	};
 	(void)sortByTitle;
 
+#ifdef Q_OS_MAC
+	QList<QJsonValue> items;
+	for ( int i = 0; i < campaigns.size(); ++i )
+		items.append( campaigns.at( i ) );
+	std::sort( items.begin(), items.end(), []( const QJsonValue &a, const QJsonValue &b )
+	{
+		return a.toObject()["isOfficial"].toBool();
+	} );
+	QJsonArray sorted;
+	for ( const QJsonValue &v : items )
+		sorted.append( v );
+	return sorted;
+#else
 	std::sort( campaigns.begin(), campaigns.end(), []( const QJsonValue &a, const QJsonValue &b )
 	{
 		return a.toObject()["isOfficial"].toBool();
 	} );
 	return campaigns;
+#endif
 }

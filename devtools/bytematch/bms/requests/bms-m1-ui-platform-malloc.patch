@@ -1,0 +1,38 @@
+diff --git a/public/tier0/platform.h b/public/tier0/platform.h
+index 266259923..4703973b5 100644
+--- a/public/tier0/platform.h
++++ b/public/tier0/platform.h
+@@ -70,7 +70,11 @@
+ #include <time.h>
+ #endif
+ 
++#ifdef OSX
++#include <malloc/malloc.h>
++#else
+ #include <malloc.h>
++#endif
+ #include <new>
+ 
+ // need this for memset
+@@ -203,6 +207,8 @@ typedef signed char int8;
+ 	typedef unsigned int			uint32;
+ 	typedef long long				int64;
+ 	typedef unsigned long long		uint64;
++	typedef long int				lint64;
++	typedef unsigned long int		ulint64;
+ 	#ifdef PLATFORM_64BITS
+ 		typedef long long			intp;
+ 		typedef unsigned long long	uintp;
+@@ -1162,7 +1168,11 @@ PLATFORM_INTERFACE struct tm *		Plat_localtime( const time_t *timep, struct tm *
+ 
+ inline uint64 Plat_Rdtsc()
+ {
+-#if defined( _X360 )
++#if (defined( __arm__ ) || defined( __aarch64__ )) && defined (POSIX)
++	struct timespec t;
++	clock_gettime( CLOCK_REALTIME, &t);
++	return t.tv_sec * 1000000000ULL + t.tv_nsec;
++#elif defined( _X360 )
+ 	return ( uint64 )__mftb32();
+ #elif defined( _WIN64 )
+ 	return ( uint64 )__rdtsc();

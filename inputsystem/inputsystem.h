@@ -236,6 +236,16 @@ protected:
 	ButtonCode_t SKeyToButtonCode( int nUserId, int nXKey ) const;
 	const int GetSteamPadDeadZone( ESteamPadAxis axis );
 
+#ifdef OSX
+public:
+	void JoystickHotplugAdded( int joystickIndex );
+	void JoystickHotplugRemoved( int joystickId );
+	void JoystickButtonPress( int joystickId, int button );
+	void JoystickButtonRelease( int joystickId, int button );
+	void JoystickAxisMotion( int joystickId, int axis, int value );
+	void FingerEvent( int eventType, int fingerId, float x, float y, float dx, float dy );
+#endif
+
 #if defined( USE_SDL )
 	ILauncherMgr *m_pLauncherMgr;
 #endif
@@ -288,6 +298,45 @@ protected:
 
 	IVEngineServer *m_pEngineServer = NULL;
 	double m_flPollingTime = 0.0;
+
+#ifdef OSX
+	struct JoystickInfo_t
+	{
+		void *m_pDevice;
+		void *m_pHaptic;
+		float m_fCurrentRumble;
+		bool m_bRumbleEnabled;
+		int m_nButtonCount;
+		int m_nDeviceId;
+	};
+	struct appKey_t
+	{
+		int repeats;
+		int sample;
+	};
+
+	void InitializeJoysticks( void );
+	void ShutdownJoysticks( void );
+	void InitializeTouch( void );
+	void ShutdownTouch( void );
+	void EnableJoystickInput( int nJoystick, bool bEnable );
+	void JoystickButtonEvent( ButtonCode_t button, int sample );
+	void UpdateJoystickButtonState( int nJoystick );
+	void UpdateJoystickPOVControl( int nJoystick );
+	void PollJoystick( void );
+	void SetXDeviceRumble( float fLeftMotor, float fRightMotor, int userId );
+	bool GetTouchAccumulators( int fingerId, float &dx, float &dy );
+
+	CUtlFlags<unsigned short> m_JoysticksEnabled;
+	JoystickInfo_t m_pJoystickInfo[ MAX_JOYSTICKS ];
+	appKey_t m_appXKeys[ XUSER_MAX_COUNT ][ XK_MAX_KEYS ];
+	int m_nJoystickCount;
+	bool m_bJoystickInitialized;
+	bool m_bXController;
+	bool m_bTouchInitialized;
+	float m_touchAccumX[TOUCH_FINGER_MAX_COUNT];
+	float m_touchAccumY[TOUCH_FINGER_MAX_COUNT];
+#endif
 };
 
 #endif // INPUTSYSTEM_H
