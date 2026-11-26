@@ -37,6 +37,13 @@ def configure(conf):
     conf.env.DEST_CPU = {'arm64': 'aarch64', 'x86_64': 'x86_64'}[arch]
     sdk = conf.cmd_and_log(['xcrun', '--sdk', 'macosx', '--show-sdk-path']).strip()
     flags = ['-arch', arch, '-isysroot', sdk, f'-mmacosx-version-min={deployment}']
+    # --bms-arch returns before wscript applies --sanitize. Put the flags on
+    # this list so CFLAGS, CXXFLAGS and LINKFLAGS all receive them; Clang
+    # needs the runtime on the link line as well as at compile time.
+    if conf.options.SANITIZE:
+        flags += [f'-fsanitize={conf.options.SANITIZE}', '-fno-sanitize=vptr']
+        if 'address' in conf.options.SANITIZE.split(','):
+            flags.append('-fsanitize-recover=address')
     # Aliasing, floating-point and null-check behaviour as in the Linux release
     # build. Fused multiply-add stays off (IVP relies on a*b - a*b being zero).
     conf.env.CFLAGS = flags + ['-O2', '-fPIC', '-fno-omit-frame-pointer', '-g',
