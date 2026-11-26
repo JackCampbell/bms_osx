@@ -23,6 +23,12 @@ fi
 clone=$out/objs/game_server_$objects
 [ -d "$clone" ]
 ln -sfn "$clone" "$src/game/server/$objects"
+if [ "$1" = --link ]; then
+  # Docker can stop the link before the in-container fallback runs.
+  trap 'if [ -f "$clone/$module.previous" ]; then
+    mv -f "$clone/$module.previous" "$clone/$module.so"
+  fi' EXIT
+fi
 linux=$src/devtools/bytematch/bms/linux
 STANDINS=${STANDINS:-$work/build/standins}
 SRC=$src
