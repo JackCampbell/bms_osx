@@ -76,6 +76,9 @@ END_SEND_TABLE()
 //-----------------------------------------------------------------------------
 // CNihilanth_Shield_Front
 //-----------------------------------------------------------------------------
+#line 105
+LINK_ENTITY_TO_CLASS( prop_nihi_shield, CPropNihilanthShield );
+#line 79
 BEGIN_DATADESC( CNihilanth_Shield_Front )
 	DEFINE_FIELD( m_tMyState, FIELD_INTEGER ),
 	DEFINE_FIELD( m_fMyRadius, FIELD_FLOAT ),
@@ -102,7 +105,7 @@ BEGIN_DATADESC( CNihilanth_Shield_Front )
 	DEFINE_THINKFUNC( MahThink ),
 END_DATADESC()
 
-LINK_ENTITY_TO_CLASS( prop_nihi_shield, CPropNihilanthShield );
+#line 106
 
 IMPLEMENT_SERVERCLASS_ST( CNihilanth_Shield_Front, DT_PropNihilanthShield_Front )
 	SendPropInt( SENDINFO( m_tShieldColor ), 32, SPROP_UNSIGNED, SendProxy_Color32ToInt32 ),

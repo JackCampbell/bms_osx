@@ -86,7 +86,7 @@ private:
 	EHANDLE			m_hSomethingInteresting;
 };
 
-LINK_ENTITY_TO_CLASS( npc_protozoan, CNPCXenProtozoan );
+#line 90
 
 BEGIN_DATADESC( CNPCXenProtozoan )
 	DEFINE_FIELD( m_flSineOffsetForSpeed, FIELD_FLOAT ),
@@ -443,3 +443,6 @@ AI_BEGIN_CUSTOM_NPC( npc_protozoan, CNPCXenProtozoan )
 	)
 
 AI_END_CUSTOM_NPC()
+#line 89
+LINK_ENTITY_TO_CLASS( npc_protozoan, CNPCXenProtozoan );
+#line 446

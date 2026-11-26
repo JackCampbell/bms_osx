@@ -104,7 +104,7 @@ private:
 	CUtlVector< EHANDLE >	m_targetsList;
 };
 
-LINK_ENTITY_TO_CLASS( npc_xentacle, CNPC_Xentacle );
+#line 108
 
 float CNPC_Xentacle::GetZFromLevel( int iLevel ) const
 {
@@ -573,33 +573,7 @@ void CNPC_Xentacle::StartTask( const Task_t *pTask )
 	}
 }
 
-BEGIN_DATADESC( CNPC_Xentacle )
-	DEFINE_UTLVECTOR( m_potentialPreyList, FIELD_EHANDLE ),
-	DEFINE_FIELD( m_flNextBoredTime, FIELD_TIME ),
-	DEFINE_FIELD( m_flNextDamageCheckTime, FIELD_TIME ),
-	DEFINE_FIELD( m_vecIdealPosition, FIELD_VECTOR ),
-	DEFINE_FIELD( m_vecInitialOrigin, FIELD_VECTOR ),
-	DEFINE_INPUTFUNC( FIELD_STRING, "BecomeAwareOf", InputBecomeAwareOf ),
-	DEFINE_INPUTFUNC( FIELD_STRING, "StopBeingAwareOf", InputStopBeingAwareOf ),
-	DEFINE_INPUTFUNC( FIELD_STRING, "ScriptedAttack", InputScriptedAttack ),
-	DEFINE_KEYFIELD( m_iszTargetNames[0], FIELD_STRING, "target01" ),
-	DEFINE_KEYFIELD( m_iszTargetNames[1], FIELD_STRING, "target02" ),
-	DEFINE_KEYFIELD( m_iszTargetNames[2], FIELD_STRING, "target03" ),
-	DEFINE_KEYFIELD( m_iszTargetNames[3], FIELD_STRING, "target04" ),
-	DEFINE_KEYFIELD( m_iszTargetNames[4], FIELD_STRING, "target05" ),
-	DEFINE_KEYFIELD( m_iszTargetNames[5], FIELD_STRING, "target06" ),
-	DEFINE_KEYFIELD( m_iszTargetNames[6], FIELD_STRING, "target07" ),
-	DEFINE_KEYFIELD( m_iszTargetNames[7], FIELD_STRING, "target08" ),
-	DEFINE_KEYFIELD( m_iszTargetNames[8], FIELD_STRING, "target09" ),
-	DEFINE_KEYFIELD( m_iszTargetNames[9], FIELD_STRING, "target10" ),
-	DEFINE_KEYFIELD( m_iszTargetNames[10], FIELD_STRING, "target11" ),
-	DEFINE_KEYFIELD( m_iszTargetNames[11], FIELD_STRING, "target12" ),
-	DEFINE_KEYFIELD( m_iszTargetNames[12], FIELD_STRING, "target13" ),
-	DEFINE_KEYFIELD( m_iszTargetNames[13], FIELD_STRING, "target14" ),
-	DEFINE_KEYFIELD( m_iszTargetNames[14], FIELD_STRING, "target15" ),
-	DEFINE_KEYFIELD( m_iszTargetNames[15], FIELD_STRING, "target16" ),
-	DEFINE_UTLVECTOR( m_targetsList, FIELD_EHANDLE ),
-END_DATADESC()
+#line 603
 
 void CNPC_Xentacle::InputBecomeAwareOf( inputdata_t &inputdata )
 {
@@ -706,6 +680,40 @@ AI_BEGIN_CUSTOM_NPC( npc_xentacle, CNPC_Xentacle )
 	)
 
 AI_END_CUSTOM_NPC()
+
+#line 576
+BEGIN_DATADESC( CNPC_Xentacle )
+	DEFINE_UTLVECTOR( m_potentialPreyList, FIELD_EHANDLE ),
+	DEFINE_FIELD( m_flNextBoredTime, FIELD_TIME ),
+	DEFINE_FIELD( m_flNextDamageCheckTime, FIELD_TIME ),
+	DEFINE_FIELD( m_vecIdealPosition, FIELD_VECTOR ),
+	DEFINE_FIELD( m_vecInitialOrigin, FIELD_VECTOR ),
+	DEFINE_INPUTFUNC( FIELD_STRING, "BecomeAwareOf", InputBecomeAwareOf ),
+	DEFINE_INPUTFUNC( FIELD_STRING, "StopBeingAwareOf", InputStopBeingAwareOf ),
+	DEFINE_INPUTFUNC( FIELD_STRING, "ScriptedAttack", InputScriptedAttack ),
+	DEFINE_KEYFIELD( m_iszTargetNames[0], FIELD_STRING, "target01" ),
+	DEFINE_KEYFIELD( m_iszTargetNames[1], FIELD_STRING, "target02" ),
+	DEFINE_KEYFIELD( m_iszTargetNames[2], FIELD_STRING, "target03" ),
+	DEFINE_KEYFIELD( m_iszTargetNames[3], FIELD_STRING, "target04" ),
+	DEFINE_KEYFIELD( m_iszTargetNames[4], FIELD_STRING, "target05" ),
+	DEFINE_KEYFIELD( m_iszTargetNames[5], FIELD_STRING, "target06" ),
+	DEFINE_KEYFIELD( m_iszTargetNames[6], FIELD_STRING, "target07" ),
+	DEFINE_KEYFIELD( m_iszTargetNames[7], FIELD_STRING, "target08" ),
+	DEFINE_KEYFIELD( m_iszTargetNames[8], FIELD_STRING, "target09" ),
+	DEFINE_KEYFIELD( m_iszTargetNames[9], FIELD_STRING, "target10" ),
+	DEFINE_KEYFIELD( m_iszTargetNames[10], FIELD_STRING, "target11" ),
+	DEFINE_KEYFIELD( m_iszTargetNames[11], FIELD_STRING, "target12" ),
+	DEFINE_KEYFIELD( m_iszTargetNames[12], FIELD_STRING, "target13" ),
+	DEFINE_KEYFIELD( m_iszTargetNames[13], FIELD_STRING, "target14" ),
+	DEFINE_KEYFIELD( m_iszTargetNames[14], FIELD_STRING, "target15" ),
+	DEFINE_KEYFIELD( m_iszTargetNames[15], FIELD_STRING, "target16" ),
+	DEFINE_UTLVECTOR( m_targetsList, FIELD_EHANDLE ),
+END_DATADESC()
+
+#line 107
+LINK_ENTITY_TO_CLASS( npc_xentacle, CNPC_Xentacle );
+
+#line 709
 
 void CNPC_Xentacle::Activate( void )
 {

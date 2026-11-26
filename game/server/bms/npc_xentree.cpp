@@ -175,7 +175,7 @@ private:
 	CBoneFollowerManager m_BoneFollowerManager;
 };
 
-LINK_ENTITY_TO_CLASS( npc_xentree, CNPCXenTree );
+#line 179
 
 BEGIN_DATADESC( CNPCXenTree )
 	DEFINE_EMBEDDED( m_BoneFollowerManager ),
@@ -773,3 +773,6 @@ AI_BEGIN_CUSTOM_NPC( npc_xentree, CNPCXenTree )
 	)
 
 AI_END_CUSTOM_NPC()
+#line 178
+LINK_ENTITY_TO_CLASS( npc_xentree, CNPCXenTree );
+#line 776

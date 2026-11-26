@@ -6320,7 +6320,13 @@ int CNPC_Gonarch::MeleeAttack1Conditions( float flDot, float flDist )
 		// Predict where they'll be and see if that's within range
 		Vector vecExtrapolatedPos;
 		UTIL_PredictedPosition( GetEnemy(), 0.25f, &vecExtrapolatedPos );
+#ifdef _MSC_VER
 		float flPredDist = ( GetAbsOrigin() - vecExtrapolatedPos ).Length();
+#else
+		const Vector vecDelta = GetAbsOrigin() - vecExtrapolatedPos;
+		float flPredDist = FastSqrt( vecDelta.y * vecDelta.y + vecDelta.z * vecDelta.z + vecDelta.x * vecDelta.x );
+#endif
+#line 6247
 		if ( flPredDist > GONARCH_MELEE1_RANGE && flDist > GONARCH_MELEE1_RANGE )
 			return COND_TOO_FAR_TO_ATTACK;
 	}

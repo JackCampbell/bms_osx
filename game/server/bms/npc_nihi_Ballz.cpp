@@ -17,6 +17,9 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
+#line 59
+LINK_ENTITY_TO_CLASS( nihiballz, CNihiBallz );
+#line 20
 BEGIN_DATADESC( CNihiBallz )
 	DEFINE_FIELD( myParams.m_fActivationDelay, FIELD_FLOAT ),
 	DEFINE_FIELD( myParams.ballType, FIELD_INTEGER ),
@@ -56,7 +59,7 @@ BEGIN_DATADESC( CNihiBallz )
 	DEFINE_THINKFUNC( MyThink ),
 END_DATADESC()
 
-LINK_ENTITY_TO_CLASS( nihiballz, CNihiBallz );
+#line 60
 
 IMPLEMENT_SERVERCLASS_ST( CNihiBallz, DT_NihiBallz )
 	SendPropFloat( SENDINFO( m_fMyRadius ) ),

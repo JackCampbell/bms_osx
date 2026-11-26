@@ -132,7 +132,7 @@ private:
 	CHandle<CBeam>	m_hBeam;
 };
 
-LINK_ENTITY_TO_CLASS( npc_xenturret, CNPC_XenTurret );
+#line 136
 
 BEGIN_DATADESC( CNPC_XenTurret )
 	DEFINE_FIELD( m_hBeam, FIELD_EHANDLE ),
@@ -148,6 +148,10 @@ BEGIN_DATADESC( CNPC_XenTurret )
 	DEFINE_SOUNDPATCH( m_sndFire ),
 	DEFINE_SOUNDPATCH( m_sndCharge ),
 END_DATADESC()
+
+#line 135
+LINK_ENTITY_TO_CLASS( npc_xenturret, CNPC_XenTurret );
+#line 151
 
 //-----------------------------------------------------------------------------
 void CNPC_XenTurret::Precache( void )
