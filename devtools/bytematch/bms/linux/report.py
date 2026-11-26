@@ -323,9 +323,10 @@ def write_md(var, src, sel, T, status, results, layouts, smoke=()):
     L.append('')
     L.append('- Build: %d of %d modules compile every TU; %d failed TUs over %d projects (%d TUs); %d modules linked.' % (
         nbuilt, len(sel), nfail, len(status), ntus, nlinked))
-    L.append('- Named functions, `_srv` modules (own objects) plus static libraries (each once): %d of %d exact '
+    other = sorted(r['job']['id'] for r in srv if not (r['job']['id'].endswith('_srv') or r['job']['id'] == 'srcds_linux'))
+    L.append('- Named functions, `_srv` modules%s (own objects) plus static libraries (each once): %d of %d exact '
              '(**%.1f%%**), bytes **%.1f%%**, fully matching TUs %d of %d.' % (
-                 tall['exact'], tall['named'], pct(tall['exact'], tall['named']),
+                 ''.join(' and `%s`' % x for x in other), tall['exact'], tall['named'], pct(tall['exact'], tall['named']),
                  pct(tall['exact_bytes'], tall['bytes']), tall['tus_full'], tall['tus_named']))
     L.append('- Stripped modules are paired through the symbol survey\'s name maps; their rows are listed '
              'separately and not added to the totals (they repeat the `_srv` twins\' code).')
