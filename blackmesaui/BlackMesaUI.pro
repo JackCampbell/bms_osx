@@ -4,18 +4,16 @@
 # BlackMesaUI.so.debug), from a source tree at src/ui/. Qt is user-provided; it is
 # not rebuilt.
 #
-# Built for matching with devtools/bytematch/bms/ui/bmui_build.sh (qmake linux-g++-32 release
-# flags, Qt 5.9.9 headers and moc). Classes not reconstructed yet keep their generated slot lists in
-# _skeleton/ (bmui_skeleton.py). BlackMesaEngineKeyCodes.cpp and qrc_BlackMesaUI.cpp are named by
-# retail static-initializer symbols; the other .cpp names are proposals by class. Retail moc output
-# shows BlackMesaUINetworkReply and BlackMesaUINetworkAccessManager share one header.
+# The whole-tree Linux build uses linux.mak.in and the Qt 5.9.9 SDK. For a standalone
+# qmake build, set UI_RESOURCES to the directory staged by extract_resources.py.
 
 TEMPLATE = lib
 TARGET = BlackMesaUI
 QT += quick qml gui network svg
-CONFIG += c++11 plugin
+CONFIG += c++11 plugin no_plugin_name_prefix
 
 HEADERS += \
+	BlackMesaUI.h \
 	IProxyExternalUI.h \
 	BlackMesaUIInstance.h \
 	BlackMesaUIEngineClient.h \
@@ -25,6 +23,7 @@ HEADERS += \
 	IProxyUIEngineClient.h
 
 SOURCES += \
+	BlackMesaUI.cpp \
 	BlackMesaUIInstance.cpp \
 	BlackMesaUIEngineClient.cpp \
 	BlackMesaUIRenderer.cpp \
@@ -32,4 +31,5 @@ SOURCES += \
 	BlackMesaUINetworkAccessManager.cpp \
 	BlackMesaEngineKeyCodes.cpp
 
-RESOURCES += BlackMesaUI.qrc
+isEmpty(UI_RESOURCES): error("Set UI_RESOURCES to the staged Qt resource directory")
+RESOURCES += $$UI_RESOURCES/BlackMesaUI.qrc

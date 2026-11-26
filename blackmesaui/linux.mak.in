@@ -1,0 +1,67 @@
+# Scout Linux build against the supplied Qt 5.9.9 SDK and retail Qt libraries.
+NAME=blackmesaui
+CONFTYPE=dll
+GAMEOUTPUTFILE=../../game/bin/BlackMesaUI.so
+
+CPPFILES= \
+    BlackMesaUI.cpp \
+    BlackMesaUIEngineClient.cpp \
+    BlackMesaUIInstance.cpp \
+    BlackMesaUIRenderer.cpp \
+    BlackMesaQuickImageProvider.cpp \
+    BlackMesaUINetworkAccessManager.cpp \
+    BlackMesaEngineKeyCodes.cpp \
+    moc_BlackMesaUIEngineClient.cpp \
+    moc_BlackMesaUIInstance.cpp \
+    moc_BlackMesaUIRenderer.cpp \
+    moc_BlackMesaUINetworkAccessManager.cpp \
+    qrc_BlackMesaUI.cpp
+
+BMS_UI_INPUTS ?= /standins/syslib/bms-ui
+QT_SDK ?= $(BMS_UI_INPUTS)/qt
+QT_LIB ?= $(BMS_UI_INPUTS)/qt-lib
+QT_RCC ?= $(BMS_UI_INPUTS)/rcc
+UI_RESOURCES ?= $(BMS_UI_INPUTS)/resources
+QT_BASE := $(QT_SDK)/qtbase-opensource-src-5.9.9
+QT_DECLARATIVE := $(QT_SDK)/qtdeclarative-opensource-src-5.9.9
+QT_SVG := $(QT_SDK)/qtsvg-opensource-src-5.9.9
+QT_MOC ?= $(QT_BASE)/bin/moc
+
+QT_INCLUDES := -I. -I$(QT_SDK)/ui-r2-include -I$(QT_BASE)/mkspecs/linux-g++-32 \
+    -I$(QT_BASE)/include $(addprefix -I$(QT_BASE)/include/,QtCore QtGui QtNetwork) \
+    -I$(QT_DECLARATIVE)/include $(addprefix -I$(QT_DECLARATIVE)/include/,QtQml QtQuick) \
+    -I$(QT_SVG)/include -I$(QT_SVG)/include/QtSvg
+QT_DEFINES := -D_REENTRANT -DQT_NO_DEBUG -DQT_QUICK_LIB -DQT_SVG_LIB -DQT_QML_LIB \
+    -DQT_NETWORK_LIB -DQT_GUI_LIB -DQT_CORE_LIB
+QT_FLAGS := -m32 -pipe -O2 -std=gnu++11 -Wall -W -fPIC
+QT_LINK := -L$(QT_LIB) -lQt5Quick -lQt5Svg -lQt5Gui -lQt5Qml -lQt5Network -lQt5Core -lGL
+
+OBJS := $(addprefix $(OBJ_DIR)/,$(CPPFILES:.cpp=.o))
+.SECONDARY:
+
+all: $(GAMEOUTPUTFILE)
+
+$(GAMEOUTPUTFILE): $(OBJ_DIR)/BlackMesaUI.so
+	mkdir -p "$(@D)"
+	cp "$<" "$@"
+
+$(OBJ_DIR)/BlackMesaUI.so: $(OBJS)
+	$(CXX) -m32 -shared -Wl,-z,defs -Wl,-rpath,'$$ORIGIN/thirdparty/qt-5.9.x-linux-x86-g++-32/lib' \
+	    -Wl,-rpath-link,$(QT_LIB) -o "$@" $(OBJS) $(QT_LINK)
+
+$(OBJ_DIR)/%.o: %.cpp $(BMS_MAK)
+	mkdir -p "$(@D)"
+	$(CXX) $(QT_FLAGS) $(QT_DEFINES) $(QT_INCLUDES) -MMD -MP -c "$<" -o "$@"
+
+$(OBJ_DIR)/%.o: $(OBJ_DIR)/%.cpp $(BMS_MAK)
+	$(CXX) $(QT_FLAGS) $(QT_DEFINES) $(QT_INCLUDES) -MMD -MP -c "$<" -o "$@"
+
+$(OBJ_DIR)/moc_%.cpp: %.h $(QT_MOC)
+	mkdir -p "$(@D)"
+	$(QT_MOC) $(QT_DEFINES) $(QT_INCLUDES) -f"$<" "$<" -o "$@"
+
+$(OBJ_DIR)/qrc_BlackMesaUI.cpp: $(UI_RESOURCES)/BlackMesaUI.qrc $(wildcard $(UI_RESOURCES)/GLSL/*.glsl) $(QT_RCC)
+	mkdir -p "$(@D)"
+	$(QT_RCC) -name BlackMesaUI "$<" -o "$@"
+
+-include $(OBJS:.o=.d)

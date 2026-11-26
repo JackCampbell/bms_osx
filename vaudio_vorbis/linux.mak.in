@@ -1,0 +1,40 @@
+# Static libogg 1.3.2 and libvorbis 1.3.4, staged with build_xiph.sh.
+NAME=vaudio_vorbis
+CONFTYPE=dll
+GAMEOUTPUTFILE=../../game/bin/vaudio_vorbis.so
+
+CPPFILES= \
+    VorbisStream.cpp \
+    ../public/tier0/memoverride.cpp
+
+LIBFILES = \
+    ../lib/public/linux32/tier1.a \
+    -ltier0 \
+
+BMS_UI_INPUTS ?= /standins/syslib/bms-ui
+XIPH ?= $(BMS_UI_INPUTS)/xiph/install
+OBJS := $(OBJ_DIR)/VorbisStream.o $(OBJ_DIR)/memoverride.o
+XIPH_LIBS := $(XIPH)/lib/libogg.a $(XIPH)/lib/libvorbis.a
+VERSION_SCRIPT := ../devtools/version_script.linux.txt
+
+all: $(GAMEOUTPUTFILE)
+
+$(GAMEOUTPUTFILE): $(OBJ_DIR)/vaudio_vorbis.so
+	mkdir -p "$(@D)"
+	cp "$<" "$@"
+
+$(OBJ_DIR)/vaudio_vorbis.so: $(OBJS) $(filter %.a,$(LIBFILES)) $(XIPH_LIBS) $(VERSION_SCRIPT)
+	$(CXX) -m32 -static-libgcc -shared -Wl,-z,defs -o "$@" $(OBJS) -L../lib/public/linux32 $(LIBFILES) \
+	    -Wl,--start-group $(XIPH_LIBS) -Wl,--end-group -lm -ldl -l:ld-linux.so.2 \
+	    -Wl,--version-script=$(VERSION_SCRIPT)
+
+$(OBJ_DIR)/VorbisStream.o: VorbisStream.cpp $(BMS_MAK)
+$(OBJ_DIR)/memoverride.o: ../public/tier0/memoverride.cpp $(BMS_MAK)
+
+$(OBJS):
+	mkdir -p "$(@D)"
+	$(CXX) $(ARCH_FLAGS) $(BASE_CXXFLAGS) $(GCC_ExtraCompilerFlags) -O2 -fno-omit-frame-pointer \
+	    -fvisibility=hidden -DNDEBUG -DPOSIX -DLINUX -D_LINUX -DGNUC -DCOMPILER_GCC \
+	    -I../public -I$(XIPH)/include -MMD -MP -c "$<" -o "$@"
+
+-include $(OBJS:.o=.d)

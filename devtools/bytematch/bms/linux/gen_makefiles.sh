@@ -71,3 +71,8 @@ docker run --rm --cpus 2 --platform linux/amd64 ${CNAME:+--name "$CNAME-vpc-$$"}
 rm -f "$SRC"/bms_engine*.mak "$SRC"/bms_game*.mak
 echo "$(grep -c 'Saving makefile' "$SRC/obj_logs/vpc.log") makefiles written; log: $SRC/obj_logs/vpc.log"
 grep -iE 'error|warning|can.t|missing' "$SRC/obj_logs/vpc.log" | sort | uniq -c | head -40 || true
+
+# These client projects have no entries in the shared VPC project list.
+python3 "$SRC/gameui2/gen_linux_makefile.py"
+cp "$SRC/blackmesaui/linux.mak.in" "$SRC/blackmesaui/BlackMesaUI_linux32.mak"
+cp "$SRC/vaudio_vorbis/linux.mak.in" "$SRC/vaudio_vorbis/vaudio_vorbis_linux32.mak"
