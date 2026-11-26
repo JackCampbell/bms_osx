@@ -743,6 +743,22 @@ bool KeyValues::LoadFromFile( IBaseFileSystem *filesystem, const char *resourceN
 }
 
 //-----------------------------------------------------------------------------
+// Purpose: Check if a keyName has no value assigned to it.
+//-----------------------------------------------------------------------------
+bool KeyValues::IsEmpty(const char *keyName)
+{
+	KeyValues *dat = FindKey(keyName, false);
+	if (!dat)
+		return true;
+
+	if (dat->m_iDataType == TYPE_NONE && dat->m_pSub == NULL)
+		return true;
+
+	return false;
+}
+
+#line 745
+//-----------------------------------------------------------------------------
 // Purpose: Save the keyvalues to disk
 //			Creates the path to the file if it doesn't exist
 //-----------------------------------------------------------------------------
@@ -2017,21 +2033,7 @@ KeyValues *KeyValues::MakeCopy( bool copySiblings ) const
 	return rootDest;
 }
 
-//-----------------------------------------------------------------------------
-// Purpose: Check if a keyName has no value assigned to it.
-//-----------------------------------------------------------------------------
-bool KeyValues::IsEmpty(const char *keyName)
-{
-	KeyValues *dat = FindKey(keyName, false);
-	if (!dat)
-		return true;
-
-	if (dat->m_iDataType == TYPE_NONE && dat->m_pSub == NULL)
-		return true;
-
-	return false;
-}
-
+#line 2035
 //-----------------------------------------------------------------------------
 // Purpose: Clear out all subkeys, and the current value
 //-----------------------------------------------------------------------------
@@ -3129,8 +3131,10 @@ KeyValues * KeyValues::FromString( char const *szName, char const *szStringVal, 
 		szStringVal = "";
 
 	KeyValues *kv = new KeyValues( szName );
+#ifdef _MSC_VER
 	if ( !kv )
 		return NULL;
+#endif
 
 	char chName[256] = {0};
 	char chValue[256] = {0};
