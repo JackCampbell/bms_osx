@@ -1047,8 +1047,12 @@ void CAI_BehaviorTreeHost<BASE_NPC>::SwitchToSecondaryBehaviorTreeScript( KeyVal
 	if ( m_pScriptBehaviorTreeNode )
 	{
 		m_pScriptBehaviorTreeNode->Terminate();
+#ifdef OSX
+		m_pScriptBehaviorTreeNode.SafeRelease();
+#else
 		m_pScriptBehaviorTreeNode->Release();
 		m_pScriptBehaviorTreeNode = NULL;
+#endif
 	}
 
 	CBehaviorTreeNodeNPCRootBase<ThisClass> *pRoot = new CBehaviorTreeNodeNPCRootBase<ThisClass>( this );
@@ -1194,8 +1198,12 @@ void CAI_BehaviorTreeHost<BASE_NPC>::RunAI( void )
 		if ( m_pScriptBehaviorTreeNode )
 		{
 			m_pScriptBehaviorTreeNode->Terminate();
+#ifdef OSX
+			m_pScriptBehaviorTreeNode.SafeRelease();
+#else
 			m_pScriptBehaviorTreeNode->Release();
 			m_pScriptBehaviorTreeNode = NULL;
+#endif
 		}
 
 		m_pRootBehaviorTreeNode->Tick();

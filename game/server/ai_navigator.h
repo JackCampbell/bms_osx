@@ -29,7 +29,11 @@ class CAI_WaypointList;
 class CAI_Network;
 struct AIMoveTrace_t;
 struct AILocalMoveGoal_t;
+#ifdef PLATFORM_64BITS
+typedef intp AI_TaskFailureCode_t;
+#else
 typedef int AI_TaskFailureCode_t;
+#endif
 
 //-----------------------------------------------------------------------------
 // Debugging tools

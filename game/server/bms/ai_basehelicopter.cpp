@@ -46,7 +46,7 @@ public:
 	}
 
 private:
-#ifdef POSIX
+#ifdef LINUX
 	char	m_pad_lead[872 - sizeof( CPointEntity )];
 #endif
 	COutputEvent	m_OnCrashed;	// 0x368

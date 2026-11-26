@@ -26,7 +26,7 @@
 #include "activitylist.h"
 #include "IEffects.h"
 #include "beam_flags.h"
-#include "sprite.h"
+#include "Sprite.h"
 #include "te_effect_dispatch.h"
 #include "newlights.h"
 #include "hl2_shareddefs.h"

@@ -12,7 +12,7 @@
 #include "ai_basesentry.h"
 #include "player_pickup.h"
 #include "phys_controller.h"
-#include "sprite.h"
+#include "Sprite.h"
 #include "beam_shared.h"
 #include "ammodef.h"
 #include "particle_parse.h"

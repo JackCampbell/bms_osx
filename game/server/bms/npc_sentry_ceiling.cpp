@@ -9,7 +9,7 @@
 #include "ai_task.h"
 #include "ai_schedule.h"
 #include "ai_basesentry.h"
-#include "sprite.h"
+#include "Sprite.h"
 #include "beam_shared.h"
 #include "te_effect_dispatch.h"
 #include "particleemitterhelper.h"

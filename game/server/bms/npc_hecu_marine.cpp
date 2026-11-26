@@ -807,7 +807,7 @@ static struct CBehaviorTreeNodeHECUFactoryInstaller
 
 LINK_ENTITY_TO_CLASS( npc_hecu_marine, CNPC_HazardousEnvironmentCombatUnit );	// sizeof 4292
 
-#ifdef POSIX
+#ifdef LINUX
 COMPILE_TIME_ASSERT( sizeof( CNPC_HazardousEnvironmentCombatUnit ) == 0x10c4 );
 #endif
 

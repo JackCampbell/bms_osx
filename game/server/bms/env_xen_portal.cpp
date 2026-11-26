@@ -512,12 +512,12 @@ END_DATADESC()
 
 LINK_ENTITY_TO_CLASS( env_xen_portal_template, CEnv_XenPortalTemplate );
 
-#ifdef POSIX
+#ifdef LINUX
 COMPILE_TIME_ASSERT( sizeof( CEnv_XenPortalEffect ) == 904 );
 #endif
-#ifdef POSIX
+#ifdef LINUX
 COMPILE_TIME_ASSERT( sizeof( CEnv_XenPortalMaker ) == 1116 );
 #endif
-#ifdef POSIX
+#ifdef LINUX
 COMPILE_TIME_ASSERT( sizeof( CEnv_XenPortalTemplate ) == 1124 );
 #endif

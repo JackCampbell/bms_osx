@@ -1107,7 +1107,11 @@ public:
 #ifdef _DEBUG
 
 #ifdef GNUC
+#ifdef PLATFORM_64BITS
+#define ENTITYFUNCPTR_SIZE	16
+#else
 #define ENTITYFUNCPTR_SIZE	8
+#endif
 #else
 #define ENTITYFUNCPTR_SIZE	4
 #endif

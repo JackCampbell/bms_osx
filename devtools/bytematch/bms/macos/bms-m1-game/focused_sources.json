@@ -1,0 +1,36 @@
+{
+  "client": [
+    "game/client/c_baseentity.cpp",
+    "game/client/c_env_cascade_light.cpp",
+    "game/client/c_pixel_visibility.cpp",
+    "game/client/c_te_effect_dispatch.cpp",
+    "game/client/colorcorrectionmgr.cpp",
+    "game/client/detailobjectsystem.cpp",
+    "game/client/proxyplayer.cpp",
+    "game/client/bms/c_bms_player.cpp",
+    "game/client/bms/client_link_standins.cpp",
+    "game/client/hl2mp/hud_deathnotice.cpp",
+    "game/shared/GameStats.cpp",
+    "game/shared/bms/lensflare.cpp",
+    "game/shared/baseentity_shared.cpp",
+    "game/shared/saverestore.cpp"
+  ],
+  "server": [
+    "game/server/ai_basenpc.cpp",
+    "game/server/ai_task.cpp",
+    "game/server/baseentity.cpp",
+    "game/server/cbase.cpp",
+    "game/server/env_cascade_light.cpp",
+    "game/server/nav_mesh.cpp",
+    "game/server/bms/ai_basehelicopter.cpp",
+    "game/server/bms/npc_gonarcMortar.cpp",
+    "game/server/bms/npc_nihilanth.cpp",
+    "game/server/bms/npc_hecu_marine.cpp",
+    "game/server/bms/npc_human_grunt.cpp",
+    "game/server/bms/gamesystem_tacticalawareness.cpp",
+    "game/server/bms/bms_achievements.cpp",
+    "game/shared/GameStats.cpp",
+    "game/shared/baseentity_shared.cpp",
+    "game/shared/saverestore.cpp"
+  ]
+}

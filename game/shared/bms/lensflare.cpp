@@ -1395,6 +1395,8 @@ void LensflareRotatePoint( float flCenterX, float flCenterY, float flAngle, Vect
 	float s, c;
 #ifdef WIN32
 	SinCos( flAngle, &s, &c );
+#elif defined(OSX)
+	__sincosf( flAngle, &s, &c );
 #else
 	sincosf( flAngle, &s, &c );
 #endif

@@ -753,6 +753,13 @@ CCascadeLightManager::~CCascadeLightManager()
 
 #ifdef OSX
 
+// CS:GO used FCVAR_RELEASE so this override survived cvar culling. BMS has no
+// FCVAR_RELEASE and does not cull by that bit; FCVAR_NONE keeps the same shipped
+// availability. FCVAR_CHEAT would hide the override behind sv_cheats.
+#ifndef FCVAR_RELEASE
+#define FCVAR_RELEASE FCVAR_NONE
+#endif
+
 static ConVar mat_osx_force_csm_enabled( "mat_osx_force_csm_enabled", "0", FCVAR_RELEASE );
 
 static bool OSX_HardwareGoodEnoughForCSMs()
@@ -784,7 +791,7 @@ static bool OSX_HardwareGoodEnoughForCSMs()
 		}
 
 		// Check CPU
-		CPUInformation const& cpuInfo = GetCPUInformation();
+		CPUInformation const& cpuInfo = *GetCPUInformation();
 
 		//printf( "CSM: CPU has %d logical processors\n", cpuInfo.m_nLogicalProcessors );
 

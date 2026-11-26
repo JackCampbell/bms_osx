@@ -14,7 +14,11 @@
 
 class CAI_BaseNPC;
 class CAI_Enemies;
+#ifdef PLATFORM_64BITS
+typedef intp AI_TaskFailureCode_t;
+#else
 typedef int AI_TaskFailureCode_t;
+#endif
 struct Task_t;
 
 //-----------------------------------------------------------------------------

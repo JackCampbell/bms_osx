@@ -18,7 +18,9 @@
 
 #include "tier1/utldict.h"
 #include "tier0/icommandline.h"
+#ifndef OSX
 #include <time.h>
+#endif
 #ifdef GAME_DLL
 #include "vehicle_base.h"
 #endif 
@@ -171,8 +173,12 @@ bool CBaseGameStats::StatTrackingAllowed( void )
 // Don't care about vcr hooks here...
 #undef localtime
 #undef asctime
-
+#ifdef OSX
+#undef time
+extern "C" time_t time( time_t * );
+#else
 #include <time.h>
+#endif
 
 void CBaseGameStats::StatsLog( char const *fmt, ... )
 {

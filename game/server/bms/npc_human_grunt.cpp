@@ -20,7 +20,7 @@ public:
 	DEFINE_CUSTOM_AI;
 
 private:
-	#ifdef POSIX
+	#ifdef LINUX
 	char	m_pad[5288 - sizeof( CAI_BaseMarine ) - 1];
 #endif
 	// sizeof 5288 (0x14a8)

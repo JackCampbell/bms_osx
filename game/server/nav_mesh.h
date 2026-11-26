@@ -22,6 +22,7 @@
 #include "utlbuffer.h"
 #include "filesystem.h"
 #include "GameEventListener.h"
+#include "tier1/generichash.h"
 
 #include "nav.h"
 #include "nav_area.h"
@@ -198,9 +199,18 @@ public:
 
 	unsigned int operator()( const NavVisPair_t &item ) const
 	{
+#ifdef PLATFORM_64BITS
+		COMPILE_TIME_ASSERT( sizeof(CNavArea *) == 8 );
+		int64 key[2] = {
+			(int64)(intp)item.pAreas[0] + item.pAreas[1]->GetID(),
+			(int64)(intp)item.pAreas[1] + item.pAreas[0]->GetID()
+		};
+		return Hash16( key );
+#else
 		COMPILE_TIME_ASSERT( sizeof(CNavArea *) == 4 );
 		int key[2] = { (int)item.pAreas[0] + (int)item.pAreas[1]->GetID(), (int)item.pAreas[1] + (int)item.pAreas[0]->GetID() };
 		return Hash8( key );
+#endif
 	}
 };
 

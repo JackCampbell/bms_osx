@@ -49,7 +49,7 @@ ClientCCHandle_t CColorCorrectionMgr::AddColorCorrection( const char *pName, con
 		Warning("Cannot find color correction lookup file: '%s'\n", pFileName );
 	}
 
-	return (ClientCCHandle_t)ccHandle;
+	return (ClientCCHandle_t)(uintp)ccHandle;
 }
 
 void CColorCorrectionMgr::RemoveColorCorrection( ClientCCHandle_t h )
@@ -57,7 +57,7 @@ void CColorCorrectionMgr::RemoveColorCorrection( ClientCCHandle_t h )
 	if ( h != INVALID_CLIENT_CCHANDLE )
 	{
 		CMatRenderContextPtr pRenderContext( g_pMaterialSystem );
-		ColorCorrectionHandle_t ccHandle = (ColorCorrectionHandle_t)h;
+		ColorCorrectionHandle_t ccHandle = (ColorCorrectionHandle_t)(uintp)h;
 		pRenderContext->RemoveLookup( ccHandle );
 	}
 }
@@ -71,7 +71,7 @@ void CColorCorrectionMgr::SetColorCorrectionWeight( ClientCCHandle_t h, float fl
 	if ( h != INVALID_CLIENT_CCHANDLE )
 	{
 		CMatRenderContextPtr pRenderContext( g_pMaterialSystem );
-		ColorCorrectionHandle_t ccHandle = (ColorCorrectionHandle_t)h;
+		ColorCorrectionHandle_t ccHandle = (ColorCorrectionHandle_t)(uintp)h;
 		pRenderContext->SetLookupWeight( ccHandle, flWeight );
 
 		// FIXME: NOTE! This doesn't work if the same handle has
@@ -89,7 +89,7 @@ void CColorCorrectionMgr::SetColorCorrectionExclusive( ClientCCHandle_t h, bool 
 	if ( h != INVALID_CLIENT_CCHANDLE )
 	{
 		CMatRenderContextPtr pRenderContext( g_pMaterialSystem );
-		ColorCorrectionHandle_t ccHandle = (ColorCorrectionHandle_t)h;
+		ColorCorrectionHandle_t ccHandle = (ColorCorrectionHandle_t)(uintp)h;
 		pRenderContext->SetExclusive( ccHandle, bExclusive );
 	}
 }
@@ -114,7 +114,7 @@ void CColorCorrectionMgr::SetResetable( ClientCCHandle_t h, bool bResetable )
 	if ( h != INVALID_CLIENT_CCHANDLE )
 	{
 		CMatRenderContextPtr pRenderContext( g_pMaterialSystem );
-		ColorCorrectionHandle_t ccHandle = (ColorCorrectionHandle_t)h;
+		ColorCorrectionHandle_t ccHandle = (ColorCorrectionHandle_t)(uintp)h;
 		pRenderContext->SetResetable( ccHandle, bResetable );
 	}
 }

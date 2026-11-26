@@ -1339,6 +1339,6 @@ void CBlackMesaScoreboardList::Paint()
 	m_pDialog->PaintRows( true, GetWide() );
 }
 
-#ifdef POSIX
+#ifdef LINUX
 static_assert( sizeof( CBlackMesaScoreboardDialog ) == 0x550, "retail operator new size" );
 #endif
