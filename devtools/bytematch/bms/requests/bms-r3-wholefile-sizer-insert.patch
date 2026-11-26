@@ -1,0 +1,54 @@
+diff --git a/public/vgui_controls/Panel.h b/public/vgui_controls/Panel.h
+--- a/public/vgui_controls/Panel.h
++++ b/public/vgui_controls/Panel.h
+@@ -1104,6 +1104,10 @@
+ 	SizerElementType_t GetElementType( int i );
+ 	Panel *GetPanel( int i );
+ 
++	void Insert( int index, Panel *panel, const SizerAddArgs_t &args );
++	void Insert( int index, CSizerBase *sizer, const SizerAddArgs_t &args );
++	void InsertSpacer( int index, const SizerAddArgs_t &args );
++
+ 	void RemoveAllMembers( bool bDelete );
+ 
+ 	void GetMinSize( int &OutX, int &OutY );
+diff --git a/vgui2/vgui_controls/Panel.cpp b/vgui2/vgui_controls/Panel.cpp
+--- a/vgui2/vgui_controls/Panel.cpp
++++ b/vgui2/vgui_controls/Panel.cpp
+@@ -3874,6 +3874,36 @@
+ 	}
+ }
+ 
++void CSizerBase::Insert( int index, Panel *panel, const SizerAddArgs_t &args )
++{
++	CSizerMember member;
++	member.m_pPanel = panel;
++	member.m_pSizer = NULL;
++	member.Fill( args );
++	m_Members.InsertBefore( index, member );
++	RecursiveInvalidateCachedSize();
++}
++
++void CSizerBase::Insert( int index, CSizerBase *sizer, const SizerAddArgs_t &args )
++{
++	CSizerMember member;
++	member.m_pPanel = NULL;
++	member.m_pSizer = sizer;
++	member.Fill( args );
++	m_Members.InsertBefore( index, member );
++	RecursiveInvalidateCachedSize();
++}
++
++void CSizerBase::InsertSpacer( int index, const SizerAddArgs_t &args )
++{
++	CSizerMember member;
++	member.m_pPanel = NULL;
++	member.m_pSizer = NULL;
++	member.Fill( args );
++	m_Members.InsertBefore( index, member );
++	RecursiveInvalidateCachedSize();
++}
++
+ void CSizerBase::RemoveAllMembers( bool bDelete )
+ {
+ 	for ( int i = 0; i < m_Members.Count(); i++ )
