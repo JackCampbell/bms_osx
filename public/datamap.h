@@ -65,6 +65,8 @@ typedef enum _fieldtypes
 	
 	FIELD_VECTOR2D,			// 2 floats
 
+	FIELD_VECTOR4D,			// 4 floats
+
 	FIELD_TYPECOUNT,		// MUST BE LAST
 } fieldtype_t;
 
@@ -96,6 +98,7 @@ DECLARE_FIELD_SIZE( FIELD_FLOAT,		sizeof(float) )
 DECLARE_FIELD_SIZE( FIELD_STRING,		sizeof(int) )
 DECLARE_FIELD_SIZE( FIELD_VECTOR,		3 * sizeof(float) )
 DECLARE_FIELD_SIZE( FIELD_VECTOR2D,		2 * sizeof(float) )
+DECLARE_FIELD_SIZE( FIELD_VECTOR4D,		4 * sizeof(float) )
 DECLARE_FIELD_SIZE( FIELD_QUATERNION,	4 * sizeof(float))
 DECLARE_FIELD_SIZE( FIELD_INTEGER,		sizeof(int))
 DECLARE_FIELD_SIZE( FIELD_BOOLEAN,		sizeof(char))
