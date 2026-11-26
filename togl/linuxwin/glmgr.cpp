@@ -161,6 +161,7 @@ char g_preloadCubeTexFragmentProgramText[] =
 	"}  \n"
 };
 
+#if !defined(OSX) || defined(GL_ARB_debug_output)
 const char* glSourceToString(GLenum source)
 {
 	switch (source)
@@ -231,6 +232,7 @@ void APIENTRY GL_Debug_Output_Callback(GLenum source, GLenum type, GLuint id, GL
 		DebuggerBreakIfDebugging();
 	}
 }
+#endif
 
 void GLMDebugPrintf( const char *pMsg, ... )
 {
@@ -680,7 +682,11 @@ void GLMContext::DumpCaps( void )
 	#define	dumpfield_hex( fff )	printf( "\n  %-30s : 0x%08x", #fff, (int) m_caps.fff )
 	#define	dumpfield_str( fff )	printf( "\n  %-30s : %s", #fff, m_caps.fff )
 
+#ifdef OSX
+	printf("\n-------------------------------- context caps for context %p", static_cast<void *>(this));
+#else
 	printf("\n-------------------------------- context caps for context %08x", (uint)this);
+#endif
 
 	dumpfield( m_fullscreen );
 	dumpfield( m_accelerated );
@@ -1188,6 +1194,13 @@ void GLMContext::Blit2( CGLMTex *srcTex, GLMRect *srcRect, int srcFace, int srcM
 		filter = GL_NEAREST;
 	}
 	
+#ifdef OSX
+	const bool restoreSRGB = blitToBack && m_caps.m_hasGammaWrites &&
+		gGL->glIsEnabled( GL_FRAMEBUFFER_SRGB_EXT );
+	if ( restoreSRGB )
+		gGL->glDisable( GL_FRAMEBUFFER_SRGB_EXT );
+#endif
+
 	// this is blit #1 or #2 depending on what took place above.
 	if (yflip)
 	{
@@ -1201,6 +1214,11 @@ void GLMContext::Blit2( CGLMTex *srcTex, GLMRect *srcRect, int srcFace, int srcM
 								dstRect->xmin, dstRect->ymin, dstRect->xmax, dstRect->ymax,
 								blitMask, filter );
 	}
+
+#ifdef OSX
+	if ( restoreSRGB )
+		gGL->glEnable( GL_FRAMEBUFFER_SRGB_EXT );
+#endif
 
 	//----------------------------------------------------------------- scrub READ and maybe DRAW FBO, and unbind
 
@@ -2477,8 +2495,10 @@ GLMContext::GLMContext( IDirect3DDevice9 *pDevice, GLMDisplayParams *params )
 	// and doesn't know how to push/pop their binding state. It seems we don't
 	// really use them in this codebase anyhow, except to preload textures.
 	m_bUseSamplerObjects = false;
+#ifndef OSX
 	if ( CommandLine()->CheckParm( "-gl_enablesamplerobjects" ) )
 		m_bUseSamplerObjects = true;
+#endif
 
 	// Try to get some more free memory by relying on driver host copies instead of ours.
 	//  In some cases the driver will be able to discard their own host copy and rely on GPU
@@ -2577,6 +2597,7 @@ GLMContext::GLMContext( IDirect3DDevice9 *pDevice, GLMDisplayParams *params )
 #endif
 	IncrementWindowRefCount();
 
+#if !defined(OSX) || defined(GL_ARB_debug_output)
 	// If we're using GL_ARB_debug_output, go ahead and setup the callback here.
 	if ( gGL->m_bHave_GL_ARB_debug_output && CommandLine()->FindParm( "-gl_debug" ) ) 
 	{
@@ -2606,6 +2627,7 @@ GLMContext::GLMContext( IDirect3DDevice9 *pDevice, GLMDisplayParams *params )
 		GLMDebugPrintf( "GLMContext::GLMContext: Debug output (gl_arb_debug_output) enabled!\n" );
 	}
 
+#endif
 
 	if (CommandLine()->FindParm("-glmspewcaps"))
 	{
@@ -2815,6 +2837,7 @@ GLMContext::GLMContext( IDirect3DDevice9 *pDevice, GLMDisplayParams *params )
 		}
 	}
 
+#ifndef PLATFORM_64BITS
 	if ( m_caps.m_badDriver108Intel )
 	{
 		// this way we have something to look for in terminal spew if users report issues related to this in the future.
@@ -2824,6 +2847,7 @@ GLMContext::GLMContext( IDirect3DDevice9 *pDevice, GLMDisplayParams *params )
 			Warning( "Unable to enable OSX 10.8 / Intel HD4000 workaround, there might be crashes.\n" );
 		}
 	}
+#endif
 
 #endif
 	// also, set the remote convar "gl_can_query_fast" to 1 if perf package present, else 0.
@@ -5211,11 +5235,11 @@ void GLMContext::DrawRangeElements(GLenum mode, GLuint start, GLuint end, GLsize
 	if ( pIndexBuf->m_bPseudo )
 	{
 		// you have to pass actual address, not offset
-		indicesActual = (void*)( (int)indicesActual + (int)pIndexBuf->m_pPseudoBuf );
+		indicesActual = (void*)( reinterpret_cast<uintptr_t>(indicesActual) + reinterpret_cast<uintptr_t>(pIndexBuf->m_pPseudoBuf) );
 	} 
 	if (pIndexBuf->m_bUsingPersistentBuffer)
 	{
-		indicesActual = (void*)( (int)indicesActual + (int)pIndexBuf->m_nPersistentBufferStartOffset );
+		indicesActual = (void*)( reinterpret_cast<uintptr_t>(indicesActual) + pIndexBuf->m_nPersistentBufferStartOffset );
 	}
 
 #if GLMDEBUG

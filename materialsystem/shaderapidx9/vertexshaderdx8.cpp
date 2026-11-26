@@ -1022,7 +1022,11 @@ void CShaderManager::DestroyVertexShader( VertexShaderHandle_t hShader )
 	if ( hShader == VERTEX_SHADER_HANDLE_INVALID )
 		return;
 
+#ifdef OSX
+	VertexShaderIndex_t i = static_cast<VertexShaderIndex_t>( reinterpret_cast<uintptr_t>( hShader ) );
+#else
 	VertexShaderIndex_t i = (VertexShaderIndex_t)hShader;
+#endif
 	IDirect3DVertexShader9 *pVertexShader = m_RawVertexShaderDict[ i ];
 
 	UnregisterVS( pVertexShader );
@@ -1058,7 +1062,11 @@ void CShaderManager::DestroyPixelShader( PixelShaderHandle_t hShader )
 	if ( hShader == PIXEL_SHADER_HANDLE_INVALID )
 		return;
 
+#ifdef OSX
+	PixelShaderIndex_t i = static_cast<PixelShaderIndex_t>( reinterpret_cast<uintptr_t>( hShader ) );
+#else
 	PixelShaderIndex_t i = (PixelShaderIndex_t)hShader;
+#endif
 	IDirect3DPixelShader9 *pPixelShader = m_RawPixelShaderDict[ i ];
 
 	UnregisterPS( pPixelShader );
@@ -3347,7 +3355,11 @@ void CShaderManager::SetVertexShaderState( HardwareShader_t shader, DataCacheHan
 
 void CShaderManager::BindVertexShader( VertexShaderHandle_t hVertexShader )
 {
+#ifdef OSX
+	HardwareShader_t hHardwareShader = m_RawVertexShaderDict[ static_cast<VertexShaderIndex_t>( reinterpret_cast<uintptr_t>( hVertexShader ) )] ;
+#else
 	HardwareShader_t hHardwareShader = m_RawVertexShaderDict[ (VertexShaderIndex_t)hVertexShader] ;
+#endif
 	SetVertexShaderState( hHardwareShader );
 }
 
@@ -3467,7 +3479,11 @@ void CShaderManager::SetPixelShaderState( HardwareShader_t shader, DataCacheHand
 
 void CShaderManager::BindPixelShader( PixelShaderHandle_t hPixelShader )
 {
+#ifdef OSX
+	HardwareShader_t hHardwareShader = m_RawPixelShaderDict[ static_cast<PixelShaderIndex_t>( reinterpret_cast<uintptr_t>( hPixelShader ) ) ];
+#else
 	HardwareShader_t hHardwareShader = m_RawPixelShaderDict[ (PixelShaderIndex_t)hPixelShader ];
+#endif
 	SetPixelShaderState( hHardwareShader );
 }
 

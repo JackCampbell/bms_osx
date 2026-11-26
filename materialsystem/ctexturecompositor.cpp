@@ -453,7 +453,11 @@ public:
 
 	virtual void OnAsyncFindComplete( ITexture* pTex, void* pExtraArgs ) 
 	{ 
+#ifdef OSX
+		switch ( reinterpret_cast<intptr_t>(pExtraArgs) )
+#else
 		switch ( ( int ) pExtraArgs )
+#endif
 		{
 		case Neutral:
 			SafeAssign( &m_pTex, pTex ); 
@@ -1202,7 +1206,11 @@ protected:
 
 	virtual void OnAsyncFindComplete( ITexture* pTex, void* pExtraArgs )
 	{
+#ifdef OSX
+		switch ( reinterpret_cast<intptr_t>(pExtraArgs) )
+#else
 		switch ( ( int ) pExtraArgs )
+#endif
 		{
 		case Albedo:
 			SafeAssign( &m_pTex, pTex );

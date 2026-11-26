@@ -91,13 +91,21 @@ typedef void* VD3DHANDLE;
 
 	typedef int INT;
 	typedef unsigned long ULONG;
+#ifdef OSX
+	typedef int32 LONG;
+#else
 	typedef long LONG;
+#endif
 	typedef float FLOAT;
 	typedef unsigned int DWORD;
 	typedef unsigned short WORD;
 	typedef long long LONGLONG;
 	typedef unsigned int UINT;
+#ifdef OSX
+	typedef int32 HRESULT;
+#else
 	typedef long HRESULT;
+#endif
 	typedef unsigned char BYTE;
 	#define CONST const
 		

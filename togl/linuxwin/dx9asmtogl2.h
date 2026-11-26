@@ -52,6 +52,9 @@
 #define D3DToGL_OptionSRGBWriteSuffix			0x0400		// Tack sRGB conversion suffix on to pixel shaders
 #define D3DToGL_OptionGenerateBoneUniformBuffer	0x0800		// if enabled, the vertex shader "bone" registers (all regs DXABSTRACT_VS_FIRST_BONE_SLOT and higher) will be separated out into another uniform buffer (vcbone)
 #define D3DToGL_OptionUseBindlessTexturing		0x1000
+#ifdef OSX
+#define D3DToGL_OptionLegacyTextureLOD			0x2000
+#endif
 #define D3DToGL_OptionSpew						0x80000000
 
 // Code for which component of the "dummy" address register is needed by an instruction

@@ -90,7 +90,11 @@ struct GLMShaderDesc
 	union
 	{
 		GLuint		arb;		// ARB program object name
+#ifdef OSX
+		GLuint glsl;
+#else
 		GLhandleARB	glsl;		// GLSL shader object handle (void*)
+#endif
 	}	m_object;
 
 	// these can change if shader text is edited
@@ -254,7 +258,11 @@ public:
 	CGLMProgram				*m_vertexProg;	
 	CGLMProgram				*m_fragmentProg;
 
+#ifdef OSX
+	GLuint m_program;
+#else
 	GLhandleARB				m_program;				// linked program object
+#endif
 
 	// need meta data for attribs / samplers / params
 	// actually we only need it for samplers and params.

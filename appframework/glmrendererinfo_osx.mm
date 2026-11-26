@@ -206,7 +206,7 @@ GLMRendererInfo::GLMRendererInfo( GLMRendererInfoFields *info )
 		kCGLPFADoubleBuffer, kCGLPFANoRecovery, kCGLPFAAccelerated,
 		kCGLPFADepthSize, 0,
 		kCGLPFAColorSize, 32,
-		kCGLPFARendererID, info->m_rendererID,
+		kCGLPFARendererID, static_cast<unsigned int>(info->m_rendererID),
 		0
 	};
 
@@ -234,7 +234,8 @@ GLMRendererInfo::GLMRendererInfo( GLMRendererInfoFields *info )
 	// booleans
 	//-------------------------------------------------------------------
 	// gamma writes.
-	m_info.m_hasGammaWrites = true;
+	m_info.m_hasGammaWrites = strstr( gl_ext_string, "GL_ARB_framebuffer_sRGB" ) ||
+		strstr( gl_ext_string, "GL_EXT_framebuffer_sRGB" );
 	if ( vers < 0x000A0600 )				// pre 10.6.0, no SRGB write - see http://developer.apple.com/graphicsimaging/opengl/capabilities/GLInfo_1058.html
 	{
 		m_info.m_hasGammaWrites = false;
@@ -343,7 +344,10 @@ GLMRendererInfo::GLMRendererInfo( GLMRendererInfoFields *info )
 	}
 	
 	//-------------------------------------------------------------------
-	m_info.m_maxAniso = 4;			//FIXME needs real query
+	GLfloat anisotropy = 1.0f;
+	if ( strstr( gl_ext_string, "GL_EXT_texture_filter_anisotropic" ) )
+		glGetFloatv( GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT, &anisotropy );
+	m_info.m_maxAniso = static_cast<int>(anisotropy);
 	
 	//-------------------------------------------------------------------
 	m_info.m_hasBindableUniforms = true;
@@ -355,7 +359,7 @@ GLMRendererInfo::GLMRendererInfo( GLMRendererInfoFields *info )
 	
 	//-------------------------------------------------------------------
 	m_info.m_hasUniformBuffers = true;
-	if (!strstr(gl_ext_string, "ARB_uniform_buffer"))
+	if (!strstr(gl_ext_string, "GL_ARB_uniform_buffer_object"))
 	{
 		m_info.m_hasUniformBuffers = false;
 	}
@@ -859,20 +863,9 @@ void	GLMDisplayDB::PopulateRenderers( void )
 					{
 						// grab the OS version
 
-						long vMajor = 0;	long vMinor = 0;	long vMinorMinor = 0;
-						
-						OSStatus gestalt_err = 0;
-						gestalt_err = Gestalt(gestaltSystemVersionMajor, &vMajor);
-						Assert(!gestalt_err);
-						
-						gestalt_err = Gestalt(gestaltSystemVersionMinor, &vMinor);
-						Assert(!gestalt_err);
-
-						gestalt_err = Gestalt(gestaltSystemVersionBugFix, &vMinorMinor);
-						Assert(!gestalt_err);
-
-						//encode into one quantity - 10.6.3 becomes 0x000A0603
-						fields.m_osComboVersion = (vMajor << 16) | (vMinor << 8) | (vMinorMinor);
+						const NSOperatingSystemVersion version = [[NSProcessInfo processInfo] operatingSystemVersion];
+						fields.m_osComboVersion = (version.majorVersion << 16) |
+							(version.minorVersion << 8) | version.patchVersion;
 
 						if (CommandLine()->FindParm("-fakeleopard"))
 						{

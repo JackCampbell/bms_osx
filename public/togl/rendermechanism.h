@@ -29,8 +29,16 @@
 
 #undef PROTECTED_THINGS_ENABLE
 
+#ifdef OSX
+#include <OpenGL/gl.h>
+#include <OpenGL/glext.h>
+#ifndef APIENTRY
+#define APIENTRY
+#endif
+#else
 #include <GL/gl.h>
 #include <GL/glext.h>
+#endif
 
 #include "tier0/basetypes.h"
 #include "tier0/platform.h"

@@ -186,7 +186,12 @@ GL_EXT(GL_APPLE_texture_range,-1,-1)
 GL_FUNC_VOID(GL_APPLE_texture_range,false,glTextureRangeAPPLE,(GLenum a,GLsizei b,void *c),(a,b,c))
 GL_FUNC_VOID(GL_APPLE_texture_range,false,glGetTexParameterPointervAPPLE,(GLenum a,GLenum b,void* *c),(a,b,c))
 GL_EXT(GL_APPLE_client_storage,-1,-1)
+#ifdef OSX
+GL_EXT(GL_ARB_uniform_buffer_object,3,1)
+GL_EXT(GL_ARB_shader_texture_lod,-1,-1)
+#else
 GL_EXT(GL_ARB_uniform_buffer,-1,-1)
+#endif
 GL_EXT(GL_ARB_vertex_array_bgra,-1,-1)
 GL_EXT(GL_EXT_vertex_array_bgra,-1,-1)
 GL_EXT(GL_ARB_framebuffer_object,3,0)
@@ -290,6 +295,12 @@ GL_FUNC_VOID(OpenGL,true,glLinkProgram,(GLuint a),(a))
 GL_FUNC_VOID(OpenGL,true,glUniform1i,(GLint a,GLint b),(a,b))
 GL_FUNC_VOID(OpenGL,true,glUniform1f,(GLint a,GLfloat b),(a,b))
 GL_FUNC_VOID(OpenGL,true,glUniform4fv,(GLint a,GLsizei b,const GLfloat *c),(a,b,c))
+#ifdef OSX
+GL_EXT(GL_ARB_get_program_binary,4,1)
+GL_FUNC_VOID(GL_ARB_get_program_binary,false,glProgramBinary,(GLuint a,GLenum b,const void *c,GLsizei d),(a,b,c,d))
+GL_FUNC_VOID(GL_ARB_get_program_binary,false,glGetProgramBinary,(GLuint a,GLsizei b,GLsizei *c,GLenum *d,void *e),(a,b,c,d,e))
+#else
 GL_FUNC_VOID(OpenGL,true,glProgramBinary,(GLuint a,GLenum b,const void *c,GLsizei d),(a,b,c,d))
 GL_FUNC_VOID(OpenGL,true,glGetProgramBinary,(GLuint a,GLsizei b,GLsizei *c,GLenum *d,void *e),(a,b,c,d,e))
+#endif
 GL_FUNC_VOID(OpenGL,true,glValidateProgram,(GLuint a),(a))

@@ -889,7 +889,11 @@ bool CShaderDeviceMgrDx8::ComputeCapsFromD3D( HardwareCaps_t *pCaps, int nAdapte
 		if ( pVendorID )
 		{
 			int nVendorID = V_atoi( pVendorID );	// use V_atoi for hex support
+#ifdef OSX
+			if ( pVendorID )
+#else
 			if ( pVendorID > 0 )
+#endif
 			{
 				ident.VendorId = nVendorID;
 			}
@@ -2096,7 +2100,9 @@ char *CShaderDeviceDx8::GetDisplayDeviceName()
 //-----------------------------------------------------------------------------
 void CShaderDeviceDx8::SpewDriverInfo() const
 {
-#ifdef LINUX
+#if defined(OSX)
+	Warning( "GL driver: %s, %s\n", gGL->m_pGLDriverStrings[cGLRendererString], gGL->m_pGLDriverStrings[cGLVersionString] );
+#elif defined(LINUX)
 	Warning( "This command is not currently supported on Linux.\n" );
 #else
 	LOCK_SHADERAPI();
