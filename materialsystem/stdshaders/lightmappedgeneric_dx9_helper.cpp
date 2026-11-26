@@ -1603,7 +1603,11 @@ void DrawLightmappedGeneric_DX9_New( CBaseVSShader *pShader, IMaterialVar** para
 		SET_DYNAMIC_PIXEL_SHADER_COMBO( WRITEWATERFOGTODESTALPHA, bWriteWaterFogToAlpha );
 		SET_DYNAMIC_PIXEL_SHADER_COMBO( EDITOR_LIGHTING_PREVIEW, ( nFixedLightingMode && !IS_FLAG_SET( MATERIAL_VAR_DECAL ) ) ? 1 : 0 );
 		SET_DYNAMIC_PIXEL_SHADER_COMBO( CASCADED_SHADOW_MAPPING, bCSMEnabled );
+#ifdef _MSC_VER
+		SET_DYNAMIC_PIXEL_SHADER_COMBO( POM, bPom );
+#else
 		SET_DYNAMIC_PIXEL_SHADER_COMBO( POM, bPom ? 1 : 0 );
+#endif
 		SET_DYNAMIC_PIXEL_SHADER_CMD( DynamicCmdsOut, lightmappedcleaned_ps30 );
 
 		DynamicCmdsOut.End();

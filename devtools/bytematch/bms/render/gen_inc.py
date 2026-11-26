@@ -81,17 +81,17 @@ def body_2013(shader, dyn, sta, inits, unchecked=()):
 def combos_block(shader, dyn, sta):
     o = []
     if dyn:
-        o.append(f'\nstatic const ShaderComboInformation_t s_DynamicComboArray_{shader}[{len(dyn)}] = \n{{\n')
+        o.append(f'\nstatic const ShaderComboInformation_t s_DynamicComboArray_{shader}[{len(dyn)}] =\n{{\n')
         o += [f'\t{{ "{n}", {lo}, {hi} }},\n' for n, lo, hi in dyn]
         o.append('};\n')
     if sta:
-        o.append(f'\nstatic const ShaderComboInformation_t s_StaticComboArray_{shader}[{len(sta)}] = \n{{\n')
+        o.append(f'\nstatic const ShaderComboInformation_t s_StaticComboArray_{shader}[{len(sta)}] =\n{{\n')
         o += [f'\t{{ "{n}", {lo}, {hi} }},\n' for n, lo, hi in sta]
         o.append('};\n')
     o.append(f'static const ShaderComboSemantics_t {shader}_combos =\n{{\n\t"{shader}", ')
     o.append(f's_DynamicComboArray_{shader}, {len(dyn)}, ' if dyn else 'NULL, 0, ')
-    o.append(f's_StaticComboArray_{shader}, {len(sta)} ' if sta else 'NULL, 0 ')
-    o.append('\n};\n')
+    o.append(f's_StaticComboArray_{shader}, {len(sta)}\n' if sta else 'NULL, 0\n')
+    o.append('};\n')
     o.append(f'\nclass ConstructMe_{shader}\n{{\npublic:\n\tConstructMe_{shader}()\n\t{{\n'
              f'\t\tGetShaderDLL()->AddShaderComboInformation( &{shader}_combos );\n\t}}\n}};\n')
     o.append(f'\nstatic ConstructMe_{shader} s_ConstructMe_{shader};\n')

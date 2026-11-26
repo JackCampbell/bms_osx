@@ -527,8 +527,8 @@ void DrawLightmapped_4WayBlend_DX9( CBaseVSShader *pShader, IMaterialVar** param
 				int bumpmap_variant=(hasSSBump) ? 2 : hasBump;
 
 				bool bCSMStaticEnabled = g_pHardwareConfig->SupportsCascadedShadowMapping() && !g_pConfig->bEditMode && !pShader->CanUseEditorMaterials();
-				if ( pShaderAPI && bCSMStaticEnabled )
-					bCSMStaticEnabled = pShaderAPI->IsCascadedShadowMapping();
+				if ( pShaderAPI )
+					bCSMStaticEnabled = bCSMStaticEnabled && pShaderAPI->IsCascadedShadowMapping();
 
 				DECLARE_STATIC_VERTEX_SHADER( lightmapped_4wayblend_vs30 );
 				SET_STATIC_VERTEX_SHADER_COMBO( ENVMAP_MASK,  hasEnvmapMask );

@@ -1035,7 +1035,7 @@ void DrawGBBrush_DX9( CBaseVSShader *pShader, IMaterialVar** params, bool hasFla
 		pShaderAPI->GetDX9LightState( &lightState );
 
 #ifdef _MSC_VER
-		int nCSMEnabled = ( !pContextData->m_bTexturedPolys && nGBufferMode != 2 &&
+		int bCSMEnabled = ( !pContextData->m_bTexturedPolys && nGBufferMode != 2 &&
 			g_pHardwareConfig->SupportsCascadedShadowMapping() && pShaderAPI->IsCascadedShadowMapping() ) ? 1 : 0;
 
 		if( hasEnvmap )
@@ -1071,7 +1071,7 @@ void DrawGBBrush_DX9( CBaseVSShader *pShader, IMaterialVar** params, bool hasFla
 
 		int nLightBufferQuality = ( !pContextData->m_bForceMinimal && nGBufferMode != 2 ) ? pShaderAPI->GetGLightBuffer_qualityLevel() : 0;
 
-		if ( nCSMEnabled )
+		if ( bCSMEnabled )
 		{
 			ITexture *pDepthTextureAtlas = NULL;
 			const CascadedShadowMappingState_t &cascadeState = pShaderAPI->GetCascadedShadowMappingState( &pDepthTextureAtlas, true );
@@ -1082,7 +1082,7 @@ void DrawGBBrush_DX9( CBaseVSShader *pShader, IMaterialVar** params, bool hasFla
 			}
 			else
 			{
-				nCSMEnabled = 0;
+				bCSMEnabled = 0;
 			}
 		}
 
@@ -1129,7 +1129,7 @@ void DrawGBBrush_DX9( CBaseVSShader *pShader, IMaterialVar** params, bool hasFla
 		SET_DYNAMIC_PIXEL_SHADER_COMBO( PIXELFOGTYPE, !pContextData->m_bTexturedPolys && pShaderAPI->GetPixelFogCombo() );
 		SET_DYNAMIC_PIXEL_SHADER_COMBO( WRITE_DEPTH_TO_DESTALPHA, !pContextData->m_bTexturedPolys && bWriteDepthToAlpha );
 		SET_DYNAMIC_PIXEL_SHADER_COMBO( WRITEWATERFOGTODESTALPHA, !pContextData->m_bTexturedPolys && bWriteWaterFogToAlpha );
-		SET_DYNAMIC_PIXEL_SHADER_COMBO( CASCADED_SHADOW_MAPPING, nCSMEnabled );
+		SET_DYNAMIC_PIXEL_SHADER_COMBO( CASCADED_SHADOW_MAPPING, bCSMEnabled );
 #else
 		bool bCSMEnabled = false;
 		if ( !pContextData->m_bTexturedPolys && nGBufferMode != 2 )

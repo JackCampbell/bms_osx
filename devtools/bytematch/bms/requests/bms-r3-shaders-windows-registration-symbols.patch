@@ -1,0 +1,81 @@
+--- a/devtools/bytematch/bms/symbols-r3/corrections/w2_hand.tsv
++++ b/devtools/bytematch/bms/symbols-r3/corrections/w2_hand.tsv
+@@ -1,6 +1,78 @@
+ # Hand-verified Windows symbol overrides for w2.py (applied on top of .win + PDB/lib anchors).
+ # Columns (tab-separated): module	address	msvc_or_itanium_name	reason
+ # An existing w2-pe-exact / w2-pe-order anchor with the same canonical key is kept at its higher confidence.
++# stdshader_dx9 registration labels checked by combo table and CRT reference.
++stdshader_dx9	0x10001250	??__Es_ConstructMe_AccumBuff4Sample_ps20@@YAXXZ	18 B CRT initializer, unique shader name and ordered combo ranges in each linked PE
++stdshader_dx9	0x10001270	??__Es_ConstructMe_AccumBuff4Sample_ps20b@@YAXXZ	18 B CRT initializer, unique shader name and ordered combo ranges in each linked PE
++stdshader_dx9	0x10001550	??__Es_ConstructMe_accumbuff5sample_ps20@@YAXXZ	18 B CRT initializer, unique shader name and ordered combo ranges in each linked PE
++stdshader_dx9	0x10001570	??__Es_ConstructMe_accumbuff5sample_ps20b@@YAXXZ	18 B CRT initializer, unique shader name and ordered combo ranges in each linked PE
++stdshader_dx9	0x10001b00	??__Es_ConstructMe_aftershock_ps20@@YAXXZ	18 B CRT initializer, unique shader name and ordered combo ranges in each linked PE
++stdshader_dx9	0x10001b20	??__Es_ConstructMe_aftershock_ps20b@@YAXXZ	18 B CRT initializer, unique shader name and ordered combo ranges in each linked PE
++stdshader_dx9	0x10001b40	??__Es_ConstructMe_aftershock_vs20@@YAXXZ	18 B CRT initializer, unique shader name and ordered combo ranges in each linked PE
++stdshader_dx9	0x10001d40	??__Es_ConstructMe_flashlight_ps20@@YAXXZ	18 B CRT initializer, unique shader name and ordered combo ranges in each linked PE
++stdshader_dx9	0x10001d60	??__Es_ConstructMe_flashlight_ps20b@@YAXXZ	18 B CRT initializer, unique shader name and ordered combo ranges in each linked PE
++stdshader_dx9	0x10001d80	??__Es_ConstructMe_lightmappedgeneric_flashlight_vs20@@YAXXZ	18 B CRT initializer, unique shader name and ordered combo ranges in each linked PE
++stdshader_dx9	0x10001fb0	??__Es_ConstructMe_bik_ps20@@YAXXZ	18 B CRT initializer, unique shader name and ordered combo ranges in each linked PE
++stdshader_dx9	0x10001fd0	??__Es_ConstructMe_bik_ps20b@@YAXXZ	18 B CRT initializer, unique shader name and ordered combo ranges in each linked PE
++stdshader_dx9	0x10001ff0	??__Es_ConstructMe_bik_vs20@@YAXXZ	18 B CRT initializer, unique shader name and ordered combo ranges in each linked PE
++stdshader_dx9	0x10002230	??__Es_ConstructMe_Bloom_ps20@@YAXXZ	18 B CRT initializer, unique shader name and ordered combo ranges in each linked PE
++stdshader_dx9	0x10002250	??__Es_ConstructMe_Bloom_ps20b@@YAXXZ	18 B CRT initializer, unique shader name and ordered combo ranges in each linked PE
++stdshader_dx9	0x100029b0	??__Es_ConstructMe_bufferclearobeystencil_ps20@@YAXXZ	18 B CRT initializer, unique shader name and ordered combo ranges in each linked PE
++stdshader_dx9	0x100029d0	??__Es_ConstructMe_bufferclearobeystencil_ps20b@@YAXXZ	18 B CRT initializer, unique shader name and ordered combo ranges in each linked PE
++stdshader_dx9	0x100029f0	??__Es_ConstructMe_bufferclearobeystencil_vs20@@YAXXZ	18 B CRT initializer, unique shader name and ordered combo ranges in each linked PE
++stdshader_dx9	0x10002c80	??__Es_ConstructMe_GBCable_GBuffer_ps30@@YAXXZ	18 B CRT initializer, unique shader name and ordered combo ranges in each linked PE
++stdshader_dx9	0x10002ca0	??__Es_ConstructMe_GBcable_GBuffer_vs30@@YAXXZ	18 B CRT initializer, unique shader name and ordered combo ranges in each linked PE
++stdshader_dx9	0x10002cc0	??__Es_ConstructMe_GBcable_ps30@@YAXXZ	18 B CRT initializer, unique shader name and ordered combo ranges in each linked PE
++stdshader_dx9	0x10002ce0	??__Es_ConstructMe_GBcable_vs30@@YAXXZ	18 B CRT initializer, unique shader name and ordered combo ranges in each linked PE
++stdshader_dx9	0x10002d00	??__Es_ConstructMe_cable_ps20@@YAXXZ	18 B CRT initializer, unique shader name and ordered combo ranges in each linked PE
++stdshader_dx9	0x10002d20	??__Es_ConstructMe_cable_ps20b@@YAXXZ	18 B CRT initializer, unique shader name and ordered combo ranges in each linked PE
++stdshader_dx9	0x10002d40	??__Es_ConstructMe_cable_vs20@@YAXXZ	18 B CRT initializer, unique shader name and ordered combo ranges in each linked PE
++stdshader_dx9	0x10003480	??__Es_ConstructMe_cloak_blended_pass_ps20@@YAXXZ	18 B CRT initializer, unique shader name and ordered combo ranges in each linked PE
++stdshader_dx9	0x100034a0	??__Es_ConstructMe_cloak_blended_pass_ps20b@@YAXXZ	18 B CRT initializer, unique shader name and ordered combo ranges in each linked PE
++stdshader_dx9	0x100034c0	??__Es_ConstructMe_cloak_blended_pass_ps30@@YAXXZ	18 B CRT initializer, unique shader name and ordered combo ranges in each linked PE
++stdshader_dx9	0x100034e0	??__Es_ConstructMe_cloak_blended_pass_vs20@@YAXXZ	18 B CRT initializer, unique shader name and ordered combo ranges in each linked PE
++stdshader_dx9	0x10003500	??__Es_ConstructMe_cloak_blended_pass_vs30@@YAXXZ	18 B CRT initializer, unique shader name and ordered combo ranges in each linked PE
++stdshader_dx9	0x10003700	??__Es_ConstructMe_cloak_ps20@@YAXXZ	18 B CRT initializer, unique shader name and ordered combo ranges in each linked PE
++stdshader_dx9	0x10003720	??__Es_ConstructMe_cloak_ps20b@@YAXXZ	18 B CRT initializer, unique shader name and ordered combo ranges in each linked PE
++stdshader_dx9	0x10003740	??__Es_ConstructMe_cloak_ps30@@YAXXZ	18 B CRT initializer, unique shader name and ordered combo ranges in each linked PE
++stdshader_dx9	0x10003760	??__Es_ConstructMe_cloak_vs20@@YAXXZ	18 B CRT initializer, unique shader name and ordered combo ranges in each linked PE
++stdshader_dx9	0x10003780	??__Es_ConstructMe_cloak_vs30@@YAXXZ	18 B CRT initializer, unique shader name and ordered combo ranges in each linked PE
++stdshader_dx9	0x100039c0	??__Es_ConstructMe_cloud_ps20@@YAXXZ	18 B CRT initializer, unique shader name and ordered combo ranges in each linked PE
++stdshader_dx9	0x100039e0	??__Es_ConstructMe_cloud_vs20@@YAXXZ	18 B CRT initializer, unique shader name and ordered combo ranges in each linked PE
++stdshader_dx9	0x10003c70	??__Es_ConstructMe_color_projection_ps20@@YAXXZ	18 B CRT initializer, unique shader name and ordered combo ranges in each linked PE
++stdshader_dx9	0x10003c90	??__Es_ConstructMe_color_projection_vs20@@YAXXZ	18 B CRT initializer, unique shader name and ordered combo ranges in each linked PE
++stdshader_dx9	0x10003f90	??__Es_ConstructMe_colorcorrection_ps20@@YAXXZ	18 B CRT initializer, unique shader name and ordered combo ranges in each linked PE
++stdshader_dx9	0x10003fb0	??__Es_ConstructMe_colorcorrection_ps20b@@YAXXZ	18 B CRT initializer, unique shader name and ordered combo ranges in each linked PE
++stdshader_dx9	0x100045b0	??__Es_ConstructMe_compositor_ps20@@YAXXZ	18 B CRT initializer, unique shader name and ordered combo ranges in each linked PE
++stdshader_dx9	0x100045d0	??__Es_ConstructMe_compositor_ps20b@@YAXXZ	18 B CRT initializer, unique shader name and ordered combo ranges in each linked PE
++stdshader_dx9	0x10004cd0	??__Es_ConstructMe_core_ps20@@YAXXZ	18 B CRT initializer, unique shader name and ordered combo ranges in each linked PE
++stdshader_dx9	0x10004cf0	??__Es_ConstructMe_core_ps20b@@YAXXZ	18 B CRT initializer, unique shader name and ordered combo ranges in each linked PE
++stdshader_dx9	0x10004d10	??__Es_ConstructMe_core_vs20@@YAXXZ	18 B CRT initializer, unique shader name and ordered combo ranges in each linked PE
++stdshader_dx9	0x10004fc0	??__Es_ConstructMe_csmshadowbuffer_ps30@@YAXXZ	18 B CRT initializer, unique shader name and ordered combo ranges in each linked PE
++stdshader_dx9	0x10004fe0	??__Es_ConstructMe_csmshadowbuffer_vs30@@YAXXZ	18 B CRT initializer, unique shader name and ordered combo ranges in each linked PE
++stdshader_dx9	0x100051e0	??__Es_ConstructMe_debugmorphaccumulator_ps30@@YAXXZ	18 B CRT initializer, unique shader name and ordered combo ranges in each linked PE
++stdshader_dx9	0x10005200	??__Es_ConstructMe_debugmorphaccumulator_vs30@@YAXXZ	18 B CRT initializer, unique shader name and ordered combo ranges in each linked PE
++stdshader_dx9	0x100118b0	??__Es_ConstructMe_morphaccumulate_ps30@@YAXXZ	18 B CRT initializer, unique shader name and ordered combo ranges in each linked PE
++stdshader_dx9	0x100118d0	??__Es_ConstructMe_morphaccumulate_vs30@@YAXXZ	18 B CRT initializer, unique shader name and ordered combo ranges in each linked PE
++stdshader_dx9	0x10011b00	??__Es_ConstructMe_morphweight_ps30@@YAXXZ	18 B CRT initializer, unique shader name and ordered combo ranges in each linked PE
++stdshader_dx9	0x10011b20	??__Es_ConstructMe_morphweight_vs30@@YAXXZ	18 B CRT initializer, unique shader name and ordered combo ranges in each linked PE
++stdshader_dx9	0x1001f300	??__Es_ConstructMe_blurcombine_ps30@@YAXXZ	18 B CRT initializer, unique shader name and ordered combo ranges in each linked PE
++stdshader_dx9	0x1001f620	??__Es_ConstructMe_blurcombine_final_ps30@@YAXXZ	18 B CRT initializer, unique shader name and ordered combo ranges in each linked PE
++stdshader_dx9	0x1001f840	??__Es_ConstructMe_bms_color_mod_pass_ps20@@YAXXZ	18 B CRT initializer, unique shader name and ordered combo ranges in each linked PE
++stdshader_dx9	0x1001f860	??__Es_ConstructMe_bms_color_mod_pass_ps20b@@YAXXZ	18 B CRT initializer, unique shader name and ordered combo ranges in each linked PE
++stdshader_dx9	0x1001f880	??__Es_ConstructMe_bms_color_mod_pass_vs20@@YAXXZ	18 B CRT initializer, unique shader name and ordered combo ranges in each linked PE
++stdshader_dx9	0x1001fb50	??__Es_ConstructMe_bms_flare_ps20@@YAXXZ	18 B CRT initializer, unique shader name and ordered combo ranges in each linked PE
++stdshader_dx9	0x1001fb70	??__Es_ConstructMe_bms_flare_ps20b@@YAXXZ	18 B CRT initializer, unique shader name and ordered combo ranges in each linked PE
++stdshader_dx9	0x1001fdf0	??__Es_ConstructMe_bms_flare_modulate_ps20@@YAXXZ	18 B CRT initializer, unique shader name and ordered combo ranges in each linked PE
++stdshader_dx9	0x1001fe10	??__Es_ConstructMe_bms_flare_modulate_ps20b@@YAXXZ	18 B CRT initializer, unique shader name and ordered combo ranges in each linked PE
++stdshader_dx9	0x100200d0	??__Es_ConstructMe_bms_flare_threshold_ps20@@YAXXZ	18 B CRT initializer, unique shader name and ordered combo ranges in each linked PE
++stdshader_dx9	0x100200f0	??__Es_ConstructMe_bms_flare_threshold_ps20b@@YAXXZ	18 B CRT initializer, unique shader name and ordered combo ranges in each linked PE
++stdshader_dx9	0x10020310	??__Es_ConstructMe_bms_Lightmapped_4WayBlend_ps20b@@YAXXZ	18 B CRT initializer, unique shader name and ordered combo ranges in each linked PE
++stdshader_dx9	0x10020330	??__Es_ConstructMe_bms_Lightmapped_4WayBlend_vs20@@YAXXZ	18 B CRT initializer, unique shader name and ordered combo ranges in each linked PE
++stdshader_dx9	0x100206d0	??__Es_ConstructMe_bms_postprocess_ps20@@YAXXZ	18 B CRT initializer, unique shader name and ordered combo ranges in each linked PE
++stdshader_dx9	0x100206f0	??__Es_ConstructMe_bms_postprocess_ps20b@@YAXXZ	18 B CRT initializer, unique shader name and ordered combo ranges in each linked PE
++stdshader_dx9	0x10020a70	??__Es_ConstructMe_bms_scanlines_ps20@@YAXXZ	18 B CRT initializer, unique shader name and ordered combo ranges in each linked PE
++stdshader_dx9	0x10020a90	??__Es_ConstructMe_bms_scanlines_ps20b@@YAXXZ	18 B CRT initializer, unique shader name and ordered combo ranges in each linked PE
+ materialsystem	0x10059c90	?BumpedLightmapBitsToPixelWriter_HDRF@CMatLightmaps@@AAEXPAM000QAH1PAVFloatBitMap_t@@@Z	bms-win-r1 b6ecc09e1 / 916cfd79e: 4979 B HDRF (swapped with 0x1005cbd0 LDR in .win callgraph-sim)
+ materialsystem	0x1005cbd0	?BumpedLightmapBitsToPixelWriter_LDR@CMatLightmaps@@AAEXPAM000QAH1PAVFloatBitMap_t@@@Z	bms-win-r1 b6ecc09e1 / 916cfd79e: 6097 B LDR (swapped with 0x10059c90 HDRF in .win callgraph-sim)
+ stdshader_dx9	0x10045770	?DrawGBEyesRefract@@YAXPAVCBaseVSShader@@PAPAVIMaterialVar@@PAVIShaderDynamicAPI@@PAVIShaderShadow@@_NAAUEye_Refract_Vars_t@@W4VertexCompressionType_t@@H@Z	bms-win-r1 b6ecc09e1 / 916cfd79e: 3649 B DrawGBEyesRefract (was DrawGBEyes in .w2c slot-shift)

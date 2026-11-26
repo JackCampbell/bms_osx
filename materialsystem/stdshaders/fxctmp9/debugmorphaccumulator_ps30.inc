@@ -31,3 +31,18 @@ public:
 	}
 };
 #define shaderDynamicTest_debugmorphaccumulator_ps30 0
+static const ShaderComboSemantics_t debugmorphaccumulator_ps30_combos =
+{
+	"debugmorphaccumulator_ps30", NULL, 0, NULL, 0
+};
+
+class ConstructMe_debugmorphaccumulator_ps30
+{
+public:
+	ConstructMe_debugmorphaccumulator_ps30()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &debugmorphaccumulator_ps30_combos );
+	}
+};
+
+static ConstructMe_debugmorphaccumulator_ps30 s_ConstructMe_debugmorphaccumulator_ps30;

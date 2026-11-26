@@ -1,0 +1,40 @@
+{
+  "shaders": {
+    "debugmorphaccumulator_ps30": {
+      "dynamic": [],
+      "static": []
+    },
+    "debugmorphaccumulator_vs30": {
+      "dynamic": [],
+      "static": []
+    },
+    "morphaccumulate_vs30": {
+      "dynamic": [],
+      "static": [
+        [
+          "CONSTANTBASEDMORPH",
+          0,
+          1
+        ]
+      ]
+    },
+    "morphaccumulate_ps30": {
+      "dynamic": [],
+      "static": [
+        [
+          "CONSTANTBASEDMORPH",
+          0,
+          1
+        ]
+      ]
+    },
+    "morphweight_vs30": {
+      "dynamic": [],
+      "static": []
+    },
+    "morphweight_ps30": {
+      "dynamic": [],
+      "static": []
+    }
+  }
+}
