@@ -1434,7 +1434,11 @@ int DispInfo_ComputeIndex( HDISPINFOARRAY hArray, IDispInfo* pInfo )
 	if( !pArray )
 		return NULL;
 
+#ifdef OSX
+	int iElement = (int)( (CDispInfo *)pInfo - pArray->m_pDispInfos );
+#else
 	int iElement = ((int)pInfo - (int)(pArray->m_pDispInfos)) / sizeof(CDispInfo);
+#endif
 
 	Assert( iElement >= 0 && iElement < pArray->m_nDispInfos );
 	return iElement;

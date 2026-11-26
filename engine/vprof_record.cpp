@@ -226,7 +226,7 @@ public:
 		}
 
 		// This allows us to write 2 bytes unless it's > 256 milliseconds (unlikely).
-		unsigned long nMicroseconds = pIn->m_CurFrameTime.GetMicroseconds() / 4; 
+		uint32 nMicroseconds = pIn->m_CurFrameTime.GetMicroseconds() / 4; 
 		if ( nMicroseconds >= 0xFFFF )
 		{
 			unsigned short token = 0xFFFF;
@@ -481,7 +481,7 @@ public:
 
 		if ( microsecondsToken == 0xFFFF )
 		{
-			unsigned long nMicroseconds;
+			uint32 nMicroseconds;
 			if ( g_pFileSystem->Read( &nMicroseconds, sizeof( nMicroseconds ), m_hFile ) != sizeof( nMicroseconds ) )
 				return false;
 
@@ -489,7 +489,7 @@ public:
 		}
 		else
 		{
-			pNode->m_CurFrameTime.SetMicroseconds( (unsigned long)microsecondsToken * 4 );
+			pNode->m_CurFrameTime.SetMicroseconds( (uint32)microsecondsToken * 4 );
 		}
 		pNode->m_PrevFrameTime = pNode->m_CurFrameTime;
 

@@ -16,6 +16,7 @@
 #endif
 
 #if defined( OSX )
+#include <inttypes.h>
 #include <sys/sysctl.h>
 #endif
 

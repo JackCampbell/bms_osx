@@ -166,6 +166,8 @@ public:
 
 #pragma pack()
 
+// Runtime packed class with pointers. Size is native; not a disk record.
+
 
 typedef unsigned short DispShadowFragmentHandle_t;
 
