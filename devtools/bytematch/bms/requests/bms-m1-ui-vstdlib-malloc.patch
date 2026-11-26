@@ -1,0 +1,16 @@
+diff --git a/public/vstdlib/pch_vstdlib.h b/public/vstdlib/pch_vstdlib.h
+index 57242c418..86472df07 100644
+--- a/public/vstdlib/pch_vstdlib.h
++++ b/public/vstdlib/pch_vstdlib.h
+@@ -18,7 +18,11 @@
+ #include <stdio.h>
+ #include <ctype.h>
+ #include <math.h>
++#ifdef OSX
++#include <malloc/malloc.h>
++#else
+ #include <malloc.h>
++#endif
+ #include <memory.h>
+ #include <ctype.h>
+ 

@@ -1,0 +1,16 @@
+diff --git a/public/tier1/mempool.h b/public/tier1/mempool.h
+index 01d3a33f1..023d80530 100644
+--- a/public/tier1/mempool.h
++++ b/public/tier1/mempool.h
+@@ -458,7 +458,11 @@ inline void CAlignedMemPool<ITEM_SIZE, ALIGNMENT, CHUNK_SIZE, CAllocator, COMPAC
+ template <int ITEM_SIZE, int ALIGNMENT, int CHUNK_SIZE, class CAllocator, int COMPACT_THRESHOLD >
+ inline int __cdecl CAlignedMemPool<ITEM_SIZE, ALIGNMENT, CHUNK_SIZE, CAllocator, COMPACT_THRESHOLD>::CompareChunk( void * const *ppLeft, void * const *ppRight )
+ {
++#ifdef OSX
++	return ( (uintptr_t)*ppLeft > (uintptr_t)*ppRight ) - ( (uintptr_t)*ppLeft < (uintptr_t)*ppRight );
++#else
+ 	return ((unsigned)*ppLeft) - ((unsigned)*ppRight);
++#endif
+ }
+ 
+ template <int ITEM_SIZE, int ALIGNMENT, int CHUNK_SIZE, class CAllocator, int COMPACT_THRESHOLD >
