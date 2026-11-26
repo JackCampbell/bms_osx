@@ -153,27 +153,22 @@ build_qt() (
     local version=5.15.16
     local archive=https://download.qt.io/archive/qt/5.15/$version/submodules
     local qt=$prefix/qt@5
-    local qt_sdk=macosx
-    # Qt 5.15.16's OpenGL test still checks for AGL, removed from Xcode 26.
-    if [[ ! -d "$sdk/System/Library/Frameworks/AGL.framework/Headers" ]]; then
-        export DEVELOPER_DIR=/Library/Developer/CommandLineTools
-        qt_sdk=macosx13.3
-        xcrun --sdk "$qt_sdk" --show-sdk-path >&2
-    fi
     local arch_args=(QMAKE_APPLE_DEVICE_ARCHS=x86_64 "QMAKE_MACOSX_DEPLOYMENT_TARGET=$deployment")
     fetch qtbase "$archive/qtbase-everywhere-opensource-src-$version.tar.xz" \
         b04815058c18058b6ba837206756a2c87d1391f07a0dcb0dd314f970fd041592
-    if [[ "$qt_sdk" != macosx ]]; then
-        # Configure's standalone qmake probes can read the spec before qdevice.pri.
-        sed -i '' -E "s/^(QMAKE_MAC_SDK[[:space:]]*=[[:space:]]*)macosx$/\\1$qt_sdk/" \
-            "$sources/qtbase/mkspecs/common/macx.conf"
+    if [[ ! -d "$sdk/System/Library/Frameworks/AGL.framework/Headers" ]]; then
+        # Qt's Cocoa backend uses OpenGL, but its build still lists AGL.
+        # Xcode 26 removed AGL (QTBUG-137687).
+        sed -i '' -e '/AGL\.framework\/Headers\//d' \
+            -e 's|\(/OpenGL\.framework/Headers\) \\$|\1|' \
+            -e 's/ -framework AGL//' "$sources/qtbase/mkspecs/common/mac.conf"
     fi
     (
-        mkdir -p "$build/qtbase-$qt_sdk"
-        cd "$build/qtbase-$qt_sdk"
+        mkdir -p "$build/qtbase"
+        cd "$build/qtbase"
         "$sources/qtbase/configure" -prefix "$qt" -opensource -confirm-license -release \
             -nomake examples -nomake tests -no-dbus -no-openssl -securetransport \
-            -qt-libpng -qt-libjpeg -no-icu -sdk "$qt_sdk" -recheck-all "${arch_args[@]}"
+            -qt-libpng -qt-libjpeg -no-icu -recheck-all "${arch_args[@]}"
         make -j"$jobs"
         make install
     ) > "$logs/qtbase.log" 2>&1

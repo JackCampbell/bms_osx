@@ -35,8 +35,8 @@ The default Steam library is the local Steamworks redistributable from the `stea
 
 Build the Intel dependencies in a private prefix. The dependency script pins the
 source archives and installs under `$lane/deps`. Keep the scratch directory on
-a fast volume. On Xcode 26, Qt 5.15.16 uses an installed macOS 13.3 SDK because
-its OpenGL configure check requires AGL.
+a fast volume. With Xcode 26, the script updates Qt's macOS build spec to link
+OpenGL without the retired AGL framework.
 
 ```sh
 build=devtools/bytematch/bms/macos/build
