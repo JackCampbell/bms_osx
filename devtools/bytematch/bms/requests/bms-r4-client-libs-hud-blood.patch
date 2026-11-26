@@ -1,0 +1,10 @@
+--- a/game/client/client_bms.vpc
++++ b/game/client/client_bms.vpc
+@@ -59,7 +59,6 @@
+ 		$File	"hl2\c_func_tankmortar.cpp"
+ 		$File	"hl2\c_rotorwash.cpp"
+ 		$File	"hl2\c_script_intro.cpp"
+-		$File	"hl2\hud_blood.cpp"
+ 		$File	"hl2\hud_credits.cpp"
+ 		$File	"hl2\hud_health.cpp"
+ 		$File	"hl2\hud_weaponselection.cpp"
