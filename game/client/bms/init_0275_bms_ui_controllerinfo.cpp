@@ -1551,8 +1551,10 @@ void ProxyUIEngineClient::ListSaveEntries( int *pCount, ProxyUISaveEntry *pEntri
 		nCount = Min( Max( *pCount, 0 ), saves.Count() );
 		if ( nCount > 0 )
 			memcpy( pEntries, saves.Base(), nCount * sizeof( ProxyUISaveEntry ) );
+		*pCount = nCount;
 	}
-	*pCount = nCount;
+	else
+		*pCount = nCount;
 }
 
 class IWorkshop

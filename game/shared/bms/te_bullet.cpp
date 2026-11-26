@@ -840,6 +840,57 @@ static bool HandleBulletImpact( WeaponBulletInfo_t &info, WeaponBulletPath_t &pa
 	return true;
 }
 
+#ifndef CLIENT_DLL
+static bool ProcessTraceList( WeaponBulletInfo_t &info, WeaponBulletPath_t &path, CTraceBulletEntityEnumerator &enumerator,
+	CTraceFilterSimpleList &filterEntities, Vector &vecStart, int &nLayers, trace_t &trFirst, trace_t &trLast, float flRange )
+{
+	int nTraces = enumerator.m_Traces.Count();
+	if ( nTraces == 0 )
+		return false;
+
+	for ( unsigned short i = enumerator.m_Traces.FirstInorder(); nTraces > 0 && i != enumerator.m_Traces.InvalidIndex(); i = enumerator.m_Traces.NextInorder( i ), nTraces-- )
+	{
+		path.tr = enumerator.m_Traces[i];
+
+		if ( path.tr.trace.m_pEnt )
+		{
+			CBaseCombatCharacter *pBCC = path.tr.trace.m_pEnt->MyCombatCharacterPointer();
+			if ( pBCC )
+				filterEntities.AddEntityToIgnore( pBCC );
+		}
+
+		if ( HandleBulletImpact( info, path, nLayers == 1, vecStart ) )
+		{
+			trLast = path.tr.trace;
+			if ( path.bFirstHit )
+			{
+				path.bFirstHit = false;
+				trFirst = path.tr.trace;
+			}
+
+			if ( --nLayers == 0 )
+				return false;
+		}
+
+		if ( path.flDistance >= flRange )
+			return false;
+	}
+	return true;
+}
+
+static void FinishBulletShot( WeaponBulletInfo_t &info, WeaponBulletPath_t &path, const trace_t &trFirst, const trace_t &trLast )
+{
+	ClearMultiDamage();
+	CTakeDamageInfo triggerInfo( info.pShooter, info.pShooter, info.pBullet->m_flDamage, info.iDamageType );
+	CalculateBulletDamageForce( &triggerInfo, info.pWeaponInfo->m_nPrimaryAmmoType, path.vecDir, trLast.endpos );
+	triggerInfo.SetAmmoType( info.pWeaponInfo->m_nPrimaryAmmoType );
+	info.pShooter->TraceAttackToTriggers( triggerInfo, info.vecSrc, trLast.endpos, path.vecDir );
+	ApplyMultiDamage();
+
+	WeaponBulletPostEffects( info, path, trFirst, trLast, path.bFirstHit );
+}
+#endif
+
 static void FireWeaponBullet( WeaponBulletInfo_t &info, const Vector &vecDir, ITraceFilter *pFilterShooter )
 {
 	CTraceFilterSimpleList filterEntities( COLLISION_GROUP_NONE );
@@ -901,6 +952,10 @@ static void FireWeaponBullet( WeaponBulletInfo_t &info, const Vector &vecDir, IT
 		if ( enumerator.m_WorldTrace.trace.startsolid )
 			break;
 
+#ifndef CLIENT_DLL
+		if ( !ProcessTraceList( info, path, enumerator, filterEntities, vecStart, nLayers, trFirst, trLast, flRange ) )
+			break;
+#else
 		int nTraces = enumerator.m_Traces.Count();
 		if ( nTraces == 0 )
 			break;
@@ -932,21 +987,15 @@ static void FireWeaponBullet( WeaponBulletInfo_t &info, const Vector &vecDir, IT
 			if ( path.flDistance >= flRange )
 				goto done;
 		}
-	}
-done:
-
-#ifdef CLIENT_DLL
-	ClientEntityList().SetDeferDeletion( false );
-#else
-	ClearMultiDamage();
-	CTakeDamageInfo triggerInfo( info.pShooter, info.pShooter, info.pBullet->m_flDamage, info.iDamageType );
-	CalculateBulletDamageForce( &triggerInfo, info.pWeaponInfo->m_nPrimaryAmmoType, path.vecDir, trLast.endpos );
-	triggerInfo.SetAmmoType( info.pWeaponInfo->m_nPrimaryAmmoType );
-	info.pShooter->TraceAttackToTriggers( triggerInfo, info.vecSrc, trLast.endpos, path.vecDir );
-	ApplyMultiDamage();
 #endif
-
+	}
+#ifndef CLIENT_DLL
+	FinishBulletShot( info, path, trFirst, trLast );
+#else
+done:
+	ClientEntityList().SetDeferDeletion( false );
 	WeaponBulletPostEffects( info, path, trFirst, trLast, path.bFirstHit );
+#endif
 }
 
 //-----------------------------------------------------------------------------
