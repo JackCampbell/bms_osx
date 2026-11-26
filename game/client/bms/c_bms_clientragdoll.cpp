@@ -491,10 +491,10 @@ void C_BlackMesaClientRagdoll::ClientThink( void )
 		if ( CanGib() )
 		{
 			Vector vecForce = m_vecForce;
-			Vector vecOrigin = C_BaseEntity::GetAbsOrigin();
+			Vector vecOrigin = GetAbsOrigin();
 			if ( GibRagdoll( vecOrigin, vecForce, m_gibParams.deathFlags ) )
 			{
-				BaseClass::SUB_Remove();
+				SUB_Remove();
 			}
 		}
 	}

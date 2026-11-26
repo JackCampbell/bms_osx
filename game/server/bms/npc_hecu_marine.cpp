@@ -530,7 +530,7 @@ void CNPC_HazardousEnvironmentCombatUnit::LocalNavigatorCheckForObstacles( float
 			if ( !pMember->IsAlive() || pMember == this )
 				continue;
 
-			float flRadius = pMember->CollisionProp()->BoundingRadius() * 1.125f;
+			float flRadius = pMember->CollisionProp()->BoundingRadius() * 1.25f;
 			GetLocalNavigator()->AddObstacle( pMember->GetAbsOrigin() + pMember->GetAbsVelocity() * flInterval, flRadius, AIMST_AVOID_NPC );
 		}
 	}
@@ -542,7 +542,7 @@ void CNPC_HazardousEnvironmentCombatUnit::LocalNavigatorCheckForObstacles( float
 		if ( !pBCC || pBCC == this || pBCC->IsMarkedForDeletion() || IRelationType( pBCC ) == D_HT )
 			continue;
 
-		float flRadius = pBCC->CollisionProp()->BoundingRadius() * 1.125f;
+		float flRadius = pBCC->CollisionProp()->BoundingRadius() * 1.25f;
 		Vector vecPos = pBCC->GetAbsOrigin() + pBCC->GetAbsVelocity() * flInterval;
 		GetLocalNavigator()->AddObstacle( vecPos, flRadius, AIMST_AVOID_NPC );
 	}

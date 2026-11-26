@@ -363,7 +363,7 @@ int CNPC_XenTurret::SelectSchedule( void )
 
 	m_hBeam->TurnOn();
 
-	if ( m_lifeState == LIFE_ALIVE )
+	if ( IsAlive() )
 	{
 		CBasePlayer *pPlayer = UTIL_GetLocalPlayer();
 		if ( !pPlayer || m_iHealth <= 0 )
@@ -375,7 +375,7 @@ int CNPC_XenTurret::SelectSchedule( void )
 		float flDist = ( GetAbsOrigin() - pPlayer->GetAbsOrigin() ).Length();
 		if ( flDist > m_fRangeOuter )
 		{
-			if ( BaseClass::HasCondition( COND_LIGHT_DAMAGE ) && BaseClass::HasCondition( COND_HEAVY_DAMAGE ) )
+			if ( HasCondition( COND_LIGHT_DAMAGE ) && HasCondition( COND_HEAVY_DAMAGE ) )
 				return SCHED_XENTURRET_ALERT;
 
 			return SCHED_XENTURRET_IDLE;
@@ -383,7 +383,7 @@ int CNPC_XenTurret::SelectSchedule( void )
 
 		if ( flDist < m_fRangeInner && gpGlobals->curtime > m_flNextAttack )
 		{
-			return !BaseClass::HasCondition( COND_SEE_PLAYER ) ? SCHED_XENTURRET_ALERT : SCHED_XENTURRET_CHARGE_AND_FIRE;
+			return !HasCondition( COND_SEE_PLAYER ) ? SCHED_XENTURRET_ALERT : SCHED_XENTURRET_CHARGE_AND_FIRE;
 		}
 
 		return SCHED_XENTURRET_ALERT;
