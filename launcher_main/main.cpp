@@ -28,7 +28,9 @@
 #define MAX_PATH PATH_MAX
 #endif
 
+#if !defined( OSX )
 #include "tier0/basetypes.h"
+#endif
 
 #ifdef WIN32
 typedef int (*LauncherMain_t)( HINSTANCE hInstance, HINSTANCE hPrevInstance, 
@@ -477,18 +479,32 @@ static void WaitForDebuggerConnect( int argc, char *argv[], int time )
 
 int main( int argc, char *argv[] )
 {
+#if defined( OSX )
+	void *launcher = dlopen( "bin/launcher.dylib", RTLD_NOW );
+#else
 	void *launcher = dlopen( "bin/launcher" DLL_EXT_STRING, RTLD_NOW );
+#endif
 	if ( !launcher )
 	{
+#if defined( OSX )
+		fprintf( stderr, "Failed to load bin/launcher.dylib: %s\n", dlerror() );
+		return 1;
+#else
 		fprintf( stderr, "Failed to load the launcher\n" );
 		return 0;
+#endif
 	}
 	
 	LauncherMain_t main = (LauncherMain_t)dlsym( launcher, "LauncherMain" );
 	if ( !main )
 	{
+#if defined( OSX )
+		fprintf( stderr, "Failed to find LauncherMain: %s\n", dlerror() );
+		return 1;
+#else
 		fprintf( stderr, "Failed to load the launcher entry proc\n" );
 		return 0;
+#endif
 	}
 
 #if defined(__clang__) && !defined(OSX)

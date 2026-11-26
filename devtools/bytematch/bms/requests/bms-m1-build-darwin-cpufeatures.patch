@@ -1,0 +1,36 @@
+diff --git a/tier1/processor_detect_linux.cpp b/tier1/processor_detect_linux.cpp
+--- a/tier1/processor_detect_linux.cpp
++++ b/tier1/processor_detect_linux.cpp
+@@ -7,3 +7,28 @@
+ //=============================================================================//
+
++#if defined( OSX )
++#include "tier0/platform.h"
++#include "tier1/processor_detect.h"
++
++bool CheckMMXTechnology(void)
++{
++    return GetCPUInformation()->m_bMMX;
++}
++
++bool CheckSSETechnology(void)
++{
++    return GetCPUInformation()->m_bSSE;
++}
++
++bool CheckSSE2Technology(void)
++{
++    return GetCPUInformation()->m_bSSE2;
++}
++
++bool Check3DNowTechnology(void)
++{
++    return GetCPUInformation()->m_b3DNow;
++}
++
++#else
+ #define cpuid(in,a,b,c,d)												\
+@@ -46,2 +71,3 @@
+     return false;
+ }
++#endif

@@ -24,7 +24,9 @@
 #include <unistd.h>
 #define MAX_PATH PATH_MAX
 #endif
+#if !defined( OSX )
 #include "basetypes.h"
+#endif
 
 #ifdef _WIN32
 typedef int (*DedicatedMain_t)( HINSTANCE hInstance, HINSTANCE hPrevInstance, 
@@ -188,6 +190,9 @@ static void WaitForDebuggerConnect( int argc, char *argv[], int time )
 
 int main( int argc, char *argv[] )
 {
+#if defined( OSX )
+	const char *pBinaryName = "bin/dedicated_srv.dylib";
+#else
 	// Must add 'bin' to the path....
 	char* pPath = getenv("LD_LIBRARY_PATH");
 	char szBuffer[4096];
@@ -207,6 +212,7 @@ int main( int argc, char *argv[] )
 	void *vstdlib = dlopen( "libvstdlib" DLL_EXT_STRING, RTLD_NOW );
 
 	const char *pBinaryName = "dedicated" DLL_EXT_STRING;
+#endif
 
 	void *dedicated = dlopen( pBinaryName, RTLD_NOW );
 	if ( !dedicated )
@@ -223,9 +229,15 @@ int main( int argc, char *argv[] )
 
 	WaitForDebuggerConnect( argc, argv, 30 );
 
+#if defined( OSX )
+	int ret = dedicated_main( argc, argv );
+	dlclose( dedicated );
+	return ret;
+#else
 	ret = dedicated_main( argc,argv );
 	dlclose( dedicated );
 	dlclose( vstdlib );
 	dlclose( tier0 );
+#endif
 }
 #endif

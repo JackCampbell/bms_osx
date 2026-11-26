@@ -1,0 +1,16 @@
+diff --git a/tier0/assert_dialog.cpp b/tier0/assert_dialog.cpp
+--- a/tier0/assert_dialog.cpp
++++ b/tier0/assert_dialog.cpp
+@@ -24,5 +24,5 @@
+ #endif
+
+-#if defined( LINUX ) || defined( USE_SDL )
++#if defined( LINUX ) || defined( OSX ) || defined( USE_SDL )
+
+ // We lazily load the SDL shared object, and only reference functions if it's
+@@ -358,4 +358,4 @@
+ }
+
+-#if defined( LINUX ) || defined( USE_SDL )
++#if defined( LINUX ) || defined( OSX ) || defined( USE_SDL )
+ SDL_Window *g_SDLWindow = NULL;
