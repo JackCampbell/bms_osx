@@ -12,7 +12,11 @@
 #include <stdarg.h>
 #include <sys/types.h>
 #include <sys/time.h>
+#if defined(OSX)
+#include <malloc/malloc.h>
+#else
 #include <malloc.h>
+#endif
 #include <stdio.h>
 #include <stdlib.h>
 #include <dlfcn.h>
@@ -101,7 +105,7 @@ void CSys::Sleep( int msec )
 //-----------------------------------------------------------------------------
 void *CSys::GetProcAddress( long library, const char *name )
 {
-	return dlsym( library, name );
+	return ::dlsym( (void *)library, name );
 }
 
 //-----------------------------------------------------------------------------

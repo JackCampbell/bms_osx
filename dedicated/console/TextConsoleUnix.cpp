@@ -17,7 +17,11 @@
 #include "tier0/icommandline.h"
 #include "tier1/utllinkedlist.h"
 #include "filesystem.h"
+#if defined(OSX)
+#include <histedit.h>
+#else
 #include "../thirdparty/libedit-3.1/src/histedit.h"
+#endif
 #include "tier0/vprof.h"
 
 #define CONSOLE_LOG_FILE "console.log"
