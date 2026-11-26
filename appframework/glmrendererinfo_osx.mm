@@ -1412,8 +1412,17 @@ bool	GLMDisplayDB::GetModeInfo( int rendererIndex, int displayIndex, int modeInd
 			}
 		}
 
-		// if we get here, we could not find the mode
+		// The current mode need not be in the enumerated list: scaled HiDPI modes are
+		// left out of it on current macOS. Report the mode the display is really in.
 		memset( infoOut, 0, sizeof( *infoOut ) );
+		if ( CGDisplayModeRef currentMode = CGDisplayCopyDisplayMode( cgid ) )
+		{
+			infoOut->m_modePixelWidth = CGDisplayModeGetWidth( currentMode );
+			infoOut->m_modePixelHeight = CGDisplayModeGetHeight( currentMode );
+			infoOut->m_modeRefreshHz = (int)( CGDisplayModeGetRefreshRate( currentMode ) + 0.5 );
+			CGDisplayModeRelease( currentMode );
+			return false;
+		}
 		return true; // fail
 	}
 	return false;
