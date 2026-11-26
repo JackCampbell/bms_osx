@@ -268,6 +268,21 @@ void CFtpFileDeleterJob::FTP_SetError( int nError, const char *pError )
 	SetError( nError, pError );
 }
 
+#line 300
+CFtpDirListRetriever::CFtpDirListRetriever( const char *pHostname, const char *pRemotePath, const char *pLogin,
+											const char *pPassword, int nPort, const char *pProxyHost, int nProxyPort )
+:	m_nSize( 0 ),
+	m_pCommands( NULL )
+{
+	m_pFtp = new CFtp( pHostname, pRemotePath, pLogin, pPassword, nPort, this, g_pSimpleSpewer );
+
+	if ( pProxyHost )
+	{
+		m_pFtp->UseProxy( pProxyHost, nProxyPort );
+	}
+}
+
+#line 271
 CFtpFileDeleterJob *SV_CreateFtpFileDeleterJob( const char *pFilename )
 {
 	extern ConVar replay_fileserver_offload_remotepath;
@@ -297,19 +312,7 @@ CFtpFileDeleterJob *SV_CreateFtpFileDeleterJob( const char *pFilename )
 
 //----------------------------------------------------------------------------------------
 
-CFtpDirListRetriever::CFtpDirListRetriever( const char *pHostname, const char *pRemotePath, const char *pLogin,
-											const char *pPassword, int nPort, const char *pProxyHost, int nProxyPort )
-:	m_nSize( 0 ),
-	m_pCommands( NULL )
-{
-	m_pFtp = new CFtp( pHostname, pRemotePath, pLogin, pPassword, nPort, this, g_pSimpleSpewer );
-
-	if ( pProxyHost )
-	{
-		m_pFtp->UseProxy( pProxyHost, nProxyPort );
-	}
-}
-
+#line 313
 size_t CFtpDirListRetriever::WriteCallback( void *pData, size_t nSize, size_t nMemb, void *pUserData )
 {
 	CFtpDirListRetriever *pRetriever = (CFtpDirListRetriever *)pUserData;
