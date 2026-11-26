@@ -35,7 +35,7 @@ def validate_stage(source):
         raise RuntimeError(f"Incomplete native Black Mesa stage at {source}. Missing {', '.join(missing)}")
     if not re.search(rb'^\s*game\s+"Black Mesa"', (source / required[-1]).read_bytes(), re.M):
         raise RuntimeError(f"{source} is not a Black Mesa stage")
-    subprocess.run(["lipo", "-verify_arch", "arm64", source / "bms_osx"], check=True, timeout=10)
+    subprocess.run(["lipo", source / "bms_osx", "-verify_arch", "arm64"], check=True, timeout=10)
 
 
 def private_stage(source, destination):
@@ -84,8 +84,9 @@ class Game:
         bootstrap = self.cfg / "playtestboot.cfg"
         bootstrap.write_text('bind "F8" "exec playtestcommand"\nbind "F9" "toggleconsole"\n'
                              'hideconsole\necho PLAYTEST_BOOT_READY\n')
-        args = ["/bin/bash", self.directory / "run.sh", "-console", "-condebug", "-language", "english",
-                "-novid", "+exec", "playtestboot"]
+        # -nobreakpad: a test crash must leave a macOS report, not upload a minidump.
+        args = ["/bin/bash", self.directory / "run.sh", "-nobreakpad", "-console", "-condebug",
+                "-language", "english", "-novid", "+exec", "playtestboot"]
         if cold:
             args += ["-windowed", "-w", "1280", "-h", "720"]
         env = dict(os.environ, GAMEEXE="bms_osx", SteamAppId="362890", SteamGameId="362890")

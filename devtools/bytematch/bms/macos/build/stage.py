@@ -27,10 +27,13 @@ def content_links(source, target):
             dest.mkdir(exist_ok=True)
             content_links(entry, dest)
         elif entry.is_file() and not BINARY_EXT.search(entry.name):
-            with entry.open('rb') as stream:
-                magic = stream.read(4)
-            if magic in MACHO or magic == b'\x7fELF' or magic.startswith(b'MZ'):
-                continue
+            # A VPK data chunk starts with whatever file was packed first, so its
+            # leading bytes say nothing about the chunk itself.
+            if entry.suffix.lower() != '.vpk':
+                with entry.open('rb') as stream:
+                    magic = stream.read(4)
+                if magic in MACHO or magic == b'\x7fELF' or magic.startswith(b'MZ'):
+                    continue
             if entry.name.lower() in ('config.cfg', 'video.txt', 'videodefaults.txt',
                                       'userconfig.cfg', 'voice_ban.dt', 'gamestate.txt') or entry.name.endswith('.cache'):
                 shutil.copy2(entry, dest)
