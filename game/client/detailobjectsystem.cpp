@@ -2195,8 +2195,14 @@ int CDetailObjectSystem::BuildOutSortedSprites( CFastDetailLeafSpriteList *pData
 			vecPos0 += vecDy;
 			pQuadBufferOut->m_Coords[3] = vecPos0;
 
+#ifdef PLATFORM_64BITS
+			// Four pointers fill two registers.
+			memcpy( pQuadBufferOut->m_pSpriteDefs, pSprites->m_pSpriteDefs, sizeof( pQuadBufferOut->m_pSpriteDefs ) );
+			fltx4 fetch4;
+#else
 			fltx4 fetch4 = *( ( fltx4 *) ( &pSprites->m_pSpriteDefs[0] ) );
 			*( (fltx4 *) ( & ( pQuadBufferOut->m_pSpriteDefs[0] ) ) ) = fetch4;
+#endif
 
 			fetch4 = *( ( fltx4 *) ( &pSprites->m_RGBColor[0][0] ) );
 			*( (fltx4 *) ( & ( pQuadBufferOut->m_RGBColor[0][0] ) ) ) = fetch4;
@@ -2333,7 +2339,12 @@ void CDetailObjectSystem::RenderFastSprites( const Vector &viewOrigin, const Vec
 					color[2] = pquad->m_RGBColor[0][2];
 					color[3] = pColorsCasted[MANTISSA_LSB_OFFSET];
 
+#ifdef PLATFORM_64BITS
+					// The view steps by one float per sub-index; pointers are twice as wide.
+					DetailPropSpriteDict_t *pDict = pQuadBuffer[nSIMDIdx].m_pSpriteDefs[nSubIdx];
+#else
 					DetailPropSpriteDict_t *pDict = pquad->m_pSpriteDefs[0];
+#endif
 
 					meshBuilder.Position3f( pquad->m_flX0[0], pquad->m_flY0[0], pquad->m_flZ0[0] );
 					meshBuilder.Color4ubv( color );
@@ -2565,7 +2576,12 @@ void CDetailObjectSystem::RenderFastTranslucentDetailObjectsInLeaf( const Vector
 			color[2] = pquad->m_RGBColor[0][2];
 			color[3] = pColorsCasted[MANTISSA_LSB_OFFSET];
 
+#ifdef PLATFORM_64BITS
+			// The view steps by one float per sub-index; pointers are twice as wide.
+			DetailPropSpriteDict_t *pDict = pQuadBuffer[nSIMDIdx].m_pSpriteDefs[nSubIdx];
+#else
 			DetailPropSpriteDict_t *pDict = pquad->m_pSpriteDefs[0];
+#endif
 
 			meshBuilder.Position3f( pquad->m_flX0[0], pquad->m_flY0[0], pquad->m_flZ0[0] );
 			meshBuilder.Color4ubv( color );
