@@ -1,0 +1,7 @@
+# Black Mesa build 26713286, Linux materialsystem.so
+# srv-twin-order placed two 104-byte CRefCounted1::Release instantiations
+# in the aligned gaps; unique masked search puts the CFunctor copy at the
+# IMatRenderContextInternal label. The leftover 104-byte body at 0x3a150
+# is the IMatRenderContextInternal copy (0x3a0e0 is the 0.99 IRefCounted twin).
+0x00039c50	_ZN12CRefCounted1I8CFunctor20CRefCountServiceBaseILb1E6CRefMTEE7ReleaseEv	104	0.99	masked	r3g 0x3a150 is srv-twin-order neighbour
+0x0003a150	_ZN12CRefCounted1I25IMatRenderContextInternal20CRefCountServiceBaseILb1E6CRefMTEE7ReleaseEv	104	0.99	masked	r3g 0x39c50 is srv-twin-order neighbour

@@ -35,3 +35,7 @@
 0x003f2fe0	_ZL11mem_compactRK8CCommand	40	0.99	masked	r3g rotated mem_compact/eat/test
 0x003f3010	_ZL7mem_eatRK8CCommand	47	0.99	masked	r3g rotated mem_compact/eat/test
 0x003f3040	_ZL8mem_testRK8CCommand	40	0.99	masked	r3g rotated mem_compact/eat/test
+0x003310f0	_ZL3cmdRK8CCommand	63	0.99	masked	unnamed 63-byte FDE; r3g 0x330be0 is a 5-byte srv-twin stub
+0x0051f690	_ZN15CTier2AppSystemI19IDedicatedServerAPILi0EE4InitEv	61	0.99	masked	unnamed 61-byte FDE after CTier1 dedicated Init; r3g 0x51f9f0 is 53 B
+0x002cd2e0	_ZN15CMemberFunctor3IP11CBugUIPanelMS0_FbPKcS3_bE12CUtlEnvelopeIS3_ES7_b12CRefCounted1I8CFunctor20CRefCountServiceBaseILb1E6CRefMTEE18CFuncMemPolicyNoneED2Ev	82	0.99	masked	alias of D1 at this address; r3g 0x2ccd20 is 36 B
+0x00415d70	_Z27HostState_OnClientConnectedv	38	0.99	call-target	unnamed 38-byte FDE after CHostState::OnClientConnected; r3g 0x53b2a0 is a 53-byte neighbour
