@@ -236,7 +236,7 @@ static bool DecompressBZipToDisk( const char *outFilename, const char *srcFilena
 	const char *pszMapName = cl.m_szLevelBaseName;
 	if ( pszMapName && pszMapName[0] )
 	{
-		bMapFile = ( Q_stricmp( szOutFilenameBase, pszMapName ) == 0 );
+		bMapFile = ( Q_strcmp( szOutFilenameBase, pszMapName ) == 0 );
 	}
 
 	while ( 1 )
