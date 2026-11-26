@@ -1,0 +1,15 @@
+--- a/devtools/bytematch/bms/linux/tu_flags.mk
++++ b/devtools/bytematch/bms/linux/tu_flags.mk
+@@ -1,5 +1,12 @@
+ # Per-TU compiler flags, read after the project makefile by build_in_image.sh (BMS_MAK = makefile name).
+ # GCC_ExtraCompilerFlags is set on the make command line, so the target-specific appends need `override`.
++
++# Match the late CrossProduct and simplex vertex inlines in the retail trace.cpp.
++# Avoid GCC 4.8's long variable tracking pass while retaining DWARF and unwind data.
++ifneq ($(filter vphysics_linux32.mak vphysics_linux32_srv.mak,$(BMS_MAK)),)
++$(OBJ_DIR)/trace.o: override GCC_ExtraCompilerFlags += --param inline-unit-growth=31
++$(OBJ_DIR)/trace.o: override ENV_CXXFLAGS += -fno-var-tracking -fno-var-tracking-assignments
++endif
+
+ # Retail's __DATE__/__TIME__ literals (bms-headers-r2 session 9).
+ BMS_RETAIL_DATE = -Wno-builtin-macro-redefined '-D__DATE__="Nov 16 2026"'

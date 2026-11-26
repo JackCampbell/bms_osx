@@ -1,0 +1,17 @@
+# Black Mesa build 26713286, Windows engine.dll
+# Match the startup-screen functions by code and use the exact caller's direct
+# call at +0x1af to identify DrawTextLayer.
+0x102155d0	?GetLayerAnchor@@YAXPAVKeyValues@@PAM1@Z	185	0.99	startup-pe	byte match
+0x10215710	?CreateLayerFont@@YAKPAVKeyValues@@M@Z	227	0.99	startup-pe	byte match
+0x10215800	?GetLayerPosition@@YAXPAVKeyValues@@HHMHHPAH1@Z	141	0.99	startup-pe	byte match
+0x10215890	?MeasureTextWidth@@YAHKPB_WH@Z	111	0.99	startup-pe	byte match
+0x10215990	?IsFileInGameDirectory@@YA_NPBD@Z	269	0.99	startup-pe	byte match
+0x10215aa0	?DrawImageLayer@@YAXPAVKeyValues@@HHM@Z	777	0.99	startup-pe	byte match
+0x10215db0	?DrawStartupScreenLayers@@YAXPAVKeyValues@@ABV?$CUtlVector@KV?$CUtlMemory@KH@@@@HH@Z	542	0.99	startup-pe	byte match
+0x10215fd0	?DrawRectLayer@@YAXPAVKeyValues@@HHM@Z	224	0.99	startup-pe	byte match
+0x102160b0	?DrawTextLayer@@YAXPAVKeyValues@@KHHM@Z	1046	0.99	startup-pe	called by DrawStartupScreenLayers+0x1af
+0x10216710	?StartupScreen_Draw@@YA_NHH@Z	980	0.99	startup-pe	byte match
+0x10216af0	?WrapText@@YAHKPB_WHPAUStartupScreenLine_t@@H@Z	260	0.99	startup-pe	byte match
+# Shader_WorldGBufferFill calls its helper at +0x51d in both binaries.
+0x1010e120	?Shader_WorldGBufferFill@@YAXPAVIMatRenderContext@@PAVCWorldRenderList@@K@Z	1928	0.99	gbuffer-pe	byte match
+0x1010fe10	?Shader_WorldGBufferFillSurfChain@@YAXABVCMSurfaceSortList@@ABUsurfacesortgroup_t@@AAVCMeshBuilder@@AAHI@Z	2202	0.99	gbuffer-pe	called by Shader_WorldGBufferFill+0x51d

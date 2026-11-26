@@ -466,6 +466,15 @@ const char *CCommandLine::GetCmdLine( void ) const
 }
 
 
+#ifndef _MSC_VER
+#line 615
+bool CCommandLine::HasParm( const char *psz ) const
+{
+	return ( FindParm( psz ) != 0 );
+}
+#endif
+
+#line 469
 //-----------------------------------------------------------------------------
 // Purpose: Search for the parameter in the current commandline
 // Input  : *psz - 
@@ -612,10 +621,13 @@ int CCommandLine::FindParm( const char *psz ) const
 	return 0;
 }
 
+#ifdef _MSC_VER
 bool CCommandLine::HasParm( const char *psz ) const
 {
 	return ( FindParm( psz ) != 0 );
 }
+#endif
+#line 619
 
 const char* CCommandLine::GetParm( int nIndex ) const
 {

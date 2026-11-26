@@ -1474,6 +1474,17 @@ int CMatSystemSurface::CreateNewTextureID( bool procedural /*=false*/, bool bSha
 	return TextureDictionary()->CreateTexture( procedural, bShareable );
 }
 
+void CMatSystemSurface::DestroyTextureID( int id )
+{
+	TextureDictionary()->DestroyTexture( id );
+}
+
+bool CMatSystemSurface::DeleteTextureByID(int id)
+{
+	TextureDictionary()->DestroyTexture( id );
+	return false;
+}
+
 void *CMatSystemSurface::GetTextureShareableHandle( int id )
 {
 	return (void *)TextureDictionary()->GetShareableHandle( id );
@@ -1487,17 +1498,6 @@ uint32 CMatSystemSurface::CompareExchangeTextureShareableLock( int id, uint32 nE
 uint32 CMatSystemSurface::LoadTextureShareableLock( int id )
 {
 	return TextureDictionary()->LoadShareableTextureLock( id );
-}
-
-void CMatSystemSurface::DestroyTextureID( int id )
-{
-	TextureDictionary()->DestroyTexture( id );
-}
-
-bool CMatSystemSurface::DeleteTextureByID(int id)
-{
-	TextureDictionary()->DestroyTexture( id );
-	return false;
 }
 
 #ifdef _X360
