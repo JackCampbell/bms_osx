@@ -121,7 +121,14 @@ void CBotZombieRegister::Precache( IPrecacheHandler *pPrecacheHandler, bool bPre
 
 bool CBotZombie::IsCandiateForMeleeAttack( const CKnownEntity *threat ) const
 {
+#ifdef _MSC_VER
+	if ( BaseClass::IsCandiateForMeleeAttack( threat ) )
+		return true;
+	return false;
+#else
 	return BaseClass::IsCandiateForMeleeAttack( threat );
+#endif
+#line 125
 }
 
 void CBotZombie::CreateComponents( void )

@@ -558,7 +558,13 @@ void CNPC_Apache::RunAI()
 
 	if ( m_flGoalRollDmg != 0.0f )
 	{
+#ifdef _MSC_VER
+		float flGoalRollDmg = m_flGoalRollDmg;
+		m_flGoalRollDmg = Approach( 0.0f, flGoalRollDmg, 2.0f );
+#else
 		m_flGoalRollDmg = Approach( 0.0f, m_flGoalRollDmg, 2.0f );
+#endif
+#line 562
 	}
 
 	AttemptToFire9mm();
