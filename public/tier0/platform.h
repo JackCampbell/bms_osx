@@ -9,7 +9,11 @@
 #ifndef PLATFORM_H
 #define PLATFORM_H
 
-#if defined(__x86_64__) || defined(_WIN64)
+#if defined(OSX) && defined(__aarch64__)
+#define PLATFORM_ARM64 1
+#endif
+
+#if defined(__x86_64__) || defined(_WIN64) || defined(PLATFORM_ARM64)
 #define PLATFORM_64BITS 1
 #endif
 
@@ -70,7 +74,12 @@
 #include <time.h>
 #endif
 
+#ifdef OSX
+#include <malloc/malloc.h>
+#include <stdint.h>
+#else
 #include <malloc.h>
+#endif
 #include <new>
 
 // need this for memset
@@ -425,7 +434,9 @@ typedef void * HINSTANCE;
 #else
 	// On OSX, SIGTRAP doesn't really stop the thread cold when debugging.
 	// So if being debugged, use INT3 which is precise.
-#ifdef OSX
+#if defined(PLATFORM_ARM64) && defined(__clang__)
+#define DebuggerBreak() do { if ( Plat_IsInDebugSession() ) { __builtin_debugtrap(); } else { raise(SIGTRAP); } } while (0)
+#elif defined(OSX)
 #define DebuggerBreak()  if ( Plat_IsInDebugSession() ) { __asm ( "int $3" ); } else { raise(SIGTRAP); }
 #else
 #define DebuggerBreak()  raise(SIGTRAP)
@@ -749,7 +760,11 @@ typedef void * HINSTANCE;
 #define _wtoi(arg) wcstol(arg, NULL, 10)
 #define _wtoi64(arg) wcstoll(arg, NULL, 10)
 
+#ifdef OSX
+typedef uintptr_t HMODULE;
+#else
 typedef uint32 HMODULE;
+#endif
 typedef void *HANDLE;
 #endif
 
@@ -832,11 +847,13 @@ static FORCEINLINE double fsel(double fComparand, double fValGE, double fLT)
 
 	inline void SetupFPUControlWord()
 	{
+#ifndef PLATFORM_ARM64
 		__volatile unsigned short int __cw;
 		__asm __volatile ("fnstcw %0" : "=m" (__cw));
 		__cw = __cw & 0x0FCC0;	// keep infinity control, keep rounding mode
 		__cw = __cw | 0x023F;	// set 53-bit, no exceptions
 		__asm __volatile ("fldcw %0" : : "m" (__cw));
+#endif
 	}
 
 #endif // _MSC_VER
@@ -998,7 +1015,7 @@ inline T QWordSwapC( T dw )
 // The typically used methods.
 //-------------------------------------
 
-#if defined(__i386__) && !defined(VALVE_LITTLE_ENDIAN)
+#if (defined(__i386__) || defined(OSX)) && !defined(VALVE_LITTLE_ENDIAN)
 #define VALVE_LITTLE_ENDIAN 1
 #endif
 
@@ -1089,6 +1106,18 @@ FORCEINLINE void StoreLittleDWord( unsigned long *base, unsigned int dwordIndex,
 			__storewordbytereverse( dword, dwordIndex<<2, base );
 		}
 #else
+#ifdef OSX
+FORCEINLINE uint32 LoadLittleDWord( const uint32 *base, unsigned int dwordIndex )
+{
+	return LittleDWord( base[dwordIndex] );
+}
+
+FORCEINLINE void StoreLittleDWord( uint32 *base, unsigned int dwordIndex, uint32 dword )
+{
+	base[dwordIndex] = LittleDWord( dword );
+}
+#endif
+
 FORCEINLINE unsigned long LoadLittleDWord( const unsigned long *base, unsigned int dwordIndex )
 	{
 		return LittleDWord( base[dwordIndex] );
@@ -1162,7 +1191,10 @@ PLATFORM_INTERFACE struct tm *		Plat_localtime( const time_t *timep, struct tm *
 
 inline uint64 Plat_Rdtsc()
 {
-#if defined( _X360 )
+#if defined(OSX)
+	// Keep this in nanoseconds to match the frequency in CClockSpeedInit.
+	return clock_gettime_nsec_np( CLOCK_UPTIME_RAW );
+#elif defined( _X360 )
 	return ( uint64 )__mftb32();
 #elif defined( _WIN64 )
 	return ( uint64 )__rdtsc();

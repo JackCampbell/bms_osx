@@ -13,6 +13,7 @@
 #include <tier0/platform.h>
 #include <errno.h>
 
+#ifndef OSX
 #define rdtsc(x) \
 	__asm__ __volatile__ ("rdtsc" : "=A" (x))
 
@@ -41,6 +42,8 @@ static inline uint64 diff(uint64 v1, uint64 v2)
 	else
 		return -d;
 }
+
+#endif
 
 #ifdef OSX
 
@@ -104,6 +107,10 @@ uint64 CalculateCPUFreq()
 	}
 #endif
 
+#ifdef OSX
+	const uint64 frequency = GetCPUFreqFromPROC();
+	return frequency ? frequency : 1000000000ULL;
+#else
 	// Try to open cpuinfo_max_freq. If the kernel was built with cpu scaling support disabled, this will fail.
 	FILE *fp = fopen( "/sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq", "r" );
 	if ( fp )
@@ -173,5 +180,6 @@ uint64 CalculateCPUFreq()
 	}
 
 	return period;
+#endif
 }
 

@@ -702,13 +702,13 @@ static inline bool ShouldQueueMaterialThreadSet( const ConVar *pVar )
 //-----------------------------------------------------------------------------
 static inline float XorFloat( float flValue, const ConVar *pVar )
 {
-	*(int *)&flValue ^= (int)pVar;
+	*(int *)&flValue ^= CONVAR_ADDRESS_KEY( int, pVar );
 	return flValue;
 }
 
 static inline int XorInt( int nValue, const ConVar *pVar )
 {
-	return nValue ^ (int)pVar;
+	return nValue ^ CONVAR_ADDRESS_KEY( int, pVar );
 }
 
 

@@ -34,7 +34,7 @@
 // STEAM3.../src/lib/linux32/release/pathmatch.o - steam3 checked in version
 // STEAM3.../src/devtools/makefile_base_posix.mak - look for the _WRAP references
 
-#ifdef LINUX
+#if defined(LINUX) || defined(OSX)
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -56,6 +56,9 @@
 #include <map>
 #include <string>
 #include <time.h>
+#ifdef OSX
+#include "tier1/pathmatch.h"
+#endif
 
 // Enable to do pathmatch caching. Beware: this code isn't threadsafe.
 // #define DO_PATHMATCH_CACHE
@@ -64,9 +67,17 @@
 #define strcasecmp utf8casecmp
 #endif
 
+#ifdef OSX
+static thread_local bool s_bShowDiag;
+#else
 static bool s_bShowDiag;
+#endif
 #define DEBUG_MSG( ... ) if ( s_bShowDiag ) fprintf( stderr, ##__VA_ARGS__ )
+#ifdef OSX
+#define DEBUG_BREAK() raise(SIGTRAP)
+#else
 #define DEBUG_BREAK() __asm__ __volatile__ ( "int $3" )
+#endif
 #define _COMPILE_TIME_ASSERT(pred) switch(0){case 0:case pred:;}
 
 #define WRAP( fn, ret, ... ) \
@@ -76,8 +87,13 @@ static bool s_bShowDiag;
 #define CALL( fn ) __real_##fn
 
 // Needed by pathmatch code
+#ifdef OSX
+#define __real_access access
+#define __real_opendir opendir
+#else
 extern "C" int __real_access(const char *pathname, int mode);
 extern "C" DIR *__real_opendir(const char *name);
+#endif
 
 
 // UTF-8 work from PhysicsFS: http://icculus.org/physfs/
@@ -548,6 +564,7 @@ PathMod_t pathmatch( const char *pszIn, char **ppszOut, bool bAllowBasenameMisma
 
 	if ( pPath )
 	{
+#ifndef OSX
 		// I believe this code is broken. I'm guessing someone wanted to avoid lowercasing
 		//	the path before the steam directory - but it's actually skipping lowercasing
 		//	whenever steam is found anywhere - including the filename. For example, 
@@ -607,6 +624,7 @@ PathMod_t pathmatch( const char *pszIn, char **ppszOut, bool bAllowBasenameMisma
 			}
 		}
 
+#endif
 		if ( s_pszDbgPathMatch && strcasestr( s_pszDbgPathMatch, pszIn ) )
 		{
 			DEBUG_MSG( "Breaking '%s' in '%s'\n", pszIn, s_pszDbgPathMatch );
@@ -624,6 +642,10 @@ PathMod_t pathmatch( const char *pszIn, char **ppszOut, bool bAllowBasenameMisma
 			DEBUG_MSG( "Unmatched %s\n", pszIn );
 		}
 
+#ifdef OSX
+		if ( !bSuccess && pPath != pszOutBuf )
+			free( pPath );
+#endif
 #ifndef DO_PATHMATCH_CACHE
 		return bSuccess ? kPathChanged : kPathFailed;
 #else
@@ -676,7 +698,20 @@ private:
 	PathMod_t m_eResult;
 };
 
-#ifdef MAIN_TEST
+#ifdef OSX
+bool PathMatchDarwin( const char *pPath, char *pResolved, size_t nResolvedSize )
+{
+	if ( !pPath || !*pPath )
+		return false;
+	CWrap matched( pPath, false );
+	const char *best = matched.GetBest();
+	const size_t length = strlen( best );
+	if ( strcmp( best, pPath ) == 0 || length >= nResolvedSize || access( best, F_OK ) != 0 )
+		return false;
+	memcpy( pResolved, best, length + 1 );
+	return true;
+}
+#elif defined(MAIN_TEST)
 void usage()
 {
     puts("pathmatch [options] <path>");
@@ -730,6 +765,7 @@ main(int argc, char **argv)
 }
 #endif
 
+#ifndef OSX
 extern "C" {
 
 	WRAP(freopen, FILE *, const char *path, const char *mode, FILE *stream)
@@ -904,5 +940,6 @@ extern "C" {
 	}
 
 };
+#endif // !OSX
 
 #endif

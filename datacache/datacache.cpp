@@ -7,7 +7,11 @@
 #include "datacache/idatacache.h"
 
 #ifdef _LINUX
+#ifdef OSX
+#include <malloc/malloc.h>
+#else
 #include <malloc.h>
+#endif
 #endif
 
 #include "tier0/vprof.h"

@@ -34,6 +34,13 @@
 //-----------------------------------------------------------------------------
 // Forward declarations
 //-----------------------------------------------------------------------------
+// The stored XOR key uses the low 32 address bits on every platform.
+#ifdef OSX
+#define CONVAR_ADDRESS_KEY( type, ptr ) ( (type)(uintptr_t)(ptr) )
+#else
+#define CONVAR_ADDRESS_KEY( type, ptr ) ( (type)(ptr) )
+#endif
+
 class ConVar;
 class CCommand;
 class ConCommand;
@@ -463,10 +470,10 @@ FORCEINLINE_CVAR float ConVar::GetFloat( void ) const
 	{
 #ifdef _MSC_VER
 		float fValue = m_Value.m_fValue;
-		*(uint32 *)&fValue ^= (uint32)this;
+		*(uint32 *)&fValue ^= CONVAR_ADDRESS_KEY( uint32, this );
 		return fValue;
 #else
-		uint32 nValue = *(const uint32 *)&m_Value.m_fValue ^ (uint32)this;
+		uint32 nValue = *(const uint32 *)&m_Value.m_fValue ^ CONVAR_ADDRESS_KEY( uint32, this );
 		return *(float *)&nValue;
 #endif
 	}
@@ -482,9 +489,9 @@ FORCEINLINE_CVAR int ConVar::GetInt( void ) const
 {
 	if ( m_pParent == this )
 #ifdef _MSC_VER
-		return (int)this ^ m_Value.m_nValue;
+		return CONVAR_ADDRESS_KEY( int, this ) ^ m_Value.m_nValue;
 #else
-		return m_Value.m_nValue ^ (int)this;
+		return m_Value.m_nValue ^ CONVAR_ADDRESS_KEY( int, this );
 #endif
 
 	return m_pParent->GetInt();
@@ -499,15 +506,15 @@ FORCEINLINE_CVAR Vector ConVar::GetVector( void ) const
 	if ( m_pParent == this )
 	{
 #ifdef _MSC_VER
-		float f = m_Value.m_vecValue.x; uint32 nx = *(uint32 *)&f ^ (uint32)this;
-		f = m_Value.m_vecValue.y; uint32 ny = *(uint32 *)&f ^ (uint32)this;
-		f = m_Value.m_vecValue.z; *(uint32 *)&f ^= (uint32)this;
+		float f = m_Value.m_vecValue.x; uint32 nx = *(uint32 *)&f ^ CONVAR_ADDRESS_KEY( uint32, this );
+		f = m_Value.m_vecValue.y; uint32 ny = *(uint32 *)&f ^ CONVAR_ADDRESS_KEY( uint32, this );
+		f = m_Value.m_vecValue.z; *(uint32 *)&f ^= CONVAR_ADDRESS_KEY( uint32, this );
 		return Vector( *(float *)&nx, *(float *)&ny, f );
 #else
 		uint32 nValue[3];
-		nValue[0] = *(const uint32 *)&m_Value.m_vecValue.x ^ (uint32)this;
-		nValue[1] = *(const uint32 *)&m_Value.m_vecValue.y ^ (uint32)this;
-		nValue[2] = *(const uint32 *)&m_Value.m_vecValue.z ^ (uint32)this;
+		nValue[0] = *(const uint32 *)&m_Value.m_vecValue.x ^ CONVAR_ADDRESS_KEY( uint32, this );
+		nValue[1] = *(const uint32 *)&m_Value.m_vecValue.y ^ CONVAR_ADDRESS_KEY( uint32, this );
+		nValue[2] = *(const uint32 *)&m_Value.m_vecValue.z ^ CONVAR_ADDRESS_KEY( uint32, this );
 		return Vector( *(float *)&nValue[0], *(float *)&nValue[1], *(float *)&nValue[2] );
 #endif
 	}

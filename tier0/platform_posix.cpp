@@ -18,7 +18,7 @@
 
 #ifdef OSX
 #include <mach/mach.h>
-#include <mach/mach_time.h>
+#include <mach-o/dyld.h>
 #include <stdbool.h>
 #include <sys/types.h>
 #include <unistd.h>
@@ -76,6 +76,14 @@ void Plat_SetBenchmarkMode( bool bBenchmark )
 
 size_t ApproximateProcessMemoryUsage( void )
 {
+#ifdef OSX
+	mach_task_basic_info_data_t info;
+	mach_msg_type_number_t count = MACH_TASK_BASIC_INFO_COUNT;
+	if ( task_info( mach_task_self(), MACH_TASK_BASIC_INFO,
+		reinterpret_cast<task_info_t>( &info ), &count ) != KERN_SUCCESS )
+		return 0;
+	return info.resident_size;
+#else
 /*
 From http://man7.org/linux/man-pages/man5/proc.5.html:
        /proc/[pid]/statm
@@ -106,6 +114,7 @@ From http://man7.org/linux/man-pages/man5/proc.5.html:
 		fclose( pFile );
 	}
 	return nRet;
+#endif
 }
 
 #ifdef USE_RDTSC_FOR_FLOATTIME
@@ -239,21 +248,9 @@ double Plat_FloatTime()
 	}
 	
 #ifdef OSX
-	// OSX
-	static uint64 start_time = 0;
-	static mach_timebase_info_data_t    sTimebaseInfo;
-	static double conversion = 0.0;
-	
-	if ( !start_time )
-	{
-		start_time = mach_absolute_time();
-		mach_timebase_info(&sTimebaseInfo);
-		conversion = 1e-9 * (double) sTimebaseInfo.numer / (double) sTimebaseInfo.denom;
-	}
-	
-	uint64 now = mach_absolute_time();
-	
-	return ( now - start_time ) * conversion;
+	static const uint64 startTime = Plat_Rdtsc();
+	return ( Plat_Rdtsc() - startTime ) * 1e-9;
+
 #else
 	// Linux
 	static struct timespec start_time = { 0, 0 };
@@ -347,6 +344,20 @@ uint64 Plat_USTime()
 		return ( uint64 )( Plat_FloatTime() * 1000000 );
 	}
 }
+
+#ifdef OSX
+void Plat_GetModuleFilename( char *pOut, int nMaxBytes )
+{
+	if ( nMaxBytes <= 0 )
+		return;
+	uint32 size = nMaxBytes;
+	if ( _NSGetExecutablePath( pOut, &size ) != 0 )
+	{
+		pOut[0] = '\0';
+		Error( "Plat_GetModuleFilename: The buffer given is too small (%d bytes).", nMaxBytes );
+	}
+}
+#endif
 
 // Wraps the thread-safe versions of ctime. buf must be at least 26 bytes 
 char *Plat_ctime( const time_t *timep, char *buf, size_t bufsize )

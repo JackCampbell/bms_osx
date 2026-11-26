@@ -505,7 +505,15 @@ PSDImageResources::ResElement PSDImageResources::FindElement( Resource eType ) c
 		// 2 : length
 		// bytes[ length ]
 
+#ifdef OSX
+		uint32 signature;
+		if ( pvBufferEnd - pvBuffer < sizeof(signature) )
+			break;
+		memcpy( &signature, pvBuffer, sizeof(signature) );
+		uint32 uSignature = BigDWord( signature );
+#else
 		unsigned long uSignature = BigLong( *( unsigned long * )( pvBuffer ) );
+#endif
 		pvBuffer += 4;
 		if ( uSignature != PSD_IMGRES_SIGNATURE )
 			break;

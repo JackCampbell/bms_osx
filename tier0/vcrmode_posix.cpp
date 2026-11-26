@@ -861,7 +861,15 @@ void* VCR_CreateThread(
 					   unsigned long dwCreationFlags,
 					   unsigned long *lpThreadID )
 {	
+#ifdef OSX
+	ThreadId_t threadId = 0;
+	ThreadHandle_t thread = CreateSimpleThread( (ThreadFunc_t)lpStartAddress, lpParameter, lpThreadID ? &threadId : NULL, dwStackSize );
+	if ( lpThreadID )
+		*lpThreadID = threadId;
+	return thread;
+#else
 	return CreateSimpleThread( (ThreadFunc_t)lpStartAddress, lpParameter, lpThreadID, 0 );
+#endif
 }
 					   
 

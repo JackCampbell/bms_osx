@@ -22,15 +22,23 @@
 // Purpose: This is a simple abstraction that the RIFF classes use to read from
 //			files/memory
 //-----------------------------------------------------------------------------
+#ifdef OSX
+#include <stdint.h>
+typedef intptr_t RiffFileHandle_t;
+#else
+// Keep the original i386 tokens for these public virtual signatures.
+#define RiffFileHandle_t int
+#endif
+
 class IFileReadBinary
 {
 public:
-	virtual int open( const char *pFileName ) = 0;
-	virtual int read( void *pOutput, int size, int file ) = 0;
-	virtual void close( int file ) = 0;
-	virtual void seek( int file, int pos ) = 0;
-	virtual unsigned int tell( int file ) = 0;
-	virtual unsigned int size( int file ) = 0;
+	virtual RiffFileHandle_t open( const char *pFileName ) = 0;
+	virtual int read( void *pOutput, int size, RiffFileHandle_t file ) = 0;
+	virtual void close( RiffFileHandle_t file ) = 0;
+	virtual void seek( RiffFileHandle_t file, int pos ) = 0;
+	virtual unsigned int tell( RiffFileHandle_t file ) = 0;
+	virtual unsigned int size( RiffFileHandle_t file ) = 0;
 };
 
 
@@ -56,7 +64,7 @@ private:
 	const InFileRIFF & operator=( const InFileRIFF & );
 
 	IFileReadBinary		&m_io;
-	int					m_file;
+	RiffFileHandle_t	m_file;
 	unsigned int		m_riffName;
 	unsigned int		m_riffSize;
 };
@@ -99,11 +107,11 @@ private:
 class IFileWriteBinary
 {
 public:
-	virtual int create( const char *pFileName ) = 0;
-	virtual int write( void *pData, int size, int file ) = 0;
-	virtual void close( int file ) = 0;
-	virtual void seek( int file, int pos ) = 0;
-	virtual unsigned int tell( int file ) = 0;
+	virtual RiffFileHandle_t create( const char *pFileName ) = 0;
+	virtual int write( void *pData, int size, RiffFileHandle_t file ) = 0;
+	virtual void close( RiffFileHandle_t file ) = 0;
+	virtual void seek( RiffFileHandle_t file, int pos ) = 0;
+	virtual unsigned int tell( RiffFileHandle_t file ) = 0;
 };
 //-----------------------------------------------------------------------------
 // Purpose: Used to write a RIFF format file
@@ -126,7 +134,7 @@ private:
 	const OutFileRIFF & operator=( const OutFileRIFF & );
 
 	IFileWriteBinary	&m_io;
-	int					m_file;
+	RiffFileHandle_t	m_file;
 	unsigned int		m_riffName;
 	unsigned int		m_riffSize;
 	unsigned int		m_nNamePos;

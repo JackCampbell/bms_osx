@@ -9,7 +9,11 @@
 #if defined( _X360 )
 #include <xboxmath.h>
 #else
+#if defined(OSX) && defined(__aarch64__)
+#include "sse2neon.h"
+#else
 #include <xmmintrin.h>
+#endif
 #endif
 
 #include <mathlib/vector.h>

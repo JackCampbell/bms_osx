@@ -686,9 +686,17 @@ public:
 	CDispCornerNeighbors	m_CornerNeighbors[4];	// Indexed by CORNER_ defines.
 
 	enum unnamed { ALLOWEDVERTS_SIZE = PAD_NUMBER( MAX_DISPVERTS, 32 ) / 32 };
+#ifdef OSX
+	uint32			m_AllowedVerts[ALLOWEDVERTS_SIZE];
+#else
 	unsigned long	m_AllowedVerts[ALLOWEDVERTS_SIZE];	// This is built based on the layout and sizes of our neighbors
 														// and tells us which vertices are allowed to be active.
+#endif
 };
+
+#ifdef OSX
+static_assert( sizeof(ddispinfo_t) == 176, "BSP displacement records are 176 bytes" );
+#endif
 
 
 // note that edge 0 is never used, because negative edge nums are used for

@@ -510,9 +510,15 @@ inline void MemAlloc_CheckAlloc( void *ptr, size_t nSize )
 }
 
 #if defined( OSX )
-// Mac always aligns allocs, don't need to call posix_memalign which doesn't exist in 10.5.8 which TF2 still needs to run on
-//inline void *memalign(size_t alignment, size_t size) {void *pTmp=NULL; posix_memalign(&pTmp, alignment, size); return pTmp;}
-inline void *memalign(size_t alignment, size_t size) {void *pTmp=NULL; pTmp = malloc(size); MemAlloc_CheckAlloc( pTmp, size ); return pTmp;}
+inline void *memalign( size_t alignment, size_t size )
+{
+	if ( !alignment || ( alignment & ( alignment - 1 ) ) )
+		return NULL;
+	if ( alignment < sizeof(void *) )
+		alignment = sizeof(void *);
+	void *pMem = NULL;
+	return posix_memalign( &pMem, alignment, size ) == 0 ? pMem : NULL;
+}
 #endif
 
 inline void *_aligned_malloc( size_t nSize, size_t align )															{ void *ptr = memalign( align, nSize ); MemAlloc_CheckAlloc( ptr, nSize ); return ptr;  }

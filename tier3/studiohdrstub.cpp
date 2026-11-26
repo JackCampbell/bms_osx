@@ -30,21 +30,21 @@ virtualmodel_t *studiohdr_t::GetVirtualModel( void ) const
 	if ( numincludemodels == 0 )
 		return NULL;
 
-	return g_pMDLCache->GetVirtualModelFast( this, (MDLHandle_t)((int)virtualModel&0xffff) );
+	return g_pMDLCache->GetVirtualModelFast( this, (MDLHandle_t)((uintp)virtualModel&0xffff) );
 }
 
 byte *studiohdr_t::GetAnimBlock( int i ) const
 {
-	return g_pMDLCache->GetAnimBlock( (MDLHandle_t)((int)virtualModel&0xffff), i );
+	return g_pMDLCache->GetAnimBlock( (MDLHandle_t)((uintp)virtualModel&0xffff), i );
 }
 
 int studiohdr_t::GetAutoplayList( unsigned short **pOut ) const
 {
-	return g_pMDLCache->GetAutoplayList( (MDLHandle_t)((int)virtualModel&0xffff), pOut );
+	return g_pMDLCache->GetAutoplayList( (MDLHandle_t)((uintp)virtualModel&0xffff), pOut );
 }
 
 const studiohdr_t *virtualgroup_t::GetStudioHdr( void ) const
 {
-	return g_pMDLCache->GetStudioHdr( (MDLHandle_t)((int)cache&0xffff) );
+	return g_pMDLCache->GetStudioHdr( (MDLHandle_t)((uintp)cache&0xffff) );
 }
 
