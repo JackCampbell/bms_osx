@@ -27,6 +27,9 @@
 #include "tier1/fmtstr.h"
 #include "tier1/utlrbtree.h"
 #include "vstdlib/osversion.h"
+#ifdef OSX
+#include "tier1/pathmatch.h"
+#endif
 
 #ifdef _X360
 #undef WaitForSingleObject
@@ -579,7 +582,14 @@ int CFileSystem_Stdio::FS_chmod( const char *pathT, int pmode )
 	CBaseFileSystem::FixUpPath ( pathT, path, sizeof( path ) );
 
 	int rt = _chmod( path, pmode );
-#if defined(LINUX)
+#if defined(OSX)
+	if ( rt == -1 )
+	{
+		char matched[MAX_PATH];
+		if ( PathMatchDarwin( path, matched, sizeof(matched) ) )
+			rt = _chmod( matched, pmode );
+	}
+#elif defined(LINUX)
 	if (rt==-1)
 	{
 		char caseFixedName[ MAX_PATH ];
@@ -707,7 +717,14 @@ int CFileSystem_Stdio::FS_stat( const char *pathT, struct _stat *buf, bool *pbLo
 	}
 #endif // defined(_WIN32) && defined(FILESYSTEM_MSVC2015_STAT_BUG_WORKAROUND)
 
-#if defined(LINUX)
+#if defined(OSX)
+	if ( rt == -1 )
+	{
+		char matched[MAX_PATH];
+		if ( PathMatchDarwin( path, matched, sizeof(matched) ) )
+			rt = _stat( matched, buf );
+	}
+#elif defined(LINUX)
 	if ( rt == -1 )
 	{
 		char caseFixedName[ MAX_PATH ];
@@ -866,7 +883,18 @@ CStdioFile *CStdioFile::FS_fopen( const char *filenameT, const char *options, in
 		}
 	}
 
-#if defined(LINUX)
+#if defined(OSX)
+	if ( !pFile && options[0] == 'r' )
+	{
+		char matched[MAX_PATH];
+		if ( PathMatchDarwin( filename, matched, sizeof(matched) ) )
+		{
+			pFile = fopen( matched, options );
+			if ( pFile && size && fstat( fileno(pFile), &buf ) == 0 )
+				*size = buf.st_size;
+		}
+	}
+#elif defined(LINUX)
 	if(!pFile && !strchr(options,'w') && !strchr(options,'+') ) // try opening the lower cased version
 	{
 		char caseFixedName[ MAX_PATH ];

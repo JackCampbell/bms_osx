@@ -32,6 +32,15 @@
 // Forward declarations.
 //-----------------------------------------------------------------------------
 
+// A bit buffer word is always 32 bits. Keep the original i386 type.
+#ifdef OSX
+typedef uint32 BitBufWord_t;
+typedef int32 BitBufSignedWord_t;
+#else
+typedef unsigned long BitBufWord_t;
+typedef long BitBufSignedWord_t;
+#endif
+
 class Vector;
 class QAngle;
 
@@ -255,7 +264,7 @@ public:
 
 public:
 	// The current buffer.
-	unsigned long* RESTRICT m_pData;
+	BitBufWord_t* RESTRICT m_pData;
 	int				m_nDataBytes;
 	int				m_nDataBits;
 	
@@ -342,7 +351,7 @@ BITBUF_INLINE void bf_write::WriteOneBitNoCheck(int nValue)
 	else
 		m_pData[m_iCurBit >> 5] &= ~(1u << (m_iCurBit & 31));
 #else
-	extern unsigned long g_LittleBits[32];
+	extern BitBufWord_t g_LittleBits[32];
 	if(nValue)
 		m_pData[m_iCurBit >> 5] |= g_LittleBits[m_iCurBit & 31];
 	else
@@ -379,7 +388,7 @@ inline void	bf_write::WriteOneBitAt( int iBit, int nValue )
 	else
 		m_pData[iBit >> 5] &= ~(1u << (iBit & 31));
 #else
-	extern unsigned long g_LittleBits[32];
+	extern BitBufWord_t g_LittleBits[32];
 	if(nValue)
 		m_pData[iBit >> 5] |= g_LittleBits[iBit & 31];
 	else
@@ -389,11 +398,15 @@ inline void	bf_write::WriteOneBitAt( int iBit, int nValue )
 
 BITBUF_INLINE void bf_write::WriteUBitLong( unsigned int curData, int numbits, bool bCheckRange ) RESTRICT
 {
+#ifdef OSX
+	if ( numbits == 0 )
+		return;
+#endif
 #ifdef _DEBUG
 	// Make sure it doesn't overflow.
 	if ( bCheckRange && numbits < 32 )
 	{
-		if ( curData >= (unsigned long)(1 << numbits) )
+		if ( curData >= (BitBufWord_t)(1 << numbits) )
 		{
 			CallErrorHandler( BITBUFERROR_VALUE_OUT_OF_RANGE, GetDebugName() );
 		}
@@ -414,11 +427,15 @@ BITBUF_INLINE void bf_write::WriteUBitLong( unsigned int curData, int numbits, b
 	m_iCurBit += numbits;
 
 	// Mask in a dword.
-	Assert( (iDWord*4 + sizeof(long)) <= (unsigned int)m_nDataBytes );
-	unsigned long * RESTRICT pOut = &m_pData[iDWord];
+	Assert( (iDWord*4 + sizeof(BitBufWord_t)) <= (unsigned int)m_nDataBytes );
+	BitBufWord_t * RESTRICT pOut = &m_pData[iDWord];
 
-	// Rotate data into dword alignment
+	// Rotate data into dword alignment.
+#ifdef OSX
+	curData = (curData << iCurBitMasked) | (curData >> ((32 - iCurBitMasked) & 31));
+#else
 	curData = (curData << iCurBitMasked) | (curData >> (32 - iCurBitMasked));
+#endif
 
 	// Calculate bitmasks for first and second word
 	unsigned int temp = 1 << (numbits-1);
@@ -427,8 +444,8 @@ BITBUF_INLINE void bf_write::WriteUBitLong( unsigned int curData, int numbits, b
 	
 	// Only look beyond current word if necessary (avoid access violation)
 	int i = mask2 & 1;
-	unsigned long dword1 = LoadLittleDWord( pOut, 0 );
-	unsigned long dword2 = LoadLittleDWord( pOut, i );
+	BitBufWord_t dword1 = LoadLittleDWord( pOut, 0 );
+	BitBufWord_t dword2 = LoadLittleDWord( pOut, i );
 	
 	// Drop bits into place
 	dword1 ^= ( mask1 & ( curData ^ dword1 ) );
@@ -465,12 +482,12 @@ BITBUF_INLINE void bf_write::WriteUBitVar( unsigned int data )
 // write raw IEEE float bits in little endian form
 BITBUF_INLINE void bf_write::WriteBitFloat(float val)
 {
-	long intVal;
+	BitBufSignedWord_t intVal;
 
-	Assert(sizeof(long) == sizeof(float));
+	Assert(sizeof(BitBufWord_t) == sizeof(float));
 	Assert(sizeof(float) == 4);
 
-	intVal = *((long*)&val);
+	intVal = *((BitBufSignedWord_t*)&val);
 	WriteUBitLong( intVal, 32 );
 }
 
@@ -603,7 +620,7 @@ public:
 	BITBUF_INLINE int	ReadByte() { return ReadUBitLong(8); }
 	BITBUF_INLINE int	ReadShort() { return (short)ReadUBitLong(16); }
 	BITBUF_INLINE int	ReadWord() { return ReadUBitLong(16); }
-	BITBUF_INLINE long ReadLong() { return ReadUBitLong(32); }
+	BITBUF_INLINE long ReadLong() { return (BitBufSignedWord_t)ReadUBitLong(32); }
 	int64			ReadLongLong();
 	float			ReadFloat();
 	bool			ReadBytes(void *pOut, int nBytes);
@@ -728,7 +745,7 @@ inline bool bf_read::CheckForOverflow(int nBits)
 inline int bf_read::ReadOneBitNoCheck()
 {
 #if VALVE_LITTLE_ENDIAN
-	unsigned int value = ((unsigned long * RESTRICT)m_pData)[m_iCurBit >> 5] >> (m_iCurBit & 31);
+	unsigned int value = ((BitBufWord_t * RESTRICT)m_pData)[m_iCurBit >> 5] >> (m_iCurBit & 31);
 #else
 	unsigned char value = m_pData[m_iCurBit >> 3] >> (m_iCurBit & 7);
 #endif
@@ -768,6 +785,10 @@ BITBUF_INLINE unsigned int bf_read::ReadUBitVar()
 
 BITBUF_INLINE unsigned int bf_read::ReadUBitLong( int numbits ) RESTRICT
 {
+#ifdef OSX
+	if ( numbits == 0 )
+		return 0;
+#endif
 	Assert( numbits > 0 && numbits <= 32 );
 
 	if ( GetNumBitsLeft() < numbits )
@@ -787,12 +808,17 @@ BITBUF_INLINE unsigned int bf_read::ReadUBitLong( int numbits ) RESTRICT
 #if __i386__
 	unsigned int bitmask = (2 << (numbits-1)) - 1;
 #else
-	extern unsigned long g_ExtraMasks[33];
+	extern BitBufWord_t g_ExtraMasks[33];
 	unsigned int bitmask = g_ExtraMasks[numbits];
 #endif
 
-	unsigned int dw1 = LoadLittleDWord( (unsigned long* RESTRICT)m_pData, iWordOffset1 ) >> iStartBit;
-	unsigned int dw2 = LoadLittleDWord( (unsigned long* RESTRICT)m_pData, iWordOffset2 ) << (32 - iStartBit);
+	unsigned int dw1 = LoadLittleDWord( (BitBufWord_t* RESTRICT)m_pData, iWordOffset1 ) >> iStartBit;
+#ifdef OSX
+	unsigned int dw2 = iWordOffset2 == iWordOffset1 ? 0 :
+		LoadLittleDWord( (const BitBufWord_t *)m_pData, iWordOffset2 ) << (32 - iStartBit);
+#else
+	unsigned int dw2 = LoadLittleDWord( (BitBufWord_t* RESTRICT)m_pData, iWordOffset2 ) << (32 - iStartBit);
+#endif
 
 	return (dw1 | dw2) & bitmask;
 }

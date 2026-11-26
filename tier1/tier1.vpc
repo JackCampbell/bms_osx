@@ -76,7 +76,7 @@ $Project "tier1"
 		$File	"utlstring.cpp"
 		$File	"utlsymbol.cpp"
 		$File	"utlbinaryblock.cpp"
-		$File	"pathmatch.cpp" [$LINUXALL]
+		$File	"pathmatch.cpp" [$LINUXALL || $OSXALL]
 		$File	"snappy.cpp"
 		$File	"snappy-sinksource.cpp"
 		$File	"snappy-stubs-internal.cpp"

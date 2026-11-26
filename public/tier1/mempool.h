@@ -458,7 +458,13 @@ inline void CAlignedMemPool<ITEM_SIZE, ALIGNMENT, CHUNK_SIZE, CAllocator, COMPAC
 template <int ITEM_SIZE, int ALIGNMENT, int CHUNK_SIZE, class CAllocator, int COMPACT_THRESHOLD >
 inline int __cdecl CAlignedMemPool<ITEM_SIZE, ALIGNMENT, CHUNK_SIZE, CAllocator, COMPACT_THRESHOLD>::CompareChunk( void * const *ppLeft, void * const *ppRight )
 {
+	#ifdef OSX
+	const uintptr_t left = reinterpret_cast<uintptr_t>( *ppLeft );
+	const uintptr_t right = reinterpret_cast<uintptr_t>( *ppRight );
+	return ( left > right ) - ( left < right );
+#else
 	return ((unsigned)*ppLeft) - ((unsigned)*ppRight);
+#endif
 }
 
 template <int ITEM_SIZE, int ALIGNMENT, int CHUNK_SIZE, class CAllocator, int COMPACT_THRESHOLD >

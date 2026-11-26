@@ -108,6 +108,13 @@ void *GetModuleHandle(const char *name)
 		return NULL;
 	}
 
+#ifdef OSX
+	// This API returns a borrowed handle. Only an already loaded image can own it.
+	handle = dlopen( name, RTLD_NOW | RTLD_NOLOAD | RTLD_FIRST );
+	if ( handle )
+		dlclose( handle );
+	return handle;
+#else
     if( (handle=dlopen(name, RTLD_NOW))==NULL)
     {
             printf("DLOPEN Error:%s\n",dlerror());
@@ -120,6 +127,7 @@ void *GetModuleHandle(const char *name)
 	// so dec the ref count by performing the close
 	dlclose(handle);
 	return handle;
+#endif
 }
 #endif
 
@@ -243,6 +251,10 @@ HMODULE Sys_LoadLibrary( const char *pLibraryName, Sys_Flags flags )
 
 #elif POSIX
 	int dlopen_mode = RTLD_NOW;
+#ifdef OSX
+	// Resolve factories on the requested module, even if a dependency exports one.
+	dlopen_mode |= RTLD_FIRST;
+#endif
 
 	if ( flags & SYS_NOLOAD )
 		dlopen_mode |= RTLD_NOLOAD;
@@ -273,6 +285,32 @@ CSysModule *Sys_LoadModule( const char *pModuleName, Sys_Flags flags /* = SYS_NO
 	// file in the depot (MFP) or a filesystem GetLocalCopy() call must be made
 	// prior to the call to this routine.
 	char szCwd[1024];
+#ifdef OSX
+	HMODULE hDLL = 0;
+	char szModuleName[1024];
+	Q_strncpy( szModuleName, pModuleName, sizeof(szModuleName) );
+	Q_FixSlashes( szModuleName, '/' );
+	const char *pBasename = strrchr( szModuleName, '/' );
+	if ( !Q_IsAbsolutePath( szModuleName ) && _getcwd( szCwd, sizeof(szCwd) ) )
+	{
+		char szCandidate[1024];
+		if ( !pBasename )
+		{
+			Q_snprintf( szCandidate, sizeof(szCandidate), "%s/bin/%s", szCwd, szModuleName );
+			hDLL = Sys_LoadLibrary( szCandidate, flags );
+			if ( !hDLL && strncmp( szModuleName, "lib", 3 ) != 0 )
+			{
+				Q_snprintf( szCandidate, sizeof(szCandidate), "%s/bin/lib%s", szCwd, szModuleName );
+				hDLL = Sys_LoadLibrary( szCandidate, flags );
+			}
+		}
+		if ( !hDLL )
+		{
+			Q_snprintf( szCandidate, sizeof(szCandidate), "%s/%s", szCwd, szModuleName );
+			hDLL = Sys_LoadLibrary( szCandidate, flags );
+		}
+	}
+#else
 	HMODULE hDLL = NULL;
 
 	if ( !Q_IsAbsolutePath( pModuleName ) )
@@ -305,6 +343,7 @@ CSysModule *Sys_LoadModule( const char *pModuleName, Sys_Flags flags /* = SYS_NO
 		}
 		hDLL = Sys_LoadLibrary( szAbsoluteModuleName, flags );
 	}
+#endif
 
 	if ( !hDLL )
 	{
@@ -342,7 +381,11 @@ CSysModule *Sys_LoadModule( const char *pModuleName, Sys_Flags flags /* = SYS_NO
 
 #if !defined(LINUX)
 	// If running in the debugger, assume debug binaries are okay, otherwise they must run with -allowdebug
+#ifdef OSX
+	if ( hDLL && Sys_GetProcAddress( hDLL, "BuiltDebug" ) )
+#else
 	if ( Sys_GetProcAddress( hDLL, "BuiltDebug" ) )
+#endif
 	{
 		if ( !IsX360() && hDLL && 
 			 !CommandLine()->FindParm( "-allowdebug" ) && 
