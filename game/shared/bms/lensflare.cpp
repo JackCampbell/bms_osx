@@ -806,7 +806,9 @@ enum LensflareShape_t
 
 #line 991
 
-BEGIN_PREDICTION_DATA( C_Lensflare )
+#define CLensflare C_Lensflare
+
+BEGIN_PREDICTION_DATA( CLensflare )
 	DEFINE_PRED_FIELD( m_hAttachedToEntity, FIELD_EHANDLE, FTYPEDESC_INSENDTABLE ),
 	DEFINE_PRED_FIELD( m_nAttachment, FIELD_INTEGER, FTYPEDESC_INSENDTABLE ),
 	DEFINE_PRED_FIELD( m_flFrame, FIELD_FLOAT, FTYPEDESC_INSENDTABLE ),
@@ -816,6 +818,7 @@ BEGIN_PREDICTION_DATA( C_Lensflare )
 	DEFINE_FIELD( m_flMaxFrame, FIELD_FLOAT ),
 	DEFINE_FIELD( m_flDieTime, FIELD_FLOAT ),
 END_PREDICTION_DATA()
+#undef CLensflare
 
 IMPLEMENT_CLIENTCLASS( C_Lensflare, DT_Lensflare, CLensflare )
 

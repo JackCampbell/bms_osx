@@ -5,6 +5,7 @@
 //=============================================================================//
 
 #include "cbase.h"
+#include "recvproxy_color.h"
 #include "c_physicsprop.h"
 #include "bms_codelights.h"
 
@@ -46,7 +47,7 @@ private:
 IMPLEMENT_CLIENTCLASS_DT( C_XenIntBarrel, DT_XenIntBarrel, CXenIntBarrel )
 	RecvPropBool( RECVINFO( m_bEnablePodLight ) ),
 	RecvPropBool( RECVINFO( m_bEnableShadows ) ),
-	RecvPropInt( RECVINFO( m_PodLightColor32 ), 0, RecvProxy_IntToColor32 ),
+	RecvPropInt( RECVINFO( m_PodLightColor32 ), 0, RecvProxy_Int32ToColor32 ),
 END_RECV_TABLE()
 
 C_XenIntBarrel::C_XenIntBarrel()

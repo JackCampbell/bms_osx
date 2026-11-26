@@ -113,11 +113,14 @@ BEGIN_RECV_TABLE( C_TriggerGravity, DT_TriggerGravity )
 	RecvPropFloat( RECVINFO( m_flGravity ) ),
 END_RECV_TABLE()
 
-BEGIN_DATADESC( C_TriggerGravity )
+#define CTriggerGravity C_TriggerGravity
+
+BEGIN_DATADESC( CTriggerGravity )
 END_DATADESC()
 
-BEGIN_PREDICTION_DATA( C_TriggerGravity )
+BEGIN_PREDICTION_DATA( CTriggerGravity )
 END_PREDICTION_DATA()
+#undef CTriggerGravity
 
 LINK_ENTITY_TO_CLASS( trigger_gravity, C_TriggerGravity );
 

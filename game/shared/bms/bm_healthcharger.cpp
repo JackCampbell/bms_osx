@@ -240,8 +240,11 @@ void C_Item_HealthCharger::Spawn( void )
 	CreateLight();
 }
 
-BEGIN_DATADESC( C_Item_HealthCharger )
+#define CItem_HealthCharger C_Item_HealthCharger
+
+BEGIN_DATADESC( CItem_HealthCharger )
 END_DATADESC()
+#undef CItem_HealthCharger
 
 IMPLEMENT_CLIENTCLASS( C_Item_HealthCharger, DT_Item_HealthCharger, CItem_HealthCharger )
 BEGIN_RECV_TABLE( C_Item_HealthCharger, DT_Item_HealthCharger )

@@ -77,8 +77,11 @@ CEnvLaserDot::CEnvLaserDot()
 #endif // !CLIENT_DLL
 
 #ifdef CLIENT_DLL
-BEGIN_DATADESC( C_EnvLaserDot )
+#define CEnvLaserDot C_EnvLaserDot
+
+BEGIN_DATADESC( CEnvLaserDot )
 END_DATADESC()
+#undef CEnvLaserDot
 
 IMPLEMENT_CLIENTCLASS( C_EnvLaserDot, DT_EnvLaserDot, CEnvLaserDot )
 BEGIN_RECV_TABLE( C_EnvLaserDot, DT_EnvLaserDot )

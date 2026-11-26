@@ -37,9 +37,7 @@ END_SEND_TABLE()
 #endif
 
 BEGIN_DATADESC( CBlackMesaViewModel )
-#ifndef CLIENT_DLL
 	DEFINE_FIELD( m_nBody, FIELD_INTEGER ),
-#endif
 END_DATADESC()
 
 #ifndef CLIENT_DLL

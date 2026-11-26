@@ -251,8 +251,11 @@ void C_Item_SuitCharger::Spawn( void )
 	CreateLight();
 }
 
-BEGIN_DATADESC( C_Item_SuitCharger )
+#define CItem_SuitCharger C_Item_SuitCharger
+
+BEGIN_DATADESC( CItem_SuitCharger )
 END_DATADESC()
+#undef CItem_SuitCharger
 
 IMPLEMENT_CLIENTCLASS( C_Item_SuitCharger, DT_Item_SuitCharger, CItem_SuitCharger )
 BEGIN_RECV_TABLE( C_Item_SuitCharger, DT_Item_SuitCharger )

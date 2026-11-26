@@ -319,8 +319,11 @@ BEGIN_RECV_TABLE( C_PropXenHealPool, DT_PropXenHealPool )
 	RecvPropFloat( RECVINFO( m_fHealRate ) ),
 END_RECV_TABLE()
 
-BEGIN_DATADESC( C_PropXenHealPool )
+#define CPropXenHealPool C_PropXenHealPool
+
+BEGIN_DATADESC( CPropXenHealPool )
 END_DATADESC()
+#undef CPropXenHealPool
 
 LINK_ENTITY_TO_CLASS( env_xen_healpool, C_PropXenHealPool );
 
@@ -329,8 +332,11 @@ IMPLEMENT_CLIENTCLASS( C_PropXenHealShower, DT_PropXenHealShower, CPropXenHealSh
 BEGIN_RECV_TABLE( C_PropXenHealShower, DT_PropXenHealShower )
 END_RECV_TABLE()
 
-BEGIN_DATADESC( C_PropXenHealShower )
+#define CPropXenHealShower C_PropXenHealShower
+
+BEGIN_DATADESC( CPropXenHealShower )
 END_DATADESC()
+#undef CPropXenHealShower
 
 LINK_ENTITY_TO_CLASS( env_xen_healshower, C_PropXenHealShower );
 

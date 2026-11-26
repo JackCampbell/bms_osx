@@ -136,8 +136,11 @@ BEGIN_RECV_TABLE( C_MaterialCountdown, DT_MaterialCountdown )
 	RecvPropBool( RECVINFO( m_bStarted ) ),
 END_RECV_TABLE()
 
-BEGIN_DATADESC( C_MaterialCountdown )
+#define CMaterialCountdown C_MaterialCountdown
+
+BEGIN_DATADESC( CMaterialCountdown )
 END_DATADESC()
+#undef CMaterialCountdown
 
 C_MaterialCountdown::~C_MaterialCountdown()
 {

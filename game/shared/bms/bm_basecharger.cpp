@@ -318,8 +318,11 @@ void CBaseCharger::OnRestore( void )
 
 ConVar cl_charger_animspeed( "cl_charger_animspeed", "0.5", 0 );
 
-BEGIN_DATADESC( C_BaseCharger )
+#define CBaseCharger C_BaseCharger
+
+BEGIN_DATADESC( CBaseCharger )
 END_DATADESC()
+#undef CBaseCharger
 
 IMPLEMENT_CLIENTCLASS( C_BaseCharger, DT_BaseCharger, CBaseCharger )
 BEGIN_RECV_TABLE( C_BaseCharger, DT_BaseCharger )

@@ -107,7 +107,7 @@ int CBlackMesaBaseGrenade::OnTakeDamage( const CTakeDamageInfo &info )
 
 #else
 
-BEGIN_DATADESC( C_BlackMesaBaseGrenade )
+BEGIN_DATADESC( CBlackMesaBaseGrenade )
 END_DATADESC()
 
 IMPLEMENT_CLIENTCLASS( C_BlackMesaBaseGrenade, DT_BlackMesaBaseGrenade, CBlackMesaBaseGrenade )
@@ -119,7 +119,8 @@ BEGIN_RECV_TABLE( C_BlackMesaBaseGrenade, DT_BlackMesaBaseGrenade )
 	RecvPropVector( RECVINFO( m_vInitialVelocity ) ),
 END_RECV_TABLE()
 
-BEGIN_PREDICTION_DATA( C_BlackMesaBaseGrenade )
+BEGIN_PREDICTION_DATA( CBlackMesaBaseGrenade )
+	DEFINE_PRED_FIELD_TOL( m_vecVelocity, FIELD_VECTOR, FTYPEDESC_INSENDTABLE, 0.5f ),
 END_PREDICTION_DATA()
 
 #endif // !CLIENT_DLL

@@ -5,6 +5,7 @@
 //=============================================================================//
 
 #include "cbase.h"
+#include "recvproxy_color.h"
 #include "c_physicsprop.h"
 #include "c_props.h"
 #include "bms_codelights.h"
@@ -51,7 +52,7 @@ DECLARE_XEN_GRUNT_POD( C_DynamicXenGruntPod, C_DynamicProp )
 IMPLEMENT_CLIENTCLASS_DT( C_XenGruntPod, DT_XenGruntPod, CXenGruntPod )
 	RecvPropBool( RECVINFO( m_bEnablePodLight ) ),
 	RecvPropBool( RECVINFO( m_bEnableShadows ) ),
-	RecvPropInt( RECVINFO( m_PodLightColor32 ), 0, RecvProxy_IntToColor32 ),
+	RecvPropInt( RECVINFO( m_PodLightColor32 ), 0, RecvProxy_Int32ToColor32 ),
 END_RECV_TABLE()
 
 #define IMPLEMENT_XEN_GRUNT_POD_CTOR( className )								\
@@ -79,7 +80,7 @@ IMPLEMENT_XEN_GRUNT_POD_CTOR( C_XenGruntPod )
 IMPLEMENT_CLIENTCLASS_DT( C_DynamicXenGruntPod, DT_DynamicXenGruntPod, CDynamicXenGruntPod )
 	RecvPropBool( RECVINFO( m_bEnablePodLight ) ),
 	RecvPropBool( RECVINFO( m_bEnableShadows ) ),
-	RecvPropInt( RECVINFO( m_PodLightColor32 ), 0, RecvProxy_IntToColor32 ),
+	RecvPropInt( RECVINFO( m_PodLightColor32 ), 0, RecvProxy_Int32ToColor32 ),
 END_RECV_TABLE()
 
 IMPLEMENT_XEN_GRUNT_POD_CTOR( C_DynamicXenGruntPod )

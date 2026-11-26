@@ -238,11 +238,14 @@ BEGIN_RECV_TABLE( C_TriggerTeleport, DT_TriggerTeleport )
 	RecvPropVector( RECVINFO( m_vecLandmarkOrigin ) ),
 END_RECV_TABLE()
 
-BEGIN_DATADESC( C_TriggerTeleport )
+#define CTriggerTeleport C_TriggerTeleport
+
+BEGIN_DATADESC( CTriggerTeleport )
 END_DATADESC()
 
-BEGIN_PREDICTION_DATA( C_TriggerTeleport )
+BEGIN_PREDICTION_DATA( CTriggerTeleport )
 END_PREDICTION_DATA()
+#undef CTriggerTeleport
 
 LINK_ENTITY_TO_CLASS( trigger_teleport, C_TriggerTeleport );
 

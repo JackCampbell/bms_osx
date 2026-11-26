@@ -31,7 +31,8 @@ END_SEND_TABLE()
 
 #else
 
-BEGIN_DATADESC( C_BlackMesaBaseProjectile )
+BEGIN_DATADESC( CBlackMesaBaseProjectile )
+	DEFINE_FIELD( m_vInitialVelocity, FIELD_VECTOR ),
 END_DATADESC()
 
 IMPLEMENT_CLIENTCLASS( C_BlackMesaBaseProjectile, DT_BlackMesaBaseProjectile, CBlackMesaBaseProjectile )
@@ -42,7 +43,8 @@ BEGIN_RECV_TABLE( C_BlackMesaBaseProjectile, DT_BlackMesaBaseProjectile )
 	RecvPropVector( RECVINFO( m_vInitialVelocity ) ),
 END_RECV_TABLE()
 
-BEGIN_PREDICTION_DATA( C_BlackMesaBaseProjectile )
+BEGIN_PREDICTION_DATA( CBlackMesaBaseProjectile )
+	DEFINE_PRED_FIELD_TOL( m_vecVelocity, FIELD_VECTOR, FTYPEDESC_INSENDTABLE, 0.5f ),
 END_PREDICTION_DATA()
 
 #endif // !CLIENT_DLL

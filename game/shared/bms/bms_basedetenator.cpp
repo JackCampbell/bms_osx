@@ -386,7 +386,7 @@ void CBlackMesaBaseDetonator::Explode( trace_t *pTrace )
 
 #else
 
-BEGIN_DATADESC( C_BlackMesaBaseDetonator )
+BEGIN_DATADESC( CBlackMesaBaseDetonator )
 END_DATADESC()
 
 IMPLEMENT_CLIENTCLASS( C_BlackMesaBaseDetonator, DT_BlackMesaBaseDetonator, CBlackMesaBaseDetonator )
@@ -397,7 +397,8 @@ BEGIN_RECV_TABLE( C_BlackMesaBaseDetonator, DT_BlackMesaBaseDetonator )
 	RecvPropBool( RECVINFO( m_bShouldAttempNearMiss ) ),
 END_RECV_TABLE()
 
-BEGIN_PREDICTION_DATA( C_BlackMesaBaseDetonator )
+BEGIN_PREDICTION_DATA( CBlackMesaBaseDetonator )
+	DEFINE_PRED_FIELD( m_hThrower, FIELD_EHANDLE, FTYPEDESC_INSENDTABLE ),
 END_PREDICTION_DATA()
 
 C_BlackMesaBaseDetonator::C_BlackMesaBaseDetonator()

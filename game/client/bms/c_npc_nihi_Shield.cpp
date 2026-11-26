@@ -5,6 +5,7 @@
 //=============================================================================//
 
 #include "cbase.h"
+#include "recvproxy_color.h"
 #include "c_baseanimating.h"
 #include "c_props.h"
 #include "c_prop_xen_web_burning.h"
@@ -91,8 +92,8 @@ private:
 };
 
 IMPLEMENT_CLIENTCLASS_DT( C_Nihilanth_Shield_Front, DT_PropNihilanthShield_Front, CNihilanth_Shield_Front )
-	RecvPropInt( RECVINFO( m_tShieldColor ), 0, RecvProxy_IntToColor32 ),
-	RecvPropInt( RECVINFO( m_tShieldColorFire ), 0, RecvProxy_IntToColor32 ),
+	RecvPropInt( RECVINFO( m_tShieldColor ), 0, RecvProxy_Int32ToColor32 ),
+	RecvPropInt( RECVINFO( m_tShieldColorFire ), 0, RecvProxy_Int32ToColor32 ),
 	RecvPropBool( RECVINFO( m_bPrepToFire ) ),
 	RecvPropFloat( RECVINFO( m_fPrepToFireRadius ) ),
 	RecvPropArray3( RECVINFO_ARRAY( m_arrImpactPoints ), RecvPropVector( RECVINFO( m_arrImpactPoints[ 0 ] ) ) ),

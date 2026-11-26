@@ -103,8 +103,12 @@ BEGIN_RECV_TABLE( C_FuncSimpleLadder, DT_FuncSimpleLadder )
 	RecvPropVector( RECVINFO( m_climbableNormal ) ),
 END_RECV_TABLE()
 
-BEGIN_DATADESC( C_FuncSimpleLadder )
+#define CFuncSimpleLadder C_FuncSimpleLadder
+
+BEGIN_DATADESC( CFuncSimpleLadder )
+	DEFINE_FIELD( m_climbableNormal, FIELD_VECTOR ),
 END_DATADESC()
+#undef CFuncSimpleLadder
 
 C_FuncSimpleLadder::C_FuncSimpleLadder()
 {
