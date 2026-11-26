@@ -272,7 +272,11 @@ void BlackMesaUIRenderer::render( QMutexLocker *lock )
 		{
 			elapsed = QDateTime::currentMSecsSinceEpoch() - startTime;
 			unsigned int yieldInterval = ( 1u << ( 31 - __builtin_clz( 0x10000 - qMin( spinCount, 0xffffu ) ) ) ) >> 1;
+#if defined( __i386__ ) || defined( __x86_64__ )
 			__builtin_ia32_pause();
+#elif defined( __aarch64__ )
+			__asm__ __volatile__( "yield" );
+#endif
 			if ( !yieldInterval )
 				yieldInterval = 1;
 			if ( spinCount % yieldInterval == 0 )

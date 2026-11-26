@@ -34,8 +34,13 @@
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QQuickRenderControl>
+#ifdef Q_OS_MAC
+#include <QCursor>
+#include "cocoa_gl_context.h"
+#else
 #include <QtPlatformHeaders/QGLXNativeContext>
 #include <GL/glx.h>
+#endif
 
 #undef KeyPress
 #undef KeyRelease
@@ -123,7 +128,13 @@ void BlackMesaUIInstance::onMouseWheeled( int delta )
 	if ( Q_UNLIKELY( !m_bInitialized ) )
 		return;
 
+#ifdef Q_OS_MAC
+	QCoreApplication::postEvent( m_pQuickWindow, new QWheelEvent(
+		m_cursorPosition, QCursor::pos(), QPoint(), QPoint( 0, delta * 120 ),
+		m_mouseButtons, m_keyboardModifiers, Qt::NoScrollPhase, false ) );
+#else
 	QCoreApplication::postEvent( m_pQuickWindow, new QWheelEvent( m_cursorPosition, delta * 120, m_mouseButtons, m_keyboardModifiers ) );
+#endif
 }
 
 void BlackMesaUIInstance::onDisconnectedFromServer()
@@ -470,11 +481,17 @@ void BlackMesaUIInstance::startInstance()
 	}
 
 	// Creating the root object can switch the current GL context away from the engine's
+#ifdef Q_OS_MAC
+	void *pSavedCGL = BlackMesaUI_CurrentCGL();
+	QObject *pRootObject = m_pQmlComponent->create();
+	BlackMesaUI_MakeCurrentCGL( pSavedCGL );
+#else
 	Display *pDisplay = glXGetCurrentDisplay();
 	GLXDrawable drawable = glXGetCurrentDrawable();
 	GLXContext context = glXGetCurrentContext();
 	QObject *pRootObject = m_pQmlComponent->create();
 	glXMakeCurrent( pDisplay, drawable, context );
+#endif
 
 	if ( m_pQmlComponent->isError() )
 	{
@@ -544,6 +561,13 @@ bool BlackMesaUIInstance::constructInstance( int argc, const char **argv )
 		QQuickWindow::setDefaultAlphaBuffer( true );
 	}
 
+#ifdef Q_OS_MAC
+	void *pSavedCGL = BlackMesaUI_CurrentCGL();
+	m_pEngineContext = new QOpenGLContext( this );
+	m_pEngineContext->setNativeHandle( BlackMesaUI_CocoaHandleFromCurrentCGL() );
+	m_pEngineContext->create();
+	BlackMesaUI_MakeCurrentCGL( pSavedCGL );
+#else
 	Display *pDisplay = glXGetCurrentDisplay();
 	GLXDrawable drawable = glXGetCurrentDrawable();
 	GLXContext context = glXGetCurrentContext();
@@ -552,6 +576,7 @@ bool BlackMesaUIInstance::constructInstance( int argc, const char **argv )
 	m_pEngineContext->setNativeHandle( QVariant::fromValue( QGLXNativeContext( context, pDisplay ) ) );
 	m_pEngineContext->create();
 	glXMakeCurrent( pDisplay, drawable, context );
+#endif
 
 	QSurfaceFormat format;
 	format.setDepthBufferSize( 24 );

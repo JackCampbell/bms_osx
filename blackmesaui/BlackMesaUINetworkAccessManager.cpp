@@ -117,7 +117,11 @@ qint64 BlackMesaUINetworkReply::bytesAvailable() const
 
 QNetworkReply *BlackMesaUINetworkAccessManager::createRequest( Operation op, const QNetworkRequest &request, QIODevice *outgoingData )
 {
+#ifdef Q_OS_MAC
+	if ( request.url().scheme() == "vfs" || request.url().scheme() == "bmsfile" )
+#else
 	if ( request.url().scheme() == "vfs" )
+#endif
 		return new BlackMesaUINetworkReply( request, m_pInstance );
 
 	return QNetworkAccessManager::createRequest( op, request, outgoingData );
