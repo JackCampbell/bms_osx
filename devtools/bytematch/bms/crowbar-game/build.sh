@@ -38,7 +38,10 @@ while IFS=$'\t' read -r project makefile kind config output suffix flags; do
   [ "$suffix" = - ] && suffix=
   name="obj_${VAR}${suffix}"
   target="$OUT/objs/${project//\//_}_$name"
-  mkdir -p "$target"
+  if [ ! -d "$target" ]; then
+    echo "missing cloned int10 objects in $target" >&2
+    exit 1
+  fi
   ln -sfn "$target" "$SRC/$project/$name"
   if [ ! -e "$target/.crowbar-game-prepared" ]; then
     # The generated makefiles and fresh checkout are newer than the clone.
@@ -64,7 +67,7 @@ if [ "${FASTAS:-0}" = 1 ]; then
 fi
 echo "build $VAR: $(grep -c . "$V/plan.tsv") projects, JOBS=$JOBS CPUS=$CPUS TARGET=$TARGET FASTAS=${FASTAS:-0} STD=$STD; logs in $V/logs"
 start=$(date +%s)
-docker run --rm --platform linux/amd64 --cpus "$CPUS" --name "crowbar-game-$VAR-$$" \
+if ! docker run --rm --platform linux/amd64 --cpus "$CPUS" --name "crowbar-game-$VAR-$$" \
   -v "$SRC":/workspace/src \
   -v "$V/lib":/workspace/src/lib \
   -v "$V/game":/workspace/game \
@@ -74,7 +77,14 @@ docker run --rm --platform linux/amd64 --cpus "$CPUS" --name "crowbar-game-$VAR-
   -v "$HERE/image_env.sh":/image_env.sh:ro \
   -v "$HERE/tu_flags.mk":/tu_flags.mk:ro \
   -e VAR="$VAR" -e JOBS="$JOBS" -e TARGET="$TARGET" -e ARCH="$ARCH" -e EXTRA="$EXTRA" -e STD="$STD" \
-  "$IMAGE" bash /build_in_image.sh > "$V/logs/build.log" 2>&1 || true
+  "$IMAGE" bash /build_in_image.sh > "$V/logs/build.log" 2>&1; then
+  echo "build container exited with an error. See $V/logs/build.log" >&2
+  exit 1
+fi
+if [ ! -s "$V/logs/summary.tsv" ] || [ "$(wc -l < "$V/logs/summary.tsv")" -ne "$(wc -l < "$V/plan.tsv")" ]; then
+  echo "incomplete build summary. See $V/logs/build.log" >&2
+  exit 1
+fi
 awk -F'\t' 'BEGIN{printf "%-34s %-6s %3s %5s %5s %-7s %5s\n","project","config","rc","objs","fail","output","secs"}
   {printf "%-34s %-6s %3s %5s %5s %-7s %5s\n",$1,$3,$4,$5,$6,$7,$8; o+=$5; f+=$6; if($7=="missing")m++}
   END{printf "total: %d objects, %d failed TUs, %d outputs missing\n",o,f,m}' "$V/logs/summary.tsv"
