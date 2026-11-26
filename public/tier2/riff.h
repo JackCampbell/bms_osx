@@ -23,8 +23,8 @@
 //			files/memory
 //-----------------------------------------------------------------------------
 #ifdef OSX
-#include <stdint.h>
-typedef intptr_t RiffFileHandle_t;
+#include "tier0/platform.h"
+typedef intp RiffFileHandle_t;
 #else
 // Keep the original i386 tokens for these public virtual signatures.
 #define RiffFileHandle_t int
