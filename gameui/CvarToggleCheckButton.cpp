@@ -21,7 +21,7 @@ vgui::Panel *CvarToggleCheckButton_Factory()
 {
 	return new CCvarToggleCheckButton( NULL, NULL, "CvarToggleCheckButton", NULL );
 }
-DECLARE_BUILD_FACTORY_CUSTOM_ALIAS( CCvarToggleCheckButton, CvarToggleCheckButton, CvarToggleCheckButton_Factory );
+DECLARE_BUILD_FACTORY_CUSTOM( CCvarToggleCheckButton, CvarToggleCheckButton_Factory );
 
 CCvarToggleCheckButton::CCvarToggleCheckButton( Panel *parent, const char *panelName, const char *text, 
 	char const *cvarname )
