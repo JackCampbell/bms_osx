@@ -21,7 +21,7 @@ $Project "vgui_surfacelib"
 		$File	"Win32Font.cpp"			[$WIN32 && !$X360]
 		$File	"Win32Font_x360.cpp"	[$X360]
 		$File	"osxfont.cpp"			[$OSXALL]
-		$File	"linuxfont.cpp"			[$LINUXALL]
+		$File	"linuxfont.cpp"			[$POSIX]
 	}
 
 	$Folder	"Public Header Files"

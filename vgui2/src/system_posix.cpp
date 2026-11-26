@@ -516,7 +516,11 @@ bool CSystem::SetRegistryInteger(const char *key, int value)
 {
 	m_bRegistryDirty = true;
 	m_pRegistry->SetInt( key, value );
+#ifdef OSX
+	return true;
+#else
 	return false;
+#endif
 }
 
 bool CSystem::GetRegistryInteger(const char *key, int &value)
@@ -530,8 +534,20 @@ bool CSystem::GetRegistryInteger(const char *key, int &value)
 //-----------------------------------------------------------------------------
 bool CSystem::DeleteRegistryKey(const char *key)
 {
+#ifdef OSX
+	if ( !m_pRegistry || !key || !key[0] )
+		return false;
+	KeyValues *pSub = m_pRegistry->FindKey( key, false );
+	if ( !pSub )
+		return false;
+	m_pRegistry->RemoveSubKey( pSub );
+	pSub->deleteThis();
+	m_bRegistryDirty = true;
+	return true;
+#else
 	Assert( false );
 	return false;
+#endif
 }
 
 //-----------------------------------------------------------------------------
@@ -583,8 +599,13 @@ int CSystem::GetAvailableDrives(char *buf, int bufLen)
 //-----------------------------------------------------------------------------
 double CSystem::GetFreeDiskSpace(const char *path)
 {
+#if defined( OSX )
+	struct statfs buf;
+	int ret = statfs( path, &buf );
+#else
 	struct statfs64 buf;
 	int ret = statfs64( path, &buf );
+#endif
 	if ( ret < 0 )
 		return 0.0;
 	return (double) ( buf.f_bsize * buf.f_bfree );
@@ -663,9 +684,43 @@ bool CSystem::CommandLineParamExists(const char *paramName)
 //-----------------------------------------------------------------------------
 bool CSystem::GetCommandLineParamValue(const char *paramName, char *value, int valueBufferSize)
 {
+#ifdef OSX
+	if ( !paramName || !value || valueBufferSize <= 0 )
+		return false;
+
+	const char *cmdLine = GetFullCommandLine();
+	if ( !cmdLine )
+		return false;
+
+	const char *loc = Q_strstr( cmdLine, paramName );
+	if ( !loc )
+		return false;
+
+	loc += Q_strlen( paramName );
+	while ( *loc == ' ' || *loc == '\t' )
+		loc++;
+
+	if ( *loc == '\"' )
+	{
+		loc++;
+		int i = 0;
+		while ( *loc && *loc != '\"' && i < valueBufferSize - 1 )
+			value[i++] = *loc++;
+		value[i] = '\0';
+	}
+	else
+	{
+		int i = 0;
+		while ( *loc && *loc != ' ' && *loc != '\t' && i < valueBufferSize - 1 )
+			value[i++] = *loc++;
+		value[i] = '\0';
+	}
+	return true;
+#else
 	Assert( false );
 	
 	return true;
+#endif
 }
 
 //-----------------------------------------------------------------------------
@@ -703,6 +758,9 @@ int CSystem::MouseCode_VGUIToVirtualKey( MouseCode mouseCode )
 //-----------------------------------------------------------------------------
 bool CSystem::GetCurrentTimeAndDate(int *year, int *month, int *dayOfWeek, int *day, int *hour, int *minute, int *second)
 {
+#ifdef OSX
+#undef time
+#endif
 	time_t t = time( NULL );
 	struct tm *now = localtime( &t );
 	if ( now )

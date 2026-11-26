@@ -406,7 +406,11 @@ unsigned int CMatSystemTexture::GetShareableHandle()
 	ITexture *pTexture = GetTextureValue();
 	if ( !pTexture )
 		return 0;
+#ifdef OSX
+	return (unsigned int)(uintptr_t)pTexture->GetShareableHandle();
+#else
 	return (unsigned int)pTexture->GetShareableHandle();
+#endif
 }
 
 uint32 CMatSystemTexture::CompareExchangeShareableTextureLock( uint32 nExpected, uint32 nDesired )
