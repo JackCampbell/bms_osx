@@ -1396,7 +1396,7 @@ HRESULT IDirect3D9::CheckDeviceFormat(UINT Adapter,D3DDEVTYPE DeviceType,D3DFORM
 
 						case D3DFMT_R16F:
 						case D3DFMT_G16R16F:
-						case D3DFMT_UNNAMED_27:
+						case D3DFMT_G16R16:
 						case D3DFMT_R32F:			legalUsage	=	D3DUSAGE_DYNAMIC | D3DUSAGE_AUTOGENMIPMAP | D3DUSAGE_QUERY_FILTER;
 													legalUsage |=	D3DUSAGE_RENDERTARGET | D3DUSAGE_QUERY_SRGBREAD | D3DUSAGE_QUERY_SRGBWRITE | D3DUSAGE_QUERY_POSTPIXELSHADER_BLENDING;
 						break;
@@ -1696,7 +1696,7 @@ HRESULT IDirect3D9::CheckDepthStencilMatch(UINT Adapter,D3DDEVTYPE DeviceType,D3
 				result = S_OK;
 			if ( (RenderTargetFormat == D3DFMT_G16R16F) && bDepthOk )
 				result = S_OK;
-			if ( (RenderTargetFormat == D3DFMT_UNNAMED_27) && bDepthOk )
+			if ( (RenderTargetFormat == D3DFMT_G16R16) && bDepthOk )
 				result = S_OK;
 		}
 		break;

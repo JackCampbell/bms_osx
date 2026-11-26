@@ -102,6 +102,7 @@ const GLMTexFormatDesc g_formatDescTable[] =
 	{ "_D16",			D3DFMT_D16,				GL_DEPTH_COMPONENT16,				0,									GL_DEPTH_COMPONENT,		GL_UNSIGNED_SHORT,				1, 2 },
 	{ "_D24X8",			D3DFMT_D24X8,			GL_DEPTH_COMPONENT24,				0,									GL_DEPTH_COMPONENT,		GL_UNSIGNED_INT,				1, 4 },	// ??? unsure on this one
 	{ "_D24S8",			D3DFMT_D24S8,			GL_DEPTH24_STENCIL8_EXT,			0,									GL_DEPTH_STENCIL_EXT,	GL_UNSIGNED_INT_24_8_EXT,		1, 4 },
+	{ "_D32",			D3DFMT_D32,				GL_DEPTH_COMPONENT24,				0,									GL_DEPTH_COMPONENT,		GL_UNSIGNED_INT,				1, 4 },
 
 	{ "_A8R8G8B8",		D3DFMT_A8R8G8B8,		GL_RGBA8,							GL_SRGB8_ALPHA8_EXT,				GL_BGRA,				GL_UNSIGNED_INT_8_8_8_8_REV,	1, 4 },
 	{ "_A4R4G4B4",		D3DFMT_A4R4G4B4,		GL_RGBA4,							0,									GL_BGRA,				GL_UNSIGNED_SHORT_4_4_4_4_REV,	1, 2 },
@@ -136,12 +137,12 @@ const GLMTexFormatDesc g_formatDescTable[] =
 	// WriteTexels needs to do that conversion from rg8 to rgb8 in order to be able to download it correctly
 	{ "_V8U8",			D3DFMT_V8U8,			GL_RGB8,							0,									GL_RG,					GL_BYTE,						1, 2 },
 	
-	{ "_R32F",			D3DFMT_R32F,			GL_R32F,							GL_R32F,							GL_RED,					GL_FLOAT,						1, 4 },
-//$ TODO: Need to merge bitmap changes over from Dota to get these formats.
-#if 0
-	{ "_A2R10G10B10",	D3DFMT_A2R10G10B10,		GL_RGB10_A2,						GL_RGB10_A2,						GL_RGBA,				GL_UNSIGNED_INT_10_10_10_2,		1, 4 },
-	{ "_A2B10G10R10",	D3DFMT_A2B10G10R10,		GL_RGB10_A2,						GL_RGB10_A2,						GL_BGRA,				GL_UNSIGNED_INT_10_10_10_2,		1, 4 },
-#endif
+	{ "_R32F",			D3DFMT_R32F,			GL_R32F,							0,									GL_RED,					GL_FLOAT,						1, 4 },
+	{ "_R16F",			D3DFMT_R16F,			GL_R16F,							0,									GL_RED,					GL_HALF_FLOAT_ARB,				1, 2 },
+	{ "_G16R16F",		D3DFMT_G16R16F,			GL_RG16F,							0,									GL_RG,					GL_HALF_FLOAT_ARB,				1, 4 },
+	{ "_G16R16",		D3DFMT_G16R16,			GL_RG16,							0,									GL_RG,					GL_UNSIGNED_SHORT,				1, 4 },
+	{ "_A2R10G10B10",	D3DFMT_A2R10G10B10,		GL_RGB10_A2,						0,									GL_RGBA,				GL_UNSIGNED_INT_2_10_10_10_REV,	1, 4 },
+	{ "_A2B10G10R10",	D3DFMT_A2B10G10R10,		GL_RGB10_A2,						0,									GL_BGRA,				GL_UNSIGNED_INT_2_10_10_10_REV,	1, 4 },
 
 	/*
 		// NV shadow depth tex
