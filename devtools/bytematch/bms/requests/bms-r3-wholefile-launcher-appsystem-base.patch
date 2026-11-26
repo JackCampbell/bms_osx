@@ -1,0 +1,24 @@
+diff --git a/appframework/sdlmgr.cpp b/appframework/sdlmgr.cpp
+index 2bc3c131a..54b3de48d 100644
+--- a/appframework/sdlmgr.cpp
++++ b/appframework/sdlmgr.cpp
+@@ -217,2 +217,3 @@ public:
+ 
++#ifndef _LINUX
+ 	virtual const AppSystemInfo_t* GetDependencies() { return NULL; }
+@@ -220,2 +221,3 @@ public:
+ 	virtual void Reconnect( CreateInterfaceFn factory, const char *pInterfaceName ) { ReconnectInterface( factory, pInterfaceName ); }
++#endif
+ 
+diff --git a/public/appframework/ilaunchermgr.h b/public/appframework/ilaunchermgr.h
+index 4b433ad80..aad8ff5e1 100644
+--- a/public/appframework/ilaunchermgr.h
++++ b/public/appframework/ilaunchermgr.h
+@@ -33,3 +33,7 @@ typedef struct SDL_Cursor SDL_Cursor;
+ 
++#ifdef _LINUX
++class ILauncherMgr : public CBaseAppSystem< IAppSystem >
++#else
+ class ILauncherMgr : public IAppSystem
++#endif
+ {
