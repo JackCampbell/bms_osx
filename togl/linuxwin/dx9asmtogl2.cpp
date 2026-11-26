@@ -1217,6 +1217,18 @@ void D3DToGL::PrintParameterToString ( uint32 dwToken, uint32 dwSourceOrDest, ch
 				V_snprintf( buff, sizeof( buff ), "%s%d", szConstantRegName, dwRegNum );
 				strcat_s( pRegisterName, nBufLen, buff );
 			}
+#ifdef OSX
+			else if ( m_bVertexShader && dwRegNum >= DXABSTRACT_VS_PARAM_SLOTS )
+			{
+				// Do not emit a reference outside the vertex register bank that ToGL uploads.
+				if ( !m_bUnsupportedVertexConstant )
+					GLMDebugPrintf( "D3DToGL: vertex constant c%u is outside the ToGL vertex register bank.\n", dwRegNum );
+				m_bUnsupportedVertexConstant = true;
+				if ( dwToken & D3DSHADER_ADDRESSMODE_MASK )
+					SkipTokens( 1 );
+				strcat_s( pRegisterName, nBufLen, "vc[0]" );
+			}
+#endif
 			else if ( dwToken & D3DSHADER_ADDRESSMODE_MASK )  // Indirect addressing (e.g. skinning in a vertex shader)
 			{
 				char szConstantRegName[16];
@@ -3158,6 +3170,10 @@ int D3DToGL::TranslateShader( uint32* code, CUtlBuffer *pBufDisassembledCode, bo
 	uint32 i, dwToken, nInstruction, nNumTokensToSkip;
 	char buff[256];
 
+#ifdef OSX
+	m_bUnsupportedVertexConstant = false;
+#endif
+
 	// obey options
 	m_bUseEnvParams = (options & D3DToGL_OptionUseEnvParams) != 0;
 	m_bDoFixupZ = (options & D3DToGL_OptionDoFixupZ) != 0;
@@ -3911,7 +3927,11 @@ int D3DToGL::TranslateShader( uint32* code, CUtlBuffer *pBufDisassembledCode, bo
 	{
 		StrcatToALUCode( "vec3 sRGBFragData;\n" );
 		StrcatToALUCode( "sRGBFragData.xyz = log( gl_FragData[0].xyz );\n" );
+#ifdef OSX
+		StrcatToALUCode( "sRGBFragData.xyz = sRGBFragData.xyz * vec3( 0.454545 );\n" );
+#else
 		StrcatToALUCode( "sRGBFragData.xyz = sRGBFragData.xyz * vec3( 0.454545f, 0.454545f, 0.454545f );\n" );
+#endif
 		StrcatToALUCode( "sRGBFragData.xyz = exp( sRGBFragData.xyz );\n" );
 		StrcatToALUCode( "gl_FragData[0].xyz = mix( gl_FragData[0].xyz, sRGBFragData, flSRGBWrite );\n" );
 	}
@@ -3934,5 +3954,9 @@ int D3DToGL::TranslateShader( uint32* code, CUtlBuffer *pBufDisassembledCode, bo
 		printf("\n************* translation complete\n\n " );
 	}
 
+#ifdef OSX
+	if ( m_bUnsupportedVertexConstant )
+		return DISASM_ERROR;
+#endif
 	return DISASM_OK;
 }

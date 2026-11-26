@@ -213,8 +213,9 @@ GLMRendererInfo::GLMRendererInfo( GLMRendererInfoFields *info )
 	NSOpenGLPixelFormat	*pixFmt		=	[[NSOpenGLPixelFormat alloc] initWithAttributes:(NSOpenGLPixelFormatAttribute*)attribs]; 
 	NSOpenGLContext		*nsglCtx	=	[[NSOpenGLContext alloc] initWithFormat: pixFmt shareContext: NULL ];
 
+	CGLContextObj previousContext = CGLGetCurrentContext();
 	[nsglCtx makeCurrentContext];
-		
+
 	// run queries.
 	char *gl_ext_string = (char*)glGetString(GL_EXTENSIONS);
 
@@ -467,6 +468,7 @@ GLMRendererInfo::GLMRendererInfo( GLMRendererInfoFields *info )
 		m_info.m_badDriver108Intel = false;
 	}
 
+	CGLSetCurrentContext( previousContext );
 	[nsglCtx release];
 	[pixFmt release];
 	

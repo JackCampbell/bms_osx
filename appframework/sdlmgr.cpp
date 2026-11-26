@@ -6,6 +6,9 @@
 
 #include "SDL.h"
 #include "SDL_opengl.h"
+#ifdef OSX
+#include <OpenGL/OpenGL.h>
+#endif
 
 #include "appframework/ilaunchermgr.h"
 #include "inputsystem/ButtonCode.h"
@@ -1134,7 +1137,17 @@ void CSDLMgr::ShowPixels( CShowPixelsParams *params )
 			if (swapInterval < 0 && (m_lastKnownSwapInterval == 0 || m_lastKnownSwapInterval == kBogusSwapInterval))  {
 				swapInterval = -swapInterval;
 			}
+#ifdef OSX
+			if ( CGLContextObj context = CGLGetCurrentContext() )
+			{
+				const GLint interval = MAX( 0, swapInterval );
+				const CGLError error = CGLSetParameter( context, kCGLCPSwapInterval, &interval );
+				if ( error != kCGLNoError )
+					Warning( "CGL swap interval: %s\n", CGLErrorString( error ) );
+			}
+#else
 			SDL_GL_SetSwapInterval(swapInterval);
+#endif
 		}
 
 		m_lastKnownSwapInterval = swapInterval;

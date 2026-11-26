@@ -32,7 +32,11 @@
 #define DISASM_OK      0
 #define DISASM_ERROR   1
 
+#ifdef OSX
+#define MAX_SHADER_CONSTANTS	2048
+#else
 #define MAX_SHADER_CONSTANTS	512
+#endif
 
 #define MAX_DECLARED_OUTPUTS	32
 #define MAX_DECLARED_INPUTS	32
@@ -73,6 +77,9 @@ private:
 
 	// Vertex shader or pixel shader, and version (necessary because some opcodes alias)
 	bool m_bVertexShader;
+#ifdef OSX
+	bool m_bUnsupportedVertexConstant;
+#endif
 	uint32 m_dwMinorVersion;
 	uint32 m_dwMajorVersion;
 

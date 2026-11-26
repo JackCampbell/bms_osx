@@ -4230,7 +4230,12 @@ HRESULT IDirect3DDevice9::CreateVertexShader(CONST DWORD* pFunction, IDirect3DVe
 		if ( gGL->m_bHave_GL_ARB_shader_texture_lod )
 			glslVertexShaderOptions |= D3DToGL_OptionLegacyTextureLOD;
 #endif
+#ifdef OSX
+		if ( g_D3DToOpenGLTranslatorGLSL.TranslateShader( (uint32 *) pFunction, &tempbuf, &bVertexShader, glslVertexShaderOptions, -1, nCentroidMask, pDebugLabel ) != DISASM_OK )
+			return D3DERR_INVALIDCALL;
+#else
 		g_D3DToOpenGLTranslatorGLSL.TranslateShader( (uint32 *) pFunction, &tempbuf, &bVertexShader, glslVertexShaderOptions, -1, nCentroidMask, pDebugLabel );
+#endif
 			
 		transbuf.PutString( (char*)tempbuf.Base() );
 		transbuf.PutString( "\n\n" );	// whitespace
