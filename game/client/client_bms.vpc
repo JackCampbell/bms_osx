@@ -33,6 +33,7 @@ $Project "Client (BMS)"
 		-$File	"hud_weapon.cpp"
 		-$File	"in_joystick.cpp"
 		-$File	"$SRCDIR\game\shared\weapon_parse.cpp"
+		-$File	"$SRCDIR\game\shared\weapon_parse_default.cpp"	[$POSIX]
 		$File	"$SRCDIR\public\CharacterFile.cpp"
 		{
 			$Configuration

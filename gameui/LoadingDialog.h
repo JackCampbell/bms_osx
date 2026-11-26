@@ -39,6 +39,7 @@ public:
 	void DisplayLoggedInElsewhereError();
 
 protected:
+	virtual void ApplySchemeSettings( vgui::IScheme *pScheme ) OVERRIDE;
 	virtual void OnCommand(const char *command);
 	virtual void PerformLayout();
 	virtual void OnThink();

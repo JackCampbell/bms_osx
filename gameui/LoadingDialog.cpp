@@ -132,6 +132,34 @@ CLoadingDialog::~CLoadingDialog()
 	}
 }
 
+void CLoadingDialog::ApplySchemeSettings( vgui::IScheme *pScheme )
+{
+	BaseClass::ApplySchemeSettings( pScheme );
+
+	vgui::HScheme hClientScheme = vgui::scheme()->GetScheme( "ClientScheme" );
+	vgui::IScheme *pClientScheme = vgui::scheme()->GetIScheme( hClientScheme );
+	Color background = GetSchemeColor( "TransparentBlack", Color( 255, 255, 255, 255 ), pClientScheme );
+	Color foreground = GetSchemeColor( "OrangeBright", Color( 255, 0, 255, 255 ), pClientScheme );
+	m_pHeaderPanel->SetBgColor( background );
+	m_pFooterPanel->SetBgColor( background );
+
+	m_pProgress->SetZPos( 100 );
+	m_pProgress2->SetZPos( 100 );
+	m_pCancelButton->SetZPos( 100 );
+	m_pInfoLabel->SetZPos( 100 );
+
+	m_pMapNameLabel->SetFgColor( foreground );
+	m_pMapNameLabel->SetZPos( 100 );
+	m_pMapPlayerCountLabel->SetFgColor( foreground );
+	m_pMapPlayerCountLabel->SetZPos( 100 );
+	m_pMapDescriptionLabel->SetFgColor( foreground );
+	m_pMapDescriptionLabel->SetZPos( 100 );
+	m_pTipHeaderLabel->SetFgColor( foreground );
+	m_pTipHeaderLabel->SetZPos( 100 );
+	m_pTipDescriptionLabel->SetFgColor( foreground );
+	m_pTipDescriptionLabel->SetZPos( 100 );
+}
+
 void CLoadingDialog::PaintBackground()
 {
 	if ( !m_bConsoleStyle )

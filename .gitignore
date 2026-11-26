@@ -37,3 +37,7 @@ waf3*/
 .vscode/
 .depproj/
 source-engine.sln
+
+# Windows build output links
+/game/server/Release
+/devtools/bytematch/bms/win9/Release

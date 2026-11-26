@@ -56,8 +56,6 @@ STANDIN CAmmoDef *GetAmmoDef()
 }
 
 // weapon_parse.cpp (retail reads weapon scripts through bm_params_weapons)
-STANDIN FileWeaponInfo_t::FileWeaponInfo_t() {}
-STANDIN void FileWeaponInfo_t::Parse( KeyValues *pKeyValuesData, const char *szWeaponName ) {}
 STANDIN KeyValues* ReadEncryptedKVFile( IFileSystem *filesystem, const char *szFilenameWithoutExtension, const unsigned char *pICEKey, bool bForceReadEncryptedFile ) { return NULL; }
 
 // steamid.cpp
