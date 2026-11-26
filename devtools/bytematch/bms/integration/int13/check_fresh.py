@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-"""After the int12 build: prove no object or linked output is stale.
+"""After the int13 build: prove no object or linked output is stale.
 
 usage: check_fresh.py <build-start-stamp>
-  - every object whose .P (or whose precompiled header's .P) names a file changed since BASE
-    is newer than the stamp;
+  - every object whose dependency file (or whose precompiled header's) names a file changed since
+    BASE is newer than the stamp, and it and its precompiled header are newer than the last change
+    of every such file (commit time, or modification time while the file is uncommitted). Builds
+    here ran while sources were still being edited, so the stamp alone proves nothing;
   - every linked output in the object dirs is newer than the stamp;
-  - the object set of every project equals its makefile's rule set;
-  - the three projects new in this round: every object and output is newer than the stamp and the
-    object set equals the makefile's source list."""
+  - the object set of every project equals its makefile's rule set (hand-written makefiles: their
+    source list)."""
 import glob, os, re, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -32,6 +33,18 @@ def deps(pfile, projdir):
 
 
 stamp = os.path.getmtime(sys.argv[1])
+# Commit times, not file times: prepare_objs.py rewrites file times before each pass.
+dirty = {c.lower() for c in subprocess.check_output(['git', '-C', SRC, 'diff', '--name-only', 'HEAD']).decode().split()}
+source_time = {}
+for name in subprocess.check_output(['git', '-C', SRC, 'diff', '--name-only', BASE]).decode().split():
+    path = os.path.join(SRC, name)
+    if not os.path.isfile(path):
+        continue
+    if name.lower() in dirty:
+        source_time[name.lower()] = os.path.getmtime(path)
+    else:
+        source_time[name.lower()] = int(subprocess.check_output(
+            ['git', '-C', SRC, 'log', '-1', '--format=%ct', 'HEAD', '--', name]).decode())
 n = dict(objs=0, affected=0, rebuilt=0, linked=0)
 bad = []
 seen_changed = set()
@@ -42,21 +55,10 @@ for line in open(PLAN):
     suffix = '' if suffix == '-' else suffix
     d = os.path.join(OBJS, '%s_obj_%s%s' % (projdir.replace('/', '_'), VAR, suffix))
     mk = open(os.path.join(SRC, projdir, mak), errors='replace').read()
-    if projdir in NEW:
-        want = {os.path.splitext(os.path.basename(x))[0]
-                for x in plan_mod.parse(SRC, projdir, mak)['sources']}
-        objs = {os.path.basename(p)[:-2] for p in glob.glob(d + '/*.o')}
-        if objs != want:
-            bad.append('%s: object set differs: missing %s extra %s' % (mak, sorted(want - objs), sorted(objs - want)))
-        n['objs'] += len(objs)
-        for p in glob.glob(d + '/*.o') + glob.glob(d + '/*.so'):
-            fresh = os.path.getmtime(p) > stamp
-            n['rebuilt'] += fresh and p.endswith('.o')
-            n['linked'] += p.endswith('.so')
-            if not fresh:
-                bad.append('%s: stale %s' % (mak, p))
-        continue
     rules = {m.group(1) for m in re.finditer(r'^\$\(OBJ_DIR\)/(\S+)\.o :', mk, re.M)}
+    if not rules:  # hand-written makefile (GameUI2, BlackMesaUI, vaudio_vorbis)
+        rules = {os.path.splitext(os.path.basename(x))[0]
+                 for x in plan_mod.parse(SRC, projdir, mak)['sources']}
     pch_of = dict(re.findall(r'^\$\(OBJ_DIR\)/(\S+)\.o : TARGET_PCH_FILE = \$\(OBJ_DIR\)/(\S+)$', mk, re.M))
     objs = {os.path.basename(p)[:-2] for p in glob.glob(d + '/*.o')}
     if objs != rules:
@@ -73,15 +75,24 @@ for line in open(PLAN):
         fresh = os.path.getmtime(p) > stamp
         n['rebuilt'] += fresh
         pf = os.path.join(d, o + '.P')
+        if not os.path.exists(pf):
+            pf = os.path.join(d, o + '.d')
         ds = deps(pf, projdir) if os.path.exists(pf) else set()
+        built = os.path.getmtime(p)
         if o in pch_of:
             ds |= pchdeps.get(pch_of[o]) or set()
+            gch = os.path.join(d, pch_of[o] + '.gch')
+            if os.path.exists(gch):
+                built = min(built, os.path.getmtime(gch))
         hit = ds & changed_l
         if hit:
             n['affected'] += 1
             seen_changed |= hit
             if not fresh:
                 bad.append('%s: stale %s.o (%s)' % (mak, o, sorted(hit)[:3]))
+            older = sorted(h for h in hit if source_time.get(h, 0) > built)
+            if older:
+                bad.append('%s: %s.o is older than %s' % (mak, o, older[:3]))
     outs = [p for p in glob.glob(d + '/*') if p.endswith('.so') or os.path.basename(p) == os.path.basename(output)
             and not p.endswith('.a')]
     for p in outs:

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Every function whose compiled code changed between integration 11 and 12, exact against retail or not.
+"""Every function whose compiled code changed between integration 12 and 13, exact against retail or not.
 
 The retail comparison only sees exact <-> non-exact transitions, so a behaviour change inside an
-already non-exact function is invisible to it. Here the matcher's "retail" side is int11's own
-unstripped linked module and the compiled side is int12's objects: every row that is not exact is a
+already non-exact function is invisible to it. Here the matcher's "retail" side is int12's own
+unstripped linked module and the compiled side is int13's objects: every row that is not exact is a
 function whose code (bytes, call/data targets or literals) differs. Static libraries are checked once
 each, in their first host module. Functions present on one side only are listed from the symbol tables.
 
@@ -44,11 +44,11 @@ def funcs(path):
 jobs, seen, onesided = [], set(), []
 for m in plan.select(plan.read_modules(os.path.join(LINUX, 'modules.tsv'), want_all=True), []):
     p = T.project(m)
-    if not os.path.isdir(objdir('int11', p)):  # new in this round: no int11 build to compare with
+    if not os.path.isdir(objdir('int12', p)):  # new in this round: no int12 build to compare with
         onesided.append((m['id'], 'NEW MODULE', ''))
         continue
-    old, new = linked('int11', p), linked('int12', p)
-    jobs.append((m['id'], old, new, objdir('int12', p)))
+    old, new = linked('int12', p), linked('int13', p)
+    jobs.append((m['id'], old, new, objdir('int13', p)))
     fo, fn = funcs(old), funcs(new)
     if fo is None or fn is None:
         onesided.append((m['id'], 'NO SYMTAB', ''))
@@ -57,16 +57,16 @@ for m in plan.select(plan.read_modules(os.path.join(LINUX, 'modules.tsv'), want_
         onesided += [(m['id'], 'added', n) for n in sorted((fn - fo).elements())]
     for lp in T.deps(p)[0]:
         k = (lp['projdir'], lp['makefile'])
-        if k not in seen and os.path.isdir(objdir('int11', lp)):
+        if k not in seen and os.path.isdir(objdir('int12', lp)):
             seen.add(k)
-            jobs.append(('%s:%s(%s)' % (m['id'], lp['name'], lp['config']), old, 'none', objdir('int12', lp)))
+            jobs.append(('%s:%s(%s)' % (m['id'], lp['name'], lp['config']), old, 'none', objdir('int13', lp)))
 
 
 def run(j, control=False):
     key, old, new, od = j
     if control:
-        od = od.replace(B + '/int12/', B + '/int11/')
-        new = new.replace(B + '/int12/', B + '/int11/')
+        od = od.replace(B + '/int13/', B + '/int12/')
+        new = new.replace(B + '/int13/', B + '/int12/')
     o = os.path.join(out, key.replace('/', '_') + ('.control' if control else '') + '.json')
     cmd = [sys.executable, os.path.join(LINUX, 'fnmatch_named.py'), '--quiet', '--no-search', '--json', o,
            '--linked', new, old, od]
@@ -100,11 +100,11 @@ with concurrent.futures.ThreadPoolExecutor(int(sys.argv[2]) if len(sys.argv) > 2
                 k = (j[0], r['obj'], r['name'], r['retail'])
                 if noise[k]:
                     noise[k] -= 1
-                    total['also differs int11 against itself'] += 1
+                    total['also differs int12 against itself'] += 1
                     continue
                 rows.append((j[0], r['obj'], r['name'], r.get('cls'), r['size'], r['retail']))
 print('jobs %d; paired functions: %s' % (len(jobs), dict(total)))
-print('\n## code differs (module, object, function, class, int11 size, int11 address): %d' % len(rows))
+print('\n## code differs (module, object, function, class, int12 size, int12 address): %d' % len(rows))
 for x in sorted(rows):
     print('\t'.join(str(v) for v in x))
 print('\n## defined on one side only: %d' % len(onesided))

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Per-module comparison of two result dirs of report.py (adapted from int11/compare_int10.py).
+"""Per-module comparison of two result dirs of report.py (adapted from int12/compare_int11.py).
 
-usage: compare_int11.py OLD_RES NEW_RES [--table] [module ...]      (default: every OLD_RES/*.json)
+usage: compare_int12.py OLD_RES NEW_RES [--table] [module ...]      (default: every OLD_RES/*.json)
 
 A function is a row that is not `unnamed`. Two loss checks, both reported:
   by name     a name with fewer exact rows than before (same-named file statics are counted, not merged)
@@ -70,7 +70,7 @@ def main():
     pct = lambda a, b: 100.0 * a / b if b else 0.0
     tl = tg = ta = 0
     if table:
-        print('| module | int11 exact / named (fn %, bytes %, full TUs) | now | gained / lost by name | exact bytes |')
+        print('| module | int12 exact / named (fn %, bytes %, full TUs) | now | gained / lost by name | exact bytes |')
         print('|---|---|---|---:|---:|')
     for m in mods:
         op, np_ = os.path.join(od, m + '.json'), os.path.join(nd, m + '.json')
