@@ -355,8 +355,10 @@ void DrawGB4Way( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynamicAP
 		int nMossMode = ( !pContextData->m_bForceMinimal && info.m_nMossEnable != -1 ) ? params[info.m_nMossEnable]->GetIntValue() : 0;
 		bool bHasMoss = ( nMossMode != 0 ) && IsTextureSet( info.m_nMossTexture, params );
 #else
-		bool bHasSpecMap = !pContextData->m_bForceMinimal && GetIntParam( info.m_nSpecmapMode, params ) && IsTextureSet( info.m_nSpecmapTexture, params );
-		bool bHasMoss = !pContextData->m_bForceMinimal && GetIntParam( info.m_nMossEnable, params ) && IsTextureSet( info.m_nMossTexture, params );
+		int nSpecMode = ( !pContextData->m_bForceMinimal && info.m_nSpecmapMode != -1 ) ? params[info.m_nSpecmapMode]->GetIntValue() : 0;
+		bool bHasSpecMap = ( nSpecMode != 0 ) && IsTextureSet( info.m_nSpecmapTexture, params );
+		int nMossMode = ( !pContextData->m_bForceMinimal && info.m_nMossEnable != -1 ) ? params[info.m_nMossEnable]->GetIntValue() : 0;
+		bool bHasMoss = ( nMossMode != 0 ) && IsTextureSet( info.m_nMossTexture, params );
 #endif
 
 		bool bShouldUseBump = ( !pContextData->m_bForceMinimal && g_pConfig->UseBumpmapping() ) || ( params[info.m_nForceBumpEnable]->GetIntValue() != 0 );
@@ -525,16 +527,6 @@ void DrawGB4Way( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynamicAP
 				pShaderShadow->VertexShaderVertexFormat( flags, numTexCoords, 0, 0 );
 
 #else
-				int nTexture3BlendMode = 0;
-				int nTexture4BlendMode = 0;
-				if ( !pContextData->m_bTexturedPolys )
-				{
-					if ( info.m_nTexture3BlendMode != -1 && params[info.m_nTexture3BlendMode]->GetIntValue() != 0 )
-						nTexture3BlendMode = 1;
-					if ( info.m_nTexture4BlendMode != -1 && params[info.m_nTexture4BlendMode]->GetIntValue() != 0 )
-						nTexture4BlendMode = 1;
-				}
-
 				unsigned int flags = VERTEX_POSITION | VERTEX_NORMAL | VERTEX_SPECULAR | VERTEX_TANGENT_S | VERTEX_TANGENT_T;
 				if ( hasVertexColor )
 				{
@@ -549,6 +541,16 @@ void DrawGB4Way( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynamicAP
 				{
 					numTexCoords = 3;
 				}
+				int nTexture3BlendMode = 0;
+				int nTexture4BlendMode = 0;
+				if ( !pContextData->m_bTexturedPolys )
+				{
+					if ( info.m_nTexture3BlendMode != -1 && params[info.m_nTexture3BlendMode]->GetIntValue() != 0 )
+						nTexture3BlendMode = 1;
+					if ( info.m_nTexture4BlendMode != -1 && params[info.m_nTexture4BlendMode]->GetIntValue() != 0 )
+						nTexture4BlendMode = 1;
+				}
+
 				pShaderShadow->VertexShaderVertexFormat( flags, numTexCoords, 0, 0 );
 
 
