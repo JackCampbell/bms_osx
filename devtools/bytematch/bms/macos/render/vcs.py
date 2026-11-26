@@ -18,7 +18,10 @@ WORK = Path("/Volumes/Expansion/mac-ports/blackmesa-work/bms-m1-render")
 
 
 def read_shader_archives(depot):
-    for directory in sorted(depot.glob("*/*_dir.vpk")):
+    # BMS mounts its archives ahead of the shared HL2 archives.
+    directories = [*sorted((depot / "bms").glob("*_dir.vpk")),
+                   *sorted((depot / "hl2").glob("*_dir.vpk"))]
+    for directory in directories:
         for name, index, preload, position, size in entries(directory):
             if not name.lower().startswith("shaders/fxc/") or not name.lower().endswith(".vcs"):
                 continue
@@ -28,7 +31,7 @@ def read_shader_archives(depot):
                 contents = stream.read(size)
             if len(contents) != size:
                 raise ValueError(f"{name}: short VPK read")
-            yield Path(name).stem.lower(), preload + contents
+            yield Path(name).stem.lower(), directory.name, preload + contents
 
 
 def decompress(kind, data):
@@ -105,6 +108,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("depot", type=Path, help="Retail content directory with bms/ and hl2/")
     parser.add_argument("name", help="New output directory name inside the render build root")
+    parser.add_argument("--match", default=".")
     args = parser.parse_args()
     if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]*", args.name):
         parser.error("name must be one directory name")
@@ -112,7 +116,15 @@ def main():
     out.mkdir()
     indices = {}
     failures = {}
-    for name, data in read_shader_archives(args.depot):
+    selected = {}
+    shadowed = []
+    for name, archive, data in read_shader_archives(args.depot):
+        if not re.search(args.match, name):
+            continue
+        if name in selected:
+            shadowed.append((name, selected[name], archive, f"{zlib.crc32(data):08x}"))
+            continue
+        selected[name] = archive
         try:
             dynamic_count, centroid, combos = decode(data)
             unique = {}
@@ -147,6 +159,7 @@ def main():
                 print(key[0], vertices[vs], key[1], pixels[ps], file=pairs)
             else:
                 print(key[0], vs, key[1], ps, file=missing)
+    (out / "shadowed.json").write_text(json.dumps(shadowed, indent=2) + "\n")
     (out / "errors.json").write_text(json.dumps(failures, indent=2) + "\n")
     return int(bool(failures))
 
