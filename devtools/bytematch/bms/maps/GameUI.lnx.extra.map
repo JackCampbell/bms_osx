@@ -1,0 +1,2 @@
+# Black Mesa build 26713286 GameUI.so. CLoadingDialog vtable override calls Frame::ApplySchemeSettings.
+0x00248030	_ZN14CLoadingDialog19ApplySchemeSettingsEPN4vgui7ISchemeE	539	1.0	manual-vtable	CLoadingDialog scheme hook uses its header, footer and label members
