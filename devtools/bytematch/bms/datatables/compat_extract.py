@@ -15,12 +15,15 @@ EXTRA = ('GameUI2', 'BlackMesaUI', 'vaudio_vorbis', 'crashhandler')
 
 
 def modules(manifest):
+    seen = set()
     with manifest.open() as entries:
         for line in csv.reader(entries, delimiter='\t'):
             if line and not line[0].startswith('#') and line[1].endswith('.so'):
+                seen.add(line[0])
                 yield line[0], line[1]
     for name in EXTRA:
-        yield name, f'bin/{name}.so'
+        if name not in seen:
+            yield name, f'bin/{name}.so'
 
 
 def run(job):
