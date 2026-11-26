@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Restore two scout i386 object layouts before assembling GCC output."""
+"""Restore scout i386 object layout before assembling GCC output."""
 
 import argparse
 import re
@@ -58,9 +58,54 @@ def order_texture_dictionary(assembly):
     )
 
 
+def panel_constructor_bounds(assembly, variant):
+    name = "_ZN4vgui5Panel" + variant + "EPS0_PKcm"
+    start = re.search(
+        r"^[ \t]+\.align 2\n[ \t]+\.p2align 4,,15\n[ \t]+\.globl[ \t]+" + name + "\n",
+        assembly,
+        re.M,
+    )
+    stop = re.search(r"^[ \t]+\.size[ \t]+" + name + r",[^\n]*\n", assembly, re.M)
+    if not start or not stop or start.start() >= stop.end():
+        raise ValueError("missing GCC Panel constructor boundary for " + name)
+    return start.start(), stop.end()
+
+
+def order_panel(assembly):
+    first, end_first = panel_constructor_bounds(assembly, "C1")
+    second, end_second = panel_constructor_bounds(assembly, "C2")
+    if not first < end_first <= second < end_second:
+        raise ValueError("unexpected Panel constructor order")
+    assembly = (
+        assembly[:first]
+        + assembly[second:end_second]
+        + assembly[end_first:second]
+        + assembly[first:end_first]
+        + assembly[end_second:]
+    )
+
+    # The first moved constructor can refer to debug file numbers that GCC
+    # introduced later in the original assembly.
+    numbered_files = re.compile(r"^[ \t]*\.file[ \t]+(\d+)[ \t]+[^\n]+\n", re.M)
+    declarations = {}
+    for match in numbered_files.finditer(assembly):
+        number = int(match.group(1))
+        previous = declarations.setdefault(number, match.group())
+        if previous != match.group():
+            raise ValueError("conflicting GCC debug file declarations")
+    assembly = numbered_files.sub("", assembly)
+    start = assembly.index("\n") + 1
+    return (
+        assembly[:start]
+        + "".join(declarations[number] for number in sorted(declarations))
+        + assembly[start:]
+    )
+
+
 def main():
     reorder = {
         "jobthread": order_jobthread,
+        "panel": order_panel,
         "texture-dictionary": order_texture_dictionary,
     }
     parser = argparse.ArgumentParser(description=__doc__)
