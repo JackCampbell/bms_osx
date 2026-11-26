@@ -5114,8 +5114,7 @@ static inline uint GetDataTypeSizeInBytes( GLenum dataType )
 	return 0;
 }
 
-#ifndef OSX
-
+#line 5119
 void GLMContext::DrawRangeElementsNonInline( GLenum mode, GLuint start, GLuint end, GLsizei count, GLenum type, const GLvoid *indices, uint baseVertex, CGLMBuffer *pIndexBuf )
 {
 #if GLMDEBUG
@@ -5128,6 +5127,14 @@ void GLMContext::DrawRangeElementsNonInline( GLenum mode, GLuint start, GLuint e
 
 	SetIndexBuffer( pIndexBuf );
 
+#ifdef OSX
+	void *indicesActual = const_cast< void * >( indices );
+	if ( pIndexBuf->m_bPseudo )
+		indicesActual = reinterpret_cast< void * >( reinterpret_cast< uintptr_t >( indicesActual ) + reinterpret_cast< uintptr_t >( pIndexBuf->m_pPseudoBuf ) );
+	if ( pIndexBuf->m_bUsingPersistentBuffer )
+		indicesActual = reinterpret_cast< void * >( reinterpret_cast< uintptr_t >( indicesActual ) + pIndexBuf->m_nPersistentBufferStartOffset );
+#else
+#line 5131
 	void *indicesActual = (void*)indices;
 
 	if ( pIndexBuf->m_bPseudo )
@@ -5140,9 +5147,11 @@ void GLMContext::DrawRangeElementsNonInline( GLenum mode, GLuint start, GLuint e
 		indicesActual = (void*)( (int)indicesActual + (int)pIndexBuf->m_nPersistentBufferStartOffset );
 	}
 
+#endif
+#line 5143
 #if GL_ENABLE_INDEX_VERIFICATION
 	// Obviously only for debugging.
-	if ( !pIndexBuf->IsSpanValid( (uint)indices, count * GetDataTypeSizeInBytes( type ) ) )
+	if ( !pIndexBuf->IsSpanValid( (uintp)indices, count * GetDataTypeSizeInBytes( type ) ) )
 	{
 		// The consumption range crosses more than one lock span, or the lock is trying to consume a bad IB range.
 		DXABSTRACT_BREAK_ON_ERROR();
@@ -5227,105 +5236,6 @@ void GLMContext::DrawRangeElementsNonInline( GLenum mode, GLuint start, GLuint e
 	}
 }
 
-#else
-
-// support for OSX 10.6 (no support for glDrawRangeElementsBaseVertex)
-void GLMContext::DrawRangeElements(GLenum mode, GLuint start, GLuint end, GLsizei count, GLenum type, const GLvoid *indices, CGLMBuffer *pIndexBuf)
-{
-	GLM_FUNC;
-
-	//	CheckCurrent();
-	++m_nBatchCounter;				// batch index increments unconditionally on entry
-
-	SetIndexBuffer( pIndexBuf );
-	void *indicesActual = (void*)indices;    
-	if ( pIndexBuf->m_bPseudo )
-	{
-		// you have to pass actual address, not offset
-		indicesActual = (void*)( reinterpret_cast<uintptr_t>(indicesActual) + reinterpret_cast<uintptr_t>(pIndexBuf->m_pPseudoBuf) );
-	} 
-	if (pIndexBuf->m_bUsingPersistentBuffer)
-	{
-		indicesActual = (void*)( reinterpret_cast<uintptr_t>(indicesActual) + pIndexBuf->m_nPersistentBufferStartOffset );
-	}
-
-#if GLMDEBUG
-	// init debug hook information
-	GLMDebugHookInfo info;
-	memset(&info, 0, sizeof(info));
-	info.m_caller = eDrawElements;
-
-	// relay parameters we're operating under
-	info.m_drawMode = mode;
-	info.m_drawStart = start;
-	info.m_drawEnd = end;
-	info.m_drawCount = count;
-	info.m_drawType = type;
-	info.m_drawIndices = indices;
-
-	do
-	{
-		// obey global options re pre-draw clear
-		if (m_autoClearColor || m_autoClearDepth || m_autoClearStencil)
-		{
-			GLMPRINTF(("-- DrawRangeElements auto clear"));
-			this->DebugClear();
-		}
-
-		// always sync with editable shader text prior to draw
-#if GLMDEBUG
-		// TODO - fixup OSX 10.6 m_boundProg not used in this version togl (m_pBoundPair)
-		//FIXME disengage this path if context is in GLSL mode..
-		// it will need fixes to get the shader pair re-linked etc if edits happen anyway.
-
-		if (m_boundProgram[kGLMVertexProgram])
-		{
-			m_boundProgram[kGLMVertexProgram]->SyncWithEditable();
-		}
-		else
-		{
-			AssertOnce(!"drawing with no vertex program bound");
-		}
-
-		if (m_boundProgram[kGLMFragmentProgram])
-		{
-			m_boundProgram[kGLMFragmentProgram]->SyncWithEditable();
-		}
-		else
-		{
-			AssertOnce(!"drawing with no fragment program bound");
-		}
-#endif
-
-		// do the drawing
-		if ( m_pBoundPair )
-		{
-			gGL->glDrawRangeElements(mode, start, end, count, type, indicesActual);
-			// GLMCheckError();
-
-			if (m_slowCheckEnable)
-			{
-				CheckNative();
-			}
-		}
-		this->DebugHook(&info);
-	} while (info.m_loop);
-#else
-	if ( m_pBoundPair )
-	{
-		gGL->glDrawRangeElements(mode, start, end, count, type, indicesActual);
-
-#if GLMDEBUG
-		if ( m_slowCheckEnable )
-		{
-			CheckNative();
-		}
-#endif
-	}
-#endif
-}
-
-#endif // !OSX
 
 #if 0
 // helper function to do enable or disable in one step
@@ -5347,6 +5257,7 @@ void glGetEnumv( GLenum which, GLenum *dst )
 //===============================================================================
 
 
+#line 5350
 GLMTester::GLMTester(GLMTestParams *params)
 {
 	m_params = *params;
