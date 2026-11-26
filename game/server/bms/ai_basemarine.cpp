@@ -603,7 +603,14 @@ bool CAI_BaseMarine::ShouldMoveAndShoot()
 
 bool CAI_BaseMarine::CreateComponents()
 {
+#ifdef _MSC_VER
+	if ( BaseClass::CreateComponents() )
+		return true;
+	return false;
+#else
 	return BaseClass::CreateComponents();
+#endif
+#line 607
 }
 
 void CAI_BaseMarine::InputRopeLength( inputdata_t &inputdata )
