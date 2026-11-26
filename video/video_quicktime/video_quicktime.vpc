@@ -27,6 +27,7 @@ $Configuration
 		$AdditionalDependencies				"$BASE vfw32.lib" [$WIN32]
 		$SystemLibraries                    "iconv" [$OSXALL]
 		$SystemFrameworks					"Quicktime;Carbon" [$OSXALL]
+		$SystemFrameworks					"AVFoundation;CoreMedia;CoreVideo;AudioToolbox;Foundation;Cocoa" [$OSXALL]
 		$AdditionalLibraryDirectories		"$BASE;$SRCDIR\dx9sdk\lib"	[$WIN32]
 	}
 }
@@ -58,6 +59,7 @@ $Project "video_quicktime"
 		$file	"quicktime_video.cpp"
 		$file	"quicktime_material.cpp"
 		$file	"quicktime_recorder.cpp"
+		$file	"avfoundation_video.mm" [$OSXALL]
 	}
 
 	$Folder	"Header Files"   [$OSXALL||$WIN32]

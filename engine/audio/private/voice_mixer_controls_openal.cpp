@@ -146,7 +146,7 @@ bool CMixerControls::GetValue_Float(Control iControl, float &value)
 				// scan the channel list until you find a channel set to non-zero, then use that
 				Float32 theVolume = 0;
 				UInt32 theSize = sizeof(Float32);
-				AudioObjectPropertyAddress theAddress = { kAudioDevicePropertyVolumeScalar,	kAudioDevicePropertyScopeInput, iChannel };
+				AudioObjectPropertyAddress theAddress = { kAudioDevicePropertyVolumeScalar,	kAudioDevicePropertyScopeInput, (AudioObjectPropertyElement)iChannel };
 
 				theError = AudioObjectGetPropertyData(m_theDefaultDeviceID,
 															   &theAddress,
