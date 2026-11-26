@@ -1,0 +1,11 @@
+# Black Mesa build 26713286, Linux bms/bin/server.so: supplemental rows on top of server.lnx.map.
+# From devtools/bytematch/bms/requests/r3-crowbar-client-server-ctor-aliases.patch (bms-r3-crowbar-client):
+# constructor/destructor aliases that share one address in retail server_srv.so's .symtab.
+# ADDR	NAME	SIZE	CONFIDENCE	METHOD	EVIDENCE
+0x003d4dc0	_ZN15CTakeDamageInfoC1EP11CBaseEntityS1_RK6VectorS4_fiiPS2_	729	0.99	int9-srv-alias	same-address alias of C2 in retail server_srv.so 0x003d4c60
+0x00b744c0	_ZN10ConCommandD1Ev	27	0.99	int9-srv-alias	same-address alias of D2 in retail server_srv.so 0x00b73c10
+0x00b75830	_ZN10ConCommandC1EPKcPFvvES1_iPFiS1_PA512_cE	170	0.99	int9-srv-alias	same-address alias of C2 in retail server_srv.so 0x00b74f80
+0x00b77170	_ZN6ConVarC1EPKcS1_iS1_bfbf	857	0.99	int9-srv-alias	same-address alias of C2 in retail server_srv.so 0x00b768c0
+0x00b9b8e0	_ZN10CUtlBufferC1Eiii	232	0.99	int9-srv-alias	same-address alias of C2 in retail server_srv.so 0x00b9b030
+0x00404cd0	_ZN9SendTableD1Ev	5	0.99	int9-srv-alias	same-address alias in retail server_srv.so (unlocks bms_basedetenator initializer in the nine-TU probe)
+0x00570960	_ZN15CBaseTempEntityC2EPKc	48	0.99	int9-srv-alias	same-address alias in retail server_srv.so
