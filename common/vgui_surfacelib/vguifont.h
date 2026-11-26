@@ -24,8 +24,8 @@ struct newChar_t
 #include "Win32Font.h"
 typedef CWin32Font font_t;
 #elif defined(OSX)
-#include "osxfont.h"
-typedef COSXFont font_t;
+#include "linuxfont.h"
+typedef CLinuxFont font_t;
 #elif defined(LINUX)
 #include "linuxfont.h"
 typedef CLinuxFont font_t;
