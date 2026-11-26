@@ -22,7 +22,7 @@ public:
 	virtual void Hide();
 	virtual void Clear();
 	virtual bool IsConsoleVisible() { return m_pState->m_bVisible; }
-	virtual void SetParent( int parent ) {}
+	virtual void SetParent( intp parent ) {}
 
 private:
 	struct ConsoleState_t

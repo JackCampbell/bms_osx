@@ -27,7 +27,12 @@ void BeginDMXContext( )
 
 	if ( !s_bAllocatorInitialized )
 	{
+#ifdef PLATFORM_64BITS
+		// Elements and attributes hold pointers, so the same files need about twice the arena.
+		s_DMXAllocator.Init( 8 * 1024 * 1024, 0, 0, 8 );
+#else
 		s_DMXAllocator.Init( 2 * 1024 * 1024, 0, 0, 4 );
+#endif
 		s_bAllocatorInitialized = true;
 	}
 

@@ -632,7 +632,11 @@ private:
 //-----------------------------------------------------------------------------
 void CGameMenu::OnCursorEnteredMenuItem(int VPanel)
 {
+#ifdef PLATFORM_64BITS
+	VPANEL menuItem = ivgui()->HandleToPanel(VPanel);
+#else
 	VPANEL menuItem = (VPANEL)VPanel;
+#endif
 	MenuItem *item = static_cast<MenuItem *>(ipanel()->GetPanel(menuItem, GetModuleName()));
 	KeyValues *pCommand = item->GetCommand();
 	if ( !pCommand->GetFirstSubKey() )

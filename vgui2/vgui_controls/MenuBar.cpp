@@ -8,6 +8,9 @@
 #include <vgui/IInput.h>
 #include <vgui/IPanel.h>
 #include <vgui/IScheme.h>
+#ifdef PLATFORM_64BITS
+#include <vgui/IVGui.h>
+#endif
 #include <vgui/IBorder.h>
 #include <vgui/ISurface.h>
 #include <vgui/KeyCode.h>
@@ -223,7 +226,11 @@ void MenuBar::OnMenuClose()
 //-----------------------------------------------------------------------------
 void MenuBar::OnCursorEnteredMenuButton(int VPanel)
 {
+#ifdef PLATFORM_64BITS
+	VPANEL menuButton = ivgui()->HandleToPanel(VPanel);
+#else
 	VPANEL menuButton = (VPANEL)VPanel;
+#endif
 	// see if we had a menu open
 	for ( int i = 0; i < m_pMenuButtons.Count(); i++)
 	{

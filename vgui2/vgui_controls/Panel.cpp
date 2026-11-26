@@ -3575,7 +3575,14 @@ void Panel::RequestFocus(int direction)
 //-----------------------------------------------------------------------------
 void Panel::OnRequestFocus(VPANEL subFocus, VPANEL defaultPanel)
 {
+#ifdef PLATFORM_64BITS
+	KeyValues *kv = new KeyValues("OnRequestFocus");
+	kv->SetUint64("subFocus", subFocus);
+	kv->SetUint64("defaultPanel", defaultPanel);
+	CallParentFunction(kv);
+#else
 	CallParentFunction(new KeyValues("OnRequestFocus", "subFocus", subFocus, "defaultPanel", defaultPanel));
+#endif
 }
 
 //-----------------------------------------------------------------------------
@@ -5415,6 +5422,14 @@ void Panel::OnMessage(const KeyValues *params, VPANEL ifromPanel)
 						param2 = const_cast<KeyValues *>(params);
 					}
 
+#ifdef PLATFORM_64BITS
+					if ( (DATATYPE_UINT64 == pMap->firstParamType) && (DATATYPE_UINT64 == pMap->secondParamType) )
+					{
+						typedef void (Panel::*MessageFunc_Uint64Uint64_t)(uint64, uint64);
+						(this->*((MessageFunc_Uint64Uint64_t)pMap->func))( param1->GetUint64(), param2->GetUint64() );
+					}
+					else
+#endif
 					if ( (DATATYPE_INT == pMap->firstParamType) && (DATATYPE_INT == pMap->secondParamType) )
 					{
 						typedef void (Panel::*MessageFunc_IntInt_t)(int, int);
@@ -5513,6 +5528,14 @@ void Panel::OnOldMessage(KeyValues *params, VPANEL ifromPanel)
 				switch ( pMessageMap[i].numParams )
 				{
 				case 2:
+#ifdef PLATFORM_64BITS
+					if ( (DATATYPE_UINT64 == pMessageMap[i].firstParamType) && (DATATYPE_UINT64 == pMessageMap[i].secondParamType) )
+					{
+						typedef void (Panel::*MessageFunc_Uint64Uint64_t)(uint64, uint64);
+						(this->*((MessageFunc_Uint64Uint64_t)pMessageMap[i].func))( params->GetUint64(pMessageMap[i].firstParamName), params->GetUint64(pMessageMap[i].secondParamName) );
+					}
+					else
+#endif
 					if ( (DATATYPE_INT == pMessageMap[i].firstParamType) && (DATATYPE_INT == pMessageMap[i].secondParamType) )
 					{
 						typedef void (Panel::*MessageFunc_IntInt_t)(int, int);

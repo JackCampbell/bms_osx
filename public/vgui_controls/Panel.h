@@ -789,7 +789,12 @@ protected:
 protected:
 	virtual void OnChildSettingsApplied( KeyValues *pInResourceData, Panel *pChild );
 
+#ifdef PLATFORM_64BITS
+	// VPANEL is a pointer: carry both panels as 64-bit values.
+	MESSAGE_FUNC_VPANEL_VPANEL( OnRequestFocus, "OnRequestFocus", subFocus, defaultPanel );
+#else
 	MESSAGE_FUNC_ENUM_ENUM( OnRequestFocus, "OnRequestFocus", VPANEL, subFocus, VPANEL, defaultPanel);
+#endif
 	MESSAGE_FUNC_INT_INT( OnScreenSizeChanged, "OnScreenSizeChanged", oldwide, oldtall );
 	virtual void *QueryInterface(EInterfaceID id);
 

@@ -2367,7 +2367,11 @@ int Menu::GetCurrentlyHighlightedItem()
 //-----------------------------------------------------------------------------
 void Menu::OnCursorEnteredMenuItem(int VPanel)
 {
+#ifdef PLATFORM_64BITS
+	VPANEL menuItem = ivgui()->HandleToPanel(VPanel);
+#else
 	VPANEL menuItem = (VPANEL)VPanel;
+#endif
 	// if we are in mouse mode
 	if (m_iInputMode == MOUSE)
 	{
@@ -2391,7 +2395,11 @@ void Menu::OnCursorEnteredMenuItem(int VPanel)
 //-----------------------------------------------------------------------------
 void Menu::OnCursorExitedMenuItem(int VPanel)
 {
+#ifdef PLATFORM_64BITS
+	VPANEL menuItem = ivgui()->HandleToPanel(VPanel);
+#else
 	VPANEL menuItem = (VPANEL)VPanel;
+#endif
 	// only care if we are in mouse mode
 	if (m_iInputMode == MOUSE)
 	{

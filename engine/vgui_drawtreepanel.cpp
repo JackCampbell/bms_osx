@@ -268,7 +268,11 @@ public:
 
 			if ( data )
 			{
+#ifdef PLATFORM_64BITS
+				g_DrawTreeSelectedPanel = (data) ? (vgui::VPANEL)data->GetUint64( "PanelPtr", 0 ) : 0;
+#else
 				g_DrawTreeSelectedPanel = (data) ? (vgui::VPANEL)data->GetInt( "PanelPtr", 0 ) : 0;
+#endif
 			}
 			else
 			{
@@ -388,7 +392,11 @@ void VGui_RecursivePrintTree(
 		Q_snprintf( str, sizeof( str ), "%s", name );
 
 	pVal->SetString( "Text", str );
+#ifdef PLATFORM_64BITS
+	pVal->SetUint64( "PanelPtr", current );
+#else
 	pVal->SetInt( "PanelPtr", current );
+#endif
 
 	pNewParent = pVal;
 
@@ -417,7 +425,11 @@ bool UpdateItemState(
 	vgui::IPanel *ipanel = vgui::ipanel();
 
 	KeyValues *pItemData = pTree->GetItemData( iChildItemId );
+#ifdef PLATFORM_64BITS
+	if ( pItemData->GetUint64( "PanelPtr" ) != pSub->GetUint64( "PanelPtr" ) ||
+#else
 	if ( pItemData->GetInt( "PanelPtr" ) != pSub->GetInt( "PanelPtr" ) ||
+#endif
 		Q_stricmp( pItemData->GetString( "Text" ), pSub->GetString( "Text" ) ) != 0 )
 	{
 		pTree->ModifyItem( iChildItemId, pSub );
@@ -425,7 +437,11 @@ bool UpdateItemState(
 	}
 
 	// Ok, this is a new panel.
+#ifdef PLATFORM_64BITS
+	vgui::VPANEL vPanel = pSub->GetUint64( "PanelPtr" );
+#else
 	vgui::VPANEL vPanel = pSub->GetInt( "PanelPtr" );
+#endif
 
 	int iBaseColor[3] = { 255, 255, 255 };
 	if ( ipanel->IsPopup( vPanel ) )

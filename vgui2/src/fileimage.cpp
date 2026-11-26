@@ -143,7 +143,7 @@ bool Load32BitTGA(
 				fp->Read(&color, 4);
 				for(x=0; x < runLength; x++)
 				{
-					*((long*)pLine) = color;
+					*((int*)pLine) = color;
 					pLine += 4;
 				}
 			}
@@ -152,7 +152,7 @@ bool Load32BitTGA(
 				for(x=0; x < runLength; x++)
 				{
 					fp->Read(&color, 4);
-					*((long*)pLine) = color;
+					*((int*)pLine) = color;
 					pLine += 4;
 				}
 			}
@@ -192,7 +192,7 @@ void Save32BitTGA(
 		for(x=0; x < pImage->m_Width; x++)
 		{
 			if((x - runStart) >= 128 ||
-				*((long*)&pLine[runStart*4]) != *((long*)&pLine[x*4]))
+				*((int*)&pLine[runStart*4]) != *((int*)&pLine[x*4]))
 			{
 				// Encode this  Run.
 				WriteRun(&pLine[runStart*4], fp, x - runStart);
