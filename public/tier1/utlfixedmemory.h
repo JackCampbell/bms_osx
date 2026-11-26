@@ -37,6 +37,10 @@
 //-----------------------------------------------------------------------------
 // The CUtlFixedMemory class:
 // A growable memory class that allocates non-sequential blocks, but is indexed sequentially
+//
+// On i386 an index is the element's address. With 64-bit pointers an address does
+// not fit the 'int' index type that CUtlFixedLinkedList and its users store, so the
+// index is the element's ordinal plus one instead. Elements still never move.
 //-----------------------------------------------------------------------------
 template< class T >
 class CUtlFixedMemory
@@ -86,7 +90,11 @@ public:
 		if ( !IsValidIterator( it ) )
 			return InvalidIndex();
 
+#ifdef PLATFORM_64BITS
+		return it.m_pBlockHeader->m_nFirst + it.m_nIndex + 1;
+#else
 		return ( intp )( HeaderToBlock( it.m_pBlockHeader ) + it.m_nIndex );
+#endif
 	}
 	bool IsIdxAfter( intp i, const Iterator_t &it ) const
 	{
@@ -139,15 +147,23 @@ protected:
 
 	bool IsInBlock( intp i, BlockHeader_t *pBlockHeader ) const
 	{
+#ifdef PLATFORM_64BITS
+		return i > pBlockHeader->m_nFirst && i <= pBlockHeader->m_nFirst + pBlockHeader->m_nBlockSize;
+#else
 		T *p = ( T* )i;
 		const T *p0 = HeaderToBlock( pBlockHeader );
 		return p >= p0 && p < p0 + pBlockHeader->m_nBlockSize;
+#endif
 	}
 
 	struct BlockHeader_t
 	{
 		BlockHeader_t *m_pNext;
 		intp m_nBlockSize;
+#ifdef PLATFORM_64BITS
+		intp m_nFirst;		// ordinal of the first element in this block
+		intp m_nPadding;	// keeps the elements 16-byte aligned
+#endif
 	};
 
 	const T *HeaderToBlock( const BlockHeader_t *pHeader ) const { return ( T* )( pHeader + 1 ); }
@@ -156,6 +172,26 @@ protected:
 	BlockHeader_t* m_pBlocks;
 	int m_nAllocationCount;
 	int m_nGrowSize;
+#ifdef PLATFORM_64BITS
+	// The same blocks in allocation order, for finding an index's block.
+	BlockHeader_t** m_ppBlockTable;
+	int m_nBlockCount;
+
+	T *ElementPointer( intp i ) const
+	{
+		int nLow = 0, nHigh = m_nBlockCount - 1;
+		while ( nLow < nHigh )
+		{
+			const int nMiddle = ( nLow + nHigh + 1 ) / 2;
+			if ( i > m_ppBlockTable[nMiddle]->m_nFirst )
+				nLow = nMiddle;
+			else
+				nHigh = nMiddle - 1;
+		}
+		BlockHeader_t *pHeader = m_ppBlockTable[nLow];
+		return const_cast<T *>( HeaderToBlock( pHeader ) ) + ( i - 1 - pHeader->m_nFirst );
+	}
+#endif
 };
 
 //-----------------------------------------------------------------------------
@@ -165,6 +201,9 @@ protected:
 template< class T >
 CUtlFixedMemory<T>::CUtlFixedMemory( int nGrowSize, int nInitAllocationCount )
 : m_pBlocks( 0 ), m_nAllocationCount( 0 ), m_nGrowSize( 0 )
+#ifdef PLATFORM_64BITS
+, m_ppBlockTable( 0 ), m_nBlockCount( 0 )
+#endif
 {
 	Init( nGrowSize, nInitAllocationCount );
 }
@@ -185,6 +224,10 @@ void CUtlFixedMemory<T>::Swap( CUtlFixedMemory< T > &mem )
 	V_swap( m_pBlocks, mem.m_pBlocks );
 	V_swap( m_nAllocationCount, mem.m_nAllocationCount );
 	V_swap( m_nGrowSize, mem.m_nGrowSize );
+#ifdef PLATFORM_64BITS
+	V_swap( m_ppBlockTable, mem.m_ppBlockTable );
+	V_swap( m_nBlockCount, mem.m_nBlockCount );
+#endif
 }
 
 
@@ -208,28 +251,44 @@ template< class T >
 inline T& CUtlFixedMemory<T>::operator[]( intp i )
 {
 	Assert( IsIdxValid(i) );
+#ifdef PLATFORM_64BITS
+	return *ElementPointer( i );
+#else
 	return *( T* )i;
+#endif
 }
 
 template< class T >
 inline const T& CUtlFixedMemory<T>::operator[]( intp i ) const
 {
 	Assert( IsIdxValid(i) );
+#ifdef PLATFORM_64BITS
+	return *ElementPointer( i );
+#else
 	return *( T* )i;
+#endif
 }
 
 template< class T >
 inline T& CUtlFixedMemory<T>::Element( intp i )
 {
 	Assert( IsIdxValid(i) );
+#ifdef PLATFORM_64BITS
+	return *ElementPointer( i );
+#else
 	return *( T* )i;
+#endif
 }
 
 template< class T >
 inline const T& CUtlFixedMemory<T>::Element( intp i ) const
 {
 	Assert( IsIdxValid(i) );
+#ifdef PLATFORM_64BITS
+	return *ElementPointer( i );
+#else
 	return *( T* )i;
+#endif
 }
 
 
@@ -298,6 +357,16 @@ void CUtlFixedMemory<T>::Grow( int num )
 	}
 	pBlockHeader->m_pNext = NULL;
 	pBlockHeader->m_nBlockSize = nBlockSize;
+#ifdef PLATFORM_64BITS
+	pBlockHeader->m_nFirst = m_nAllocationCount - nBlockSize;
+	BlockHeader_t **ppBlockTable = ( BlockHeader_t** )realloc( m_ppBlockTable, ( m_nBlockCount + 1 ) * sizeof( BlockHeader_t* ) );
+	if ( !ppBlockTable )
+	{
+		Error( "CUtlFixedMemory overflow!\n" );
+	}
+	m_ppBlockTable = ppBlockTable;
+	m_ppBlockTable[ m_nBlockCount++ ] = pBlockHeader;
+#endif
 
 	if ( !m_pBlocks )
 	{
@@ -347,6 +416,11 @@ void CUtlFixedMemory<T>::Purge()
 	}
 	m_pBlocks = NULL;
 	m_nAllocationCount = 0;
+#ifdef PLATFORM_64BITS
+	free( m_ppBlockTable );
+	m_ppBlockTable = NULL;
+	m_nBlockCount = 0;
+#endif
 }
 
 #include "tier0/memdbgoff.h"
