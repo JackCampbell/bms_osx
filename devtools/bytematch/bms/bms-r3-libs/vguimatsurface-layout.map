@@ -1,0 +1,3 @@
+# Black Mesa build 26713286, Linux vguimatsurface.so
+# The 17-byte function matches at the linked address after restoring method order.
+0x000747e0	_ZNK17CMatSystemTexture11IsShareableEv	17	0.99	vguimatsurface-layout	CMatSystemTexture::IsShareable
