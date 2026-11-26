@@ -63,7 +63,7 @@ mkdir -p "$SRC/obj_logs"
 # gperftools tcmalloc of the launchers; mount the stand-ins as build_tree.sh does.
 STANDINS=${STANDINS:-/Volumes/Expansion/mac-ports/blackmesa-work/build/standins}
 . "$HERE/standin_mounts.sh"
-docker run --rm --platform linux/amd64 ${CNAME:+--name "$CNAME-vpc-$$"} -v "$SRC":/workspace/src "${MOUNTS[@]}" \
+docker run --rm --cpus 2 --platform linux/amd64 ${CNAME:+--name "$CNAME-vpc-$$"} -v "$SRC":/workspace/src "${MOUNTS[@]}" \
   -v "$VPCBIN":/vpc_linux:ro -v "$HERE/fake_cpuinfo":/proc/cpuinfo:ro "$IMAGE" bash -c "
     set -e
     $(echo "$CMDS" | sed 's/$/ >> \/workspace\/src\/obj_logs\/vpc.log 2>\&1 || echo VPC_FAILED: \$?/')

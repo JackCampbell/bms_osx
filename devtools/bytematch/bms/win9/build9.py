@@ -18,7 +18,8 @@ OVERLAYS = [] (all Windows request patches landed upstream).
 usage: build9.py [--r1] [-j 2] [--files a.cpp,b.cpp] [--link] [--no-link] [--no-deps] [--deps-existing]
                  [--skip-existing] [--clean] MODULE...
 """
-import argparse, fcntl, os, shutil, subprocess, sys
+import argparse, fcntl, os, re, shutil, subprocess, sys
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 WIN_DIR = os.path.abspath(os.path.join(HERE, "..", "win"))
@@ -56,6 +57,37 @@ def ensure_release_link(proj_dir):
         os.symlink(target, rel_dir)
 
 
+def tool_launcher_flags(projdir, args, log):
+    output_names = {r"/out:release\vvis.exe", r"/out:release\vtex.exe"}
+    selected = output_names.intersection(arg.lower() for arg in args)
+    if not selected:
+        return []
+
+    # The SDK's manifest tool rewrites namespace declarations. Compile the
+    # manifest as an explicit resource to preserve the retail serialization.
+    manifest = Path(HERE, "tool_launchers.manifest").read_text(encoding="utf-8")
+    declaration, assembly = manifest.split("\n", 1)
+    assembly = re.sub(r">\s+<", "><", assembly.strip())
+    assembly = re.sub(r"<([\w:]+)([^<>]*?)/>", r"<\1\2></\1>", assembly)
+
+    release = Path(REPO, projdir, "Release")
+    (release / "tool_launcher.manifest").write_bytes(
+        (declaration + "\r\n" + assembly).encode("utf-8-sig"))
+    (release / "tool_launcher.rc").write_text(
+        'LANGUAGE 0x09, 0x01\n1 24 "Release\\\\tool_launcher.manifest"\n', encoding="ascii")
+    resource = r"Release\tool_launcher.res"
+    rc, _ = _orig_run_in(projdir, "rc", ["/fo" + resource, r"Release\tool_launcher.rc"], log)
+    if rc:
+        raise RuntimeError(f"Resource compilation for {projdir} failed with code {rc}. See {log}")
+
+    flags = ["/MANIFEST:NO", resource]
+    if r"/out:release\vvis.exe" in selected:
+        flags.append("/STACK:8388608,8388608")
+    else:
+        flags.append("/LARGEADDRESSAWARE")
+    return flags
+
+
 # win-r3's link tweak: temporary PDBs on the internal disk; drop vgui_rootpanel_hl2.obj when init_0205.obj is linked.
 _orig_run_in = B.run_in
 def _run_in(projdir, toolname, args, log):
@@ -75,6 +107,7 @@ def _run_in(projdir, toolname, args, log):
                 moved = (ssd_p, os.path.normpath(os.path.join(REPO, projdir, a[5:].replace("\\", "/"))))
             else:
                 new_args.append(a)
+        new_args.extend(tool_launcher_flags(projdir, new_args, log))
         rc, dt = _orig_run_in(projdir, toolname, new_args, log)
         if moved and os.path.exists(moved[0]):
             shutil.move(moved[0], moved[1])
