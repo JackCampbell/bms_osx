@@ -228,6 +228,16 @@ $Project "Server (BMS)"
 		$File	"$SRCDIR\game\shared\voice_gamemgr.cpp"
 		$File	"$SRCDIR\game\shared\weapon_proficiency.cpp"
 		$File	"$SRCDIR\public\bone_setup.cpp"
+		$File	"$SRCDIR\public\CharacterFile.cpp"
+		{
+			$Configuration
+			{
+				$Compiler
+				{
+					$Create/UsePrecompiledHeader	"Not Using Precompiled Headers"
+				}
+			}
+		}
 		$File	"$SRCDIR\public\collisionutils.cpp"
 		$File	"$SRCDIR\public\dt_send.cpp"
 		$File	"$SRCDIR\public\dt_utlvector_common.cpp"

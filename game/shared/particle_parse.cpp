@@ -39,7 +39,11 @@ int GetAttachTypeFromString( const char *pszString )
 		"start_at_customorigin",// PATTACH_CUSTOMORIGIN,
 		"start_at_attachment",	// PATTACH_POINT,
 		"follow_attachment",	// PATTACH_POINT_FOLLOW,
-		"follow_rootbone",		// PATTACH_ROOTBONE_FOLLOW
+		"world_origin",			// PATTACH_WORLDORIGIN
+		// Match the shipped table's concatenated name and the indices that follow it.
+		"follow_rootbonefollow_customorigin",
+		"follow_eyes",
+		"follow_overhead",
 	};
 
 	for ( int i = 0; i < MAX_PATTACH_TYPES; i++ )

@@ -173,6 +173,11 @@ CBaseToggle::CBaseToggle()
 #endif
 }
 
+void CBaseToggle::GetGroundVelocityToApply( Vector &vecGroundVel )
+{
+	vecGroundVel = GetLocalVelocity();
+}
+
 bool CBaseToggle::KeyValue( const char *szKeyName, const char *szValue )
 {
 	if (FStrEq(szKeyName, "lip"))
