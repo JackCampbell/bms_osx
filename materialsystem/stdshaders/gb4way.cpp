@@ -894,7 +894,8 @@ void DrawGB4Way( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynamicAP
 		}
 
 		bool bCSMEnabled = false;
-		if ( nGBufferMode != 2 && !pContextData->m_bTexturedPolys &&
+		if ( !pContextData->m_bTexturedPolys )
+		if ( nGBufferMode != 2 &&
 			 g_pHardwareConfig->SupportsCascadedShadowMapping() && pShaderAPI->IsCascadedShadowMapping() )
 		{
 			ITexture *pDepthTextureAtlas = NULL;
