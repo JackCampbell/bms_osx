@@ -811,14 +811,16 @@ public:
 					}
 
 					SetBackgroundLeft( x );
-					return;
 				}
 			}
 
-			Msg( "Failed to find texture for weapon class \"%s\" (id %d)\n", m_szWeapon, iWeaponID );
+			if ( m_iIconTexture == -1 )
+			{
+				Msg( "Failed to find texture for weapon class \"%s\" (id %d)\n", m_szWeapon, iWeaponID );
 
-			std::wstring text = ( CWideStringBuilder() << m_szAttacker << " killed " << m_szVictim ).Get();
-			CreateEntryLabel( text.c_str() );
+				std::wstring text = ( CWideStringBuilder() << m_szAttacker << " killed " << m_szVictim ).Get();
+				CreateEntryLabel( text.c_str() );
+			}
 		}
 		else if ( !m_szAttacker[0] )
 		{
