@@ -1,0 +1,5 @@
+# Black Mesa build 26713286, Linux bin/replay.so: supplemental rows on top of replay.lnx.map.r3g.
+# From devtools/bytematch/bms/bms-r3-wholefile/replay-rgb.map (goes with requests/bms-r3-wholefile-replay-rgb-imageutils.patch).
+# ADDR	NAME	SIZE	CONFIDENCE	METHOD	EVIDENCE
+0x22b90	_Z22ImgUtl_StretchRGBImagePKhiiPhii	700	0.99	r3-wholefile	rebuilt RGB body matches; inferred from adjacent imageutils functions
+0x22e50	_Z18ImgUtl_PadRGBImagePKhiiPhii	362	0.99	r3-wholefile	rebuilt RGB body matches; inferred from adjacent imageutils functions

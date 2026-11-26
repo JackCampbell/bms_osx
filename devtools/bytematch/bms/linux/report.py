@@ -50,8 +50,17 @@ def names_for(m):
         for ext in ('.lnx.map' + os.environ.get('BMS_MAP_TAG', '.r3g'), '.lnx.map.r3f', '.lnx.map.r3e', '.lnx.map.r3d', '.lnx.map.r3c', '.lnx.map.r3b', '.lnx.map.r3', '.lnx.map', '.lnx.retail.map'):   # .lnx.map carries confidence; .r3* = round 3 (+ corrections); BMS_MAP_TAG=.r3f/.r3e/.r3d/.r3c/.r3b for comparable numbers
             mp = os.path.join(MAPS, m['map'] + ext)
             if os.path.exists(mp):
-                return retail, [mp], 'map'
+                return retail, [mp] + extra_maps(m['map']), 'map'
     return None
+
+
+def extra_maps(name):
+    """Supplemental rows kept in the tree on top of the survey map: ../maps/<module>.lnx.extra.map.
+    BMS_EXTRA_MAPS=0 leaves them out (numbers comparable with integration 9)."""
+    if os.environ.get('BMS_EXTRA_MAPS', '1') == '0':
+        return []
+    p = os.path.join(HERE, '..', 'maps', name + '.lnx.extra.map')
+    return [os.path.normpath(p)] if os.path.exists(p) else []
 
 
 def build_status(src, var, p, logdir):
@@ -316,6 +325,10 @@ def write_md(var, src, sel, T, status, results, layouts, smoke=()):
                  pct(tall['exact_bytes'], tall['bytes']), tall['tus_full'], tall['tus_named']))
     L.append('- Stripped modules are paired through the symbol survey\'s name maps; their rows are listed '
              'separately and not added to the totals (they repeat the `_srv` twins\' code).')
+    extra = sorted({os.path.basename(p) for r in mods for p in r['job']['maps'] if p.endswith('.lnx.extra.map')})
+    if extra:
+        L.append('- Supplemental name rows from `devtools/bytematch/bms/maps/` are applied on top of the survey maps: '
+                 '%s (`BMS_EXTRA_MAPS=0` leaves them out).' % ', '.join('`%s`' % x for x in extra))
     L.append('')
     L.append('## Function match by module')
     L.append('')
