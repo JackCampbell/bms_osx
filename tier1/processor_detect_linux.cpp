@@ -6,6 +6,31 @@
 // $NoKeywords: $
 //=============================================================================//
 
+#if defined( OSX )
+#include "tier0/platform.h"
+#include "tier1/processor_detect.h"
+
+bool CheckMMXTechnology(void)
+{
+    return GetCPUInformation()->m_bMMX;
+}
+
+bool CheckSSETechnology(void)
+{
+    return GetCPUInformation()->m_bSSE;
+}
+
+bool CheckSSE2Technology(void)
+{
+    return GetCPUInformation()->m_bSSE2;
+}
+
+bool Check3DNowTechnology(void)
+{
+    return GetCPUInformation()->m_b3DNow;
+}
+
+#else
 #define cpuid(in,a,b,c,d)												\
 	asm("pushl %%ebx\n\t" "cpuid\n\t" "movl %%ebx,%%esi\n\t" "pop %%ebx": "=a" (a), "=S" (b), "=c" (c), "=d" (d) : "a" (in));
 
@@ -45,3 +70,4 @@ bool Check3DNowTechnology(void)
     }
     return false;
 }
+#endif

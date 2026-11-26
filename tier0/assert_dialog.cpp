@@ -23,7 +23,7 @@
 #include <dlfcn.h>
 #endif
 
-#if defined( LINUX ) || defined( USE_SDL )
+#if defined( LINUX ) || defined( OSX ) || defined( USE_SDL )
 
 // We lazily load the SDL shared object, and only reference functions if it's
 // available, so this can be included on the dedicated server too.
@@ -357,7 +357,7 @@ DBG_INTERFACE void SetAllAssertsDisabled( bool bAssertsDisabled )
 	g_bAssertsEnabled = !bAssertsDisabled;
 }
 
-#if defined( LINUX ) || defined( USE_SDL )
+#if defined( LINUX ) || defined( OSX ) || defined( USE_SDL )
 SDL_Window *g_SDLWindow = NULL;
 
 DBG_INTERFACE void SetAssertDialogParent( struct SDL_Window *window )

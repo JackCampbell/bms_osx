@@ -7,7 +7,12 @@
 
 #include <stdlib.h>
 #include <stdio.h>
+#if defined( OSX )
+#include <malloc/malloc.h>
+#else
 #include <malloc.h>
+#endif
+#line 11
 #include <string.h>
 #include "tier1/strtools.h"
 #include <sys/stat.h>
