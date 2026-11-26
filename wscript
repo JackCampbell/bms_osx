@@ -288,6 +288,7 @@ def define_platform(conf):
 
 
 def options(opt):
+	opt.load('bms_darwin', tooldir='devtools/bytematch/bms/macos/build')
 	grp = opt.add_option_group('Common options')
 
 	grp.add_option('-4', '--32bits', action = 'store_true', dest = 'TARGET32', default = False,
@@ -439,6 +440,10 @@ def check_deps(conf):
 		# conf.multicheck(*a, run_all_tests = True, mandatory = True)
 
 def configure(conf):
+	if conf.options.bms_arch:
+		conf.load('bms_darwin', tooldir='devtools/bytematch/bms/macos/build')
+		return
+
 	if conf.options.RETAIL_OSX32:
 		conf.load('fwgslib reconfigure subproject retail_manifest retail_osx32')
 		conf.retail_osx32_configure()
@@ -635,6 +640,10 @@ def configure(conf):
 		conf.add_subproject(projects['game'])
 
 def build(bld):
+	if bld.env.BMS_ARCH:
+		bld.recurse('devtools/bytematch/bms/macos/build')
+		return
+
 	os.environ["CCACHE_DIR"] = os.path.abspath('.ccache/'+bld.env.COMPILER_CC+'/'+bld.env.DEST_OS+'/'+bld.env.DEST_CPU)
 
 	if bld.env.RETAIL_OSX32:

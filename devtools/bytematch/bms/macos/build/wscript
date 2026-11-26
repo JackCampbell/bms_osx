@@ -1,0 +1,157 @@
+"""Build the int12 project graph with the Darwin toolchain."""
+from functools import partial
+import json
+from pathlib import Path
+import shutil
+import subprocess
+
+from waflib import Logs, TaskGen
+
+
+@TaskGen.extension('.mm')
+def compile_objcxx(self, node):
+    return self.create_compiled_task('cxx', node)
+
+
+def record_command(task, role, execute, command, **kwargs):
+    output = task.outputs[0]
+    log_dir = Path(task.generator.bld.bldnode.abspath(), 'task-logs', role)
+    log_dir.mkdir(parents=True, exist_ok=True)
+    log = log_dir / (output.name + '.log')
+    with log.open('w') as stream:
+        stream.write(json.dumps({'inputs': [n.abspath() for n in task.inputs],
+                                 'output': output.abspath(), 'command': command}) + '\n')
+        stream.flush()
+        status = execute(command, stdout=stream, stderr=subprocess.STDOUT, **kwargs)
+        stream.write(f'Exit status: {status}\n')
+    if status:
+        Logs.warn(f'{role}: {log}')
+    return status
+
+
+@TaskGen.feature('bms_log')
+@TaskGen.after_method('apply_link')
+def log_project_tasks(self):
+    for task in [*self.compiled_tasks, self.link_task]:
+        task.exec_command = partial(record_command, task, self.name, task.exec_command)
+
+
+@TaskGen.feature('bms_link')
+@TaskGen.after_method('apply_link')
+def bms_link_inputs(self):
+    # Keep the VPC order. ccroot's use traversal may reorder archives.
+    for name in self.link_projects:
+        project = self.bld.get_tgen_by_name(name)
+        project.post()
+        self.link_task.inputs.extend(project.link_task.outputs)
+        self.link_task.set_run_after(project.link_task)
+
+
+@TaskGen.feature('bms_steam')
+@TaskGen.after_method('apply_link')
+def bms_steam_input(self):
+    steam = self.bld.get_tgen_by_name('darwin_steam')
+    steam.post()
+    self.link_task.dep_nodes.extend(steam.tasks[0].outputs)
+    self.link_task.set_run_after(steam.tasks[0])
+
+
+def copy_steam(task):
+    source, target = task.inputs[0].abspath(), task.outputs[0].abspath()
+    shutil.copyfile(source, target)
+    subprocess.run(['install_name_tool', '-id', '@rpath/libsteam_api.dylib', target], check=True)
+    subprocess.run(['codesign', '--force', '--sign', '-', target], check=True)
+
+
+@TaskGen.feature('bms_qt5')
+@TaskGen.before_method('process_source')
+def generate_qt_sources(self):
+    bld = self.bld
+    generated = bld.bldnode.make_node('generated/BlackMesaUI')
+    generated.mkdir()
+    project = self.qt_project
+    sources = []
+    for source in self.qt_sources:
+        if source.startswith('moc_'):
+            header = project.find_resource(source[4:-4] + '.h')
+            target = generated.make_node(source)
+            task = self.create_task('moc', header, target)
+            task.env = task.env.derive()
+            task.env.MOC_FLAGS = ['-f' + header.name]
+        elif source == 'qrc_BlackMesaUI.cpp':
+            qrc = bld.root.find_node(str(Path(bld.env.BMS_RESOURCES, 'BlackMesaUI.qrc')))
+            target = generated.make_node(source)
+            self.create_task('rcc', qrc, target)
+        else:
+            target = project.find_resource(source)
+        sources.append(target)
+    self.source = sources
+
+
+def build(bld):
+    bld.jobs = min(bld.jobs, 4)
+    # Register Qt's moc and rcc tasks without switching the non-Qt TUs to qxx.
+    extensions = TaskGen.task_gen.mappings.copy()
+    bld.load('qt5')
+    TaskGen.task_gen.mappings.update(extensions)
+    projects = json.loads(bld.path.find_resource('projects.json').read())
+    steam = bld.bldnode.make_node('game/bin/libsteam_api.dylib')
+    bld(name='darwin_steam', rule=copy_steam, source=bld.root.find_node(bld.env.BMS_STEAM),
+        target=steam)
+    for name, spec in projects.items():
+        project = bld.srcnode.find_dir(spec['dir'])
+        if spec.get('pending_source') and not project.find_resource(spec['pending_source']):
+            Logs.warn(f"{name}: pending source {spec['dir']}/{spec['pending_source']}")
+            continue
+        qt = name == 'BlackMesaUI'
+        defines = list(spec['defines'])
+        defines += ['_DLL_EXT=' + ('_srv.dylib' if spec['dedicated'] else '.dylib')]
+        kind = spec['kind']
+        target = spec['target']
+        options = {}
+        if kind != 'stlib':
+            options['linkflags'] = ['-Wl,-rpath,@executable_path/bin', '-Wl,-rpath,@loader_path']
+            if target.startswith('game/bms/bin/'):
+                options['linkflags'] += ['-Wl,-rpath,@loader_path/../../bin']
+            if kind == 'shlib':
+                options['linkflags'] += ['-Wl,-install_name,@rpath/' + Path(target).name + '.dylib']
+        flags = list(spec['flags'])
+        includes = [project.make_node(path) for path in spec['includes']]
+        packages = list(spec['packages'])
+        if {'tier1', 'tier1_srv'}.intersection(spec['links']) and 'ICONV' not in packages:
+            packages.append('ICONV')
+        needs_sdl_headers = 'USE_SDL' in defines or name == 'libtier0_srv'
+        if needs_sdl_headers and 'SDL' not in packages and kind != 'program':
+            includes.extend(bld.root.find_dir(path) for path in bld.env.INCLUDES_SDL)
+        if 'CURL' in packages:
+            # The legacy common/curl headers shadow Homebrew's native headers.
+            includes[0:0] = [bld.root.find_dir(path) for path in bld.env.INCLUDES_CURL]
+        sources = [] if qt else [project.find_resource(path) for path in spec['sources']]
+        if qt:
+            options.update(qt_sources=spec['sources'], qt_project=project)
+        # These platform implementations may arrive in the engine/render lanes.
+        for source in spec.get('darwin_additions', []):
+            node = project.find_resource(source)
+            if node is not None:
+                sources.append(node)
+            else:
+                Logs.warn(f"{name}: pending source {spec['dir']}/{source}")
+        if any(source is None for source in sources):
+            bld.fatal(f'{name}: missing sources: {[path for path, node in zip(spec["sources"], sources) if node is None]}')
+        features = ['c', 'cxx', f'cxx{kind}', 'bms_log']
+        if qt:
+            features.append('bms_qt5')
+        if kind != 'stlib':
+            features.append('bms_link')
+        if 'STEAM' in packages:
+            features.append('bms_steam')
+        if kind == 'shlib':
+            target += '.dylib'
+        elif kind == 'stlib':
+            target = 'lib/lib' + Path(target).name + '.a'
+        output = bld.bldnode.make_node(target)
+        output.parent.mkdir()
+        bld(name=name, features=features, target=output,
+            source=sources, defines=defines, includes=includes, framework=spec['frameworks'],
+            uselib=packages, link_projects=spec['links'], cflags=flags,
+            cxxflags=flags + spec.get('cxxflags', []), install_path=None, **options)

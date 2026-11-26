@@ -1,0 +1,26 @@
+#!/bin/bash
+# Run from the game root so relative module and gameinfo paths resolve.
+set -u
+cd "$(dirname "$0")" || exit 1
+root=$PWD
+qt="$root/bin/thirdparty/qt5"
+export DYLD_LIBRARY_PATH="$root/bin${DYLD_LIBRARY_PATH:+:$DYLD_LIBRARY_PATH}"
+export DYLD_FRAMEWORK_PATH="$qt/lib${DYLD_FRAMEWORK_PATH:+:$DYLD_FRAMEWORK_PATH}"
+export QT_QPA_PLATFORM_PLUGIN_PATH="$qt/plugins/platforms"
+export QT_PLUGIN_PATH="$qt/plugins"
+export QML2_IMPORT_PATH="$qt/qml"
+export SteamAppId=${SteamAppId:-362890}
+export SteamGameId=${SteamGameId:-362890}
+
+if [[ -f pathmatch.inf ]]; then
+    export ENABLE_PATHMATCH=1
+fi
+ulimit -n 2048
+
+exe=${GAMEEXE:-bms_osx}
+status=42
+while [[ $status -eq 42 ]]; do
+    "$root/$exe" -game bms "$@"
+    status=$?
+done
+exit "$status"
