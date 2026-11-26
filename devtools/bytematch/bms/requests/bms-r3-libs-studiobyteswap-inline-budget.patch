@@ -1,0 +1,13 @@
+diff --git a/devtools/bytematch/bms/linux/tu_flags.mk b/devtools/bytematch/bms/linux/tu_flags.mk
+index 2191a7926..d9dfe9023 100644
+--- a/devtools/bytematch/bms/linux/tu_flags.mk
++++ b/devtools/bytematch/bms/linux/tu_flags.mk
+@@ -13,3 +13,8 @@ endif
+ ifeq ($(BMS_MAK),client_linux32_bms.mak)
+ $(OBJ_DIR)/init_0292_bms_show_build_info.o: override GCC_ExtraCompilerFlags += $(BMS_RETAIL_DATE) '-D__TIME__="20:39:44"'
+ endif
++
++# Match the ByteswapVVD and ByteswapIKRules inline decisions in the retail TU.
++ifneq ($(filter datacache_linux32.mak datacache_linux32_srv.mak,$(BMS_MAK)),)
++$(OBJ_DIR)/studiobyteswap.o: override GCC_ExtraCompilerFlags += --param inline-unit-growth=29
++endif
