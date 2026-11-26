@@ -51,7 +51,7 @@ with game.running(cold=True):
     saved = saves()[0]
     shutil.copyfile(saved, root / "int13mac.sav")
     print(f"saved {saved} ({saved.stat().st_size} bytes)", flush=True)
-    game.command("noclip", "setpos_exact 0 0 4000")
+    game.command("sv_cheats 1", "noclip", "setpos_exact 0 0 4000")
     view("moved")
     start = len(game.log())
     game.command("load int13mac")
