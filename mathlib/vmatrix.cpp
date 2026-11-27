@@ -352,7 +352,7 @@ bool MatrixInverseGeneral(const VMatrix& src, VMatrix& dst)
 	for(iRow=0; iRow < 4; iRow++)
 	{
 		// Find the row with the largest element in this column.
-		fLargest = 0.00001f;
+		fLargest = 0.000001f;
 		iLargest = -1;
 		for(iTest=iRow; iTest < 4; iTest++)
 		{
