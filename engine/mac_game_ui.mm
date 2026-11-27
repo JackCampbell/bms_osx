@@ -91,8 +91,18 @@
 - (void)configureTitleBar:(NSNotification *)notification
 {
 	// SDL manages its own fullscreen transitions and updates Cocoa's style.
-	// Intercept the green button in windowed mode so the engine changes mode first.
+	// Mark our fixed-size window as fullscreen-capable to enable the green
+	// button, then intercept it so the engine changes mode first.
+	if ( [window styleMask] & NSWindowStyleMaskFullScreen )
+		return;
 	NSButton *green = [window standardWindowButton:NSWindowZoomButton];
+	if ( !green )
+		return;
+	const NSWindowCollectionBehavior behavior = [window collectionBehavior] &
+		~( NSWindowCollectionBehaviorFullScreenNone | NSWindowCollectionBehaviorFullScreenAuxiliary |
+			NSWindowCollectionBehaviorFullScreenAllowsTiling );
+	[window setCollectionBehavior:behavior | NSWindowCollectionBehaviorFullScreenPrimary |
+		NSWindowCollectionBehaviorFullScreenDisallowsTiling];
 	[green setTarget:self];
 	[green setAction:@selector(greenButton:)];
 	[green setEnabled:YES];
