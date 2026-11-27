@@ -123,6 +123,8 @@ def build(bld):
         defines = [d for d in spec['defines'] if d.split('=')[0] not in
                    ('sprintf', 'strncpy', 'PROTECTED_THINGS_ENABLE')]
         defines += ['_DLL_EXT=' + ('_srv.dylib' if spec['dedicated'] else '.dylib')]
+        if name == 'engine':
+            defines.append('BMS_DARWIN_DESKTOP')
         kind = spec['kind']
         target = spec['target']
         options = {}
