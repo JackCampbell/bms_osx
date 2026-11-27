@@ -112,6 +112,10 @@ CGLMQuery::~CGLMQuery()
 	{
 		case EOcclusion:
 		{
+#ifdef OSX
+			if ( m_syncobj )
+				::glDeleteSync( m_syncobj );
+#endif
 			// do a finish occlusion query ?
 			GLMPRINTF(("-A-      ~CGLMQuery(OQ) deleting name %d", m_name));
 			gGL->glDeleteQueriesARB(1, &m_name );
@@ -147,6 +151,14 @@ CGLMQuery::~CGLMQuery()
 
 void	CGLMQuery::Start( void )		// "start counting"
 {
+#ifdef OSX
+	// A query may be reissued without consuming the previous result.
+	if ( m_params.m_type == EOcclusion && m_syncobj )
+	{
+		::glDeleteSync( m_syncobj );
+		m_syncobj = 0;
+	}
+#endif
 	m_nullQuery = (gl_nullqueries.GetInt() != 0);	// latch value for remainder of query life
 
 	m_started = true;
@@ -205,6 +217,12 @@ void	CGLMQuery::Stop( void )			// "stop counting"
 			else
 			{
 				gGL->glEndQueryARB( GL_SAMPLES_PASSED_ARB );	// we are only putting the request-to-stop-counting into the cmd stream.
+#ifdef OSX
+				// The legacy Mac dispatch table omits ARB sync entry points.
+				// OpenGL.framework exports these calls for contexts that advertise it.
+				if ( gGL->m_bHave_GL_ARB_sync )
+					m_syncobj = ::glFenceSync( GL_SYNC_GPU_COMMANDS_COMPLETE, 0 );
+#endif
 			}
 		}
 		break;
@@ -237,6 +255,20 @@ bool	CGLMQuery::IsDone( void )
 				}
 				else
 				{
+#ifdef OSX
+					// Apple's GL_QUERY_RESULT_AVAILABLE can wait for GPU work.
+					// Read fence state without entering the driver's client wait path.
+					if ( m_syncobj )
+					{
+						GLint status = 0;
+						::glGetSynciv( m_syncobj, GL_SYNC_STATUS, 1, NULL, &status );
+						if ( status == GL_SIGNALED || status == GL_UNSIGNALED )
+						{
+							m_done = status == GL_SIGNALED;
+							break;
+						}
+					}
+#endif
 					// prepare to pay a big price on drivers prior to 10.6.4+SLGU
 					
 					GLint available = 0;
@@ -313,6 +345,13 @@ void	CGLMQuery::Complete( uint *result )
 				gGL->glGetQueryObjectuivARB( m_name, GL_QUERY_RESULT_ARB, &resultval);
 				m_done = true;
 			}
+#ifdef OSX
+			if ( m_syncobj )
+			{
+				::glDeleteSync( m_syncobj );
+				m_syncobj = 0;
+			}
+#endif
 		}
 		break;
 
