@@ -195,6 +195,11 @@ public:
 
 //===============================================================================
 
+#ifdef OSX
+constexpr int kGLMShaderDrawStateLength = 320;
+#else
+#line 198
+#endif
 struct GLMShaderPairInfo
 {
 	int		m_status;		// -1 means req'd index was out of bounds (loop stop..)  0 means not present.  1 means present/active.
@@ -206,6 +211,11 @@ struct GLMShaderPairInfo
 	char	m_psName[ 128 ];
 	int		m_psStaticIndex;
 	int		m_psDynamicIndex;
+#ifdef OSX
+	char	m_drawState[kGLMShaderDrawStateLength];
+#else
+#line 209
+#endif
 };
 
 class CGLMShaderPair					// a container for a linked GLSL shader pair, and metadata obtained post-link
@@ -303,6 +313,8 @@ public:
 
 private:
 	float *m_floatUniforms[kGLMNumProgramTypes];
+	bool m_bPreloadDrawn = false;
+	char m_drawState[kGLMShaderDrawStateLength] = {};
 #endif
 		
 };	
