@@ -3231,12 +3231,6 @@ void GLMContext::PurgeTexCache()
 	m_availableTextures.RemoveAll();
 }
 
-#ifdef OSX
-// As far as I can tell this stuff is only useful under OSX.
-ConVar	gl_can_mix_shader_gammas( "gl_can_mix_shader_gammas", 0 );
-ConVar	gl_cannot_mix_shader_gammas( "gl_cannot_mix_shader_gammas", 0 );
-#endif
-
 // ConVar param_write_mode("param_write_mode", "0");
 
 void GLMContext::MarkAllSamplersDirty()
