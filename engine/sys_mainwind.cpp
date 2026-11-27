@@ -13,6 +13,12 @@
 #include <objc/message.h>
 #endif
 
+#if defined( OSX ) && defined( BMS_DARWIN_DESKTOP )
+#include "mac_game_ui.h"
+#include "cmd.h"
+#include "modes.h"
+#endif
+
 #endif
 
 #if defined( WIN32 ) && !defined( _X360 ) && !defined( DX_TO_GL_ABSTRACTION )
@@ -353,6 +359,58 @@ void CGame::HandleMsg_Close( const InputEvent_t &event )
 		eng->SetQuitting( IEngine::QUIT_TODESKTOP );
 	}
 }
+
+#if defined( OSX ) && defined( USE_SDL ) && defined( BMS_DARWIN_DESKTOP )
+static void QueueMacVideoMode( int width, int height, bool windowed )
+{
+	char command[80];
+	V_snprintf( command, sizeof( command ), "mat_setvideomode %d %d %d %d\n",
+		width, height, windowed, videomode->NoWindowBorder() );
+	Cbuf_AddText( command );
+}
+
+void MacGameToggleFullScreen()
+{
+	QueueMacVideoMode( videomode->GetModeWidth(), videomode->GetModeHeight(),
+		!videomode->IsWindowedMode() );
+}
+
+void MacGameZoom( int maxWidth, int maxHeight, int &restoreWidth, int &restoreHeight,
+	int &zoomWidth, int &zoomHeight )
+{
+	const int width = videomode->GetModeWidth();
+	const int height = videomode->GetModeHeight();
+	if ( restoreWidth && width == zoomWidth && height == zoomHeight )
+	{
+		QueueMacVideoMode( restoreWidth, restoreHeight, true );
+		restoreWidth = restoreHeight = 0;
+		return;
+	}
+
+	int bestArea = 0;
+	zoomWidth = zoomHeight = 0;
+	for ( int i = 0; i < videomode->GetModeCount(); ++i )
+	{
+		const vmode_t *mode = videomode->GetMode( i );
+		if ( mode->width > maxWidth || mode->height > maxHeight )
+			continue;
+		const int area = mode->width * mode->height;
+		if ( area > bestArea )
+		{
+			bestArea = area;
+			zoomWidth = mode->width;
+			zoomHeight = mode->height;
+		}
+	}
+
+	if ( !bestArea || ( width == zoomWidth && height == zoomHeight ) )
+		return;
+
+	restoreWidth = width;
+	restoreHeight = height;
+	QueueMacVideoMode( zoomWidth, zoomHeight, true );
+}
+#endif
 
 void CGame::DispatchInputEvent( const InputEvent_t &event )
 {
@@ -910,10 +968,12 @@ bool CGame::CreateGameWindow( void )
 		Q_strncpy( windowName, "HALF-LIFE 2", sizeof(windowName) );
 	}
 
+#if !defined( OSX ) || !defined( BMS_DARWIN_DESKTOP )
 	if ( IsOpenGL() )
 	{
 		V_strcat( windowName, " - OpenGL", sizeof( windowName ) );
 	}
+#endif
 
 #if PIX_ENABLE || defined( PIX_INSTRUMENTATION )
 	// PIX_ENABLE/PIX_INSTRUMENTATION is a big slowdown (that should never be checked in, but sometimes is by accident), so add this to the Window title too.
@@ -1065,6 +1125,12 @@ bool CGame::CreateGameWindow( void )
 		return false;
 	}
 	
+#if defined( OSX ) && defined( BMS_DARWIN_DESKTOP )
+	CUtlBuffer icon;
+	g_pFileSystem->ReadFile( "resource/game-icon.bmp", "MOD", icon );
+	MacGameInstallDesktopUI( static_cast<SDL_Window *>( g_pLauncherMgr->GetWindowRef() ),
+		icon.Base(), icon.TellPut() );
+#else
 	char localPath[ MAX_PATH ] = { 0 };
 	{
 		CUtlBuffer buf;
@@ -1081,6 +1147,7 @@ bool CGame::CreateGameWindow( void )
 	{
 		g_pLauncherMgr->SetApplicationIcon( localPath );
 	}
+#endif
 
 	SetMainWindow( (SDL_Window*)g_pLauncherMgr->GetWindowRef() );
 
@@ -1098,6 +1165,9 @@ bool CGame::CreateGameWindow( void )
 void CGame::DestroyGameWindow()
 {
 #if defined( USE_SDL )
+#if defined( OSX ) && defined( BMS_DARWIN_DESKTOP )
+	MacGameRemoveDesktopUI();
+#endif
 	g_pLauncherMgr->DestroyGameWindow();
 #else
 #ifndef DEDICATED

@@ -41,7 +41,7 @@ DARWIN_SOURCES = {
     'sourcevr': ['openvr_darwin.cpp'],
     'appframework': ['glmrendererinfo_osx.mm', 'displaysync_osx.cpp', 'cocoamgr.mm'],
     'engine': ['audio/private/snd_dev_openal.cpp', 'audio/private/snd_dev_mac_audioqueue.cpp',
-               'audio/private/voice_record_mac_audioqueue.cpp'],
+               'audio/private/voice_record_mac_audioqueue.cpp', 'mac_game_ui.mm'],
     'libtogl': ['linuxwin/glmgrcocoa.mm'],
 }
 
