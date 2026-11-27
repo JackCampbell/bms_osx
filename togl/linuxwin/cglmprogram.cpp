@@ -1027,6 +1027,8 @@ bool CGLMShaderPair::SetProgramPair( CGLMProgram *vp, CGLMProgram *fp )
 {
 	static bool bTimeShaderCompiles = (CommandLine()->FindParm( "-gl_time_shader_compiles" ) != 0);
 #ifdef OSX
+	static const bool bTraceShaderLinks = CommandLine()->FindParm( "-gl_trace_shader_links" ) != 0;
+	const double flPairStart = bTraceShaderLinks ? Plat_FloatTime() : 0.0;
 	const bool bUseBinaryCache = gGL->m_bHave_GL_ARB_get_program_binary &&
 		gGL->glProgramBinary && gGL->glGetProgramBinary &&
 		( CommandLine()->FindParm( "-gldisablebinarycache" ) == 0 );
@@ -1235,7 +1237,20 @@ bool CGLMShaderPair::SetProgramPair( CGLMProgram *vp, CGLMProgram *fp )
 		}
 			
 		// now link
+#ifdef OSX
+		const double flLinkStart = bTraceShaderLinks ? Plat_FloatTime() : 0.0;
+#endif
 		gGL->glLinkProgram( (GLuint)m_program );
+#ifdef OSX
+		if ( bTraceShaderLinks )
+		{
+			const double flLinkEnd = Plat_FloatTime();
+			printf( "GL_LINK %.6f %.3f %.3f %s %d %d %s %d %d\n", flLinkEnd,
+				( flLinkEnd - flLinkStart ) * 1000.0, ( flLinkEnd - flPairStart ) * 1000.0,
+				vp->m_labelName, vp->m_labelIndex, vp->m_labelCombo,
+				fp->m_labelName, fp->m_labelIndex, fp->m_labelCombo );
+		}
+#endif
 		m_bCheckLinkStatus = true;
 
 		if ( bUseBinaryCache )
