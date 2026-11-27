@@ -8,6 +8,7 @@
 #include "SDL_opengl.h"
 #ifdef OSX
 #include <OpenGL/OpenGL.h>
+#include <stdlib.h>
 #endif
 
 #include "appframework/ilaunchermgr.h"
@@ -695,6 +696,16 @@ InitReturnVal_t CSDLMgr::Init()
 
 	if (!SDL_WasInit(SDL_INIT_VIDEO))
 	{
+#ifdef OSX
+		// mat_queue_mode 2 presents on a worker. SDL3's default swap path
+		// dispatch_syncs NSOpenGLContext updates onto the main thread, so a
+		// live window resize deadlocks: main waits for that present, and the
+		// present waits for main. This hint keeps the update off the swap.
+		// The game links sdl2-compat, which is implemented on SDL3, so set
+		// the environment as well as the SDL2 hint entry point.
+		setenv( "SDL_MAC_OPENGL_ASYNC_DISPATCH", "1", 1 );
+		SDL_SetHintWithPriority( "SDL_MAC_OPENGL_ASYNC_DISPATCH", "1", SDL_HINT_OVERRIDE );
+#endif
 		if (SDL_Init(SDL_INIT_VIDEO) == -1)
 			Error( "SDL_Init(SDL_INIT_VIDEO) failed: %s", SDL_GetError() );
 
