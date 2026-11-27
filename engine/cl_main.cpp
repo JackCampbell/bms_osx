@@ -2993,6 +2993,26 @@ ConVar cl_language( "cl_language", "english", FCVAR_USERINFO, "Language (from HK
 #endif
 void CL_InitLanguageCvar()
 {
+#ifdef OSX
+	// The Mac launcher can select text independently of Steam's UI language.
+	const char *pLanguage = CommandLine()->ParmValue( "-language", "" );
+	if ( !pLanguage[0] && Steam3Client().SteamUtils() )
+		pLanguage = Steam3Client().SteamUtils()->GetSteamUILanguage();
+
+	char language[64];
+	V_strncpy( language, pLanguage, sizeof( language ) );
+	V_strlower( language );
+	// Steam calls this language "koreana"; the Black Mesa resources use "korean".
+	if ( !V_stricmp( language, "koreana" ) )
+		V_strncpy( language, "korean", sizeof( language ) );
+
+	const bool bSupported = IsLanguageSupportedBMS( language ) ||
+		!V_stricmp( language, "korean" ) ||
+		!V_stricmp( language, "croatian" ) ||
+		!V_stricmp( language, "georgian" );
+	cl_language.SetValue( bSupported ? language : "english" );
+#else
+#line 2773
 	if ( Steam3Client().SteamUtils() && IsLanguageSupportedBMS( Steam3Client().SteamUtils()->GetSteamUILanguage() ) )
 	{
 		cl_language.SetValue( Steam3Client().SteamUtils()->GetSteamUILanguage() );
@@ -3001,6 +3021,8 @@ void CL_InitLanguageCvar()
 	{
 		cl_language.SetValue( "english" );
 	}
+#endif
+#line 2781
 }
 
 void CL_ChangeCloudSettingsCvar( IConVar *var, const char *pOldValue, float flOldValue );
