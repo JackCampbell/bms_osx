@@ -1948,6 +1948,10 @@ void GLMContext::LinkShaderPair( CGLMProgram *vp, CGLMProgram *fp )
 		
 		Assert( pair != NULL );
 
+#ifdef OSX
+		// Apple GL can defer linking until queried. Resolve it while preloading.
+		pair->ValidateProgramPair();
+#endif
 		NullProgram();	// clear out any binds that were done - next draw will set it right
 	}
 }

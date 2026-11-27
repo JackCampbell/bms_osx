@@ -3052,6 +3052,9 @@ bool	CShaderManager::LoadShaderCache( char *cacheName, bool bBaseCache )
 {
 #ifdef DX_TO_GL_ABSTRACTION
 	KeyValues *pProgramCache = new KeyValues( "" );
+#ifdef OSX
+	KeyValues::AutoDelete deleteProgramCache( pProgramCache );
+#endif
 	bool found = pProgramCache->LoadFromFile( g_pFullFileSystem, cacheName, "MOD" );
 
 	if ( !found ) 
@@ -3120,6 +3123,14 @@ bool	CShaderManager::LoadShaderCache( char *cacheName, bool bBaseCache )
 			continue;
 		int nPixelShaderDynamicIndex = pValue->GetInt();
 
+#ifdef OSX
+		if ( nVertexShaderStaticIndex < 0 || nPixelShaderStaticIndex < 0 ||
+			nVertexShaderDynamicIndex < 0 || nPixelShaderDynamicIndex < 0 )
+		{
+			continue;
+		}
+#endif
+
 		ShaderLookup_t vshLookup;
 		vshLookup.m_Name = m_ShaderSymbolTable.AddString( pVertexShaderName ); // TODO: use String() here and catch this odd case
 		vshLookup.m_nStaticIndex = nVertexShaderStaticIndex;
@@ -3161,6 +3172,14 @@ bool	CShaderManager::LoadShaderCache( char *cacheName, bool bBaseCache )
 			// double check that the hardware shader arrays are actually instantiated.. bail on the attempt if not (odd...)
 			if (m_VertexShaderDict[vertexShader].m_ShaderStaticCombos.m_pHardwareShaders && m_PixelShaderDict[pixelShader].m_ShaderStaticCombos.m_pHardwareShaders)
 			{
+#ifdef OSX
+				// Cache entries may refer to shader files with an older combo layout.
+				if ( nVertexShaderDynamicIndex >= m_VertexShaderDict[vertexShader].m_ShaderStaticCombos.m_nCount ||
+					nPixelShaderDynamicIndex >= m_PixelShaderDict[pixelShader].m_ShaderStaticCombos.m_nCount )
+				{
+					continue;
+				}
+#endif
 				// and sanity check the indices..
 				if ( (nVertexShaderDynamicIndex>=0) && (nPixelShaderDynamicIndex>=0) )
 				{
