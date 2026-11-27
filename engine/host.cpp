@@ -694,10 +694,6 @@ void CCommonHostState::SetWorldModel( model_t *pModel )
 
 void Host_DefaultMapFileName( const char *pFullMapName, /* out */ char *pDiskName, unsigned int nDiskNameSize )
 {
-	// stuffed "+map <name>" can leave a leading space; VPK has no "maps/ name.bsp"
-	while ( pFullMapName && *pFullMapName == ' ' )
-		++pFullMapName;
-
 	if ( IsPC() || !IsX360() )
 	{
 		// pc names are as is

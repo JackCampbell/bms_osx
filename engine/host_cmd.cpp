@@ -818,10 +818,7 @@ void Host_Map_Helper( const CCommand &args, bool bEditmode, bool bBackground, bo
 	}
 
 	char szMapName[ MAX_QPATH ] = { 0 };
-	const char *pArgMap = args[ 1 ];
-	while ( pArgMap && *pArgMap == ' ' )
-		++pArgMap;
-	V_strncpy( szMapName, pArgMap, sizeof( szMapName ) );
+	V_strncpy( szMapName, args[ 1 ], sizeof( szMapName ) );
 
 	// Call find map, proceed for any value besides NotFound
 	IVEngineServer::eFindMapResult eResult = g_pVEngineServer->FindMap( szMapName, sizeof( szMapName ) );
@@ -1087,10 +1084,7 @@ void Host_Changelevel_f( const CCommand &args )
 	}
 
 	char szName[MAX_PATH] = { 0 };
-	const char *pArgMap = args[1];
-	while ( pArgMap && *pArgMap == ' ' )
-		++pArgMap;
-	V_strncpy( szName, pArgMap, sizeof( szName ) );
+	V_strncpy( szName, args[1], sizeof( szName ) );
 
 	// Call find map to attempt to resolve fuzzy/non-canonical map names
 	IVEngineServer::eFindMapResult eResult = g_pVEngineServer->FindMap( szName, sizeof( szName ) );
@@ -1144,10 +1138,7 @@ void Host_Changelevel2_f( const CCommand &args )
 	}
 
 	char szName[MAX_PATH] = { 0 };
-	const char *pArgMap = args[1];
-	while ( pArgMap && *pArgMap == ' ' )
-		++pArgMap;
-	V_strncpy( szName, pArgMap, sizeof( szName ) );
+	V_strncpy( szName, args[1], sizeof( szName ) );
 	IVEngineServer::eFindMapResult eResult = g_pVEngineServer->FindMap( szName, sizeof( szName ) );
 	if ( eResult == IVEngineServer::eFindMap_NotFound )
 	{
