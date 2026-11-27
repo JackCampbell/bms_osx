@@ -229,3 +229,18 @@
 0x002d5b20	_ZN16C_Weapon_Satchel10GetBaseMapEv	22	0.90	pos	between named anchors in weapon_satchel.o; size 22
 # C1/C2 alias
 0x0023ef00	_ZN8CSteamIDC1EPKc9EUniverse	1093	0.90	pos	alias of C2 at same FDE in init_0002.o; size 1093
+
+# bms-r10-unnamed2: unnamed C1/C2 D1/D2 aliases of named twins after r10-unnamed rematch
+0x2b36b0	_ZN10CUtlRBTreeIN7CUtlMapIPKcP17iParamsDefinitiontE6Node_tEtNS5_8CKeyLessE10CUtlMemoryI15UtlRBTreeNode_tIS6_tEtEED1Ev	305	0.99	ctor-dtor-alias	same-address alias of _ZN10CUtlRBTreeIN7CUtlMapIPKcP17iParamsDefinitiontE6Node_tEtNS5_8CKeyLessE10CUtlMemoryI15UtlRBTreeNode_tIS6_tEtEED2Ev bm_params_manager.o exact
+0x2b37f0	_ZN10CUtlRBTreeIN7CUtlMapIPKcP15IParamsInstancetE6Node_tEtNS5_8CKeyLessE10CUtlMemoryI15UtlRBTreeNode_tIS6_tEtEED1Ev	305	0.99	ctor-dtor-alias	same-address alias of _ZN10CUtlRBTreeIN7CUtlMapIPKcP15IParamsInstancetE6Node_tEtNS5_8CKeyLessE10CUtlMemoryI15UtlRBTreeNode_tIS6_tEtEED2Ev bm_params_manager.o exact
+0x2d22a0	_ZN26CHeadCrabBlurMaterialProxyD1Ev	27	0.99	ctor-dtor-alias	same-address alias of _ZN26CHeadCrabBlurMaterialProxyD2Ev weapon_headcrab.o exact
+0x2d29d0	_ZN17C_Weapon_HiveHandD1Ev	85	0.99	ctor-dtor-alias	same-address alias of _ZN17C_Weapon_HiveHandD2Ev weapon_hivehand.o exact
+0x3a6190	_ZN21CBlackMesaModeManagerD1Ev	27	0.99	ctor-dtor-alias	same-address alias of _ZN21CBlackMesaModeManagerD2Ev hl2_clientmode.o exact
+0x3aa400	_ZN10CUtlVectorIP12CPanelEffect10CUtlMemoryIS1_iEED1Ev	108	0.99	ctor-dtor-alias	same-address alias of _ZN10CUtlVectorIP12CPanelEffect10CUtlMemoryIS1_iEED2Ev init_0205.o exact
+0x588270	_ZN13CUtlStringMapIP25CClientEffectRegistrationED1Ev	116	0.99	ctor-dtor-alias	same-address alias of _ZN13CUtlStringMapIP25CClientEffectRegistrationED2Ev c_te_effect_dispatch.o exact
+0x5e80e0	_ZN10CUtlRBTreeIN7CUtlMapIiitE6Node_tEtNS1_8CKeyLessE10CUtlMemoryI15UtlRBTreeNode_tIS2_tEtEED1Ev	305	0.99	ctor-dtor-alias	same-address alias of _ZN10CUtlRBTreeIN7CUtlMapIiitE6Node_tEtNS1_8CKeyLessE10CUtlMemoryI15UtlRBTreeNode_tIS2_tEtEED2Ev basemodelpanel.o exact
+0x6b1170	_ZN10CUtlVectorI12fluidevent_t10CUtlMemoryIS0_iEED1Ev	108	0.99	ctor-dtor-alias	same-address alias of _ZN10CUtlVectorI12fluidevent_t10CUtlMemoryIS0_iEED2Ev physics.o exact
+0x6b11e0	_ZN10CUtlVectorI12touchevent_t10CUtlMemoryIS0_iEED1Ev	108	0.99	ctor-dtor-alias	same-address alias of _ZN10CUtlVectorI12touchevent_t10CUtlMemoryIS0_iEED2Ev physics.o exact
+
+# bms-r10-unnamed2: unnamed C1/C2 D1/D2 aliases of named twins after r10-unnamed rematch
+0x298390	_ZN29CTraceFilterCollisionGrenadesC1EPK13IHandleEntityS2_	39	0.99	ctor-dtor-alias	same-address alias of _ZN29CTraceFilterCollisionGrenadesC2EPK13IHandleEntityS2_ bms_shareddefs.o exact
