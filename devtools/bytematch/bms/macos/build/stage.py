@@ -13,6 +13,7 @@ from bundle import bundle as write_app
 from bundle import vendor_into_game
 
 DEPOTS = Path('/Volumes/Expansion/mac-ports/blackmesa-depot/depots')
+MAC_SHADER_CACHE = Path(__file__).with_name('glbaseshaders_osx.cfg')
 BINARY_EXT = re.compile(r'\.(?:so|dll|dylib|exe|a|o|dbg)(?:\.|$)', re.I)
 MACHO = {bytes.fromhex(x) for x in
          ('feedface', 'cefaedfe', 'feedfacf', 'cffaedfe', 'cafebabe', 'bebafeca',
@@ -76,6 +77,7 @@ def stage(args):
     binaries = game_binaries(build)
     verify_macho(binaries / 'bms_osx', args.arch)
     args.qt = args.qt.resolve(strict=True)
+    shader_cache = args.shader_cache.resolve(strict=True)
     retail_sh = args.retail_bin / 'bms.sh'
     if not retail_sh.is_file():
         raise ValueError(f'Missing retail bms.sh at {retail_sh}')
@@ -89,9 +91,9 @@ def stage(args):
                 continue
             (target / directory).mkdir()
             content_links(source.resolve(strict=True), target / directory)
-        shader_cache = target / 'bms/glbaseshaders_osx.cfg'
-        shader_cache.unlink(missing_ok=True)
-        shutil.copy2(Path(__file__).with_name(shader_cache.name), shader_cache)
+        staged_cache = target / 'bms' / MAC_SHADER_CACHE.name
+        staged_cache.unlink(missing_ok=True)
+        shutil.copy2(shader_cache, staged_cache)
         (target / 'bin').mkdir()
         retail_bin = args.retail_bin / 'bin'
         if retail_bin.is_dir():
@@ -135,6 +137,8 @@ def main():
     parser.add_argument('--retail-bin', type=Path, default=DEPOTS / '362892/26713286',
                         help='depot that contains retail bms.sh and loose bin files')
     parser.add_argument('--steam-api', type=Path, help='override the built Steamworks dylib')
+    parser.add_argument('--shader-cache', type=Path, default=MAC_SHADER_CACHE,
+                        help='macOS factory shader cache to stage for warm-up tests')
     parser.add_argument('--qt', type=Path, default=Path('/opt/homebrew/opt/qt@5'))
     parser.add_argument('--app', action='store_true',
                         help='also write Black Mesa.app next to the game (optional, untested beyond building)')
