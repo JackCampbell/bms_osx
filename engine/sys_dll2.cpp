@@ -1315,6 +1315,10 @@ void CEngineAPI::PumpMessages()
 
 #if defined( USE_SDL )
 	g_pLauncherMgr->PumpWindowsMessageLoop();
+#if defined( OSX ) && !defined( SWDS )
+	extern void VideoMode_UpdateMacDrawable();
+	VideoMode_UpdateMacDrawable();
+#endif
 #endif
 
 	// Get input from attached devices

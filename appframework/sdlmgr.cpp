@@ -245,6 +245,9 @@ public:
 	virtual void MoveWindow( int x, int y );
 	virtual void SizeWindow( int width, int tall );
 	virtual void PumpWindowsMessageLoop();
+#ifdef OSX
+	void MapWindowPoint( int x, int y, int &nRenderX, int &nRenderY );
+#endif
 		
 	virtual void DestroyGameWindow();
 	virtual void SetApplicationIcon( const char *pchAppIconFile );
@@ -295,6 +298,9 @@ public:
 	bool CreateHiddenGameWindow( const char *pTitle, int width, int height );
 					
 private:
+#ifdef OSX
+	void UpdateWindowMouseMapping();
+#endif
 	void handleKeyInput( const SDL_Event &event );
 
 #if defined( DX_TO_GL_ABSTRACTION )
@@ -1168,6 +1174,15 @@ void CSDLMgr::ShowPixels( CShowPixelsParams *params )
 #ifdef OSX
 	if (!params->m_noBlit)
 	{
+		int nDrawableWide, nDrawableTall;
+		SDL_GL_GetDrawableSize( m_Window, &nDrawableWide, &nDrawableTall );
+		if ( nDrawableWide <= 0 || nDrawableTall <= 0 )
+			return;
+
+		const GLboolean bScissor = glIsEnabled( GL_SCISSOR_TEST );
+		if ( bScissor )
+			glDisable( GL_SCISSOR_TEST );
+
 		if ( params->m_useBlit ) // FBO blit path - which is what we *should* be using.  But if the params say no, then don't do it because the ext is not there.
 		{
 			// bind a quickie FBO to enclose the source texture
@@ -1193,10 +1208,8 @@ void CSDLMgr::ShowPixels( CShowPixelsParams *params )
 			// normal blit
 			int dstxmin = 0;
 			int dstymin = 0;
-			int dstxmax = 0;
-			int dstymax = 0;
-
-			SDL_GL_GetDrawableSize(m_Window, &dstxmax, &dstymax);
+			int dstxmax = nDrawableWide;
+			int dstymax = nDrawableTall;
 
 			if (gl_blit_halfx.GetInt())
 			{
@@ -1241,6 +1254,8 @@ void CSDLMgr::ShowPixels( CShowPixelsParams *params )
 		}
 		else
 		{
+			gGL->glViewport( 0, 0, nDrawableWide, nDrawableTall );
+
 			// old blit - gets very dark output with sRGB sources... not good
 			bool texing = true;
 
@@ -1314,6 +1329,8 @@ void CSDLMgr::ShowPixels( CShowPixelsParams *params )
 			}
 
 		}
+		if ( bScissor )
+			glEnable( GL_SCISSOR_TEST );
 	}
 #endif
 
@@ -1339,6 +1356,39 @@ void CSDLMgr::SetWindowFullScreen( bool bFullScreen, int nWidth, int nHeight )
 {
 	SDLAPP_FUNC;
 
+#ifdef OSX
+	int nDisplay = sdl_displayindex.GetInt();
+	if ( nDisplay < 0 || nDisplay >= SDL_GetNumVideoDisplays() )
+		nDisplay = 0;
+
+	const bool bMoveFullscreen = bFullScreen && m_bFullScreen &&
+		sdl_displayindex_fullscreen.GetInt() != nDisplay;
+	if ( m_bFullScreen && ( !bFullScreen || bMoveFullscreen ) )
+	{
+		if ( SDL_SetWindowFullscreen( m_Window, 0 ) != 0 )
+		{
+			Warning( "Could not leave fullscreen: %s\n", SDL_GetError() );
+			return;
+		}
+		m_bFullScreen = false;
+		sdl_displayindex_fullscreen.SetValue( -1 );
+	}
+	if ( bFullScreen && !m_bFullScreen )
+	{
+		SDL_SetWindowPosition( m_Window, SDL_WINDOWPOS_CENTERED_DISPLAY( nDisplay ),
+			SDL_WINDOWPOS_CENTERED_DISPLAY( nDisplay ) );
+		// Desktop fullscreen keeps the current display mode and allows the Cocoa
+		// backend to use a fullscreen Space. The requested mode is a render size.
+		if ( SDL_SetWindowFullscreen( m_Window, SDL_WINDOW_FULLSCREEN_DESKTOP ) != 0 )
+		{
+			Warning( "Could not enter fullscreen: %s\n", SDL_GetError() );
+			return;
+		}
+		m_bFullScreen = true;
+		sdl_displayindex_fullscreen.SetValue( nDisplay );
+	}
+	UpdateWindowMouseMapping();
+#else
 	SDL_DisplayMode mode;
 	int displayIndex = sdl_displayindex.GetInt();
 
@@ -1410,6 +1460,7 @@ void CSDLMgr::SetWindowFullScreen( bool bFullScreen, int nWidth, int nHeight )
 
 		m_bFullScreen = bFullScreen;
 	}
+#endif
 }
 
 
@@ -1419,6 +1470,28 @@ void CSDLMgr::MoveWindow( int x, int y )
 
 	SDL_SetWindowPosition(m_Window, x, y);
 }
+
+#ifdef OSX
+void CSDLMgr::UpdateWindowMouseMapping()
+{
+	int nWidth, nHeight;
+	SDL_GetWindowSize( m_Window, &nWidth, &nHeight );
+	if ( nWidth <= 0 || nHeight <= 0 )
+		return;
+
+	m_nMouseTargetX = nWidth / 2;
+	m_nMouseTargetY = nHeight / 2;
+	m_nWarpDelta = Max( nHeight / 3, 200 );
+	m_flMouseXScale = m_renderedWidth ? (float)m_renderedWidth / nWidth : 1.0f;
+	m_flMouseYScale = m_rendererHeight ? (float)m_rendererHeight / nHeight : 1.0f;
+}
+
+void CSDLMgr::MapWindowPoint( int x, int y, int &nRenderX, int &nRenderY )
+{
+	nRenderX = (int)( x * m_flMouseXScale );
+	nRenderY = (int)( y * m_flMouseYScale );
+}
+#endif
 
 void CSDLMgr::SizeWindow( int width, int tall )
 {
@@ -1443,11 +1516,17 @@ void CSDLMgr::SizeWindow( int width, int tall )
 	m_nMouseTargetY = m_WindowHeight / 2;
 	m_nWarpDelta = Max( m_WindowHeight / 3, 200 );
 
+#ifdef OSX
+	if ( !m_bFullScreen )
+		SDL_SetWindowSize( m_Window, width, tall );
+	UpdateWindowMouseMapping();
+#else
 	SDL_SetWindowSize( m_Window, width, tall );
 
 #if defined( DX_TO_GL_ABSTRACTION )
 	gGL->glViewport(0, 0, (GLsizei) width, (GLsizei) tall);
 	gGL->glScissor( 0,0, (GLsizei) width, (GLsizei) tall );
+#endif
 #endif
 
 	// If the Window hasn't been shown yet, show it now.
@@ -1623,6 +1702,10 @@ void CSDLMgr::PumpWindowsMessageLoop()
 {
 	SDLAPP_FUNC;
 
+#ifdef OSX
+	if ( m_Window )
+		UpdateWindowMouseMapping();
+#endif
 	SDL_Event event;
 	int nEventsProcessed = 0;
 	while ( SDL_PollEvent(&event) && nEventsProcessed < 100 )
@@ -1669,8 +1752,12 @@ void CSDLMgr::PumpWindowsMessageLoop()
 
 				CCocoaEvent theEvent;
 				theEvent.m_EventType = CocoaEvent_MouseMove;
+#ifdef OSX
+				MapWindowPoint( event.motion.x, event.motion.y, theEvent.m_MousePos[0], theEvent.m_MousePos[1] );
+#else
 				theEvent.m_MousePos[0] = event.motion.x * m_flMouseXScale;
 				theEvent.m_MousePos[1] = event.motion.y * m_flMouseYScale;
+#endif
 				theEvent.m_MouseButtonFlags = m_mouseButtons;
 				PostEvent( theEvent );
 				break;
@@ -1745,8 +1832,12 @@ void CSDLMgr::PumpWindowsMessageLoop()
 
 				CCocoaEvent theEvent;
 				theEvent.m_EventType = (bPressed) ? CocoaEvent_MouseButtonDown : CocoaEvent_MouseButtonUp;
+#ifdef OSX
+				MapWindowPoint( event.button.x, event.button.y, theEvent.m_MousePos[0], theEvent.m_MousePos[1] );
+#else
 				theEvent.m_MousePos[0] = event.button.x * m_flMouseXScale;
 				theEvent.m_MousePos[1] = event.button.y * m_flMouseYScale;
+#endif
 				theEvent.m_MouseButtonFlags = m_mouseButtons;
 				theEvent.m_nMouseClickCount = bDoublePress ? 2 : 1;
 				theEvent.m_MouseButton = cocoaButton;
@@ -1783,6 +1874,13 @@ void CSDLMgr::PumpWindowsMessageLoop()
 						m_mapSentInvalidate.RemoveAll();*/
 						break;
 					}
+#ifdef OSX
+					case SDL_WINDOWEVENT_SIZE_CHANGED:
+					case SDL_WINDOWEVENT_DISPLAY_CHANGED:
+						if ( m_Window && event.window.windowID == SDL_GetWindowID( m_Window ) )
+							UpdateWindowMouseMapping();
+						break;
+#endif
 					case SDL_WINDOWEVENT_FOCUS_GAINED:
 					{
 						m_bHasFocus = true;
@@ -2004,6 +2102,34 @@ void CSDLMgr::RenderedSize( uint &width, uint &height, bool set )
 		height = m_rendererHeight;
 	}
 }
+
+#ifdef OSX
+CON_COMMAND( mat_hidpi_info, "Print Mac window and backbuffer sizes and map an optional SDL point to render pixels." )
+{
+	if ( !g_pLauncherMgr )
+		return;
+	SDL_Window *pWindow = static_cast<SDL_Window *>( g_pLauncherMgr->GetWindowRef() );
+	if ( !pWindow )
+		return;
+
+	int nWide, nTall;
+	uint nDrawableWide, nDrawableTall, nRenderWide, nRenderTall;
+	SDL_GetWindowSize( pWindow, &nWide, &nTall );
+	g_pLauncherMgr->DisplayedSize( nDrawableWide, nDrawableTall );
+	g_pLauncherMgr->RenderedSize( nRenderWide, nRenderTall, false );
+	const Uint32 flags = SDL_GetWindowFlags( pWindow );
+	Msg( "Display %d: window %dx%d points, drawable %ux%u pixels, backbuffer %ux%u pixels, SDL flags 0x%x\n",
+		SDL_GetWindowDisplayIndex( pWindow ), nWide, nTall, nDrawableWide, nDrawableTall,
+		nRenderWide, nRenderTall, flags );
+	if ( args.ArgC() == 3 && nWide > 0 && nTall > 0 )
+	{
+		const int x = Q_atoi( args[1] ), y = Q_atoi( args[2] );
+		int nRenderX, nRenderY;
+		static_cast<CSDLMgr *>( g_pLauncherMgr )->MapWindowPoint( x, y, nRenderX, nRenderY );
+		Msg( "Point %d,%d maps to backbuffer %d,%d\n", x, y, nRenderX, nRenderY );
+	}
+}
+#endif
 
 void CSDLMgr::DisplayedSize( uint &width, uint &height ) 
 {
