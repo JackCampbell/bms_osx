@@ -298,6 +298,12 @@ public:
 
 	GLint					m_locVertexScreenParams; // vcscreen
 	uint					m_nScreenWidthHeight;
+#ifdef OSX
+	void SetFloatUniforms( EGLMProgramType type, int first, int count, const float *values );
+
+private:
+	float *m_floatUniforms[kGLMNumProgramTypes];
+#endif
 		
 };	
 

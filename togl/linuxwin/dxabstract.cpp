@@ -3083,6 +3083,13 @@ HRESULT IDirect3DDevice9::Present(CONST RECT* pSourceRect,CONST RECT* pDestRect,
 #endif
 
 	m_ctx->Present( m_pDefaultColorSurface->m_tex );
+#ifdef OSX
+	static const bool bTraceFrames = CommandLine()->FindParm( "-gl_trace_frames" ) != 0;
+	if ( bTraceFrames )
+	{
+		printf( "GL_PRESENT %.6f\n", Plat_FloatTime() );
+	}
+#endif
 		
 #if GL_BATCH_PERF_ANALYSIS
 	double flPresentTime = tm.GetDurationInProgress().GetMillisecondsF();

@@ -129,11 +129,13 @@ CGLMProgram::CGLMProgram( GLMContext *ctx, EGLMProgramType type )
 	Assert(gGL);
 	gGL->glGenProgramsARB( 1, &arbDesc->m_object.arb );
 
+#ifndef OSX
 	// create a GLSL shader object.
 	GLMShaderDesc *glslDesc = &m_descs[ kGLMGLSL ];
 	GLenum glslStage = GLMProgTypeToGLSLEnum( m_type );
 
 	glslDesc->m_object.glsl = (decltype(glslDesc->m_object.glsl))gGL->glCreateShader( glslStage );
+#endif
 
 	m_shaderName[0] = '\0';
 
@@ -210,6 +212,16 @@ void	CGLMProgram::SetShaderName( const char *name )
 
 void	CGLMProgram::SetProgramText( char *text )
 {
+#ifdef OSX
+	// Any retained shader object contains the previous source.
+	GLMShaderDesc &glsl = m_descs[kGLMGLSL];
+	if ( glsl.m_object.glsl )
+	{
+		gGL->glDeleteShader( (GLuint)glsl.m_object.glsl );
+		glsl.m_object.glsl = 0;
+	}
+#endif
+
 	// free old text if any
 	// clone new text
 	// scan newtext to find sections
@@ -823,6 +835,10 @@ void	CGLMProgram::GetComboIndexNameString	( char *stringOut, int stringOutMaxCha
 
 CGLMShaderPair::CGLMShaderPair( GLMContext *ctx  )
 {
+#ifdef OSX
+	m_floatUniforms[kGLMVertexProgram] = NULL;
+	m_floatUniforms[kGLMFragmentProgram] = NULL;
+#endif
 	m_ctx = ctx;
 	m_vertexProg = m_fragmentProg = NULL;
 
@@ -851,12 +867,40 @@ CGLMShaderPair::CGLMShaderPair( GLMContext *ctx  )
 
 CGLMShaderPair::~CGLMShaderPair( )
 {
+#ifdef OSX
+	free( m_floatUniforms[kGLMVertexProgram] );
+	free( m_floatUniforms[kGLMFragmentProgram] );
+#endif
 	if (m_program)
 	{
 		gGL->glDeleteProgram( (GLuint)m_program );
 		m_program = 0;
 	}
 }
+
+#ifdef OSX
+void CGLMShaderPair::SetFloatUniforms( EGLMProgramType type, int first, int count, const float *values )
+{
+	const int activeCount = m_NumUniformBufferParams[type];
+	count = MIN( count, activeCount - first );
+	if ( count <= 0 )
+		return;
+
+	float *&uniforms = m_floatUniforms[type];
+	if ( !uniforms )
+	{
+		// A successful link initializes default-block uniforms to zero.
+		uniforms = (float *)calloc( activeCount * 4, sizeof(float) );
+	}
+	const size_t bytes = count * 4 * sizeof(float);
+	if ( uniforms && memcmp( uniforms + first * 4, values, bytes ) == 0 )
+		return;
+
+	gGL->glUniform4fv( m_UniformBufferParams[type][first], count, values );
+	if ( uniforms )
+		memcpy( uniforms + first * 4, values, bytes );
+}
+#endif
 
 bool CGLMShaderPair::ValidateProgramPair()
 {
@@ -881,7 +925,21 @@ bool CGLMShaderPair::ValidateProgramPair()
 
 		// check for success
 		GLint result = 0;
+#ifdef OSX
+		static const bool bTraceShaderLinks = CommandLine()->FindParm( "-gl_trace_shader_links" ) != 0;
+		const double flLinkQueryStart = bTraceShaderLinks ? Plat_FloatTime() : 0.0;
+#endif
 		gGL->glGetProgramiv( (GLuint)m_program, GL_LINK_STATUS, &result );	// want GL_TRUE
+#ifdef OSX
+		if ( bTraceShaderLinks )
+		{
+			const double flLinkQueryEnd = Plat_FloatTime();
+			printf( "GL_LINK_STATUS %.6f %.3f %d %s %d %d %s %d %d\n", flLinkQueryEnd,
+				( flLinkQueryEnd - flLinkQueryStart ) * 1000.0, result,
+				m_vertexProg->m_labelName, m_vertexProg->m_labelIndex, m_vertexProg->m_labelCombo,
+				m_fragmentProg->m_labelName, m_fragmentProg->m_labelIndex, m_fragmentProg->m_labelCombo );
+		}
+#endif
 		m_bCheckLinkStatus = false;
 
 		if (result == GL_TRUE)
@@ -1027,6 +1085,13 @@ bool CGLMShaderPair::SetProgramPair( CGLMProgram *vp, CGLMProgram *fp )
 {
 	static bool bTimeShaderCompiles = (CommandLine()->FindParm( "-gl_time_shader_compiles" ) != 0);
 #ifdef OSX
+	for ( float *&uniforms : m_floatUniforms )
+	{
+		free( uniforms );
+		uniforms = NULL;
+	}
+	static const bool bTraceShaderLinks = CommandLine()->FindParm( "-gl_trace_shader_links" ) != 0;
+	const double flPairStart = bTraceShaderLinks ? Plat_FloatTime() : 0.0;
 	const bool bUseBinaryCache = gGL->m_bHave_GL_ARB_get_program_binary &&
 		gGL->glProgramBinary && gGL->glGetProgramBinary &&
 		( CommandLine()->FindParm( "-gldisablebinarycache" ) == 0 );
@@ -1135,6 +1200,54 @@ bool CGLMShaderPair::SetProgramPair( CGLMProgram *vp, CGLMProgram *fp )
 				vp->m_shaderName, fp->m_shaderName );
 		}
 
+		GLMShaderDesc *vpDesc = &vp->m_descs[kGLMGLSL];
+		GLMShaderDesc *fpDesc = &fp->m_descs[kGLMGLSL];
+
+#ifdef OSX
+		// Apple GL has no program binary cache. Reuse compiled stages when
+		// another pair needs the same vertex or fragment shader.
+		auto compileStage = []( CGLMProgram *program, GLMShaderDesc *desc, GLenum type )
+		{
+			if ( desc->m_object.glsl )
+				return true;
+
+			unsigned char expandedText[GLM_MAX_COMPRESSED_SHADER_TEXT];
+			const GLchar *source = (const GLchar *)expandedText;
+			if ( !s_ShaderTextLZSS.Uncompress( (unsigned char *)program->m_text, expandedText ) )
+				source = program->m_text + desc->m_textOffset;
+
+			GLuint shader = gGL->glCreateShader( type );
+			gGL->glShaderSource( shader, 1, &source, &desc->m_textLength );
+			gGL->glCompileShader( shader );
+
+			GLint compiled = GL_FALSE;
+			gGL->glGetShaderiv( shader, GL_COMPILE_STATUS, &compiled );
+			if ( compiled == GL_TRUE )
+			{
+				desc->m_object.glsl = (decltype(desc->m_object.glsl))shader;
+				return true;
+			}
+
+			GLint length = 0;
+			gGL->glGetShaderiv( shader, GL_INFO_LOG_LENGTH, &length );
+			if ( length > 0 )
+			{
+				GLchar *log = (GLchar *)malloc( length );
+				gGL->glGetShaderInfoLog( shader, length, NULL, log );
+				Warning( "!-- ToGL, Shader Compile Error: [%s]\n%s\n", program->m_labelName, log );
+				free( log );
+			}
+			gGL->glDeleteShader( shader );
+			return false;
+		};
+
+		// Assign both even on failure because the pair cache reports their labels.
+		m_vertexProg = vp;
+		m_fragmentProg = fp;
+		m_bCheckLinkStatus = false;
+		if ( !compileStage( vp, vpDesc, GL_VERTEX_SHADER ) || !compileStage( fp, fpDesc, GL_FRAGMENT_SHADER ) )
+			return false;
+#else
 		// the text is LZSS-compressed by CGLMProgram::Compile when it fits
 		unsigned char vpText[ GLM_MAX_COMPRESSED_SHADER_TEXT ];
 		unsigned char fpText[ GLM_MAX_COMPRESSED_SHADER_TEXT ];
@@ -1144,9 +1257,6 @@ bool CGLMShaderPair::SetProgramPair( CGLMProgram *vp, CGLMProgram *fp )
 			pVPText = vp->m_text + vp->m_descs[kGLMGLSL].m_textOffset;
 		if ( !s_ShaderTextLZSS.Uncompress( (unsigned char *)fp->m_text, (unsigned char *)pFPText ) )
 			pFPText = fp->m_text + fp->m_descs[kGLMGLSL].m_textOffset;
-
-		GLMShaderDesc *vpDesc = &vp->m_descs[kGLMGLSL];
-		GLMShaderDesc *fpDesc = &fp->m_descs[kGLMGLSL];
 
 		if ( vpDesc->m_object.glsl )
 		{
@@ -1203,6 +1313,7 @@ bool CGLMShaderPair::SetProgramPair( CGLMProgram *vp, CGLMProgram *fp )
 				free( pLog );
 			}
 		}
+#endif
 
 		gGL->glAttachShader( (GLuint)m_program, (GLuint)vpDesc->m_object.glsl );
 		m_vertexProg = vp;
@@ -1235,7 +1346,20 @@ bool CGLMShaderPair::SetProgramPair( CGLMProgram *vp, CGLMProgram *fp )
 		}
 			
 		// now link
+#ifdef OSX
+		const double flLinkStart = bTraceShaderLinks ? Plat_FloatTime() : 0.0;
+#endif
 		gGL->glLinkProgram( (GLuint)m_program );
+#ifdef OSX
+		if ( bTraceShaderLinks )
+		{
+			const double flLinkEnd = Plat_FloatTime();
+			printf( "GL_LINK %.6f %.3f %.3f %s %d %d %s %d %d\n", flLinkEnd,
+				( flLinkEnd - flLinkStart ) * 1000.0, ( flLinkEnd - flPairStart ) * 1000.0,
+				vp->m_labelName, vp->m_labelIndex, vp->m_labelCombo,
+				fp->m_labelName, fp->m_labelIndex, fp->m_labelCombo );
+		}
+#endif
 		m_bCheckLinkStatus = true;
 
 		if ( bUseBinaryCache )
@@ -1278,13 +1402,15 @@ bool CGLMShaderPair::SetProgramPair( CGLMProgram *vp, CGLMProgram *fp )
 			}
 		}
 
-		// the linked program keeps what it needs; the shader objects are rebuilt from text next time
 		gGL->glDetachShader( (GLuint)m_program, (GLuint)vpDesc->m_object.glsl );
 		gGL->glDetachShader( (GLuint)m_program, (GLuint)fpDesc->m_object.glsl );
+#ifndef OSX
+		// the linked program keeps what it needs; the shader objects are rebuilt from text next time
 		gGL->glDeleteShader( (GLuint)vpDesc->m_object.glsl );
 		gGL->glDeleteShader( (GLuint)fpDesc->m_object.glsl );
 		vpDesc->m_object.glsl = 0;
 		fpDesc->m_object.glsl = 0;
+#endif
 	}
 	else
 	{
