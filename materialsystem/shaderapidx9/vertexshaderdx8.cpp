@@ -736,6 +736,9 @@ private:
 #if defined( OSX ) && defined( DX_TO_GL_ABSTRACTION )
 	KeyValues				*ReadShaderCache( const char *pCacheName, bool bBaseCache );
 	void					LinkShaderCacheEntries( double flDeadline, bool background );
+#ifndef DYNAMIC_SHADER_COMPILE
+	HardwareShader_t		GetOrCreateDynamicShader( ShaderLookup_t &lookup, int nDynamicIndex, bool bVertexShader );
+#endif
 
 	// Only the render thread advances the cursors. The engine can check for work
 	// while a queued frame is still running.
@@ -3121,8 +3124,38 @@ KeyValues *CShaderManager::ReadShaderCache( const char *cacheName, bool bBaseCac
 	return pProgramCache;
 }
 
+#ifndef DYNAMIC_SHADER_COMPILE
+HardwareShader_t CShaderManager::GetOrCreateDynamicShader( ShaderLookup_t &lookup, int nDynamicIndex, bool bVertexShader )
+{
+	auto &combos = lookup.m_ShaderStaticCombos;
+	HardwareShader_t &shader = combos.m_pHardwareShaders[nDynamicIndex];
+	if ( shader == INVALID_HARDWARE_SHADER && combos.m_pCreationData )
+	{
+		auto &data = combos.m_pCreationData[nDynamicIndex];
+		if ( data.ByteCode.Count() )
+		{
+			const char *pName = m_ShaderSymbolTable.String( lookup.m_Name );
+			const char *pStage = bVertexShader ? "vs" : "ps";
+			char label[1024];
+			V_snprintf( label, sizeof( label ), "%s-file %s %s-index %d %s-combo %d",
+				pStage, pName, pStage, lookup.m_nStaticIndex, pStage, nDynamicIndex );
+			auto *pByteCode = reinterpret_cast<DWORD *>( data.ByteCode.Base() );
+			shader = bVertexShader ? CreateD3DVertexShader( pByteCode, data.ByteCode.Count(), pName, label )
+				: CreateD3DPixelShader( pByteCode, data.iCentroidMask, data.ByteCode.Count(), pName, label );
+		}
+	}
+	return shader;
+}
+#endif
+
 void CShaderManager::LinkShaderCacheEntries( double flDeadline, bool background )
 {
+#ifndef DYNAMIC_SHADER_COMPILE
+	// Cache bytecode for newly loaded static sets. Translating every combo in
+	// a set can stall the render thread, even when this row needs just one.
+	const bool bPreviousOnDemand = m_bCreateShadersOnDemand;
+	m_bCreateShadersOnDemand = bPreviousOnDemand || background;
+#endif
 	// A single shader pair can take longer than the budget. Yield between pairs.
 	while ( m_pNextShaderPreloadEntry && ( !flDeadline || Plat_FloatTime() < flDeadline ) &&
 		( !background || Dx9Device()->ShaderPreloadWorkerHasCapacity() ) )
@@ -3263,8 +3296,13 @@ bool	CShaderManager::LoadShaderCache( char *cacheName, bool bBaseCache )
 				// and sanity check the indices..
 				if ( (nVertexShaderDynamicIndex>=0) && (nPixelShaderDynamicIndex>=0) )
 				{
+#if defined( OSX ) && !defined( DYNAMIC_SHADER_COMPILE )
+					HardwareShader_t hardwareVertexShader = GetOrCreateDynamicShader( m_VertexShaderDict[vertexShader], nVertexShaderDynamicIndex, true );
+					HardwareShader_t hardwarePixelShader = GetOrCreateDynamicShader( m_PixelShaderDict[pixelShader], nPixelShaderDynamicIndex, false );
+#else
 					HardwareShader_t hardwareVertexShader = m_VertexShaderDict[vertexShader].m_ShaderStaticCombos.m_pHardwareShaders[nVertexShaderDynamicIndex];
 					HardwareShader_t hardwarePixelShader = m_PixelShaderDict[pixelShader].m_ShaderStaticCombos.m_pHardwareShaders[nPixelShaderDynamicIndex];
+#endif
 
 					if ( ( hardwareVertexShader != INVALID_HARDWARE_SHADER ) && ( hardwarePixelShader != INVALID_HARDWARE_SHADER ) )
 					{
@@ -3307,7 +3345,9 @@ bool	CShaderManager::LoadShaderCache( char *cacheName, bool bBaseCache )
 		}
 	}
 
-#ifndef OSX
+#if defined( OSX ) && !defined( DYNAMIC_SHADER_COMPILE )
+	m_bCreateShadersOnDemand = bPreviousOnDemand;
+#elif !defined( OSX )
 	Msg( "Loaded program cache file \"%s\", total keyvalues: %i, total successfully linked: %i\n", cacheName, nTotalKeyValues, nTotalLinkedShaders );
 
 	return true;
@@ -3557,6 +3597,10 @@ void CShaderManager::SetVertexShader( VertexShader_t shader )
 	HardwareShader_t dxshader = vshLookup.m_ShaderStaticCombos.m_pHardwareShaders[vshIndex];
 #endif
 
+#if defined( OSX ) && defined( DX_TO_GL_ABSTRACTION ) && !defined( DYNAMIC_SHADER_COMPILE )
+	if ( dxshader == INVALID_HARDWARE_SHADER )
+		dxshader = GetOrCreateDynamicShader( vshLookup, vshIndex, true );
+#else
 	if ( IsPC() && ( dxshader == INVALID_HARDWARE_SHADER ) && m_bCreateShadersOnDemand )
 	{
 #ifdef DYNAMIC_SHADER_COMPILE
@@ -3574,6 +3618,7 @@ void CShaderManager::SetVertexShader( VertexShader_t shader )
 		vshLookup.m_ShaderStaticCombos.m_pHardwareShaders[vshIndex] = dxshader;
 #endif
 	}
+#endif
 
 	Assert( dxshader );
 
@@ -3674,6 +3719,10 @@ void CShaderManager::SetPixelShader( PixelShader_t shader )
 	HardwareShader_t dxshader = pshLookup.m_ShaderStaticCombos.m_pHardwareShaders[pshIndex];
 #endif
 
+#if defined( OSX ) && defined( DX_TO_GL_ABSTRACTION ) && !defined( DYNAMIC_SHADER_COMPILE )
+	if ( dxshader == INVALID_HARDWARE_SHADER )
+		dxshader = GetOrCreateDynamicShader( pshLookup, pshIndex, false );
+#else
 	if ( IsPC() && ( dxshader == INVALID_HARDWARE_SHADER ) && m_bCreateShadersOnDemand )
 	{
 #ifdef DYNAMIC_SHADER_COMPILE
@@ -3692,6 +3741,7 @@ void CShaderManager::SetPixelShader( PixelShader_t shader )
 		pshLookup.m_ShaderStaticCombos.m_pHardwareShaders[pshIndex] = dxshader;
 #endif
 	}
+#endif
 
 	AssertMsg( dxshader != INVALID_HARDWARE_SHADER, "Failed to set pixel shader." );
 	if ( dxshader == INVALID_HARDWARE_SHADER )
