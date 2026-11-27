@@ -17,10 +17,10 @@ To fetch the tested files directly from Steam, give DepotDownloader app ID `3628
 With `game` set to that writable game folder and `stage` set to the `game/` folder produced by `stage.py` below, install the Mac files. The `rsync` calls merge the binary directories and copy files that the stage links to outside them.
 
 ```bash
-cp -p "$stage/"{bms_osx,srcds_osx,bms.sh,qt.conf,fonts.conf,steam_appid.txt} "$game/"
+cp -fp "$stage/"{bms_osx,srcds_osx,bms.sh,qt.conf,fonts.conf,steam_appid.txt} "$game/"
 rsync -a --copy-unsafe-links "$stage/bin/" "$game/bin/"
 rsync -a --copy-unsafe-links "$stage/bms/bin/" "$game/bms/bin/"
-cp "$stage/bms/glbaseshaders_osx.cfg" "$game/bms/"
+cp -fp "$stage/bms/glbaseshaders_osx.cfg" "$game/bms/"
 ```
 
 With Steam running, launch in a window. `bms.sh` restarts the game on exit 42.
