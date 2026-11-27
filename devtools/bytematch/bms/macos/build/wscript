@@ -45,6 +45,11 @@ def bms_link_inputs(self):
         project.post()
         self.link_task.inputs.extend(project.link_task.outputs)
         self.link_task.set_run_after(project.link_task)
+    if self.name == 'bms_linux':
+        plist = self.bld.srcnode.find_resource('launcher_main/black_mesa_osx.plist')
+        self.link_task.dep_nodes.append(plist)
+        self.link_task.env.append_value('LINKFLAGS', [
+            '-Wl,-sectcreate,__TEXT,__info_plist', '-Xlinker', plist.abspath()])
 
 
 @TaskGen.feature('bms_steam')
