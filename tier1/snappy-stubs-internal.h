@@ -100,7 +100,10 @@ static const int64 kint64max = static_cast<int64>(0x7FFFFFFFFFFFFFFFLL);
 
 // x86 and PowerPC can simply do these loads and stores native.
 
-#if defined(__i386__) || defined(__x86_64__) || defined(__powerpc__)
+// Clang can treat loads through these typed pointers as aligned. Use the
+// memcpy implementations on Darwin x86_64 to preserve unaligned copies.
+#if (defined(__i386__) || defined(__x86_64__) || defined(__powerpc__)) && \
+    !(defined(OSX) && defined(__x86_64__))
 
 #define UNALIGNED_LOAD16(_p) (*reinterpret_cast<const uint16 *>(_p))
 #define UNALIGNED_LOAD32(_p) (*reinterpret_cast<const uint32 *>(_p))
