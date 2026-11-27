@@ -231,8 +231,12 @@ int main( int argc, char *argv[] )
 
 #if defined( OSX )
 	int ret = dedicated_main( argc, argv );
-	dlclose( dedicated );
-	return ret;
+	// Leave dedicated.dylib mapped. Steam IPC threads can still be draining
+	// after DedicatedMain returns, and dlclose unmaps engine callback objects.
+	// Returning through exit() runs steamclient atexit while IPC:CSteamEngine
+	// is still in TSQueue_PopIntoFreeList.
+	fflush( NULL );
+	_exit( ret );
 #else
 	ret = dedicated_main( argc,argv );
 	dlclose( dedicated );

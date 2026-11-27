@@ -566,7 +566,15 @@ int main( int argc, char *argv[] )
 
 	WaitForDebuggerConnect( argc, argv, 30 );
 
+#if defined( OSX )
+	int ret = main( argc, argv );
+	// Same Steam IPC atexit race as dedicated_main: skip steamclient
+	// destructors that race TSQueue_PopIntoFreeList on process exit.
+	fflush( NULL );
+	_exit( ret );
+#else
 	return main( argc, argv );
+#endif
 }
 
 #else
