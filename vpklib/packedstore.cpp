@@ -33,7 +33,10 @@
 
 typedef uint16 PackFileIndex_t;
 #define PACKFILEINDEX_END 0xffff
+#ifdef PLATFORM_64BITS
 static const PackFileIndex_t packedfileindex_end = PACKFILEINDEX_END;
+#endif
+#line 36
 
 
 #pragma pack(1)
@@ -125,11 +128,19 @@ static int SkipFile( char const * &pData )					// returns highest file index
 	int nHighestChunkIndex = -1;
 	pData += 1 + V_strlen( pData );
 	pData += sizeof( uint32 );
+#ifdef PLATFORM_64BITS
 	// Directory bytes are packed; uint16 fields are often odd-aligned.
 	uint16 nMetaDataSize;
 	Q_memcpy( &nMetaDataSize, pData, sizeof( uint16 ) );
 	pData += sizeof( uint16 );
 	while ( Q_memcmp( pData, &packedfileindex_end, sizeof( packedfileindex_end ) ) != 0 )
+#else
+#line 127
+	int nMetaDataSize = *(reinterpret_cast<uint16 const *>( pData ) );
+	pData += sizeof( uint16 );
+	while ( *( ( PackFileIndex_t const *) pData ) != PACKFILEINDEX_END )
+#endif
+#line 130
 	{
 		int nIdx = reinterpret_cast<CFilePartDescr const *>(pData)->m_nFileNumber;
 
@@ -601,6 +612,7 @@ CPackedStoreFileHandle CPackedStore::OpenFile( char const *pFileName )
 	
 	if ( pHeader )
 	{
+#ifdef PLATFORM_64BITS
 		CFilePartDescr part;
 		uint16 nMetaDataSize;
 		Q_memcpy( &part, pHeader->m_PartDescriptors, sizeof( part ) );
@@ -611,6 +623,16 @@ CPackedStoreFileHandle CPackedStore::OpenFile( char const *pFileName )
 		ret.m_nCurrentFileOffset = 0;
 		ret.m_pMetaData = pHeader->MetaData();
 		ret.m_nMetaDataSize = nMetaDataSize;
+#else
+#line 601
+		ret.m_nFileNumber = pHeader->m_PartDescriptors[0].m_nFileNumber;
+		ret.m_nFileOffset = pHeader->m_PartDescriptors[0].m_nFileDataOffset;
+		ret.m_nFileSize = pHeader->m_PartDescriptors[0].m_nFileDataSize + pHeader->m_nMetaDataSize;
+		ret.m_nCurrentFileOffset = 0;
+		ret.m_pMetaData = pHeader->MetaData();
+		ret.m_nMetaDataSize = pHeader->m_nMetaDataSize;
+#endif
+#line 607
   		ret.m_pHeaderData = pHeader;
 		ret.m_pOwner = this;
 	}
