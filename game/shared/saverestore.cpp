@@ -2249,7 +2249,13 @@ int CRestore::ReadFunction( datamap_t *pMap, inputfunc_t **pValue, int count, in
 	AssertMsg( count == 1, "Arrays of functions not presently supported" );
 	
 	if ( *pszFunctionName == 0 )
+#ifdef PLATFORM_64BITS
+	{
+		memset( pValue, 0, sizeof( inputfunc_t ) );
+	}
+#else
 		*pValue = NULL;
+#endif
 	else
 	{
 #ifdef PLATFORM_64BITS
@@ -2267,6 +2273,13 @@ int CRestore::ReadFunction( datamap_t *pMap, inputfunc_t **pValue, int count, in
 					 FStrEq( pszFunctionName, pSearch->dataDesc[i].fieldName ) )
 				{
 					*pFunction = pSearch->dataDesc[i].inputFunc;
+					unsigned long words[2];
+					__builtin_memcpy( words, pFunction, sizeof( words ) );
+					if ( words[0] && !( words[1] & 1ul ) && words[0] < 0x4000ul && ( words[0] & 7ul ) == 0 )
+					{
+						words[1] |= 1ul;
+						__builtin_memcpy( pFunction, words, sizeof( words ) );
+					}
 					found = true;
 					break;
 				}

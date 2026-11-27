@@ -244,6 +244,23 @@ typedef void (CBaseEntity::*BASEPTR)(void);
 typedef void (CBaseEntity::*ENTITYFUNCPTR)(CBaseEntity *pOther );
 typedef void (CBaseEntity::*USEPTR)( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value );
 
+#if defined(OSX) && defined(__aarch64__)
+// ARM GNU member pointers are two words. Virtual methods store the vtable
+// byte offset in word 0 and (this_adj<<1)|1 in word 1. Restoring only 8
+// bytes leaves the virtual bit clear, so the call is a direct jump to that
+// offset (0x908 on CPropChargerBase::ChargerThink).
+inline void SanitizeGnuMemberPtr( void *pMfp )
+{
+	unsigned long words[2];
+	__builtin_memcpy( words, pMfp, sizeof( words ) );
+	if ( words[0] && !( words[1] & 1ul ) && words[0] < 0x4000ul && ( words[0] & 7ul ) == 0 )
+	{
+		words[1] |= 1ul;
+		__builtin_memcpy( pMfp, words, sizeof( words ) );
+	}
+}
+#endif
+
 #define DEFINE_THINKFUNC( function ) DEFINE_FUNCTION_RAW( function, BASEPTR )
 #define DEFINE_ENTITYFUNC( function ) DEFINE_FUNCTION_RAW( function, ENTITYFUNCPTR )
 #define DEFINE_USEFUNC( function ) DEFINE_FUNCTION_RAW( function, USEPTR )
@@ -751,7 +768,15 @@ public:
 
 	// interface function pts
 	void (CBaseEntity::*m_pfnMoveDone)(void);
+#if defined(OSX) && defined(__aarch64__)
+	virtual void MoveDone( void )
+	{
+		SanitizeGnuMemberPtr( &m_pfnMoveDone );
+		if (m_pfnMoveDone) (this->*m_pfnMoveDone)();
+	};
+#else
 	virtual void MoveDone( void ) { if (m_pfnMoveDone) (this->*m_pfnMoveDone)();};
+#endif
 
 	// Why do we have two separate static Instance functions?
 	static CBaseEntity *Instance( const CBaseHandle &hEnt );
@@ -761,7 +786,15 @@ public:
 
 	// Think function handling
 	void (CBaseEntity::*m_pfnThink)(void);
+#if defined(OSX) && defined(__aarch64__)
+	virtual void Think( void )
+	{
+		SanitizeGnuMemberPtr( &m_pfnThink );
+		if (m_pfnThink) (this->*m_pfnThink)();
+	};
+#else
 	virtual void Think( void ) { if (m_pfnThink) (this->*m_pfnThink)();};
+#endif
 
 	// Think functions with contexts
 	int		RegisterThinkContext( const char *szContext );

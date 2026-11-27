@@ -1786,7 +1786,11 @@ class CThinkContextsSaveDataOps : public CDefSaveRestoreOps
 			}
 			else
 			{
+#ifdef PLATFORM_64BITS
+				Q_memset( (void *)ppV, 0, sizeof( *ppV ) );
+#else
 				*ppV = NULL;
+#endif
 			}
 		}
 		pRestore->EndBlock();
@@ -2186,6 +2190,9 @@ void CBaseEntity::StartTouch( CBaseEntity *pOther )
 
 void CBaseEntity::Touch( CBaseEntity *pOther )
 { 
+#if defined(OSX) && defined(__aarch64__)
+	SanitizeGnuMemberPtr( &m_pfnTouch );
+#endif
 	if ( m_pfnTouch ) 
 		(this->*m_pfnTouch)( pOther );
 
@@ -2210,6 +2217,9 @@ void CBaseEntity::EndTouch( CBaseEntity *pOther )
 //-----------------------------------------------------------------------------
 void CBaseEntity::Blocked( CBaseEntity *pOther )
 { 
+#if defined(OSX) && defined(__aarch64__)
+	SanitizeGnuMemberPtr( &m_pfnBlocked );
+#endif
 	if ( m_pfnBlocked )
 	{
 		(this->*m_pfnBlocked)( pOther );
@@ -2234,6 +2244,9 @@ void CBaseEntity::Blocked( CBaseEntity *pOther )
 //-----------------------------------------------------------------------------
 void CBaseEntity::Use( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value ) 
 {
+#if defined(OSX) && defined(__aarch64__)
+	SanitizeGnuMemberPtr( &m_pfnUse );
+#endif
 	if ( m_pfnUse != NULL ) 
 	{
 		(this->*m_pfnUse)( pActivator, pCaller, useType, value );
@@ -3415,6 +3428,16 @@ void CBaseEntity::OnRestore()
 
 	// We're not save/loading the PVS dirty state. Assume everything is dirty after a restore
 	NetworkProp()->MarkPVSInformationDirty();
+
+#if defined(OSX) && defined(__aarch64__)
+	SanitizeGnuMemberPtr( &m_pfnThink );
+	SanitizeGnuMemberPtr( &m_pfnTouch );
+	SanitizeGnuMemberPtr( &m_pfnUse );
+	SanitizeGnuMemberPtr( &m_pfnBlocked );
+	SanitizeGnuMemberPtr( &m_pfnMoveDone );
+	for ( int i = 0; i < m_aThinkFunctions.Count(); i++ )
+		SanitizeGnuMemberPtr( &m_aThinkFunctions[i].m_pfnThink );
+#endif
 }
 
 
