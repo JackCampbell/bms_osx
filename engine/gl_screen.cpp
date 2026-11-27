@@ -31,6 +31,10 @@
 #include "replay_internal.h"
 #endif
 #include "tier0/vprof.h"
+#ifdef OSX
+#include "shaderapi/iglshaderpreload.h"
+#include "tier1/callqueue.h"
+#endif
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -110,6 +114,18 @@ void SCR_BeginLoadingPlaque( const char *levelName, bool bBackgroundLevel, bool 
 		g_ClientGlobalVariables.frametime = cl.GetFrameTime();
 
 		scr_disabled_for_loading = true;
+
+#ifdef OSX
+		// The loading screen has presented and the material queue has been drained.
+		IGLShaderPreload *pPreload = static_cast<IGLShaderPreload *>(
+			materials->QueryInterface( GL_SHADER_PRELOAD_INTERFACE_VERSION ) );
+		if ( pPreload && pPreload->HasPendingShaderPreload() )
+		{
+			MaterialLock_t hLock = materials->Lock();
+			pPreload->PreloadShaderCache( 0.0 );
+			materials->Unlock( hLock );
+		}
+#endif
 	}
 }
 
@@ -279,6 +295,25 @@ void SCR_UpdateScreen( void )
 	V_RenderView();
 
 	CL_TakeSnapshotAndSwap();	   
+
+#ifdef OSX
+	// Queue behind the present so shader work cannot delay the first menu frame.
+	if ( !scr_drawloading && cl.m_nSignonState == SIGNONSTATE_NONE &&
+		!HostState_IsTransitioningToLoad() && EngineVGui()->IsGameUIVisible() )
+	{
+		IGLShaderPreload *pPreload = static_cast<IGLShaderPreload *>(
+			materials->QueryInterface( GL_SHADER_PRELOAD_INTERFACE_VERSION ) );
+		if ( pPreload && pPreload->HasPendingShaderPreload() )
+		{
+			CMatRenderContextPtr pRenderContext( materials );
+			const double flBudgetSeconds = 0.003;
+			if ( ICallQueue *pQueue = pRenderContext->GetCallQueue() )
+				pQueue->QueueCall( pPreload, &IGLShaderPreload::PreloadShaderCache, flBudgetSeconds );
+			else
+				pPreload->PreloadShaderCache( flBudgetSeconds );
+		}
+	}
+#endif
 	
 #if defined( REPLAY_ENABLED )
 	if ( g_pReplay )
