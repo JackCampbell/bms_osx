@@ -67,7 +67,12 @@ bool CPhysicsEnvironment::Save( const physsaveparams_t &params )
 	
 	if ( type >= 0 && type < PIID_NUM_TYPES )
 	{
+#ifdef PLATFORM_64BITS
+		int nSaved = (int)(uintp)params.pObject;
+		params.pSave->WriteInt( &nSaved );
+#else
 		params.pSave->WriteInt( (int *)&params.pObject );
+#endif
 		return (*saveFuncs[type])( params, params.pObject );
 	}
 	return false;
@@ -114,8 +119,14 @@ bool CPhysicsEnvironment::Restore( const physrestoreparams_t &params )
 	
 	if ( type >= 0 && type < PIID_NUM_TYPES )
 	{
+#ifdef PLATFORM_64BITS
+		unsigned int nSaved = 0;
+		params.pRestore->ReadInt( (int *)&nSaved );
+		void *pOldObject = (void *)(uintp)nSaved;
+#else
 		void *pOldObject;
 		params.pRestore->ReadInt( (int *)&pOldObject );
+#endif
 		if ( (*restoreFuncs[type])( params, params.ppObject ) )
 		{
 			AddPtrAssociation( pOldObject, *params.ppObject );

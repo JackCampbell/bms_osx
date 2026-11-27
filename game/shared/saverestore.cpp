@@ -3479,4 +3479,152 @@ int CreateEntityTransitionList( CSaveRestoreData *pSaveData, int levelMask )
 
 	return movedCount;
 }
+
+#ifdef PLATFORM_64BITS
+static const char *AuditFieldTypeName( fieldtype_t type )
+{
+	static const char *s_names[FIELD_TYPECOUNT] =
+	{
+		"VOID", "FLOAT", "STRING", "VECTOR", "QUATERNION", "INTEGER", "BOOLEAN",
+		"SHORT", "CHARACTER", "COLOR32", "EMBEDDED", "CUSTOM", "CLASSPTR",
+		"EHANDLE", "EDICT", "POSITION_VECTOR", "TIME", "TICK", "MODELNAME",
+		"SOUNDNAME", "INPUT", "FUNCTION", "VMATRIX", "VMATRIX_WORLDSPACE",
+		"MATRIX3X4_WORLDSPACE", "INTERVAL", "MODELINDEX", "MATERIALINDEX",
+		"VECTOR2D", "VECTOR4D"
+	};
+	if ( type < 0 || type >= FIELD_TYPECOUNT )
+		return "?";
+	return s_names[type];
+}
+
+static void AuditDatamap( datamap_t *pMap, CUtlVector<datamap_t *> &seen, int *pMaps, int *pFields, int *pMismatch )
+{
+	for ( ; pMap; pMap = pMap->baseMap )
+	{
+		if ( seen.Find( pMap ) != -1 )
+			continue;
+		seen.AddToTail( pMap );
+		(*pMaps)++;
+
+		for ( int i = 0; i < pMap->dataNumFields; i++ )
+		{
+			typedescription_t *pField = &pMap->dataDesc[i];
+			if ( pField->fieldType == FIELD_VOID )
+				continue;
+			if ( pField->fieldType == FIELD_EMBEDDED && pField->td )
+				AuditDatamap( pField->td, seen, pMaps, pFields, pMismatch );
+			if ( !( pField->flags & FTYPEDESC_SAVE ) )
+				continue;
+			if ( pField->fieldType == FIELD_EMBEDDED || pField->fieldType == FIELD_CUSTOM )
+				continue;
+			if ( pField->fieldType < 0 || pField->fieldType >= FIELD_TYPECOUNT )
+				continue;
+			(*pFields)++;
+			int expected = pField->fieldSize * gSizes[pField->fieldType];
+			if ( pField->fieldSizeInBytes != expected )
+			{
+				(*pMismatch)++;
+				Msg( "SR_AUDIT mismatch %s::%s FIELD_%s bytes=%d expected=%d (count=%d gSize=%d)\n",
+					 pMap->dataClassName ? pMap->dataClassName : "?",
+					 pField->fieldName ? pField->fieldName : "?",
+					 AuditFieldTypeName( pField->fieldType ),
+					 pField->fieldSizeInBytes, expected, pField->fieldSize, gSizes[pField->fieldType] );
+			}
+		}
+	}
+}
+
+CON_COMMAND( sr_audit_field_sizes, "Walk live entity datamaps and report 64-bit save field size mismatches" )
+{
+	CUtlVector<datamap_t *> seen;
+	int nMaps = 0, nFields = 0, nMismatch = 0, nEnts = 0;
+	Msg( "SR_AUDIT sizes: ptr=%d ehandle=%d string_t=%d inputfunc_t=%d long=%d\n",
+		 (int)sizeof( void * ), (int)sizeof( EHANDLE ), (int)sizeof( string_t ),
+		 (int)sizeof( inputfunc_t ), (int)sizeof( long ) );
+	Msg( "SR_AUDIT gSizes: STRING=%d CLASSPTR=%d EHANDLE=%d EDICT=%d FUNCTION=%d INPUT=%d\n",
+		 gSizes[FIELD_STRING], gSizes[FIELD_CLASSPTR], gSizes[FIELD_EHANDLE],
+		 gSizes[FIELD_EDICT], gSizes[FIELD_FUNCTION], gSizes[FIELD_INPUT] );
+
+	for ( CBaseEntity *pEnt = gEntList.FirstEnt(); pEnt; pEnt = gEntList.NextEnt( pEnt ) )
+	{
+		nEnts++;
+		AuditDatamap( pEnt->GetDataDescMap(), seen, &nMaps, &nFields, &nMismatch );
+	}
+	Msg( "SR_AUDIT done ents=%d maps=%d saved_fields=%d mismatches=%d\n",
+		 nEnts, nMaps, nFields, nMismatch );
+}
+
+static void AuditPointerFieldsOn( CBaseEntity *pEnt, void *pBase, datamap_t *pMap, int *pPrinted, int nLimit )
+{
+	for ( ; pMap; pMap = pMap->baseMap )
+	{
+		for ( int i = 0; i < pMap->dataNumFields; i++ )
+		{
+			typedescription_t *pField = &pMap->dataDesc[i];
+			if ( !( pField->flags & FTYPEDESC_SAVE ) )
+				continue;
+			char *pData = (char *)pBase + pField->fieldOffset[TD_OFFSET_NORMAL];
+			if ( pField->fieldType == FIELD_EMBEDDED && pField->td && !( pField->flags & FTYPEDESC_PTR ) )
+			{
+				AuditPointerFieldsOn( pEnt, pData, pField->td, pPrinted, nLimit );
+				continue;
+			}
+			if ( *pPrinted >= nLimit )
+				return;
+			if ( pField->fieldType == FIELD_CLASSPTR )
+			{
+				CBaseEntity *pPtr = *(CBaseEntity **)pData;
+				if ( !pPtr )
+					continue;
+				Msg( "SR_PTR %s #%d %s CLASSPTR -> %s #%d\n",
+					 pEnt->GetClassname(), pEnt->entindex(), pField->fieldName,
+					 pPtr->GetClassname(), pPtr->entindex() );
+				(*pPrinted)++;
+			}
+			else if ( pField->fieldType == FIELD_EHANDLE )
+			{
+				EHANDLE *pHandle = (EHANDLE *)pData;
+				CBaseEntity *pPtr = pHandle->Get();
+				if ( !pPtr )
+					continue;
+				Msg( "SR_PTR %s #%d %s EHANDLE -> %s #%d\n",
+					 pEnt->GetClassname(), pEnt->entindex(), pField->fieldName,
+					 pPtr->GetClassname(), pPtr->entindex() );
+				(*pPrinted)++;
+			}
+			else if ( pField->fieldType == FIELD_FUNCTION )
+			{
+				inputfunc_t *pFn = (inputfunc_t *)pData;
+				inputfunc_t *pExtract = EXTRACT_INPUTFUNC_FUNCTIONPTR( *pFn );
+				if ( !pExtract )
+					continue;
+				const char *psz = UTIL_FunctionToName( pEnt->GetDataDescMap(), pExtract );
+				Msg( "SR_PTR %s #%d %s FUNCTION -> %s\n",
+					 pEnt->GetClassname(), pEnt->entindex(), pField->fieldName,
+					 psz ? psz : "?" );
+				(*pPrinted)++;
+			}
+		}
+	}
+}
+
+CON_COMMAND( sr_audit_pointer_fields, "Print live CLASSPTR/EHANDLE/FUNCTION save fields" )
+{
+	int nPrinted = 0;
+	const int nLimit = 400;
+	int nEnts = 0;
+	for ( CBaseEntity *pEnt = gEntList.FirstEnt(); pEnt; pEnt = gEntList.NextEnt( pEnt ) )
+	{
+		nEnts++;
+		AuditPointerFieldsOn( pEnt, pEnt, pEnt->GetDataDescMap(), &nPrinted, nLimit );
+	}
+	CBasePlayer *pPlayer = UTIL_GetLocalPlayer();
+	if ( pPlayer )
+	{
+		Msg( "SR_PTR player health=%d origin=%.1f %.1f %.1f\n",
+			 pPlayer->GetHealth(), pPlayer->GetAbsOrigin().x, pPlayer->GetAbsOrigin().y, pPlayer->GetAbsOrigin().z );
+	}
+	Msg( "SR_PTR done ents=%d printed=%d\n", nEnts, nPrinted );
+}
+#endif
 #endif
