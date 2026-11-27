@@ -1285,7 +1285,12 @@ void CSDLMgr::OnFrameRendered()
 		if ( bTestInput )
 		{
 			m_bSetMouseVisibleCalled = false;
-			Msg( "testinput: relative mouse requested = %d\n", bRelativeMouseMode );
+			static int s_nLastRelativeMode = -1;
+			if ( s_nLastRelativeMode != bRelativeMouseMode )
+			{
+				s_nLastRelativeMode = bRelativeMouseMode;
+				Msg( "testinput: relative mouse requested = %d\n", bRelativeMouseMode );
+			}
 			return;
 		}
 #endif
@@ -1688,6 +1693,18 @@ void CSDLMgr::handleKeyInput( const SDL_Event &event )
 	Assert( ( event.type == SDL_KEYDOWN ) || ( event.type == SDL_KEYUP ) );
 
 #ifdef OSX
+	// Cocoa normally handles Command-Q via its menu. Handle the key event too
+	// when SDL delivers it directly to the game window.
+	if ( event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_q &&
+		( event.key.keysym.mod & KMOD_GUI ) &&
+		!( event.key.keysym.mod & ( KMOD_SHIFT | KMOD_CTRL | KMOD_ALT ) ) )
+	{
+		CCocoaEvent quitEvent = {};
+		quitEvent.m_EventType = CocoaEvent_AppQuit;
+		PostEvent( quitEvent );
+		return;
+	}
+
 	if ( event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_TAB &&
 	     ( event.key.keysym.mod & KMOD_GUI ) && !IsSDLTestInputEnabled() &&
 	     CommandLine()->FindParm( "-exclusivefs" ) )
@@ -2042,6 +2059,15 @@ void CSDLMgr::PumpWindowsMessageLoop()
 #endif
 						m_bHasFocus = false;
 #ifdef OSX
+						// Cocoa can switch apps before sending the modifier key-up.
+						// The input system releases buttons on deactivation, but
+						// these fields also control whether text gets through.
+						m_keyModifiers = 0;
+						m_keyModifierMask = 0;
+						m_mouseButtons = 0;
+						m_bGotMouseButtonDown = false;
+						m_nMouseXDelta = m_nMouseYDelta = 0;
+						m_bExpectSyntheticMouseMotion = false;
 						if ( !bTestInput )
 #endif
 							SDL_ShowCursor( 1 );
