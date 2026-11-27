@@ -2249,13 +2249,21 @@ int CRestore::ReadFunction( datamap_t *pMap, inputfunc_t **pValue, int count, in
 	AssertMsg( count == 1, "Arrays of functions not presently supported" );
 	
 	if ( *pszFunctionName == 0 )
+#ifdef PLATFORM_64BITS
+	{
+		memset( pValue, 0, sizeof( inputfunc_t ) );
+	}
+#else
 		*pValue = NULL;
+#endif
 	else
 	{
 #ifdef PLATFORM_64BITS
-		// pValue addresses an inputfunc_t, not an inputfunc_t*. ARM stores a
-		// vtable offset in the first word and the virtual bit in the second.
-		// Restoring only the extracted pointer calls that offset (0x908).
+		// pValue addresses an inputfunc_t, not an inputfunc_t*. Word 0 of an
+		// ARM virtual method is a vtable offset; the virtual bit is in word 1.
+		// UTIL_FunctionFromName returns only word 0, so a restored think of
+		// {0x908, 0} is a direct jump to that offset. Copy both words.
+		COMPILE_TIME_ASSERT( sizeof( inputfunc_t ) == 2 * sizeof( void * ) );
 		inputfunc_t *pFunction = reinterpret_cast<inputfunc_t *>( pValue );
 		memset( pFunction, 0, sizeof( *pFunction ) );
 		bool found = false;
@@ -2266,7 +2274,7 @@ int CRestore::ReadFunction( datamap_t *pMap, inputfunc_t **pValue, int count, in
 				if ( ( pSearch->dataDesc[i].flags & FTYPEDESC_FUNCTIONTABLE ) &&
 					 FStrEq( pszFunctionName, pSearch->dataDesc[i].fieldName ) )
 				{
-					*pFunction = pSearch->dataDesc[i].inputFunc;
+					memcpy( pFunction, &pSearch->dataDesc[i].inputFunc, sizeof( *pFunction ) );
 					found = true;
 					break;
 				}
