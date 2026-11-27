@@ -1775,8 +1775,8 @@ static ConVar mat_phong(			"mat_phong", "1" );
 static ConVar mat_parallaxmap(		"mat_parallaxmap", "0", FCVAR_HIDDEN | FCVAR_ALLOWED_IN_COMPETITIVE );
 static ConVar mat_reducefillrate(	"mat_reducefillrate", "0", FCVAR_ALLOWED_IN_COMPETITIVE, "", true, 0.0f, true, 0.0f );
 
-#if defined( OSX ) && !defined( STAGING_ONLY ) && !defined( _DEBUG )
-// OSX users are currently running OOM. We limit them to texture quality high here, which avoids the problem while we come up with a real solution.
+#if defined( OSX ) && !defined( PLATFORM_64BITS ) && !defined( STAGING_ONLY ) && !defined( _DEBUG )
+// Limit texture quality on 32-bit macOS to reduce address-space pressure.
 static ConVar mat_picmip(			"mat_picmip", "1", FCVAR_ARCHIVE, "", true, 0, true, 4 );
 #else
 static ConVar mat_picmip(			"mat_picmip", "0", FCVAR_ARCHIVE, "", true, -1, true, 4 );
