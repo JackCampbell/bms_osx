@@ -433,6 +433,7 @@ static bool IsSDLTestInputEnabled()
 
 // Distinguish script events from genuine device events without changing SDL's device state.
 static const Uint32 kTestInputWindowId = 0xFFFFFFFFu;
+static Uint32 s_nTestTextEvent;
 
 #ifdef PLATFORM_64BITS
 static SDL_GameController *s_pTestController;
@@ -560,9 +561,24 @@ CON_COMMAND( testinput, "Queue an SDL event from a cfg. Requires -testinput." )
 	else if ( !V_strcmp( kind, "text" ) && args.ArgC() == 3 &&
 		strlen( args[2] ) < sizeof( event.text.text ) )
 	{
-		event.type = SDL_TEXTINPUT;
-		event.text.windowID = kTestInputWindowId;
-		V_strncpy( event.text.text, args[2], sizeof( event.text.text ) );
+		// sdl2-compat cannot translate a pushed SDL2 text event to SDL3.
+		// Carry the text through the same SDL queue in a registered user event.
+		if ( !s_nTestTextEvent )
+		{
+			const Uint32 type = SDL_RegisterEvents( 1 );
+			if ( type == static_cast<Uint32>( -1 ) )
+			{
+				Warning( "testinput: could not register the text event: %s\n", SDL_GetError() );
+				return;
+			}
+			s_nTestTextEvent = type;
+		}
+
+		char *pText = new char[SDL_TEXTINPUTEVENT_TEXT_SIZE];
+		V_strncpy( pText, args[2], SDL_TEXTINPUTEVENT_TEXT_SIZE );
+		event.type = s_nTestTextEvent;
+		event.user.windowID = kTestInputWindowId;
+		event.user.data1 = pText;
 	}
 	else if ( !V_strcmp( kind, "motion" ) && args.ArgC() == 6 )
 	{
@@ -610,7 +626,11 @@ CON_COMMAND( testinput, "Queue an SDL event from a cfg. Requires -testinput." )
 	}
 
 	if ( SDL_PushEvent( &event ) != 1 )
+	{
+		if ( event.type == s_nTestTextEvent )
+			delete[] static_cast<char *>( event.user.data1 );
 		Warning( "testinput: SDL did not queue the event: %s\n", SDL_GetError() );
+	}
 }
 #endif
 
@@ -822,8 +842,16 @@ void CSDLMgr::Shutdown()
 	}
 
 	SDL_GL_UnloadLibrary();
-#if defined( OSX ) && defined( PLATFORM_64BITS )
+#ifdef OSX
+#ifdef PLATFORM_64BITS
 	DetachSDLTestController();
+#endif
+	if ( s_nTestTextEvent )
+	{
+		SDL_Event event;
+		while ( SDL_PeepEvents( &event, 1, SDL_GETEVENT, s_nTestTextEvent, s_nTestTextEvent ) == 1 )
+			delete[] static_cast<char *>( event.user.data1 );
+	}
 #endif
 	SDL_QuitSubSystem(SDL_INIT_VIDEO);
 }
@@ -1860,11 +1888,23 @@ void CSDLMgr::PumpWindowsMessageLoop()
 	int nEventsProcessed = 0;
 #ifdef OSX
 	const bool bTestInput = IsSDLTestInputEnabled();
-#endif
+	while ( nEventsProcessed < 100 && SDL_PollEvent( &event ) )
+#else
 	while ( SDL_PollEvent(&event) && nEventsProcessed < 100 )
+#endif
 	{
 		nEventsProcessed++;
 
+#ifdef OSX
+		if ( bTestInput && s_nTestTextEvent && event.type == s_nTestTextEvent )
+		{
+			char *pText = static_cast<char *>( event.user.data1 );
+			event.type = SDL_TEXTINPUT;
+			event.text.windowID = kTestInputWindowId;
+			V_strncpy( event.text.text, pText, sizeof( event.text.text ) );
+			delete[] pText;
+		}
+#endif
 		switch ( event.type )
 		{
 			case SDL_MOUSEMOTION:
