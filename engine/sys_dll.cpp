@@ -23,6 +23,9 @@
 #endif
 
 #include "quakedef.h"
+#ifdef OSX
+#include "console.h"
+#endif
 #include "igame.h"
 #include "errno.h"
 #include "host.h"
@@ -398,6 +401,9 @@ void Sys_Error_Internal( bool bMinidump, const char *error, va_list argsList )
 	// Write the error to the log and ensure the log contents get written to disk
 	g_Log.Printf( "Engine error: %s\n", text );
 	g_Log.Flush();
+#ifdef OSX
+	Con_FlushConsoleOutput();
+#endif
 
 	g_bInErrorExit = true;
 

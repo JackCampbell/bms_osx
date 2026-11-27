@@ -29,6 +29,10 @@ extern bool con_initialized;
 void Con_Init (void);
 void Con_Shutdown (void);   // Free overlay line buffer.
 void Con_ClearNotify (void);
+#ifdef OSX
+void Con_SetConsoleOutputBatching( bool bBatch );
+void Con_FlushConsoleOutput();
+#endif
 
 bool Con_IsVisible();
 

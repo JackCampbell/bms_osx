@@ -16,6 +16,9 @@
 #if defined( _X360 )
 #include "xbox/xbox_console.h"
 #endif
+#ifdef OSX
+#include <unistd.h>
+#endif
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -51,6 +54,9 @@ public:
 	bool ReadConsoleLogFile( CUtlBuffer& buf );
 	FileHandle_t GetConsoleLogFileHandleForAppend();
 	void CloseFileIfOpen();
+#ifdef OSX
+	void Flush();
+#endif
 
 private:
 	FileHandle_t m_fh;
@@ -367,6 +373,29 @@ void ConsoleLogManager::CloseFileIfOpen()
 	}
 }
 
+#ifdef OSX
+static bool s_bBatchConsoleOutput = false;
+
+void ConsoleLogManager::Flush()
+{
+	if ( m_fh != FILESYSTEM_INVALID_HANDLE )
+		g_pFileSystem->Flush( m_fh );
+}
+
+void Con_SetConsoleOutputBatching( bool bBatch )
+{
+	s_bBatchConsoleOutput = bBatch;
+	if ( !bBatch )
+		Con_FlushConsoleOutput();
+}
+
+void Con_FlushConsoleOutput()
+{
+	GetConsoleLogManager().Flush();
+	fflush( stdout );
+}
+#endif
+
 const char *ConsoleLogManager::GetConsoleLogFilename() const
 {
 	const char *logFile = con_logfile.GetString();
@@ -474,6 +503,12 @@ void Con_DebugLog( const char *fmt, ...)
 		}
 
 		g_pFileSystem->Write( data, strlen(data), fh );
+#ifdef OSX
+		// Level loads can print hundreds of lines in a single host frame.
+		// Let stdio batch those writes on slow volumes.
+		if ( ThreadInMainThread() && s_bBatchConsoleOutput )
+			return;
+#endif
 		// Now that we don't close the file we need to flush it in order
 		// to make sure that the data makes it to the file system.
 		g_pFileSystem->Flush( fh );
@@ -555,6 +590,12 @@ void Con_ColorPrint( const Color& clr, char const *msg )
 
 #ifdef POSIX
 		fputs( msg, stdout );
+#ifdef OSX
+		// A redirected stdout can be on the same slow volume as the console log.
+		// Keep interactive terminal output immediate.
+		static const bool bStdoutIsTerminal = isatty( fileno( stdout ) ) != 0;
+		if ( !ThreadInMainThread() || !s_bBatchConsoleOutput || bStdoutIsTerminal )
+#endif
 		fflush( stdout );
 #elif defined( _WIN32 )
 		fprintf( stdout, "%s", msg );

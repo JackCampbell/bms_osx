@@ -17,6 +17,9 @@
 #include "keys.h"
 #include "cdll_int.h"
 #include "host_state.h"
+#ifdef OSX
+#include "console.h"
+#endif
 #include "cdll_engine_int.h"
 #include "sys_dll.h"
 #include "tier0/vprof.h"
@@ -444,7 +447,13 @@ void CEngine::Frame( void )
 	case DLL_CLOSE:				// closing down dll
 	case DLL_RESTART:			// engine is shutting down but will restart right away
 		// Run the engine frame
+#ifdef OSX
+		Con_SetConsoleOutputBatching( true );
+#endif
 		HostState_Frame( m_flFrameTime );
+#ifdef OSX
+		Con_SetConsoleOutputBatching( false );
+#endif
 		break;
 	}
 
