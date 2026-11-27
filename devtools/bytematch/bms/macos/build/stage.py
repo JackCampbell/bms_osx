@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Stage a Valve-style game directory: bms_osx, bms.sh, vendored Qt, ad-hoc signatures."""
+"""Stage the macOS game or install its runtime into an existing Black Mesa folder."""
 import argparse
+import os
 from pathlib import Path
 import re
 import shutil
@@ -8,7 +9,7 @@ import stat
 import subprocess
 import tempfile
 
-from bms_darwin import STEAMWORKS_DYLIB, WORK_ROOT
+from bms_darwin import STEAMWORKS_DYLIB
 from bundle import bundle as write_app
 from bundle import vendor_into_game
 
@@ -51,7 +52,7 @@ def verify_macho(path, arch):
 
 
 def game_binaries(build):
-    """Accept a Waf output directory or a already-staged game directory."""
+    """Accept a Waf output directory or an already-staged game directory."""
     nested = build / 'game'
     if (nested / 'bms_osx').is_file():
         return nested
@@ -68,8 +69,6 @@ def copy_retail_script(source, dest):
 def stage(args):
     build = args.build.resolve(strict=True)
     out = args.out.resolve()
-    if not out.is_relative_to(WORK_ROOT.resolve()):
-        raise ValueError(f'Stage only under {WORK_ROOT}')
     out.mkdir(parents=True, exist_ok=True)
     game = out / 'game'
     if game.exists() or game.is_symlink():
@@ -128,10 +127,47 @@ def stage(args):
         ))
 
 
+def install(staged, destination):
+    source = game_binaries(staged.resolve(strict=True)).resolve()
+    game = destination.resolve(strict=True)
+    if source == game or source in game.parents or game in source.parents:
+        raise ValueError('The stage and install folder must be separate')
+    if not (game / 'bms/gameinfo.txt').is_file() or not all(
+            (game / name).is_dir() for name in ('hl2', 'platform')):
+        raise ValueError(f'Expected an existing Black Mesa installation at {game}')
+
+    qt = Path('bin/thirdparty/qt5')
+    files = [Path(name) for name in (
+        'bms_osx', 'srcds_osx', 'bms.sh', 'qt.conf', 'fonts.conf',
+        f'bms/{MAC_SHADER_CACHE.name}')]
+    for path in [*files, Path('bin/launcher.dylib'), Path('bms/bin/client.dylib')]:
+        if not (source / path).is_file():
+            raise ValueError(f'Missing staged file: {source / path}')
+    if not (source / qt).is_dir():
+        raise ValueError(f'Missing staged Qt runtime: {source / qt}')
+
+    for path in (game, game / 'bms', game / 'bms/bin', game / 'bin', game / qt.parent, game / qt):
+        if path.is_symlink() or (path.exists() and
+                                 (not path.is_dir() or not os.access(path, os.W_OK | os.X_OK))):
+            raise ValueError(f'Expected a writable, non-symlink directory at {path}')
+    for directory in ('bin', 'bms/bin'):
+        files.extend(path.relative_to(source) for path in (source / directory).glob('*.dylib')
+                     if path.is_file())
+    # Merge the Qt tree and preserve its relative framework links. Replace files
+    # by rename so a read-only launcher or a hard link can be overlaid safely.
+    subprocess.run(['rsync', '-rlptRI', '--no-implied-dirs', '--safe-links',
+                    *map(str, files), str(qt), f'{game}/'], cwd=source, check=True)
+    # A stage used for background tests carries app 480 here; always install the real app ID.
+    (game / 'steam_appid.txt').write_text('362890\n')
+    print(game)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('build', type=Path, help='Waf output directory or an existing game directory')
-    parser.add_argument('out', type=Path, help='parent of the new game directory')
+    parser.add_argument('out', type=Path, nargs='?', help='parent of the new game directory')
+    parser.add_argument('--install', metavar='BLACK_MESA', type=Path,
+                        help='install from a staged game into an existing Black Mesa folder')
     parser.add_argument('--arch', default='arm64', choices=('arm64', 'x86_64'))
     parser.add_argument('--content', type=Path, default=DEPOTS / '362891/26768221')
     parser.add_argument('--retail-bin', type=Path, default=DEPOTS / '362892/26713286',
@@ -143,8 +179,13 @@ def main():
     parser.add_argument('--app', action='store_true',
                         help='also write Black Mesa.app next to the game (optional, untested beyond building)')
     args = parser.parse_args()
+    if (args.out is None) == (args.install is None):
+        parser.error('provide either a staging output directory or --install BLACK_MESA')
     try:
-        stage(args)
+        if args.install is not None:
+            install(args.build, args.install)
+        else:
+            stage(args)
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         parser.exit(1, f'{error}\n')
 
