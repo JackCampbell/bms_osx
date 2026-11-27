@@ -78,6 +78,9 @@ def stage(args):
                 continue
             (target / directory).mkdir()
             content_links(source.resolve(strict=True), target / directory)
+        shader_cache = target / 'bms/glbaseshaders_osx.cfg'
+        shader_cache.unlink(missing_ok=True)
+        shutil.copy2(Path(__file__).with_name(shader_cache.name), shader_cache)
         (target / 'bin').mkdir()
         retail_bin = args.retail_bin / 'bin'
         if retail_bin.is_dir():
