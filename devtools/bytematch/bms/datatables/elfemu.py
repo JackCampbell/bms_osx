@@ -172,6 +172,10 @@ class Module:
         self.w32(vt + 4, self._new_stub('<memalloc:0>'))
         self.kvs_obj = self._new_idata(0x40)
         self.w32(self.kvs_obj, vt)
+        # Shader initializers select their math functions before registering ConVars.
+        # Supply the i386 CPUInformation header with baseline x86 features.
+        self.cpu_info = self._new_idata(36)
+        u.mem_write(self.cpu_info, struct.pack('<IBBBB', 36, 0x5f, 1, 1, 0))
         self.errno = self._new_idata(16)
         self.ctype_b = self._build_ctype()
 
@@ -483,6 +487,7 @@ class Module:
     def h___ctype_tolower_loc(self): self._ret(self.ctype_lo_ptr)
     def h___ctype_toupper_loc(self): self._ret(self.ctype_up_ptr)
     def h___errno_location(self): self._ret(self.errno)
+    def h_GetCPUInformation(self): self._ret(self.cpu_info)
     def h_CommandLine_Tier0(self): self._ret(self.null_obj)
     def h_KeyValuesSystem(self): self._ret(self.kvs_obj)
     def h_ThreadGetCurrentId(self): self._ret(1)
