@@ -62,7 +62,7 @@ static ConVar cl_soundfile( "cl_soundfile", "sound/player/jingle.wav", FCVAR_ARC
 static ConVar cl_allowdownload ( "cl_allowdownload", "1", FCVAR_ARCHIVE, "Client downloads customization files" );
 static ConVar cl_downloadfilter( "cl_downloadfilter", "all", FCVAR_ARCHIVE, "Determines which files can be downloaded from the server (all, none, nosounds, mapsonly)" );
 
-#ifdef OSX
+#if defined( OSX ) && !defined( PLATFORM_64BITS )
 	// OS X is barely making it due to virtual memory pressure on 32bit, our behavior of load new models -> unload
 	// unused is far too abusive for its estimated margin of maybe two or three bytes before crashing.
 	#define CONVAR_DEFAULT_ALWAYS_FLUSH_MODELS "1"
