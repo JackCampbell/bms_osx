@@ -33,6 +33,7 @@
 #include "tier0/vprof.h"
 #ifdef OSX
 #include "shaderapi/iglshaderpreload.h"
+#include "tier0/icommandline.h"
 #include "tier1/callqueue.h"
 #endif
 
@@ -322,8 +323,30 @@ void SCR_UpdateScreen( void )
 	// Queue behind the present so shader work cannot delay the first menu frame.
 	const bool bAtMainMenu = cl.m_nSignonState == SIGNONSTATE_NONE ||
 		( cl.IsActive() && engineClient->IsLevelMainMenuBackground() );
-	if ( bAtMainMenu && !scr_drawloading && !HostState_IsTransitioningToLoad() &&
-		EngineVGui()->IsGameUIVisible() )
+	const bool bMenuPreload = bAtMainMenu && !scr_drawloading && !HostState_IsTransitioningToLoad() &&
+		EngineVGui()->IsGameUIVisible();
+	static const bool bPaceWorker = !CommandLine()->FindParm( "-gl_nobgcompile" );
+	constexpr uint64 kMenuIntroNs = 1500ull * 1000 * 1000;
+	constexpr uint64 kGoodFrameNs = 45ull * 1000 * 1000;
+	constexpr int kRequiredGoodFrames = 2;
+	static uint64 s_nMenuStartNs = 0;
+	static uint64 s_nPreviousMenuFrameNs = 0;
+	static int s_nGoodMenuFrames = 0;
+	bool bWorkerCanRun = true;
+	if ( bPaceWorker )
+	{
+		// Let the first QML frames render, then withhold new work after a slow frame.
+		const uint64 nMenuFrameNs = bMenuPreload ? Plat_Rdtsc() : 0;
+		if ( !nMenuFrameNs || !s_nMenuStartNs )
+			s_nMenuStartNs = nMenuFrameNs;
+		if ( !nMenuFrameNs || !s_nPreviousMenuFrameNs || nMenuFrameNs - s_nPreviousMenuFrameNs > kGoodFrameNs )
+			s_nGoodMenuFrames = 0;
+		else if ( s_nGoodMenuFrames < kRequiredGoodFrames )
+			++s_nGoodMenuFrames;
+		s_nPreviousMenuFrameNs = nMenuFrameNs;
+		bWorkerCanRun = nMenuFrameNs - s_nMenuStartNs >= kMenuIntroNs && s_nGoodMenuFrames == kRequiredGoodFrames;
+	}
+	if ( bMenuPreload && bWorkerCanRun )
 	{
 		IGLShaderPreload *pPreload = static_cast<IGLShaderPreload *>(
 			materials->QueryInterface( GL_SHADER_PRELOAD_INTERFACE_VERSION ) );
