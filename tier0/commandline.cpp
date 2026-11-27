@@ -330,69 +330,87 @@ static char * _stristr( char * pStr, const char * pSearch )
 //-----------------------------------------------------------------------------
 void CCommandLine::RemoveParm( const char *pszParm )
 {
-	if ( !m_pszCmdLine )
+	if ( !m_pszCmdLine || !pszParm || !pszParm[0] )
 		return;
 
-	// Search for first occurrence of pszParm
-	char *p, *found;
-	char *pnextparam;
-	int n;
-	int curlen;
-
-	p = m_pszCmdLine;
+	// POSIX CreateCmdLine quotes every argv. Searching for "-insecure" inside
+	// "-insecure" "+map" "name" used to walk until the next '+' and steal the
+	// opening quote of "+map", so stuffcmds emitted map" name and Tokenize
+	// took args[1] as a quoted string that started with a space.
+	const size_t nParmLen = strlen( pszParm );
+	char *p = m_pszCmdLine;
 	while ( *p )
 	{
-		curlen = strlen( p );
-
-		found = _stristr( p, pszParm );
-		if ( !found )
+		while ( *p == ' ' )
+			++p;
+		if ( !*p )
 			break;
-			
-		pnextparam = found + 1;
-		bool bHadQuote = false;
-		if ( found > m_pszCmdLine && found[-1] == '\"' )
-			bHadQuote = true;
-		
-		while ( pnextparam && *pnextparam && (*pnextparam != ' ') && (*pnextparam != '\"') )
-			pnextparam++;
 
-		if ( pnextparam && ( static_cast<size_t>( pnextparam - found ) > strlen( pszParm ) ) )
+		char *pToken = p;
+		const bool bQuoted = ( *p == '\"' );
+		char *pName = bQuoted ? p + 1 : p;
+		char *pScan = pName;
+		if ( bQuoted )
 		{
-			p = pnextparam;
-			continue;
-		}
-
-		while ( pnextparam && *pnextparam && (*pnextparam != '-') && (*pnextparam != '+') )
-			pnextparam++;
-
-		if ( bHadQuote )
-		{
-			found--;
-		}
-
-		if ( pnextparam && *pnextparam )
-		{
-			// We are either at the end of the string, or at the next param.  Just chop out the current param.
-			n = curlen - ( pnextparam - p ); // # of characters after this param.
-			memmove( found, pnextparam, n );
-
-			found[n] = '\0';
+			while ( *pScan && *pScan != '\"' )
+				++pScan;
 		}
 		else
 		{
-			// Clear out rest of string.
-			n = pnextparam - found;
-			memset( found, 0, n );
+			while ( *pScan && *pScan != ' ' )
+				++pScan;
 		}
+
+		const size_t nNameLen = (size_t)( pScan - pName );
+		char *pAfterToken = pScan;
+		if ( bQuoted && *pAfterToken == '\"' )
+			++pAfterToken;
+
+		char *pNext = pAfterToken;
+		while ( *pNext == ' ' )
+			++pNext;
+
+		if ( nNameLen == nParmLen && !_strnicmp( pName, pszParm, nParmLen ) )
+		{
+			char *pCutEnd = pNext;
+			while ( *pCutEnd )
+			{
+				while ( *pCutEnd == ' ' )
+					++pCutEnd;
+				if ( !*pCutEnd )
+					break;
+				const bool bNextQuoted = ( *pCutEnd == '\"' );
+				const char *pNextName = bNextQuoted ? pCutEnd + 1 : pCutEnd;
+				if ( *pNextName == '-' || *pNextName == '+' )
+					break;
+				if ( bNextQuoted )
+				{
+					++pCutEnd;
+					while ( *pCutEnd && *pCutEnd != '\"' )
+						++pCutEnd;
+					if ( *pCutEnd == '\"' )
+						++pCutEnd;
+				}
+				else
+				{
+					while ( *pCutEnd && *pCutEnd != ' ' )
+						++pCutEnd;
+				}
+			}
+			memmove( pToken, pCutEnd, strlen( pCutEnd ) + 1 );
+			p = pToken;
+			continue;
+		}
+
+		p = pNext;
 	}
 
-	// Strip and trailing ' ' characters left over.
 	while ( 1 )
 	{
 		int len = strlen( m_pszCmdLine );
 		if ( len == 0 || m_pszCmdLine[ len - 1 ] != ' ' )
 			break;
-		
+
 		m_pszCmdLine[len - 1] = '\0';
 	}
 
