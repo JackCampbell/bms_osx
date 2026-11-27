@@ -1,0 +1,29 @@
+# Black Mesa build 26713286, Linux engine.so: supplemental rows from bms-r10-unnamed.
+# Unique masked match of int14 unnamed functions against retail FDEs. Keeps compiled
+# GCC clone suffixes and U8__vector mangling. Demangled survey names stay; these add
+# the Itanium mangled names our objects emit. Unrelated same-size hits were dropped.
+# ADDR	NAME	SIZE	CONFIDENCE	METHOD	EVIDENCE
+0x003a9830	_ZN18CEngineSoundClient9EmitSoundER16IRecipientFilteriiPKcf12soundlevel_tiiiPK6VectorS7_P10CUtlVectorIS5_10CUtlMemoryIS5_iEEbfi	887	0.99	masked	mislabel:CEngineSoundClient::EmitSound(IRecipientFilter&,int,int,charconst*,float,soundlevel_t,int,int,int,Vectorconst*,Vectorconst*,CUtlVector<Vector,CUtlMemory<Vector,int>>*,bool,float,int) EngineSoundClient.o 887B um=821
+0x003a9bb0	_ZN18CEngineSoundClient19EmitSentenceByIndexER16IRecipientFilteriiif12soundlevel_tiiiPK6VectorS5_P10CUtlVectorIS3_10CUtlMemoryIS3_iEEbfi	1480	0.99	masked	mislabel:CEngineSoundClient::EmitSentenceByIndex(IRecipientFilter&,int,int,int,float,soundlevel_t,int,int,int,Vectorconst*,Vectorconst*,CUtlVector<Vector,CUtlMemory<Vector,int>>*,bool,float,int) EngineSoundClient.o 1480B um=1372
+0x0044c270	_ZNK16CModelInfoClient23GetLevelScreenFadeRangeEPfS0_	32	0.99	masked	mislabel:CModelInfoClient::GetLevelScreenFadeRange(float*,float*)const ModelInfo.o 32B um=32
+0x0044e2e0	_ZN10CModelInfo18LookupDynamicModelEi	82	0.99	masked	unnamed-fde ModelInfo.o 82B um=78
+0x002be320	_ZL14BuildTokenListPKccR10CUtlVectorI10CUtlString10CUtlMemoryIS2_iEE.constprop.103	610	0.99	masked	mislabel:_ZL14BuildTokenListPKccR10CUtlVectorI10CUtlString10CUtlMemoryIS2_iEE.constprop.102 baseserver.o 610B um=518
+0x00339590	_Z28IsBoxIntersectingRayNoLowestU8__vectorfS_RKS_S1_S1_S1_	278	0.99	masked	mislabel:_Z28IsBoxIntersectingRayNoLowestDv4_fS_RKS_S1_S1_S1_ cmodel.o 278B um=246
+0x002159a0	_Z20IsBoxIntersectingRayRKU8__vectorfS1_S1_S1_S1_S1_	214	0.99	masked	mislabel:_Z20IsBoxIntersectingRayRKDv4_fS1_S1_S1_S1_S1_ collisionutils.o 214B um=188
+0x00215a80	_Z20IsBoxIntersectingRayRKU8__vectorfS1_RK5Ray_tf	406	0.99	masked	mislabel:_Z20IsBoxIntersectingRayRKDv4_fS1_RK5Ray_tf collisionutils.o 406B um=380
+0x00381ed0	_ZL17BuildDispSurfInitP7model_tP13CCoreDispInfoP11msurface2_t.isra.45	1458	0.99	masked	mislabel:_ZL17BuildDispSurfInitP7model_tP13CCoreDispInfoP11msurface2_t.isra.28 disp_mapload.o 1458B um=1396
+0x003ec360	_ZN11CHLTVServer13FireGameEventEP10IGameEvent.part.36	337	0.99	masked	mislabel:_ZN11CHLTVServer13FireGameEventEP10IGameEvent.part.35 hltvserver.o 337B um=285
+0x00404340	_ZN15CMapListManager11RefreshListEv.part.17	826	0.99	masked	mislabel:_ZN15CMapListManager11RefreshListEv.part.18 host_listmaps.o 826B um=726
+0x00426f70	_ZN12CModelRender29ComputeModelVertexLightingOldEP14mstudiomodel_tR11matrix3x4_tRK15LightingState_tP7color24bf	1618	0.99	masked	unnamed-fde l_studio.o 1618B um=1472
+0x00444650	_Z32HandleServerAllowColorCorrectionv	111	0.99	masked	unnamed-fde matsys_interface.o 111B um=79
+0x004501c0	_ZN12CModelLoader11Map_IsValidEPKcb.part.2	656	0.99	masked	mislabel:_ZN12CModelLoader11Map_IsValidEPKcb.part.3 modelloader.o 656B um=562
+0x004504b0	_ZL19BuildSpriteLoadNamePKcPciRb.constprop.171	440	0.99	masked	mislabel:_ZL19BuildSpriteLoadNamePKcPciRb.constprop.169 modelloader.o 440B um=366
+0x00451070	_ZN14CMapLoadHelper8ShutdownEv.part.34	255	0.99	masked	mislabel:_ZN14CMapLoadHelper8ShutdownEv.part.33 modelloader.o 255B um=193
+0x004ea020	_ZN11CGameClient15WriteGameSoundsER8bf_write.part.32	6342	0.99	masked	mislabel:_ZN11CGameClient15WriteGameSoundsER8bf_write.part.35 sv_client.o 6342B um=6244
+0x004f4920	_Z21Filter_StringToUserIDPKc.part.6	789	0.99	masked	mislabel:_Z21Filter_StringToUserIDPKc.part.5 sv_filter.o 789B um=645
+0x00504540	_Z22SV_MaybeWriteSendTableP9SendTableR8bf_writeb.part.34	247	0.99	masked	mislabel:_Z22SV_MaybeWriteSendTableP9SendTableR8bf_writeb.part.30 sv_packedentities.o 247B um=209
+0x005143a0	_ZN13CSteam3Server28OnValidateAuthTicketResponseEP28ValidateAuthTicketResponse_t.part.42	839	0.99	masked	mislabel:_ZN13CSteam3Server28OnValidateAuthTicketResponseEP28ValidateAuthTicketResponse_t.part.43 sv_steamauth.o 839B um=721
+0x0051d800	_ZL20Sys_TryInitSteamInfoPvR21SteamInfVersionInfo_tPKcS3_b.constprop.79	2403	0.99	masked	mislabel:_ZL20Sys_TryInitSteamInfoPvR21SteamInfVersionInfo_tPKcS3_b.constprop.68 sys_dll2.o 2403B um=1907
+0x002a1c80	_ZN16CSteamAPIContext4InitEv	633	0.99	masked	unnamed-fde voice.o 633B um=441
+0x0055e4d0	_ZN22CTouchLinks_ClientSide11EnumElementEP13IHandleEntity	292	0.99	masked	unnamed-fde world.o 292B um=270
+0x0055e600	_ZN24CTriggerMoved_ClientSide11EnumElementEP13IHandleEntity	705	0.99	masked	unnamed-fde world.o 705B um=663
