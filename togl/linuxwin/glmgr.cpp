@@ -41,6 +41,11 @@
 
 #ifdef OSX
 #include <OpenGL/OpenGL.h>
+#include <pthread/qos.h>
+#include <condition_variable>
+#include <deque>
+#include <mutex>
+#include <unordered_map>
 #include "intelglmallocworkaround.h"
 #endif
 
@@ -1908,6 +1913,12 @@ CGLMProgram	*GLMContext::NewProgram( EGLMProgramType type, char *progString, con
 void GLMContext::DelProgram( CGLMProgram *pProg )
 {
 	GLM_FUNC;
+#ifdef OSX
+	// The worker can read shader text and metadata until it has published the pair.
+	StopShaderPreloadWorker();
+#else
+#line 1911
+#endif
 
 	if ( m_drawingProgram[ pProg->m_type ] == pProg )
 	{
@@ -2073,7 +2084,7 @@ void GLMContext::RecordShaderDrawState( GLenum mode )
 	}
 }
 
-void GLMContext::BindShaderPreloadTargets( const ShaderPreloadDrawState &state )
+void GLMContext::ShaderPreloadDraw::BindTargets( const ShaderPreloadDrawState &state )
 {
 	gGL->glBindFramebufferEXT( GL_DRAW_FRAMEBUFFER_EXT, m_shaderPreloadFBO );
 	GLint renderbuffer;
@@ -2107,7 +2118,7 @@ void GLMContext::BindShaderPreloadTargets( const ShaderPreloadDrawState &state )
 	gGL->glBindRenderbufferEXT( GL_RENDERBUFFER_EXT, renderbuffer );
 }
 
-void GLMContext::InitShaderPreloadDraw()
+void GLMContext::ShaderPreloadDraw::Init()
 {
 	gGL->glGenFramebuffersEXT( 1, &m_shaderPreloadFBO );
 	gGL->glBindFramebufferEXT( GL_DRAW_FRAMEBUFFER_EXT, m_shaderPreloadFBO );
@@ -2158,13 +2169,13 @@ void GLMContext::InitShaderPreloadDraw()
 	gGL->glBufferDataARB( GL_ELEMENT_ARRAY_BUFFER, sizeof( indices ), indices, GL_STATIC_DRAW );
 }
 
-void GLMContext::DrawPreloadedShaderPair( CGLMShaderPair *pair, const unsigned char *attribMap, const char *drawState )
+bool GLMContext::ShaderPreloadDraw::Draw( CGLMShaderPair *pair, const unsigned char *attribMap, const char *drawState, bool finish )
 {
 	ShaderPreloadDrawState recorded;
 	const bool replay = drawState && *drawState && recorded.Parse( drawState );
 	const ShaderPreloadDrawState state = replay ? recorded : ShaderPreloadDrawState();
 	if ( !replay && pair->m_bPreloadDrawn )
-		return;
+		return true;
 
 	static const bool bTrace = CommandLine()->FindParm( "-gl_trace_shader_links" ) != 0;
 	const double start = bTrace ? Plat_FloatTime() : 0.0;
@@ -2177,13 +2188,13 @@ void GLMContext::DrawPreloadedShaderPair( CGLMShaderPair *pair, const unsigned c
 		GL_POLYGON_BIT | GL_VIEWPORT_BIT | GL_TEXTURE_BIT | GL_STENCIL_BUFFER_BIT );
 
 	if ( !m_shaderPreloadFBO )
-		InitShaderPreloadDraw();
+		Init();
 
 	bool drew = false;
 	GLuint layoutBuffers[16] = {};
 	if ( m_shaderPreloadFBO && m_shaderPreloadVAO )
 	{
-		BindShaderPreloadTargets( state );
+		BindTargets( state );
 		::glBindVertexArrayAPPLE( m_shaderPreloadVAO );
 		gGL->glBindBufferARB( GL_ARRAY_BUFFER, m_shaderPreloadBuffers[0] );
 		gGL->glBindBufferARB( GL_ELEMENT_ARRAY_BUFFER, m_shaderPreloadBuffers[1] );
@@ -2300,8 +2311,9 @@ void GLMContext::DrawPreloadedShaderPair( CGLMShaderPair *pair, const unsigned c
 			gGL->glColorMask( state.colorMask & 1, state.colorMask & 2, state.colorMask & 4, state.colorMask & 8 );
 			gGL->glPolygonMode( GL_FRONT_AND_BACK, GL_FILL );
 			gGL->glDrawRangeElementsBaseVertex( state.mode, 0, 2, state.mode == GL_LINES ? 2 : 3, GL_UNSIGNED_SHORT, NULL, 0 );
-			// Apple can compile on its GL worker. Account for that work in this preload slice.
-			gGL->glFinish();
+			// Account for any driver compilation in the synchronous preload slice.
+			if ( finish )
+				gGL->glFinish();
 			drew = true;
 			pair->m_bPreloadDrawn = true;
 		}
@@ -2321,6 +2333,316 @@ void GLMContext::DrawPreloadedShaderPair( CGLMShaderPair *pair, const unsigned c
 			drew, pair->m_vertexProg->m_labelName, pair->m_vertexProg->m_labelIndex,
 			pair->m_vertexProg->m_labelCombo, pair->m_fragmentProg->m_labelName,
 			pair->m_fragmentProg->m_labelIndex, pair->m_fragmentProg->m_labelCombo );
+	return drew;
+}
+
+void GLMContext::ShaderPreloadDraw::Release()
+{
+	if ( !m_shaderPreloadFBO )
+		return;
+
+	gGL->glDeleteFramebuffersEXT( 1, &m_shaderPreloadFBO );
+	::glDeleteVertexArraysAPPLE( 1, &m_shaderPreloadVAO );
+	gGL->glDeleteBuffersARB( ARRAYSIZE( m_shaderPreloadBuffers ), m_shaderPreloadBuffers );
+	gGL->glDeleteRenderbuffersEXT( ARRAYSIZE( m_shaderPreloadTargets ), m_shaderPreloadTargets );
+	gGL->glDeleteTextures( ARRAYSIZE( m_shaderPreloadTextures ), m_shaderPreloadTextures );
+}
+
+// Only the render thread owns the live cache and shader lifetimes. The worker
+// reads immutable ToGL shader text and owns its compiled stages and draw state.
+class GLMContext::ShaderPreloadWorker
+{
+public:
+	bool Start();
+	void Stop();
+	bool HasCapacity() const { return m_outstanding < 8; }
+	bool HasWork() const { return m_outstanding != 0; }
+	void Queue( CGLMProgram *vp, CGLMProgram *fp, const unsigned char *attribMap, const char *drawState );
+	int Collect( CGLMShaderPairCache *cache, bool stopped = false );
+
+private:
+	struct Job
+	{
+		CGLMProgram *vp;
+		CGLMProgram *fp;
+		unsigned char attribMap[16];
+		char drawState[kGLMShaderDrawStateLength];
+	};
+
+	struct Result
+	{
+		CGLMShaderPair *pair;
+		GLsync fence;
+	};
+
+	void Run();
+	void WarmPairs();
+
+	CGLContextObj m_context = NULL;
+	GLint m_virtualScreen = 0;
+	pthread_t m_thread;
+	std::mutex m_mutex;
+	std::condition_variable m_changed;
+	std::deque<Job> m_jobs;
+	std::deque<Result> m_results;
+	bool m_initialized = false;
+	bool m_current = false;
+	bool m_stop = false;
+	// Only the render thread uses these counters.
+	int m_outstanding = 0;
+	int m_drawsCompleted = 0;
+	int m_programsAdopted = 0;
+};
+
+bool GLMContext::ShaderPreloadWorker::Start()
+{
+	CGLContextObj share = CGLGetCurrentContext();
+	CGLPixelFormatObj format = share ? CGLGetPixelFormat( share ) : NULL;
+	if ( !format || CGLGetVirtualScreen( share, &m_virtualScreen ) != kCGLNoError ||
+		CGLCreateContext( format, share, &m_context ) != kCGLNoError )
+		return false;
+
+	const auto run = []( void *arg ) -> void *
+	{
+		static_cast<ShaderPreloadWorker *>( arg )->Run();
+		return NULL;
+	};
+	if ( pthread_create( &m_thread, NULL, run, this ) == 0 )
+	{
+		std::unique_lock<std::mutex> lock( m_mutex );
+		m_changed.wait( lock, [this] { return m_initialized; } );
+		if ( m_current )
+			return true;
+		lock.unlock();
+		pthread_join( m_thread, NULL );
+	}
+
+	CGLReleaseContext( m_context );
+	return false;
+}
+
+void GLMContext::ShaderPreloadWorker::Stop()
+{
+	{
+		std::lock_guard<std::mutex> lock( m_mutex );
+		m_stop = true;
+	}
+	m_changed.notify_one();
+	pthread_join( m_thread, NULL );
+	CGLReleaseContext( m_context );
+}
+
+void GLMContext::ShaderPreloadWorker::Queue( CGLMProgram *vp, CGLMProgram *fp,
+	const unsigned char *attribMap, const char *drawState )
+{
+	Job job;
+	job.vp = vp;
+	job.fp = fp;
+	memcpy( job.attribMap, attribMap, sizeof( job.attribMap ) );
+	V_strncpy( job.drawState, drawState, sizeof( job.drawState ) );
+	{
+		std::lock_guard<std::mutex> lock( m_mutex );
+		m_jobs.push_back( job );
+		++m_outstanding;
+	}
+	m_changed.notify_one();
+}
+
+void GLMContext::ShaderPreloadWorker::Run()
+{
+	pthread_setname_np( "ToGL shader preload" );
+	pthread_set_qos_class_self_np( QOS_CLASS_UTILITY, 0 );
+	const bool current = CGLSetCurrentContext( m_context ) == kCGLNoError;
+	{
+		std::lock_guard<std::mutex> lock( m_mutex );
+		m_current = current && CGLSetVirtualScreen( m_context, m_virtualScreen ) == kCGLNoError;
+		m_initialized = true;
+	}
+	m_changed.notify_one();
+
+	if ( m_current )
+		WarmPairs();
+	if ( current )
+		CGLSetCurrentContext( NULL );
+}
+
+void GLMContext::ShaderPreloadWorker::WarmPairs()
+{
+	ShaderPreloadDraw draw;
+	std::unordered_map<const CGLMProgram *, GLuint> stages;
+	const auto compile = [&stages]( const CGLMProgram *program, GLenum type )
+	{
+		const auto entry = stages.emplace( program, 0 );
+		if ( entry.second )
+			entry.first->second = CGLMShaderPair::CompileGLSLStage( program, type );
+		return entry.first->second;
+	};
+
+	gGL->glDisable( GL_DITHER );
+	for ( ;; )
+	{
+		Job job;
+		{
+			std::unique_lock<std::mutex> lock( m_mutex );
+			m_changed.wait( lock, [this] { return m_stop || !m_jobs.empty(); } );
+			if ( m_jobs.empty() )
+				break;
+			job = m_jobs.front();
+			m_jobs.pop_front();
+		}
+
+		const GLuint shaders[] = { compile( job.vp, GL_VERTEX_SHADER ), compile( job.fp, GL_FRAGMENT_SHADER ) };
+		auto *pair = new CGLMShaderPair( NULL );
+		pair->SetProgramPair( job.vp, job.fp, shaders );
+		const bool drew = pair->ValidateProgramPair() && draw.Draw( pair, job.attribMap, job.drawState, false );
+		gGL->glUseProgram( 0 );
+		const GLenum error = gGL->glGetError();
+		if ( !drew || error != GL_NO_ERROR )
+		{
+			printf( "GL background preload failed for %s %d %d / %s %d %d (GL error 0x%x)\n",
+				job.vp->m_labelName, job.vp->m_labelIndex, job.vp->m_labelCombo,
+				job.fp->m_labelName, job.fp->m_labelIndex, job.fp->m_labelCombo, error );
+			delete pair;
+			pair = NULL;
+		}
+
+		GLsync fence = NULL;
+		if ( pair )
+		{
+			if ( gGL->m_bHave_GL_ARB_sync )
+				fence = ::glFenceSync( GL_SYNC_GPU_COMMANDS_COMPLETE, 0 );
+			if ( fence )
+				gGL->glFlush();
+			else
+				gGL->glFinish();
+		}
+
+		std::lock_guard<std::mutex> lock( m_mutex );
+		m_results.push_back( { pair, fence } );
+	}
+
+	for ( const auto &stage : stages )
+	{
+		if ( stage.second )
+			gGL->glDeleteShader( stage.second );
+	}
+	draw.Release();
+	// Finish any queued fences before the render thread drains the results.
+	gGL->glFinish();
+}
+
+int GLMContext::ShaderPreloadWorker::Collect( CGLMShaderPairCache *cache, bool stopped )
+{
+	int warmed = 0;
+	while ( m_outstanding )
+	{
+		Result result;
+		{
+			std::lock_guard<std::mutex> lock( m_mutex );
+			if ( m_results.empty() )
+				break;
+			result = m_results.front();
+		}
+
+		if ( result.fence )
+		{
+			// A joined worker has already called glFinish. While it is running,
+			// leave unfinished pairs queued so a draw never waits on a fence.
+			const GLenum status = stopped ? GL_ALREADY_SIGNALED : ::glClientWaitSync( result.fence, 0, 0 );
+			if ( status == GL_TIMEOUT_EXPIRED )
+				break;
+			::glDeleteSync( result.fence );
+			if ( status == GL_WAIT_FAILED )
+			{
+				printf( "Couldn't check the shared shader preload fence\n" );
+				delete result.pair;
+				result.pair = NULL;
+			}
+		}
+		if ( result.pair )
+		{
+			m_programsAdopted += cache->AdoptPreloadedPair( result.pair );
+			++warmed;
+		}
+
+		std::lock_guard<std::mutex> lock( m_mutex );
+		m_results.pop_front();
+		--m_outstanding;
+	}
+	m_drawsCompleted += warmed;
+	if ( stopped )
+		DevMsg( "Stopped shared CGL shader preload after %d draws and %d cache insertions\n",
+			m_drawsCompleted, m_programsAdopted );
+	return warmed;
+}
+
+bool GLMContext::CanStartShaderPreloadWorker() const
+{
+	// The debug shader editor may replace a shader's source in place. The
+	// compile timing counters are also intended for single-context diagnostics.
+	return !GLMDEBUG && !m_shaderPreloadWorkerUnavailable && m_drawingLang == kGLMGLSL &&
+		!CommandLine()->FindParm( "-gl_nobgcompile" ) && !CommandLine()->FindParm( "-gl_time_shader_compiles" ) &&
+		!CommandLine()->FindParm( "-dumpallshaders" );
+}
+
+bool GLMContext::StartShaderPreloadWorker()
+{
+	if ( !CanStartShaderPreloadWorker() )
+		return false;
+	if ( !m_shaderPreloadWorker )
+	{
+		auto *worker = new ShaderPreloadWorker;
+		if ( !worker->Start() )
+		{
+			delete worker;
+			m_shaderPreloadWorkerUnavailable = true;
+			Warning( "Could not start shared CGL shader preload. Using the render context.\n" );
+			return false;
+		}
+		m_shaderPreloadWorker = worker;
+		DevMsg( "Started shared CGL shader preload\n" );
+	}
+	return true;
+}
+
+bool GLMContext::ShaderPreloadWorkerHasCapacity()
+{
+	return m_shaderPreloadWorker && m_shaderPreloadWorker->HasCapacity();
+}
+
+bool GLMContext::ShaderPreloadWorkerHasWork() const
+{
+	return m_shaderPreloadWorker && m_shaderPreloadWorker->HasWork();
+}
+
+int GLMContext::CollectShaderPreloadWorker()
+{
+	int warmed = m_shaderPreloadWorkerLinked;
+	m_shaderPreloadWorkerLinked = 0;
+	if ( m_shaderPreloadWorker )
+		warmed += m_shaderPreloadWorker->Collect( m_pairCache );
+	return warmed;
+}
+
+void GLMContext::StopShaderPreloadWorker()
+{
+	if ( !m_shaderPreloadWorker )
+		return;
+
+	m_shaderPreloadWorker->Stop();
+	m_shaderPreloadWorkerLinked += m_shaderPreloadWorker->Collect( m_pairCache, true );
+	Assert( !m_shaderPreloadWorker->HasWork() );
+	delete m_shaderPreloadWorker;
+	m_shaderPreloadWorker = NULL;
+}
+
+bool GLMContext::QueueShaderPreloadPair( CGLMProgram *vp, CGLMProgram *fp,
+	const unsigned char *attribMap, const char *drawState )
+{
+	if ( !vp || !fp || !ShaderPreloadWorkerHasCapacity() )
+		return false;
+	m_shaderPreloadWorker->Queue( vp, fp, attribMap, drawState );
+	return true;
 }
 
 void GLMContext::LinkShaderPair( CGLMProgram *vp, CGLMProgram *fp, const unsigned char *attribMap, const char *drawState )
@@ -2338,7 +2660,7 @@ void GLMContext::LinkShaderPair( CGLMProgram *vp, CGLMProgram *fp )
 
 #ifdef OSX
 		if ( pair && pair->ValidateProgramPair() )
-			DrawPreloadedShaderPair( pair, attribMap, drawState );
+			m_shaderPreloadDraw.Draw( pair, attribMap, drawState, true );
 #endif
 		NullProgram();	// clear out any binds that were done - next draw will set it right
 	}
@@ -3270,19 +3592,18 @@ GLMContext::GLMContext( IDirect3DDevice9 *pDevice, GLMDisplayParams *params )
 
 void GLMContext::Reset()
 {
+#ifdef OSX
+	StopShaderPreloadWorker();
+#else
+#line 3273
+#endif
 }
 
 GLMContext::~GLMContext	()
 {
 #ifdef OSX
-	if ( m_shaderPreloadFBO )
-	{
-		gGL->glDeleteFramebuffersEXT( 1, &m_shaderPreloadFBO );
-		::glDeleteVertexArraysAPPLE( 1, &m_shaderPreloadVAO );
-		gGL->glDeleteBuffersARB( ARRAYSIZE( m_shaderPreloadBuffers ), m_shaderPreloadBuffers );
-		gGL->glDeleteRenderbuffersEXT( ARRAYSIZE( m_shaderPreloadTargets ), m_shaderPreloadTargets );
-		gGL->glDeleteTextures( ARRAYSIZE( m_shaderPreloadTextures ), m_shaderPreloadTextures );
-	}
+	StopShaderPreloadWorker();
+	m_shaderPreloadDraw.Release();
 #else
 #line 2894
 #endif

@@ -601,6 +601,7 @@ public:
 #ifdef OSX
 	bool						HasPendingShaderPreload() const override;
 	void						PreloadShaderCache( double flBudgetSeconds ) override;
+	bool						StopBackgroundShaderPreload() override;
 #endif
 #endif
 
@@ -734,7 +735,7 @@ private:
 	void					SaveShaderCache( char *cacheName );	// query GLM pair cache for all active shader pairs and write them to disk in named file
 #if defined( OSX ) && defined( DX_TO_GL_ABSTRACTION )
 	KeyValues				*ReadShaderCache( const char *pCacheName, bool bBaseCache );
-	void					LinkShaderCacheEntries( double flDeadline );
+	void					LinkShaderCacheEntries( double flDeadline, bool background );
 
 	// Only the render thread advances the cursors. The engine can check for work
 	// while a queued frame is still running.
@@ -975,6 +976,7 @@ void CShaderManager::Shutdown()
 
 #ifdef DX_TO_GL_ABSTRACTION
 #ifdef OSX
+	StopBackgroundShaderPreload();
 	if ( m_pShaderPreloadCache )
 		m_pShaderPreloadCache->deleteThis();
 	m_pShaderPreloadCache = m_pNextShaderPreloadEntry = NULL;
@@ -3119,10 +3121,11 @@ KeyValues *CShaderManager::ReadShaderCache( const char *cacheName, bool bBaseCac
 	return pProgramCache;
 }
 
-void CShaderManager::LinkShaderCacheEntries( double flDeadline )
+void CShaderManager::LinkShaderCacheEntries( double flDeadline, bool background )
 {
 	// A single shader pair can take longer than the budget. Yield between pairs.
-	while ( m_pNextShaderPreloadEntry && ( !flDeadline || Plat_FloatTime() < flDeadline ) )
+	while ( m_pNextShaderPreloadEntry && ( !flDeadline || Plat_FloatTime() < flDeadline ) &&
+		( !background || Dx9Device()->ShaderPreloadWorkerHasCapacity() ) )
 	{
 		KeyValues *pProgramKey = m_pNextShaderPreloadEntry;
 		m_pNextShaderPreloadEntry = pProgramKey->GetNextKey();
@@ -3266,8 +3269,11 @@ bool	CShaderManager::LoadShaderCache( char *cacheName, bool bBaseCache )
 					if ( ( hardwareVertexShader != INVALID_HARDWARE_SHADER ) && ( hardwarePixelShader != INVALID_HARDWARE_SHADER ) )
 					{
 #ifdef OSX
-						if ( S_OK != Dx9Device()->WarmShaderPair( (IDirect3DVertexShader9 *)hardwareVertexShader,
-							(IDirect3DPixelShader9 *)hardwarePixelShader, pProgramKey->GetString( "draw" ) ) )
+						const HRESULT result = Dx9Device()->WarmShaderPair( (IDirect3DVertexShader9 *)hardwareVertexShader,
+							(IDirect3DPixelShader9 *)hardwarePixelShader, pProgramKey->GetString( "draw" ), background );
+						if ( result == S_FALSE )
+							continue; // Count the row when the worker's draw has completed.
+						if ( result != S_OK )
 #else
 #line 3262
 						if ( S_OK != Dx9Device()->LinkShaderPair( (IDirect3DVertexShader9 *)hardwareVertexShader, (IDirect3DPixelShader9 *)hardwarePixelShader ) )
@@ -3988,6 +3994,17 @@ bool CShaderManager::HasPendingShaderPreload() const
 	return m_bShaderPreloadPending.load( std::memory_order_relaxed );
 }
 
+bool CShaderManager::StopBackgroundShaderPreload()
+{
+	auto *device = Dx9Device();
+	if ( !device )
+		return false;
+
+	device->StopShaderPreloadWorker();
+	m_nShaderPreloadLinked += device->CollectShaderPreloadWorker();
+	return device->CanStartShaderPreloadWorker();
+}
+
 void CShaderManager::PreloadShaderCache( double flBudgetSeconds )
 {
 	if ( !HasPendingShaderPreload() )
@@ -3995,6 +4012,9 @@ void CShaderManager::PreloadShaderCache( double flBudgetSeconds )
 
 	static const char *const s_CacheNames[] = { "glbaseshaders_osx.cfg", "glshaders.cfg" };
 	const double flDeadline = flBudgetSeconds > 0.0 ? Plat_FloatTime() + flBudgetSeconds : 0.0;
+	auto *device = Dx9Device();
+	const bool background = flBudgetSeconds > 0.0 && device->StartShaderPreloadWorker();
+	m_nShaderPreloadLinked += device->CollectShaderPreloadWorker();
 
 	while ( m_nShaderPreloadFile < ARRAYSIZE( s_CacheNames ) && ( !flDeadline || Plat_FloatTime() < flDeadline ) )
 	{
@@ -4010,8 +4030,8 @@ void CShaderManager::PreloadShaderCache( double flBudgetSeconds )
 			m_pNextShaderPreloadEntry = m_pShaderPreloadCache->GetFirstSubKey();
 		}
 
-		LinkShaderCacheEntries( flDeadline );
-		if ( m_pNextShaderPreloadEntry )
+		LinkShaderCacheEntries( flDeadline, background );
+		if ( m_pNextShaderPreloadEntry || device->ShaderPreloadWorkerHasWork() )
 			return;
 
 		Msg( "Loaded program cache file \"%s\", total keyvalues: %i, total successfully linked: %i\n",
@@ -4023,7 +4043,10 @@ void CShaderManager::PreloadShaderCache( double flBudgetSeconds )
 	}
 
 	if ( m_nShaderPreloadFile == ARRAYSIZE( s_CacheNames ) )
+	{
+		device->StopShaderPreloadWorker();
 		m_bShaderPreloadPending.store( false, std::memory_order_relaxed );
+	}
 }
 #endif
 

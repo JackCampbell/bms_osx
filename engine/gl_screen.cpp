@@ -84,6 +84,19 @@ void SCR_BeginLoadingPlaque( const char *levelName, bool bBackgroundLevel, bool 
 
 		scr_drawloading = true;
 
+#ifdef OSX
+		IGLShaderPreload *pPreload = static_cast<IGLShaderPreload *>(
+			materials->QueryInterface( GL_SHADER_PRELOAD_INTERFACE_VERSION ) );
+		bool backgroundPreload = false;
+		if ( pPreload && pPreload->HasPendingShaderPreload() )
+		{
+			MaterialLock_t hLock = materials->Lock();
+			backgroundPreload = pPreload->StopBackgroundShaderPreload();
+			materials->Unlock( hLock );
+		}
+#else
+#line 87
+#endif
 		S_StopAllSounds( true );
 		S_OnLoadScreen( true );
 
@@ -119,15 +132,13 @@ void SCR_BeginLoadingPlaque( const char *levelName, bool bBackgroundLevel, bool 
 		scr_disabled_for_loading = true;
 
 #ifdef OSX
-		// Keep a bounded warm-up window for the first playable map. Leave the
-		// remaining entries for menu idle so gameplay and later loads stay clear.
+		// Keep the first map's bounded warm-up slice for the synchronous fallback.
+		// Background preloading resumes on the menu.
 		static bool s_bUsedMapShaderBudget = false;
 		if ( !bBackgroundLevel && !s_bUsedMapShaderBudget )
 		{
 			s_bUsedMapShaderBudget = true;
-			IGLShaderPreload *pPreload = static_cast<IGLShaderPreload *>(
-				materials->QueryInterface( GL_SHADER_PRELOAD_INTERFACE_VERSION ) );
-			if ( pPreload && pPreload->HasPendingShaderPreload() )
+			if ( !backgroundPreload && pPreload && pPreload->HasPendingShaderPreload() )
 			{
 				MaterialLock_t hLock = materials->Lock();
 				pPreload->PreloadShaderCache( 2.0 );

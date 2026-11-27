@@ -500,7 +500,13 @@ struct TOGL_CLASS IDirect3DDevice9 : public IUnknown
 	// POSIX only - preheating for a specific vertex/pixel shader pair - trigger GLSL link inside GLM
 	HRESULT TOGLMETHODCALLTYPE LinkShaderPair( IDirect3DVertexShader9* vs, IDirect3DPixelShader9* ps );
 #ifdef OSX
-	HRESULT TOGLMETHODCALLTYPE WarmShaderPair( IDirect3DVertexShader9 *vs, IDirect3DPixelShader9 *ps, const char *drawState );
+	HRESULT TOGLMETHODCALLTYPE WarmShaderPair( IDirect3DVertexShader9 *vs, IDirect3DPixelShader9 *ps, const char *drawState, bool background );
+	bool CanStartShaderPreloadWorker() const;
+	bool StartShaderPreloadWorker();
+	bool ShaderPreloadWorkerHasCapacity();
+	bool ShaderPreloadWorkerHasWork() const;
+	int CollectShaderPreloadWorker();
+	void StopShaderPreloadWorker();
 #else
 #line 502
 #endif

@@ -1914,18 +1914,37 @@ class GLMContext
 	void ProcessTextureDeletes();
 	CTSQueue<CGLMTex*> m_DeleteTextureQueue;
 #ifdef OSX
-	void InitShaderPreloadDraw();
 	struct ShaderPreloadDrawState;
-	void BindShaderPreloadTargets( const ShaderPreloadDrawState &state );
-	void DrawPreloadedShaderPair( CGLMShaderPair *pair, const unsigned char *attribMap, const char *drawState );
+	struct ShaderPreloadDraw
+	{
+		void Release();
+		void Init();
+		void BindTargets( const ShaderPreloadDrawState &state );
+		bool Draw( CGLMShaderPair *pair, const unsigned char *attribMap, const char *drawState, bool finish );
+
+		GLuint m_shaderPreloadFBO = 0;
+		GLuint m_shaderPreloadVAO = 0;
+		GLuint m_shaderPreloadBuffers[2] = {};
+		GLuint m_shaderPreloadTargets[5] = {};
+		GLenum m_shaderPreloadFormats[5] = {};
+		unsigned m_shaderPreloadSamples = 0;
+		GLuint m_shaderPreloadTextures[4] = {};
+	};
 	void RecordShaderDrawState( GLenum mode );
-	GLuint m_shaderPreloadFBO = 0;
-	GLuint m_shaderPreloadVAO = 0;
-	GLuint m_shaderPreloadBuffers[2] = {};
-	GLuint m_shaderPreloadTargets[5] = {};
-	GLenum m_shaderPreloadFormats[5] = {};
-	unsigned m_shaderPreloadSamples = 0;
-	GLuint m_shaderPreloadTextures[4] = {};
+
+	class ShaderPreloadWorker;
+	ShaderPreloadDraw m_shaderPreloadDraw;
+	ShaderPreloadWorker *m_shaderPreloadWorker = NULL;
+	bool m_shaderPreloadWorkerUnavailable = false;
+	int m_shaderPreloadWorkerLinked = 0;
+
+	bool CanStartShaderPreloadWorker() const;
+	bool StartShaderPreloadWorker();
+	bool ShaderPreloadWorkerHasCapacity();
+	bool ShaderPreloadWorkerHasWork() const;
+	int CollectShaderPreloadWorker();
+	void StopShaderPreloadWorker();
+	bool QueueShaderPreloadPair( CGLMProgram *vp, CGLMProgram *fp, const unsigned char *attribMap, const char *drawState );
 #endif
 };
 

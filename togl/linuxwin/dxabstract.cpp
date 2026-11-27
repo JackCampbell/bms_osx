@@ -4455,11 +4455,45 @@ HRESULT IDirect3DDevice9::LinkShaderPair( IDirect3DVertexShader9* vs, IDirect3DP
 }
 
 #ifdef OSX
-HRESULT IDirect3DDevice9::WarmShaderPair( IDirect3DVertexShader9 *vs, IDirect3DPixelShader9 *ps, const char *drawState )
+HRESULT IDirect3DDevice9::WarmShaderPair( IDirect3DVertexShader9 *vs, IDirect3DPixelShader9 *ps, const char *drawState, bool background )
 {
+	if ( background )
+		return m_ctx->QueueShaderPreloadPair( vs->m_vtxProgram, ps->m_pixProgram, vs->m_vtxAttribMap, drawState )
+			? S_FALSE : D3DERR_INVALIDCALL;
 	if ( vs->m_vtxProgram && ps->m_pixProgram )
 		m_ctx->LinkShaderPair( vs->m_vtxProgram, ps->m_pixProgram, vs->m_vtxAttribMap, drawState );
 	return S_OK;
+}
+
+bool IDirect3DDevice9::CanStartShaderPreloadWorker() const
+{
+	return m_ctx && m_ctx->CanStartShaderPreloadWorker();
+}
+
+bool IDirect3DDevice9::StartShaderPreloadWorker()
+{
+	return m_ctx && m_ctx->StartShaderPreloadWorker();
+}
+
+bool IDirect3DDevice9::ShaderPreloadWorkerHasCapacity()
+{
+	return m_ctx && m_ctx->ShaderPreloadWorkerHasCapacity();
+}
+
+bool IDirect3DDevice9::ShaderPreloadWorkerHasWork() const
+{
+	return m_ctx && m_ctx->ShaderPreloadWorkerHasWork();
+}
+
+int IDirect3DDevice9::CollectShaderPreloadWorker()
+{
+	return m_ctx ? m_ctx->CollectShaderPreloadWorker() : 0;
+}
+
+void IDirect3DDevice9::StopShaderPreloadWorker()
+{
+	if ( m_ctx )
+		m_ctx->StopShaderPreloadWorker();
 }
 #else
 #line 4452
