@@ -952,6 +952,34 @@ void ProxyUIEngineClient::ListVideoModes( int *pCount, ProxyUIVideoModeDescripti
 	int nCount = 0;
 	vmode_t *pVideoModes = NULL;
 	BMSGameUI()->GetEngine()->GetVideoModes( nCount, pVideoModes );
+#if defined( OSX )
+	// A window can have dimensions outside the display's fullscreen mode list.
+	// Include the current UI size so the resolution selector can display it.
+	int nWindowModeIndex = -1;
+	ProxyUIVideoModeDescription windowMode = { 0, 0, 32, 0 };
+	if ( IsWindowedMode() )
+	{
+		BMSGameUI()->GetSurface()->GetScreenSize( windowMode.width, windowMode.height );
+		if ( windowMode.width > 0 && windowMode.height > 0 )
+		{
+			nWindowModeIndex = 0;
+			while ( nWindowModeIndex < nCount )
+			{
+				const vmode_t &mode = pVideoModes[nWindowModeIndex];
+				if ( mode.width > windowMode.width ||
+				     ( mode.width == windowMode.width && mode.height > windowMode.height ) )
+					break;
+				if ( mode.width == windowMode.width && mode.height == windowMode.height )
+				{
+					nWindowModeIndex = -1;
+					break;
+				}
+				++nWindowModeIndex;
+			}
+		}
+	}
+#endif
+
 	if ( pCount )
 		*pCount = nCount;
 	if ( pModes )
@@ -961,6 +989,20 @@ void ProxyUIEngineClient::ListVideoModes( int *pCount, ProxyUIVideoModeDescripti
 		else
 			memset( pModes, 0, nCount * sizeof( ProxyUIVideoModeDescription ) );
 	}
+
+#if defined( OSX )
+	if ( nWindowModeIndex >= 0 )
+	{
+		if ( pCount )
+			++*pCount;
+		if ( pModes )
+		{
+			memmove( pModes + nWindowModeIndex + 1, pModes + nWindowModeIndex,
+			         ( nCount - nWindowModeIndex ) * sizeof( *pModes ) );
+			pModes[nWindowModeIndex] = windowMode;
+		}
+	}
+#endif
 }
 
 void ProxyUIEngineClient::ListConsoleSuggestions( const char *pCommand, const char *pPartialArgument, char *pBuffer, int nBufferSize )
