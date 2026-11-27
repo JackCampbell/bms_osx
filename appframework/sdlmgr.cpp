@@ -425,8 +425,224 @@ static int GetLargestDisplaySize( int& Width, int& Height )
 	return nDisplay;
 }
 
+#ifdef OSX
+static bool IsSDLTestInputEnabled()
+{
+	return CommandLine()->FindParm( "-testinput" ) != 0;
+}
+
+// Distinguish script events from genuine device events without changing SDL's device state.
+static const Uint32 kTestInputWindowId = 0xFFFFFFFFu;
+static Uint32 s_nTestTextEvent;
+
+#ifdef PLATFORM_64BITS
+static SDL_GameController *s_pTestController;
+
+static void DetachSDLTestController()
+{
+	if ( !s_pTestController )
+		return;
+
+	const SDL_JoystickID instance = SDL_JoystickInstanceID( SDL_GameControllerGetJoystick( s_pTestController ) );
+	SDL_GameControllerClose( s_pTestController );
+	s_pTestController = NULL;
+
+	// Other virtual devices can change indices. Find ours by the stable instance ID.
+	for ( int i = 0; i < SDL_NumJoysticks(); ++i )
+	{
+		if ( SDL_JoystickGetDeviceInstanceID( i ) == instance )
+		{
+			if ( SDL_JoystickDetachVirtual( i ) < 0 )
+				Warning( "testinput_pad: detach failed: %s\n", SDL_GetError() );
+			break;
+		}
+	}
+	SDL_QuitSubSystem( SDL_INIT_GAMECONTROLLER );
+}
+
+CON_COMMAND( testinput_pad, "Drive a virtual SDL controller. Requires -testinput -nocontrollers." )
+{
+	if ( !IsSDLTestInputEnabled() || !CommandLine()->FindParm( "-nocontrollers" ) )
+	{
+		Warning( "testinput_pad requires -testinput -nocontrollers at launch.\n" );
+		return;
+	}
+
+	const char *kind = args[1];
+	if ( !V_strcmp( kind, "attach" ) && !s_pTestController )
+	{
+		// Disable physical controller backends in both SDL2 and SDL3 (via sdl2-compat).
+		SDL_SetHintWithPriority( "SDL_JOYSTICK_HIDAPI", "0", SDL_HINT_OVERRIDE );
+		SDL_SetHintWithPriority( "SDL_JOYSTICK_IOKIT", "0", SDL_HINT_OVERRIDE );
+		SDL_SetHintWithPriority( "SDL_JOYSTICK_MFI", "0", SDL_HINT_OVERRIDE );
+		SDL_SetHintWithPriority( SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1", SDL_HINT_OVERRIDE );
+		if ( SDL_InitSubSystem( SDL_INIT_GAMECONTROLLER ) < 0 )
+		{
+			Warning( "testinput_pad: SDL controller init failed: %s\n", SDL_GetError() );
+			return;
+		}
+
+		const int index = SDL_JoystickAttachVirtual( SDL_JOYSTICK_TYPE_GAMECONTROLLER,
+			SDL_CONTROLLER_AXIS_MAX, SDL_CONTROLLER_BUTTON_MAX, 0 );
+		if ( index >= 0 )
+			s_pTestController = SDL_GameControllerOpen( index );
+
+		if ( !s_pTestController )
+		{
+			Warning( "testinput_pad: attach failed: %s\n", SDL_GetError() );
+			if ( index >= 0 )
+				SDL_JoystickDetachVirtual( index );
+			SDL_QuitSubSystem( SDL_INIT_GAMECONTROLLER );
+		}
+		else
+		{
+			Msg( "testinput_pad: attached %s\n", SDL_GameControllerName( s_pTestController ) );
+		}
+		return;
+	}
+
+	if ( !V_strcmp( kind, "detach" ) )
+	{
+		DetachSDLTestController();
+		return;
+	}
+
+	if ( s_pTestController && args.ArgC() == 4 )
+	{
+		SDL_Joystick *pJoystick = SDL_GameControllerGetJoystick( s_pTestController );
+		const int value = V_atoi( args[3] );
+		int result = -1;
+		if ( !V_strcmp( kind, "axis" ) )
+		{
+			const SDL_GameControllerAxis axis = SDL_GameControllerGetAxisFromString( args[2] );
+			result = SDL_JoystickSetVirtualAxis( pJoystick, axis, clamp( value, -32768, 32767 ) );
+		}
+		else if ( !V_strcmp( kind, "button" ) )
+		{
+			const SDL_GameControllerButton button = SDL_GameControllerGetButtonFromString( args[2] );
+			result = SDL_JoystickSetVirtualButton( pJoystick, button, value != 0 );
+		}
+
+		if ( result < 0 )
+			Warning( "testinput_pad: failed to set virtual controller state: %s\n", SDL_GetError() );
+		return;
+	}
+
+	Msg( "testinput_pad attach | detach | axis <SDL name> <value> | button <SDL name> <down:0|1>\n" );
+}
+#endif
+
+CON_COMMAND( testinput, "Queue an SDL event from a cfg. Requires -testinput." )
+{
+	if ( !IsSDLTestInputEnabled() )
+	{
+		Warning( "testinput requires -testinput at launch.\n" );
+		return;
+	}
+
+	SDL_Event event = {};
+	const char *kind = args[1];
+	if ( !V_strcmp( kind, "key" ) && (args.ArgC() == 5 || args.ArgC() == 6) )
+	{
+		const int scancode = V_atoi( args[3] );
+		if ( scancode <= SDL_SCANCODE_UNKNOWN || scancode >= SDL_NUM_SCANCODES )
+		{
+			Warning( "testinput: invalid SDL scancode.\n" );
+			return;
+		}
+		const bool down = V_atoi( args[2] ) != 0;
+		event.type = down ? SDL_KEYDOWN : SDL_KEYUP;
+		event.key.windowID = kTestInputWindowId;
+		event.key.state = down ? SDL_PRESSED : SDL_RELEASED;
+		event.key.keysym.scancode = static_cast<SDL_Scancode>( scancode );
+		event.key.keysym.sym = V_atoi( args[4] );
+		event.key.keysym.mod = V_atoi( args[5] );
+	}
+	else if ( !V_strcmp( kind, "text" ) && args.ArgC() == 3 &&
+		strlen( args[2] ) < sizeof( event.text.text ) )
+	{
+		// sdl2-compat cannot translate a pushed SDL2 text event to SDL3.
+		// Carry the text through the same SDL queue in a registered user event.
+		if ( !s_nTestTextEvent )
+		{
+			const Uint32 type = SDL_RegisterEvents( 1 );
+			if ( type == static_cast<Uint32>( -1 ) )
+			{
+				Warning( "testinput: could not register the text event: %s\n", SDL_GetError() );
+				return;
+			}
+			s_nTestTextEvent = type;
+		}
+
+		char *pText = new char[SDL_TEXTINPUTEVENT_TEXT_SIZE];
+		V_strncpy( pText, args[2], SDL_TEXTINPUTEVENT_TEXT_SIZE );
+		event.type = s_nTestTextEvent;
+		event.user.windowID = kTestInputWindowId;
+		event.user.data1 = pText;
+	}
+	else if ( !V_strcmp( kind, "motion" ) && args.ArgC() == 6 )
+	{
+		event.type = SDL_MOUSEMOTION;
+		event.motion.windowID = kTestInputWindowId;
+		event.motion.x = V_atoi( args[2] );
+		event.motion.y = V_atoi( args[3] );
+		event.motion.xrel = clamp( V_atoi( args[4] ), -32768, 32767 );
+		event.motion.yrel = clamp( V_atoi( args[5] ), -32768, 32767 );
+	}
+	else if ( !V_strcmp( kind, "button" ) && args.ArgC() == 6 )
+	{
+		const bool down = V_atoi( args[2] ) != 0;
+		event.type = down ? SDL_MOUSEBUTTONDOWN : SDL_MOUSEBUTTONUP;
+		event.button.windowID = kTestInputWindowId;
+		event.button.state = down ? SDL_PRESSED : SDL_RELEASED;
+		event.button.button = clamp( V_atoi( args[3] ), 1, 5 );
+		event.button.x = V_atoi( args[4] );
+		event.button.y = V_atoi( args[5] );
+	}
+	else if ( !V_strcmp( kind, "wheel" ) && args.ArgC() == 3 )
+	{
+		event.type = SDL_MOUSEWHEEL;
+		event.wheel.windowID = kTestInputWindowId;
+		event.wheel.y = clamp( V_atoi( args[2] ), -32768, 32767 );
+#if SDL_VERSION_ATLEAST( 2, 0, 18 )
+		event.wheel.preciseY = event.wheel.y;
+#endif
+	}
+	else if ( !V_strcmp( kind, "focus" ) && args.ArgC() == 3 )
+	{
+		event.type = SDL_WINDOWEVENT;
+		event.window.windowID = kTestInputWindowId;
+		event.window.event = V_atoi( args[2] ) ? SDL_WINDOWEVENT_FOCUS_GAINED : SDL_WINDOWEVENT_FOCUS_LOST;
+	}
+	else if ( !V_strcmp( kind, "quit" ) && args.ArgC() == 2 )
+	{
+		event.type = SDL_QUIT;
+	}
+	else
+	{
+		Msg( "testinput key <down:0|1> <scancode> <keycode> [modifiers]\n"
+			"testinput text <UTF-8 string under 32 bytes>\n"
+			"testinput motion <x> <y> <dx> <dy>\n"
+			"testinput button <down:0|1> <button> <x> <y>\n"
+			"testinput wheel <y> | focus <gained:0|1> | quit\n" );
+		return;
+	}
+
+	if ( SDL_PushEvent( &event ) != 1 )
+	{
+		if ( event.type == s_nTestTextEvent )
+			delete[] static_cast<char *>( event.user.data1 );
+		Warning( "testinput: SDL did not queue the event: %s\n", SDL_GetError() );
+	}
+}
+#endif
+
 CON_COMMAND( grab_window, "grab/ungrab window." )
 {
+#ifdef OSX
+	if ( IsSDLTestInputEnabled() )
+		return;
+#endif
 	if ( g_pLauncherMgr && g_pLauncherMgr->GetWindowRef() )
 	{
 		SDL_bool bGrab;
@@ -629,6 +845,18 @@ void CSDLMgr::Shutdown()
 	}
 
 	SDL_GL_UnloadLibrary();
+#ifdef OSX
+#ifdef PLATFORM_64BITS
+	DetachSDLTestController();
+#endif
+	if ( s_nTestTextEvent )
+	{
+		SDL_Event event;
+		while ( SDL_PeepEvents( &event, 1, SDL_GETEVENT, s_nTestTextEvent, s_nTestTextEvent ) == 1 )
+			delete[] static_cast<char *>( event.user.data1 );
+		s_nTestTextEvent = 0;
+	}
+#endif
 	SDL_QuitSubSystem(SDL_INIT_VIDEO);
 }
 
@@ -978,6 +1206,10 @@ void CSDLMgr::SetCursorPosition( int x, int y )
 {
 	SDLAPP_FUNC;
 
+#ifdef OSX
+	if ( IsSDLTestInputEnabled() )
+		return;
+#endif
 	SDL_WarpMouseInWindow(m_Window, x, y);
 }
 
@@ -1030,9 +1262,16 @@ void CSDLMgr::OnFrameRendered()
 {
 	SDLAPP_FUNC;
 
+#ifdef OSX
+	const bool bTestInput = IsSDLTestInputEnabled();
+#endif
+
 	if ( m_bCursorVisible && m_bSetMouseCursorCalled )
 	{
-		SDL_SetCursor( m_hCursor );
+#ifdef OSX
+		if ( !bTestInput )
+#endif
+			SDL_SetCursor( m_hCursor );
 
 		m_bSetMouseCursorCalled = false;
 	}
@@ -1074,6 +1313,19 @@ void CSDLMgr::OnFrameRendered()
 			bRelativeMouseMode = SDL_FALSE;
 		}
 
+#ifdef OSX
+		if ( bTestInput )
+		{
+			m_bSetMouseVisibleCalled = false;
+			static int s_nLastRelativeMode = -1;
+			if ( s_nLastRelativeMode != bRelativeMouseMode )
+			{
+				s_nLastRelativeMode = bRelativeMouseMode;
+				Msg( "testinput: relative mouse requested = %d\n", bRelativeMouseMode );
+			}
+			return;
+		}
+#endif
 		SDL_SetWindowGrab( m_Window, bWindowGrab );
 		SDL_SetRelativeMouseMode( bRelativeMouseMode );
 
@@ -1473,8 +1725,21 @@ void CSDLMgr::handleKeyInput( const SDL_Event &event )
 	Assert( ( event.type == SDL_KEYDOWN ) || ( event.type == SDL_KEYUP ) );
 
 #ifdef OSX
+	// Cocoa normally handles Command-Q via its menu. Handle the key event too
+	// when SDL delivers it directly to the game window.
+	if ( event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_q &&
+		( event.key.keysym.mod & KMOD_GUI ) &&
+		!( event.key.keysym.mod & ( KMOD_SHIFT | KMOD_CTRL | KMOD_ALT ) ) )
+	{
+		CCocoaEvent quitEvent = {};
+		quitEvent.m_EventType = CocoaEvent_AppQuit;
+		PostEvent( quitEvent );
+		return;
+	}
+
 	if ( event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_TAB &&
-	     SDL_GetModState()&KMOD_GUI && CommandLine()->FindParm( "-exclusivefs" ) )
+	     ( event.key.keysym.mod & KMOD_GUI ) && !IsSDLTestInputEnabled() &&
+	     CommandLine()->FindParm( "-exclusivefs" ) )
 	{
 		// If we're in exclusive fullscreen mode, and they command-tab, handle
 		// that by forcing minimization of the window.
@@ -1625,14 +1890,33 @@ void CSDLMgr::PumpWindowsMessageLoop()
 
 	SDL_Event event;
 	int nEventsProcessed = 0;
+#ifdef OSX
+	const bool bTestInput = IsSDLTestInputEnabled();
+	while ( nEventsProcessed < 100 && SDL_PollEvent( &event ) )
+#else
 	while ( SDL_PollEvent(&event) && nEventsProcessed < 100 )
+#endif
 	{
 		nEventsProcessed++;
 
+#ifdef OSX
+		if ( bTestInput && s_nTestTextEvent && event.type == s_nTestTextEvent )
+		{
+			char *pText = static_cast<char *>( event.user.data1 );
+			event.type = SDL_TEXTINPUT;
+			event.text.windowID = kTestInputWindowId;
+			V_strncpy( event.text.text, pText, sizeof( event.text.text ) );
+			delete[] pText;
+		}
+#endif
 		switch ( event.type )
 		{
 			case SDL_MOUSEMOTION:
 			{
+#ifdef OSX
+				if ( bTestInput && event.motion.windowID != kTestInputWindowId )
+					break;
+#endif
 				if ( !m_bHasFocus )
 					break;
 
@@ -1656,6 +1940,9 @@ void CSDLMgr::PumpWindowsMessageLoop()
 				m_nMouseYDelta += event.motion.yrel;
 
 				if ( !m_bRawInput && !m_bCursorVisible &&
+#ifdef OSX
+					!bTestInput &&
+#endif
 					(event.motion.x < m_nMouseTargetX - m_nWarpDelta ||
 					 event.motion.x > m_nMouseTargetX + m_nWarpDelta ||
 					 event.motion.y < m_nMouseTargetY - m_nWarpDelta ||
@@ -1679,6 +1966,10 @@ void CSDLMgr::PumpWindowsMessageLoop()
 			case SDL_MOUSEBUTTONUP:
 			case SDL_MOUSEBUTTONDOWN:
 			{
+#ifdef OSX
+				if ( bTestInput && event.button.windowID != kTestInputWindowId )
+					break;
+#endif
 				// SDL buttons:
 				//  1 = Left button
 				//  2 = Middle button
@@ -1757,11 +2048,21 @@ void CSDLMgr::PumpWindowsMessageLoop()
 
 			case SDL_MOUSEWHEEL:
 			{
-				if ( event.wheel.y )
+#ifdef OSX
+				if ( bTestInput && event.wheel.windowID != kTestInputWindowId )
+					break;
+#endif
+				int scroll = event.wheel.y;
+#if defined( OSX ) && SDL_VERSION_ATLEAST( 2, 0, 18 )
+				// sdl2-compat preserves the float but loses integer wheel steps
+				// on a pushed SDL2 event's round trip through SDL3.
+				if ( bTestInput )
+					scroll = static_cast<int>( event.wheel.preciseY );
+#endif
+				if ( scroll )
 				{
 					CCocoaEvent theEvent;
 					theEvent.m_EventType = CocoaEvent_MouseScroll;
-					const int scroll = event.wheel.y;
 					theEvent.m_MousePos[0] = scroll;
 					theEvent.m_MousePos[1] = scroll;
 					PostEvent( theEvent );
@@ -1785,8 +2086,15 @@ void CSDLMgr::PumpWindowsMessageLoop()
 					}
 					case SDL_WINDOWEVENT_FOCUS_GAINED:
 					{
+#ifdef OSX
+						if ( bTestInput && event.window.windowID != kTestInputWindowId )
+							break;
+#endif
 						m_bHasFocus = true;
-						SDL_ShowCursor( m_bCursorVisible ? 1 : 0 );
+#ifdef OSX
+						if ( !bTestInput )
+#endif
+							SDL_ShowCursor( m_bCursorVisible ? 1 : 0 );
 						CCocoaEvent theEvent;
 						theEvent.m_EventType = CocoaEvent_AppActivate;
 						theEvent.m_ModifierKeyMask = 1;
@@ -1795,8 +2103,24 @@ void CSDLMgr::PumpWindowsMessageLoop()
 					}
 					case SDL_WINDOWEVENT_FOCUS_LOST:
 					{
+#ifdef OSX
+						if ( bTestInput && event.window.windowID != kTestInputWindowId )
+							break;
+#endif
 						m_bHasFocus = false;
-						SDL_ShowCursor(1);
+#ifdef OSX
+						// Cocoa can switch apps before sending the modifier key-up.
+						// The input system releases buttons on deactivation, but
+						// these fields also control whether text gets through.
+						m_keyModifiers = 0;
+						m_keyModifierMask = 0;
+						m_mouseButtons = 0;
+						m_bGotMouseButtonDown = false;
+						m_nMouseXDelta = m_nMouseYDelta = 0;
+						m_bExpectSyntheticMouseMotion = false;
+						if ( !bTestInput )
+#endif
+							SDL_ShowCursor( 1 );
 						CCocoaEvent theEvent;
 						theEvent.m_EventType = CocoaEvent_AppActivate;
 						theEvent.m_ModifierKeyMask = 0;
@@ -1805,6 +2129,10 @@ void CSDLMgr::PumpWindowsMessageLoop()
 					}
 					case SDL_WINDOWEVENT_LEAVE:
 					{
+#ifdef OSX
+						if ( bTestInput )
+							break;
+#endif
 						if ( !IsWindows() && !m_bRawInput && !m_bCursorVisible && m_bHasFocus )
 						{
 							// If the cursor is not visible and the mouse
@@ -1820,11 +2148,19 @@ void CSDLMgr::PumpWindowsMessageLoop()
 
 			case SDL_KEYUP:
 			case SDL_KEYDOWN:
+#ifdef OSX
+				if ( bTestInput && event.key.windowID != kTestInputWindowId )
+					break;
+#endif
 				handleKeyInput(event);
 				break;
 
 			case SDL_TEXTINPUT:
 			{
+#ifdef OSX
+				if ( bTestInput && event.text.windowID != kTestInputWindowId )
+					break;
+#endif
 				char *text = event.text.text;
 
 				if ( text && text[ 0 ] )
@@ -1857,6 +2193,23 @@ void CSDLMgr::PumpWindowsMessageLoop()
 				}
 				break;
 			}
+
+#if defined( OSX ) && defined( PLATFORM_64BITS )
+			case SDL_CONTROLLERAXISMOTION:
+				if ( s_pTestController )
+					Msg( "testinput_pad: axis %s = %d\n",
+						SDL_GameControllerGetStringForAxis( static_cast<SDL_GameControllerAxis>( event.caxis.axis ) ),
+						event.caxis.value );
+				break;
+
+			case SDL_CONTROLLERBUTTONDOWN:
+			case SDL_CONTROLLERBUTTONUP:
+				if ( s_pTestController )
+					Msg( "testinput_pad: button %s = %d\n",
+						SDL_GameControllerGetStringForButton( static_cast<SDL_GameControllerButton>( event.cbutton.button ) ),
+						event.cbutton.state );
+				break;
+#endif
 
 			case SDL_QUIT:
 			{
@@ -1916,7 +2269,10 @@ void CSDLMgr::DecWindowRefCount()
 #endif // DX_TO_GL_ABSTRACTION
 
 		SDL_SetWindowFullscreen(m_Window, SDL_FALSE);  // just in case.
-		SDL_SetWindowGrab(m_Window, SDL_FALSE);  // just in case.
+#ifdef OSX
+		if ( !IsSDLTestInputEnabled() )
+#endif
+			SDL_SetWindowGrab(m_Window, SDL_FALSE);  // just in case.
 		SDL_DestroyWindow(m_Window);
 		m_Window = NULL;
 		SetAssertDialogParent( NULL );
