@@ -103,12 +103,19 @@ static void MacRenderSize( SDL_Window *pWindow, int &nWide, int &nTall )
 		SDL_GetWindowSize( pWindow, &nWide, &nTall );
 }
 
-static void MacUpdateFixedUIScale( SDL_Window *pWindow, int nRenderTall )
+static bool MacUpdateFixedUIScale( SDL_Window *pWindow, int nRenderTall )
 {
 	int nPointsWide, nPointsTall;
 	SDL_GetWindowSize( pWindow, &nPointsWide, &nPointsTall );
-	if ( nPointsTall > 0 )
-		mat_hidpi_ui_scale.SetValue( Max( 1.0f, (float)nRenderTall / nPointsTall ) );
+	if ( nPointsTall <= 0 )
+		return false;
+
+	const float flScale = Max( 1.0f, (float)nRenderTall / nPointsTall );
+	if ( flScale == mat_hidpi_ui_scale.GetFloat() )
+		return false;
+
+	mat_hidpi_ui_scale.SetValue( flScale );
+	return true;
 }
 
 // Invert the backing scale of the display that owns the window. The dimensions passed
@@ -127,6 +134,8 @@ static void MacRenderSizeToWindowPoints( SDL_Window *pWindow, int &nWide, int &n
 		nTall = Max( 1, RoundFloatToInt( (double)nTall * nPointsTall / nPixelTall ) );
 	}
 }
+#else
+#line 126
 #endif
 
 ConVar cl_savescreenshotstosteam( "cl_savescreenshotstosteam", "0", FCVAR_HIDDEN, "Saves screenshots to the Steam's screenshot library" );
@@ -2701,9 +2710,21 @@ void CVideoMode_MaterialSystem::UpdateMacDrawable()
 
 	int nWide, nTall;
 	MacRenderSize( pWindow, nWide, nTall );
-	if ( nWide <= 0 || nTall <= 0 ||
-		( nWide == config.m_VideoMode.m_Width && nTall == config.m_VideoMode.m_Height ) )
+	if ( nWide <= 0 || nTall <= 0 )
 		return;
+
+	if ( nWide == config.m_VideoMode.m_Width && nTall == config.m_VideoMode.m_Height )
+	{
+		// A window can change its point size without changing the backbuffer.
+		// Refresh fixed-size VGUI fonts even though there is no mode-change callback.
+		if ( MacUpdateFixedUIScale( pWindow, nTall ) )
+		{
+			MaterialLock_t hLock = materials->Lock();
+			vgui::surface()->OnScreenSizeChanged( GetModeUIWidth(), GetModeUIHeight() );
+			materials->Unlock( hLock );
+		}
+		return;
+	}
 
 	config.m_VideoMode.m_Width = nWide;
 	config.m_VideoMode.m_Height = nTall;
@@ -2715,6 +2736,8 @@ void VideoMode_UpdateMacDrawable()
 	if ( videomode )
 		static_cast<CVideoMode_MaterialSystem *>( videomode )->UpdateMacDrawable();
 }
+#else
+#line 2708
 #endif
 
 //-----------------------------------------------------------------------------
