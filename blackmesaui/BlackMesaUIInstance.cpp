@@ -36,6 +36,7 @@
 #include <QQuickRenderControl>
 #ifdef Q_OS_MAC
 #include <QCursor>
+#include <QPixmapCache>
 #include "cocoa_gl_context.h"
 #else
 #include <QtPlatformHeaders/QGLXNativeContext>
@@ -280,6 +281,10 @@ void BlackMesaUIInstance::onLevelLoadingStarted( const char *levelName, bool bLo
 	m_pKeyRepeatTimer->stop();
 	m_pPublicEngineClient->updateSessionProperties();
 	m_pPublicEngineClient->updateInterfaceProperties();
+#ifdef Q_OS_MAC
+	// Map loads dump thousands of console lines into the QML log model.
+	m_pPublicEngineClient->clearConsoleMessages();
+#endif
 	emit m_pPublicEngineClient->levelLoadingStarted( QString( levelName ), bLocalServer, bShowProgressDialog );
 }
 
@@ -290,6 +295,18 @@ void BlackMesaUIInstance::onLevelLoadingFinished( bool bError, const char *failu
 	m_pPublicEngineClient->updateSessionProperties();
 	m_pPublicEngineClient->updateInterfaceProperties();
 	emit m_pPublicEngineClient->levelLoadingFinished( bError, QString( failureReason ), QString( extendedReason ) );
+#ifdef Q_OS_MAC
+	m_pPublicEngineClient->clearConsoleMessages();
+	if ( m_pQmlEngine )
+	{
+		m_pQmlEngine->trimComponentCache();
+		m_pQmlEngine->collectGarbage();
+	}
+	QPixmapCache::clear();
+	QCoreApplication::sendPostedEvents( 0, QEvent::DeferredDelete );
+	int nChildren = m_pRootItem ? m_pRootItem->findChildren<QObject *>().count() : 0;
+	qInfo() << "BlackMesaUI after map qml_children" << nChildren;
+#endif
 }
 
 void BlackMesaUIInstance::onUpdateProgressValue( float progress, const char *statusText )
@@ -528,6 +545,9 @@ void BlackMesaUIInstance::startInstance()
 
 	m_pRootItem->setParentItem( m_pQuickWindow->contentItem() );
 	updateWindowGeometry();
+#ifdef Q_OS_MAC
+	qInfo() << "BlackMesaUI QML root ready qml_children" << m_pRootItem->findChildren<QObject *>().count();
+#endif
 
 	if ( !m_bRendererInitialized )
 	{
@@ -557,6 +577,10 @@ void BlackMesaUIInstance::onMessageReceived( const char *pszMessage )
 
 bool BlackMesaUIInstance::constructInstance( int argc, const char **argv )
 {
+#ifdef Q_OS_MAC
+	QElapsedTimer uiStartup;
+	uiStartup.start();
+#endif
 	if ( !QCoreApplication::instance() )
 	{
 		initializeSourceEngineKeyCodesMapping();
@@ -650,6 +674,9 @@ bool BlackMesaUIInstance::constructInstance( int argc, const char **argv )
 	connect( m_pRenderControl, &QQuickRenderControl::renderRequested, this, &BlackMesaUIInstance::requestUpdate );
 	connect( m_pRenderControl, &QQuickRenderControl::sceneChanged, this, &BlackMesaUIInstance::requestUpdate );
 
+#ifdef Q_OS_MAC
+	qInfo() << "BlackMesaUI GL+offscreen" << uiStartup.elapsed() << "ms";
+#endif
 	return true;
 }
 

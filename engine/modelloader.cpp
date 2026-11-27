@@ -4073,6 +4073,10 @@ void CModelLoader::PurgeUnusedModels( void )
 
 	// now purge unreferenced materials
 	materials->UncacheUnusedMaterials( true );
+#ifdef OSX
+	// Replacement-proxy materials still hold a ref through the first pass.
+	materials->UncacheUnusedMaterials( false );
+#endif
 }
 
 //-----------------------------------------------------------------------------

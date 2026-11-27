@@ -526,6 +526,15 @@ void BlackMesaUIEngineClient::spewConsoleMessages()
 	m_ConsoleMessages.clear();
 }
 
+#ifdef Q_OS_MAC
+void BlackMesaUIEngineClient::clearConsoleMessages()
+{
+	QMutexLocker locker( &m_ConsoleMutex );
+	m_ConsoleMessages.clear();
+	emit gameConsoleCleared();
+}
+#endif
+
 QVariantList BlackMesaUIEngineClient::getAvailableMultiplayerModels()
 {
 	int nCount = 0;

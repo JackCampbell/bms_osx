@@ -355,6 +355,19 @@ CON_COMMAND( mem_test, "" )
 	MemAlloc_CrtCheckMemory();
 }
 
+#ifdef OSX
+#include "tier0/memalloc.h"
+CON_COMMAND( mem_osx_snapshot, "Print process RSS and datacache summary (macOS)." )
+{
+	size_t rss = ApproximateProcessMemoryUsage();
+	const char *map = sv.GetMapName();
+	Msg( "MEM_OSX rss_bytes=%zu rss_mb=%.1f map=%s\n",
+		rss, rss / ( 1024.0 * 1024.0 ), ( map && map[0] ) ? map : "-" );
+	if ( g_pDataCache )
+		g_pDataCache->OutputReport( DC_SUMMARY_REPORT, NULL );
+}
+#endif
+
 static ConVar host_competitive_ever_enabled( "host_competitive_ever_enabled", "0", FCVAR_HIDDEN, "Has competitive ever been enabled this run?", true, 0, true, 1, true, 1, false, 1, NULL  );
 
 static ConVar mem_test_each_frame( "mem_test_each_frame", "0", 0, "Run heap check at end of every frame\n" );

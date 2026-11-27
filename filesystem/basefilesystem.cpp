@@ -3624,6 +3624,25 @@ void CBaseFileSystem::CacheAllVPKFileHashes( bool bCacheAllVPKHashes, bool bReca
 		CPackedStore *pVPK = m_SearchPaths[i].GetPackedStore();
 		if ( pVPK == NULL )
 			continue;
+#ifdef OSX
+		// GAME and MOD both list the same VPK. Hashing it twice dominates cold startup on APFS.
+		{
+			static CUtlVector<CUtlString> s_hashedVpk;
+			const char *pVpkPath = pVPK->FullPathName();
+			bool bSeen = false;
+			for ( int iHashed = 0; iHashed < s_hashedVpk.Count(); ++iHashed )
+			{
+				if ( !V_stricmp( s_hashedVpk[iHashed], pVpkPath ) )
+				{
+					bSeen = true;
+					break;
+				}
+			}
+			if ( bSeen )
+				continue;
+			s_hashedVpk.AddToTail( pVpkPath );
+		}
+#endif
 		if ( !pVPK->BTestDirectoryHash() )
 		{
 			Msg( "VPK dir file hash does not match. File corrupted or modified.\n" );
