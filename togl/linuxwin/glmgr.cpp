@@ -2390,6 +2390,7 @@ private:
 	bool m_current = false;
 	bool m_stop = false;
 	uint64 m_frameDeadlineNs = 0;
+	bool m_startedJobThisFrame = false;
 	// Only the render thread uses these counters.
 	int m_outstanding = 0;
 	int m_drawsCompleted = 0;
@@ -2426,11 +2427,13 @@ bool GLMContext::ShaderPreloadWorker::Start()
 void GLMContext::ShaderPreloadWorker::AllowWorkAfterPresent()
 {
 	// A first draw can compile a Metal pipeline and contend with presentation.
-	// Gate job starts after present. An in-flight GL call can run past the slice.
-	constexpr uint64 kWorkerSliceNs = 18 * 1000 * 1000;
+	// Start at most one job, early enough that its first draw has time to finish.
+	// A GL call already in flight can run past the slice.
+	constexpr uint64 kWorkerStartWindowNs = 6 * 1000 * 1000;
 	{
 		std::lock_guard<std::mutex> lock( m_mutex );
-		m_frameDeadlineNs = Plat_Rdtsc() + kWorkerSliceNs;
+		m_frameDeadlineNs = Plat_Rdtsc() + kWorkerStartWindowNs;
+		m_startedJobThisFrame = false;
 	}
 	m_changed.notify_one();
 }
@@ -2501,12 +2504,13 @@ void GLMContext::ShaderPreloadWorker::WarmPairs()
 			std::unique_lock<std::mutex> lock( m_mutex );
 			m_changed.wait( lock, [this]
 			{
-				return m_stop || ( !m_jobs.empty() && Plat_Rdtsc() < m_frameDeadlineNs );
+				return m_stop || ( !m_jobs.empty() && !m_startedJobThisFrame && Plat_Rdtsc() < m_frameDeadlineNs );
 			} );
 			if ( m_jobs.empty() )
 				break;
 			job = m_jobs.front();
 			m_jobs.pop_front();
+			m_startedJobThisFrame = true;
 		}
 
 		const double start = trace ? Plat_FloatTime() : 0.0;
