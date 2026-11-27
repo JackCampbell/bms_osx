@@ -2574,6 +2574,12 @@ bool CVideoMode_MaterialSystem::SetMode( int nWidth, int nHeight, bool bWindowed
 #if defined( OSX ) && defined( USE_SDL ) && !defined( SWDS )
 	if ( m_bSetModeOnce && !InEditMode() && !m_bVROverride && nWidth > 0 && nHeight > 0 )
 	{
+		// Finish the queued present before Cocoa replaces the drawable.
+		// Otherwise OverrideConfig's Lock waits for a swap that is itself
+		// waiting on the main thread after SDL_SetWindowSize.
+		MaterialLock_t hMacLock = materials->Lock();
+		materials->Unlock( hMacLock );
+
 		SDL_Window *pWindow = MacGameWindow();
 		if ( bWindowed )
 		{
