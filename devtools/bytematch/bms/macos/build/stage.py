@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Stage a fresh game directory with native binaries and retail content links."""
+"""Stage a Valve-style game directory: bms_osx, bms.sh, vendored Qt, ad-hoc signatures."""
 import argparse
 from pathlib import Path
 import re
@@ -9,6 +9,8 @@ import subprocess
 import tempfile
 
 from bms_darwin import STEAMWORKS_DYLIB, WORK_ROOT
+from bundle import bundle as write_app
+from bundle import vendor_into_game
 
 DEPOTS = Path('/Volumes/Expansion/mac-ports/blackmesa-depot/depots')
 BINARY_EXT = re.compile(r'\.(?:so|dll|dylib|exe|a|o|dbg)(?:\.|$)', re.I)
@@ -47,13 +49,19 @@ def verify_macho(path, arch):
     subprocess.run(['lipo', str(path), '-verify_arch', arch], check=True)
 
 
-def stage_qt(source, target, arch):
-    verify_macho(source / 'lib/QtCore.framework/QtCore', arch)
-    verify_macho(source / 'plugins/platforms/libqcocoa.dylib', arch)
-    target.mkdir(parents=True)
-    for directory in ('lib', 'plugins', 'qml'):
-        (target / directory).symlink_to((source / directory).resolve(strict=True),
-                                        target_is_directory=True)
+def game_binaries(build):
+    """Accept a Waf output directory or a already-staged game directory."""
+    nested = build / 'game'
+    if (nested / 'bms_osx').is_file():
+        return nested
+    if (build / 'bms_osx').is_file():
+        return build
+    raise ValueError(f'No bms_osx under {build}')
+
+
+def copy_retail_script(source, dest):
+    shutil.copy2(source, dest)
+    dest.chmod(dest.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
 
 
 def stage(args):
@@ -65,9 +73,12 @@ def stage(args):
     game = out / 'game'
     if game.exists() or game.is_symlink():
         raise ValueError(f'{game} already exists. Choose a new output directory.')
-    binaries = build / 'game'
+    binaries = game_binaries(build)
     verify_macho(binaries / 'bms_osx', args.arch)
     args.qt = args.qt.resolve(strict=True)
+    retail_sh = args.retail_bin / 'bms.sh'
+    if not retail_sh.is_file():
+        raise ValueError(f'Missing retail bms.sh at {retail_sh}')
 
     with tempfile.TemporaryDirectory(prefix='.stage-', dir=out) as temporary:
         target = Path(temporary) / 'game'
@@ -84,6 +95,8 @@ def stage(args):
             content_links(retail_bin.resolve(), target / 'bin')
         for source in binaries.rglob('*'):
             relative = source.relative_to(binaries)
+            if 'thirdparty' in relative.parts:
+                continue
             if not source.is_file() or (source.suffix != '.dylib' and source.name not in ('bms_osx', 'srcds_osx')):
                 continue
             verify_macho(source, args.arch)
@@ -96,24 +109,32 @@ def stage(args):
             verify_macho(steam_source, args.arch)
             shutil.copy2(steam_source, steam)
             subprocess.run(['install_name_tool', '-id', '@rpath/libsteam_api.dylib', str(steam)], check=True)
-            subprocess.run(['codesign', '--force', '--sign', '-', str(steam)], check=True)
-        stage_qt(args.qt, target / 'bin/thirdparty/qt5', args.arch)
-        shutil.copy2(Path(__file__).with_name('run.sh'), target / 'run.sh')
+        vendor_into_game(target, args.qt)
+        copy_retail_script(retail_sh, target / 'bms.sh')
         (target / 'steam_appid.txt').write_text('362890\n')
         target.rename(game)
     print(game)
+    if args.app:
+        write_app(argparse.Namespace(
+            arm_game=game,
+            qt_arm=args.qt,
+            content=args.content,
+            out=out,
+        ))
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('build', type=Path, help='configured Waf output directory')
+    parser.add_argument('build', type=Path, help='Waf output directory or an existing game directory')
     parser.add_argument('out', type=Path, help='parent of the new game directory')
     parser.add_argument('--arch', default='arm64', choices=('arm64', 'x86_64'))
     parser.add_argument('--content', type=Path, default=DEPOTS / '362891/26768221')
     parser.add_argument('--retail-bin', type=Path, default=DEPOTS / '362892/26713286',
-                        help='depot for loose bin configuration files')
+                        help='depot that contains retail bms.sh and loose bin files')
     parser.add_argument('--steam-api', type=Path, help='override the built Steamworks dylib')
     parser.add_argument('--qt', type=Path, default=Path('/opt/homebrew/opt/qt@5'))
+    parser.add_argument('--app', action='store_true',
+                        help='also write Black Mesa.app next to the game (optional, untested beyond building)')
     args = parser.parse_args()
     try:
         stage(args)
