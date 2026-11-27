@@ -129,11 +129,13 @@ CGLMProgram::CGLMProgram( GLMContext *ctx, EGLMProgramType type )
 	Assert(gGL);
 	gGL->glGenProgramsARB( 1, &arbDesc->m_object.arb );
 
+#ifndef OSX
 	// create a GLSL shader object.
 	GLMShaderDesc *glslDesc = &m_descs[ kGLMGLSL ];
 	GLenum glslStage = GLMProgTypeToGLSLEnum( m_type );
 
 	glslDesc->m_object.glsl = (decltype(glslDesc->m_object.glsl))gGL->glCreateShader( glslStage );
+#endif
 
 	m_shaderName[0] = '\0';
 
@@ -833,6 +835,10 @@ void	CGLMProgram::GetComboIndexNameString	( char *stringOut, int stringOutMaxCha
 
 CGLMShaderPair::CGLMShaderPair( GLMContext *ctx  )
 {
+#ifdef OSX
+	m_floatUniforms[kGLMVertexProgram] = NULL;
+	m_floatUniforms[kGLMFragmentProgram] = NULL;
+#endif
 	m_ctx = ctx;
 	m_vertexProg = m_fragmentProg = NULL;
 
@@ -861,12 +867,40 @@ CGLMShaderPair::CGLMShaderPair( GLMContext *ctx  )
 
 CGLMShaderPair::~CGLMShaderPair( )
 {
+#ifdef OSX
+	free( m_floatUniforms[kGLMVertexProgram] );
+	free( m_floatUniforms[kGLMFragmentProgram] );
+#endif
 	if (m_program)
 	{
 		gGL->glDeleteProgram( (GLuint)m_program );
 		m_program = 0;
 	}
 }
+
+#ifdef OSX
+void CGLMShaderPair::SetFloatUniforms( EGLMProgramType type, int first, int count, const float *values )
+{
+	const int activeCount = m_NumUniformBufferParams[type];
+	count = MIN( count, activeCount - first );
+	if ( count <= 0 )
+		return;
+
+	float *&uniforms = m_floatUniforms[type];
+	if ( !uniforms )
+	{
+		// A successful link initializes default-block uniforms to zero.
+		uniforms = (float *)calloc( activeCount * 4, sizeof(float) );
+	}
+	const size_t bytes = count * 4 * sizeof(float);
+	if ( uniforms && memcmp( uniforms + first * 4, values, bytes ) == 0 )
+		return;
+
+	gGL->glUniform4fv( m_UniformBufferParams[type][first], count, values );
+	if ( uniforms )
+		memcpy( uniforms + first * 4, values, bytes );
+}
+#endif
 
 bool CGLMShaderPair::ValidateProgramPair()
 {
@@ -1051,6 +1085,11 @@ bool CGLMShaderPair::SetProgramPair( CGLMProgram *vp, CGLMProgram *fp )
 {
 	static bool bTimeShaderCompiles = (CommandLine()->FindParm( "-gl_time_shader_compiles" ) != 0);
 #ifdef OSX
+	for ( float *&uniforms : m_floatUniforms )
+	{
+		free( uniforms );
+		uniforms = NULL;
+	}
 	static const bool bTraceShaderLinks = CommandLine()->FindParm( "-gl_trace_shader_links" ) != 0;
 	const double flPairStart = bTraceShaderLinks ? Plat_FloatTime() : 0.0;
 	const bool bUseBinaryCache = gGL->m_bHave_GL_ARB_get_program_binary &&
