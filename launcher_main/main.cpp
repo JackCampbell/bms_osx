@@ -25,7 +25,11 @@
 #include <dlfcn.h>
 #include <limits.h>
 #include <string.h>
+#include <unistd.h>
 #define MAX_PATH PATH_MAX
+#endif
+#if defined( OSX )
+#include <mach-o/dyld.h>
 #endif
 
 #if !defined( OSX )
@@ -480,6 +484,22 @@ static void WaitForDebuggerConnect( int argc, char *argv[], int time )
 int main( int argc, char *argv[] )
 {
 #if defined( OSX )
+	// Finder launches with cwd of $HOME. Load bin/ relative to this executable.
+	char exePath[ MAX_PATH ];
+	uint32_t exeSize = sizeof( exePath );
+	if ( _NSGetExecutablePath( exePath, &exeSize ) == 0 )
+	{
+		char resolved[ MAX_PATH ];
+		if ( realpath( exePath, resolved ) )
+		{
+			char *slash = strrchr( resolved, '/' );
+			if ( slash )
+			{
+				*slash = '\0';
+				chdir( resolved );
+			}
+		}
+	}
 	void *launcher = dlopen( "bin/launcher.dylib", RTLD_NOW );
 #else
 	void *launcher = dlopen( "bin/launcher" DLL_EXT_STRING, RTLD_NOW );

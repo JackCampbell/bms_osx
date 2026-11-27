@@ -357,6 +357,18 @@ bool FileSystem_GetExecutableDir( char *exedir, int exeDirLen )
 
 static bool FileSystem_GetBaseDir( char *baseDir, int baseDirLen )
 {
+#ifdef OSX
+	// Optional .app layout: binaries in Contents/MacOS, VPKs next to the
+	// bundle, or wherever -contentdir points.
+	const char *pContentDir = CommandLine()->ParmValue( "-contentdir" );
+	if ( pContentDir && pContentDir[0] )
+	{
+		Q_MakeAbsolutePath( baseDir, baseDirLen, pContentDir );
+		Q_FixSlashes( baseDir );
+		V_StripTrailingSlash( baseDir );
+		return true;
+	}
+#endif
 	if ( FileSystem_GetExecutableDir( baseDir, baseDirLen ) )
 	{
 		Q_StripFilename( baseDir );
@@ -713,6 +725,23 @@ FSReturnCode_t FileSystem_LoadSearchPaths( CFSSearchPathsInit &initInfo )
 	initInfo.m_pFileSystem->MarkPathIDByRequestOnly( "mod", true );
 	initInfo.m_pFileSystem->MarkPathIDByRequestOnly( "game_write", true );
 	initInfo.m_pFileSystem->MarkPathIDByRequestOnly( "mod_write", true );
+
+#ifdef OSX
+	// gameinfo.txt's gamebin path is |gameinfo_path|bin. Prefer native
+	// client/server dylibs next to the executable (game/bms/bin, or the
+	// optional .app copy of that tree).
+	{
+		char gameBin[MAX_PATH];
+		if ( FileSystem_GetExecutableDir( gameBin, sizeof( gameBin ) ) )
+		{
+			Q_StripFilename( gameBin );
+			Q_strncat( gameBin, CORRECT_PATH_SEPARATOR_S "bms" CORRECT_PATH_SEPARATOR_S "bin",
+					   sizeof( gameBin ), COPY_ALL_CHARACTERS );
+			Q_FixSlashes( gameBin );
+			initInfo.m_pFileSystem->AddSearchPath( gameBin, "GAMEBIN", PATH_ADD_TO_HEAD );
+		}
+	}
+#endif
 
 #ifdef _DEBUG	
 	// initInfo.m_pFileSystem->PrintSearchPaths();

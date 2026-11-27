@@ -24,12 +24,26 @@ The arm64 target uses macOS 11.0. The x86_64 target uses macOS 10.15 and can com
 ```sh
 build=devtools/bytematch/bms/macos/build
 "$build/stage.sh" "$out/darwin-arm64" "$out/staged-arm64"
-"$out/staged-arm64/game/run.sh" -console
+"$out/staged-arm64/game/bms.sh" -game bms -console
 ```
 
-The stage command copies available Mach-O binaries and links the 26768221 content. It copies known writable settings and caches. The Qt frameworks, plugins and QML imports link to the selected Qt installation, so keep that installation available. Use `--content`, `--qt` and `--arch` to select different inputs. Stage into a new directory when changing builds. `run.sh` sets the working directory, library paths and Steam app ID, and restarts the process on exit 42. Set `GAMEEXE=srcds_osx` to run the dedicated launcher.
+The stage copies arm64 `bms_osx`, `srcds_osx`, `bin/*.dylib` and `bms/bin/*.dylib`, vendors Qt frameworks, plugins and QML into `bin/thirdparty/qt5`, copies other non-system dylibs into `bin/`, writes `qt.conf` next to the executable, and copies the retail `bms.sh` unchanged. Install names are rewritten to `@rpath` / `@executable_path`. Each Mach-O is ad-hoc signed with `codesign --force --sign -`. There is no `--deep --strict` verification and no notarization. Use `--content`, `--qt` and `--arch` to select different inputs. Stage into a new directory when changing builds.
+
+Retail `bms.sh` already picks `bms_osx` on Darwin, prepends `DYLD_LIBRARY_PATH` to `bin/`, raises `ulimit -n 2048`, and restarts on exit 42. `qt.conf` supplies the Qt plugin and QML paths that the Darwin branch of that script does not export. Set `GAMEEXE=srcds_osx` to run the dedicated launcher.
 
 The default Steam library is the local Steamworks redistributable from the `steamworks-sys` 0.9.0 cache. Its arm64 and x86_64 slices export all 24 Steam symbols the retail Black Mesa modules import, including `SteamInternal_GameServer_Init`.
+
+## Install into a Steam Black Mesa folder
+
+Copy these items from the staged `game/` directory into the Steam Black Mesa folder, the directory that already contains `bms/gameinfo.txt`, `hl2/` and `platform/`:
+
+- `bms_osx`, `srcds_osx`, `bms.sh`, `qt.conf`
+- `bin/` (dylibs plus `thirdparty/qt5`)
+- `bms/bin/` (client, server and other game modules)
+
+Leave the retail VPKs and `bms/`, `hl2/` and `platform/` content in place. Launch with `./bms.sh -game bms`. Steam can use the same script as the game's launch option. That is optional and not configured here.
+
+Background tests inject the no-focus shim from this process and then exec `bms_osx`, because SIP strips `DYLD_*` across `/bin/bash` shebang boundaries. Use `"$build/launch_bms.sh"` with Steam app 480. Never `open` a bundle and never pass `cl_cloud_settings`.
 
 ## Intel and universal stages
 
@@ -62,3 +76,16 @@ python3 "$build/stage_intel.py" "$arm_stage" "$lane/darwin-x86_64" "$lane/deps/q
 For muted background tests, use `../playtest/launch_background.sh` with the
 target architecture, a matching no-focus shim and a private stage. Drive the
 game with a cfg in that stage and capture frames with the game's `jpeg` command.
+
+## Optional Black Mesa.app
+
+```sh
+build=devtools/bytematch/bms/macos/build
+"$build/stage.sh" "$out/darwin-arm64" "$out/staged-arm64" --app
+# or:
+python3 "$build/bundle.py" \
+    --arm-game "$out/staged-arm64/game" \
+    --out "$lane/app"
+```
+
+`--app` writes `Black Mesa.app` next to the staged game. It is opt-in and untested beyond building. The wrapper `Black Mesa` is the bundle executable, restarts on exit 42, and does not set `DYLD_*`. Ad-hoc signing uses `codesign --force --sign -` only. Do not pass `--deep --strict`. Put the app next to `bms/gameinfo.txt`, or pass `-contentdir` / `BMS_CONTENT`.
