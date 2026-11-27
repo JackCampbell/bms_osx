@@ -1955,10 +1955,6 @@ private:
 	bool	m_active;
 	string_t m_iszListener;	// name of entity to look at while talking
 	CBaseEntity *m_pActivator;
-#ifdef PLATFORM_64BITS
-	// A save holds four bytes of this pointer (FIELD_EHANDLE), which cannot bring it back.
-	virtual void OnRestore() { BaseClass::OnRestore(); m_pActivator = NULL; }
-#endif
 
 	COutputEvent m_OnBeginSentence;
 	COutputEvent m_OnEndSentence;
@@ -1985,7 +1981,12 @@ BEGIN_DATADESC( CAI_ScriptedSentence )
 	DEFINE_FIELD( m_iSoundLevel, FIELD_INTEGER ),
 	DEFINE_FIELD( m_flVolume, FIELD_FLOAT ),
 	DEFINE_FIELD( m_active, FIELD_BOOLEAN ),
+#ifdef PLATFORM_64BITS
+	// Raw pointer. FIELD_EHANDLE is four bytes and cannot restore it on LP64.
+	DEFINE_FIELD( m_pActivator, FIELD_CLASSPTR ),
+#else
 	DEFINE_FIELD( m_pActivator, FIELD_EHANDLE ),
+#endif
 
 	// Function Pointers
 	DEFINE_FUNCTION( FindThink ),
