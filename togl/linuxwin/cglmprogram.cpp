@@ -1085,6 +1085,8 @@ bool CGLMShaderPair::SetProgramPair( CGLMProgram *vp, CGLMProgram *fp )
 {
 	static bool bTimeShaderCompiles = (CommandLine()->FindParm( "-gl_time_shader_compiles" ) != 0);
 #ifdef OSX
+	m_bPreloadDrawn = false;
+	m_drawState[0] = '\0';
 	for ( float *&uniforms : m_floatUniforms )
 	{
 		free( uniforms );
@@ -1713,6 +1715,11 @@ void	CGLMShaderPairCache::QueryShaderPair( int index, GLMShaderPairInfo *infoOut
 			entry->m_pair->m_vertexProg->GetLabelIndexCombo		( infoOut->m_vsName, sizeof(infoOut->m_vsName), &infoOut->m_vsStaticIndex, &infoOut->m_vsDynamicIndex );
 			entry->m_pair->m_fragmentProg->GetLabelIndexCombo	( infoOut->m_psName, sizeof(infoOut->m_psName), &infoOut->m_psStaticIndex, &infoOut->m_psDynamicIndex );
 
+#ifdef OSX
+			V_strncpy( infoOut->m_drawState, entry->m_pair->m_drawState, sizeof( infoOut->m_drawState ) );
+#else
+#line 1716
+#endif
 			infoOut->m_status = 1;
 		}
 		else

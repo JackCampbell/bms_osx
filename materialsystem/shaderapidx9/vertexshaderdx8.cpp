@@ -3072,6 +3072,12 @@ void	CShaderManager::SaveShaderCache( char *cacheName )
 
 				pProgramKey->SetInt		( "vs_dynamic", info.m_vsDynamicIndex );
 				pProgramKey->SetInt		( "ps_dynamic", info.m_psDynamicIndex );
+#ifdef OSX
+				if ( info.m_drawState[0] )
+					pProgramKey->SetString( "draw", info.m_drawState );
+#else
+#line 3075
+#endif
 			}
 		}
 		i++;
@@ -3259,7 +3265,13 @@ bool	CShaderManager::LoadShaderCache( char *cacheName, bool bBaseCache )
 
 					if ( ( hardwareVertexShader != INVALID_HARDWARE_SHADER ) && ( hardwarePixelShader != INVALID_HARDWARE_SHADER ) )
 					{
+#ifdef OSX
+						if ( S_OK != Dx9Device()->WarmShaderPair( (IDirect3DVertexShader9 *)hardwareVertexShader,
+							(IDirect3DPixelShader9 *)hardwarePixelShader, pProgramKey->GetString( "draw" ) ) )
+#else
+#line 3262
 						if ( S_OK != Dx9Device()->LinkShaderPair( (IDirect3DVertexShader9 *)hardwareVertexShader, (IDirect3DPixelShader9 *)hardwarePixelShader ) )
+#endif
 						{
 							Warning( "Could not link OpenGL shaders: %s (%d, %d) : %s (%d, %d)\n", pVertexShaderName, nVertexShaderStaticIndex, nVertexShaderDynamicIndex, pPixelShaderName, nPixelShaderStaticIndex, nPixelShaderDynamicIndex );
 						}

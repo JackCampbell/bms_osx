@@ -4444,11 +4444,26 @@ HRESULT IDirect3DDevice9::LinkShaderPair( IDirect3DVertexShader9* vs, IDirect3DP
 	// these are really GLSL "shaders" not "programs" but the old reference to "program" persists due to the assembler heritage
 	if (vs->m_vtxProgram && ps->m_pixProgram)
 	{
+#ifdef OSX
+		m_ctx->LinkShaderPair( vs->m_vtxProgram, ps->m_pixProgram, vs->m_vtxAttribMap, NULL );
+#else
+#line 4447
 		m_ctx->LinkShaderPair( vs->m_vtxProgram, ps->m_pixProgram );
+#endif
 	}
 	return S_OK;
 }
 
+#ifdef OSX
+HRESULT IDirect3DDevice9::WarmShaderPair( IDirect3DVertexShader9 *vs, IDirect3DPixelShader9 *ps, const char *drawState )
+{
+	if ( vs->m_vtxProgram && ps->m_pixProgram )
+		m_ctx->LinkShaderPair( vs->m_vtxProgram, ps->m_pixProgram, vs->m_vtxAttribMap, drawState );
+	return S_OK;
+}
+#else
+#line 4452
+#endif
 HRESULT IDirect3DDevice9::ValidateShaderPair( IDirect3DVertexShader9* vs, IDirect3DPixelShader9* ps )
 {
 	GL_BATCH_PERF_CALL_TIMER;

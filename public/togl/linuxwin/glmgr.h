@@ -1406,7 +1406,11 @@ class GLMContext
 		
 		void	SetDrawingLang( EGLMProgramLang lang, bool immediate=false );	// choose ARB or GLSL.  immediate=false defers lang change to top of frame
 		
+#ifdef OSX
+		void	LinkShaderPair( CGLMProgram *vp, CGLMProgram *fp, const unsigned char *attribMap, const char *drawState );
+#else
 		void	LinkShaderPair( CGLMProgram *vp, CGLMProgram *fp );			// ensure this combo has been linked and is in the GLSL pair cache
+#endif
 		void	ValidateShaderPair( CGLMProgram *vp, CGLMProgram *fp );
 		void	ClearShaderPairCache( void );								// call this to shoot down all the linked pairs
 		void	QueryShaderPair( int index, GLMShaderPairInfo *infoOut );	// this lets you query the shader pair cache for saving its state
@@ -1909,6 +1913,20 @@ class GLMContext
 
 	void ProcessTextureDeletes();
 	CTSQueue<CGLMTex*> m_DeleteTextureQueue;
+#ifdef OSX
+	void InitShaderPreloadDraw();
+	struct ShaderPreloadDrawState;
+	void BindShaderPreloadTargets( const ShaderPreloadDrawState &state );
+	void DrawPreloadedShaderPair( CGLMShaderPair *pair, const unsigned char *attribMap, const char *drawState );
+	void RecordShaderDrawState( GLenum mode );
+	GLuint m_shaderPreloadFBO = 0;
+	GLuint m_shaderPreloadVAO = 0;
+	GLuint m_shaderPreloadBuffers[2] = {};
+	GLuint m_shaderPreloadTargets[5] = {};
+	GLenum m_shaderPreloadFormats[5] = {};
+	unsigned m_shaderPreloadSamples = 0;
+	GLuint m_shaderPreloadTextures[4] = {};
+#endif
 };
 
 #line 1919
@@ -2020,6 +2038,10 @@ FORCEINLINE void GLMContext::DrawRangeElements(	GLenum mode, GLuint start, GLuin
 	if ( m_pBoundPair )
 	{
 		gGL->glDrawRangeElementsBaseVertex( mode, start, end, count, type, indicesActual, baseVertex );
+#ifdef OSX
+		if ( !m_pBoundPair->m_drawState[0] )
+			RecordShaderDrawState( mode );
+#endif
 
 #if GLMDEBUG
 		if ( m_slowCheckEnable )

@@ -1944,7 +1944,336 @@ void GLMContext::SetDrawingLang( EGLMProgramLang lang, bool immediate )
 	}
 }
 
+#ifdef OSX
+namespace
+{
+const uint kPreloadShadowSampler = 3;
+const GLenum kPreloadSamplerTargets[] = { GL_TEXTURE_2D, GL_TEXTURE_CUBE_MAP, GL_TEXTURE_3D, GL_TEXTURE_2D };
+}
+
+// The cache stores these fields in hex, in this order. Each attribute packs the
+// GL type above the low byte, which holds normalization and the component count.
+struct GLMContext::ShaderPreloadDrawState
+{
+	GLenum mode = GL_TRIANGLES;
+	GLenum formats[5] = { GL_RGBA8, GL_RGBA8, GL_RGBA8, GL_RGBA8, GL_DEPTH24_STENCIL8_EXT };
+	unsigned samples = 0;
+	unsigned vertexMask = 0;
+	unsigned colorMask = 15;
+	GLenum blendSrc = 0, blendDst = 0, blendEquation = 0;
+	GLenum depthFunc = GL_LEQUAL;
+	unsigned depthWrite = 1, stencil = 0;
+	GLenum alphaFunc = 0;
+	unsigned srgb = 0;
+	GLenum cull = 0;
+	unsigned attribs[16] = {};
+
+	bool Parse( const char *text )
+	{
+		unsigned *fields[] = { &mode, &formats[0], &formats[1], &formats[2], &formats[3], &formats[4],
+			&samples, &vertexMask, &colorMask, &blendSrc, &blendDst, &blendEquation, &depthFunc,
+			&depthWrite, &stencil, &alphaFunc, &srgb, &cull,
+			&attribs[0], &attribs[1], &attribs[2], &attribs[3], &attribs[4], &attribs[5], &attribs[6], &attribs[7],
+			&attribs[8], &attribs[9], &attribs[10], &attribs[11], &attribs[12], &attribs[13], &attribs[14], &attribs[15] };
+		for ( unsigned *field : fields )
+		{
+			while ( *text == ' ' )
+				++text;
+			char *end;
+			const unsigned long value = strtoul( text, &end, 16 );
+			if ( end == text || value > UINT_MAX || ( *end && *end != ' ' ) )
+				return false;
+			*field = value;
+			text = end;
+		}
+		if ( *text || samples > 8 || vertexMask > 0xffff ||
+			( mode != GL_TRIANGLES && mode != GL_TRIANGLE_STRIP && mode != GL_LINES ) )
+			return false;
+
+		for ( unsigned attr : attribs )
+		{
+			if ( attr == 0 )
+				continue;
+			const GLenum type = attr >> 8;
+			const unsigned count = attr & 0x7f;
+			if ( ( type != GL_FLOAT && type != GL_SHORT && type != GL_UNSIGNED_BYTE ) ||
+				( count != 0x40 && ( count < 1 || count > 4 ) ) )
+				return false;
+		}
+		return true;
+	}
+};
+
+void GLMContext::RecordShaderDrawState( GLenum mode )
+{
+	if ( !m_boundDrawFBO )
+		return;
+
+	const auto format = []( const CGLMTex *tex ) -> GLenum
+	{
+		if ( !tex )
+			return 0;
+		const GLMTexLayout *layout = tex->m_layout;
+		return ( layout->m_key.m_texFlags & kGLMTexSRGB ) && layout->m_format->m_glIntFormatSRGB
+			? layout->m_format->m_glIntFormatSRGB : layout->m_format->m_glIntFormat;
+	};
+	const auto *attachments = m_boundDrawFBO->m_attach;
+	const CGLMTex *color0 = attachments[kAttColor0].m_tex;
+	const CGLMTex *depth = attachments[kAttDepthStencil].m_tex;
+	if ( !depth )
+		depth = attachments[kAttDepth].m_tex;
+	const auto &color = m_ColorMaskSingle.GetData();
+	const auto &blend = m_BlendFactor.GetData();
+	const bool blending = m_BlendEnable.GetData().enable != 0;
+	const unsigned colorMask = ( color.r != 0 ) | ( ( color.g != 0 ) << 1 ) |
+		( ( color.b != 0 ) << 2 ) | ( ( color.a != 0 ) << 3 );
+	char *state = m_pBoundPair->m_drawState;
+	int length = V_snprintf( state, kGLMShaderDrawStateLength,
+		"%x %x %x %x %x %x %lx %x %x %x %x %x %x %x %x %x %x %x",
+		mode, format( color0 ), format( attachments[kAttColor1].m_tex ),
+		format( attachments[kAttColor2].m_tex ), format( attachments[kAttColor3].m_tex ),
+		format( depth ), color0 ? color0->m_layout->m_key.m_texSamples : 0ul,
+		m_lastKnownVertexAttribMask, colorMask, blending ? blend.srcfactor : 0, blending ? blend.dstfactor : 0,
+		blending ? m_BlendEquation.GetData().equation : 0,
+		m_DepthTestEnable.GetData().enable ? m_DepthFunc.GetData().func : 0,
+		m_DepthMask.GetData().mask != 0, m_StencilTestEnable.GetData().enable != 0,
+		m_AlphaTestEnable.GetData().enable ? m_AlphaTestFunc.GetData().func : 0,
+		m_BlendEnableSRGB.GetData().enable != 0, m_CullFaceEnable.GetData().enable ? m_CullFrontFace.GetData().value : 0 );
+	for ( int i = 0; i < 16; ++i )
+	{
+		const auto &attr = m_boundVertexAttribs[i];
+		const unsigned packed = ( m_lastKnownVertexAttribMask & ( 1u << i ) )
+			? ( attr.m_datatype << 8 ) | ( ( attr.m_normalized != 0 ) << 7 ) |
+				( attr.m_nCompCount == GL_BGRA ? 0x40 : attr.m_nCompCount )
+			: 0;
+		length += V_snprintf( state + length, kGLMShaderDrawStateLength - length, " %x", packed );
+	}
+}
+
+void GLMContext::BindShaderPreloadTargets( const ShaderPreloadDrawState &state )
+{
+	gGL->glBindFramebufferEXT( GL_DRAW_FRAMEBUFFER_EXT, m_shaderPreloadFBO );
+	GLint renderbuffer;
+	gGL->glGetIntegerv( GL_RENDERBUFFER_BINDING_EXT, &renderbuffer );
+	for ( int i = 0; i < ARRAYSIZE( state.formats ); ++i )
+	{
+		if ( m_shaderPreloadFormats[i] == state.formats[i] && m_shaderPreloadSamples == state.samples )
+			continue;
+
+		const GLenum format = state.formats[i];
+		const GLuint target = format ? m_shaderPreloadTargets[i] : 0;
+		if ( target )
+		{
+			gGL->glBindRenderbufferEXT( GL_RENDERBUFFER_EXT, target );
+			if ( state.samples )
+				gGL->glRenderbufferStorageMultisampleEXT( GL_RENDERBUFFER_EXT, state.samples, format, 1, 1 );
+			else
+				::glRenderbufferStorageEXT( GL_RENDERBUFFER_EXT, format, 1, 1 );
+		}
+
+		const GLenum attachment = i == 4 ? GL_DEPTH_ATTACHMENT_EXT : GL_COLOR_ATTACHMENT0_EXT + i;
+		gGL->glFramebufferRenderbufferEXT( GL_DRAW_FRAMEBUFFER_EXT, attachment, GL_RENDERBUFFER_EXT, target );
+		if ( i == 4 )
+		{
+			gGL->glFramebufferRenderbufferEXT( GL_DRAW_FRAMEBUFFER_EXT, GL_STENCIL_ATTACHMENT_EXT,
+				GL_RENDERBUFFER_EXT, format == GL_DEPTH24_STENCIL8_EXT ? target : 0 );
+		}
+		m_shaderPreloadFormats[i] = format;
+	}
+	m_shaderPreloadSamples = state.samples;
+	gGL->glBindRenderbufferEXT( GL_RENDERBUFFER_EXT, renderbuffer );
+}
+
+void GLMContext::InitShaderPreloadDraw()
+{
+	gGL->glGenFramebuffersEXT( 1, &m_shaderPreloadFBO );
+	gGL->glBindFramebufferEXT( GL_DRAW_FRAMEBUFFER_EXT, m_shaderPreloadFBO );
+	gGL->glGenRenderbuffersEXT( ARRAYSIZE( m_shaderPreloadTargets ), m_shaderPreloadTargets );
+	gGL->glGenTextures( ARRAYSIZE( m_shaderPreloadTextures ), m_shaderPreloadTextures );
+	gGL->glActiveTexture( GL_TEXTURE0 );
+
+	GLint unpackBuffer;
+	gGL->glGetIntegerv( GL_PIXEL_UNPACK_BUFFER_BINDING, &unpackBuffer );
+	gGL->glBindBufferARB( GL_PIXEL_UNPACK_BUFFER, 0 );
+	for ( int i = 0; i < ARRAYSIZE( kPreloadSamplerTargets ); ++i )
+	{
+		const GLenum target = kPreloadSamplerTargets[i];
+		gGL->glBindTexture( target, m_shaderPreloadTextures[i] );
+		gGL->glTexParameteri( target, GL_TEXTURE_MIN_FILTER, GL_NEAREST );
+		gGL->glTexParameteri( target, GL_TEXTURE_MAG_FILTER, GL_NEAREST );
+		if ( i == SAMPLER_TYPE_CUBE )
+		{
+			for ( int face = 0; face < 6; ++face )
+				gGL->glTexImage2D( GL_TEXTURE_CUBE_MAP_POSITIVE_X + face, 0, GL_RGBA8,
+					1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL );
+		}
+		else if ( i == SAMPLER_TYPE_3D )
+		{
+			gGL->glTexImage3D( target, 0, GL_RGBA8, 1, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL );
+		}
+		else if ( i == kPreloadShadowSampler )
+		{
+			gGL->glTexImage2D( target, 0, GL_DEPTH_COMPONENT24, 1, 1, 0,
+				GL_DEPTH_COMPONENT, GL_UNSIGNED_INT, NULL );
+			gGL->glTexParameteri( target, GL_TEXTURE_COMPARE_MODE, GL_COMPARE_R_TO_TEXTURE );
+		}
+		else
+		{
+			gGL->glTexImage2D( target, 0, GL_RGBA8, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL );
+		}
+	}
+	gGL->glBindBufferARB( GL_PIXEL_UNPACK_BUFFER, unpackBuffer );
+
+	::glGenVertexArraysAPPLE( 1, &m_shaderPreloadVAO );
+	::glBindVertexArrayAPPLE( m_shaderPreloadVAO );
+	gGL->glGenBuffersARB( ARRAYSIZE( m_shaderPreloadBuffers ), m_shaderPreloadBuffers );
+	const float vertices[][8] = { { -1, -1, 0, 1 }, { 3, -1, 0, 1 }, { -1, 3, 0, 1 } };
+	const unsigned short indices[] = { 0, 1, 2 };
+	gGL->glBindBufferARB( GL_ARRAY_BUFFER, m_shaderPreloadBuffers[0] );
+	gGL->glBufferDataARB( GL_ARRAY_BUFFER, sizeof( vertices ), vertices, GL_STATIC_DRAW );
+	gGL->glBindBufferARB( GL_ELEMENT_ARRAY_BUFFER, m_shaderPreloadBuffers[1] );
+	gGL->glBufferDataARB( GL_ELEMENT_ARRAY_BUFFER, sizeof( indices ), indices, GL_STATIC_DRAW );
+}
+
+void GLMContext::DrawPreloadedShaderPair( CGLMShaderPair *pair, const unsigned char *attribMap, const char *drawState )
+{
+	ShaderPreloadDrawState recorded;
+	const bool replay = drawState && *drawState && recorded.Parse( drawState );
+	const ShaderPreloadDrawState state = replay ? recorded : ShaderPreloadDrawState();
+	if ( !replay && pair->m_bPreloadDrawn )
+		return;
+
+	static const bool bTrace = CommandLine()->FindParm( "-gl_trace_shader_links" ) != 0;
+	const double start = bTrace ? Plat_FloatTime() : 0.0;
+	GLint fbo, vao, arrayBuffer, indexBuffer;
+	gGL->glGetIntegerv( GL_DRAW_FRAMEBUFFER_BINDING_EXT, &fbo );
+	gGL->glGetIntegerv( GL_VERTEX_ARRAY_BINDING_APPLE, &vao );
+	gGL->glGetIntegerv( GL_ARRAY_BUFFER_BINDING, &arrayBuffer );
+	gGL->glGetIntegerv( GL_ELEMENT_ARRAY_BUFFER_BINDING, &indexBuffer );
+	gGL->glPushAttrib( GL_ENABLE_BIT | GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT |
+		GL_POLYGON_BIT | GL_VIEWPORT_BIT | GL_TEXTURE_BIT | GL_STENCIL_BUFFER_BIT );
+
+	if ( !m_shaderPreloadFBO )
+		InitShaderPreloadDraw();
+
+	bool drew = false;
+	if ( m_shaderPreloadFBO && m_shaderPreloadVAO )
+	{
+		BindShaderPreloadTargets( state );
+		::glBindVertexArrayAPPLE( m_shaderPreloadVAO );
+		gGL->glBindBufferARB( GL_ARRAY_BUFFER, m_shaderPreloadBuffers[0] );
+		gGL->glBindBufferARB( GL_ELEMENT_ARRAY_BUFFER, m_shaderPreloadBuffers[1] );
+		gGL->glUseProgram( (GLuint)pair->m_program );
+
+		for ( int i = 0; i < 16; ++i )
+		{
+			if ( replay ? !( state.vertexMask & ( 1u << i ) ) : attribMap[i] == 0xBB )
+			{
+				gGL->glDisableVertexAttribArray( i );
+				continue;
+			}
+
+			const int usage = attribMap[i] >> 4;
+			const bool packed = usage == D3DDECLUSAGE_COLOR || usage == D3DDECLUSAGE_BLENDINDICES;
+			GLenum type = packed ? GL_UNSIGNED_BYTE : GL_FLOAT;
+			bool normalized = usage == D3DDECLUSAGE_COLOR;
+			GLint count = 3;
+			if ( packed || usage == D3DDECLUSAGE_TANGENT )
+				count = 4;
+			else if ( usage == D3DDECLUSAGE_TEXCOORD || usage == D3DDECLUSAGE_BLENDWEIGHT )
+				count = 2;
+			if ( replay )
+			{
+				const unsigned attr = state.attribs[i];
+				type = attr >> 8;
+				count = attr & 0x40 ? GL_BGRA : attr & 7;
+				normalized = ( attr & 0x80 ) != 0;
+			}
+			const uintptr_t offset = usage == D3DDECLUSAGE_POSITION ? 0 : 4 * sizeof(float);
+			gGL->glVertexAttribPointer( i, count, type, normalized, 8 * sizeof(float),
+				reinterpret_cast<const GLvoid *>( offset ) );
+			gGL->glEnableVertexAttribArray( i );
+		}
+
+		const CGLMProgram *fp = pair->m_fragmentProg;
+		for ( int i = 0; i < 16; ++i )
+		{
+			if ( pair->m_locSamplers[i] >= 0 )
+			{
+				const uint type = ( fp->m_nShadowDepthSamplerMask & ( 1u << i ) )
+					? kPreloadShadowSampler : ( fp->m_samplerTypes >> ( 2 * i ) ) & 3u;
+				gGL->glActiveTexture( GL_TEXTURE0 + i );
+				gGL->glBindTexture( kPreloadSamplerTargets[type], m_shaderPreloadTextures[type] );
+			}
+		}
+
+		GLenum drawBuffers[] = { GL_NONE, GL_NONE, GL_NONE, GL_NONE };
+		const int nDrawBuffers = fp->m_numDrawBuffers ? fp->m_numDrawBuffers : 1;
+		for ( int i = 0; i < nDrawBuffers; ++i )
+		{
+			const GLenum slot = fp->m_numDrawBuffers ? fp->m_drawBuffers[i] : GL_COLOR_ATTACHMENT0_EXT;
+			if ( state.formats[slot - GL_COLOR_ATTACHMENT0_EXT] )
+				drawBuffers[i] = slot;
+		}
+		gGL->glDrawBuffers( nDrawBuffers, drawBuffers );
+		if ( gGL->glCheckFramebufferStatusEXT( GL_DRAW_FRAMEBUFFER_EXT ) == GL_FRAMEBUFFER_COMPLETE_EXT )
+		{
+			const auto setEnabled = []( GLenum cap, bool enable )
+			{
+				if ( enable )
+					gGL->glEnable( cap );
+				else
+					gGL->glDisable( cap );
+			};
+			gGL->glViewport( 0, 0, 1, 1 );
+			gGL->glDisable( GL_SCISSOR_TEST );
+			setEnabled( GL_ALPHA_TEST, state.alphaFunc != 0 );
+			if ( state.alphaFunc )
+				gGL->glAlphaFunc( state.alphaFunc, 0.5f );
+			setEnabled( GL_BLEND, state.blendEquation != 0 );
+			if ( state.blendEquation )
+			{
+				gGL->glBlendEquation( state.blendEquation );
+				gGL->glBlendFunc( state.blendSrc, state.blendDst );
+			}
+			setEnabled( GL_STENCIL_TEST, state.stencil != 0 );
+			setEnabled( GL_CULL_FACE, state.cull != 0 );
+			if ( state.cull )
+				gGL->glFrontFace( state.cull );
+			setEnabled( GL_DEPTH_TEST, state.depthFunc != 0 );
+			if ( state.depthFunc )
+				gGL->glDepthFunc( state.depthFunc );
+			gGL->glDepthMask( state.depthWrite != 0 );
+			setEnabled( GL_FRAMEBUFFER_SRGB_EXT, state.srgb != 0 );
+			gGL->glColorMask( state.colorMask & 1, state.colorMask & 2, state.colorMask & 4, state.colorMask & 8 );
+			gGL->glPolygonMode( GL_FRONT_AND_BACK, GL_FILL );
+			gGL->glDrawRangeElementsBaseVertex( state.mode, 0, 2, state.mode == GL_LINES ? 2 : 3, GL_UNSIGNED_SHORT, NULL, 0 );
+			// Apple can compile on its GL worker. Account for that work in this preload slice.
+			gGL->glFinish();
+			drew = true;
+			pair->m_bPreloadDrawn = true;
+		}
+	}
+
+	// Restore the real bindings before restoring state and returning to ToGL's caches.
+	gGL->glBindFramebufferEXT( GL_DRAW_FRAMEBUFFER_EXT, fbo );
+	::glBindVertexArrayAPPLE( vao );
+	gGL->glBindBufferARB( GL_ARRAY_BUFFER, arrayBuffer );
+	gGL->glBindBufferARB( GL_ELEMENT_ARRAY_BUFFER, indexBuffer );
+	gGL->glPopAttrib();
+
+	if ( bTrace )
+		printf( "GL_PRELOAD_DRAW %.3f %d %s %d %d %s %d %d\n", ( Plat_FloatTime() - start ) * 1000.0,
+			drew, pair->m_vertexProg->m_labelName, pair->m_vertexProg->m_labelIndex,
+			pair->m_vertexProg->m_labelCombo, pair->m_fragmentProg->m_labelName,
+			pair->m_fragmentProg->m_labelIndex, pair->m_fragmentProg->m_labelCombo );
+}
+
+void GLMContext::LinkShaderPair( CGLMProgram *vp, CGLMProgram *fp, const unsigned char *attribMap, const char *drawState )
+#else
+#line 1947
 void GLMContext::LinkShaderPair( CGLMProgram *vp, CGLMProgram *fp )
+#endif
 {
 	if ( (m_pairCache) && (m_drawingLang==kGLMGLSL) && (vp) && (fp) )
 	{
@@ -1954,8 +2283,8 @@ void GLMContext::LinkShaderPair( CGLMProgram *vp, CGLMProgram *fp )
 		Assert( pair != NULL );
 
 #ifdef OSX
-		// Apple GL can defer linking until queried. Resolve it while preloading.
-		pair->ValidateProgramPair();
+		if ( pair && pair->ValidateProgramPair() )
+			DrawPreloadedShaderPair( pair, attribMap, drawState );
 #endif
 		NullProgram();	// clear out any binds that were done - next draw will set it right
 	}
@@ -2891,6 +3220,18 @@ void GLMContext::Reset()
 
 GLMContext::~GLMContext	()
 {
+#ifdef OSX
+	if ( m_shaderPreloadFBO )
+	{
+		gGL->glDeleteFramebuffersEXT( 1, &m_shaderPreloadFBO );
+		::glDeleteVertexArraysAPPLE( 1, &m_shaderPreloadVAO );
+		gGL->glDeleteBuffersARB( ARRAYSIZE( m_shaderPreloadBuffers ), m_shaderPreloadBuffers );
+		gGL->glDeleteRenderbuffersEXT( ARRAYSIZE( m_shaderPreloadTargets ), m_shaderPreloadTargets );
+		gGL->glDeleteTextures( ARRAYSIZE( m_shaderPreloadTextures ), m_shaderPreloadTextures );
+	}
+#else
+#line 2894
+#endif
 #ifndef OSX
 	GLMGPUTimestampManagerDeinit();
 		
