@@ -67,6 +67,11 @@ void ShutdownWellKnownRenderTargets( void );
 void HandleServerAllowColorCorrection();
 
 void InitMaterialSystemConfig( bool bInEditMode );
+#if defined( OSX ) && defined( USE_SDL ) && !defined( SWDS )
+void SaveMacStartupVideoConfig();
+#else
+#line 70
+#endif
 
 #ifndef SWDS
 #	ifdef NEWMESH
