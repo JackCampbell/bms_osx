@@ -24,6 +24,36 @@ static NSModalResponse app_runmodal(id self, SEL _cmd, id window) {
   fprintf(stderr, "[nofocus] suppressed runModalForWindow\n");
   return NSModalResponseAbort;
 }
+
+// Test windows must be invisible to the user: fully transparent, click-through, below the desktop, and out of
+// Cmd-Tab / Mission Control / window cycling. GL still renders into the backing store (engine jpeg captures).
+static void (*orig_orderWindow)(id, SEL, NSWindowOrderingMode, NSInteger);
+static void (*orig_setAlpha)(id, SEL, CGFloat);
+static void (*orig_setLevel)(id, SEL, NSInteger);
+static void (*orig_setIgnores)(id, SEL, BOOL);
+static void (*orig_setCollection)(id, SEL, NSWindowCollectionBehavior);
+static void nf_hide(NSWindow *w) {
+  if (orig_setAlpha) orig_setAlpha(w, @selector(setAlphaValue:), 0.0);
+  if (orig_setIgnores) orig_setIgnores(w, @selector(setIgnoresMouseEvents:), YES);
+  if (orig_setLevel) orig_setLevel(w, @selector(setLevel:), kCGDesktopWindowLevel - 1);
+  if (orig_setCollection) orig_setCollection(w, @selector(setCollectionBehavior:),
+      NSWindowCollectionBehaviorTransient | NSWindowCollectionBehaviorIgnoresCycle | NSWindowCollectionBehaviorFullScreenNone);
+  [w setHasShadow:NO];
+  [w setExcludedFromWindowsMenu:YES];
+}
+static void nf_orderWindow(id self, SEL _cmd, NSWindowOrderingMode m, NSInteger rel) {
+  nf_hide((NSWindow *)self);
+  orig_orderWindow(self, _cmd, (m == NSWindowOut) ? NSWindowOut : NSWindowBelow, rel);
+  nf_hide((NSWindow *)self);
+}
+static void nf_setAlpha(id self, SEL _cmd, CGFloat a) { orig_setAlpha(self, _cmd, 0.0); }
+static void nf_setLevel(id self, SEL _cmd, NSInteger l) { orig_setLevel(self, _cmd, kCGDesktopWindowLevel - 1); }
+static void nf_setIgnores(id self, SEL _cmd, BOOL b) { orig_setIgnores(self, _cmd, YES); }
+static void nf_setCollection(id self, SEL _cmd, NSWindowCollectionBehavior b) {
+  orig_setCollection(self, _cmd, NSWindowCollectionBehaviorTransient | NSWindowCollectionBehaviorIgnoresCycle | NSWindowCollectionBehaviorFullScreenNone);
+}
+static void nf_toggleFullScreen(id self, SEL _cmd, id sender) { fprintf(stderr, "[nofocus] suppressed toggleFullScreen\n"); }
+static IMP nf_swap(Class c, SEL s, IMP imp) { Method m = class_getInstanceMethod(c, s); return m ? method_setImplementation(m, imp) : NULL; }
 __attribute__((constructor)) static void nofocus_init(void) {
   swz([NSApplication class], @selector(activateIgnoringOtherApps:), (IMP)noop_bool);
   swz([NSApplication class], @selector(activate), (IMP)noop);
@@ -38,6 +68,12 @@ __attribute__((constructor)) static void nofocus_init(void) {
   swz([NSWindow class], @selector(canBecomeKeyWindow), (IMP)can_key);
   swz([NSWindow class], @selector(canBecomeMainWindow), (IMP)can_key);
   swz([NSAlert class], @selector(runModal), (IMP)alert_runmodal);
+  orig_orderWindow = (void (*)(id, SEL, NSWindowOrderingMode, NSInteger))nf_swap([NSWindow class], @selector(orderWindow:relativeTo:), (IMP)nf_orderWindow);
+  orig_setAlpha = (void (*)(id, SEL, CGFloat))nf_swap([NSWindow class], @selector(setAlphaValue:), (IMP)nf_setAlpha);
+  orig_setLevel = (void (*)(id, SEL, NSInteger))nf_swap([NSWindow class], @selector(setLevel:), (IMP)nf_setLevel);
+  orig_setIgnores = (void (*)(id, SEL, BOOL))nf_swap([NSWindow class], @selector(setIgnoresMouseEvents:), (IMP)nf_setIgnores);
+  orig_setCollection = (void (*)(id, SEL, NSWindowCollectionBehavior))nf_swap([NSWindow class], @selector(setCollectionBehavior:), (IMP)nf_setCollection);
+  swz([NSWindow class], @selector(toggleFullScreen:), (IMP)nf_toggleFullScreen);
   swz([NSApplication class], @selector(runModalForWindow:), (IMP)app_runmodal);
 }
 // Carbon: plain executables call TransformProcessType to become foreground apps.
