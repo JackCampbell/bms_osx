@@ -109,14 +109,16 @@ BEGIN_DATADESC( CNPC_Lav )
 	DEFINE_SOUNDPATCH( m_pEngineSP ),
 END_DATADESC()
 
-LINK_ENTITY_TO_CLASS( npc_lav, CNPC_Lav );
-
+#line 114
 AI_BEGIN_CUSTOM_NPC( npc_lav, CNPC_Lav )
 
 	DECLARE_ACTIVITY( ACT_DRIVE )
 	DECLARE_ANIMEVENT( AE_LAV_FIRE )
 
 AI_END_CUSTOM_NPC()
+#line 112
+LINK_ENTITY_TO_CLASS( npc_lav, CNPC_Lav );
+#line 120
 
 //-----------------------------------------------------------------------------
 float CNPC_Lav::GetIdealSpeed() const
