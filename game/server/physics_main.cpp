@@ -1059,9 +1059,6 @@ void CBaseEntity::PhysicsDispatchThink( BASEPTR thinkFunc )
 		startTime = engine->Time();
 	}
 	
-#if defined(OSX) && defined(__aarch64__)
-	SanitizeGnuMemberPtr( &thinkFunc );
-#endif
 	if ( thinkFunc )
 	{
 		MDLCACHE_CRITICAL_SECTION();
