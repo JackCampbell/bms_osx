@@ -119,18 +119,23 @@ void SCR_BeginLoadingPlaque( const char *levelName, bool bBackgroundLevel, bool 
 		scr_disabled_for_loading = true;
 
 #ifdef OSX
-		// The startup backdrop is part of the menu. Drain the cache before a playable map.
-		if ( !bBackgroundLevel )
+		// Keep a bounded warm-up window for the first playable map. Leave the
+		// remaining entries for menu idle so gameplay and later loads stay clear.
+		static bool s_bUsedMapShaderBudget = false;
+		if ( !bBackgroundLevel && !s_bUsedMapShaderBudget )
 		{
+			s_bUsedMapShaderBudget = true;
 			IGLShaderPreload *pPreload = static_cast<IGLShaderPreload *>(
 				materials->QueryInterface( GL_SHADER_PRELOAD_INTERFACE_VERSION ) );
 			if ( pPreload && pPreload->HasPendingShaderPreload() )
 			{
 				MaterialLock_t hLock = materials->Lock();
-				pPreload->PreloadShaderCache( 0.0 );
+				pPreload->PreloadShaderCache( 2.0 );
 				materials->Unlock( hLock );
 			}
 		}
+#else
+#line 135
 #endif
 	}
 }
