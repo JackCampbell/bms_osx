@@ -88,8 +88,11 @@ public:
 	virtual bool	IronSightsEnabled( void ) const;
 #endif
 	virtual bool	SkipAnimations( void ) const;
+#ifdef CLIENT_DLL
+	// Retail overrides these in the client only; the server keeps CBlackMesaBaseWeapon's.
 	virtual bool	Has3DScope( void ) const;
 	virtual bool	Using3DScope( void ) const;
+#endif
 
 	virtual bool	FireBolt( bool bHitscan );
 	virtual bool	FireHitscanBolt( void );
@@ -179,6 +182,7 @@ END_NETWORK_TABLE()
 
 LINK_ENTITY_TO_CLASS( weapon_crossbow, CWeapon_Crossbow );
 
+#ifdef CLIENT_DLL
 bool CWeapon_Crossbow::Has3DScope( void ) const
 {
 	return true;
@@ -188,6 +192,7 @@ bool CWeapon_Crossbow::Using3DScope( void ) const
 {
 	return Has3DScope();
 }
+#endif
 
 bool CWeapon_Crossbow::IsOwnerInIronsightsClassic( void ) const
 {
