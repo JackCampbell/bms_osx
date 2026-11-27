@@ -88,6 +88,8 @@ public:
 	virtual bool	IronSightsEnabled( void ) const;
 #endif
 	virtual bool	SkipAnimations( void ) const;
+	virtual bool	Has3DScope( void ) const;
+	virtual bool	Using3DScope( void ) const;
 
 	virtual bool	FireBolt( bool bHitscan );
 	virtual bool	FireHitscanBolt( void );
@@ -176,6 +178,16 @@ BEGIN_NETWORK_TABLE( CWeapon_Crossbow, DT_Weapon_Crossbow )
 END_NETWORK_TABLE()
 
 LINK_ENTITY_TO_CLASS( weapon_crossbow, CWeapon_Crossbow );
+
+bool CWeapon_Crossbow::Has3DScope( void ) const
+{
+	return true;
+}
+
+bool CWeapon_Crossbow::Using3DScope( void ) const
+{
+	return Has3DScope();
+}
 
 bool CWeapon_Crossbow::IsOwnerInIronsightsClassic( void ) const
 {
