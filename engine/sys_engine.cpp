@@ -448,11 +448,11 @@ void CEngine::Frame( void )
 	case DLL_RESTART:			// engine is shutting down but will restart right away
 		// Run the engine frame
 #ifdef OSX
-		Con_SetDebugLogBatching( true );
+		Con_SetConsoleOutputBatching( true );
 #endif
 		HostState_Frame( m_flFrameTime );
 #ifdef OSX
-		Con_SetDebugLogBatching( false );
+		Con_SetConsoleOutputBatching( false );
 #endif
 		break;
 	}

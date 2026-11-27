@@ -402,7 +402,7 @@ void Sys_Error_Internal( bool bMinidump, const char *error, va_list argsList )
 	g_Log.Printf( "Engine error: %s\n", text );
 	g_Log.Flush();
 #ifdef OSX
-	Con_FlushDebugLog();
+	Con_FlushConsoleOutput();
 #endif
 
 	g_bInErrorExit = true;
