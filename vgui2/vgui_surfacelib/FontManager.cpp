@@ -13,6 +13,10 @@
 #include "vgui_surfacelib/FontManager.h"
 #include <vgui/ISurface.h>
 #include <tier0/dbg.h>
+#ifdef OSX
+#include <tier1/convar.h>
+#endif
+#line 12
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include <tier0/memdbgon.h>
@@ -656,14 +660,29 @@ const char *CFontManager::GetForeignFallbackFontName()
 	int bIsWindows7OrLater = ( osvi.dwMajorVersion > 6 ) || ( ( osvi.dwMajorVersion == 6 ) && ( osvi.dwMinorVersion >= 1 ) );
 	return bIsWindows7OrLater ? "Segoe UI" : "Tahoma";
 #elif defined(OSX)
+	// The surface can initialize before the engine writes the language to VGUI's registry.
+	ConVarRef uiLanguage( "cl_language", true );
+	const char *pLanguage = uiLanguage.IsValid() ? uiLanguage.GetString() : m_szLanguage;
+	if ( !V_stricmp( pLanguage, "japanese" ) )
+		return "Hiragino Sans";
+	if ( !V_stricmp( pLanguage, "schinese" ) )
+		return "Hiragino Sans GB";
+	if ( !V_stricmp( pLanguage, "tchinese" ) )
+		return "Heiti TC";
+	if ( !V_stricmp( pLanguage, "korean" ) || !V_stricmp( pLanguage, "koreana" ) )
+		return "Apple SD Gothic Neo";
+	if ( !V_stricmp( pLanguage, "arabic" ) )
+		return "Geeza Pro";
 	return "Helvetica";
 #elif defined(LINUX)
+#line 657
 	return "WenQuanYi Zen Hei";
 #elif defined(_PS3)
 	return "Tahoma";
 #else
 #error
 #endif
+#line 663
 }
 
 #if defined( _X360 )

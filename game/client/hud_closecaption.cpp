@@ -2923,14 +2923,21 @@ void OnCaptionLanguageChanged( IConVar *pConVar, bool bForce )
 
 	CHudCloseCaption *hudCloseCaption = GET_HUDELEMENT( CHudCloseCaption );
 
-	if ( !Q_stricmp( pszLanguage, "arabic" ) || !Q_stricmp( pszLanguage, "aramaic" ) || !Q_stricmp( pszLanguage, "azeri" ) ||
-		!Q_stricmp( pszLanguage, "dhivehi" ) || !Q_stricmp( pszLanguage, "maldivian" ) || !Q_stricmp( pszLanguage, "hebrew" ) ||
-		!Q_stricmp( pszLanguage, "kurdish" ) || !Q_stricmp( pszLanguage, "sorani" ) || !Q_stricmp( pszLanguage, "persian" ) ||
-		!Q_stricmp( pszLanguage, "farsi" ) || !Q_stricmp( pszLanguage, "urdu" ) )
+#ifdef OSX
+	// Clearing the override restores the UI language and its caption direction.
+	const char *pAlignmentLanguage = pszLanguage[0] ? pszLanguage : uilanguage;
+#else
+	const char *pAlignmentLanguage = pszLanguage;
+#endif
+#line 2925
+	if ( !Q_stricmp( pAlignmentLanguage, "arabic" ) || !Q_stricmp( pAlignmentLanguage, "aramaic" ) || !Q_stricmp( pAlignmentLanguage, "azeri" ) ||
+		!Q_stricmp( pAlignmentLanguage, "dhivehi" ) || !Q_stricmp( pAlignmentLanguage, "maldivian" ) || !Q_stricmp( pAlignmentLanguage, "hebrew" ) ||
+		!Q_stricmp( pAlignmentLanguage, "kurdish" ) || !Q_stricmp( pAlignmentLanguage, "sorani" ) || !Q_stricmp( pAlignmentLanguage, "persian" ) ||
+		!Q_stricmp( pAlignmentLanguage, "farsi" ) || !Q_stricmp( pAlignmentLanguage, "urdu" ) )
 	{
 		cc_rightaligned.SetValue( 1 );
 	}
-	else if ( pszLanguage[0] )
+	else if ( pAlignmentLanguage[0] )
 	{
 		cc_rightaligned.SetValue( 0 );
 	}
