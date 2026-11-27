@@ -2354,6 +2354,7 @@ class GLMContext::ShaderPreloadWorker
 {
 public:
 	bool Start();
+	void AllowWorkAfterPresent();
 	void Stop();
 	bool HasCapacity() const { return m_outstanding < 8; }
 	bool HasWork() const { return m_outstanding != 0; }
@@ -2388,6 +2389,7 @@ private:
 	bool m_initialized = false;
 	bool m_current = false;
 	bool m_stop = false;
+	uint64 m_frameDeadlineNs = 0;
 	// Only the render thread uses these counters.
 	int m_outstanding = 0;
 	int m_drawsCompleted = 0;
@@ -2419,6 +2421,18 @@ bool GLMContext::ShaderPreloadWorker::Start()
 
 	CGLReleaseContext( m_context );
 	return false;
+}
+
+void GLMContext::ShaderPreloadWorker::AllowWorkAfterPresent()
+{
+	// A first draw can compile a Metal pipeline and contend with presentation.
+	// Gate job starts after present. An in-flight GL call can run past the slice.
+	constexpr uint64 kWorkerSliceNs = 18 * 1000 * 1000;
+	{
+		std::lock_guard<std::mutex> lock( m_mutex );
+		m_frameDeadlineNs = Plat_Rdtsc() + kWorkerSliceNs;
+	}
+	m_changed.notify_one();
 }
 
 void GLMContext::ShaderPreloadWorker::Stop()
@@ -2478,23 +2492,32 @@ void GLMContext::ShaderPreloadWorker::WarmPairs()
 		return entry.first->second;
 	};
 
+	const bool trace = CommandLine()->FindParm( "-gl_trace_bgcompile" ) != 0;
 	gGL->glDisable( GL_DITHER );
 	for ( ;; )
 	{
 		Job job;
 		{
 			std::unique_lock<std::mutex> lock( m_mutex );
-			m_changed.wait( lock, [this] { return m_stop || !m_jobs.empty(); } );
+			m_changed.wait( lock, [this]
+			{
+				return m_stop || ( !m_jobs.empty() && Plat_Rdtsc() < m_frameDeadlineNs );
+			} );
 			if ( m_jobs.empty() )
 				break;
 			job = m_jobs.front();
 			m_jobs.pop_front();
 		}
 
+		const double start = trace ? Plat_FloatTime() : 0.0;
 		const GLuint shaders[] = { compile( job.vp, GL_VERTEX_SHADER ), compile( job.fp, GL_FRAGMENT_SHADER ) };
+		const double compiled = trace ? Plat_FloatTime() : 0.0;
 		auto *pair = new CGLMShaderPair( NULL );
 		pair->SetProgramPair( job.vp, job.fp, shaders );
-		const bool drew = pair->ValidateProgramPair() && draw.Draw( pair, job.attribMap, job.drawState, false );
+		const bool linked = pair->ValidateProgramPair();
+		const double linkedAt = trace ? Plat_FloatTime() : 0.0;
+		const bool drew = linked && draw.Draw( pair, job.attribMap, job.drawState, false );
+		const double drawn = trace ? Plat_FloatTime() : 0.0;
 		gGL->glUseProgram( 0 );
 		const GLenum error = gGL->glGetError();
 		if ( !drew || error != GL_NO_ERROR )
@@ -2516,6 +2539,10 @@ void GLMContext::ShaderPreloadWorker::WarmPairs()
 			else
 				gGL->glFinish();
 		}
+
+		if ( trace )
+			printf( "GL_BGCOMPILE_ROW %.6f %.6f %.6f %.6f %.6f\n",
+				start, compiled, linkedAt, drawn, Plat_FloatTime() );
 
 		std::lock_guard<std::mutex> lock( m_mutex );
 		m_results.push_back( { pair, fence } );
@@ -2602,6 +2629,7 @@ bool GLMContext::StartShaderPreloadWorker()
 		m_shaderPreloadWorker = worker;
 		DevMsg( "Started shared CGL shader preload\n" );
 	}
+	m_shaderPreloadWorker->AllowWorkAfterPresent();
 	return true;
 }
 
