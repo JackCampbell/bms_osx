@@ -9,6 +9,8 @@
 #ifdef OSX
 #include <OpenGL/OpenGL.h>
 #include <stdlib.h>
+
+bool MacSDLWindowIsVisible( SDL_Window *pWindow, bool bFullscreen );
 #endif
 
 #include "appframework/ilaunchermgr.h"
@@ -301,6 +303,9 @@ public:
 private:
 #ifdef OSX
 	void UpdateWindowMouseMapping();
+	const char *CheckMacWindow( bool bFullscreen );
+	void RecoverMacWindow( int nDisplay, const char *pReason );
+	int m_nMacDisplayPreference;
 #endif
 	void handleKeyInput( const SDL_Event &event );
 
@@ -390,7 +395,9 @@ void* CreateSDLMgr()
 ConVar sdl_displayindex_fullscreen( "sdl_displayindex_fullscreen", "-1", FCVAR_HIDDEN );
 
 // Display index to show window on.
+#ifndef OSX
 static bool g_bSDLDisplayindexSet = false;
+#endif
 static void sdl_displayindex_changed( IConVar *pConVar, const char *pOldString, float flOldValue );
 ConVar sdl_displayindex( "sdl_displayindex", "0", FCVAR_HIDDEN, "SDL fullscreen display index.", sdl_displayindex_changed );
 static void sdl_displayindex_changed( IConVar *pConVar, const char *pOldString, float flOldValue )
@@ -402,10 +409,13 @@ static void sdl_displayindex_changed( IConVar *pConVar, const char *pOldString, 
 		sdl_displayindex.SetValue( 0 );
 	}
 
+#ifndef OSX
 	g_bSDLDisplayindexSet = true;
+#endif
 }
 
 
+#ifndef OSX
 // Return display index of largest SDL display ( plus width & height ).
 static int GetLargestDisplaySize( int& Width, int& Height )
 {
@@ -431,6 +441,7 @@ static int GetLargestDisplaySize( int& Width, int& Height )
 
 	return nDisplay;
 }
+#endif
 
 #ifdef OSX
 static bool IsSDLTestInputEnabled()
@@ -726,6 +737,11 @@ InitReturnVal_t CSDLMgr::Init()
 #endif
 	}
 
+#ifdef OSX
+	// sdl2-compat forwards this hint to SDL3. The renderer needs the final
+	// drawable before changing its backbuffer, including when entering a Space.
+	SDL_SetHintWithPriority( "SDL_VIDEO_SYNC_WINDOW_OPERATIONS", "1", SDL_HINT_OVERRIDE );
+#endif
 	fprintf(stderr, "SDL video target is '%s'\n", SDL_GetCurrentVideoDriver());
 	Msg("SDL video target is '%s'\n", SDL_GetCurrentVideoDriver());
 
@@ -913,6 +929,15 @@ bool CSDLMgr::CreateGameWindow( const char *pTitle, bool bWindowed, int width, i
 			SDL_SetWindowTitle( m_Window, pTitle );
 		}
 
+#ifdef OSX
+		// The engine first calls with 0x0 to attach to the hidden GL window.
+		// Leave visibility and fullscreen to the subsequent window adjustment.
+		if ( bShowWindow )
+		{
+			SizeWindow( width, height );
+			SetWindowFullScreen( !bWindowed, width, height );
+		}
+#else
 		if ( ( m_bFullScreen != !bWindowed ) ||
 			 ( !bWindowed && ( sdl_displayindex.GetInt() != sdl_displayindex_fullscreen.GetInt() ) ) )
 		{
@@ -930,13 +955,22 @@ bool CSDLMgr::CreateGameWindow( const char *pTitle, bool bWindowed, int width, i
 
 			m_WindowShownAndRaised = true;
 		}
+#endif
 
 		return true;
 	}
 
 	if ( CreateHiddenGameWindow( pTitle, width, height ) )
 	{
+#ifdef OSX
+		if ( bShowWindow )
+		{
+			SizeWindow( width, height );
+			SetWindowFullScreen( !bWindowed, width, height );
+		}
+#else
 		SDL_ShowWindow( m_Window );
+#endif
 		return true;
 	}
 	else
@@ -951,6 +985,9 @@ bool CSDLMgr::CreateHiddenGameWindow( const char *pTitle, int width, int height 
 	Assert( !m_bFullScreen );
 
 	m_bFullScreen = false;
+#ifdef OSX
+	m_nMacDisplayPreference = -1;
+#endif
 	sdl_displayindex_fullscreen.SetValue( -1 );
 
 #if defined( DX_TO_GL_ABSTRACTION )
@@ -1615,12 +1652,72 @@ void CSDLMgr::ShowPixels( CShowPixelsParams *params )
 #endif // DX_TO_GL_ABSTRACTION
 
 
+#ifdef OSX
+const char *CSDLMgr::CheckMacWindow( bool bFullscreen )
+{
+	if ( ( SDL_GetWindowFlags( m_Window ) & ( SDL_WINDOW_HIDDEN | SDL_WINDOW_MINIMIZED ) ) ||
+		!MacSDLWindowIsVisible( m_Window, bFullscreen ) )
+		return bFullscreen ? "the native fullscreen window is not visible" : "the window is not visible";
+
+	SDL_Rect windowRect, displayRect;
+	SDL_GetWindowPosition( m_Window, &windowRect.x, &windowRect.y );
+	SDL_GetWindowSize( m_Window, &windowRect.w, &windowRect.h );
+	const int nDisplay = SDL_GetWindowDisplayIndex( m_Window );
+	if ( SDL_GetDisplayBounds( nDisplay, &displayRect ) != 0 ||
+		!SDL_HasIntersection( &windowRect, &displayRect ) )
+		return "the window does not intersect a display";
+
+	return NULL;
+}
+
+void CSDLMgr::RecoverMacWindow( int nDisplay, const char *pReason )
+{
+	if ( nDisplay < 0 || nDisplay >= SDL_GetNumVideoDisplays() )
+		nDisplay = 0;
+	Warning( "macOS video: falling back to a window on display %d because %s.\n", nDisplay, pReason );
+	if ( SDL_SetWindowFullscreen( m_Window, 0 ) != 0 )
+		Warning( "macOS video: could not leave fullscreen: %s\n", SDL_GetError() );
+	SDL_PumpEvents();
+	m_bFullScreen = ( SDL_GetWindowFlags( m_Window ) & SDL_WINDOW_FULLSCREEN ) != 0;
+	sdl_displayindex_fullscreen.SetValue( m_bFullScreen ? SDL_GetWindowDisplayIndex( m_Window ) : -1 );
+	if ( m_bFullScreen )
+		return;
+
+	SDL_Rect bounds;
+	if ( SDL_GetDisplayUsableBounds( nDisplay, &bounds ) != 0 )
+	{
+		nDisplay = 0;
+		if ( SDL_GetDisplayUsableBounds( nDisplay, &bounds ) != 0 )
+		{
+			bounds.w = 1280;
+			bounds.h = 720;
+		}
+	}
+	SDL_SetWindowBordered( m_Window, SDL_TRUE );
+	SDL_SetWindowSize( m_Window, Min( bounds.w, 1280 ), Min( bounds.h, 720 ) );
+	SDL_SetWindowPosition( m_Window, SDL_WINDOWPOS_CENTERED_DISPLAY( nDisplay ),
+		SDL_WINDOWPOS_CENTERED_DISPLAY( nDisplay ) );
+	if ( !MacSDLWindowIsVisible( m_Window, false ) )
+		SDL_HideWindow( m_Window );
+	SDL_ShowWindow( m_Window );
+	SDL_RaiseWindow( m_Window );
+	SDL_PumpEvents();
+	m_WindowShownAndRaised = true;
+	SDL_GetWindowSize( m_Window, &m_WindowWidth, &m_WindowHeight );
+	if ( const char *pFailure = CheckMacWindow( false ) )
+		Warning( "macOS video: windowed recovery failed because %s.\n", pFailure );
+}
+#endif
+
 void CSDLMgr::SetWindowFullScreen( bool bFullScreen, int nWidth, int nHeight )
 {
 	SDLAPP_FUNC;
 
 #ifdef OSX
-	int nDisplay = sdl_displayindex.GetInt();
+	const int nPreference = sdl_displayindex.GetInt();
+	const bool bPlaceWindow = nPreference != m_nMacDisplayPreference;
+	m_nMacDisplayPreference = nPreference;
+	int nDisplay = bPlaceWindow ? nPreference : SDL_GetWindowDisplayIndex( m_Window );
 	if ( nDisplay < 0 || nDisplay >= SDL_GetNumVideoDisplays() )
 		nDisplay = 0;
 
@@ -1628,9 +1725,10 @@ void CSDLMgr::SetWindowFullScreen( bool bFullScreen, int nWidth, int nHeight )
 		sdl_displayindex_fullscreen.GetInt() != nDisplay;
 	if ( m_bFullScreen && ( !bFullScreen || bMoveFullscreen ) )
 	{
-		if ( SDL_SetWindowFullscreen( m_Window, 0 ) != 0 )
+		if ( SDL_SetWindowFullscreen( m_Window, 0 ) != 0 ||
+			( SDL_GetWindowFlags( m_Window ) & SDL_WINDOW_FULLSCREEN ) )
 		{
-			Warning( "Could not leave fullscreen: %s\n", SDL_GetError() );
+			Warning( "macOS video: the window did not leave fullscreen.\n" );
 			return;
 		}
 		m_bFullScreen = false;
@@ -1638,17 +1736,49 @@ void CSDLMgr::SetWindowFullScreen( bool bFullScreen, int nWidth, int nHeight )
 	}
 	if ( bFullScreen && !m_bFullScreen )
 	{
-		SDL_SetWindowPosition( m_Window, SDL_WINDOWPOS_CENTERED_DISPLAY( nDisplay ),
-			SDL_WINDOWPOS_CENTERED_DISPLAY( nDisplay ) );
-		// Desktop fullscreen keeps the current display mode and allows the Cocoa
-		// backend to use a fullscreen Space. The requested mode is a render size.
-		if ( SDL_SetWindowFullscreen( m_Window, SDL_WINDOW_FULLSCREEN_DESKTOP ) != 0 )
+		if ( bPlaceWindow )
+			SDL_SetWindowPosition( m_Window, SDL_WINDOWPOS_CENTERED_DISPLAY( nDisplay ),
+				SDL_WINDOWPOS_CENTERED_DISPLAY( nDisplay ) );
+		if ( SDL_GetWindowFlags( m_Window ) & SDL_WINDOW_HIDDEN )
 		{
-			Warning( "Could not enter fullscreen: %s\n", SDL_GetError() );
-			return;
+			SDL_ShowWindow( m_Window );
+			SDL_RaiseWindow( m_Window );
 		}
-		m_bFullScreen = true;
-		sdl_displayindex_fullscreen.SetValue( nDisplay );
+		SDL_PumpEvents();
+
+		const char *pFailure = CheckMacWindow( false );
+		if ( !pFailure && SDL_GetWindowDisplayIndex( m_Window ) != nDisplay )
+			pFailure = "the window did not move to the requested display";
+		if ( !pFailure )
+		{
+			// SDL2's Cocoa backend and sdl2-compat's synchronous window operations
+			// pump the Space transition. Compat drops the SDL3 fullscreen events,
+			// so verify the final state rather than using the request's return code.
+			if ( SDL_SetWindowFullscreen( m_Window, SDL_WINDOW_FULLSCREEN_DESKTOP ) != 0 )
+			{
+				Warning( "macOS video: SDL could not enter desktop fullscreen: %s\n", SDL_GetError() );
+				pFailure = "SDL rejected desktop fullscreen";
+			}
+			else
+			{
+				SDL_PumpEvents();
+				if ( !( SDL_GetWindowFlags( m_Window ) & SDL_WINDOW_FULLSCREEN ) )
+					pFailure = "the fullscreen transition did not complete";
+				else if ( SDL_GetWindowDisplayIndex( m_Window ) != nDisplay )
+					pFailure = "fullscreen opened on a different display";
+				else
+					pFailure = CheckMacWindow( true );
+			}
+		}
+
+		if ( pFailure )
+			RecoverMacWindow( nDisplay, pFailure );
+		else
+		{
+			m_bFullScreen = true;
+			m_WindowShownAndRaised = true;
+			sdl_displayindex_fullscreen.SetValue( nDisplay );
+		}
 	}
 	UpdateWindowMouseMapping();
 #else
@@ -1760,6 +1890,9 @@ void CSDLMgr::SizeWindow( int width, int tall )
 {
 	SDLAPP_FUNC;
 
+#ifdef OSX
+	const bool bFirstShow = !m_WindowShownAndRaised;
+#endif
 	if ( ( m_WindowWidth == width ) &&
 		 ( m_WindowHeight == tall ) &&
 		 ( m_SizeWindowFullScreenState == m_bFullScreen ) &&
@@ -1804,6 +1937,15 @@ void CSDLMgr::SizeWindow( int width, int tall )
 	{
 		SDL_RaiseWindow( m_Window );
 	}
+#ifdef OSX
+	if ( bFirstShow && !m_bFullScreen )
+	{
+		SDL_PumpEvents();
+		if ( const char *pFailure = CheckMacWindow( false ) )
+			RecoverMacWindow( sdl_displayindex.GetInt(), pFailure );
+		UpdateWindowMouseMapping();
+	}
+#endif
 }
 
 
@@ -2424,6 +2566,27 @@ void CSDLMgr::GetMouseDelta( int &x, int &y, bool bIgnoreNextMouseDelta )
 //
 void CSDLMgr::GetNativeDisplayInfo( int nDisplay, uint &nWidth, uint &nHeight, uint &nRefreshHz )
 {
+#ifdef OSX
+	if ( nDisplay == -1 )
+		nDisplay = sdl_displayindex.GetInt();
+
+	SDL_Rect bounds;
+	SDL_DisplayMode mode;
+	if ( SDL_GetDisplayBounds( nDisplay, &bounds ) != 0 )
+	{
+		nDisplay = 0;
+		if ( SDL_GetDisplayBounds( nDisplay, &bounds ) != 0 )
+		{
+			nWidth = nHeight = nRefreshHz = 0;
+			return;
+		}
+	}
+
+	// Window geometry is in points. Use the drawable for native render pixels.
+	nWidth = bounds.w;
+	nHeight = bounds.h;
+	nRefreshHz = SDL_GetDesktopDisplayMode( nDisplay, &mode ) == 0 ? mode.refresh_rate : 0;
+#else
 	SDL_DisplayMode mode;
 
 	if ( nDisplay == -1 )
@@ -2451,6 +2614,7 @@ void CSDLMgr::GetNativeDisplayInfo( int nDisplay, uint &nWidth, uint &nHeight, u
 	nRefreshHz = mode.refresh_rate;
 	nWidth = mode.w;
 	nHeight = mode.h;
+#endif
 }
 
 

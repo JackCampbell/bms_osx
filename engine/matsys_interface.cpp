@@ -267,7 +267,8 @@ static const char *s_pRegistryConVars[] =
 };
 
 #if defined( OSX )
-	#define MOD_VIDEO_CONFIG_SETTINGS "videoconfig_mac.cfg"
+	#define MOD_VIDEO_CONFIG_SETTINGS "cfg/videoconfig_mac.cfg"
+	#define LEGACY_MAC_VIDEO_CONFIG_SETTINGS "videoconfig_mac.cfg"
 	#define USE_VIDEOCONFIG_FILE 1
 #elif defined( POSIX )
 	#define MOD_VIDEO_CONFIG_SETTINGS "videoconfig_linux.cfg"
@@ -284,6 +285,22 @@ static const char *s_pRegistryConVars[] =
 static CThreadMutex g_VideoConfigMutex;
 #endif
 
+#ifdef OSX
+static bool LoadMacVideoConfig( KeyValues *pConfig )
+{
+	if ( g_pFullFileSystem->FileExists( MOD_VIDEO_CONFIG_SETTINGS, "MOD" ) )
+		return pConfig->LoadFromFile( g_pFullFileSystem, MOD_VIDEO_CONFIG_SETTINGS, "MOD" );
+	return pConfig->LoadFromFile( g_pFullFileSystem, LEGACY_MAC_VIDEO_CONFIG_SETTINGS, "MOD" );
+}
+
+static void SaveMacVideoConfig( KeyValues *pConfig )
+{
+	g_pFullFileSystem->CreateDirHierarchy( "cfg", "MOD" );
+	if ( !pConfig->SaveToFile( g_pFullFileSystem, MOD_VIDEO_CONFIG_SETTINGS, "MOD", false, false, true ) )
+		Warning( "Could not save %s\n", MOD_VIDEO_CONFIG_SETTINGS );
+}
+#endif
+
 static int ReadVideoConfigInt( const char *pName, int nDefault )
 {
 #if USE_VIDEOCONFIG_FILE
@@ -291,11 +308,20 @@ static int ReadVideoConfigInt( const char *pName, int nDefault )
 	
 	// Try to make a keyvalues from the cfg file
 	KeyValues *pVideoConfig = new KeyValues( "videoconfig" );
+#ifdef OSX
+	bool bFileExists = LoadMacVideoConfig( pVideoConfig );
+	if ( !bFileExists )
+	{
+		pVideoConfig->deleteThis();
+		return nDefault;
+	}
+#else
 	bool bFileExists = pVideoConfig->LoadFromFile( g_pFullFileSystem, MOD_VIDEO_CONFIG_SETTINGS, "MOD" );
 	
 	// We probably didn't have one on disk yet, just bail.  It'll get created soon.
 	if ( !bFileExists )
 		return nDefault;
+#endif
 	
 	int nInt = pVideoConfig->GetInt( pName, nDefault );
 	pVideoConfig->deleteThis();
@@ -312,11 +338,20 @@ static void ReadVideoConfigInt( const char *pName, int *pEntry )
 	
 	// Try to make a keyvalues from the cfg file
 	KeyValues *pVideoConfig = new KeyValues( "videoconfig" );
+#ifdef OSX
+	bool bFileExists = LoadMacVideoConfig( pVideoConfig );
+	if ( !bFileExists )
+	{
+		pVideoConfig->deleteThis();
+		return;
+	}
+#else
 	bool bFileExists = pVideoConfig->LoadFromFile( g_pFullFileSystem, MOD_VIDEO_CONFIG_SETTINGS, "MOD" );
 	
 	// We probably didn't have one on disk yet, just bail.  It'll get created soon.
 	if ( !bFileExists )
 		return;
+#endif
 
 	if ( pVideoConfig->GetInt( pName, -1 ) != -1 )
 	{
@@ -340,11 +375,20 @@ static const char *ReadVideoConfigString( const char *pName, const char *pDefaul
 	
 	// Try to make a keyvalues from the cfg file
 	KeyValues *pVideoConfig = new KeyValues( "videoconfig" );
+#ifdef OSX
+	bool bFileExists = LoadMacVideoConfig( pVideoConfig );
+	if ( !bFileExists )
+	{
+		pVideoConfig->deleteThis();
+		return pDefault;
+	}
+#else
 	bool bFileExists = pVideoConfig->LoadFromFile( g_pFullFileSystem, MOD_VIDEO_CONFIG_SETTINGS, "MOD" );
 	
 	// We probably didn't have one on disk yet, just bail.  It'll get created soon.
 	if ( !bFileExists )
 		return pDefault;
+#endif
 	
 	const char *pString = pVideoConfig->GetString( pName, pDefault );
 	Q_strncpy( szRetString, pString, sizeof(szRetString) );
@@ -364,11 +408,19 @@ static void WriteVideoConfigInt( const char *pName, int nEntry )
 	
 	// Try to make a keyvalues from the cfg file
 	KeyValues *pVideoConfig = new KeyValues( "videoconfig" );
+#ifdef OSX
+	LoadMacVideoConfig( pVideoConfig );
+#else
 	pVideoConfig->LoadFromFile( g_pFullFileSystem, MOD_VIDEO_CONFIG_SETTINGS, "MOD" );
+#endif
 	
 	pVideoConfig->SetInt( pName, nEntry );
 	
+#ifdef OSX
+	SaveMacVideoConfig( pVideoConfig );
+#else
 	pVideoConfig->SaveToFile( g_pFullFileSystem, MOD_VIDEO_CONFIG_SETTINGS, "MOD", false, false, true );
+#endif
 	pVideoConfig->deleteThis();
 #else
 	registry->WriteInt( pName, nEntry );
@@ -383,11 +435,19 @@ static void WriteVideoConfigString( const char *pName, const char *pString )
 
 	// Try to make a keyvalues from the cfg file
 	KeyValues *pVideoConfig = new KeyValues( "videoconfig" );
+#ifdef OSX
+	LoadMacVideoConfig( pVideoConfig );
+#else
 	pVideoConfig->LoadFromFile( g_pFullFileSystem, MOD_VIDEO_CONFIG_SETTINGS, "MOD" );
+#endif
 	
 	pVideoConfig->SetString( pName, pString );
 	
+#ifdef OSX
+	SaveMacVideoConfig( pVideoConfig );
+#else
 	pVideoConfig->SaveToFile( g_pFullFileSystem, MOD_VIDEO_CONFIG_SETTINGS, "MOD", false, false, true );
+#endif
 	pVideoConfig->deleteThis();
 #else
 	registry->WriteString( pName, pString );
@@ -559,7 +619,20 @@ static void WriteMaterialSystemConfigToRegistry( const MaterialSystem_Config_t &
 	ConVarRef conVar( "sdl_displayindex" );
 	if ( conVar.IsValid() && !UseVR() )
 	{
-		WriteVideoConfigInt( "ScreenDisplayIndex", conVar.GetInt() );
+		int displayIndex = conVar.GetInt();
+#ifdef OSX
+		if ( g_pLauncherMgr )
+		{
+			SDL_Window *pWindow = static_cast<SDL_Window *>( g_pLauncherMgr->GetWindowRef() );
+			if ( pWindow && !( SDL_GetWindowFlags( pWindow ) & SDL_WINDOW_HIDDEN ) )
+			{
+				const int nActualDisplay = SDL_GetWindowDisplayIndex( pWindow );
+				if ( nActualDisplay >= 0 )
+					displayIndex = nActualDisplay;
+			}
+		}
+#endif
+		WriteVideoConfigInt( "ScreenDisplayIndex", displayIndex );
 	}
 #endif // USE_SDL && !SWDS
 #if defined( OSX ) && defined( USE_SDL )
@@ -600,6 +673,14 @@ static void WriteMaterialSystemConfigToRegistry( const MaterialSystem_Config_t &
 	}
 #endif
 }
+
+#if defined( OSX ) && defined( USE_SDL ) && !defined( SWDS )
+void SaveMacStartupVideoConfig()
+{
+	if ( !CommandLine()->FindParm( "-dxlevel" ) && !s_bVideoConfigOverriddenFromCmdLine )
+		WriteMaterialSystemConfigToRegistry( *g_pMaterialSystemConfig );
+}
+#endif
 
 //-----------------------------------------------------------------------------
 // Override config with command line params
@@ -659,6 +740,12 @@ static void OverrideMaterialSystemConfigFromCommandLine( MaterialSystem_Config_t
 
 #if defined( USE_SDL ) && !defined( SWDS )
 	// If -displayindex was specified on the command line, then set sdl_displayindex.
+#ifdef OSX
+	ConVarRef display( "sdl_displayindex" );
+	const int nDisplay = CommandLine()->ParmValue( "-displayindex",
+		CommandLine()->ParmValue( "+sdl_displayindex", display.GetInt() ) );
+	display.SetValue( nDisplay );
+#else
 	if ( CommandLine()->FindParm( "-displayindex" ) )
 	{
 		ConVarRef conVar( "sdl_displayindex" );
@@ -682,6 +769,7 @@ static void OverrideMaterialSystemConfigFromCommandLine( MaterialSystem_Config_t
 			}
 		}
 	}
+#endif
 #endif // USE_SDL && !SWDS
 
 	if ( CommandLine()->FindParm( "-resizing" ) )
@@ -699,10 +787,28 @@ static void OverrideMaterialSystemConfigFromCommandLine( MaterialSystem_Config_t
 	config.m_nAAQuality = CommandLine()->ParmValue( "-mat_aaquality", config.m_nAAQuality );
 
 	// Clamp the requested dimensions to the display resolution
+#if defined( OSX ) && defined( USE_SDL ) && !defined( SWDS )
+	SDL_Rect bounds = { 0, 0, 1024, 768 };
+	SDL_GetDisplayBounds( display.GetInt(), &bounds );
+	int &nWidth = config.m_VideoMode.m_Width;
+	int &nHeight = config.m_VideoMode.m_Height;
+	if ( nWidth <= 0 || nHeight <= 0 )
+	{
+		nWidth = bounds.w;
+		nHeight = bounds.h;
+	}
+	if ( config.Windowed() )
+	{
+		nWidth = Min( bounds.w, nWidth );
+		nHeight = Min( bounds.h, nHeight );
+	}
+	// A fullscreen render size is in pixels. Clamp it after measuring the drawable.
+#else
 	MaterialVideoMode_t videoMode;
 	materials->GetDisplayMode( videoMode );
 	config.m_VideoMode.m_Width = MIN( videoMode.m_Width, config.m_VideoMode.m_Width );
 	config.m_VideoMode.m_Height = MIN( videoMode.m_Height, config.m_VideoMode.m_Height );
+#endif
 
 	// safe mode
 	if ( CommandLine()->FindParm( "-safe" ) )
@@ -791,6 +897,11 @@ void InitMaterialSystemConfig( bool bInEditMode )
 		return;
 
 	MaterialSystem_Config_t config = *g_pMaterialSystemConfig;
+#if defined( OSX ) && defined( USE_SDL ) && !defined( SWDS )
+	// A missing saved size follows the selected display once it is known.
+	config.m_VideoMode.m_Width = 0;
+	config.m_VideoMode.m_Height = 0;
+#endif
 
 #if !defined(SWDS)
 	// see if they've changed video card, or have no settings present
@@ -847,10 +958,12 @@ void InitMaterialSystemConfig( bool bInEditMode )
 	g_pCVar->ProcessQueuedMaterialThreadConVarSets();
 
 	// Don't smack registry if dxlevel is overridden, or if the video config was overridden from the command line.
+#if !defined( OSX ) || !defined( USE_SDL ) || defined( SWDS )
 	if ( !CommandLine()->FindParm( "-dxlevel" ) && !s_bVideoConfigOverriddenFromCmdLine )
 	{
 		WriteMaterialSystemConfigToRegistry( *g_pMaterialSystemConfig );
 	}
+#endif
 
 	UpdateMaterialSystemConfig();
 

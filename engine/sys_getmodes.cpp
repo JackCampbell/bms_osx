@@ -739,20 +739,24 @@ bool CVideoMode_Common::CreateGameWindow( int nWidth, int nHeight, bool bWindowe
 		if ( !m_bVROverride )
 		{
 			RefreshMacVideoModes( MacVideoDisplay( pWindow ) );
+			const bool bActualWindowed = !g_pLauncherMgr->IsWindowFullScreen();
+			const bool bActualBorderless = bActualWindowed &&
+				( SDL_GetWindowFlags( pWindow ) & SDL_WINDOW_BORDERLESS ) != 0;
+
 			// Fullscreen desktop can follow the desktop backing size too. A saved
 			// lower fullscreen resolution remains an explicit render size.
 			int nPointsWide, nPointsTall, nWide, nTall;
 			SDL_GetWindowSize( pWindow, &nPointsWide, &nPointsTall );
 			MacRenderSize( pWindow, nWide, nTall );
-			m_bMacMatchDesktop = !IsWindowedMode() &&
+			m_bMacMatchDesktop = !bActualWindowed &&
 				( ( nWidth == nPointsWide && nHeight == nPointsTall ) ||
 				  ( nWidth == nWide && nHeight == nTall ) );
-			if ( ( IsWindowedMode() || m_bMacMatchDesktop ) && nWide > 0 && nTall > 0 )
+			if ( nWide > 0 && nTall > 0 )
 			{
-				nRenderWide = nWide;
-				nRenderTall = nTall;
-				ResetCurrentModeForNewResolution( nWide, nTall, IsWindowedMode(), NoWindowBorder() );
+				nRenderWide = bActualWindowed || m_bMacMatchDesktop ? nWide : Min( nRenderWide, nWide );
+				nRenderTall = bActualWindowed || m_bMacMatchDesktop ? nTall : Min( nRenderTall, nTall );
 			}
+			ResetCurrentModeForNewResolution( nRenderWide, nRenderTall, bActualWindowed, bActualBorderless );
 			MacUpdateFixedUIScale( pWindow, nRenderTall );
 		}
 #endif
@@ -765,6 +769,10 @@ bool CVideoMode_Common::CreateGameWindow( int nWidth, int nHeight, bool bWindowe
         if ( !SetMode( GetModeWidth(), GetModeHeight(), IsWindowedMode(), NoWindowBorder() ) )
 #endif
             return false;
+
+#if defined( OSX ) && defined( USE_SDL ) && !defined( SWDS )
+		SaveMacStartupVideoConfig();
+#endif
 
 #if defined( USE_SDL ) && 0
 		static ConVarRef mat_viewportscale( "mat_viewportscale" );
@@ -2616,12 +2624,24 @@ bool CVideoMode_MaterialSystem::SetMode( int nWidth, int nHeight, bool bWindowed
 		else
 		{
 			g_pLauncherMgr->SetWindowFullScreen( true, nWidth, nHeight );
-			if ( !g_pLauncherMgr->IsWindowFullScreen() )
-				return false;
-
 			int nDesktopWide, nDesktopTall;
 			MacRenderSize( pWindow, nDesktopWide, nDesktopTall );
-			m_bMacMatchDesktop = nDesktopWide == nWidth && nDesktopTall == nHeight;
+			if ( nDesktopWide <= 0 || nDesktopTall <= 0 )
+				return false;
+
+			if ( !g_pLauncherMgr->IsWindowFullScreen() )
+			{
+				bWindowed = true;
+				bNoWindowBorder = false;
+				nWidth = nDesktopWide;
+				nHeight = nDesktopTall;
+			}
+			else
+			{
+				nWidth = Min( nWidth, nDesktopWide );
+				nHeight = Min( nHeight, nDesktopTall );
+			}
+			m_bMacMatchDesktop = !bWindowed && nDesktopWide == nWidth && nDesktopTall == nHeight;
 		}
 	}
 #else
