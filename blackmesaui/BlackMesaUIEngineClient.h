@@ -427,6 +427,9 @@ public:
 	Q_INVOKABLE QVariantList listAchievementEntries();
 	Q_INVOKABLE QVariantList listDlcEntries();
 	Q_INVOKABLE void printConsoleMessage( const QColor &color, const QString &text );
+#ifdef Q_OS_MAC
+	void clearConsoleMessages();
+#endif
 	Q_INVOKABLE QString readAllText( const QString &fileName, const QString &pathId );
 	Q_INVOKABLE QJsonArray listCampaignEntries();
 	Q_INVOKABLE QVariantList listWorkshopItems();
