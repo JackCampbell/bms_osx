@@ -376,11 +376,25 @@ def vendor_into_game(game, qt_src):
     for path in iter_macho(game):
         print('rewrite', path.name, flush=True)
         rewrite_binary(path, bundled, GAME_RPATHS)
+    missing = unresolved_dylibs(game)
+    if missing:
+        raise ValueError('Dependencies missing from the stage:\n' + '\n'.join(missing))
     write_qt_conf(game / 'qt.conf', 'bin/thirdparty/qt5')
     fonts = Path(__file__).with_name('fonts.conf')
     if fonts.is_file():
         shutil.copy2(fonts, game / 'fonts.conf')
     adhoc_sign_tree(game)
+
+
+def unresolved_dylibs(game):
+    """@rpath and @loader_path dylibs that a staged binary needs and no staged file provides."""
+    staged = {p.name for p in game.rglob('*.dylib')}
+    missing = set()
+    for path in iter_macho(game):
+        for dep in otool_deps(path):
+            if dep.startswith('@') and '.framework/' not in dep and Path(dep).name not in staged:
+                missing.add(f'{path.relative_to(game)}: {dep}')
+    return sorted(missing)
 
 
 def brew_dylib_index():
@@ -419,20 +433,22 @@ def collect_external(paths):
         except subprocess.CalledProcessError:
             continue
         for dep in deps[1:]:
-            if is_system_lib(dep):
+            # Homebrew libraries name some siblings as @rpath/<name> (libbrotlidec to
+            # libbrotlicommon, libwebp to libsharpyuv). Resolve those through the Cellar too.
+            if dep.startswith('/usr/lib/') or dep.startswith('/System/'):
                 continue
-            dep_path = None
+            candidate = Path(dep)
             if dep.startswith('@'):
                 if '.framework/' in dep:
                     continue
-                dep_path = brew.get(Path(dep).name)
+                dep_path = brew.get(candidate.name)
             else:
-                candidate = Path(dep)
                 dep_path = candidate if candidate.is_file() else brew.get(candidate.name)
             if not dep_path or not Path(dep_path).is_file():
                 continue
             dep_path = Path(dep_path)
-            found[dep_path.name] = dep_path
+            # Keyed by the name the dependent asks for, which is usually a Cellar symlink.
+            found[candidate.name] = dep_path
             stack.append(dep_path)
             if '.framework/' in str(dep_path):
                 fw = Path(str(dep_path).split('.framework/')[0] + '.framework')
