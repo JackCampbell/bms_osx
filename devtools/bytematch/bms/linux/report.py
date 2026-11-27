@@ -60,10 +60,13 @@ def names_for(m):
 def extra_maps(name):
     """Supplemental rows kept in the tree on top of the survey map: ../maps/<module>.lnx.extra.map
     (integration requests) and <module>.lnx.libs.extra.map (bms-r3-libs).
-    BMS_EXTRA_MAPS=0 leaves them out (numbers comparable with integration 9)."""
+    BMS_EXTRA_MAPS=0 leaves them out (numbers comparable with integration 9).
+    BMS_EXTRA_MAPS_DIR takes them from another directory, such as an earlier revision's maps, to
+    compare two builds on the same names."""
     if os.environ.get('BMS_EXTRA_MAPS', '1') == '0':
         return []
-    ps = [os.path.normpath(os.path.join(HERE, '..', 'maps', name + s)) for s in ('.lnx.extra.map', '.lnx.libs.extra.map')]
+    maps = os.environ.get('BMS_EXTRA_MAPS_DIR') or os.path.join(HERE, '..', 'maps')
+    ps = [os.path.normpath(os.path.join(maps, name + s)) for s in ('.lnx.extra.map', '.lnx.libs.extra.map')]
     return [p for p in ps if os.path.exists(p)]
 
 
