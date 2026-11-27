@@ -305,6 +305,30 @@ void CNewXogGlobal::Spawn()
 
 void CNewXogGlobal::OnRestore()
 {
+#ifdef PLATFORM_64BITS
+	// Packed previous-map xog is restored (retail packs it too) but 64-bit
+	// ShouldTransmit then re-applies FL_EDICT_ALWAYS and the client Error()s.
+	if ( gpGlobals->eLoadType == MapLoad_Transition )
+	{
+		CBaseEntity *pOther = NULL;
+		while ( ( pOther = gEntList.FindEntityByClassname( pOther, "newxog_global" ) ) != NULL )
+		{
+			if ( pOther == this )
+				continue;
+			CNewXogGlobal *pPeer = static_cast<CNewXogGlobal *>( pOther );
+			const bool thisSky = m_iXogType > 1;
+			const bool peerSky = pPeer->m_iXogType > 1;
+			if ( thisSky == peerSky )
+			{
+				SetTransmitState( FL_EDICT_DONTSEND );
+				IncrementTransmitStateOwnedCounter();
+				UTIL_Remove( this );
+				return;
+			}
+		}
+	}
+#endif
+
 	CWorld *pWorld = dynamic_cast< CWorld * >( CBaseEntity::Instance( INDEXENT( 0 ) ) );
 	if ( pWorld )
 	{
