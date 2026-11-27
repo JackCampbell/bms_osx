@@ -315,8 +315,12 @@ inline void CClassMemoryPool<T>::Clear()
 
 	for( CBlob *pCur=m_BlobHead.m_pNext; pCur != &m_BlobHead; pCur=pCur->m_pNext )
 	{
-		T *p = (T *)pCur->m_Data;
-		T *pLimit = (T *)(pCur->m_Data + pCur->m_NumBytes);
+		// Allocations start at the aligned address, not CBlob::m_Data
+		// (which is 4-mod-8 on LP64). Walking from m_Data destructs
+		// garbage and skips the real objects.
+		int nElements = pCur->m_NumBytes / this->m_BlockSize;
+		T *p = (T *)AlignValue( pCur->m_Data, this->m_nAlignment );
+		T *pLimit = p + nElements;
 		while ( p < pLimit )
 		{
 			if ( freeBlocks.Find( p ) == freeBlocks.InvalidIndex() )
