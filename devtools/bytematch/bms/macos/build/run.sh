@@ -4,6 +4,9 @@ set -u
 cd "$(dirname "$0")" || exit 1
 root=$PWD
 qt="$root/bin/thirdparty/qt5"
+if [[ $(uname -m) == x86_64 && -d "$qt-x86_64" ]]; then
+    qt="$qt-x86_64"
+fi
 export DYLD_LIBRARY_PATH="$root/bin${DYLD_LIBRARY_PATH:+:$DYLD_LIBRARY_PATH}"
 export DYLD_FRAMEWORK_PATH="$qt/lib${DYLD_FRAMEWORK_PATH:+:$DYLD_FRAMEWORK_PATH}"
 export QT_QPA_PLATFORM_PLUGIN_PATH="$qt/plugins/platforms"

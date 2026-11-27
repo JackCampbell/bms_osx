@@ -30,3 +30,35 @@ build=devtools/bytematch/bms/macos/build
 The stage command copies available Mach-O binaries and links the 26768221 content. It copies known writable settings and caches. The Qt frameworks, plugins and QML imports link to the selected Qt installation, so keep that installation available. Use `--content`, `--qt` and `--arch` to select different inputs. Stage into a new directory when changing builds. `run.sh` sets the working directory, library paths and Steam app ID, and restarts the process on exit 42. Set `GAMEEXE=srcds_osx` to run the dedicated launcher.
 
 The default Steam library is the local Steamworks redistributable from the `steamworks-sys` 0.9.0 cache. Its arm64 and x86_64 slices export all 24 Steam symbols the retail Black Mesa modules import, including `SteamInternal_GameServer_Init`.
+
+## Intel and universal stages
+
+Build the Intel dependencies in a private prefix. The dependency script pins the
+source archives and installs under `$lane/deps`. Keep the scratch directory on
+a fast volume. With Xcode 26, the script updates Qt's macOS build spec to link
+OpenGL without the retired AGL framework.
+
+```sh
+build=devtools/bytematch/bms/macos/build
+lane=/Volumes/Expansion/mac-ports/blackmesa-work/bms-r8-x86_64
+scratch=$(mktemp -d)
+"$build/build_intel_deps.sh" "$lane" "$scratch" core
+"$build/build_intel_deps.sh" "$lane" "$scratch" qt
+export WAFLOCK=.lock-waf-bms-x86_64
+python3 waf configure --bms-arch=x86_64 --bms-brew-opt="$lane/deps" --out="$lane/darwin-x86_64"
+python3 waf build -j4
+```
+
+Pass an arm64 stage from the same source revision to `stage_intel.py`. It clones
+the game content and keeps the Qt installation for each architecture. Add
+`--universal` to combine the executables and modules with `lipo`. Both stages
+use the dependency installations at their original paths.
+
+```sh
+python3 "$build/stage_intel.py" "$arm_stage" "$lane/darwin-x86_64" "$lane/deps/qt@5" "$lane/stage-intel"
+python3 "$build/stage_intel.py" "$arm_stage" "$lane/darwin-x86_64" "$lane/deps/qt@5" "$lane/stage-universal" --universal
+```
+
+For muted background tests, use `../playtest/launch_background.sh` with the
+target architecture, a matching no-focus shim and a private stage. Drive the
+game with a cfg in that stage and capture frames with the game's `jpeg` command.
