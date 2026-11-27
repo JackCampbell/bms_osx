@@ -1653,6 +1653,15 @@ bool CShaderDeviceMgrDx8::ValidateMode( int nAdapter, const ShaderDeviceInfo_t &
 
 	ShaderDisplayMode_t displayMode;
 
+#ifdef OSX
+	// ToGL allocates a texture-backed drawable. Its pixel size is independent
+	// of the primary display's point size and the window may be on another display.
+	const HardwareCaps_t &caps = GetHardwareCaps( nAdapter );
+	if ( info.m_DisplayMode.m_nWidth > caps.m_MaxTextureWidth ||
+		info.m_DisplayMode.m_nHeight > caps.m_MaxTextureHeight )
+		return false;
+	GetCurrentModeInfo( &displayMode, nAdapter );
+#else
 	if ( info.m_bWindowed )
 	{
 		// windowed mode always appears on the primary display, so we should use that adapter's
@@ -1668,6 +1677,7 @@ bool CShaderDeviceMgrDx8::ValidateMode( int nAdapter, const ShaderDeviceInfo_t &
 	{
 		GetCurrentModeInfo( &displayMode, nAdapter );
 	}
+#endif
 
 	// Make sure the image format requested is valid
 	ImageFormat backBufferFormat = FindNearestSupportedBackBufferFormat( nAdapter,

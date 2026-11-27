@@ -47,6 +47,9 @@
 
 #if defined( USE_SDL )
 #include "SDL.h"
+#if defined( OSX ) && !defined( SWDS )
+#include "appframework/ilaunchermgr.h"
+#endif
 #endif
 
 //X360TEMP
@@ -235,6 +238,9 @@ void ClearMaterialConfigLightingChanged()
 //-----------------------------------------------------------------------------
 static const char *s_pRegistryConVars[] = 
 {
+#if defined( OSX ) && defined( USE_SDL ) && !defined( SWDS )
+	"mat_hidpi",
+#endif
 	"mat_forceaniso",
 	"mat_picmip",
 //	"mat_dxlevel",
@@ -437,7 +443,12 @@ static void ReadMaterialSystemConfigFromRegistry( MaterialSystem_Config_t &confi
 
 		// Make sure the width / height isn't too large for this display.
 		SDL_Rect rect;
+#ifdef OSX
+		// Saved window sizes and the desktop bounds are both in points.
+		if ( config.Windowed() && !SDL_GetDisplayBounds( displayIndex, &rect ) )
+#else
 		if ( !SDL_GetDisplayBounds( displayIndex, &rect ) )
+#endif
 		{
 			if ( ( config.m_VideoMode.m_Width > rect.w ) || ( config.m_VideoMode.m_Height > rect.h ) )
 			{
@@ -551,8 +562,23 @@ static void WriteMaterialSystemConfigToRegistry( const MaterialSystem_Config_t &
 		WriteVideoConfigInt( "ScreenDisplayIndex", conVar.GetInt() );
 	}
 #endif // USE_SDL && !SWDS
+#if defined( OSX ) && defined( USE_SDL )
+	// Keep saved window sizes in points, like -w/-h and existing video configs.
+	int nWidth = config.m_VideoMode.m_Width, nHeight = config.m_VideoMode.m_Height;
+	if ( config.Windowed() && g_pLauncherMgr )
+	{
+		if ( SDL_Window *pWindow = static_cast<SDL_Window *>( g_pLauncherMgr->GetWindowRef() ) )
+		{
+			if ( !( SDL_GetWindowFlags( pWindow ) & SDL_WINDOW_HIDDEN ) )
+				SDL_GetWindowSize( pWindow, &nWidth, &nHeight );
+		}
+	}
+	WriteVideoConfigInt( "ScreenWidth", nWidth );
+	WriteVideoConfigInt( "ScreenHeight", nHeight );
+#else
 	WriteVideoConfigInt( "ScreenWidth", config.m_VideoMode.m_Width );
 	WriteVideoConfigInt( "ScreenHeight", config.m_VideoMode.m_Height );
+#endif
 	WriteVideoConfigInt( "ScreenWindowed", config.Windowed() );
 	WriteVideoConfigInt( "ScreenWindoNoBorder", config.NoWindowBorder() );
 	WriteVideoConfigInt( "ScreenMSAA", config.m_nAASamples );
@@ -954,7 +980,18 @@ CON_COMMAND( mat_setvideomode, "sets the width, height, windowed state of the ma
 	bool bWindowed = Q_atoi( args[3] ) > 0 ? true : false;
 	bool bNoBorder = videomode->NoWindowBorder();
 	
+#ifdef OSX
+	if ( nWidth <= 0 || nHeight <= 0 ||
+		nWidth > g_pMaterialSystemHardwareConfig->MaxTextureWidth() ||
+		nHeight > g_pMaterialSystemHardwareConfig->MaxTextureHeight() )
+	{
+		Warning( "Unsupported backbuffer size %dx%d\n", nWidth, nHeight );
+		return;
+	}
+	if ( args.ArgC() >= 5 )
+#else
 	if ( args.ArgC() >= 4 )
+#endif
 	{
 		bNoBorder = Q_atoi( args[4] ) > 0 ? true : false;
 	}
