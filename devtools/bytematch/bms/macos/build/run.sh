@@ -18,6 +18,14 @@ export SteamGameId=${SteamGameId:-362890}
 if [[ -f pathmatch.inf ]]; then
     export ENABLE_PATHMATCH=1
 fi
+# Packaged trees often omit pathmatch.inf. PathMatchDarwin also auto-enables
+# on case-sensitive APFS; set the env here so older dylibs still fold names.
+if [[ -z "${ENABLE_PATHMATCH:-}" ]]; then
+    vol=$(/bin/df -P . | /usr/bin/awk 'NR==2 { print $1 }')
+    if /usr/sbin/diskutil info "$vol" 2>/dev/null | /usr/bin/grep -q 'Case-sensitive'; then
+        export ENABLE_PATHMATCH=1
+    fi
+fi
 ulimit -n 2048
 
 exe=${GAMEEXE:-bms_osx}

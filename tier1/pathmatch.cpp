@@ -512,9 +512,30 @@ PathMod_t pathmatch( const char *pszIn, char **ppszOut, bool bAllowBasenameMisma
 	// it should be disabled whenever possible, and only enabled in environments (such
 	// as running with loose files such as out of Perforce) where it is needed.
 	static const char *s_pszPathMatchEnabled = getenv("ENABLE_PATHMATCH");
+#ifdef OSX
+	// Case-sensitive APFS: mixed-case loose files miss unless we fold the
+	// search. bms.sh / run.sh only set ENABLE_PATHMATCH when pathmatch.inf
+	// exists, so packaged launches on a case-sensitive volume would skip this.
+	if ( !s_pszPathMatchEnabled )
+	{
+		static int s_nCaseSensitiveVolume = -1;
+		if ( s_nCaseSensitiveVolume < 0 )
+		{
+			// cwd is the stage root (run.sh and launch.sh cd there). Using the
+			// lookup path would follow VPK depot symlinks onto a case-insensitive
+			// volume and cache the wrong answer.
+			long nCase = pathconf( ".", _PC_CASE_SENSITIVE );
+			s_nCaseSensitiveVolume = ( nCase > 0 ) ? 1 : 0;
+		}
+		if ( !s_nCaseSensitiveVolume )
+			return kPathUnchanged;
+	}
+#else
+#line 515
 	if ( !s_pszPathMatchEnabled )
 		return kPathUnchanged;
-
+#endif
+#line 518
 	static const char *s_pszDbgPathMatch = getenv("DBG_PATHMATCH");
 
 	s_bShowDiag = ( s_pszDbgPathMatch != NULL );
