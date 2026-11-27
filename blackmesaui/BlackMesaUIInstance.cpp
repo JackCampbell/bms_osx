@@ -572,6 +572,10 @@ bool BlackMesaUIInstance::constructInstance( int argc, const char **argv )
 
 		qmlRegisterSingletonType<BlackMesaUIEngineClient>( "CrowbarCollective", 1, 0, "BlackMesaEngine", BlackMesaEngineSingletonTypeProvider );
 
+#ifdef Q_OS_MAC
+		// The engine owns the AppKit delegate and menus. Qt renders QML offscreen.
+		QCoreApplication::setAttribute( Qt::AA_PluginApplication );
+#endif
 		QCoreApplication::setAttribute( Qt::AA_UseDesktopOpenGL );
 		s_guiApplicationReference = new QGuiApplication( argc, const_cast<char **>( argv ) );
 		QQuickWindow::setDefaultAlphaBuffer( true );
