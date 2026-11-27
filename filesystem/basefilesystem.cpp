@@ -795,6 +795,19 @@ CPackedStoreRefCount::CPackedStoreRefCount( char const *pFileBasename, char *psz
 
 #endif
 
+#if defined( OSX ) && defined( SUPPORT_PACKED_STORE )
+static void NormalizeVPKSearchPath( char *pPath )
+{
+	// CPackedStore::FullPathName() uses the archive name without "_dir".
+	const char suffix[] = "_dir.vpk";
+	if ( V_striEndsWith( pPath, suffix ) )
+	{
+		char *pSuffix = pPath + V_strlen( pPath ) - ( sizeof( suffix ) - 1 );
+		V_memmove( pSuffix, pSuffix + 4, sizeof( ".vpk" ) );
+	}
+}
+#endif
+
 void CBaseFileSystem::AddVPKFile( char const *pPath, const char *pPathID, SearchPathAdd_t addType )
 {
 #if defined( SUPPORT_PACKED_STORE )
@@ -802,6 +815,13 @@ void CBaseFileSystem::AddVPKFile( char const *pPath, const char *pPathID, Search
 
 	Q_MakeAbsolutePath( nameBuf, sizeof( nameBuf ), pPath );
 	Q_FixSlashes( nameBuf );
+#ifdef OSX
+	char lookupName[MAX_PATH];
+	V_strcpy_safe( lookupName, nameBuf );
+	NormalizeVPKSearchPath( lookupName );
+#else
+	const char *lookupName = nameBuf;
+#endif
 
 	CUtlSymbol pathIDSym = g_PathIDTable.AddString( pPathID );
 
@@ -810,7 +830,7 @@ void CBaseFileSystem::AddVPKFile( char const *pPath, const char *pPathID, Search
 	for ( int i = 0; i < m_SearchPaths.Count(); i++ )
 	{
 		CPackedStoreRefCount *p = m_SearchPaths[i].GetPackedStore();
-		if ( p && V_stricmp( p->FullPathName(), nameBuf ) == 0 )
+		if ( p && V_stricmp( p->FullPathName(), lookupName ) == 0 )
 		{
 			// Already present
 			if ( m_SearchPaths[i].GetPath() == pathIDSym )
@@ -860,6 +880,9 @@ bool CBaseFileSystem::RemoveVPKFile( const char *pPath, const char *pPathID )
 
 	Q_MakeAbsolutePath( nameBuf, sizeof( nameBuf ), pPath );
 	Q_FixSlashes( nameBuf );
+#ifdef OSX
+	NormalizeVPKSearchPath( nameBuf );
+#endif
 
 	CUtlSymbol pathIDSym = g_PathIDTable.AddString( pPathID );
 
@@ -889,6 +912,9 @@ void CBaseFileSystem::RemoveVPKFile( const char *pPath )
 
 	Q_MakeAbsolutePath( nameBuf, sizeof( nameBuf ), pPath );
 	Q_FixSlashes( nameBuf );
+#ifdef OSX
+	NormalizeVPKSearchPath( nameBuf );
+#endif
 
 	for ( int i = 0; i < m_SearchPaths.Count(); i++ )
 	{
@@ -909,6 +935,9 @@ void CBaseFileSystem::MoveOrAddVPKFile( const char *pPath, const char *pPathID, 
 
 	Q_MakeAbsolutePath( nameBuf, sizeof( nameBuf ), pPath );
 	Q_FixSlashes( nameBuf );
+#ifdef OSX
+	NormalizeVPKSearchPath( nameBuf );
+#endif
 
 	CUtlSymbol pathIDSym = g_PathIDTable.AddString( pPathID );
 
@@ -3619,29 +3648,19 @@ void CBaseFileSystem::EnableWhitelistFileTracking( bool bEnable, bool bCacheAllV
 void CBaseFileSystem::CacheAllVPKFileHashes( bool bCacheAllVPKHashes, bool bRecalculateAndCheckHashes )
 {
 #ifdef SUPPORT_PACKED_STORE
+#ifdef OSX
+	CUtlVector<CPackedStore *> checkedStores;
+#endif
 	for ( int i = 0; i < m_SearchPaths.Count(); i++ )
 	{
 		CPackedStore *pVPK = m_SearchPaths[i].GetPackedStore();
 		if ( pVPK == NULL )
 			continue;
 #ifdef OSX
-		// GAME and MOD both list the same VPK. Hashing it twice dominates cold startup on APFS.
-		{
-			static CUtlVector<CUtlString> s_hashedVpk;
-			const char *pVpkPath = pVPK->FullPathName();
-			bool bSeen = false;
-			for ( int iHashed = 0; iHashed < s_hashedVpk.Count(); ++iHashed )
-			{
-				if ( !V_stricmp( s_hashedVpk[iHashed], pVpkPath ) )
-				{
-					bSeen = true;
-					break;
-				}
-			}
-			if ( bSeen )
-				continue;
-			s_hashedVpk.AddToTail( pVpkPath );
-		}
+		// Path IDs are aliases for a store. Check it once per call, including explicit rechecks.
+		if ( checkedStores.Find( pVPK ) != checkedStores.InvalidIndex() )
+			continue;
+		checkedStores.AddToTail( pVPK );
 #endif
 		if ( !pVPK->BTestDirectoryHash() )
 		{

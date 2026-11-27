@@ -57,6 +57,10 @@ typedef int SOCKET;
 #include "tier2/tier2.h"
 #include "shaderapi/ishaderutil.h"
 #include "tier0/icommandline.h"
+#if defined( OSX ) && defined( DX_TO_GL_ABSTRACTION )
+#include "shaderapi/iglshaderpreload.h"
+#include <atomic>
+#endif
 
 #include "Color.h"
 #include "tier0/dbg.h"
@@ -556,6 +560,9 @@ struct ShaderFileCache_t
 // Vertex + pixel shader manager
 //-----------------------------------------------------------------------------
 class CShaderManager : public IShaderManager
+#if defined( OSX ) && defined( DX_TO_GL_ABSTRACTION )
+	, public IGLShaderPreload
+#endif
 {
 public:
 	CShaderManager();
@@ -591,6 +598,10 @@ public:
 
 #if defined( DX_TO_GL_ABSTRACTION )
 	virtual void				DoStartupShaderPreloading();
+#ifdef OSX
+	bool						HasPendingShaderPreload() const override;
+	void						PreloadShaderCache( double flBudgetSeconds ) override;
+#endif
 #endif
 
 	static void					QueuedLoaderCallback( void *pContext, void *pContext2, const void *pData, int nSize, LoaderError_t loaderError );
@@ -721,8 +732,22 @@ private:
 	// DX_TO_GL_ABSTRACTION only, no-op otherwise
 	
 	void					SaveShaderCache( char *cacheName );	// query GLM pair cache for all active shader pairs and write them to disk in named file
+#if defined( OSX ) && defined( DX_TO_GL_ABSTRACTION )
+	KeyValues				*ReadShaderCache( const char *pCacheName, bool bBaseCache );
+	void					LinkShaderCacheEntries( double flDeadline );
+
+	// Only the render thread advances the cursors. The engine can check for work
+	// while a queued frame is still running.
+	std::atomic<bool>		m_bShaderPreloadPending{ false };
+	int						m_nShaderPreloadFile = 0;
+	KeyValues				*m_pShaderPreloadCache = NULL;
+	KeyValues				*m_pNextShaderPreloadEntry = NULL;
+	int						m_nShaderPreloadEntries = 0;
+	int						m_nShaderPreloadLinked = 0;
+#else
 	bool					LoadShaderCache( char *cacheName, bool bBaseCache );	// read named file, establish compiled shader sets for each vertex+static and pixel+static, then link pairs as listed in table
 																// return true on success, false if file not found
+#endif
 
 	// old void					WarmShaderCache();
 
@@ -774,6 +799,10 @@ private:
 //-----------------------------------------------------------------------------
 static CShaderManager s_ShaderManager;
 IShaderManager *g_pShaderManager = &s_ShaderManager;
+#if defined( OSX ) && defined( DX_TO_GL_ABSTRACTION )
+EXPOSE_SINGLE_INTERFACE_GLOBALVAR( CShaderManager, IGLShaderPreload,
+	GL_SHADER_PRELOAD_INTERFACE_VERSION, s_ShaderManager );
+#endif
 
 //-----------------------------------------------------------------------------
 // Constructor, destructor
@@ -945,6 +974,13 @@ void CShaderManager::Shutdown()
 #endif
 
 #ifdef DX_TO_GL_ABSTRACTION
+#ifdef OSX
+	if ( m_pShaderPreloadCache )
+		m_pShaderPreloadCache->deleteThis();
+	m_pShaderPreloadCache = m_pNextShaderPreloadEntry = NULL;
+	m_nShaderPreloadFile = m_nShaderPreloadEntries = m_nShaderPreloadLinked = 0;
+	m_bShaderPreloadPending.store( false, std::memory_order_relaxed );
+#endif
 	if (mat_autosave_glshaders.GetInt())
 	{
 		SaveShaderCache("glshaders.cfg");
@@ -3048,13 +3084,47 @@ void	CShaderManager::SaveShaderCache( char *cacheName )
 #endif
 }
 
+#ifdef DX_TO_GL_ABSTRACTION
+#ifdef OSX
+KeyValues *CShaderManager::ReadShaderCache( const char *cacheName, bool bBaseCache )
+{
+	KeyValues *pProgramCache = new KeyValues( "" );
+	KeyValues::AutoDelete deleteProgramCache( pProgramCache );
+	if ( !pProgramCache->LoadFromFile( g_pFullFileSystem, cacheName, "MOD" ) )
+	{
+		Warning( "Could not load program cache file %s\n", cacheName );
+		return NULL;
+	}
+
+	if ( Q_stricmp( pProgramCache->GetName(), k_pszShaderCacheRootKey ) )
+	{
+		Warning( "Ignoring out-of-date shader cache (%s) with root key %s\n", cacheName, pProgramCache->GetName() );
+		return NULL;
+	}
+
+	ConVarRef mat_autoconfigtriggered( "mat_autoconfigtriggered" );
+	if ( !bBaseCache && mat_autoconfigtriggered.GetBool() )
+	{
+		Warning( "The auto-configuration has been activated, and the shader cache will be disregarded\n" );
+		return NULL;
+	}
+
+	deleteProgramCache.Assign( NULL );
+	return pProgramCache;
+}
+
+void CShaderManager::LinkShaderCacheEntries( double flDeadline )
+{
+	// A single shader pair can take longer than the budget. Yield between pairs.
+	while ( m_pNextShaderPreloadEntry && ( !flDeadline || Plat_FloatTime() < flDeadline ) )
+	{
+		KeyValues *pProgramKey = m_pNextShaderPreloadEntry;
+		m_pNextShaderPreloadEntry = pProgramKey->GetNextKey();
+		++m_nShaderPreloadEntries;
+#else
 bool	CShaderManager::LoadShaderCache( char *cacheName, bool bBaseCache )
 {
-#ifdef DX_TO_GL_ABSTRACTION
 	KeyValues *pProgramCache = new KeyValues( "" );
-#ifdef OSX
-	KeyValues::AutoDelete deleteProgramCache( pProgramCache );
-#endif
 	bool found = pProgramCache->LoadFromFile( g_pFullFileSystem, cacheName, "MOD" );
 
 	if ( !found ) 
@@ -3083,6 +3153,7 @@ bool	CShaderManager::LoadShaderCache( char *cacheName, bool bBaseCache )
 	FOR_EACH_SUBKEY( pProgramCache, pProgramKey )
 	{
 		nTotalKeyValues++;
+#endif
 
 		// extract values decribing the specific active pair
 		// then see if either stage needs a compilation done
@@ -3194,7 +3265,11 @@ bool	CShaderManager::LoadShaderCache( char *cacheName, bool bBaseCache )
 						}
 						else
 						{
+#ifdef OSX
+							++m_nShaderPreloadLinked;
+#else
 							nTotalLinkedShaders++;
+#endif
 						}
 					}
 				}
@@ -3214,14 +3289,18 @@ bool	CShaderManager::LoadShaderCache( char *cacheName, bool bBaseCache )
 		}
 	}
 
+#ifndef OSX
 	Msg( "Loaded program cache file \"%s\", total keyvalues: %i, total successfully linked: %i\n", cacheName, nTotalKeyValues, nTotalLinkedShaders );
 
 	return true;
-
-#else
-	return false;	// have to return a value on Windows build to appease compiler
 #endif
 }
+#else
+bool CShaderManager::LoadShaderCache( char *cacheName, bool bBaseCache )
+{
+	return false;	// have to return a value on Windows build to appease compiler
+}
+#endif
 
 
 	
@@ -3891,20 +3970,69 @@ CON_COMMAND( mat_shadercount, "display count of all shaders and reset that count
 }
 
 #if defined( DX_TO_GL_ABSTRACTION )
+#ifdef OSX
+bool CShaderManager::HasPendingShaderPreload() const
+{
+	return m_bShaderPreloadPending.load( std::memory_order_relaxed );
+}
+
+void CShaderManager::PreloadShaderCache( double flBudgetSeconds )
+{
+	if ( !HasPendingShaderPreload() )
+		return;
+
+	static const char *const s_CacheNames[] = { "glbaseshaders_osx.cfg", "glshaders.cfg" };
+	const double flDeadline = flBudgetSeconds > 0.0 ? Plat_FloatTime() + flBudgetSeconds : 0.0;
+
+	while ( m_nShaderPreloadFile < ARRAYSIZE( s_CacheNames ) && ( !flDeadline || Plat_FloatTime() < flDeadline ) )
+	{
+		const char *pCacheName = s_CacheNames[m_nShaderPreloadFile];
+		if ( !m_pShaderPreloadCache )
+		{
+			m_pShaderPreloadCache = ReadShaderCache( pCacheName, m_nShaderPreloadFile == 0 );
+			if ( !m_pShaderPreloadCache )
+			{
+				++m_nShaderPreloadFile;
+				continue;
+			}
+			m_pNextShaderPreloadEntry = m_pShaderPreloadCache->GetFirstSubKey();
+		}
+
+		LinkShaderCacheEntries( flDeadline );
+		if ( m_pNextShaderPreloadEntry )
+			return;
+
+		Msg( "Loaded program cache file \"%s\", total keyvalues: %i, total successfully linked: %i\n",
+			pCacheName, m_nShaderPreloadEntries, m_nShaderPreloadLinked );
+		m_pShaderPreloadCache->deleteThis();
+		m_pShaderPreloadCache = NULL;
+		m_nShaderPreloadEntries = m_nShaderPreloadLinked = 0;
+		++m_nShaderPreloadFile;
+	}
+
+	if ( m_nShaderPreloadFile == ARRAYSIZE( s_CacheNames ) )
+		m_bShaderPreloadPending.store( false, std::memory_order_relaxed );
+}
+#endif
+
 void	CShaderManager::DoStartupShaderPreloading()
 {
 	if (mat_autoload_glshaders.GetInt())
 	{
+#ifdef OSX
+		m_bShaderPreloadPending.store( true, std::memory_order_relaxed );
+		if ( !CommandLine()->FindParm( "-preloadglshaders" ) )
+			return;
+#endif
 		double flStartTime = Plat_FloatTime();
 
 		s_NumVertexShadersCreated = s_NumPixelShadersCreated = 0;
 
-		// try base file
-#ifdef OSX		
-		if ( !LoadShaderCache("glbaseshaders_osx.cfg", true) )		// factory cache
+#ifdef OSX
+		PreloadShaderCache( 0.0 );
 #else
+		// try base file
 		if ( !LoadShaderCache("glbaseshaders.cfg", true) )		// factory cache
-#endif
 		{
 			Warning( "Could not find base GL shader cache file\n" );
 		}
@@ -3913,6 +4041,7 @@ void	CShaderManager::DoStartupShaderPreloading()
 		{
 			Warning( "Could not find user GL shader cache file\n" );
 		}
+#endif
 
 		double flEndTime = Plat_FloatTime();
 		Msg( "Precache: Took %d ms, Vertex %d, Pixel %d\n", ( int )( ( flEndTime - flStartTime ) * 1000.0 ), s_NumVertexShadersCreated, s_NumPixelShadersCreated );

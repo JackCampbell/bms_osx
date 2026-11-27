@@ -52,6 +52,8 @@ def configure(conf):
                                '-fno-delete-null-pointer-checks', '-Werror=return-type']
     conf.env.CXXFLAGS = conf.env.CFLAGS + ['-std=gnu++11']
     conf.env.LINKFLAGS = flags + ['-Wl,-headerpad_max_install_names']
+    if arch == 'arm64':
+        conf.env.LINKFLAGS += ['-Wl,-dead_strip,-dead_strip_dylibs']
     conf.env.cxxshlib_PATTERN = '%s.dylib'
     conf.env.cshlib_PATTERN = '%s.dylib'
     conf.env.DEFINES = [
