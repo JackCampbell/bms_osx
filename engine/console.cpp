@@ -1292,6 +1292,12 @@ void CConPanel::Paint()
 //-----------------------------------------------------------------------------
 void CConPanel::PaintBackground()
 {
+#if defined( OSX )
+	// The client draws its own console over this panel on macOS.
+	if ( EngineVGui()->IsClientGameUI() )
+		return;
+#endif
+
 	if ( !Con_IsVisible() )
 		return;
 
