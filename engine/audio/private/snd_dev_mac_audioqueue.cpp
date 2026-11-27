@@ -8,6 +8,8 @@
 #include <AudioToolbox/AudioQueue.h>
 #include <AudioToolbox/AudioFile.h>
 #include <AudioToolbox/AudioFormat.h>
+#include <stdio.h>
+#include <stdlib.h>
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -20,6 +22,42 @@ extern void S_SpatializeChannel( int volume[6], int master_vol, const Vector *ps
 #define	BUFF_MASK				(NUM_BUFFERS_SOURCES - 1 )
 #define	BUFFER_SIZE			0x0400
 
+// Test-only mix dump. Off unless BMS_AUDIO_CAPTURE is set. BMS_AUDIO_MUTE=1
+// zeros the AudioQueue gain so the mix still runs but nothing hits the speakers.
+static void CaptureWriteU16( FILE *f, uint16 v )
+{
+	fwrite( &v, 1, 2, f );
+}
+
+static void CaptureWriteU32( FILE *f, uint32 v )
+{
+	fwrite( &v, 1, 4, f );
+}
+
+static void CaptureWriteWavHeader( FILE *f, uint32 dataBytes )
+{
+	uint32 riffSize = 36 + dataBytes;
+	uint32 fmtSize = 16;
+	uint16 format = 1;
+	uint16 channels = 2;
+	uint32 sampleRate = SOUND_DMA_SPEED;
+	uint32 byteRate = sampleRate * 4;
+	uint16 blockAlign = 4;
+	uint16 bits = 16;
+	fwrite( "RIFF", 1, 4, f );
+	CaptureWriteU32( f, riffSize );
+	fwrite( "WAVEfmt ", 1, 8, f );
+	CaptureWriteU32( f, fmtSize );
+	CaptureWriteU16( f, format );
+	CaptureWriteU16( f, channels );
+	CaptureWriteU32( f, sampleRate );
+	CaptureWriteU32( f, byteRate );
+	CaptureWriteU16( f, blockAlign );
+	CaptureWriteU16( f, bits );
+	fwrite( "data", 1, 4, f );
+	CaptureWriteU32( f, dataBytes );
+}
+
 
 //-----------------------------------------------------------------------------
 //
@@ -29,6 +67,7 @@ extern void S_SpatializeChannel( int volume[6], int master_vol, const Vector *ps
 class CAudioDeviceAudioQueue : public CAudioDeviceBase
 {
 public:
+	~CAudioDeviceAudioQueue( void ) { CloseCaptureFile(); }
 	bool		IsActive( void );
 	bool		Init( void );
 	void		Shutdown( void );
@@ -88,8 +127,10 @@ private:
 	
 	bool m_bFailed;
 	bool m_bRunning;
-	
-	
+
+	FILE		*m_pCaptureFile;
+	unsigned int	m_nCaptureBytes;
+	void		CloseCaptureFile( void );
 };
 
 CAudioDeviceAudioQueue *wave = NULL;
@@ -136,7 +177,9 @@ bool CAudioDeviceAudioQueue::Init( void )
 	m_bSoundsShutdown = false;
 	m_bFailed = false;
 	m_bRunning = false;
-	
+	m_pCaptureFile = NULL;
+	m_nCaptureBytes = 0;
+
 	m_Queue = NULL;
 	
 	static bool first = true;
@@ -180,7 +223,7 @@ void AudioQueueIsRunningCallback( void* inClientData, AudioQueueRef inAQ, AudioQ
     CAudioDeviceAudioQueue* audioqueue = (CAudioDeviceAudioQueue*)inClientData;
 	
 	UInt32 running = 0;
-	UInt32 size;
+	UInt32 size = sizeof( running );
 	OSStatus err = AudioQueueGetProperty(inAQ, kAudioQueueProperty_IsRunning, &running, &size);
 	audioqueue->SetRunning( running != 0 );
 	//DevWarning( "AudioQueueStart %d\n", running );
@@ -188,6 +231,17 @@ void AudioQueueIsRunningCallback( void* inClientData, AudioQueueRef inAQ, AudioQ
 
 
 
+
+void CAudioDeviceAudioQueue::CloseCaptureFile( void )
+{
+	if ( !m_pCaptureFile )
+		return;
+	fflush( m_pCaptureFile );
+	fseek( m_pCaptureFile, 0, SEEK_SET );
+	CaptureWriteWavHeader( m_pCaptureFile, m_nCaptureBytes );
+	fclose( m_pCaptureFile );
+	m_pCaptureFile = NULL;
+}
 
 //-----------------------------------------------------------------------------
 // Opens the windows wave out device
@@ -219,6 +273,25 @@ void CAudioDeviceAudioQueue::OpenWaveOut( void )
 		m_bFailed = true;
 		return;
 	}
+
+	const char *capturePath = getenv( "BMS_AUDIO_CAPTURE" );
+	const char *muteEnv = getenv( "BMS_AUDIO_MUTE" );
+	bool bMute = ( muteEnv && muteEnv[0] && muteEnv[0] != '0' ) || ( capturePath && capturePath[0] );
+	AudioQueueSetParameter( m_Queue, kAudioQueueParam_Volume, bMute ? 0.0 : 1.0 );
+	if ( capturePath && capturePath[0] )
+	{
+		m_pCaptureFile = fopen( capturePath, "wb" );
+		if ( m_pCaptureFile )
+		{
+			CaptureWriteWavHeader( m_pCaptureFile, 0 );
+			m_nCaptureBytes = 0;
+			Msg( "AudioQueue mix capture: %s (output muted)\n", capturePath );
+		}
+		else
+		{
+			Warning( "AudioQueue mix capture failed to open %s\n", capturePath );
+		}
+	}
 		
     for ( int i = 0; i < NUM_BUFFERS_SOURCES; ++i) 
 	{
@@ -240,8 +313,9 @@ void CAudioDeviceAudioQueue::OpenWaveOut( void )
 		m_bFailed = true;
 		return;
 	}
-	
-	AudioQueueSetParameter( m_Queue, kAudioQueueParam_Volume, 1.0);
+
+	if ( !bMute )
+		AudioQueueSetParameter( m_Queue, kAudioQueueParam_Volume, 1.0);
 	
 	err = AudioQueueAddPropertyListener( m_Queue, kAudioQueueProperty_IsRunning, AudioQueueIsRunningCallback, this );
 	if ( err != noErr) 
@@ -281,6 +355,8 @@ void CAudioDeviceAudioQueue::CloseWaveOut( void )
 		
 		m_Queue = NULL;
 	}
+
+	CloseCaptureFile();
 	
 	if ( m_sndBuffers )
 	{
@@ -343,6 +419,14 @@ void CAudioDeviceAudioQueue::PaintEnd( void )
 		
 		m_Buffers[iBuf]->mAudioDataByteSize = BUFFER_SIZE;
 		Q_memcpy( m_Buffers[iBuf]->mAudioData, (char *)m_sndBuffers + iBuf*BUFFER_SIZE, BUFFER_SIZE);
+
+		if ( m_pCaptureFile )
+		{
+			fwrite( m_Buffers[iBuf]->mAudioData, 1, BUFFER_SIZE, m_pCaptureFile );
+			m_nCaptureBytes += BUFFER_SIZE;
+			if ( ( m_buffersSent & 63 ) == 0 )
+				fflush( m_pCaptureFile );
+		}
 		
 		// Queue the buffer for playback.
 		OSStatus err = AudioQueueEnqueueBuffer( m_Queue, m_Buffers[iBuf], 0, NULL);
