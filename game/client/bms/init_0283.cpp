@@ -18,6 +18,9 @@
 #include "vgui/IScheme.h"
 #include "vgui/ILocalize.h"
 #include "mathlib/vector4d.h"
+#ifdef PLATFORM_64BITS
+#include "clientmode_bmsnormal.h"
+#endif
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -35,6 +38,7 @@ Color g_clrBmsUIBackground( 0, 0, 0, 110 );
 
 extern IClientMode *GetClientModeNormal();
 
+#ifndef PLATFORM_64BITS
 // Layout stand-in for ClientModeBlackMesaNormal (TU 200, bms-ccl-hud) until that class exists
 struct ClientModeBlackMesaFade_t
 {
@@ -45,6 +49,7 @@ struct ClientModeBlackMesaFade_t
 #endif
 	bool	m_bFading;
 };
+#endif
 
 struct BmsGlyph_t
 {
@@ -349,11 +354,19 @@ bool BmsUI_IsGameUIVisible()
 	return enginevgui->IsGameUIVisible();
 }
 
+#line 352
 bool BmsUI_IsFading()
 {
+#ifdef PLATFORM_64BITS
+	ClientModeBlackMesaNormal *pMode = GetClientModeBlackMesaNormal();
+	return pMode && pMode->IsFading();
+#else
+#line 354
 	return GetClientModeNormal() && ( (ClientModeBlackMesaFade_t *)GetClientModeNormal() )->m_bFading;
+#endif
 }
 
+#line 357
 void BmsUI_RequestDeveloperGroup()
 {
 	if ( steamapicontext && steamapicontext->SteamFriends() )

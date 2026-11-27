@@ -1196,7 +1196,7 @@ static FORCEINLINE bool ShouldRenderScopePostProcess()
 	if ( pPlayer )
 	{
 		C_BlackMesaBaseWeapon *pWeapon = pPlayer->GetActiveBlackMesaWeapon();
-#ifdef _MSC_VER
+#if defined( _MSC_VER ) || defined( PLATFORM_64BITS )
 		if ( pWeapon && pWeapon->Has3DScope() && pWeapon->InIronsights() && !pPlayer->IsUsingClassicZoom() &&
 			pWeapon->InIronsightsScopePostprocess() )
 #else
