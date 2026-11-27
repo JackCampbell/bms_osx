@@ -2251,7 +2251,35 @@ int CRestore::ReadFunction( datamap_t *pMap, inputfunc_t **pValue, int count, in
 	if ( *pszFunctionName == 0 )
 		*pValue = NULL;
 	else
+	{
+#ifdef PLATFORM_64BITS
+		// pValue addresses an inputfunc_t, not an inputfunc_t*. ARM stores a
+		// vtable offset in the first word and the virtual bit in the second.
+		// Restoring only the extracted pointer calls that offset (0x908).
+		inputfunc_t *pFunction = reinterpret_cast<inputfunc_t *>( pValue );
+		memset( pFunction, 0, sizeof( *pFunction ) );
+		bool found = false;
+		for ( datamap_t *pSearch = pMap; pSearch; pSearch = pSearch->baseMap )
+		{
+			for ( int i = 0; i < pSearch->dataNumFields; i++ )
+			{
+				if ( ( pSearch->dataDesc[i].flags & FTYPEDESC_FUNCTIONTABLE ) &&
+					 FStrEq( pszFunctionName, pSearch->dataDesc[i].fieldName ) )
+				{
+					*pFunction = pSearch->dataDesc[i].inputFunc;
+					found = true;
+					break;
+				}
+			}
+			if ( found )
+				break;
+		}
+		if ( !found )
+			Msg( "Failed to find function %s\n", pszFunctionName );
+#else
 		*pValue = UTIL_FunctionFromName( pMap, pszFunctionName );
+#endif
+	}
 
 	return 0;
 }
