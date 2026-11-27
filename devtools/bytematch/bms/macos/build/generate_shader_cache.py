@@ -6,10 +6,15 @@ written at shutdown. The trace includes pairs that the in-memory cache may
 have discarded before shutdown. The saved cache supplies first-draw state.
 Each distinct recorded state gets a row, since one program can have several
 Metal pipelines. Pass recordings in discovery order for reproducible output.
+
+The factory cache is older than the shipped shaders (retail rejects its root
+key), so some of its rows name static combos that no longer exist. Pass
+--shaders hl2/hl2_misc_dir.vpk to drop rows that the .vcs files cannot load.
 """
 
 import argparse
 import re
+import struct
 from pathlib import Path
 
 
@@ -76,7 +81,89 @@ def read_links(path):
         raise ValueError(f'{path}: no GL_LINK_STATUS records')
 
 
-def merge(entries, indices, pairs):
+def vpk_files(path):
+    """Yield each file name in a VPK directory with the location of its data."""
+    with path.open('rb') as source:
+        signature, version, tree_size = struct.unpack('<III', source.read(12))
+        if signature != 0x55aa1234 or version not in (1, 2):
+            raise ValueError(f'{path}: not a VPK directory')
+        header_size = 12 if version == 1 else 28
+        source.seek(header_size)
+        tree = source.read(tree_size)
+    offset = 0
+
+    def text():
+        nonlocal offset
+        end = tree.index(b'\0', offset)
+        value = tree[offset:end].decode('latin-1')
+        offset = end + 1
+        return value
+
+    while extension := text():
+        while directory := text():
+            while name := text():
+                _, preload, archive, start, length, _ = struct.unpack_from('<IHHIIH', tree, offset)
+                offset += 18
+                head = tree[offset:offset + preload]
+                offset += preload
+                if archive == 0x7fff:
+                    data, start = path, start + header_size + tree_size
+                else:
+                    data = path.with_name(path.name.replace('_dir.vpk', f'_{archive:03}.vpk'))
+                yield f'{directory}/{name}.{extension}'.lower(), (head, data, start, length)
+
+
+class ShaderFiles:
+    """The static combos present in the shipped version 5 and 6 .vcs files."""
+
+    def __init__(self, directories):
+        self.files = {}
+        for directory in directories:
+            for name, entry in vpk_files(directory):
+                self.files.setdefault(name, entry)
+        self.cache = {}
+
+    def read(self, entry):
+        head, path, start, length = entry
+        if not length:
+            return head
+        with path.open('rb') as source:
+            source.seek(start)
+            return head + source.read(length)
+
+    def statics(self, name):
+        """Return (dynamic combo count, static combo IDs), or None if unknown."""
+        if name not in self.cache:
+            self.cache[name] = None
+            for directory in ('vsh', 'psh', 'fxc'):
+                entry = self.files.get(f'shaders/{directory}/{name}.vcs')
+                if entry:
+                    data = self.read(entry)
+                    version, _, dynamic, _, _, count, _ = struct.unpack_from('<7i', data)
+                    if version in (5, 6):
+                        # The last record only marks the end of the file.
+                        ids = {struct.unpack_from('<I', data, 28 + 8 * i)[0] for i in range(count - 1)}
+                        if version == 6:
+                            offset = 28 + 8 * count
+                            aliases, = struct.unpack_from('<I', data, offset)
+                            for i in range(aliases):
+                                alias, source = struct.unpack_from('<II', data, offset + 4 + 8 * i)
+                                if source in ids:
+                                    ids.add(alias)
+                        self.cache[name] = dynamic, ids
+                    break
+        return self.cache[name]
+
+    def can_load(self, pair):
+        vs, ps, vs_static, ps_static = pair[:4]
+        for name, static in ((vs, vs_static), (ps, ps_static)):
+            known = self.statics(name.lower())
+            if known and static // known[0] not in known[1]:
+                return False
+        return True
+
+
+def merge(entries, indices, pairs, shaders=None):
     for pair, draw in pairs:
         vs, ps, *combos = pair
         # The retail cache also contains built-in shaders with placeholder labels.
@@ -87,6 +174,8 @@ def merge(entries, indices, pairs):
         combo_ids = tuple(map(int, combos))
         if not all(0 <= combo <= 2**31 - 1 for combo in combo_ids):
             raise ValueError(f'invalid shader combo in {pair}')
+        if shaders and not shaders.can_load((vs, ps, *combo_ids)):
+            continue
         key = (vs.lower(), ps.lower(), *combo_ids)
         states = indices.setdefault(key, {})
         draw = draw.lower()
@@ -122,20 +211,23 @@ def main():
     parser.add_argument('--seed', type=Path, help='prior macOS factory cache, kept first in warm-up order')
     parser.add_argument('--trace', type=Path, action='append', default=[], help='ToGL stdout log')
     parser.add_argument('--capture', type=Path, action='append', default=[], help='recorded glshaders.cfg')
+    parser.add_argument('--shaders', type=Path, action='append', default=[],
+                        help='shipped *_dir.vpk holding shaders; drop rows naming missing static combos')
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
     entries = []
     indices = {}
     try:
+        shaders = ShaderFiles(args.shaders) if args.shaders else None
         if args.seed:
-            merge(entries, indices, read_cache(args.seed, ROOT))
+            merge(entries, indices, read_cache(args.seed, ROOT), shaders)
         for trace in args.trace:
-            merge(entries, indices, read_links(trace))
+            merge(entries, indices, read_links(trace), shaders)
         for capture in args.capture:
-            merge(entries, indices, read_cache(capture, ROOT))
-        merge(entries, indices, read_cache(args.factory, 'GLShaderCache-20250608-01'))
+            merge(entries, indices, read_cache(capture, ROOT), shaders)
+        merge(entries, indices, read_cache(args.factory, 'GLShaderCache-20250608-01'), shaders)
         write_cache(args.output, entries)
-    except (OSError, ValueError) as error:
+    except (OSError, ValueError, struct.error) as error:
         parser.exit(1, f'{error}\n')
     print(f'{len(indices)} pairs, {len(entries)} entries, '
           f'{sum(bool(draw) for _, draw in entries)} with draw state')
