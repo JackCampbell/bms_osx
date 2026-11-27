@@ -44,6 +44,9 @@ extern bool V_CheckGamma( void );
 extern void	V_RenderView( void );
 extern void V_RenderVGuiOnly( void );
 extern bool HostState_IsTransitioningToLoad();
+#ifdef OSX
+extern IVEngineClient *engineClient;
+#endif
 
 bool		scr_initialized;		// ready to draw
 bool		scr_disabled_for_loading;
@@ -116,14 +119,17 @@ void SCR_BeginLoadingPlaque( const char *levelName, bool bBackgroundLevel, bool 
 		scr_disabled_for_loading = true;
 
 #ifdef OSX
-		// The loading screen has presented and the material queue has been drained.
-		IGLShaderPreload *pPreload = static_cast<IGLShaderPreload *>(
-			materials->QueryInterface( GL_SHADER_PRELOAD_INTERFACE_VERSION ) );
-		if ( pPreload && pPreload->HasPendingShaderPreload() )
+		// The startup backdrop is part of the menu. Drain the cache before a playable map.
+		if ( !bBackgroundLevel )
 		{
-			MaterialLock_t hLock = materials->Lock();
-			pPreload->PreloadShaderCache( 0.0 );
-			materials->Unlock( hLock );
+			IGLShaderPreload *pPreload = static_cast<IGLShaderPreload *>(
+				materials->QueryInterface( GL_SHADER_PRELOAD_INTERFACE_VERSION ) );
+			if ( pPreload && pPreload->HasPendingShaderPreload() )
+			{
+				MaterialLock_t hLock = materials->Lock();
+				pPreload->PreloadShaderCache( 0.0 );
+				materials->Unlock( hLock );
+			}
 		}
 #endif
 	}
@@ -298,8 +304,10 @@ void SCR_UpdateScreen( void )
 
 #ifdef OSX
 	// Queue behind the present so shader work cannot delay the first menu frame.
-	if ( !scr_drawloading && cl.m_nSignonState == SIGNONSTATE_NONE &&
-		!HostState_IsTransitioningToLoad() && EngineVGui()->IsGameUIVisible() )
+	const bool bAtMainMenu = cl.m_nSignonState == SIGNONSTATE_NONE ||
+		( cl.IsActive() && engineClient->IsLevelMainMenuBackground() );
+	if ( bAtMainMenu && !scr_drawloading && !HostState_IsTransitioningToLoad() &&
+		EngineVGui()->IsGameUIVisible() )
 	{
 		IGLShaderPreload *pPreload = static_cast<IGLShaderPreload *>(
 			materials->QueryInterface( GL_SHADER_PRELOAD_INTERFACE_VERSION ) );
