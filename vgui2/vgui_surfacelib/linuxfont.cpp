@@ -821,6 +821,10 @@ void CLinuxFont::GetCharABCWidths(int ch, int &a, int &b, int &c)
 	finder.abc.a = slot->bitmap_left - pad;
 	finder.abc.b = slot->bitmap.width + 2 * pad + m_iDropShadowOffset;
 	finder.abc.c = FIXED6_2INT( slot->advance.x ) - finder.abc.a - finder.abc.b;
+	// The next glyph's outline is drawn on top of this one. Hinted advances of small
+	// fonts equal the ink width, so advance past the ink or its last column is covered.
+	if ( m_iOutlineSize && slot->bitmap.width )
+		finder.abc.c = MAX( finder.abc.c, -m_iDropShadowOffset );
 #else
 #line 798
 	FT_Glyph_Metrics metrics = m_face->glyph->metrics;
