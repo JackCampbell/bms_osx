@@ -1,5 +1,7 @@
 # Build Black Mesa on macOS
 
+See [Black Mesa on Apple Silicon](../README.md) for Steam content, the arm64 build, installation, and background tests.
+
 From the source root, use a separate output directory and Waf lock for each architecture.
 
 ```sh
