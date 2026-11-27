@@ -64,9 +64,9 @@ public:
 	GLMContext		*m_ctx;				// link back to parent context
 	GLMQueryParams	m_params;			// params created with
 	
-	GLuint			m_name;				// name of the query object per se - could be fence, could be query object ... NOT USED WITH GL_ARB_sync!
-#ifdef HAVE_GL_ARB_SYNC
-	GLsync			m_syncobj;			// GL_ARB_sync object. NOT USED WITH GL_NV_fence or GL_APPLE_fence!
+	GLuint			m_name;				// Occlusion query or legacy fence name.
+#if defined( HAVE_GL_ARB_SYNC ) || defined( OSX )
+	GLsync			m_syncobj;			// ARB sync for an event or a macOS occlusion query.
 #else
 	GLuint			m_syncobj;
 #endif
