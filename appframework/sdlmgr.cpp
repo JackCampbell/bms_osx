@@ -604,6 +604,9 @@ CON_COMMAND( testinput, "Queue an SDL event from a cfg. Requires -testinput." )
 		event.type = SDL_MOUSEWHEEL;
 		event.wheel.windowID = kTestInputWindowId;
 		event.wheel.y = clamp( V_atoi( args[2] ), -32768, 32767 );
+#if SDL_VERSION_ATLEAST( 2, 0, 18 )
+		event.wheel.preciseY = event.wheel.y;
+#endif
 	}
 	else if ( !V_strcmp( kind, "focus" ) && args.ArgC() == 3 )
 	{
@@ -851,6 +854,7 @@ void CSDLMgr::Shutdown()
 		SDL_Event event;
 		while ( SDL_PeepEvents( &event, 1, SDL_GETEVENT, s_nTestTextEvent, s_nTestTextEvent ) == 1 )
 			delete[] static_cast<char *>( event.user.data1 );
+		s_nTestTextEvent = 0;
 	}
 #endif
 	SDL_QuitSubSystem(SDL_INIT_VIDEO);
@@ -2048,11 +2052,17 @@ void CSDLMgr::PumpWindowsMessageLoop()
 				if ( bTestInput && event.wheel.windowID != kTestInputWindowId )
 					break;
 #endif
-				if ( event.wheel.y )
+				int scroll = event.wheel.y;
+#if defined( OSX ) && SDL_VERSION_ATLEAST( 2, 0, 18 )
+				// sdl2-compat preserves the float but loses integer wheel steps
+				// on a pushed SDL2 event's round trip through SDL3.
+				if ( bTestInput )
+					scroll = static_cast<int>( event.wheel.preciseY );
+#endif
+				if ( scroll )
 				{
 					CCocoaEvent theEvent;
 					theEvent.m_EventType = CocoaEvent_MouseScroll;
-					const int scroll = event.wheel.y;
 					theEvent.m_MousePos[0] = scroll;
 					theEvent.m_MousePos[1] = scroll;
 					PostEvent( theEvent );
