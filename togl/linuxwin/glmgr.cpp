@@ -1953,6 +1953,7 @@ const GLenum kPreloadSamplerTargets[] = { GL_TEXTURE_2D, GL_TEXTURE_CUBE_MAP, GL
 
 // The cache stores these fields in hex, in this order. Each attribute packs the
 // GL type above the low byte, which holds normalization and the component count.
+// Newer records can append a packed stream index, stride and offset per attribute.
 struct GLMContext::ShaderPreloadDrawState
 {
 	GLenum mode = GL_TRIANGLES;
@@ -1967,6 +1968,21 @@ struct GLMContext::ShaderPreloadDrawState
 	unsigned srgb = 0;
 	GLenum cull = 0;
 	unsigned attribs[16] = {};
+	unsigned layout[16] = {};
+	unsigned layoutStreams = 0;
+
+	static bool ReadHex( const char *&text, unsigned &value )
+	{
+		while ( *text == ' ' )
+			++text;
+		char *end;
+		const unsigned long parsed = strtoul( text, &end, 16 );
+		if ( end == text || parsed > UINT_MAX || ( *end && *end != ' ' ) )
+			return false;
+		value = parsed;
+		text = end;
+		return true;
+	}
 
 	bool Parse( const char *text )
 	{
@@ -1977,16 +1993,10 @@ struct GLMContext::ShaderPreloadDrawState
 			&attribs[8], &attribs[9], &attribs[10], &attribs[11], &attribs[12], &attribs[13], &attribs[14], &attribs[15] };
 		for ( unsigned *field : fields )
 		{
-			while ( *text == ' ' )
-				++text;
-			char *end;
-			const unsigned long value = strtoul( text, &end, 16 );
-			if ( end == text || value > UINT_MAX || ( *end && *end != ' ' ) )
+			if ( !ReadHex( text, *field ) )
 				return false;
-			*field = value;
-			text = end;
 		}
-		if ( *text || samples > 8 || vertexMask > 0xffff ||
+		if ( samples > 8 || vertexMask > 0xffff ||
 			( mode != GL_TRIANGLES && mode != GL_TRIANGLE_STRIP && mode != GL_LINES ) )
 			return false;
 
@@ -2000,7 +2010,20 @@ struct GLMContext::ShaderPreloadDrawState
 				( count != 0x40 && ( count < 1 || count > 4 ) ) )
 				return false;
 		}
-		return true;
+		if ( *text )
+		{
+			for ( int i = 0; i < ARRAYSIZE( layout ); ++i )
+			{
+				if ( !ReadHex( text, layout[i] ) || layout[i] > 0xfffff )
+					return false;
+				if ( !( vertexMask & ( 1u << i ) ) )
+					continue;
+				if ( !( layout[i] & 0xff00 ) )
+					return false;
+				layoutStreams = MAX( layoutStreams, ( layout[i] >> 16 ) + 1 );
+			}
+		}
+		return !*text;
 	}
 };
 
@@ -2157,6 +2180,7 @@ void GLMContext::DrawPreloadedShaderPair( CGLMShaderPair *pair, const unsigned c
 		InitShaderPreloadDraw();
 
 	bool drew = false;
+	GLuint layoutBuffers[16] = {};
 	if ( m_shaderPreloadFBO && m_shaderPreloadVAO )
 	{
 		BindShaderPreloadTargets( state );
@@ -2164,6 +2188,27 @@ void GLMContext::DrawPreloadedShaderPair( CGLMShaderPair *pair, const unsigned c
 		gGL->glBindBufferARB( GL_ARRAY_BUFFER, m_shaderPreloadBuffers[0] );
 		gGL->glBindBufferARB( GL_ELEMENT_ARRAY_BUFFER, m_shaderPreloadBuffers[1] );
 		gGL->glUseProgram( (GLuint)pair->m_program );
+
+		// Each record packs the stream index, byte stride and byte offset.
+		// Keep interleaved and separate vertex attributes in the same streams
+		// as the original draw so Apple can reuse its vertex pipeline.
+		if ( state.layoutStreams )
+		{
+			const unsigned char empty[1024] = {};
+			gGL->glGenBuffersARB( state.layoutStreams, layoutBuffers );
+			unsigned initialized = 0;
+			for ( int i = 0; i < ARRAYSIZE( state.layout ); ++i )
+			{
+				if ( !( state.vertexMask & ( 1u << i ) ) )
+					continue;
+				const unsigned stream = state.layout[i] >> 16;
+				if ( initialized & ( 1u << stream ) )
+					continue;
+				initialized |= 1u << stream;
+				gGL->glBindBufferARB( GL_ARRAY_BUFFER, layoutBuffers[stream] );
+				gGL->glBufferDataARB( GL_ARRAY_BUFFER, sizeof( empty ), empty, GL_STATIC_DRAW );
+			}
+		}
 
 		for ( int i = 0; i < 16; ++i )
 		{
@@ -2189,8 +2234,15 @@ void GLMContext::DrawPreloadedShaderPair( CGLMShaderPair *pair, const unsigned c
 				count = attr & 0x40 ? GL_BGRA : attr & 7;
 				normalized = ( attr & 0x80 ) != 0;
 			}
-			const uintptr_t offset = usage == D3DDECLUSAGE_POSITION ? 0 : 4 * sizeof(float);
-			gGL->glVertexAttribPointer( i, count, type, normalized, 8 * sizeof(float),
+			uintptr_t offset = usage == D3DDECLUSAGE_POSITION ? 0 : 4 * sizeof(float);
+			GLsizei stride = 8 * sizeof(float);
+			if ( state.layoutStreams )
+			{
+				offset = state.layout[i] & 0xff;
+				stride = ( state.layout[i] >> 8 ) & 0xff;
+				gGL->glBindBufferARB( GL_ARRAY_BUFFER, layoutBuffers[state.layout[i] >> 16] );
+			}
+			gGL->glVertexAttribPointer( i, count, type, normalized, stride,
 				reinterpret_cast<const GLvoid *>( offset ) );
 			gGL->glEnableVertexAttribArray( i );
 		}
@@ -2261,6 +2313,8 @@ void GLMContext::DrawPreloadedShaderPair( CGLMShaderPair *pair, const unsigned c
 	gGL->glBindBufferARB( GL_ARRAY_BUFFER, arrayBuffer );
 	gGL->glBindBufferARB( GL_ELEMENT_ARRAY_BUFFER, indexBuffer );
 	gGL->glPopAttrib();
+	if ( state.layoutStreams )
+		gGL->glDeleteBuffersARB( state.layoutStreams, layoutBuffers );
 
 	if ( bTrace )
 		printf( "GL_PRELOAD_DRAW %.3f %d %s %d %d %s %d %d\n", ( Plat_FloatTime() - start ) * 1000.0,

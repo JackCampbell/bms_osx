@@ -17,7 +17,7 @@ ROOT = 'GLShaderCache-20261112-01'
 FIELDS = ('vs', 'ps', 'vs_static', 'ps_static', 'vs_dynamic', 'ps_dynamic')
 TOKEN = re.compile(r'\s+|//[^\n]*|"(?:\\+"|[^"\n])*"|[{}]')
 SHADER = re.compile(r'[a-zA-Z0-9_]+')
-DRAW = re.compile(r'[0-9a-fA-F]+(?: [0-9a-fA-F]+){33}')
+DRAW = re.compile(r'[0-9a-fA-F]+(?: [0-9a-fA-F]+){33}(?:(?: [0-9a-fA-F]+){16})?')
 
 
 def tokens(path):
