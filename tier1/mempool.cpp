@@ -43,6 +43,13 @@ CUtlMemoryPool::CUtlMemoryPool( int blockSize, int numElements, int growMode, co
 #endif
 
 	m_nAlignment = ( nAlignment != 0 ) ? nAlignment : 1;
+#ifdef PLATFORM_64BITS
+	// The free list stores a void* in each block. CBlob::m_Data sits at a
+	// 4-byte offset on LP64 (two pointers plus an int), so a 1-byte default
+	// leaves those pointers misaligned.
+	if ( m_nAlignment < (int)sizeof(void*) )
+		m_nAlignment = sizeof(void*);
+#endif
 	Assert( IsPowerOfTwo( m_nAlignment ) );
 	m_BlockSize = blockSize < sizeof(void*) ? sizeof(void*) : blockSize;
 	m_BlockSize = AlignValue( m_BlockSize, m_nAlignment );

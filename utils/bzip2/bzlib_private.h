@@ -510,6 +510,12 @@ typedef
 /*-- externs for decompression. --*/
 
 /*---------------------------------------------------*/
+/* C99 inline in this header does not emit a standalone copy. Clang with
+ * ASan then leaves an external call and the Darwin link of engine.dylib
+ * fails. GNU89 on Linux already emits a copy; keep that object identical. */
+#ifdef OSX
+static
+#endif
 __inline__ Int32 BZ2_indexIntoF ( Int32 indx, Int32 *cftab )
 {
    Int32 nb, na, mid;

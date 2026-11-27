@@ -170,6 +170,33 @@ typedef float vec_t;
 // This assumes the ANSI/IEEE 754-1985 standard
 //-----------------------------------------------------------------------------
 
+#ifdef PLATFORM_64BITS
+// unsigned long is 8 bytes on LP64. The IEEE bit pattern of a float is 4.
+inline unsigned int& FloatBits( vec_t& f )
+{
+	return *reinterpret_cast<unsigned int*>(&f);
+}
+
+inline unsigned int const& FloatBits( vec_t const& f )
+{
+	return *reinterpret_cast<unsigned int const*>(&f);
+}
+
+inline vec_t BitsToFloat( unsigned int i )
+{
+	return *reinterpret_cast<vec_t*>(&i);
+}
+
+inline bool IsFinite( vec_t f )
+{
+	return ((FloatBits(f) & 0x7F800000) != 0x7F800000);
+}
+
+inline unsigned int FloatAbsBits( vec_t f )
+{
+	return FloatBits(f) & 0x7FFFFFFF;
+}
+#else
 inline unsigned long& FloatBits( vec_t& f )
 {
 	return *reinterpret_cast<unsigned long*>(&f);
@@ -194,6 +221,7 @@ inline unsigned long FloatAbsBits( vec_t f )
 {
 	return FloatBits(f) & 0x7FFFFFFF;
 }
+#endif
 
 // Given today's processors, I cannot think of any circumstance
 // where bit tricks would be faster than fabs. henryg 8/16/2011
