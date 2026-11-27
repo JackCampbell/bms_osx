@@ -57,7 +57,7 @@ def is_macho(path):
 
 
 def is_system_lib(name):
-    return name.startswith('@') or name.startswith('/usr/lib/') or name.startswith('/System/')
+    return name.startswith(('/usr/lib/', '/System/'))
 
 
 def arches(path):
@@ -241,7 +241,7 @@ def rewrite_binary(path, bundled, rpaths=APP_RPATHS):
     else:
         start = 0
     for dep in deps[start:]:
-        if is_system_lib(dep):
+        if dep.startswith('@') or is_system_lib(dep):
             continue
         new = bundled.get(dep) or bundled.get(os.path.basename(dep))
         if not new:
@@ -421,18 +421,19 @@ def collect_external(paths):
         for dep in deps[1:]:
             if is_system_lib(dep):
                 continue
-            dep_path = None
+            name = Path(dep).name
             if dep.startswith('@'):
                 if '.framework/' in dep:
                     continue
-                dep_path = brew.get(Path(dep).name)
+                dep_path = brew.get(name)
             else:
                 candidate = Path(dep)
-                dep_path = candidate if candidate.is_file() else brew.get(candidate.name)
+                dep_path = candidate if candidate.is_file() else brew.get(name)
             if not dep_path or not Path(dep_path).is_file():
                 continue
             dep_path = Path(dep_path)
-            found[dep_path.name] = dep_path
+            # The load command may name a symlink to a versioned Homebrew file.
+            found[name] = dep_path
             stack.append(dep_path)
             if '.framework/' in str(dep_path):
                 fw = Path(str(dep_path).split('.framework/')[0] + '.framework')
