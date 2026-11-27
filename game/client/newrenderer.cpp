@@ -7,6 +7,7 @@
 
 #include "cbase.h"
 #include "newrenderer.h"
+#include "c_newlights.h"
 #include "materialsystem/imaterialsystem.h"
 #include "materialsystem/imaterialsystemhardwareconfig.h"
 #include "materialsystem/imaterial.h"
@@ -230,7 +231,14 @@ static void nr_debug_print_shadow_slots_info( const CCommand &args )
 		if ( pLight->m_pOwner )
 #ifdef _MSC_VER
 			pszName = (const char *)pLight->m_pOwner + 0x1054;
+#elif defined( PLATFORM_64BITS )
+		{
+			C_NewLightPoint *pPoint = dynamic_cast< C_NewLightPoint * >( pLight->m_pOwner );
+			if ( pPoint )
+				pszName = pPoint->lightName;
+		}
 #else
+#line 234
 			pszName = (const char *)pLight->m_pOwner + 0x1040;
 #endif
 		Msg( "\nPoint(%d) ShadowEnabled( %d, %d, %d, %d, %d, %d ), ShadowNums - %d, %d, %d, %d, %d, %d, Name- %s(%g, %g, %g)", i,
@@ -250,7 +258,14 @@ static void nr_debug_print_shadow_slots_info( const CCommand &args )
 		if ( pLight->m_pOwner )
 #ifdef _MSC_VER
 			pszName = (const char *)pLight->m_pOwner + 0xd14;
+#elif defined( PLATFORM_64BITS )
+		{
+			C_NewLightSpot *pSpot = dynamic_cast< C_NewLightSpot * >( pLight->m_pOwner );
+			if ( pSpot )
+				pszName = pSpot->lightName;
+		}
 #else
+#line 254
 			pszName = (const char *)pLight->m_pOwner + 0xd00;
 #endif
 		Msg( "\nSpot(%d) ShadowsEnabled( %d ), ShadowIndices - %d, Name- %s(%g, %g, %g)", i,
