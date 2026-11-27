@@ -27,6 +27,9 @@
 #include "vgui_internal.h"
 #include "bitmap.h"
 #include "filesystem.h"
+#ifdef OSX
+#include "tier1/convar.h"
+#endif
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include <tier0/memdbgon.h>
@@ -808,6 +811,10 @@ void CScheme::ReloadFontGlyphs()
 		g_pSurface->GetScreenSize( m_nScreenWide, m_nScreenTall );
 	}
 
+#ifdef OSX
+	const ConVarRef hidpiScale( "mat_hidpi_ui_scale", true );
+	const float flFixedScale = hidpiScale.IsValid() ? Max( 1.0f, hidpiScale.GetFloat() ) : 1.0f;
+#endif
 	// check our language; some have minimum sizes
 	int minimumFontHeight = GetMinimumFontHeightForCurrentLanguage();
 
@@ -830,7 +837,13 @@ void CScheme::ReloadFontGlyphs()
 					fontYResMax = fontYResMin;
 				}
 				// check the range
+#ifdef OSX
+				const int nTestTall = m_FontAliases[i].m_bProportional
+					? m_nScreenTall : (int)( m_nScreenTall / flFixedScale + 0.5f );
+				if ( nTestTall < fontYResMin || nTestTall > fontYResMax )
+#else
 				if (m_nScreenTall < fontYResMin || m_nScreenTall > fontYResMax)
+#endif
 					continue;
 			}
 
@@ -900,6 +913,19 @@ void CScheme::ReloadFontGlyphs()
 				scalex = g_Scheme.GetProportionalScaledValueEx( bHighResolution, this, scalex * 10000.0f ) * 0.0001f;
 				scaley = g_Scheme.GetProportionalScaledValueEx( bHighResolution, this, scaley * 10000.0f ) * 0.0001f;
 			}
+
+#ifdef OSX
+			// Proportional fonts already grow with the backbuffer. Fixed fonts
+			// keep their size in points when rasterized at backing resolution.
+			if ( !m_FontAliases[i].m_bProportional )
+			{
+				tall = (int)( tall * flFixedScale + 0.5f );
+				blur = (int)( blur * flFixedScale + 0.5f );
+				scanlines = (int)( scanlines * flFixedScale + 0.5f );
+				scalex *= flFixedScale;
+				scaley *= flFixedScale;
+			}
+#endif
 
 			// clip the font size so that fonts can't be too big
 			if ( tall > 127 )

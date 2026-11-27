@@ -120,7 +120,15 @@ void CFPSPanel::ComputeSize( void )
 	int wide, tall;
 	vgui::ipanel()->GetSize(GetVParent(), wide, tall );
 
+#ifdef OSX
+	int nPanelWide = FPS_PANEL_WIDTH;
+	const ConVarRef hidpiScale( "mat_hidpi_ui_scale", true );
+	if ( hidpiScale.IsValid() )
+		nPanelWide = Min( wide, (int)( nPanelWide * hidpiScale.GetFloat() ) );
+	int x = wide - nPanelWide;
+#else
 	int x = wide - FPS_PANEL_WIDTH;
+#endif
 	int y = 0;
 	if ( IsX360() )
 	{
@@ -128,7 +136,11 @@ void CFPSPanel::ComputeSize( void )
 		y += XBOX_MINBORDERSAFE * tall;
 	}
 	SetPos( x, y );
+#ifdef OSX
+	SetSize( nPanelWide, 4 * vgui::surface()->GetFontTall( m_hFont ) + 8 );
+#else
 	SetSize( FPS_PANEL_WIDTH, 4 * vgui::surface()->GetFontTall( m_hFont ) + 8 );
+#endif
 }
 
 void CFPSPanel::ApplySchemeSettings(vgui::IScheme *pScheme)

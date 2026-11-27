@@ -72,6 +72,58 @@ float GetScreenAspect();
 bool StartupScreen_Draw( int nWidth, int nHeight );
 void ClientDLL_HudVidInit( void );
 
+#if defined( OSX ) && defined( USE_SDL ) && !defined( SWDS )
+static ConVar mat_hidpi( "mat_hidpi", "1", FCVAR_ARCHIVE,
+	"Render at native backing resolution on macOS. Set to 0 to render in window points." );
+static ConVar mat_hidpi_ui_scale( "mat_hidpi_ui_scale", "1", FCVAR_HIDDEN,
+	"Backbuffer pixels per window point for fixed-size UI." );
+
+static SDL_Window *MacGameWindow()
+{
+	return static_cast<SDL_Window *>( g_pLauncherMgr->GetWindowRef() );
+}
+
+static int MacVideoDisplay( SDL_Window *pWindow )
+{
+	const int nDisplay = pWindow ? SDL_GetWindowDisplayIndex( pWindow )
+		: ConVarRef( "sdl_displayindex" ).GetInt();
+	return nDisplay >= 0 && nDisplay < SDL_GetNumVideoDisplays() ? nDisplay : 0;
+}
+
+static void MacRenderSize( SDL_Window *pWindow, int &nWide, int &nTall )
+{
+	if ( mat_hidpi.GetBool() )
+		SDL_GL_GetDrawableSize( pWindow, &nWide, &nTall );
+	else
+		SDL_GetWindowSize( pWindow, &nWide, &nTall );
+}
+
+static void MacUpdateFixedUIScale( SDL_Window *pWindow, int nRenderTall )
+{
+	int nPointsWide, nPointsTall;
+	SDL_GetWindowSize( pWindow, &nPointsWide, &nPointsTall );
+	if ( nPointsTall > 0 )
+		mat_hidpi_ui_scale.SetValue( Max( 1.0f, (float)nRenderTall / nPointsTall ) );
+}
+
+// Invert the backing scale of the display that owns the window. The dimensions passed
+// to SDL remain in points, even when the material system renders in native pixels.
+static void MacRenderSizeToWindowPoints( SDL_Window *pWindow, int &nWide, int &nTall )
+{
+	if ( !mat_hidpi.GetBool() )
+		return;
+
+	int nPointsWide, nPointsTall, nPixelWide, nPixelTall;
+	SDL_GetWindowSize( pWindow, &nPointsWide, &nPointsTall );
+	SDL_GL_GetDrawableSize( pWindow, &nPixelWide, &nPixelTall );
+	if ( nPointsWide > 0 && nPointsTall > 0 && nPixelWide > 0 && nPixelTall > 0 )
+	{
+		nWide = Max( 1, RoundFloatToInt( (double)nWide * nPointsWide / nPixelWide ) );
+		nTall = Max( 1, RoundFloatToInt( (double)nTall * nPointsTall / nPixelTall ) );
+	}
+}
+#endif
+
 ConVar cl_savescreenshotstosteam( "cl_savescreenshotstosteam", "0", FCVAR_HIDDEN, "Saves screenshots to the Steam's screenshot library" );
 ConVar cl_screenshotusertag( "cl_screenshotusertag", "", FCVAR_HIDDEN, "User to tag in the screenshot" );
 ConVar cl_screenshotlocation( "cl_screenshotlocation", "", FCVAR_HIDDEN, "Location to tag the screenshot with" );
@@ -149,6 +201,12 @@ protected:
 
     // Purpose: Returns the optimal refresh rate for the specified mode
     int                 GetRefreshRateForMode( const vmode_t *pMode );
+
+#if defined( OSX ) && defined( USE_SDL ) && !defined( SWDS )
+	void RefreshMacVideoModes( int nDisplay );
+	bool m_bMacMatchDesktop = false;
+	int m_nMacModeDisplay = -1;
+#endif
 
     // Inline accessors
     vmode_t&            DefaultVideoMode();
@@ -475,6 +533,22 @@ int CVideoMode_Common::FindVideoMode( int nDesiredWidth, int nDesiredHeight, boo
 
 #endif // USE_SDL
 
+#if defined( OSX ) && defined( USE_SDL ) && !defined( SWDS )
+	// Borderless desktop fullscreen can render any size supported by the backbuffer.
+	if ( nDesiredWidth > 0 && nDesiredHeight > 0 )
+	{
+		for ( int i = 0; i < m_nNumModes; ++i )
+		{
+			if ( m_rgModeList[i].width == nDesiredWidth && m_rgModeList[i].height == nDesiredHeight )
+				return i;
+		}
+
+		vmode_t &mode = RequestedWindowVideoMode();
+		mode.width = nDesiredWidth;
+		mode.height = nDesiredHeight;
+		return VIDEO_MODE_REQUESTED_WINDOW_SIZE;
+	}
+#endif
     // Check the default window size..
     if ( ( nDesiredWidth == DefaultVideoMode().width) && (nDesiredHeight == DefaultVideoMode().height) )
         return VIDEO_MODE_DEFAULT;
@@ -645,9 +719,37 @@ bool CVideoMode_Common::CreateGameWindow( int nWidth, int nHeight, bool bWindowe
         // Re-size and re-center the window
         AdjustWindow( GetModeWidth(), GetModeHeight(), GetModeBPP(), IsWindowedMode(), NoWindowBorder() );
 
+#if defined( OSX ) && defined( USE_SDL ) && !defined( SWDS )
+		int nRenderWide = GetModeWidth(), nRenderTall = GetModeHeight();
+		SDL_Window *pWindow = MacGameWindow();
+		if ( !m_bVROverride )
+		{
+			RefreshMacVideoModes( MacVideoDisplay( pWindow ) );
+			// Fullscreen desktop can follow the desktop backing size too. A saved
+			// lower fullscreen resolution remains an explicit render size.
+			int nPointsWide, nPointsTall, nWide, nTall;
+			SDL_GetWindowSize( pWindow, &nPointsWide, &nPointsTall );
+			MacRenderSize( pWindow, nWide, nTall );
+			m_bMacMatchDesktop = !IsWindowedMode() &&
+				( ( nWidth == nPointsWide && nHeight == nPointsTall ) ||
+				  ( nWidth == nWide && nHeight == nTall ) );
+			if ( ( IsWindowedMode() || m_bMacMatchDesktop ) && nWide > 0 && nTall > 0 )
+			{
+				nRenderWide = nWide;
+				nRenderTall = nTall;
+				ResetCurrentModeForNewResolution( nWide, nTall, IsWindowedMode(), NoWindowBorder() );
+			}
+			MacUpdateFixedUIScale( pWindow, nRenderTall );
+		}
+#endif
+
 		COM_TimestampedLog( "SetMode - Start" );
         // Set the mode and let the materialsystem take over
+#if defined( OSX ) && defined( USE_SDL ) && !defined( SWDS )
+        if ( !SetMode( nRenderWide, nRenderTall, IsWindowedMode(), NoWindowBorder() ) )
+#else
         if ( !SetMode( GetModeWidth(), GetModeHeight(), IsWindowedMode(), NoWindowBorder() ) )
+#endif
             return false;
 
 #if defined( USE_SDL ) && 0
@@ -1438,6 +1540,22 @@ void CVideoMode_Common::AdjustWindow( int nWidth, int nHeight, int nBPP, bool bW
 		SWP_NOREDRAW | dwSwpFlags );
 #endif // !USE_SDL
 
+#if defined( OSX ) && defined( USE_SDL ) && !defined( SWDS )
+	// SDL owns the position and size of a fullscreen Space.
+	if ( !bWindowed )
+	{
+		g_pLauncherMgr->SetWindowFullScreen( true, nWidth, nHeight );
+	}
+	else
+	{
+		SDL_Window *pWindow = MacGameWindow();
+		g_pLauncherMgr->SetWindowFullScreen( false, nWidth, nHeight );
+		SDL_SetWindowBordered( pWindow, ( m_bVROverride || bNoWindowBorder ||
+			CommandLine()->FindParm( "-noborder" ) ) ? SDL_FALSE : SDL_TRUE );
+		CenterEngineWindow( game->GetMainWindow(), nWidth, nHeight );
+		g_pLauncherMgr->SizeWindow( nWidth, nHeight );
+	}
+#else
 	// Now center
 	CenterEngineWindow( game->GetMainWindow(),
 		WindowRect.right - WindowRect.left,
@@ -1466,6 +1584,7 @@ void CVideoMode_Common::AdjustWindow( int nWidth, int nHeight, int nBPP, bool bW
 	}
 #endif
 
+#endif
 	game->SetWindowSize( nWidth, nHeight );
 
 	// Make sure we have updated window information
@@ -1556,11 +1675,20 @@ void CVideoMode_Common::CenterEngineWindow( void *hWndCenter, int width, int hei
 	static ConVarRef sdl_displayindex( "sdl_displayindex" );
 	int displayindex = sdl_displayindex.IsValid() ? sdl_displayindex.GetInt() : 0;
 
+#if defined( OSX ) && !defined( SWDS )
+	SDL_Rect bounds;
+	displayindex = MacVideoDisplay( NULL );
+	if ( SDL_GetDisplayBounds( displayindex, &bounds ) != 0 )
+		return;
+	const int wide = bounds.w;
+	const int tall = bounds.h;
+#else
 	SDL_DisplayMode mode;
 	SDL_GetCurrentDisplayMode( displayindex, &mode );
 
 	const int wide = mode.w;
 	const int tall = mode.h;
+#endif
 
 	CenterX = (wide - width) / 2;
 	CenterY = (tall - height) / 2;
@@ -2252,6 +2380,9 @@ public:
     virtual void        Shutdown( void );
     virtual void        SetGameWindow( void *hWnd );
 	virtual bool		SetMode( int nWidth, int nHeight, bool bWindowed, bool bNoWindowBorder );
+#if defined( OSX ) && defined( USE_SDL ) && !defined( SWDS )
+	void UpdateMacDrawable();
+#endif
     virtual void        ReleaseVideo( void );
     virtual void        RestoreVideo( void );
     virtual void        AdjustForModeChange( void );
@@ -2268,6 +2399,50 @@ private:
 	int m_nLastCDSFreq;
 #endif
 };
+
+#if defined( OSX ) && defined( USE_SDL ) && !defined( SWDS )
+void CVideoMode_Common::RefreshMacVideoModes( int nDisplay )
+{
+	if ( nDisplay == m_nMacModeDisplay )
+		return;
+
+	SDL_DisplayMode desktop;
+	if ( SDL_GetDesktopDisplayMode( nDisplay, &desktop ) != 0 )
+		return;
+
+	m_nMacModeDisplay = nDisplay;
+	m_nNumModes = 0;
+	const bool bAllowSmallModes = CommandLine()->FindParm( "-small" ) != 0;
+	const int nCount = SDL_GetNumDisplayModes( nDisplay );
+	for ( int i = 0; i < nCount && m_nNumModes < MAX_MODE_LIST; ++i )
+	{
+		SDL_DisplayMode mode;
+		if ( SDL_GetDisplayMode( nDisplay, i, &mode ) != 0 ||
+			( !bAllowSmallModes && ( mode.w < 640 || mode.h < 480 ) ) )
+			continue;
+
+		int j = 0;
+		while ( j < m_nNumModes &&
+			( m_rgModeList[j].width != mode.w || m_rgModeList[j].height != mode.h ) )
+			++j;
+
+		if ( j == m_nNumModes )
+		{
+			vmode_t &entry = m_rgModeList[m_nNumModes++];
+			entry.width = mode.w;
+			entry.height = mode.h;
+			entry.bpp = 32;
+			entry.refreshRate = mode.refresh_rate;
+		}
+		else if ( mode.refresh_rate <= desktop.refresh_rate &&
+			( m_rgModeList[j].refreshRate > desktop.refresh_rate || mode.refresh_rate > m_rgModeList[j].refreshRate ) )
+		{
+			m_rgModeList[j].refreshRate = mode.refresh_rate;
+		}
+	}
+	qsort( m_rgModeList, m_nNumModes, sizeof( vmode_t ), VideoModeCompare );
+}
+#endif
 
 static void VideoMode_AdjustForModeChange( void )
 {
@@ -2297,6 +2472,9 @@ bool CVideoMode_MaterialSystem::Init( )
     m_bSetModeOnce = false;
     m_bPlayedStartupVideo = false;
 
+#if defined( OSX ) && defined( USE_SDL ) && !defined( SWDS )
+	RefreshMacVideoModes( MacVideoDisplay( NULL ) );
+#else
     // we only support 32-bit rendering.
     int bitsperpixel = 32;
 
@@ -2374,6 +2552,7 @@ bool CVideoMode_MaterialSystem::Init( )
         qsort( (void *)&m_rgModeList[0], m_nNumModes, sizeof(vmode_t), VideoModeCompare );
     }
 
+#endif
     materials->AddModeChangeCallBack( &VideoMode_AdjustForModeChange );
     SetInitialized( true );
     return true;
@@ -2392,6 +2571,36 @@ void CVideoMode_MaterialSystem::Shutdown()
 //-----------------------------------------------------------------------------
 bool CVideoMode_MaterialSystem::SetMode( int nWidth, int nHeight, bool bWindowed, bool bNoWindowBorder )
 {
+#if defined( OSX ) && defined( USE_SDL ) && !defined( SWDS )
+	if ( m_bSetModeOnce && !InEditMode() && !m_bVROverride && nWidth > 0 && nHeight > 0 )
+	{
+		SDL_Window *pWindow = MacGameWindow();
+		if ( bWindowed )
+		{
+			int nPointsWide = nWidth, nPointsTall = nHeight;
+			MacRenderSizeToWindowPoints( pWindow, nPointsWide, nPointsTall );
+			g_pLauncherMgr->SetWindowFullScreen( false, nPointsWide, nPointsTall );
+			if ( g_pLauncherMgr->IsWindowFullScreen() )
+				return false;
+
+			SDL_SetWindowBordered( pWindow, ( bNoWindowBorder || CommandLine()->FindParm( "-noborder" ) )
+				? SDL_FALSE : SDL_TRUE );
+			g_pLauncherMgr->SizeWindow( nPointsWide, nPointsTall );
+			MacRenderSize( pWindow, nWidth, nHeight );
+			m_bMacMatchDesktop = false;
+		}
+		else
+		{
+			g_pLauncherMgr->SetWindowFullScreen( true, nWidth, nHeight );
+			if ( !g_pLauncherMgr->IsWindowFullScreen() )
+				return false;
+
+			int nDesktopWide, nDesktopTall;
+			MacRenderSize( pWindow, nDesktopWide, nDesktopTall );
+			m_bMacMatchDesktop = nDesktopWide == nWidth && nDesktopTall == nHeight;
+		}
+	}
+#endif
     // Necessary for mode selection to work
     int nFoundMode = FindVideoMode( nWidth, nHeight, bWindowed );
     vmode_t *pMode = GetMode( nFoundMode );
@@ -2457,6 +2666,40 @@ bool CVideoMode_MaterialSystem::SetMode( int nWidth, int nHeight, bool bWindowed
 }
 
 
+#if defined( OSX ) && defined( USE_SDL ) && !defined( SWDS )
+void CVideoMode_MaterialSystem::UpdateMacDrawable()
+{
+	if ( !m_bSetModeOnce || InEditMode() || m_bVROverride )
+		return;
+
+	SDL_Window *pWindow = MacGameWindow();
+	if ( !pWindow || ( SDL_GetWindowFlags( pWindow ) & SDL_WINDOW_MINIMIZED ) )
+		return;
+
+	RefreshMacVideoModes( MacVideoDisplay( pWindow ) );
+
+	MaterialSystem_Config_t config = *g_pMaterialSystemConfig;
+	if ( !config.Windowed() && !m_bMacMatchDesktop )
+		return;
+
+	int nWide, nTall;
+	MacRenderSize( pWindow, nWide, nTall );
+	if ( nWide <= 0 || nTall <= 0 ||
+		( nWide == config.m_VideoMode.m_Width && nTall == config.m_VideoMode.m_Height ) )
+		return;
+
+	config.m_VideoMode.m_Width = nWide;
+	config.m_VideoMode.m_Height = nTall;
+	OverrideMaterialSystemConfig( config );
+}
+
+void VideoMode_UpdateMacDrawable()
+{
+	if ( videomode )
+		static_cast<CVideoMode_MaterialSystem *>( videomode )->UpdateMacDrawable();
+}
+#endif
+
 //-----------------------------------------------------------------------------
 // Called by the material system when mode changes after a call to OverrideConfig
 //-----------------------------------------------------------------------------
@@ -2479,7 +2722,16 @@ void CVideoMode_MaterialSystem::AdjustForModeChange( void )
     CMatRenderContextPtr pRenderContext( materials );
 
 	ResetCurrentModeForNewResolution( nNewWidth, nNewHeight, bWindowed, bNoWindowBorder );
-	AdjustWindow( GetModeWidth(), GetModeHeight(), GetModeBPP(), IsWindowedMode(), NoWindowBorder() );
+#if defined( OSX ) && defined( USE_SDL ) && !defined( SWDS )
+	if ( !m_bVROverride )
+	{
+		game->SetWindowSize( GetModeWidth(), GetModeHeight() );
+		MacUpdateFixedUIScale( MacGameWindow(), GetModeHeight() );
+		UpdateWindowPosition();
+	}
+	else
+#endif
+		AdjustWindow( GetModeWidth(), GetModeHeight(), GetModeBPP(), IsWindowedMode(), NoWindowBorder() );
     MarkClientViewRectDirty();
     pRenderContext->Viewport( 0, 0, GetModeStereoWidth(), GetModeStereoHeight() );
 
@@ -2552,7 +2804,11 @@ void CVideoMode_MaterialSystem::RestoreVideo( void )
 #else
 	ShowWindow( (HWND)game->GetMainWindow(), SW_SHOWNORMAL );
 #endif
+#if defined( OSX ) && defined( USE_SDL ) && !defined( SWDS )
+	g_pLauncherMgr->SetWindowFullScreen( true, GetModeWidth(), GetModeHeight() );
+#else
 	AdjustWindow( GetModeWidth(), GetModeHeight(), GetModeBPP(), IsWindowedMode(), NoWindowBorder() );
+#endif
 }
 
 

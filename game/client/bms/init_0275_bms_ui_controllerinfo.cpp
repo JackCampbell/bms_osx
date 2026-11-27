@@ -953,29 +953,26 @@ void ProxyUIEngineClient::ListVideoModes( int *pCount, ProxyUIVideoModeDescripti
 	vmode_t *pVideoModes = NULL;
 	BMSGameUI()->GetEngine()->GetVideoModes( nCount, pVideoModes );
 #if defined( OSX )
-	// A window can have dimensions outside the display's fullscreen mode list.
-	// Include the current UI size so the resolution selector can display it.
-	int nWindowModeIndex = -1;
-	ProxyUIVideoModeDescription windowMode = { 0, 0, 32, 0 };
-	if ( IsWindowedMode() )
+	// The current backbuffer may have dimensions outside the display's mode list.
+	// Include it so the resolution selector can display its current value.
+	int nCurrentModeIndex = -1;
+	ProxyUIVideoModeDescription currentMode = { 0, 0, 32, 0 };
+	BMSGameUI()->GetSurface()->GetScreenSize( currentMode.width, currentMode.height );
+	if ( currentMode.width > 0 && currentMode.height > 0 )
 	{
-		BMSGameUI()->GetSurface()->GetScreenSize( windowMode.width, windowMode.height );
-		if ( windowMode.width > 0 && windowMode.height > 0 )
+		nCurrentModeIndex = 0;
+		while ( nCurrentModeIndex < nCount )
 		{
-			nWindowModeIndex = 0;
-			while ( nWindowModeIndex < nCount )
+			const vmode_t &mode = pVideoModes[nCurrentModeIndex];
+			if ( mode.width > currentMode.width ||
+			     ( mode.width == currentMode.width && mode.height > currentMode.height ) )
+				break;
+			if ( mode.width == currentMode.width && mode.height == currentMode.height )
 			{
-				const vmode_t &mode = pVideoModes[nWindowModeIndex];
-				if ( mode.width > windowMode.width ||
-				     ( mode.width == windowMode.width && mode.height > windowMode.height ) )
-					break;
-				if ( mode.width == windowMode.width && mode.height == windowMode.height )
-				{
-					nWindowModeIndex = -1;
-					break;
-				}
-				++nWindowModeIndex;
+				nCurrentModeIndex = -1;
+				break;
 			}
+			++nCurrentModeIndex;
 		}
 	}
 #endif
@@ -991,15 +988,15 @@ void ProxyUIEngineClient::ListVideoModes( int *pCount, ProxyUIVideoModeDescripti
 	}
 
 #if defined( OSX )
-	if ( nWindowModeIndex >= 0 )
+	if ( nCurrentModeIndex >= 0 )
 	{
 		if ( pCount )
 			++*pCount;
 		if ( pModes )
 		{
-			memmove( pModes + nWindowModeIndex + 1, pModes + nWindowModeIndex,
-			         ( nCount - nWindowModeIndex ) * sizeof( *pModes ) );
-			pModes[nWindowModeIndex] = windowMode;
+			memmove( pModes + nCurrentModeIndex + 1, pModes + nCurrentModeIndex,
+			         ( nCount - nCurrentModeIndex ) * sizeof( *pModes ) );
+			pModes[nCurrentModeIndex] = currentMode;
 		}
 	}
 #endif

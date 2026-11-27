@@ -4,6 +4,9 @@
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QQmlNetworkAccessManagerFactory>
+#ifdef Q_OS_MAC
+#include <QBuffer>
+#endif
 
 class BlackMesaUIInstance;
 
@@ -25,6 +28,10 @@ protected:
 
 private:
 	void doFinished();
+#ifdef Q_OS_MAC
+	void addMacVideoOptions();
+	QBuffer m_videoOptions;
+#endif
 
 	void *m_hFile;
 	qint64 m_nSize;
