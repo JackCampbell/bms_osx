@@ -21,6 +21,9 @@
 #include "proto_oob.h"
 #include "host.h"
 #include "tier0/vcrmode.h"
+#if defined( OSX )
+#include "tier0/threadtools.h"
+#endif
 #include "sv_plugin.h"
 #include "sv_log.h"
 #include "filesystem_engine.h"
@@ -358,7 +361,33 @@ void CSteam3Server::Shutdown()
 	if ( !BIsActive() )
 		return;
 
+#if defined( OSX )
+	// Steam's Mac steamclient keeps its IPC thread after SteamGameServer_Shutdown
+	// if gameserver callbacks are still registered or an unauthenticated bot
+	// session is in flight. Process exit then races TSQueue_PopIntoFreeList.
+#if !defined( NO_STEAM )
+	m_CallbackLogonSuccess.Unregister();
+	m_CallbackLogonFailure.Unregister();
+	m_CallbackLoggedOff.Unregister();
+	m_CallbackGSPolicyResponse.Unregister();
+	m_CallbackValidateAuthTicketResponse.Unregister();
+	m_CallbackPlayerCompatibilityResponse.Unregister();
+	m_CallbackWorkshopItemDownloaded.Unregister();
+#endif
+	if ( SteamGameServer() )
+	{
+		SteamGameServer()->LogOff();
+	}
+	for ( int i = 0; i < 8; i++ )
+	{
+		SteamGameServer_RunCallbacks();
+		ThreadSleep( 10 );
+	}
+	// Do not call SteamGameServer_Shutdown. Mac steamclient's IPC thread
+	// then races TSQueue_PopIntoFreeList against process atexit.
+#else
 	SteamGameServer_Shutdown();
+#endif
 	m_bHasActivePlayers = false;
 	m_bLogOnResult = false;
 	m_SteamIDGS = k_steamIDNotInitYetGS;
@@ -367,7 +396,6 @@ void CSteam3Server::Shutdown()
 	m_vecSubscribedFileIDs.RemoveAll();
 	Clear(); // Steam API context shutdown
 }
-#line 381
 
 
 //-----------------------------------------------------------------------------
@@ -902,7 +930,9 @@ void CSteam3Server::NotifyClientDisconnect( CBaseClient *client )
 		// Clear the steam ID, as it was a dummy one that should not be used again
 		client->m_SteamID = CSteamID();
 	}
-#line 930
+#if defined( OSX )
+	SteamGameServer_RunCallbacks();
+#endif
 }
 
 
