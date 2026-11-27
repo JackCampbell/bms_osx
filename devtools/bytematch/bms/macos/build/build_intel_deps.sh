@@ -57,7 +57,7 @@ openssl_install() (
     "$sources/$name/Configure" darwin64-x86_64-cc shared no-tests \
         "-mmacosx-version-min=$deployment" --prefix="$prefix/$name" --libdir=lib
     make -j"$jobs"
-    make install_sw
+    make install_sw install_ssldirs
 )
 
 fontconfig_install() (
@@ -119,8 +119,6 @@ build_core() {
         b33cc4934322bcbf6efcbacf49e3ca01aadbea4114ec9589d1b1e9d20f72954b
     fetch 'openssl@3' https://github.com/openssl/openssl/releases/download/openssl-3.6.5/openssl-3.6.5.tar.gz \
         a2157c2830efdec3788939b00c9b0638306d3f0bbb76dc4832ee503bb397df98
-    fetch curl https://curl.se/download/curl-8.15.0.tar.xz \
-        6cd0a8a5b126ddfda61c94dc2c3fc53481ba7a35461cf7c5ab66aa9d6775b609
     fetch sdl3 https://github.com/libsdl-org/SDL/releases/download/release-3.4.18/SDL3-3.4.18.tar.gz \
         9c75cf16330322c217dedd2e0609f1124f1b54b8633e763467b4684d0f4334a3
     fetch sdl2 https://github.com/libsdl-org/sdl2-compat/releases/download/release-2.32.74/sdl2-compat-2.32.74.tar.gz \
@@ -136,9 +134,20 @@ build_core() {
     cmake_install libvorbis -DCMAKE_PREFIX_PATH="$prefix/libogg" \
         -DCMAKE_POLICY_VERSION_MINIMUM=3.5 > "$logs/libvorbis.log" 2>&1
     openssl_install > "$logs/openssl.log" 2>&1
+    build_curl
+    build_sdl
+}
+
+build_curl() {
+    fetch curl https://curl.se/download/curl-8.23.0.tar.xz \
+        8dadd7d2536a314f982ad05a651b713f426bf7d02cc2c76cffb9796f2218e6c5
     cmake_install curl -DOPENSSL_ROOT_DIR="$prefix/openssl@3" -DCURL_USE_OPENSSL=ON \
+        -DCURL_USE_PKGCONFIG=OFF -DCURL_USE_LIBSSH2=OFF \
         -DCURL_CA_BUNDLE=/etc/ssl/cert.pem -DCURL_USE_LIBPSL=OFF -DUSE_LIBIDN2=OFF \
         -DCURL_BROTLI=OFF -DCURL_ZSTD=OFF -DUSE_NGHTTP2=OFF > "$logs/curl.log" 2>&1
+}
+
+build_sdl() {
     cmake_install sdl3 -DSDL_TEST_LIBRARY=OFF -DSDL_TESTS=OFF > "$logs/sdl3.log" 2>&1
     cmake_install sdl2 -DCMAKE_PREFIX_PATH="$prefix/sdl3" -DSDL2COMPAT_TESTS=OFF > "$logs/sdl2.log" 2>&1
     # SDL2-compat tries SDL3 beside itself before consulting dyld's search path.
@@ -168,7 +177,8 @@ build_qt() (
         cd "$build/qtbase"
         "$sources/qtbase/configure" -prefix "$qt" -opensource -confirm-license -release \
             -nomake examples -nomake tests -no-dbus -no-openssl -securetransport \
-            -qt-libpng -qt-libjpeg -no-icu -recheck-all "${arch_args[@]}"
+            -system-libpng -I "$prefix/libpng/include" -L "$prefix/libpng/lib" \
+            -qt-libjpeg -no-icu -recheck-all "${arch_args[@]}"
         make -j"$jobs"
         make install
     ) > "$logs/qtbase.log" 2>&1
