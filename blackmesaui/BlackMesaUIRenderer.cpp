@@ -226,6 +226,16 @@ void BlackMesaUIRenderer::render( QMutexLocker *lock )
 	m_renderControl->sync();
 	m_cond.wakeOne();
 
+#ifdef Q_OS_MAC
+	// Qt Quick's batch renderer can inherit a color-mask/blend state from the
+	// shared engine context on CGL. Translucent QML fills then write RGB with
+	// alpha left at 0, so the console/dialog skrim never composites.
+	f->glColorMask( GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE );
+	f->glDisable( GL_DEPTH_TEST );
+	f->glEnable( GL_BLEND );
+	f->glBlendFunc( GL_ONE, GL_ONE_MINUS_SRC_ALPHA );
+	f->glClearColor( 0.0f, 0.0f, 0.0f, 0.0f );
+#endif
 	m_renderControl->render();
 	f->glFinish();
 
