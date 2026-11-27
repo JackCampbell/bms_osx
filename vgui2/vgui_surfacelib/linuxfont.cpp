@@ -45,8 +45,41 @@ inline int32_t FIXED6_2INT(int32_t x)   { return ( (x>>6) + ( (x&0x20) ? (x<0 ? 
 inline float   FIXED6_2FLOAT(int32_t x) { return (float)x / 64.0f; }
 inline int32_t INT_2FIXED6(int32_t x)   { return x << 6; }
 
+#ifdef OSX
+// Underline/strike thickness can exceed the glyph bitmap. Source clamp()
+// returns maxVal when maxVal < minVal, so rgbaTall - nThickness < 0 writes
+// before prgba.
+inline void DrawRuleRGBA( unsigned char *prgba, int rgbaWide, int rgbaTall, int y, int thickness )
+{
+	if ( !prgba || rgbaWide <= 0 || rgbaTall <= 0 )
+		return;
+	if ( thickness < 1 )
+		thickness = 1;
+	if ( thickness > rgbaTall )
+		thickness = rgbaTall;
+	if ( y < 0 )
+		y = 0;
+	if ( y > rgbaTall - thickness )
+		y = rgbaTall - thickness;
+	for ( int row = y; row < y + thickness; ++row )
+	{
+		unsigned char *p = prgba + row * rgbaWide * 4;
+		for ( int x = 0; x < rgbaWide; ++x )
+		{
+			p[ x * 4 + 0 ] = 255;
+			p[ x * 4 + 1 ] = 255;
+			p[ x * 4 + 2 ] = 255;
+			p[ x * 4 + 3 ] = 255;
+		}
+	}
+}
+#endif
+
 }
 
+#ifndef OSX
+#line 50
+#endif
 bool CLinuxFont::ms_bSetFriendlyNameCacheLessFunc = false;
 CUtlRBTree< CLinuxFont::font_name_entry > CLinuxFont::m_FriendlyNameCache;
 
@@ -554,19 +587,7 @@ void CLinuxFont::GetCharRGBA( wchar_t ch, int rgbaWide, int rgbaTall, unsigned c
 		{
 			int nThickness = MAX( 1, FIXED6_2INT( FT_MulFix( m_face->underline_thickness, m_face->size->metrics.y_scale ) ) );
 			int nUnderlineY = m_iAscent - FIXED6_2INT( FT_MulFix( m_face->underline_position, m_face->size->metrics.y_scale ) );
-			if ( nUnderlineY < 0 || nUnderlineY >= rgbaTall )
-				nUnderlineY = clamp( m_iAscent + 1, 0, rgbaTall - nThickness );
-			for ( int uy = nUnderlineY; uy < MIN( rgbaTall, nUnderlineY + nThickness ); uy++ )
-			{
-				unsigned char *row = prgba + uy * rgbaWide * 4;
-				for ( int ux = 0; ux < rgbaWide; ux++ )
-				{
-					row[ ux * 4 + 0 ] = 255;
-					row[ ux * 4 + 1 ] = 255;
-					row[ ux * 4 + 2 ] = 255;
-					row[ ux * 4 + 3 ] = 255;
-				}
-			}
+			DrawRuleRGBA( prgba, rgbaWide, rgbaTall, nUnderlineY, nThickness );
 			ApplyDropShadowToTexture( rgbaWide, rgbaTall, prgba, m_iDropShadowOffset );
 			ApplyOutlineToTexture( rgbaWide, rgbaTall, prgba, m_iOutlineSize );
 			ApplyGaussianBlurToTexture( rgbaWide, rgbaTall, prgba, m_iBlur );
@@ -645,35 +666,13 @@ void CLinuxFont::GetCharRGBA( wchar_t ch, int rgbaWide, int rgbaTall, unsigned c
 		{
 			int nThickness = MAX( 1, FIXED6_2INT( FT_MulFix( m_face->underline_thickness, m_face->size->metrics.y_scale ) ) );
 			int nUnderlineY = m_iAscent - FIXED6_2INT( FT_MulFix( m_face->underline_position, m_face->size->metrics.y_scale ) );
-			if ( nUnderlineY < 0 || nUnderlineY >= rgbaTall )
-				nUnderlineY = clamp( m_iAscent + 1, 0, rgbaTall - nThickness );
-			for ( int uy = nUnderlineY; uy < MIN( rgbaTall, nUnderlineY + nThickness ); uy++ )
-			{
-				unsigned char *row = prgba + uy * rgbaWide * 4;
-				for ( int ux = 0; ux < rgbaWide; ux++ )
-				{
-					row[ ux * 4 + 0 ] = 255;
-					row[ ux * 4 + 1 ] = 255;
-					row[ ux * 4 + 2 ] = 255;
-					row[ ux * 4 + 3 ] = 255;
-				}
-			}
+			DrawRuleRGBA( prgba, rgbaWide, rgbaTall, nUnderlineY, nThickness );
 		}
 		if ( ( m_iFlags & vgui::ISurface::FONTFLAG_STRIKEOUT ) && rgbaWide > 0 && rgbaTall > 0 )
 		{
 			int nThickness = MAX( 1, m_iTall / 16 );
-			int nStrikeY = clamp( ( m_iAscent * 2 ) / 3, 0, rgbaTall - nThickness );
-			for ( int sy = nStrikeY; sy < MIN( rgbaTall, nStrikeY + nThickness ); sy++ )
-			{
-				unsigned char *row = prgba + sy * rgbaWide * 4;
-				for ( int sx = 0; sx < rgbaWide; sx++ )
-				{
-					row[ sx * 4 + 0 ] = 255;
-					row[ sx * 4 + 1 ] = 255;
-					row[ sx * 4 + 2 ] = 255;
-					row[ sx * 4 + 3 ] = 255;
-				}
-			}
+			int nStrikeY = ( m_iAscent * 2 ) / 3;
+			DrawRuleRGBA( prgba, rgbaWide, rgbaTall, nStrikeY, nThickness );
 		}
 #endif
 

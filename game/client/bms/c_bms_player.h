@@ -209,6 +209,11 @@ private:
 	C_BlackMesaPlayer( const C_BlackMesaPlayer & );
 };
 
+#ifdef PLATFORM_64BITS
+// i386 post-process overlay read byte 0x17e4. Pointer members move this bool.
+static_assert( offsetof( C_BlackMesaPlayer, m_bIronSightsClassicZoom ) != 0x17e4, "i386 classic-zoom overlay" );
+#endif
+
 inline C_BlackMesaPlayer *ToBlackMesaPlayer( C_BaseEntity *pEntity )
 {
 	return static_cast< C_BlackMesaPlayer * >( pEntity );

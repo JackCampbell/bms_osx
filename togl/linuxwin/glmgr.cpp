@@ -808,7 +808,12 @@ void GLMContext::ProcessTextureDeletes()
 			// RG - huh? wtf? TODO: fix this code which seems to be purposely leaking
 			// leak it and complain - we may have to implement a deferred-delete system for tex like these
 
+#ifdef OSX
+			GLMDebugPrintf("GLMContext::DelTex: Leaking tex %p [ %s ] - was attached for drawing at time of delete", tex, tex->m_layout->m_layoutSummary );
+#else
+#line 811
 			GLMDebugPrintf("GLMContext::DelTex: Leaking tex %08x [ %s ] - was attached for drawing at time of delete",tex, tex->m_layout->m_layoutSummary );
+#endif
 
 			#if 0
 				// can't actually do this yet as the draw calls will tank

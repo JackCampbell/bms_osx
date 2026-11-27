@@ -1481,12 +1481,13 @@ enum ESteamIPv6ConnectivityState
 // Define compile time assert macros to let us validate the structure sizes.
 #define VALVE_COMPILE_TIME_ASSERT( pred ) typedef char compile_time_assert_type[(pred) ? 1 : -1];
 
-#if defined(__linux__) || ( defined(__APPLE__) && !defined(__LP64__) )
+#if defined(__linux__) || defined(__APPLE__)
 // The 32-bit version of gcc has the alignment requirement for uint64 and double set to
 // 4 meaning that even with #pragma pack(8) these types will only be four-byte aligned.
 // The 64-bit version of gcc has the alignment requirement for these types set to
 // 8 meaning that unless we use #pragma pack(4) our structures will get bigger.
-// Linux i386 stays pack-4. Native Darwin LP64 Steamworks uses pack-8.
+// The 64-bit structure packing has to match the 32-bit structure packing for each platform.
+// Linux i386 and Darwin (including LP64) stay pack-4 so game callbacks match steamclient.dylib.
 #define VALVE_CALLBACK_PACK_SMALL
 #else
 #define VALVE_CALLBACK_PACK_LARGE

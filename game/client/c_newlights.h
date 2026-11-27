@@ -387,4 +387,9 @@ public:
 	int			m_nDisableGbufferOnReflections;
 };
 
+#ifdef PLATFORM_64BITS
+static_assert( offsetof( C_NewLightPoint, lightName ) != 0x1040, "i386 point lightName overlay" );
+static_assert( offsetof( C_NewLightSpot, lightName ) != 0xd00, "i386 spot lightName overlay" );
+#endif
+
 #endif // C_NEWLIGHTS_H

@@ -65,7 +65,7 @@
 #define GLM_OPENGL_DEFAULT_DEVICE_ID 1
 #define GLM_OPENGL_LOW_PERF_DEVICE_ID 2
 
-extern void GLMDebugPrintf( const char *pMsg, ... );
+extern void GLMDebugPrintf( const char *pMsg, ... ) FMTFUNCTION( 1, 2 );
 
 extern uint g_nTotalDrawsOrClears, g_nTotalVBLockBytes, g_nTotalIBLockBytes;
 

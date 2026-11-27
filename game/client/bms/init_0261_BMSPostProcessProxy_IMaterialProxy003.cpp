@@ -10,6 +10,9 @@
 #include "materialsystem/imaterialproxy.h"
 #include "materialsystem/imaterial.h"
 #include "materialsystem/imaterialvar.h"
+#ifdef PLATFORM_64BITS
+#include "clientmode_bmsnormal.h"
+#endif
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -18,6 +21,7 @@ extern IClientMode *GetClientModeNormal();
 extern ConVar mat_chromatic_damage_enable;
 extern ConVar mat_geiger_noise_enable;
 
+#ifndef PLATFORM_64BITS
 // Layout stand-in for ClientModeBlackMesaNormal (TU 200, bms-ccl-hud) until that class exists
 struct ClientModeBlackMesaPostProcess_t
 {
@@ -36,6 +40,7 @@ struct ClientModeBlackMesaPostProcess_t
 	byte	m_pad4[0x30];
 	float	m_flChromaticCubicDistortion;
 };
+#endif
 
 class CBMSPostProcessProxy : public IMaterialProxy
 {
@@ -98,8 +103,48 @@ IMaterial *CBMSPostProcessProxy::GetMaterial()
 	return NULL;
 }
 
+#line 101
 void CBMSPostProcessProxy::OnBind( void *pC_BaseEntity )
 {
+#ifdef PLATFORM_64BITS
+	ClientModeBlackMesaNormal *pMode = GetClientModeBlackMesaNormal();
+
+	if ( m_pChromaticEnable )
+	{
+		m_pChromaticEnable->SetFloatValue( (unsigned int)mat_chromatic_damage_enable.GetBool() );
+	}
+
+	if ( m_pChromaticCubicDistortion )
+	{
+		m_pChromaticCubicDistortion->SetFloatValue( pMode ? pMode->GetPostProcessValue( BMS_POSTPROCESS_DAMAGE_SHIFT_X ) : 0.0f );
+	}
+
+	if ( m_pChromaticLensDistortion )
+	{
+		m_pChromaticLensDistortion->SetFloatValue( pMode ? pMode->GetPostProcessValue( BMS_POSTPROCESS_DAMAGE_SHIFT_Y ) : 0.0f );
+	}
+
+	if ( m_pChromaticStrength )
+	{
+		m_pChromaticStrength->SetFloatValue( pMode ? pMode->GetPostProcessValue( BMS_POSTPROCESS_DAMAGE_FLASH ) : 0.0f );
+	}
+
+	if ( m_pNoiseEnable )
+	{
+		m_pNoiseEnable->SetFloatValue( (unsigned int)mat_geiger_noise_enable.GetBool() );
+	}
+
+	if ( m_pNoiseStrength )
+	{
+		m_pNoiseStrength->SetFloatValue( pMode ? pMode->GetPostProcessValue( BMS_POSTPROCESS_GEIGER_NOISE ) : 0.0f );
+	}
+
+	if ( m_pNoiseLuminanceWeight )
+	{
+		m_pNoiseLuminanceWeight->SetFloatValue( pMode ? pMode->GetPostProcessValue( BMS_POSTPROCESS_GEIGER_GRAIN ) : 0.0f );
+	}
+#else
+#line 103
 	ClientModeBlackMesaPostProcess_t *pMode = (ClientModeBlackMesaPostProcess_t *)GetClientModeNormal();
 
 	if ( m_pChromaticEnable )
@@ -136,6 +181,8 @@ void CBMSPostProcessProxy::OnBind( void *pC_BaseEntity )
 	{
 		m_pNoiseLuminanceWeight->SetFloatValue( pMode ? pMode->m_flNoiseLuminanceWeight : 0.0f );
 	}
+#endif
 }
 
+#line 141
 EXPOSE_INTERFACE( CBMSPostProcessProxy, IMaterialProxy, "BMSPostProcessProxy" IMATERIAL_PROXY_INTERFACE_VERSION );

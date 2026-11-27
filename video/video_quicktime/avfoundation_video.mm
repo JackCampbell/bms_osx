@@ -204,7 +204,10 @@ public:
 			NSError *err = nil;
 			m_pVideoReader = [[AVAssetReader alloc] initWithAsset:m_pAsset error:&err];
 			if ( !m_pVideoReader || err )
+			{
+				ReleaseReaders();
 				return false;
+			}
 
 			if ( startSec > 0.0 )
 			{
@@ -219,10 +222,16 @@ public:
 			m_pVideoOutput = [[AVAssetReaderTrackOutput alloc] initWithTrack:videoTrack outputSettings:videoSettings];
 			m_pVideoOutput.alwaysCopiesSampleData = NO;
 			if ( ![m_pVideoReader canAddOutput:m_pVideoOutput] )
+			{
+				ReleaseReaders();
 				return false;
+			}
 			[m_pVideoReader addOutput:m_pVideoOutput];
 			if ( ![m_pVideoReader startReading] )
+			{
+				ReleaseReaders();
 				return false;
+			}
 
 			m_bVideoEOF = false;
 			m_flCurrentPTS = startSec;

@@ -69,6 +69,9 @@ public:
 	void			OnPlayerDamaged( void );
 	float			GetPostProcessValue( int iChannel ) const { return m_PostProcess[iChannel].m_flValue; }
 	bool			IsFading( void ) const { return m_bFading; }
+#ifdef PLATFORM_64BITS
+	void			SetFading( bool bFading ) { m_bFading = bFading; }
+#endif
 
 private:
 	struct PostProcessFade_t
@@ -134,6 +137,9 @@ private:
 	void			UpdatePostProcess( void );
 
 	friend void __MsgFunc_Geiger( bf_read &msg );
+#ifdef PLATFORM_64BITS
+	friend struct ClientModeBlackMesaLayoutCheck;
+#endif
 
 	wchar_t			m_wszServerName[256];
 	wchar_t			m_wszMapName[256];
@@ -151,5 +157,15 @@ private:
 
 extern IClientMode *GetClientModeNormal();
 extern ClientModeBlackMesaNormal *GetClientModeBlackMesaNormal();
+
+#ifdef PLATFORM_64BITS
+struct ClientModeBlackMesaLayoutCheck
+{
+	static size_t FadeOffset() { return offsetof( ClientModeBlackMesaNormal, m_bFading ); }
+	static size_t PostProcessOffset() { return offsetof( ClientModeBlackMesaNormal, m_PostProcess ); }
+	static_assert( offsetof( ClientModeBlackMesaNormal, m_bFading ) != 0x824, "i386 fade overlay" );
+	static_assert( offsetof( ClientModeBlackMesaNormal, m_PostProcess ) != 0x828, "i386 postprocess overlay" );
+};
+#endif
 
 #endif // CLIENTMODE_BMSNORMAL_H
