@@ -161,8 +161,17 @@ build_sdl() {
 build_qt() (
     local version=5.15.16
     local archive=https://download.qt.io/archive/qt/5.15/$version/submodules
-    local qt=$prefix/qt@5
+    local install_prefix=$prefix/qt@5
+    local install_root=$scratch/qt-install qt=$scratch/qt-install$prefix/qt@5
     local arch_args=(QMAKE_APPLE_DEVICE_ARCHS=x86_64 "QMAKE_MACOSX_DEPLOYMENT_TARGET=$deployment")
+    local install_args=()
+    local host_qmake=/opt/homebrew/opt/qt@5/bin/qmake
+    if [[ -x "$host_qmake" && $("$host_qmake" -query QT_VERSION) == "$version" ]]; then
+        # qinstall just copies files. A native host tool avoids starting
+        # Rosetta for each installed header and resource.
+        install_args+=("QINSTALL=$host_qmake -install qinstall"
+                       "QINSTALL_PROGRAM=$host_qmake -install qinstall -exe")
+    fi
     fetch qtbase "$archive/qtbase-everywhere-opensource-src-$version.tar.xz" \
         b04815058c18058b6ba837206756a2c87d1391f07a0dcb0dd314f970fd041592
     if [[ ! -d "$sdk/System/Library/Frameworks/AGL.framework/Headers" ]]; then
@@ -175,13 +184,16 @@ build_qt() (
     (
         mkdir -p "$build/qtbase"
         cd "$build/qtbase"
-        "$sources/qtbase/configure" -prefix "$qt" -opensource -confirm-license -release \
+        "$sources/qtbase/configure" -prefix "$install_prefix" -opensource -confirm-license -release \
             -nomake examples -nomake tests -no-dbus -no-openssl -securetransport \
             -system-libpng -I "$prefix/libpng/include" -L "$prefix/libpng/lib" \
             -qt-libjpeg -no-icu -recheck-all "${arch_args[@]}"
         make -j"$jobs"
-        make install
+        make -j"$jobs" install INSTALL_ROOT="$install_root" "${install_args[@]}"
     ) > "$logs/qtbase.log" 2>&1
+    # The install root keeps qmake's per-file installation and the subsequent
+    # module builds on scratch. The built frameworks use relocatable names.
+    printf '[Paths]\nPrefix=..\n' > "$qt/bin/qt.conf"
 
     # Retail imports Controls 2, Controls 1 Styles and GraphicalEffects.
     build_qt_module qtdeclarative 4e05de0747176a8a86a8c098ad215c2cdf1825a572b62a70b2e91cd81357408d
@@ -189,6 +201,8 @@ build_qt() (
     build_qt_module qtquickcontrols2 6bdc134c7f86dcf0e416d89d96d0d1d1415ea465bceb1f360fb5badf2adcaa16
     build_qt_module qtquickcontrols e69f61d77882e840c6a72b176e104468e56d434b6427b2d212f3bac2d3fac4df
     build_qt_module qtgraphicaleffects d185813737f38352d81b3a405a9243aca1af7bfebe37aba22a4099a7031f640a
+    mkdir -p "$install_prefix"
+    rsync -a "$qt/" "$install_prefix/" > "$logs/qt-deploy.log" 2>&1
 )
 
 build_qt_module() {
@@ -199,7 +213,7 @@ build_qt_module() {
         cd "$build/$name"
         "$qt/bin/qmake" "$sources/$name/$name.pro" "${arch_args[@]}"
         make -j"$jobs"
-        make install
+        make -j"$jobs" install "${install_args[@]}"
     ) > "$logs/$name.log" 2>&1
 }
 
