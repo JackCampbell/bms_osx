@@ -65,6 +65,9 @@ public:
 
 	virtual void OnNewXogSelectedFromPicker();
 	virtual int UpdateTransmitState() { return SetTransmitState( FL_EDICT_ALWAYS ); }
+#ifdef OSX
+	virtual int ObjectCaps( void ) { return BaseClass::ObjectCaps() & ~FCAP_ACROSS_TRANSITION; }
+#endif
 	virtual void Spawn();
 	virtual bool KeyValue( const char *szKeyName, const char *szValue );
 	virtual void OnRestore();
@@ -127,6 +130,9 @@ public:
 	CNewXogSettings();
 
 	virtual int UpdateTransmitState() { return SetTransmitState( FL_EDICT_DONTSEND ); }
+#ifdef OSX
+	virtual int ObjectCaps( void ) { return BaseClass::ObjectCaps() & ~FCAP_ACROSS_TRANSITION; }
+#endif
 	virtual void Spawn()
 	{
 		BaseClass::Spawn();
