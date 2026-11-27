@@ -4,6 +4,7 @@ import argparse
 from pathlib import Path
 import re
 import shutil
+import stat
 import subprocess
 import tempfile
 
@@ -34,9 +35,10 @@ def content_links(source, target):
                     magic = stream.read(4)
                 if magic in MACHO or magic == b'\x7fELF' or magic.startswith(b'MZ'):
                     continue
-            if entry.name.lower() in ('config.cfg', 'video.txt', 'videodefaults.txt',
+            if entry.name.lower() in ('config.cfg', 'server.cfg', 'video.txt', 'videodefaults.txt',
                                       'userconfig.cfg', 'voice_ban.dt', 'gamestate.txt') or entry.name.endswith('.cache'):
                 shutil.copy2(entry, dest)
+                dest.chmod(dest.stat().st_mode | stat.S_IWUSR)
             else:
                 dest.symlink_to(entry)
 
