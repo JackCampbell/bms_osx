@@ -240,12 +240,20 @@ class CUtlFilenameSymbolTable
 		{
 			path = 0;
 			file = 0;
+#ifdef PLATFORM_64BITS
+			pad = 0;
+#endif
 		}
 
 		// Part before the final '/' character
 		unsigned short path;
 		// Part after the final '/', including extension
 		unsigned short file;
+#ifdef PLATFORM_64BITS
+		// FileNameHandle_t is void*. Two shorts pack into 4 bytes; pad to 8
+		// so *(FileNameHandle_t *)&handle does not read off the stack.
+		unsigned int pad;
+#endif
 	};
 
 	class HashTable;
