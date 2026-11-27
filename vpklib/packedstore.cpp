@@ -597,12 +597,16 @@ CPackedStoreFileHandle CPackedStore::OpenFile( char const *pFileName )
 	
 	if ( pHeader )
 	{
-		ret.m_nFileNumber = pHeader->m_PartDescriptors[0].m_nFileNumber;
-		ret.m_nFileOffset = pHeader->m_PartDescriptors[0].m_nFileDataOffset;
-		ret.m_nFileSize = pHeader->m_PartDescriptors[0].m_nFileDataSize + pHeader->m_nMetaDataSize;
+		CFilePartDescr part;
+		uint16 nMetaDataSize;
+		Q_memcpy( &part, pHeader->m_PartDescriptors, sizeof( part ) );
+		Q_memcpy( &nMetaDataSize, &pHeader->m_nMetaDataSize, sizeof( nMetaDataSize ) );
+		ret.m_nFileNumber = part.m_nFileNumber;
+		ret.m_nFileOffset = part.m_nFileDataOffset;
+		ret.m_nFileSize = part.m_nFileDataSize + nMetaDataSize;
 		ret.m_nCurrentFileOffset = 0;
 		ret.m_pMetaData = pHeader->MetaData();
-		ret.m_nMetaDataSize = pHeader->m_nMetaDataSize;
+		ret.m_nMetaDataSize = nMetaDataSize;
   		ret.m_pHeaderData = pHeader;
 		ret.m_pOwner = this;
 	}
