@@ -139,7 +139,7 @@ def install(staged, destination):
     qt = Path('bin/thirdparty/qt5')
     files = [Path(name) for name in (
         'bms_osx', 'srcds_osx', 'bms.sh', 'qt.conf', 'fonts.conf',
-        'steam_appid.txt', f'bms/{MAC_SHADER_CACHE.name}')]
+        f'bms/{MAC_SHADER_CACHE.name}')]
     for path in [*files, Path('bin/launcher.dylib'), Path('bms/bin/client.dylib')]:
         if not (source / path).is_file():
             raise ValueError(f'Missing staged file: {source / path}')
@@ -157,6 +157,8 @@ def install(staged, destination):
     # by rename so a read-only launcher or a hard link can be overlaid safely.
     subprocess.run(['rsync', '-rlptRI', '--no-implied-dirs', '--safe-links',
                     *map(str, files), str(qt), f'{game}/'], cwd=source, check=True)
+    # A stage used for background tests carries app 480 here; always install the real app ID.
+    (game / 'steam_appid.txt').write_text('362890\n')
     print(game)
 
 
