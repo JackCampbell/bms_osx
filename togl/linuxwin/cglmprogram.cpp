@@ -457,7 +457,7 @@ void	CGLMProgram::Compile( EGLMProgramLang lang )
 
 			GLenum glslStage = GLMProgTypeToGLSLEnum( m_type );
 			glslStage;
-			
+#ifndef OSX
 			// there's no binding to do for GLSL.  but make sure no ARB stuff is bound for tidiness.
 			glSetEnable( GL_VERTEX_PROGRAM_ARB, false );
 			glSetEnable( GL_FRAGMENT_PROGRAM_ARB, false );	// add check errors on these
@@ -467,8 +467,8 @@ void	CGLMProgram::Compile( EGLMProgramLang lang )
 
 			// no GLSL program either
 			gGL->glUseProgram(0);
-			
-			// The text is compiled by CGLMShaderPair::SetProgramPair; until then keep it LZSS-compressed.
+#endif
+			// SetProgramPair compiles the text later. Preparing it here must preserve the macOS program binding.
 			if ( gl_use_glsl_text_compression.GetBool() )
 			{
 				if ( glslDesc->m_textLength < GLM_MAX_COMPRESSED_SHADER_TEXT )
