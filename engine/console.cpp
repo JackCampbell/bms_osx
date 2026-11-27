@@ -51,6 +51,9 @@ public:
 	bool ReadConsoleLogFile( CUtlBuffer& buf );
 	FileHandle_t GetConsoleLogFileHandleForAppend();
 	void CloseFileIfOpen();
+#ifdef OSX
+	void Flush();
+#endif
 
 private:
 	FileHandle_t m_fh;
@@ -367,6 +370,28 @@ void ConsoleLogManager::CloseFileIfOpen()
 	}
 }
 
+#ifdef OSX
+static bool s_bBatchDebugLog = false;
+
+void ConsoleLogManager::Flush()
+{
+	if ( m_fh != FILESYSTEM_INVALID_HANDLE )
+		g_pFileSystem->Flush( m_fh );
+}
+
+void Con_SetDebugLogBatching( bool bBatch )
+{
+	s_bBatchDebugLog = bBatch;
+	if ( !bBatch )
+		Con_FlushDebugLog();
+}
+
+void Con_FlushDebugLog()
+{
+	GetConsoleLogManager().Flush();
+}
+#endif
+
 const char *ConsoleLogManager::GetConsoleLogFilename() const
 {
 	const char *logFile = con_logfile.GetString();
@@ -474,6 +499,12 @@ void Con_DebugLog( const char *fmt, ...)
 		}
 
 		g_pFileSystem->Write( data, strlen(data), fh );
+#ifdef OSX
+		// Level loads can print hundreds of lines in a single host frame.
+		// Let stdio batch those writes on slow volumes.
+		if ( ThreadInMainThread() && s_bBatchDebugLog )
+			return;
+#endif
 		// Now that we don't close the file we need to flush it in order
 		// to make sure that the data makes it to the file system.
 		g_pFileSystem->Flush( fh );
