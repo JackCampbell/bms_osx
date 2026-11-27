@@ -52,6 +52,11 @@ typedef void *HDC;
 #include "tier2/tier2.h"
 #include "tier2/renderutils.h"
 #include "tier0/etwprof.h"
+#if defined( OSX ) && defined( USE_SDL ) && !defined( SWDS )
+#include "shaderapi/iglshaderpreload.h"
+#else
+#line 55
+#endif
 #if defined( _X360 )
 #include "xbox/xbox_win32stubs.h"
 #else
@@ -2578,6 +2583,10 @@ bool CVideoMode_MaterialSystem::SetMode( int nWidth, int nHeight, bool bWindowed
 		// Otherwise OverrideConfig's Lock waits for a swap that is itself
 		// waiting on the main thread after SDL_SetWindowSize.
 		MaterialLock_t hMacLock = materials->Lock();
+		IGLShaderPreload *pPreload = static_cast<IGLShaderPreload *>(
+			materials->QueryInterface( GL_SHADER_PRELOAD_INTERFACE_VERSION ) );
+		if ( pPreload && pPreload->HasPendingShaderPreload() )
+			pPreload->StopBackgroundShaderPreload();
 		materials->Unlock( hMacLock );
 
 		SDL_Window *pWindow = MacGameWindow();
@@ -2606,6 +2615,8 @@ bool CVideoMode_MaterialSystem::SetMode( int nWidth, int nHeight, bool bWindowed
 			m_bMacMatchDesktop = nDesktopWide == nWidth && nDesktopTall == nHeight;
 		}
 	}
+#else
+#line 2610
 #endif
     // Necessary for mode selection to work
     int nFoundMode = FindVideoMode( nWidth, nHeight, bWindowed );

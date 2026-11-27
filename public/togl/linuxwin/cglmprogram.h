@@ -233,7 +233,13 @@ public:
 	CGLMShaderPair( GLMContext *ctx  );
 	~CGLMShaderPair( );	
 
+#ifdef OSX
+	static GLuint CompileGLSLStage( const CGLMProgram *program, GLenum type );
+	bool SetProgramPair( CGLMProgram *vp, CGLMProgram *fp, const GLuint *workerStages = NULL );
+#else
+#line 236
 	bool	SetProgramPair			( CGLMProgram *vp, CGLMProgram *fp );
+#endif
 		// true result means successful link and query
 		// Note that checking the link status and querying the uniform can be optionally
 		// deferred to take advantage of multi-threaded compilation in the driver
@@ -371,6 +377,11 @@ protected:
 	FORCEINLINE void HashRowProbe( CGLMPairCacheEntry *row, CGLMProgram *vp, CGLMProgram *fp, uint extraKeyBits, int &hitway, int &emptyway, int &oldestway );
 		
 	CGLMShaderPair *SelectShaderPairInternal( CGLMProgram *vp, CGLMProgram *fp, uint extraKeyBits, int rowIndex );
+#ifdef OSX
+	bool AdoptPreloadedPair( CGLMShaderPair *pair );
+#else
+#line 374
+#endif
 	//===============================
 
 	// common stuff
