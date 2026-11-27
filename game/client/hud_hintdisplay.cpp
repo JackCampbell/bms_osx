@@ -540,6 +540,21 @@ bool CHudHintKeyDisplay::SetHintText( const char *text )
 			++ws; 
 		}
 
+#ifdef OSX
+		// VGUI labels draw glyphs in order. Shape text without modifying key names.
+		extern bool ContainsArabic( const wchar_t *pText );
+		extern void ShapeArabic( const wchar_t *pText, CUtlVector< wchar_t > &out );
+		extern void ReorderArabic( const wchar_t *pText, CUtlVector< wchar_t > &out );
+		if ( !isVar && ContainsArabic( token ) )
+		{
+			CUtlVector< wchar_t > shaped;
+			CUtlVector< wchar_t > reordered;
+			ShapeArabic( token, shaped );
+			ReorderArabic( shaped.Base(), reordered );
+			V_wcsncpy( token, reordered.Base(), sizeof( token ) );
+		}
+#endif
+#line 542
 		// put it in a label
 		vgui::Label *label = vgui::SETUP_PANEL(new vgui::Label(this, NULL, token));
 
