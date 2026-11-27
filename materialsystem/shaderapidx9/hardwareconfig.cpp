@@ -1490,6 +1490,12 @@ CSMQualityMode_t CHardwareConfig::GetCSMQuality() const
 
 bool CHardwareConfig::SupportsBilinearPCFSampling() const
 {
+#if defined( OSX ) && defined( DX_TO_GL_ABSTRACTION ) && defined( __aarch64__ )
+	// Apple Silicon filters shadow comparisons for ToGL depth textures.
+	if ( gGL && gGL->m_nDriverProvider == cGLDriverProviderApple && m_Caps.m_bSupportsShadowDepthTextures )
+		return true;
+#endif
+
 #if !defined( DX_TO_GL_ABSTRACTION )
 	if ( IsOpenGL() && IsOSX() )
 		return true;
