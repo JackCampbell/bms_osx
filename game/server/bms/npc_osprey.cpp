@@ -166,41 +166,7 @@ private:
 	EHANDLE			m_hRappelTarget;
 };
 
-BEGIN_DATADESC( CNPC_Osprey )
-	DEFINE_INPUTFUNC( FIELD_VOID, "WaitHereTillReady", InputWaitHereTillReady ),
-	DEFINE_INPUTFUNC( FIELD_VOID, "BeginRappellingGrunts", InputBeginRappelling ),
-	DEFINE_INPUTFUNC( FIELD_STRING, "RappelToTarget", InputRappelToTarget ),
-	DEFINE_INPUTFUNC( FIELD_VOID, "RemoveGrunts", InputRemoveGrunts ),
-	DEFINE_INPUTFUNC( FIELD_VOID, "KillRappelingGrunts", InputKillRappelingGrunts ),
-	DEFINE_OUTPUT( m_OnReadyToBegin, "OnReadyToMoveDeployZone" ),
-	DEFINE_OUTPUT( m_OnReadyToRetreat, "OnReadyToRetreat" ),
-	DEFINE_UTLVECTOR( m_GruntRoster, FIELD_EMBEDDED ),
-	DEFINE_UTLVECTOR( m_ReinforcementIndex, FIELD_INTEGER ),
-	DEFINE_FIELD( m_poseRudderR, FIELD_INTEGER ),
-	DEFINE_FIELD( m_poseRudderM, FIELD_INTEGER ),
-	DEFINE_FIELD( m_poseRudderL, FIELD_INTEGER ),
-	DEFINE_FIELD( m_poseWingFlapR, FIELD_INTEGER ),
-	DEFINE_FIELD( m_poseWingFlapL, FIELD_INTEGER ),
-	DEFINE_FIELD( m_poseNacelleR, FIELD_INTEGER ),
-	DEFINE_FIELD( m_poseNacelleL, FIELD_INTEGER ),
-	DEFINE_FIELD( m_poseSideDoor, FIELD_INTEGER ),
-	DEFINE_FIELD( m_poseGear, FIELD_INTEGER ),
-	DEFINE_FIELD( m_poseBackDoor, FIELD_INTEGER ),
-	DEFINE_FIELD( m_flHatchLevel, FIELD_FLOAT ),
-	DEFINE_FIELD( m_flGearLevel, FIELD_FLOAT ),
-	DEFINE_FIELD( m_iOspreyState, FIELD_INTEGER ),
-	DEFINE_ARRAY( m_hCurrentGrunts, FIELD_EHANDLE, 2 ),
-	DEFINE_FIELD( m_hRappelTarget, FIELD_EHANDLE ),
-	DEFINE_EMBEDDED( m_BoneFollowerManager ),
-END_DATADESC()
-
-BEGIN_SIMPLE_DATADESC( CGruntList )
-	DEFINE_FIELD( sTemplateData, FIELD_STRING ),
-	DEFINE_FIELD( Entity, FIELD_EHANDLE ),
-END_DATADESC()
-
-LINK_ENTITY_TO_CLASS( npc_osprey, CNPC_Osprey );
-
+#line 204
 AI_BEGIN_CUSTOM_NPC( npc_osprey, CNPC_Osprey )
 
 	DECLARE_TASK( TASK_OSPREY_DORMANT )
@@ -236,6 +202,43 @@ AI_BEGIN_CUSTOM_NPC( npc_osprey, CNPC_Osprey )
 	)
 
 AI_END_CUSTOM_NPC()
+#line 169
+
+BEGIN_DATADESC( CNPC_Osprey )
+	DEFINE_INPUTFUNC( FIELD_VOID, "WaitHereTillReady", InputWaitHereTillReady ),
+	DEFINE_INPUTFUNC( FIELD_VOID, "BeginRappellingGrunts", InputBeginRappelling ),
+	DEFINE_INPUTFUNC( FIELD_STRING, "RappelToTarget", InputRappelToTarget ),
+	DEFINE_INPUTFUNC( FIELD_VOID, "RemoveGrunts", InputRemoveGrunts ),
+	DEFINE_INPUTFUNC( FIELD_VOID, "KillRappelingGrunts", InputKillRappelingGrunts ),
+	DEFINE_OUTPUT( m_OnReadyToBegin, "OnReadyToMoveDeployZone" ),
+	DEFINE_OUTPUT( m_OnReadyToRetreat, "OnReadyToRetreat" ),
+	DEFINE_UTLVECTOR( m_GruntRoster, FIELD_EMBEDDED ),
+	DEFINE_UTLVECTOR( m_ReinforcementIndex, FIELD_INTEGER ),
+	DEFINE_FIELD( m_poseRudderR, FIELD_INTEGER ),
+	DEFINE_FIELD( m_poseRudderM, FIELD_INTEGER ),
+	DEFINE_FIELD( m_poseRudderL, FIELD_INTEGER ),
+	DEFINE_FIELD( m_poseWingFlapR, FIELD_INTEGER ),
+	DEFINE_FIELD( m_poseWingFlapL, FIELD_INTEGER ),
+	DEFINE_FIELD( m_poseNacelleR, FIELD_INTEGER ),
+	DEFINE_FIELD( m_poseNacelleL, FIELD_INTEGER ),
+	DEFINE_FIELD( m_poseSideDoor, FIELD_INTEGER ),
+	DEFINE_FIELD( m_poseGear, FIELD_INTEGER ),
+	DEFINE_FIELD( m_poseBackDoor, FIELD_INTEGER ),
+	DEFINE_FIELD( m_flHatchLevel, FIELD_FLOAT ),
+	DEFINE_FIELD( m_flGearLevel, FIELD_FLOAT ),
+	DEFINE_FIELD( m_iOspreyState, FIELD_INTEGER ),
+	DEFINE_ARRAY( m_hCurrentGrunts, FIELD_EHANDLE, 2 ),
+	DEFINE_FIELD( m_hRappelTarget, FIELD_EHANDLE ),
+	DEFINE_EMBEDDED( m_BoneFollowerManager ),
+END_DATADESC()
+
+BEGIN_SIMPLE_DATADESC( CGruntList )
+	DEFINE_FIELD( sTemplateData, FIELD_STRING ),
+	DEFINE_FIELD( Entity, FIELD_EHANDLE ),
+END_DATADESC()
+
+LINK_ENTITY_TO_CLASS( npc_osprey, CNPC_Osprey );
+#line 240
 
 //-----------------------------------------------------------------------------
 static float OspreySinWave( float flFrequency, float flAmplitude )
