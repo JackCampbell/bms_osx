@@ -60,6 +60,5 @@ python3 "$build/stage_intel.py" "$arm_stage" "$lane/darwin-x86_64" "$lane/deps/q
 ```
 
 For muted background tests, use `../playtest/launch_background.sh` with the
-target architecture, a matching no-focus shim and a private stage. The map
-tour in `../playtest/bgtour.py` uses this launcher and captures frames with
-the game's `jpeg` command.
+target architecture, a matching no-focus shim and a private stage. Drive the
+game with a cfg in that stage and capture frames with the game's `jpeg` command.
