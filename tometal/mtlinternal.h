@@ -353,6 +353,8 @@ struct CMtlDevice
 	// present
 	uint						m_backbufferWidth = 0, m_backbufferHeight = 0;
 	bool						m_vsync = false;
+	std::atomic<int>			m_drawablesInFlight{ 0 };
+	uint64						m_presentsDropped = 0;
 	uint64						m_presentCount = 0;
 
 	// statistics

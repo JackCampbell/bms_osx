@@ -13,6 +13,7 @@
 
 #include "mtlinternal.h"
 #include "SDL.h"
+#include <dlfcn.h>
 
 // SDL 2.0.12+ (the game links sdl2-compat); declared here because the tree's SDL headers predate SDL_metal.h.
 typedef void *SDL_MetalView;
@@ -1002,13 +1003,22 @@ void CMtlDevice::Present()
 
 	CMtlTex *bb = d->m_pDefaultColorSurface ? d->m_pDefaultColorSurface->m_tex : nullptr;
 	id<MTLTexture> src = bb ? ( bb->m_resolve ? bb->m_resolve : bb->m_tex ) : nil;
-	if ( src && m_layer )
+	// With vsync off, GL's swap interval 0 never waits for the display: the compositor shows the newest frame.
+	// nextDrawable would block once every drawable is queued for display (the window server takes one per
+	// refresh), so then this frame is not shown (the backbuffer is still complete for readbacks).
+	const bool mayBlock = !m_vsync && m_drawablesInFlight.load( std::memory_order_acquire ) >= (int)m_layer.maximumDrawableCount - 1;
+	if ( mayBlock )
+		m_presentsDropped++;
+	if ( src && m_layer && !mayBlock )
 	{
 		id<CAMetalDrawable> drawable = [m_layer nextDrawable];
 		if ( !drawable )
 			m_statNoDrawable++;
 		if ( drawable )
 		{
+			m_drawablesInFlight.fetch_add( 1, std::memory_order_acq_rel );
+			std::atomic<int> *inflight = &m_drawablesInFlight;
+			[drawable addPresentedHandler:^( id<MTLDrawable> ) { inflight->fetch_sub( 1, std::memory_order_acq_rel ); }];
 			id<MTLTexture> dst = drawable.texture;
 			MTLRenderPassDescriptor *rp = [MTLRenderPassDescriptor renderPassDescriptor];
 			rp.colorAttachments[0].texture = dst;
@@ -1036,6 +1046,10 @@ void CMtlDevice::Present()
 	TouchTexture( bb );
 	Commit( false );
 	m_presentCount++;
+	// Test harnesses (the parity tool's SDL stand-in) can count presented frames, shown or dropped, as GL's swaps.
+	static void ( *s_frameHook )( void ) = (void ( * )( void ))dlsym( RTLD_DEFAULT, "tometal_frame_hook" );
+	if ( s_frameHook )
+		s_frameHook();
 	m_statFrames++;
 	const double now = Plat_FloatTime();
 	if ( mtl_stats.GetBool() && now - m_statLastPrint >= 1.0 )
