@@ -3062,7 +3062,7 @@ void GLMContext::Clear( bool color, unsigned long colorValue, bool depth, float 
 			m_ScissorBox.Write( &scissorBoxNew );
 		}
 
-		gGL->glClear( mask );
+		GLM_CTX_SYNC_DRAWBUFFERS_FOR_CLEAR( color )	gGL->glClear( mask );
 
 		if (subrect)
 		{
