@@ -21,6 +21,7 @@ modes:
   mapchange  load maps while the worker is running, return to the menu so it restarts, change level
   resize     three windowed mat_setvideomode round trips while the worker is running, then quit
   quit       quit while the worker is running
+  warm       about 150 s on the menu (the whole warm-up list at the menu pacing), then quit
 shader modes: default, fallback (-gl_nobgcompile), preload (-preloadglshaders).
 
 Load diagnostics: the share of the content depot in the file cache before launch, at the map
@@ -111,6 +112,9 @@ def write_cfg(path, mode):
                 ['echo BGC_TO_%d' % i, 'mat_setvideomode %d %d 1 0' % (width, height), 'echo BGC_AT_%d' % i,
                  'wait 45', 'jpeg r9_resize_%d 90' % i, 'wait 15'] + following)))
         lines.append('alias r9_done "mat_queue_mode; echo BGC_RESIZED; wait 30; echo BGC_QUIT; quit"')
+    elif mode == 'warm':
+        # Lane bms-r11-warmvariants: stay on the menu while the worker warms the whole list (~150 s), then quit.
+        lines += [menu_begin(4500, 'r9_action'), 'alias r9_action "echo BGC_QUIT; quit"', 'alias int20_hook ""']
     elif mode == 'quit':
         lines += [menu_begin(45, 'r9_action'), 'alias r9_action "echo BGC_QUIT; quit"', 'alias int20_hook ""']
     for line in lines:
@@ -145,7 +149,7 @@ def main():
     parser.add_argument('label')
     parser.add_argument('cache_letter')
     parser.add_argument('--source', type=Path)
-    parser.add_argument('--mode', choices=('full', 'load', 'mapchange', 'resize', 'quit'), default='full')
+    parser.add_argument('--mode', choices=('full', 'load', 'mapchange', 'resize', 'quit', 'warm'), default='full')
     parser.add_argument('--shader-mode', choices=('default', 'fallback', 'preload'), default='default')
     parser.add_argument('--evict-at-menu', action='store_true')
     parser.add_argument('--stacks', action='store_true')
@@ -153,6 +157,8 @@ def main():
     parser.add_argument('--keep-cache', action='store_true')
     parser.add_argument('--launch', type=Path, default=probe.LAUNCH)
     parser.add_argument('--env', action='append', default=[], help='NAME=VALUE for the game process')
+    parser.add_argument('--id-prefix', default='com.crowbarcollective.r11mcach',
+                        help='private bundle identifier without its last letter (same length as the original)')
     args = parser.parse_args()
     assert re.fullmatch('[a-z]', args.cache_letter)
     root = args.root.resolve()
@@ -162,7 +168,7 @@ def main():
     out.mkdir(parents=True)
     # Apple keys the per-application Metal cache on the identifier embedded in the executable.
     original = b'com.crowbarcollective.blackmesa'
-    identifier = 'com.crowbarcollective.r11mcach' + args.cache_letter
+    identifier = args.id_prefix + args.cache_letter
     assert len(identifier) == len(original)
     cache = Path(subprocess.check_output(['getconf', 'DARWIN_USER_CACHE_DIR'], text=True).strip()) / identifier
     assert args.keep_cache or not cache.exists(), cache
