@@ -1508,7 +1508,7 @@ void CMtlDevice::Clear( DWORD Count, const D3DRECT *pRects, DWORD Flags, D3DCOLO
 
 // Draw src into the drawable and present it in cmd. As ShowPixels: NEAREST when the sizes match, LINEAR
 // otherwise (a Retina drawable over a points-sized backbuffer, a window being resized); no sRGB conversion.
-void CMtlDevice::EncodeDrawableBlit( id<MTLCommandBuffer> cmd, CMtlTex *srcTex, id<MTLTexture> src, id<CAMetalDrawable> drawable, id<MTLRenderPipelineState> pso, id<MTLSamplerState> nearest, id<MTLSamplerState> linear )
+void CMtlDevice::EncodeDrawableBlit( id<MTLCommandBuffer> cmd, bool inFrame, CMtlTex *srcTex, id<MTLTexture> src, id<CAMetalDrawable> drawable, id<MTLRenderPipelineState> pso, id<MTLSamplerState> nearest, id<MTLSamplerState> linear )
 {
 	m_drawablesInFlight.fetch_add( 1, std::memory_order_acq_rel );
 	std::atomic<int> *inflight = &m_drawablesInFlight;
@@ -1520,9 +1520,7 @@ void CMtlDevice::EncodeDrawableBlit( id<MTLCommandBuffer> cmd, CMtlTex *srcTex, 
 	rp.colorAttachments[0].storeAction = MTLStoreActionStore;
 	id<MTLRenderCommandEncoder> enc = [cmd renderCommandEncoderWithDescriptor:rp];
 	// In the frame (presenting on the render thread): ordered after the passes that drew the backbuffer. The
-	// present thread's command buffer reads its staging texture, which only the frame's copy writes, through
-	// the same object: Metal orders that itself.
-	const bool inFrame = ( cmd == m_cmd );
+	// present thread's command buffer waits for the frame's m_presentEvent signal instead (PresentThreadMain).
 	if ( inFrame )
 	{
 		BeginEncoder( enc, nil );
@@ -1555,6 +1553,9 @@ void CMtlDevice::StartPresentThread()
 	m_presentLinear = GetSampler( sk );
 	if ( !m_presentPipeline )
 		return;		// presents stay on the render thread (UtilPipeline logged why)
+	m_presentQueue = [m_device newCommandQueue];
+	m_presentQueue.label = @"tometal present";
+	m_presentEvent = [m_device newEvent];
 	m_presentQuit = false;
 	m_presentThread = std::thread( [this] { PresentThreadMain(); } );
 }
@@ -1569,6 +1570,7 @@ void CMtlDevice::StopPresentThread()
 		m_presentCv.notify_all();
 	}
 	m_presentThread.join();		// it finishes the frame it holds first
+	DrainPresentThread();		// and the completion handler of its last command buffer has run
 }
 
 void CMtlDevice::DrainPresentThread()
@@ -1585,14 +1587,17 @@ void CMtlDevice::PresentThreadMain()
 	for ( ;; )
 	{
 		id<MTLTexture> src = nil;
+		uint64 value = 0;
 		{
 			std::unique_lock<std::mutex> lock( m_presentMutex );
 			m_presentCv.wait( lock, [this] { return m_presentQuit || m_presentJob != nil; } );
 			if ( !m_presentJob )
 				return;		// quit, nothing left to show
 			src = m_presentJob;
+			value = m_presentJobValue;
 			m_presentJob = nil;
 		}
+		bool committed = false;
 		@autoreleasepool
 		{
 			// Waiting here is what the render thread no longer does. The drawable is autoreleased: the pool
@@ -1604,14 +1609,25 @@ void CMtlDevice::PresentThreadMain()
 				m_presentThreadNoDrawable.fetch_add( 1, std::memory_order_relaxed );
 			else
 			{
-				// The same queue as the frame that copied src: this command buffer runs after it.
-				id<MTLCommandBuffer> cmd = [m_queue commandBuffer];
+				// Its own queue: if the display still holds the drawable, only this command buffer waits for it,
+				// not the frames. It runs after the frame's staging copy (the event), and the thread stays busy
+				// until it completes, so the render thread never writes a staging texture it still reads.
+				id<MTLCommandBuffer> cmd = [m_presentQueue commandBuffer];
 				cmd.label = @"tometal present";
-				EncodeDrawableBlit( cmd, nullptr, src, drawable, m_presentPipeline, m_presentNearest, m_presentLinear );
+				[cmd encodeWaitForEvent:m_presentEvent value:value];
+				EncodeDrawableBlit( cmd, false, nullptr, src, drawable, m_presentPipeline, m_presentNearest, m_presentLinear );
+				[cmd addCompletedHandler:^( id<MTLCommandBuffer> )
+				{
+					std::lock_guard<std::mutex> lock( m_presentMutex );
+					m_presentBusy.store( false, std::memory_order_release );
+					m_presentCv.notify_all();
+				}];
 				[cmd commit];
+				committed = true;
 				m_presentThreadShown.fetch_add( 1, std::memory_order_relaxed );
 			}
 		}
+		if ( !committed )
 		{
 			std::lock_guard<std::mutex> lock( m_presentMutex );
 			m_presentBusy.store( false, std::memory_order_release );
@@ -1681,6 +1697,7 @@ void CMtlDevice::Present()
 			TrackRead( bb );
 			[blit copyFromTexture:src toTexture:staging];
 			EndBlit( blit );
+			[m_cmd encodeSignalEvent:m_presentEvent value:++m_presentEventValue];
 			m_presentBusy.store( true, std::memory_order_release );
 			handOver = true;
 		}
@@ -1704,7 +1721,7 @@ void CMtlDevice::Present()
 			if ( !drawable )
 				m_statNoDrawable++;
 			else
-				EncodeDrawableBlit( m_cmd, bb, src, drawable, m_presentPipeline, m_presentNearest, m_presentLinear );
+				EncodeDrawableBlit( m_cmd, true, bb, src, drawable, m_presentPipeline, m_presentNearest, m_presentLinear );
 		}
 	}
 	TouchTexture( bb );
@@ -1714,6 +1731,7 @@ void CMtlDevice::Present()
 		// After the commit: the thread's command buffer must be queued after the one holding the copy.
 		std::lock_guard<std::mutex> lock( m_presentMutex );
 		m_presentJob = m_presentStaging[m_presentSlot];
+		m_presentJobValue = m_presentEventValue;
 		m_presentCv.notify_one();
 	}
 	if ( ++m_presentCount == 1 )

@@ -517,7 +517,12 @@ struct CMtlDevice
 	std::condition_variable		m_presentCv;
 	bool						m_presentQuit = false;		// guarded by m_presentMutex
 	id<MTLTexture>				m_presentJob = nil;			// guarded by m_presentMutex: the staging texture to show
-	std::atomic<bool>			m_presentBusy{ false };		// a frame is handed over and not yet presented
+	uint64						m_presentJobValue = 0;		// guarded by m_presentMutex: m_presentEvent value after its copy
+	std::atomic<bool>			m_presentBusy{ false };		// handed over, until its present command buffer completes
+	id<MTLCommandQueue>			m_presentQueue = nil;		// the thread's own queue: a drawable the display still holds
+															// never stalls the frames behind it
+	id<MTLEvent>				m_presentEvent = nil;		// the frame signals it after the staging copy
+	uint64						m_presentEventValue = 0;
 	id<MTLTexture>				m_presentStaging[2] = { nil, nil };
 	int							m_presentSlot = 0;
 	id<MTLRenderPipelineState>	m_presentPipeline = nil;	// drawable blit, made on the render thread
@@ -542,7 +547,7 @@ struct CMtlDevice
 	void EnsurePass();
 	void Commit( bool bWait );
 	void Present();
-	void EncodeDrawableBlit( id<MTLCommandBuffer> cmd, CMtlTex *srcTex, id<MTLTexture> src, id<CAMetalDrawable> drawable, id<MTLRenderPipelineState> pso, id<MTLSamplerState> nearest, id<MTLSamplerState> linear );
+	void EncodeDrawableBlit( id<MTLCommandBuffer> cmd, bool inFrame, CMtlTex *srcTex, id<MTLTexture> src, id<CAMetalDrawable> drawable, id<MTLRenderPipelineState> pso, id<MTLSamplerState> nearest, id<MTLSamplerState> linear );
 	void StartPresentThread();
 	void StopPresentThread();
 	void PresentThreadMain();
