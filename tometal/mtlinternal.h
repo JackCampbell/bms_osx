@@ -25,6 +25,7 @@
 
 #include <atomic>
 #include <condition_variable>
+#include <memory>
 #include <mutex>
 #include <thread>
 #include <string>
@@ -87,6 +88,35 @@ struct MtlEncRef
 static const uint64 kMtlUploadEnc = ~0ull;	// MtlEncRef::id of the upload blit (m_uploadFence)
 static const uint kMtlFencePool = 1024;		// encoder fences, by encoder id modulo this
 static const uint kMtlMaxReaders = 16;		// readers remembered per texture (CMtlTex::m_readers)
+
+// The present thread's mailbox (vsync off, mtl_present_thread 1). Present copies the finished backbuffer into a
+// free staging slot inside the frame command buffer. When that command buffer completes, the slot becomes the
+// newest finished frame; one still waiting goes back to free (the newer frame replaces it). The present thread
+// always takes the newest finished frame, so it never waits behind the frames still queued on the GPU, and the
+// render thread never waits for it. Slots: one per frame command buffer in flight being written
+// (CMtlDevice::m_maxInflight, 3), the frame waiting, and the one the thread's present command buffer draws from.
+// Shared (std::shared_ptr) with the completion handlers, which can run after the device is deleted.
+static const int kMtlPresentSlots = 5;
+struct MtlPresentMailbox
+{
+	enum State { kFree, kWriting, kReady, kReading };
+	std::mutex				mutex;
+	std::condition_variable	cv;
+	State					state[kMtlPresentSlots] = {};
+	uint64					frame[kMtlPresentSlots] = {};	// Present number copied into the slot
+	uint					gen[kMtlPresentSlots] = {};		// generation it was copied in
+	id<MTLTexture>			tex[kMtlPresentSlots];			// replaced only by the render thread, while it writes the slot
+	int						ready = -1;			// newest finished frame, waiting for the thread
+	int						reading = -1;		// the slot of the thread's present command buffer in flight
+	double					readingSince = 0;
+	uint					generation = 0;		// DrainPresentThread: frames copied before it are not shown
+	bool					quit = false;
+	uint64					replaced = 0;		// finished frames a newer one replaced before the thread took them
+	uint64					failedFrames = 0, failedPresents = 0, lostPresents = 0;
+
+	void FrameDone( int slot, uint g, bool failed );	// a frame command buffer that copied into slot completed
+	void PresentDone( int slot, bool failed );			// the thread's present command buffer completed
+};
 
 struct CMtlTex
 {
@@ -535,27 +565,15 @@ struct CMtlDevice
 	uint64						m_statShownLast = 0, m_statOnScreenLast = 0;	// mtl_stats: MtlCountShown totals at the last print
 	uint64						m_presentCount = 0;
 
-	// The present thread (vsync off, mtl_present_thread 1). Present copies the finished backbuffer into a
-	// staging texture in the frame command buffer and hands it over; the thread waits for a drawable, draws
-	// the staging texture into it and presents it in a command buffer of its own (same queue, so it runs
-	// after the copy). While the thread still has a frame, Present drops the new one, so the render thread
-	// never waits for a drawable, as GL's swap interval 0 never waits for the display.
+	// The present thread (vsync off, mtl_present_thread 1), fed through a mailbox (MtlPresentMailbox).
 	std::thread					m_presentThread;
-	std::mutex					m_presentMutex;
-	std::condition_variable		m_presentCv;
-	bool						m_presentQuit = false;		// guarded by m_presentMutex
-	id<MTLTexture>				m_presentJob = nil;			// guarded by m_presentMutex: the staging texture to show
-	uint64						m_presentJobValue = 0;		// guarded by m_presentMutex: m_presentEvent value after its copy
-	std::atomic<bool>			m_presentBusy{ false };		// handed over, until its present command buffer completes
+	std::shared_ptr<MtlPresentMailbox>	m_mailbox;			// shared with the handlers, which can outlive the device
 	id<MTLCommandQueue>			m_presentQueue = nil;		// the thread's own queue: a drawable the display still holds
 															// never stalls the frames behind it
-	id<MTLEvent>				m_presentEvent = nil;		// the frame signals it after the staging copy
-	uint64						m_presentEventValue = 0;
-	id<MTLTexture>				m_presentStaging[2] = { nil, nil };
-	int							m_presentSlot = 0;
 	id<MTLRenderPipelineState>	m_presentPipeline = nil;	// drawable blit, made on the render thread
 	id<MTLSamplerState>			m_presentNearest = nil, m_presentLinear = nil;
 	std::atomic<uint64>			m_presentThreadShown{ 0 }, m_presentThreadNoDrawable{ 0 }, m_presentThreadWaitUs{ 0 };
+	uint64						m_statPresentReplacedLast = 0, m_statPresentFailedLast = 0;	// mtl_stats: mailbox totals at the last print
 
 	// statistics
 	uint						m_statDraws = 0, m_statPasses = 0, m_statClears = 0, m_statFrames = 0, m_statNoPipeline = 0, m_statNoDrawable = 0;
@@ -579,7 +597,7 @@ struct CMtlDevice
 	void StartPresentThread();
 	void StopPresentThread();
 	void PresentThreadMain();
-	void DrainPresentThread();		// waits until the present thread has shown what it was given
+	void DrainPresentThread();		// frames copied so far are not shown; waits for the thread's present in flight
 	void FlushDrawState();
 	bool EncodeDraw( MTLPrimitiveType prim, uint vertexStart, uint vertexCount, id<MTLBuffer> indexBuf, uint indexOffset, MTLIndexType indexType, uint indexCount, int baseVertex );
 	void Clear( DWORD Count, const D3DRECT *pRects, DWORD Flags, D3DCOLOR Color, float Z, DWORD Stencil );

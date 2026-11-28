@@ -58,8 +58,10 @@ def main():
               f"max {s['max']:.1f} ms, {s['over50']} over 50 ms; {s['rendered_fps']:.1f} fps rendered, "
               f"{s['shown_fps']:.1f} shown ({s['shown_ratio']:.3f} of rendered"
               + (f", {s['on_screen']} on screen)" if s["metal"] else ", every GL swap)"))
-        for h in s["hitches"]:
+        for h in s["hitches"][:10]:
             print("   ", h)
+        if len(s["hitches"]) > 10:
+            print(f"    ... {len(s['hitches']) - 10} more hitch lines")
 
 
 if __name__ == "__main__":

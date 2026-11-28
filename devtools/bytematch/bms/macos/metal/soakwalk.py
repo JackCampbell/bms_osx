@@ -33,7 +33,8 @@ cfg = stage / "bms" / "cfg"
 ctl = cfg / "soakctl.cfg"
 ctl.write_text("\n")
 (cfg / "soakwalk.cfg").write_text("\n".join([
-    "con_timestamp 1", "sv_cheats 1", "mat_vsync " + os.environ.get("SOAK_VSYNC", "0"), "fps_max 0", "mtl_stats 1",
+    # engine_no_focus_sleep: a test window never has focus; at its default (50) the engine sleeps every frame.
+    "con_timestamp 1", "sv_cheats 1", "engine_no_focus_sleep 0", "mat_vsync " + os.environ.get("SOAK_VSYNC", "0"), "fps_max 0", "mtl_stats 1",
     "mtl_present_thread " + os.environ.get("SOAK_PT", "1"),
     'alias soakloop "+forward; wait 240; +right; wait 45; -right; +jump; wait 4; -jump; getpos; exec soakctl; soakloop"',
     'alias soakstart "alias soakstart; wait 300; gameui_hide; god; notarget; ent_fire env_fade Kill; wait 30; '

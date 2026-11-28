@@ -50,6 +50,7 @@ static uint64 s_drawableWaitUs;	// mtl_stats: time in nextDrawable (render threa
 static uint s_logDraw;
 // Test switches (off by default; read once in Init)
 static int s_testGpuFail;		// -mtl_test_gpufail <n>: frame n's command buffer fails on the GPU (simulated)
+static int s_testStuckPresent;	// -mtl_test_stuckpresent <n>: the present thread's n-th present command buffer never completes
 static bool s_testLateHandler;	// -mtl_test_latehandler: completion handlers run late; report writes into a deleted device
 static std::atomic<int> s_testDeviceDeleted{ 0 }, s_testLateWrites{ 0 };
 static void MtlTestLateHandler( const char *what )
@@ -375,6 +376,7 @@ bool CMtlDevice::Init( IDirect3DDevice9 *d3d, const D3DPRESENT_PARAMETERS *pp )
 
 	MtlInitShownCount();
 	s_testGpuFail = CommandLine()->ParmValue( "-mtl_test_gpufail", 0 );
+	s_testStuckPresent = CommandLine()->ParmValue( "-mtl_test_stuckpresent", 0 );
 	s_testLateHandler = CommandLine()->FindParm( "-mtl_test_latehandler" ) != 0;
 	MtlLog( "device %s, layer drawable %.0fx%.0f, backbuffer %ux%u, %u samples\n", [[m_device name] UTF8String],
 		m_layer.drawableSize.width, m_layer.drawableSize.height, pp->BackBufferWidth, pp->BackBufferHeight, pp->MultiSampleType ? pp->MultiSampleType : 1 );
@@ -1603,7 +1605,7 @@ void CMtlDevice::EncodeDrawableBlit( id<MTLCommandBuffer> cmd, bool inFrame, CMt
 	rp.colorAttachments[0].storeAction = MTLStoreActionStore;
 	id<MTLRenderCommandEncoder> enc = [cmd renderCommandEncoderWithDescriptor:rp];
 	// In the frame (presenting on the render thread): ordered after the passes that drew the backbuffer. The
-	// present thread's command buffer waits for the frame's m_presentEvent signal instead (PresentThreadMain).
+	// present thread draws from a staging copy whose frame has completed instead (PresentThreadMain).
 	if ( inFrame )
 	{
 		BeginEncoder( enc, nil );
@@ -1618,6 +1620,47 @@ void CMtlDevice::EncodeDrawableBlit( id<MTLCommandBuffer> cmd, bool inFrame, CMt
 		EndEncoder();
 	[enc endEncoding];
 	[cmd presentDrawable:drawable];
+}
+
+void MtlPresentMailbox::FrameDone( int slot, uint g, bool failed )
+{
+	std::lock_guard<std::mutex> lock( mutex );
+	if ( state[slot] != kWriting )
+		return;
+	if ( failed )
+		failedFrames++;
+	if ( failed || g != generation )
+	{
+		state[slot] = kFree;		// never shown: the GPU did not finish it, or a drain dropped it
+		cv.notify_all();
+		return;
+	}
+	if ( ready >= 0 )
+	{
+		const int older = frame[ready] < frame[slot] ? ready : slot;
+		state[older] = kFree;
+		replaced++;
+		if ( older == slot )
+		{
+			cv.notify_all();
+			return;
+		}
+	}
+	state[slot] = kReady;
+	ready = slot;
+	cv.notify_all();
+}
+
+void MtlPresentMailbox::PresentDone( int slot, bool failed )
+{
+	std::lock_guard<std::mutex> lock( mutex );
+	if ( failed )
+		failedPresents++;
+	if ( state[slot] == kReading )
+		state[slot] = kFree;
+	if ( reading == slot )
+		reading = -1;
+	cv.notify_all();
 }
 
 void CMtlDevice::StartPresentThread()
@@ -1638,8 +1681,7 @@ void CMtlDevice::StartPresentThread()
 		return;		// presents stay on the render thread (UtilPipeline logged why)
 	m_presentQueue = [m_device newCommandQueue];
 	m_presentQueue.label = @"tometal present";
-	m_presentEvent = [m_device newEvent];
-	m_presentQuit = false;
+	m_mailbox = std::make_shared<MtlPresentMailbox>();
 	m_presentThread = std::thread( [this] { PresentThreadMain(); } );
 }
 
@@ -1648,37 +1690,74 @@ void CMtlDevice::StopPresentThread()
 	if ( !m_presentThread.joinable() )
 		return;
 	{
-		std::lock_guard<std::mutex> lock( m_presentMutex );
-		m_presentQuit = true;
-		m_presentCv.notify_all();
+		std::lock_guard<std::mutex> lock( m_mailbox->mutex );
+		m_mailbox->quit = true;
+		m_mailbox->cv.notify_all();
 	}
-	m_presentThread.join();		// it finishes the frame it holds first
-	DrainPresentThread();		// and the completion handler of its last command buffer has run
+	m_presentThread.join();
+	DrainPresentThread();		// its last present command buffer has completed (or timed out)
 }
 
+// Frames copied so far are not shown any more, and the thread's present in flight has completed. A failed or
+// stuck present command buffer cannot hang the caller (quit, Reset, a vsync change): it waits 2 s at most.
 void CMtlDevice::DrainPresentThread()
 {
-	if ( !m_presentBusy.load( std::memory_order_acquire ) )
+	MtlPresentMailbox *mb = m_mailbox.get();
+	if ( !mb )
 		return;
-	std::unique_lock<std::mutex> lock( m_presentMutex );
-	m_presentCv.wait( lock, [this] { return !m_presentBusy.load( std::memory_order_acquire ); } );
+	std::unique_lock<std::mutex> lock( mb->mutex );
+	mb->generation++;
+	if ( mb->ready >= 0 )
+	{
+		mb->state[mb->ready] = MtlPresentMailbox::kFree;
+		mb->ready = -1;
+	}
+	if ( mb->reading >= 0 && !mb->cv.wait_for( lock, std::chrono::seconds( 2 ), [mb] { return mb->reading < 0; } ) )
+	{
+		Warning( "tometal: the present thread's last present did not complete in 2 s; going on without it\n" );
+		mb->lostPresents++;
+		mb->reading = -1;		// its slot stays in use until (if ever) it completes
+	}
 }
 
 void CMtlDevice::PresentThreadMain()
 {
 	pthread_setname_np( "tometal present" );
+	MtlPresentMailbox *mb = m_mailbox.get();
+	std::shared_ptr<MtlPresentMailbox> shared = m_mailbox;
+	id<MTLCommandQueue> queue = m_presentQueue;
+	uint64 presents = 0;
 	for ( ;; )
 	{
+		int slot = -1;
 		id<MTLTexture> src = nil;
-		uint64 value = 0;
 		{
-			std::unique_lock<std::mutex> lock( m_presentMutex );
-			m_presentCv.wait( lock, [this] { return m_presentQuit || m_presentJob != nil; } );
-			if ( !m_presentJob )
-				return;		// quit, nothing left to show
-			src = m_presentJob;
-			value = m_presentJobValue;
-			m_presentJob = nil;
+			std::unique_lock<std::mutex> lock( mb->mutex );
+			for ( ;; )
+			{
+				if ( mb->quit )
+					return;
+				if ( mb->ready >= 0 && mb->reading < 0 )
+					break;
+				if ( mb->reading >= 0 && Plat_FloatTime() - mb->readingSince > 1.0 )
+				{
+					// Its present command buffer never completed (a GPU fault on that queue): everything behind it
+					// on that queue would wait too. Give it up and present on a new queue.
+					Warning( "tometal: a present command buffer did not complete in 1 s; presenting on a new queue\n" );
+					mb->lostPresents++;
+					mb->reading = -1;
+					queue = [m_device newCommandQueue];
+					queue.label = @"tometal present";
+					continue;
+				}
+				mb->cv.wait_for( lock, std::chrono::milliseconds( 100 ) );
+			}
+			slot = mb->ready;
+			mb->ready = -1;
+			mb->state[slot] = MtlPresentMailbox::kReading;
+			mb->reading = slot;
+			mb->readingSince = Plat_FloatTime();
+			src = mb->tex[slot];
 		}
 		bool committed = false;
 		@autoreleasepool
@@ -1692,18 +1771,24 @@ void CMtlDevice::PresentThreadMain()
 				m_presentThreadNoDrawable.fetch_add( 1, std::memory_order_relaxed );
 			else
 			{
-				// Its own queue: if the display still holds the drawable, only this command buffer waits for it,
-				// not the frames. It runs after the frame's staging copy (the event), and the thread stays busy
-				// until it completes, so the render thread never writes a staging texture it still reads.
-				id<MTLCommandBuffer> cmd = [m_presentQueue commandBuffer];
+				// The frame that copied into src has completed, so nothing here waits for the GPU's frame queue;
+				// the slot stays in use until this command buffer completes.
+				id<MTLCommandBuffer> cmd = [queue commandBuffer];
 				cmd.label = @"tometal present";
-				[cmd encodeWaitForEvent:m_presentEvent value:value];
 				EncodeDrawableBlit( cmd, false, nullptr, src, drawable, m_presentPipeline, m_presentNearest, m_presentLinear );
-				[cmd addCompletedHandler:^( id<MTLCommandBuffer> )
+				if ( s_testStuckPresent && ++presents == (uint64)s_testStuckPresent )
 				{
-					std::lock_guard<std::mutex> lock( m_presentMutex );
-					m_presentBusy.store( false, std::memory_order_release );
-					m_presentCv.notify_all();
+					// -mtl_test_stuckpresent: this command buffer waits for an event nobody signals.
+					id<MTLEvent> never = [m_device newEvent];
+					[cmd encodeWaitForEvent:never value:1];
+					MtlLog( "test (-mtl_test_stuckpresent): present %llu never completes\n", (unsigned long long)presents );
+				}
+				[cmd addCompletedHandler:^( id<MTLCommandBuffer> cb )
+				{
+					const bool failed = cb.status == MTLCommandBufferStatusError;
+					if ( failed )
+						Warning( "tometal: present command buffer failed: %s\n", [[cb.error localizedDescription] UTF8String] );
+					shared->PresentDone( slot, failed );
 				}];
 				[cmd commit];
 				committed = true;
@@ -1711,11 +1796,7 @@ void CMtlDevice::PresentThreadMain()
 			}
 		}
 		if ( !committed )
-		{
-			std::lock_guard<std::mutex> lock( m_presentMutex );
-			m_presentBusy.store( false, std::memory_order_release );
-			m_presentCv.notify_all();
-		}
+			mb->PresentDone( slot, false );
 	}
 }
 
@@ -1753,40 +1834,54 @@ void CMtlDevice::Present()
 		// (vsync just turned on, or mtl_present_thread 0).
 		DrainPresentThread();
 	}
-	bool handOver = false;
 	if ( threaded )
 	{
-		// The thread still has the last frame: drop this one (the backbuffer is still complete for readbacks).
-		if ( !src || !m_layer || m_presentBusy.load( std::memory_order_acquire ) )
+		// A free staging slot always exists (kMtlPresentSlots); without one this frame is not shown (the
+		// backbuffer is still complete for readbacks).
+		MtlPresentMailbox *mb = m_mailbox.get();
+		int slot = -1;
+		uint gen = 0;
+		if ( src && m_layer )
+		{
+			std::lock_guard<std::mutex> lock( mb->mutex );
+			for ( int i = 0; i < kMtlPresentSlots && slot < 0; i++ )
+				if ( mb->state[i] == MtlPresentMailbox::kFree )
+					slot = i;
+			if ( slot >= 0 )
+			{
+				mb->state[slot] = MtlPresentMailbox::kWriting;
+				mb->frame[slot] = m_presentCount + 1;
+				gen = mb->gen[slot] = mb->generation;
+			}
+		}
+		if ( slot < 0 )
 			m_presentsDropped++;
 		else
 		{
-			// The thread is idle, so it uses neither staging texture: (re)make them for this backbuffer.
-			id<MTLTexture> staging = m_presentStaging[m_presentSlot ^ 1];
+			// This thread owns the slot while it writes it: (re)make its texture for this backbuffer.
+			id<MTLTexture> staging = mb->tex[slot];
 			if ( !staging || staging.width != src.width || staging.height != src.height || staging.pixelFormat != src.pixelFormat )
 			{
 				MTLTextureDescriptor *td = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:src.pixelFormat width:src.width height:src.height mipmapped:NO];
 				td.storageMode = MTLStorageModePrivate;
 				td.usage = MTLTextureUsageShaderRead;
-				for ( int i = 0; i < 2; i++ )
-				{
-					m_presentStaging[i] = [m_device newTextureWithDescriptor:td];
-					m_presentStaging[i].label = @"tometal present staging";
-				}
-				staging = m_presentStaging[m_presentSlot ^ 1];
+				staging = [m_device newTextureWithDescriptor:td];
+				staging.label = @"tometal present staging";
+				mb->tex[slot] = staging;
 			}
-			m_presentSlot ^= 1;
 			id<MTLBlitCommandEncoder> blit = FrameBlit();
 			TrackRead( bb );
 			[blit copyFromTexture:src toTexture:staging];
 			EndBlit( blit );
-			++m_presentEventValue;
-			if ( m_presentCount + 1 == (uint64)s_testGpuFail )
-				MtlLog( "test (-mtl_test_gpufail): frame %llu's command buffer fails before it signals the present thread\n", (unsigned long long)( m_presentCount + 1 ) );
-			else
-				[m_cmd encodeSignalEvent:m_presentEvent value:m_presentEventValue];
-			m_presentBusy.store( true, std::memory_order_release );
-			handOver = true;
+			const bool testFail = m_presentCount + 1 == (uint64)s_testGpuFail;
+			if ( testFail )
+				MtlLog( "test (-mtl_test_gpufail): frame %llu's command buffer is treated as failed on the GPU\n", (unsigned long long)( m_presentCount + 1 ) );
+			// When the frame completes, the copy is the newest finished frame for the thread.
+			std::shared_ptr<MtlPresentMailbox> shared = m_mailbox;
+			[m_cmd addCompletedHandler:^( id<MTLCommandBuffer> cb )
+			{
+				shared->FrameDone( slot, gen, testFail || cb.status == MTLCommandBufferStatusError );
+			}];
 		}
 	}
 	else
@@ -1813,14 +1908,6 @@ void CMtlDevice::Present()
 	}
 	TouchTexture( bb );
 	Commit( false );
-	if ( handOver )
-	{
-		// After the commit: the thread's command buffer must be queued after the one holding the copy.
-		std::lock_guard<std::mutex> lock( m_presentMutex );
-		m_presentJob = m_presentStaging[m_presentSlot];
-		m_presentJobValue = m_presentEventValue;
-		m_presentCv.notify_one();
-	}
 	if ( ++m_presentCount == 1 )
 		MtlRendererStarted();
 	// Test harnesses (the parity tool's SDL stand-in) can count presented frames, shown or dropped, as GL's swaps.
@@ -1867,6 +1954,20 @@ void CMtlDevice::Present()
 			m_statFrames ? (double)( shown - m_statShownLast ) / m_statFrames : 0.0, ( onScreen - m_statOnScreenLast ) / secs );
 		m_statShownLast = shown;
 		m_statOnScreenLast = onScreen;
+		if ( MtlPresentMailbox *mb = m_mailbox.get() )
+		{
+			uint64 replaced, failed, lost;
+			{
+				std::lock_guard<std::mutex> lock( mb->mutex );
+				replaced = mb->replaced;
+				failed = mb->failedFrames + mb->failedPresents;
+				lost = mb->lostPresents;
+			}
+			MtlLog( "present thread mailbox: %.1f finished frames replaced by a newer one per second, %llu failed command buffers, %llu presents given up, %llu frames without a free slot\n",
+				( replaced - m_statPresentReplacedLast ) / secs, (unsigned long long)( failed - m_statPresentFailedLast ), (unsigned long long)lost, (unsigned long long)m_presentsDropped );
+			m_statPresentReplacedLast = replaced;
+			m_statPresentFailedLast = failed;
+		}
 		MtlLog( "tracking: %.1f reader-list overflows per frame (most: '%s', %llu in all), %.1f fence waits per frame for forgotten readers, "
 			"%.1f fence waits per frame not remembered (wait list full); %u draws sampled their pass's own target without its copy (%llu in all)\n",
 			(double)m_statReaderOverflows / MAX( 1u, m_statFrames ), m_statTopOverflowName, (unsigned long long)m_statTopOverflows,
