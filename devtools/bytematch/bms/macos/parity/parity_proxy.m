@@ -11,8 +11,8 @@
 //
 // PARITY_SHADER_TIME, in seconds, fixes IShaderDynamicAPI::CurrentTime. Shaders read the wall clock through
 // it (foliage sway, scrolling scan lines, noise), so those keep moving in a paused game and differ between
-// runs. Only the two vtable slots of that method in shaderapidx9 are redirected; the engine's own clocks and
-// shaderapidx9's internal timing are untouched.
+// runs. Only the two vtable slots of that method in shaderapidx9 (or shaderapimetal under -metal) are
+// redirected; the engine's own clocks and the shader API's internal timing are untouched.
 //
 // PARITY_PARTICLE_SEED, an integer, becomes the seed of every particle system that does not ask for one.
 // CParticleCollection::Init computes it as (int)this + Plat_MSTime(), which no console setting reaches, so
@@ -63,9 +63,18 @@ __attribute__((visibility("default"))) void SDL_GL_SwapWindow(SDL_Window *window
 }
 
 static id (*g_realNextDrawable)(id, SEL);
+// tometal (the -metal renderer) calls tometal_frame_hook once per IDirect3DDevice9::Present. With vsync off it
+// drops a present instead of waiting when drawables are queued, so nextDrawable undercounts frames; once the
+// hook has been called, frames are counted from it instead.
+static int g_tometalHook;
+__attribute__((visibility("default"))) void tometal_frame_hook(void) {
+  g_tometalHook = 1;
+  record('M');
+}
+
 static id parity_nextDrawable(id self, SEL cmd) {
   id drawable = g_realNextDrawable(self, cmd);
-  if (drawable) record('M');
+  if (drawable && !g_tometalHook) record('M');
   return drawable;
 }
 
@@ -223,7 +232,9 @@ static int g_noShake;
 
 static void on_image(const struct mach_header *header, intptr_t slide) {
   struct image im;
-  if (g_fixShaderTime && open_image(header, slide, "shaderapidx9.dylib", &im)) patch_shader_clock(&im);
+  // shaderapimetal (-metal) is the same CShaderAPIDx8 sources built over tometal: same symbols, same slots.
+  if (g_fixShaderTime && (open_image(header, slide, "shaderapidx9.dylib", &im) ||
+                          open_image(header, slide, "shaderapimetal.dylib", &im))) patch_shader_clock(&im);
   if ((g_fixSeed || g_noShake) && open_image(header, slide, "client.dylib", &im)) {
     if (g_fixSeed) patch_particle_seed(&im);
     if (g_noShake) patch_shake(&im);
