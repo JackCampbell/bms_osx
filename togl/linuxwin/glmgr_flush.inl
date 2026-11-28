@@ -260,7 +260,7 @@ FORCEINLINE void GLMContext::FlushDrawStates( uint nStartIndex, uint nEndIndex, 
 			m_programParamsI[kGLMFragmentProgram].m_dirtySlotCount = 0;
 
 			// check fragment buffers used (MRT)
-			if( pNewPair->m_fragmentProg->m_fragDataMask != m_fragDataMask )
+			if( GLM_CTX_CONTEXT_DRAWBUFFERS( pNewPair->m_fragmentProg->m_fragDataMask != m_fragDataMask ) )
 			{
 				gGL->glDrawBuffers( pNewPair->m_fragmentProg->m_numDrawBuffers, pNewPair->m_fragmentProg->m_drawBuffers );
 				m_fragDataMask = pNewPair->m_fragmentProg->m_fragDataMask;
@@ -271,7 +271,7 @@ FORCEINLINE void GLMContext::FlushDrawStates( uint nStartIndex, uint nEndIndex, 
 	Assert( m_ViewportBox.GetData().width == (int)( m_ViewportBox.GetData().widthheight & 0xFFFF ) );
 	Assert( m_ViewportBox.GetData().height == (int)( m_ViewportBox.GetData().widthheight >> 16 ) );
 
-	m_pBoundPair->UpdateScreenUniform( m_ViewportBox.GetData().widthheight );
+	GLM_CTX_SYNC_DRAWBUFFERS_FOR_DRAW()	m_pBoundPair->UpdateScreenUniform( m_ViewportBox.GetData().widthheight );
 	
 	GL_BATCH_PERF( m_FlushStats.m_nNumChangedSamplers += m_nNumDirtySamplers );
 

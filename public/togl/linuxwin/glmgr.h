@@ -1778,7 +1778,7 @@ class GLMContext
 		
 		CUtlVector< CGLMFBO* >			m_fboTable;				// each live FBO goes in the table
 
-		uint							m_fragDataMask;
+		uint							m_fragDataMask;	GLM_CTX_DRAWBUFFER_DECL
 		
 		// program bindings
 		EGLMProgramLang					m_drawingLangAtFrameStart;	// selector for start of frame (spills into m_drawingLang)
@@ -2503,5 +2503,31 @@ class CStackCrawlParams
 	char					*m_crawlNames[kMaxCrawlFrames];			// pointers into text following, one per decoded name
 	char					m_crawlText[kMaxCrawlText];
 };
+
+#ifdef OSX
+// Point the bound draw FBO's draw buffers at its colour attachments ( nWanted & attached ) when its recorded list differs
+// (see GLM_FBO_DRAWBUFFER_MEMBERS in glmgrbasics.h). Draw buffer n is GL_COLOR_ATTACHMENTn or GL_NONE.
+FORCEINLINE void GLMContext::SyncDrawBuffers( uint nWanted )
+{
+	CGLMFBO *pFBO = m_boundDrawFBO;
+	if ( !pFBO )
+		return;
+	nWanted &= pFBO->m_colorAttachMask;
+	if ( nWanted == pFBO->m_drawBufferMask )
+		return;
+	GLenum drawBuffers[4] = { GL_NONE, GL_NONE, GL_NONE, GL_NONE };
+	GLsizei nDrawBuffers = 1;
+	for ( int i = 0; i < 4; i++ )
+	{
+		if ( nWanted & ( 1u << i ) )
+		{
+			drawBuffers[i] = GL_COLOR_ATTACHMENT0_EXT + i;
+			nDrawBuffers = i + 1;
+		}
+	}
+	gGL->glDrawBuffers( nDrawBuffers, drawBuffers );
+	pFBO->m_drawBufferMask = nWanted;
+}
+#endif
 
 #endif // GLMGR_H

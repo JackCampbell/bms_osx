@@ -329,4 +329,31 @@ void GLMGPUTimestampManagerDeinit();
 void GLMGPUTimestampManagerTick();
 #endif
 
+// Draw buffers per FBO (macOS). GL keeps the glDrawBuffers list in each framebuffer object, but ToGL cached the last
+// fragment-data mask in the context and only called glDrawBuffers when a new shader pair changed it. An FBO bound after
+// that kept GL's default list (attachment 0 only): Black Mesa's light pass never cleared or wrote _rt_gbLightSpec (RT1).
+// On macOS each CGLMFBO records its list and attached colour targets; every draw points draw buffer n at attachment n
+// for the shader's outputs that are attached, and a colour clear enables every attached target, as D3D9 clears all bound
+// render targets. These hooks sit on existing source lines and are defined here, after every declaration, so that
+// nothing moves on Linux, where they expand to the original code (its objects stay byte-identical, debug lines included).
+#ifdef OSX
+	#define GLM_FBO_DRAWBUFFER_MEMBERS				uint m_drawBufferMask; uint m_colorAttachMask;	// bit n: draw buffer n is attachment n / colour attachment n holds a texture
+	#define GLM_FBO_DRAWBUFFER_INIT					m_drawBufferMask = 1; m_colorAttachMask = 0;	// a new FBO draws to attachment 0 only
+	#define GLM_FBO_NOTE_ATTACH( index )			if ( (index) < kAttDepth ) m_colorAttachMask |= 1u << (index);
+	#define GLM_FBO_NOTE_DETACH( index )			if ( (index) < kAttDepth ) m_colorAttachMask &= ~( 1u << (index) );
+	#define GLM_CTX_DRAWBUFFER_DECL					FORCEINLINE void SyncDrawBuffers( uint nWanted );
+	#define GLM_CTX_CONTEXT_DRAWBUFFERS( changed )	false
+	#define GLM_CTX_SYNC_DRAWBUFFERS_FOR_DRAW()		if ( m_pBoundPair ) SyncDrawBuffers( m_pBoundPair->m_fragmentProg->m_fragDataMask ? m_pBoundPair->m_fragmentProg->m_fragDataMask : 1 );
+	#define GLM_CTX_SYNC_DRAWBUFFERS_FOR_CLEAR( color )	if ( color ) SyncDrawBuffers( 0xF );
+#else
+	#define GLM_FBO_DRAWBUFFER_MEMBERS
+	#define GLM_FBO_DRAWBUFFER_INIT
+	#define GLM_FBO_NOTE_ATTACH( index )
+	#define GLM_FBO_NOTE_DETACH( index )
+	#define GLM_CTX_DRAWBUFFER_DECL
+	#define GLM_CTX_CONTEXT_DRAWBUFFERS( changed )	( changed )
+	#define GLM_CTX_SYNC_DRAWBUFFERS_FOR_DRAW()
+	#define GLM_CTX_SYNC_DRAWBUFFERS_FOR_CLEAR( color )
+#endif
+
 #endif // GLMBASICS_H
