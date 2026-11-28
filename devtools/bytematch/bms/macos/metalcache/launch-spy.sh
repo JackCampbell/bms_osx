@@ -1,0 +1,18 @@
+#!/bin/bash
+# Background launch for tests: never activates, no sound. usage: launch.sh <stage> <args...>
+root=$1; shift
+cd "$root" || exit 1
+qt="$root/bin/thirdparty/qt5"
+export DYLD_LIBRARY_PATH="$root/bin"
+export DYLD_FRAMEWORK_PATH="$qt/lib"
+export DYLD_INSERT_LIBRARIES=/Volumes/Expansion/mac-ports/blackmesa-work/playtest/nofocus/libnofocus.dylib:/Volumes/Expansion/mac-ports/blackmesa-work/bms-r11-metalcache/bin/libmtlspy.dylib
+export QT_QPA_PLATFORM_PLUGIN_PATH="$qt/plugins/platforms" QT_PLUGIN_PATH="$qt/plugins" QML2_IMPORT_PATH="$qt/qml"
+export QT_MAC_DISABLE_FOREGROUND_APPLICATION_TRANSFORM=1
+export SDL_MAC_BACKGROUND_APP=1 SDL_WINDOW_ACTIVATE_WHEN_RAISED=0 SDL_WINDOW_ACTIVATE_WHEN_SHOWN=0
+# Test games run as Steam app 480 (Spacewar): Steam Cloud, the cloud on/off toggle and stats
+# then never touch the user's Black Mesa (362890) account data. Never use cl_cloud_settings: setting it
+# calls SetCloudEnabledForApp and turns the user's Black Mesa cloud off.
+export SteamAppId=480 SteamGameId=480
+echo 480 > "$root/steam_appid.txt"
+ulimit -n 2048
+exec "$root/bms_osx" -game "$root/bms" -windowed -w 1280 -h 720 -x 1700 -y 1050 -novid -nosound -nojoy -nobreakpad -condebug "$@"
