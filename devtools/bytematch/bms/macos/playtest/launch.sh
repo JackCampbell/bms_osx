@@ -2,6 +2,15 @@
 # Background launch for tests: never activates, no sound. usage: launch.sh <stage> <args...>
 root=$1; shift
 cd "$root" || exit 1
+# The user's own game comes first: while a bms_osx that isn't a test stage runs (a play folder such as
+# int27/mac-game, bms-r9-fullscreen, or a Steam install), wait instead of competing with it for the GPU.
+# Test stages are launched through this script, so they carry -nobreakpad; the user's game doesn't.
+user_game_running() { pgrep -fl bms_osx | grep -v -- '-nobreakpad' | grep -q .; }
+if [ -z "$BMS_IGNORE_USER_GAME" ] && user_game_running; then
+  echo "[launch.sh] the user's Black Mesa is running: waiting until it quits" >&2
+  while user_game_running; do sleep 20; done
+  echo "[launch.sh] the user's game quit: launching" >&2
+fi
 qt="$root/bin/thirdparty/qt5"
 export DYLD_LIBRARY_PATH="$root/bin"
 # Steam client not running (or BMS_STEAMSTUB=1): use the offline libsteam_api stand-in (no IPC, no account data).
