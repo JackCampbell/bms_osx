@@ -5,9 +5,10 @@ cd "$root" || exit 1
 qt="$root/bin/thirdparty/qt5"
 export DYLD_LIBRARY_PATH="$root/bin"
 # Steam client not running (or BMS_STEAMSTUB=1): use the offline libsteam_api stand-in (no IPC, no account data).
-# BMS_STEAMSTUB=0 forces the real Steam API (for Steam-specific checks).
+# BMS_STEAMSTUB=0 forces the real Steam API (for Steam-specific checks). BMS_STEAMSTUB_DIR picks another build of the
+# stand-in; BMS_STEAMSTUB_UGC lists Workshop items it reports as installed (see steamstub/steamstub.cpp).
 if [ "${BMS_STEAMSTUB:-auto}" = 1 ] || { [ "${BMS_STEAMSTUB:-auto}" = auto ] && ! pgrep -x steam_osx >/dev/null; }; then
-  export DYLD_LIBRARY_PATH="/Volumes/Expansion/mac-ports/blackmesa-work/playtest/steamstub:$DYLD_LIBRARY_PATH"
+  export DYLD_LIBRARY_PATH="${BMS_STEAMSTUB_DIR:-/Volumes/Expansion/mac-ports/blackmesa-work/playtest/steamstub}:$DYLD_LIBRARY_PATH"
   echo "[launch.sh] Steam client not running: using offline libsteam_api stub" >&2
 fi
 export DYLD_FRAMEWORK_PATH="$qt/lib"
@@ -21,4 +22,5 @@ export SDL_MAC_BACKGROUND_APP=1 SDL_WINDOW_ACTIVATE_WHEN_RAISED=0 SDL_WINDOW_ACT
 export SteamAppId=480 SteamGameId=480
 echo 480 > "$root/steam_appid.txt"
 ulimit -n 2048
-exec "$root/bms_osx" -game "$root/bms" -windowed -w 1280 -h 720 -x 1700 -y 1050 -novid -nosound -nojoy -nobreakpad -condebug "$@"
+# BMS_GAME runs another game folder (a mod such as a Workshop game's folder) instead of the stage's bms.
+exec "$root/bms_osx" -game "${BMS_GAME:-$root/bms}" -windowed -w 1280 -h 720 -x 1700 -y 1050 -novid -nosound -nojoy -nobreakpad -condebug "$@"
