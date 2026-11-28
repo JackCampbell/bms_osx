@@ -28,7 +28,7 @@ $parity/capture.sh --list
   The offline Steam stand-in is forced (`BMS_STEAMSTUB=1`) so results do not depend on the Steam client; set the
   variable yourself to override. A run fails if `frontwatch` ever sees the game frontmost.
 - Expect 20 seconds to a few minutes per scene. Almost all of it is map loading from the USB disk, so it depends on
-  what else is reading that disk. A full run took about 10 minutes on a quiet machine and over an hour on a busy one.
+  what else is reading that disk. The three reference runs took 15 to 20 minutes each, with other lanes active.
 
 Output:
 
@@ -134,9 +134,10 @@ that hook to the proxy.
 
 | scene | what differs between launches |
 |---|---|
-| `vort_dispel_ring` | the server picks the lightning end points at random; the ring, the ripple and the camera repeat |
+| `vort_dispel_ring` | the lightning's paths and end points are random; the ring, the ripple and the camera repeat |
 | `xen_portal_beams` | the same, for the portals' beams and the marks they leave |
-| `sky_csm_desert` | a few pixels along the overhead cables (rope simulation) |
+| `sky_csm_desert` | up to 0.2 % of pixels, among them the overhead cables |
+| `flashlight_shadows` | up to 0.16 % of pixels, speckle in the lit area and along a shadow edge |
 
 All other scenes repeated exactly or within a few stray pixels. For the first two the floor is wide, so look at
 `<scene>_side.png` as well as the verdict.
