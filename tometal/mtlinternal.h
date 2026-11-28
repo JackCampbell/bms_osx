@@ -496,6 +496,7 @@ bool MtlInteropInit();
 bool MtlCreateSharedTexture( CMtlDevice *dev, CMtlTex *tex );
 void MtlDestroySharedTexture( CMtlTex *tex );
 id<MTLTexture> MtlSnapshotSharedTexture( CMtlDevice *dev, CMtlTex *tex, bool srgb );
+void MtlRendererStarted();		// first frame presented: clears the launcher's Metal start mark
 
 // Logging
 void MtlLog( const char *fmt, ... ) __attribute__( ( format( printf, 1, 2 ) ) );

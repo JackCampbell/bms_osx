@@ -1098,7 +1098,8 @@ void CMtlDevice::Present()
 	}
 	TouchTexture( bb );
 	Commit( false );
-	m_presentCount++;
+	if ( ++m_presentCount == 1 )
+		MtlRendererStarted();
 	// Test harnesses (the parity tool's SDL stand-in) can count presented frames, shown or dropped, as GL's swaps.
 	static void ( *s_frameHook )( void ) = (void ( * )( void ))dlsym( RTLD_DEFAULT, "tometal_frame_hook" );
 	if ( s_frameHook )

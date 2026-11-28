@@ -607,6 +607,15 @@ static bool ModWritePath( const char *file, char *out, int len )
 	return false;
 }
 
+// The launcher marks a Metal start with cfg/renderer_mac.pending and falls back to OpenGL if the mark is
+// still there at the next start (launcher.cpp, MacRendererModule): remove it once a frame has been presented.
+void MtlRendererStarted()
+{
+	char path[MAX_PATH];
+	if ( ModWritePath( "cfg/renderer_mac.pending", path, sizeof( path ) ) )
+		unlink( path );
+}
+
 void CMtlDevice::InitPipelineCache()
 {
 	// The shader libraries built from recorded shaders, next to libtometal.

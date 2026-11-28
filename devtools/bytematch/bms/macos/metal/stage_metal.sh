@@ -41,4 +41,6 @@ for m in $modules; do
   done
   codesign --force --sign - "$stage/$m" 2>/dev/null
 done
+# The Video options' Renderer row (bms/custom/zz_macport), as stage.py adds it.
+python3 "$(dirname "$0")/renderer_qml.py" "$stage" >/dev/null
 echo "staged: $stage"

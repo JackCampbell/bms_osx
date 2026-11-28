@@ -7,6 +7,7 @@ import re
 import shutil
 import stat
 import subprocess
+import sys
 import tempfile
 
 from bms_darwin import STEAMWORKS_DYLIB
@@ -120,6 +121,9 @@ def stage(args):
             shutil.copy2(steam_source, steam)
             subprocess.run(['install_name_tool', '-id', '@rpath/libsteam_api.dylib', str(steam)], check=True)
         vendor_into_game(target, args.qt)
+        # The Video options' "Renderer: OpenGL / Metal" row (a loose-file override of the retail QML).
+        subprocess.run([sys.executable, str(Path(__file__).resolve().parent.parent / 'metal' / 'renderer_qml.py'),
+                        str(target)], check=True)
         copy_retail_script(retail_sh, target / 'bms.sh')
         (target / 'steam_appid.txt').write_text('362890\n')
         target.rename(game)
@@ -159,6 +163,11 @@ def install(staged, destination):
     for directory in ('bin', 'bms/bin'):
         files.extend(path.relative_to(source) for path in (source / directory).glob('*.dylib')
                      if path.is_file())
+    # Metal (-metal or the Renderer option): shipped shader libraries, pipeline list, the options row.
+    files.extend(path.relative_to(source) for path in (source / 'bin').glob('tometal_*') if path.is_file())
+    renderer_qml = Path('bms/custom/zz_macport/ui/themes/default/routeview-video.qml')
+    if (source / renderer_qml).is_file():
+        files.append(renderer_qml)
     # Merge the Qt tree and preserve its relative framework links. Replace files
     # by rename so a read-only launcher or a hard link can be overlaid safely.
     subprocess.run(['rsync', '-rlptRI', '--no-implied-dirs', '--safe-links',
