@@ -63,9 +63,6 @@ def main():
     base = hook.read_text(errors="replace")
     base = "\n".join(l for l in base.splitlines() if "mtlrun_post" not in l)
     hook.write_text(base.rstrip() + "\nexec mtlrun_post\n")
-    other = cfg / ("autoexec.cfg" if a.map else "skill_manifest.cfg")
-    if other.exists() and not other.is_symlink():
-        other.write_text("\n".join(l for l in other.read_text(errors="replace").splitlines() if "mtlrun_post" not in l) + "\n")
 
     log = a.stage / "bms" / "console.log"
     if log.exists():
@@ -84,6 +81,9 @@ def main():
         while time.time() - t0 < a.timeout and subprocess.run(["pgrep", "-f", "^" + exe], capture_output=True).returncode == 0:
             time.sleep(1)
     dt = time.time() - t0
+    # Leave the stage as it was (other tools clone it): drop the hook and the script.
+    hook.write_text(base.rstrip() + "\n")
+    (cfg / "mtlrun_post.cfg").unlink(missing_ok=True)
     if log.exists():
         shutil.copy(log, a.out / "console.log")
     n = 0
