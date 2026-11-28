@@ -118,6 +118,8 @@ struct CMtlTex
 		uint				m_slicePitch = 0;
 		uint				m_x = 0, m_y = 0, m_z = 0, m_w = 0, m_h = 0, m_d = 0;
 		bool				m_readOnly = false;
+		bool				m_gpuHasData = false;	// the texture holds texels for this slice (uploaded or generated)
+		uint8				m_relocks = 0;			// locks that had to read the texels back (the copy had been freed)
 	};
 	std::vector<LockState>	m_locks;			// faces * levels
 

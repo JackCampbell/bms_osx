@@ -297,7 +297,17 @@ static void MtlUploadRegion( CMtlDevice *dev, CMtlTex *tex, uint face, uint mip,
 		sourceSize:MTLSizeMake( MIN( w, tex->MipWidth( mip ) - x ), MIN( h, tex->MipHeight( mip ) - y ), d )
 		toTexture:tex->m_tex destinationSlice:slice destinationLevel:mip destinationOrigin:MTLOriginMake( x, y, z )];
 	if ( tex->m_bAutoMips && mip == 0 && tex->m_levels > 1 )
+	{
 		[blit generateMipmapsForTexture:tex->m_tex];
+		// The other levels now hold texels a CPU copy of them doesn't: a later lock reads them back.
+		for ( uint level = 1; level < tex->m_levels; level++ )
+		{
+			CMtlTex::LockState &l = tex->m_locks[face * tex->m_levels + level];
+			l.m_gpuHasData = true;
+			free( l.m_data );
+			l.m_data = nullptr;
+		}
+	}
 	if ( inFrame )
 		dev->EndBlit( blit );
 }
@@ -348,8 +358,33 @@ static void MtlReadback( CMtlDevice *dev, CMtlTex *tex, uint face, uint mip, uin
 	}
 }
 
+// The CPU copy of a slice lives from Lock to Unlock, as ToGL's backing store does for 2D and cube textures
+// (CGLMTex::Unlock frees it; the next Lock copies the slice out of GL again). Kept after Unlock only where
+// that would read back too often:
+//  - volume textures: ToGL keeps their backing too, and the readback path does not take them;
+//  - dynamic textures, locked every frame;
+//  - a slice that keeps being locked after its copy was freed (lightmap pages: a dynamic light locks the whole
+//    page and writes one surface, so the rest must be the texture's texels). Two readbacks, then it stays; a
+//    texture uploaded again once (a reload) reads back once and is freed again.
+// Render targets never keep one: every lock reads the texels back, as ToGL's does.
+static bool MtlKeepLockCopy( const CMtlTex *tex, const CMtlTex::LockState &l )
+{
+	if ( tex->m_bRenderTarget || tex->m_bDepth )
+		return false;
+	return tex->m_rtype == D3DRTYPE_VOLUMETEXTURE || ( tex->m_usage & D3DUSAGE_DYNAMIC ) || l.m_relocks >= 2;
+}
+
+static void MtlReleaseLockCopy( CMtlTex *tex, CMtlTex::LockState &l )
+{
+	if ( l.m_data && !MtlKeepLockCopy( tex, l ) )
+	{
+		free( l.m_data );
+		l.m_data = nullptr;
+	}
+}
+
 // ToGL's CGLMTex::Lock: a CPU copy of the whole slice, valid on return; the pointer is at the region.
-static HRESULT MtlLock( CMtlTex *tex, uint face, uint mip, uint x0, uint y0, uint z0, uint x1, uint y1, uint z1, bool readback, void **ppBits, int *pPitch, int *pSlicePitch )
+static HRESULT MtlLock( CMtlTex *tex, uint face, uint mip, uint x0, uint y0, uint z0, uint x1, uint y1, uint z1, bool readback, bool discard, void **ppBits, int *pPitch, int *pSlicePitch )
 {
 	CMtlDevice *dev = tex->m_dev;
 	CMtlTex::LockState &l = tex->m_locks[face * tex->m_levels + mip];
@@ -362,8 +397,12 @@ static HRESULT MtlLock( CMtlTex *tex, uint face, uint mip, uint x0, uint y0, uin
 		l.m_data = (uint8 *)calloc( 1, slicePitch * depth );
 		l.m_pitch = pitch;
 		l.m_slicePitch = slicePitch;
-		// ToGL copies the slice out of GL if GL holds data the CPU copy doesn't (a render target, or a readback).
-		readback = readback || tex->m_bRenderTarget;
+		// ToGL copies the slice out of GL if GL holds data the CPU copy doesn't (a render target, a slice
+		// uploaded before, or a readback); DISCARD needs none. Unlock uploads the whole locked region.
+		const bool hadData = l.m_gpuHasData && !tex->m_bRenderTarget;
+		readback = readback || tex->m_bRenderTarget || ( hadData && !discard );
+		if ( hadData && !discard && l.m_relocks < 255 )
+			l.m_relocks++;
 	}
 	if ( readback && tex->m_tex && tex->m_rtype != D3DRTYPE_VOLUMETEXTURE )
 		MtlReadback( dev, tex, face, mip, l.m_data, pitch );
@@ -378,16 +417,22 @@ static HRESULT MtlLock( CMtlTex *tex, uint face, uint mip, uint x0, uint y0, uin
 	return S_OK;
 }
 
-static void MtlUnlock( CMtlTex *tex, uint face, uint mip )
+// bUpload false: a read-only lock ends (nothing to write back).
+static void MtlUnlock( CMtlTex *tex, uint face, uint mip, bool bUpload = true )
 {
 	CMtlTex::LockState &l = tex->m_locks[face * tex->m_levels + mip];
-	if ( !l.m_data || !tex->m_tex || tex->m_bDepth )
+	if ( !l.m_data )
 		return;
-	const uint block = tex->m_fmt->blockDim;
-	const uint x = ( l.m_x / block ) * block, y = ( l.m_y / block ) * block;
-	const uint w = l.m_w + ( l.m_x - x ), h = l.m_h + ( l.m_y - y );
-	const uint8 *src = l.m_data + l.m_z * l.m_slicePitch + ( y / block ) * l.m_pitch + ( x / block ) * tex->m_fmt->bytesPerBlock;
-	MtlUploadRegion( tex->m_dev, tex, face, mip, x, y, l.m_z, MAX( 1u, w ), MAX( 1u, h ), MAX( 1u, l.m_d ), src, l.m_pitch, l.m_slicePitch );
+	if ( bUpload && tex->m_tex && !tex->m_bDepth )
+	{
+		const uint block = tex->m_fmt->blockDim;
+		const uint x = ( l.m_x / block ) * block, y = ( l.m_y / block ) * block;
+		const uint w = l.m_w + ( l.m_x - x ), h = l.m_h + ( l.m_y - y );
+		const uint8 *src = l.m_data + l.m_z * l.m_slicePitch + ( y / block ) * l.m_pitch + ( x / block ) * tex->m_fmt->bytesPerBlock;
+		MtlUploadRegion( tex->m_dev, tex, face, mip, x, y, l.m_z, MAX( 1u, w ), MAX( 1u, h ), MAX( 1u, l.m_d ), src, l.m_pitch, l.m_slicePitch );
+		l.m_gpuHasData = true;
+	}
+	MtlReleaseLockCopy( tex, l );
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -512,7 +557,7 @@ HRESULT IDirect3DVolumeTexture9::LockBox( UINT Level, D3DLOCKED_BOX* pLockedVolu
 	}
 	void *bits;
 	int pitch, slice;
-	MtlLock( m_tex, 0, Level, x0, y0, z0, x1, y1, z1, false, &bits, &pitch, &slice );
+	MtlLock( m_tex, 0, Level, x0, y0, z0, x1, y1, z1, false, ( Flags & D3DLOCK_DISCARD ) != 0, &bits, &pitch, &slice );
 	pLockedVolume->RowPitch = pitch;
 	pLockedVolume->SlicePitch = slice;
 	pLockedVolume->pBits = bits;
@@ -561,7 +606,7 @@ HRESULT IDirect3DSurface9::LockRect( D3DLOCKED_RECT* pLockedRect, CONST RECT* pR
 	const bool readback = ( Flags & ( D3DLOCK_READONLY | D3DLOCK_NOSYSLOCK ) ) == ( D3DLOCK_READONLY | D3DLOCK_NOSYSLOCK );
 	void *bits;
 	int pitch;
-	MtlLock( m_tex, m_face, m_mip, x0, y0, 0, x1, y1, 1, readback, &bits, &pitch, NULL );
+	MtlLock( m_tex, m_face, m_mip, x0, y0, 0, x1, y1, 1, readback, ( Flags & D3DLOCK_DISCARD ) != 0, &bits, &pitch, NULL );
 	m_tex->m_locks[m_face * m_tex->m_levels + m_mip].m_readOnly = ( Flags & D3DLOCK_READONLY ) != 0;
 	pLockedRect->Pitch = pitch;
 	pLockedRect->pBits = bits;
@@ -571,8 +616,7 @@ HRESULT IDirect3DSurface9::LockRect( D3DLOCKED_RECT* pLockedRect, CONST RECT* pR
 HRESULT IDirect3DSurface9::UnlockRect()
 {
 	CMtlTex::LockState &l = m_tex->m_locks[m_face * m_tex->m_levels + m_mip];
-	if ( !l.m_readOnly && !m_tex->m_bSysmemOnly )
-		MtlUnlock( m_tex, m_face, m_mip );
+	MtlUnlock( m_tex, m_face, m_mip, !l.m_readOnly && !m_tex->m_bSysmemOnly );
 	return S_OK;
 }
 
