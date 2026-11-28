@@ -275,10 +275,15 @@ bool CMtlDevice::Init( IDirect3DDevice9 *d3d, const D3DPRESENT_PARAMETERS *pp )
 		return false;
 	}
 
-	// A zero vertex stream for shader attributes the declaration does not supply.
+	// A zero vertex stream for streams with no buffer, and GL's current attribute value (0,0,0,1) for shader
+	// attributes the declaration does not supply (ToGL disables their arrays).
 	m_fence = [m_device newFence];
 	m_zeroBuffer = [m_device newBufferWithLength:256 options:MTLResourceStorageModeShared];
 	memset( [m_zeroBuffer contents], 0, 256 );
+	{
+		const float defaultAttrib[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
+		m_defaultAttribBuffer = [m_device newBufferWithBytes:defaultAttrib length:sizeof( defaultAttrib ) options:MTLResourceStorageModeShared];
+	}
 
 	// 1x1 textures bound for samplers with no texture: GL samples (0,0,0,1) from an unbound unit.
 	{
@@ -874,7 +879,7 @@ void CMtlDevice::FlushDrawState()
 			else
 				[m_enc setVertexBuffer:m_zeroBuffer offset:0 atIndex:kMtlBufStream0 + s];
 		}
-		[m_enc setVertexBuffer:m_zeroBuffer offset:0 atIndex:kMtlBufZeroAttrib];
+		[m_enc setVertexBuffer:m_defaultAttribBuffer offset:0 atIndex:kMtlBufZeroAttrib];
 	}
 
 	// --- constants ---
@@ -1388,6 +1393,85 @@ static void MtlTestMsaaSrgb( IDirect3DDevice9 *d )
 	rt->Release( 0 );
 }
 
+// -mtl_test_vertexinputs (tests only): two draws into a 4x4 target through the real translation and pipeline path.
+//  A: the vertex shader reads COLOR, which the declaration lacks; D3D9 and ToGL (a disabled GL array) give (0,0,0,1).
+//  B: an SM2 vertex shader writes oD0 = (2, 0.5, -1, 1); D3D9 and GL clamp vertex colours to [0,1].
+// The pixel shader halves its colour input, so a clamped 2.0 reads 128 and an unclamped one 255.
+static void MtlTestVertexInputs( IDirect3DDevice9 *d )
+{
+	auto f = []( float v ) { DWORD w; memcpy( &w, &v, 4 ); return w; };
+	const DWORD vsMissing[] = { 0xFFFE0200, 0x0200001F, 0x80000000, 0x900F0000, 0x0200001F, 0x8000000A, 0x900F0001,
+		0x02000001, 0xC00F0000, 0x90E40000, 0x02000001, 0xD00F0000, 0x90E40001, 0x0000FFFF };
+	const DWORD vsBright[] = { 0xFFFE0200, 0x05000051, 0xA00F0000, f( 2.0f ), f( 0.5f ), f( -1.0f ), f( 1.0f ),
+		0x0200001F, 0x80000000, 0x900F0000, 0x02000001, 0xC00F0000, 0x90E40000, 0x02000001, 0xD00F0000, 0xA0E40000, 0x0000FFFF };
+	const DWORD psHalf[] = { 0xFFFF0200, 0x05000051, 0xA00F0000, f( 0.5f ), f( 0.5f ), f( 0.5f ), f( 0.5f ),
+		0x0200001F, 0x80000000, 0x900F0000, 0x03000005, 0x800F0000, 0x90E40000, 0xA0E40000, 0x02000001, 0x800F0800, 0x80E40000, 0x0000FFFF };
+	static const D3DVERTEXELEMENT9 elems[] = { { 0, 0, D3DDECLTYPE_FLOAT4, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_POSITION, 0 }, D3DDECL_END() };
+	char label[] = "vertex input test";
+	IDirect3DVertexShader9 *vs[2] = { NULL, NULL };
+	IDirect3DPixelShader9 *ps = NULL;
+	IDirect3DVertexDeclaration9 *decl = NULL;
+	IDirect3DVertexBuffer9 *vb = NULL;
+	IDirect3DIndexBuffer9 *ib = NULL;
+	IDirect3DSurface9 *rt = NULL;
+	if ( d->CreateVertexShader( vsMissing, &vs[0], "mtltest_missing_vs", label ) != S_OK || d->CreateVertexShader( vsBright, &vs[1], "mtltest_bright_vs", label ) != S_OK ||
+		d->CreatePixelShader( psHalf, &ps, "mtltest_half_ps", label ) != S_OK || d->CreateVertexDeclaration( elems, &decl ) != S_OK ||
+		d->CreateVertexBuffer( 3 * 16, D3DUSAGE_WRITEONLY, 0, D3DPOOL_DEFAULT, &vb, NULL ) != S_OK ||
+		d->CreateIndexBuffer( 6, D3DUSAGE_WRITEONLY, D3DFMT_INDEX16, D3DPOOL_DEFAULT, &ib, NULL ) != S_OK ||
+		d->CreateRenderTarget( 4, 4, D3DFMT_A8R8G8B8, D3DMULTISAMPLE_NONE, 0, FALSE, &rt, NULL, label ) != S_OK )
+	{
+		Warning( "tometal: vertex input test: setup failed\n" );
+		return;
+	}
+	float *v;
+	vb->Lock( 0, 0, (void **)&v, D3DLOCK_DISCARD );
+	const float tri[12] = { -1, -1, 0.5f, 1, -1, 3, 0.5f, 1, 3, -1, 0.5f, 1 };
+	memcpy( v, tri, sizeof( tri ) );
+	vb->Unlock();
+	uint16 *idx;
+	ib->Lock( 0, 0, (void **)&idx, D3DLOCK_DISCARD );
+	idx[0] = 0; idx[1] = 1; idx[2] = 2;
+	ib->Unlock();
+	d->SetRenderTarget( 0, rt );
+	d->SetDepthStencilSurface( NULL );
+	d->SetRenderState( D3DRS_ZENABLE, FALSE );
+	d->SetRenderState( D3DRS_CULLMODE, D3DCULL_NONE );
+	d->SetRenderState( D3DRS_SCISSORTESTENABLE, FALSE );
+	const D3DVIEWPORT9 vp = { 0, 0, 4, 4, 0.0f, 1.0f };
+	d->SetViewport( &vp );
+	d->SetVertexDeclaration( decl );
+	d->SetStreamSource( 0, vb, 0, 16 );
+	d->SetIndices( ib );
+	d->SetPixelShader( ps );
+	const char *what[2] = { "missing COLOR attribute", "SM2 colour (2, 0.5, -1, 1)" };
+	const char *want[2] = { "BGRA 0 0 0 128 (reads 0,0,0,1)", "BGRA 0 64 128 128 (clamped to 1, 0.5, 0, 1)" };
+	for ( int i = 0; i < 2; i++ )
+	{
+		d->Clear( 0, NULL, D3DCLEAR_TARGET, 0x00FFFFFF, 1.0f, 0 );
+		d->SetVertexShader( vs[i] );
+		d->DrawIndexedPrimitive( D3DPT_TRIANGLELIST, 0, 0, 3, 0, 1 );
+		d->Mtl()->Commit( true );
+		D3DLOCKED_RECT lr;
+		uint8 px[4] = { 0, 0, 0, 0 };
+		if ( rt->LockRect( &lr, NULL, D3DLOCK_READONLY | D3DLOCK_NOSYSLOCK ) == S_OK )
+		{
+			memcpy( px, lr.pBits, 4 );
+			rt->UnlockRect();
+		}
+		MtlLog( "vertex input test, %s: pixel BGRA %u %u %u %u; D3D9/ToGL: %s\n", what[i], px[0], px[1], px[2], px[3], want[i] );
+	}
+	d->SetVertexShader( NULL );
+	d->SetPixelShader( NULL );
+	d->SetStreamSource( 0, NULL, 0, 0 );
+	d->SetIndices( NULL );
+	d->SetVertexDeclaration( NULL );
+	d->SetRenderState( D3DRS_ZENABLE, FALSE );
+	d->SetRenderState( D3DRS_SCISSORTESTENABLE, TRUE );
+	d->SetRenderTarget( 0, d->m_pDefaultColorSurface );
+	d->SetDepthStencilSurface( d->m_pDefaultDepthStencilSurface );
+	rt->Release( 0 ); ib->Release( 0 ); vb->Release( 0 ); decl->Release( 0 ); ps->Release( 0 ); vs[1]->Release( 0 ); vs[0]->Release( 0 );
+}
+
 HRESULT IDirect3DDevice9::Create( IDirect3DDevice9Params *params )
 {
 	g_pMtlD3DDevice = this;
@@ -1449,6 +1533,11 @@ HRESULT IDirect3DDevice9::Create( IDirect3DDevice9Params *params )
 	m_mtl->m_backbufferHeight = pp.BackBufferHeight;
 	if ( CommandLine()->FindParm( "-mtl_test_msaasrgb" ) )
 		MtlTestMsaaSrgb( this );
+	if ( CommandLine()->FindParm( "-mtl_test_vertexinputs" ) )
+	{
+		MtlTestVertexInputs( this );
+		ResetViewportAndScissor( this, pp.BackBufferWidth, pp.BackBufferHeight );
+	}
 
 	// so GetClientRect can return sane answers
 	uint w = m_params.m_presentationParameters.BackBufferWidth, h = m_params.m_presentationParameters.BackBufferHeight;

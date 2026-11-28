@@ -580,7 +580,8 @@ bool GLSLToMSL( const std::string &glsl, bool vertex, std::string *msl, std::str
 		o += "\ttogl_VSOut togl_out;\n\ttogl_out.gl_Position = gl_Position;\n";
 		for ( const Varying &v : varyings )
 			o += "\ttogl_out." + v.name + " = " + v.name + ";\n";
-		o += "\ttogl_out.gl_FrontColor = gl_FrontColor;\n\ttogl_out.gl_FrontSecondaryColor = gl_FrontSecondaryColor;\n";
+		// GL clamps the vertex colours to [0,1] (D3D9 vs_1/2 does the same for oD0/oD1).
+		o += "\ttogl_out.gl_FrontColor = saturate( gl_FrontColor );\n\ttogl_out.gl_FrontSecondaryColor = saturate( gl_FrontSecondaryColor );\n";
 		if ( writesFog )
 			o += "\ttogl_out.gl_FogFragCoord = gl_FogFragCoord;\n";
 		if ( info->usesClip )

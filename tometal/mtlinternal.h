@@ -443,6 +443,7 @@ struct CMtlDevice
 	// tiles of the pass it reads were stored (screenshots with a black or stale bottom-right region).
 	id<MTLFence>				m_fence = nil;
 	id<MTLBuffer>				m_zeroBuffer = nil;
+	id<MTLBuffer>				m_defaultAttribBuffer = nil;	// (0,0,0,1): attributes missing from the declaration
 	id<MTLTexture>				m_dummyTex2D = nil, m_dummyTexCube = nil, m_dummyTex3D = nil, m_dummyDepth = nil;
 
 	// per-frame rings for constants and UP data

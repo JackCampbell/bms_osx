@@ -420,6 +420,11 @@ static void BuildRecipe( const MtlPipelineKey &key, CMtlShader *vs, CMtlShader *
 		}
 		else
 		{
+			// -mtl_log_default_attribs: which shaders read an attribute the declaration does not supply.
+			static const bool s_bLogDefaults = CommandLine()->FindParm( "-mtl_log_default_attribs" ) != 0;
+			if ( s_bLogDefaults )
+				MtlLog( "default attribute: %s %s reads attribute %d (usage %d index %d), not in the declaration\n",
+					vs->m_name.c_str(), vs->m_label.c_str(), a, usage >> 4, usage & 15 );
 			// ToGL disables the GL attribute array: the shader reads GL's current value (0,0,0,1).
 			r->attrFormat[a] = (uint32)MTLVertexFormatFloat4;
 			r->attrOffset[a] = 0;
