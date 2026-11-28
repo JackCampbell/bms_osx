@@ -50,14 +50,16 @@ static uint64 s_drawableWaitUs;	// mtl_stats: time in nextDrawable (render threa
 static uint s_logDraw;
 // Test switches (off by default; read once in Init)
 static int s_testGpuFail;		// -mtl_test_gpufail <n>: frame n's command buffer fails on the GPU (simulated)
+static int s_testGpuFailFrom;	// -mtl_test_gpufail_from <n>: every frame's from n on (a GPU that stopped)
 static int s_testStuckPresent;	// -mtl_test_stuckpresent <n>: the present thread's n-th present command buffer never completes
-static bool s_testLateHandler;	// -mtl_test_latehandler: completion handlers run late; report writes into a deleted device
-static std::atomic<int> s_testDeviceDeleted{ 0 }, s_testLateWrites{ 0 };
+static bool s_testLateHandler;	// -mtl_test_latehandler: handlers that run after quit began run 200 ms late; report those after the device was deleted
+static std::atomic<int> s_testDeviceDeleted{ 0 }, s_testLateWrites{ 0 }, s_testQuitting{ 0 };
 static void MtlTestLateHandler( const char *what )
 {
-	if ( !s_testLateHandler )
+	// Only handlers still to run once quit began are delayed (200 ms): the window a slow handler hits at quit.
+	if ( !s_testLateHandler || !s_testQuitting.load() )
 		return;
-	usleep( 50000 );
+	usleep( 200000 );
 	if ( s_testDeviceDeleted.load() )
 		fprintf( stderr, "[tometal] test (-mtl_test_latehandler): %s handler ran after the device was deleted (%d so far); it writes only MtlHandlerState / the present mailbox, which it holds\n", what, ++s_testLateWrites );
 }
@@ -376,6 +378,7 @@ bool CMtlDevice::Init( IDirect3DDevice9 *d3d, const D3DPRESENT_PARAMETERS *pp )
 
 	MtlInitShownCount();
 	s_testGpuFail = CommandLine()->ParmValue( "-mtl_test_gpufail", 0 );
+	s_testGpuFailFrom = CommandLine()->ParmValue( "-mtl_test_gpufail_from", 0 );
 	s_testStuckPresent = CommandLine()->ParmValue( "-mtl_test_stuckpresent", 0 );
 	s_testLateHandler = CommandLine()->FindParm( "-mtl_test_latehandler" ) != 0;
 	MtlLog( "device %s, layer drawable %.0fx%.0f, backbuffer %ux%u, %u samples\n", [[m_device name] UTF8String],
@@ -1666,7 +1669,7 @@ void CMtlDevice::StopPresentThread()
 }
 
 // Frames copied so far are not shown any more, and the thread's present in flight has completed. A failed or
-// stuck present command buffer cannot hang the caller (quit, Reset, a vsync change): it waits 2 s at most.
+// stuck present command buffer cannot hang the caller (quit, Reset, a vsync change): it waits 3 s at most.
 void CMtlDevice::DrainPresentThread()
 {
 	MtlPresentMailbox *mb = m_mailbox.get();
@@ -1679,9 +1682,9 @@ void CMtlDevice::DrainPresentThread()
 		mb->state[mb->ready] = MtlPresentMailbox::kFree;
 		mb->ready = -1;
 	}
-	if ( mb->reading >= 0 && !mb->cv.wait_for( lock, std::chrono::seconds( 2 ), [mb] { return mb->reading < 0; } ) )
+	if ( mb->reading >= 0 && !mb->cv.wait_for( lock, std::chrono::seconds( 3 ), [mb] { return mb->reading < 0; } ) )
 	{
-		Warning( "tometal: the present thread's last present did not complete in 2 s; going on without it\n" );
+		Warning( "tometal: the present thread's last present did not complete in 3 s; going on without it\n" );
 		mb->lostPresents++;
 		mb->reading = -1;		// its slot stays in use until (if ever) it completes
 	}
@@ -1706,11 +1709,11 @@ void CMtlDevice::PresentThreadMain()
 					return;
 				if ( mb->ready >= 0 && mb->reading < 0 )
 					break;
-				if ( mb->reading >= 0 && Plat_FloatTime() - mb->readingSince > 1.0 )
+				if ( mb->reading >= 0 && Plat_FloatTime() - mb->readingSince > 3.0 )
 				{
 					// Its present command buffer never completed (a GPU fault on that queue): everything behind it
 					// on that queue would wait too. Give it up and present on a new queue.
-					Warning( "tometal: a present command buffer did not complete in 1 s; presenting on a new queue\n" );
+					Warning( "tometal: a present command buffer did not complete in 3 s; presenting on a new queue\n" );
 					mb->lostPresents++;
 					mb->reading = -1;
 					queue = [m_device newCommandQueue];
@@ -1840,9 +1843,13 @@ void CMtlDevice::Present()
 			TrackRead( bb );
 			[blit copyFromTexture:src toTexture:staging];
 			EndBlit( blit );
-			const bool testFail = m_presentCount + 1 == (uint64)s_testGpuFail;
-			if ( testFail )
-				MtlLog( "test (-mtl_test_gpufail): frame %llu's command buffer is treated as failed on the GPU\n", (unsigned long long)( m_presentCount + 1 ) );
+			static bool s_testFailed = false;		// the first frame from n on
+			const bool testFail = ( s_testGpuFail && !s_testFailed && m_presentCount + 1 >= (uint64)s_testGpuFail ) ||
+				( s_testGpuFailFrom && m_presentCount + 1 >= (uint64)s_testGpuFailFrom );
+			if ( testFail && !s_testFailed )
+				MtlLog( "test (-mtl_test_gpufail%s): frame %llu's command buffer is treated as failed on the GPU%s\n", s_testGpuFailFrom ? "_from" : "",
+					(unsigned long long)( m_presentCount + 1 ), s_testGpuFailFrom ? ", and every one after it" : "" );
+			s_testFailed = s_testFailed || testFail;
 			// When the frame completes, the copy is the newest finished frame for the thread.
 			std::shared_ptr<MtlPresentMailbox> shared = m_mailbox;
 			[m_cmd addCompletedHandler:^( id<MTLCommandBuffer> cb )
@@ -2069,6 +2076,7 @@ IDirect3DDevice9::IDirect3DDevice9()
 IDirect3DDevice9::~IDirect3DDevice9()
 {
 	MtlEndFramePool();
+	s_testQuitting = 1;
 	if ( m_mtl )
 		m_mtl->Shutdown();
 	for ( int i = 0; i < 4; i++ )
@@ -2089,7 +2097,7 @@ IDirect3DDevice9::~IDirect3DDevice9()
 	if ( s_testLateHandler )
 	{
 		s_testDeviceDeleted = 1;
-		usleep( 300000 );		// let late handlers run before the process goes on to exit
+		usleep( 500000 );		// let late handlers run before the process goes on to exit
 		fprintf( stderr, "[tometal] test (-mtl_test_latehandler): %d handlers ran after the device was deleted, 0 of them wrote into it\n", s_testLateWrites.load() );
 	}
 	if ( g_pMtlD3DDevice == this )

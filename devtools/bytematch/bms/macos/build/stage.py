@@ -66,6 +66,7 @@ def copy_retail_script(source, dest):
     shutil.copy2(source, dest)
     dest.chmod(dest.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
 
+
 # The retail bms.sh sets only the library path on Darwin. The macOS build's Qt UI needs fontconfig's config and
 # libcurl needs a CA bundle, which players had to pass by hand; a Steam launch could not. Set them unless the
 # environment already does. Applying it again changes nothing; a bms.sh without the anchor is refused.
@@ -84,8 +85,22 @@ def patch_bms_sh(path):
         raise ValueError(f'{path}: no Darwin library-path line to add FONTCONFIG_FILE and SSL_CERT_FILE after '
                          '(retail bms.sh changed?)')
     text = text.replace(BMS_SH_ANCHOR, BMS_SH_ANCHOR + BMS_SH_ENV)
+    path.chmod(path.stat().st_mode | stat.S_IWUSR)     # the copy keeps the read-only depot file's mode
     path.write_text(text)
 
+
+def check_metal(binaries, unchecked):
+    """tometal's shipped libraries and pipeline list must come from git and match this tree (metal/shipped.py)."""
+    if not any(binaries.glob('tometal_shaders.*.metallib')) and not (binaries / 'tometal_pipelines.bin').exists():
+        return
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'metal'))
+    import shipped
+    problems = shipped.check(Path(__file__).resolve().parents[5], binaries)
+    for problem in problems:
+        print(f'stage.py: Metal: {problem}', file=sys.stderr)
+    if problems and not unchecked:
+        raise ValueError('The Metal shader libraries or pipeline list do not match this tree; rebuild them with waf '
+                         '(or pass --unchecked-metal for an experiment)')
 
 
 def stage(args):
@@ -97,6 +112,7 @@ def stage(args):
         raise ValueError(f'{game} already exists. Choose a new output directory.')
     binaries = game_binaries(build)
     verify_macho(binaries / 'bms_osx', args.arch)
+    check_metal(binaries / 'bin', args.unchecked_metal)
     args.qt = args.qt.resolve(strict=True)
     shader_cache = args.shader_cache.resolve(strict=True)
     retail_sh = args.retail_bin / 'bms.sh'
@@ -123,7 +139,7 @@ def stage(args):
             relative = source.relative_to(binaries)
             if 'thirdparty' in relative.parts:
                 continue
-            if source.is_file() and (source.suffix == '.metallib' or source.name == 'tometal_pipelines.bin'):
+            if source.is_file() and (source.suffix == '.metallib' or source.name in ('tometal_pipelines.bin', 'tometal_shipped.json')):
                 # tometal's prebuilt shaders and pipeline list (-metal), see build/wscript.
                 dest = target / relative
                 dest.parent.mkdir(parents=True, exist_ok=True)
@@ -156,8 +172,9 @@ def stage(args):
         ))
 
 
-def install(staged, destination):
+def install(staged, destination, unchecked_metal=False):
     source = game_binaries(staged.resolve(strict=True)).resolve()
+    check_metal(source / 'bin', unchecked_metal)
     game = destination.resolve(strict=True)
     if source == game or source in game.parents or game in source.parents:
         raise ValueError('The stage and install folder must be separate')
@@ -213,6 +230,8 @@ def main():
     parser.add_argument('--shader-cache', type=Path, default=MAC_SHADER_CACHE,
                         help='macOS factory shader cache to stage for warm-up tests')
     parser.add_argument('--qt', type=Path, default=Path('/opt/homebrew/opt/qt@5'))
+    parser.add_argument('--unchecked-metal', action='store_true',
+                        help='stage Metal shader libraries that fail metal/shipped.py check (experiments only)')
     parser.add_argument('--app', action='store_true',
                         help='also write Black Mesa.app next to the game (optional, untested beyond building)')
     args = parser.parse_args()
@@ -220,7 +239,7 @@ def main():
         parser.error('provide either a staging output directory or --install BLACK_MESA')
     try:
         if args.install is not None:
-            install(args.build, args.install)
+            install(args.build, args.install, args.unchecked_metal)
         else:
             stage(args)
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
