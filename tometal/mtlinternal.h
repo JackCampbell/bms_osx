@@ -165,6 +165,7 @@ struct CMtlShader
 	std::string				m_glsl;					// translator output
 	std::string				m_msl;					// rewritten
 	uint64					m_hash = 0;				// hash of m_msl
+	uint64					m_serial = 0;			// creation order (from 1): its identity in pipeline keys
 	id<MTLLibrary>			m_library = nil;
 	NSString				*m_entry = @"togl_main";	// "togl_<hash>" in the shipped metallib
 	bool					m_bShipped = false;
@@ -216,9 +217,13 @@ struct CMtlQuery
 // The device
 // ------------------------------------------------------------------------------------------------
 
+// A shader's identity in pipeline keys (MtlPipelineKey::vs/ps): a serial number, never reused, where the
+// pointer was (a new shader at a freed shader's address got the old shader's pipelines).
+inline uint64 MtlShaderKeyId( const CMtlShader *sh ) { return sh ? sh->m_serial : 0; }
+
 struct MtlPipelineKey
 {
-	uint64		vs, ps;			// shader identities (pointers)
+	uint64		vs, ps;			// shader identities (MtlShaderKeyId)
 	uint32		declHash;
 	uint16		strides[D3D_MAX_STREAMS];
 	uint32		colorFormats[4];
@@ -374,6 +379,9 @@ struct CMtlDevice
 	// caches
 	std::mutex					m_pipelineMutex;
 	std::unordered_map<MtlPipelineKey, id<MTLRenderPipelineState>, MtlKeyHash>	m_pipelines;
+	std::vector<uint64>			m_deadShaders;		// serials of destroyed shaders, purged from m_pipelines (guarded by m_pipelineMutex)
+	void ForgetShader( const CMtlShader *sh );
+	void PurgeDeadShaderPipelines();
 	std::unordered_map<MtlDepthStencilKey, id<MTLDepthStencilState>, MtlKeyHash>	m_depthStencils;
 	std::unordered_map<MtlSamplerKey, id<MTLSamplerState>, MtlKeyHash>			m_samplers;
 	std::unordered_map<uint64, id<MTLRenderPipelineState>>						m_utilPipelines;	// clear / present / blit
@@ -508,9 +516,10 @@ bool MtlCreateSharedTexture( CMtlDevice *dev, CMtlTex *tex );
 void MtlDestroySharedTexture( CMtlTex *tex );
 id<MTLTexture> MtlSnapshotSharedTexture( CMtlDevice *dev, CMtlTex *tex, bool srgb );
 void MtlRendererStarted();		// first frame presented: clears the launcher's Metal start mark
-void MtlRendererDeviceReady();
-extern std::atomic<int64> g_mtlLockCopyBytes;		// texture lock copies held (mtl_stats)
-extern std::atomic<int64> g_mtlShaderTextBytes;		// shader source text freed after creation (mtl_stats)	// device and layer up: a normal quit from now on is not a failed start
+void MtlRendererDeviceReady();	// device and layer up: a normal quit from now on is not a failed start
+extern std::atomic<int64> g_mtlLockCopyBytes;		// texture lock copies held (mtl_mem)
+extern std::atomic<int64> g_mtlShaderTextBytes;		// shader source text freed after creation (mtl_mem)
+void MtlTestPipelineKey( CMtlDevice *dev, IDirect3DDevice9 *d3d );	// -mtl_test_pipelinekey
 
 // Logging
 void MtlLog( const char *fmt, ... ) __attribute__( ( format( printf, 1, 2 ) ) );

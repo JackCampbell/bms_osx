@@ -335,6 +335,8 @@ bool CMtlDevice::Init( IDirect3DDevice9 *d3d, const D3DPRESENT_PARAMETERS *pp )
 
 	InitPipelineCache();
 	MtlRendererDeviceReady();
+	if ( CommandLine()->FindParm( "-mtl_test_pipelinekey" ) )
+		MtlTestPipelineKey( this, d3d );
 
 	MtlLog( "device %s, layer drawable %.0fx%.0f, backbuffer %ux%u, %u samples\n", [[m_device name] UTF8String],
 		m_layer.drawableSize.width, m_layer.drawableSize.height, pp->BackBufferWidth, pp->BackBufferHeight, pp->MultiSampleType ? pp->MultiSampleType : 1 );
@@ -383,6 +385,7 @@ void CMtlDevice::BeginCommandBuffer()
 		dispatch_semaphore_signal( sem );
 	}];
 	ReapGraveyard();
+	PurgeDeadShaderPipelines();
 }
 
 void CMtlDevice::WaitForSerial( uint64 serial )
@@ -733,8 +736,8 @@ void CMtlDevice::FlushDrawState()
 	{
 		MtlPipelineKey key;
 		memset( &key, 0, sizeof( key ) );
-		key.vs = (uint64)(uintptr_t)vs;
-		key.ps = (uint64)(uintptr_t)ps;
+		key.vs = MtlShaderKeyId( vs );
+		key.ps = MtlShaderKeyId( ps );
 		key.declHash = d->m_pVertDecl ? d->m_pVertDecl->m_nHash : 0;
 		for ( int s = 0; s < D3D_MAX_STREAMS; s++ )
 			key.strides[s] = (uint16)d->m_streams[s].m_stride;

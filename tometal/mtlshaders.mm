@@ -162,7 +162,9 @@ static CMtlShader *MtlCreateShader( CMtlDevice *dev, const DWORD *pFunction, boo
 
 static CMtlShader *MtlCreateShaderImpl( CMtlDevice *dev, const DWORD *pFunction, bool vertex, const char *pShaderName, const char *pDebugLabel )
 {
+	static std::atomic<uint64> s_shaderSerial{ 0 };
 	CMtlShader *sh = new CMtlShader;
+	sh->m_serial = ++s_shaderSerial;
 	sh->m_bVertex = vertex;
 	sh->m_name = pShaderName ? pShaderName : "?";
 	sh->m_label = pDebugLabel ? pDebugLabel : "";
@@ -502,6 +504,31 @@ uint64 MtlTakePipelineBuildUs( uint *pCount )
 {
 	*pCount = s_pipelineBuilds.exchange( 0 );
 	return s_pipelineBuildUs.exchange( 0 );
+}
+
+// A destroyed shader's pipelines can never be looked up again (keys hold serials): drop them at the next
+// command buffer, as ToGL drops a destroyed program's linked pairs.
+void CMtlDevice::ForgetShader( const CMtlShader *sh )
+{
+	std::lock_guard<std::mutex> lock( m_pipelineMutex );
+	m_deadShaders.push_back( sh->m_serial );
+}
+
+void CMtlDevice::PurgeDeadShaderPipelines()
+{
+	std::lock_guard<std::mutex> lock( m_pipelineMutex );
+	if ( m_deadShaders.empty() )
+		return;
+	std::sort( m_deadShaders.begin(), m_deadShaders.end() );
+	for ( auto it = m_pipelines.begin(); it != m_pipelines.end(); )
+	{
+		if ( std::binary_search( m_deadShaders.begin(), m_deadShaders.end(), it->first.vs ) ||
+			std::binary_search( m_deadShaders.begin(), m_deadShaders.end(), it->first.ps ) )
+			it = m_pipelines.erase( it );
+		else
+			++it;
+	}
+	m_deadShaders.clear();
 }
 
 id<MTLRenderPipelineState> CMtlDevice::GetPipeline( const MtlPipelineKey &key, CMtlShader *vs, CMtlShader *ps, IDirect3DVertexDeclaration9 *decl )
@@ -994,6 +1021,7 @@ IDirect3DPixelShader9::~IDirect3DPixelShader9()
 		m_device->ReleasedPixelShader( this );
 		if ( m_shader )
 		{
+			m_device->Mtl()->ForgetShader( m_shader );
 			MtlCompileShader( m_device->Mtl(), m_shader );	// let an in-flight compile finish first
 			delete m_shader;
 			m_shader = NULL;
@@ -1030,6 +1058,7 @@ IDirect3DVertexShader9::~IDirect3DVertexShader9()
 		m_device->ReleasedVertexShader( this );
 		if ( m_shader )
 		{
+			m_device->Mtl()->ForgetShader( m_shader );
 			MtlCompileShader( m_device->Mtl(), m_shader );
 			delete m_shader;
 			m_shader = NULL;
@@ -1125,4 +1154,59 @@ HRESULT IDirect3DDevice9::QueryShaderPair( int index, GLMShaderPairInfo *infoOut
 	memset( infoOut, 0, sizeof( *infoOut ) );
 	infoOut->m_status = -1;
 	return S_OK;
+}
+
+// -mtl_test_pipelinekey (tests only): a pixel shader is destroyed and another one made, which the allocator
+// usually places at the same address; the pipeline cache must not hand the new shader the old one's pipeline.
+void MtlTestPipelineKey( CMtlDevice *dev, IDirect3DDevice9 *d3d )
+{
+	// vs_2_0: dcl_position v0; mov oPos, v0.   ps_2_0: def c0, r, g, 0, 1; mov oC0, c0.
+	static const DWORD vsCode[] = { 0xFFFE0200, 0x0200001F, 0x80000000, 0x900F0000, 0x02000001, 0xC00F0000, 0x90E40000, 0x0000FFFF };
+	const float one = 1.0f, zero = 0.0f;
+	DWORD psRed[] = { 0xFFFF0200, 0x05000051, 0xA00F0000, 0, 0, 0, 0, 0x02000001, 0x800F0800, 0xA0E40000, 0x0000FFFF };
+	DWORD psGreen[ARRAYSIZE( psRed )];
+	memcpy( &psRed[3], &one, 4 ); memcpy( &psRed[4], &zero, 4 ); memcpy( &psRed[5], &zero, 4 ); memcpy( &psRed[6], &one, 4 );
+	memcpy( psGreen, psRed, sizeof( psRed ) );
+	memcpy( &psGreen[3], &zero, 4 ); memcpy( &psGreen[4], &one, 4 );
+
+	IDirect3DVertexShader9 *vs = nullptr;
+	IDirect3DPixelShader9 *psA = nullptr, *psB = nullptr;
+	char label[] = "pipelinekey test";
+	if ( d3d->CreateVertexShader( vsCode, &vs, "mtltest_vs", label ) != S_OK || d3d->CreatePixelShader( psRed, &psA, "mtltest_red_ps", label ) != S_OK )
+	{
+		Warning( "tometal: pipeline key test: shaders failed\n" );
+		return;
+	}
+	MtlPipelineKey key;
+	memset( &key, 0, sizeof( key ) );
+	key.colorFormats[0] = (uint32)MTLPixelFormatBGRA8Unorm;
+	key.samples = 1;
+	key.writeMask[0] = 0xF;
+	key.vs = MtlShaderKeyId( vs->m_shader );
+	key.ps = MtlShaderKeyId( psA->m_shader );
+	id<MTLRenderPipelineState> red = dev->GetPipeline( key, vs->m_shader, psA->m_shader, nullptr );
+	const void *addrA = psA->m_shader;
+	const uint64 hashA = psA->m_shader->m_hash;
+	psA->Release( 0 );
+	d3d->CreatePixelShader( psGreen, &psB, "mtltest_green_ps", label );
+	size_t before;
+	{
+		std::lock_guard<std::mutex> lock( dev->m_pipelineMutex );
+		before = dev->m_pipelines.size();
+	}
+	dev->BeginCommandBuffer();		// where the cache drops the pipelines of destroyed shaders
+	size_t after;
+	{
+		std::lock_guard<std::mutex> lock( dev->m_pipelineMutex );
+		after = dev->m_pipelines.size();
+	}
+	MtlLog( "pipeline key test: pipeline keys %u before the purge, %u after\n", (uint)before, (uint)after );
+	key.ps = MtlShaderKeyId( psB->m_shader );
+	id<MTLRenderPipelineState> green = dev->GetPipeline( key, vs->m_shader, psB->m_shader, nullptr );
+	MtlLog( "pipeline key test: red shader %p (msl %016llx), green shader %p (msl %016llx), same address %s; pipelines %s\n",
+		addrA, (unsigned long long)hashA, (void *)psB->m_shader, (unsigned long long)psB->m_shader->m_hash,
+		addrA == (const void *)psB->m_shader ? "yes" : "no",
+		( red && green && red == green ) ? "SAME: the green shader would draw with the red shader's pipeline" : ( red && green ) ? "different (correct)" : "missing" );
+	psB->Release( 0 );
+	vs->Release( 0 );
 }
