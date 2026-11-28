@@ -172,6 +172,8 @@ void MtlDestroySharedTexture( CMtlTex *tex )
 	}
 }
 
+uint64 g_mtlUISnapshotWaitUs, g_mtlUISnapshots;	// mtl_stats: CPU time waiting for UI snapshots
+
 id<MTLTexture> MtlSnapshotSharedTexture( CMtlDevice *dev, CMtlTex *tex, bool srgb )
 {
 	if ( tex->m_uiSnapshotSerial == dev->m_frameSerial && tex->m_uiSnapshotSerial )
@@ -183,8 +185,11 @@ id<MTLTexture> MtlSnapshotSharedTexture( CMtlDevice *dev, CMtlTex *tex, bool srg
 	id<MTLBlitCommandEncoder> blit = [cb blitCommandEncoder];
 	[blit copyFromTexture:tex->m_tex toTexture:dst];
 	[blit endEncoding];
+	const double tWait = Plat_FloatTime();
 	[cb commit];
 	[cb waitUntilCompleted];
+	g_mtlUISnapshotWaitUs += (uint64)( ( Plat_FloatTime() - tWait ) * 1e6 );
+	g_mtlUISnapshots++;
 	tex->m_uiSnapshotSerial = dev->m_frameSerial;
 	// What Qt left in the IOSurface, logged a few times after creation (and every second with mtl_debug):
 	// tells "Qt drew nothing" from "drawn but not composited" when the menu shows no UI.

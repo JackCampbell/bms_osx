@@ -36,6 +36,7 @@ static ConVar mtl_fence( "mtl_fence", "1", FCVAR_NONE, "tometal: order encoders 
 int MtlFenceMode() { return mtl_fence.GetInt(); }
 static ConVar mtl_log_frame( "mtl_log_frame", "0", FCVAR_NONE, "tometal: 1 logs every draw of the next frame (shaders, textures, targets, viewport, blend), then resets to 0" );
 static int s_logFrame;		// 1: log draws until the next Present
+static uint64 s_drawableWaitUs;	// mtl_stats: time in nextDrawable
 static uint s_logDraw;
 
 static const char *MtlTexDesc( IDirect3DBaseTexture9 *bt, char *buf, int n )
@@ -1147,7 +1148,9 @@ void CMtlDevice::Present()
 		m_presentsDropped++;
 	if ( src && m_layer && !mayBlock )
 	{
+		const double tDrawable = Plat_FloatTime();
 		id<CAMetalDrawable> drawable = [m_layer nextDrawable];
+		s_drawableWaitUs += (uint64)( ( Plat_FloatTime() - tDrawable ) * 1e6 );
 		if ( !drawable )
 			m_statNoDrawable++;
 		if ( drawable )
@@ -1223,9 +1226,12 @@ void CMtlDevice::Present()
 	}
 	if ( mtl_stats.GetBool() && now - m_statLastPrint >= 1.0 )
 	{
-		MtlLog( "%.0f fps: %.0f draws, %.0f passes, %.0f clears per frame; %u draws without a pipeline, %u frames without a drawable; %u pipelines\n",
+		extern uint64 g_mtlUISnapshotWaitUs, g_mtlUISnapshots;
+		MtlLog( "%.0f fps: %.0f draws, %.0f passes, %.0f clears per frame; %u draws without a pipeline, %u frames without a drawable; %u pipelines; UI snapshots %llu, %.2f ms waiting per frame; nextDrawable %.2f ms per frame\n",
 			m_statFrames / ( now - m_statLastPrint ), (double)m_statDraws / MAX( 1u, m_statFrames ), (double)m_statPasses / MAX( 1u, m_statFrames ),
-			(double)m_statClears / MAX( 1u, m_statFrames ), m_statNoPipeline, m_statNoDrawable, m_statPipelinesBuilt );
+			(double)m_statClears / MAX( 1u, m_statFrames ), m_statNoPipeline, m_statNoDrawable, m_statPipelinesBuilt,
+			(unsigned long long)g_mtlUISnapshots, g_mtlUISnapshotWaitUs / 1000.0 / MAX( 1u, m_statFrames ), s_drawableWaitUs / 1000.0 / MAX( 1u, m_statFrames ) );
+		g_mtlUISnapshotWaitUs = g_mtlUISnapshots = s_drawableWaitUs = 0;
 		m_statDraws = m_statPasses = m_statClears = m_statFrames = m_statNoPipeline = m_statNoDrawable = 0;
 		m_statLastPrint = now;
 	}
