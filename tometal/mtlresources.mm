@@ -8,7 +8,10 @@
 //  - X8R8G8B8 is GL_RGB8: alpha reads 1 (swizzle A = 1).
 //  - DXT1 is GL_COMPRESSED_RGB_S3TC_DXT1: alpha reads 1 (swizzle A = 1).
 //  - A2R10G10B10 / A2B10G10R10 keep ToGL's channel order (GL_RGBA / GL_BGRA with _2_10_10_10_REV).
-//  - R8G8B8 is expanded to BGRA8 and A4R4G4B4 to BGRA8 (exact); D24S8 is Depth32Float_Stencil8.
+//  - R8G8B8 is GL_RGB8 too: expanded to BGRA8, alpha reads 1. A4R4G4B4 is expanded to BGRA8 (exact).
+//    D24S8 is Depth32Float_Stencil8.
+//  - Formats whose alpha reads 1 (GL RGB formats) blend with a destination alpha of 1, as GL and D3D9 do for
+//    targets without alpha (MtlRgbOnly, MtlPipelineRecipe::rgbOnly).
 // sRGB is a view of the same texture, chosen per sampler (D3DSAMP_SRGBTEXTURE) and per draw
 // (D3DRS_SRGBWRITEENABLE), as GL_EXT_texture_sRGB_decode and GL_FRAMEBUFFER_SRGB do for ToGL.
 //
@@ -46,7 +49,7 @@ static const MtlFormatInfo s_formats[] =
 	{ D3DFMT_A16B16G16R16F,	MTLPixelFormatRGBA16Float,		MTLPixelFormatInvalid,			NOSWZ,						false,	1,		8,		8,			kMtlConvNone,			false,	false,	true },
 	{ D3DFMT_A16B16G16R16,	MTLPixelFormatRGBA16Unorm,		MTLPixelFormatInvalid,			NOSWZ,						false,	1,		8,		8,			kMtlConvNone,			false,	false,	false },
 	{ D3DFMT_A32B32G32R32F,	MTLPixelFormatRGBA32Float,		MTLPixelFormatInvalid,			NOSWZ,						false,	1,		16,		16,			kMtlConvNone,			false,	false,	true },
-	{ D3DFMT_R8G8B8,		MTLPixelFormatBGRA8Unorm,		MTLPixelFormatBGRA8Unorm_sRGB,	NOSWZ,						false,	1,		3,		4,			kMtlConvRGB8ToBGRA8,	false,	false,	false },
+	{ D3DFMT_R8G8B8,		MTLPixelFormatBGRA8Unorm,		MTLPixelFormatBGRA8Unorm_sRGB,	SWZ( Red, Green, Blue, One ),	true,	1,		3,		4,			kMtlConvRGB8ToBGRA8,	false,	false,	false },
 	{ D3DFMT_A8,			MTLPixelFormatA8Unorm,			MTLPixelFormatInvalid,			NOSWZ,						false,	1,		1,		1,			kMtlConvNone,			false,	false,	false },
 	{ D3DFMT_R5G6B5,		MTLPixelFormatB5G6R5Unorm,		MTLPixelFormatInvalid,			NOSWZ,						false,	1,		2,		2,			kMtlConvNone,			false,	false,	false },
 	{ D3DFMT_Q8W8V8U8,		MTLPixelFormatBGRA8Unorm,		MTLPixelFormatInvalid,			NOSWZ,						false,	1,		4,		4,			kMtlConvNone,			false,	false,	false },
@@ -790,7 +793,8 @@ HRESULT IDirect3DDevice9::StretchRect( IDirect3DSurface9* pSourceSurface, CONST 
 		rp.colorAttachments[0].loadAction = MTLLoadActionLoad;
 		rp.colorAttachments[0].storeAction = MTLStoreActionStore;
 		id<MTLRenderCommandEncoder> enc = [dev->m_cmd renderCommandEncoderWithDescriptor:rp];
-		[enc waitForFence:dev->m_fence beforeStages:MTLRenderStageVertex];
+		if ( const int fence = MtlFenceMode() )
+			[enc waitForFence:dev->m_fence beforeStages:( fence == 2 ) ? MTLRenderStageFragment : MTLRenderStageVertex];
 		MTLRenderPipelineDescriptor *desc = [MTLRenderPipelineDescriptor new];
 		desc.colorAttachments[0].pixelFormat = dst->m_tex.pixelFormat;
 		id<MTLRenderPipelineState> pso = dev->UtilPipeline( 0x52454354ull ^ ( (uint64)dst->m_tex.pixelFormat << 32 ), @"util_rect_vs", @"util_blit_fs", desc );
@@ -813,7 +817,8 @@ HRESULT IDirect3DDevice9::StretchRect( IDirect3DSurface9* pSourceSurface, CONST 
 		[enc setFragmentTexture:view atIndex:0];
 		[enc setFragmentSamplerState:dev->GetSampler( sk ) atIndex:0];
 		[enc drawPrimitives:MTLPrimitiveTypeTriangleStrip vertexStart:0 vertexCount:4];
-		[enc updateFence:dev->m_fence afterStages:MTLRenderStageFragment];
+		if ( MtlFenceMode() )
+			[enc updateFence:dev->m_fence afterStages:MTLRenderStageFragment];
 		[enc endEncoding];
 		m_bRenderTargetsDirty = true;
 	}

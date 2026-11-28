@@ -63,6 +63,11 @@ struct MtlFormatInfo
 };
 
 const MtlFormatInfo *MtlGetFormatInfo( D3DFORMAT format );
+int MtlFenceMode();		// mtl_fence: 0 off, 1 wait before vertex work (default), 2 before fragment work
+
+// ToGL's GL texture for this format has no alpha (GL_RGB8, GL_RGB5, ...): sampling reads alpha 1 and, as a
+// render target, blending sees a destination alpha of 1.
+inline bool MtlRgbOnly( const MtlFormatInfo *f ) { return f->hasSwizzle && f->swizzle.alpha == MTLTextureSwizzleOne; }
 
 // ------------------------------------------------------------------------------------------------
 // Resources
@@ -221,6 +226,7 @@ struct MtlPipelineKey
 	uint8		blendEnable, srcRGB, dstRGB, opRGB, srcA, dstA, opA;
 	uint8		alphaToCoverage;
 	uint8		alphaTest;
+	uint8		rgbOnly;		// bit i: colour target i has no alpha (MtlRgbOnly)
 
 	bool operator==( const MtlPipelineKey &o ) const { return memcmp( this, &o, sizeof( *this ) ) == 0; }
 };
@@ -275,7 +281,8 @@ struct MtlPipelineRecipe
 	uint8	writeMask[4];
 	uint8	alphaTest, samples, alphaToCoverage, blendEnable;
 	uint8	srcRGB, dstRGB, opRGB, srcA, dstA, opA;
-	uint8	pad[2];
+	uint8	rgbOnly;	// bit i: colour target i has no alpha (was padding: older lists read 0)
+	uint8	pad;
 	bool operator==( const MtlPipelineRecipe &o ) const { return memcmp( this, &o, sizeof( *this ) ) == 0; }
 };
 
@@ -347,6 +354,7 @@ struct CMtlDevice
 	bool						m_passHasStencil = false;
 	uint						m_passWidth = 0, m_passHeight = 0;
 	uint						m_passSamples = 1;
+	uint8						m_passRgbOnly = 0;	// bit i: m_passColor[i] has no alpha (MtlRgbOnly)
 	// pending load-action clear for the next pass
 	bool						m_pendingClearColor = false, m_pendingClearDepth = false, m_pendingClearStencil = false;
 	MTLClearColor				m_pendingClearColorValue;

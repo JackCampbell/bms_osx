@@ -30,6 +30,56 @@ extern "C" void *SDLCALL SDL_Metal_GetLayer( SDL_MetalView view );
 ConVar mtl_debug( "mtl_debug", "0", FCVAR_NONE, "tometal: 1 logs pipeline builds and pass breaks" );
 static ConVar mtl_stats( "mtl_stats", "0", FCVAR_NONE, "tometal: print per-second frame statistics" );
 static ConVar mtl_present_queue( "mtl_present_queue", "1", FCVAR_NONE, "tometal: with vsync off, frames waiting to be displayed before a new frame is dropped instead of shown", true, 1, true, 2 );
+// Diagnostic only: 0 and 2 are ~1 ms faster in passes-heavy scenes (water) but showed stale tiles again (a black
+// rectangle in xen_fog, a foreign blob in water_expensive) in 1 of 2 capture runs each; 1 never did.
+static ConVar mtl_fence( "mtl_fence", "1", FCVAR_NONE, "tometal: order encoders with one fence: 0 = off (Metal's own hazard tracking), 1 = before the next pass's vertex work, 2 = before its fragment work", true, 0, true, 2 );
+int MtlFenceMode() { return mtl_fence.GetInt(); }
+static ConVar mtl_log_frame( "mtl_log_frame", "0", FCVAR_NONE, "tometal: 1 logs every draw of the next frame (shaders, textures, targets, viewport, blend), then resets to 0" );
+static int s_logFrame;		// 1: log draws until the next Present
+static uint s_logDraw;
+
+static const char *MtlTexDesc( IDirect3DBaseTexture9 *bt, char *buf, int n )
+{
+	CMtlTex *t = bt ? bt->m_tex : nullptr;
+	if ( !t )
+		return "-";
+	V_snprintf( buf, n, "%s %ux%u fmt %d%s", t->m_name, t->m_width, t->m_height, (int)t->m_fmt->d3d, t->m_bRenderTarget ? " rt" : "" );
+	return buf;
+}
+
+static const char *MtlSurfDesc( IDirect3DSurface9 *s, char *buf, int n )
+{
+	CMtlTex *t = s ? s->m_tex : nullptr;
+	if ( !t )
+		return "-";
+	V_snprintf( buf, n, "%s mip %u %ux%u fmt %d", t->m_name, s->m_mip, t->m_width, t->m_height, (int)t->m_fmt->d3d );
+	return buf;
+}
+
+static void MtlLogDraw( IDirect3DDevice9 *d, uint count )
+{
+	CMtlShader *vs = d->m_vertexShader ? d->m_vertexShader->m_shader : nullptr;
+	CMtlShader *ps = d->m_pixelShader ? d->m_pixelShader->m_shader : nullptr;
+	const DWORD *rs = d->m_renderStates;
+	char b0[128], b1[128], b2[128], b3[128];
+	MtlLog( "draw %u (%u idx): vs %s [%s] %016llx | ps %s [%s] %016llx\n", s_logDraw++, count,
+		vs ? vs->m_name.c_str() : "-", vs ? vs->m_label.c_str() : "", vs ? (unsigned long long)vs->m_hash : 0ull,
+		ps ? ps->m_name.c_str() : "-", ps ? ps->m_label.c_str() : "", ps ? (unsigned long long)ps->m_hash : 0ull );
+	MtlLog( "   rt0 %s | rt1 %s | rt2 %s | rt3 %s\n", MtlSurfDesc( d->m_pRenderTargets[0], b0, sizeof( b0 ) ),
+		MtlSurfDesc( d->m_pRenderTargets[1], b1, sizeof( b1 ) ), MtlSurfDesc( d->m_pRenderTargets[2], b2, sizeof( b2 ) ),
+		MtlSurfDesc( d->m_pRenderTargets[3], b3, sizeof( b3 ) ) );
+	MtlLog( "   viewport %u %u %u %u z %.3f..%.3f; blend %u %u/%u op %u; write %x; z %u/%u func %u; srgbw %u; alphatest %u\n",
+		(uint)d->m_viewport.X, (uint)d->m_viewport.Y, (uint)d->m_viewport.Width, (uint)d->m_viewport.Height, d->m_viewport.MinZ, d->m_viewport.MaxZ,
+		(uint)rs[D3DRS_ALPHABLENDENABLE], (uint)rs[D3DRS_SRCBLEND], (uint)rs[D3DRS_DESTBLEND], (uint)rs[D3DRS_BLENDOP], (uint)rs[D3DRS_COLORWRITEENABLE],
+		(uint)rs[D3DRS_ZENABLE], (uint)rs[D3DRS_ZWRITEENABLE], (uint)rs[D3DRS_ZFUNC], (uint)rs[D3DRS_SRGBWRITEENABLE], (uint)rs[D3DRS_ALPHATESTENABLE] );
+	for ( uint mask = ps ? ps->m_samplerMask : 0; mask; mask &= mask - 1 )
+	{
+		const int i = __builtin_ctz( mask );
+		const DWORD *ss = d->m_samplerStates[i];
+		MtlLog( "   s%d %s srgb %u addr %u/%u filt %u/%u/%u\n", i, MtlTexDesc( d->m_textures[i], b1, sizeof( b1 ) ), (uint)ss[D3DSAMP_SRGBTEXTURE],
+			(uint)ss[D3DSAMP_ADDRESSU], (uint)ss[D3DSAMP_ADDRESSV], (uint)ss[D3DSAMP_MINFILTER], (uint)ss[D3DSAMP_MAGFILTER], (uint)ss[D3DSAMP_MIPFILTER] );
+	}
+}
 static ConVar mtl_hitch_ms( "mtl_hitch_ms", "50", FCVAR_NONE, "tometal: log frames longer than this (ms) with what the device waited for; 0 = off" );
 
 uint64 MtlTakeShaderWaitUs();
@@ -83,8 +133,19 @@ static MTLStencilOperation D3DStencilOpToMtl( DWORD op )
 	}
 }
 
-MTLBlendFactor MtlBlendFactor( uint8 f )
+// rgbOnlyTarget: the target has no alpha, so destination alpha is 1 (GL_RGB8 / D3D9 X8 formats).
+MTLBlendFactor MtlBlendFactor( uint8 f, bool rgbOnlyTarget )
 {
+	if ( rgbOnlyTarget )
+	{
+		switch ( f )
+		{
+			case D3DBLEND_DESTALPHA:	return MTLBlendFactorOne;
+			case D3DBLEND_INVDESTALPHA:	return MTLBlendFactorZero;
+			case D3DBLEND_SRCALPHASAT:	return MTLBlendFactorZero;		// min( As, 1 - Ad )
+			default:					break;
+		}
+	}
 	switch ( f )
 	{
 		case D3DBLEND_ZERO:			return MTLBlendFactorZero;
@@ -352,7 +413,8 @@ id<MTLBlitCommandEncoder> CMtlDevice::UploadBlit()
 		if ( !m_uploadCmd )
 			m_uploadCmd = [m_queue commandBuffer];
 		m_uploadBlit = [m_uploadCmd blitCommandEncoder];
-		[m_uploadBlit waitForFence:m_fence];
+		if ( MtlFenceMode() )
+			[m_uploadBlit waitForFence:m_fence];
 	}
 	return m_uploadBlit;
 }
@@ -364,13 +426,15 @@ id<MTLBlitCommandEncoder> CMtlDevice::FrameBlit()
 		MtlLog( "pass break for a frame blit after %u draws\n", m_nDrawsInPass );
 	EndPass();
 	id<MTLBlitCommandEncoder> blit = [m_cmd blitCommandEncoder];
-	[blit waitForFence:m_fence];
+	if ( MtlFenceMode() )
+		[blit waitForFence:m_fence];
 	return blit;
 }
 
 void CMtlDevice::EndBlit( id<MTLBlitCommandEncoder> blit )
 {
-	[blit updateFence:m_fence];
+	if ( MtlFenceMode() )
+		[blit updateFence:m_fence];
 	[blit endEncoding];
 }
 
@@ -419,7 +483,8 @@ void CMtlDevice::EndPass()
 	{
 		if ( m_activeOcclusion )
 			[m_enc setVisibilityResultMode:MTLVisibilityResultModeDisabled offset:0];
-		[m_enc updateFence:m_fence afterStages:MTLRenderStageFragment];
+		if ( MtlFenceMode() )
+			[m_enc updateFence:m_fence afterStages:MTLRenderStageFragment];
 		[m_enc endEncoding];
 		m_enc = nil;
 	}
@@ -432,7 +497,8 @@ void CMtlDevice::Commit( bool bWait )
 	EndPass();
 	if ( m_uploadBlit )
 	{
-		[m_uploadBlit updateFence:m_fence];
+		if ( MtlFenceMode() )
+			[m_uploadBlit updateFence:m_fence];
 		[m_uploadBlit endEncoding];
 		m_uploadBlit = nil;
 	}
@@ -452,11 +518,12 @@ void CMtlDevice::Commit( bool bWait )
 }
 
 // Resolve a D3D surface to the texture view a render pass attaches.
-static id<MTLTexture> AttachmentFor( IDirect3DSurface9 *surf, bool srgb, uint *pWidth, uint *pHeight, uint *pSamples, id<MTLTexture> __strong *pResolve )
+static id<MTLTexture> AttachmentFor( IDirect3DSurface9 *surf, bool srgb, uint *pWidth, uint *pHeight, uint *pSamples, id<MTLTexture> __strong *pResolve, bool *pRgbOnly )
 {
 	if ( !surf || !surf->m_tex )
 		return nil;
 	CMtlTex *tex = surf->m_tex;
+	*pRgbOnly = MtlRgbOnly( tex->m_fmt );
 	*pWidth = tex->MipWidth( surf->m_mip );
 	*pHeight = tex->MipHeight( surf->m_mip );
 	*pSamples = tex->m_samples;
@@ -474,13 +541,17 @@ void CMtlDevice::EnsurePass()
 	id<MTLTexture> resolve[4] = { nil, nil, nil, nil };
 	uint face[4] = { 0, 0, 0, 0 }, mip[4] = { 0, 0, 0, 0 };
 	uint width = 0, height = 0, samples = 1;
+	uint8 rgbOnly = 0;
 	for ( int i = 0; i < 4; i++ )
 	{
 		IDirect3DSurface9 *rt = d->m_pRenderTargets[i];
 		if ( !rt )
 			continue;
 		uint w, h, s;
-		color[i] = AttachmentFor( rt, srgbWrite, &w, &h, &s, &resolve[i] );
+		bool noAlpha = false;
+		color[i] = AttachmentFor( rt, srgbWrite, &w, &h, &s, &resolve[i], &noAlpha );
+		if ( color[i] && noAlpha )
+			rgbOnly |= (uint8)( 1u << i );
 		face[i] = rt->m_face;
 		mip[i] = rt->m_mip;
 		if ( color[i] && !width )
@@ -580,7 +651,8 @@ void CMtlDevice::EnsurePass()
 	m_visBufferSerial[m_visIndex] = m_frameSerial;
 
 	m_enc = [m_cmd renderCommandEncoderWithDescriptor:rp];
-	[m_enc waitForFence:m_fence beforeStages:MTLRenderStageVertex];
+	if ( const int fence = MtlFenceMode() )
+		[m_enc waitForFence:m_fence beforeStages:( fence == 2 ) ? MTLRenderStageFragment : MTLRenderStageVertex];
 	m_statPasses++;
 	for ( int i = 0; i < 4; i++ )
 	{
@@ -592,6 +664,7 @@ void CMtlDevice::EnsurePass()
 	m_passWidth = width;
 	m_passHeight = height;
 	m_passSamples = samples;
+	m_passRgbOnly = rgbOnly;
 	m_pendingClearColor = m_pendingClearDepth = m_pendingClearStencil = false;
 	m_nDrawsInPass = 0;
 	d->m_bRenderTargetsDirty = false;
@@ -677,6 +750,8 @@ void CMtlDevice::FlushDrawState()
 			key.srcA = key.srcRGB;
 			key.dstA = key.dstRGB;
 			key.opA = key.opRGB;
+			// Only blending reads the destination alpha.
+			key.rgbOnly = m_passRgbOnly;
 		}
 		key.alphaToCoverage = ( rs[D3DRS_ADAPTIVETESS_Y] && m_passSamples > 1 ) ? 1 : 0;
 		key.alphaTest = ( rs[D3DRS_ALPHATESTENABLE] && rs[D3DRS_ALPHAFUNC] != D3DCMP_ALWAYS ) ? 1 : 0;
@@ -1040,6 +1115,16 @@ void CMtlDevice::Present()
 	IDirect3DDevice9 *d = m_d3d;
 	BeginCommandBuffer();
 	EndPass();
+	if ( s_logFrame )
+		MtlLog( "---- end of logged frame (%u draws)\n", s_logDraw );
+	s_logFrame = 0;
+	if ( mtl_log_frame.GetBool() )
+	{
+		mtl_log_frame.SetValue( 0 );
+		s_logFrame = 1;
+		s_logDraw = 0;
+		MtlLog( "---- logging the draws of the next frame\n" );
+	}
 
 	static ConVarRef mat_vsync( "mat_vsync" );
 	const bool vsync = mat_vsync.IsValid() ? mat_vsync.GetBool() : false;
@@ -1076,7 +1161,8 @@ void CMtlDevice::Present()
 			rp.colorAttachments[0].loadAction = MTLLoadActionDontCare;
 			rp.colorAttachments[0].storeAction = MTLStoreActionStore;
 			id<MTLRenderCommandEncoder> enc = [m_cmd renderCommandEncoderWithDescriptor:rp];
-			[enc waitForFence:m_fence beforeStages:MTLRenderStageFragment];
+			if ( MtlFenceMode() )
+				[enc waitForFence:m_fence beforeStages:MTLRenderStageFragment];
 			MTLRenderPipelineDescriptor *desc = [MTLRenderPipelineDescriptor new];
 			desc.colorAttachments[0].pixelFormat = dst.pixelFormat;
 			id<MTLRenderPipelineState> pso = UtilPipeline( 0x50524553ull ^ ( (uint64)dst.pixelFormat << 32 ), @"util_fullscreen_vs", @"util_blit_fs", desc );
@@ -1091,7 +1177,8 @@ void CMtlDevice::Present()
 			[enc setFragmentTexture:src atIndex:0];
 			[enc setFragmentSamplerState:GetSampler( sk ) atIndex:0];
 			[enc drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
-			[enc updateFence:m_fence afterStages:MTLRenderStageFragment];
+			if ( MtlFenceMode() )
+				[enc updateFence:m_fence afterStages:MTLRenderStageFragment];
 			[enc endEncoding];
 			[m_cmd presentDrawable:drawable];
 		}
@@ -1537,6 +1624,8 @@ HRESULT IDirect3DDevice9::DrawIndexedPrimitive( D3DPRIMITIVETYPE Type, INT BaseV
 
 	CMtlBuffer *ib = m_indices.m_idxBuffer->m_idxBuffer;
 	ib->m_lastUseSerial.store( m_mtl->m_frameSerial, std::memory_order_relaxed );
+	if ( s_logFrame )
+		MtlLogDraw( this, count );
 	m_mtl->EncodeDraw( prim, 0, 0, ib->m_buf, startIndex * sizeof( uint16 ), MTLIndexTypeUInt16, count, BaseVertexIndex );
 	return S_OK;
 }

@@ -23,7 +23,7 @@
 
 #include "tier0/memdbgon.h"
 
-MTLBlendFactor MtlBlendFactor( uint8 f );
+MTLBlendFactor MtlBlendFactor( uint8 f, bool rgbOnlyTarget );
 MTLBlendOperation MtlBlendOp( uint8 op );
 
 static ConVar mtl_dump_shaders( "mtl_dump_shaders", "0", FCVAR_NONE, "tometal: write each shader's GLSL and MSL to <stage>/mtlshaders/" );
@@ -429,6 +429,7 @@ static void BuildRecipe( const MtlPipelineKey &key, CMtlShader *vs, CMtlShader *
 	r->blendEnable = key.blendEnable;
 	r->srcRGB = key.srcRGB; r->dstRGB = key.dstRGB; r->opRGB = key.opRGB;
 	r->srcA = key.srcA; r->dstA = key.dstA; r->opA = key.opA;
+	r->rgbOnly = key.rgbOnly;
 }
 
 static MTLRenderPipelineDescriptor *DescriptorFromRecipe( const MtlPipelineRecipe &r, id<MTLFunction> vfn, id<MTLFunction> ffn )
@@ -465,12 +466,15 @@ static MTLRenderPipelineDescriptor *DescriptorFromRecipe( const MtlPipelineRecip
 			( ( m & D3DCOLORWRITEENABLE_BLUE ) ? MTLColorWriteMaskBlue : 0 ) | ( ( m & D3DCOLORWRITEENABLE_ALPHA ) ? MTLColorWriteMaskAlpha : 0 );
 		if ( r.blendEnable )
 		{
+			// A target without alpha in GL (GL_RGB8 for X8R8G8B8 and R8G8B8) blends with a destination alpha of 1,
+			// as D3D9 does for its X8 formats; the Metal texture behind it is BGRA8 and keeps whatever was written.
+			const bool rgbOnly = ( r.rgbOnly >> i ) & 1;
 			ca.blendingEnabled = YES;
-			ca.sourceRGBBlendFactor = MtlBlendFactor( r.srcRGB );
-			ca.destinationRGBBlendFactor = MtlBlendFactor( r.dstRGB );
+			ca.sourceRGBBlendFactor = MtlBlendFactor( r.srcRGB, rgbOnly );
+			ca.destinationRGBBlendFactor = MtlBlendFactor( r.dstRGB, rgbOnly );
 			ca.rgbBlendOperation = MtlBlendOp( r.opRGB );
-			ca.sourceAlphaBlendFactor = MtlBlendFactor( r.srcA );
-			ca.destinationAlphaBlendFactor = MtlBlendFactor( r.dstA );
+			ca.sourceAlphaBlendFactor = MtlBlendFactor( r.srcA, rgbOnly );
+			ca.destinationAlphaBlendFactor = MtlBlendFactor( r.dstA, rgbOnly );
 			ca.alphaBlendOperation = MtlBlendOp( r.opA );
 		}
 	}
