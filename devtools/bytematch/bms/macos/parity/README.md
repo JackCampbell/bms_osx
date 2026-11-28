@@ -17,6 +17,13 @@ $parity/capture.sh --list
   `<outdir>/work-stage`, deleted afterwards (`--keep-stage` keeps it). Put `<outdir>` on the stage's volume, so the
   clone is instant, and never inside the stage.
 - Everything after `--` is added to the game's command line.
+- The work stage's `bms_osx` gets a private bundle identifier (`com.crowbarcollective.par` + 6 hex digits of the work
+  stage's path, the same length as the retail one), patched into its embedded Info.plist and re-signed with the same
+  entitlements. macOS keys the per-application Metal pipeline cache on that identifier, so a capture never reads or
+  writes the user's own Black Mesa cache. The private cache starts empty, fills during the capture (the first scene
+  is the coldest) and is deleted at the end unless `--keep-metal-cache` is given. The tool refuses to launch if it
+  cannot rename the stage, and it only ever deletes a cache whose name matches its own pattern. **Do the same in any
+  other tool that runs a test game** (or copy `isolate_identifier` from `capture.py`).
 - Games start only through `playtest/nofocus/launch.sh` (windowed, invisible, silent, Steam app 480), one at a time.
   The offline Steam stand-in is forced (`BMS_STEAMSTUB=1`) so results do not depend on the Steam client; set the
   variable yourself to override. A run fails if `frontwatch` ever sees the game frontmost.

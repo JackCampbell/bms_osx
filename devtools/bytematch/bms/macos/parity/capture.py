@@ -9,6 +9,7 @@ lossless `screenshot` TGA (saved as PNG). A proxy that stands in for libSDL2 in 
 times and holds the shader clock still. The source stage is only read.
 """
 import argparse
+import hashlib
 import json
 import os
 import platform
@@ -29,6 +30,10 @@ PLAYTEST = Path("/Volumes/Expansion/mac-ports/blackmesa-work/playtest/nofocus")
 LAUNCH = PLAYTEST / "launch.sh"
 FRONTWATCH = PLAYTEST / "frontwatch"
 
+# The identifier embedded in the retail launcher. macOS keys the per-application Metal pipeline cache on it
+# ($(getconf DARWIN_USER_CACHE_DIR)<identifier>), so a test game that keeps it writes into the user's own cache.
+RETAIL_IDENTIFIER = "com.crowbarcollective.blackmesa"
+PRIVATE_IDENTIFIER = re.compile(r"com\.crowbarcollective\.par[0-9a-f]{6}")
 CONVERGE_WAIT = 800         # ticks between freezing and the screenshot, for auto exposure to settle
 ALIAS_LIMIT = 380           # one cfg line must stay below the engine's 512 byte command limit
 WINDOW_SKIP = 10            # presents ignored after the screenshot (it stalls its own frame)
@@ -86,6 +91,59 @@ def install_proxy(stage: Path, build: Path):
     shutil.copy2(proxy, sdl)
     run("codesign", "-f", "-s", "-", str(sdl))
     return True
+
+
+# ---------------------------------------------------------------- private bundle identifier
+
+def private_identifier(stage: Path):
+    """One identifier per work stage, the same length as the retail one so it can be patched in place."""
+    identifier = "com.crowbarcollective.par" + hashlib.sha256(str(stage).encode()).hexdigest()[:6]
+    assert len(identifier) == len(RETAIL_IDENTIFIER) and PRIVATE_IDENTIFIER.fullmatch(identifier)
+    return identifier
+
+
+def embedded_identifier(binary: Path):
+    out = subprocess.run(["codesign", "-dv", str(binary)], capture_output=True, text=True).stderr
+    return next((l.split("=", 1)[1] for l in out.splitlines() if l.startswith("Identifier=")), "")
+
+
+def isolate_identifier(stage: Path, scratch: Path):
+    """Give the work stage's launcher its private identifier and re-sign it with its own entitlements."""
+    launcher = stage / "bms_osx"
+    identifier = private_identifier(stage)
+    entitlements = subprocess.run(["codesign", "-d", "--entitlements", "-", "--xml", str(launcher)],
+                                  capture_output=True, check=True).stdout
+    data = launcher.read_bytes()
+    # A stage that some other tool already renamed still has an identifier of this length to replace.
+    current = RETAIL_IDENTIFIER if RETAIL_IDENTIFIER.encode() in data else embedded_identifier(launcher)
+    if len(current) != len(identifier) or current.encode() not in data:
+        raise RuntimeError(f"{launcher}: cannot find a {len(identifier)} byte bundle identifier to replace "
+                           f"(signed as {current!r}); refusing to run under an identifier that is not private")
+    scratch.mkdir(parents=True, exist_ok=True)
+    plist = scratch / "entitlements.plist"
+    plist.write_bytes(entitlements)
+    launcher.unlink()       # a new file: macOS kills a signed binary that was overwritten in place
+    launcher.write_bytes(data.replace(current.encode(), identifier.encode()))
+    launcher.chmod(0o755)
+    command = ["codesign", "--force", "--sign", "-", "--options", "runtime", "--identifier", identifier]
+    if entitlements.strip():
+        command += ["--entitlements", str(plist)]
+    subprocess.run(command + [str(launcher)], check=True, capture_output=True)
+    if embedded_identifier(launcher) != identifier or RETAIL_IDENTIFIER.encode() in launcher.read_bytes():
+        raise RuntimeError(f"{launcher}: the private bundle identifier did not take")
+    return identifier
+
+
+def metal_cache_dir(identifier: str):
+    root = subprocess.run(["getconf", "DARWIN_USER_CACHE_DIR"], capture_output=True, text=True, check=True)
+    return Path(root.stdout.strip()) / identifier
+
+
+def remove_private_cache(identifier: str):
+    """Delete the Metal cache of one of this tool's own identifiers. Never anything else."""
+    if not PRIVATE_IDENTIFIER.fullmatch(identifier):
+        raise RuntimeError(f"not a private identifier, nothing removed: {identifier!r}")
+    shutil.rmtree(metal_cache_dir(identifier), ignore_errors=True)
 
 
 # ---------------------------------------------------------------- scene cfg
@@ -400,7 +458,7 @@ def run_scene(stage: Path, out: Path, defaults, scene, args, screens):
 def write_summary(out: Path, run):
     (out / "stats.json").write_text(json.dumps(run, indent=1) + "\n")
     lines = [f"Capture of `{run['stage']}` on {run['date']}; extra launch args: "
-             f"`{' '.join(run['extra']) or '(none)'}`.", "",
+             f"`{' '.join(run['extra']) or '(none)'}`; bundle identifier `{run.get('bundle_identifier')}`.", "",
              "Drift is the share of pixels that moved by more than 2/255 between the screenshot and a second one "
              "taken after the frame-time window.", "",
              "| scene | status | size | median ms | p99 ms | max ms | frames | drift % | load (1 min) | other games | secs |",
@@ -440,6 +498,8 @@ def main():
     ap.add_argument("--no-proxy", action="store_true",
                     help="leave SDL2 untouched: no frame times, live shader clock and random particles")
     ap.add_argument("--keep-stage", action="store_true", help="do not delete <outdir>/work-stage afterwards")
+    ap.add_argument("--keep-metal-cache", action="store_true",
+                    help="keep the private identifier's Metal cache (a later capture into <outdir> starts warm)")
     ap.add_argument("--list", action="store_true", help="list the scenes and exit")
     args = ap.parse_args(argv)
     args.extra = extra
@@ -471,6 +531,8 @@ def main():
     stage = out / "work-stage"
     log(f"cloning {source} -> {stage}")
     clone_stage(source, stage)
+    identifier = isolate_identifier(stage, out / "build")
+    log(f"bundle identifier {identifier}; Metal cache {metal_cache_dir(identifier)}")
     (out / "skill_manifest.orig").unlink(missing_ok=True)
     args.proxy = False if args.no_proxy else install_proxy(stage, out / "build")
     if not args.no_proxy and not args.proxy:
@@ -479,7 +541,7 @@ def main():
 
     run = {"stage": str(source), "extra": extra, "date": time.strftime("%Y-%m-%d %H:%M:%S %z"),
            "host": {"machine": platform.machine(), "macos": platform.mac_ver()[0], "cpus": os.cpu_count()},
-           "displays": screens, "proxy": args.proxy, "shader_time": args.shader_time if args.proxy else None,
+           "displays": screens, "bundle_identifier": identifier, "proxy": args.proxy, "shader_time": args.shader_time if args.proxy else None,
            "particle_seed": args.particle_seed if args.proxy else None,
            "scenes": {}}
     previous = out / "stats.json"
@@ -499,6 +561,11 @@ def main():
                 f"median {f.get('median_ms', '-')} p99 {f.get('p99_ms', '-')} {result.get('reason', '')}")
             failed += result["status"] == "fail"
     finally:
+        run_cache = metal_cache_dir(identifier)
+        run["metal_cache_bytes"] = sum(f.stat().st_size for f in run_cache.rglob("*") if f.is_file())
+        write_summary(out, run)
+        if not args.keep_metal_cache:
+            remove_private_cache(identifier)
         if not args.keep_stage:
             shutil.rmtree(stage, ignore_errors=True)
             (out / "skill_manifest.orig").unlink(missing_ok=True)
