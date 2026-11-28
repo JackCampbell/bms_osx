@@ -4,6 +4,12 @@ root=$1; shift
 cd "$root" || exit 1
 qt="$root/bin/thirdparty/qt5"
 export DYLD_LIBRARY_PATH="$root/bin"
+# Steam client not running (or BMS_STEAMSTUB=1): use the offline libsteam_api stand-in (no IPC, no account data).
+# BMS_STEAMSTUB=0 forces the real Steam API (for Steam-specific checks).
+if [ "${BMS_STEAMSTUB:-auto}" = 1 ] || { [ "${BMS_STEAMSTUB:-auto}" = auto ] && ! pgrep -x steam_osx >/dev/null; }; then
+  export DYLD_LIBRARY_PATH="/Volumes/Expansion/mac-ports/blackmesa-work/playtest/steamstub:$DYLD_LIBRARY_PATH"
+  echo "[launch.sh] Steam client not running: using offline libsteam_api stub" >&2
+fi
 export DYLD_FRAMEWORK_PATH="$qt/lib"
 export DYLD_INSERT_LIBRARIES=/Volumes/Expansion/mac-ports/blackmesa-work/playtest/nofocus/libnofocus.dylib
 export QT_QPA_PLATFORM_PLUGIN_PATH="$qt/plugins/platforms" QT_PLUGIN_PATH="$qt/plugins" QML2_IMPORT_PATH="$qt/qml"
