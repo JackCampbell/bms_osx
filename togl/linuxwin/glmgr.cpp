@@ -1959,15 +1959,17 @@ void GLMContext::SetDrawingLang( EGLMProgramLang lang, bool immediate )
 namespace
 {
 const uint kPreloadShadowSampler = 3;
+const uint kPreloadHalfFloatTextures = 4;
 const GLenum kPreloadSamplerTargets[] = { GL_TEXTURE_2D, GL_TEXTURE_CUBE_MAP, GL_TEXTURE_3D, GL_TEXTURE_2D };
 }
 
 // The cache stores these fields in hex, in this order. Each attribute packs the
 // GL type above the low byte, which holds normalization and the component count.
 // Newer records can append a packed stream index, stride and offset per attribute,
-// and after those the mask of enabled user clip planes. Apple's renderer compiles a
-// Metal pipeline per blend state, colour mask, alpha test, attachment formats,
-// vertex layout and clip planes, so replaying a draw needs all of them.
+// and after those the mask of enabled user clip planes and the mask of samplers that
+// read a half-float (RGBA16F/RGB16F) texture. Apple's renderer compiles a Metal
+// pipeline per blend state, colour mask, alpha test, attachment formats, vertex
+// layout, clip planes and half-float samplers, so replaying a draw needs all of them.
 struct GLMContext::ShaderPreloadDrawState
 {
 	GLenum mode = GL_TRIANGLES;
@@ -1985,6 +1987,7 @@ struct GLMContext::ShaderPreloadDrawState
 	unsigned layout[16] = {};
 	unsigned layoutStreams = 0;
 	unsigned clipPlanes = 0;
+	unsigned halfFloatSamplers = 0;
 
 	static bool ReadHex( const char *&text, unsigned &value )
 	{
@@ -2038,6 +2041,8 @@ struct GLMContext::ShaderPreloadDrawState
 				layoutStreams = MAX( layoutStreams, ( layout[i] >> 16 ) + 1 );
 			}
 			if ( *text && ( !ReadHex( text, clipPlanes ) || clipPlanes >= ( 1u << kGLMUserClipPlanes ) ) )
+				return false;
+			if ( *text && ( !ReadHex( text, halfFloatSamplers ) || halfFloatSamplers > 0xffff ) )
 				return false;
 		}
 		return !*text;
@@ -2095,7 +2100,8 @@ void GLMContext::RecordShaderDrawState( GLenum mode )
 	{
 		for ( unsigned packed : layout )
 			length += V_snprintf( state + length, kGLMShaderDrawStateLength - length, " %x", packed );
-		length += V_snprintf( state + length, kGLMShaderDrawStateLength - length, " %x", EnabledClipPlanes() );
+		length += V_snprintf( state + length, kGLMShaderDrawStateLength - length, " %x %x", EnabledClipPlanes(),
+			HalfFloatSamplers() );
 	}
 	if ( !m_pBoundPair->m_drawState[0] )
 		V_strncpy( m_pBoundPair->m_drawState, state, sizeof( m_pBoundPair->m_drawState ) );
@@ -2113,6 +2119,19 @@ unsigned GLMContext::EnabledClipPlanes() const
 	unsigned mask = 0;
 	for ( int i = 0; i < kGLMUserClipPlanes; ++i )
 		mask |= (unsigned)clip.Enabled( i ) << i;
+	return mask;
+}
+
+unsigned GLMContext::HalfFloatSamplers() const
+{
+	unsigned mask = 0;
+	for ( int i = 0; i < 16; ++i )
+	{
+		const CGLMTex *tex = m_pBoundPair->m_locSamplers[i] >= 0 ? m_samplers[i].m_pBoundTex : NULL;
+		const GLenum format = tex ? tex->m_layout->m_format->m_glIntFormat : 0;
+		if ( format == GL_RGBA16F_ARB || format == GL_RGB16F_ARB )
+			mask |= 1u << i;
+	}
 	return mask;
 }
 
@@ -2179,8 +2198,19 @@ void GLMContext::TraceShaderDrawState( const char *state )
 {
 	// Render thread only. The key adds what the draw state string leaves out:
 	// the user clip planes and each used sampler's texture target, format and compare mode.
-	char extra[512];
-	int length = V_snprintf( extra, sizeof( extra ), "clip=%x", EnabledClipPlanes() );
+	char extra[768];
+	const auto &alpha = m_AlphaTestFunc.GetData();
+	const auto &bias = m_DepthBias.GetData();
+	const auto &blendColor = m_BlendColor.GetData();
+	const auto &stencil = m_StencilFunc.GetData();
+	const auto &polygon = m_PolygonMode.GetData();
+	const auto &range = m_ViewportDepthRange.GetData();
+	int length = V_snprintf( extra, sizeof( extra ),
+		"clip=%x aref=%g a2c=%d poly=%x/%x bias=%g/%g bcol=%g/%g/%g/%g sfunc=%x/%x/%d/%x swmask=%x scis=%d front=%x range=%g/%g",
+		EnabledClipPlanes(), alpha.ref, m_AlphaToCoverageEnable.GetData().enable, polygon.values[0], polygon.values[1],
+		bias.factor, bias.units, blendColor.r, blendColor.g, blendColor.b, blendColor.a, stencil.frontfunc,
+		stencil.backfunc, stencil.ref, stencil.mask, m_StencilWriteMask.GetData().mask, m_ScissorEnable.GetData().enable,
+		m_CullFrontFace.GetData().value, range.flNear, range.flFar );
 	for ( int i = 0; i < GLM_SAMPLER_COUNT && length < (int)sizeof( extra ) - 32; ++i )
 	{
 		if ( m_pBoundPair->m_locSamplers[i] < 0 )
@@ -2278,14 +2308,34 @@ void GLMContext::ShaderPreloadDraw::Init()
 		}
 		else if ( i == kPreloadShadowSampler )
 		{
-			gGL->glTexImage2D( target, 0, GL_DEPTH_COMPONENT24, 1, 1, 0,
-				GL_DEPTH_COMPONENT, GL_UNSIGNED_INT, NULL );
+			// The format of the game's shadow depth textures (D24S8): Apple's renderer
+			// specialises the fragment pipeline on a sampled DEPTH_COMPONENT24 texture.
+			gGL->glTexImage2D( target, 0, GL_DEPTH24_STENCIL8_EXT, 1, 1, 0,
+				GL_DEPTH_STENCIL_EXT, GL_UNSIGNED_INT_24_8_EXT, NULL );
 			gGL->glTexParameteri( target, GL_TEXTURE_COMPARE_MODE, GL_COMPARE_R_TO_TEXTURE );
 		}
 		else
 		{
 			gGL->glTexImage2D( target, 0, GL_RGBA8, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL );
 		}
+	}
+	// Half-float 2D, cube and 3D textures for samplers recorded with one.
+	for ( int i = 0; i < kPreloadShadowSampler; ++i )
+	{
+		const GLenum target = kPreloadSamplerTargets[i];
+		gGL->glBindTexture( target, m_shaderPreloadTextures[kPreloadHalfFloatTextures + i] );
+		gGL->glTexParameteri( target, GL_TEXTURE_MIN_FILTER, GL_NEAREST );
+		gGL->glTexParameteri( target, GL_TEXTURE_MAG_FILTER, GL_NEAREST );
+		if ( i == SAMPLER_TYPE_CUBE )
+		{
+			for ( int face = 0; face < 6; ++face )
+				gGL->glTexImage2D( GL_TEXTURE_CUBE_MAP_POSITIVE_X + face, 0, GL_RGBA16F_ARB,
+					1, 1, 0, GL_RGBA, GL_FLOAT, NULL );
+		}
+		else if ( i == SAMPLER_TYPE_3D )
+			gGL->glTexImage3D( target, 0, GL_RGBA16F_ARB, 1, 1, 1, 0, GL_RGBA, GL_FLOAT, NULL );
+		else
+			gGL->glTexImage2D( target, 0, GL_RGBA16F_ARB, 1, 1, 0, GL_RGBA, GL_FLOAT, NULL );
 	}
 	gGL->glBindBufferARB( GL_PIXEL_UNPACK_BUFFER, unpackBuffer );
 
@@ -2397,7 +2447,9 @@ bool GLMContext::ShaderPreloadDraw::Draw( CGLMShaderPair *pair, const unsigned c
 				const uint type = ( fp->m_nShadowDepthSamplerMask & ( 1u << i ) )
 					? kPreloadShadowSampler : ( fp->m_samplerTypes >> ( 2 * i ) ) & 3u;
 				gGL->glActiveTexture( GL_TEXTURE0 + i );
-				gGL->glBindTexture( kPreloadSamplerTargets[type], m_shaderPreloadTextures[type] );
+				const bool halfFloat = type != kPreloadShadowSampler && ( ( state.halfFloatSamplers >> i ) & 1 );
+				gGL->glBindTexture( kPreloadSamplerTargets[type],
+					m_shaderPreloadTextures[halfFloat ? kPreloadHalfFloatTextures + type : type] );
 			}
 		}
 
@@ -2462,10 +2514,16 @@ bool GLMContext::ShaderPreloadDraw::Draw( CGLMShaderPair *pair, const unsigned c
 		gGL->glDeleteBuffersARB( state.layoutStreams, layoutBuffers );
 
 	if ( bTrace )
-		printf( "GL_PRELOAD_DRAW %.3f %d %s %d %d %s %d %d\n", ( Plat_FloatTime() - start ) * 1000.0,
+	{
+		unsigned used = 0;
+		for ( int i = 0; i < 16; ++i )
+			used |= ( pair->m_locSamplers[i] >= 0 ) << i;
+		printf( "GL_PRELOAD_DRAW %.3f %d %s %d %d %s %d %d samplers=%x types=%x shadow=%x\n", ( Plat_FloatTime() - start ) * 1000.0,
 			drew, pair->m_vertexProg->m_labelName, pair->m_vertexProg->m_labelIndex,
 			pair->m_vertexProg->m_labelCombo, pair->m_fragmentProg->m_labelName,
-			pair->m_fragmentProg->m_labelIndex, pair->m_fragmentProg->m_labelCombo );
+			pair->m_fragmentProg->m_labelIndex, pair->m_fragmentProg->m_labelCombo, used,
+			pair->m_fragmentProg->m_samplerTypes, pair->m_fragmentProg->m_nShadowDepthSamplerMask );
+	}
 	return drew;
 }
 
