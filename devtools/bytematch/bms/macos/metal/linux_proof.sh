@@ -1,5 +1,5 @@
 #!/bin/bash
-# Linux i386 proof for the Linux-compiled files this branch edits (launcher.cpp, sdlmgr.cpp, the two
+# Linux i386 proof for the Linux-compiled files this branch edits (launcher.cpp, sdlmgr.cpp, the three
 # BlackMesaUI files, public/togl/rendermechanism.h): rebuild every integration 22 object whose dependency
 # file names one of them, with the integrations' makefiles, image and flags (build_int22.sh, FASTAS=1,
 # TARGET=objs), and compare each with integration 22's object byte for byte.
@@ -14,7 +14,7 @@ PLAN=${PLAN:-$B/int22/int3-i3/plan.tsv}
 MAKS=${MAKS:-$B/worktrees/bms-int-13}
 HERE=$SRC/devtools/bytematch/bms/linux
 VAR=int3-i3
-PATTERN='togl/rendermechanism\.h|launcher/launcher\.cpp|appframework/sdlmgr\.cpp|BlackMesaUIRenderer\.cpp|BlackMesaUIInstance\.cpp'
+PATTERN='togl/rendermechanism\.h|launcher/launcher\.cpp|appframework/sdlmgr\.cpp|BlackMesaUIRenderer\.cpp|BlackMesaUIInstance\.cpp|BlackMesaUINetworkAccessManager\.cpp'
 rm -rf "$OUT/objs" "$OUT/logs"; mkdir -p "$OUT/objs" "$OUT/logs"
 
 # (project, makefile, suffix) per object directory, from integration 22's plan.
@@ -50,7 +50,7 @@ done < /out/jobs.tsv
 EOF
 STANDINS=$B/build/standins
 . "$HERE/standin_mounts.sh"
-docker run --rm --platform linux/amd64 --cpus 2 --name "bms-metal-linux-$$" \
+docker run --rm --platform linux/amd64 --cpus 2 --name "${LANE_NAME:-bms-metal}-linux-$$" \
   -v "$SRC":/workspace/src -v "$OUT":/out -v "$OUT/objs:$OUT/objs" "${MOUNTS[@]}" \
   -v "$HERE/image_env.sh":/image_env.sh:ro -v "$HERE/tu_flags.mk":/tu_flags.mk:ro \
   -v "$B/int4/i386as":/i386as:ro -e COMPILER_PATH=/i386as \
