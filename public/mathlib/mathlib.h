@@ -1347,7 +1347,7 @@ inline int Floor2Int( float a )
 //-----------------------------------------------------------------------------
 FORCEINLINE unsigned int FastFToC( float c )
 {
-#if defined( __i386__ )
+#if defined( __i386__ ) || ( defined( OSX ) && defined( PLATFORM_64BITS ) ) // arm64: round and wrap like i386 (Float2Int truncated, and >255 spilled into packed colours)
 	// IEEE float bit manipulation works for values between [0, 1<<23)
 	union { float f; int i; } convert = { c*255.0f + (float)(1<<23) };
 	return convert.i & 255;
@@ -1362,7 +1362,7 @@ FORCEINLINE unsigned int FastFToC( float c )
 //-----------------------------------------------------------------------------
 FORCEINLINE int FastFloatToSmallInt( float c )
 {
-#if defined( __i386__ )
+#if defined( __i386__ ) || ( defined( OSX ) && defined( PLATFORM_64BITS ) ) // arm64: round like i386, not truncate (net floats, e.g. 0.1 s beam life)
 	// IEEE float bit manipulation works for values between [-1<<22, 1<<22)
 	union { float f; int i; } convert = { c + (float)(3<<22) };
 	return (convert.i & ((1<<23)-1)) - (1<<22);

@@ -1,0 +1,7 @@
+set output diag
+set bind-root false
+match castExpr(hasCastKind("CK_FloatingToIntegral"), hasType(qualType(hasCanonicalType(asString("unsigned char")))), unless(isExpansionInSystemHeader())).bind("u8")
+match castExpr(hasCastKind("CK_FloatingToIntegral"), hasType(qualType(hasCanonicalType(asString("unsigned short")))), unless(isExpansionInSystemHeader())).bind("u16")
+match castExpr(hasCastKind("CK_FloatingToIntegral"), hasType(qualType(hasCanonicalType(asString("unsigned int")))), unless(isExpansionInSystemHeader())).bind("u32")
+match castExpr(hasCastKind("CK_FloatingToIntegral"), hasType(qualType(hasCanonicalType(anyOf(asString("unsigned long"), asString("unsigned long long"))))), unless(isExpansionInSystemHeader())).bind("u64")
+match castExpr(hasCastKind("CK_FloatingToIntegral"), hasType(qualType(hasCanonicalType(anyOf(asString("signed char"), asString("char"), asString("short"))))), unless(isExpansionInSystemHeader())).bind("s8s16")
