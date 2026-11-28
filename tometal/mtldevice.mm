@@ -29,6 +29,7 @@ extern "C" void *SDLCALL SDL_Metal_GetLayer( SDL_MetalView view );
 
 ConVar mtl_debug( "mtl_debug", "0", FCVAR_NONE, "tometal: 1 logs pipeline builds and pass breaks" );
 static ConVar mtl_stats( "mtl_stats", "0", FCVAR_NONE, "tometal: print per-second frame statistics" );
+static ConVar mtl_present_queue( "mtl_present_queue", "1", FCVAR_NONE, "tometal: with vsync off, frames waiting to be displayed before a new frame is dropped instead of shown", true, 1, true, 2 );
 static ConVar mtl_hitch_ms( "mtl_hitch_ms", "50", FCVAR_NONE, "tometal: log frames longer than this (ms) with what the device waited for; 0 = off" );
 
 uint64 MtlTakeShaderWaitUs();
@@ -1035,7 +1036,10 @@ void CMtlDevice::Present()
 	// With vsync off, GL's swap interval 0 never waits for the display: the compositor shows the newest frame.
 	// nextDrawable would block once every drawable is queued for display (the window server takes one per
 	// refresh), so then this frame is not shown (the backbuffer is still complete for readbacks).
-	const bool mayBlock = !m_vsync && m_drawablesInFlight.load( std::memory_order_acquire ) >= (int)m_layer.maximumDrawableCount - 1;
+	// The window server can hold more than the drawable on screen, so even with one drawable left nextDrawable
+	// waited for the next refresh (a 120 fps cap on a ProMotion display): by default a frame is shown only when
+	// no earlier one is still waiting to be displayed (mtl_present_queue).
+	const bool mayBlock = !m_vsync && m_drawablesInFlight.load( std::memory_order_acquire ) >= mtl_present_queue.GetInt();
 	if ( mayBlock )
 		m_presentsDropped++;
 	if ( src && m_layer && !mayBlock )
