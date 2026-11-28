@@ -36,6 +36,8 @@ static ConVar mtl_present_thread( "mtl_present_thread", "1", FCVAR_NONE, "tometa
 // blob in water_expensive) in 1 of 2 capture runs. 2 never did but serialises every pass (~18 us each).
 static ConVar mtl_fence( "mtl_fence", "1", FCVAR_NONE, "tometal: ordering between encoders: 0 = Metal's own hazard tracking only, 1 = per-texture dependency fences (an encoder waits only for those that wrote what it reads, or used what it writes), 2 = one fence ordering every encoder", true, 0, true, 2 );
 int MtlFenceMode() { return mtl_fence.GetInt(); }
+static ConVar mtl_ui_snapshot( "mtl_ui_snapshot", "1", FCVAR_NONE, "tometal: the Qt UI's IOSurface is copied once per frame: 1 = by the GPU in the upload command buffer, ordered by a fence; 0 = on its own queue, the render thread waiting for it", true, 0, true, 1 );
+bool MtlUISnapshotOnQueue() { return mtl_ui_snapshot.GetBool(); }
 static ConVar mtl_log_frame( "mtl_log_frame", "0", FCVAR_NONE, "tometal: 1 logs every draw of the next frame (shaders, textures, targets, viewport, blend), then resets to 0" );
 static int s_logFrame;		// 1: log draws until the next Present
 static uint64 s_drawableWaitUs;	// mtl_stats: time in nextDrawable (render thread)
@@ -1125,7 +1127,13 @@ void CMtlDevice::FlushDrawState()
 			{
 				CMtlTex *tex = bt->m_tex;
 				if ( tex->m_ioSurface )
+				{
 					t = MtlSnapshotSharedTexture( this, tex, ss[D3DSAMP_SRGBTEXTURE] != 0 );
+					// Copied by this frame's upload blit: wait for it, with fences 1 and 2 alike (the copy was
+					// added after this encoder's own start-of-pass wait).
+					if ( MtlUISnapshotOnQueue() && m_curEncMode && m_frameSerial > m_uploadCompletedSerial.load( std::memory_order_acquire ) )
+						WaitFence( m_uploadFence, kMtlFencePool, false );
+				}
 				else
 					t = tex->SampleTexture( ss[D3DSAMP_SRGBTEXTURE] != 0 );
 				TrackRead( tex );

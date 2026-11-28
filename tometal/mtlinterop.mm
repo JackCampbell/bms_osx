@@ -178,17 +178,28 @@ id<MTLTexture> MtlSnapshotSharedTexture( CMtlDevice *dev, CMtlTex *tex, bool srg
 {
 	if ( tex->m_uiSnapshotSerial == dev->m_frameSerial && tex->m_uiSnapshotSerial )
 		return ( srgb ? tex->m_uiSnapshotSRGB : tex->m_uiSnapshot )[tex->m_uiSnapshotIndex];
-	// One snapshot per frame, rotated over three so a frame still in flight keeps its copy.
+	// One snapshot per frame, rotated over three so a frame still in flight keeps its copy: snapshot k+3 is
+	// taken at least three frames after snapshot k, and at most three frames are in flight.
 	tex->m_uiSnapshotIndex = ( tex->m_uiSnapshotIndex + 1 ) % 3;
 	id<MTLTexture> dst = tex->m_uiSnapshot[tex->m_uiSnapshotIndex];
-	id<MTLCommandBuffer> cb = [dev->m_uploadQueue commandBuffer];
-	id<MTLBlitCommandEncoder> blit = [cb blitCommandEncoder];
-	[blit copyFromTexture:tex->m_tex toTexture:dst];
-	[blit endEncoding];
-	const double tWait = Plat_FloatTime();
-	[cb commit];
-	[cb waitUntilCompleted];
-	g_mtlUISnapshotWaitUs += (uint64)( ( Plat_FloatTime() - tWait ) * 1e6 );
+	if ( MtlUISnapshotOnQueue() )
+	{
+		// The copy goes into the upload command buffer, which is committed before the frame: the GPU
+		// orders it, and the frame's encoders that sample it wait for the upload fence (the caller).
+		// The render thread no longer waits for it.
+		[dev->UploadBlit() copyFromTexture:tex->m_tex toTexture:dst];
+	}
+	else
+	{
+		id<MTLCommandBuffer> cb = [dev->m_uploadQueue commandBuffer];
+		id<MTLBlitCommandEncoder> blit = [cb blitCommandEncoder];
+		[blit copyFromTexture:tex->m_tex toTexture:dst];
+		[blit endEncoding];
+		const double tWait = Plat_FloatTime();
+		[cb commit];
+		[cb waitUntilCompleted];
+		g_mtlUISnapshotWaitUs += (uint64)( ( Plat_FloatTime() - tWait ) * 1e6 );
+	}
 	g_mtlUISnapshots++;
 	tex->m_uiSnapshotSerial = dev->m_frameSerial;
 	// What Qt left in the IOSurface, logged a few times after creation (and every second with mtl_debug):

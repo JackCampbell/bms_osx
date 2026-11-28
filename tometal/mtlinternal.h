@@ -578,7 +578,8 @@ bool MtlCompileShader( CMtlDevice *dev, CMtlShader *shader );
 bool MtlInteropInit();
 bool MtlCreateSharedTexture( CMtlDevice *dev, CMtlTex *tex );
 void MtlDestroySharedTexture( CMtlTex *tex );
-id<MTLTexture> MtlSnapshotSharedTexture( CMtlDevice *dev, CMtlTex *tex, bool srgb );
+id<MTLTexture> MtlSnapshotSharedTexture( CMtlDevice *dev, CMtlTex *tex, bool srgb );	// the caller waits for the upload fence
+bool MtlUISnapshotOnQueue();	// mtl_ui_snapshot: 1 copies in the upload command buffer, 0 on its own queue with a CPU wait
 void MtlRendererStarted();		// first frame presented: clears the launcher's Metal start mark
 
 // Logging
