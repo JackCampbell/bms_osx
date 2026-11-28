@@ -853,8 +853,15 @@ void CMtlDevice::FlushDrawState()
 					t = tex->SampleTexture( ss[D3DSAMP_SRGBTEXTURE] != 0 );
 				TouchTexture( tex );
 			}
+			id<MTLTexture> dummy = shadow ? m_dummyDepth : ( type == SAMPLER_TYPE_CUBE ? m_dummyTexCube : ( type == SAMPLER_TYPE_3D ? m_dummyTex3D : m_dummyTex2D ) );
+			// A texture of another type than the shader's sampler (a cube map on a 2D sampler: seen with
+			// UnlitGeneric) is undefined behaviour in Metal (Metal's validation layer reports it; it can write
+			// garbage or black). GL never reads it: ToGL binds by target, so the sampler sees that unit's 2D
+			// binding instead. Bind the empty texture of the expected type.
+			if ( t && t.textureType != dummy.textureType && !( t.textureType == MTLTextureType2DMultisample && dummy.textureType == MTLTextureType2D ) )
+				t = dummy;
 			if ( !t )
-				t = shadow ? m_dummyDepth : ( type == SAMPLER_TYPE_CUBE ? m_dummyTexCube : ( type == SAMPLER_TYPE_3D ? m_dummyTex3D : m_dummyTex2D ) );
+				t = dummy;
 			if ( t != m_encTextures[i] )
 			{
 				[m_enc setFragmentTexture:t atIndex:i];
@@ -952,6 +959,17 @@ void CMtlDevice::Clear( DWORD Count, const D3DRECT *pRects, DWORD Flags, D3DCOLO
 		return;
 	}
 
+	// -mtl_log_clears: partial colour clears (a black rectangle in a screenshot could be one of these).
+	static const bool s_bLogClears = CommandLine()->FindParm( "-mtl_log_clears" ) != 0;
+	if ( s_bLogClears && bColor )
+	{
+		for ( int b = 0; b < nBoxes; b++ )
+			MtlLog( "clear frame %llu: colour %08x box %d,%d %dx%d of %ux%u (%s, scissor %s, %u rects) target %p\n",
+				(unsigned long long)m_presentCount, (uint)Color, boxes[b].x, boxes[b].y, boxes[b].w, boxes[b].h, m_passWidth, m_passHeight,
+				( Count && pRects ) ? "rects" : "box", d->m_renderStates[D3DRS_SCISSORTESTENABLE] ? "on" : "off", (uint)Count,
+				(__bridge void *)m_passColor[0] );
+	}
+
 	// Otherwise draw the clear: a quad at depth Z with the stencil set to the reference, inside each box.
 	MTLRenderPipelineDescriptor *desc = [MTLRenderPipelineDescriptor new];
 	uint64 key = 0x434c5200ull << 32;		// 'CLR'
@@ -975,8 +993,8 @@ void CMtlDevice::Clear( DWORD Count, const D3DRECT *pRects, DWORD Flags, D3DCOLO
 
 	MtlDepthStencilKey dk;
 	memset( &dk, 0, sizeof( dk ) );
-	dk.depthEnable = bDepth ? 1 : 0;
-	dk.depthWrite = bDepth ? 1 : 0;
+	dk.depthEnable = ( bDepth && m_passDepth ) ? 1 : 0;		// no depth attachment: nothing to write
+	dk.depthWrite = dk.depthEnable;
 	dk.depthFunc = D3DCMP_ALWAYS;
 	dk.stencilEnable = ( bStencil && m_passHasStencil ) ? 1 : 0;
 	dk.sfail = dk.zfail = dk.pass = D3DSTENCILOP_REPLACE;
