@@ -396,6 +396,8 @@ def run_scene(stage: Path, out: Path, defaults, scene, args, screens):
     for extra_shot in sorted(shots.glob("*.tga")) if shots.exists() else []:
         if extra_shot.stem != shot:             # exploration scenes may take more shots of their own
             Image.open(extra_shot).convert("RGB").save(scene_out / f"{extra_shot.stem}.png")
+    for jpeg_shot in sorted(shots.glob("*.jpg")) if shots.exists() else []:     # the engine's jpeg command
+        shutil.copyfile(jpeg_shot, scene_out / jpeg_shot.name)
     tga = shots / f"{shot}.tga"
     problems = []
     if tga.exists():
