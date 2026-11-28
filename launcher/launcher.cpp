@@ -1522,6 +1522,16 @@ DLL_EXPORT int LauncherMain( int argc, char **argv )
 			CommandLine()->RemoveParm( "-autoconfig" );
 			CommandLine()->RemoveParm( "+mat_hdr_level" );
 		}
+#ifdef OSX
+		// macOS can't reload the modules in this process (see RestartProcess at the end of this file): start it again.
+		if ( bRestart && !bReslistCycle )
+		{
+			void RestartProcess();
+			RestartProcess();
+		}
+#else
+#line 1524
+#endif
 	}
 
 #ifdef WIN32
@@ -1593,3 +1603,41 @@ DLL_EXPORT int LauncherMain( int argc, char **argv )
 
 	return 0;
 }
+
+#ifdef OSX
+#include <errno.h>
+#include <unistd.h>
+extern "C" int _NSGetExecutablePath( char *buf, uint32_t *bufsize );
+
+//-----------------------------------------------------------------------------
+// An engine restart (changegame from Add-ons > Games, _restart) runs the app systems again in this process; on Linux
+// every module is unloaded and loaded fresh. macOS's dlclose keeps images that contain Objective-C (engine, launcher)
+// or thread-local variables (filesystem_stdio) loaded, so their statics keep the last run's state, and the second run
+// fails ("CBaseFileSystem::EnableWhitelistFileTracking called more than once."). Start the process again instead:
+// the same executable and environment (DYLD_* paths, SteamAppId) with the restart's command line, so a changed -game
+// takes effect. The process ID stays the same, so bms.sh, Steam or a debugger keep waiting on it. If exec fails,
+// the in-process restart goes ahead as before.
+//-----------------------------------------------------------------------------
+void RestartProcess()
+{
+	char szExecutable[MAX_PATH];
+	uint32_t nSize = sizeof( szExecutable );
+	if ( _NSGetExecutablePath( szExecutable, &nSize ) != 0 )
+		return;
+
+	CUtlVector< char * > args;
+	args.AddToTail( szExecutable );
+	for ( int i = 1; i < CommandLine()->ParmCount(); ++i )
+		args.AddToTail( const_cast< char * >( CommandLine()->GetParm( i ) ) );
+	args.AddToTail( NULL );
+
+	Msg( "Restarting: %s\n", CommandLine()->GetCmdLine() );
+	ReleaseSourceMutex();
+	fflush( stdout );
+	fflush( stderr );
+	execv( szExecutable, args.Base() );
+
+	Warning( "Restart: can't start %s again (%s); restarting in this process.\n", szExecutable, strerror( errno ) );
+	GrabSourceMutex();
+}
+#endif
