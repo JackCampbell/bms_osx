@@ -38,7 +38,7 @@ CGLMFBO::CGLMFBO( GLMContext *ctx )
 	
 	gGL->glGenFramebuffersEXT( 1, &m_name );
 	
-	memset( m_attach, 0, sizeof( m_attach ) );
+	memset( m_attach, 0, sizeof( m_attach ) );	GLM_FBO_DRAWBUFFER_INIT
 }
 
 
@@ -217,7 +217,7 @@ void	CGLMFBO::TexAttach( GLMFBOTexAttachParams *params, EGLMFBOAttachment attach
 	}
 	
 	// log the attached tex
-	m_attach[ attachIndex ] = *params;
+	m_attach[ attachIndex ] = *params;	GLM_FBO_NOTE_ATTACH( attachIndex )
 	
 	// indicate that the tex has been bound to an RT
 	tex->m_rtAttachCount++;
@@ -296,7 +296,7 @@ void	CGLMFBO::TexDetach( EGLMFBOAttachment attachIndex, GLenum fboBindPoint )
 		}
 		
 		// un-log the attached tex
-		memset( &m_attach[ attachIndex ], 0, sizeof( m_attach[0] ) );
+		memset( &m_attach[ attachIndex ], 0, sizeof( m_attach[0] ) );	GLM_FBO_NOTE_DETACH( attachIndex )
 		
 		// drop the RT attach count
 		tex->m_rtAttachCount--;

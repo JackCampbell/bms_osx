@@ -18,6 +18,9 @@
 #include "tier1/fmtstr.h"
 #include "filesystem.h"
 #include <dlfcn.h>
+#include <fcntl.h>
+#include <sys/file.h>
+#include <sys/stat.h>
 #include <unistd.h>
 #include <sys/stat.h>
 
@@ -137,10 +140,24 @@ static uint64 s_phaseUs[4];		// ToGL translation, MSL rewrite, dump, library loo
 static uint s_phaseShaders;
 static inline uint64 PhaseNowUs() { return (uint64)( Plat_FloatTime() * 1e6 ); }
 
+std::atomic<int64> g_mtlShaderTextBytes{ 0 };	// shader source text freed after creation (mtl_stats)
+
 static CMtlShader *MtlCreateShader( CMtlDevice *dev, const DWORD *pFunction, bool vertex, const char *pShaderName, const char *pDebugLabel )
 {
 	const double t0 = Plat_FloatTime();
-	CMtlShader *sh = MtlCreateShaderImpl( dev, pFunction, vertex, pShaderName, pDebugLabel );
+	CMtlShader *sh;
+	@autoreleasepool		// shaderapi's preload worker makes shaders on a thread with no pool of its own
+	{
+		sh = MtlCreateShaderImpl( dev, pFunction, vertex, pShaderName, pDebugLabel );
+	}
+	if ( sh )
+	{
+		// The GLSL and MSL text (about 25 KB a shader, thousands of shaders) is only needed to make the shader:
+		// the metadata is parsed, the hash taken, the compile has its own copy, dumps are written.
+		g_mtlShaderTextBytes += (int64)( sh->m_glsl.capacity() + sh->m_msl.capacity() );
+		std::string().swap( sh->m_glsl );
+		std::string().swap( sh->m_msl );
+	}
 	dev->m_shaderCreateUs += (uint64)( ( Plat_FloatTime() - t0 ) * 1e6 );
 	dev->m_shaderCreates++;
 	if ( ++s_phaseShaders % 1000 == 0 )
@@ -152,7 +169,9 @@ static CMtlShader *MtlCreateShader( CMtlDevice *dev, const DWORD *pFunction, boo
 
 static CMtlShader *MtlCreateShaderImpl( CMtlDevice *dev, const DWORD *pFunction, bool vertex, const char *pShaderName, const char *pDebugLabel )
 {
+	static std::atomic<uint64> s_shaderSerial{ 0 };
 	CMtlShader *sh = new CMtlShader;
+	sh->m_serial = ++s_shaderSerial;
 	sh->m_bVertex = vertex;
 	sh->m_name = pShaderName ? pShaderName : "?";
 	sh->m_label = pDebugLabel ? pDebugLabel : "";
@@ -330,6 +349,133 @@ static bool ArchiveSafe( MTLRenderPipelineDescriptor *desc )
 	return false;
 }
 
+// ------------------------------------------------------------------------------------------------
+// Pipeline archive files are checked before Metal reads them. A damaged MTLBinaryArchive can crash inside
+// newBinaryArchiveWithDescriptor or a lookup (some byte flips do), which is a crash before the first frame
+// at every start, and the launcher's start marker then moves the player to OpenGL. So every shard is written
+// with a record beside it (<shard>.sum: size and a 64-bit checksum, made from the bytes Metal serialized), and a
+// shard is handed to Metal only if it matches; otherwise it is deleted, logged, and rebuilt. Temporary files are
+// per process, and the shard and its record are renamed into place under a lock on the directory, so two games
+// on one install cannot interleave them.
+// ------------------------------------------------------------------------------------------------
+struct MtlArchiveSum
+{
+	uint64 magic;		// kArchiveSumMagic
+	uint64 size;
+	uint64 sum;
+};
+static const uint64 kArchiveSumMagic = 0x31534854434D544Dull;	// "MTMCTHS1"
+
+static bool MtlFileChecksum( const char *path, uint64 *pSize, uint64 *pSum )
+{
+	FILE *f = fopen( path, "rb" );
+	if ( !f )
+		return false;
+	uint64 h = 0x9E3779B97F4A7C15ull, size = 0;
+	uint8 buf[1 << 16];
+	size_t n;
+	while ( ( n = fread( buf, 1, sizeof( buf ), f ) ) > 0 )
+	{
+		size_t i = 0;
+		for ( ; i + 8 <= n; i += 8 )
+		{
+			uint64 w;
+			memcpy( &w, buf + i, 8 );
+			h = ( h ^ w ) * 0x100000001B3ull;
+			h ^= h >> 29;
+		}
+		for ( ; i < n; i++ )
+			h = ( h ^ buf[i] ) * 0x100000001B3ull;
+		size += n;
+	}
+	const bool ok = !ferror( f );
+	fclose( f );
+	*pSize = size;
+	*pSum = h ^ size;
+	return ok;
+}
+
+// Why the shard at path must not be read, or NULL. A missing shard is fine (a new one is started).
+static const char *MtlArchiveCheck( const char *path, bool *pNoRecord )
+{
+	*pNoRecord = false;
+	char sumPath[MAX_PATH];
+	V_snprintf( sumPath, sizeof( sumPath ), "%s.sum", path );
+	MtlArchiveSum rec;
+	FILE *f = fopen( sumPath, "rb" );
+	const bool haveRec = f && fread( &rec, sizeof( rec ), 1, f ) == 1 && rec.magic == kArchiveSumMagic;
+	if ( f )
+		fclose( f );
+	if ( !haveRec )
+	{
+		*pNoRecord = true;
+		return "no checksum record";
+	}
+	uint64 size, sum;
+	if ( !MtlFileChecksum( path, &size, &sum ) )
+		return "unreadable";
+	if ( size != rec.size )
+		return "size differs from its record";
+	if ( sum != rec.sum )
+		return "checksum differs from its record";
+	return NULL;
+}
+
+// The shard's URL for MTLBinaryArchiveDescriptor if the file exists and passes its check, else nil (deleted).
+static NSURL *MtlCheckedArchiveURL( const char *path )
+{
+	if ( access( path, R_OK ) != 0 )
+		return nil;
+	bool bNoRecord;
+	if ( const char *why = MtlArchiveCheck( path, &bNoRecord ) )
+	{
+		char sumPath[MAX_PATH];
+		V_snprintf( sumPath, sizeof( sumPath ), "%s.sum", path );
+		if ( bNoRecord )		// written by a build before these records: rebuilt once, quietly
+			MtlLog( "pipeline archive %s has no checksum record; not read, rebuilt\n", path );
+		else
+			Warning( "tometal: pipeline archive %s failed its check (%s): not read; it is deleted and rebuilt from the pipelines built from now on\n", path, why );
+		unlink( path );
+		unlink( sumPath );
+		return nil;
+	}
+	return [NSURL fileURLWithPath:[NSString stringWithUTF8String:path]];
+}
+
+// Puts a freshly serialized shard (tmpPath) in place at path, with its record.
+static bool MtlInstallArchive( const char *dir, const char *tmpPath, const char *path )
+{
+	uint64 size, sum;
+	if ( !MtlFileChecksum( tmpPath, &size, &sum ) )
+		return false;
+	char sumPath[MAX_PATH], sumTmp[MAX_PATH], lockPath[MAX_PATH];
+	V_snprintf( sumPath, sizeof( sumPath ), "%s.sum", path );
+	V_snprintf( sumTmp, sizeof( sumTmp ), "%s.sum.%d.tmp", path, (int)getpid() );
+	V_snprintf( lockPath, sizeof( lockPath ), "%s/.lock", dir );
+	const MtlArchiveSum rec = { kArchiveSumMagic, size, sum };
+	FILE *f = fopen( sumTmp, "wb" );
+	bool ok = f && fwrite( &rec, sizeof( rec ), 1, f ) == 1;
+	if ( f && fclose( f ) != 0 )
+		ok = false;
+	if ( !ok )
+	{
+		unlink( sumTmp );
+		return false;
+	}
+	const int lockFd = open( lockPath, O_RDWR | O_CREAT, 0644 );
+	if ( lockFd >= 0 )
+		flock( lockFd, LOCK_EX );
+	ok = rename( tmpPath, path ) == 0 && rename( sumTmp, sumPath ) == 0;
+	if ( lockFd >= 0 )
+	{
+		flock( lockFd, LOCK_UN );
+		close( lockFd );
+	}
+	if ( !ok )
+		unlink( sumTmp );
+	return ok;
+}
+
 // Adds a pipeline to its archive shard and rewrites the shard file, keeping the result only if it can be
 // written (runs on the archive queue). Some small sets of pipelines make serializeToURL fail ("expecting
 // 'fragment' stage in pipeline no. N", though each one alone serializes): adding one at a time to the last
@@ -344,8 +490,7 @@ static id<MTLBinaryArchive> ArchiveAdd( CMtlDevice *dev, const MtlPipelineRecipe
 	V_snprintf( path, sizeof( path ), "%s/%02x.metalarchive", dev->m_archiveDir.c_str(), index );
 	NSURL *url = [NSURL fileURLWithPath:[NSString stringWithUTF8String:path]];
 	MTLBinaryArchiveDescriptor *ad = [MTLBinaryArchiveDescriptor new];
-	if ( access( path, R_OK ) == 0 )
-		ad.url = url;
+	ad.url = MtlCheckedArchiveURL( path );
 	NSError *e = nil;
 	id<MTLBinaryArchive> archive = [dev->m_device newBinaryArchiveWithDescriptor:ad error:&e];
 	if ( !archive )
@@ -354,14 +499,19 @@ static id<MTLBinaryArchive> ArchiveAdd( CMtlDevice *dev, const MtlPipelineRecipe
 	d.binaryArchives = nil;
 	if ( !archive || ![archive addRenderPipelineFunctionsWithDescriptor:d error:&e] )
 		return nil;
-	NSURL *tmp = [url URLByAppendingPathExtension:@"tmp"];
+	NSURL *tmp = [url URLByAppendingPathExtension:[NSString stringWithFormat:@"%d.tmp", (int)getpid()]];
 	if ( ![archive serializeToURL:tmp error:&e] )
 	{
 		unlink( [[tmp path] UTF8String] );
 		MtlLog( "pipeline left out of archive %02x (%s): %s\n", index, what, [[e localizedDescription] UTF8String] );
 		return nil;
 	}
-	rename( [[tmp path] UTF8String], path );
+	if ( !MtlInstallArchive( dev->m_archiveDir.c_str(), [[tmp path] UTF8String], path ) )
+	{
+		unlink( [[tmp path] UTF8String] );
+		MtlLog( "pipeline archive %02x could not be written\n", index );
+		return nil;
+	}
 	// -mtl_archive_log: list what each shard holds.
 	static const bool s_bLog = CommandLine()->FindParm( "-mtl_archive_log" ) != 0;
 	if ( s_bLog )
@@ -404,6 +554,11 @@ static void BuildRecipe( const MtlPipelineKey &key, CMtlShader *vs, CMtlShader *
 		}
 		else
 		{
+			// -mtl_log_default_attribs: which shaders read an attribute the declaration does not supply.
+			static const bool s_bLogDefaults = CommandLine()->FindParm( "-mtl_log_default_attribs" ) != 0;
+			if ( s_bLogDefaults )
+				MtlLog( "default attribute: %s %s reads attribute %d (usage %d index %d), not in the declaration\n",
+					vs->m_name.c_str(), vs->m_label.c_str(), a, usage >> 4, usage & 15 );
 			// ToGL disables the GL attribute array: the shader reads GL's current value (0,0,0,1).
 			r->attrFormat[a] = (uint32)MTLVertexFormatFloat4;
 			r->attrOffset[a] = 0;
@@ -492,6 +647,31 @@ uint64 MtlTakePipelineBuildUs( uint *pCount )
 {
 	*pCount = s_pipelineBuilds.exchange( 0 );
 	return s_pipelineBuildUs.exchange( 0 );
+}
+
+// A destroyed shader's pipelines can never be looked up again (keys hold serials): drop them at the next
+// command buffer, as ToGL drops a destroyed program's linked pairs.
+void CMtlDevice::ForgetShader( const CMtlShader *sh )
+{
+	std::lock_guard<std::mutex> lock( m_pipelineMutex );
+	m_deadShaders.push_back( sh->m_serial );
+}
+
+void CMtlDevice::PurgeDeadShaderPipelines()
+{
+	std::lock_guard<std::mutex> lock( m_pipelineMutex );
+	if ( m_deadShaders.empty() )
+		return;
+	std::sort( m_deadShaders.begin(), m_deadShaders.end() );
+	for ( auto it = m_pipelines.begin(); it != m_pipelines.end(); )
+	{
+		if ( std::binary_search( m_deadShaders.begin(), m_deadShaders.end(), it->first.vs ) ||
+			std::binary_search( m_deadShaders.begin(), m_deadShaders.end(), it->first.ps ) )
+			it = m_pipelines.erase( it );
+		else
+			++it;
+	}
+	m_deadShaders.clear();
 }
 
 id<MTLRenderPipelineState> CMtlDevice::GetPipeline( const MtlPipelineKey &key, CMtlShader *vs, CMtlShader *ps, IDirect3DVertexDeclaration9 *decl )
@@ -612,11 +792,33 @@ static bool ModWritePath( const char *file, char *out, int len )
 }
 
 // The launcher marks a Metal start with cfg/renderer_mac.pending and falls back to OpenGL if the mark is
-// still there at the next start (launcher.cpp, MacRendererModule): remove it once a frame has been presented.
+// still there at the next start (launcher.cpp, MacRendererModule). Its path is the value of the launcher's
+// -macrenderer_metal. Once the device is up the mark says so (a normal quit before the first frame then
+// clears it: MacRendererCleanExit); it is removed once a frame has been presented.
+static const char *MtlRendererMark()
+{
+	const char *path = CommandLine()->ParmValue( "-macrenderer_metal", "" );
+	return path[0] == '/' ? path : nullptr;
+}
+
+void MtlRendererDeviceReady()
+{
+	if ( const char *path = MtlRendererMark() )
+	{
+		if ( FILE *f = fopen( path, "a" ) )
+		{
+			fputs( "device\n", f );
+			fclose( f );
+		}
+	}
+}
+
 void MtlRendererStarted()
 {
-	char path[MAX_PATH];
-	if ( ModWritePath( "cfg/renderer_mac.pending", path, sizeof( path ) ) )
+	// -mtl_test_keepstartmark: tests only, leaves the mark as a start that has not presented yet would.
+	if ( CommandLine()->FindParm( "-mtl_test_keepstartmark" ) )
+		return;
+	if ( const char *path = MtlRendererMark() )
 		unlink( path );
 }
 
@@ -660,7 +862,8 @@ void CMtlDevice::InitPipelineCache()
 		return;
 	mkdir( dir, 0755 );
 	m_archiveDir = dir;
-	m_archiveQueue = dispatch_queue_create( "tometal.archive", DISPATCH_QUEUE_SERIAL );
+	m_archiveQueue = dispatch_queue_create( "tometal.archive",
+		dispatch_queue_attr_make_with_autorelease_frequency( DISPATCH_QUEUE_SERIAL, DISPATCH_AUTORELEASE_FREQUENCY_WORK_ITEM ) );
 
 	// The recipes of pipelines used before (this install's list, and the list shipped next to the shader
 	// libraries, recorded from test runs): build them now, in the background, from the shipped libraries.
@@ -722,6 +925,7 @@ void CMtlDevice::InitPipelineCache()
 					( Plat_FloatTime() - t0 ) * 1000.0 );
 		};
 		for ( const MtlPipelineRecipe &r : prebuild )
+		@autoreleasepool		// this block runs for thousands of recipes on one GCD thread
 		{
 			if ( dev->m_stopPrebuild )
 				break;
@@ -804,18 +1008,23 @@ void CMtlDevice::SaveRecipeList()
 	char rpath[MAX_PATH], tmp[MAX_PATH];
 	if ( !ModWritePath( "mtlpipelines.bin", rpath, sizeof( rpath ) ) )
 		return;
-	V_snprintf( tmp, sizeof( tmp ), "%s.tmp", rpath );
+	V_snprintf( tmp, sizeof( tmp ), "%s.%d.tmp", rpath, (int)getpid() );
 	FILE *f = fopen( tmp, "wb" );
 	if ( !f )
 		return;
 	const uint32 hdr[3] = { kRecipeMagic, kRecipeVersion, (uint32)sizeof( MtlPipelineRecipe ) };
-	fwrite( hdr, sizeof( hdr ), 1, f );
+	bool ok = fwrite( hdr, sizeof( hdr ), 1, f ) == 1;
 	{
 		std::lock_guard<std::mutex> lock( m_pipelineMutex );
-		fwrite( m_recipes.data(), sizeof( MtlPipelineRecipe ), m_recipes.size(), f );
+		ok = ok && fwrite( m_recipes.data(), sizeof( MtlPipelineRecipe ), m_recipes.size(), f ) == m_recipes.size();
 	}
-	fclose( f );
-	rename( tmp, rpath );
+	ok = ( fclose( f ) == 0 ) && ok;
+	// A short write (a full disk) must not replace the good list.
+	if ( !ok || rename( tmp, rpath ) != 0 )
+	{
+		unlink( tmp );
+		Warning( "tometal: could not write the pipeline list %s\n", rpath );
+	}
 }
 
 id<MTLBinaryArchive> CMtlDevice::ArchiveFor( const MtlPipelineRecipe &r )
@@ -834,8 +1043,7 @@ id<MTLBinaryArchive> CMtlDevice::ArchiveFor( const MtlPipelineRecipe &r )
 	V_snprintf( path, sizeof( path ), "%s/%02x.metalarchive", m_archiveDir.c_str(), index );
 	NSURL *url = [NSURL fileURLWithPath:[NSString stringWithUTF8String:path]];
 	MTLBinaryArchiveDescriptor *ad = [MTLBinaryArchiveDescriptor new];
-	if ( access( path, R_OK ) == 0 )
-		ad.url = url;
+	ad.url = MtlCheckedArchiveURL( path );
 	NSError *err = nil;
 	id<MTLBinaryArchive> archive = [m_device newBinaryArchiveWithDescriptor:ad error:&err];
 	if ( !archive && ad.url )
@@ -923,7 +1131,7 @@ id<MTLSamplerState> CMtlDevice::GetSampler( const MtlSamplerKey &k )
 	d.magFilter = ( k.magF >= D3DTEXF_LINEAR ) ? MTLSamplerMinMagFilterLinear : MTLSamplerMinMagFilterNearest;
 	d.mipFilter = ( k.mipF == D3DTEXF_NONE ) ? MTLSamplerMipFilterNotMipmapped : ( k.mipF == D3DTEXF_POINT ? MTLSamplerMipFilterNearest : MTLSamplerMipFilterLinear );
 	// GL_TEXTURE_MAX_ANISOTROPY_EXT is set from D3DSAMP_MAXANISOTROPY whatever the filter (Metal needs linear for it).
-	d.maxAnisotropy = ( d.minFilter == MTLSamplerMinMagFilterLinear && d.mipFilter != MTLSamplerMipFilterNotMipmapped ) ? MAX( 1, (int)k.aniso ) : 1;
+	d.maxAnisotropy = ( d.minFilter == MTLSamplerMinMagFilterLinear ) ? MAX( 1, (int)k.aniso ) : 1;
 	d.lodMinClamp = k.maxMip;		// D3DSAMP_MAXMIPLEVEL -> GL_TEXTURE_MIN_LOD
 	d.borderColor = ( k.border == 2 ) ? MTLSamplerBorderColorOpaqueWhite : ( k.border == 1 ? MTLSamplerBorderColorOpaqueBlack : MTLSamplerBorderColorTransparentBlack );
 	if ( k.compare )
@@ -962,6 +1170,7 @@ IDirect3DPixelShader9::~IDirect3DPixelShader9()
 		m_device->ReleasedPixelShader( this );
 		if ( m_shader )
 		{
+			m_device->Mtl()->ForgetShader( m_shader );
 			MtlCompileShader( m_device->Mtl(), m_shader );	// let an in-flight compile finish first
 			delete m_shader;
 			m_shader = NULL;
@@ -998,6 +1207,7 @@ IDirect3DVertexShader9::~IDirect3DVertexShader9()
 		m_device->ReleasedVertexShader( this );
 		if ( m_shader )
 		{
+			m_device->Mtl()->ForgetShader( m_shader );
 			MtlCompileShader( m_device->Mtl(), m_shader );
 			delete m_shader;
 			m_shader = NULL;
@@ -1093,4 +1303,59 @@ HRESULT IDirect3DDevice9::QueryShaderPair( int index, GLMShaderPairInfo *infoOut
 	memset( infoOut, 0, sizeof( *infoOut ) );
 	infoOut->m_status = -1;
 	return S_OK;
+}
+
+// -mtl_test_pipelinekey (tests only): a pixel shader is destroyed and another one made, which the allocator
+// usually places at the same address; the pipeline cache must not hand the new shader the old one's pipeline.
+void MtlTestPipelineKey( CMtlDevice *dev, IDirect3DDevice9 *d3d )
+{
+	// vs_2_0: dcl_position v0; mov oPos, v0.   ps_2_0: def c0, r, g, 0, 1; mov oC0, c0.
+	static const DWORD vsCode[] = { 0xFFFE0200, 0x0200001F, 0x80000000, 0x900F0000, 0x02000001, 0xC00F0000, 0x90E40000, 0x0000FFFF };
+	const float one = 1.0f, zero = 0.0f;
+	DWORD psRed[] = { 0xFFFF0200, 0x05000051, 0xA00F0000, 0, 0, 0, 0, 0x02000001, 0x800F0800, 0xA0E40000, 0x0000FFFF };
+	DWORD psGreen[ARRAYSIZE( psRed )];
+	memcpy( &psRed[3], &one, 4 ); memcpy( &psRed[4], &zero, 4 ); memcpy( &psRed[5], &zero, 4 ); memcpy( &psRed[6], &one, 4 );
+	memcpy( psGreen, psRed, sizeof( psRed ) );
+	memcpy( &psGreen[3], &zero, 4 ); memcpy( &psGreen[4], &one, 4 );
+
+	IDirect3DVertexShader9 *vs = nullptr;
+	IDirect3DPixelShader9 *psA = nullptr, *psB = nullptr;
+	char label[] = "pipelinekey test";
+	if ( d3d->CreateVertexShader( vsCode, &vs, "mtltest_vs", label ) != S_OK || d3d->CreatePixelShader( psRed, &psA, "mtltest_red_ps", label ) != S_OK )
+	{
+		Warning( "tometal: pipeline key test: shaders failed\n" );
+		return;
+	}
+	MtlPipelineKey key;
+	memset( &key, 0, sizeof( key ) );
+	key.colorFormats[0] = (uint32)MTLPixelFormatBGRA8Unorm;
+	key.samples = 1;
+	key.writeMask[0] = 0xF;
+	key.vs = MtlShaderKeyId( vs->m_shader );
+	key.ps = MtlShaderKeyId( psA->m_shader );
+	id<MTLRenderPipelineState> red = dev->GetPipeline( key, vs->m_shader, psA->m_shader, nullptr );
+	const void *addrA = psA->m_shader;
+	const uint64 hashA = psA->m_shader->m_hash;
+	psA->Release( 0 );
+	d3d->CreatePixelShader( psGreen, &psB, "mtltest_green_ps", label );
+	size_t before;
+	{
+		std::lock_guard<std::mutex> lock( dev->m_pipelineMutex );
+		before = dev->m_pipelines.size();
+	}
+	dev->BeginCommandBuffer();		// where the cache drops the pipelines of destroyed shaders
+	size_t after;
+	{
+		std::lock_guard<std::mutex> lock( dev->m_pipelineMutex );
+		after = dev->m_pipelines.size();
+	}
+	MtlLog( "pipeline key test: pipeline keys %u before the purge, %u after\n", (uint)before, (uint)after );
+	key.ps = MtlShaderKeyId( psB->m_shader );
+	id<MTLRenderPipelineState> green = dev->GetPipeline( key, vs->m_shader, psB->m_shader, nullptr );
+	MtlLog( "pipeline key test: red shader %p (msl %016llx), green shader %p (msl %016llx), same address %s; pipelines %s\n",
+		addrA, (unsigned long long)hashA, (void *)psB->m_shader, (unsigned long long)psB->m_shader->m_hash,
+		addrA == (const void *)psB->m_shader ? "yes" : "no",
+		( red && green && red == green ) ? "SAME: the green shader would draw with the red shader's pipeline" : ( red && green ) ? "different (correct)" : "missing" );
+	psB->Release( 0 );
+	vs->Release( 0 );
 }

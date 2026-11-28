@@ -139,6 +139,7 @@ struct GLMShaderPairInfo
 	int		m_psStaticIndex;
 	int		m_psDynamicIndex;
 	char	m_drawState[kGLMShaderDrawStateLength];
+	bool	m_bDrawStateFromPreload;	// m_drawState came from a warm-up row, not from a draw
 };
 
 #define	GLM_SAMPLER_COUNT	16

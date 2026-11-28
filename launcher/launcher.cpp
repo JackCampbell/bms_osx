@@ -637,8 +637,9 @@ void ReportDirtyDiskNoMaterialSystem()
 #ifdef OSX
 //-----------------------------------------------------------------------------
 // macOS renderer choice: OpenGL (ToGL, shaderapidx9) or Metal (tometal, shaderapimetal).
-//   -metal / -gl on the command line decide for that launch; otherwise <game>/cfg/renderer_mac.cfg
-//   ("renderer metal" or "renderer opengl", per install, written by mat_renderer_mac); default OpenGL.
+//   -metal / -gl on the command line decide for that launch; otherwise <install>/bms/cfg/renderer_mac.cfg
+//   ("renderer metal" or "renderer opengl", per install and shared by mods, written by mat_renderer_mac);
+//   default OpenGL.
 // Metal falls back to OpenGL for the launch (with the reason logged) when its module does not load, when
 // the system has no Metal device, or when the previous Metal start never reached its first frame
 // (renderer_mac.pending, which tometal removes after its first Present): then the saved choice goes back
@@ -646,6 +647,9 @@ void ReportDirtyDiskNoMaterialSystem()
 //-----------------------------------------------------------------------------
 #include <dlfcn.h>
 #include <sys/stat.h>
+
+// Set by MacRendererModule when this launch runs Metal (appframework/sdlmgr.cpp reads it).
+#define MAC_RENDERER_METAL_PARM "-macrenderer_metal"
 
 // The install's root (bin/.. of this launcher.dylib): GetBaseDirectory() is empty on macOS, where the
 // engine's paths are relative to the working directory, which a launch need not set.
@@ -669,8 +673,19 @@ static const char *MacInstallDir()
 	return s_dir;
 }
 
-static void MacGameFile( const char *pName, char *pOut, int nOut )
+// The renderer choice and its start marker are per install, shared by Black Mesa and the mods that run on its
+// binaries (Blue Shift runs with -game <its own folder>, and Add-ons > Games restarts with that -game): they live
+// in <install>/bms/cfg. A layout without a bms folder keeps them in the -game folder's cfg.
+static void MacRendererFile( const char *pName, char *pOut, int nOut )
 {
+	char dir[MAX_PATH];
+	Q_snprintf( dir, sizeof( dir ), "%s/bms/cfg", MacInstallDir() );
+	struct stat st;
+	if ( stat( dir, &st ) == 0 && S_ISDIR( st.st_mode ) )
+	{
+		Q_snprintf( pOut, nOut, "%s/%s", dir, pName );
+		return;
+	}
 	const char *pGame = CommandLine()->ParmValue( "-game", "hl2" );
 	if ( pGame[0] == '/' )
 		Q_snprintf( pOut, nOut, "%s/cfg/%s", pGame, pName );
@@ -682,7 +697,7 @@ static void MacGameFile( const char *pName, char *pOut, int nOut )
 static int MacSavedRenderer()
 {
 	char path[MAX_PATH];
-	MacGameFile( "renderer_mac.cfg", path, sizeof( path ) );
+	MacRendererFile( "renderer_mac.cfg", path, sizeof( path ) );
 	FILE *f = fopen( path, "r" );
 	if ( !f )
 		return 0;
@@ -695,7 +710,7 @@ static int MacSavedRenderer()
 static bool MacWriteSavedRenderer( int nMetal )
 {
 	char path[MAX_PATH], tmp[MAX_PATH];
-	MacGameFile( "renderer_mac.cfg", path, sizeof( path ) );
+	MacRendererFile( "renderer_mac.cfg", path, sizeof( path ) );
 	Q_snprintf( tmp, sizeof( tmp ), "%s.tmp", path );
 	FILE *f = fopen( tmp, "w" );
 	if ( !f )
@@ -711,6 +726,7 @@ static ConVar mat_renderer_mac( "mat_renderer_mac", "0", FCVAR_NONE,
 	true, 0, true, 1, MacRendererChanged );
 static bool s_bMacRendererLoading;
 static bool s_bMacRendererMetal;	// what this launch runs
+static char s_szMacRendererPending[MAX_PATH];	// this launch's start marker (Metal only)
 
 static void MacRendererChanged( IConVar *pVar, const char *pOldValue, float flOldValue )
 {
@@ -750,12 +766,12 @@ static const char *MacMetalUnavailable()
 static const char *MacRendererModule()
 {
 	char pending[MAX_PATH];
-	MacGameFile( "renderer_mac.pending", pending, sizeof( pending ) );
+	MacRendererFile( "renderer_mac.pending", pending, sizeof( pending ) );
 	const bool bFlagMetal = CommandLine()->FindParm( "-metal" ) != 0;
 	const bool bFlagGL = CommandLine()->FindParm( "-gl" ) != 0;
 	const int nSaved = MacSavedRenderer();
 	char saved[MAX_PATH];
-	MacGameFile( "renderer_mac.cfg", saved, sizeof( saved ) );
+	MacRendererFile( "renderer_mac.cfg", saved, sizeof( saved ) );
 	struct stat st;
 	const bool bHaveSaved = stat( saved, &st ) == 0;
 	bool bMetal = bFlagMetal || ( !bFlagGL && nSaved );
@@ -781,13 +797,50 @@ static const char *MacRendererModule()
 	}
 	if ( bMetal )
 	{
-		// Removed by tometal after its first Present: still here at the next start means this one failed.
+		// Removed by tometal after its first Present, or by MacRendererCleanExit: still here at the next start
+		// means this one failed. tometal adds "device" once its Metal device and window layer are up.
 		if ( FILE *f = fopen( pending, "w" ) )
+		{
+			fputs( "start\n", f );
 			fclose( f );
+		}
 	}
+	Q_strncpy( s_szMacRendererPending, bMetal ? pending : "", sizeof( s_szMacRendererPending ) );
 	s_bMacRendererMetal = bMetal;
 	Msg( "Renderer: %s (%s)\n", bMetal ? "Metal" : "OpenGL", pWhy );
+	// The decision, for sdlmgr (a Metal window with no GL context, or a GL window and context) and tometal.
+	// It is made here, before sdlmgr creates the window, and covers the fallback. Never taken from the user's
+	// command line, and stripped again before an exec restart (RestartProcess), which decides afresh.
+	// Its value is the start marker, which tometal updates.
+	CommandLine()->RemoveParm( MAC_RENDERER_METAL_PARM );
+	if ( bMetal )
+	{
+		char quoted[MAX_PATH + 2];
+		Q_snprintf( quoted, sizeof( quoted ), "\"%s\"", pending );
+		CommandLine()->AppendParm( MAC_RENDERER_METAL_PARM, quoted );
+	}
 	return bMetal ? "shaderapimetal" DLL_EXT_STRING : "shaderapidx9" DLL_EXT_STRING;
+}
+
+// The app systems returned normally (a quit, Cmd-Q, Switch Game, _restart): not a failed Metal start, even when
+// no frame was presented yet, as long as tometal's device came up. A crash, a hang that is killed, an Error() exit
+// or a device that never came up leave the marker, and the next start falls back to OpenGL.
+static void MacRendererCleanExit()
+{
+	if ( !s_bMacRendererMetal || !s_szMacRendererPending[0] )
+		return;
+	FILE *f = fopen( s_szMacRendererPending, "r" );
+	if ( !f )
+		return;		// removed at the first frame
+	char buf[64] = { 0 };
+	const size_t n = fread( buf, 1, sizeof( buf ) - 1, f );
+	fclose( f );
+	buf[n] = 0;
+	if ( Q_strstr( buf, "device" ) )
+	{
+		unlink( s_szMacRendererPending );
+		Msg( "Renderer: Metal ended before its first frame, normally; not counted as a failed start.\n" );
+	}
 }
 #else
 #line 636
@@ -831,6 +884,13 @@ bool CSourceAppSystemGroup::Create()
 	};
 
 #if defined( USE_SDL )
+#ifdef OSX
+	// The renderer decides which window sdlmgr makes (Metal, or OpenGL with its context), and CSDLMgr's
+	// constructor creates that window: decide first, fallback included (see MacRendererModule).
+	const char *pMacShaderAPI = CommandLine()->FindParm( "-noshaderapi" ) ? NULL : MacRendererModule();
+#else
+#line 675
+#endif
 	AddSystem( (IAppSystem *)CreateSDLMgr(), SDLMGR_INTERFACE_VERSION );
 #endif
 
@@ -905,8 +965,8 @@ bool CSourceAppSystemGroup::Create()
 #ifdef OSX
 	else
 	{
-		// OpenGL or Metal (the shaderapidx9 sources built over libtometal): see MacRendererModule.
-		pDLLName = MacRendererModule();
+		// OpenGL or Metal (the shaderapidx9 sources built over libtometal), decided before the window above.
+		pDLLName = pMacShaderAPI;
 	}
 #else
 #line 746
@@ -1638,6 +1698,12 @@ DLL_EXPORT int LauncherMain( int argc, char **argv )
 		CSourceAppSystemGroup sourceSystems;
 		CSteamApplication steamApplication( &sourceSystems );
 		int nRetval = steamApplication.Run();
+#ifdef OSX
+		if ( nRetval == RUN_OK || nRetval == RUN_RESTART )
+			MacRendererCleanExit();
+#else
+#line 1465
+#endif
 		if ( steamApplication.GetCurrentStage() == CSourceAppSystemGroup::INITIALIZATION )
 		{
 			bRestart = (nRetval == INIT_RESTART);
@@ -1697,6 +1763,16 @@ DLL_EXPORT int LauncherMain( int argc, char **argv )
 			CommandLine()->RemoveParm( "-autoconfig" );
 			CommandLine()->RemoveParm( "+mat_hdr_level" );
 		}
+#ifdef OSX
+		// macOS can't reload the modules in this process (see RestartProcess at the end of this file): start it again.
+		if ( bRestart && !bReslistCycle )
+		{
+			void RestartProcess();
+			RestartProcess();
+		}
+#else
+#line 1524
+#endif
 	}
 
 #ifdef WIN32
@@ -1768,3 +1844,44 @@ DLL_EXPORT int LauncherMain( int argc, char **argv )
 
 	return 0;
 }
+
+#ifdef OSX
+#include <errno.h>
+#include <unistd.h>
+extern "C" int _NSGetExecutablePath( char *buf, uint32_t *bufsize );
+
+//-----------------------------------------------------------------------------
+// An engine restart (changegame from Add-ons > Games, _restart) runs the app systems again in this process; on Linux
+// every module is unloaded and loaded fresh. macOS's dlclose keeps images that contain Objective-C (engine, launcher)
+// or thread-local variables (filesystem_stdio) loaded, so their statics keep the last run's state, and the second run
+// fails ("CBaseFileSystem::EnableWhitelistFileTracking called more than once."). Start the process again instead:
+// the same executable and environment (DYLD_* paths, SteamAppId) with the restart's command line, so a changed -game
+// takes effect. The process ID stays the same, so bms.sh, Steam or a debugger keep waiting on it. If exec fails,
+// the in-process restart goes ahead as before.
+//-----------------------------------------------------------------------------
+void RestartProcess()
+{
+	char szExecutable[MAX_PATH];
+	uint32_t nSize = sizeof( szExecutable );
+	if ( _NSGetExecutablePath( szExecutable, &nSize ) != 0 )
+		return;
+
+	// The renderer decision is the launcher's own (MacRendererModule): the new process makes it again.
+	CommandLine()->RemoveParm( MAC_RENDERER_METAL_PARM );
+
+	CUtlVector< char * > args;
+	args.AddToTail( szExecutable );
+	for ( int i = 1; i < CommandLine()->ParmCount(); ++i )
+		args.AddToTail( const_cast< char * >( CommandLine()->GetParm( i ) ) );
+	args.AddToTail( NULL );
+
+	Msg( "Restarting: %s\n", CommandLine()->GetCmdLine() );
+	ReleaseSourceMutex();
+	fflush( stdout );
+	fflush( stderr );
+	execv( szExecutable, args.Base() );
+
+	Warning( "Restart: can't start %s again (%s); restarting in this process.\n", szExecutable, strerror( errno ) );
+	GrabSourceMutex();
+}
+#endif

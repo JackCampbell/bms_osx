@@ -29,6 +29,7 @@ def configure(conf):
     arch = conf.options.bms_arch
     deployment = {'arm64': '11.0', 'x86_64': '10.15'}[arch]
     conf.env.BMS_ARCH = arch
+    conf.env.BMS_MACOS_MIN = deployment     # also the shipped Metal shader libraries' target (build_metallib.py)
     conf.env.DEST_OS = 'darwin'
     if not conf.options.out:
         conf.fatal('Set --out to the directory for this architecture')

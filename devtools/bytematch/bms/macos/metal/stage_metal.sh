@@ -12,7 +12,7 @@ if [ ! -d "$stage/bin" ]; then
   mkdir -p "$(dirname "$stage")"
   cp -c -R "$base" "$stage"
 fi
-modules="bin/libtometal.dylib bin/shaderapimetal.dylib bin/launcher.dylib ${STAGE_EXTRA:-}"
+modules="bin/libtometal.dylib bin/shaderapimetal.dylib bin/launcher.dylib bin/BlackMesaUI.dylib ${STAGE_EXTRA:-}"
 # tometal's shipped shader libraries (build_metallib.py), when the build has them.
 if ls "$build"/game/bin/tometal_shaders.*.metallib >/dev/null 2>&1; then
   rm -f "$stage"/bin/tometal_shaders.*.metallib
@@ -41,6 +41,10 @@ for m in $modules; do
   done
   codesign --force --sign - "$stage/$m" 2>/dev/null
 done
-# The Video options' Renderer row (bms/custom/zz_macport), as stage.py adds it.
-python3 "$(dirname "$0")/renderer_qml.py" "$stage" >/dev/null
+# BlackMesaUI adds the Video options' Renderer row to the retail page at runtime. Remove the frozen copy of that
+# page earlier versions of this script wrote (only ours: it names the row's cvar), as stage.py does.
+old_override="$stage/bms/custom/zz_macport/ui/themes/default/routeview-video.qml"
+if [ -f "$old_override" ] && [ ! -L "$old_override" ] && grep -q mat_renderer_mac "$old_override"; then
+  rm -f "$old_override"
+fi
 echo "staged: $stage"

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build tometal's shipped shader libraries from MSL recorded by tometal (-mtl_dump_shaders).
 
-usage: build_metallib.py <corpus-dir> <out-dir> [-j N] [--cache DIR]
+usage: build_metallib.py <corpus-dir> <out-dir> [-j N] [--cache DIR] [--min-macos 11.0]
 
 Writes <out-dir>/tometal_shaders.<x>.metallib, one library per first hex digit x of the shaders' hashes:
 linking ten thousand functions into one library takes the metallib linker over 15 GB of memory, a
@@ -12,8 +12,13 @@ exact MSL tometal generated, whose 64-bit FNV-1a hash is <hash>. The entry point
 the name tometal looks up at runtime; everything else in the file is in an anonymous namespace, so the
 shaders link into one library. A file whose text no longer matches its hash is skipped: tometal would never
 look it up (it compiles such shaders at runtime instead, so a stale corpus costs time, never correctness).
-Compiled functions are kept in the cache directory (default <out-dir>/tometal_air) by hash, so a rebuild
-only compiles new shaders.
+Compiled functions are kept in the cache directory (default <out-dir>/tometal_air) by hash, in a subdirectory per
+target, so a rebuild only compiles new shaders and never mixes targets.
+
+The libraries target the game's deployment target (--min-macos, default 11.0: Metal Shading Language 2.3, AIR
+air64_v23-apple-macosx11.0.0). Without it xcrun metal targets the build host's macOS, whose libraries an older
+macOS cannot load: tometal then logs "shader library ... unusable" and compiles every shader at runtime (correct,
+slower).
 """
 import argparse, concurrent.futures, os, shutil, subprocess, sys, tempfile
 from pathlib import Path
@@ -28,7 +33,7 @@ def fnv1a64(data: bytes) -> int:
     return h
 
 
-def prepare(src: Path, work: Path, cache: Path):
+def prepare(src: Path, work: Path, cache: Path, min_macos: str):
     raw = src.read_bytes()
     nl = raw.index(b"\n")
     msl = raw[nl + 1:]
@@ -46,7 +51,8 @@ def prepare(src: Path, work: Path, cache: Path):
     out = work / f"{want}.metal"
     out.write_text(text)
     tmp = work / f"{want}.air"
-    r = subprocess.run(["xcrun", "-sdk", "macosx", "metal", "-c", "-fpreserve-invariance", str(out), "-o", str(tmp)],
+    r = subprocess.run(["xcrun", "-sdk", "macosx", "metal", "-c", "-fpreserve-invariance", f"-mmacosx-version-min={min_macos}",
+                        str(out), "-o", str(tmp)],
                        capture_output=True, text=True)
     out.unlink()
     if r.returncode:
@@ -61,8 +67,9 @@ def main():
     ap.add_argument("out", type=Path, help="directory for tometal_shaders.<x>.metallib")
     ap.add_argument("-j", type=int, default=4)
     ap.add_argument("--cache", type=Path)
+    ap.add_argument("--min-macos", default="11.0", help="deployment target of the libraries (the game's)")
     a = ap.parse_args()
-    cache = a.cache or a.out / "tometal_air"
+    cache = ( a.cache or a.out / "tometal_air" ) / f"macos{a.min_macos}"
     cache.mkdir(parents=True, exist_ok=True)
     a.out.mkdir(parents=True, exist_ok=True)
     files = {}
@@ -72,7 +79,7 @@ def main():
     airs, problems = [], []
     try:
         with concurrent.futures.ThreadPoolExecutor(a.j) as ex:
-            for air, err in ex.map(lambda f: prepare(f, work, cache), files.values()):
+            for air, err in ex.map(lambda f: prepare(f, work, cache, a.min_macos), files.values()):
                 (airs.append(air) if air else problems.append(err))
         for p in problems:
             print(p, file=sys.stderr)

@@ -87,8 +87,11 @@ static void MtlLogDraw( IDirect3DDevice9 *d, uint count )
 	{
 		const int i = __builtin_ctz( mask );
 		const DWORD *ss = d->m_samplerStates[i];
-		MtlLog( "   s%d %s srgb %u addr %u/%u filt %u/%u/%u\n", i, MtlTexDesc( d->m_textures[i], b1, sizeof( b1 ) ), (uint)ss[D3DSAMP_SRGBTEXTURE],
-			(uint)ss[D3DSAMP_ADDRESSU], (uint)ss[D3DSAMP_ADDRESSV], (uint)ss[D3DSAMP_MINFILTER], (uint)ss[D3DSAMP_MAGFILTER], (uint)ss[D3DSAMP_MIPFILTER] );
+		float lodBias;
+		memcpy( &lodBias, &ss[D3DSAMP_MIPMAPLODBIAS], 4 );
+		MtlLog( "   s%d %s srgb %u addr %u/%u filt %u/%u/%u aniso %u maxmip %u lodbias %.3f\n", i, MtlTexDesc( d->m_textures[i], b1, sizeof( b1 ) ), (uint)ss[D3DSAMP_SRGBTEXTURE],
+			(uint)ss[D3DSAMP_ADDRESSU], (uint)ss[D3DSAMP_ADDRESSV], (uint)ss[D3DSAMP_MINFILTER], (uint)ss[D3DSAMP_MAGFILTER], (uint)ss[D3DSAMP_MIPFILTER],
+			(uint)ss[D3DSAMP_MAXANISOTROPY], (uint)ss[D3DSAMP_MAXMIPLEVEL], lodBias );
 	}
 }
 static ConVar mtl_hitch_ms( "mtl_hitch_ms", "50", FCVAR_NONE, "tometal: log frames longer than this (ms) with what the device waited for; 0 = off" );
@@ -289,9 +292,14 @@ bool CMtlDevice::Init( IDirect3DDevice9 *d3d, const D3DPRESENT_PARAMETERS *pp )
 	m_uploadFence = [m_device newFence];
 	for ( uint i = 0; i < kMtlFencePool; i++ )
 		m_encFences[i] = [m_device newFence];
-	// A zero vertex stream for shader attributes the declaration does not supply.
+	// A zero vertex stream for streams with no buffer, and GL's current attribute value (0,0,0,1) for shader
+	// attributes the declaration does not supply (ToGL disables their arrays).
 	m_zeroBuffer = [m_device newBufferWithLength:256 options:MTLResourceStorageModeShared];
 	memset( [m_zeroBuffer contents], 0, 256 );
+	{
+		const float defaultAttrib[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
+		m_defaultAttribBuffer = [m_device newBufferWithBytes:defaultAttrib length:sizeof( defaultAttrib ) options:MTLResourceStorageModeShared];
+	}
 
 	// 1x1 textures bound for samplers with no texture: GL samples (0,0,0,1) from an unbound unit.
 	{
@@ -322,6 +330,11 @@ bool CMtlDevice::Init( IDirect3DDevice9 *d3d, const D3DPRESENT_PARAMETERS *pp )
 	SDL_Window *window = (SDL_Window *)g_pLauncherMgr->GetWindowRef();
 	if ( window )
 	{
+		// The launcher decides the renderer before sdlmgr makes the window, so this is a Metal window.
+		if ( SDL_GetWindowFlags( window ) & SDL_WINDOW_OPENGL )
+			Warning( "tometal: the game window was made for OpenGL (it has a GL context); expected a Metal window\n" );
+		else
+			MtlLog( "game window: Metal (no GL context)\n" );
 		SDL_MetalView view = SDL_Metal_CreateView( window );
 		if ( view )
 		{
@@ -343,6 +356,9 @@ bool CMtlDevice::Init( IDirect3DDevice9 *d3d, const D3DPRESENT_PARAMETERS *pp )
 
 	InitPipelineCache();
 	StartPresentThread();
+	MtlRendererDeviceReady();
+	if ( CommandLine()->FindParm( "-mtl_test_pipelinekey" ) )
+		MtlTestPipelineKey( this, d3d );
 
 	MtlLog( "device %s, layer drawable %.0fx%.0f, backbuffer %ux%u, %u samples\n", [[m_device name] UTF8String],
 		m_layer.drawableSize.width, m_layer.drawableSize.height, pp->BackBufferWidth, pp->BackBufferHeight, pp->MultiSampleType ? pp->MultiSampleType : 1 );
@@ -397,6 +413,7 @@ void CMtlDevice::BeginCommandBuffer()
 		dispatch_semaphore_signal( sem );
 	}];
 	ReapGraveyard();
+	PurgeDeadShaderPipelines();
 }
 
 void CMtlDevice::WaitForSerial( uint64 serial )
@@ -902,7 +919,7 @@ static id<MTLTexture> AttachmentFor( IDirect3DSurface9 *surf, bool srgb, uint *p
 	*pWidth = tex->MipWidth( surf->m_mip );
 	*pHeight = tex->MipHeight( surf->m_mip );
 	*pSamples = tex->m_samples;
-	*pResolve = tex->m_resolve;
+	*pResolve = tex->ResolveTexture( srgb );
 	return tex->RenderTexture( srgb );
 }
 
@@ -1072,7 +1089,7 @@ void CMtlDevice::EnsurePass()
 		if ( m_visNext < kMtlVisSlots )
 		{
 			m_activeOcclusionSlot = m_visNext++;
-			m_activeOcclusion->m_slots.push_back( std::make_pair( m_frameSerial, m_activeOcclusionSlot | ( m_visIndex << 16 ) ) );
+			m_activeOcclusion->m_slots.push_back( std::make_pair( m_visBufferGen[m_visIndex], m_activeOcclusionSlot | ( m_visIndex << 16 ) ) );
 			[m_enc setVisibilityResultMode:MTLVisibilityResultModeCounting offset:m_activeOcclusionSlot * 8];
 		}
 		else
@@ -1111,8 +1128,8 @@ void CMtlDevice::FlushDrawState()
 	{
 		MtlPipelineKey key;
 		memset( &key, 0, sizeof( key ) );
-		key.vs = (uint64)(uintptr_t)vs;
-		key.ps = (uint64)(uintptr_t)ps;
+		key.vs = MtlShaderKeyId( vs );
+		key.ps = MtlShaderKeyId( ps );
 		key.declHash = d->m_pVertDecl ? d->m_pVertDecl->m_nHash : 0;
 		for ( int s = 0; s < D3D_MAX_STREAMS; s++ )
 			key.strides[s] = (uint16)d->m_streams[s].m_stride;
@@ -1249,7 +1266,7 @@ void CMtlDevice::FlushDrawState()
 			else
 				[m_enc setVertexBuffer:m_zeroBuffer offset:0 atIndex:kMtlBufStream0 + s];
 		}
-		[m_enc setVertexBuffer:m_zeroBuffer offset:0 atIndex:kMtlBufZeroAttrib];
+		[m_enc setVertexBuffer:m_defaultAttribBuffer offset:0 atIndex:kMtlBufZeroAttrib];
 	}
 
 	// --- constants ---
@@ -1788,13 +1805,101 @@ void CMtlDevice::Present()
 		m_statDraws = m_statPasses = m_statClears = m_statFrames = m_statNoPipeline = m_statNoDrawable = 0;
 		m_statLastPrint = now;
 	}
+	NextVisBuffer();
+}
+
+static ConVar mtl_occlusion_harvest( "mtl_occlusion_harvest", "1", FCVAR_NONE,
+	"tometal: take pending occlusion counts out of a visibility buffer before it is written again (0: read it whenever "
+	"GetData asks, as before, and count the reads that came after the buffer was reused)" );
+
+// The 4 visibility buffers rotate with Present. A query polled 4 or more frames after it ended found its slot
+// already written by a later frame (another frame's count: glows flickered). Before a buffer is used again, the
+// counts still waiting in it are added to their queries; each slot carries the buffer's generation.
+void CMtlDevice::NextVisBuffer()
+{
 	m_visIndex = ( m_visIndex + 1 ) & 3;
 	m_visNext = 0;
+	if ( !m_pendingOcclusion.empty() && mtl_occlusion_harvest.GetBool() )
+	{
+		WaitForSerial( m_visBufferSerial[m_visIndex] );		// done long ago (3 frames in flight); not a stall
+		const uint64 *counts = (const uint64 *)[m_visBuffer[m_visIndex] contents];
+		const uint64 gen = m_visBufferGen[m_visIndex];
+		size_t keep = 0;
+		for ( CMtlQuery *q : m_pendingOcclusion )
+		{
+			size_t k = 0;
+			for ( const auto &slot : q->m_slots )
+			{
+				if ( ( slot.second >> 16 ) == (uint)m_visIndex && slot.first == gen )
+				{
+					q->m_harvested += counts[slot.second & 0xFFFF];
+					m_statOcclusionHarvested++;
+				}
+				else
+					q->m_slots[k++] = slot;
+			}
+			q->m_slots.resize( k );
+			if ( q->m_slots.empty() )
+				q->m_bPending = false;
+			else
+				m_pendingOcclusion[keep++] = q;
+		}
+		m_pendingOcclusion.resize( keep );
+	}
+	m_visBufferGen[m_visIndex]++;
+}
+
+void CMtlDevice::ForgetQuery( CMtlQuery *q )
+{
+	if ( !q->m_bPending )
+		return;
+	for ( size_t i = 0; i < m_pendingOcclusion.size(); i++ )
+	{
+		if ( m_pendingOcclusion[i] == q )
+		{
+			m_pendingOcclusion[i] = m_pendingOcclusion.back();
+			m_pendingOcclusion.pop_back();
+			break;
+		}
+	}
+	q->m_bPending = false;
+}
+
+CON_COMMAND( mtl_queries, "tometal: occlusion query counts read, taken from a buffer before its reuse, and read after it (stale)" )
+{
+	if ( CMtlDevice *dev = g_pMtlD3DDevice ? g_pMtlD3DDevice->Mtl() : nullptr )
+		MtlLog( "occlusion queries: %llu read, %llu slot counts taken before their buffer was reused, %llu slots read after it was reused (stale)\n",
+			(unsigned long long)dev->m_statOcclusionReads, (unsigned long long)dev->m_statOcclusionHarvested, (unsigned long long)dev->m_statOcclusionStale );
 }
 
 // ================================================================================================
 // IDirect3DDevice9 (device-level methods)
 // ================================================================================================
+
+// Autorelease pools. Metal and Foundation calls return autoreleased objects (pass descriptors, encoders, the
+// drawable, strings), and the threads that render (the main thread, the material system's queue thread) have no
+// pool between frames, so those objects were never released (about 0.4 KB a frame). Each thread that presents
+// keeps a pool for its frame: drained and opened again at every Present, closed when the thread gives up the
+// device. Present itself runs in its own pool, so the drawable goes back to the layer at once.
+extern "C" void *objc_autoreleasePoolPush( void );
+extern "C" void objc_autoreleasePoolPop( void *pool );
+static thread_local void *t_mtlFramePool = nullptr;
+
+static void MtlNextFramePool()
+{
+	if ( t_mtlFramePool )
+		objc_autoreleasePoolPop( t_mtlFramePool );
+	t_mtlFramePool = objc_autoreleasePoolPush();
+}
+
+static void MtlEndFramePool()
+{
+	if ( t_mtlFramePool )
+	{
+		objc_autoreleasePoolPop( t_mtlFramePool );
+		t_mtlFramePool = nullptr;
+	}
+}
 
 IDirect3DDevice9::IDirect3DDevice9()
 {
@@ -1803,6 +1908,7 @@ IDirect3DDevice9::IDirect3DDevice9()
 
 IDirect3DDevice9::~IDirect3DDevice9()
 {
+	MtlEndFramePool();
 	if ( m_mtl )
 		m_mtl->Shutdown();
 	for ( int i = 0; i < 4; i++ )
@@ -1879,6 +1985,112 @@ static void ResetViewportAndScissor( IDirect3DDevice9 *d, uint w, uint h )
 	d->m_nDirty |= kMtlDirtyViewport | kMtlDirtyScissor;
 }
 
+// -mtl_test_msaasrgb (tests only): an sRGB-writing clear of a 4x MSAA target, read back from its resolve.
+// Run it with MTL_DEBUG_LAYER=1: Metal's validation checks that the resolve texture's format matches.
+static void MtlTestMsaaSrgb( IDirect3DDevice9 *d )
+{
+	IDirect3DSurface9 *rt = NULL;
+	if ( d->CreateRenderTarget( 64, 64, D3DFMT_A8R8G8B8, (D3DMULTISAMPLE_TYPE)4, 0, FALSE, &rt, NULL, (char *)"msaa srgb test" ) != S_OK )
+	{
+		Warning( "tometal: MSAA sRGB test: no render target\n" );
+		return;
+	}
+	d->SetRenderTarget( 0, rt );
+	d->SetRenderState( D3DRS_SRGBWRITEENABLE, TRUE );
+	d->Clear( 0, NULL, D3DCLEAR_TARGET, 0xFF333333, 1.0f, 0 );		// 0.2, encoded to sRGB: 124
+	d->Mtl()->Commit( true );
+	D3DLOCKED_RECT lr;
+	uint8 px[4] = { 0, 0, 0, 0 };
+	if ( rt->LockRect( &lr, NULL, D3DLOCK_READONLY | D3DLOCK_NOSYSLOCK ) == S_OK )
+	{
+		memcpy( px, lr.pBits, 4 );
+		rt->UnlockRect();
+	}
+	MtlLog( "MSAA sRGB test: resolved pixel BGRA %u %u %u %u (0.2 written through sRGB: 124)\n", px[0], px[1], px[2], px[3] );
+	d->SetRenderState( D3DRS_SRGBWRITEENABLE, FALSE );
+	d->SetRenderTarget( 0, d->m_pDefaultColorSurface );
+	rt->Release( 0 );
+}
+
+// -mtl_test_vertexinputs (tests only): two draws into a 4x4 target through the real translation and pipeline path.
+//  A: the vertex shader reads COLOR, which the declaration lacks; D3D9 and ToGL (a disabled GL array) give (0,0,0,1).
+//  B: an SM2 vertex shader writes oD0 = (2, 0.5, -1, 1); D3D9 and GL clamp vertex colours to [0,1].
+// The pixel shader halves its colour input, so a clamped 2.0 reads 128 and an unclamped one 255.
+static void MtlTestVertexInputs( IDirect3DDevice9 *d )
+{
+	auto f = []( float v ) { DWORD w; memcpy( &w, &v, 4 ); return w; };
+	const DWORD vsMissing[] = { 0xFFFE0200, 0x0200001F, 0x80000000, 0x900F0000, 0x0200001F, 0x8000000A, 0x900F0001,
+		0x02000001, 0xC00F0000, 0x90E40000, 0x02000001, 0xD00F0000, 0x90E40001, 0x0000FFFF };
+	const DWORD vsBright[] = { 0xFFFE0200, 0x05000051, 0xA00F0000, f( 2.0f ), f( 0.5f ), f( -1.0f ), f( 1.0f ),
+		0x0200001F, 0x80000000, 0x900F0000, 0x02000001, 0xC00F0000, 0x90E40000, 0x02000001, 0xD00F0000, 0xA0E40000, 0x0000FFFF };
+	const DWORD psHalf[] = { 0xFFFF0200, 0x05000051, 0xA00F0000, f( 0.5f ), f( 0.5f ), f( 0.5f ), f( 0.5f ),
+		0x0200001F, 0x80000000, 0x900F0000, 0x03000005, 0x800F0000, 0x90E40000, 0xA0E40000, 0x02000001, 0x800F0800, 0x80E40000, 0x0000FFFF };
+	static const D3DVERTEXELEMENT9 elems[] = { { 0, 0, D3DDECLTYPE_FLOAT4, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_POSITION, 0 }, D3DDECL_END() };
+	char label[] = "vertex input test";
+	IDirect3DVertexShader9 *vs[2] = { NULL, NULL };
+	IDirect3DPixelShader9 *ps = NULL;
+	IDirect3DVertexDeclaration9 *decl = NULL;
+	IDirect3DVertexBuffer9 *vb = NULL;
+	IDirect3DIndexBuffer9 *ib = NULL;
+	IDirect3DSurface9 *rt = NULL;
+	if ( d->CreateVertexShader( vsMissing, &vs[0], "mtltest_missing_vs", label ) != S_OK || d->CreateVertexShader( vsBright, &vs[1], "mtltest_bright_vs", label ) != S_OK ||
+		d->CreatePixelShader( psHalf, &ps, "mtltest_half_ps", label ) != S_OK || d->CreateVertexDeclaration( elems, &decl ) != S_OK ||
+		d->CreateVertexBuffer( 3 * 16, D3DUSAGE_WRITEONLY, 0, D3DPOOL_DEFAULT, &vb, NULL ) != S_OK ||
+		d->CreateIndexBuffer( 6, D3DUSAGE_WRITEONLY, D3DFMT_INDEX16, D3DPOOL_DEFAULT, &ib, NULL ) != S_OK ||
+		d->CreateRenderTarget( 4, 4, D3DFMT_A8R8G8B8, D3DMULTISAMPLE_NONE, 0, FALSE, &rt, NULL, label ) != S_OK )
+	{
+		Warning( "tometal: vertex input test: setup failed\n" );
+		return;
+	}
+	float *v;
+	vb->Lock( 0, 0, (void **)&v, D3DLOCK_DISCARD );
+	const float tri[12] = { -1, -1, 0.5f, 1, -1, 3, 0.5f, 1, 3, -1, 0.5f, 1 };
+	memcpy( v, tri, sizeof( tri ) );
+	vb->Unlock();
+	uint16 *idx;
+	ib->Lock( 0, 0, (void **)&idx, D3DLOCK_DISCARD );
+	idx[0] = 0; idx[1] = 1; idx[2] = 2;
+	ib->Unlock();
+	d->SetRenderTarget( 0, rt );
+	d->SetDepthStencilSurface( NULL );
+	d->SetRenderState( D3DRS_ZENABLE, FALSE );
+	d->SetRenderState( D3DRS_CULLMODE, D3DCULL_NONE );
+	d->SetRenderState( D3DRS_SCISSORTESTENABLE, FALSE );
+	const D3DVIEWPORT9 vp = { 0, 0, 4, 4, 0.0f, 1.0f };
+	d->SetViewport( &vp );
+	d->SetVertexDeclaration( decl );
+	d->SetStreamSource( 0, vb, 0, 16 );
+	d->SetIndices( ib );
+	d->SetPixelShader( ps );
+	const char *what[2] = { "missing COLOR attribute", "SM2 colour (2, 0.5, -1, 1)" };
+	const char *want[2] = { "BGRA 0 0 0 128 (reads 0,0,0,1)", "BGRA 0 64 128 128 (clamped to 1, 0.5, 0, 1)" };
+	for ( int i = 0; i < 2; i++ )
+	{
+		d->Clear( 0, NULL, D3DCLEAR_TARGET, 0x00FFFFFF, 1.0f, 0 );
+		d->SetVertexShader( vs[i] );
+		d->DrawIndexedPrimitive( D3DPT_TRIANGLELIST, 0, 0, 3, 0, 1 );
+		d->Mtl()->Commit( true );
+		D3DLOCKED_RECT lr;
+		uint8 px[4] = { 0, 0, 0, 0 };
+		if ( rt->LockRect( &lr, NULL, D3DLOCK_READONLY | D3DLOCK_NOSYSLOCK ) == S_OK )
+		{
+			memcpy( px, lr.pBits, 4 );
+			rt->UnlockRect();
+		}
+		MtlLog( "vertex input test, %s: pixel BGRA %u %u %u %u; D3D9/ToGL: %s\n", what[i], px[0], px[1], px[2], px[3], want[i] );
+	}
+	d->SetVertexShader( NULL );
+	d->SetPixelShader( NULL );
+	d->SetStreamSource( 0, NULL, 0, 0 );
+	d->SetIndices( NULL );
+	d->SetVertexDeclaration( NULL );
+	d->SetRenderState( D3DRS_ZENABLE, FALSE );
+	d->SetRenderState( D3DRS_SCISSORTESTENABLE, TRUE );
+	d->SetRenderTarget( 0, d->m_pDefaultColorSurface );
+	d->SetDepthStencilSurface( d->m_pDefaultDepthStencilSurface );
+	rt->Release( 0 ); ib->Release( 0 ); vb->Release( 0 ); decl->Release( 0 ); ps->Release( 0 ); vs[1]->Release( 0 ); vs[0]->Release( 0 );
+}
+
 HRESULT IDirect3DDevice9::Create( IDirect3DDevice9Params *params )
 {
 	g_pMtlD3DDevice = this;
@@ -1914,7 +2126,12 @@ HRESULT IDirect3DDevice9::Create( IDirect3DDevice9Params *params )
 	MtlInteropInit();
 
 	m_mtl = new CMtlDevice;
-	if ( !m_mtl->Init( this, &pp ) )
+	bool bInit;
+	@autoreleasepool
+	{
+		bInit = m_mtl->Init( this, &pp );
+	}
+	if ( !bInit )
 		return (HRESULT)-1;
 
 	HRESULT result = CreateRenderTarget( pp.BackBufferWidth, pp.BackBufferHeight, pp.BackBufferFormat, pp.MultiSampleType,
@@ -1933,6 +2150,13 @@ HRESULT IDirect3DDevice9::Create( IDirect3DDevice9Params *params )
 	ResetViewportAndScissor( this, pp.BackBufferWidth, pp.BackBufferHeight );
 	m_mtl->m_backbufferWidth = pp.BackBufferWidth;
 	m_mtl->m_backbufferHeight = pp.BackBufferHeight;
+	if ( CommandLine()->FindParm( "-mtl_test_msaasrgb" ) )
+		MtlTestMsaaSrgb( this );
+	if ( CommandLine()->FindParm( "-mtl_test_vertexinputs" ) )
+	{
+		MtlTestVertexInputs( this );
+		ResetViewportAndScissor( this, pp.BackBufferWidth, pp.BackBufferHeight );
+	}
 
 	// so GetClientRect can return sane answers
 	uint w = m_params.m_presentationParameters.BackBufferWidth, h = m_params.m_presentationParameters.BackBufferHeight;
@@ -2017,7 +2241,11 @@ HRESULT IDirect3DDevice9::Clear( DWORD Count, CONST D3DRECT* pRects, DWORD Flags
 
 HRESULT IDirect3DDevice9::Present( CONST RECT* pSourceRect, CONST RECT* pDestRect, VD3DHWND hDestWindowOverride, CONST RGNDATA* pDirtyRegion )
 {
-	m_mtl->Present();
+	@autoreleasepool
+	{
+		m_mtl->Present();
+	}
+	MtlNextFramePool();
 	m_mtl->m_drawsOrClears = 0;
 	m_mtl->m_presents++;
 	static const bool bTraceFrames = CommandLine()->FindParm( "-gl_trace_frames" ) != 0;
@@ -2270,6 +2498,7 @@ void IDirect3DDevice9::AcquireThreadOwnership()
 
 void IDirect3DDevice9::ReleaseThreadOwnership()
 {
+	MtlEndFramePool();
 	m_nCurOwnerThreadId = 0;
 }
 
@@ -2284,3 +2513,22 @@ static void mtl_dump_stats_func( const CCommand &args )
 		g_pMtlD3DDevice->DumpStatsToConsole( &args );
 }
 static ConCommand mtl_dump_stats( "mtl_dump_stats", mtl_dump_stats_func );
+
+// What tometal holds: CPU memory beside the GPU's, and the Metal device's own allocations.
+CON_COMMAND( mtl_mem, "tometal: memory held (texture lock copies, staging rings, the Metal device's allocations)" )
+{
+	CMtlDevice *dev = g_pMtlD3DDevice ? g_pMtlD3DDevice->Mtl() : nullptr;
+	uint64 ringBytes = 0;
+	size_t pipelines = 0;
+	if ( dev )
+	{
+		for ( const MtlRing &r : dev->m_rings )
+			ringBytes += r.m_size;
+		std::lock_guard<std::mutex> lock( dev->m_pipelineMutex );
+		pipelines = dev->m_pipelines.size();
+	}
+	MtlLog( "texture lock copies held: %.1f MB; shader source text freed after creation: %.1f MB; staging rings %.1f MB; "
+		"%u pipeline keys; Metal device allocations %.1f MB\n",
+		g_mtlLockCopyBytes.load() / 1048576.0, g_mtlShaderTextBytes.load() / 1048576.0, ringBytes / 1048576.0, (uint)pipelines,
+		dev ? [dev->m_device currentAllocatedSize] / 1048576.0 : 0.0 );
+}

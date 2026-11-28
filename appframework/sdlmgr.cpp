@@ -1007,7 +1007,7 @@ bool CSDLMgr::CreateHiddenGameWindow( const char *pTitle, int width, int height 
 	flags |= SDL_WINDOW_OPENGL;
 #ifdef OSX
 	flags |= SDL_WINDOW_ALLOW_HIGHDPI;
-	if ( CommandLine()->FindParm( "-metal" ) )
+	if ( CommandLine()->FindParm( "-macrenderer_metal" ) )
 		flags = ( flags & ~SDL_WINDOW_OPENGL ) | SDL_WINDOW_METAL;
 #else
 #line 1010
@@ -1039,9 +1039,9 @@ bool CSDLMgr::CreateHiddenGameWindow( const char *pTitle, int width, int height 
 			exit(1);
 		}
 	}
-	// -metal: tometal draws through a CAMetalLayer on this window (SDL_Metal_CreateView); no GL context
-	// and no gGL here. The rest of the window state is set up as below.
-	if ( CommandLine()->FindParm( "-metal" ) )
+	// Metal (the launcher's decision, MacRendererModule): tometal draws through a CAMetalLayer on this window
+	// (SDL_Metal_CreateView); no GL context and no gGL here. The rest of the window state is set up as below.
+	if ( CommandLine()->FindParm( "-macrenderer_metal" ) )
 	{
 		m_WindowWidth = width;
 		m_WindowHeight = height;

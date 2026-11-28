@@ -110,6 +110,7 @@ struct CMtlTex
 	id<MTLTexture>			m_texSampleView = nil;	// swizzled view for sampling (lazily created)
 	id<MTLTexture>			m_texSampleViewSRGB = nil;
 	id<MTLTexture>			m_resolve = nil;		// single-sample resolve target for an MSAA render target
+	id<MTLTexture>			m_resolveSRGB = nil;	// its sRGB view: what an sRGB-writing pass resolves into
 
 	// Shareable (Qt UI) texture: IOSurface shared with a GL rectangle texture.
 	IOSurfaceRef			m_ioSurface = nullptr;
@@ -131,6 +132,9 @@ struct CMtlTex
 		uint				m_slicePitch = 0;
 		uint				m_x = 0, m_y = 0, m_z = 0, m_w = 0, m_h = 0, m_d = 0;
 		bool				m_readOnly = false;
+		bool				m_gpuHasData = false;	// the texture holds texels for this slice (uploaded or generated)
+		uint8				m_relocks = 0;			// locks that had to read the texels back (the copy had been freed)
+		uint				m_bytes = 0;			// size of m_data
 	};
 	std::vector<LockState>	m_locks;			// faces * levels
 
@@ -157,6 +161,7 @@ struct CMtlTex
 
 	id<MTLTexture> SampleTexture( bool srgb );		// view for sampling
 	id<MTLTexture> RenderTexture( bool srgb );		// view for rendering
+	id<MTLTexture> ResolveTexture( bool srgb );		// resolve target matching RenderTexture( srgb )
 
 	~CMtlTex();
 };
@@ -188,6 +193,7 @@ struct CMtlShader
 	std::string				m_glsl;					// translator output
 	std::string				m_msl;					// rewritten
 	uint64					m_hash = 0;				// hash of m_msl
+	uint64					m_serial = 0;			// creation order (from 1): its identity in pipeline keys
 	id<MTLLibrary>			m_library = nil;
 	NSString				*m_entry = @"togl_main";	// "togl_<hash>" in the shipped metallib
 	bool					m_bShipped = false;
@@ -219,7 +225,9 @@ struct CMtlQuery
 {
 	D3DQUERYTYPE			m_type;
 	// occlusion: one visibility slot per render pass the query spans
-	std::vector<std::pair<uint64, uint>>	m_slots;	// (frame serial, slot)
+	std::vector<std::pair<uint64, uint>>	m_slots;	// (generation of the buffer, slot | buffer << 16)
+	uint64					m_harvested = 0;		// counts taken from buffers before they were written again
+	bool					m_bPending = false;		// in CMtlDevice::m_pendingOcclusion
 	uint64					m_issueSerial = 0;		// frame serial at Issue(END)
 	bool					m_bActive = false;		// between BEGIN and END
 	bool					m_bDone = false;
@@ -239,9 +247,13 @@ struct CMtlQuery
 // The device
 // ------------------------------------------------------------------------------------------------
 
+// A shader's identity in pipeline keys (MtlPipelineKey::vs/ps): a serial number, never reused, where the
+// pointer was (a new shader at a freed shader's address got the old shader's pipelines).
+inline uint64 MtlShaderKeyId( const CMtlShader *sh ) { return sh ? sh->m_serial : 0; }
+
 struct MtlPipelineKey
 {
-	uint64		vs, ps;			// shader identities (pointers)
+	uint64		vs, ps;			// shader identities (MtlShaderKeyId)
 	uint32		declHash;
 	uint16		strides[D3D_MAX_STREAMS];
 	uint32		colorFormats[4];
@@ -399,6 +411,9 @@ struct CMtlDevice
 	// caches
 	std::mutex					m_pipelineMutex;
 	std::unordered_map<MtlPipelineKey, id<MTLRenderPipelineState>, MtlKeyHash>	m_pipelines;
+	std::vector<uint64>			m_deadShaders;		// serials of destroyed shaders, purged from m_pipelines (guarded by m_pipelineMutex)
+	void ForgetShader( const CMtlShader *sh );
+	void PurgeDeadShaderPipelines();
 	std::unordered_map<MtlDepthStencilKey, id<MTLDepthStencilState>, MtlKeyHash>	m_depthStencils;
 	std::unordered_map<MtlSamplerKey, id<MTLSamplerState>, MtlKeyHash>			m_samplers;
 	std::unordered_map<uint64, id<MTLRenderPipelineState>>						m_utilPipelines;	// clear / present / blit
@@ -483,6 +498,7 @@ struct CMtlDevice
 	std::atomic<uint64>			m_statGpuUs{ 0 };		// mtl_stats: GPU time of the frame command buffers
 	uint64						m_statInflightWaitUs = 0;	// mtl_stats: render thread waiting for a free frame
 	id<MTLBuffer>				m_zeroBuffer = nil;
+	id<MTLBuffer>				m_defaultAttribBuffer = nil;	// (0,0,0,1): attributes missing from the declaration
 	id<MTLTexture>				m_dummyTex2D = nil, m_dummyTexCube = nil, m_dummyTex3D = nil, m_dummyDepth = nil;
 
 	// per-frame rings for constants and UP data
@@ -495,6 +511,11 @@ struct CMtlDevice
 	// occlusion queries
 	id<MTLBuffer>				m_visBuffer[4] = { nil, nil, nil, nil };
 	uint64						m_visBufferSerial[4] = { 0, 0, 0, 0 };
+	uint64						m_visBufferGen[4] = { 1, 1, 1, 1 };	// bumped each time a buffer is taken for a new frame
+	std::vector<CMtlQuery *>	m_pendingOcclusion;		// ended occlusion queries whose counts are not read yet
+	uint64						m_statOcclusionReads = 0, m_statOcclusionHarvested = 0, m_statOcclusionStale = 0;
+	void NextVisBuffer();
+	void ForgetQuery( CMtlQuery *q );
 	int							m_visIndex = 0;
 	uint						m_visNext = 0;		// next free slot in m_visBuffer[m_visIndex] (kMtlVisSlots per buffer)
 	CMtlQuery					*m_activeOcclusion = nullptr;
@@ -606,6 +627,10 @@ void MtlDestroySharedTexture( CMtlTex *tex );
 id<MTLTexture> MtlSnapshotSharedTexture( CMtlDevice *dev, CMtlTex *tex, bool srgb );	// the caller waits for the upload fence
 bool MtlUISnapshotOnQueue();	// mtl_ui_snapshot: 1 copies in the upload command buffer, 0 on its own queue with a CPU wait
 void MtlRendererStarted();		// first frame presented: clears the launcher's Metal start mark
+void MtlRendererDeviceReady();	// device and layer up: a normal quit from now on is not a failed start
+extern std::atomic<int64> g_mtlLockCopyBytes;		// texture lock copies held (mtl_mem)
+extern std::atomic<int64> g_mtlShaderTextBytes;		// shader source text freed after creation (mtl_mem)
+void MtlTestPipelineKey( CMtlDevice *dev, IDirect3DDevice9 *d3d );	// -mtl_test_pipelinekey
 
 // Logging
 void MtlLog( const char *fmt, ... ) __attribute__( ( format( printf, 1, 2 ) ) );
