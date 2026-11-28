@@ -97,6 +97,7 @@ struct CMtlTex
 	id<MTLTexture>			m_texSampleView = nil;	// swizzled view for sampling (lazily created)
 	id<MTLTexture>			m_texSampleViewSRGB = nil;
 	id<MTLTexture>			m_resolve = nil;		// single-sample resolve target for an MSAA render target
+	id<MTLTexture>			m_resolveSRGB = nil;	// its sRGB view: what an sRGB-writing pass resolves into
 
 	// Shareable (Qt UI) texture: IOSurface shared with a GL rectangle texture.
 	IOSurfaceRef			m_ioSurface = nullptr;
@@ -134,6 +135,7 @@ struct CMtlTex
 
 	id<MTLTexture> SampleTexture( bool srgb );		// view for sampling
 	id<MTLTexture> RenderTexture( bool srgb );		// view for rendering
+	id<MTLTexture> ResolveTexture( bool srgb );		// resolve target matching RenderTexture( srgb )
 
 	~CMtlTex();
 };

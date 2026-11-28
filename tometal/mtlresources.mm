@@ -144,6 +144,20 @@ id<MTLTexture> CMtlTex::RenderTexture( bool srgb )
 	return m_tex;
 }
 
+// Metal resolves only into a texture of the attachment's pixel format: an sRGB-writing pass on an MSAA target
+// resolves into an sRGB view of the resolve texture (the same bytes GL's sRGB resolve blit writes).
+id<MTLTexture> CMtlTex::ResolveTexture( bool srgb )
+{
+	if ( !m_resolve )
+		return nil;
+	id<MTLTexture> render = RenderTexture( srgb );
+	if ( render.pixelFormat == m_resolve.pixelFormat )
+		return m_resolve;
+	if ( !m_resolveSRGB )
+		m_resolveSRGB = [m_resolve newTextureViewWithPixelFormat:render.pixelFormat];
+	return m_resolveSRGB;
+}
+
 CMtlTex::~CMtlTex()
 {
 	if ( m_ioSurface )
@@ -158,6 +172,7 @@ CMtlTex::~CMtlTex()
 		m_dev->Retire( m_texSampleView );
 		m_dev->Retire( m_texSampleViewSRGB );
 		m_dev->Retire( m_resolve );
+		m_dev->Retire( m_resolveSRGB );
 	}
 }
 

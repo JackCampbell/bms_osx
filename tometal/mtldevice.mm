@@ -537,7 +537,7 @@ static id<MTLTexture> AttachmentFor( IDirect3DSurface9 *surf, bool srgb, uint *p
 	*pWidth = tex->MipWidth( surf->m_mip );
 	*pHeight = tex->MipHeight( surf->m_mip );
 	*pSamples = tex->m_samples;
-	*pResolve = tex->m_resolve;
+	*pResolve = tex->ResolveTexture( srgb );
 	return tex->RenderTexture( srgb );
 }
 
@@ -1335,6 +1335,33 @@ static void ResetViewportAndScissor( IDirect3DDevice9 *d, uint w, uint h )
 	d->m_nDirty |= kMtlDirtyViewport | kMtlDirtyScissor;
 }
 
+// -mtl_test_msaasrgb (tests only): an sRGB-writing clear of a 4x MSAA target, read back from its resolve.
+// Run it with MTL_DEBUG_LAYER=1: Metal's validation checks that the resolve texture's format matches.
+static void MtlTestMsaaSrgb( IDirect3DDevice9 *d )
+{
+	IDirect3DSurface9 *rt = NULL;
+	if ( d->CreateRenderTarget( 64, 64, D3DFMT_A8R8G8B8, (D3DMULTISAMPLE_TYPE)4, 0, FALSE, &rt, NULL, (char *)"msaa srgb test" ) != S_OK )
+	{
+		Warning( "tometal: MSAA sRGB test: no render target\n" );
+		return;
+	}
+	d->SetRenderTarget( 0, rt );
+	d->SetRenderState( D3DRS_SRGBWRITEENABLE, TRUE );
+	d->Clear( 0, NULL, D3DCLEAR_TARGET, 0xFF333333, 1.0f, 0 );		// 0.2, encoded to sRGB: 124
+	d->Mtl()->Commit( true );
+	D3DLOCKED_RECT lr;
+	uint8 px[4] = { 0, 0, 0, 0 };
+	if ( rt->LockRect( &lr, NULL, D3DLOCK_READONLY | D3DLOCK_NOSYSLOCK ) == S_OK )
+	{
+		memcpy( px, lr.pBits, 4 );
+		rt->UnlockRect();
+	}
+	MtlLog( "MSAA sRGB test: resolved pixel BGRA %u %u %u %u (0.2 written through sRGB: 124)\n", px[0], px[1], px[2], px[3] );
+	d->SetRenderState( D3DRS_SRGBWRITEENABLE, FALSE );
+	d->SetRenderTarget( 0, d->m_pDefaultColorSurface );
+	rt->Release( 0 );
+}
+
 HRESULT IDirect3DDevice9::Create( IDirect3DDevice9Params *params )
 {
 	g_pMtlD3DDevice = this;
@@ -1389,6 +1416,8 @@ HRESULT IDirect3DDevice9::Create( IDirect3DDevice9Params *params )
 	ResetViewportAndScissor( this, pp.BackBufferWidth, pp.BackBufferHeight );
 	m_mtl->m_backbufferWidth = pp.BackBufferWidth;
 	m_mtl->m_backbufferHeight = pp.BackBufferHeight;
+	if ( CommandLine()->FindParm( "-mtl_test_msaasrgb" ) )
+		MtlTestMsaaSrgb( this );
 
 	// so GetClientRect can return sane answers
 	uint w = m_params.m_presentationParameters.BackBufferWidth, h = m_params.m_presentationParameters.BackBufferHeight;
