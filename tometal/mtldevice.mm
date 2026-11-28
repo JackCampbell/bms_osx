@@ -724,7 +724,7 @@ bool CMtlDevice::DrawSamplesPassTarget()
 	{
 		IDirect3DBaseTexture9 *bt = d->m_textures[__builtin_ctz( mask )];
 		CMtlTex *tex = bt ? bt->m_tex : nullptr;
-		if ( tex && !tex->m_ioSurface && IsPassTarget( tex ) && !( tex->m_feedbackCopy && tex->m_feedbackPass == m_curEnc ) )
+		if ( tex && !tex->m_ioSurface && !tex->m_feedbackCopyFailed && IsPassTarget( tex ) && !( tex->m_feedbackCopy && tex->m_feedbackPass == m_curEnc ) )
 			return true;
 	}
 	return false;
@@ -757,7 +757,12 @@ void CMtlDevice::RestartPassForFeedback()
 		if ( !tex->m_feedbackCopy )
 			tex->m_feedbackCopy = MtlNewFeedbackCopy( tex );
 		if ( !tex->m_feedbackCopy )
+		{
+			// Out of memory: sample the target itself (as before the copy existed) rather than restart the pass
+			// at every draw that samples it (review N2). CountFeedbackBypass reports it.
+			tex->m_feedbackCopyFailed = true;
 			continue;
+		}
 		id<MTLBlitCommandEncoder> blit = FrameBlit();
 		TrackRead( tex );
 		TrackWrite( tex->m_feedbackCopy );
@@ -2687,12 +2692,9 @@ HRESULT IDirect3DDevice9::DrawIndexedPrimitive( D3DPRIMITIVETYPE Type, INT BaseV
 	m_mtl->EnsurePass();
 	if ( !m_mtl->m_enc )
 		return S_OK;
-	if ( m_mtl->DrawSamplesPassTarget() )
-	{
-		m_mtl->RestartPassForFeedback();
-		if ( !m_mtl->m_enc )
-			return S_OK;
-	}
+	// The dependency restart first: the new pass it starts has no copy of its own targets yet, so the feedback
+	// check below then copies them for it. In the other order a draw that took the copy in this pass and also
+	// needed a dependency wait sampled the live target in the restarted pass (lane bms-metal-rv2, S1).
 	if ( m_mtl->DrawNeedsNewPass() )
 	{
 		// Start a new pass on the same targets, waiting for the texture's writer at its start.
@@ -2702,6 +2704,13 @@ HRESULT IDirect3DDevice9::DrawIndexedPrimitive( D3DPRIMITIVETYPE Type, INT BaseV
 		m_mtl->EndPass();
 		m_bRenderTargetsDirty = true;
 		m_mtl->EnsurePass();
+		if ( !m_mtl->m_enc )
+			return S_OK;
+	}
+	if ( m_mtl->DrawSamplesPassTarget() )
+	{
+		// The restarted pass begins with no draws, so whatever it must wait for it waits for at its start.
+		m_mtl->RestartPassForFeedback();
 		if ( !m_mtl->m_enc )
 			return S_OK;
 	}

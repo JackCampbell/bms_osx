@@ -183,6 +183,7 @@ struct CMtlTex
 	// (re)started for that draw (CMtlDevice::RestartPassForFeedback); m_feedbackPass is that pass's encoder id.
 	CMtlTex					*m_feedbackCopy = nullptr;
 	uint64					m_feedbackPass = 0;
+	bool					m_feedbackCopyFailed = false;	// MtlNewFeedbackCopy failed: sample the texture itself
 
 	uint MipWidth( uint mip ) const { return MAX( 1u, m_width >> mip ); }
 	uint MipHeight( uint mip ) const { return MAX( 1u, m_height >> mip ); }
