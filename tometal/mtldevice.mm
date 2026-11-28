@@ -309,6 +309,11 @@ bool CMtlDevice::Init( IDirect3DDevice9 *d3d, const D3DPRESENT_PARAMETERS *pp )
 	SDL_Window *window = (SDL_Window *)g_pLauncherMgr->GetWindowRef();
 	if ( window )
 	{
+		// The launcher decides the renderer before sdlmgr makes the window, so this is a Metal window.
+		if ( SDL_GetWindowFlags( window ) & SDL_WINDOW_OPENGL )
+			Warning( "tometal: the game window was made for OpenGL (it has a GL context); expected a Metal window\n" );
+		else
+			MtlLog( "game window: Metal (no GL context)\n" );
 		SDL_MetalView view = SDL_Metal_CreateView( window );
 		if ( view )
 		{

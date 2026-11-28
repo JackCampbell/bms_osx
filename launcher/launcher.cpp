@@ -647,6 +647,9 @@ void ReportDirtyDiskNoMaterialSystem()
 #include <dlfcn.h>
 #include <sys/stat.h>
 
+// Set by MacRendererModule when this launch runs Metal (appframework/sdlmgr.cpp reads it).
+#define MAC_RENDERER_METAL_PARM "-macrenderer_metal"
+
 // The install's root (bin/.. of this launcher.dylib): GetBaseDirectory() is empty on macOS, where the
 // engine's paths are relative to the working directory, which a launch need not set.
 static const char *MacInstallDir()
@@ -787,6 +790,12 @@ static const char *MacRendererModule()
 	}
 	s_bMacRendererMetal = bMetal;
 	Msg( "Renderer: %s (%s)\n", bMetal ? "Metal" : "OpenGL", pWhy );
+	// The decision, for sdlmgr (a Metal window with no GL context, or a GL window and context) and tometal.
+	// It is made here, before sdlmgr creates the window, and covers the fallback. Never taken from the user's
+	// command line, and stripped again before an exec restart (RestartProcess), which decides afresh.
+	CommandLine()->RemoveParm( MAC_RENDERER_METAL_PARM );
+	if ( bMetal && bFlagMetal )
+		CommandLine()->AppendParm( MAC_RENDERER_METAL_PARM, NULL );
 	return bMetal ? "shaderapimetal" DLL_EXT_STRING : "shaderapidx9" DLL_EXT_STRING;
 }
 #else
@@ -831,6 +840,13 @@ bool CSourceAppSystemGroup::Create()
 	};
 
 #if defined( USE_SDL )
+#ifdef OSX
+	// The renderer decides which window sdlmgr makes (Metal, or OpenGL with its context), and CSDLMgr's
+	// constructor creates that window: decide first, fallback included (see MacRendererModule).
+	const char *pMacShaderAPI = CommandLine()->FindParm( "-noshaderapi" ) ? NULL : MacRendererModule();
+#else
+#line 675
+#endif
 	AddSystem( (IAppSystem *)CreateSDLMgr(), SDLMGR_INTERFACE_VERSION );
 #endif
 
@@ -905,8 +921,8 @@ bool CSourceAppSystemGroup::Create()
 #ifdef OSX
 	else
 	{
-		// OpenGL or Metal (the shaderapidx9 sources built over libtometal): see MacRendererModule.
-		pDLLName = MacRendererModule();
+		// OpenGL or Metal (the shaderapidx9 sources built over libtometal), decided before the window above.
+		pDLLName = pMacShaderAPI;
 	}
 #else
 #line 746
@@ -1799,6 +1815,9 @@ void RestartProcess()
 	uint32_t nSize = sizeof( szExecutable );
 	if ( _NSGetExecutablePath( szExecutable, &nSize ) != 0 )
 		return;
+
+	// The renderer decision is the launcher's own (MacRendererModule): the new process makes it again.
+	CommandLine()->RemoveParm( MAC_RENDERER_METAL_PARM );
 
 	CUtlVector< char * > args;
 	args.AddToTail( szExecutable );
