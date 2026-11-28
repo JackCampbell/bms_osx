@@ -157,6 +157,7 @@ def main():
     parser.add_argument('--stacks', action='store_true')
     parser.add_argument('--flag', action='append', default=[])
     parser.add_argument('--keep-cache', action='store_true')
+    parser.add_argument('--limit', type=int, default=700, help='seconds before the run is killed')
     parser.add_argument('--launch', type=Path, default=probe.LAUNCH)
     parser.add_argument('--env', action='append', default=[], help='NAME=VALUE for the game process')
     parser.add_argument('--id-prefix', default='com.crowbarcollective.r11mcach',
@@ -209,7 +210,7 @@ def main():
     helpers = []
     with (out / 'frontwatch.log').open('w') as front, (out / 'stdout.log').open('wb') as log, \
             (out / 'iostat.txt').open('w') as disk:
-        watcher = subprocess.Popen([probe.LAUNCH.with_name('frontwatch'), '710'], stdout=front)
+        watcher = subprocess.Popen([probe.LAUNCH.with_name('frontwatch'), str(args.limit + 10)], stdout=front)
         start = time.monotonic()
         iostat = subprocess.Popen(['iostat', '-d', '-w', '1', CONTENT_DISK], stdout=subprocess.PIPE, text=True)
 
@@ -254,7 +255,7 @@ def main():
 
         threads = []
         try:
-            while time.monotonic() - start < 700:
+            while time.monotonic() - start < args.limit:
                 now = time.monotonic()
                 for item in [d for d in due if d[0] <= now]:
                     due.remove(item)
