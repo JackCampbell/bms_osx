@@ -48,6 +48,18 @@ static ConVar mtl_log_frame( "mtl_log_frame", "0", FCVAR_NONE, "tometal: 1 logs 
 static int s_logFrame;		// 1: log draws until the next Present
 static uint64 s_drawableWaitUs;	// mtl_stats: time in nextDrawable (render thread)
 static uint s_logDraw;
+// Test switches (off by default; read once in Init)
+static int s_testGpuFail;		// -mtl_test_gpufail <n>: frame n's command buffer fails on the GPU (simulated)
+static bool s_testLateHandler;	// -mtl_test_latehandler: completion handlers run late; report writes into a deleted device
+static std::atomic<int> s_testDeviceDeleted{ 0 }, s_testLateWrites{ 0 };
+static void MtlTestLateHandler( const char *what )
+{
+	if ( !s_testLateHandler )
+		return;
+	usleep( 50000 );
+	if ( s_testDeviceDeleted.load() )
+		fprintf( stderr, "[tometal] test (-mtl_test_latehandler): %s handler ran after the device was deleted (%d so far)\n", what, ++s_testLateWrites );
+}
 static void MtlInitShownCount();
 
 static const char *MtlTexDesc( IDirect3DBaseTexture9 *bt, char *buf, int n )
@@ -362,6 +374,8 @@ bool CMtlDevice::Init( IDirect3DDevice9 *d3d, const D3DPRESENT_PARAMETERS *pp )
 		MtlTestPipelineKey( this, d3d );
 
 	MtlInitShownCount();
+	s_testGpuFail = CommandLine()->ParmValue( "-mtl_test_gpufail", 0 );
+	s_testLateHandler = CommandLine()->FindParm( "-mtl_test_latehandler" ) != 0;
 	MtlLog( "device %s, layer drawable %.0fx%.0f, backbuffer %ux%u, %u samples\n", [[m_device name] UTF8String],
 		m_layer.drawableSize.width, m_layer.drawableSize.height, pp->BackBufferWidth, pp->BackBufferHeight, pp->MultiSampleType ? pp->MultiSampleType : 1 );
 	return true;
@@ -405,6 +419,7 @@ void CMtlDevice::BeginCommandBuffer()
 	std::atomic<uint64> *gpuUs = &m_statGpuUs;
 	[m_cmd addCompletedHandler:^( id<MTLCommandBuffer> cb )
 	{
+		MtlTestLateHandler( "a frame command buffer's completed" );
 		if ( cb.GPUEndTime > cb.GPUStartTime )
 			gpuUs->fetch_add( (uint64)( ( cb.GPUEndTime - cb.GPUStartTime ) * 1e6 ), std::memory_order_relaxed );
 		uint64 prev = completed->load( std::memory_order_relaxed );
@@ -597,6 +612,8 @@ void CMtlDevice::WaitFence( id<MTLFence> fence, uint32 slot, bool upload )
 			return;
 	if ( n < ARRAYSIZE( m_curWaited ) )
 		waited[n++] = slot;
+	else
+		m_statWaitListFull++;		// not remembered: this slot can be waited for again in this encoder
 	if ( upload )
 		[m_uploadBlit waitForFence:fence];
 	else if ( m_curRender )
@@ -752,6 +769,15 @@ void CMtlDevice::RestartPassForFeedback()
 	m_statFeedback++;
 }
 
+// A draw sampled a texture its own pass renders to without the copy (RestartPassForFeedback was skipped or
+// failed): the stale-tile hazard. Counted for tests and mtl_stats (-mtl_test_feedback builds the case).
+void CMtlDevice::CountFeedbackBypass( CMtlTex *tex )
+{
+	if ( !m_statFeedbackBypassTotal++ )
+		Warning( "tometal: a draw sampled '%s', a target of its own pass, without the pass's copy of it\n", tex->m_name );
+	m_statFeedbackBypass++;
+}
+
 // Readers that were not kept (CMtlTex::m_overflowFrom): wait for every unfinished encoder since.
 void CMtlDevice::WaitForReadersSince( uint64 fromId, bool upload )
 {
@@ -760,7 +786,10 @@ void CMtlDevice::WaitForReadersSince( uint64 fromId, bool upload )
 	{
 		const uint64 id = m_encFenceId[slot];
 		if ( id && id >= fromId && id != m_curEnc && m_encFenceSerial[slot] > done )
+		{
+			m_statOverflowWaits++;
 			WaitFor( MtlEncRef{ id, m_encFenceSerial[slot] }, upload );
+		}
 	}
 }
 
@@ -776,6 +805,12 @@ void CMtlDevice::AddReader( CMtlTex *tex )
 	if ( n == kMtlMaxReaders )
 	{
 		// Forget the oldest; a writer then waits for every unfinished encoder from it on.
+		m_statReaderOverflows++;
+		if ( ++tex->m_statOverflows > m_statTopOverflows )
+		{
+			m_statTopOverflows = tex->m_statOverflows;
+			V_strncpy( m_statTopOverflowName, tex->m_name, sizeof( m_statTopOverflowName ) );
+		}
 		if ( !tex->m_overflowFrom )
 			tex->m_overflowFrom = tex->m_readers[0].id;
 		tex->m_overflowSerial = MAX( tex->m_overflowSerial, tex->m_readers[0].serial );
@@ -1339,6 +1374,8 @@ void CMtlDevice::FlushDrawState()
 					// This pass renders to the texture: sample the copy made when it started (RestartPassForFeedback).
 					if ( tex->m_feedbackCopy && tex->m_feedbackPass == m_curEnc && IsPassTarget( tex ) )
 						tex = tex->m_feedbackCopy;
+					else if ( IsPassTarget( tex ) )
+						CountFeedbackBypass( tex );		// the tile hazard the copy exists to avoid
 					t = tex->SampleTexture( ss[D3DSAMP_SRGBTEXTURE] != 0 );
 				}
 				TrackRead( tex );
@@ -1558,7 +1595,7 @@ void CMtlDevice::EncodeDrawableBlit( id<MTLCommandBuffer> cmd, bool inFrame, CMt
 	std::atomic<int> *inflight = &m_drawablesInFlight;
 	// Frames shown: counted when the drawable is presented, not when Present is called, so a frame the present
 	// path drops can never pass for a shown one (see MtlCountShown).
-	[drawable addPresentedHandler:^( id<MTLDrawable> dr ) { inflight->fetch_sub( 1, std::memory_order_acq_rel ); MtlCountShown( dr.presentedTime ); }];
+	[drawable addPresentedHandler:^( id<MTLDrawable> dr ) { MtlTestLateHandler( "a drawable's presented" ); inflight->fetch_sub( 1, std::memory_order_acq_rel ); MtlCountShown( dr.presentedTime ); }];
 	id<MTLTexture> dst = drawable.texture;
 	MTLRenderPassDescriptor *rp = [MTLRenderPassDescriptor renderPassDescriptor];
 	rp.colorAttachments[0].texture = dst;
@@ -1743,7 +1780,11 @@ void CMtlDevice::Present()
 			TrackRead( bb );
 			[blit copyFromTexture:src toTexture:staging];
 			EndBlit( blit );
-			[m_cmd encodeSignalEvent:m_presentEvent value:++m_presentEventValue];
+			++m_presentEventValue;
+			if ( m_presentCount + 1 == (uint64)s_testGpuFail )
+				MtlLog( "test (-mtl_test_gpufail): frame %llu's command buffer fails before it signals the present thread\n", (unsigned long long)( m_presentCount + 1 ) );
+			else
+				[m_cmd encodeSignalEvent:m_presentEvent value:m_presentEventValue];
 			m_presentBusy.store( true, std::memory_order_release );
 			handOver = true;
 		}
@@ -1826,6 +1867,12 @@ void CMtlDevice::Present()
 			m_statFrames ? (double)( shown - m_statShownLast ) / m_statFrames : 0.0, ( onScreen - m_statOnScreenLast ) / secs );
 		m_statShownLast = shown;
 		m_statOnScreenLast = onScreen;
+		MtlLog( "tracking: %.1f reader-list overflows per frame (most: '%s', %llu in all), %.1f fence waits per frame for forgotten readers, "
+			"%.1f fence waits per frame not remembered (wait list full); %u draws sampled their pass's own target without its copy (%llu in all)\n",
+			(double)m_statReaderOverflows / MAX( 1u, m_statFrames ), m_statTopOverflowName, (unsigned long long)m_statTopOverflows,
+			(double)m_statOverflowWaits / MAX( 1u, m_statFrames ), (double)m_statWaitListFull / MAX( 1u, m_statFrames ),
+			m_statFeedbackBypass, (unsigned long long)m_statFeedbackBypassTotal );
+		m_statReaderOverflows = m_statOverflowWaits = m_statWaitListFull = m_statFeedbackBypass = 0;
 		MtlLog( "%.0f fps: %.0f draws, %.0f passes, %.0f clears per frame; %u draws without a pipeline, %u frames without a drawable; %u pipelines; UI snapshots %llu, %.2f ms waiting per frame; nextDrawable %.2f ms per frame; present thread: %llu shown, %llu without a drawable, %.2f ms in nextDrawable per shown frame; %.1f fence waits per frame (%.1f in mid-pass, %.1f pass restarts); %.1f restarts to sample a copy of a target; GPU %.2f ms per frame; waiting for a free frame %.2f ms per frame\n",
 			m_statFrames / ( now - m_statLastPrint ), (double)m_statDraws / MAX( 1u, m_statFrames ), (double)m_statPasses / MAX( 1u, m_statFrames ),
 			(double)m_statClears / MAX( 1u, m_statFrames ), m_statNoPipeline, m_statNoDrawable, m_statPipelinesBuilt,
@@ -1961,6 +2008,12 @@ IDirect3DDevice9::~IDirect3DDevice9()
 	}
 	delete m_mtl;
 	m_mtl = NULL;
+	if ( s_testLateHandler )
+	{
+		s_testDeviceDeleted = 1;
+		usleep( 300000 );		// let late handlers run before the process goes on to exit
+		fprintf( stderr, "[tometal] test (-mtl_test_latehandler): %d handler writes after the device was deleted\n", s_testLateWrites.load() );
+	}
 	if ( g_pMtlD3DDevice == this )
 		g_pMtlD3DDevice = NULL;
 }
@@ -2126,6 +2179,91 @@ static void MtlTestVertexInputs( IDirect3DDevice9 *d )
 	rt->Release( 0 ); ib->Release( 0 ); vb->Release( 0 ); decl->Release( 0 ); ps->Release( 0 ); vs[1]->Release( 0 ); vs[0]->Release( 0 );
 }
 
+// -mtl_test_feedback (tests only): the case lane bms-metal-rv2 found by reading (S1). In one pass on target A:
+//  draw 1 samples A: the pass restarts and samples a copy of A (RestartPassForFeedback);
+//  draw 2 samples A and B, whose writer (an earlier pass on B) the restarted pass did not wait for: the pass
+//  restarts again for that dependency. The new pass must sample a copy of A too, never A itself.
+// Counts the draws that sampled their own pass's target without the copy (CountFeedbackBypass); want 0.
+static void MtlTestFeedback( IDirect3DDevice9 *d )
+{
+	const DWORD vsPos[] = { 0xFFFE0200, 0x0200001F, 0x80000000, 0x900F0000, 0x02000001, 0xC00F0000, 0x90E40000,
+		0x02000001, 0xE00F0000, 0x90E40000, 0x0000FFFF };
+	const DWORD psTwo[] = { 0xFFFF0200, 0x0200001F, 0x80000000, 0xB00F0000, 0x0200001F, 0x90000000, 0xA00F0800,
+		0x0200001F, 0x90000000, 0xA00F0801, 0x03000042, 0x800F0000, 0xB0E40000, 0xA0E40800, 0x03000042, 0x800F0001,
+		0xB0E40000, 0xA0E40801, 0x03000002, 0x800F0000, 0x80E40000, 0x80E40001, 0x02000001, 0x800F0800, 0x80E40000, 0x0000FFFF };
+	static const D3DVERTEXELEMENT9 elems[] = { { 0, 0, D3DDECLTYPE_FLOAT4, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_POSITION, 0 }, D3DDECL_END() };
+	char label[] = "feedback test";
+	IDirect3DVertexShader9 *vs = NULL;
+	IDirect3DPixelShader9 *ps = NULL;
+	IDirect3DVertexDeclaration9 *decl = NULL;
+	IDirect3DVertexBuffer9 *vb = NULL;
+	IDirect3DIndexBuffer9 *ib = NULL;
+	IDirect3DTexture9 *tex[2] = { NULL, NULL };
+	IDirect3DSurface9 *surf[2] = { NULL, NULL };
+	if ( d->CreateVertexShader( vsPos, &vs, "mtltest_pos_vs", label ) != S_OK || d->CreatePixelShader( psTwo, &ps, "mtltest_two_ps", label ) != S_OK ||
+		d->CreateVertexDeclaration( elems, &decl ) != S_OK || d->CreateVertexBuffer( 3 * 16, D3DUSAGE_WRITEONLY, 0, D3DPOOL_DEFAULT, &vb, NULL ) != S_OK ||
+		d->CreateIndexBuffer( 6, D3DUSAGE_WRITEONLY, D3DFMT_INDEX16, D3DPOOL_DEFAULT, &ib, NULL ) != S_OK ||
+		d->CreateTexture( 16, 16, 1, D3DUSAGE_RENDERTARGET, D3DFMT_A8R8G8B8, D3DPOOL_DEFAULT, &tex[0], NULL, label ) != S_OK ||
+		d->CreateTexture( 16, 16, 1, D3DUSAGE_RENDERTARGET, D3DFMT_A8R8G8B8, D3DPOOL_DEFAULT, &tex[1], NULL, label ) != S_OK ||
+		tex[0]->GetSurfaceLevel( 0, &surf[0] ) != S_OK || tex[1]->GetSurfaceLevel( 0, &surf[1] ) != S_OK )
+	{
+		Warning( "tometal: feedback test: setup failed\n" );
+		return;
+	}
+	float *v;
+	vb->Lock( 0, 0, (void **)&v, D3DLOCK_DISCARD );
+	const float tri[12] = { -1, -1, 0.5f, 1, -1, 3, 0.5f, 1, 3, -1, 0.5f, 1 };
+	memcpy( v, tri, sizeof( tri ) );
+	vb->Unlock();
+	uint16 *idx;
+	ib->Lock( 0, 0, (void **)&idx, D3DLOCK_DISCARD );
+	idx[0] = 0; idx[1] = 1; idx[2] = 2;
+	ib->Unlock();
+	CMtlDevice *mtl = d->Mtl();
+	const uint64 before = mtl->m_statFeedbackBypassTotal;
+	const uint restartsBefore = mtl->m_statFeedback, depBefore = mtl->m_statDepBreaks;
+	d->SetDepthStencilSurface( NULL );
+	d->SetRenderState( D3DRS_ZENABLE, FALSE );
+	d->SetRenderState( D3DRS_CULLMODE, D3DCULL_NONE );
+	d->SetRenderState( D3DRS_SCISSORTESTENABLE, FALSE );
+	const D3DVIEWPORT9 vp = { 0, 0, 16, 16, 0.0f, 1.0f };
+	d->SetVertexDeclaration( decl );
+	d->SetStreamSource( 0, vb, 0, 16 );
+	d->SetIndices( ib );
+	d->SetVertexShader( vs );
+	d->SetPixelShader( ps );
+	d->SetTexture( 0, NULL );
+	d->SetTexture( 1, NULL );
+	// A pass that writes B.
+	d->SetRenderTarget( 0, surf[1] );
+	d->SetViewport( &vp );
+	d->Clear( 0, NULL, D3DCLEAR_TARGET, 0xFF0000FF, 1.0f, 0 );
+	d->DrawIndexedPrimitive( D3DPT_TRIANGLELIST, 0, 0, 3, 0, 1 );
+	// The pass on A.
+	d->SetRenderTarget( 0, surf[0] );
+	d->SetViewport( &vp );
+	d->Clear( 0, NULL, D3DCLEAR_TARGET, 0xFF00FF00, 1.0f, 0 );
+	d->SetTexture( 0, tex[0] );
+	d->DrawIndexedPrimitive( D3DPT_TRIANGLELIST, 0, 0, 3, 0, 1 );		// samples A
+	d->SetTexture( 1, tex[1] );
+	d->DrawIndexedPrimitive( D3DPT_TRIANGLELIST, 0, 0, 3, 0, 1 );		// samples A and B
+	mtl->Commit( true );
+	MtlLog( "feedback test: %llu draws sampled their own pass's target without its copy (want 0); %u feedback restarts, %u dependency restarts\n",
+		(unsigned long long)( mtl->m_statFeedbackBypassTotal - before ), mtl->m_statFeedback - restartsBefore, mtl->m_statDepBreaks - depBefore );
+	d->SetTexture( 0, NULL );
+	d->SetTexture( 1, NULL );
+	d->SetVertexShader( NULL );
+	d->SetPixelShader( NULL );
+	d->SetStreamSource( 0, NULL, 0, 0 );
+	d->SetIndices( NULL );
+	d->SetVertexDeclaration( NULL );
+	d->SetRenderState( D3DRS_SCISSORTESTENABLE, TRUE );
+	d->SetRenderTarget( 0, d->m_pDefaultColorSurface );
+	d->SetDepthStencilSurface( d->m_pDefaultDepthStencilSurface );
+	surf[1]->Release( 0 ); surf[0]->Release( 0 ); tex[1]->Release( 0 ); tex[0]->Release( 0 );
+	ib->Release( 0 ); vb->Release( 0 ); decl->Release( 0 ); ps->Release( 0 ); vs->Release( 0 );
+}
+
 HRESULT IDirect3DDevice9::Create( IDirect3DDevice9Params *params )
 {
 	g_pMtlD3DDevice = this;
@@ -2190,6 +2328,11 @@ HRESULT IDirect3DDevice9::Create( IDirect3DDevice9Params *params )
 	if ( CommandLine()->FindParm( "-mtl_test_vertexinputs" ) )
 	{
 		MtlTestVertexInputs( this );
+		ResetViewportAndScissor( this, pp.BackBufferWidth, pp.BackBufferHeight );
+	}
+	if ( CommandLine()->FindParm( "-mtl_test_feedback" ) )
+	{
+		MtlTestFeedback( this );
 		ResetViewportAndScissor( this, pp.BackBufferWidth, pp.BackBufferHeight );
 	}
 

@@ -147,6 +147,7 @@ struct CMtlTex
 	uint					m_nReaders = 0;
 	uint64					m_overflowFrom = 0;		// nonzero: readers from this encoder id on were not kept...
 	uint64					m_overflowSerial = 0;	// ...the newest of them in this frame serial
+	uint64					m_statOverflows = 0;	// mtl_stats: readers forgotten (list full)
 
 	// A draw that samples this texture while its pass renders to it samples this copy, made when the pass was
 	// (re)started for that draw (CMtlDevice::RestartPassForFeedback); m_feedbackPass is that pass's encoder id.
@@ -394,6 +395,11 @@ struct CMtlDevice
 	uint						m_passSamples = 1;
 	CMtlTex						*m_passTex[5] = {};		// the open pass's colour attachments (0-3) and depth (4)
 	uint						m_statFeedback = 0;		// passes restarted to sample a copy of one of their targets
+	uint						m_statFeedbackBypass = 0;	// draws that sampled their own pass's target without the copy
+	uint64						m_statFeedbackBypassTotal = 0;
+	uint						m_statReaderOverflows = 0, m_statOverflowWaits = 0, m_statWaitListFull = 0;
+	uint64						m_statTopOverflows = 0;		// the texture whose reader list overflowed most, and how often
+	char						m_statTopOverflowName[64] = "-";
 	uint8						m_passRgbOnly = 0;	// bit i: m_passColor[i] has no alpha (MtlRgbOnly)
 	// pending load-action clear for the next pass
 	bool						m_pendingClearColor = false, m_pendingClearDepth = false, m_pendingClearStencil = false;
@@ -597,6 +603,7 @@ struct CMtlDevice
 	bool UploadNeedsFrame( CMtlTex *tex );	// an upload of tex cannot go into the upload command buffer
 	void TrackUploadWrite( CMtlTex *tex );	// the upload blit writes tex
 	void WaitFor( const MtlEncRef &ref, bool upload );
+	void CountFeedbackBypass( CMtlTex *tex );
 	void WaitForReadersSince( uint64 fromId, bool upload );
 	void WaitFence( id<MTLFence> fence, uint32 slot, bool upload );
 	void AddReader( CMtlTex *tex );
