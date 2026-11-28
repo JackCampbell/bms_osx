@@ -97,7 +97,7 @@ protected:
 
 	GLuint					m_name;			// name of this FBO in the context
 	
-	GLMFBOTexAttachParams	m_attach[ kAttCount ];	// indexed by EGLMFBOAttachment
+	GLMFBOTexAttachParams	m_attach[ kAttCount ];	GLM_FBO_DRAWBUFFER_MEMBERS	// indexed by EGLMFBOAttachment
 };	
 
 
