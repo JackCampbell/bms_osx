@@ -5,13 +5,14 @@ usage: capture.sh <stage> <outdir> [--scenes a,b] [options] -- <extra launch arg
 
 Each scene is one background launch through playtest/nofocus/launch.sh, one game at a time, in a private
 APFS clone of <stage> under <outdir>. The scene is driven by a generated cfg, the image is the engine's
-lossless `screenshot` TGA (saved as PNG), and frame times come from a small recorder that stands in for
-libSDL2 in the clone. The source stage is only read.
+lossless `screenshot` TGA (saved as PNG). A proxy that stands in for libSDL2 in the clone records frame
+times and holds the shader clock still. The source stage is only read.
 """
 import argparse
 import json
 import os
 import platform
+import re
 import shutil
 import signal
 import subprocess
@@ -19,7 +20,7 @@ import sys
 import time
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageChops
 
 import vpk
 
@@ -28,6 +29,7 @@ PLAYTEST = Path("/Volumes/Expansion/mac-ports/blackmesa-work/playtest/nofocus")
 LAUNCH = PLAYTEST / "launch.sh"
 FRONTWATCH = PLAYTEST / "frontwatch"
 
+CONVERGE_WAIT = 800         # ticks between freezing and the screenshot, for auto exposure to settle
 ALIAS_LIMIT = 380           # one cfg line must stay below the engine's 512 byte command limit
 WINDOW_SKIP = 10            # presents ignored after the screenshot (it stalls its own frame)
 WINDOW_FRAMES = 300         # fixed frame-time window
@@ -57,8 +59,8 @@ def replace_file(path: Path, text: str):
     path.write_text(text)
 
 
-def install_frame_recorder(stage: Path, build: Path):
-    """Put the SDL2 stand-in into the work stage. Returns False if the stage has no SDL2 to wrap."""
+def install_proxy(stage: Path, build: Path):
+    """Put the SDL2 stand-in (parity_proxy.m) into the work stage. False if the stage has no SDL2 to wrap."""
     binary = stage / "bin"
     sdl = binary / "libSDL2-2.0.0.dylib"
     if not sdl.exists():
@@ -79,7 +81,7 @@ def install_frame_recorder(stage: Path, build: Path):
         "-compatibility_version", compat, "-current_version", current,
         "-Wl,-reexport_library," + str(real),
         "-framework", "Foundation", "-framework", "QuartzCore",
-        "-o", str(proxy), str(HERE / "frametime_proxy.m"))
+        "-o", str(proxy), str(HERE / "parity_proxy.m"))
     sdl.unlink()
     shutil.copy2(proxy, sdl)
     run("codesign", "-f", "-s", "-", str(sdl))
@@ -89,17 +91,29 @@ def install_frame_recorder(stage: Path, build: Path):
 # ---------------------------------------------------------------- scene cfg
 
 def common_commands():
-    return ["sv_cheats 1", "god", "notarget", "developer 0", "con_drawnotify 0", "fps_max 0", "mat_vsync 0",
-            "cl_showfps 0", "host_framerate 0.015", "mat_geiger_noise_enable 0"]
+    # god and notarget are toggles, so they appear exactly once per map load. host_framerate makes every frame
+    # advance the game by the same step, so a scene reaches the same game time however fast it renders.
+    return ["sv_cheats 1", "sv_pausable 1", "god", "notarget", "developer 0", "con_drawnotify 0", "fps_max 0",
+            "mat_vsync 0", "cl_showfps 0", "host_framerate 0.015", "mat_geiger_noise_enable 0",
+            # Auto exposure keeps adapting in a paused game: let it reach its target sooner.
+            "mat_hdr_manual_tonemap_rate 4"]
+
+
+# How a scene is stopped before its screenshot: the single player pause, or a game clock slowed to a crawl
+# (for places that refuse to pause).
+FREEZE = {"pause": ["setpause nomsg"], "clock": ["host_framerate 0.000001"], "none": []}
 
 
 def alias_chain(scene, shot_name):
     """Turn the scene into a chain of short aliases; the engine runs `wait` between them."""
     steps = [{"do": common_commands() + scene.get("hook", []), "wait": scene.get("load_wait", 300)}]
     steps += scene.get("steps", [])
-    if scene.get("pause", True):
-        steps.append({"do": ["setpause nomsg"], "wait": scene.get("converge", 300)})
+    freeze = FREEZE[scene.get("freeze", "pause")]
+    if freeze:
+        steps.append({"do": freeze, "wait": scene.get("converge", CONVERGE_WAIT)})
     steps.append({"do": ["echo PARITY_STATE", "getpos", f"screenshot {shot_name}"], "wait": WINDOW_WAIT})
+    # A second shot after the frame-time window shows whether the frozen scene still moved within the run.
+    steps.append({"do": [f"screenshot {shot_name}_late"], "wait": 20})
     steps.append({"do": ["echo PARITY_DONE", "quit"], "wait": 0})
 
     # Split long steps so that no alias line exceeds the command length limit.
@@ -150,6 +164,8 @@ def configure_stage(stage: Path, defaults, scene, shot_name):
         manifest.write_text((cfg / "skill_manifest.cfg").read_text(errors="replace"))
     replace_file(cfg / "skill_manifest.cfg", manifest.read_text().rstrip() + "\nparity_hook\n")
 
+    for name, text in scene.get("cfg", {}).items():      # extra cfgs for commands that need quoted arguments
+        replace_file(cfg / name, text)
     for stale in [bms / "console.log", bms / "glshaders.cfg"]:
         stale.unlink(missing_ok=True)
     shutil.rmtree(bms / "screenshots", ignore_errors=True)
@@ -266,8 +282,11 @@ def run_scene(stage: Path, out: Path, defaults, scene, args, screens):
     env = dict(os.environ)
     env.setdefault("BMS_STEAMSTUB", "1")        # the offline stand-in: no Steam client, account or overlay
     env.pop("PARITY_FRAMES", None)
-    if not args.no_frametimes:
+    env.pop("PARITY_SHADER_TIME", None)
+    if args.proxy:
         env["PARITY_FRAMES"] = str(frames_file)
+        if args.shader_time is not None:
+            env["PARITY_SHADER_TIME"] = str(args.shader_time)
     result["launch_args"] = launch_args
     result["load_avg_start"] = [round(v, 2) for v in os.getloadavg()]
 
@@ -321,16 +340,29 @@ def run_scene(stage: Path, out: Path, defaults, scene, args, screens):
         want = scene.get("size", [1280, 720])
         if scene.get("retina"):
             want = [want[0] * 2, want[1] * 2]
+        late = shots / f"{shot}_late.tga"
+        if late.exists():
+            second = Image.open(late).convert("RGB")
+            if second.size == image.size:
+                worst = ImageChops.difference(image, second).split()
+                worst = ImageChops.lighter(ImageChops.lighter(worst[0], worst[1]), worst[2])
+                result["drift_pct_over_2"] = round(100 * sum(worst.histogram()[3:]) / (image.width * image.height), 4)
         if list(image.size) != want:
             problems.append(f"image is {image.size[0]}x{image.size[1]}, wanted {want[0]}x{want[1]}")
         if stats:
             result["frametimes"] = stats
             if not stats["complete"]:
                 problems.append(f"frame-time window has only {stats['frames']} frames")
-        elif not args.no_frametimes:
+        elif args.proxy:
             problems.append("no frame times recorded")
     else:
         problems.append("no screenshot")
+    if args.proxy and args.shader_time is not None:
+        match = re.search(r"\[parity\] shader clock fixed at .*: (\d+) vtable slots",
+                          (scene_out / "stdout.log").read_text(errors="replace"))
+        result["shader_clock_slots"] = int(match.group(1)) if match else 0
+        if not result["shader_clock_slots"]:
+            problems.append("the shader clock could not be fixed")
     if "PARITY_DONE" not in text:
         problems.append("the cfg chain did not finish")
     if status != 0:
@@ -350,16 +382,18 @@ def write_summary(out: Path, run):
     (out / "stats.json").write_text(json.dumps(run, indent=1) + "\n")
     lines = [f"Capture of `{run['stage']}` on {run['date']}; extra launch args: "
              f"`{' '.join(run['extra']) or '(none)'}`.", "",
-             "| scene | status | size | median ms | p99 ms | max ms | frames | load (1 min) | other games | secs |",
-             "|---|---|---|---:|---:|---:|---:|---:|---:|---:|"]
+             "Drift is the share of pixels that moved by more than 2/255 between the screenshot and a second one "
+             "taken after the frame-time window.", "",
+             "| scene | status | size | median ms | p99 ms | max ms | frames | drift % | load (1 min) | other games | secs |",
+             "|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|"]
     for r in run["scenes"].values():
         f = r.get("frametimes") or {}
         size = "x".join(map(str, r.get("size", []))) or "-"
         status = r["status"] + (f" ({r['reason']})" if r.get("reason") else "")
         load = r.get("load_avg_end", ["-"])[0]
         lines.append(f"| {r['scene']} | {status} | {size} | {f.get('median_ms', '-')} | {f.get('p99_ms', '-')} | "
-                     f"{f.get('max_ms', '-')} | {f.get('frames', '-')} | {load} | {r.get('other_games_peak', '-')} | "
-                     f"{r.get('seconds', '-')} |")
+                     f"{f.get('max_ms', '-')} | {f.get('frames', '-')} | {r.get('drift_pct_over_2', '-')} | {load} | "
+                     f"{r.get('other_games_peak', '-')} | {r.get('seconds', '-')} |")
     (out / "stats.md").write_text("\n".join(lines) + "\n")
 
 
@@ -375,11 +409,17 @@ def main():
     ap.add_argument("--scenes", help="comma separated scene names (default: every scene)")
     ap.add_argument("--scene-file", type=Path, default=HERE / "scenes.json")
     ap.add_argument("--timeout", type=int, default=600, help="seconds per scene")
-    ap.add_argument("--no-frametimes", action="store_true", help="leave SDL2 untouched in the work stage")
+    ap.add_argument("--shader-time", type=float, default=100.0,
+                    help="value IShaderDynamicAPI::CurrentTime returns, in seconds (default %(default)s)")
+    ap.add_argument("--live-shader-time", action="store_true", help="leave the shader clock running")
+    ap.add_argument("--no-proxy", action="store_true",
+                    help="leave SDL2 untouched: no frame times, and the shader clock runs")
     ap.add_argument("--keep-stage", action="store_true", help="do not delete <outdir>/work-stage afterwards")
     ap.add_argument("--list", action="store_true", help="list the scenes and exit")
     args = ap.parse_args(argv)
     args.extra = extra
+    if args.live_shader_time:
+        args.shader_time = None
     spec = json.loads(args.scene_file.read_text())
     scenes = spec["scenes"]
     if args.list:
@@ -407,18 +447,19 @@ def main():
     log(f"cloning {source} -> {stage}")
     clone_stage(source, stage)
     (out / "skill_manifest.orig").unlink(missing_ok=True)
-    recorder = False if args.no_frametimes else install_frame_recorder(stage, out / "build")
-    if not args.no_frametimes and not recorder:
-        log("warning: no libSDL2-2.0.0.dylib in the stage, frame times will be missing")
+    args.proxy = False if args.no_proxy else install_proxy(stage, out / "build")
+    if not args.no_proxy and not args.proxy:
+        log("warning: no libSDL2-2.0.0.dylib in the stage: no frame times, and the shader clock runs")
     screens = displays()
 
     run = {"stage": str(source), "extra": extra, "date": time.strftime("%Y-%m-%d %H:%M:%S %z"),
            "host": {"machine": platform.machine(), "macos": platform.mac_ver()[0], "cpus": os.cpu_count()},
-           "displays": screens, "frame_recorder": recorder, "scenes": {}}
+           "displays": screens, "proxy": args.proxy, "shader_time": args.shader_time if args.proxy else None,
+           "scenes": {}}
     previous = out / "stats.json"
     if previous.exists():                       # a partial re-run keeps the other scenes' records
         old = json.loads(previous.read_text())
-        if old.get("stage") == run["stage"] and old.get("extra") == extra:
+        if all(old.get(k) == run[k] for k in ("stage", "extra", "shader_time")):
             run["scenes"] = old.get("scenes", {})
 
     failed = 0
