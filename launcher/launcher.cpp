@@ -637,8 +637,9 @@ void ReportDirtyDiskNoMaterialSystem()
 #ifdef OSX
 //-----------------------------------------------------------------------------
 // macOS renderer choice: OpenGL (ToGL, shaderapidx9) or Metal (tometal, shaderapimetal).
-//   -metal / -gl on the command line decide for that launch; otherwise <game>/cfg/renderer_mac.cfg
-//   ("renderer metal" or "renderer opengl", per install, written by mat_renderer_mac); default OpenGL.
+//   -metal / -gl on the command line decide for that launch; otherwise <install>/bms/cfg/renderer_mac.cfg
+//   ("renderer metal" or "renderer opengl", per install and shared by mods, written by mat_renderer_mac);
+//   default OpenGL.
 // Metal falls back to OpenGL for the launch (with the reason logged) when its module does not load, when
 // the system has no Metal device, or when the previous Metal start never reached its first frame
 // (renderer_mac.pending, which tometal removes after its first Present): then the saved choice goes back
@@ -672,8 +673,19 @@ static const char *MacInstallDir()
 	return s_dir;
 }
 
-static void MacGameFile( const char *pName, char *pOut, int nOut )
+// The renderer choice and its start marker are per install, shared by Black Mesa and the mods that run on its
+// binaries (Blue Shift runs with -game <its own folder>, and Add-ons > Games restarts with that -game): they live
+// in <install>/bms/cfg. A layout without a bms folder keeps them in the -game folder's cfg.
+static void MacRendererFile( const char *pName, char *pOut, int nOut )
 {
+	char dir[MAX_PATH];
+	Q_snprintf( dir, sizeof( dir ), "%s/bms/cfg", MacInstallDir() );
+	struct stat st;
+	if ( stat( dir, &st ) == 0 && S_ISDIR( st.st_mode ) )
+	{
+		Q_snprintf( pOut, nOut, "%s/%s", dir, pName );
+		return;
+	}
 	const char *pGame = CommandLine()->ParmValue( "-game", "hl2" );
 	if ( pGame[0] == '/' )
 		Q_snprintf( pOut, nOut, "%s/cfg/%s", pGame, pName );
@@ -685,7 +697,7 @@ static void MacGameFile( const char *pName, char *pOut, int nOut )
 static int MacSavedRenderer()
 {
 	char path[MAX_PATH];
-	MacGameFile( "renderer_mac.cfg", path, sizeof( path ) );
+	MacRendererFile( "renderer_mac.cfg", path, sizeof( path ) );
 	FILE *f = fopen( path, "r" );
 	if ( !f )
 		return 0;
@@ -698,7 +710,7 @@ static int MacSavedRenderer()
 static bool MacWriteSavedRenderer( int nMetal )
 {
 	char path[MAX_PATH], tmp[MAX_PATH];
-	MacGameFile( "renderer_mac.cfg", path, sizeof( path ) );
+	MacRendererFile( "renderer_mac.cfg", path, sizeof( path ) );
 	Q_snprintf( tmp, sizeof( tmp ), "%s.tmp", path );
 	FILE *f = fopen( tmp, "w" );
 	if ( !f )
@@ -754,12 +766,12 @@ static const char *MacMetalUnavailable()
 static const char *MacRendererModule()
 {
 	char pending[MAX_PATH];
-	MacGameFile( "renderer_mac.pending", pending, sizeof( pending ) );
+	MacRendererFile( "renderer_mac.pending", pending, sizeof( pending ) );
 	const bool bFlagMetal = CommandLine()->FindParm( "-metal" ) != 0;
 	const bool bFlagGL = CommandLine()->FindParm( "-gl" ) != 0;
 	const int nSaved = MacSavedRenderer();
 	char saved[MAX_PATH];
-	MacGameFile( "renderer_mac.cfg", saved, sizeof( saved ) );
+	MacRendererFile( "renderer_mac.cfg", saved, sizeof( saved ) );
 	struct stat st;
 	const bool bHaveSaved = stat( saved, &st ) == 0;
 	bool bMetal = bFlagMetal || ( !bFlagGL && nSaved );
