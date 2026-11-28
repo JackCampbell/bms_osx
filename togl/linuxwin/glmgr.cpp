@@ -1964,7 +1964,10 @@ const GLenum kPreloadSamplerTargets[] = { GL_TEXTURE_2D, GL_TEXTURE_CUBE_MAP, GL
 
 // The cache stores these fields in hex, in this order. Each attribute packs the
 // GL type above the low byte, which holds normalization and the component count.
-// Newer records can append a packed stream index, stride and offset per attribute.
+// Newer records can append a packed stream index, stride and offset per attribute,
+// and after those the mask of enabled user clip planes. Apple's renderer compiles a
+// Metal pipeline per blend state, colour mask, alpha test, attachment formats,
+// vertex layout and clip planes, so replaying a draw needs all of them.
 struct GLMContext::ShaderPreloadDrawState
 {
 	GLenum mode = GL_TRIANGLES;
@@ -1981,6 +1984,7 @@ struct GLMContext::ShaderPreloadDrawState
 	unsigned attribs[16] = {};
 	unsigned layout[16] = {};
 	unsigned layoutStreams = 0;
+	unsigned clipPlanes = 0;
 
 	static bool ReadHex( const char *&text, unsigned &value )
 	{
@@ -2033,6 +2037,8 @@ struct GLMContext::ShaderPreloadDrawState
 					return false;
 				layoutStreams = MAX( layoutStreams, ( layout[i] >> 16 ) + 1 );
 			}
+			if ( *text && ( !ReadHex( text, clipPlanes ) || clipPlanes >= ( 1u << kGLMUserClipPlanes ) ) )
+				return false;
 		}
 		return !*text;
 	}
@@ -2061,7 +2067,7 @@ void GLMContext::RecordShaderDrawState( GLenum mode )
 	const bool blending = m_BlendEnable.GetData().enable != 0;
 	const unsigned colorMask = ( color.r != 0 ) | ( ( color.g != 0 ) << 1 ) |
 		( ( color.b != 0 ) << 2 ) | ( ( color.a != 0 ) << 3 );
-	char *state = m_pBoundPair->m_drawState;
+	char state[kGLMShaderDrawStateLength];
 	int length = V_snprintf( state, kGLMShaderDrawStateLength,
 		"%x %x %x %x %x %x %lx %x %x %x %x %x %x %x %x %x %x %x",
 		mode, format( color0 ), format( attachments[kAttColor1].m_tex ),
@@ -2082,6 +2088,131 @@ void GLMContext::RecordShaderDrawState( GLenum mode )
 			: 0;
 		length += V_snprintf( state + length, kGLMShaderDrawStateLength - length, " %x", packed );
 	}
+	// Apple's Metal vertex descriptor follows the buffer layout, so append it when every
+	// attribute fits ShaderPreloadDrawState's packing.
+	unsigned layout[16];
+	if ( RecordVertexLayout( layout ) )
+	{
+		for ( unsigned packed : layout )
+			length += V_snprintf( state + length, kGLMShaderDrawStateLength - length, " %x", packed );
+		length += V_snprintf( state + length, kGLMShaderDrawStateLength - length, " %x", EnabledClipPlanes() );
+	}
+	if ( !m_pBoundPair->m_drawState[0] )
+		V_strncpy( m_pBoundPair->m_drawState, state, sizeof( m_pBoundPair->m_drawState ) );
+	if ( m_bTraceDrawStates )
+		TraceShaderDrawState( state );
+}
+
+unsigned GLMContext::EnabledClipPlanes() const
+{
+	struct ClipPlanes : GLStateArray<GLClipPlaneEnable_t, kGLMUserClipPlanes>
+	{
+		bool Enabled( int i ) const { return data[i].enable != 0; }
+	};
+	const auto &clip = static_cast<const ClipPlanes &>( m_ClipPlaneEnable );
+	unsigned mask = 0;
+	for ( int i = 0; i < kGLMUserClipPlanes; ++i )
+		mask |= (unsigned)clip.Enabled( i ) << i;
+	return mask;
+}
+
+bool GLMContext::RecordVertexLayout( unsigned *layout ) const
+{
+	// Each stream is one GL buffer and stride. Offsets count from the stream's lowest attribute.
+	const IDirect3DVertexDeclaration9 *decl = m_pDevice ? m_pDevice->m_pVertDecl : NULL;
+	const IDirect3DVertexShader9 *vs = m_pDevice ? m_pDevice->m_vertexShader : NULL;
+	if ( !decl || !vs )
+		return false;
+
+	GLuint streamBuffer[16];
+	unsigned streamStride[16];
+	uintptr_t streamBase[16];
+	unsigned stream[16] = {};
+	int streams = 0;
+	for ( int i = 0; i < 16; ++i )
+	{
+		layout[i] = 0;
+		if ( !( m_lastKnownVertexAttribMask & ( 1u << i ) ) )
+			continue;
+		const uint8 declIndex = decl->m_VertexAttribDescToStreamIndex[vs->m_vtxAttribMap[i]];
+		if ( declIndex == 0xFF )
+			return false;
+		const CGLMBuffer *buffer = m_pDevice->m_vtx_buffers[decl->m_elements[declIndex].m_dxdecl.Stream];
+		const VertexAttribs_t &attr = m_boundVertexAttribs[i];
+		if ( !buffer || attr.m_stride < 1 || attr.m_stride > 0xff )
+			return false;
+		const GLuint handle = buffer->GetHandle();
+		const uintptr_t pointer = reinterpret_cast<uintptr_t>( attr.m_pPtr );
+		int s = 0;
+		while ( s < streams && ( streamBuffer[s] != handle || streamStride[s] != attr.m_stride ) )
+			++s;
+		if ( s == streams )
+		{
+			streamBuffer[s] = handle;
+			streamStride[s] = attr.m_stride;
+			streamBase[s] = pointer;
+			++streams;
+		}
+		streamBase[s] = MIN( streamBase[s], pointer );
+		stream[i] = s;
+	}
+	for ( int i = 0; i < 16; ++i )
+	{
+		if ( !( m_lastKnownVertexAttribMask & ( 1u << i ) ) )
+			continue;
+		const uintptr_t offset = reinterpret_cast<uintptr_t>( m_boundVertexAttribs[i].m_pPtr ) - streamBase[stream[i]];
+		if ( offset > 0xff )
+			return false;
+		layout[i] = ( stream[i] << 16 ) | ( streamStride[stream[i]] << 8 ) | (unsigned)offset;
+	}
+	return true;
+}
+
+#include <string>
+
+bool GLMContext::TraceDrawStatesEnabled()
+{
+	return CommandLine()->FindParm( "-gl_trace_draw_states" ) != 0;
+}
+
+void GLMContext::TraceShaderDrawState( const char *state )
+{
+	// Render thread only. The key adds what the draw state string leaves out:
+	// the user clip planes and each used sampler's texture target, format and compare mode.
+	char extra[512];
+	int length = V_snprintf( extra, sizeof( extra ), "clip=%x", EnabledClipPlanes() );
+	for ( int i = 0; i < GLM_SAMPLER_COUNT && length < (int)sizeof( extra ) - 32; ++i )
+	{
+		if ( m_pBoundPair->m_locSamplers[i] < 0 )
+			continue;
+		const CGLMTex *tex = m_samplers[i].m_pBoundTex;
+		const GLMTexLayout *layout = tex ? tex->m_layout : NULL;
+		const bool srgb = layout && ( layout->m_key.m_texFlags & kGLMTexSRGB ) && m_samplers[i].m_samp.m_packed.m_srgb;
+		length += V_snprintf( extra + length, sizeof( extra ) - length, " s%d=%x/%x/%d%d", i,
+			layout ? layout->m_key.m_texGLTarget : 0,
+			layout ? ( srgb && layout->m_format->m_glIntFormatSRGB ? layout->m_format->m_glIntFormatSRGB
+				: layout->m_format->m_glIntFormat ) : 0,
+			m_samplers[i].m_samp.m_packed.m_compareMode, srgb );
+	}
+
+	static std::unordered_map<std::string, int> s_seen;
+	char key[kGLMShaderDrawStateLength + sizeof( extra ) + 32];
+	V_snprintf( key, sizeof( key ), "%p|%s|%s", m_pBoundPair, state, extra );
+	const auto entry = s_seen.emplace( key, (int)s_seen.size() );
+	if ( !entry.second )
+		return;
+
+	char vs[128], ps[128];
+	int vsStatic, vsDynamic, psStatic, psDynamic;
+	m_pBoundPair->m_vertexProg->GetLabelIndexCombo( vs, sizeof( vs ), &vsStatic, &vsDynamic );
+	m_pBoundPair->m_fragmentProg->GetLabelIndexCombo( ps, sizeof( ps ), &psStatic, &psDynamic );
+	const double start = Plat_FloatTime();
+	printf( "GL_DRAW_STATE t=%.6f n=%d preloaded=%d %s %d %d %s %d %d | %s | %s\n", start, entry.first->second,
+		m_pBoundPair->m_bPreloadDrawn, vs, vsStatic, vsDynamic, ps, psStatic, psDynamic, state, extra );
+	fflush( stdout );
+	gGL->glFinish();
+	printf( "GL_DRAW_STATE_DONE t=%.6f ms=%.3f\n", Plat_FloatTime(), ( Plat_FloatTime() - start ) * 1000.0 );
+	fflush( stdout );
 }
 
 void GLMContext::ShaderPreloadDraw::BindTargets( const ShaderPreloadDrawState &state )
@@ -2185,7 +2316,7 @@ bool GLMContext::ShaderPreloadDraw::Draw( CGLMShaderPair *pair, const unsigned c
 	gGL->glGetIntegerv( GL_ARRAY_BUFFER_BINDING, &arrayBuffer );
 	gGL->glGetIntegerv( GL_ELEMENT_ARRAY_BUFFER_BINDING, &indexBuffer );
 	gGL->glPushAttrib( GL_ENABLE_BIT | GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT |
-		GL_POLYGON_BIT | GL_VIEWPORT_BIT | GL_TEXTURE_BIT | GL_STENCIL_BUFFER_BIT );
+		GL_POLYGON_BIT | GL_VIEWPORT_BIT | GL_TEXTURE_BIT | GL_STENCIL_BUFFER_BIT | GL_TRANSFORM_BIT );
 
 	if ( !m_shaderPreloadFBO )
 		Init();
@@ -2308,6 +2439,8 @@ bool GLMContext::ShaderPreloadDraw::Draw( CGLMShaderPair *pair, const unsigned c
 				gGL->glDepthFunc( state.depthFunc );
 			gGL->glDepthMask( state.depthWrite != 0 );
 			setEnabled( GL_FRAMEBUFFER_SRGB_EXT, state.srgb != 0 );
+			for ( int i = 0; i < kGLMUserClipPlanes; ++i )
+				setEnabled( GL_CLIP_PLANE0 + i, ( state.clipPlanes >> i ) & 1 );
 			gGL->glColorMask( state.colorMask & 1, state.colorMask & 2, state.colorMask & 4, state.colorMask & 8 );
 			gGL->glPolygonMode( GL_FRONT_AND_BACK, GL_FILL );
 			gGL->glDrawRangeElementsBaseVertex( state.mode, 0, 2, state.mode == GL_LINES ? 2 : 3, GL_UNSIGNED_SHORT, NULL, 0 );
