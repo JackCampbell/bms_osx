@@ -2234,7 +2234,7 @@ FORCEINLINE vec_t InvRSquared( const Vector &v )
 	return InvRSquared(&v.x);
 }
 
-#if defined(__i386__) || defined(_M_IX86)
+#if defined(__i386__) || defined(_M_IX86) || ( defined( OSX ) && defined( PLATFORM_64BITS ) ) // also arm64 (sse2neon), for VectorNormalize below
 inline void _SSE_RSqrtInline( float a, float* out )
 {
 	__m128  xx = _mm_load_ss( &a );
@@ -2253,7 +2253,7 @@ inline void _SSE_RSqrtInline( float a, float* out )
 FORCEINLINE float VectorNormalize( Vector& vec )
 {
 #ifndef DEBUG // stop crashing my edit-and-continue!
-	#if defined(__i386__) || defined(_M_IX86)
+	#if defined(__i386__) || defined(_M_IX86) || ( defined( OSX ) && defined( PLATFORM_64BITS ) ) // arm64: i386 semantics (zero vector returns 1e-5, not 0)
 		#define DO_SSE_OPTIMIZATION
 	#endif
 #endif
