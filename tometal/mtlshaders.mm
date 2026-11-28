@@ -31,6 +31,7 @@ MTLBlendOperation MtlBlendOp( uint8 op );
 
 static ConVar mtl_dump_shaders( "mtl_dump_shaders", "0", FCVAR_NONE, "tometal: write each shader's GLSL and MSL to <stage>/mtlshaders/" );
 static ConVar mtl_pipeline_log_ms( "mtl_pipeline_log_ms", "20", FCVAR_NONE, "tometal: log pipeline builds slower than this many milliseconds" );
+static ConVar mtl_async_pipelines( "mtl_async_pipelines", "1", FCVAR_NONE, "tometal: a pipeline the render thread does not have yet: 1 = built in the background, the draws that need it skipped until it is ready (no frame waits for the compiler); 0 = built on the render thread, the frame waiting for it" );
 
 static D3DToGL s_translator;
 static std::mutex s_translatorMutex;
@@ -296,6 +297,11 @@ bool MtlCompileShader( CMtlDevice *dev, CMtlShader *shader )
 		s_shaderWaitUs += (uint64)( ( Plat_FloatTime() - t0 ) * 1e6 );
 	}
 	return shader->m_library != nil;
+}
+
+bool MtlShaderCompileDone( CMtlShader *shader )
+{
+	return !shader->m_compileGroup || dispatch_group_wait( shader->m_compileGroup, DISPATCH_TIME_NOW ) == 0;
 }
 
 uint64 MtlTakeShaderWaitUs()
@@ -674,6 +680,60 @@ void CMtlDevice::PurgeDeadShaderPipelines()
 	m_deadShaders.clear();
 }
 
+// The pipeline from the shipped (offline-built) archive or the local one, with no compiler work; nil on a miss.
+id<MTLRenderPipelineState> CMtlDevice::NewPipelineFromArchives( MTLRenderPipelineDescriptor *desc, id<MTLBinaryArchive> local, bool *pShipped )
+{
+	*pShipped = false;
+	if ( !desc.fragmentFunction || !ArchiveSafe( desc ) )
+		return nil;
+	id<MTLRenderPipelineState> pso = nil;
+	if ( m_shippedArchive )
+	{
+		desc.binaryArchives = @[ m_shippedArchive ];
+		pso = [m_device newRenderPipelineStateWithDescriptor:desc options:MTLPipelineOptionFailOnBinaryArchiveMiss reflection:nil error:nil];
+		( pso ? m_statShippedHits : m_statShippedMisses )++;
+		*pShipped = pso != nil;
+	}
+	if ( !pso && local )
+	{
+		desc.binaryArchives = @[ local ];
+		pso = [m_device newRenderPipelineStateWithDescriptor:desc options:MTLPipelineOptionFailOnBinaryArchiveMiss reflection:nil error:nil];
+	}
+	desc.binaryArchives = nil;
+	return pso;
+}
+
+// Keeps a pipeline built for a recipe (render thread, background build or pre-build), with the recipe for
+// next time when its shaders can be built at startup. Called with m_pipelineMutex held.
+static void KeepRecipePipeline( CMtlDevice *dev, const MtlPipelineRecipe &recipe, id<MTLRenderPipelineState> pso, bool shipped )
+{
+	if ( !pso || dev->m_recipePipelines.count( recipe ) )
+		return;
+	dev->m_recipePipelines[recipe] = pso;
+	if ( shipped && dev->m_recipeSet.insert( recipe ).second )
+	{
+		dev->m_recipes.push_back( recipe );
+		dev->m_recipesDirty = true;
+	}
+}
+
+// Adding to the local archive compiles the pipeline again (tens of ms): it runs on the archive queue.
+static void QueueArchiveAdd( CMtlDevice *dev, const MtlPipelineRecipe &recipe, MTLRenderPipelineDescriptor *desc, std::string what )
+{
+	if ( !dev->m_archiveQueue || !ArchiveSafe( desc ) || !dev->ArchiveFor( recipe ) )
+		return;
+	std::atomic<int> *adds = &dev->m_archiveAdds;
+	adds->fetch_add( 1 );
+	dev->m_archiveTotalAdds++;
+	MTLRenderPipelineDescriptor *d = [desc copy];
+	d.binaryArchives = nil;
+	MtlPipelineRecipe rc = recipe;
+	dispatch_async( dev->m_archiveQueue, ^{
+		ArchiveAdd( dev, rc, d, what.c_str() );
+		adds->fetch_sub( 1 );
+	} );
+}
+
 id<MTLRenderPipelineState> CMtlDevice::GetPipeline( const MtlPipelineKey &key, CMtlShader *vs, CMtlShader *ps, IDirect3DVertexDeclaration9 *decl )
 {
 	{
@@ -681,6 +741,15 @@ id<MTLRenderPipelineState> CMtlDevice::GetPipeline( const MtlPipelineKey &key, C
 		auto it = m_pipelines.find( key );
 		if ( it != m_pipelines.end() )
 			return it->second;
+	}
+	const bool async = mtl_async_pipelines.GetBool() && m_asyncGroup;
+	// A shader still compiling on the Metal compiler service (not in the shipped libraries): skip the draw
+	// until it is done rather than wait for it.
+	if ( async && ( !MtlShaderCompileDone( vs ) || !MtlShaderCompileDone( ps ) ) )
+	{
+		m_drawPipelinePending = true;
+		m_statPendingSkips++;
+		return nil;
 	}
 	const double t0 = Plat_FloatTime();
 	if ( !MtlCompileShader( this, vs ) || !MtlCompileShader( this, ps ) )
@@ -693,28 +762,68 @@ id<MTLRenderPipelineState> CMtlDevice::GetPipeline( const MtlPipelineKey &key, C
 	MtlPipelineRecipe recipe;
 	BuildRecipe( key, vs, ps, decl, &recipe );
 	{
-		// Built at startup from the persisted list, or for another draw with the same recipe.
+		// Built at startup from the persisted list, in the background, or for another draw with the same recipe.
 		std::lock_guard<std::mutex> lock( m_pipelineMutex );
+		// (nil: a background build of it failed; its draws stay skipped, as a failed build here would.)
 		auto it = m_recipePipelines.find( recipe );
-		if ( it != m_recipePipelines.end() && it->second )
+		if ( it != m_recipePipelines.end() )
 		{
 			m_pipelines[key] = it->second;
 			return it->second;
 		}
+		if ( async && m_pendingRecipes.count( recipe ) )
+		{
+			m_drawPipelinePending = true;
+			m_statPendingSkips++;
+			return nil;
+		}
 	}
 
 	MTLRenderPipelineDescriptor *desc = DescriptorFromRecipe( recipe, vs->m_fn, FragmentFunction( ps, key.alphaTest != 0 ) );
+	const bool shippedShaders = vs->m_bShipped && ps->m_bShipped;
+	const std::string what = vs->m_name + " " + vs->m_label + " + " + ps->m_name + " " + ps->m_label;
 	NSError *err = nil;
-	id<MTLRenderPipelineState> pso = nil;
-	bool fromArchive = false;
-	const bool archiveSafe = ArchiveSafe( desc );
-	id<MTLBinaryArchive> keyArchive = archiveSafe ? ArchiveFor( recipe ) : nil;
-	if ( desc.fragmentFunction && keyArchive && archiveSafe )
+	bool fromShipped = false;
+	id<MTLBinaryArchive> keyArchive = ArchiveSafe( desc ) ? ArchiveFor( recipe ) : nil;
+	// Compiled offline or on an earlier run: an archive has it (no compiler work, well under a millisecond).
+	id<MTLRenderPipelineState> pso = NewPipelineFromArchives( desc, keyArchive, &fromShipped );
+	const bool fromArchive = pso != nil;
+	if ( !pso && desc.fragmentFunction && async )
 	{
-		// Compiled on an earlier run: the archive has it (no compiler work).
-		desc.binaryArchives = @[ keyArchive ];
-		pso = [m_device newRenderPipelineStateWithDescriptor:desc options:MTLPipelineOptionFailOnBinaryArchiveMiss reflection:nil error:nil];
-		fromArchive = pso != nil;
+		// Build it in the background; the draws that need it are skipped until then.
+		std::lock_guard<std::mutex> lock( m_pipelineMutex );
+		m_pendingRecipes.insert( recipe );
+		m_drawPipelinePending = true;
+		m_statPendingSkips++;
+		m_statAsyncBuilds++;
+		m_statAsyncBuildsTotal++;
+		m_urgentBuilds++;
+		dispatch_group_enter( m_asyncGroup );
+		CMtlDevice *dev = this;
+		dispatch_group_t group = m_asyncGroup;
+		MtlPipelineRecipe rc = recipe;
+		[m_device newRenderPipelineStateWithDescriptor:desc completionHandler:^( id<MTLRenderPipelineState> built, NSError *e )
+		{
+			const double ms = ( Plat_FloatTime() - t0 ) * 1000.0;
+			if ( !built )
+				Warning( "tometal: pipeline %s failed: %s\n", what.c_str(), e ? [[e localizedDescription] UTF8String] : "?" );
+			{
+				std::lock_guard<std::mutex> lock2( dev->m_pipelineMutex );
+				dev->m_pendingRecipes.erase( rc );
+				// A failed build stays failed (nil), as on the render thread: its draws are skipped.
+				if ( built )
+					KeepRecipePipeline( dev, rc, built, shippedShaders );
+				else
+					dev->m_recipePipelines[rc] = nil;
+			}
+			if ( ms > mtl_pipeline_log_ms.GetFloat() || mtl_debug.GetInt() )
+				MtlLog( "pipeline (background) %s, %.1f ms until ready\n", what.c_str(), ms );
+			if ( built )
+				QueueArchiveAdd( dev, rc, desc, what );
+			dev->m_urgentBuilds--;
+			dispatch_group_leave( group );
+		}];
+		return nil;
 	}
 	if ( !pso && desc.fragmentFunction )
 		pso = [m_device newRenderPipelineStateWithDescriptor:desc error:&err];
@@ -727,36 +836,13 @@ id<MTLRenderPipelineState> CMtlDevice::GetPipeline( const MtlPipelineKey &key, C
 	s_pipelineBuildUs += (uint64)( ms * 1000.0 );
 	s_pipelineBuilds++;
 	if ( ms > mtl_pipeline_log_ms.GetFloat() || mtl_debug.GetInt() )
-		MtlLog( "pipeline %u%s: %s %s + %s %s, %.1f ms\n", m_statPipelinesBuilt, fromArchive ? " (archive)" : "", vs->m_name.c_str(), vs->m_label.c_str(), ps->m_name.c_str(), ps->m_label.c_str(), ms );
-
-	if ( pso && !fromArchive && keyArchive && m_archiveQueue && archiveSafe )
-	{
-		// Adding compiles the pipeline again (tens of ms): keep it off the render thread.
-		std::atomic<int> *adds = &m_archiveAdds;
-		adds->fetch_add( 1 );
-		m_archiveTotalAdds++;
-		desc.binaryArchives = nil;
-		std::string what = vs->m_name + " " + vs->m_label + " + " + ps->m_name + " " + ps->m_label;
-		CMtlDevice *dev = this;
-		MtlPipelineRecipe rc = recipe;
-		dispatch_async( m_archiveQueue, ^{
-			ArchiveAdd( dev, rc, desc, what.c_str() );
-			adds->fetch_sub( 1 );
-		} );
-	}
+		MtlLog( "pipeline %u%s: %s, %.1f ms\n", m_statPipelinesBuilt, fromShipped ? " (shipped archive)" : fromArchive ? " (archive)" : "", what.c_str(), ms );
+	if ( pso && !fromArchive )
+		QueueArchiveAdd( this, recipe, desc, what );
 
 	std::lock_guard<std::mutex> lock( m_pipelineMutex );
 	m_pipelines[key] = pso;
-	if ( pso && !m_recipePipelines.count( recipe ) )
-	{
-		m_recipePipelines[recipe] = pso;
-		// Recipes of shaders that can be built at startup (in the shipped metallib) are kept for next time.
-		if ( vs->m_bShipped && ps->m_bShipped && m_recipeSet.insert( recipe ).second )
-		{
-			m_recipes.push_back( recipe );
-			m_recipesDirty = true;
-		}
-	}
+	KeepRecipePipeline( this, recipe, pso, shippedShaders );
 	return pso;
 }
 
@@ -857,6 +943,31 @@ void CMtlDevice::InitPipelineCache()
 				( Plat_FloatTime() - t0 ) * 1000.0 );
 	}
 
+	m_asyncGroup = dispatch_group_create();
+
+	// The recorded pipelines compiled offline for the Apple GPU families (build_pipeline_archive.py), next to
+	// the shader libraries. Metal reads only what a lookup needs from it.
+	if ( !m_shippedLibraries.empty() && !CommandLine()->FindParm( "-mtl_noshippedarchive" ) && dladdr( (const void *)&MtlTakeShaderWaitUs, &info ) && info.dli_fname )
+	{
+		char apath[MAX_PATH];
+		V_strncpy( apath, info.dli_fname, sizeof( apath ) );
+		V_StripFilename( apath );
+		V_strncat( apath, "/tometal_pipelines.metalarchive", sizeof( apath ) );
+		struct stat st;
+		if ( stat( apath, &st ) == 0 )
+		{
+			const double t0 = Plat_FloatTime();
+			MTLBinaryArchiveDescriptor *ad = [MTLBinaryArchiveDescriptor new];
+			ad.url = [NSURL fileURLWithPath:[NSString stringWithUTF8String:apath]];
+			NSError *err = nil;
+			m_shippedArchive = [m_device newBinaryArchiveWithDescriptor:ad error:&err];
+			if ( m_shippedArchive )
+				MtlLog( "shipped pipeline archive: %s, %.1f MB (%.0f ms)\n", apath, st.st_size / 1048576.0, ( Plat_FloatTime() - t0 ) * 1000.0 );
+			else
+				MtlLog( "shipped pipeline archive %s unusable here (%s): pipelines are compiled on this Mac\n", apath, [[err localizedDescription] UTF8String] );
+		}
+	}
+
 	char dir[MAX_PATH];
 	if ( CommandLine()->FindParm( "-mtl_nopipelinecache" ) || !ModWritePath( "mtlpipelines", dir, sizeof( dir ) ) )
 		return;
@@ -905,8 +1016,11 @@ void CMtlDevice::InitPipelineCache()
 		readList( spath, false );
 	}
 
-	// On a low-priority queue, at most 16 compiles in flight: a first launch with the shipped list (cold
-	// archive) compiles thousands, which must not crowd out the pipelines the menu needs now.
+	// On a low-priority queue, at most 16 compiles in flight: a first launch without the shipped archive (or on
+	// a GPU or OS it was not built for) compiles hundreds, in parallel on the Metal compiler service. Each one
+	// is in m_pendingRecipes while it builds, so a draw that needs it waits for it (skipped) instead of
+	// building it again; a pipeline the render thread is waiting for goes first (m_urgentBuilds). The local
+	// archive gets each compiled pipeline afterwards, on its own serial queue (the next session loads it).
 	if ( prebuild.empty() )
 		return;
 	const double t0 = Plat_FloatTime();
@@ -916,12 +1030,14 @@ void CMtlDevice::InitPipelineCache()
 	dispatch_group_t group = m_prebuildGroup;
 	dispatch_group_async( group, dispatch_get_global_queue( QOS_CLASS_UTILITY, 0 ), ^{
 		dispatch_semaphore_t slots = dispatch_semaphore_create( 16 );
-		auto finished = [dev, t0]( bool ok )
+		auto finished = [dev, t0]( bool ok, bool compiled )
 		{
 			std::lock_guard<std::mutex> lock( dev->m_pipelineMutex );
 			( ok ? dev->m_prebuildDone : dev->m_prebuildFailed )++;
+			dev->m_prebuildCompiled += compiled;
 			if ( --dev->m_prebuildPending == 0 )
-				MtlLog( "pre-built %u pipelines from the recipe lists (%u failed) in %.0f ms\n", dev->m_prebuildDone, dev->m_prebuildFailed,
+				MtlLog( "pre-built %u pipelines from the recipe lists (%u failed; %u compiled, %u from the shipped archive) in %.0f ms\n",
+					dev->m_prebuildDone, dev->m_prebuildFailed, dev->m_prebuildCompiled, dev->m_statShippedHits.load(),
 					( Plat_FloatTime() - t0 ) * 1000.0 );
 		};
 		for ( const MtlPipelineRecipe &r : prebuild )
@@ -929,6 +1045,16 @@ void CMtlDevice::InitPipelineCache()
 		{
 			if ( dev->m_stopPrebuild )
 				break;
+			auto haveIt = [dev]( const MtlPipelineRecipe &x )		// already built, or being built for a draw
+			{
+				std::lock_guard<std::mutex> lock( dev->m_pipelineMutex );
+				return dev->m_recipePipelines.count( x ) || dev->m_pendingRecipes.count( x );
+			};
+			if ( haveIt( r ) )
+			{
+				finished( true, false );
+				continue;
+			}
 			id<MTLLibrary> vlib = dev->ShippedLibrary( r.vsHash ), flib = dev->ShippedLibrary( r.psHash );
 			MTLFunctionConstantValues *cv = [MTLFunctionConstantValues new];
 			bool at = r.alphaTest != 0;
@@ -937,7 +1063,7 @@ void CMtlDevice::InitPipelineCache()
 			id<MTLFunction> ffn = flib ? [flib newFunctionWithName:[NSString stringWithFormat:@"togl_%016llx", r.psHash] constantValues:cv error:nil] : nil;
 			if ( !vfn || !ffn )
 			{
-				finished( false );
+				finished( false, false );
 				continue;
 			}
 			MTLRenderPipelineDescriptor *desc = DescriptorFromRecipe( r, vfn, ffn );
@@ -945,54 +1071,48 @@ void CMtlDevice::InitPipelineCache()
 			auto store = [dev, rc]( id<MTLRenderPipelineState> pso )
 			{
 				std::lock_guard<std::mutex> lock( dev->m_pipelineMutex );
+				dev->m_pendingRecipes.erase( rc );
 				if ( pso && !dev->m_recipePipelines.count( rc ) )
 					dev->m_recipePipelines[rc] = pso;
 			};
-			// In the archive (an earlier session compiled it): no compiler work.
-			id<MTLRenderPipelineState> pso = nil;
+			// In the shipped or the local archive: no compiler work.
+			bool shipped = false;
 			const bool archiveSafe = ArchiveSafe( desc );
 			id<MTLBinaryArchive> recipeArchive = archiveSafe ? dev->ArchiveFor( r ) : nil;
-			if ( recipeArchive && archiveSafe )
-			{
-				desc.binaryArchives = @[ recipeArchive ];
-				pso = [dev->m_device newRenderPipelineStateWithDescriptor:desc options:MTLPipelineOptionFailOnBinaryArchiveMiss reflection:nil error:nil];
-			}
+			id<MTLRenderPipelineState> pso = dev->NewPipelineFromArchives( desc, recipeArchive, &shipped );
 			if ( pso )
 			{
 				store( pso );
-				finished( true );
+				finished( true, false );
 				continue;
 			}
 			dispatch_semaphore_wait( slots, DISPATCH_TIME_FOREVER );
+			// A draw waits for a pipeline of its own: let the compiler service take that one first.
+			for ( int i = 0; i < 500 && dev->m_urgentBuilds > 0 && !dev->m_stopPrebuild; i++ )
+				usleep( 2000 );
 			if ( dev->m_stopPrebuild )
 			{
 				dispatch_semaphore_signal( slots );
 				break;
 			}
-			if ( recipeArchive && dev->m_archiveQueue && archiveSafe )
+			bool taken;
 			{
-				// Compile it into the archive (so the next session finds it there), then take it from the archive.
-				id<MTLBinaryArchive> archive = recipeArchive;
-				dev->m_archiveAdds++;
-				dev->m_archiveTotalAdds++;
-				dispatch_group_async( group, dev->m_archiveQueue, ^{
-					id<MTLBinaryArchive> updated = ArchiveAdd( dev, rc, desc, CFmtStr( "recipe %016llx + %016llx", rc.vsHash, rc.psHash ) );
-					desc.binaryArchives = updated ? @[ updated ] : nil;
-					id<MTLRenderPipelineState> built = updated ? [dev->m_device newRenderPipelineStateWithDescriptor:desc options:MTLPipelineOptionFailOnBinaryArchiveMiss reflection:nil error:nil] : nil;
-					if ( !built )
-						built = [dev->m_device newRenderPipelineStateWithDescriptor:desc error:nil];
-					store( built );
-					finished( built != nil );
-					dev->m_archiveAdds--;
-					dispatch_semaphore_signal( slots );
-				} );
+				std::lock_guard<std::mutex> lock( dev->m_pipelineMutex );
+				taken = dev->m_recipePipelines.count( r ) || !dev->m_pendingRecipes.insert( r ).second;
+			}
+			if ( taken )
+			{
+				dispatch_semaphore_signal( slots );
+				finished( true, false );
 				continue;
 			}
 			dispatch_group_enter( group );
 			[dev->m_device newRenderPipelineStateWithDescriptor:desc completionHandler:^( id<MTLRenderPipelineState> built, NSError * )
 			{
 				store( built );
-				finished( built != nil );
+				finished( built != nil, true );
+				if ( built && recipeArchive )
+					QueueArchiveAdd( dev, rc, desc, CFmtStr( "recipe %016llx + %016llx", rc.vsHash, rc.psHash ).Get() );
 				dispatch_semaphore_signal( slots );
 				dispatch_group_leave( group );
 			}];

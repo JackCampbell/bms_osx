@@ -392,6 +392,8 @@ void CMtlDevice::Shutdown()
 	m_stopPrebuild = true;
 	if ( m_prebuildGroup )
 		dispatch_group_wait( m_prebuildGroup, DISPATCH_TIME_FOREVER );
+	if ( m_asyncGroup )
+		dispatch_group_wait( m_asyncGroup, DISPATCH_TIME_FOREVER );		// background pipeline builds (they write into the device)
 	SavePipelineCache();
 	ReapGraveyard();
 	if ( m_view )
@@ -1160,6 +1162,7 @@ void CMtlDevice::FlushDrawState()
 		key.alphaToCoverage = ( rs[D3DRS_ADAPTIVETESS_Y] && m_passSamples > 1 ) ? 1 : 0;
 		key.alphaTest = ( rs[D3DRS_ALPHATESTENABLE] && rs[D3DRS_ALPHAFUNC] != D3DCMP_ALWAYS ) ? 1 : 0;
 
+		m_drawPipelinePending = false;
 		id<MTLRenderPipelineState> pso = ( vs && ps ) ? GetPipeline( key, vs, ps, d->m_pVertDecl ) : nil;
 		if ( pso && pso != m_encPipeline )
 		{
@@ -1372,7 +1375,8 @@ void CMtlDevice::FlushDrawState()
 		d->m_nDirtySamplers = 0;
 	}
 
-	d->m_nDirty = 0;
+	// A pipeline still being built in the background: look again at the next draw (it may be ready by then).
+	d->m_nDirty = m_drawPipelinePending ? kMtlDirtyPipeline : 0;
 }
 
 bool CMtlDevice::EncodeDraw( MTLPrimitiveType prim, uint vertexStart, uint vertexCount, id<MTLBuffer> indexBuf, uint indexOffset, MTLIndexType indexType, uint indexCount, int baseVertex )
@@ -1936,6 +1940,17 @@ void CMtlDevice::Present()
 			m_statMaxReaders, m_statMaxReadersName, m_statFeedbackBypass, (unsigned long long)m_statFeedbackBypassTotal );
 		m_statMaxReaders = 0;
 		m_statFeedbackBypass = 0;
+		{
+			int pending;
+			{
+				std::lock_guard<std::mutex> lock( m_pipelineMutex );
+				pending = (int)m_pendingRecipes.size();
+			}
+			MtlLog( "pipelines: %u sent to a background build, %u draws skipped waiting for one (%llu and %llu in all), %d building, %d pre-build left; shipped archive %u hits, %u misses\n",
+				m_statAsyncBuilds, m_statPendingSkips, (unsigned long long)m_statAsyncBuildsTotal, (unsigned long long)( m_statPendingSkipsTotal += m_statPendingSkips ),
+				pending, m_prebuildPending.load(), m_statShippedHits.load(), m_statShippedMisses.load() );
+			m_statAsyncBuilds = m_statPendingSkips = 0;
+		}
 		MtlLog( "%.0f fps: %.0f draws, %.0f passes, %.0f clears per frame; %u draws without a pipeline, %u frames without a drawable; %u pipelines; UI snapshots %llu, %.2f ms waiting per frame; nextDrawable %.2f ms per frame; present thread: %llu shown, %llu without a drawable, %.2f ms in nextDrawable per shown frame; %.1f fence waits per frame (%.1f in mid-pass, %.1f pass restarts); %.1f restarts to sample a copy of a target; GPU %.2f ms per frame; waiting for a free frame %.2f ms per frame\n",
 			m_statFrames / ( now - m_statLastPrint ), (double)m_statDraws / MAX( 1u, m_statFrames ), (double)m_statPasses / MAX( 1u, m_statFrames ),
 			(double)m_statClears / MAX( 1u, m_statFrames ), m_statNoPipeline, m_statNoDrawable, m_statPipelinesBuilt,

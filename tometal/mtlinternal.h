@@ -498,11 +498,28 @@ struct CMtlDevice
 	std::unordered_set<MtlPipelineRecipe, MtlKeyHash>	m_recipeSet;	// m_recipes, plus bin/tometal_pipelines.bin's
 	bool						m_recipesDirty = false;
 	std::atomic<int>			m_prebuildPending{ 0 };
-	uint						m_prebuildDone = 0, m_prebuildFailed = 0;
+	uint						m_prebuildDone = 0, m_prebuildFailed = 0, m_prebuildCompiled = 0;
 	// Every block and completion handler of the startup pre-build is in this group; Shutdown stops the
 	// loop and waits for the group before the device goes away.
 	dispatch_group_t			m_prebuildGroup = nullptr;
 	std::atomic<bool>			m_stopPrebuild{ false };
+	// Pipelines the render thread found missing are built off it (mtl_async_pipelines): the draws that need one
+	// are skipped until it is ready, as GL drivers skip ahead of their own compiles, instead of the render thread
+	// waiting tens to hundreds of ms for the compiler. m_pendingRecipes also holds the pre-build's pipelines in
+	// flight, so neither builds what the other is building. Shutdown waits for m_asyncGroup.
+	std::unordered_set<MtlPipelineRecipe, MtlKeyHash>	m_pendingRecipes;	// guarded by m_pipelineMutex
+	dispatch_group_t			m_asyncGroup = nullptr;
+	std::atomic<int>			m_urgentBuilds{ 0 };		// render-thread builds in flight: the pre-build waits for them
+	bool						m_drawPipelinePending = false;	// set by GetPipeline: the draw's pipeline is still being built
+	uint						m_statAsyncBuilds = 0;		// mtl_stats: render-thread misses sent off the thread this second
+	uint						m_statPendingSkips = 0;		// draws skipped this second because their pipeline was being built
+	uint64						m_statPendingSkipsTotal = 0, m_statAsyncBuildsTotal = 0;
+	// bin/tometal_pipelines.metalarchive: the recorded pipelines compiled offline (metal-tt) for the Apple GPU
+	// families, tried before the local archive; a miss (another GPU or OS compiler) falls back to the local
+	// archive and then to a background build.
+	id<MTLBinaryArchive>		m_shippedArchive = nil;
+	std::atomic<uint>			m_statShippedHits{ 0 }, m_statShippedMisses{ 0 };
+	id<MTLRenderPipelineState> NewPipelineFromArchives( MTLRenderPipelineDescriptor *desc, id<MTLBinaryArchive> local, bool *pShipped );
 	int							m_preloadLinked = 0;		// pairs collected by StopShaderPreloadWorker, for the next Collect
 
 	// shaderapi's background shader preload (ToGL's preload worker contract): pairs whose libraries
@@ -656,6 +673,7 @@ struct CMtlDevice
 
 // shader compile helpers (mtlshaders.mm)
 bool MtlCompileShader( CMtlDevice *dev, CMtlShader *shader );
+bool MtlShaderCompileDone( CMtlShader *shader );		// no wait: false while its library is still compiling
 CMtlTex *MtlNewFeedbackCopy( CMtlTex *tex );	// mtlresources.mm: a sampled-only texture tex can be copied into
 
 // IOSurface / GL interop (mtlinterop.mm)
