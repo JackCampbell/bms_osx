@@ -2341,6 +2341,14 @@ FORCE_INLINE __m128 _mm_rsqrt_ps(__m128 in)
         out, vrsqrtsq_f32(vmulq_f32(vreinterpretq_f32_m128(in), out), out));
     out = vmulq_f32(
         out, vrsqrtsq_f32(vmulq_f32(vreinterpretq_f32_m128(in), out), out));
+#else
+    // Black Mesa: FRSQRTE is an 8-bit estimate; x86 rsqrtps is 12-bit (relative
+    // error <= 1.5*2^-12). One Newton-Raphson step brings it to about 2^-16, so
+    // callers that add their own step (VectorNormalize, ReciprocalSqrtSIMD) are at
+    // least as accurate as on i386. (out*out)*in keeps rsqrt(0) = +inf and
+    // rsqrt(+inf) = 0, as FRSQRTS(0, inf) = 1.5.
+    out = vmulq_f32(
+        out, vrsqrtsq_f32(vmulq_f32(out, out), vreinterpretq_f32_m128(in)));
 #endif
     return vreinterpretq_m128_f32(out);
 }
