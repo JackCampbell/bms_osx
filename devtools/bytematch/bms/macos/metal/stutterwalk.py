@@ -1,0 +1,263 @@
+#!/usr/bin/env python3
+"""First-session stutter run: menu, the user's chapter 2 save, a scripted route and a map transition.
+
+usage: stutterwalk.py <stage> <out-dir> [--cold] [--menu SECS] [-- extra launch args, e.g. -gl or -metal]
+
+Built for lane bms-metal-stutter (the user's "multi-second stutters" in their first Metal session on int27):
+
+1. The game starts at the menu (renderer from the stage's saved choice unless an extra arg says otherwise) and
+   stays there --menu seconds (default 20), as a player would.
+2. `load autosave` (the stage carries the user's saves; its newest is bm_c2a1a).
+3. On bm_c2a1a: god, notarget, then 15 s of walking (+forward, a turn and a jump every few seconds) from the
+   save's spot and from each of the map's spawn points and landmarks in turn (~2.5 minutes).
+4. The map's own transition to bm_c2a1b (`ent_fire c2a1a_c2a1b_changelevel ChangeLevel` from its landmark).
+5. 30 s of walking on bm_c2a1b, then a normal quit.
+
+--cold deletes the stage's tometal pipeline archive and recipe list (bms/mtlpipelines*) and the stage's own
+macOS Metal/GL cache (DARWIN_USER_CACHE_DIR/<bundle id>) first. The bundle id must be a private one: the run
+refuses the game's own (com.crowbarcollective.blackmesa).
+
+mat_vsync comes from STUT_VSYNC (default 1, the user's setting). The game runs with -gl_trace_frames: stdout
+has GL_PRESENT per rendered frame and, under Metal, GL_SHOWN per drawable presented. Phase markers (STUT_*)
+are echoed to the same stdout. stutterstats.py (run at the end into stats.txt) lists the hitches.
+
+The driver steps the game through a test-only QML timer (bms/custom/stuttest, removed afterwards) that runs each
+new line of cfg/stutctl.txt once; each command block ends by echoing its marker into console.log.
+"""
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+LAUNCH = "/Volumes/Expansion/mac-ports/blackmesa-work/playtest/nofocus/launch.sh"
+FRONTWATCH = "/Volumes/Expansion/mac-ports/blackmesa-work/playtest/nofocus/frontwatch"
+HERE = Path(__file__).resolve().parent
+
+# bm_c2a1a: the spawn points and landmarks (entity lump), walked from in turn.
+ROUTE = [(888, -960, 32), (-1292.69, -37.47, 97), (-682, 846, 33), (-590, 424, 33), (-816, 216, 97),
+         (-1280, 560, -191), (-1408, 768, -191), (2342, -2030, 88), (768, 800, 80)]
+SEGMENT = float(os.environ.get("STUT_SEGMENT", "15"))
+WALK2 = float(os.environ.get("STUT_WALK2", "30"))
+SAVE = os.environ.get("STUT_SAVE", "autosave")	# the user's newest save (bm_c2a1a)
+MENU_ONLY = os.environ.get("STUT_MENU_ONLY") == "1"
+
+argv = sys.argv[1:]
+extra = []
+if "--" in argv:
+    extra = argv[argv.index("--") + 1:]
+    argv = argv[:argv.index("--")]
+cold = "--cold" in argv
+menu_secs = 20.0
+if "--menu" in argv:
+    menu_secs = float(argv[argv.index("--menu") + 1])
+pos = [a for i, a in enumerate(argv) if not a.startswith("--") and (i == 0 or argv[i - 1] != "--menu")]
+stage, out = Path(pos[0]).resolve(), Path(pos[1]).resolve()
+out.mkdir(parents=True, exist_ok=True)
+
+exe = (stage / "bms_osx").read_bytes()
+m = re.search(rb"<string>(com\.crowbarcollective\.[a-z0-9]+)</string>", exe)
+bundle = m.group(1).decode() if m else ""
+if not bundle or bundle == "com.crowbarcollective.blackmesa":
+    sys.exit(f"stage {stage} has bundle id {bundle!r}: give it a private one first (private_bundle_id.sh)")
+cache = Path(subprocess.run(["getconf", "DARWIN_USER_CACHE_DIR"], capture_output=True, text=True).stdout.strip()) / bundle
+# A game of this stage still quitting (or killed) keeps writing its archive and cache: wait for it.
+for _ in range(120):
+    if not subprocess.run(["pgrep", "-f", f"{stage}/bms_osx"], capture_output=True).stdout.strip():
+        break
+    time.sleep(1)
+else:
+    sys.exit(f"a game of {stage} is still running")
+notes = [f"bundle id {bundle}", f"cache {cache} exists before: {cache.exists()}"]
+if cold:
+    shutil.rmtree(stage / "bms" / "mtlpipelines", ignore_errors=True)
+    (stage / "bms" / "mtlpipelines.bin").unlink(missing_ok=True)
+    shutil.rmtree(cache, ignore_errors=True)
+    if cache.exists() or (stage / "bms" / "mtlpipelines").exists():
+        sys.exit("cold: the cache or archive came back after deletion")
+    notes.append("cold: removed bms/mtlpipelines* and the stage's Metal cache (verified gone)")
+# The transition autosaves over autosave.sav: every run starts from the saves the stage had on its first run.
+saves, orig = stage / "bms" / "save", stage / "bms" / "save.stut-orig"
+if not orig.exists():
+    shutil.copytree(saves, orig)
+shutil.rmtree(saves)
+shutil.copytree(orig, saves)
+notes.append(f"saves restored from {orig.name}")
+arch = stage / "bms" / "mtlpipelines"
+notes.append(f"tometal archive shards before: {len(list(arch.glob('*.metalarchive'))) if arch.exists() else 0}, "
+             f"recipe list: {(stage / 'bms' / 'mtlpipelines.bin').exists()}")
+
+cfg = stage / "bms" / "cfg"
+ctl = cfg / "stutctl.txt"
+ctl.write_text("0\n")
+ctlcfg = cfg / "stutctl.cfg"
+ctlcfg.write_text("\n")
+vsync = os.environ.get("STUT_VSYNC", "1")
+(cfg / "stutwalk.cfg").write_text("\n".join([
+    # engine_no_focus_sleep: a test window never has focus; at its default (50) the engine sleeps every frame.
+    "con_timestamp 1", "engine_no_focus_sleep 0", "mat_vsync " + vsync, "mtl_hitch_ms 50", "mtl_pipeline_log_ms 20",
+    'alias stut_tick "wait 5; exec stutctl; stut_tick"', "alias stut_gate_1 stut_body_1",
+    'alias stut_hb "wait 300; echo STUT_HEARTBEAT; stut_hb"', 'alias stut_doload "load ' + SAVE + '"',
+]) + "\n")
+# The control channel: a test-only copy of the menu's main.qml (in the stage's bms/custom/stuttest) with a timer
+# that polls cfg/stutctl.txt ("<seq>\n<command line>") and runs each new line once through the UI's own
+# BlackMesaEngine.executeClientCommandUnrestricted. Console `wait` loops cannot carry this: a save load ends them.
+sys.path.insert(0, str(HERE.parent / "parity"))
+import vpk  # noqa: E402
+qml_dir = stage / "bms" / "custom" / "stuttest" / "ui" / "themes" / "default"
+qml_dir.mkdir(parents=True, exist_ok=True)
+main = vpk.Archive(stage / "bms" / "bms_misc_dir.vpk").read("ui/themes/default/main.qml").decode("utf-8-sig")
+anchor = "    readonly property Route mainMenuIndexRoute: Routes.index\n"
+assert main.count(anchor) == 1
+timer = ("    property int stutSeq: 0\n"
+         "    Timer { interval: 50; running: true; repeat: true; onTriggered: {"
+         " var x = new XMLHttpRequest(); x.open(\"GET\", \"file://" + str(ctl) + "\", false); x.send(null);"
+         " var t = x.responseText; var nl = t.indexOf(\"\\n\"); if (nl < 0) return;"
+         " var n = parseInt(t.substring(0, nl)); if (!(n > stutSeq)) return; stutSeq = n;"
+         " BlackMesaEngine.executeClientCommandUnrestricted(t.substring(nl + 1)); } }\n")
+(qml_dir / "main.qml").write_text(main.replace(anchor, anchor + timer), encoding="utf-8")
+# BMS execs skill_manifest.cfg on every map load (three times; the menu's background map too): it marks map loads.
+hook = cfg / "skill_manifest.cfg"
+if hook.is_symlink():
+    text = hook.read_text(errors="replace")
+    hook.unlink()
+    hook.write_text(text)
+base = "\n".join(l for l in hook.read_text(errors="replace").splitlines() if "stut" not in l)
+hook.write_text(base.rstrip() + "\necho STUT_MAPLOADED\nstut_tick\nstut_hb\n")
+log = stage / "bms" / "console.log"
+log.unlink(missing_ok=True)
+stdout_path = out / "stdout.log"
+watch = subprocess.Popen([FRONTWATCH, "1800"], stdout=open(out / "frontmost.txt", "w"), stderr=subprocess.STDOUT)
+cmd = [LAUNCH, str(stage), "-gl_trace_frames"] + extra + ["+exec", "stutwalk"] + ([] if MENU_ONLY else ["+load", SAVE])
+load0 = os.getloadavg()
+t0 = time.time()
+p = subprocess.Popen(cmd, stdout=open(stdout_path, "w"), stderr=open(out / "stderr.log", "w"), start_new_session=True)
+seq = 0
+
+
+def text():
+    # console.log (-condebug) is written line by line; the game's stdout to a file is block-buffered.
+    try:
+        return log.read_text(errors="replace")
+    except OSError:
+        return ""
+
+
+def wait_for(marker, timeout, count=1):
+    end = time.time() + timeout
+    while time.time() < end and p.poll() is None:
+        if text().count(marker) >= count:
+            return True
+        time.sleep(0.1)
+    return False
+
+
+def send(*commands, timeout=60):
+    """Run commands once in the game; returns when its marker shows.
+
+    Two readers of the same command: the QML timer (runs while the UI shows: menu, loading screens) reads
+    cfg/stutctl.txt; the console tick loop (in game, where Qt is stopped) execs cfg/stutctl.cfg every few frames.
+    Each runs block N only once: QML by its sequence number, the console through gate N, which only block N-1's
+    run defines and block N's run clears; both run it through stut_body_N, which clears gate N."""
+    global seq
+    seq += 1
+    mark = f"STUT_CTL_{seq}"
+    body = "; ".join(commands)
+    defn = f'alias stut_body_{seq} "alias stut_gate_{seq}; alias stut_gate_{seq + 1} stut_body_{seq + 1}; {body}; echo {mark}"'
+    ctlcfg.write_text(defn + f"\nstut_gate_{seq}\n")
+    ctl.write_text(f"{seq}\nexec stutctl\n")
+    ok = wait_for(mark, timeout)
+    ctlcfg.write_text("\n")
+    return ok
+
+
+def marker(name):
+    send(f"echo {name}")
+
+
+timeline = []
+
+
+def note(what):
+    timeline.append(f"{time.time() - t0:7.1f}s {what}")
+
+
+def walk(seconds):
+    end = time.time() + seconds
+    send("+forward")
+    i = 0
+    while time.time() < end and p.poll() is None:
+        time.sleep(min(3.0, max(0.0, end - time.time())))
+        i += 1
+        send("+right" if i % 2 else "+left", "+jump")
+        time.sleep(0.4)
+        send("-right", "-left", "-jump")
+    send("-forward", "-right", "-left")
+
+
+try:
+    if MENU_ONLY:
+        # Scenario 2: the menu alone (its background level), cold or warm, then quit.
+        ok = send("echo STUT_MENU", timeout=300)
+        note(f"menu up: {ok}")
+        time.sleep(menu_secs)
+        marker("STUT_END")
+        send("quit", timeout=30)
+        raise SystemExit
+    # A load from the menu (the menu's own `ui_leaveserver "load <save>"`, or `disconnect` and `load`) hits a
+    # server Host_Error on these saves in test runs (a reliable user message to client 1 while the restore has no
+    # client yet), so the save is loaded from the command line, as the first thing the game does.
+    loads = 0
+    ok = wait_for("STUT_MAPLOADED", 300, count=1)
+    note(f"{SAVE} loaded: {ok}")
+    time.sleep(3)
+    send("sv_cheats 1", "god", "notarget", "gameui_hide")
+    send("stut_tick")	# the console loop carries the walk (Qt stops while the UI is hidden)
+    marker("STUT_WALK1")
+    note("walk 1")
+    walk(SEGMENT)
+    for x, y, z in ROUTE:
+        send(f"setpos_exact {x} {y} {z}")
+        walk(SEGMENT)
+    note("transition")
+    send("setpos_exact 768 800 80")
+    time.sleep(1)
+    marker("STUT_TRANSITION")
+    loads = text().count("STUT_MAPLOADED")
+    send("ent_fire c2a1a_c2a1b_changelevel ChangeLevel")
+    ok = wait_for("STUT_MAPLOADED", 300, count=loads + 1)
+    note(f"bm_c2a1b loaded: {ok}")
+    time.sleep(2)
+    send("god", "notarget")
+    marker("STUT_WALK2")
+    walk(WALK2)
+    marker("STUT_END")
+    note("quit")
+    send("mtl_mem", "quit", timeout=30)
+    end = time.time() + 120
+    while p.poll() is None and time.time() < end:
+        time.sleep(1)
+finally:
+    if p.poll() is None:
+        note("no quit within 120 s: killed")
+        p.kill()
+    rc = p.wait()
+    watch.terminate()
+    hook.write_text(base.rstrip() + "\n")
+    ctl.unlink(missing_ok=True)
+    ctlcfg.unlink(missing_ok=True)
+    (cfg / "stutwalk.cfg").unlink(missing_ok=True)
+    shutil.rmtree(stage / "bms" / "custom" / "stuttest", ignore_errors=True)
+    if log.exists():
+        log.replace(out / "console.log")
+    shards = len(list(arch.glob("*.metalarchive"))) if arch.exists() else 0
+    notes.append(f"tometal archive shards after: {shards}")
+    notes.append(f"load at start {load0[0]:.1f} {load0[1]:.1f} {load0[2]:.1f}; at end {os.getloadavg()[0]:.1f}; "
+                 f"other bms_osx: {subprocess.run(['pgrep', '-x', 'bms_osx'], capture_output=True, text=True).stdout.split().__len__()}")
+    (out / "run.txt").write_text(" ".join(cmd) + f"\nSTUT_VSYNC={vsync} cold={cold} exit {rc} after {time.time() - t0:.0f}s\n"
+                                 + "\n".join(notes) + "\n" + "\n".join(timeline) + "\n")
+    st = subprocess.run([sys.executable, "-I", str(HERE / "stutterstats.py"), str(stdout_path)], capture_output=True, text=True)
+    (out / "stats.txt").write_text(st.stdout + st.stderr)
+    print((out / "run.txt").read_text() + st.stdout + st.stderr, end="")
