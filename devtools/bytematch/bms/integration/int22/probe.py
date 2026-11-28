@@ -75,7 +75,9 @@ def scenario(name):
         return dict(map='bm_c4a3b', parts=[first, [['-forward'] + arrived('DEST', 'bm_c4a3a1')[0]]
                                            + arrived('DEST', 'bm_c4a3a1')[1:]],
                     shots=3, timeout=900,
-                    expect=[r'INT22_WALK', r'INT22_DEST_LATER bm_c4a3a1[\s\S]*?map\s*:\s*bm_c4a3a1 at:'],
+                    # The Mac console can write neighbouring lines or words out of order (int21 too),
+                    # so the marker and the map name are not matched as one string.
+                    expect=[r'INT22_WALK', r'INT22_DEST_LATER[\s\S]*?map\s*:\s*bm_c4a3a1 at:'],
                     reject=[r'map load failed', r'INT22_NO_TRANSITION', r'noclip ON'])
     if name.startswith(('modes-', 'restart-')):
         kind, display = name.split('-')
