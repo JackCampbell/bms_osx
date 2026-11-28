@@ -612,11 +612,33 @@ static bool ModWritePath( const char *file, char *out, int len )
 }
 
 // The launcher marks a Metal start with cfg/renderer_mac.pending and falls back to OpenGL if the mark is
-// still there at the next start (launcher.cpp, MacRendererModule): remove it once a frame has been presented.
+// still there at the next start (launcher.cpp, MacRendererModule). Its path is the value of the launcher's
+// -macrenderer_metal. Once the device is up the mark says so (a normal quit before the first frame then
+// clears it: MacRendererCleanExit); it is removed once a frame has been presented.
+static const char *MtlRendererMark()
+{
+	const char *path = CommandLine()->ParmValue( "-macrenderer_metal", "" );
+	return path[0] == '/' ? path : nullptr;
+}
+
+void MtlRendererDeviceReady()
+{
+	if ( const char *path = MtlRendererMark() )
+	{
+		if ( FILE *f = fopen( path, "a" ) )
+		{
+			fputs( "device\n", f );
+			fclose( f );
+		}
+	}
+}
+
 void MtlRendererStarted()
 {
-	char path[MAX_PATH];
-	if ( ModWritePath( "cfg/renderer_mac.pending", path, sizeof( path ) ) )
+	// -mtl_test_keepstartmark: tests only, leaves the mark as a start that has not presented yet would.
+	if ( CommandLine()->FindParm( "-mtl_test_keepstartmark" ) )
+		return;
+	if ( const char *path = MtlRendererMark() )
 		unlink( path );
 }
 

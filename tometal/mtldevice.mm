@@ -334,6 +334,7 @@ bool CMtlDevice::Init( IDirect3DDevice9 *d3d, const D3DPRESENT_PARAMETERS *pp )
 	m_layer.displaySyncEnabled = NO;
 
 	InitPipelineCache();
+	MtlRendererDeviceReady();
 
 	MtlLog( "device %s, layer drawable %.0fx%.0f, backbuffer %ux%u, %u samples\n", [[m_device name] UTF8String],
 		m_layer.drawableSize.width, m_layer.drawableSize.height, pp->BackBufferWidth, pp->BackBufferHeight, pp->MultiSampleType ? pp->MultiSampleType : 1 );

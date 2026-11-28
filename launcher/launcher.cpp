@@ -714,6 +714,7 @@ static ConVar mat_renderer_mac( "mat_renderer_mac", "0", FCVAR_NONE,
 	true, 0, true, 1, MacRendererChanged );
 static bool s_bMacRendererLoading;
 static bool s_bMacRendererMetal;	// what this launch runs
+static char s_szMacRendererPending[MAX_PATH];	// this launch's start marker (Metal only)
 
 static void MacRendererChanged( IConVar *pVar, const char *pOldValue, float flOldValue )
 {
@@ -784,19 +785,50 @@ static const char *MacRendererModule()
 	}
 	if ( bMetal )
 	{
-		// Removed by tometal after its first Present: still here at the next start means this one failed.
+		// Removed by tometal after its first Present, or by MacRendererCleanExit: still here at the next start
+		// means this one failed. tometal adds "device" once its Metal device and window layer are up.
 		if ( FILE *f = fopen( pending, "w" ) )
+		{
+			fputs( "start\n", f );
 			fclose( f );
+		}
 	}
+	Q_strncpy( s_szMacRendererPending, bMetal ? pending : "", sizeof( s_szMacRendererPending ) );
 	s_bMacRendererMetal = bMetal;
 	Msg( "Renderer: %s (%s)\n", bMetal ? "Metal" : "OpenGL", pWhy );
 	// The decision, for sdlmgr (a Metal window with no GL context, or a GL window and context) and tometal.
 	// It is made here, before sdlmgr creates the window, and covers the fallback. Never taken from the user's
 	// command line, and stripped again before an exec restart (RestartProcess), which decides afresh.
+	// Its value is the start marker, which tometal updates.
 	CommandLine()->RemoveParm( MAC_RENDERER_METAL_PARM );
 	if ( bMetal )
-		CommandLine()->AppendParm( MAC_RENDERER_METAL_PARM, NULL );
+	{
+		char quoted[MAX_PATH + 2];
+		Q_snprintf( quoted, sizeof( quoted ), "\"%s\"", pending );
+		CommandLine()->AppendParm( MAC_RENDERER_METAL_PARM, quoted );
+	}
 	return bMetal ? "shaderapimetal" DLL_EXT_STRING : "shaderapidx9" DLL_EXT_STRING;
+}
+
+// The app systems returned normally (a quit, Cmd-Q, Switch Game, _restart): not a failed Metal start, even when
+// no frame was presented yet, as long as tometal's device came up. A crash, a hang that is killed, an Error() exit
+// or a device that never came up leave the marker, and the next start falls back to OpenGL.
+static void MacRendererCleanExit()
+{
+	if ( !s_bMacRendererMetal || !s_szMacRendererPending[0] )
+		return;
+	FILE *f = fopen( s_szMacRendererPending, "r" );
+	if ( !f )
+		return;		// removed at the first frame
+	char buf[64] = { 0 };
+	const size_t n = fread( buf, 1, sizeof( buf ) - 1, f );
+	fclose( f );
+	buf[n] = 0;
+	if ( Q_strstr( buf, "device" ) )
+	{
+		unlink( s_szMacRendererPending );
+		Msg( "Renderer: Metal ended before its first frame, normally; not counted as a failed start.\n" );
+	}
 }
 #else
 #line 636
@@ -1654,6 +1686,12 @@ DLL_EXPORT int LauncherMain( int argc, char **argv )
 		CSourceAppSystemGroup sourceSystems;
 		CSteamApplication steamApplication( &sourceSystems );
 		int nRetval = steamApplication.Run();
+#ifdef OSX
+		if ( nRetval == RUN_OK || nRetval == RUN_RESTART )
+			MacRendererCleanExit();
+#else
+#line 1465
+#endif
 		if ( steamApplication.GetCurrentStage() == CSourceAppSystemGroup::INITIALIZATION )
 		{
 			bRestart = (nRetval == INIT_RESTART);
