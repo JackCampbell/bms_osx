@@ -69,7 +69,7 @@
   {
    "name": "loading_screen",
    "map": null,
-   "covers": "Qt/QML loading screen (chapter image, progress footer), held up after a real map load",
+   "covers": "Qt/QML loading screen (dimmed wallpaper, progress text and bar), held up after a real map load",
    "steps": [
     {
      "do": [
@@ -182,7 +182,7 @@
   {
    "name": "flashlight_shadows",
    "map": "bm_c1a2b",
-   "covers": "flashlight spot light with shadow map (depth compare)",
+   "covers": "flashlight projected texture with shadow-map depth compare",
    "steps": [
     {
      "do": [
@@ -229,7 +229,7 @@
   {
    "name": "lobby_sun_shadows",
    "map": "background11",
-   "covers": "sun shadow projection indoors, foliage alpha test, glass",
+   "covers": "sun shadows indoors, foliage alpha test",
    "steps": [
     {
      "do": [

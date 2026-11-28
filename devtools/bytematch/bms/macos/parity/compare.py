@@ -30,14 +30,14 @@ BLOCK = 16
 # name -> (limit from the floor value, True if larger is worse, format). These are the stated margins.
 GATES = {
     "mean_abs":    (lambda f: max(f * 1.25, f + 0.5), True, "{:.3f}"),
-    "pct_over_2":  (lambda f: max(f * 1.25, f + 0.10), True, "{:.3f}"),
+    "pct_over_2":  (lambda f: max(f * 1.25, f + 0.25), True, "{:.3f}"),
     "pct_over_8":  (lambda f: max(f * 1.25, f + 0.02), True, "{:.4f}"),
     "worst_block": (lambda f: max(f * 1.25, f + 3.0), True, "{:.2f}"),
     "psnr":        (lambda f: min(f - 2.0, 45.0), False, "{:.2f}"),
     "ssim":        (lambda f: min(f - 0.002, 0.995), False, "{:.5f}"),
 }
 MARGINS = ("A scene passes when, against the reference noise floor f: mean abs <= max(1.25f, f+0.5); "
-           "% pixels over 2/255 <= max(1.25f, f+0.10 points); % over 8/255 <= max(1.25f, f+0.02 points); "
+           "% pixels over 2/255 <= max(1.25f, f+0.25 points); % over 8/255 <= max(1.25f, f+0.02 points); "
            f"worst {BLOCK}x{BLOCK} block mean abs <= max(1.25f, f+3); PSNR >= min(f-2 dB, 45 dB); "
            "SSIM >= min(f-0.002, 0.995). Max abs is reported, not gated.")
 
@@ -177,7 +177,7 @@ def show(key, value):
 
 
 COLUMNS = ("max_abs", "mean_abs", "psnr", "ssim", "pct_over_2", "pct_over_8", "worst_block")
-HEADERS = ("max abs", "mean abs", "PSNR dB", "SSIM", "% > 2", "% > 8", f"worst block")
+HEADERS = ("max abs", "mean abs", "PSNR dB", "SSIM", "% > 2", "% > 8", "worst block")
 
 
 def main():

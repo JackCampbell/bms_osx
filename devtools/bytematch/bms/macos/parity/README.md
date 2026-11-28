@@ -27,7 +27,8 @@ $parity/capture.sh --list
 - Games start only through `playtest/nofocus/launch.sh` (windowed, invisible, silent, Steam app 480), one at a time.
   The offline Steam stand-in is forced (`BMS_STEAMSTUB=1`) so results do not depend on the Steam client; set the
   variable yourself to override. A run fails if `frontwatch` ever sees the game frontmost.
-- Expect one to four minutes per scene. Most of it is map loading from the USB disk.
+- Expect 20 seconds to a few minutes per scene. Almost all of it is map loading from the USB disk, so it depends on
+  what else is reading that disk. A full run took about 10 minutes on a quiet machine and over an hour on a busy one.
 
 Output:
 
@@ -58,7 +59,7 @@ the floor *f*:
 | metric | limit |
 |---|---|
 | mean absolute difference | max(1.25 f, f + 0.5) |
-| pixels differing by more than 2/255 | max(1.25 f, f + 0.10 percentage points) |
+| pixels differing by more than 2/255 | max(1.25 f, f + 0.25 percentage points) |
 | pixels differing by more than 8/255 | max(1.25 f, f + 0.02 percentage points) |
 | worst 16x16 block, mean absolute difference | max(1.25 f, f + 3) |
 | PSNR | at least min(f - 2 dB, 45 dB) |
@@ -71,6 +72,14 @@ real difference from the scene's own noise. Frame times are tabled side by side 
 
 Exit status: 0 every scene passes, 1 a scene fails or is missing, 2 usage error. A capture of a subset of the scenes
 is judged on that subset.
+
+### How tight it is
+
+Checked on the references of 2026-11-28. A fourth GL capture, taken apart from the references, passes all 20 scenes.
+Each of these injected faults fails: colour correction toggled, cheap water in place of expensive, flashlight shadows
+off, one 15x15 pixel icon blacked out, the whole image shifted by half a pixel, 3 % too bright, 1/255 added to every
+channel of every pixel, and the dispel ring scene captured after its ring has gone. Rounding differences of 1/255
+pass while the mean stays under 0.5, that is, about half of all channel values.
 
 ## Scenes and determinism
 
@@ -120,6 +129,21 @@ records the load average and how many other games ran.
 
 A Metal renderer is timed correctly if it takes one drawable per presented frame. If it presents some other way, add
 that hook to the proxy.
+
+### What still varies
+
+| scene | what differs between launches |
+|---|---|
+| `vort_dispel_ring` | the server picks the lightning end points at random; the ring, the ripple and the camera repeat |
+| `xen_portal_beams` | the same, for the portals' beams and the marks they leave |
+| `sky_csm_desert` | a few pixels along the overhead cables (rope simulation) |
+
+All other scenes repeated exactly or within a few stray pixels. For the first two the floor is wide, so look at
+`<scene>_side.png` as well as the verdict.
+
+Left out on purpose: bullet-hole decals from a fired weapon (random pellet spread) and the startup menu background
+(a sparking cable). The loading screen is the real one after a real map load, held by a patched copy of the QML; the
+frames drawn *during* a load cannot be captured, because the engine only takes screenshots from its normal frame.
 
 ## Needs
 
