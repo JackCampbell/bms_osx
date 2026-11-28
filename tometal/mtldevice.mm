@@ -77,8 +77,11 @@ static void MtlLogDraw( IDirect3DDevice9 *d, uint count )
 	{
 		const int i = __builtin_ctz( mask );
 		const DWORD *ss = d->m_samplerStates[i];
-		MtlLog( "   s%d %s srgb %u addr %u/%u filt %u/%u/%u\n", i, MtlTexDesc( d->m_textures[i], b1, sizeof( b1 ) ), (uint)ss[D3DSAMP_SRGBTEXTURE],
-			(uint)ss[D3DSAMP_ADDRESSU], (uint)ss[D3DSAMP_ADDRESSV], (uint)ss[D3DSAMP_MINFILTER], (uint)ss[D3DSAMP_MAGFILTER], (uint)ss[D3DSAMP_MIPFILTER] );
+		float lodBias;
+		memcpy( &lodBias, &ss[D3DSAMP_MIPMAPLODBIAS], 4 );
+		MtlLog( "   s%d %s srgb %u addr %u/%u filt %u/%u/%u aniso %u maxmip %u lodbias %.3f\n", i, MtlTexDesc( d->m_textures[i], b1, sizeof( b1 ) ), (uint)ss[D3DSAMP_SRGBTEXTURE],
+			(uint)ss[D3DSAMP_ADDRESSU], (uint)ss[D3DSAMP_ADDRESSV], (uint)ss[D3DSAMP_MINFILTER], (uint)ss[D3DSAMP_MAGFILTER], (uint)ss[D3DSAMP_MIPFILTER],
+			(uint)ss[D3DSAMP_MAXANISOTROPY], (uint)ss[D3DSAMP_MAXMIPLEVEL], lodBias );
 	}
 }
 static ConVar mtl_hitch_ms( "mtl_hitch_ms", "50", FCVAR_NONE, "tometal: log frames longer than this (ms) with what the device waited for; 0 = off" );
