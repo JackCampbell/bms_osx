@@ -7,6 +7,7 @@ import re
 import shutil
 import stat
 import subprocess
+import sys
 import tempfile
 
 from bms_darwin import STEAMWORKS_DYLIB
@@ -101,6 +102,12 @@ def stage(args):
             relative = source.relative_to(binaries)
             if 'thirdparty' in relative.parts:
                 continue
+            if source.is_file() and (source.suffix == '.metallib' or source.name == 'tometal_pipelines.bin'):
+                # tometal's prebuilt shaders and pipeline list (-metal), see build/wscript.
+                dest = target / relative
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(source, dest)
+                continue
             if not source.is_file() or (source.suffix != '.dylib' and source.name not in ('bms_osx', 'srcds_osx')):
                 continue
             verify_macho(source, args.arch)
@@ -153,6 +160,13 @@ def install(staged, destination):
     for directory in ('bin', 'bms/bin'):
         files.extend(path.relative_to(source) for path in (source / directory).glob('*.dylib')
                      if path.is_file())
+    # Metal (-metal or the Renderer option): shipped shader libraries, pipeline list. BlackMesaUI adds the Video
+    # options' Renderer row to the retail page as it loads it; earlier stages installed a frozen copy of that page
+    # with the row, which would hide Steam's updates to it: remove that copy (only ours: it names the row's cvar).
+    files.extend(path.relative_to(source) for path in (source / 'bin').glob('tometal_*') if path.is_file())
+    old_override = game / 'bms/custom/zz_macport/ui/themes/default/routeview-video.qml'
+    if old_override.is_file() and not old_override.is_symlink() and 'mat_renderer_mac' in old_override.read_text(errors='replace'):
+        old_override.unlink()
     # Merge the Qt tree and preserve its relative framework links. Replace files
     # by rename so a read-only launcher or a hard link can be overlaid safely.
     subprocess.run(['rsync', '-rlptRI', '--no-implied-dirs', '--safe-links',

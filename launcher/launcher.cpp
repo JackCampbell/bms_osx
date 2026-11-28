@@ -634,6 +634,217 @@ void ReportDirtyDiskNoMaterialSystem()
 }
 
 
+#ifdef OSX
+//-----------------------------------------------------------------------------
+// macOS renderer choice: OpenGL (ToGL, shaderapidx9) or Metal (tometal, shaderapimetal).
+//   -metal / -gl on the command line decide for that launch; otherwise <install>/bms/cfg/renderer_mac.cfg
+//   ("renderer metal" or "renderer opengl", per install and shared by mods, written by mat_renderer_mac);
+//   default OpenGL.
+// Metal falls back to OpenGL for the launch (with the reason logged) when its module does not load, when
+// the system has no Metal device, or when the previous Metal start never reached its first frame
+// (renderer_mac.pending, which tometal removes after its first Present): then the saved choice goes back
+// to OpenGL, so a Metal that cannot start does not fail every launch.
+//-----------------------------------------------------------------------------
+#include <dlfcn.h>
+#include <sys/stat.h>
+
+// Set by MacRendererModule when this launch runs Metal (appframework/sdlmgr.cpp reads it).
+#define MAC_RENDERER_METAL_PARM "-macrenderer_metal"
+
+// The install's root (bin/.. of this launcher.dylib): GetBaseDirectory() is empty on macOS, where the
+// engine's paths are relative to the working directory, which a launch need not set.
+static const char *MacInstallDir()
+{
+	static char s_dir[MAX_PATH];
+	if ( !s_dir[0] )
+	{
+		Dl_info info;
+		if ( dladdr( (const void *)&MacInstallDir, &info ) && info.dli_fname && info.dli_fname[0] == '/' )
+		{
+			Q_strncpy( s_dir, info.dli_fname, sizeof( s_dir ) );
+			if ( char *pSlash = strrchr( s_dir, '/' ) )		// .../bin/launcher.dylib -> .../bin
+				*pSlash = 0;
+			if ( char *pSlash = strrchr( s_dir, '/' ) )		// .../bin -> ...
+				*pSlash = 0;
+		}
+		else
+			Q_strncpy( s_dir, ".", sizeof( s_dir ) );
+	}
+	return s_dir;
+}
+
+// The renderer choice and its start marker are per install, shared by Black Mesa and the mods that run on its
+// binaries (Blue Shift runs with -game <its own folder>, and Add-ons > Games restarts with that -game): they live
+// in <install>/bms/cfg. A layout without a bms folder keeps them in the -game folder's cfg.
+static void MacRendererFile( const char *pName, char *pOut, int nOut )
+{
+	char dir[MAX_PATH];
+	Q_snprintf( dir, sizeof( dir ), "%s/bms/cfg", MacInstallDir() );
+	struct stat st;
+	if ( stat( dir, &st ) == 0 && S_ISDIR( st.st_mode ) )
+	{
+		Q_snprintf( pOut, nOut, "%s/%s", dir, pName );
+		return;
+	}
+	const char *pGame = CommandLine()->ParmValue( "-game", "hl2" );
+	if ( pGame[0] == '/' )
+		Q_snprintf( pOut, nOut, "%s/cfg/%s", pGame, pName );
+	else
+		Q_snprintf( pOut, nOut, "%s/%s/cfg/%s", MacInstallDir(), pGame, pName );
+}
+
+// 1 = Metal, 0 = OpenGL (also when there is no file or it cannot be read).
+static int MacSavedRenderer()
+{
+	char path[MAX_PATH];
+	MacRendererFile( "renderer_mac.cfg", path, sizeof( path ) );
+	FILE *f = fopen( path, "r" );
+	if ( !f )
+		return 0;
+	char line[128] = { 0 };
+	const bool ok = fgets( line, sizeof( line ), f ) != NULL;
+	fclose( f );
+	return ( ok && Q_stristr( line, "metal" ) ) ? 1 : 0;
+}
+
+static bool MacWriteSavedRenderer( int nMetal )
+{
+	char path[MAX_PATH], tmp[MAX_PATH];
+	MacRendererFile( "renderer_mac.cfg", path, sizeof( path ) );
+	Q_snprintf( tmp, sizeof( tmp ), "%s.tmp", path );
+	FILE *f = fopen( tmp, "w" );
+	if ( !f )
+		return false;
+	fprintf( f, "renderer %s\n// Black Mesa renderer on macOS (mat_renderer_mac); applies at the next start.\n", nMetal ? "metal" : "opengl" );
+	fclose( f );
+	return rename( tmp, path ) == 0;
+}
+
+static void MacRendererChanged( IConVar *pVar, const char *pOldValue, float flOldValue );
+static ConVar mat_renderer_mac( "mat_renderer_mac", "0", FCVAR_NONE,
+	"macOS renderer for the next start: 0 = OpenGL, 1 = Metal (saved per install in cfg/renderer_mac.cfg; -gl / -metal override it)",
+	true, 0, true, 1, MacRendererChanged );
+static bool s_bMacRendererLoading;
+static bool s_bMacRendererMetal;	// what this launch runs
+static char s_szMacRendererPending[MAX_PATH];	// this launch's start marker (Metal only)
+
+static void MacRendererChanged( IConVar *pVar, const char *pOldValue, float flOldValue )
+{
+	if ( s_bMacRendererLoading )
+		return;
+	const int nMetal = mat_renderer_mac.GetInt() ? 1 : 0;
+	if ( nMetal == MacSavedRenderer() )
+		return;
+	if ( MacWriteSavedRenderer( nMetal ) )
+		Msg( "Renderer set to %s; it applies after restarting (this session runs %s).\n", nMetal ? "Metal" : "OpenGL",
+			s_bMacRendererMetal ? "Metal" : "OpenGL" );
+	else
+		Warning( "Could not save the renderer choice to cfg/renderer_mac.cfg.\n" );
+}
+
+// Why Metal cannot run, or NULL.
+static const char *MacMetalUnavailable()
+{
+	static char s_reason[512];
+	char path[MAX_PATH];
+	Q_snprintf( path, sizeof( path ), "%s/bin/shaderapimetal" DLL_EXT_STRING, MacInstallDir() );
+	// Stays loaded: the material system's own load of the module finds it.
+	if ( !dlopen( path, RTLD_LAZY | RTLD_LOCAL ) )
+	{
+		Q_snprintf( s_reason, sizeof( s_reason ), "shaderapimetal did not load: %s", dlerror() );
+		return s_reason;
+	}
+	void *pMetal = dlopen( "/System/Library/Frameworks/Metal.framework/Metal", RTLD_LAZY | RTLD_LOCAL );
+	typedef void *( *CreateDeviceFn )( void );
+	CreateDeviceFn pCreate = pMetal ? (CreateDeviceFn)dlsym( pMetal, "MTLCreateSystemDefaultDevice" ) : NULL;
+	if ( !pCreate || !pCreate() )		// the system default device (kept: the renderer uses the same one)
+		return "the system has no Metal device";
+	return NULL;
+}
+
+// The shader API module for this launch; logs which renderer and why.
+static const char *MacRendererModule()
+{
+	char pending[MAX_PATH];
+	MacRendererFile( "renderer_mac.pending", pending, sizeof( pending ) );
+	const bool bFlagMetal = CommandLine()->FindParm( "-metal" ) != 0;
+	const bool bFlagGL = CommandLine()->FindParm( "-gl" ) != 0;
+	const int nSaved = MacSavedRenderer();
+	char saved[MAX_PATH];
+	MacRendererFile( "renderer_mac.cfg", saved, sizeof( saved ) );
+	struct stat st;
+	const bool bHaveSaved = stat( saved, &st ) == 0;
+	bool bMetal = bFlagMetal || ( !bFlagGL && nSaved );
+	const char *pWhy = bFlagMetal ? "-metal" : bFlagGL ? "-gl" : bHaveSaved ? "saved setting" : "default";
+
+
+	if ( bMetal && !bFlagMetal && stat( pending, &st ) == 0 )
+	{
+		Warning( "Renderer: the last Metal start did not reach its first frame; using OpenGL and setting the saved renderer back to OpenGL.\n" );
+		MacWriteSavedRenderer( 0 );
+		bMetal = false;
+		pWhy = "fallback";
+	}
+	unlink( pending );
+	if ( bMetal )
+	{
+		if ( const char *pReason = MacMetalUnavailable() )
+		{
+			Warning( "Renderer: Metal is not available (%s); using OpenGL for this launch.\n", pReason );
+			bMetal = false;
+			pWhy = "fallback";
+		}
+	}
+	if ( bMetal )
+	{
+		// Removed by tometal after its first Present, or by MacRendererCleanExit: still here at the next start
+		// means this one failed. tometal adds "device" once its Metal device and window layer are up.
+		if ( FILE *f = fopen( pending, "w" ) )
+		{
+			fputs( "start\n", f );
+			fclose( f );
+		}
+	}
+	Q_strncpy( s_szMacRendererPending, bMetal ? pending : "", sizeof( s_szMacRendererPending ) );
+	s_bMacRendererMetal = bMetal;
+	Msg( "Renderer: %s (%s)\n", bMetal ? "Metal" : "OpenGL", pWhy );
+	// The decision, for sdlmgr (a Metal window with no GL context, or a GL window and context) and tometal.
+	// It is made here, before sdlmgr creates the window, and covers the fallback. Never taken from the user's
+	// command line, and stripped again before an exec restart (RestartProcess), which decides afresh.
+	// Its value is the start marker, which tometal updates.
+	CommandLine()->RemoveParm( MAC_RENDERER_METAL_PARM );
+	if ( bMetal )
+	{
+		char quoted[MAX_PATH + 2];
+		Q_snprintf( quoted, sizeof( quoted ), "\"%s\"", pending );
+		CommandLine()->AppendParm( MAC_RENDERER_METAL_PARM, quoted );
+	}
+	return bMetal ? "shaderapimetal" DLL_EXT_STRING : "shaderapidx9" DLL_EXT_STRING;
+}
+
+// The app systems returned normally (a quit, Cmd-Q, Switch Game, _restart): not a failed Metal start, even when
+// no frame was presented yet, as long as tometal's device came up. A crash, a hang that is killed, an Error() exit
+// or a device that never came up leave the marker, and the next start falls back to OpenGL.
+static void MacRendererCleanExit()
+{
+	if ( !s_bMacRendererMetal || !s_szMacRendererPending[0] )
+		return;
+	FILE *f = fopen( s_szMacRendererPending, "r" );
+	if ( !f )
+		return;		// removed at the first frame
+	char buf[64] = { 0 };
+	const size_t n = fread( buf, 1, sizeof( buf ) - 1, f );
+	fclose( f );
+	buf[n] = 0;
+	if ( Q_strstr( buf, "device" ) )
+	{
+		unlink( s_szMacRendererPending );
+		Msg( "Renderer: Metal ended before its first frame, normally; not counted as a failed start.\n" );
+	}
+}
+#else
+#line 636
+#endif
 //-----------------------------------------------------------------------------
 // Instantiate all main libraries
 //-----------------------------------------------------------------------------
@@ -673,6 +884,13 @@ bool CSourceAppSystemGroup::Create()
 	};
 
 #if defined( USE_SDL )
+#ifdef OSX
+	// The renderer decides which window sdlmgr makes (Metal, or OpenGL with its context), and CSDLMgr's
+	// constructor creates that window: decide first, fallback included (see MacRendererModule).
+	const char *pMacShaderAPI = CommandLine()->FindParm( "-noshaderapi" ) ? NULL : MacRendererModule();
+#else
+#line 675
+#endif
 	AddSystem( (IAppSystem *)CreateSDLMgr(), SDLMGR_INTERFACE_VERSION );
 #endif
 
@@ -744,6 +962,15 @@ bool CSourceAppSystemGroup::Create()
 	{
 		pDLLName = "shaderapiempty" DLL_EXT_STRING;
 	}
+#ifdef OSX
+	else
+	{
+		// OpenGL or Metal (the shaderapidx9 sources built over libtometal), decided before the window above.
+		pDLLName = pMacShaderAPI;
+	}
+#else
+#line 746
+#endif
 
 	pMaterialSystem->SetShaderAPI( pDLLName );
 
@@ -758,6 +985,14 @@ bool CSourceAppSystemGroup::PreInit()
 	CreateInterfaceFn factory = GetFactory();
 	ConnectTier1Libraries( &factory, 1 );
 	ConVar_Register( );
+#ifdef OSX
+	// Show the saved renderer choice (not necessarily this launch's) without writing it back.
+	s_bMacRendererLoading = true;
+	mat_renderer_mac.SetValue( MacSavedRenderer() );
+	s_bMacRendererLoading = false;
+#else
+#line 760
+#endif
 	ConnectTier2Libraries( &factory, 1 );
 	ConnectTier3Libraries( &factory, 1 );
 
@@ -1463,6 +1698,12 @@ DLL_EXPORT int LauncherMain( int argc, char **argv )
 		CSourceAppSystemGroup sourceSystems;
 		CSteamApplication steamApplication( &sourceSystems );
 		int nRetval = steamApplication.Run();
+#ifdef OSX
+		if ( nRetval == RUN_OK || nRetval == RUN_RESTART )
+			MacRendererCleanExit();
+#else
+#line 1465
+#endif
 		if ( steamApplication.GetCurrentStage() == CSourceAppSystemGroup::INITIALIZATION )
 		{
 			bRestart = (nRetval == INIT_RESTART);
@@ -1624,6 +1865,9 @@ void RestartProcess()
 	uint32_t nSize = sizeof( szExecutable );
 	if ( _NSGetExecutablePath( szExecutable, &nSize ) != 0 )
 		return;
+
+	// The renderer decision is the launcher's own (MacRendererModule): the new process makes it again.
+	CommandLine()->RemoveParm( MAC_RENDERER_METAL_PARM );
 
 	CUtlVector< char * > args;
 	args.AddToTail( szExecutable );

@@ -1,0 +1,2534 @@
+//========= Copyright Valve Corporation, All rights reserved. ============//
+//
+// mtldevice.mm: IDirect3DDevice9 on Metal: device creation, frames and render passes, the draw-time
+// translation of latched D3D9 state into Metal state, draws, Clear and Present.
+//
+// D3D9 semantics follow ToGL (togl/linuxwin/dxabstract.cpp, glmgr.cpp) wherever ToGL defines what the
+// Mac GL path does today, including the states ToGL ignores (separate alpha blend, blend factor,
+// two-sided stencil, per-RT colour masks): those are ignored here too, so -metal draws what GL draws.
+// GL-only conventions are not reproduced: Metal, like D3D9, has a top-left framebuffer origin and z in
+// [0,1], so there is no y flip, no z remap and no flipped present.
+//
+//==================================================================================================
+
+#include "mtlinternal.h"
+#include "SDL.h"
+#include <dlfcn.h>
+#include <pthread.h>
+
+// SDL 2.0.12+ (the game links sdl2-compat); declared here because the tree's SDL headers predate SDL_metal.h.
+typedef void *SDL_MetalView;
+extern "C" SDL_MetalView SDLCALL SDL_Metal_CreateView( SDL_Window *window );
+extern "C" void SDLCALL SDL_Metal_DestroyView( SDL_MetalView view );
+extern "C" void *SDLCALL SDL_Metal_GetLayer( SDL_MetalView view );
+#include "appframework/ilaunchermgr.h"
+#include "tier0/icommandline.h"
+#include "tier1/convar.h"
+#include "tier1/strtools.h"
+
+#include "tier0/memdbgon.h"
+
+ConVar mtl_debug( "mtl_debug", "0", FCVAR_NONE, "tometal: 1 logs pipeline builds and pass breaks" );
+static ConVar mtl_stats( "mtl_stats", "0", FCVAR_NONE, "tometal: print per-second frame statistics" );
+static ConVar mtl_present_queue( "mtl_present_queue", "1", FCVAR_NONE, "tometal: with vsync off and mtl_present_thread 0, frames waiting to be displayed before a new frame is dropped instead of shown", true, 1, true, 2 );
+static ConVar mtl_present_thread( "mtl_present_thread", "1", FCVAR_NONE, "tometal: with vsync off, 1 presents from a separate thread (the render thread never waits for a drawable; a frame is dropped while that thread is busy), 0 presents on the render thread", true, 0, true, 1 );
+// 0 is diagnostic only: Metal's own tracking alone showed stale tiles (a black rectangle in xen_fog, a foreign
+// blob in water_expensive) in 1 of 2 capture runs. 2 never did but serialises every pass (~18 us each).
+static ConVar mtl_fence( "mtl_fence", "1", FCVAR_NONE, "tometal: ordering between encoders: 0 = Metal's own hazard tracking only, 1 = per-texture dependency fences (an encoder waits only for those that wrote what it reads, or used what it writes), 2 = one fence ordering every encoder", true, 0, true, 2 );
+int MtlFenceMode() { return mtl_fence.GetInt(); }
+static ConVar mtl_ui_snapshot( "mtl_ui_snapshot", "1", FCVAR_NONE, "tometal: the Qt UI's IOSurface is copied once per frame: 1 = by the GPU in the upload command buffer, ordered by a fence; 0 = on its own queue, the render thread waiting for it", true, 0, true, 1 );
+bool MtlUISnapshotOnQueue() { return mtl_ui_snapshot.GetBool(); }
+static ConVar mtl_fence_stage( "mtl_fence_stage", "0", FCVAR_NONE, "tometal: render passes wait for the fences they need before 0 = their vertex stage, 1 = their fragment stage (diagnostic: textures and attachments are only touched there, but only 0 has been checked for hazards)", true, 0, true, 1 );
+static MTLRenderStages MtlFenceWaitStage() { return mtl_fence_stage.GetBool() ? MTLRenderStageFragment : MTLRenderStageVertex; }
+// Metal documents that render-encoder fence waits on Apple GPUs (iOS) take effect at the encoder's start
+// (MTLRenderCommandEncoder.h); Apple-silicon Macs share that GPU. So a wait is never left after a draw: a draw
+// that needs one the pass did not take at its start gets a new pass on the same targets.
+static ConVar mtl_fence_midpass( "mtl_fence_midpass", "1", FCVAR_NONE, "tometal: a draw that samples a texture whose writer the open pass did not wait for: 1 = end the pass and start another that waits at its start, 0 = wait in the middle of the pass (diagnostic)", true, 0, true, 1 );
+static ConVar mtl_log_frame( "mtl_log_frame", "0", FCVAR_NONE, "tometal: 1 logs every draw of the next frame (shaders, textures, targets, viewport, blend), then resets to 0" );
+static int s_logFrame;		// 1: log draws until the next Present
+static uint64 s_drawableWaitUs;	// mtl_stats: time in nextDrawable (render thread)
+static uint s_logDraw;
+
+static const char *MtlTexDesc( IDirect3DBaseTexture9 *bt, char *buf, int n )
+{
+	CMtlTex *t = bt ? bt->m_tex : nullptr;
+	if ( !t )
+		return "-";
+	V_snprintf( buf, n, "%s %ux%u fmt %d%s", t->m_name, t->m_width, t->m_height, (int)t->m_fmt->d3d, t->m_bRenderTarget ? " rt" : "" );
+	return buf;
+}
+
+static const char *MtlSurfDesc( IDirect3DSurface9 *s, char *buf, int n )
+{
+	CMtlTex *t = s ? s->m_tex : nullptr;
+	if ( !t )
+		return "-";
+	V_snprintf( buf, n, "%s mip %u %ux%u fmt %d", t->m_name, s->m_mip, t->m_width, t->m_height, (int)t->m_fmt->d3d );
+	return buf;
+}
+
+static void MtlLogDraw( IDirect3DDevice9 *d, uint count )
+{
+	CMtlShader *vs = d->m_vertexShader ? d->m_vertexShader->m_shader : nullptr;
+	CMtlShader *ps = d->m_pixelShader ? d->m_pixelShader->m_shader : nullptr;
+	const DWORD *rs = d->m_renderStates;
+	char b0[128], b1[128], b2[128], b3[128];
+	MtlLog( "draw %u (%u idx): vs %s [%s] %016llx | ps %s [%s] %016llx\n", s_logDraw++, count,
+		vs ? vs->m_name.c_str() : "-", vs ? vs->m_label.c_str() : "", vs ? (unsigned long long)vs->m_hash : 0ull,
+		ps ? ps->m_name.c_str() : "-", ps ? ps->m_label.c_str() : "", ps ? (unsigned long long)ps->m_hash : 0ull );
+	MtlLog( "   rt0 %s | rt1 %s | rt2 %s | rt3 %s\n", MtlSurfDesc( d->m_pRenderTargets[0], b0, sizeof( b0 ) ),
+		MtlSurfDesc( d->m_pRenderTargets[1], b1, sizeof( b1 ) ), MtlSurfDesc( d->m_pRenderTargets[2], b2, sizeof( b2 ) ),
+		MtlSurfDesc( d->m_pRenderTargets[3], b3, sizeof( b3 ) ) );
+	MtlLog( "   viewport %u %u %u %u z %.3f..%.3f; blend %u %u/%u op %u; write %x; z %u/%u func %u; srgbw %u; alphatest %u\n",
+		(uint)d->m_viewport.X, (uint)d->m_viewport.Y, (uint)d->m_viewport.Width, (uint)d->m_viewport.Height, d->m_viewport.MinZ, d->m_viewport.MaxZ,
+		(uint)rs[D3DRS_ALPHABLENDENABLE], (uint)rs[D3DRS_SRCBLEND], (uint)rs[D3DRS_DESTBLEND], (uint)rs[D3DRS_BLENDOP], (uint)rs[D3DRS_COLORWRITEENABLE],
+		(uint)rs[D3DRS_ZENABLE], (uint)rs[D3DRS_ZWRITEENABLE], (uint)rs[D3DRS_ZFUNC], (uint)rs[D3DRS_SRGBWRITEENABLE], (uint)rs[D3DRS_ALPHATESTENABLE] );
+	for ( uint mask = ps ? ps->m_samplerMask : 0; mask; mask &= mask - 1 )
+	{
+		const int i = __builtin_ctz( mask );
+		const DWORD *ss = d->m_samplerStates[i];
+		float lodBias;
+		memcpy( &lodBias, &ss[D3DSAMP_MIPMAPLODBIAS], 4 );
+		MtlLog( "   s%d %s srgb %u addr %u/%u filt %u/%u/%u aniso %u maxmip %u lodbias %.3f\n", i, MtlTexDesc( d->m_textures[i], b1, sizeof( b1 ) ), (uint)ss[D3DSAMP_SRGBTEXTURE],
+			(uint)ss[D3DSAMP_ADDRESSU], (uint)ss[D3DSAMP_ADDRESSV], (uint)ss[D3DSAMP_MINFILTER], (uint)ss[D3DSAMP_MAGFILTER], (uint)ss[D3DSAMP_MIPFILTER],
+			(uint)ss[D3DSAMP_MAXANISOTROPY], (uint)ss[D3DSAMP_MAXMIPLEVEL], lodBias );
+	}
+}
+static ConVar mtl_hitch_ms( "mtl_hitch_ms", "50", FCVAR_NONE, "tometal: log frames longer than this (ms) with what the device waited for; 0 = off" );
+
+uint64 MtlTakeShaderWaitUs();
+uint64 MtlTakePipelineBuildUs( uint *pCount );
+
+static IDirect3DDevice9 *g_pMtlD3DDevice = NULL;
+
+void MtlLog( const char *fmt, ... )
+{
+	char buf[2048];
+	va_list args;
+	va_start( args, fmt );
+	V_vsnprintf( buf, sizeof( buf ), fmt, args );
+	va_end( args );
+	Msg( "[tometal] %s", buf );
+}
+
+// ------------------------------------------------------------------------------------------------
+// D3D9 -> Metal enum tables
+// ------------------------------------------------------------------------------------------------
+
+static MTLCompareFunction D3DCmpToMtl( DWORD f )
+{
+	switch ( f )
+	{
+		case D3DCMP_NEVER:			return MTLCompareFunctionNever;
+		case D3DCMP_LESS:			return MTLCompareFunctionLess;
+		case D3DCMP_EQUAL:			return MTLCompareFunctionEqual;
+		case D3DCMP_LESSEQUAL:		return MTLCompareFunctionLessEqual;
+		case D3DCMP_GREATER:		return MTLCompareFunctionGreater;
+		case D3DCMP_NOTEQUAL:		return MTLCompareFunctionNotEqual;
+		case D3DCMP_GREATEREQUAL:	return MTLCompareFunctionGreaterEqual;
+		case D3DCMP_ALWAYS:			return MTLCompareFunctionAlways;
+		default:					return MTLCompareFunctionAlways;
+	}
+}
+
+static MTLStencilOperation D3DStencilOpToMtl( DWORD op )
+{
+	switch ( op )
+	{
+		case D3DSTENCILOP_KEEP:		return MTLStencilOperationKeep;
+		case D3DSTENCILOP_ZERO:		return MTLStencilOperationZero;
+		case D3DSTENCILOP_REPLACE:	return MTLStencilOperationReplace;
+		case D3DSTENCILOP_INCRSAT:	return MTLStencilOperationIncrementClamp;
+		case D3DSTENCILOP_DECRSAT:	return MTLStencilOperationDecrementClamp;
+		case D3DSTENCILOP_INVERT:	return MTLStencilOperationInvert;
+		case D3DSTENCILOP_INCR:		return MTLStencilOperationIncrementWrap;
+		case D3DSTENCILOP_DECR:		return MTLStencilOperationDecrementWrap;
+		default:					return MTLStencilOperationKeep;
+	}
+}
+
+// rgbOnlyTarget: the target has no alpha, so destination alpha is 1 (GL_RGB8 / D3D9 X8 formats).
+MTLBlendFactor MtlBlendFactor( uint8 f, bool rgbOnlyTarget )
+{
+	if ( rgbOnlyTarget )
+	{
+		switch ( f )
+		{
+			case D3DBLEND_DESTALPHA:	return MTLBlendFactorOne;
+			case D3DBLEND_INVDESTALPHA:	return MTLBlendFactorZero;
+			case D3DBLEND_SRCALPHASAT:	return MTLBlendFactorZero;		// min( As, 1 - Ad )
+			default:					break;
+		}
+	}
+	switch ( f )
+	{
+		case D3DBLEND_ZERO:			return MTLBlendFactorZero;
+		case D3DBLEND_ONE:			return MTLBlendFactorOne;
+		case D3DBLEND_SRCCOLOR:		return MTLBlendFactorSourceColor;
+		case D3DBLEND_INVSRCCOLOR:	return MTLBlendFactorOneMinusSourceColor;
+		case D3DBLEND_SRCALPHA:		return MTLBlendFactorSourceAlpha;
+		case D3DBLEND_INVSRCALPHA:	return MTLBlendFactorOneMinusSourceAlpha;
+		case D3DBLEND_DESTALPHA:	return MTLBlendFactorDestinationAlpha;
+		case D3DBLEND_INVDESTALPHA:	return MTLBlendFactorOneMinusDestinationAlpha;
+		case D3DBLEND_DESTCOLOR:	return MTLBlendFactorDestinationColor;
+		case D3DBLEND_INVDESTCOLOR:	return MTLBlendFactorOneMinusDestinationColor;
+		case D3DBLEND_SRCALPHASAT:	return MTLBlendFactorSourceAlphaSaturated;
+		default:					return MTLBlendFactorOne;
+	}
+}
+
+MTLBlendOperation MtlBlendOp( uint8 op )
+{
+	switch ( op )
+	{
+		case D3DBLENDOP_ADD:		return MTLBlendOperationAdd;
+		case D3DBLENDOP_SUBTRACT:	return MTLBlendOperationSubtract;
+		case D3DBLENDOP_REVSUBTRACT:return MTLBlendOperationReverseSubtract;
+		case D3DBLENDOP_MIN:		return MTLBlendOperationMin;
+		case D3DBLENDOP_MAX:		return MTLBlendOperationMax;
+		default:					return MTLBlendOperationAdd;
+	}
+}
+
+// ------------------------------------------------------------------------------------------------
+// Utility shaders (clear, present, blit)
+// ------------------------------------------------------------------------------------------------
+
+static const char *s_utilSource = R"MSL(
+#include <metal_stdlib>
+using namespace metal;
+
+struct UtilVOut { float4 pos [[position]]; float2 uv; };
+
+// Fullscreen triangle; uv (0,0) is the top-left texel, as for D3D9 and Metal textures.
+vertex UtilVOut util_fullscreen_vs( uint vid [[vertex_id]] )
+{
+	float2 p = float2( ( vid << 1 ) & 2, vid & 2 );
+	UtilVOut o;
+	o.pos = float4( p * float2( 2.0, -2.0 ) + float2( -1.0, 1.0 ), 0.0, 1.0 );
+	o.uv = p;
+	return o;
+}
+
+struct ClearParams { float4 color; float depth; };
+
+struct ClearVOut { float4 pos [[position]]; };
+vertex ClearVOut util_clear_vs( uint vid [[vertex_id]], constant ClearParams &p [[buffer(0)]] )
+{
+	float2 q = float2( ( vid << 1 ) & 2, vid & 2 );
+	ClearVOut o;
+	o.pos = float4( q * float2( 2.0, -2.0 ) + float2( -1.0, 1.0 ), p.depth, 1.0 );
+	return o;
+}
+
+struct ClearOut { float4 c0 [[color(0)]]; float4 c1 [[color(1)]]; float4 c2 [[color(2)]]; float4 c3 [[color(3)]]; };
+fragment ClearOut util_clear_fs( constant ClearParams &p [[buffer(0)]] )
+{
+	ClearOut o; o.c0 = p.color; o.c1 = p.color; o.c2 = p.color; o.c3 = p.color;
+	return o;
+}
+
+fragment float4 util_blit_fs( UtilVOut in [[stage_in]], texture2d<float> src [[texture(0)]], sampler s [[sampler(0)]] )
+{
+	return src.sample( s, in.uv );
+}
+
+// StretchRect with source and destination rects: a quad in destination pixels, uv in source texels.
+struct BlitRect { float4 dst; float4 src; float2 dstSize; float2 srcSize; };
+vertex UtilVOut util_rect_vs( uint vid [[vertex_id]], constant BlitRect &r [[buffer(0)]] )
+{
+	float2 q = float2( vid & 1, ( vid >> 1 ) & 1 );
+	float2 d = mix( r.dst.xy, r.dst.zw, q ) / r.dstSize;
+	UtilVOut o;
+	o.pos = float4( d.x * 2.0 - 1.0, 1.0 - d.y * 2.0, 0.0, 1.0 );
+	o.uv = mix( r.src.xy, r.src.zw, q ) / r.srcSize;
+	return o;
+}
+)MSL";
+
+id<MTLRenderPipelineState> CMtlDevice::UtilPipeline( uint64 key, NSString *vs, NSString *fs, MTLRenderPipelineDescriptor *desc )
+{
+	auto it = m_utilPipelines.find( key );
+	if ( it != m_utilPipelines.end() )
+		return it->second;
+	desc.vertexFunction = [m_utilLibrary newFunctionWithName:vs];
+	desc.fragmentFunction = fs ? [m_utilLibrary newFunctionWithName:fs] : nil;
+	NSError *err = nil;
+	id<MTLRenderPipelineState> ps = [m_device newRenderPipelineStateWithDescriptor:desc error:&err];
+	if ( !ps )
+		MtlLog( "utility pipeline %s/%s failed: %s\n", [vs UTF8String], fs ? [fs UTF8String] : "-", [[err localizedDescription] UTF8String] );
+	m_utilPipelines[key] = ps;
+	return ps;
+}
+
+// ------------------------------------------------------------------------------------------------
+// Init / shutdown
+// ------------------------------------------------------------------------------------------------
+
+bool CMtlDevice::Init( IDirect3DDevice9 *d3d, const D3DPRESENT_PARAMETERS *pp )
+{
+	m_d3d = d3d;
+	m_device = MTLCreateSystemDefaultDevice();
+	if ( !m_device )
+	{
+		Warning( "tometal: no Metal device\n" );
+		return false;
+	}
+	m_queue = [m_device newCommandQueueWithMaxCommandBufferCount:64];
+	m_uploadQueue = [m_device newCommandQueue];
+	m_queue.label = @"tometal";
+	m_inflight = dispatch_semaphore_create( m_maxInflight );
+
+	NSError *err = nil;
+	MTLCompileOptions *opts = [MTLCompileOptions new];
+	m_utilLibrary = [m_device newLibraryWithSource:[NSString stringWithUTF8String:s_utilSource] options:opts error:&err];
+	if ( !m_utilLibrary )
+	{
+		Warning( "tometal: utility shaders failed: %s\n", [[err localizedDescription] UTF8String] );
+		return false;
+	}
+
+	m_fence = [m_device newFence];
+	m_uploadFence = [m_device newFence];
+	for ( uint i = 0; i < kMtlFencePool; i++ )
+		m_encFences[i] = [m_device newFence];
+	// A zero vertex stream for streams with no buffer, and GL's current attribute value (0,0,0,1) for shader
+	// attributes the declaration does not supply (ToGL disables their arrays).
+	m_zeroBuffer = [m_device newBufferWithLength:256 options:MTLResourceStorageModeShared];
+	memset( [m_zeroBuffer contents], 0, 256 );
+	{
+		const float defaultAttrib[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
+		m_defaultAttribBuffer = [m_device newBufferWithBytes:defaultAttrib length:sizeof( defaultAttrib ) options:MTLResourceStorageModeShared];
+	}
+
+	// 1x1 textures bound for samplers with no texture: GL samples (0,0,0,1) from an unbound unit.
+	{
+		const uint8 black[4] = { 0, 0, 0, 255 };
+		MTLTextureDescriptor *td = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatBGRA8Unorm width:1 height:1 mipmapped:NO];
+		m_dummyTex2D = [m_device newTextureWithDescriptor:td];
+		[m_dummyTex2D replaceRegion:MTLRegionMake2D( 0, 0, 1, 1 ) mipmapLevel:0 withBytes:black bytesPerRow:4];
+		MTLTextureDescriptor *cd = [MTLTextureDescriptor textureCubeDescriptorWithPixelFormat:MTLPixelFormatBGRA8Unorm size:1 mipmapped:NO];
+		m_dummyTexCube = [m_device newTextureWithDescriptor:cd];
+		for ( int f = 0; f < 6; f++ )
+			[m_dummyTexCube replaceRegion:MTLRegionMake2D( 0, 0, 1, 1 ) mipmapLevel:0 slice:f withBytes:black bytesPerRow:4 bytesPerImage:4];
+		MTLTextureDescriptor *vd = [MTLTextureDescriptor new];
+		vd.textureType = MTLTextureType3D;
+		vd.pixelFormat = MTLPixelFormatBGRA8Unorm;
+		vd.width = vd.height = vd.depth = 1;
+		m_dummyTex3D = [m_device newTextureWithDescriptor:vd];
+		[m_dummyTex3D replaceRegion:MTLRegionMake3D( 0, 0, 0, 1, 1, 1 ) mipmapLevel:0 slice:0 withBytes:black bytesPerRow:4 bytesPerImage:4];
+		MTLTextureDescriptor *dd = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatDepth32Float width:1 height:1 mipmapped:NO];
+		dd.storageMode = MTLStorageModePrivate;
+		dd.usage = MTLTextureUsageShaderRead | MTLTextureUsageRenderTarget;
+		m_dummyDepth = [m_device newTextureWithDescriptor:dd];
+	}
+
+	for ( int i = 0; i < 4; i++ )
+		m_visBuffer[i] = [m_device newBufferWithLength:8 * 4096 options:MTLResourceStorageModeShared];
+
+	// The layer: SDL's Metal view on the game window (sdlmgr creates it with SDL_WINDOW_METAL under -metal).
+	SDL_Window *window = (SDL_Window *)g_pLauncherMgr->GetWindowRef();
+	if ( window )
+	{
+		// The launcher decides the renderer before sdlmgr makes the window, so this is a Metal window.
+		if ( SDL_GetWindowFlags( window ) & SDL_WINDOW_OPENGL )
+			Warning( "tometal: the game window was made for OpenGL (it has a GL context); expected a Metal window\n" );
+		else
+			MtlLog( "game window: Metal (no GL context)\n" );
+		SDL_MetalView view = SDL_Metal_CreateView( window );
+		if ( view )
+		{
+			m_view = view;
+			m_layer = (__bridge CAMetalLayer *)SDL_Metal_GetLayer( view );
+		}
+	}
+	if ( !m_layer )
+	{
+		Warning( "tometal: no CAMetalLayer for the game window (%s)\n", SDL_GetError() );
+		return false;
+	}
+	m_layer.device = m_device;
+	m_layer.pixelFormat = MTLPixelFormatBGRA8Unorm;
+	m_layer.framebufferOnly = YES;
+	m_layer.maximumDrawableCount = 3;
+	m_layer.allowsNextDrawableTimeout = YES;
+	m_layer.displaySyncEnabled = NO;
+
+	InitPipelineCache();
+	StartPresentThread();
+	MtlRendererDeviceReady();
+	if ( CommandLine()->FindParm( "-mtl_test_pipelinekey" ) )
+		MtlTestPipelineKey( this, d3d );
+
+	MtlLog( "device %s, layer drawable %.0fx%.0f, backbuffer %ux%u, %u samples\n", [[m_device name] UTF8String],
+		m_layer.drawableSize.width, m_layer.drawableSize.height, pp->BackBufferWidth, pp->BackBufferHeight, pp->MultiSampleType ? pp->MultiSampleType : 1 );
+	return true;
+}
+
+void CMtlDevice::Shutdown()
+{
+	EndPass();
+	Commit( true );
+	StopPresentThread();
+	// The startup pre-build holds this device in its blocks: stop it and let what is in flight finish.
+	m_stopPrebuild = true;
+	if ( m_prebuildGroup )
+		dispatch_group_wait( m_prebuildGroup, DISPATCH_TIME_FOREVER );
+	SavePipelineCache();
+	ReapGraveyard();
+	if ( m_view )
+	{
+		SDL_Metal_DestroyView( (SDL_MetalView)m_view );
+		m_view = nullptr;
+	}
+	m_layer = nil;
+}
+
+// ------------------------------------------------------------------------------------------------
+// Command buffers, passes, uploads
+// ------------------------------------------------------------------------------------------------
+
+void CMtlDevice::BeginCommandBuffer()
+{
+	if ( m_cmd )
+		return;
+	const double tWait = Plat_FloatTime();
+	dispatch_semaphore_wait( m_inflight, DISPATCH_TIME_FOREVER );
+	m_statInflightWaitUs += (uint64)( ( Plat_FloatTime() - tWait ) * 1e6 );
+	m_cmd = [m_queue commandBuffer];
+	m_frameSerial = m_nextSerial++;
+	const uint64 serial = m_frameSerial;
+	dispatch_semaphore_t sem = m_inflight;
+	std::atomic<uint64> *completed = &m_completedSerial;
+	std::atomic<uint64> *gpuUs = &m_statGpuUs;
+	[m_cmd addCompletedHandler:^( id<MTLCommandBuffer> cb )
+	{
+		if ( cb.GPUEndTime > cb.GPUStartTime )
+			gpuUs->fetch_add( (uint64)( ( cb.GPUEndTime - cb.GPUStartTime ) * 1e6 ), std::memory_order_relaxed );
+		uint64 prev = completed->load( std::memory_order_relaxed );
+		while ( prev < serial && !completed->compare_exchange_weak( prev, serial, std::memory_order_release ) )
+			;
+		if ( cb.status == MTLCommandBufferStatusError )
+			Warning( "tometal: command buffer %llu failed: %s\n", serial, [[cb.error localizedDescription] UTF8String] );
+		dispatch_semaphore_signal( sem );
+	}];
+	ReapGraveyard();
+	PurgeDeadShaderPipelines();
+}
+
+void CMtlDevice::WaitForSerial( uint64 serial )
+{
+	if ( serial == 0 || CompletedSerial() >= serial )
+		return;
+	if ( serial == m_frameSerial && m_cmd )
+		Commit( false );
+	while ( CompletedSerial() < serial )
+		usleep( 50 );
+}
+
+void CMtlDevice::Retire( id obj )
+{
+	if ( obj )
+		m_graveyard.push_back( std::make_pair( m_frameSerial ? m_frameSerial : m_nextSerial - 1, obj ) );
+}
+
+void CMtlDevice::ReapGraveyard()
+{
+	const uint64 done = CompletedSerial();
+	size_t keep = 0;
+	for ( size_t i = 0; i < m_graveyard.size(); i++ )
+	{
+		if ( m_graveyard[i].first > done )
+			m_graveyard[keep++] = m_graveyard[i];
+	}
+	m_graveyard.resize( keep );
+}
+
+id<MTLBlitCommandEncoder> CMtlDevice::UploadBlit()
+{
+	if ( !m_uploadBlit )
+	{
+		if ( !m_uploadCmd )
+		{
+			m_uploadCmd = [m_queue commandBuffer];
+			const uint64 serial = m_frameSerial;
+			std::atomic<uint64> *completed = &m_uploadCompletedSerial;
+			[m_uploadCmd addCompletedHandler:^( id<MTLCommandBuffer> )
+			{
+				uint64 prev = completed->load( std::memory_order_relaxed );
+				while ( prev < serial && !completed->compare_exchange_weak( prev, serial, std::memory_order_release ) )
+					;
+			}];
+		}
+		m_uploadBlit = [m_uploadCmd blitCommandEncoder];
+		m_uploadMode = MtlFenceMode();
+		m_nUploadWaited = 0;
+		m_uploadBlitOps = 0;
+		// The upload blits run one after another, so waiting for the newest one covers the earlier ones.
+		[m_uploadBlit waitForFence:m_uploadFence];
+		if ( m_uploadMode == 2 )
+			[m_uploadBlit waitForFence:m_fence];
+	}
+	return m_uploadBlit;
+}
+
+void CMtlDevice::EndUploadBlit()
+{
+	if ( !m_uploadBlit )
+		return;
+	[m_uploadBlit updateFence:m_uploadFence];
+	if ( m_uploadMode == 2 )
+		[m_uploadBlit updateFence:m_fence];
+	[m_uploadBlit endEncoding];
+	m_uploadBlit = nil;
+}
+
+id<MTLBlitCommandEncoder> CMtlDevice::UploadBlitFor( CMtlTex *tex )
+{
+	UploadBlit();
+	if ( m_uploadBlitOps && m_uploadMode == 1 )
+	{
+		// Fence waits are kept at the start of an encoder (see mtl_fence_midpass): if this upload must wait for
+		// something the open upload blit did not, the next copies go into a new one, chained after it.
+		bool wait = false;
+		auto needs = [&]( const MtlEncRef &r )
+		{
+			if ( !r.id || r.id == kMtlUploadEnc || r.serial <= CompletedSerial() )
+				return false;
+			const uint32 slot = (uint32)( r.id % kMtlFencePool );
+			for ( uint i = 0; i < m_nUploadWaited; i++ )
+				if ( m_uploadWaited[i] == slot )
+					return false;
+			return true;
+		};
+		wait = needs( tex->m_writer );
+		for ( uint i = 0; i < tex->m_nReaders && !wait; i++ )
+			wait = needs( tex->m_readers[i] );
+		if ( wait )
+		{
+			EndUploadBlit();
+			UploadBlit();
+		}
+	}
+	TrackUploadWrite( tex );
+	m_uploadBlitOps++;
+	return m_uploadBlit;
+}
+
+id<MTLBlitCommandEncoder> CMtlDevice::FrameBlit()
+{
+	BeginCommandBuffer();
+	if ( m_enc && mtl_debug.GetInt() )
+		MtlLog( "pass break for a frame blit after %u draws\n", m_nDrawsInPass );
+	EndPass();
+	id<MTLBlitCommandEncoder> blit = [m_cmd blitCommandEncoder];
+	BeginEncoder( nil, blit );
+	return blit;
+}
+
+void CMtlDevice::EndBlit( id<MTLBlitCommandEncoder> blit )
+{
+	EndEncoder();
+	[blit endEncoding];
+}
+
+void CMtlDevice::TouchTexture( CMtlTex *tex )
+{
+	tex->m_lastUseSerial.store( m_frameSerial, std::memory_order_relaxed );
+}
+
+// ------------------------------------------------------------------------------------------------
+// Dependency tracking between encoders (mtl_fence 1; see CMtlDevice::m_encFences)
+//
+// Fences only order work in one queue, in submission order: an encoder may wait for encoders of its own
+// command buffer encoded before it, and for those of command buffers committed before its own. The upload
+// command buffer is committed before the frame's, so the upload blit never waits for an encoder of the open
+// frame (UploadNeedsFrame sends such uploads into the frame), and frame encoders may wait for it.
+// A fence slot is shared by encoder ids kMtlFencePool apart. Waiting for a slot that a later encoder took
+// waits for that later one, which is encoded or committed before the waiter as well: later than needed, never
+// a deadlock. Waits for encoders whose command buffer has completed are skipped.
+// ------------------------------------------------------------------------------------------------
+
+void CMtlDevice::BeginEncoder( id<MTLRenderCommandEncoder> render, id<MTLBlitCommandEncoder> blit )
+{
+	Assert( !m_curEnc );
+	m_curEnc = ++m_encCount;
+	m_curEncMode = MtlFenceMode();
+	m_curRender = render;
+	m_curBlit = blit;
+	m_nCurWaited = 0;
+	const uint slot = (uint)( m_curEnc % kMtlFencePool );
+	m_encFenceId[slot] = m_curEnc;
+	m_encFenceSerial[slot] = m_frameSerial;
+	if ( m_curEncMode == 2 )
+	{
+		if ( render )
+			[render waitForFence:m_fence beforeStages:MtlFenceWaitStage()];
+		else
+			[blit waitForFence:m_fence];
+	}
+}
+
+void CMtlDevice::EndEncoder()
+{
+	if ( !m_curEnc )
+		return;
+	id<MTLFence> fence = ( m_curEncMode == 2 ) ? m_fence : ( m_curEncMode == 1 ? m_encFences[m_curEnc % kMtlFencePool] : nil );
+	if ( fence )
+	{
+		if ( m_curRender )
+			[m_curRender updateFence:fence afterStages:MTLRenderStageFragment];
+		else
+			[m_curBlit updateFence:fence];
+	}
+	m_curRender = nil;
+	m_curBlit = nil;
+	m_curEnc = 0;
+}
+
+void CMtlDevice::WaitFence( id<MTLFence> fence, uint32 slot, bool upload )
+{
+	uint32 *waited = upload ? m_uploadWaited : m_curWaited;
+	uint &n = upload ? m_nUploadWaited : m_nCurWaited;
+	for ( uint i = 0; i < n; i++ )
+		if ( waited[i] == slot )
+			return;
+	if ( n < ARRAYSIZE( m_curWaited ) )
+		waited[n++] = slot;
+	if ( upload )
+		[m_uploadBlit waitForFence:fence];
+	else if ( m_curRender )
+	{
+		if ( m_nDrawsInPass )
+			m_statMidPassWaits++;
+		[m_curRender waitForFence:fence beforeStages:MtlFenceWaitStage()];
+	}
+	else
+		[m_curBlit waitForFence:fence];
+	m_statFenceWaits++;
+}
+
+void CMtlDevice::WaitFor( const MtlEncRef &ref, bool upload )
+{
+	if ( !ref.id || ( upload ? m_uploadMode : m_curEncMode ) != 1 )
+		return;
+	if ( ref.id == kMtlUploadEnc )
+	{
+		// The upload blit itself is ordered after every earlier one (UploadBlit).
+		if ( !upload && ref.serial > m_uploadCompletedSerial.load( std::memory_order_acquire ) )
+			WaitFence( m_uploadFence, kMtlFencePool, false );
+		return;
+	}
+	if ( ref.id == m_curEnc && !upload )
+		return;
+	if ( ref.serial <= CompletedSerial() )
+		return;
+	WaitFence( m_encFences[ref.id % kMtlFencePool], (uint32)( ref.id % kMtlFencePool ), upload );
+}
+
+bool CMtlDevice::RefNeedsWait( const MtlEncRef &ref ) const
+{
+	if ( !ref.id || m_curEncMode != 1 || ref.id == m_curEnc )
+		return false;
+	uint32 slot;
+	if ( ref.id == kMtlUploadEnc )
+	{
+		if ( ref.serial <= m_uploadCompletedSerial.load( std::memory_order_acquire ) )
+			return false;
+		slot = kMtlFencePool;
+	}
+	else
+	{
+		if ( ref.serial <= CompletedSerial() )
+			return false;
+		slot = (uint32)( ref.id % kMtlFencePool );
+	}
+	for ( uint i = 0; i < m_nCurWaited; i++ )
+		if ( m_curWaited[i] == slot )
+			return false;
+	return true;
+}
+
+bool CMtlDevice::DrawNeedsNewPass()
+{
+	IDirect3DDevice9 *d = m_d3d;
+	CMtlShader *ps = d->m_pixelShader ? d->m_pixelShader->m_shader : nullptr;
+	if ( !m_enc || !ps || !m_nDrawsInPass || m_curEncMode != 1 || !mtl_fence_midpass.GetBool() )
+		return false;
+	for ( uint mask = ps->m_samplerMask & ( d->m_nDirtyTextures | d->m_nDirtySamplers ); mask; mask &= mask - 1 )
+	{
+		IDirect3DBaseTexture9 *bt = d->m_textures[__builtin_ctz( mask )];
+		CMtlTex *tex = bt ? bt->m_tex : nullptr;
+		if ( !tex )
+			continue;
+		if ( tex->m_ioSurface )
+		{
+			// The UI snapshot: copied by this frame's upload blit (perhaps by this very bind).
+			if ( MtlUISnapshotOnQueue() && RefNeedsWait( MtlEncRef{ kMtlUploadEnc, m_frameSerial } ) )
+				return true;
+			continue;
+		}
+		if ( tex->m_nReaders && tex->m_readers[tex->m_nReaders - 1].id == m_curEnc )
+			continue;		// already read (and waited for) in this pass
+		if ( RefNeedsWait( tex->m_writer ) )
+			return true;
+	}
+	return false;
+}
+
+// ------------------------------------------------------------------------------------------------
+// A draw that samples a texture its own pass renders to (seen every frame: BMS's HDR chain samples
+// _rt_small16fb0 while rendering into it). D3D9 leaves it undefined; GL reads what the texture holds. On a
+// tile-based GPU the sampler reads memory the pass has not stored yet, and with lossless compression that came
+// back as garbage: NaN or foreign values that the bloom and tonemap passes spread into black or coloured
+// blocks of the composed frame, intermittently and only under load. So the pass is ended, the texture copied
+// as it is now (what GL samples), and the pass restarted on the same targets, sampling the copy.
+// ------------------------------------------------------------------------------------------------
+
+bool CMtlDevice::IsPassTarget( const CMtlTex *tex ) const
+{
+	for ( int i = 0; i < 5; i++ )
+		if ( m_passTex[i] == tex )
+			return true;
+	return false;
+}
+
+bool CMtlDevice::DrawSamplesPassTarget()
+{
+	IDirect3DDevice9 *d = m_d3d;
+	CMtlShader *ps = d->m_pixelShader ? d->m_pixelShader->m_shader : nullptr;
+	if ( !m_enc || !ps )
+		return false;
+	for ( uint mask = ps->m_samplerMask; mask; mask &= mask - 1 )
+	{
+		IDirect3DBaseTexture9 *bt = d->m_textures[__builtin_ctz( mask )];
+		CMtlTex *tex = bt ? bt->m_tex : nullptr;
+		if ( tex && !tex->m_ioSurface && IsPassTarget( tex ) && !( tex->m_feedbackCopy && tex->m_feedbackPass == m_curEnc ) )
+			return true;
+	}
+	return false;
+}
+
+void CMtlDevice::RestartPassForFeedback()
+{
+	IDirect3DDevice9 *d = m_d3d;
+	CMtlShader *ps = d->m_pixelShader ? d->m_pixelShader->m_shader : nullptr;
+	CMtlTex *copied[16];
+	int n = 0;
+	for ( uint mask = ps ? ps->m_samplerMask : 0; mask; mask &= mask - 1 )
+	{
+		IDirect3DBaseTexture9 *bt = d->m_textures[__builtin_ctz( mask )];
+		CMtlTex *tex = bt ? bt->m_tex : nullptr;
+		if ( !tex || tex->m_ioSurface || !IsPassTarget( tex ) )
+			continue;
+		bool dup = false;
+		for ( int i = 0; i < n; i++ )
+			dup = dup || copied[i] == tex;
+		if ( !dup )
+			copied[n++] = tex;
+	}
+	if ( mtl_debug.GetInt() )
+		MtlLog( "pass restart: a draw samples %d of the pass's own targets ('%s') after %u draws\n", n, n ? copied[0]->m_name : "", m_nDrawsInPass );
+	EndPass();		// stores what the pass drew so far
+	for ( int i = 0; i < n; i++ )
+	{
+		CMtlTex *tex = copied[i];
+		if ( !tex->m_feedbackCopy )
+			tex->m_feedbackCopy = MtlNewFeedbackCopy( tex );
+		if ( !tex->m_feedbackCopy )
+			continue;
+		id<MTLBlitCommandEncoder> blit = FrameBlit();
+		TrackRead( tex );
+		TrackWrite( tex->m_feedbackCopy );
+		[blit copyFromTexture:( tex->m_resolve ? tex->m_resolve : tex->m_tex ) toTexture:tex->m_feedbackCopy->m_tex];
+		EndBlit( blit );
+	}
+	d->m_bRenderTargetsDirty = true;
+	EnsurePass();
+	for ( int i = 0; i < n; i++ )
+		copied[i]->m_feedbackPass = m_curEnc;
+	m_statFeedback++;
+}
+
+// Readers that were not kept (CMtlTex::m_overflowFrom): wait for every unfinished encoder since.
+void CMtlDevice::WaitForReadersSince( uint64 fromId, bool upload )
+{
+	const uint64 done = CompletedSerial();
+	for ( uint slot = 0; slot < kMtlFencePool; slot++ )
+	{
+		const uint64 id = m_encFenceId[slot];
+		if ( id && id >= fromId && id != m_curEnc && m_encFenceSerial[slot] > done )
+			WaitFor( MtlEncRef{ id, m_encFenceSerial[slot] }, upload );
+	}
+}
+
+void CMtlDevice::AddReader( CMtlTex *tex )
+{
+	const uint64 done = CompletedSerial();
+	uint n = 0;
+	for ( uint i = 0; i < tex->m_nReaders; i++ )
+		if ( tex->m_readers[i].serial > done )
+			tex->m_readers[n++] = tex->m_readers[i];
+	if ( tex->m_overflowFrom && tex->m_overflowSerial <= done )
+		tex->m_overflowFrom = 0;
+	if ( n == kMtlMaxReaders )
+	{
+		// Forget the oldest; a writer then waits for every unfinished encoder from it on.
+		if ( !tex->m_overflowFrom )
+			tex->m_overflowFrom = tex->m_readers[0].id;
+		tex->m_overflowSerial = MAX( tex->m_overflowSerial, tex->m_readers[0].serial );
+		memmove( &tex->m_readers[0], &tex->m_readers[1], ( n - 1 ) * sizeof( MtlEncRef ) );
+		n--;
+	}
+	tex->m_readers[n++] = MtlEncRef{ m_curEnc, m_frameSerial };
+	tex->m_nReaders = n;
+}
+
+void CMtlDevice::TrackRead( CMtlTex *tex )
+{
+	if ( !tex )
+		return;
+	TouchTexture( tex );
+	if ( !m_curEnc || ( tex->m_nReaders && tex->m_readers[tex->m_nReaders - 1].id == m_curEnc ) )
+		return;		// already a reader in this encoder
+	WaitFor( tex->m_writer, false );
+	AddReader( tex );
+}
+
+void CMtlDevice::TrackWrite( CMtlTex *tex )
+{
+	if ( !tex )
+		return;
+	TouchTexture( tex );
+	if ( !m_curEnc )
+		return;
+	WaitFor( tex->m_writer, false );
+	for ( uint i = 0; i < tex->m_nReaders; i++ )
+		WaitFor( tex->m_readers[i], false );
+	if ( tex->m_overflowFrom && tex->m_overflowSerial > CompletedSerial() )
+		WaitForReadersSince( tex->m_overflowFrom, false );
+	tex->m_writer = MtlEncRef{ m_curEnc, m_frameSerial };
+	tex->m_nReaders = 0;
+	tex->m_overflowFrom = 0;
+}
+
+bool CMtlDevice::UploadNeedsFrame( CMtlTex *tex )
+{
+	// The open frame already used it: the copy must land between those commands and the next ones.
+	if ( m_frameSerial && tex->m_lastUseSerial.load( std::memory_order_relaxed ) == m_frameSerial )
+		return true;
+	// An unfinished dependency whose fence slot a later encoder (perhaps of the open frame) has taken.
+	const uint64 done = CompletedSerial();
+	auto reused = [&]( const MtlEncRef &r ) { return r.id && r.id != kMtlUploadEnc && r.serial > done && r.id + kMtlFencePool <= m_encCount; };
+	if ( reused( tex->m_writer ) || ( tex->m_overflowFrom && tex->m_overflowSerial > done ) )
+		return true;
+	for ( uint i = 0; i < tex->m_nReaders; i++ )
+		if ( reused( tex->m_readers[i] ) )
+			return true;
+	return false;
+}
+
+void CMtlDevice::TrackUploadWrite( CMtlTex *tex )
+{
+	// Earlier frames' encoders only (UploadNeedsFrame); not a use by the open frame (m_lastUseSerial).
+	if ( tex->m_writer.id != kMtlUploadEnc )
+		WaitFor( tex->m_writer, true );
+	for ( uint i = 0; i < tex->m_nReaders; i++ )
+		WaitFor( tex->m_readers[i], true );
+	tex->m_writer = MtlEncRef{ kMtlUploadEnc, m_frameSerial };
+	tex->m_nReaders = 0;
+	tex->m_overflowFrom = 0;
+}
+
+void *CMtlDevice::RingAlloc( uint size, uint align, id<MTLBuffer> *pBuf, uint *pOffset )
+{
+	if ( !m_curRing || m_curRing->m_serial != m_frameSerial || ( ( m_curRing->m_offset + align - 1 ) & ~( align - 1 ) ) + size > m_curRing->m_size )
+	{
+		// Find a ring the GPU is done with, or make one.
+		const uint64 done = CompletedSerial();
+		MtlRing *ring = nullptr;
+		for ( MtlRing &r : m_rings )
+		{
+			if ( &r != m_curRing && r.m_serial <= done && r.m_size >= size )
+			{
+				ring = &r;
+				break;
+			}
+		}
+		if ( !ring )
+		{
+			m_rings.emplace_back();
+			ring = &m_rings.back();
+			ring->m_size = MAX( 4u << 20, ( size + 0xFFFF ) & ~0xFFFFu );
+			ring->m_buf = [m_device newBufferWithLength:ring->m_size options:MTLResourceStorageModeShared | MTLResourceCPUCacheModeWriteCombined];
+			m_curRing = nullptr;	// emplace_back may have moved the vector
+		}
+		ring->m_offset = 0;
+		ring->m_serial = m_frameSerial;
+		m_curRing = ring;
+	}
+	uint offset = ( m_curRing->m_offset + align - 1 ) & ~( align - 1 );
+	m_curRing->m_offset = offset + size;
+	*pBuf = m_curRing->m_buf;
+	*pOffset = offset;
+	return (uint8 *)[m_curRing->m_buf contents] + offset;
+}
+
+void CMtlDevice::EndPass()
+{
+	for ( int i = 0; i < 5; i++ )
+		m_passTex[i] = nullptr;
+	if ( m_enc )
+	{
+		if ( m_activeOcclusion )
+			[m_enc setVisibilityResultMode:MTLVisibilityResultModeDisabled offset:0];
+		EndEncoder();
+		[m_enc endEncoding];
+		m_enc = nil;
+	}
+	m_activeOcclusionSlot = ~0u;
+	m_nDrawsInPass = 0;
+}
+
+void CMtlDevice::Commit( bool bWait )
+{
+	EndPass();
+	EndUploadBlit();
+	if ( m_uploadCmd )
+	{
+		[m_uploadCmd commit];
+		m_uploadCmd = nil;
+	}
+	if ( !m_cmd )
+		return;
+	id<MTLCommandBuffer> cmd = m_cmd;
+	m_cmd = nil;
+	[cmd commit];
+	if ( bWait )
+		[cmd waitUntilCompleted];
+	m_frameSerial = 0;
+}
+
+// Resolve a D3D surface to the texture view a render pass attaches.
+static id<MTLTexture> AttachmentFor( IDirect3DSurface9 *surf, bool srgb, uint *pWidth, uint *pHeight, uint *pSamples, id<MTLTexture> __strong *pResolve, bool *pRgbOnly )
+{
+	if ( !surf || !surf->m_tex )
+		return nil;
+	CMtlTex *tex = surf->m_tex;
+	*pRgbOnly = MtlRgbOnly( tex->m_fmt );
+	*pWidth = tex->MipWidth( surf->m_mip );
+	*pHeight = tex->MipHeight( surf->m_mip );
+	*pSamples = tex->m_samples;
+	*pResolve = tex->ResolveTexture( srgb );
+	return tex->RenderTexture( srgb );
+}
+
+void CMtlDevice::EnsurePass()
+{
+	IDirect3DDevice9 *d = m_d3d;
+	BeginCommandBuffer();
+
+	const bool srgbWrite = d->m_renderStates[D3DRS_SRGBWRITEENABLE] != 0;
+	id<MTLTexture> color[4] = { nil, nil, nil, nil };
+	id<MTLTexture> resolve[4] = { nil, nil, nil, nil };
+	CMtlTex *colorTex[4] = { nullptr, nullptr, nullptr, nullptr }, *depthTex = nullptr;
+	uint face[4] = { 0, 0, 0, 0 }, mip[4] = { 0, 0, 0, 0 };
+	uint width = 0, height = 0, samples = 1;
+	uint8 rgbOnly = 0;
+	for ( int i = 0; i < 4; i++ )
+	{
+		IDirect3DSurface9 *rt = d->m_pRenderTargets[i];
+		if ( !rt )
+			continue;
+		uint w, h, s;
+		bool noAlpha = false;
+		color[i] = AttachmentFor( rt, srgbWrite, &w, &h, &s, &resolve[i], &noAlpha );
+		if ( color[i] )
+			colorTex[i] = rt->m_tex;
+		if ( color[i] && noAlpha )
+			rgbOnly |= (uint8)( 1u << i );
+		face[i] = rt->m_face;
+		mip[i] = rt->m_mip;
+		if ( color[i] && !width )
+		{
+			width = w; height = h; samples = s;
+		}
+	}
+	id<MTLTexture> depth = nil;
+	bool stencil = false;
+	uint depthMip = 0;
+	if ( d->m_pDepthStencil && d->m_pDepthStencil->m_tex )
+	{
+		CMtlTex *dt = d->m_pDepthStencil->m_tex;
+		depth = dt->m_tex;
+		stencil = dt->m_fmt->hasStencil;
+		depthMip = d->m_pDepthStencil->m_mip;
+		if ( !width )
+		{
+			width = dt->MipWidth( depthMip ); height = dt->MipHeight( depthMip ); samples = dt->m_samples;
+		}
+		// GL (and D3D9) let a smaller depth buffer go with a larger target; Metal needs the pass inside both.
+		if ( dt->m_samples != samples )
+			depth = nil, stencil = false;
+		else
+			depthTex = dt;
+		if ( depth )
+		{
+			width = MIN( width, dt->MipWidth( depthMip ) );
+			height = MIN( height, dt->MipHeight( depthMip ) );
+		}
+	}
+
+	if ( m_enc )
+	{
+		bool same = ( depth == m_passDepth );
+		for ( int i = 0; i < 4 && same; i++ )
+			same = ( color[i] == m_passColor[i] );
+		if ( same && !d->m_bRenderTargetsDirty )
+			return;
+		if ( same && !m_pendingClearColor && !m_pendingClearDepth && !m_pendingClearStencil )
+		{
+			d->m_bRenderTargetsDirty = false;
+			return;
+		}
+		if ( mtl_debug.GetInt() > 1 )
+			MtlLog( "pass break: targets changed after %u draws\n", m_nDrawsInPass );
+		EndPass();
+	}
+
+	MTLRenderPassDescriptor *rp = [MTLRenderPassDescriptor renderPassDescriptor];
+	for ( int i = 0; i < 4; i++ )
+	{
+		if ( !color[i] )
+			continue;
+		MTLRenderPassColorAttachmentDescriptor *ca = rp.colorAttachments[i];
+		ca.texture = color[i];
+		ca.level = mip[i];
+		ca.slice = ( color[i].textureType == MTLTextureTypeCube ) ? face[i] : 0;
+		const bool clear = ( i == 0 || true ) && m_pendingClearColor;
+		ca.loadAction = clear ? MTLLoadActionClear : MTLLoadActionLoad;
+		ca.clearColor = m_pendingClearColorValue;
+		if ( resolve[i] )
+		{
+			ca.resolveTexture = resolve[i];
+			ca.storeAction = MTLStoreActionStoreAndMultisampleResolve;
+		}
+		else
+			ca.storeAction = MTLStoreActionStore;
+	}
+	if ( depth )
+	{
+		rp.depthAttachment.texture = depth;
+		rp.depthAttachment.level = depthMip;
+		rp.depthAttachment.loadAction = m_pendingClearDepth ? MTLLoadActionClear : MTLLoadActionLoad;
+		rp.depthAttachment.clearDepth = m_pendingClearDepthValue;
+		rp.depthAttachment.storeAction = MTLStoreActionStore;
+		if ( stencil )
+		{
+			rp.stencilAttachment.texture = depth;
+			rp.stencilAttachment.level = depthMip;
+			rp.stencilAttachment.loadAction = m_pendingClearStencil ? MTLLoadActionClear : MTLLoadActionLoad;
+			rp.stencilAttachment.clearStencil = m_pendingClearStencilValue;
+			rp.stencilAttachment.storeAction = MTLStoreActionStore;
+		}
+	}
+	if ( !color[0] && !color[1] && !color[2] && !color[3] && !depth )
+	{
+		// Nothing bound: nothing can be drawn.
+		m_enc = nil;
+		return;
+	}
+	if ( !color[0] && !color[1] && !color[2] && !color[3] )
+	{
+		rp.renderTargetWidth = width;
+		rp.renderTargetHeight = height;
+		rp.defaultRasterSampleCount = samples;
+	}
+	rp.visibilityResultBuffer = m_visBuffer[m_visIndex];
+	m_visBufferSerial[m_visIndex] = m_frameSerial;
+
+	m_enc = [m_cmd renderCommandEncoderWithDescriptor:rp];
+	BeginEncoder( m_enc, nil );
+	for ( int i = 0; i < 4; i++ )
+		TrackWrite( colorTex[i] );
+	TrackWrite( depthTex );
+	m_statPasses++;
+	for ( int i = 0; i < 4; i++ )
+	{
+		m_passColor[i] = color[i];
+		m_passColorResolve[i] = resolve[i];
+	}
+	m_passDepth = depth;
+	for ( int i = 0; i < 4; i++ )
+		m_passTex[i] = colorTex[i];
+	m_passTex[4] = depthTex;
+	m_passHasStencil = stencil;
+	m_passWidth = width;
+	m_passHeight = height;
+	m_passSamples = samples;
+	m_passRgbOnly = rgbOnly;
+	m_pendingClearColor = m_pendingClearDepth = m_pendingClearStencil = false;
+	m_nDrawsInPass = 0;
+	d->m_bRenderTargetsDirty = false;
+
+	// Fresh encoder: every piece of dynamic state must be set again.
+	m_encPipeline = nil;
+	m_encDepthStencil = nil;
+	for ( int i = 0; i < GLM_SAMPLER_COUNT; i++ )
+	{
+		m_encTextures[i] = nil;
+		m_encSamplers[i] = nil;
+	}
+	m_encFresh = true;
+	d->m_nDirty |= kMtlDirtyAll;
+	d->m_nDirtyTextures = ~0u;
+	d->m_nDirtySamplers = ~0u;
+
+	if ( m_activeOcclusion )
+	{
+		if ( m_visNext < kMtlVisSlots )
+		{
+			m_activeOcclusionSlot = m_visNext++;
+			m_activeOcclusion->m_slots.push_back( std::make_pair( m_visBufferGen[m_visIndex], m_activeOcclusionSlot | ( m_visIndex << 16 ) ) );
+			[m_enc setVisibilityResultMode:MTLVisibilityResultModeCounting offset:m_activeOcclusionSlot * 8];
+		}
+		else
+			m_activeOcclusion->m_bOverflow = true;
+	}
+}
+
+// ------------------------------------------------------------------------------------------------
+// Draw-time state
+// ------------------------------------------------------------------------------------------------
+
+static void SamplerKeyFromStates( const DWORD *s, bool shadow, MtlSamplerKey *k )
+{
+	memset( k, 0, sizeof( *k ) );
+	k->addrU = (uint8)s[D3DSAMP_ADDRESSU];
+	k->addrV = (uint8)s[D3DSAMP_ADDRESSV];
+	k->addrW = (uint8)s[D3DSAMP_ADDRESSW];
+	k->minF = (uint8)s[D3DSAMP_MINFILTER];
+	k->magF = (uint8)s[D3DSAMP_MAGFILTER];
+	k->mipF = (uint8)s[D3DSAMP_MIPFILTER];
+	k->aniso = (uint8)MIN( 16u, MAX( 1u, (uint)s[D3DSAMP_MAXANISOTROPY] ) );
+	k->maxMip = (uint8)MIN( 255u, (uint)s[D3DSAMP_MAXMIPLEVEL] );
+	k->compare = shadow ? 1 : 0;
+	k->border = ( s[D3DSAMP_BORDERCOLOR] & 0xFF000000 ) ? ( ( s[D3DSAMP_BORDERCOLOR] & 0x00FFFFFF ) ? 2 : 1 ) : 0;
+}
+
+void CMtlDevice::FlushDrawState()
+{
+	IDirect3DDevice9 *d = m_d3d;
+	CMtlShader *vs = d->m_vertexShader ? d->m_vertexShader->m_shader : nullptr;
+	CMtlShader *ps = d->m_pixelShader ? d->m_pixelShader->m_shader : nullptr;
+	const DWORD *rs = d->m_renderStates;
+
+	// --- pipeline ---
+	if ( d->m_nDirty & kMtlDirtyPipeline )
+	{
+		MtlPipelineKey key;
+		memset( &key, 0, sizeof( key ) );
+		key.vs = MtlShaderKeyId( vs );
+		key.ps = MtlShaderKeyId( ps );
+		key.declHash = d->m_pVertDecl ? d->m_pVertDecl->m_nHash : 0;
+		for ( int s = 0; s < D3D_MAX_STREAMS; s++ )
+			key.strides[s] = (uint16)d->m_streams[s].m_stride;
+		for ( int i = 0; i < 4; i++ )
+			key.colorFormats[i] = m_passColor[i] ? (uint32)m_passColor[i].pixelFormat : 0;
+		key.depthFormat = m_passDepth ? (uint32)m_passDepth.pixelFormat : 0;
+		key.stencilFormat = m_passHasStencil ? key.depthFormat : 0;
+		key.samples = (uint8)m_passSamples;
+		// ToGL applies D3DRS_COLORWRITEENABLE to every draw buffer (glColorMask) and ignores 1..3.
+		const uint8 mask = (uint8)( rs[D3DRS_COLORWRITEENABLE] & 0xF );
+		for ( int i = 0; i < 4; i++ )
+			key.writeMask[i] = mask;
+		key.blendEnable = rs[D3DRS_ALPHABLENDENABLE] ? 1 : 0;
+		if ( key.blendEnable )
+		{
+			key.srcRGB = (uint8)rs[D3DRS_SRCBLEND];
+			key.dstRGB = (uint8)rs[D3DRS_DESTBLEND];
+			key.opRGB = (uint8)rs[D3DRS_BLENDOP];
+			// ToGL ignores D3DRS_SEPARATEALPHABLENDENABLE: alpha blends with the colour factors.
+			key.srcA = key.srcRGB;
+			key.dstA = key.dstRGB;
+			key.opA = key.opRGB;
+			// Only blending reads the destination alpha.
+			key.rgbOnly = m_passRgbOnly;
+		}
+		key.alphaToCoverage = ( rs[D3DRS_ADAPTIVETESS_Y] && m_passSamples > 1 ) ? 1 : 0;
+		key.alphaTest = ( rs[D3DRS_ALPHATESTENABLE] && rs[D3DRS_ALPHAFUNC] != D3DCMP_ALWAYS ) ? 1 : 0;
+
+		id<MTLRenderPipelineState> pso = ( vs && ps ) ? GetPipeline( key, vs, ps, d->m_pVertDecl ) : nil;
+		if ( pso && pso != m_encPipeline )
+		{
+			[m_enc setRenderPipelineState:pso];
+			m_encPipeline = pso;
+		}
+		else if ( !pso )
+			m_encPipeline = nil;
+	}
+
+	// --- depth / stencil ---
+	if ( d->m_nDirty & kMtlDirtyDepthStencil )
+	{
+		MtlDepthStencilKey k;
+		memset( &k, 0, sizeof( k ) );
+		k.depthEnable = ( rs[D3DRS_ZENABLE] && m_passDepth ) ? 1 : 0;
+		k.depthWrite = rs[D3DRS_ZWRITEENABLE] ? 1 : 0;
+		k.depthFunc = (uint8)rs[D3DRS_ZFUNC];
+		k.stencilEnable = ( rs[D3DRS_STENCILENABLE] && m_passHasStencil ) ? 1 : 0;
+		if ( k.stencilEnable )
+		{
+			// ToGL writes the same stencil func and ops to both faces and ignores two-sided mode.
+			k.sfail = (uint8)rs[D3DRS_STENCILFAIL];
+			k.zfail = (uint8)rs[D3DRS_STENCILZFAIL];
+			k.pass = (uint8)rs[D3DRS_STENCILPASS];
+			k.func = (uint8)rs[D3DRS_STENCILFUNC];
+			k.readMask = rs[D3DRS_STENCILMASK];
+			k.writeMask = rs[D3DRS_STENCILWRITEMASK];
+		}
+		id<MTLDepthStencilState> ds = GetDepthStencil( k );
+		if ( ds != m_encDepthStencil )
+		{
+			[m_enc setDepthStencilState:ds];
+			m_encDepthStencil = ds;
+		}
+	}
+	if ( d->m_nDirty & kMtlDirtyStencilRef )
+		[m_enc setStencilReferenceValue:rs[D3DRS_STENCILREF] & 0xFF];
+
+	// --- raster ---
+	if ( d->m_nDirty & kMtlDirtyRaster )
+	{
+		switch ( rs[D3DRS_CULLMODE] )
+		{
+			case D3DCULL_NONE:	[m_enc setCullMode:MTLCullModeNone]; break;
+			// D3D9 culls counter-clockwise faces with D3DCULL_CCW. Metal's window space is D3D's (y down), so the
+			// winding is the same: front faces are clockwise, cull the back.
+			case D3DCULL_CCW:	[m_enc setFrontFacingWinding:MTLWindingClockwise]; [m_enc setCullMode:MTLCullModeBack]; break;
+			case D3DCULL_CW:	[m_enc setFrontFacingWinding:MTLWindingClockwise]; [m_enc setCullMode:MTLCullModeFront]; break;
+			default:			[m_enc setCullMode:MTLCullModeNone]; break;
+		}
+		[m_enc setTriangleFillMode:( rs[D3DRS_FILLMODE] == D3DFILL_WIREFRAME ) ? MTLTriangleFillModeLines : MTLTriangleFillModeFill];
+		// ToGL hands the D3D9 values to glPolygonOffset( slope, bias ) as they are; do the same.
+		const float bias = *(const float *)&rs[D3DRS_DEPTHBIAS];
+		const float slope = *(const float *)&rs[D3DRS_SLOPESCALEDEPTHBIAS];
+		[m_enc setDepthBias:bias slopeScale:slope clamp:0.0f];
+	}
+
+	// --- viewport / scissor ---
+	if ( d->m_nDirty & kMtlDirtyViewport )
+	{
+		const D3DVIEWPORT9 &vp = d->m_viewport;
+		MTLViewport v;
+		v.originX = vp.X;
+		v.originY = vp.Y;
+		v.width = vp.Width;
+		v.height = vp.Height;
+		v.znear = MIN( MAX( vp.MinZ, 0.0f ), 1.0f );		// GL clamps glDepthRange to [0,1]
+		v.zfar = MIN( MAX( vp.MaxZ, 0.0f ), 1.0f );
+		[m_enc setViewport:v];
+	}
+	if ( d->m_nDirty & ( kMtlDirtyScissor | kMtlDirtyViewport ) )
+	{
+		MTLScissorRect sr;
+		if ( rs[D3DRS_SCISSORTESTENABLE] )
+		{
+			const RECT &r = d->m_scissorRect;
+			int x0 = MAX( 0, (int)r.left ), y0 = MAX( 0, (int)r.top );
+			int x1 = MIN( (int)m_passWidth, (int)r.right ), y1 = MIN( (int)m_passHeight, (int)r.bottom );
+			sr.x = MIN( (uint)x0, m_passWidth );
+			sr.y = MIN( (uint)y0, m_passHeight );
+			sr.width = ( x1 > x0 ) ? x1 - x0 : 0;
+			sr.height = ( y1 > y0 ) ? y1 - y0 : 0;
+		}
+		else
+		{
+			sr.x = sr.y = 0;
+			sr.width = m_passWidth;
+			sr.height = m_passHeight;
+		}
+		[m_enc setScissorRect:sr];
+	}
+
+	// --- vertex streams ---
+	if ( d->m_nDirty & kMtlDirtyVertexBuffers )
+	{
+		for ( int s = 0; s < D3D_MAX_STREAMS; s++ )
+		{
+			IDirect3DVertexBuffer9 *vb = d->m_streams[s].m_vtxBuffer;
+			if ( vb && vb->m_vtxBuffer )
+			{
+				CMtlBuffer *b = vb->m_vtxBuffer;
+				b->m_lastUseSerial.store( m_frameSerial, std::memory_order_relaxed );
+				[m_enc setVertexBuffer:b->m_buf offset:d->m_streams[s].m_offset atIndex:kMtlBufStream0 + s];
+			}
+			else
+				[m_enc setVertexBuffer:m_zeroBuffer offset:0 atIndex:kMtlBufStream0 + s];
+		}
+		[m_enc setVertexBuffer:m_defaultAttribBuffer offset:0 atIndex:kMtlBufZeroAttrib];
+	}
+
+	// --- constants ---
+	if ( vs && ( d->m_nDirty & kMtlDirtyVSConst ) )
+	{
+		const uint n = MAX( 1u, MIN( (uint)kMtlFloat4Limit, vs->m_highWater ) );
+		[m_enc setVertexBytes:d->m_vsFloat length:n * 16 atIndex:kMtlBufVSConst];
+	}
+	if ( ps && ( d->m_nDirty & kMtlDirtyPSConst ) )
+	{
+		const uint n = MAX( 1u, MIN( (uint)kMtlFloat4Limit, ps->m_highWater ) );
+		[m_enc setFragmentBytes:d->m_psFloat length:n * 16 atIndex:kMtlBufPSConst];
+	}
+	if ( d->m_nDirty & ( kMtlDirtyMiscConst | kMtlDirtyViewport ) )
+	{
+		MtlVSState vst;
+		memset( &vst, 0, sizeof( vst ) );
+		// D3D9's half-pixel rule (ToGL's vcscreen): D3D9 samples pixels at integer coordinates, Metal at
+		// half-integers, so move geometry half a pixel right and down. Metal NDC y points up: -1/H.
+		const float w = MAX( 1u, (uint)d->m_viewport.Width ), h = MAX( 1u, (uint)d->m_viewport.Height );
+		vst.vcscreen[0] = 1.0f / w;
+		vst.vcscreen[1] = -1.0f / h;
+		vst.vcscreen[2] = w;
+		vst.vcscreen[3] = h;
+		memcpy( vst.clip, d->m_clipPlanes, sizeof( vst.clip ) );
+		vst.clipMask = rs[D3DRS_CLIPPLANEENABLE] & 3;
+		memcpy( vst.vi, d->m_vsInt, sizeof( vst.vi ) );
+		memcpy( vst.vb, d->m_vsBool, sizeof( vst.vb ) );
+		[m_enc setVertexBytes:&vst length:sizeof( vst ) atIndex:kMtlBufVSState];
+
+		MtlPSState pst;
+		memset( &pst, 0, sizeof( pst ) );
+		memcpy( pst.pi, d->m_psInt, sizeof( pst.pi ) );
+		memcpy( pst.pb, d->m_psBool, sizeof( pst.pb ) );
+		pst.alphaRef = ( rs[D3DRS_ALPHAREF] & 0xFF ) / 255.0f;		// ToGL: Value / 255.0f
+		pst.alphaFunc = rs[D3DRS_ALPHAFUNC];
+		const MtlFormatInfo *rt0 = ( d->m_pRenderTargets[0] && d->m_pRenderTargets[0]->m_tex ) ? d->m_pRenderTargets[0]->m_tex->m_fmt : nullptr;
+		pst.alphaSaturate = ( rt0 && rt0->isFloat ) ? 0 : 1;		// GL clamps fixed-point colour before the alpha test
+		[m_enc setFragmentBytes:&pst length:sizeof( pst ) atIndex:kMtlBufPSState];
+	}
+
+	// --- textures and samplers ---
+	if ( ps && ( d->m_nDirtyTextures | d->m_nDirtySamplers ) )
+	{
+		uint mask = ps->m_samplerMask & ( d->m_nDirtyTextures | d->m_nDirtySamplers );
+		while ( mask )
+		{
+			const int i = __builtin_ctz( mask );
+			mask &= mask - 1;
+			const uint type = ( ps->m_samplerTypes >> ( i * 2 ) ) & 3;
+			const bool shadow = ( ps->m_shadowSamplerMask >> i ) & 1;
+			const DWORD *ss = d->m_samplerStates[i];
+			IDirect3DBaseTexture9 *bt = d->m_textures[i];
+			id<MTLTexture> t = nil;
+			if ( bt && bt->m_tex )
+			{
+				CMtlTex *tex = bt->m_tex;
+				if ( tex->m_ioSurface )
+				{
+					t = MtlSnapshotSharedTexture( this, tex, ss[D3DSAMP_SRGBTEXTURE] != 0 );
+					// Copied by this frame's upload blit: wait for it, with fences 1 and 2 alike (the copy was
+					// added after this encoder's own start-of-pass wait).
+					if ( MtlUISnapshotOnQueue() && m_curEncMode && m_frameSerial > m_uploadCompletedSerial.load( std::memory_order_acquire ) )
+						WaitFence( m_uploadFence, kMtlFencePool, false );
+				}
+				else
+				{
+					// This pass renders to the texture: sample the copy made when it started (RestartPassForFeedback).
+					if ( tex->m_feedbackCopy && tex->m_feedbackPass == m_curEnc && IsPassTarget( tex ) )
+						tex = tex->m_feedbackCopy;
+					t = tex->SampleTexture( ss[D3DSAMP_SRGBTEXTURE] != 0 );
+				}
+				TrackRead( tex );
+			}
+			id<MTLTexture> dummy = shadow ? m_dummyDepth : ( type == SAMPLER_TYPE_CUBE ? m_dummyTexCube : ( type == SAMPLER_TYPE_3D ? m_dummyTex3D : m_dummyTex2D ) );
+			// A texture of another type than the shader's sampler (a cube map on a 2D sampler: seen with
+			// UnlitGeneric) is undefined behaviour in Metal (Metal's validation layer reports it; it can write
+			// garbage or black). GL never reads it: ToGL binds by target, so the sampler sees that unit's 2D
+			// binding instead. Bind the empty texture of the expected type.
+			if ( t && t.textureType != dummy.textureType && !( t.textureType == MTLTextureType2DMultisample && dummy.textureType == MTLTextureType2D ) )
+				t = dummy;
+			if ( !t )
+				t = dummy;
+			if ( t != m_encTextures[i] )
+			{
+				[m_enc setFragmentTexture:t atIndex:i];
+				m_encTextures[i] = t;
+			}
+			MtlSamplerKey sk;
+			SamplerKeyFromStates( ss, shadow, &sk );
+			id<MTLSamplerState> smp = GetSampler( sk );
+			if ( smp != m_encSamplers[i] )
+			{
+				[m_enc setFragmentSamplerState:smp atIndex:i];
+				m_encSamplers[i] = smp;
+			}
+		}
+		d->m_nDirtyTextures = 0;
+		d->m_nDirtySamplers = 0;
+	}
+
+	d->m_nDirty = 0;
+}
+
+bool CMtlDevice::EncodeDraw( MTLPrimitiveType prim, uint vertexStart, uint vertexCount, id<MTLBuffer> indexBuf, uint indexOffset, MTLIndexType indexType, uint indexCount, int baseVertex )
+{
+	if ( !m_enc || !m_encPipeline )
+	{
+		m_statNoPipeline++;
+		return false;
+	}
+	m_statDraws++;
+	if ( indexBuf )
+		[m_enc drawIndexedPrimitives:prim indexCount:indexCount indexType:indexType indexBuffer:indexBuf indexBufferOffset:indexOffset instanceCount:1 baseVertex:baseVertex baseInstance:0];
+	else
+		[m_enc drawPrimitives:prim vertexStart:vertexStart vertexCount:vertexCount];
+	m_nDrawsInPass++;
+	return true;
+}
+
+// ------------------------------------------------------------------------------------------------
+// Clear
+// ------------------------------------------------------------------------------------------------
+
+void CMtlDevice::Clear( DWORD Count, const D3DRECT *pRects, DWORD Flags, D3DCOLOR Color, float Z, DWORD Stencil )
+{
+	IDirect3DDevice9 *d = m_d3d;
+	const bool bColor = ( Flags & D3DCLEAR_TARGET ) != 0;
+	const bool bDepth = ( Flags & D3DCLEAR_ZBUFFER ) != 0;
+	const bool bStencil = ( Flags & D3DCLEAR_STENCIL ) != 0;
+
+	MTLClearColor cc = MTLClearColorMake( ( ( Color >> 16 ) & 0xFF ) / 255.0, ( ( Color >> 8 ) & 0xFF ) / 255.0,
+		( Color & 0xFF ) / 255.0, ( ( Color >> 24 ) & 0xFF ) / 255.0 );
+
+	// What GL's glClear covers: the scissor box if scissoring (ToGL), else the whole target; ToGL clears
+	// each rect with the scissor box set to it. Clears ignore the colour, depth and stencil write masks.
+	BeginCommandBuffer();
+	EnsurePass();
+	if ( !m_enc && !m_passWidth )
+		return;
+	m_statClears++;
+
+	struct Box { int x, y, w, h; };
+	Box boxes[16];
+	int nBoxes = 0;
+	if ( Count && pRects )
+	{
+		for ( DWORD i = 0; i < Count && nBoxes < 16; i++ )
+			boxes[nBoxes++] = { (int)pRects[i].x1, (int)pRects[i].y1, (int)( pRects[i].x2 - pRects[i].x1 ), (int)( pRects[i].y2 - pRects[i].y1 ) };
+	}
+	else if ( d->m_renderStates[D3DRS_SCISSORTESTENABLE] )
+	{
+		const RECT &r = d->m_scissorRect;
+		boxes[nBoxes++] = { (int)r.left, (int)r.top, (int)( r.right - r.left ), (int)( r.bottom - r.top ) };
+	}
+	else
+		boxes[nBoxes++] = { 0, 0, (int)m_passWidth, (int)m_passHeight };
+
+	// Whole-target clear before anything is drawn in this pass: use load actions.
+	const bool bFull = nBoxes == 1 && boxes[0].x <= 0 && boxes[0].y <= 0 &&
+		boxes[0].x + boxes[0].w >= (int)m_passWidth && boxes[0].y + boxes[0].h >= (int)m_passHeight;
+	const bool bAllTargets = ( !bColor || m_passColor[0] ) && ( !bDepth || m_passDepth ) && ( !bStencil || m_passHasStencil );
+	if ( bFull && bAllTargets && m_nDrawsInPass == 0 )
+	{
+		if ( bColor ) { m_pendingClearColor = true; m_pendingClearColorValue = cc; }
+		if ( bDepth ) { m_pendingClearDepth = true; m_pendingClearDepthValue = Z; }
+		if ( bStencil ) { m_pendingClearStencil = true; m_pendingClearStencilValue = Stencil & 0xFF; }
+		// Restart the (empty) pass with the clears as load actions, keeping clears already pending.
+		const bool c = m_pendingClearColor, dd = m_pendingClearDepth, s = m_pendingClearStencil;
+		const MTLClearColor cv = m_pendingClearColorValue;
+		const double dv = m_pendingClearDepthValue;
+		const uint32 sv = m_pendingClearStencilValue;
+		EndPass();
+		m_pendingClearColor = c; m_pendingClearDepth = dd; m_pendingClearStencil = s;
+		m_pendingClearColorValue = cv; m_pendingClearDepthValue = dv; m_pendingClearStencilValue = sv;
+		d->m_bRenderTargetsDirty = true;
+		EnsurePass();
+		return;
+	}
+
+	// -mtl_log_clears: partial colour clears (a black rectangle in a screenshot could be one of these).
+	static const bool s_bLogClears = CommandLine()->FindParm( "-mtl_log_clears" ) != 0;
+	if ( s_bLogClears && bColor )
+	{
+		for ( int b = 0; b < nBoxes; b++ )
+			MtlLog( "clear frame %llu: colour %08x box %d,%d %dx%d of %ux%u (%s, scissor %s, %u rects) target %p\n",
+				(unsigned long long)m_presentCount, (uint)Color, boxes[b].x, boxes[b].y, boxes[b].w, boxes[b].h, m_passWidth, m_passHeight,
+				( Count && pRects ) ? "rects" : "box", d->m_renderStates[D3DRS_SCISSORTESTENABLE] ? "on" : "off", (uint)Count,
+				(__bridge void *)m_passColor[0] );
+	}
+
+	// Otherwise draw the clear: a quad at depth Z with the stencil set to the reference, inside each box.
+	MTLRenderPipelineDescriptor *desc = [MTLRenderPipelineDescriptor new];
+	uint64 key = 0x434c5200ull << 32;		// 'CLR'
+	for ( int i = 0; i < 4; i++ )
+	{
+		if ( !m_passColor[i] )
+			continue;
+		desc.colorAttachments[i].pixelFormat = m_passColor[i].pixelFormat;
+		desc.colorAttachments[i].writeMask = bColor ? MTLColorWriteMaskAll : MTLColorWriteMaskNone;
+		key ^= ( (uint64)m_passColor[i].pixelFormat << ( i * 8 ) );
+	}
+	if ( m_passDepth )
+	{
+		desc.depthAttachmentPixelFormat = m_passDepth.pixelFormat;
+		if ( m_passHasStencil )
+			desc.stencilAttachmentPixelFormat = m_passDepth.pixelFormat;
+	}
+	desc.rasterSampleCount = m_passSamples;
+	key ^= ( (uint64)( m_passDepth ? m_passDepth.pixelFormat : 0 ) << 40 ) ^ ( (uint64)m_passSamples << 52 ) ^ ( bColor ? 1ull << 60 : 0 ) ^ ( m_passHasStencil ? 1ull << 61 : 0 );
+	id<MTLRenderPipelineState> pso = UtilPipeline( key, @"util_clear_vs", @"util_clear_fs", desc );
+
+	MtlDepthStencilKey dk;
+	memset( &dk, 0, sizeof( dk ) );
+	dk.depthEnable = ( bDepth && m_passDepth ) ? 1 : 0;		// no depth attachment: nothing to write
+	dk.depthWrite = dk.depthEnable;
+	dk.depthFunc = D3DCMP_ALWAYS;
+	dk.stencilEnable = ( bStencil && m_passHasStencil ) ? 1 : 0;
+	dk.sfail = dk.zfail = dk.pass = D3DSTENCILOP_REPLACE;
+	dk.func = D3DCMP_ALWAYS;
+	dk.readMask = 0xFF;
+	dk.writeMask = 0xFF;
+
+	[m_enc setRenderPipelineState:pso];
+	[m_enc setDepthStencilState:GetDepthStencil( dk )];
+	[m_enc setStencilReferenceValue:Stencil & 0xFF];
+	[m_enc setCullMode:MTLCullModeNone];
+	[m_enc setTriangleFillMode:MTLTriangleFillModeFill];
+	[m_enc setDepthBias:0 slopeScale:0 clamp:0];
+	MTLViewport v = { 0, 0, (double)m_passWidth, (double)m_passHeight, 0, 1 };
+	[m_enc setViewport:v];
+	struct { float color[4]; float depth; float pad[3]; } params = { { (float)cc.red, (float)cc.green, (float)cc.blue, (float)cc.alpha }, Z, { 0, 0, 0 } };
+	[m_enc setVertexBytes:&params length:sizeof( params ) atIndex:0];
+	[m_enc setFragmentBytes:&params length:sizeof( params ) atIndex:0];
+	for ( int b = 0; b < nBoxes; b++ )
+	{
+		int x0 = MAX( 0, boxes[b].x ), y0 = MAX( 0, boxes[b].y );
+		int x1 = MIN( (int)m_passWidth, boxes[b].x + boxes[b].w ), y1 = MIN( (int)m_passHeight, boxes[b].y + boxes[b].h );
+		if ( x1 <= x0 || y1 <= y0 )
+			continue;
+		MTLScissorRect sr = { (NSUInteger)x0, (NSUInteger)y0, (NSUInteger)( x1 - x0 ), (NSUInteger)( y1 - y0 ) };
+		[m_enc setScissorRect:sr];
+		[m_enc drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
+	}
+	m_nDrawsInPass++;
+
+	// The draw state the game set is gone from the encoder: re-send all of it at the next draw.
+	m_encPipeline = nil;
+	m_encDepthStencil = nil;
+	d->m_nDirty |= kMtlDirtyAll;
+}
+
+// ------------------------------------------------------------------------------------------------
+// Present
+// ------------------------------------------------------------------------------------------------
+
+// Draw src into the drawable and present it in cmd. As ShowPixels: NEAREST when the sizes match, LINEAR
+// otherwise (a Retina drawable over a points-sized backbuffer, a window being resized); no sRGB conversion.
+void CMtlDevice::EncodeDrawableBlit( id<MTLCommandBuffer> cmd, bool inFrame, CMtlTex *srcTex, id<MTLTexture> src, id<CAMetalDrawable> drawable, id<MTLRenderPipelineState> pso, id<MTLSamplerState> nearest, id<MTLSamplerState> linear )
+{
+	m_drawablesInFlight.fetch_add( 1, std::memory_order_acq_rel );
+	std::atomic<int> *inflight = &m_drawablesInFlight;
+	[drawable addPresentedHandler:^( id<MTLDrawable> ) { inflight->fetch_sub( 1, std::memory_order_acq_rel ); }];
+	id<MTLTexture> dst = drawable.texture;
+	MTLRenderPassDescriptor *rp = [MTLRenderPassDescriptor renderPassDescriptor];
+	rp.colorAttachments[0].texture = dst;
+	rp.colorAttachments[0].loadAction = MTLLoadActionDontCare;
+	rp.colorAttachments[0].storeAction = MTLStoreActionStore;
+	id<MTLRenderCommandEncoder> enc = [cmd renderCommandEncoderWithDescriptor:rp];
+	// In the frame (presenting on the render thread): ordered after the passes that drew the backbuffer. The
+	// present thread's command buffer waits for the frame's m_presentEvent signal instead (PresentThreadMain).
+	if ( inFrame )
+	{
+		BeginEncoder( enc, nil );
+		TrackRead( srcTex );
+	}
+	const bool same = dst.width == src.width && dst.height == src.height;
+	[enc setRenderPipelineState:pso];
+	[enc setFragmentTexture:src atIndex:0];
+	[enc setFragmentSamplerState:same ? nearest : linear atIndex:0];
+	[enc drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
+	if ( inFrame )
+		EndEncoder();
+	[enc endEncoding];
+	[cmd presentDrawable:drawable];
+}
+
+void CMtlDevice::StartPresentThread()
+{
+	// The drawable blit's pipeline and samplers come from caches only the render thread may touch.
+	MTLRenderPipelineDescriptor *desc = [MTLRenderPipelineDescriptor new];
+	desc.colorAttachments[0].pixelFormat = m_layer.pixelFormat;
+	m_presentPipeline = UtilPipeline( 0x50524553ull ^ ( (uint64)m_layer.pixelFormat << 32 ), @"util_fullscreen_vs", @"util_blit_fs", desc );
+	MtlSamplerKey sk;
+	memset( &sk, 0, sizeof( sk ) );
+	sk.addrU = sk.addrV = sk.addrW = D3DTADDRESS_CLAMP;
+	sk.aniso = 1;
+	sk.minF = sk.magF = D3DTEXF_POINT;
+	m_presentNearest = GetSampler( sk );
+	sk.minF = sk.magF = D3DTEXF_LINEAR;
+	m_presentLinear = GetSampler( sk );
+	if ( !m_presentPipeline )
+		return;		// presents stay on the render thread (UtilPipeline logged why)
+	m_presentQueue = [m_device newCommandQueue];
+	m_presentQueue.label = @"tometal present";
+	m_presentEvent = [m_device newEvent];
+	m_presentQuit = false;
+	m_presentThread = std::thread( [this] { PresentThreadMain(); } );
+}
+
+void CMtlDevice::StopPresentThread()
+{
+	if ( !m_presentThread.joinable() )
+		return;
+	{
+		std::lock_guard<std::mutex> lock( m_presentMutex );
+		m_presentQuit = true;
+		m_presentCv.notify_all();
+	}
+	m_presentThread.join();		// it finishes the frame it holds first
+	DrainPresentThread();		// and the completion handler of its last command buffer has run
+}
+
+void CMtlDevice::DrainPresentThread()
+{
+	if ( !m_presentBusy.load( std::memory_order_acquire ) )
+		return;
+	std::unique_lock<std::mutex> lock( m_presentMutex );
+	m_presentCv.wait( lock, [this] { return !m_presentBusy.load( std::memory_order_acquire ); } );
+}
+
+void CMtlDevice::PresentThreadMain()
+{
+	pthread_setname_np( "tometal present" );
+	for ( ;; )
+	{
+		id<MTLTexture> src = nil;
+		uint64 value = 0;
+		{
+			std::unique_lock<std::mutex> lock( m_presentMutex );
+			m_presentCv.wait( lock, [this] { return m_presentQuit || m_presentJob != nil; } );
+			if ( !m_presentJob )
+				return;		// quit, nothing left to show
+			src = m_presentJob;
+			value = m_presentJobValue;
+			m_presentJob = nil;
+		}
+		bool committed = false;
+		@autoreleasepool
+		{
+			// Waiting here is what the render thread no longer does. The drawable is autoreleased: the pool
+			// gives it back before the next one is asked for.
+			const double t0 = Plat_FloatTime();
+			id<CAMetalDrawable> drawable = [m_layer nextDrawable];
+			m_presentThreadWaitUs.fetch_add( (uint64)( ( Plat_FloatTime() - t0 ) * 1e6 ), std::memory_order_relaxed );
+			if ( !drawable )
+				m_presentThreadNoDrawable.fetch_add( 1, std::memory_order_relaxed );
+			else
+			{
+				// Its own queue: if the display still holds the drawable, only this command buffer waits for it,
+				// not the frames. It runs after the frame's staging copy (the event), and the thread stays busy
+				// until it completes, so the render thread never writes a staging texture it still reads.
+				id<MTLCommandBuffer> cmd = [m_presentQueue commandBuffer];
+				cmd.label = @"tometal present";
+				[cmd encodeWaitForEvent:m_presentEvent value:value];
+				EncodeDrawableBlit( cmd, false, nullptr, src, drawable, m_presentPipeline, m_presentNearest, m_presentLinear );
+				[cmd addCompletedHandler:^( id<MTLCommandBuffer> )
+				{
+					std::lock_guard<std::mutex> lock( m_presentMutex );
+					m_presentBusy.store( false, std::memory_order_release );
+					m_presentCv.notify_all();
+				}];
+				[cmd commit];
+				committed = true;
+				m_presentThreadShown.fetch_add( 1, std::memory_order_relaxed );
+			}
+		}
+		if ( !committed )
+		{
+			std::lock_guard<std::mutex> lock( m_presentMutex );
+			m_presentBusy.store( false, std::memory_order_release );
+			m_presentCv.notify_all();
+		}
+	}
+}
+
+void CMtlDevice::Present()
+{
+	IDirect3DDevice9 *d = m_d3d;
+	BeginCommandBuffer();
+	EndPass();
+	if ( s_logFrame )
+		MtlLog( "---- end of logged frame (%u draws)\n", s_logDraw );
+	s_logFrame = 0;
+	if ( mtl_log_frame.GetBool() )
+	{
+		mtl_log_frame.SetValue( 0 );
+		s_logFrame = 1;
+		s_logDraw = 0;
+		MtlLog( "---- logging the draws of the next frame\n" );
+	}
+
+	static ConVarRef mat_vsync( "mat_vsync" );
+	const bool vsync = mat_vsync.IsValid() ? mat_vsync.GetBool() : false;
+	if ( vsync != m_vsync )
+	{
+		DrainPresentThread();		// the layer changes under no present of the thread
+		m_layer.displaySyncEnabled = vsync ? YES : NO;
+		m_vsync = vsync;
+	}
+
+	CMtlTex *bb = d->m_pDefaultColorSurface ? d->m_pDefaultColorSurface->m_tex : nullptr;
+	id<MTLTexture> src = bb ? ( bb->m_resolve ? bb->m_resolve : bb->m_tex ) : nil;
+	const bool threaded = !m_vsync && m_presentThread.joinable() && mtl_present_thread.GetBool();
+	if ( !threaded )
+	{
+		// Presenting here: the present thread must have shown what it holds first, so frames stay in order
+		// (vsync just turned on, or mtl_present_thread 0).
+		DrainPresentThread();
+	}
+	bool handOver = false;
+	if ( threaded )
+	{
+		// The thread still has the last frame: drop this one (the backbuffer is still complete for readbacks).
+		if ( !src || !m_layer || m_presentBusy.load( std::memory_order_acquire ) )
+			m_presentsDropped++;
+		else
+		{
+			// The thread is idle, so it uses neither staging texture: (re)make them for this backbuffer.
+			id<MTLTexture> staging = m_presentStaging[m_presentSlot ^ 1];
+			if ( !staging || staging.width != src.width || staging.height != src.height || staging.pixelFormat != src.pixelFormat )
+			{
+				MTLTextureDescriptor *td = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:src.pixelFormat width:src.width height:src.height mipmapped:NO];
+				td.storageMode = MTLStorageModePrivate;
+				td.usage = MTLTextureUsageShaderRead;
+				for ( int i = 0; i < 2; i++ )
+				{
+					m_presentStaging[i] = [m_device newTextureWithDescriptor:td];
+					m_presentStaging[i].label = @"tometal present staging";
+				}
+				staging = m_presentStaging[m_presentSlot ^ 1];
+			}
+			m_presentSlot ^= 1;
+			id<MTLBlitCommandEncoder> blit = FrameBlit();
+			TrackRead( bb );
+			[blit copyFromTexture:src toTexture:staging];
+			EndBlit( blit );
+			[m_cmd encodeSignalEvent:m_presentEvent value:++m_presentEventValue];
+			m_presentBusy.store( true, std::memory_order_release );
+			handOver = true;
+		}
+	}
+	else
+	{
+		// With vsync off, GL's swap interval 0 never waits for the display: the compositor shows the newest frame.
+		// nextDrawable would block once every drawable is queued for display (the window server takes one per
+		// refresh), so then this frame is not shown (the backbuffer is still complete for readbacks).
+		// The window server can hold more than the drawable on screen, so even with one drawable left nextDrawable
+		// waited for the next refresh (a 120 fps cap on a ProMotion display): by default a frame is shown only when
+		// no earlier one is still waiting to be displayed (mtl_present_queue).
+		const bool mayBlock = !m_vsync && m_drawablesInFlight.load( std::memory_order_acquire ) >= mtl_present_queue.GetInt();
+		if ( mayBlock )
+			m_presentsDropped++;
+		if ( src && m_layer && !mayBlock )
+		{
+			const double tDrawable = Plat_FloatTime();
+			id<CAMetalDrawable> drawable = [m_layer nextDrawable];
+			s_drawableWaitUs += (uint64)( ( Plat_FloatTime() - tDrawable ) * 1e6 );
+			if ( !drawable )
+				m_statNoDrawable++;
+			else
+				EncodeDrawableBlit( m_cmd, true, bb, src, drawable, m_presentPipeline, m_presentNearest, m_presentLinear );
+		}
+	}
+	TouchTexture( bb );
+	Commit( false );
+	if ( handOver )
+	{
+		// After the commit: the thread's command buffer must be queued after the one holding the copy.
+		std::lock_guard<std::mutex> lock( m_presentMutex );
+		m_presentJob = m_presentStaging[m_presentSlot];
+		m_presentJobValue = m_presentEventValue;
+		m_presentCv.notify_one();
+	}
+	if ( ++m_presentCount == 1 )
+		MtlRendererStarted();
+	// Test harnesses (the parity tool's SDL stand-in) can count presented frames, shown or dropped, as GL's swaps.
+	static void ( *s_frameHook )( void ) = (void ( * )( void ))dlsym( RTLD_DEFAULT, "tometal_frame_hook" );
+	if ( s_frameHook )
+		s_frameHook();
+	m_statFrames++;
+	const double now = Plat_FloatTime();
+
+	// Frame hitches and what the device itself waited for in them (pipeline builds, shader compiles).
+	uint nBuilds = 0;
+	const double buildMs = MtlTakePipelineBuildUs( &nBuilds ) / 1000.0;
+	const double shaderWaitMs = MtlTakeShaderWaitUs() / 1000.0;
+	const double createMs = m_shaderCreateUs / 1000.0;
+	const uint nCreates = m_shaderCreates;
+	m_shaderCreateUs = 0;
+	m_shaderCreates = 0;
+	if ( m_lastPresentTime > 0 && mtl_hitch_ms.GetFloat() > 0 )
+	{
+		const double frameMs = ( now - m_lastPresentTime ) * 1000.0;
+		if ( frameMs > mtl_hitch_ms.GetFloat() )
+		{
+			m_hitches++;
+			m_worstHitchMs = MAX( m_worstHitchMs, frameMs );
+			MtlLog( "hitch %.1f ms: %u pipeline builds %.1f ms (shader compile waits %.1f ms), %u shaders translated %.1f ms\n",
+				frameMs, nBuilds, buildMs, shaderWaitMs, nCreates, createMs );
+		}
+	}
+	m_lastPresentTime = now;
+
+	// Keep the pipeline list and archive on disk (the game may leave through _exit, skipping Shutdown).
+	if ( now - m_lastCacheSave > 20.0 )
+	{
+		m_lastCacheSave = now;
+		SavePipelineCacheAsync();
+	}
+	if ( mtl_stats.GetBool() && now - m_statLastPrint >= 1.0 )
+	{
+		extern uint64 g_mtlUISnapshotWaitUs, g_mtlUISnapshots;
+		const uint64 threadShown = m_presentThreadShown.exchange( 0 ), threadNoDrawable = m_presentThreadNoDrawable.exchange( 0 ), threadWaitUs = m_presentThreadWaitUs.exchange( 0 );
+		MtlLog( "%.0f fps: %.0f draws, %.0f passes, %.0f clears per frame; %u draws without a pipeline, %u frames without a drawable; %u pipelines; UI snapshots %llu, %.2f ms waiting per frame; nextDrawable %.2f ms per frame; present thread: %llu shown, %llu without a drawable, %.2f ms in nextDrawable per shown frame; %.1f fence waits per frame (%.1f in mid-pass, %.1f pass restarts); %.1f restarts to sample a copy of a target; GPU %.2f ms per frame; waiting for a free frame %.2f ms per frame\n",
+			m_statFrames / ( now - m_statLastPrint ), (double)m_statDraws / MAX( 1u, m_statFrames ), (double)m_statPasses / MAX( 1u, m_statFrames ),
+			(double)m_statClears / MAX( 1u, m_statFrames ), m_statNoPipeline, m_statNoDrawable, m_statPipelinesBuilt,
+			(unsigned long long)g_mtlUISnapshots, g_mtlUISnapshotWaitUs / 1000.0 / MAX( 1u, m_statFrames ), s_drawableWaitUs / 1000.0 / MAX( 1u, m_statFrames ),
+			(unsigned long long)threadShown, (unsigned long long)threadNoDrawable, threadWaitUs / 1000.0 / MAX( (uint64)1, threadShown ),
+			(double)m_statFenceWaits / MAX( 1u, m_statFrames ), (double)m_statMidPassWaits / MAX( 1u, m_statFrames ),
+			(double)m_statDepBreaks / MAX( 1u, m_statFrames ), (double)m_statFeedback / MAX( 1u, m_statFrames ), m_statGpuUs.exchange( 0 ) / 1000.0 / MAX( 1u, m_statFrames ),
+			m_statInflightWaitUs / 1000.0 / MAX( 1u, m_statFrames ) );
+		m_statFenceWaits = m_statMidPassWaits = m_statDepBreaks = m_statFeedback = 0;
+		m_statInflightWaitUs = 0;
+		g_mtlUISnapshotWaitUs = g_mtlUISnapshots = s_drawableWaitUs = 0;
+		m_statDraws = m_statPasses = m_statClears = m_statFrames = m_statNoPipeline = m_statNoDrawable = 0;
+		m_statLastPrint = now;
+	}
+	NextVisBuffer();
+}
+
+static ConVar mtl_occlusion_harvest( "mtl_occlusion_harvest", "1", FCVAR_NONE,
+	"tometal: take pending occlusion counts out of a visibility buffer before it is written again (0: read it whenever "
+	"GetData asks, as before, and count the reads that came after the buffer was reused)" );
+
+// The 4 visibility buffers rotate with Present. A query polled 4 or more frames after it ended found its slot
+// already written by a later frame (another frame's count: glows flickered). Before a buffer is used again, the
+// counts still waiting in it are added to their queries; each slot carries the buffer's generation.
+void CMtlDevice::NextVisBuffer()
+{
+	m_visIndex = ( m_visIndex + 1 ) & 3;
+	m_visNext = 0;
+	if ( !m_pendingOcclusion.empty() && mtl_occlusion_harvest.GetBool() )
+	{
+		WaitForSerial( m_visBufferSerial[m_visIndex] );		// done long ago (3 frames in flight); not a stall
+		const uint64 *counts = (const uint64 *)[m_visBuffer[m_visIndex] contents];
+		const uint64 gen = m_visBufferGen[m_visIndex];
+		size_t keep = 0;
+		for ( CMtlQuery *q : m_pendingOcclusion )
+		{
+			size_t k = 0;
+			for ( const auto &slot : q->m_slots )
+			{
+				if ( ( slot.second >> 16 ) == (uint)m_visIndex && slot.first == gen )
+				{
+					q->m_harvested += counts[slot.second & 0xFFFF];
+					m_statOcclusionHarvested++;
+				}
+				else
+					q->m_slots[k++] = slot;
+			}
+			q->m_slots.resize( k );
+			if ( q->m_slots.empty() )
+				q->m_bPending = false;
+			else
+				m_pendingOcclusion[keep++] = q;
+		}
+		m_pendingOcclusion.resize( keep );
+	}
+	m_visBufferGen[m_visIndex]++;
+}
+
+void CMtlDevice::ForgetQuery( CMtlQuery *q )
+{
+	if ( !q->m_bPending )
+		return;
+	for ( size_t i = 0; i < m_pendingOcclusion.size(); i++ )
+	{
+		if ( m_pendingOcclusion[i] == q )
+		{
+			m_pendingOcclusion[i] = m_pendingOcclusion.back();
+			m_pendingOcclusion.pop_back();
+			break;
+		}
+	}
+	q->m_bPending = false;
+}
+
+CON_COMMAND( mtl_queries, "tometal: occlusion query counts read, taken from a buffer before its reuse, and read after it (stale)" )
+{
+	if ( CMtlDevice *dev = g_pMtlD3DDevice ? g_pMtlD3DDevice->Mtl() : nullptr )
+		MtlLog( "occlusion queries: %llu read, %llu slot counts taken before their buffer was reused, %llu slots read after it was reused (stale)\n",
+			(unsigned long long)dev->m_statOcclusionReads, (unsigned long long)dev->m_statOcclusionHarvested, (unsigned long long)dev->m_statOcclusionStale );
+}
+
+// ================================================================================================
+// IDirect3DDevice9 (device-level methods)
+// ================================================================================================
+
+// Autorelease pools. Metal and Foundation calls return autoreleased objects (pass descriptors, encoders, the
+// drawable, strings), and the threads that render (the main thread, the material system's queue thread) have no
+// pool between frames, so those objects were never released (about 0.4 KB a frame). Each thread that presents
+// keeps a pool for its frame: drained and opened again at every Present, closed when the thread gives up the
+// device. Present itself runs in its own pool, so the drawable goes back to the layer at once.
+extern "C" void *objc_autoreleasePoolPush( void );
+extern "C" void objc_autoreleasePoolPop( void *pool );
+static thread_local void *t_mtlFramePool = nullptr;
+
+static void MtlNextFramePool()
+{
+	if ( t_mtlFramePool )
+		objc_autoreleasePoolPop( t_mtlFramePool );
+	t_mtlFramePool = objc_autoreleasePoolPush();
+}
+
+static void MtlEndFramePool()
+{
+	if ( t_mtlFramePool )
+	{
+		objc_autoreleasePoolPop( t_mtlFramePool );
+		t_mtlFramePool = nullptr;
+	}
+}
+
+IDirect3DDevice9::IDirect3DDevice9()
+{
+	m_mtl = NULL;
+}
+
+IDirect3DDevice9::~IDirect3DDevice9()
+{
+	MtlEndFramePool();
+	if ( m_mtl )
+		m_mtl->Shutdown();
+	for ( int i = 0; i < 4; i++ )
+		SetRenderTarget( i, NULL );
+	SetDepthStencilSurface( NULL );
+	if ( m_pDefaultColorSurface )
+	{
+		m_pDefaultColorSurface->Release( 0 );
+		m_pDefaultColorSurface = NULL;
+	}
+	if ( m_pDefaultDepthStencilSurface )
+	{
+		m_pDefaultDepthStencilSurface->Release( 0 );
+		m_pDefaultDepthStencilSurface = NULL;
+	}
+	delete m_mtl;
+	m_mtl = NULL;
+	if ( g_pMtlD3DDevice == this )
+		g_pMtlD3DDevice = NULL;
+}
+
+static void InitD3DStates( IDirect3DDevice9 *d )
+{
+	// ToGL starts from GL's default state (GLContextGetDefault for each state), not D3D9's defaults.
+	DWORD *rs = d->m_renderStates;
+	memset( rs, 0, sizeof( d->m_renderStates ) );
+	rs[D3DRS_ZENABLE] = FALSE;
+	rs[D3DRS_ZWRITEENABLE] = TRUE;
+	rs[D3DRS_ZFUNC] = D3DCMP_LESS;
+	rs[D3DRS_ALPHATESTENABLE] = FALSE;
+	rs[D3DRS_ALPHAFUNC] = D3DCMP_ALWAYS;
+	rs[D3DRS_ALPHAREF] = 0;
+	rs[D3DRS_ALPHABLENDENABLE] = FALSE;
+	rs[D3DRS_SRCBLEND] = D3DBLEND_ONE;
+	rs[D3DRS_DESTBLEND] = D3DBLEND_ZERO;
+	rs[D3DRS_BLENDOP] = D3DBLENDOP_ADD;
+	rs[D3DRS_CULLMODE] = D3DCULL_CW;			// ToGL Create: cull enabled, GL front face CCW
+	rs[D3DRS_FILLMODE] = D3DFILL_SOLID;
+	rs[D3DRS_STENCILENABLE] = FALSE;
+	rs[D3DRS_STENCILFAIL] = rs[D3DRS_STENCILZFAIL] = rs[D3DRS_STENCILPASS] = D3DSTENCILOP_KEEP;
+	rs[D3DRS_STENCILFUNC] = D3DCMP_ALWAYS;
+	rs[D3DRS_STENCILREF] = 0;
+	rs[D3DRS_STENCILMASK] = 0xFFFFFFFF;
+	rs[D3DRS_STENCILWRITEMASK] = 0xFFFFFFFF;
+	rs[D3DRS_COLORWRITEENABLE] = 0xF;
+	rs[D3DRS_SCISSORTESTENABLE] = TRUE;			// ToGL Create: scissor enabled, full backbuffer box
+	rs[D3DRS_SRGBWRITEENABLE] = FALSE;
+	rs[D3DRS_CLIPPLANEENABLE] = 0;
+
+	for ( int i = 0; i < GLM_SAMPLER_COUNT; i++ )
+	{
+		DWORD *s = d->m_samplerStates[i];
+		memset( s, 0, sizeof( d->m_samplerStates[i] ) );
+		s[D3DSAMP_ADDRESSU] = s[D3DSAMP_ADDRESSV] = s[D3DSAMP_ADDRESSW] = D3DTADDRESS_WRAP;
+		s[D3DSAMP_MAGFILTER] = D3DTEXF_POINT;
+		s[D3DSAMP_MINFILTER] = D3DTEXF_POINT;
+		s[D3DSAMP_MIPFILTER] = D3DTEXF_NONE;
+		s[D3DSAMP_MAXANISOTROPY] = 1;
+	}
+	d->m_nDirty = kMtlDirtyAll;
+	d->m_nDirtyTextures = d->m_nDirtySamplers = ~0u;
+}
+
+static void ResetViewportAndScissor( IDirect3DDevice9 *d, uint w, uint h )
+{
+	d->m_viewport.X = d->m_viewport.Y = 0;
+	d->m_viewport.Width = w;
+	d->m_viewport.Height = h;
+	d->m_viewport.MinZ = 0.1f;		// ToGL's default depth range { 0.1, 1000 }, clamped by GL to [0.1, 1]
+	d->m_viewport.MaxZ = 1.0f;
+	d->m_scissorRect.left = d->m_scissorRect.top = 0;
+	d->m_scissorRect.right = w;
+	d->m_scissorRect.bottom = h;
+	d->m_nDirty |= kMtlDirtyViewport | kMtlDirtyScissor;
+}
+
+// -mtl_test_msaasrgb (tests only): an sRGB-writing clear of a 4x MSAA target, read back from its resolve.
+// Run it with MTL_DEBUG_LAYER=1: Metal's validation checks that the resolve texture's format matches.
+static void MtlTestMsaaSrgb( IDirect3DDevice9 *d )
+{
+	IDirect3DSurface9 *rt = NULL;
+	if ( d->CreateRenderTarget( 64, 64, D3DFMT_A8R8G8B8, (D3DMULTISAMPLE_TYPE)4, 0, FALSE, &rt, NULL, (char *)"msaa srgb test" ) != S_OK )
+	{
+		Warning( "tometal: MSAA sRGB test: no render target\n" );
+		return;
+	}
+	d->SetRenderTarget( 0, rt );
+	d->SetRenderState( D3DRS_SRGBWRITEENABLE, TRUE );
+	d->Clear( 0, NULL, D3DCLEAR_TARGET, 0xFF333333, 1.0f, 0 );		// 0.2, encoded to sRGB: 124
+	d->Mtl()->Commit( true );
+	D3DLOCKED_RECT lr;
+	uint8 px[4] = { 0, 0, 0, 0 };
+	if ( rt->LockRect( &lr, NULL, D3DLOCK_READONLY | D3DLOCK_NOSYSLOCK ) == S_OK )
+	{
+		memcpy( px, lr.pBits, 4 );
+		rt->UnlockRect();
+	}
+	MtlLog( "MSAA sRGB test: resolved pixel BGRA %u %u %u %u (0.2 written through sRGB: 124)\n", px[0], px[1], px[2], px[3] );
+	d->SetRenderState( D3DRS_SRGBWRITEENABLE, FALSE );
+	d->SetRenderTarget( 0, d->m_pDefaultColorSurface );
+	rt->Release( 0 );
+}
+
+// -mtl_test_vertexinputs (tests only): two draws into a 4x4 target through the real translation and pipeline path.
+//  A: the vertex shader reads COLOR, which the declaration lacks; D3D9 and ToGL (a disabled GL array) give (0,0,0,1).
+//  B: an SM2 vertex shader writes oD0 = (2, 0.5, -1, 1); D3D9 and GL clamp vertex colours to [0,1].
+// The pixel shader halves its colour input, so a clamped 2.0 reads 128 and an unclamped one 255.
+static void MtlTestVertexInputs( IDirect3DDevice9 *d )
+{
+	auto f = []( float v ) { DWORD w; memcpy( &w, &v, 4 ); return w; };
+	const DWORD vsMissing[] = { 0xFFFE0200, 0x0200001F, 0x80000000, 0x900F0000, 0x0200001F, 0x8000000A, 0x900F0001,
+		0x02000001, 0xC00F0000, 0x90E40000, 0x02000001, 0xD00F0000, 0x90E40001, 0x0000FFFF };
+	const DWORD vsBright[] = { 0xFFFE0200, 0x05000051, 0xA00F0000, f( 2.0f ), f( 0.5f ), f( -1.0f ), f( 1.0f ),
+		0x0200001F, 0x80000000, 0x900F0000, 0x02000001, 0xC00F0000, 0x90E40000, 0x02000001, 0xD00F0000, 0xA0E40000, 0x0000FFFF };
+	const DWORD psHalf[] = { 0xFFFF0200, 0x05000051, 0xA00F0000, f( 0.5f ), f( 0.5f ), f( 0.5f ), f( 0.5f ),
+		0x0200001F, 0x80000000, 0x900F0000, 0x03000005, 0x800F0000, 0x90E40000, 0xA0E40000, 0x02000001, 0x800F0800, 0x80E40000, 0x0000FFFF };
+	static const D3DVERTEXELEMENT9 elems[] = { { 0, 0, D3DDECLTYPE_FLOAT4, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_POSITION, 0 }, D3DDECL_END() };
+	char label[] = "vertex input test";
+	IDirect3DVertexShader9 *vs[2] = { NULL, NULL };
+	IDirect3DPixelShader9 *ps = NULL;
+	IDirect3DVertexDeclaration9 *decl = NULL;
+	IDirect3DVertexBuffer9 *vb = NULL;
+	IDirect3DIndexBuffer9 *ib = NULL;
+	IDirect3DSurface9 *rt = NULL;
+	if ( d->CreateVertexShader( vsMissing, &vs[0], "mtltest_missing_vs", label ) != S_OK || d->CreateVertexShader( vsBright, &vs[1], "mtltest_bright_vs", label ) != S_OK ||
+		d->CreatePixelShader( psHalf, &ps, "mtltest_half_ps", label ) != S_OK || d->CreateVertexDeclaration( elems, &decl ) != S_OK ||
+		d->CreateVertexBuffer( 3 * 16, D3DUSAGE_WRITEONLY, 0, D3DPOOL_DEFAULT, &vb, NULL ) != S_OK ||
+		d->CreateIndexBuffer( 6, D3DUSAGE_WRITEONLY, D3DFMT_INDEX16, D3DPOOL_DEFAULT, &ib, NULL ) != S_OK ||
+		d->CreateRenderTarget( 4, 4, D3DFMT_A8R8G8B8, D3DMULTISAMPLE_NONE, 0, FALSE, &rt, NULL, label ) != S_OK )
+	{
+		Warning( "tometal: vertex input test: setup failed\n" );
+		return;
+	}
+	float *v;
+	vb->Lock( 0, 0, (void **)&v, D3DLOCK_DISCARD );
+	const float tri[12] = { -1, -1, 0.5f, 1, -1, 3, 0.5f, 1, 3, -1, 0.5f, 1 };
+	memcpy( v, tri, sizeof( tri ) );
+	vb->Unlock();
+	uint16 *idx;
+	ib->Lock( 0, 0, (void **)&idx, D3DLOCK_DISCARD );
+	idx[0] = 0; idx[1] = 1; idx[2] = 2;
+	ib->Unlock();
+	d->SetRenderTarget( 0, rt );
+	d->SetDepthStencilSurface( NULL );
+	d->SetRenderState( D3DRS_ZENABLE, FALSE );
+	d->SetRenderState( D3DRS_CULLMODE, D3DCULL_NONE );
+	d->SetRenderState( D3DRS_SCISSORTESTENABLE, FALSE );
+	const D3DVIEWPORT9 vp = { 0, 0, 4, 4, 0.0f, 1.0f };
+	d->SetViewport( &vp );
+	d->SetVertexDeclaration( decl );
+	d->SetStreamSource( 0, vb, 0, 16 );
+	d->SetIndices( ib );
+	d->SetPixelShader( ps );
+	const char *what[2] = { "missing COLOR attribute", "SM2 colour (2, 0.5, -1, 1)" };
+	const char *want[2] = { "BGRA 0 0 0 128 (reads 0,0,0,1)", "BGRA 0 64 128 128 (clamped to 1, 0.5, 0, 1)" };
+	for ( int i = 0; i < 2; i++ )
+	{
+		d->Clear( 0, NULL, D3DCLEAR_TARGET, 0x00FFFFFF, 1.0f, 0 );
+		d->SetVertexShader( vs[i] );
+		d->DrawIndexedPrimitive( D3DPT_TRIANGLELIST, 0, 0, 3, 0, 1 );
+		d->Mtl()->Commit( true );
+		D3DLOCKED_RECT lr;
+		uint8 px[4] = { 0, 0, 0, 0 };
+		if ( rt->LockRect( &lr, NULL, D3DLOCK_READONLY | D3DLOCK_NOSYSLOCK ) == S_OK )
+		{
+			memcpy( px, lr.pBits, 4 );
+			rt->UnlockRect();
+		}
+		MtlLog( "vertex input test, %s: pixel BGRA %u %u %u %u; D3D9/ToGL: %s\n", what[i], px[0], px[1], px[2], px[3], want[i] );
+	}
+	d->SetVertexShader( NULL );
+	d->SetPixelShader( NULL );
+	d->SetStreamSource( 0, NULL, 0, 0 );
+	d->SetIndices( NULL );
+	d->SetVertexDeclaration( NULL );
+	d->SetRenderState( D3DRS_ZENABLE, FALSE );
+	d->SetRenderState( D3DRS_SCISSORTESTENABLE, TRUE );
+	d->SetRenderTarget( 0, d->m_pDefaultColorSurface );
+	d->SetDepthStencilSurface( d->m_pDefaultDepthStencilSurface );
+	rt->Release( 0 ); ib->Release( 0 ); vb->Release( 0 ); decl->Release( 0 ); ps->Release( 0 ); vs[1]->Release( 0 ); vs[0]->Release( 0 );
+}
+
+HRESULT IDirect3DDevice9::Create( IDirect3DDevice9Params *params )
+{
+	g_pMtlD3DDevice = this;
+	m_params = *params;
+	const D3DPRESENT_PARAMETERS &pp = m_params.m_presentationParameters;
+	MtlLog( "IDirect3DDevice9::Create: BackBufWidth: %u, BackBufHeight: %u, D3DFMT: %u, BackBufCount: %u, MultisampleType: %u\n",
+		pp.BackBufferWidth, pp.BackBufferHeight, pp.BackBufferFormat, pp.BackBufferCount, pp.MultiSampleType );
+
+	m_nCurOwnerThreadId = ThreadGetCurrentId();
+	m_nDirty = kMtlDirtyAll;
+	m_nDirtyTextures = m_nDirtySamplers = ~0u;
+	V_memset( m_pRenderTargets, 0, sizeof( m_pRenderTargets ) );
+	m_pDepthStencil = NULL;
+	m_pDefaultColorSurface = NULL;
+	m_pDefaultDepthStencilSurface = NULL;
+	m_bRenderTargetsDirty = true;
+	m_pVertDecl = NULL;
+	memset( m_streams, 0, sizeof( m_streams ) );
+	m_indices.m_idxBuffer = NULL;
+	m_vertexShader = NULL;
+	m_pixelShader = NULL;
+	memset( m_textures, 0, sizeof( m_textures ) );
+	memset( m_vsFloat, 0, sizeof( m_vsFloat ) );
+	memset( m_vsBool, 0, sizeof( m_vsBool ) );
+	memset( m_vsInt, 0, sizeof( m_vsInt ) );
+	memset( m_psFloat, 0, sizeof( m_psFloat ) );
+	memset( m_psBool, 0, sizeof( m_psBool ) );
+	memset( m_psInt, 0, sizeof( m_psInt ) );
+	memset( m_clipPlanes, 0, sizeof( m_clipPlanes ) );
+	m_nMaxUsedVSConstantsHint = 256;
+	InitD3DStates( this );
+
+	MtlInteropInit();
+
+	m_mtl = new CMtlDevice;
+	bool bInit;
+	@autoreleasepool
+	{
+		bInit = m_mtl->Init( this, &pp );
+	}
+	if ( !bInit )
+		return (HRESULT)-1;
+
+	HRESULT result = CreateRenderTarget( pp.BackBufferWidth, pp.BackBufferHeight, pp.BackBufferFormat, pp.MultiSampleType,
+		pp.MultiSampleQuality, true, &m_pDefaultColorSurface, NULL, (char *)"InternalRT0" );
+	if ( result != S_OK )
+		return result;
+	SetRenderTarget( 0, m_pDefaultColorSurface );
+
+	Assert( pp.EnableAutoDepthStencil );
+	result = CreateDepthStencilSurface( pp.BackBufferWidth, pp.BackBufferHeight, pp.AutoDepthStencilFormat, pp.MultiSampleType,
+		pp.MultiSampleQuality, TRUE, &m_pDefaultDepthStencilSurface, NULL );
+	if ( result != S_OK )
+		return result;
+	SetDepthStencilSurface( m_pDefaultDepthStencilSurface );
+
+	ResetViewportAndScissor( this, pp.BackBufferWidth, pp.BackBufferHeight );
+	m_mtl->m_backbufferWidth = pp.BackBufferWidth;
+	m_mtl->m_backbufferHeight = pp.BackBufferHeight;
+	if ( CommandLine()->FindParm( "-mtl_test_msaasrgb" ) )
+		MtlTestMsaaSrgb( this );
+	if ( CommandLine()->FindParm( "-mtl_test_vertexinputs" ) )
+	{
+		MtlTestVertexInputs( this );
+		ResetViewportAndScissor( this, pp.BackBufferWidth, pp.BackBufferHeight );
+	}
+
+	// so GetClientRect can return sane answers
+	uint w = m_params.m_presentationParameters.BackBufferWidth, h = m_params.m_presentationParameters.BackBufferHeight;
+	g_pLauncherMgr->RenderedSize( w, h, true );
+	return S_OK;
+}
+
+HRESULT IDirect3DDevice9::Reset( D3DPRESENT_PARAMETERS* pPresentationParameters )
+{
+	MtlLog( "IDirect3DDevice9::Reset: BackBufWidth: %u, BackBufHeight: %u, D3DFMT: %u, MultisampleType: %u\n",
+		pPresentationParameters->BackBufferWidth, pPresentationParameters->BackBufferHeight,
+		pPresentationParameters->BackBufferFormat, pPresentationParameters->MultiSampleType );
+
+	m_mtl->Commit( true );
+	m_mtl->DrainPresentThread();		// nothing of the old size is still being shown
+	m_params.m_presentationParameters = *pPresentationParameters;
+	const D3DPRESENT_PARAMETERS &pp = m_params.m_presentationParameters;
+
+	if ( m_pDefaultColorSurface )
+	{
+		m_pDefaultColorSurface->Release( 0 );
+		m_pDefaultColorSurface = NULL;
+	}
+	HRESULT result = CreateRenderTarget( pp.BackBufferWidth, pp.BackBufferHeight, pp.BackBufferFormat, pp.MultiSampleType,
+		pp.MultiSampleQuality, true, &m_pDefaultColorSurface, NULL, (char *)"InternalRT0" );
+	if ( result != S_OK )
+		return result;
+	SetDepthStencilSurface( NULL );
+	SetRenderTarget( 0, m_pDefaultColorSurface );
+
+	if ( m_pDefaultDepthStencilSurface )
+	{
+		m_pDefaultDepthStencilSurface->Release( 0 );
+		m_pDefaultDepthStencilSurface = NULL;
+	}
+	result = CreateDepthStencilSurface( pp.BackBufferWidth, pp.BackBufferHeight, pp.AutoDepthStencilFormat, pp.MultiSampleType,
+		pp.MultiSampleQuality, TRUE, &m_pDefaultDepthStencilSurface, NULL );
+	if ( result != S_OK )
+		return result;
+	SetDepthStencilSurface( m_pDefaultDepthStencilSurface );
+
+	// As ToGL: back to GL's default states, then viewport and scissor at the new size.
+	InitD3DStates( this );
+	ResetViewportAndScissor( this, pp.BackBufferWidth, pp.BackBufferHeight );
+	m_mtl->m_backbufferWidth = pp.BackBufferWidth;
+	m_mtl->m_backbufferHeight = pp.BackBufferHeight;
+	uint w = pp.BackBufferWidth, h = pp.BackBufferHeight;
+	g_pLauncherMgr->RenderedSize( w, h, true );
+	return S_OK;
+}
+
+HRESULT IDirect3DDevice9::SetViewport( CONST D3DVIEWPORT9* pViewport )
+{
+	m_viewport = *pViewport;
+	m_nDirty |= kMtlDirtyViewport;
+	return S_OK;
+}
+
+HRESULT IDirect3DDevice9::GetViewport( D3DVIEWPORT9* pViewport )
+{
+	*pViewport = m_viewport;
+	return S_OK;
+}
+
+HRESULT IDirect3DDevice9::BeginScene()
+{
+	m_mtl->BeginCommandBuffer();
+	return S_OK;
+}
+
+HRESULT IDirect3DDevice9::EndScene()
+{
+	return S_OK;
+}
+
+HRESULT IDirect3DDevice9::Clear( DWORD Count, CONST D3DRECT* pRects, DWORD Flags, D3DCOLOR Color, float Z, DWORD Stencil )
+{
+	m_mtl->m_drawsOrClears++;
+	m_mtl->Clear( Count, pRects, Flags, Color, Z, Stencil );
+	return S_OK;
+}
+
+HRESULT IDirect3DDevice9::Present( CONST RECT* pSourceRect, CONST RECT* pDestRect, VD3DHWND hDestWindowOverride, CONST RGNDATA* pDirtyRegion )
+{
+	@autoreleasepool
+	{
+		m_mtl->Present();
+	}
+	MtlNextFramePool();
+	m_mtl->m_drawsOrClears = 0;
+	m_mtl->m_presents++;
+	static const bool bTraceFrames = CommandLine()->FindParm( "-gl_trace_frames" ) != 0;
+	if ( bTraceFrames )
+		printf( "GL_PRESENT %.6f\n", Plat_FloatTime() );
+	return S_OK;
+}
+
+HRESULT IDirect3DDevice9::SetRenderTarget( DWORD RenderTargetIndex, IDirect3DSurface9* pRenderTarget )
+{
+	Assert( RenderTargetIndex < 4 );
+	if ( m_pRenderTargets[RenderTargetIndex] == pRenderTarget )
+		return S_OK;
+	if ( pRenderTarget )
+		pRenderTarget->AddRef( 1 );
+	if ( m_pRenderTargets[RenderTargetIndex] )
+		m_pRenderTargets[RenderTargetIndex]->Release( 1 );
+	m_pRenderTargets[RenderTargetIndex] = pRenderTarget;
+	m_bRenderTargetsDirty = true;
+	m_nDirty |= kMtlDirtyPipeline | kMtlDirtyMiscConst;
+	return S_OK;
+}
+
+HRESULT IDirect3DDevice9::GetRenderTarget( DWORD RenderTargetIndex, IDirect3DSurface9** ppRenderTarget )
+{
+	*ppRenderTarget = m_pRenderTargets[RenderTargetIndex];
+	if ( *ppRenderTarget )
+		( *ppRenderTarget )->AddRef();
+	return S_OK;
+}
+
+HRESULT IDirect3DDevice9::SetDepthStencilSurface( IDirect3DSurface9* pNewZStencil )
+{
+	if ( m_pDepthStencil == pNewZStencil )
+		return S_OK;
+	if ( pNewZStencil )
+		pNewZStencil->AddRef( 1 );
+	if ( m_pDepthStencil )
+		m_pDepthStencil->Release( 1 );
+	m_pDepthStencil = pNewZStencil;
+	m_bRenderTargetsDirty = true;
+	m_nDirty |= kMtlDirtyPipeline | kMtlDirtyDepthStencil;
+	return S_OK;
+}
+
+HRESULT IDirect3DDevice9::GetDepthStencilSurface( IDirect3DSurface9** ppZStencilSurface )
+{
+	*ppZStencilSurface = m_pDepthStencil;
+	if ( *ppZStencilSurface )
+		( *ppZStencilSurface )->AddRef();
+	return S_OK;
+}
+
+HRESULT IDirect3DDevice9::SetRenderState( D3DRENDERSTATETYPE State, DWORD Value )
+{
+	if ( (uint)State >= kMtlRenderStateCount )
+		return S_OK;
+	if ( m_renderStates[State] != Value )
+	{
+		m_renderStates[State] = Value;
+		MarkRenderStateDirty( State );
+		if ( State == D3DRS_SRGBWRITEENABLE )
+			m_bRenderTargetsDirty = true;		// the sRGB view is the attachment
+	}
+	return S_OK;
+}
+
+HRESULT IDirect3DDevice9::SetSamplerStateNonInline( DWORD Sampler, D3DSAMPLERSTATETYPE Type, DWORD Value )
+{
+	if ( Sampler >= GLM_SAMPLER_COUNT || (uint)Type > D3DSAMP_SHADOWFILTER )
+		return S_OK;
+	return SetSamplerState( Sampler, Type, Value );
+}
+
+void IDirect3DDevice9::SetSamplerStatesNonInline( DWORD Sampler, DWORD AddressU, DWORD AddressV, DWORD AddressW, DWORD MinFilter, DWORD MagFilter, DWORD MipFilter, DWORD MinLod, float LodBias )
+{
+	SetSamplerStates( Sampler, AddressU, AddressV, AddressW, MinFilter, MagFilter, MipFilter, MinLod, LodBias );
+}
+
+HRESULT IDirect3DDevice9::SetTextureNonInline( DWORD Stage, IDirect3DBaseTexture9* pTexture )
+{
+	return SetTexture( Stage, pTexture );
+}
+
+HRESULT IDirect3DDevice9::GetTexture( DWORD Stage, IDirect3DBaseTexture9** ppTexture )
+{
+	*ppTexture = m_textures[Stage];
+	return S_OK;
+}
+
+HRESULT IDirect3DDevice9::SetPixelShaderNonInline( IDirect3DPixelShader9* pShader ) { return SetPixelShader( pShader ); }
+HRESULT IDirect3DDevice9::SetVertexShaderNonInline( IDirect3DVertexShader9* pShader ) { return SetVertexShader( pShader ); }
+HRESULT IDirect3DDevice9::SetPixelShaderConstantFNonInline( UINT StartRegister, CONST float* pConstantData, UINT Vector4fCount ) { return SetPixelShaderConstantF( StartRegister, pConstantData, Vector4fCount ); }
+HRESULT IDirect3DDevice9::SetVertexShaderConstantFNonInline( UINT StartRegister, CONST float* pConstantData, UINT Vector4fCount ) { return SetVertexShaderConstantF( StartRegister, pConstantData, Vector4fCount ); }
+HRESULT IDirect3DDevice9::SetVertexShaderConstantBNonInline( UINT StartRegister, CONST BOOL* pConstantData, UINT BoolCount ) { return SetVertexShaderConstantB( StartRegister, pConstantData, BoolCount ); }
+HRESULT IDirect3DDevice9::SetVertexShaderConstantINonInline( UINT StartRegister, CONST int* pConstantData, UINT Vector4iCount ) { return SetVertexShaderConstantI( StartRegister, pConstantData, Vector4iCount ); }
+HRESULT IDirect3DDevice9::SetVertexDeclarationNonInline( IDirect3DVertexDeclaration9* pDecl ) { return SetVertexDeclaration( pDecl ); }
+HRESULT IDirect3DDevice9::SetIndicesNonInline( IDirect3DIndexBuffer9* pIndexData ) { return SetIndices( pIndexData ); }
+HRESULT IDirect3DDevice9::SetStreamSourceNonInline( UINT StreamNumber, IDirect3DVertexBuffer9* pStreamData, UINT OffsetInBytes, UINT Stride ) { return SetStreamSource( StreamNumber, pStreamData, OffsetInBytes, Stride ); }
+void IDirect3DDevice9::SetMaxUsedVertexShaderConstantsHintNonInline( uint nMaxReg ) { SetMaxUsedVertexShaderConstantsHint( nMaxReg ); }
+
+HRESULT IDirect3DDevice9::SetPixelShaderConstantB( UINT StartRegister, CONST BOOL* pConstantData, UINT BoolCount )
+{
+	Assert( StartRegister + BoolCount <= kMtlBoolLimit );
+	memcpy( &m_psBool[StartRegister], pConstantData, BoolCount * sizeof( int ) );
+	m_nDirty |= kMtlDirtyMiscConst;
+	return S_OK;
+}
+
+HRESULT IDirect3DDevice9::SetPixelShaderConstantI( UINT StartRegister, CONST int* pConstantData, UINT Vector4iCount )
+{
+	Assert( StartRegister + Vector4iCount <= kMtlInt4Limit );
+	memcpy( m_psInt[StartRegister], pConstantData, Vector4iCount * 4 * sizeof( int ) );
+	m_nDirty |= kMtlDirtyMiscConst;
+	return S_OK;
+}
+
+HRESULT IDirect3DDevice9::SetFVF( DWORD FVF ) { return S_OK; }
+HRESULT IDirect3DDevice9::GetFVF( DWORD* pFVF ) { *pFVF = 0; return S_OK; }
+
+static bool PrimToMtl( D3DPRIMITIVETYPE type, UINT primCount, MTLPrimitiveType *prim, uint *count )
+{
+	switch ( type )
+	{
+		case D3DPT_POINTLIST:		*prim = MTLPrimitiveTypePoint;			*count = primCount; return true;
+		case D3DPT_LINELIST:		*prim = MTLPrimitiveTypeLine;			*count = primCount * 2; return true;
+		case D3DPT_TRIANGLELIST:	*prim = MTLPrimitiveTypeTriangle;		*count = primCount * 3; return true;
+		case D3DPT_TRIANGLESTRIP:	*prim = MTLPrimitiveTypeTriangleStrip;	*count = primCount + 2; return true;
+		default:					return false;
+	}
+}
+
+HRESULT IDirect3DDevice9::DrawPrimitive( D3DPRIMITIVETYPE PrimitiveType, UINT StartVertex, UINT PrimitiveCount )
+{
+	// As in ToGL, the engine never draws non-indexed on this path.
+	DXABSTRACT_BREAK_ON_ERROR();
+	return S_OK;
+}
+
+HRESULT IDirect3DDevice9::DrawPrimitiveUP( D3DPRIMITIVETYPE PrimitiveType, UINT PrimitiveCount, CONST void *pVertexStreamZeroData, UINT VertexStreamZeroStride )
+{
+	DXABSTRACT_BREAK_ON_ERROR();
+	return S_OK;
+}
+
+HRESULT IDirect3DDevice9::DrawIndexedPrimitive( D3DPRIMITIVETYPE Type, INT BaseVertexIndex, UINT MinVertexIndex, UINT NumVertices, UINT startIndex, UINT primCount )
+{
+	Assert( m_nCurOwnerThreadId == ThreadGetCurrentId() );
+	m_mtl->m_drawsOrClears++;
+	if ( !m_indices.m_idxBuffer || !m_vertexShader || !m_pixelShader )
+		return S_OK;
+	MTLPrimitiveType prim;
+	uint count;
+	// ToGL draws D3DPT_LINELIST, TRIANGLELIST and TRIANGLESTRIP, always with 16-bit indices.
+	if ( Type != D3DPT_LINELIST && Type != D3DPT_TRIANGLELIST && Type != D3DPT_TRIANGLESTRIP )
+		return S_OK;
+	if ( !PrimToMtl( Type, primCount, &prim, &count ) )
+		return S_OK;
+
+	m_mtl->EnsurePass();
+	if ( !m_mtl->m_enc )
+		return S_OK;
+	if ( m_mtl->DrawSamplesPassTarget() )
+	{
+		m_mtl->RestartPassForFeedback();
+		if ( !m_mtl->m_enc )
+			return S_OK;
+	}
+	if ( m_mtl->DrawNeedsNewPass() )
+	{
+		// Start a new pass on the same targets, waiting for the texture's writer at its start.
+		m_mtl->m_statDepBreaks++;
+		if ( mtl_debug.GetInt() > 1 )
+			MtlLog( "pass break: a sampled texture's writer after %u draws\n", m_mtl->m_nDrawsInPass );
+		m_mtl->EndPass();
+		m_bRenderTargetsDirty = true;
+		m_mtl->EnsurePass();
+		if ( !m_mtl->m_enc )
+			return S_OK;
+	}
+	m_mtl->FlushDrawState();
+
+	CMtlBuffer *ib = m_indices.m_idxBuffer->m_idxBuffer;
+	ib->m_lastUseSerial.store( m_mtl->m_frameSerial, std::memory_order_relaxed );
+	if ( s_logFrame )
+		MtlLogDraw( this, count );
+	m_mtl->EncodeDraw( prim, 0, 0, ib->m_buf, startIndex * sizeof( uint16 ), MTLIndexTypeUInt16, count, BaseVertexIndex );
+	return S_OK;
+}
+
+HRESULT IDirect3DDevice9::DrawIndexedPrimitiveUP( D3DPRIMITIVETYPE PrimitiveType, UINT MinVertexIndex, UINT NumVertices, UINT PrimitiveCount, CONST void* pIndexData, D3DFORMAT IndexDataFormat, CONST void* pVertexStreamZeroData, UINT VertexStreamZeroStride )
+{
+	DXABSTRACT_BREAK_ON_ERROR();
+	return S_OK;
+}
+
+BOOL IDirect3DDevice9::ShowCursor( BOOL bShow ) { return TRUE; }
+HRESULT IDirect3DDevice9::ValidateDevice( DWORD* pNumPasses ) { return S_OK; }
+HRESULT IDirect3DDevice9::SetMaterial( CONST D3DMATERIAL9* pMaterial ) { return S_OK; }
+HRESULT IDirect3DDevice9::LightEnable( DWORD Index, BOOL Enable ) { return S_OK; }
+HRESULT IDirect3DDevice9::SetLight( DWORD Index, CONST D3DLIGHT9* ) { return S_OK; }
+HRESULT IDirect3DDevice9::SetTransform( D3DTRANSFORMSTATETYPE State, CONST D3DMATRIX* pMatrix ) { return S_OK; }
+HRESULT IDirect3DDevice9::SetTextureStageState( DWORD Stage, D3DTEXTURESTAGESTATETYPE Type, DWORD Value ) { return S_OK; }
+HRESULT IDirect3DDevice9::TestCooperativeLevel() { return S_OK; }
+HRESULT IDirect3DDevice9::EvictManagedResources() { return S_OK; }
+void IDirect3DDevice9::SaveGLState() {}
+void IDirect3DDevice9::RestoreGLState()
+{
+	// ToGL re-sends every GL state here (ForceFlushStates); the equivalent is re-sending all encoder state.
+	m_nDirty |= kMtlDirtyAll;
+	m_nDirtyTextures = m_nDirtySamplers = ~0u;
+	m_bRenderTargetsDirty = true;
+}
+
+HRESULT IDirect3DDevice9::SetScissorRect( CONST RECT* pRect )
+{
+	m_scissorRect = *pRect;
+	m_nDirty |= kMtlDirtyScissor;
+	return S_OK;
+}
+
+HRESULT IDirect3DDevice9::GetDeviceCaps( D3DCAPS9* pCaps )
+{
+	IDirect3D9 d3d;
+	return d3d.GetDeviceCaps( m_params.m_adapter, m_params.m_deviceType, pCaps );
+}
+
+HRESULT IDirect3DDevice9::SetClipPlane( DWORD Index, CONST float* pPlane )
+{
+	if ( Index >= 2 )
+		return S_OK;
+	// D3D9 clip planes with shaders are in clip space, as ToGL feeds gl_ClipVertex; Metal's
+	// [[clip_distance]] is computed from the same clip-space position.
+	memcpy( m_clipPlanes[Index], pPlane, 4 * sizeof( float ) );
+	m_nDirty |= kMtlDirtyMiscConst;
+	return S_OK;
+}
+
+void IDirect3DDevice9::SetGammaRamp( UINT iSwapChain, DWORD Flags, CONST D3DGAMMARAMP* pRamp )
+{
+	// As ToGL: hand the ramp to the launcher, which sets the display's gamma table.
+	if ( g_pLauncherMgr )
+		g_pLauncherMgr->SetGammaRamp( pRamp->red, pRamp->green, pRamp->blue );
+}
+
+void IDirect3DDevice9::AcquireThreadOwnership()
+{
+	m_nCurOwnerThreadId = ThreadGetCurrentId();
+}
+
+void IDirect3DDevice9::ReleaseThreadOwnership()
+{
+	MtlEndFramePool();
+	m_nCurOwnerThreadId = 0;
+}
+
+void IDirect3DDevice9::DumpStatsToConsole( const CCommand *pArgs )
+{
+	Msg( "tometal: %u pipelines built (%.1f ms total, worst %.1f ms)\n", m_mtl->m_statPipelinesBuilt, m_mtl->m_statPipelineMs, m_mtl->m_statWorstPipelineMs );
+}
+
+static void mtl_dump_stats_func( const CCommand &args )
+{
+	if ( g_pMtlD3DDevice )
+		g_pMtlD3DDevice->DumpStatsToConsole( &args );
+}
+static ConCommand mtl_dump_stats( "mtl_dump_stats", mtl_dump_stats_func );
+
+// What tometal holds: CPU memory beside the GPU's, and the Metal device's own allocations.
+CON_COMMAND( mtl_mem, "tometal: memory held (texture lock copies, staging rings, the Metal device's allocations)" )
+{
+	CMtlDevice *dev = g_pMtlD3DDevice ? g_pMtlD3DDevice->Mtl() : nullptr;
+	uint64 ringBytes = 0;
+	size_t pipelines = 0;
+	if ( dev )
+	{
+		for ( const MtlRing &r : dev->m_rings )
+			ringBytes += r.m_size;
+		std::lock_guard<std::mutex> lock( dev->m_pipelineMutex );
+		pipelines = dev->m_pipelines.size();
+	}
+	MtlLog( "texture lock copies held: %.1f MB; shader source text freed after creation: %.1f MB; staging rings %.1f MB; "
+		"%u pipeline keys; Metal device allocations %.1f MB\n",
+		g_mtlLockCopyBytes.load() / 1048576.0, g_mtlShaderTextBytes.load() / 1048576.0, ringBytes / 1048576.0, (uint)pipelines,
+		dev ? [dev->m_device currentAllocatedSize] / 1048576.0 : 0.0 );
+}
