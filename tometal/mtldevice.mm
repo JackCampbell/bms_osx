@@ -32,9 +32,9 @@ ConVar mtl_debug( "mtl_debug", "0", FCVAR_NONE, "tometal: 1 logs pipeline builds
 static ConVar mtl_stats( "mtl_stats", "0", FCVAR_NONE, "tometal: print per-second frame statistics" );
 static ConVar mtl_present_queue( "mtl_present_queue", "1", FCVAR_NONE, "tometal: with vsync off and mtl_present_thread 0, frames waiting to be displayed before a new frame is dropped instead of shown", true, 1, true, 2 );
 static ConVar mtl_present_thread( "mtl_present_thread", "1", FCVAR_NONE, "tometal: with vsync off, 1 presents from a separate thread (the render thread never waits for a drawable; a frame is dropped while that thread is busy), 0 presents on the render thread", true, 0, true, 1 );
-// Diagnostic only: 0 and 2 are ~1 ms faster in passes-heavy scenes (water) but showed stale tiles again (a black
-// rectangle in xen_fog, a foreign blob in water_expensive) in 1 of 2 capture runs each; 1 never did.
-static ConVar mtl_fence( "mtl_fence", "1", FCVAR_NONE, "tometal: order encoders with one fence: 0 = off (Metal's own hazard tracking), 1 = before the next pass's vertex work, 2 = before its fragment work", true, 0, true, 2 );
+// 0 is diagnostic only: Metal's own tracking alone showed stale tiles (a black rectangle in xen_fog, a foreign
+// blob in water_expensive) in 1 of 2 capture runs. 2 never did but serialises every pass (~18 us each).
+static ConVar mtl_fence( "mtl_fence", "1", FCVAR_NONE, "tometal: ordering between encoders: 0 = Metal's own hazard tracking only, 1 = per-texture dependency fences (an encoder waits only for those that wrote what it reads, or used what it writes), 2 = one fence ordering every encoder", true, 0, true, 2 );
 int MtlFenceMode() { return mtl_fence.GetInt(); }
 static ConVar mtl_log_frame( "mtl_log_frame", "0", FCVAR_NONE, "tometal: 1 logs every draw of the next frame (shaders, textures, targets, viewport, blend), then resets to 0" );
 static int s_logFrame;		// 1: log draws until the next Present
@@ -277,8 +277,11 @@ bool CMtlDevice::Init( IDirect3DDevice9 *d3d, const D3DPRESENT_PARAMETERS *pp )
 		return false;
 	}
 
-	// A zero vertex stream for shader attributes the declaration does not supply.
 	m_fence = [m_device newFence];
+	m_uploadFence = [m_device newFence];
+	for ( uint i = 0; i < kMtlFencePool; i++ )
+		m_encFences[i] = [m_device newFence];
+	// A zero vertex stream for shader attributes the declaration does not supply.
 	m_zeroBuffer = [m_device newBufferWithLength:256 options:MTLResourceStorageModeShared];
 	memset( [m_zeroBuffer contents], 0, 256 );
 
@@ -416,9 +419,23 @@ id<MTLBlitCommandEncoder> CMtlDevice::UploadBlit()
 	if ( !m_uploadBlit )
 	{
 		if ( !m_uploadCmd )
+		{
 			m_uploadCmd = [m_queue commandBuffer];
+			const uint64 serial = m_frameSerial;
+			std::atomic<uint64> *completed = &m_uploadCompletedSerial;
+			[m_uploadCmd addCompletedHandler:^( id<MTLCommandBuffer> )
+			{
+				uint64 prev = completed->load( std::memory_order_relaxed );
+				while ( prev < serial && !completed->compare_exchange_weak( prev, serial, std::memory_order_release ) )
+					;
+			}];
+		}
 		m_uploadBlit = [m_uploadCmd blitCommandEncoder];
-		if ( MtlFenceMode() )
+		m_uploadMode = MtlFenceMode();
+		m_nUploadWaited = 0;
+		// The upload blits run one after another, so waiting for the newest one covers the earlier ones.
+		[m_uploadBlit waitForFence:m_uploadFence];
+		if ( m_uploadMode == 2 )
 			[m_uploadBlit waitForFence:m_fence];
 	}
 	return m_uploadBlit;
@@ -431,21 +448,194 @@ id<MTLBlitCommandEncoder> CMtlDevice::FrameBlit()
 		MtlLog( "pass break for a frame blit after %u draws\n", m_nDrawsInPass );
 	EndPass();
 	id<MTLBlitCommandEncoder> blit = [m_cmd blitCommandEncoder];
-	if ( MtlFenceMode() )
-		[blit waitForFence:m_fence];
+	BeginEncoder( nil, blit );
 	return blit;
 }
 
 void CMtlDevice::EndBlit( id<MTLBlitCommandEncoder> blit )
 {
-	if ( MtlFenceMode() )
-		[blit updateFence:m_fence];
+	EndEncoder();
 	[blit endEncoding];
 }
 
 void CMtlDevice::TouchTexture( CMtlTex *tex )
 {
 	tex->m_lastUseSerial.store( m_frameSerial, std::memory_order_relaxed );
+}
+
+// ------------------------------------------------------------------------------------------------
+// Dependency tracking between encoders (mtl_fence 1; see CMtlDevice::m_encFences)
+//
+// Fences only order work in one queue, in submission order: an encoder may wait for encoders of its own
+// command buffer encoded before it, and for those of command buffers committed before its own. The upload
+// command buffer is committed before the frame's, so the upload blit never waits for an encoder of the open
+// frame (UploadNeedsFrame sends such uploads into the frame), and frame encoders may wait for it.
+// A fence slot is shared by encoder ids kMtlFencePool apart. Waiting for a slot that a later encoder took
+// waits for that later one, which is encoded or committed before the waiter as well: later than needed, never
+// a deadlock. Waits for encoders whose command buffer has completed are skipped.
+// ------------------------------------------------------------------------------------------------
+
+void CMtlDevice::BeginEncoder( id<MTLRenderCommandEncoder> render, id<MTLBlitCommandEncoder> blit )
+{
+	Assert( !m_curEnc );
+	m_curEnc = ++m_encCount;
+	m_curEncMode = MtlFenceMode();
+	m_curRender = render;
+	m_curBlit = blit;
+	m_nCurWaited = 0;
+	const uint slot = (uint)( m_curEnc % kMtlFencePool );
+	m_encFenceId[slot] = m_curEnc;
+	m_encFenceSerial[slot] = m_frameSerial;
+	if ( m_curEncMode == 2 )
+	{
+		if ( render )
+			[render waitForFence:m_fence beforeStages:MTLRenderStageVertex];
+		else
+			[blit waitForFence:m_fence];
+	}
+}
+
+void CMtlDevice::EndEncoder()
+{
+	if ( !m_curEnc )
+		return;
+	id<MTLFence> fence = ( m_curEncMode == 2 ) ? m_fence : ( m_curEncMode == 1 ? m_encFences[m_curEnc % kMtlFencePool] : nil );
+	if ( fence )
+	{
+		if ( m_curRender )
+			[m_curRender updateFence:fence afterStages:MTLRenderStageFragment];
+		else
+			[m_curBlit updateFence:fence];
+	}
+	m_curRender = nil;
+	m_curBlit = nil;
+	m_curEnc = 0;
+}
+
+void CMtlDevice::WaitFence( id<MTLFence> fence, uint32 slot, bool upload )
+{
+	uint32 *waited = upload ? m_uploadWaited : m_curWaited;
+	uint &n = upload ? m_nUploadWaited : m_nCurWaited;
+	for ( uint i = 0; i < n; i++ )
+		if ( waited[i] == slot )
+			return;
+	if ( n < ARRAYSIZE( m_curWaited ) )
+		waited[n++] = slot;
+	if ( upload )
+		[m_uploadBlit waitForFence:fence];
+	else if ( m_curRender )
+		[m_curRender waitForFence:fence beforeStages:MTLRenderStageVertex];
+	else
+		[m_curBlit waitForFence:fence];
+	m_statFenceWaits++;
+}
+
+void CMtlDevice::WaitFor( const MtlEncRef &ref, bool upload )
+{
+	if ( !ref.id || ( upload ? m_uploadMode : m_curEncMode ) != 1 )
+		return;
+	if ( ref.id == kMtlUploadEnc )
+	{
+		// The upload blit itself is ordered after every earlier one (UploadBlit).
+		if ( !upload && ref.serial > m_uploadCompletedSerial.load( std::memory_order_acquire ) )
+			WaitFence( m_uploadFence, kMtlFencePool, false );
+		return;
+	}
+	if ( ref.id == m_curEnc && !upload )
+		return;
+	if ( ref.serial <= CompletedSerial() )
+		return;
+	WaitFence( m_encFences[ref.id % kMtlFencePool], (uint32)( ref.id % kMtlFencePool ), upload );
+}
+
+// Readers that were not kept (CMtlTex::m_overflowFrom): wait for every unfinished encoder since.
+void CMtlDevice::WaitForReadersSince( uint64 fromId, bool upload )
+{
+	const uint64 done = CompletedSerial();
+	for ( uint slot = 0; slot < kMtlFencePool; slot++ )
+	{
+		const uint64 id = m_encFenceId[slot];
+		if ( id && id >= fromId && id != m_curEnc && m_encFenceSerial[slot] > done )
+			WaitFor( MtlEncRef{ id, m_encFenceSerial[slot] }, upload );
+	}
+}
+
+void CMtlDevice::AddReader( CMtlTex *tex )
+{
+	const uint64 done = CompletedSerial();
+	uint n = 0;
+	for ( uint i = 0; i < tex->m_nReaders; i++ )
+		if ( tex->m_readers[i].serial > done )
+			tex->m_readers[n++] = tex->m_readers[i];
+	if ( tex->m_overflowFrom && tex->m_overflowSerial <= done )
+		tex->m_overflowFrom = 0;
+	if ( n == kMtlMaxReaders )
+	{
+		// Forget the oldest; a writer then waits for every unfinished encoder from it on.
+		if ( !tex->m_overflowFrom )
+			tex->m_overflowFrom = tex->m_readers[0].id;
+		tex->m_overflowSerial = MAX( tex->m_overflowSerial, tex->m_readers[0].serial );
+		memmove( &tex->m_readers[0], &tex->m_readers[1], ( n - 1 ) * sizeof( MtlEncRef ) );
+		n--;
+	}
+	tex->m_readers[n++] = MtlEncRef{ m_curEnc, m_frameSerial };
+	tex->m_nReaders = n;
+}
+
+void CMtlDevice::TrackRead( CMtlTex *tex )
+{
+	if ( !tex )
+		return;
+	TouchTexture( tex );
+	if ( !m_curEnc || ( tex->m_nReaders && tex->m_readers[tex->m_nReaders - 1].id == m_curEnc ) )
+		return;		// already a reader in this encoder
+	WaitFor( tex->m_writer, false );
+	AddReader( tex );
+}
+
+void CMtlDevice::TrackWrite( CMtlTex *tex )
+{
+	if ( !tex )
+		return;
+	TouchTexture( tex );
+	if ( !m_curEnc )
+		return;
+	WaitFor( tex->m_writer, false );
+	for ( uint i = 0; i < tex->m_nReaders; i++ )
+		WaitFor( tex->m_readers[i], false );
+	if ( tex->m_overflowFrom && tex->m_overflowSerial > CompletedSerial() )
+		WaitForReadersSince( tex->m_overflowFrom, false );
+	tex->m_writer = MtlEncRef{ m_curEnc, m_frameSerial };
+	tex->m_nReaders = 0;
+	tex->m_overflowFrom = 0;
+}
+
+bool CMtlDevice::UploadNeedsFrame( CMtlTex *tex )
+{
+	// The open frame already used it: the copy must land between those commands and the next ones.
+	if ( m_frameSerial && tex->m_lastUseSerial.load( std::memory_order_relaxed ) == m_frameSerial )
+		return true;
+	// An unfinished dependency whose fence slot a later encoder (perhaps of the open frame) has taken.
+	const uint64 done = CompletedSerial();
+	auto reused = [&]( const MtlEncRef &r ) { return r.id && r.id != kMtlUploadEnc && r.serial > done && r.id + kMtlFencePool <= m_encCount; };
+	if ( reused( tex->m_writer ) || ( tex->m_overflowFrom && tex->m_overflowSerial > done ) )
+		return true;
+	for ( uint i = 0; i < tex->m_nReaders; i++ )
+		if ( reused( tex->m_readers[i] ) )
+			return true;
+	return false;
+}
+
+void CMtlDevice::TrackUploadWrite( CMtlTex *tex )
+{
+	// Earlier frames' encoders only (UploadNeedsFrame); not a use by the open frame (m_lastUseSerial).
+	if ( tex->m_writer.id != kMtlUploadEnc )
+		WaitFor( tex->m_writer, true );
+	for ( uint i = 0; i < tex->m_nReaders; i++ )
+		WaitFor( tex->m_readers[i], true );
+	tex->m_writer = MtlEncRef{ kMtlUploadEnc, m_frameSerial };
+	tex->m_nReaders = 0;
+	tex->m_overflowFrom = 0;
 }
 
 void *CMtlDevice::RingAlloc( uint size, uint align, id<MTLBuffer> *pBuf, uint *pOffset )
@@ -488,8 +678,7 @@ void CMtlDevice::EndPass()
 	{
 		if ( m_activeOcclusion )
 			[m_enc setVisibilityResultMode:MTLVisibilityResultModeDisabled offset:0];
-		if ( MtlFenceMode() )
-			[m_enc updateFence:m_fence afterStages:MTLRenderStageFragment];
+		EndEncoder();
 		[m_enc endEncoding];
 		m_enc = nil;
 	}
@@ -502,7 +691,8 @@ void CMtlDevice::Commit( bool bWait )
 	EndPass();
 	if ( m_uploadBlit )
 	{
-		if ( MtlFenceMode() )
+		[m_uploadBlit updateFence:m_uploadFence];
+		if ( m_uploadMode == 2 )
 			[m_uploadBlit updateFence:m_fence];
 		[m_uploadBlit endEncoding];
 		m_uploadBlit = nil;
@@ -544,6 +734,7 @@ void CMtlDevice::EnsurePass()
 	const bool srgbWrite = d->m_renderStates[D3DRS_SRGBWRITEENABLE] != 0;
 	id<MTLTexture> color[4] = { nil, nil, nil, nil };
 	id<MTLTexture> resolve[4] = { nil, nil, nil, nil };
+	CMtlTex *colorTex[4] = { nullptr, nullptr, nullptr, nullptr }, *depthTex = nullptr;
 	uint face[4] = { 0, 0, 0, 0 }, mip[4] = { 0, 0, 0, 0 };
 	uint width = 0, height = 0, samples = 1;
 	uint8 rgbOnly = 0;
@@ -555,6 +746,8 @@ void CMtlDevice::EnsurePass()
 		uint w, h, s;
 		bool noAlpha = false;
 		color[i] = AttachmentFor( rt, srgbWrite, &w, &h, &s, &resolve[i], &noAlpha );
+		if ( color[i] )
+			colorTex[i] = rt->m_tex;
 		if ( color[i] && noAlpha )
 			rgbOnly |= (uint8)( 1u << i );
 		face[i] = rt->m_face;
@@ -581,6 +774,8 @@ void CMtlDevice::EnsurePass()
 		if ( dt->m_samples != samples )
 			depth = nil, stencil = false;
 		else
+			depthTex = dt;
+		if ( depth )
 		{
 			width = MIN( width, dt->MipWidth( depthMip ) );
 			height = MIN( height, dt->MipHeight( depthMip ) );
@@ -656,8 +851,10 @@ void CMtlDevice::EnsurePass()
 	m_visBufferSerial[m_visIndex] = m_frameSerial;
 
 	m_enc = [m_cmd renderCommandEncoderWithDescriptor:rp];
-	if ( const int fence = MtlFenceMode() )
-		[m_enc waitForFence:m_fence beforeStages:( fence == 2 ) ? MTLRenderStageFragment : MTLRenderStageVertex];
+	BeginEncoder( m_enc, nil );
+	for ( int i = 0; i < 4; i++ )
+		TrackWrite( colorTex[i] );
+	TrackWrite( depthTex );
 	m_statPasses++;
 	for ( int i = 0; i < 4; i++ )
 	{
@@ -931,7 +1128,7 @@ void CMtlDevice::FlushDrawState()
 					t = MtlSnapshotSharedTexture( this, tex, ss[D3DSAMP_SRGBTEXTURE] != 0 );
 				else
 					t = tex->SampleTexture( ss[D3DSAMP_SRGBTEXTURE] != 0 );
-				TouchTexture( tex );
+				TrackRead( tex );
 			}
 			id<MTLTexture> dummy = shadow ? m_dummyDepth : ( type == SAMPLER_TYPE_CUBE ? m_dummyTexCube : ( type == SAMPLER_TYPE_3D ? m_dummyTex3D : m_dummyTex2D ) );
 			// A texture of another type than the shader's sampler (a cube map on a 2D sampler: seen with
@@ -1117,7 +1314,7 @@ void CMtlDevice::Clear( DWORD Count, const D3DRECT *pRects, DWORD Flags, D3DCOLO
 
 // Draw src into the drawable and present it in cmd. As ShowPixels: NEAREST when the sizes match, LINEAR
 // otherwise (a Retina drawable over a points-sized backbuffer, a window being resized); no sRGB conversion.
-void CMtlDevice::EncodeDrawableBlit( id<MTLCommandBuffer> cmd, id<MTLTexture> src, id<CAMetalDrawable> drawable, id<MTLRenderPipelineState> pso, id<MTLSamplerState> nearest, id<MTLSamplerState> linear )
+void CMtlDevice::EncodeDrawableBlit( id<MTLCommandBuffer> cmd, CMtlTex *srcTex, id<MTLTexture> src, id<CAMetalDrawable> drawable, id<MTLRenderPipelineState> pso, id<MTLSamplerState> nearest, id<MTLSamplerState> linear )
 {
 	m_drawablesInFlight.fetch_add( 1, std::memory_order_acq_rel );
 	std::atomic<int> *inflight = &m_drawablesInFlight;
@@ -1128,16 +1325,22 @@ void CMtlDevice::EncodeDrawableBlit( id<MTLCommandBuffer> cmd, id<MTLTexture> sr
 	rp.colorAttachments[0].loadAction = MTLLoadActionDontCare;
 	rp.colorAttachments[0].storeAction = MTLStoreActionStore;
 	id<MTLRenderCommandEncoder> enc = [cmd renderCommandEncoderWithDescriptor:rp];
+	// In the frame (presenting on the render thread): ordered after the passes that drew the backbuffer. The
+	// present thread's command buffer reads its staging texture, which only the frame's copy writes, through
+	// the same object: Metal orders that itself.
 	const bool inFrame = ( cmd == m_cmd );
-	if ( inFrame && MtlFenceMode() )
-		[enc waitForFence:m_fence beforeStages:MTLRenderStageFragment];
+	if ( inFrame )
+	{
+		BeginEncoder( enc, nil );
+		TrackRead( srcTex );
+	}
 	const bool same = dst.width == src.width && dst.height == src.height;
 	[enc setRenderPipelineState:pso];
 	[enc setFragmentTexture:src atIndex:0];
 	[enc setFragmentSamplerState:same ? nearest : linear atIndex:0];
 	[enc drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
-	if ( inFrame && MtlFenceMode() )
-		[enc updateFence:m_fence afterStages:MTLRenderStageFragment];
+	if ( inFrame )
+		EndEncoder();
 	[enc endEncoding];
 	[cmd presentDrawable:drawable];
 }
@@ -1210,7 +1413,7 @@ void CMtlDevice::PresentThreadMain()
 				// The same queue as the frame that copied src: this command buffer runs after it.
 				id<MTLCommandBuffer> cmd = [m_queue commandBuffer];
 				cmd.label = @"tometal present";
-				EncodeDrawableBlit( cmd, src, drawable, m_presentPipeline, m_presentNearest, m_presentLinear );
+				EncodeDrawableBlit( cmd, nullptr, src, drawable, m_presentPipeline, m_presentNearest, m_presentLinear );
 				[cmd commit];
 				m_presentThreadShown.fetch_add( 1, std::memory_order_relaxed );
 			}
@@ -1281,6 +1484,7 @@ void CMtlDevice::Present()
 			}
 			m_presentSlot ^= 1;
 			id<MTLBlitCommandEncoder> blit = FrameBlit();
+			TrackRead( bb );
 			[blit copyFromTexture:src toTexture:staging];
 			EndBlit( blit );
 			m_presentBusy.store( true, std::memory_order_release );
@@ -1306,7 +1510,7 @@ void CMtlDevice::Present()
 			if ( !drawable )
 				m_statNoDrawable++;
 			else
-				EncodeDrawableBlit( m_cmd, src, drawable, m_presentPipeline, m_presentNearest, m_presentLinear );
+				EncodeDrawableBlit( m_cmd, bb, src, drawable, m_presentPipeline, m_presentNearest, m_presentLinear );
 		}
 	}
 	TouchTexture( bb );
@@ -1358,11 +1562,13 @@ void CMtlDevice::Present()
 	{
 		extern uint64 g_mtlUISnapshotWaitUs, g_mtlUISnapshots;
 		const uint64 threadShown = m_presentThreadShown.exchange( 0 ), threadNoDrawable = m_presentThreadNoDrawable.exchange( 0 ), threadWaitUs = m_presentThreadWaitUs.exchange( 0 );
-		MtlLog( "%.0f fps: %.0f draws, %.0f passes, %.0f clears per frame; %u draws without a pipeline, %u frames without a drawable; %u pipelines; UI snapshots %llu, %.2f ms waiting per frame; nextDrawable %.2f ms per frame; present thread: %llu shown, %llu without a drawable, %.2f ms in nextDrawable per shown frame\n",
+		MtlLog( "%.0f fps: %.0f draws, %.0f passes, %.0f clears per frame; %u draws without a pipeline, %u frames without a drawable; %u pipelines; UI snapshots %llu, %.2f ms waiting per frame; nextDrawable %.2f ms per frame; present thread: %llu shown, %llu without a drawable, %.2f ms in nextDrawable per shown frame; %.1f fence waits per frame\n",
 			m_statFrames / ( now - m_statLastPrint ), (double)m_statDraws / MAX( 1u, m_statFrames ), (double)m_statPasses / MAX( 1u, m_statFrames ),
 			(double)m_statClears / MAX( 1u, m_statFrames ), m_statNoPipeline, m_statNoDrawable, m_statPipelinesBuilt,
 			(unsigned long long)g_mtlUISnapshots, g_mtlUISnapshotWaitUs / 1000.0 / MAX( 1u, m_statFrames ), s_drawableWaitUs / 1000.0 / MAX( 1u, m_statFrames ),
-			(unsigned long long)threadShown, (unsigned long long)threadNoDrawable, threadWaitUs / 1000.0 / MAX( (uint64)1, threadShown ) );
+			(unsigned long long)threadShown, (unsigned long long)threadNoDrawable, threadWaitUs / 1000.0 / MAX( (uint64)1, threadShown ),
+			(double)m_statFenceWaits / MAX( 1u, m_statFrames ) );
+		m_statFenceWaits = 0;
 		g_mtlUISnapshotWaitUs = g_mtlUISnapshots = s_drawableWaitUs = 0;
 		m_statDraws = m_statPasses = m_statClears = m_statFrames = m_statNoPipeline = m_statNoDrawable = 0;
 		m_statLastPrint = now;

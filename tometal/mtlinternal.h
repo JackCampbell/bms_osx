@@ -65,7 +65,7 @@ struct MtlFormatInfo
 };
 
 const MtlFormatInfo *MtlGetFormatInfo( D3DFORMAT format );
-int MtlFenceMode();		// mtl_fence: 0 off, 1 wait before vertex work (default), 2 before fragment work
+int MtlFenceMode();		// mtl_fence: 0 off, 1 per-texture dependency fences (default), 2 one fence ordering every encoder
 
 // ToGL's GL texture for this format has no alpha (GL_RGB8, GL_RGB5, ...): sampling reads alpha 1 and, as a
 // render target, blending sees a destination alpha of 1.
@@ -76,6 +76,17 @@ inline bool MtlRgbOnly( const MtlFormatInfo *f ) { return f->hasSwizzle && f->sw
 // ------------------------------------------------------------------------------------------------
 
 struct CMtlDevice;
+
+// An encoder of the frame command buffer (or the upload command buffer's blit), for dependency tracking:
+// its id and the frame serial of the command buffer that holds it. id 0 = none.
+struct MtlEncRef
+{
+	uint64	id;
+	uint64	serial;
+};
+static const uint64 kMtlUploadEnc = ~0ull;	// MtlEncRef::id of the upload blit (m_uploadFence)
+static const uint kMtlFencePool = 1024;		// encoder fences, by encoder id modulo this
+static const uint kMtlMaxReaders = 16;		// readers remembered per texture (CMtlTex::m_readers)
 
 struct CMtlTex
 {
@@ -124,6 +135,14 @@ struct CMtlTex
 	std::vector<LockState>	m_locks;			// faces * levels
 
 	std::atomic<uint64>		m_lastUseSerial{ 0 };	// frame command buffer that last referenced it
+
+	// Dependency tracking (CMtlDevice::TrackRead / TrackWrite, render thread only): the encoder that last
+	// wrote any view of this texture, and the encoders that read any view of it since, oldest first.
+	MtlEncRef				m_writer = { 0, 0 };
+	MtlEncRef				m_readers[kMtlMaxReaders];
+	uint					m_nReaders = 0;
+	uint64					m_overflowFrom = 0;		// nonzero: readers from this encoder id on were not kept...
+	uint64					m_overflowSerial = 0;	// ...the newest of them in this frame serial
 
 	uint MipWidth( uint mip ) const { return MAX( 1u, m_width >> mip ); }
 	uint MipHeight( uint mip ) const { return MAX( 1u, m_height >> mip ); }
@@ -426,11 +445,32 @@ struct CMtlDevice
 	uint64						m_presents = 0;				// ToGL's GLMContext::m_nCurFrame
 	uint64						m_shaderCreateUs = 0;		// this frame's shader translation time (render thread)
 	uint						m_shaderCreates = 0;
-	// Orders every encoder this device creates after the one before it. Render targets are written and read
-	// through different texture objects (sRGB views and the base texture), and hazard tracking between a view
-	// and its parent cannot be relied on: without this a copy or a pass sometimes started before the last
-	// tiles of the pass it reads were stored (screenshots with a black or stale bottom-right region).
+	// Ordering between encoders. Render targets are written and read through different texture objects (sRGB
+	// views and the base texture), and Metal's hazard tracking between a view and its parent cannot be relied
+	// on: without explicit ordering a copy or a pass sometimes started before the last tiles of the pass it
+	// read were stored (screenshots with a black or stale bottom-right region).
+	// mtl_fence 1 (default): every encoder gets an id and updates its own fence (m_encFences[id % pool]) when
+	// it ends; each texture remembers its last writer and its readers since (CMtlTex::m_writer, m_readers),
+	// whatever view they used. An encoder that reads a texture waits for its writer; one that writes it waits
+	// for its writer and readers. Independent passes overlap.
+	// mtl_fence 2: one fence (m_fence) orders every encoder after the one before it.
 	id<MTLFence>				m_fence = nil;
+	id<MTLFence>				m_encFences[kMtlFencePool];
+	uint64						m_encFenceId[kMtlFencePool] = {};		// encoder id that last took the slot
+	uint64						m_encFenceSerial[kMtlFencePool] = {};	// and its frame serial
+	id<MTLFence>				m_uploadFence = nil;	// the upload blits, chained one after another
+	std::atomic<uint64>			m_uploadCompletedSerial{ 0 };	// frame serial of the newest finished upload command buffer
+	uint64						m_encCount = 0;			// encoder ids handed out
+	uint64						m_curEnc = 0;			// the open frame encoder (0: none)
+	int							m_curEncMode = 0;		// mtl_fence when it began
+	id<MTLRenderCommandEncoder>	m_curRender = nil;		// it, if it is a render pass...
+	id<MTLBlitCommandEncoder>	m_curBlit = nil;		// ...or a blit
+	uint32						m_curWaited[32];		// fence slots it already waits for
+	uint						m_nCurWaited = 0;
+	int							m_uploadMode = 0;		// mtl_fence when m_uploadBlit began
+	uint32						m_uploadWaited[32];
+	uint						m_nUploadWaited = 0;
+	uint						m_statFenceWaits = 0;
 	id<MTLBuffer>				m_zeroBuffer = nil;
 	id<MTLTexture>				m_dummyTex2D = nil, m_dummyTexCube = nil, m_dummyTex3D = nil, m_dummyDepth = nil;
 
@@ -491,7 +531,7 @@ struct CMtlDevice
 	void EnsurePass();
 	void Commit( bool bWait );
 	void Present();
-	void EncodeDrawableBlit( id<MTLCommandBuffer> cmd, id<MTLTexture> src, id<CAMetalDrawable> drawable, id<MTLRenderPipelineState> pso, id<MTLSamplerState> nearest, id<MTLSamplerState> linear );
+	void EncodeDrawableBlit( id<MTLCommandBuffer> cmd, CMtlTex *srcTex, id<MTLTexture> src, id<CAMetalDrawable> drawable, id<MTLRenderPipelineState> pso, id<MTLSamplerState> nearest, id<MTLSamplerState> linear );
 	void StartPresentThread();
 	void StopPresentThread();
 	void PresentThreadMain();
@@ -508,6 +548,17 @@ struct CMtlDevice
 	id<MTLBlitCommandEncoder> FrameBlit();		// blit encoder in the frame command buffer (ends the pass)
 	void EndBlit( id<MTLBlitCommandEncoder> blit );	// ends a FrameBlit encoder (fence update, see m_fence)
 	void TouchTexture( CMtlTex *tex );
+	// Dependency tracking (see m_encFences)
+	void BeginEncoder( id<MTLRenderCommandEncoder> render, id<MTLBlitCommandEncoder> blit );	// after creating a frame encoder
+	void EndEncoder();				// before its endEncoding
+	void TrackRead( CMtlTex *tex );		// the open frame encoder reads (samples, copies from) tex
+	void TrackWrite( CMtlTex *tex );	// the open frame encoder writes (renders into, copies to) tex
+	bool UploadNeedsFrame( CMtlTex *tex );	// an upload of tex cannot go into the upload command buffer
+	void TrackUploadWrite( CMtlTex *tex );	// the upload blit writes tex
+	void WaitFor( const MtlEncRef &ref, bool upload );
+	void WaitForReadersSince( uint64 fromId, bool upload );
+	void WaitFence( id<MTLFence> fence, uint32 slot, bool upload );
+	void AddReader( CMtlTex *tex );
 	id<MTLRenderPipelineState> UtilPipeline( uint64 key, NSString *vs, NSString *fs, MTLRenderPipelineDescriptor *desc );
 
 	// mtlshaders.mm

@@ -290,8 +290,14 @@ static void MtlUploadRegion( CMtlDevice *dev, CMtlTex *tex, uint face, uint mip,
 	// Ordering: if the open frame already sampled this texture, the copy must land between those draws and
 	// the next ones, so it goes into the frame (ending the pass). Otherwise it goes into the upload command
 	// buffer, which is committed before the frame, after every earlier frame.
-	const bool inFrame = tex->m_lastUseSerial.load( std::memory_order_relaxed ) == dev->m_frameSerial && dev->m_frameSerial != 0;
+	// The upload blit cannot wait for encoders of the open frame (it is committed first), so uploads that depend
+	// on one go into the frame too (CMtlDevice::UploadNeedsFrame).
+	const bool inFrame = dev->UploadNeedsFrame( tex );
 	id<MTLBlitCommandEncoder> blit = inFrame ? dev->FrameBlit() : dev->UploadBlit();
+	if ( inFrame )
+		dev->TrackWrite( tex );
+	else
+		dev->TrackUploadWrite( tex );
 	const uint slice = ( tex->m_rtype == D3DRTYPE_CUBETEXTURE ) ? face : 0;
 	[blit copyFromBuffer:staging sourceOffset:stagingOffset sourceBytesPerRow:dstPitch sourceBytesPerImage:dstSlice
 		sourceSize:MTLSizeMake( MIN( w, tex->MipWidth( mip ) - x ), MIN( h, tex->MipHeight( mip ) - y ), d )
@@ -318,6 +324,7 @@ static void MtlReadback( CMtlDevice *dev, CMtlTex *tex, uint face, uint mip, uin
 	id<MTLBuffer> buf = [dev->m_device newBufferWithLength:mtlPitch * rows options:MTLResourceStorageModeShared];
 	dev->BeginCommandBuffer();
 	id<MTLBlitCommandEncoder> blit = dev->FrameBlit();
+	dev->TrackRead( tex );
 	[blit copyFromTexture:src sourceSlice:( tex->m_rtype == D3DRTYPE_CUBETEXTURE ? face : 0 ) sourceLevel:mip sourceOrigin:MTLOriginMake( 0, 0, 0 )
 		sourceSize:MTLSizeMake( w, h, 1 ) toBuffer:buf destinationOffset:0 destinationBytesPerRow:mtlPitch destinationBytesPerImage:mtlPitch * rows];
 	dev->EndBlit( blit );
@@ -777,6 +784,8 @@ HRESULT IDirect3DDevice9::StretchRect( IDirect3DSurface9* pSourceSurface, CONST 
 	{
 		// glBlitFramebuffer with equal rects is an exact copy (ToGL disables sRGB for blits).
 		id<MTLBlitCommandEncoder> blit = dev->FrameBlit();
+		dev->TrackRead( src );
+		dev->TrackWrite( dst );
 		[blit copyFromTexture:srcTex sourceSlice:srcSlice sourceLevel:pSourceSurface->m_mip
 			sourceOrigin:MTLOriginMake( sr.left, sr.top, 0 ) sourceSize:MTLSizeMake( sr.right - sr.left, sr.bottom - sr.top, 1 )
 			toTexture:dst->m_tex destinationSlice:dstSlice destinationLevel:pDestSurface->m_mip destinationOrigin:MTLOriginMake( dr.left, dr.top, 0 )];
@@ -793,8 +802,9 @@ HRESULT IDirect3DDevice9::StretchRect( IDirect3DSurface9* pSourceSurface, CONST 
 		rp.colorAttachments[0].loadAction = MTLLoadActionLoad;
 		rp.colorAttachments[0].storeAction = MTLStoreActionStore;
 		id<MTLRenderCommandEncoder> enc = [dev->m_cmd renderCommandEncoderWithDescriptor:rp];
-		if ( const int fence = MtlFenceMode() )
-			[enc waitForFence:dev->m_fence beforeStages:( fence == 2 ) ? MTLRenderStageFragment : MTLRenderStageVertex];
+		dev->BeginEncoder( enc, nil );
+		dev->TrackRead( src );
+		dev->TrackWrite( dst );
 		MTLRenderPipelineDescriptor *desc = [MTLRenderPipelineDescriptor new];
 		desc.colorAttachments[0].pixelFormat = dst->m_tex.pixelFormat;
 		id<MTLRenderPipelineState> pso = dev->UtilPipeline( 0x52454354ull ^ ( (uint64)dst->m_tex.pixelFormat << 32 ), @"util_rect_vs", @"util_blit_fs", desc );
@@ -817,8 +827,7 @@ HRESULT IDirect3DDevice9::StretchRect( IDirect3DSurface9* pSourceSurface, CONST 
 		[enc setFragmentTexture:view atIndex:0];
 		[enc setFragmentSamplerState:dev->GetSampler( sk ) atIndex:0];
 		[enc drawPrimitives:MTLPrimitiveTypeTriangleStrip vertexStart:0 vertexCount:4];
-		if ( MtlFenceMode() )
-			[enc updateFence:dev->m_fence afterStages:MTLRenderStageFragment];
+		dev->EndEncoder();
 		[enc endEncoding];
 		m_bRenderTargetsDirty = true;
 	}
