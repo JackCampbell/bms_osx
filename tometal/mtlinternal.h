@@ -397,6 +397,11 @@ struct CMtlDevice
 	uint64						m_presents = 0;				// ToGL's GLMContext::m_nCurFrame
 	uint64						m_shaderCreateUs = 0;		// this frame's shader translation time (render thread)
 	uint						m_shaderCreates = 0;
+	// Orders every encoder this device creates after the one before it. Render targets are written and read
+	// through different texture objects (sRGB views and the base texture), and hazard tracking between a view
+	// and its parent cannot be relied on: without this a copy or a pass sometimes started before the last
+	// tiles of the pass it reads were stored (screenshots with a black or stale bottom-right region).
+	id<MTLFence>				m_fence = nil;
 	id<MTLBuffer>				m_zeroBuffer = nil;
 	id<MTLTexture>				m_dummyTex2D = nil, m_dummyTexCube = nil, m_dummyTex3D = nil, m_dummyDepth = nil;
 
@@ -450,6 +455,7 @@ struct CMtlDevice
 	void WaitForSerial( uint64 serial );
 	id<MTLBlitCommandEncoder> UploadBlit();		// blit encoder in the upload command buffer
 	id<MTLBlitCommandEncoder> FrameBlit();		// blit encoder in the frame command buffer (ends the pass)
+	void EndBlit( id<MTLBlitCommandEncoder> blit );	// ends a FrameBlit encoder (fence update, see m_fence)
 	void TouchTexture( CMtlTex *tex );
 	id<MTLRenderPipelineState> UtilPipeline( uint64 key, NSString *vs, NSString *fs, MTLRenderPipelineDescriptor *desc );
 

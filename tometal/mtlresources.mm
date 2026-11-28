@@ -296,7 +296,7 @@ static void MtlUploadRegion( CMtlDevice *dev, CMtlTex *tex, uint face, uint mip,
 	if ( tex->m_bAutoMips && mip == 0 && tex->m_levels > 1 )
 		[blit generateMipmapsForTexture:tex->m_tex];
 	if ( inFrame )
-		[blit endEncoding];
+		dev->EndBlit( blit );
 }
 
 // Read (face, mip) of the texture back into the lock staging memory (D3D layout). Waits for the GPU.
@@ -317,7 +317,7 @@ static void MtlReadback( CMtlDevice *dev, CMtlTex *tex, uint face, uint mip, uin
 	id<MTLBlitCommandEncoder> blit = dev->FrameBlit();
 	[blit copyFromTexture:src sourceSlice:( tex->m_rtype == D3DRTYPE_CUBETEXTURE ? face : 0 ) sourceLevel:mip sourceOrigin:MTLOriginMake( 0, 0, 0 )
 		sourceSize:MTLSizeMake( w, h, 1 ) toBuffer:buf destinationOffset:0 destinationBytesPerRow:mtlPitch destinationBytesPerImage:mtlPitch * rows];
-	[blit endEncoding];
+	dev->EndBlit( blit );
 	dev->Commit( true );
 
 	const uint8 *s = (const uint8 *)[buf contents];
@@ -777,7 +777,7 @@ HRESULT IDirect3DDevice9::StretchRect( IDirect3DSurface9* pSourceSurface, CONST 
 		[blit copyFromTexture:srcTex sourceSlice:srcSlice sourceLevel:pSourceSurface->m_mip
 			sourceOrigin:MTLOriginMake( sr.left, sr.top, 0 ) sourceSize:MTLSizeMake( sr.right - sr.left, sr.bottom - sr.top, 1 )
 			toTexture:dst->m_tex destinationSlice:dstSlice destinationLevel:pDestSurface->m_mip destinationOrigin:MTLOriginMake( dr.left, dr.top, 0 )];
-		[blit endEncoding];
+		dev->EndBlit( blit );
 	}
 	else if ( !dst->m_bDepth )
 	{
@@ -790,6 +790,7 @@ HRESULT IDirect3DDevice9::StretchRect( IDirect3DSurface9* pSourceSurface, CONST 
 		rp.colorAttachments[0].loadAction = MTLLoadActionLoad;
 		rp.colorAttachments[0].storeAction = MTLStoreActionStore;
 		id<MTLRenderCommandEncoder> enc = [dev->m_cmd renderCommandEncoderWithDescriptor:rp];
+		[enc waitForFence:dev->m_fence beforeStages:MTLRenderStageVertex];
 		MTLRenderPipelineDescriptor *desc = [MTLRenderPipelineDescriptor new];
 		desc.colorAttachments[0].pixelFormat = dst->m_tex.pixelFormat;
 		id<MTLRenderPipelineState> pso = dev->UtilPipeline( 0x52454354ull ^ ( (uint64)dst->m_tex.pixelFormat << 32 ), @"util_rect_vs", @"util_blit_fs", desc );
@@ -812,6 +813,7 @@ HRESULT IDirect3DDevice9::StretchRect( IDirect3DSurface9* pSourceSurface, CONST 
 		[enc setFragmentTexture:view atIndex:0];
 		[enc setFragmentSamplerState:dev->GetSampler( sk ) atIndex:0];
 		[enc drawPrimitives:MTLPrimitiveTypeTriangleStrip vertexStart:0 vertexCount:4];
+		[enc updateFence:dev->m_fence afterStages:MTLRenderStageFragment];
 		[enc endEncoding];
 		m_bRenderTargetsDirty = true;
 	}

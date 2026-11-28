@@ -586,6 +586,11 @@ HRESULT IDirect3D9::CheckDeviceMultiSampleType( UINT Adapter,D3DDEVTYPE DeviceTy
 	}
 }
 
+// ToGL defines this and sets it when its GL context is created (GLMContext: m_hasPerfPackage1, true on any
+// current macOS). The client's copy (c_pixel_visibility.cpp) links to it by name: with 1 it tests light glows
+// and sprites with occlusion queries, with 0 it skips them (glows then keep the brightness they start with).
+static ConVar gl_can_query_fast( "gl_can_query_fast", "0" );
+
 HRESULT IDirect3D9::CreateDevice(UINT Adapter,D3DDEVTYPE DeviceType,VD3DHWND hFocusWindow,DWORD BehaviorFlags,D3DPRESENT_PARAMETERS* pPresentationParameters,IDirect3DDevice9** ppReturnedDeviceInterface)
 {
 	*ppReturnedDeviceInterface = NULL;
@@ -611,7 +616,14 @@ HRESULT IDirect3D9::CreateDevice(UINT Adapter,D3DDEVTYPE DeviceType,VD3DHWND hFo
 	IDirect3DDevice9 *dev = new IDirect3DDevice9;
 	HRESULT result = dev->Create( &devparams );
 	if ( result == S_OK )
+	{
 		*ppReturnedDeviceInterface = dev;
+		int rendererIndex = -1, displayIndex = -1;
+		GLMRendererInfoFields rendererInfo;
+		GLMDisplayInfoFields displayInfo;
+		GetDisplayDB()->GetFakeAdapterInfo( Adapter, &rendererIndex, &displayIndex, &rendererInfo, &displayInfo );
+		gl_can_query_fast.SetValue( rendererInfo.m_hasPerfPackage1 ? 1 : 0 );
+	}
 	else
 		delete dev;
 	return result;

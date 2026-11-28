@@ -236,6 +236,11 @@ static CMtlShader *MtlCreateShaderImpl( CMtlDevice *dev, const DWORD *pFunction,
 	// pipelines wait for it if they need the function first.
 	MTLCompileOptions *opts = [MTLCompileOptions new];
 	opts.preserveInvariance = YES;
+	// -mtl_safe_math: IEEE math instead of Metal's default fast math (for parity experiments; the shipped
+	// libraries are skipped then, as they are built with the default).
+	static const bool s_bSafeMath = CommandLine()->FindParm( "-mtl_safe_math" ) != 0;
+	if ( s_bSafeMath )
+		opts.fastMathEnabled = NO;
 	sh->m_compileGroup = dispatch_group_create();
 	dispatch_group_enter( sh->m_compileGroup );
 	NSString *src = [NSString stringWithUTF8String:sh->m_msl.c_str()];
@@ -553,7 +558,8 @@ void CMtlDevice::InitPipelineCache()
 {
 	// The shader libraries built from recorded shaders, next to libtometal.
 	Dl_info info;
-	if ( dladdr( (const void *)&MtlTakeShaderWaitUs, &info ) && info.dli_fname && !CommandLine()->FindParm( "-mtl_noshippedshaders" ) )
+	if ( dladdr( (const void *)&MtlTakeShaderWaitUs, &info ) && info.dli_fname && !CommandLine()->FindParm( "-mtl_noshippedshaders" ) &&
+		!CommandLine()->FindParm( "-mtl_safe_math" ) )
 	{
 		NSString *dir = [[NSString stringWithUTF8String:info.dli_fname] stringByDeletingLastPathComponent];
 		NSArray<NSString *> *files = [[[NSFileManager defaultManager] contentsOfDirectoryAtPath:dir error:nil] sortedArrayUsingSelector:@selector( compare: )];

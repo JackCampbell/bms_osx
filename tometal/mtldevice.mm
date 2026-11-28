@@ -213,6 +213,7 @@ bool CMtlDevice::Init( IDirect3DDevice9 *d3d, const D3DPRESENT_PARAMETERS *pp )
 	}
 
 	// A zero vertex stream for shader attributes the declaration does not supply.
+	m_fence = [m_device newFence];
 	m_zeroBuffer = [m_device newBufferWithLength:256 options:MTLResourceStorageModeShared];
 	memset( [m_zeroBuffer contents], 0, 256 );
 
@@ -346,6 +347,7 @@ id<MTLBlitCommandEncoder> CMtlDevice::UploadBlit()
 		if ( !m_uploadCmd )
 			m_uploadCmd = [m_queue commandBuffer];
 		m_uploadBlit = [m_uploadCmd blitCommandEncoder];
+		[m_uploadBlit waitForFence:m_fence];
 	}
 	return m_uploadBlit;
 }
@@ -356,7 +358,15 @@ id<MTLBlitCommandEncoder> CMtlDevice::FrameBlit()
 	if ( m_enc && mtl_debug.GetInt() )
 		MtlLog( "pass break for a frame blit after %u draws\n", m_nDrawsInPass );
 	EndPass();
-	return [m_cmd blitCommandEncoder];
+	id<MTLBlitCommandEncoder> blit = [m_cmd blitCommandEncoder];
+	[blit waitForFence:m_fence];
+	return blit;
+}
+
+void CMtlDevice::EndBlit( id<MTLBlitCommandEncoder> blit )
+{
+	[blit updateFence:m_fence];
+	[blit endEncoding];
 }
 
 void CMtlDevice::TouchTexture( CMtlTex *tex )
@@ -404,6 +414,7 @@ void CMtlDevice::EndPass()
 	{
 		if ( m_activeOcclusion )
 			[m_enc setVisibilityResultMode:MTLVisibilityResultModeDisabled offset:0];
+		[m_enc updateFence:m_fence afterStages:MTLRenderStageFragment];
 		[m_enc endEncoding];
 		m_enc = nil;
 	}
@@ -416,6 +427,7 @@ void CMtlDevice::Commit( bool bWait )
 	EndPass();
 	if ( m_uploadBlit )
 	{
+		[m_uploadBlit updateFence:m_fence];
 		[m_uploadBlit endEncoding];
 		m_uploadBlit = nil;
 	}
@@ -563,6 +575,7 @@ void CMtlDevice::EnsurePass()
 	m_visBufferSerial[m_visIndex] = m_frameSerial;
 
 	m_enc = [m_cmd renderCommandEncoderWithDescriptor:rp];
+	[m_enc waitForFence:m_fence beforeStages:MTLRenderStageVertex];
 	m_statPasses++;
 	for ( int i = 0; i < 4; i++ )
 	{
@@ -1032,6 +1045,7 @@ void CMtlDevice::Present()
 			rp.colorAttachments[0].loadAction = MTLLoadActionDontCare;
 			rp.colorAttachments[0].storeAction = MTLStoreActionStore;
 			id<MTLRenderCommandEncoder> enc = [m_cmd renderCommandEncoderWithDescriptor:rp];
+			[enc waitForFence:m_fence beforeStages:MTLRenderStageFragment];
 			MTLRenderPipelineDescriptor *desc = [MTLRenderPipelineDescriptor new];
 			desc.colorAttachments[0].pixelFormat = dst.pixelFormat;
 			id<MTLRenderPipelineState> pso = UtilPipeline( 0x50524553ull ^ ( (uint64)dst.pixelFormat << 32 ), @"util_fullscreen_vs", @"util_blit_fs", desc );
@@ -1046,6 +1060,7 @@ void CMtlDevice::Present()
 			[enc setFragmentTexture:src atIndex:0];
 			[enc setFragmentSamplerState:GetSampler( sk ) atIndex:0];
 			[enc drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
+			[enc updateFence:m_fence afterStages:MTLRenderStageFragment];
 			[enc endEncoding];
 			[m_cmd presentDrawable:drawable];
 		}
