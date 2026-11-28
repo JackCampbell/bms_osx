@@ -1928,9 +1928,17 @@ class GLMContext
 		GLuint m_shaderPreloadTargets[5] = {};
 		GLenum m_shaderPreloadFormats[5] = {};
 		unsigned m_shaderPreloadSamples = 0;
-		GLuint m_shaderPreloadTextures[4] = {};
+		GLuint m_shaderPreloadTextures[7] = {};	// RGBA8 2D, cube, 3D, depth; RGBA16F 2D, cube, 3D
 	};
 	void RecordShaderDrawState( GLenum mode );
+	bool RecordVertexLayout( unsigned *layout ) const;
+	unsigned EnabledClipPlanes() const;
+	unsigned HalfFloatSamplers() const;
+	// -gl_trace_draw_states: print each new (pair, draw state, sampler and clip state) combination
+	// at its first draw and wait for the driver, so its Metal pipeline builds can be attributed.
+	static bool TraceDrawStatesEnabled();
+	void TraceShaderDrawState( const char *state );
+	bool m_bTraceDrawStates = TraceDrawStatesEnabled();
 
 	class ShaderPreloadWorker;
 	ShaderPreloadDraw m_shaderPreloadDraw;
@@ -2058,7 +2066,7 @@ FORCEINLINE void GLMContext::DrawRangeElements(	GLenum mode, GLuint start, GLuin
 	{
 		gGL->glDrawRangeElementsBaseVertex( mode, start, end, count, type, indicesActual, baseVertex );
 #ifdef OSX
-		if ( !m_pBoundPair->m_drawState[0] )
+		if ( !m_pBoundPair->m_drawState[0] || m_pBoundPair->m_bDrawStateFromPreload || m_bTraceDrawStates )
 			RecordShaderDrawState( mode );
 #endif
 
