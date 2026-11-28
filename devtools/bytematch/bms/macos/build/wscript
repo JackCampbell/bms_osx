@@ -149,8 +149,9 @@ def build(bld):
             bin_dir = bld.bldnode.make_node('game/bin')
             bld(name='tometal_shaders', source=[tool] + corpus.ant_glob('*.metal'),
                 target=[bin_dir.make_node('tometal_shaders.%x.metallib' % i) for i in range(16)],
-                rule='python3 ${SRC[0].abspath()} %s %s --cache %s' % (
-                    corpus.abspath(), bin_dir.abspath(), bld.bldnode.make_node('tometal_air').abspath()),
+                rule='python3 ${SRC[0].abspath()} %s %s --cache %s --min-macos %s' % (
+                    corpus.abspath(), bin_dir.abspath(), bld.bldnode.make_node('tometal_air').abspath(),
+                    bld.env.BMS_MACOS_MIN or '11.0'),
                 install_path=None)
         if bld.env.BMS_METAL_RECIPES:
             # Pipelines tometal pre-builds at startup (recorded by test runs, merged by merge_recipes.py).
