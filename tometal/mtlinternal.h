@@ -379,9 +379,11 @@ struct CMtlDevice
 	NSURL						*m_archiveURL = nil;
 	dispatch_queue_t			m_archiveQueue = nullptr;
 	std::atomic<int>			m_archiveAdds{ 0 };
-	uint						m_archiveTotalAdds = 0, m_archiveSavedAdds = 0;
+	std::atomic<uint>			m_archiveTotalAdds{ 0 };
+	uint						m_archiveSavedAdds = 0;
 	std::unordered_map<MtlPipelineRecipe, id<MTLRenderPipelineState>, MtlKeyHash>	m_recipePipelines;	// guarded by m_pipelineMutex
 	std::vector<MtlPipelineRecipe>	m_recipes;				// the persisted list plus this session's new ones
+	std::unordered_set<MtlPipelineRecipe, MtlKeyHash>	m_recipeSet;	// m_recipes, plus bin/tometal_pipelines.bin's
 	bool						m_recipesDirty = false;
 	std::atomic<int>			m_prebuildPending{ 0 };
 	uint						m_prebuildDone = 0, m_prebuildFailed = 0;

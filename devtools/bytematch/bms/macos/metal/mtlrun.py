@@ -54,9 +54,19 @@ def main():
             st += ["wait 60", f"jpeg mtl_{k} 100", f"echo MTLRUN_SHOT {k}", "wait 30"]
         steps.append(st)
     steps.append(["echo MTLRUN_DONE", "wait 10", "quit"])
+    # An alias line over 512 characters is dropped ("Unknown command"): chain short aliases instead.
+    chunks = []
+    for st in steps:
+        cur = []
+        for c in st:
+            if cur and len("; ".join(cur + [c])) > 400:
+                chunks.append(cur)
+                cur = []
+            cur.append(c)
+        chunks.append(cur)
     al = []
-    for k, st in enumerate(steps):
-        nxt = [f"mtlr{k+1}"] if k + 1 < len(steps) else []
+    for k, st in enumerate(chunks):
+        nxt = [f"mtlr{k+1}"] if k + 1 < len(chunks) else []
         al.append(f'alias mtlr{k} "' + "; ".join(st + nxt) + '"')
     script = "\n".join(["con_timestamp 1", "sv_cheats 1"] + al + ["mtlr0"]) + "\n"
     (cfg / "mtlrun_post.cfg").write_text(script)
