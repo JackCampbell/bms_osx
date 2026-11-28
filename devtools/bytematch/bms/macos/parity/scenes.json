@@ -510,7 +510,8 @@
    "map": "dm_stalkyard",
    "covers": "vortigaunt dispel at sk_xorteb_dispel_range 3000: ring, refraction ripple, beams, particles",
    "cfg": {
-    "parity_hostile.cfg": "ent_fire npc_xorteb SetRelationship \"player D_HT 99\"\nent_fire npc_xorteb UpdateEnemyMemory !player\n"
+    "parity_hostile.cfg": "ent_fire npc_xorteb SetRelationship \"player D_HT 99\"\nent_fire npc_xorteb UpdateEnemyMemory !player\n",
+    "parity_camera.cfg": "ent_fire parity_cam AddOutput \"origin 3640 192 -56\"\nent_fire parity_cam AddOutput \"angles 10 180 0\"\n"
    },
    "steps": [
     {
@@ -522,7 +523,10 @@
       "cl_drawhud 0",
       "r_drawviewmodel 0",
       "sk_xorteb_dispel_range 3000",
-      "sk_xorteb_dispel_time 999"
+      "sk_xorteb_dispel_time 999",
+      "sk_xorteb_dispel_force 0",
+      "sk_xorteb_dispel_forcez 0",
+      "r_drawdecals 0"
      ],
      "wait": 200
     },
@@ -541,11 +545,24 @@
     },
     {
      "do": [
+      "ent_create point_viewcontrol targetname parity_cam",
+      "exec parity_camera"
+     ],
+     "wait": 4
+    },
+    {
+     "do": [
       "setpos_exact 3640 192 -120",
       "setang_exact 10 180 0",
       "exec parity_hostile"
      ],
-     "wait": 402
+     "wait": 392
+    },
+    {
+     "do": [
+      "ent_fire parity_cam Enable"
+     ],
+     "wait": 10
     }
    ]
   },

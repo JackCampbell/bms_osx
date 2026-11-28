@@ -95,6 +95,8 @@ def common_commands():
     # advance the game by the same step, so a scene reaches the same game time however fast it renders.
     return ["sv_cheats 1", "sv_pausable 1", "god", "notarget", "developer 0", "con_drawnotify 0", "fps_max 0",
             "mat_vsync 0", "cl_showfps 0", "host_framerate 0.015", "mat_geiger_noise_enable 0",
+            # The client clock otherwise chases the server's by an amount that depends on load.
+            "cl_clock_correction 0",
             # Auto exposure keeps adapting in a paused game: let it reach its target sooner.
             "mat_hdr_manual_tonemap_rate 4"]
 
@@ -283,10 +285,16 @@ def run_scene(stage: Path, out: Path, defaults, scene, args, screens):
     env.setdefault("BMS_STEAMSTUB", "1")        # the offline stand-in: no Steam client, account or overlay
     env.pop("PARITY_FRAMES", None)
     env.pop("PARITY_SHADER_TIME", None)
+    env.pop("PARITY_PARTICLE_SEED", None)
+    env.pop("PARITY_NO_SHAKE", None)
     if args.proxy:
         env["PARITY_FRAMES"] = str(frames_file)
         if args.shader_time is not None:
             env["PARITY_SHADER_TIME"] = str(args.shader_time)
+        if args.particle_seed is not None:
+            env["PARITY_PARTICLE_SEED"] = str(args.particle_seed)
+        if not args.live_randomness:
+            env["PARITY_NO_SHAKE"] = "1"
     result["launch_args"] = launch_args
     result["load_avg_start"] = [round(v, 2) for v in os.getloadavg()]
 
@@ -357,12 +365,23 @@ def run_scene(stage: Path, out: Path, defaults, scene, args, screens):
             problems.append("no frame times recorded")
     else:
         problems.append("no screenshot")
+    stdout_text = (scene_out / "stdout.log").read_text(errors="replace")
     if args.proxy and args.shader_time is not None:
-        match = re.search(r"\[parity\] shader clock fixed at .*: (\d+) vtable slots",
-                          (scene_out / "stdout.log").read_text(errors="replace"))
+        match = re.search(r"\[parity\] shader clock fixed at .*: (\d+) vtable slots", stdout_text)
         result["shader_clock_slots"] = int(match.group(1)) if match else 0
         if not result["shader_clock_slots"]:
             problems.append("the shader clock could not be fixed")
+    if args.proxy and args.particle_seed is not None:
+        match = re.search(r"\[parity\] particle seed \d+: \d+ call site, (\d+) imports", stdout_text)
+        result["particle_seed_imports"] = int(match.group(1)) if match else 0
+        # client.dylib is only loaded once the game is up, which every scene reaches.
+        if not result["particle_seed_imports"]:
+            problems.append("the particle seed could not be fixed")
+    if args.proxy and not args.live_randomness:
+        match = re.search(r"\[parity\] screen shake off: (\d+) vtable slots", stdout_text)
+        result["screen_shake_slots"] = int(match.group(1)) if match else 0
+        if not result["screen_shake_slots"]:
+            problems.append("screen shake could not be turned off")
     if "PARITY_DONE" not in text:
         problems.append("the cfg chain did not finish")
     if status != 0:
@@ -398,6 +417,9 @@ def write_summary(out: Path, run):
 
 
 def main():
+    # Being terminated (a cancelled task) must still run the clean-up that ends our game.
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
+    signal.signal(signal.SIGHUP, lambda *_: sys.exit(129))
     argv = sys.argv[1:]
     extra = []
     if "--" in argv:
@@ -408,18 +430,21 @@ def main():
     ap.add_argument("outdir", type=Path, nargs="?")
     ap.add_argument("--scenes", help="comma separated scene names (default: every scene)")
     ap.add_argument("--scene-file", type=Path, default=HERE / "scenes.json")
-    ap.add_argument("--timeout", type=int, default=600, help="seconds per scene")
+    ap.add_argument("--timeout", type=int, default=900, help="seconds per scene")
     ap.add_argument("--shader-time", type=float, default=100.0,
                     help="value IShaderDynamicAPI::CurrentTime returns, in seconds (default %(default)s)")
-    ap.add_argument("--live-shader-time", action="store_true", help="leave the shader clock running")
+    ap.add_argument("--particle-seed", type=int, default=24301,
+                    help="random seed of every particle system (default %(default)s)")
+    ap.add_argument("--live-randomness", action="store_true",
+                    help="leave the shader clock running, particle seeds random and screen shake on")
     ap.add_argument("--no-proxy", action="store_true",
-                    help="leave SDL2 untouched: no frame times, and the shader clock runs")
+                    help="leave SDL2 untouched: no frame times, live shader clock and random particles")
     ap.add_argument("--keep-stage", action="store_true", help="do not delete <outdir>/work-stage afterwards")
     ap.add_argument("--list", action="store_true", help="list the scenes and exit")
     args = ap.parse_args(argv)
     args.extra = extra
-    if args.live_shader_time:
-        args.shader_time = None
+    if args.live_randomness:
+        args.shader_time = args.particle_seed = None
     spec = json.loads(args.scene_file.read_text())
     scenes = spec["scenes"]
     if args.list:
@@ -449,17 +474,18 @@ def main():
     (out / "skill_manifest.orig").unlink(missing_ok=True)
     args.proxy = False if args.no_proxy else install_proxy(stage, out / "build")
     if not args.no_proxy and not args.proxy:
-        log("warning: no libSDL2-2.0.0.dylib in the stage: no frame times, and the shader clock runs")
+        log("warning: no libSDL2-2.0.0.dylib in the stage: no frame times, live shader clock, random particles")
     screens = displays()
 
     run = {"stage": str(source), "extra": extra, "date": time.strftime("%Y-%m-%d %H:%M:%S %z"),
            "host": {"machine": platform.machine(), "macos": platform.mac_ver()[0], "cpus": os.cpu_count()},
            "displays": screens, "proxy": args.proxy, "shader_time": args.shader_time if args.proxy else None,
+           "particle_seed": args.particle_seed if args.proxy else None,
            "scenes": {}}
     previous = out / "stats.json"
     if previous.exists():                       # a partial re-run keeps the other scenes' records
         old = json.loads(previous.read_text())
-        if all(old.get(k) == run[k] for k in ("stage", "extra", "shader_time")):
+        if all(old.get(k) == run[k] for k in ("stage", "extra", "shader_time", "particle_seed")):
             run["scenes"] = old.get("scenes", {})
 
     failed = 0

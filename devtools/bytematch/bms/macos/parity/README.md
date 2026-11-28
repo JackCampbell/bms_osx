@@ -82,24 +82,33 @@ freezing; `retina` moves the invisible window to a 2x display and expects a doub
 loose-file edits of the stage's own QML under `bms/custom` (the loading screen scene holds the screen up after the
 load and stops its spinner).
 
-### The shader clock
+### What the proxy holds still
 
-Several shaders read the wall clock through `IShaderDynamicAPI::CurrentTime` (foliage sway, scrolling HUD scan lines,
-noise). A paused game does not stop it, so those pixels would differ between any two runs. The proxy below redirects
-the two vtable slots of `CShaderAPIDx8::CurrentTime` in `shaderapidx9.dylib` to a constant (`--shader-time`, 100 s by
-default); the engine's clocks and shaderapidx9's own timing are untouched, and no file of the renderer changes. Each
-run checks that the slots were found. A renderer that keeps `shaderapidx9` gets the same constant. Use
-`--live-shader-time` to leave the clock running, and never compare captures taken with different values.
+Some sources of variation have no console setting. The proxy below changes them in memory, equally for every renderer;
+no file of the game changes, and each run checks that the change took.
 
-What still varies between runs: particle systems seed themselves from the clock and a heap address, so particle-heavy
-scenes have a higher floor.
+- **Shader clock.** Many shaders read the wall clock through `IShaderDynamicAPI::CurrentTime` (foliage sway, scrolling
+  HUD scan lines, noise), even in a paused game. The two vtable slots of `CShaderAPIDx8::CurrentTime` in
+  `shaderapidx9.dylib` are redirected to a constant (`--shader-time`, default 100 s). The engine's clocks and
+  shaderapidx9's own timing are untouched.
+- **Particle seeds.** `CParticleCollection::Init` seeds each system with `(int)this + Plat_MSTime()`. The `Plat_MSTime`
+  import of `client.dylib` is redirected so that this one call returns `seed - (int)this` (`--particle-seed`); every
+  other caller gets the real time. All particle systems then use one seed.
+
+- **Screen shake.** Its camera offsets are random. The `CViewEffects::ApplyShake` slot in `client.dylib` is
+  redirected to a function that does nothing. Random view kicks cannot be switched off (the convar for it is
+  development-only), so the one scene that is attacked looks through a fixed `point_viewcontrol` camera.
+
+`--live-randomness` leaves all of them alone. Never compare captures taken with different values. The cfg chain also sets
+`cl_clock_correction 0`, so the client clock does not chase the server's by a load-dependent amount, and
+`mat_hdr_manual_tonemap_rate 4`, so auto exposure reaches its target before the screenshot.
 
 ## Frame times
 
 `parity_proxy.m` is built into the work stage as a stand-in for `libSDL2-2.0.0.dylib`: it re-exports the real SDL2
 and timestamps `SDL_GL_SwapWindow` (GL) and `-[CAMetalLayer nextDrawable]` (Metal). The statistics are the median,
 99th percentile and maximum of 300 frame intervals after the screenshot, with the scene frozen. `--no-proxy` leaves
-SDL2 untouched (no frame times, live shader clock). The numbers depend on what else the machine is doing; `stats.md`
+SDL2 untouched (no frame times, live shader clock, random particles). The numbers depend on what else the machine is doing; `stats.md`
 records the load average and how many other games ran.
 
 A Metal renderer is timed correctly if it takes one drawable per presented frame. If it presents some other way, add
