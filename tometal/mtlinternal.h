@@ -144,6 +144,11 @@ struct CMtlTex
 	uint64					m_overflowFrom = 0;		// nonzero: readers from this encoder id on were not kept...
 	uint64					m_overflowSerial = 0;	// ...the newest of them in this frame serial
 
+	// A draw that samples this texture while its pass renders to it samples this copy, made when the pass was
+	// (re)started for that draw (CMtlDevice::RestartPassForFeedback); m_feedbackPass is that pass's encoder id.
+	CMtlTex					*m_feedbackCopy = nullptr;
+	uint64					m_feedbackPass = 0;
+
 	uint MipWidth( uint mip ) const { return MAX( 1u, m_width >> mip ); }
 	uint MipHeight( uint mip ) const { return MAX( 1u, m_height >> mip ); }
 	uint MipDepth( uint mip ) const { return MAX( 1u, m_depth >> mip ); }
@@ -375,6 +380,8 @@ struct CMtlDevice
 	bool						m_passHasStencil = false;
 	uint						m_passWidth = 0, m_passHeight = 0;
 	uint						m_passSamples = 1;
+	CMtlTex						*m_passTex[5] = {};		// the open pass's colour attachments (0-3) and depth (4)
+	uint						m_statFeedback = 0;		// passes restarted to sample a copy of one of their targets
 	uint8						m_passRgbOnly = 0;	// bit i: m_passColor[i] has no alpha (MtlRgbOnly)
 	// pending load-action clear for the next pass
 	bool						m_pendingClearColor = false, m_pendingClearDepth = false, m_pendingClearStencil = false;
@@ -568,6 +575,9 @@ struct CMtlDevice
 	void AddReader( CMtlTex *tex );
 	bool RefNeedsWait( const MtlEncRef &ref ) const;	// WaitFor would encode a wait in the open render pass
 	bool DrawNeedsNewPass();		// the next draw samples a texture whose writer the open pass did not wait for at its start
+	bool IsPassTarget( const CMtlTex *tex ) const;
+	bool DrawSamplesPassTarget();	// the next draw samples a texture the open pass renders to, without a copy for this pass
+	void RestartPassForFeedback();	// copy those textures as they are now and restart the pass, which samples the copies
 	id<MTLRenderPipelineState> UtilPipeline( uint64 key, NSString *vs, NSString *fs, MTLRenderPipelineDescriptor *desc );
 
 	// mtlshaders.mm
@@ -582,6 +592,7 @@ struct CMtlDevice
 
 // shader compile helpers (mtlshaders.mm)
 bool MtlCompileShader( CMtlDevice *dev, CMtlShader *shader );
+CMtlTex *MtlNewFeedbackCopy( CMtlTex *tex );	// mtlresources.mm: a sampled-only texture tex can be copied into
 
 // IOSurface / GL interop (mtlinterop.mm)
 bool MtlInteropInit();

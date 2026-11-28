@@ -659,6 +659,80 @@ bool CMtlDevice::DrawNeedsNewPass()
 	return false;
 }
 
+// ------------------------------------------------------------------------------------------------
+// A draw that samples a texture its own pass renders to (seen every frame: BMS's HDR chain samples
+// _rt_small16fb0 while rendering into it). D3D9 leaves it undefined; GL reads what the texture holds. On a
+// tile-based GPU the sampler reads memory the pass has not stored yet, and with lossless compression that came
+// back as garbage: NaN or foreign values that the bloom and tonemap passes spread into black or coloured
+// blocks of the composed frame, intermittently and only under load. So the pass is ended, the texture copied
+// as it is now (what GL samples), and the pass restarted on the same targets, sampling the copy.
+// ------------------------------------------------------------------------------------------------
+
+bool CMtlDevice::IsPassTarget( const CMtlTex *tex ) const
+{
+	for ( int i = 0; i < 5; i++ )
+		if ( m_passTex[i] == tex )
+			return true;
+	return false;
+}
+
+bool CMtlDevice::DrawSamplesPassTarget()
+{
+	IDirect3DDevice9 *d = m_d3d;
+	CMtlShader *ps = d->m_pixelShader ? d->m_pixelShader->m_shader : nullptr;
+	if ( !m_enc || !ps )
+		return false;
+	for ( uint mask = ps->m_samplerMask; mask; mask &= mask - 1 )
+	{
+		IDirect3DBaseTexture9 *bt = d->m_textures[__builtin_ctz( mask )];
+		CMtlTex *tex = bt ? bt->m_tex : nullptr;
+		if ( tex && !tex->m_ioSurface && IsPassTarget( tex ) && !( tex->m_feedbackCopy && tex->m_feedbackPass == m_curEnc ) )
+			return true;
+	}
+	return false;
+}
+
+void CMtlDevice::RestartPassForFeedback()
+{
+	IDirect3DDevice9 *d = m_d3d;
+	CMtlShader *ps = d->m_pixelShader ? d->m_pixelShader->m_shader : nullptr;
+	CMtlTex *copied[16];
+	int n = 0;
+	for ( uint mask = ps ? ps->m_samplerMask : 0; mask; mask &= mask - 1 )
+	{
+		IDirect3DBaseTexture9 *bt = d->m_textures[__builtin_ctz( mask )];
+		CMtlTex *tex = bt ? bt->m_tex : nullptr;
+		if ( !tex || tex->m_ioSurface || !IsPassTarget( tex ) )
+			continue;
+		bool dup = false;
+		for ( int i = 0; i < n; i++ )
+			dup = dup || copied[i] == tex;
+		if ( !dup )
+			copied[n++] = tex;
+	}
+	if ( mtl_debug.GetInt() )
+		MtlLog( "pass restart: a draw samples %d of the pass's own targets ('%s') after %u draws\n", n, n ? copied[0]->m_name : "", m_nDrawsInPass );
+	EndPass();		// stores what the pass drew so far
+	for ( int i = 0; i < n; i++ )
+	{
+		CMtlTex *tex = copied[i];
+		if ( !tex->m_feedbackCopy )
+			tex->m_feedbackCopy = MtlNewFeedbackCopy( tex );
+		if ( !tex->m_feedbackCopy )
+			continue;
+		id<MTLBlitCommandEncoder> blit = FrameBlit();
+		TrackRead( tex );
+		TrackWrite( tex->m_feedbackCopy );
+		[blit copyFromTexture:( tex->m_resolve ? tex->m_resolve : tex->m_tex ) toTexture:tex->m_feedbackCopy->m_tex];
+		EndBlit( blit );
+	}
+	d->m_bRenderTargetsDirty = true;
+	EnsurePass();
+	for ( int i = 0; i < n; i++ )
+		copied[i]->m_feedbackPass = m_curEnc;
+	m_statFeedback++;
+}
+
 // Readers that were not kept (CMtlTex::m_overflowFrom): wait for every unfinished encoder since.
 void CMtlDevice::WaitForReadersSince( uint64 fromId, bool upload )
 {
@@ -785,6 +859,8 @@ void *CMtlDevice::RingAlloc( uint size, uint align, id<MTLBuffer> *pBuf, uint *p
 
 void CMtlDevice::EndPass()
 {
+	for ( int i = 0; i < 5; i++ )
+		m_passTex[i] = nullptr;
 	if ( m_enc )
 	{
 		if ( m_activeOcclusion )
@@ -966,6 +1042,9 @@ void CMtlDevice::EnsurePass()
 		m_passColorResolve[i] = resolve[i];
 	}
 	m_passDepth = depth;
+	for ( int i = 0; i < 4; i++ )
+		m_passTex[i] = colorTex[i];
+	m_passTex[4] = depthTex;
 	m_passHasStencil = stencil;
 	m_passWidth = width;
 	m_passHeight = height;
@@ -1237,7 +1316,12 @@ void CMtlDevice::FlushDrawState()
 						WaitFence( m_uploadFence, kMtlFencePool, false );
 				}
 				else
+				{
+					// This pass renders to the texture: sample the copy made when it started (RestartPassForFeedback).
+					if ( tex->m_feedbackCopy && tex->m_feedbackPass == m_curEnc && IsPassTarget( tex ) )
+						tex = tex->m_feedbackCopy;
 					t = tex->SampleTexture( ss[D3DSAMP_SRGBTEXTURE] != 0 );
+				}
 				TrackRead( tex );
 			}
 			id<MTLTexture> dummy = shadow ? m_dummyDepth : ( type == SAMPLER_TYPE_CUBE ? m_dummyTexCube : ( type == SAMPLER_TYPE_3D ? m_dummyTex3D : m_dummyTex2D ) );
@@ -1672,15 +1756,15 @@ void CMtlDevice::Present()
 	{
 		extern uint64 g_mtlUISnapshotWaitUs, g_mtlUISnapshots;
 		const uint64 threadShown = m_presentThreadShown.exchange( 0 ), threadNoDrawable = m_presentThreadNoDrawable.exchange( 0 ), threadWaitUs = m_presentThreadWaitUs.exchange( 0 );
-		MtlLog( "%.0f fps: %.0f draws, %.0f passes, %.0f clears per frame; %u draws without a pipeline, %u frames without a drawable; %u pipelines; UI snapshots %llu, %.2f ms waiting per frame; nextDrawable %.2f ms per frame; present thread: %llu shown, %llu without a drawable, %.2f ms in nextDrawable per shown frame; %.1f fence waits per frame (%.1f in mid-pass, %.1f pass restarts); GPU %.2f ms per frame; waiting for a free frame %.2f ms per frame\n",
+		MtlLog( "%.0f fps: %.0f draws, %.0f passes, %.0f clears per frame; %u draws without a pipeline, %u frames without a drawable; %u pipelines; UI snapshots %llu, %.2f ms waiting per frame; nextDrawable %.2f ms per frame; present thread: %llu shown, %llu without a drawable, %.2f ms in nextDrawable per shown frame; %.1f fence waits per frame (%.1f in mid-pass, %.1f pass restarts); %.1f restarts to sample a copy of a target; GPU %.2f ms per frame; waiting for a free frame %.2f ms per frame\n",
 			m_statFrames / ( now - m_statLastPrint ), (double)m_statDraws / MAX( 1u, m_statFrames ), (double)m_statPasses / MAX( 1u, m_statFrames ),
 			(double)m_statClears / MAX( 1u, m_statFrames ), m_statNoPipeline, m_statNoDrawable, m_statPipelinesBuilt,
 			(unsigned long long)g_mtlUISnapshots, g_mtlUISnapshotWaitUs / 1000.0 / MAX( 1u, m_statFrames ), s_drawableWaitUs / 1000.0 / MAX( 1u, m_statFrames ),
 			(unsigned long long)threadShown, (unsigned long long)threadNoDrawable, threadWaitUs / 1000.0 / MAX( (uint64)1, threadShown ),
 			(double)m_statFenceWaits / MAX( 1u, m_statFrames ), (double)m_statMidPassWaits / MAX( 1u, m_statFrames ),
-			(double)m_statDepBreaks / MAX( 1u, m_statFrames ), m_statGpuUs.exchange( 0 ) / 1000.0 / MAX( 1u, m_statFrames ),
+			(double)m_statDepBreaks / MAX( 1u, m_statFrames ), (double)m_statFeedback / MAX( 1u, m_statFrames ), m_statGpuUs.exchange( 0 ) / 1000.0 / MAX( 1u, m_statFrames ),
 			m_statInflightWaitUs / 1000.0 / MAX( 1u, m_statFrames ) );
-		m_statFenceWaits = m_statMidPassWaits = m_statDepBreaks = 0;
+		m_statFenceWaits = m_statMidPassWaits = m_statDepBreaks = m_statFeedback = 0;
 		m_statInflightWaitUs = 0;
 		g_mtlUISnapshotWaitUs = g_mtlUISnapshots = s_drawableWaitUs = 0;
 		m_statDraws = m_statPasses = m_statClears = m_statFrames = m_statNoPipeline = m_statNoDrawable = 0;
@@ -2078,6 +2162,12 @@ HRESULT IDirect3DDevice9::DrawIndexedPrimitive( D3DPRIMITIVETYPE Type, INT BaseV
 	m_mtl->EnsurePass();
 	if ( !m_mtl->m_enc )
 		return S_OK;
+	if ( m_mtl->DrawSamplesPassTarget() )
+	{
+		m_mtl->RestartPassForFeedback();
+		if ( !m_mtl->m_enc )
+			return S_OK;
+	}
 	if ( m_mtl->DrawNeedsNewPass() )
 	{
 		// Start a new pass on the same targets, waiting for the texture's writer at its start.
