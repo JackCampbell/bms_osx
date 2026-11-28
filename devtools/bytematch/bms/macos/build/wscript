@@ -93,6 +93,46 @@ def generate_qt_sources(self):
     self.source = sources
 
 
+TOMETAL_SOURCES = [
+    '../public/tier0/memoverride.cpp',
+    '../togl/linuxwin/dx9asmtogl2.cpp',
+    'mtld3d9.mm',
+    'mtldevice.mm',
+    'mtlresources.mm',
+    'mtlshaders.mm',
+    'mtlinterop.mm',
+    'glsltomsl.cpp',
+    'd3dx.cpp',
+    'mtldebug.cpp',
+]
+
+
+def metal_projects(projects):
+    """The -metal renderer: libtometal (D3D9 on Metal) and shaderapimetal.
+
+    shaderapimetal is the shaderapidx9 project compiled a second time with
+    DX_TO_METAL_ABSTRACTION, so public/togl/rendermechanism.h gives it the
+    tometal headers, and linked against libtometal instead of libtogl. The GL
+    projects are left exactly as projects.json describes them.
+    """
+    def renamed(defines, dll):
+        return [('DLLNAME=' + dll) if d.startswith('DLLNAME=') else d for d in defines]
+
+    togl = projects['libtogl']
+    tometal = dict(togl, dir='tometal', makefile=None, target='game/bin/libtometal',
+                   darwin_additions=[], sources=list(TOMETAL_SOURCES),
+                   frameworks=['AppKit', 'Metal', 'QuartzCore', 'IOSurface', 'OpenGL',
+                               'CoreGraphics', 'CoreVideo'],
+                   defines=renamed(togl['defines'], 'tometal') + ['DX_TO_METAL_ABSTRACTION'],
+                   cxxflags=['-fobjc-arc'])
+    api = projects['shaderapidx9']
+    shaderapimetal = dict(api, makefile=None, target='game/bin/shaderapimetal',
+                          defines=renamed(api['defines'], 'shaderapimetal') + ['DX_TO_METAL_ABSTRACTION'],
+                          links=['libtometal' if link == 'libtogl' else link for link in api['links']],
+                          frameworks=[])
+    return {'libtometal': tometal, 'shaderapimetal': shaderapimetal}
+
+
 def build(bld):
     bld.jobs = min(bld.jobs, 4)
     # Register Qt's moc and rcc tasks without switching the non-Qt TUs to qxx.
@@ -100,6 +140,8 @@ def build(bld):
     bld.load('qt5')
     TaskGen.task_gen.mappings.update(extensions)
     projects = json.loads(bld.path.find_resource('projects.json').read())
+    if bld.env.BMS_ARCH == 'arm64':
+        projects.update(metal_projects(projects))
     # common/crypto.cpp includes the vendored 5.6.1 headers. Newer packaged
     # releases changed class layouts, so build that release for both targets.
     cryptopp = bld.srcnode.find_dir('external/crypto++-5.61')

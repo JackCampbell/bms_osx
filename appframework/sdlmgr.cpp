@@ -1007,6 +1007,10 @@ bool CSDLMgr::CreateHiddenGameWindow( const char *pTitle, int width, int height 
 	flags |= SDL_WINDOW_OPENGL;
 #ifdef OSX
 	flags |= SDL_WINDOW_ALLOW_HIGHDPI;
+	if ( CommandLine()->FindParm( "-metal" ) )
+		flags = ( flags & ~SDL_WINDOW_OPENGL ) | SDL_WINDOW_METAL;
+#else
+#line 1010
 #endif
 #endif
 	m_Window = SDL_CreateWindow( pTitle, x, y, width, height,  flags );
@@ -1035,6 +1039,19 @@ bool CSDLMgr::CreateHiddenGameWindow( const char *pTitle, int width, int height 
 			exit(1);
 		}
 	}
+	// -metal: tometal draws through a CAMetalLayer on this window (SDL_Metal_CreateView); no GL context
+	// and no gGL here. The rest of the window state is set up as below.
+	if ( CommandLine()->FindParm( "-metal" ) )
+	{
+		m_WindowWidth = width;
+		m_WindowHeight = height;
+		m_nMouseTargetX = m_WindowWidth / 2;
+		m_nMouseTargetY = m_WindowHeight / 2;
+		m_nWarpDelta = Max( m_WindowHeight / 3, 200 );
+		return true;
+	}
+#else
+#line 1038
 #endif
 
 #if defined( DX_TO_GL_ABSTRACTION )

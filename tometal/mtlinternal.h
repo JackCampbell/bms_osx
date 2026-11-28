@@ -1,0 +1,405 @@
+//========= Copyright Valve Corporation, All rights reserved. ============//
+//
+// mtlinternal.h: libtometal's Metal-side objects (Objective-C++, ARC). Not seen by shaderapimetal.
+//
+//==================================================================================================
+#ifndef TOMETAL_MTLINTERNAL_H
+#define TOMETAL_MTLINTERNAL_H
+
+// Objective-C's BOOL is a 1-byte bool; Valve's (tier0/basetypes.h) is an int, and the D3D9 structs that
+// shaderapimetal shares with this library (D3DPRESENT_PARAMETERS, CreateRenderTarget's Lockable, the bool
+// constants...) use Valve's. So the Apple headers see their BOOL under another name, and every tometal file
+// uses Valve's BOOL, as shaderapimetal does. YES / NO still convert.
+#define BOOL TOMETAL_OBJC_BOOL
+#define GL_SILENCE_DEPRECATION 1
+#import <AppKit/AppKit.h>
+#import <Metal/Metal.h>
+#import <QuartzCore/CAMetalLayer.h>
+#import <IOSurface/IOSurface.h>
+#import <OpenGL/OpenGL.h>
+#import <OpenGL/gl.h>
+#import <OpenGL/glext.h>
+#import <OpenGL/CGLIOSurface.h>
+#include <dispatch/dispatch.h>
+#undef BOOL
+
+#include <atomic>
+#include <mutex>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+#include "togl/rendermechanism.h"
+#include "tier1/convar.h"
+
+// ------------------------------------------------------------------------------------------------
+// Formats
+// ------------------------------------------------------------------------------------------------
+
+enum EMtlUploadConversion
+{
+	kMtlConvNone = 0,
+	kMtlConvRGB8ToBGRA8,		// D3DFMT_R8G8B8 (BGR bytes) -> BGRA8, alpha 255
+	kMtlConvV8U8,				// D3DFMT_V8U8 -> RG8Snorm (same bytes, as ToGL hands GL signed bytes)
+	kMtlConvD24S8,				// D3DFMT_D24S8 / D24X8 / D32 locks: ToGL-style 24.8 integers <-> Depth32Float
+	kMtlConvD16,
+};
+
+struct MtlFormatInfo
+{
+	D3DFORMAT			d3d;
+	MTLPixelFormat		mtl;			// linear (sampled and rendered)
+	MTLPixelFormat		mtlSRGB;		// sRGB view, or Invalid
+	MTLTextureSwizzleChannels swizzle;	// sampling swizzle (L8, A8L8, X8R8G8B8 ...)
+	bool				hasSwizzle;
+	uint				blockDim;		// 1, or 4 for BC formats
+	uint				bytesPerBlock;	// D3D-side bytes per texel (or per 4x4 block)
+	uint				mtlBytesPerBlock;	// Metal-side bytes per texel/block after conversion
+	EMtlUploadConversion conv;
+	bool				isDepth;
+	bool				hasStencil;
+	bool				isFloat;		// float colour target (no [0,1] clamp before alpha test)
+};
+
+const MtlFormatInfo *MtlGetFormatInfo( D3DFORMAT format );
+
+// ------------------------------------------------------------------------------------------------
+// Resources
+// ------------------------------------------------------------------------------------------------
+
+struct CMtlDevice;
+
+struct CMtlTex
+{
+	CMtlDevice				*m_dev = nullptr;
+	const MtlFormatInfo		*m_fmt = nullptr;
+	D3DRESOURCETYPE			m_rtype = D3DRTYPE_TEXTURE;
+	uint					m_width = 0, m_height = 0, m_depth = 1;
+	uint					m_levels = 1;
+	uint					m_faces = 1;
+	uint					m_samples = 1;
+	DWORD					m_usage = 0;
+	D3DPOOL					m_pool = D3DPOOL_DEFAULT;
+	bool					m_bRenderTarget = false;
+	bool					m_bDepth = false;
+	bool					m_bSysmemOnly = false;	// offscreen plain sysmem surface: CPU memory, no Metal texture
+	bool					m_bAutoMips = false;
+	char					m_name[64] = {};
+
+	id<MTLTexture>			m_tex = nil;			// linear-format texture (all faces/mips)
+	id<MTLTexture>			m_texSRGB = nil;		// sRGB view (lazily created)
+	id<MTLTexture>			m_texSampleView = nil;	// swizzled view for sampling (lazily created)
+	id<MTLTexture>			m_texSampleViewSRGB = nil;
+	id<MTLTexture>			m_resolve = nil;		// single-sample resolve target for an MSAA render target
+
+	// Shareable (Qt UI) texture: IOSurface shared with a GL rectangle texture.
+	IOSurfaceRef			m_ioSurface = nullptr;
+	GLMTexSharedHandle_t	*m_pSharedHandle = nullptr;
+	id<MTLTexture>			m_uiSnapshot[3] = { nil, nil, nil };
+	uint64					m_uiSnapshotSerial = 0;
+	int						m_uiSnapshotIndex = 0;
+
+	// CPU memory: sysmem surfaces, and the per-(face,mip) lock staging
+	uint8					*m_sysmem = nullptr;
+	uint					m_sysmemPitch = 0;
+	struct LockState
+	{
+		uint8				*m_data = nullptr;
+		uint				m_pitch = 0;
+		uint				m_slicePitch = 0;
+		uint				m_x = 0, m_y = 0, m_z = 0, m_w = 0, m_h = 0, m_d = 0;
+		bool				m_readOnly = false;
+	};
+	std::vector<LockState>	m_locks;			// faces * levels
+
+	std::atomic<uint64>		m_lastUseSerial{ 0 };	// frame command buffer that last referenced it
+
+	uint MipWidth( uint mip ) const { return MAX( 1u, m_width >> mip ); }
+	uint MipHeight( uint mip ) const { return MAX( 1u, m_height >> mip ); }
+	uint MipDepth( uint mip ) const { return MAX( 1u, m_depth >> mip ); }
+	uint D3DPitch( uint mip ) const;
+	uint D3DRows( uint mip ) const;			// rows of blocks
+
+	id<MTLTexture> SampleTexture( bool srgb );		// view for sampling
+	id<MTLTexture> RenderTexture( bool srgb );		// view for rendering
+
+	~CMtlTex();
+};
+
+struct CMtlBuffer
+{
+	CMtlDevice				*m_dev = nullptr;
+	id<MTLBuffer>			m_buf = nil;
+	uint					m_size = 0;
+	bool					m_bDynamic = false;
+	bool					m_bIndex = false;
+	MTLIndexType			m_indexType = MTLIndexTypeUInt16;
+	std::atomic<uint64>		m_lastUseSerial{ 0 };
+	uint					m_nRevision = 0;
+	// lock state
+	uint					m_lockOffset = 0, m_lockSize = 0;
+	bool					m_bLocked = false;
+	char					m_name[32] = {};
+
+	uint8 *Contents() const { return (uint8 *)[m_buf contents]; }
+};
+
+// Shader metadata parsed from the translator's comments.
+struct CMtlShader
+{
+	bool					m_bVertex = false;
+	std::string				m_name;					// shader name from shaderapi
+	std::string				m_label;				// debug label (static/dynamic combo)
+	std::string				m_glsl;					// translator output
+	std::string				m_msl;					// rewritten
+	uint64					m_hash = 0;				// hash of m_msl
+	id<MTLLibrary>			m_library = nil;
+	id<MTLFunction>			m_fn = nil;
+	id<MTLFunction>			m_fnAlphaTest = nil;	// PS variant with the D3D9 alpha test appended
+	bool					m_bCompileFailed = false;
+	std::mutex				m_compileMutex;
+
+	// translator metadata
+	uint					m_highWater = 0;
+	uint					m_highWaterBone = 0;
+	uint8					m_attribMap[16];		// usage<<4 | index, 0xBB = unused
+	uint					m_samplerMask = 0;
+	uint					m_samplerTypes = 0;
+	uint					m_fragDataMask = 0;
+	uint					m_centroidMask = 0;
+	int						m_shadowSamplerMask = 0;
+	uint					m_attribMask = 0;		// VS: which attribute indices are declared
+	uint					m_outputMask = 0;		// VS: varyings written; PS: varyings read (see glsltomsl.h)
+	bool					m_bWritesDepth = false;
+	bool					m_bUsesClip = false;
+	int						m_staticIndex = -1, m_dynamicIndex = -1;
+};
+
+// Queries
+struct CMtlQuery
+{
+	D3DQUERYTYPE			m_type;
+	// occlusion: one visibility slot per render pass the query spans
+	std::vector<std::pair<uint64, uint>>	m_slots;	// (frame serial, slot)
+	uint64					m_issueSerial = 0;		// frame serial at Issue(END)
+	bool					m_bActive = false;		// between BEGIN and END
+	bool					m_bDone = false;
+	uint64					m_result = 0;
+};
+
+// ------------------------------------------------------------------------------------------------
+// The device
+// ------------------------------------------------------------------------------------------------
+
+struct MtlPipelineKey
+{
+	uint64		vs, ps;			// shader identities (pointers)
+	uint32		declHash;
+	uint16		strides[D3D_MAX_STREAMS];
+	uint32		colorFormats[4];
+	uint32		depthFormat;
+	uint32		stencilFormat;
+	uint8		samples;
+	uint8		writeMask[4];
+	uint8		blendEnable, srcRGB, dstRGB, opRGB, srcA, dstA, opA;
+	uint8		alphaToCoverage;
+	uint8		alphaTest;
+
+	bool operator==( const MtlPipelineKey &o ) const { return memcmp( this, &o, sizeof( *this ) ) == 0; }
+};
+
+struct MtlKeyHash
+{
+	template< typename T > size_t operator()( const T &k ) const
+	{
+		const uint8 *p = (const uint8 *)&k;
+		uint64 h = 1469598103934665603ull;
+		for ( size_t i = 0; i < sizeof( T ); i++ )
+			h = ( h ^ p[i] ) * 1099511628211ull;
+		return (size_t)h;
+	}
+};
+
+struct MtlDepthStencilKey
+{
+	uint8	depthEnable, depthWrite, depthFunc;
+	uint8	stencilEnable, twoSided;
+	uint8	sfail, zfail, pass, func;
+	uint8	ccwSfail, ccwZfail, ccwPass, ccwFunc;
+	uint8	pad;
+	uint32	readMask, writeMask;
+	bool operator==( const MtlDepthStencilKey &o ) const { return memcmp( this, &o, sizeof( *this ) ) == 0; }
+};
+
+struct MtlSamplerKey
+{
+	uint8	addrU, addrV, addrW;
+	uint8	minF, magF, mipF;
+	uint8	aniso;
+	uint8	compare;
+	uint8	maxMip;
+	uint8	border;
+	uint16	pad;
+	bool operator==( const MtlSamplerKey &o ) const { return memcmp( this, &o, sizeof( *this ) ) == 0; }
+};
+
+// Per-draw state block for the vertex stage (buffer(1)); must match glsltomsl.cpp's struct.
+struct MtlVSState
+{
+	float	vcscreen[4];
+	float	clip[2][4];
+	int		vi[16][4];
+	int		vb[16];
+	uint32	clipMask;
+	uint32	pad[3];
+};
+
+struct MtlPSState
+{
+	int		pi[16][4];
+	int		pb[16];
+	float	alphaRef;
+	uint32	alphaFunc;		// D3DCMPFUNC
+	uint32	alphaSaturate;
+	uint32	pad;
+};
+
+enum
+{
+	kMtlBufVSConst = 0,
+	kMtlBufVSState = 1,
+	kMtlBufStream0 = 2,		// D3D streams 0..4
+	kMtlBufZeroAttrib = 2 + D3D_MAX_STREAMS,
+	kMtlBufPSConst = 0,
+	kMtlBufPSState = 1,
+};
+
+// Per-frame upload ring
+struct MtlRing
+{
+	id<MTLBuffer>	m_buf = nil;
+	uint			m_size = 0;
+	uint			m_offset = 0;
+	uint64			m_serial = 0;	// frame that last used it
+};
+
+struct CMtlDevice
+{
+	IDirect3DDevice9			*m_d3d = nullptr;
+	id<MTLDevice>				m_device = nil;
+	id<MTLCommandQueue>			m_queue = nil;
+	id<MTLCommandQueue>			m_uploadQueue = nil;	// UI snapshot copies
+	CAMetalLayer				*m_layer = nil;
+	void						*m_view = nullptr;		// NSView *
+
+	// frame
+	id<MTLCommandBuffer>		m_cmd = nil;
+	id<MTLCommandBuffer>		m_uploadCmd = nil;		// blits committed before m_cmd
+	id<MTLBlitCommandEncoder>	m_uploadBlit = nil;
+	id<MTLRenderCommandEncoder>	m_enc = nil;
+	uint64						m_frameSerial = 0;		// serial of m_cmd (0 = none open)
+	uint64						m_nextSerial = 1;
+	std::atomic<uint64>			m_completedSerial{ 0 };
+	dispatch_semaphore_t		m_inflight = nullptr;
+	int							m_maxInflight = 3;
+	uint						m_nDrawsInPass = 0;
+
+	// render pass targets as bound in the open encoder
+	id<MTLTexture>				m_passColor[4] = { nil, nil, nil, nil };
+	id<MTLTexture>				m_passColorResolve[4] = { nil, nil, nil, nil };
+	id<MTLTexture>				m_passDepth = nil;
+	bool						m_passHasStencil = false;
+	uint						m_passWidth = 0, m_passHeight = 0;
+	uint						m_passSamples = 1;
+	// pending load-action clear for the next pass
+	bool						m_pendingClearColor = false, m_pendingClearDepth = false, m_pendingClearStencil = false;
+	MTLClearColor				m_pendingClearColorValue;
+	double						m_pendingClearDepthValue = 1.0;
+	uint32						m_pendingClearStencilValue = 0;
+
+	// encoder dynamic state cache (reset when a pass begins)
+	id<MTLRenderPipelineState>	m_encPipeline = nil;
+	id<MTLDepthStencilState>	m_encDepthStencil = nil;
+	id<MTLTexture>				m_encTextures[GLM_SAMPLER_COUNT];
+	id<MTLSamplerState>			m_encSamplers[GLM_SAMPLER_COUNT];
+	bool						m_encFresh = true;
+
+	// caches
+	std::mutex					m_pipelineMutex;
+	std::unordered_map<MtlPipelineKey, id<MTLRenderPipelineState>, MtlKeyHash>	m_pipelines;
+	std::unordered_map<MtlDepthStencilKey, id<MTLDepthStencilState>, MtlKeyHash>	m_depthStencils;
+	std::unordered_map<MtlSamplerKey, id<MTLSamplerState>, MtlKeyHash>			m_samplers;
+	std::unordered_map<uint64, id<MTLRenderPipelineState>>						m_utilPipelines;	// clear / present / blit
+
+	id<MTLLibrary>				m_utilLibrary = nil;
+	id<MTLBuffer>				m_zeroBuffer = nil;
+	id<MTLTexture>				m_dummyTex2D = nil, m_dummyTexCube = nil, m_dummyTex3D = nil, m_dummyDepth = nil;
+
+	// per-frame rings for constants and UP data
+	std::vector<MtlRing>		m_rings;
+	MtlRing						*m_curRing = nullptr;
+
+	// deferred releases (objects referenced by in-flight frames)
+	std::vector<std::pair<uint64, id>>	m_graveyard;
+
+	// occlusion queries
+	id<MTLBuffer>				m_visBuffer[4] = { nil, nil, nil, nil };
+	uint64						m_visBufferSerial[4] = { 0, 0, 0, 0 };
+	int							m_visIndex = 0;
+	uint						m_visNext = 0;
+	CMtlQuery					*m_activeOcclusion = nullptr;
+	uint						m_activeOcclusionSlot = ~0u;
+
+	// present
+	uint						m_backbufferWidth = 0, m_backbufferHeight = 0;
+	bool						m_vsync = false;
+	uint64						m_presentCount = 0;
+
+	// statistics
+	uint						m_statDraws = 0, m_statPasses = 0, m_statClears = 0, m_statFrames = 0, m_statNoPipeline = 0, m_statNoDrawable = 0;
+	double						m_statLastPrint = 0;
+	uint						m_statPipelinesBuilt = 0;
+	double						m_statPipelineMs = 0;
+	double						m_statWorstPipelineMs = 0;
+
+	// ---- methods (mtldevice.mm) ----
+	bool Init( IDirect3DDevice9 *d3d, const D3DPRESENT_PARAMETERS *pp );
+	void Shutdown();
+	void BeginCommandBuffer();
+	void EndPass();
+	void EnsurePass();
+	void Commit( bool bWait );
+	void Present();
+	void FlushDrawState();
+	bool EncodeDraw( MTLPrimitiveType prim, uint vertexStart, uint vertexCount, id<MTLBuffer> indexBuf, uint indexOffset, MTLIndexType indexType, uint indexCount, int baseVertex );
+	void Clear( DWORD Count, const D3DRECT *pRects, DWORD Flags, D3DCOLOR Color, float Z, DWORD Stencil );
+	void *RingAlloc( uint size, uint align, id<MTLBuffer> *pBuf, uint *pOffset );
+	void Retire( id obj );
+	void ReapGraveyard();
+	uint64 CompletedSerial() const { return m_completedSerial.load( std::memory_order_acquire ); }
+	void WaitForSerial( uint64 serial );
+	id<MTLBlitCommandEncoder> UploadBlit();		// blit encoder in the upload command buffer
+	id<MTLBlitCommandEncoder> FrameBlit();		// blit encoder in the frame command buffer (ends the pass)
+	void TouchTexture( CMtlTex *tex );
+	id<MTLRenderPipelineState> UtilPipeline( uint64 key, NSString *vs, NSString *fs, MTLRenderPipelineDescriptor *desc );
+
+	// mtlshaders.mm
+	id<MTLRenderPipelineState> GetPipeline( const MtlPipelineKey &key, CMtlShader *vs, CMtlShader *ps, IDirect3DVertexDeclaration9 *decl );
+	id<MTLDepthStencilState> GetDepthStencil( const MtlDepthStencilKey &key );
+	id<MTLSamplerState> GetSampler( const MtlSamplerKey &key );
+};
+
+// shader compile helpers (mtlshaders.mm)
+bool MtlCompileShader( CMtlDevice *dev, CMtlShader *shader );
+
+// IOSurface / GL interop (mtlinterop.mm)
+bool MtlInteropInit();
+bool MtlCreateSharedTexture( CMtlDevice *dev, CMtlTex *tex );
+void MtlDestroySharedTexture( CMtlTex *tex );
+id<MTLTexture> MtlSnapshotSharedTexture( CMtlDevice *dev, CMtlTex *tex );
+
+// Logging
+void MtlLog( const char *fmt, ... ) __attribute__( ( format( printf, 1, 2 ) ) );
+extern ConVar mtl_debug;
+
+#endif // TOMETAL_MTLINTERNAL_H

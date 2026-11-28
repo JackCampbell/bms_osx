@@ -1,0 +1,1519 @@
+//========= Copyright Valve Corporation, All rights reserved. ============//
+//
+// mtldevice.mm: IDirect3DDevice9 on Metal: device creation, frames and render passes, the draw-time
+// translation of latched D3D9 state into Metal state, draws, Clear and Present.
+//
+// D3D9 semantics follow ToGL (togl/linuxwin/dxabstract.cpp, glmgr.cpp) wherever ToGL defines what the
+// Mac GL path does today, including the states ToGL ignores (separate alpha blend, blend factor,
+// two-sided stencil, per-RT colour masks): those are ignored here too, so -metal draws what GL draws.
+// GL-only conventions are not reproduced: Metal, like D3D9, has a top-left framebuffer origin and z in
+// [0,1], so there is no y flip, no z remap and no flipped present.
+//
+//==================================================================================================
+
+#include "mtlinternal.h"
+#include "SDL.h"
+
+// SDL 2.0.12+ (the game links sdl2-compat); declared here because the tree's SDL headers predate SDL_metal.h.
+typedef void *SDL_MetalView;
+extern "C" SDL_MetalView SDLCALL SDL_Metal_CreateView( SDL_Window *window );
+extern "C" void SDLCALL SDL_Metal_DestroyView( SDL_MetalView view );
+extern "C" void *SDLCALL SDL_Metal_GetLayer( SDL_MetalView view );
+#include "appframework/ilaunchermgr.h"
+#include "tier0/icommandline.h"
+#include "tier1/convar.h"
+#include "tier1/strtools.h"
+
+#include "tier0/memdbgon.h"
+
+ConVar mtl_debug( "mtl_debug", "0", FCVAR_NONE, "tometal: 1 logs pipeline builds and pass breaks" );
+static ConVar mtl_stats( "mtl_stats", "0", FCVAR_NONE, "tometal: print per-second frame statistics" );
+
+static IDirect3DDevice9 *g_pMtlD3DDevice = NULL;
+
+void MtlLog( const char *fmt, ... )
+{
+	char buf[2048];
+	va_list args;
+	va_start( args, fmt );
+	V_vsnprintf( buf, sizeof( buf ), fmt, args );
+	va_end( args );
+	Msg( "[tometal] %s", buf );
+}
+
+// ------------------------------------------------------------------------------------------------
+// D3D9 -> Metal enum tables
+// ------------------------------------------------------------------------------------------------
+
+static MTLCompareFunction D3DCmpToMtl( DWORD f )
+{
+	switch ( f )
+	{
+		case D3DCMP_NEVER:			return MTLCompareFunctionNever;
+		case D3DCMP_LESS:			return MTLCompareFunctionLess;
+		case D3DCMP_EQUAL:			return MTLCompareFunctionEqual;
+		case D3DCMP_LESSEQUAL:		return MTLCompareFunctionLessEqual;
+		case D3DCMP_GREATER:		return MTLCompareFunctionGreater;
+		case D3DCMP_NOTEQUAL:		return MTLCompareFunctionNotEqual;
+		case D3DCMP_GREATEREQUAL:	return MTLCompareFunctionGreaterEqual;
+		case D3DCMP_ALWAYS:			return MTLCompareFunctionAlways;
+		default:					return MTLCompareFunctionAlways;
+	}
+}
+
+static MTLStencilOperation D3DStencilOpToMtl( DWORD op )
+{
+	switch ( op )
+	{
+		case D3DSTENCILOP_KEEP:		return MTLStencilOperationKeep;
+		case D3DSTENCILOP_ZERO:		return MTLStencilOperationZero;
+		case D3DSTENCILOP_REPLACE:	return MTLStencilOperationReplace;
+		case D3DSTENCILOP_INCRSAT:	return MTLStencilOperationIncrementClamp;
+		case D3DSTENCILOP_DECRSAT:	return MTLStencilOperationDecrementClamp;
+		case D3DSTENCILOP_INVERT:	return MTLStencilOperationInvert;
+		case D3DSTENCILOP_INCR:		return MTLStencilOperationIncrementWrap;
+		case D3DSTENCILOP_DECR:		return MTLStencilOperationDecrementWrap;
+		default:					return MTLStencilOperationKeep;
+	}
+}
+
+MTLBlendFactor MtlBlendFactor( uint8 f )
+{
+	switch ( f )
+	{
+		case D3DBLEND_ZERO:			return MTLBlendFactorZero;
+		case D3DBLEND_ONE:			return MTLBlendFactorOne;
+		case D3DBLEND_SRCCOLOR:		return MTLBlendFactorSourceColor;
+		case D3DBLEND_INVSRCCOLOR:	return MTLBlendFactorOneMinusSourceColor;
+		case D3DBLEND_SRCALPHA:		return MTLBlendFactorSourceAlpha;
+		case D3DBLEND_INVSRCALPHA:	return MTLBlendFactorOneMinusSourceAlpha;
+		case D3DBLEND_DESTALPHA:	return MTLBlendFactorDestinationAlpha;
+		case D3DBLEND_INVDESTALPHA:	return MTLBlendFactorOneMinusDestinationAlpha;
+		case D3DBLEND_DESTCOLOR:	return MTLBlendFactorDestinationColor;
+		case D3DBLEND_INVDESTCOLOR:	return MTLBlendFactorOneMinusDestinationColor;
+		case D3DBLEND_SRCALPHASAT:	return MTLBlendFactorSourceAlphaSaturated;
+		default:					return MTLBlendFactorOne;
+	}
+}
+
+MTLBlendOperation MtlBlendOp( uint8 op )
+{
+	switch ( op )
+	{
+		case D3DBLENDOP_ADD:		return MTLBlendOperationAdd;
+		case D3DBLENDOP_SUBTRACT:	return MTLBlendOperationSubtract;
+		case D3DBLENDOP_REVSUBTRACT:return MTLBlendOperationReverseSubtract;
+		case D3DBLENDOP_MIN:		return MTLBlendOperationMin;
+		case D3DBLENDOP_MAX:		return MTLBlendOperationMax;
+		default:					return MTLBlendOperationAdd;
+	}
+}
+
+// ------------------------------------------------------------------------------------------------
+// Utility shaders (clear, present, blit)
+// ------------------------------------------------------------------------------------------------
+
+static const char *s_utilSource = R"MSL(
+#include <metal_stdlib>
+using namespace metal;
+
+struct UtilVOut { float4 pos [[position]]; float2 uv; };
+
+// Fullscreen triangle; uv (0,0) is the top-left texel, as for D3D9 and Metal textures.
+vertex UtilVOut util_fullscreen_vs( uint vid [[vertex_id]] )
+{
+	float2 p = float2( ( vid << 1 ) & 2, vid & 2 );
+	UtilVOut o;
+	o.pos = float4( p * float2( 2.0, -2.0 ) + float2( -1.0, 1.0 ), 0.0, 1.0 );
+	o.uv = p;
+	return o;
+}
+
+struct ClearParams { float4 color; float depth; };
+
+struct ClearVOut { float4 pos [[position]]; };
+vertex ClearVOut util_clear_vs( uint vid [[vertex_id]], constant ClearParams &p [[buffer(0)]] )
+{
+	float2 q = float2( ( vid << 1 ) & 2, vid & 2 );
+	ClearVOut o;
+	o.pos = float4( q * float2( 2.0, -2.0 ) + float2( -1.0, 1.0 ), p.depth, 1.0 );
+	return o;
+}
+
+struct ClearOut { float4 c0 [[color(0)]]; float4 c1 [[color(1)]]; float4 c2 [[color(2)]]; float4 c3 [[color(3)]]; };
+fragment ClearOut util_clear_fs( constant ClearParams &p [[buffer(0)]] )
+{
+	ClearOut o; o.c0 = p.color; o.c1 = p.color; o.c2 = p.color; o.c3 = p.color;
+	return o;
+}
+
+fragment float4 util_blit_fs( UtilVOut in [[stage_in]], texture2d<float> src [[texture(0)]], sampler s [[sampler(0)]] )
+{
+	return src.sample( s, in.uv );
+}
+
+// StretchRect with source and destination rects: a quad in destination pixels, uv in source texels.
+struct BlitRect { float4 dst; float4 src; float2 dstSize; float2 srcSize; };
+vertex UtilVOut util_rect_vs( uint vid [[vertex_id]], constant BlitRect &r [[buffer(0)]] )
+{
+	float2 q = float2( vid & 1, ( vid >> 1 ) & 1 );
+	float2 d = mix( r.dst.xy, r.dst.zw, q ) / r.dstSize;
+	UtilVOut o;
+	o.pos = float4( d.x * 2.0 - 1.0, 1.0 - d.y * 2.0, 0.0, 1.0 );
+	o.uv = mix( r.src.xy, r.src.zw, q ) / r.srcSize;
+	return o;
+}
+)MSL";
+
+id<MTLRenderPipelineState> CMtlDevice::UtilPipeline( uint64 key, NSString *vs, NSString *fs, MTLRenderPipelineDescriptor *desc )
+{
+	auto it = m_utilPipelines.find( key );
+	if ( it != m_utilPipelines.end() )
+		return it->second;
+	desc.vertexFunction = [m_utilLibrary newFunctionWithName:vs];
+	desc.fragmentFunction = fs ? [m_utilLibrary newFunctionWithName:fs] : nil;
+	NSError *err = nil;
+	id<MTLRenderPipelineState> ps = [m_device newRenderPipelineStateWithDescriptor:desc error:&err];
+	if ( !ps )
+		MtlLog( "utility pipeline %s/%s failed: %s\n", [vs UTF8String], fs ? [fs UTF8String] : "-", [[err localizedDescription] UTF8String] );
+	m_utilPipelines[key] = ps;
+	return ps;
+}
+
+// ------------------------------------------------------------------------------------------------
+// Init / shutdown
+// ------------------------------------------------------------------------------------------------
+
+bool CMtlDevice::Init( IDirect3DDevice9 *d3d, const D3DPRESENT_PARAMETERS *pp )
+{
+	m_d3d = d3d;
+	m_device = MTLCreateSystemDefaultDevice();
+	if ( !m_device )
+	{
+		Warning( "tometal: no Metal device\n" );
+		return false;
+	}
+	m_queue = [m_device newCommandQueueWithMaxCommandBufferCount:64];
+	m_uploadQueue = [m_device newCommandQueue];
+	m_queue.label = @"tometal";
+	m_inflight = dispatch_semaphore_create( m_maxInflight );
+
+	NSError *err = nil;
+	MTLCompileOptions *opts = [MTLCompileOptions new];
+	m_utilLibrary = [m_device newLibraryWithSource:[NSString stringWithUTF8String:s_utilSource] options:opts error:&err];
+	if ( !m_utilLibrary )
+	{
+		Warning( "tometal: utility shaders failed: %s\n", [[err localizedDescription] UTF8String] );
+		return false;
+	}
+
+	// A zero vertex stream for shader attributes the declaration does not supply.
+	m_zeroBuffer = [m_device newBufferWithLength:256 options:MTLResourceStorageModeShared];
+	memset( [m_zeroBuffer contents], 0, 256 );
+
+	// 1x1 textures bound for samplers with no texture: GL samples (0,0,0,1) from an unbound unit.
+	{
+		const uint8 black[4] = { 0, 0, 0, 255 };
+		MTLTextureDescriptor *td = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatBGRA8Unorm width:1 height:1 mipmapped:NO];
+		m_dummyTex2D = [m_device newTextureWithDescriptor:td];
+		[m_dummyTex2D replaceRegion:MTLRegionMake2D( 0, 0, 1, 1 ) mipmapLevel:0 withBytes:black bytesPerRow:4];
+		MTLTextureDescriptor *cd = [MTLTextureDescriptor textureCubeDescriptorWithPixelFormat:MTLPixelFormatBGRA8Unorm size:1 mipmapped:NO];
+		m_dummyTexCube = [m_device newTextureWithDescriptor:cd];
+		for ( int f = 0; f < 6; f++ )
+			[m_dummyTexCube replaceRegion:MTLRegionMake2D( 0, 0, 1, 1 ) mipmapLevel:0 slice:f withBytes:black bytesPerRow:4 bytesPerImage:4];
+		MTLTextureDescriptor *vd = [MTLTextureDescriptor new];
+		vd.textureType = MTLTextureType3D;
+		vd.pixelFormat = MTLPixelFormatBGRA8Unorm;
+		vd.width = vd.height = vd.depth = 1;
+		m_dummyTex3D = [m_device newTextureWithDescriptor:vd];
+		[m_dummyTex3D replaceRegion:MTLRegionMake3D( 0, 0, 0, 1, 1, 1 ) mipmapLevel:0 slice:0 withBytes:black bytesPerRow:4 bytesPerImage:4];
+		MTLTextureDescriptor *dd = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatDepth32Float width:1 height:1 mipmapped:NO];
+		dd.storageMode = MTLStorageModePrivate;
+		dd.usage = MTLTextureUsageShaderRead | MTLTextureUsageRenderTarget;
+		m_dummyDepth = [m_device newTextureWithDescriptor:dd];
+	}
+
+	for ( int i = 0; i < 4; i++ )
+		m_visBuffer[i] = [m_device newBufferWithLength:8 * 4096 options:MTLResourceStorageModeShared];
+
+	// The layer: SDL's Metal view on the game window (sdlmgr creates it with SDL_WINDOW_METAL under -metal).
+	SDL_Window *window = (SDL_Window *)g_pLauncherMgr->GetWindowRef();
+	if ( window )
+	{
+		SDL_MetalView view = SDL_Metal_CreateView( window );
+		if ( view )
+		{
+			m_view = view;
+			m_layer = (__bridge CAMetalLayer *)SDL_Metal_GetLayer( view );
+		}
+	}
+	if ( !m_layer )
+	{
+		Warning( "tometal: no CAMetalLayer for the game window (%s)\n", SDL_GetError() );
+		return false;
+	}
+	m_layer.device = m_device;
+	m_layer.pixelFormat = MTLPixelFormatBGRA8Unorm;
+	m_layer.framebufferOnly = YES;
+	m_layer.maximumDrawableCount = 3;
+	m_layer.allowsNextDrawableTimeout = YES;
+	m_layer.displaySyncEnabled = NO;
+
+	MtlLog( "device %s, layer drawable %.0fx%.0f, backbuffer %ux%u, %u samples\n", [[m_device name] UTF8String],
+		m_layer.drawableSize.width, m_layer.drawableSize.height, pp->BackBufferWidth, pp->BackBufferHeight, pp->MultiSampleType ? pp->MultiSampleType : 1 );
+	return true;
+}
+
+void CMtlDevice::Shutdown()
+{
+	EndPass();
+	Commit( true );
+	ReapGraveyard();
+	if ( m_view )
+	{
+		SDL_Metal_DestroyView( (SDL_MetalView)m_view );
+		m_view = nullptr;
+	}
+	m_layer = nil;
+}
+
+// ------------------------------------------------------------------------------------------------
+// Command buffers, passes, uploads
+// ------------------------------------------------------------------------------------------------
+
+void CMtlDevice::BeginCommandBuffer()
+{
+	if ( m_cmd )
+		return;
+	dispatch_semaphore_wait( m_inflight, DISPATCH_TIME_FOREVER );
+	m_cmd = [m_queue commandBuffer];
+	m_frameSerial = m_nextSerial++;
+	const uint64 serial = m_frameSerial;
+	dispatch_semaphore_t sem = m_inflight;
+	std::atomic<uint64> *completed = &m_completedSerial;
+	[m_cmd addCompletedHandler:^( id<MTLCommandBuffer> cb )
+	{
+		uint64 prev = completed->load( std::memory_order_relaxed );
+		while ( prev < serial && !completed->compare_exchange_weak( prev, serial, std::memory_order_release ) )
+			;
+		if ( cb.status == MTLCommandBufferStatusError )
+			Warning( "tometal: command buffer %llu failed: %s\n", serial, [[cb.error localizedDescription] UTF8String] );
+		dispatch_semaphore_signal( sem );
+	}];
+	ReapGraveyard();
+}
+
+void CMtlDevice::WaitForSerial( uint64 serial )
+{
+	if ( serial == 0 || CompletedSerial() >= serial )
+		return;
+	if ( serial == m_frameSerial && m_cmd )
+		Commit( false );
+	while ( CompletedSerial() < serial )
+		usleep( 50 );
+}
+
+void CMtlDevice::Retire( id obj )
+{
+	if ( obj )
+		m_graveyard.push_back( std::make_pair( m_frameSerial ? m_frameSerial : m_nextSerial - 1, obj ) );
+}
+
+void CMtlDevice::ReapGraveyard()
+{
+	const uint64 done = CompletedSerial();
+	size_t keep = 0;
+	for ( size_t i = 0; i < m_graveyard.size(); i++ )
+	{
+		if ( m_graveyard[i].first > done )
+			m_graveyard[keep++] = m_graveyard[i];
+	}
+	m_graveyard.resize( keep );
+}
+
+id<MTLBlitCommandEncoder> CMtlDevice::UploadBlit()
+{
+	if ( !m_uploadBlit )
+	{
+		if ( !m_uploadCmd )
+			m_uploadCmd = [m_queue commandBuffer];
+		m_uploadBlit = [m_uploadCmd blitCommandEncoder];
+	}
+	return m_uploadBlit;
+}
+
+id<MTLBlitCommandEncoder> CMtlDevice::FrameBlit()
+{
+	BeginCommandBuffer();
+	if ( m_enc && mtl_debug.GetInt() )
+		MtlLog( "pass break for a frame blit after %u draws\n", m_nDrawsInPass );
+	EndPass();
+	return [m_cmd blitCommandEncoder];
+}
+
+void CMtlDevice::TouchTexture( CMtlTex *tex )
+{
+	tex->m_lastUseSerial.store( m_frameSerial, std::memory_order_relaxed );
+}
+
+void *CMtlDevice::RingAlloc( uint size, uint align, id<MTLBuffer> *pBuf, uint *pOffset )
+{
+	if ( !m_curRing || m_curRing->m_serial != m_frameSerial || ( ( m_curRing->m_offset + align - 1 ) & ~( align - 1 ) ) + size > m_curRing->m_size )
+	{
+		// Find a ring the GPU is done with, or make one.
+		const uint64 done = CompletedSerial();
+		MtlRing *ring = nullptr;
+		for ( MtlRing &r : m_rings )
+		{
+			if ( &r != m_curRing && r.m_serial <= done && r.m_size >= size )
+			{
+				ring = &r;
+				break;
+			}
+		}
+		if ( !ring )
+		{
+			m_rings.emplace_back();
+			ring = &m_rings.back();
+			ring->m_size = MAX( 4u << 20, ( size + 0xFFFF ) & ~0xFFFFu );
+			ring->m_buf = [m_device newBufferWithLength:ring->m_size options:MTLResourceStorageModeShared | MTLResourceCPUCacheModeWriteCombined];
+			m_curRing = nullptr;	// emplace_back may have moved the vector
+		}
+		ring->m_offset = 0;
+		ring->m_serial = m_frameSerial;
+		m_curRing = ring;
+	}
+	uint offset = ( m_curRing->m_offset + align - 1 ) & ~( align - 1 );
+	m_curRing->m_offset = offset + size;
+	*pBuf = m_curRing->m_buf;
+	*pOffset = offset;
+	return (uint8 *)[m_curRing->m_buf contents] + offset;
+}
+
+void CMtlDevice::EndPass()
+{
+	if ( m_enc )
+	{
+		if ( m_activeOcclusion )
+			[m_enc setVisibilityResultMode:MTLVisibilityResultModeDisabled offset:0];
+		[m_enc endEncoding];
+		m_enc = nil;
+	}
+	m_activeOcclusionSlot = ~0u;
+	m_nDrawsInPass = 0;
+}
+
+void CMtlDevice::Commit( bool bWait )
+{
+	EndPass();
+	if ( m_uploadBlit )
+	{
+		[m_uploadBlit endEncoding];
+		m_uploadBlit = nil;
+	}
+	if ( m_uploadCmd )
+	{
+		[m_uploadCmd commit];
+		m_uploadCmd = nil;
+	}
+	if ( !m_cmd )
+		return;
+	id<MTLCommandBuffer> cmd = m_cmd;
+	m_cmd = nil;
+	[cmd commit];
+	if ( bWait )
+		[cmd waitUntilCompleted];
+	m_frameSerial = 0;
+}
+
+// Resolve a D3D surface to the texture view a render pass attaches.
+static id<MTLTexture> AttachmentFor( IDirect3DSurface9 *surf, bool srgb, uint *pWidth, uint *pHeight, uint *pSamples, id<MTLTexture> __strong *pResolve )
+{
+	if ( !surf || !surf->m_tex )
+		return nil;
+	CMtlTex *tex = surf->m_tex;
+	*pWidth = tex->MipWidth( surf->m_mip );
+	*pHeight = tex->MipHeight( surf->m_mip );
+	*pSamples = tex->m_samples;
+	*pResolve = tex->m_resolve;
+	return tex->RenderTexture( srgb );
+}
+
+void CMtlDevice::EnsurePass()
+{
+	IDirect3DDevice9 *d = m_d3d;
+	BeginCommandBuffer();
+
+	const bool srgbWrite = d->m_renderStates[D3DRS_SRGBWRITEENABLE] != 0;
+	id<MTLTexture> color[4] = { nil, nil, nil, nil };
+	id<MTLTexture> resolve[4] = { nil, nil, nil, nil };
+	uint face[4] = { 0, 0, 0, 0 }, mip[4] = { 0, 0, 0, 0 };
+	uint width = 0, height = 0, samples = 1;
+	for ( int i = 0; i < 4; i++ )
+	{
+		IDirect3DSurface9 *rt = d->m_pRenderTargets[i];
+		if ( !rt )
+			continue;
+		uint w, h, s;
+		color[i] = AttachmentFor( rt, srgbWrite, &w, &h, &s, &resolve[i] );
+		face[i] = rt->m_face;
+		mip[i] = rt->m_mip;
+		if ( color[i] && !width )
+		{
+			width = w; height = h; samples = s;
+		}
+	}
+	id<MTLTexture> depth = nil;
+	bool stencil = false;
+	uint depthMip = 0;
+	if ( d->m_pDepthStencil && d->m_pDepthStencil->m_tex )
+	{
+		CMtlTex *dt = d->m_pDepthStencil->m_tex;
+		depth = dt->m_tex;
+		stencil = dt->m_fmt->hasStencil;
+		depthMip = d->m_pDepthStencil->m_mip;
+		if ( !width )
+		{
+			width = dt->MipWidth( depthMip ); height = dt->MipHeight( depthMip ); samples = dt->m_samples;
+		}
+		// GL (and D3D9) let a smaller depth buffer go with a larger target; Metal needs the pass inside both.
+		if ( dt->m_samples != samples )
+			depth = nil, stencil = false;
+		else
+		{
+			width = MIN( width, dt->MipWidth( depthMip ) );
+			height = MIN( height, dt->MipHeight( depthMip ) );
+		}
+	}
+
+	if ( m_enc )
+	{
+		bool same = ( depth == m_passDepth );
+		for ( int i = 0; i < 4 && same; i++ )
+			same = ( color[i] == m_passColor[i] );
+		if ( same && !d->m_bRenderTargetsDirty )
+			return;
+		if ( same && !m_pendingClearColor && !m_pendingClearDepth && !m_pendingClearStencil )
+		{
+			d->m_bRenderTargetsDirty = false;
+			return;
+		}
+		if ( mtl_debug.GetInt() > 1 )
+			MtlLog( "pass break: targets changed after %u draws\n", m_nDrawsInPass );
+		EndPass();
+	}
+
+	MTLRenderPassDescriptor *rp = [MTLRenderPassDescriptor renderPassDescriptor];
+	for ( int i = 0; i < 4; i++ )
+	{
+		if ( !color[i] )
+			continue;
+		MTLRenderPassColorAttachmentDescriptor *ca = rp.colorAttachments[i];
+		ca.texture = color[i];
+		ca.level = mip[i];
+		ca.slice = ( color[i].textureType == MTLTextureTypeCube ) ? face[i] : 0;
+		const bool clear = ( i == 0 || true ) && m_pendingClearColor;
+		ca.loadAction = clear ? MTLLoadActionClear : MTLLoadActionLoad;
+		ca.clearColor = m_pendingClearColorValue;
+		if ( resolve[i] )
+		{
+			ca.resolveTexture = resolve[i];
+			ca.storeAction = MTLStoreActionStoreAndMultisampleResolve;
+		}
+		else
+			ca.storeAction = MTLStoreActionStore;
+	}
+	if ( depth )
+	{
+		rp.depthAttachment.texture = depth;
+		rp.depthAttachment.level = depthMip;
+		rp.depthAttachment.loadAction = m_pendingClearDepth ? MTLLoadActionClear : MTLLoadActionLoad;
+		rp.depthAttachment.clearDepth = m_pendingClearDepthValue;
+		rp.depthAttachment.storeAction = MTLStoreActionStore;
+		if ( stencil )
+		{
+			rp.stencilAttachment.texture = depth;
+			rp.stencilAttachment.level = depthMip;
+			rp.stencilAttachment.loadAction = m_pendingClearStencil ? MTLLoadActionClear : MTLLoadActionLoad;
+			rp.stencilAttachment.clearStencil = m_pendingClearStencilValue;
+			rp.stencilAttachment.storeAction = MTLStoreActionStore;
+		}
+	}
+	if ( !color[0] && !color[1] && !color[2] && !color[3] && !depth )
+	{
+		// Nothing bound: nothing can be drawn.
+		m_enc = nil;
+		return;
+	}
+	if ( !color[0] && !color[1] && !color[2] && !color[3] )
+	{
+		rp.renderTargetWidth = width;
+		rp.renderTargetHeight = height;
+		rp.defaultRasterSampleCount = samples;
+	}
+	rp.visibilityResultBuffer = m_visBuffer[m_visIndex];
+	m_visBufferSerial[m_visIndex] = m_frameSerial;
+
+	m_enc = [m_cmd renderCommandEncoderWithDescriptor:rp];
+	m_statPasses++;
+	for ( int i = 0; i < 4; i++ )
+	{
+		m_passColor[i] = color[i];
+		m_passColorResolve[i] = resolve[i];
+	}
+	m_passDepth = depth;
+	m_passHasStencil = stencil;
+	m_passWidth = width;
+	m_passHeight = height;
+	m_passSamples = samples;
+	m_pendingClearColor = m_pendingClearDepth = m_pendingClearStencil = false;
+	m_nDrawsInPass = 0;
+	d->m_bRenderTargetsDirty = false;
+
+	// Fresh encoder: every piece of dynamic state must be set again.
+	m_encPipeline = nil;
+	m_encDepthStencil = nil;
+	for ( int i = 0; i < GLM_SAMPLER_COUNT; i++ )
+	{
+		m_encTextures[i] = nil;
+		m_encSamplers[i] = nil;
+	}
+	m_encFresh = true;
+	d->m_nDirty |= kMtlDirtyAll;
+	d->m_nDirtyTextures = ~0u;
+	d->m_nDirtySamplers = ~0u;
+
+	if ( m_activeOcclusion )
+	{
+		m_activeOcclusionSlot = m_visNext++;
+		m_activeOcclusion->m_slots.push_back( std::make_pair( m_frameSerial, m_activeOcclusionSlot | ( m_visIndex << 16 ) ) );
+		[m_enc setVisibilityResultMode:MTLVisibilityResultModeCounting offset:m_activeOcclusionSlot * 8];
+	}
+}
+
+// ------------------------------------------------------------------------------------------------
+// Draw-time state
+// ------------------------------------------------------------------------------------------------
+
+static void SamplerKeyFromStates( const DWORD *s, bool shadow, MtlSamplerKey *k )
+{
+	memset( k, 0, sizeof( *k ) );
+	k->addrU = (uint8)s[D3DSAMP_ADDRESSU];
+	k->addrV = (uint8)s[D3DSAMP_ADDRESSV];
+	k->addrW = (uint8)s[D3DSAMP_ADDRESSW];
+	k->minF = (uint8)s[D3DSAMP_MINFILTER];
+	k->magF = (uint8)s[D3DSAMP_MAGFILTER];
+	k->mipF = (uint8)s[D3DSAMP_MIPFILTER];
+	k->aniso = (uint8)MIN( 16u, MAX( 1u, (uint)s[D3DSAMP_MAXANISOTROPY] ) );
+	k->maxMip = (uint8)MIN( 255u, (uint)s[D3DSAMP_MAXMIPLEVEL] );
+	k->compare = shadow ? 1 : 0;
+	k->border = ( s[D3DSAMP_BORDERCOLOR] & 0xFF000000 ) ? ( ( s[D3DSAMP_BORDERCOLOR] & 0x00FFFFFF ) ? 2 : 1 ) : 0;
+}
+
+void CMtlDevice::FlushDrawState()
+{
+	IDirect3DDevice9 *d = m_d3d;
+	CMtlShader *vs = d->m_vertexShader ? d->m_vertexShader->m_shader : nullptr;
+	CMtlShader *ps = d->m_pixelShader ? d->m_pixelShader->m_shader : nullptr;
+	const DWORD *rs = d->m_renderStates;
+
+	// --- pipeline ---
+	if ( d->m_nDirty & kMtlDirtyPipeline )
+	{
+		MtlPipelineKey key;
+		memset( &key, 0, sizeof( key ) );
+		key.vs = (uint64)(uintptr_t)vs;
+		key.ps = (uint64)(uintptr_t)ps;
+		key.declHash = d->m_pVertDecl ? d->m_pVertDecl->m_nHash : 0;
+		for ( int s = 0; s < D3D_MAX_STREAMS; s++ )
+			key.strides[s] = (uint16)d->m_streams[s].m_stride;
+		for ( int i = 0; i < 4; i++ )
+			key.colorFormats[i] = m_passColor[i] ? (uint32)m_passColor[i].pixelFormat : 0;
+		key.depthFormat = m_passDepth ? (uint32)m_passDepth.pixelFormat : 0;
+		key.stencilFormat = m_passHasStencil ? key.depthFormat : 0;
+		key.samples = (uint8)m_passSamples;
+		// ToGL applies D3DRS_COLORWRITEENABLE to every draw buffer (glColorMask) and ignores 1..3.
+		const uint8 mask = (uint8)( rs[D3DRS_COLORWRITEENABLE] & 0xF );
+		for ( int i = 0; i < 4; i++ )
+			key.writeMask[i] = mask;
+		key.blendEnable = rs[D3DRS_ALPHABLENDENABLE] ? 1 : 0;
+		if ( key.blendEnable )
+		{
+			key.srcRGB = (uint8)rs[D3DRS_SRCBLEND];
+			key.dstRGB = (uint8)rs[D3DRS_DESTBLEND];
+			key.opRGB = (uint8)rs[D3DRS_BLENDOP];
+			// ToGL ignores D3DRS_SEPARATEALPHABLENDENABLE: alpha blends with the colour factors.
+			key.srcA = key.srcRGB;
+			key.dstA = key.dstRGB;
+			key.opA = key.opRGB;
+		}
+		key.alphaToCoverage = ( rs[D3DRS_ADAPTIVETESS_Y] && m_passSamples > 1 ) ? 1 : 0;
+		key.alphaTest = ( rs[D3DRS_ALPHATESTENABLE] && rs[D3DRS_ALPHAFUNC] != D3DCMP_ALWAYS ) ? 1 : 0;
+
+		id<MTLRenderPipelineState> pso = ( vs && ps ) ? GetPipeline( key, vs, ps, d->m_pVertDecl ) : nil;
+		if ( pso && pso != m_encPipeline )
+		{
+			[m_enc setRenderPipelineState:pso];
+			m_encPipeline = pso;
+		}
+		else if ( !pso )
+			m_encPipeline = nil;
+	}
+
+	// --- depth / stencil ---
+	if ( d->m_nDirty & kMtlDirtyDepthStencil )
+	{
+		MtlDepthStencilKey k;
+		memset( &k, 0, sizeof( k ) );
+		k.depthEnable = ( rs[D3DRS_ZENABLE] && m_passDepth ) ? 1 : 0;
+		k.depthWrite = rs[D3DRS_ZWRITEENABLE] ? 1 : 0;
+		k.depthFunc = (uint8)rs[D3DRS_ZFUNC];
+		k.stencilEnable = ( rs[D3DRS_STENCILENABLE] && m_passHasStencil ) ? 1 : 0;
+		if ( k.stencilEnable )
+		{
+			// ToGL writes the same stencil func and ops to both faces and ignores two-sided mode.
+			k.sfail = (uint8)rs[D3DRS_STENCILFAIL];
+			k.zfail = (uint8)rs[D3DRS_STENCILZFAIL];
+			k.pass = (uint8)rs[D3DRS_STENCILPASS];
+			k.func = (uint8)rs[D3DRS_STENCILFUNC];
+			k.readMask = rs[D3DRS_STENCILMASK];
+			k.writeMask = rs[D3DRS_STENCILWRITEMASK];
+		}
+		id<MTLDepthStencilState> ds = GetDepthStencil( k );
+		if ( ds != m_encDepthStencil )
+		{
+			[m_enc setDepthStencilState:ds];
+			m_encDepthStencil = ds;
+		}
+	}
+	if ( d->m_nDirty & kMtlDirtyStencilRef )
+		[m_enc setStencilReferenceValue:rs[D3DRS_STENCILREF] & 0xFF];
+
+	// --- raster ---
+	if ( d->m_nDirty & kMtlDirtyRaster )
+	{
+		switch ( rs[D3DRS_CULLMODE] )
+		{
+			case D3DCULL_NONE:	[m_enc setCullMode:MTLCullModeNone]; break;
+			// D3D9 culls counter-clockwise faces with D3DCULL_CCW. Metal's window space is D3D's (y down), so the
+			// winding is the same: front faces are clockwise, cull the back.
+			case D3DCULL_CCW:	[m_enc setFrontFacingWinding:MTLWindingClockwise]; [m_enc setCullMode:MTLCullModeBack]; break;
+			case D3DCULL_CW:	[m_enc setFrontFacingWinding:MTLWindingClockwise]; [m_enc setCullMode:MTLCullModeFront]; break;
+			default:			[m_enc setCullMode:MTLCullModeNone]; break;
+		}
+		[m_enc setTriangleFillMode:( rs[D3DRS_FILLMODE] == D3DFILL_WIREFRAME ) ? MTLTriangleFillModeLines : MTLTriangleFillModeFill];
+		// ToGL hands the D3D9 values to glPolygonOffset( slope, bias ) as they are; do the same.
+		const float bias = *(const float *)&rs[D3DRS_DEPTHBIAS];
+		const float slope = *(const float *)&rs[D3DRS_SLOPESCALEDEPTHBIAS];
+		[m_enc setDepthBias:bias slopeScale:slope clamp:0.0f];
+	}
+
+	// --- viewport / scissor ---
+	if ( d->m_nDirty & kMtlDirtyViewport )
+	{
+		const D3DVIEWPORT9 &vp = d->m_viewport;
+		MTLViewport v;
+		v.originX = vp.X;
+		v.originY = vp.Y;
+		v.width = vp.Width;
+		v.height = vp.Height;
+		v.znear = MIN( MAX( vp.MinZ, 0.0f ), 1.0f );		// GL clamps glDepthRange to [0,1]
+		v.zfar = MIN( MAX( vp.MaxZ, 0.0f ), 1.0f );
+		[m_enc setViewport:v];
+	}
+	if ( d->m_nDirty & ( kMtlDirtyScissor | kMtlDirtyViewport ) )
+	{
+		MTLScissorRect sr;
+		if ( rs[D3DRS_SCISSORTESTENABLE] )
+		{
+			const RECT &r = d->m_scissorRect;
+			int x0 = MAX( 0, (int)r.left ), y0 = MAX( 0, (int)r.top );
+			int x1 = MIN( (int)m_passWidth, (int)r.right ), y1 = MIN( (int)m_passHeight, (int)r.bottom );
+			sr.x = MIN( (uint)x0, m_passWidth );
+			sr.y = MIN( (uint)y0, m_passHeight );
+			sr.width = ( x1 > x0 ) ? x1 - x0 : 0;
+			sr.height = ( y1 > y0 ) ? y1 - y0 : 0;
+		}
+		else
+		{
+			sr.x = sr.y = 0;
+			sr.width = m_passWidth;
+			sr.height = m_passHeight;
+		}
+		[m_enc setScissorRect:sr];
+	}
+
+	// --- vertex streams ---
+	if ( d->m_nDirty & kMtlDirtyVertexBuffers )
+	{
+		for ( int s = 0; s < D3D_MAX_STREAMS; s++ )
+		{
+			IDirect3DVertexBuffer9 *vb = d->m_streams[s].m_vtxBuffer;
+			if ( vb && vb->m_vtxBuffer )
+			{
+				CMtlBuffer *b = vb->m_vtxBuffer;
+				b->m_lastUseSerial.store( m_frameSerial, std::memory_order_relaxed );
+				[m_enc setVertexBuffer:b->m_buf offset:d->m_streams[s].m_offset atIndex:kMtlBufStream0 + s];
+			}
+			else
+				[m_enc setVertexBuffer:m_zeroBuffer offset:0 atIndex:kMtlBufStream0 + s];
+		}
+		[m_enc setVertexBuffer:m_zeroBuffer offset:0 atIndex:kMtlBufZeroAttrib];
+	}
+
+	// --- constants ---
+	if ( vs && ( d->m_nDirty & kMtlDirtyVSConst ) )
+	{
+		const uint n = MAX( 1u, MIN( (uint)kMtlFloat4Limit, vs->m_highWater ) );
+		[m_enc setVertexBytes:d->m_vsFloat length:n * 16 atIndex:kMtlBufVSConst];
+	}
+	if ( ps && ( d->m_nDirty & kMtlDirtyPSConst ) )
+	{
+		const uint n = MAX( 1u, MIN( (uint)kMtlFloat4Limit, ps->m_highWater ) );
+		[m_enc setFragmentBytes:d->m_psFloat length:n * 16 atIndex:kMtlBufPSConst];
+	}
+	if ( d->m_nDirty & ( kMtlDirtyMiscConst | kMtlDirtyViewport ) )
+	{
+		MtlVSState vst;
+		memset( &vst, 0, sizeof( vst ) );
+		// D3D9's half-pixel rule (ToGL's vcscreen): D3D9 samples pixels at integer coordinates, Metal at
+		// half-integers, so move geometry half a pixel right and down. Metal NDC y points up: -1/H.
+		const float w = MAX( 1u, (uint)d->m_viewport.Width ), h = MAX( 1u, (uint)d->m_viewport.Height );
+		vst.vcscreen[0] = 1.0f / w;
+		vst.vcscreen[1] = -1.0f / h;
+		vst.vcscreen[2] = w;
+		vst.vcscreen[3] = h;
+		memcpy( vst.clip, d->m_clipPlanes, sizeof( vst.clip ) );
+		vst.clipMask = rs[D3DRS_CLIPPLANEENABLE] & 3;
+		memcpy( vst.vi, d->m_vsInt, sizeof( vst.vi ) );
+		memcpy( vst.vb, d->m_vsBool, sizeof( vst.vb ) );
+		[m_enc setVertexBytes:&vst length:sizeof( vst ) atIndex:kMtlBufVSState];
+
+		MtlPSState pst;
+		memset( &pst, 0, sizeof( pst ) );
+		memcpy( pst.pi, d->m_psInt, sizeof( pst.pi ) );
+		memcpy( pst.pb, d->m_psBool, sizeof( pst.pb ) );
+		pst.alphaRef = ( rs[D3DRS_ALPHAREF] & 0xFF ) / 255.0f;		// ToGL: Value / 255.0f
+		pst.alphaFunc = rs[D3DRS_ALPHAFUNC];
+		const MtlFormatInfo *rt0 = ( d->m_pRenderTargets[0] && d->m_pRenderTargets[0]->m_tex ) ? d->m_pRenderTargets[0]->m_tex->m_fmt : nullptr;
+		pst.alphaSaturate = ( rt0 && rt0->isFloat ) ? 0 : 1;		// GL clamps fixed-point colour before the alpha test
+		[m_enc setFragmentBytes:&pst length:sizeof( pst ) atIndex:kMtlBufPSState];
+	}
+
+	// --- textures and samplers ---
+	if ( ps && ( d->m_nDirtyTextures | d->m_nDirtySamplers ) )
+	{
+		uint mask = ps->m_samplerMask & ( d->m_nDirtyTextures | d->m_nDirtySamplers );
+		while ( mask )
+		{
+			const int i = __builtin_ctz( mask );
+			mask &= mask - 1;
+			const uint type = ( ps->m_samplerTypes >> ( i * 2 ) ) & 3;
+			const bool shadow = ( ps->m_shadowSamplerMask >> i ) & 1;
+			const DWORD *ss = d->m_samplerStates[i];
+			IDirect3DBaseTexture9 *bt = d->m_textures[i];
+			id<MTLTexture> t = nil;
+			if ( bt && bt->m_tex )
+			{
+				CMtlTex *tex = bt->m_tex;
+				if ( tex->m_ioSurface )
+					t = MtlSnapshotSharedTexture( this, tex );
+				else
+					t = tex->SampleTexture( ss[D3DSAMP_SRGBTEXTURE] != 0 );
+				TouchTexture( tex );
+			}
+			if ( !t )
+				t = shadow ? m_dummyDepth : ( type == SAMPLER_TYPE_CUBE ? m_dummyTexCube : ( type == SAMPLER_TYPE_3D ? m_dummyTex3D : m_dummyTex2D ) );
+			if ( t != m_encTextures[i] )
+			{
+				[m_enc setFragmentTexture:t atIndex:i];
+				m_encTextures[i] = t;
+			}
+			MtlSamplerKey sk;
+			SamplerKeyFromStates( ss, shadow, &sk );
+			id<MTLSamplerState> smp = GetSampler( sk );
+			if ( smp != m_encSamplers[i] )
+			{
+				[m_enc setFragmentSamplerState:smp atIndex:i];
+				m_encSamplers[i] = smp;
+			}
+		}
+		d->m_nDirtyTextures = 0;
+		d->m_nDirtySamplers = 0;
+	}
+
+	d->m_nDirty = 0;
+}
+
+bool CMtlDevice::EncodeDraw( MTLPrimitiveType prim, uint vertexStart, uint vertexCount, id<MTLBuffer> indexBuf, uint indexOffset, MTLIndexType indexType, uint indexCount, int baseVertex )
+{
+	if ( !m_enc || !m_encPipeline )
+	{
+		m_statNoPipeline++;
+		return false;
+	}
+	m_statDraws++;
+	if ( indexBuf )
+		[m_enc drawIndexedPrimitives:prim indexCount:indexCount indexType:indexType indexBuffer:indexBuf indexBufferOffset:indexOffset instanceCount:1 baseVertex:baseVertex baseInstance:0];
+	else
+		[m_enc drawPrimitives:prim vertexStart:vertexStart vertexCount:vertexCount];
+	m_nDrawsInPass++;
+	return true;
+}
+
+// ------------------------------------------------------------------------------------------------
+// Clear
+// ------------------------------------------------------------------------------------------------
+
+void CMtlDevice::Clear( DWORD Count, const D3DRECT *pRects, DWORD Flags, D3DCOLOR Color, float Z, DWORD Stencil )
+{
+	IDirect3DDevice9 *d = m_d3d;
+	const bool bColor = ( Flags & D3DCLEAR_TARGET ) != 0;
+	const bool bDepth = ( Flags & D3DCLEAR_ZBUFFER ) != 0;
+	const bool bStencil = ( Flags & D3DCLEAR_STENCIL ) != 0;
+
+	MTLClearColor cc = MTLClearColorMake( ( ( Color >> 16 ) & 0xFF ) / 255.0, ( ( Color >> 8 ) & 0xFF ) / 255.0,
+		( Color & 0xFF ) / 255.0, ( ( Color >> 24 ) & 0xFF ) / 255.0 );
+
+	// What GL's glClear covers: the scissor box if scissoring (ToGL), else the whole target; ToGL clears
+	// each rect with the scissor box set to it. Clears ignore the colour, depth and stencil write masks.
+	BeginCommandBuffer();
+	EnsurePass();
+	if ( !m_enc && !m_passWidth )
+		return;
+	m_statClears++;
+
+	struct Box { int x, y, w, h; };
+	Box boxes[16];
+	int nBoxes = 0;
+	if ( Count && pRects )
+	{
+		for ( DWORD i = 0; i < Count && nBoxes < 16; i++ )
+			boxes[nBoxes++] = { (int)pRects[i].x1, (int)pRects[i].y1, (int)( pRects[i].x2 - pRects[i].x1 ), (int)( pRects[i].y2 - pRects[i].y1 ) };
+	}
+	else if ( d->m_renderStates[D3DRS_SCISSORTESTENABLE] )
+	{
+		const RECT &r = d->m_scissorRect;
+		boxes[nBoxes++] = { (int)r.left, (int)r.top, (int)( r.right - r.left ), (int)( r.bottom - r.top ) };
+	}
+	else
+		boxes[nBoxes++] = { 0, 0, (int)m_passWidth, (int)m_passHeight };
+
+	// Whole-target clear before anything is drawn in this pass: use load actions.
+	const bool bFull = nBoxes == 1 && boxes[0].x <= 0 && boxes[0].y <= 0 &&
+		boxes[0].x + boxes[0].w >= (int)m_passWidth && boxes[0].y + boxes[0].h >= (int)m_passHeight;
+	const bool bAllTargets = ( !bColor || m_passColor[0] ) && ( !bDepth || m_passDepth ) && ( !bStencil || m_passHasStencil );
+	if ( bFull && bAllTargets && m_nDrawsInPass == 0 )
+	{
+		if ( bColor ) { m_pendingClearColor = true; m_pendingClearColorValue = cc; }
+		if ( bDepth ) { m_pendingClearDepth = true; m_pendingClearDepthValue = Z; }
+		if ( bStencil ) { m_pendingClearStencil = true; m_pendingClearStencilValue = Stencil & 0xFF; }
+		// Restart the (empty) pass with the clears as load actions, keeping clears already pending.
+		const bool c = m_pendingClearColor, dd = m_pendingClearDepth, s = m_pendingClearStencil;
+		const MTLClearColor cv = m_pendingClearColorValue;
+		const double dv = m_pendingClearDepthValue;
+		const uint32 sv = m_pendingClearStencilValue;
+		EndPass();
+		m_pendingClearColor = c; m_pendingClearDepth = dd; m_pendingClearStencil = s;
+		m_pendingClearColorValue = cv; m_pendingClearDepthValue = dv; m_pendingClearStencilValue = sv;
+		d->m_bRenderTargetsDirty = true;
+		EnsurePass();
+		return;
+	}
+
+	// Otherwise draw the clear: a quad at depth Z with the stencil set to the reference, inside each box.
+	MTLRenderPipelineDescriptor *desc = [MTLRenderPipelineDescriptor new];
+	uint64 key = 0x434c5200ull << 32;		// 'CLR'
+	for ( int i = 0; i < 4; i++ )
+	{
+		if ( !m_passColor[i] )
+			continue;
+		desc.colorAttachments[i].pixelFormat = m_passColor[i].pixelFormat;
+		desc.colorAttachments[i].writeMask = bColor ? MTLColorWriteMaskAll : MTLColorWriteMaskNone;
+		key ^= ( (uint64)m_passColor[i].pixelFormat << ( i * 8 ) );
+	}
+	if ( m_passDepth )
+	{
+		desc.depthAttachmentPixelFormat = m_passDepth.pixelFormat;
+		if ( m_passHasStencil )
+			desc.stencilAttachmentPixelFormat = m_passDepth.pixelFormat;
+	}
+	desc.rasterSampleCount = m_passSamples;
+	key ^= ( (uint64)( m_passDepth ? m_passDepth.pixelFormat : 0 ) << 40 ) ^ ( (uint64)m_passSamples << 52 ) ^ ( bColor ? 1ull << 60 : 0 ) ^ ( m_passHasStencil ? 1ull << 61 : 0 );
+	id<MTLRenderPipelineState> pso = UtilPipeline( key, @"util_clear_vs", @"util_clear_fs", desc );
+
+	MtlDepthStencilKey dk;
+	memset( &dk, 0, sizeof( dk ) );
+	dk.depthEnable = bDepth ? 1 : 0;
+	dk.depthWrite = bDepth ? 1 : 0;
+	dk.depthFunc = D3DCMP_ALWAYS;
+	dk.stencilEnable = ( bStencil && m_passHasStencil ) ? 1 : 0;
+	dk.sfail = dk.zfail = dk.pass = D3DSTENCILOP_REPLACE;
+	dk.func = D3DCMP_ALWAYS;
+	dk.readMask = 0xFF;
+	dk.writeMask = 0xFF;
+
+	[m_enc setRenderPipelineState:pso];
+	[m_enc setDepthStencilState:GetDepthStencil( dk )];
+	[m_enc setStencilReferenceValue:Stencil & 0xFF];
+	[m_enc setCullMode:MTLCullModeNone];
+	[m_enc setTriangleFillMode:MTLTriangleFillModeFill];
+	[m_enc setDepthBias:0 slopeScale:0 clamp:0];
+	MTLViewport v = { 0, 0, (double)m_passWidth, (double)m_passHeight, 0, 1 };
+	[m_enc setViewport:v];
+	struct { float color[4]; float depth; float pad[3]; } params = { { (float)cc.red, (float)cc.green, (float)cc.blue, (float)cc.alpha }, Z, { 0, 0, 0 } };
+	[m_enc setVertexBytes:&params length:sizeof( params ) atIndex:0];
+	[m_enc setFragmentBytes:&params length:sizeof( params ) atIndex:0];
+	for ( int b = 0; b < nBoxes; b++ )
+	{
+		int x0 = MAX( 0, boxes[b].x ), y0 = MAX( 0, boxes[b].y );
+		int x1 = MIN( (int)m_passWidth, boxes[b].x + boxes[b].w ), y1 = MIN( (int)m_passHeight, boxes[b].y + boxes[b].h );
+		if ( x1 <= x0 || y1 <= y0 )
+			continue;
+		MTLScissorRect sr = { (NSUInteger)x0, (NSUInteger)y0, (NSUInteger)( x1 - x0 ), (NSUInteger)( y1 - y0 ) };
+		[m_enc setScissorRect:sr];
+		[m_enc drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
+	}
+	m_nDrawsInPass++;
+
+	// The draw state the game set is gone from the encoder: re-send all of it at the next draw.
+	m_encPipeline = nil;
+	m_encDepthStencil = nil;
+	d->m_nDirty |= kMtlDirtyAll;
+}
+
+// ------------------------------------------------------------------------------------------------
+// Present
+// ------------------------------------------------------------------------------------------------
+
+void CMtlDevice::Present()
+{
+	IDirect3DDevice9 *d = m_d3d;
+	BeginCommandBuffer();
+	EndPass();
+
+	static ConVarRef mat_vsync( "mat_vsync" );
+	const bool vsync = mat_vsync.IsValid() ? mat_vsync.GetBool() : false;
+	if ( vsync != m_vsync )
+	{
+		m_layer.displaySyncEnabled = vsync ? YES : NO;
+		m_vsync = vsync;
+	}
+
+	CMtlTex *bb = d->m_pDefaultColorSurface ? d->m_pDefaultColorSurface->m_tex : nullptr;
+	id<MTLTexture> src = bb ? ( bb->m_resolve ? bb->m_resolve : bb->m_tex ) : nil;
+	if ( src && m_layer )
+	{
+		id<CAMetalDrawable> drawable = [m_layer nextDrawable];
+		if ( !drawable )
+			m_statNoDrawable++;
+		if ( drawable )
+		{
+			id<MTLTexture> dst = drawable.texture;
+			MTLRenderPassDescriptor *rp = [MTLRenderPassDescriptor renderPassDescriptor];
+			rp.colorAttachments[0].texture = dst;
+			rp.colorAttachments[0].loadAction = MTLLoadActionDontCare;
+			rp.colorAttachments[0].storeAction = MTLStoreActionStore;
+			id<MTLRenderCommandEncoder> enc = [m_cmd renderCommandEncoderWithDescriptor:rp];
+			MTLRenderPipelineDescriptor *desc = [MTLRenderPipelineDescriptor new];
+			desc.colorAttachments[0].pixelFormat = dst.pixelFormat;
+			id<MTLRenderPipelineState> pso = UtilPipeline( 0x50524553ull ^ ( (uint64)dst.pixelFormat << 32 ), @"util_fullscreen_vs", @"util_blit_fs", desc );
+			// As ShowPixels: NEAREST when the sizes match, LINEAR otherwise; no sRGB conversion.
+			const bool same = dst.width == src.width && dst.height == src.height;
+			MtlSamplerKey sk;
+			memset( &sk, 0, sizeof( sk ) );
+			sk.addrU = sk.addrV = sk.addrW = D3DTADDRESS_CLAMP;
+			sk.minF = sk.magF = same ? D3DTEXF_POINT : D3DTEXF_LINEAR;
+			sk.aniso = 1;
+			[enc setRenderPipelineState:pso];
+			[enc setFragmentTexture:src atIndex:0];
+			[enc setFragmentSamplerState:GetSampler( sk ) atIndex:0];
+			[enc drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
+			[enc endEncoding];
+			[m_cmd presentDrawable:drawable];
+		}
+	}
+	TouchTexture( bb );
+	Commit( false );
+	m_presentCount++;
+	m_statFrames++;
+	const double now = Plat_FloatTime();
+	if ( mtl_stats.GetBool() && now - m_statLastPrint >= 1.0 )
+	{
+		MtlLog( "%.0f fps: %.0f draws, %.0f passes, %.0f clears per frame; %u draws without a pipeline, %u frames without a drawable; %u pipelines\n",
+			m_statFrames / ( now - m_statLastPrint ), (double)m_statDraws / MAX( 1u, m_statFrames ), (double)m_statPasses / MAX( 1u, m_statFrames ),
+			(double)m_statClears / MAX( 1u, m_statFrames ), m_statNoPipeline, m_statNoDrawable, m_statPipelinesBuilt );
+		m_statDraws = m_statPasses = m_statClears = m_statFrames = m_statNoPipeline = m_statNoDrawable = 0;
+		m_statLastPrint = now;
+	}
+	m_visIndex = ( m_visIndex + 1 ) & 3;
+	m_visNext = 0;
+}
+
+// ================================================================================================
+// IDirect3DDevice9 (device-level methods)
+// ================================================================================================
+
+IDirect3DDevice9::IDirect3DDevice9()
+{
+	m_mtl = NULL;
+}
+
+IDirect3DDevice9::~IDirect3DDevice9()
+{
+	if ( m_mtl )
+		m_mtl->Shutdown();
+	for ( int i = 0; i < 4; i++ )
+		SetRenderTarget( i, NULL );
+	SetDepthStencilSurface( NULL );
+	if ( m_pDefaultColorSurface )
+	{
+		m_pDefaultColorSurface->Release( 0 );
+		m_pDefaultColorSurface = NULL;
+	}
+	if ( m_pDefaultDepthStencilSurface )
+	{
+		m_pDefaultDepthStencilSurface->Release( 0 );
+		m_pDefaultDepthStencilSurface = NULL;
+	}
+	delete m_mtl;
+	m_mtl = NULL;
+	if ( g_pMtlD3DDevice == this )
+		g_pMtlD3DDevice = NULL;
+}
+
+static void InitD3DStates( IDirect3DDevice9 *d )
+{
+	// ToGL starts from GL's default state (GLContextGetDefault for each state), not D3D9's defaults.
+	DWORD *rs = d->m_renderStates;
+	memset( rs, 0, sizeof( d->m_renderStates ) );
+	rs[D3DRS_ZENABLE] = FALSE;
+	rs[D3DRS_ZWRITEENABLE] = TRUE;
+	rs[D3DRS_ZFUNC] = D3DCMP_LESS;
+	rs[D3DRS_ALPHATESTENABLE] = FALSE;
+	rs[D3DRS_ALPHAFUNC] = D3DCMP_ALWAYS;
+	rs[D3DRS_ALPHAREF] = 0;
+	rs[D3DRS_ALPHABLENDENABLE] = FALSE;
+	rs[D3DRS_SRCBLEND] = D3DBLEND_ONE;
+	rs[D3DRS_DESTBLEND] = D3DBLEND_ZERO;
+	rs[D3DRS_BLENDOP] = D3DBLENDOP_ADD;
+	rs[D3DRS_CULLMODE] = D3DCULL_CW;			// ToGL Create: cull enabled, GL front face CCW
+	rs[D3DRS_FILLMODE] = D3DFILL_SOLID;
+	rs[D3DRS_STENCILENABLE] = FALSE;
+	rs[D3DRS_STENCILFAIL] = rs[D3DRS_STENCILZFAIL] = rs[D3DRS_STENCILPASS] = D3DSTENCILOP_KEEP;
+	rs[D3DRS_STENCILFUNC] = D3DCMP_ALWAYS;
+	rs[D3DRS_STENCILREF] = 0;
+	rs[D3DRS_STENCILMASK] = 0xFFFFFFFF;
+	rs[D3DRS_STENCILWRITEMASK] = 0xFFFFFFFF;
+	rs[D3DRS_COLORWRITEENABLE] = 0xF;
+	rs[D3DRS_SCISSORTESTENABLE] = TRUE;			// ToGL Create: scissor enabled, full backbuffer box
+	rs[D3DRS_SRGBWRITEENABLE] = FALSE;
+	rs[D3DRS_CLIPPLANEENABLE] = 0;
+
+	for ( int i = 0; i < GLM_SAMPLER_COUNT; i++ )
+	{
+		DWORD *s = d->m_samplerStates[i];
+		memset( s, 0, sizeof( d->m_samplerStates[i] ) );
+		s[D3DSAMP_ADDRESSU] = s[D3DSAMP_ADDRESSV] = s[D3DSAMP_ADDRESSW] = D3DTADDRESS_WRAP;
+		s[D3DSAMP_MAGFILTER] = D3DTEXF_POINT;
+		s[D3DSAMP_MINFILTER] = D3DTEXF_POINT;
+		s[D3DSAMP_MIPFILTER] = D3DTEXF_NONE;
+		s[D3DSAMP_MAXANISOTROPY] = 1;
+	}
+	d->m_nDirty = kMtlDirtyAll;
+	d->m_nDirtyTextures = d->m_nDirtySamplers = ~0u;
+}
+
+static void ResetViewportAndScissor( IDirect3DDevice9 *d, uint w, uint h )
+{
+	d->m_viewport.X = d->m_viewport.Y = 0;
+	d->m_viewport.Width = w;
+	d->m_viewport.Height = h;
+	d->m_viewport.MinZ = 0.1f;		// ToGL's default depth range { 0.1, 1000 }, clamped by GL to [0.1, 1]
+	d->m_viewport.MaxZ = 1.0f;
+	d->m_scissorRect.left = d->m_scissorRect.top = 0;
+	d->m_scissorRect.right = w;
+	d->m_scissorRect.bottom = h;
+	d->m_nDirty |= kMtlDirtyViewport | kMtlDirtyScissor;
+}
+
+HRESULT IDirect3DDevice9::Create( IDirect3DDevice9Params *params )
+{
+	g_pMtlD3DDevice = this;
+	m_params = *params;
+	const D3DPRESENT_PARAMETERS &pp = m_params.m_presentationParameters;
+	MtlLog( "IDirect3DDevice9::Create: BackBufWidth: %u, BackBufHeight: %u, D3DFMT: %u, BackBufCount: %u, MultisampleType: %u\n",
+		pp.BackBufferWidth, pp.BackBufferHeight, pp.BackBufferFormat, pp.BackBufferCount, pp.MultiSampleType );
+
+	m_nCurOwnerThreadId = ThreadGetCurrentId();
+	m_nDirty = kMtlDirtyAll;
+	m_nDirtyTextures = m_nDirtySamplers = ~0u;
+	V_memset( m_pRenderTargets, 0, sizeof( m_pRenderTargets ) );
+	m_pDepthStencil = NULL;
+	m_pDefaultColorSurface = NULL;
+	m_pDefaultDepthStencilSurface = NULL;
+	m_bRenderTargetsDirty = true;
+	m_pVertDecl = NULL;
+	memset( m_streams, 0, sizeof( m_streams ) );
+	m_indices.m_idxBuffer = NULL;
+	m_vertexShader = NULL;
+	m_pixelShader = NULL;
+	memset( m_textures, 0, sizeof( m_textures ) );
+	memset( m_vsFloat, 0, sizeof( m_vsFloat ) );
+	memset( m_vsBool, 0, sizeof( m_vsBool ) );
+	memset( m_vsInt, 0, sizeof( m_vsInt ) );
+	memset( m_psFloat, 0, sizeof( m_psFloat ) );
+	memset( m_psBool, 0, sizeof( m_psBool ) );
+	memset( m_psInt, 0, sizeof( m_psInt ) );
+	memset( m_clipPlanes, 0, sizeof( m_clipPlanes ) );
+	m_nMaxUsedVSConstantsHint = 256;
+	InitD3DStates( this );
+
+	MtlInteropInit();
+
+	m_mtl = new CMtlDevice;
+	if ( !m_mtl->Init( this, &pp ) )
+		return (HRESULT)-1;
+
+	HRESULT result = CreateRenderTarget( pp.BackBufferWidth, pp.BackBufferHeight, pp.BackBufferFormat, pp.MultiSampleType,
+		pp.MultiSampleQuality, true, &m_pDefaultColorSurface, NULL, (char *)"InternalRT0" );
+	if ( result != S_OK )
+		return result;
+	SetRenderTarget( 0, m_pDefaultColorSurface );
+
+	Assert( pp.EnableAutoDepthStencil );
+	result = CreateDepthStencilSurface( pp.BackBufferWidth, pp.BackBufferHeight, pp.AutoDepthStencilFormat, pp.MultiSampleType,
+		pp.MultiSampleQuality, TRUE, &m_pDefaultDepthStencilSurface, NULL );
+	if ( result != S_OK )
+		return result;
+	SetDepthStencilSurface( m_pDefaultDepthStencilSurface );
+
+	ResetViewportAndScissor( this, pp.BackBufferWidth, pp.BackBufferHeight );
+	m_mtl->m_backbufferWidth = pp.BackBufferWidth;
+	m_mtl->m_backbufferHeight = pp.BackBufferHeight;
+
+	// so GetClientRect can return sane answers
+	uint w = m_params.m_presentationParameters.BackBufferWidth, h = m_params.m_presentationParameters.BackBufferHeight;
+	g_pLauncherMgr->RenderedSize( w, h, true );
+	return S_OK;
+}
+
+HRESULT IDirect3DDevice9::Reset( D3DPRESENT_PARAMETERS* pPresentationParameters )
+{
+	MtlLog( "IDirect3DDevice9::Reset: BackBufWidth: %u, BackBufHeight: %u, D3DFMT: %u, MultisampleType: %u\n",
+		pPresentationParameters->BackBufferWidth, pPresentationParameters->BackBufferHeight,
+		pPresentationParameters->BackBufferFormat, pPresentationParameters->MultiSampleType );
+
+	m_mtl->Commit( true );
+	m_params.m_presentationParameters = *pPresentationParameters;
+	const D3DPRESENT_PARAMETERS &pp = m_params.m_presentationParameters;
+
+	if ( m_pDefaultColorSurface )
+	{
+		m_pDefaultColorSurface->Release( 0 );
+		m_pDefaultColorSurface = NULL;
+	}
+	HRESULT result = CreateRenderTarget( pp.BackBufferWidth, pp.BackBufferHeight, pp.BackBufferFormat, pp.MultiSampleType,
+		pp.MultiSampleQuality, true, &m_pDefaultColorSurface, NULL, (char *)"InternalRT0" );
+	if ( result != S_OK )
+		return result;
+	SetDepthStencilSurface( NULL );
+	SetRenderTarget( 0, m_pDefaultColorSurface );
+
+	if ( m_pDefaultDepthStencilSurface )
+	{
+		m_pDefaultDepthStencilSurface->Release( 0 );
+		m_pDefaultDepthStencilSurface = NULL;
+	}
+	result = CreateDepthStencilSurface( pp.BackBufferWidth, pp.BackBufferHeight, pp.AutoDepthStencilFormat, pp.MultiSampleType,
+		pp.MultiSampleQuality, TRUE, &m_pDefaultDepthStencilSurface, NULL );
+	if ( result != S_OK )
+		return result;
+	SetDepthStencilSurface( m_pDefaultDepthStencilSurface );
+
+	// As ToGL: back to GL's default states, then viewport and scissor at the new size.
+	InitD3DStates( this );
+	ResetViewportAndScissor( this, pp.BackBufferWidth, pp.BackBufferHeight );
+	m_mtl->m_backbufferWidth = pp.BackBufferWidth;
+	m_mtl->m_backbufferHeight = pp.BackBufferHeight;
+	uint w = pp.BackBufferWidth, h = pp.BackBufferHeight;
+	g_pLauncherMgr->RenderedSize( w, h, true );
+	return S_OK;
+}
+
+HRESULT IDirect3DDevice9::SetViewport( CONST D3DVIEWPORT9* pViewport )
+{
+	m_viewport = *pViewport;
+	m_nDirty |= kMtlDirtyViewport;
+	return S_OK;
+}
+
+HRESULT IDirect3DDevice9::GetViewport( D3DVIEWPORT9* pViewport )
+{
+	*pViewport = m_viewport;
+	return S_OK;
+}
+
+HRESULT IDirect3DDevice9::BeginScene()
+{
+	m_mtl->BeginCommandBuffer();
+	return S_OK;
+}
+
+HRESULT IDirect3DDevice9::EndScene()
+{
+	return S_OK;
+}
+
+HRESULT IDirect3DDevice9::Clear( DWORD Count, CONST D3DRECT* pRects, DWORD Flags, D3DCOLOR Color, float Z, DWORD Stencil )
+{
+	m_mtl->Clear( Count, pRects, Flags, Color, Z, Stencil );
+	return S_OK;
+}
+
+HRESULT IDirect3DDevice9::Present( CONST RECT* pSourceRect, CONST RECT* pDestRect, VD3DHWND hDestWindowOverride, CONST RGNDATA* pDirtyRegion )
+{
+	m_mtl->Present();
+	static const bool bTraceFrames = CommandLine()->FindParm( "-gl_trace_frames" ) != 0;
+	if ( bTraceFrames )
+		printf( "GL_PRESENT %.6f\n", Plat_FloatTime() );
+	return S_OK;
+}
+
+HRESULT IDirect3DDevice9::SetRenderTarget( DWORD RenderTargetIndex, IDirect3DSurface9* pRenderTarget )
+{
+	Assert( RenderTargetIndex < 4 );
+	if ( m_pRenderTargets[RenderTargetIndex] == pRenderTarget )
+		return S_OK;
+	if ( pRenderTarget )
+		pRenderTarget->AddRef( 1 );
+	if ( m_pRenderTargets[RenderTargetIndex] )
+		m_pRenderTargets[RenderTargetIndex]->Release( 1 );
+	m_pRenderTargets[RenderTargetIndex] = pRenderTarget;
+	m_bRenderTargetsDirty = true;
+	m_nDirty |= kMtlDirtyPipeline | kMtlDirtyMiscConst;
+	return S_OK;
+}
+
+HRESULT IDirect3DDevice9::GetRenderTarget( DWORD RenderTargetIndex, IDirect3DSurface9** ppRenderTarget )
+{
+	*ppRenderTarget = m_pRenderTargets[RenderTargetIndex];
+	if ( *ppRenderTarget )
+		( *ppRenderTarget )->AddRef();
+	return S_OK;
+}
+
+HRESULT IDirect3DDevice9::SetDepthStencilSurface( IDirect3DSurface9* pNewZStencil )
+{
+	if ( m_pDepthStencil == pNewZStencil )
+		return S_OK;
+	if ( pNewZStencil )
+		pNewZStencil->AddRef( 1 );
+	if ( m_pDepthStencil )
+		m_pDepthStencil->Release( 1 );
+	m_pDepthStencil = pNewZStencil;
+	m_bRenderTargetsDirty = true;
+	m_nDirty |= kMtlDirtyPipeline | kMtlDirtyDepthStencil;
+	return S_OK;
+}
+
+HRESULT IDirect3DDevice9::GetDepthStencilSurface( IDirect3DSurface9** ppZStencilSurface )
+{
+	*ppZStencilSurface = m_pDepthStencil;
+	if ( *ppZStencilSurface )
+		( *ppZStencilSurface )->AddRef();
+	return S_OK;
+}
+
+HRESULT IDirect3DDevice9::SetRenderState( D3DRENDERSTATETYPE State, DWORD Value )
+{
+	if ( (uint)State >= kMtlRenderStateCount )
+		return S_OK;
+	if ( m_renderStates[State] != Value )
+	{
+		m_renderStates[State] = Value;
+		MarkRenderStateDirty( State );
+		if ( State == D3DRS_SRGBWRITEENABLE )
+			m_bRenderTargetsDirty = true;		// the sRGB view is the attachment
+	}
+	return S_OK;
+}
+
+HRESULT IDirect3DDevice9::SetSamplerStateNonInline( DWORD Sampler, D3DSAMPLERSTATETYPE Type, DWORD Value )
+{
+	if ( Sampler >= GLM_SAMPLER_COUNT || (uint)Type > D3DSAMP_SHADOWFILTER )
+		return S_OK;
+	return SetSamplerState( Sampler, Type, Value );
+}
+
+void IDirect3DDevice9::SetSamplerStatesNonInline( DWORD Sampler, DWORD AddressU, DWORD AddressV, DWORD AddressW, DWORD MinFilter, DWORD MagFilter, DWORD MipFilter, DWORD MinLod, float LodBias )
+{
+	SetSamplerStates( Sampler, AddressU, AddressV, AddressW, MinFilter, MagFilter, MipFilter, MinLod, LodBias );
+}
+
+HRESULT IDirect3DDevice9::SetTextureNonInline( DWORD Stage, IDirect3DBaseTexture9* pTexture )
+{
+	return SetTexture( Stage, pTexture );
+}
+
+HRESULT IDirect3DDevice9::GetTexture( DWORD Stage, IDirect3DBaseTexture9** ppTexture )
+{
+	*ppTexture = m_textures[Stage];
+	return S_OK;
+}
+
+HRESULT IDirect3DDevice9::SetPixelShaderNonInline( IDirect3DPixelShader9* pShader ) { return SetPixelShader( pShader ); }
+HRESULT IDirect3DDevice9::SetVertexShaderNonInline( IDirect3DVertexShader9* pShader ) { return SetVertexShader( pShader ); }
+HRESULT IDirect3DDevice9::SetPixelShaderConstantFNonInline( UINT StartRegister, CONST float* pConstantData, UINT Vector4fCount ) { return SetPixelShaderConstantF( StartRegister, pConstantData, Vector4fCount ); }
+HRESULT IDirect3DDevice9::SetVertexShaderConstantFNonInline( UINT StartRegister, CONST float* pConstantData, UINT Vector4fCount ) { return SetVertexShaderConstantF( StartRegister, pConstantData, Vector4fCount ); }
+HRESULT IDirect3DDevice9::SetVertexShaderConstantBNonInline( UINT StartRegister, CONST BOOL* pConstantData, UINT BoolCount ) { return SetVertexShaderConstantB( StartRegister, pConstantData, BoolCount ); }
+HRESULT IDirect3DDevice9::SetVertexShaderConstantINonInline( UINT StartRegister, CONST int* pConstantData, UINT Vector4iCount ) { return SetVertexShaderConstantI( StartRegister, pConstantData, Vector4iCount ); }
+HRESULT IDirect3DDevice9::SetVertexDeclarationNonInline( IDirect3DVertexDeclaration9* pDecl ) { return SetVertexDeclaration( pDecl ); }
+HRESULT IDirect3DDevice9::SetIndicesNonInline( IDirect3DIndexBuffer9* pIndexData ) { return SetIndices( pIndexData ); }
+HRESULT IDirect3DDevice9::SetStreamSourceNonInline( UINT StreamNumber, IDirect3DVertexBuffer9* pStreamData, UINT OffsetInBytes, UINT Stride ) { return SetStreamSource( StreamNumber, pStreamData, OffsetInBytes, Stride ); }
+void IDirect3DDevice9::SetMaxUsedVertexShaderConstantsHintNonInline( uint nMaxReg ) { SetMaxUsedVertexShaderConstantsHint( nMaxReg ); }
+
+HRESULT IDirect3DDevice9::SetPixelShaderConstantB( UINT StartRegister, CONST BOOL* pConstantData, UINT BoolCount )
+{
+	Assert( StartRegister + BoolCount <= kMtlBoolLimit );
+	memcpy( &m_psBool[StartRegister], pConstantData, BoolCount * sizeof( int ) );
+	m_nDirty |= kMtlDirtyMiscConst;
+	return S_OK;
+}
+
+HRESULT IDirect3DDevice9::SetPixelShaderConstantI( UINT StartRegister, CONST int* pConstantData, UINT Vector4iCount )
+{
+	Assert( StartRegister + Vector4iCount <= kMtlInt4Limit );
+	memcpy( m_psInt[StartRegister], pConstantData, Vector4iCount * 4 * sizeof( int ) );
+	m_nDirty |= kMtlDirtyMiscConst;
+	return S_OK;
+}
+
+HRESULT IDirect3DDevice9::SetFVF( DWORD FVF ) { return S_OK; }
+HRESULT IDirect3DDevice9::GetFVF( DWORD* pFVF ) { *pFVF = 0; return S_OK; }
+
+static bool PrimToMtl( D3DPRIMITIVETYPE type, UINT primCount, MTLPrimitiveType *prim, uint *count )
+{
+	switch ( type )
+	{
+		case D3DPT_POINTLIST:		*prim = MTLPrimitiveTypePoint;			*count = primCount; return true;
+		case D3DPT_LINELIST:		*prim = MTLPrimitiveTypeLine;			*count = primCount * 2; return true;
+		case D3DPT_TRIANGLELIST:	*prim = MTLPrimitiveTypeTriangle;		*count = primCount * 3; return true;
+		case D3DPT_TRIANGLESTRIP:	*prim = MTLPrimitiveTypeTriangleStrip;	*count = primCount + 2; return true;
+		default:					return false;
+	}
+}
+
+HRESULT IDirect3DDevice9::DrawPrimitive( D3DPRIMITIVETYPE PrimitiveType, UINT StartVertex, UINT PrimitiveCount )
+{
+	// As in ToGL, the engine never draws non-indexed on this path.
+	DXABSTRACT_BREAK_ON_ERROR();
+	return S_OK;
+}
+
+HRESULT IDirect3DDevice9::DrawPrimitiveUP( D3DPRIMITIVETYPE PrimitiveType, UINT PrimitiveCount, CONST void *pVertexStreamZeroData, UINT VertexStreamZeroStride )
+{
+	DXABSTRACT_BREAK_ON_ERROR();
+	return S_OK;
+}
+
+HRESULT IDirect3DDevice9::DrawIndexedPrimitive( D3DPRIMITIVETYPE Type, INT BaseVertexIndex, UINT MinVertexIndex, UINT NumVertices, UINT startIndex, UINT primCount )
+{
+	Assert( m_nCurOwnerThreadId == ThreadGetCurrentId() );
+	if ( !m_indices.m_idxBuffer || !m_vertexShader || !m_pixelShader )
+		return S_OK;
+	MTLPrimitiveType prim;
+	uint count;
+	// ToGL draws D3DPT_LINELIST, TRIANGLELIST and TRIANGLESTRIP, always with 16-bit indices.
+	if ( Type != D3DPT_LINELIST && Type != D3DPT_TRIANGLELIST && Type != D3DPT_TRIANGLESTRIP )
+		return S_OK;
+	if ( !PrimToMtl( Type, primCount, &prim, &count ) )
+		return S_OK;
+
+	m_mtl->EnsurePass();
+	if ( !m_mtl->m_enc )
+		return S_OK;
+	m_mtl->FlushDrawState();
+
+	CMtlBuffer *ib = m_indices.m_idxBuffer->m_idxBuffer;
+	ib->m_lastUseSerial.store( m_mtl->m_frameSerial, std::memory_order_relaxed );
+	m_mtl->EncodeDraw( prim, 0, 0, ib->m_buf, startIndex * sizeof( uint16 ), MTLIndexTypeUInt16, count, BaseVertexIndex );
+	return S_OK;
+}
+
+HRESULT IDirect3DDevice9::DrawIndexedPrimitiveUP( D3DPRIMITIVETYPE PrimitiveType, UINT MinVertexIndex, UINT NumVertices, UINT PrimitiveCount, CONST void* pIndexData, D3DFORMAT IndexDataFormat, CONST void* pVertexStreamZeroData, UINT VertexStreamZeroStride )
+{
+	DXABSTRACT_BREAK_ON_ERROR();
+	return S_OK;
+}
+
+BOOL IDirect3DDevice9::ShowCursor( BOOL bShow ) { return TRUE; }
+HRESULT IDirect3DDevice9::ValidateDevice( DWORD* pNumPasses ) { return S_OK; }
+HRESULT IDirect3DDevice9::SetMaterial( CONST D3DMATERIAL9* pMaterial ) { return S_OK; }
+HRESULT IDirect3DDevice9::LightEnable( DWORD Index, BOOL Enable ) { return S_OK; }
+HRESULT IDirect3DDevice9::SetLight( DWORD Index, CONST D3DLIGHT9* ) { return S_OK; }
+HRESULT IDirect3DDevice9::SetTransform( D3DTRANSFORMSTATETYPE State, CONST D3DMATRIX* pMatrix ) { return S_OK; }
+HRESULT IDirect3DDevice9::SetTextureStageState( DWORD Stage, D3DTEXTURESTAGESTATETYPE Type, DWORD Value ) { return S_OK; }
+HRESULT IDirect3DDevice9::TestCooperativeLevel() { return S_OK; }
+HRESULT IDirect3DDevice9::EvictManagedResources() { return S_OK; }
+void IDirect3DDevice9::SaveGLState() {}
+void IDirect3DDevice9::RestoreGLState()
+{
+	// ToGL re-sends every GL state here (ForceFlushStates); the equivalent is re-sending all encoder state.
+	m_nDirty |= kMtlDirtyAll;
+	m_nDirtyTextures = m_nDirtySamplers = ~0u;
+	m_bRenderTargetsDirty = true;
+}
+
+HRESULT IDirect3DDevice9::SetScissorRect( CONST RECT* pRect )
+{
+	m_scissorRect = *pRect;
+	m_nDirty |= kMtlDirtyScissor;
+	return S_OK;
+}
+
+HRESULT IDirect3DDevice9::GetDeviceCaps( D3DCAPS9* pCaps )
+{
+	IDirect3D9 d3d;
+	return d3d.GetDeviceCaps( m_params.m_adapter, m_params.m_deviceType, pCaps );
+}
+
+HRESULT IDirect3DDevice9::SetClipPlane( DWORD Index, CONST float* pPlane )
+{
+	if ( Index >= 2 )
+		return S_OK;
+	// D3D9 clip planes with shaders are in clip space, as ToGL feeds gl_ClipVertex; Metal's
+	// [[clip_distance]] is computed from the same clip-space position.
+	memcpy( m_clipPlanes[Index], pPlane, 4 * sizeof( float ) );
+	m_nDirty |= kMtlDirtyMiscConst;
+	return S_OK;
+}
+
+void IDirect3DDevice9::SetGammaRamp( UINT iSwapChain, DWORD Flags, CONST D3DGAMMARAMP* pRamp )
+{
+	// As ToGL: hand the ramp to the launcher, which sets the display's gamma table.
+	if ( g_pLauncherMgr )
+		g_pLauncherMgr->SetGammaRamp( pRamp->red, pRamp->green, pRamp->blue );
+}
+
+void IDirect3DDevice9::AcquireThreadOwnership()
+{
+	m_nCurOwnerThreadId = ThreadGetCurrentId();
+}
+
+void IDirect3DDevice9::ReleaseThreadOwnership()
+{
+	m_nCurOwnerThreadId = 0;
+}
+
+void IDirect3DDevice9::DumpStatsToConsole( const CCommand *pArgs )
+{
+	Msg( "tometal: %u pipelines built (%.1f ms total, worst %.1f ms)\n", m_mtl->m_statPipelinesBuilt, m_mtl->m_statPipelineMs, m_mtl->m_statWorstPipelineMs );
+}
+
+static void mtl_dump_stats_func( const CCommand &args )
+{
+	if ( g_pMtlD3DDevice )
+		g_pMtlD3DDevice->DumpStatsToConsole( &args );
+}
+static ConCommand mtl_dump_stats( "mtl_dump_stats", mtl_dump_stats_func );

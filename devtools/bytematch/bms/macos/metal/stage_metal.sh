@@ -1,0 +1,31 @@
+#!/bin/bash
+# Make (or refresh) a private test stage for the Metal renderer: an APFS clone of a full staged game,
+# with the modules this branch changes replaced from a build directory.
+#   stage_metal.sh <build-dir> <stage-dir> [base-game-dir]
+# base-game-dir defaults to the integration 22 stage. The clone is made once; later runs only replace
+# the modules (removed and copied, never overwritten in place: macOS kills a process whose signed
+# binary was modified) and re-sign them ad hoc.
+set -euo pipefail
+build=$1; stage=$2
+base=${3:-/Volumes/Expansion/mac-ports/blackmesa-work/int22/mac-game/game}
+if [ ! -d "$stage/bin" ]; then
+  mkdir -p "$(dirname "$stage")"
+  cp -c -R "$base" "$stage"
+fi
+modules="bin/libtometal.dylib bin/shaderapimetal.dylib bin/launcher.dylib ${STAGE_EXTRA:-}"
+for m in $modules; do
+  src="$build/game/$m"
+  [ -f "$src" ] || { echo "missing $src" >&2; exit 1; }
+  rm -f "$stage/$m"
+  cp "$src" "$stage/$m"
+  # Homebrew paths the build links against become the stage's vendored copies (as stage.py does).
+  { otool -L "$stage/$m" | awk 'NR>1 {print $1}' | grep '^/opt/homebrew/' || true; } | while read -r dep; do
+    case "$dep" in
+      *.framework/*) new="@rpath/${dep#*/lib/}" ;;      # Qt: @rpath/QtQuick.framework/Versions/5/QtQuick
+      *) new="@rpath/$(basename "$dep")" ;;
+    esac
+    install_name_tool -change "$dep" "$new" "$stage/$m" 2>/dev/null
+  done
+  codesign --force --sign - "$stage/$m" 2>/dev/null
+done
+echo "staged: $stage"

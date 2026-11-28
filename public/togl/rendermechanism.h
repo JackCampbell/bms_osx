@@ -43,6 +43,10 @@
 #include "tier0/basetypes.h"
 #include "tier0/platform.h"
 
+#if defined( OSX ) && defined( DX_TO_METAL_ABSTRACTION )
+// shaderapimetal / libtometal: the D3D9 device is the Metal one (public/tometal).
+#include "tometal/tometal_rendermechanism.h"
+#else
 #include "togl/linuxwin/glmdebug.h"
 #include "togl/linuxwin/glbase.h"
 #include "togl/linuxwin/glentrypoints.h"
@@ -58,6 +62,7 @@
 #include "togl/linuxwin/glmgr.h"
 #include "togl/linuxwin/dxabstract_types.h"
 #include "togl/linuxwin/dxabstract.h"
+#endif
 
 #else
 	//USE_ACTUAL_DX

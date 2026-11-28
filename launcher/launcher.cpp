@@ -744,6 +744,15 @@ bool CSourceAppSystemGroup::Create()
 	{
 		pDLLName = "shaderapiempty" DLL_EXT_STRING;
 	}
+#ifdef OSX
+	else if ( CommandLine()->FindParm( "-metal" ) )
+	{
+		// Native Metal renderer: the shaderapidx9 sources built over libtometal.
+		pDLLName = "shaderapimetal" DLL_EXT_STRING;
+	}
+#else
+#line 747
+#endif
 
 	pMaterialSystem->SetShaderAPI( pDLLName );
 
