@@ -293,11 +293,9 @@ static void MtlUploadRegion( CMtlDevice *dev, CMtlTex *tex, uint face, uint mip,
 	// The upload blit cannot wait for encoders of the open frame (it is committed first), so uploads that depend
 	// on one go into the frame too (CMtlDevice::UploadNeedsFrame).
 	const bool inFrame = dev->UploadNeedsFrame( tex );
-	id<MTLBlitCommandEncoder> blit = inFrame ? dev->FrameBlit() : dev->UploadBlit();
+	id<MTLBlitCommandEncoder> blit = inFrame ? dev->FrameBlit() : dev->UploadBlitFor( tex );
 	if ( inFrame )
 		dev->TrackWrite( tex );
-	else
-		dev->TrackUploadWrite( tex );
 	const uint slice = ( tex->m_rtype == D3DRTYPE_CUBETEXTURE ) ? face : 0;
 	[blit copyFromBuffer:staging sourceOffset:stagingOffset sourceBytesPerRow:dstPitch sourceBytesPerImage:dstSlice
 		sourceSize:MTLSizeMake( MIN( w, tex->MipWidth( mip ) - x ), MIN( h, tex->MipHeight( mip ) - y ), d )

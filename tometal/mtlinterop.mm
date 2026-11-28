@@ -188,6 +188,7 @@ id<MTLTexture> MtlSnapshotSharedTexture( CMtlDevice *dev, CMtlTex *tex, bool srg
 		// orders it, and the frame's encoders that sample it wait for the upload fence (the caller).
 		// The render thread no longer waits for it.
 		[dev->UploadBlit() copyFromTexture:tex->m_tex toTexture:dst];
+		dev->m_uploadBlitOps++;
 	}
 	else
 	{

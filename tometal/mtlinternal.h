@@ -471,6 +471,8 @@ struct CMtlDevice
 	uint32						m_uploadWaited[32];
 	uint						m_nUploadWaited = 0;
 	uint						m_statFenceWaits = 0;
+	uint						m_statMidPassWaits = 0;		// waits encoded after a draw of the pass (mtl_fence_midpass 0)
+	uint						m_statDepBreaks = 0;		// passes restarted to wait at their start (mtl_fence_midpass 1)
 	std::atomic<uint64>			m_statGpuUs{ 0 };		// mtl_stats: GPU time of the frame command buffers
 	uint64						m_statInflightWaitUs = 0;	// mtl_stats: render thread waiting for a free frame
 	id<MTLBuffer>				m_zeroBuffer = nil;
@@ -547,6 +549,9 @@ struct CMtlDevice
 	uint64 CompletedSerial() const { return m_completedSerial.load( std::memory_order_acquire ); }
 	void WaitForSerial( uint64 serial );
 	id<MTLBlitCommandEncoder> UploadBlit();		// blit encoder in the upload command buffer
+	id<MTLBlitCommandEncoder> UploadBlitFor( CMtlTex *tex );	// the same, ordered after what tex depends on (TrackUploadWrite)
+	void EndUploadBlit();
+	uint						m_uploadBlitOps = 0;	// copies in m_uploadBlit
 	id<MTLBlitCommandEncoder> FrameBlit();		// blit encoder in the frame command buffer (ends the pass)
 	void EndBlit( id<MTLBlitCommandEncoder> blit );	// ends a FrameBlit encoder (fence update, see m_fence)
 	void TouchTexture( CMtlTex *tex );
@@ -561,6 +566,8 @@ struct CMtlDevice
 	void WaitForReadersSince( uint64 fromId, bool upload );
 	void WaitFence( id<MTLFence> fence, uint32 slot, bool upload );
 	void AddReader( CMtlTex *tex );
+	bool RefNeedsWait( const MtlEncRef &ref ) const;	// WaitFor would encode a wait in the open render pass
+	bool DrawNeedsNewPass();		// the next draw samples a texture whose writer the open pass did not wait for at its start
 	id<MTLRenderPipelineState> UtilPipeline( uint64 key, NSString *vs, NSString *fs, MTLRenderPipelineDescriptor *desc );
 
 	// mtlshaders.mm

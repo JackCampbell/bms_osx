@@ -38,6 +38,12 @@ static ConVar mtl_fence( "mtl_fence", "1", FCVAR_NONE, "tometal: ordering betwee
 int MtlFenceMode() { return mtl_fence.GetInt(); }
 static ConVar mtl_ui_snapshot( "mtl_ui_snapshot", "1", FCVAR_NONE, "tometal: the Qt UI's IOSurface is copied once per frame: 1 = by the GPU in the upload command buffer, ordered by a fence; 0 = on its own queue, the render thread waiting for it", true, 0, true, 1 );
 bool MtlUISnapshotOnQueue() { return mtl_ui_snapshot.GetBool(); }
+static ConVar mtl_fence_stage( "mtl_fence_stage", "0", FCVAR_NONE, "tometal: render passes wait for the fences they need before 0 = their vertex stage, 1 = their fragment stage (diagnostic: textures and attachments are only touched there, but only 0 has been checked for hazards)", true, 0, true, 1 );
+static MTLRenderStages MtlFenceWaitStage() { return mtl_fence_stage.GetBool() ? MTLRenderStageFragment : MTLRenderStageVertex; }
+// Metal documents that render-encoder fence waits on Apple GPUs (iOS) take effect at the encoder's start
+// (MTLRenderCommandEncoder.h); Apple-silicon Macs share that GPU. So a wait is never left after a draw: a draw
+// that needs one the pass did not take at its start gets a new pass on the same targets.
+static ConVar mtl_fence_midpass( "mtl_fence_midpass", "1", FCVAR_NONE, "tometal: a draw that samples a texture whose writer the open pass did not wait for: 1 = end the pass and start another that waits at its start, 0 = wait in the middle of the pass (diagnostic)", true, 0, true, 1 );
 static ConVar mtl_log_frame( "mtl_log_frame", "0", FCVAR_NONE, "tometal: 1 logs every draw of the next frame (shaders, textures, targets, viewport, blend), then resets to 0" );
 static int s_logFrame;		// 1: log draws until the next Present
 static uint64 s_drawableWaitUs;	// mtl_stats: time in nextDrawable (render thread)
@@ -440,11 +446,55 @@ id<MTLBlitCommandEncoder> CMtlDevice::UploadBlit()
 		m_uploadBlit = [m_uploadCmd blitCommandEncoder];
 		m_uploadMode = MtlFenceMode();
 		m_nUploadWaited = 0;
+		m_uploadBlitOps = 0;
 		// The upload blits run one after another, so waiting for the newest one covers the earlier ones.
 		[m_uploadBlit waitForFence:m_uploadFence];
 		if ( m_uploadMode == 2 )
 			[m_uploadBlit waitForFence:m_fence];
 	}
+	return m_uploadBlit;
+}
+
+void CMtlDevice::EndUploadBlit()
+{
+	if ( !m_uploadBlit )
+		return;
+	[m_uploadBlit updateFence:m_uploadFence];
+	if ( m_uploadMode == 2 )
+		[m_uploadBlit updateFence:m_fence];
+	[m_uploadBlit endEncoding];
+	m_uploadBlit = nil;
+}
+
+id<MTLBlitCommandEncoder> CMtlDevice::UploadBlitFor( CMtlTex *tex )
+{
+	UploadBlit();
+	if ( m_uploadBlitOps && m_uploadMode == 1 )
+	{
+		// Fence waits are kept at the start of an encoder (see mtl_fence_midpass): if this upload must wait for
+		// something the open upload blit did not, the next copies go into a new one, chained after it.
+		bool wait = false;
+		auto needs = [&]( const MtlEncRef &r )
+		{
+			if ( !r.id || r.id == kMtlUploadEnc || r.serial <= CompletedSerial() )
+				return false;
+			const uint32 slot = (uint32)( r.id % kMtlFencePool );
+			for ( uint i = 0; i < m_nUploadWaited; i++ )
+				if ( m_uploadWaited[i] == slot )
+					return false;
+			return true;
+		};
+		wait = needs( tex->m_writer );
+		for ( uint i = 0; i < tex->m_nReaders && !wait; i++ )
+			wait = needs( tex->m_readers[i] );
+		if ( wait )
+		{
+			EndUploadBlit();
+			UploadBlit();
+		}
+	}
+	TrackUploadWrite( tex );
+	m_uploadBlitOps++;
 	return m_uploadBlit;
 }
 
@@ -496,7 +546,7 @@ void CMtlDevice::BeginEncoder( id<MTLRenderCommandEncoder> render, id<MTLBlitCom
 	if ( m_curEncMode == 2 )
 	{
 		if ( render )
-			[render waitForFence:m_fence beforeStages:MTLRenderStageVertex];
+			[render waitForFence:m_fence beforeStages:MtlFenceWaitStage()];
 		else
 			[blit waitForFence:m_fence];
 	}
@@ -531,7 +581,11 @@ void CMtlDevice::WaitFence( id<MTLFence> fence, uint32 slot, bool upload )
 	if ( upload )
 		[m_uploadBlit waitForFence:fence];
 	else if ( m_curRender )
-		[m_curRender waitForFence:fence beforeStages:MTLRenderStageVertex];
+	{
+		if ( m_nDrawsInPass )
+			m_statMidPassWaits++;
+		[m_curRender waitForFence:fence beforeStages:MtlFenceWaitStage()];
+	}
 	else
 		[m_curBlit waitForFence:fence];
 	m_statFenceWaits++;
@@ -553,6 +607,56 @@ void CMtlDevice::WaitFor( const MtlEncRef &ref, bool upload )
 	if ( ref.serial <= CompletedSerial() )
 		return;
 	WaitFence( m_encFences[ref.id % kMtlFencePool], (uint32)( ref.id % kMtlFencePool ), upload );
+}
+
+bool CMtlDevice::RefNeedsWait( const MtlEncRef &ref ) const
+{
+	if ( !ref.id || m_curEncMode != 1 || ref.id == m_curEnc )
+		return false;
+	uint32 slot;
+	if ( ref.id == kMtlUploadEnc )
+	{
+		if ( ref.serial <= m_uploadCompletedSerial.load( std::memory_order_acquire ) )
+			return false;
+		slot = kMtlFencePool;
+	}
+	else
+	{
+		if ( ref.serial <= CompletedSerial() )
+			return false;
+		slot = (uint32)( ref.id % kMtlFencePool );
+	}
+	for ( uint i = 0; i < m_nCurWaited; i++ )
+		if ( m_curWaited[i] == slot )
+			return false;
+	return true;
+}
+
+bool CMtlDevice::DrawNeedsNewPass()
+{
+	IDirect3DDevice9 *d = m_d3d;
+	CMtlShader *ps = d->m_pixelShader ? d->m_pixelShader->m_shader : nullptr;
+	if ( !m_enc || !ps || !m_nDrawsInPass || m_curEncMode != 1 || !mtl_fence_midpass.GetBool() )
+		return false;
+	for ( uint mask = ps->m_samplerMask & ( d->m_nDirtyTextures | d->m_nDirtySamplers ); mask; mask &= mask - 1 )
+	{
+		IDirect3DBaseTexture9 *bt = d->m_textures[__builtin_ctz( mask )];
+		CMtlTex *tex = bt ? bt->m_tex : nullptr;
+		if ( !tex )
+			continue;
+		if ( tex->m_ioSurface )
+		{
+			// The UI snapshot: copied by this frame's upload blit (perhaps by this very bind).
+			if ( MtlUISnapshotOnQueue() && RefNeedsWait( MtlEncRef{ kMtlUploadEnc, m_frameSerial } ) )
+				return true;
+			continue;
+		}
+		if ( tex->m_nReaders && tex->m_readers[tex->m_nReaders - 1].id == m_curEnc )
+			continue;		// already read (and waited for) in this pass
+		if ( RefNeedsWait( tex->m_writer ) )
+			return true;
+	}
+	return false;
 }
 
 // Readers that were not kept (CMtlTex::m_overflowFrom): wait for every unfinished encoder since.
@@ -696,14 +800,7 @@ void CMtlDevice::EndPass()
 void CMtlDevice::Commit( bool bWait )
 {
 	EndPass();
-	if ( m_uploadBlit )
-	{
-		[m_uploadBlit updateFence:m_uploadFence];
-		if ( m_uploadMode == 2 )
-			[m_uploadBlit updateFence:m_fence];
-		[m_uploadBlit endEncoding];
-		m_uploadBlit = nil;
-	}
+	EndUploadBlit();
 	if ( m_uploadCmd )
 	{
 		[m_uploadCmd commit];
@@ -1575,14 +1672,15 @@ void CMtlDevice::Present()
 	{
 		extern uint64 g_mtlUISnapshotWaitUs, g_mtlUISnapshots;
 		const uint64 threadShown = m_presentThreadShown.exchange( 0 ), threadNoDrawable = m_presentThreadNoDrawable.exchange( 0 ), threadWaitUs = m_presentThreadWaitUs.exchange( 0 );
-		MtlLog( "%.0f fps: %.0f draws, %.0f passes, %.0f clears per frame; %u draws without a pipeline, %u frames without a drawable; %u pipelines; UI snapshots %llu, %.2f ms waiting per frame; nextDrawable %.2f ms per frame; present thread: %llu shown, %llu without a drawable, %.2f ms in nextDrawable per shown frame; %.1f fence waits per frame; GPU %.2f ms per frame; waiting for a free frame %.2f ms per frame\n",
+		MtlLog( "%.0f fps: %.0f draws, %.0f passes, %.0f clears per frame; %u draws without a pipeline, %u frames without a drawable; %u pipelines; UI snapshots %llu, %.2f ms waiting per frame; nextDrawable %.2f ms per frame; present thread: %llu shown, %llu without a drawable, %.2f ms in nextDrawable per shown frame; %.1f fence waits per frame (%.1f in mid-pass, %.1f pass restarts); GPU %.2f ms per frame; waiting for a free frame %.2f ms per frame\n",
 			m_statFrames / ( now - m_statLastPrint ), (double)m_statDraws / MAX( 1u, m_statFrames ), (double)m_statPasses / MAX( 1u, m_statFrames ),
 			(double)m_statClears / MAX( 1u, m_statFrames ), m_statNoPipeline, m_statNoDrawable, m_statPipelinesBuilt,
 			(unsigned long long)g_mtlUISnapshots, g_mtlUISnapshotWaitUs / 1000.0 / MAX( 1u, m_statFrames ), s_drawableWaitUs / 1000.0 / MAX( 1u, m_statFrames ),
 			(unsigned long long)threadShown, (unsigned long long)threadNoDrawable, threadWaitUs / 1000.0 / MAX( (uint64)1, threadShown ),
-			(double)m_statFenceWaits / MAX( 1u, m_statFrames ), m_statGpuUs.exchange( 0 ) / 1000.0 / MAX( 1u, m_statFrames ),
+			(double)m_statFenceWaits / MAX( 1u, m_statFrames ), (double)m_statMidPassWaits / MAX( 1u, m_statFrames ),
+			(double)m_statDepBreaks / MAX( 1u, m_statFrames ), m_statGpuUs.exchange( 0 ) / 1000.0 / MAX( 1u, m_statFrames ),
 			m_statInflightWaitUs / 1000.0 / MAX( 1u, m_statFrames ) );
-		m_statFenceWaits = 0;
+		m_statFenceWaits = m_statMidPassWaits = m_statDepBreaks = 0;
 		m_statInflightWaitUs = 0;
 		g_mtlUISnapshotWaitUs = g_mtlUISnapshots = s_drawableWaitUs = 0;
 		m_statDraws = m_statPasses = m_statClears = m_statFrames = m_statNoPipeline = m_statNoDrawable = 0;
@@ -1980,6 +2078,18 @@ HRESULT IDirect3DDevice9::DrawIndexedPrimitive( D3DPRIMITIVETYPE Type, INT BaseV
 	m_mtl->EnsurePass();
 	if ( !m_mtl->m_enc )
 		return S_OK;
+	if ( m_mtl->DrawNeedsNewPass() )
+	{
+		// Start a new pass on the same targets, waiting for the texture's writer at its start.
+		m_mtl->m_statDepBreaks++;
+		if ( mtl_debug.GetInt() > 1 )
+			MtlLog( "pass break: a sampled texture's writer after %u draws\n", m_mtl->m_nDrawsInPass );
+		m_mtl->EndPass();
+		m_bRenderTargetsDirty = true;
+		m_mtl->EnsurePass();
+		if ( !m_mtl->m_enc )
+			return S_OK;
+	}
 	m_mtl->FlushDrawState();
 
 	CMtlBuffer *ib = m_indices.m_idxBuffer->m_idxBuffer;
