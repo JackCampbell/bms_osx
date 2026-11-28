@@ -19,6 +19,7 @@
 #include "filesystem.h"
 #include <dlfcn.h>
 #include <unistd.h>
+#include <sys/stat.h>
 
 #include "tier0/memdbgon.h"
 
@@ -320,12 +321,49 @@ static MTLVertexFormat DeclTypeToMtl( BYTE type )
 // A pipeline that writes no colour (occlusion-query and depth-only draws: COLORWRITEENABLE 0) is compiled
 // without a fragment stage, and MTLBinaryArchive then fails to serialize at all ("expecting 'fragment' stage
 // in pipeline no. N"). Such pipelines stay out of the archive (they are few and cheap to compile).
-static bool ArchiveSafe( const MtlPipelineRecipe &r )
+static bool ArchiveSafe( MTLRenderPipelineDescriptor *desc )
 {
+	// The descriptor's masks, not the D3D ones: outputs the pixel shader does not write are masked off too.
 	for ( int i = 0; i < 4; i++ )
-		if ( r.colorFormats[i] && r.writeMask[i] )
+		if ( desc.colorAttachments[i].pixelFormat != MTLPixelFormatInvalid && desc.colorAttachments[i].writeMask != MTLColorWriteMaskNone )
 			return true;
 	return false;
+}
+
+// Adds a pipeline to the archive only if an archive holding just that pipeline can be written: some
+// pipelines (the colourless ones above, and others not yet identified) make serializeToURL fail for the whole
+// archive ("expecting 'fragment' stage in pipeline no. N"), so one bad add would lose every later one.
+// Runs on the archive queue; costs a second compile, on archive misses only.
+static bool ArchiveAddChecked( id<MTLDevice> device, id<MTLBinaryArchive> archive, MTLRenderPipelineDescriptor *desc, const char *what )
+{
+	NSError *e = nil;
+	id<MTLBinaryArchive> probe = [device newBinaryArchiveWithDescriptor:[MTLBinaryArchiveDescriptor new] error:&e];
+	if ( !probe || ![probe addRenderPipelineFunctionsWithDescriptor:desc error:&e] )
+		return false;
+	NSURL *url = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:[NSString stringWithFormat:@"tometal-probe-%d.metalarchive", getpid()]]];
+	const bool ok = [probe serializeToURL:url error:&e];
+	unlink( [[url path] UTF8String] );
+	if ( !ok )
+	{
+		MtlLog( "pipeline kept out of the archive (%s): %s\n", what, [[e localizedDescription] UTF8String] );
+		return false;
+	}
+	const bool added = [archive addRenderPipelineFunctionsWithDescriptor:desc error:&e];
+	// -mtl_archive_log: number the additions per archive, to match "pipeline no. N" in a serialize error.
+	static const bool s_bLog = CommandLine()->FindParm( "-mtl_archive_log" ) != 0;
+	if ( s_bLog && added )
+	{
+		static std::unordered_map<void *, int> s_counts;
+		int n = s_counts[(__bridge void *)archive]++;
+		MtlLog( "archive %p add %d: %s; formats %u/%u/%u/%u depth %u, masks %u/%u/%u/%u, blend %d, samples %u, vertex %s fragment %s\n",
+			(__bridge void *)archive, n, what,
+			(uint)desc.colorAttachments[0].pixelFormat, (uint)desc.colorAttachments[1].pixelFormat, (uint)desc.colorAttachments[2].pixelFormat, (uint)desc.colorAttachments[3].pixelFormat,
+			(uint)desc.depthAttachmentPixelFormat,
+			(uint)desc.colorAttachments[0].writeMask, (uint)desc.colorAttachments[1].writeMask, (uint)desc.colorAttachments[2].writeMask, (uint)desc.colorAttachments[3].writeMask,
+			(int)desc.colorAttachments[0].blendingEnabled, (uint)desc.rasterSampleCount,
+			[desc.vertexFunction.name UTF8String], [desc.fragmentFunction.name UTF8String] );
+	}
+	return added;
 }
 
 // The recipe of a draw's pipeline: shaders by MSL hash, the vertex layout ToGL would set up, blend and targets.
@@ -471,11 +509,12 @@ id<MTLRenderPipelineState> CMtlDevice::GetPipeline( const MtlPipelineKey &key, C
 	NSError *err = nil;
 	id<MTLRenderPipelineState> pso = nil;
 	bool fromArchive = false;
-	const bool archiveSafe = ArchiveSafe( recipe );
-	if ( desc.fragmentFunction && m_archive && archiveSafe )
+	const bool archiveSafe = ArchiveSafe( desc );
+	id<MTLBinaryArchive> keyArchive = archiveSafe ? ArchiveFor( recipe ) : nil;
+	if ( desc.fragmentFunction && keyArchive && archiveSafe )
 	{
 		// Compiled on an earlier run: the archive has it (no compiler work).
-		desc.binaryArchives = @[ m_archive ];
+		desc.binaryArchives = @[ keyArchive ];
 		pso = [m_device newRenderPipelineStateWithDescriptor:desc options:MTLPipelineOptionFailOnBinaryArchiveMiss reflection:nil error:nil];
 		fromArchive = pso != nil;
 	}
@@ -492,18 +531,21 @@ id<MTLRenderPipelineState> CMtlDevice::GetPipeline( const MtlPipelineKey &key, C
 	if ( ms > mtl_pipeline_log_ms.GetFloat() || mtl_debug.GetInt() )
 		MtlLog( "pipeline %u%s: %s %s + %s %s, %.1f ms\n", m_statPipelinesBuilt, fromArchive ? " (archive)" : "", vs->m_name.c_str(), vs->m_label.c_str(), ps->m_name.c_str(), ps->m_label.c_str(), ms );
 
-	if ( pso && !fromArchive && m_archive && m_archiveQueue && archiveSafe )
+	if ( pso && !fromArchive && keyArchive && m_archiveQueue && archiveSafe )
 	{
 		// Adding compiles the pipeline again (tens of ms): keep it off the render thread.
-		id<MTLBinaryArchive> archive = m_archive;
+		id<MTLBinaryArchive> archive = keyArchive;
 		std::atomic<int> *adds = &m_archiveAdds;
 		adds->fetch_add( 1 );
 		m_archiveTotalAdds++;
 		desc.binaryArchives = nil;
+		id<MTLDevice> device = m_device;
+		std::string what = vs->m_name + " " + vs->m_label + " + " + ps->m_name + " " + ps->m_label;
+		CMtlDevice *dev = this;
+		MtlPipelineRecipe rc = recipe;
 		dispatch_async( m_archiveQueue, ^{
-			NSError *e = nil;
-			if ( ![archive addRenderPipelineFunctionsWithDescriptor:desc error:&e] && mtl_debug.GetInt() )
-				MtlLog( "archive add failed: %s\n", [[e localizedDescription] UTF8String] );
+			if ( ArchiveAddChecked( device, archive, desc, what.c_str() ) )
+				dev->MarkShardDirty( rc );
 			adds->fetch_sub( 1 );
 		} );
 	}
@@ -589,22 +631,12 @@ void CMtlDevice::InitPipelineCache()
 				( Plat_FloatTime() - t0 ) * 1000.0 );
 	}
 
-	char path[MAX_PATH];
-	if ( CommandLine()->FindParm( "-mtl_nopipelinecache" ) || !ModWritePath( "mtlpipelines.metalarchive", path, sizeof( path ) ) )
+	char dir[MAX_PATH];
+	if ( CommandLine()->FindParm( "-mtl_nopipelinecache" ) || !ModWritePath( "mtlpipelines", dir, sizeof( dir ) ) )
 		return;
-	m_archiveURL = [NSURL fileURLWithPath:[NSString stringWithUTF8String:path]];
+	mkdir( dir, 0755 );
+	m_archiveDir = dir;
 	m_archiveQueue = dispatch_queue_create( "tometal.archive", DISPATCH_QUEUE_SERIAL );
-	MTLBinaryArchiveDescriptor *ad = [MTLBinaryArchiveDescriptor new];
-	if ( access( path, R_OK ) == 0 )
-		ad.url = m_archiveURL;
-	NSError *err = nil;
-	m_archive = [m_device newBinaryArchiveWithDescriptor:ad error:&err];
-	if ( !m_archive && ad.url )
-	{
-		MtlLog( "pipeline archive %s unusable (%s); starting a new one\n", path, [[err localizedDescription] UTF8String] );
-		ad.url = nil;
-		m_archive = [m_device newBinaryArchiveWithDescriptor:ad error:&err];
-	}
 
 	// The recipes of pipelines used before (this install's list, and the list shipped next to the shader
 	// libraries, recorded from test runs): build them now, in the background, from the shipped libraries.
@@ -686,10 +718,11 @@ void CMtlDevice::InitPipelineCache()
 			};
 			// In the archive (an earlier session compiled it): no compiler work.
 			id<MTLRenderPipelineState> pso = nil;
-			const bool archiveSafe = ArchiveSafe( r );
-			if ( dev->m_archive && archiveSafe )
+			const bool archiveSafe = ArchiveSafe( desc );
+			id<MTLBinaryArchive> recipeArchive = archiveSafe ? dev->ArchiveFor( r ) : nil;
+			if ( recipeArchive && archiveSafe )
 			{
-				desc.binaryArchives = @[ dev->m_archive ];
+				desc.binaryArchives = @[ recipeArchive ];
 				pso = [dev->m_device newRenderPipelineStateWithDescriptor:desc options:MTLPipelineOptionFailOnBinaryArchiveMiss reflection:nil error:nil];
 			}
 			if ( pso )
@@ -699,15 +732,16 @@ void CMtlDevice::InitPipelineCache()
 				continue;
 			}
 			dispatch_semaphore_wait( slots, DISPATCH_TIME_FOREVER );
-			if ( dev->m_archive && dev->m_archiveQueue && archiveSafe )
+			if ( recipeArchive && dev->m_archiveQueue && archiveSafe )
 			{
 				// Compile it into the archive (so the next session finds it there), then take it from the archive.
-				id<MTLBinaryArchive> archive = dev->m_archive;
+				id<MTLBinaryArchive> archive = recipeArchive;
 				dev->m_archiveAdds++;
 				dev->m_archiveTotalAdds++;
 				dispatch_async( dev->m_archiveQueue, ^{
 					desc.binaryArchives = nil;
-					[archive addRenderPipelineFunctionsWithDescriptor:desc error:nil];
+					if ( ArchiveAddChecked( dev->m_device, archive, desc, CFmtStr( "recipe %016llx + %016llx", rc.vsHash, rc.psHash ) ) )
+						dev->MarkShardDirty( rc );
 					desc.binaryArchives = @[ archive ];
 					id<MTLRenderPipelineState> built = [dev->m_device newRenderPipelineStateWithDescriptor:desc options:MTLPipelineOptionFailOnBinaryArchiveMiss reflection:nil error:nil];
 					if ( !built )
@@ -751,39 +785,73 @@ void CMtlDevice::SaveRecipeList()
 	rename( tmp, rpath );
 }
 
-static void SerializeArchive( id<MTLBinaryArchive> archive, NSURL *url )
+id<MTLBinaryArchive> CMtlDevice::ArchiveFor( const MtlPipelineRecipe &r )
 {
-	NSError *err = nil;
-	NSURL *tmp = [url URLByAppendingPathExtension:@"tmp"];
-	if ( [archive serializeToURL:tmp error:&err] )
-		rename( [[tmp path] UTF8String], [[url path] UTF8String] );
-	else
-		MtlLog( "pipeline archive not saved: %s\n", [[err localizedDescription] UTF8String] );
+	if ( m_archiveDir.empty() )
+		return nil;
+	ArchiveShard &sh = m_shards[MtlKeyHash()( r ) & 255];
+	std::lock_guard<std::mutex> lock( m_shardMutex );
+	if ( !sh.opened )
+	{
+		sh.opened = true;
+		char path[MAX_PATH];
+		V_snprintf( path, sizeof( path ), "%s/%02x.metalarchive", m_archiveDir.c_str(), (uint)( MtlKeyHash()( r ) & 255 ) );
+		sh.url = [NSURL fileURLWithPath:[NSString stringWithUTF8String:path]];
+		MTLBinaryArchiveDescriptor *ad = [MTLBinaryArchiveDescriptor new];
+		if ( access( path, R_OK ) == 0 )
+			ad.url = sh.url;
+		NSError *err = nil;
+		sh.archive = [m_device newBinaryArchiveWithDescriptor:ad error:&err];
+		if ( !sh.archive && ad.url )
+		{
+			MtlLog( "pipeline archive %s unusable (%s); starting a new one\n", path, [[err localizedDescription] UTF8String] );
+			sh.archive = [m_device newBinaryArchiveWithDescriptor:[MTLBinaryArchiveDescriptor new] error:&err];
+		}
+	}
+	return sh.archive;
 }
 
-// From Present: the list is small and written here; the archive is written on its own queue, after the
-// additions queued before it, so the render thread never waits for it.
+// Writes the shards that changed (on the archive queue, after the additions queued before). A shard that
+// cannot be written starts again empty, so the pipelines that broke it are compiled again next time
+// instead of breaking every later save.
+static void SaveShards( CMtlDevice *dev )
+{
+	for ( CMtlDevice::ArchiveShard &sh : dev->m_shards )
+	{
+		if ( !sh.archive || !sh.dirty.exchange( false ) )
+			continue;
+		NSError *err = nil;
+		NSURL *tmp = [sh.url URLByAppendingPathExtension:@"tmp"];
+		if ( [sh.archive serializeToURL:tmp error:&err] )
+			rename( [[tmp path] UTF8String], [[sh.url path] UTF8String] );
+		else
+		{
+			MtlLog( "pipeline archive %s not saved (%s); starting it again\n", [[[sh.url path] lastPathComponent] UTF8String],
+				[[err localizedDescription] UTF8String] );
+			unlink( [[tmp path] UTF8String] );
+			std::lock_guard<std::mutex> lock( dev->m_shardMutex );
+			sh.archive = [dev->m_device newBinaryArchiveWithDescriptor:[MTLBinaryArchiveDescriptor new] error:nil];
+		}
+	}
+}
+
+// From Present: the list is small and written here; the archives are written on their queue.
 void CMtlDevice::SavePipelineCacheAsync()
 {
 	SaveRecipeList();
-	if ( !m_archive || !m_archiveQueue || !m_archiveURL || m_archiveSavedAdds == m_archiveTotalAdds )
+	if ( !m_archiveQueue )
 		return;
-	m_archiveSavedAdds = m_archiveTotalAdds;
-	id<MTLBinaryArchive> archive = m_archive;
-	NSURL *url = m_archiveURL;
-	dispatch_async( m_archiveQueue, ^{ SerializeArchive( archive, url ); } );
+	CMtlDevice *dev = this;
+	dispatch_async( m_archiveQueue, ^{ SaveShards( dev ); } );
 }
 
 void CMtlDevice::SavePipelineCache()
 {
 	SaveRecipeList();
-	if ( m_archive && m_archiveQueue && m_archiveURL && m_archiveSavedAdds != m_archiveTotalAdds )
-	{
-		m_archiveSavedAdds = m_archiveTotalAdds;
-		id<MTLBinaryArchive> archive = m_archive;
-		NSURL *url = m_archiveURL;
-		dispatch_sync( m_archiveQueue, ^{ SerializeArchive( archive, url ); } );
-	}
+	if ( !m_archiveQueue )
+		return;
+	CMtlDevice *dev = this;
+	dispatch_sync( m_archiveQueue, ^{ SaveShards( dev ); } );
 }
 
 id<MTLDepthStencilState> CMtlDevice::GetDepthStencil( const MtlDepthStencilKey &k )
