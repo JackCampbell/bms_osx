@@ -101,8 +101,8 @@ def stage(args):
             relative = source.relative_to(binaries)
             if 'thirdparty' in relative.parts:
                 continue
-            if source.is_file() and source.suffix == '.metallib':
-                # tometal's prebuilt shaders (-metal), built from a recorded MSL corpus (see build/wscript).
+            if source.is_file() and (source.suffix == '.metallib' or source.name == 'tometal_pipelines.bin'):
+                # tometal's prebuilt shaders and pipeline list (-metal), see build/wscript.
                 dest = target / relative
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(source, dest)

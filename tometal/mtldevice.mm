@@ -276,6 +276,10 @@ void CMtlDevice::Shutdown()
 {
 	EndPass();
 	Commit( true );
+	// The startup pre-build holds this device in its blocks: stop it and let what is in flight finish.
+	m_stopPrebuild = true;
+	if ( m_prebuildGroup )
+		dispatch_group_wait( m_prebuildGroup, DISPATCH_TIME_FOREVER );
 	SavePipelineCache();
 	ReapGraveyard();
 	if ( m_view )
@@ -606,9 +610,14 @@ void CMtlDevice::EnsurePass()
 
 	if ( m_activeOcclusion )
 	{
-		m_activeOcclusionSlot = m_visNext++;
-		m_activeOcclusion->m_slots.push_back( std::make_pair( m_frameSerial, m_activeOcclusionSlot | ( m_visIndex << 16 ) ) );
-		[m_enc setVisibilityResultMode:MTLVisibilityResultModeCounting offset:m_activeOcclusionSlot * 8];
+		if ( m_visNext < kMtlVisSlots )
+		{
+			m_activeOcclusionSlot = m_visNext++;
+			m_activeOcclusion->m_slots.push_back( std::make_pair( m_frameSerial, m_activeOcclusionSlot | ( m_visIndex << 16 ) ) );
+			[m_enc setVisibilityResultMode:MTLVisibilityResultModeCounting offset:m_activeOcclusionSlot * 8];
+		}
+		else
+			m_activeOcclusion->m_bOverflow = true;
 	}
 }
 

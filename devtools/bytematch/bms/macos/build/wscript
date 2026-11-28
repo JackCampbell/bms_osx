@@ -152,6 +152,10 @@ def build(bld):
                 rule='python3 ${SRC[0].abspath()} %s %s --cache %s' % (
                     corpus.abspath(), bin_dir.abspath(), bld.bldnode.make_node('tometal_air').abspath()),
                 install_path=None)
+        if bld.env.BMS_METAL_RECIPES:
+            # Pipelines tometal pre-builds at startup (recorded by test runs, merged by merge_recipes.py).
+            bld(name='tometal_pipelines', source=bld.root.find_resource(bld.env.BMS_METAL_RECIPES),
+                target=bld.bldnode.make_node('game/bin/tometal_pipelines.bin'), rule='cp ${SRC} ${TGT}', install_path=None)
     # common/crypto.cpp includes the vendored 5.6.1 headers. Newer packaged
     # releases changed class layouts, so build that release for both targets.
     cryptopp = bld.srcnode.find_dir('external/crypto++-5.61')

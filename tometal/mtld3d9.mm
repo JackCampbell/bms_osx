@@ -621,8 +621,9 @@ HRESULT IDirect3D9::CreateDevice(UINT Adapter,D3DDEVTYPE DeviceType,VD3DHWND hFo
 		int rendererIndex = -1, displayIndex = -1;
 		GLMRendererInfoFields rendererInfo;
 		GLMDisplayInfoFields displayInfo;
-		GetDisplayDB()->GetFakeAdapterInfo( Adapter, &rendererIndex, &displayIndex, &rendererInfo, &displayInfo );
-		gl_can_query_fast.SetValue( rendererInfo.m_hasPerfPackage1 ? 1 : 0 );
+		memset( &rendererInfo, 0, sizeof( rendererInfo ) );
+		const bool failed = GetDisplayDB()->GetFakeAdapterInfo( Adapter, &rendererIndex, &displayIndex, &rendererInfo, &displayInfo );
+		gl_can_query_fast.SetValue( ( !failed && rendererInfo.m_hasPerfPackage1 ) ? 1 : 0 );
 	}
 	else
 		delete dev;

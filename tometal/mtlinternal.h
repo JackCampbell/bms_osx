@@ -182,6 +182,8 @@ struct CMtlShader
 };
 
 // Queries
+static const uint kMtlVisSlots = 4096;		// visibility results per buffer (m_visBuffer: 8 bytes each)
+
 struct CMtlQuery
 {
 	D3DQUERYTYPE			m_type;
@@ -190,6 +192,7 @@ struct CMtlQuery
 	uint64					m_issueSerial = 0;		// frame serial at Issue(END)
 	bool					m_bActive = false;		// between BEGIN and END
 	bool					m_bDone = false;
+	bool					m_bOverflow = false;	// ran out of visibility slots: reports D3DERR_NOTAVAILABLE
 	uint64					m_result = 0;
 	// ToGL's bookkeeping for GetData (IDirect3DQuery9::Issue): an occlusion query whose BEGIN and END saw
 	// no draw or clear, spanned a Present, came from different threads or saw occlusion queries created
@@ -401,6 +404,11 @@ struct CMtlDevice
 	bool						m_recipesDirty = false;
 	std::atomic<int>			m_prebuildPending{ 0 };
 	uint						m_prebuildDone = 0, m_prebuildFailed = 0;
+	// Every block and completion handler of the startup pre-build is in this group; Shutdown stops the
+	// loop and waits for the group before the device goes away.
+	dispatch_group_t			m_prebuildGroup = nullptr;
+	std::atomic<bool>			m_stopPrebuild{ false };
+	int							m_preloadLinked = 0;		// pairs collected by StopShaderPreloadWorker, for the next Collect
 
 	// shaderapi's background shader preload (ToGL's preload worker contract): pairs whose libraries
 	// are still compiling on the Metal compiler service; collected once both are done.
@@ -430,7 +438,7 @@ struct CMtlDevice
 	id<MTLBuffer>				m_visBuffer[4] = { nil, nil, nil, nil };
 	uint64						m_visBufferSerial[4] = { 0, 0, 0, 0 };
 	int							m_visIndex = 0;
-	uint						m_visNext = 0;
+	uint						m_visNext = 0;		// next free slot in m_visBuffer[m_visIndex] (kMtlVisSlots per buffer)
 	CMtlQuery					*m_activeOcclusion = nullptr;
 	uint						m_activeOcclusionSlot = ~0u;
 

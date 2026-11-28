@@ -1109,14 +1109,17 @@ HRESULT IDirect3DQuery9::Issue( DWORD dwIssueFlags )
 		q->m_slots.clear();
 		q->m_bActive = true;
 		q->m_bDone = false;
+		q->m_bOverflow = false;
 		q->m_result = 0;
 		dev->m_activeOcclusion = q;
-		if ( dev->m_enc )
+		if ( dev->m_enc && dev->m_visNext < kMtlVisSlots )
 		{
 			dev->m_activeOcclusionSlot = dev->m_visNext++;
 			q->m_slots.push_back( std::make_pair( dev->m_frameSerial, dev->m_activeOcclusionSlot | ( dev->m_visIndex << 16 ) ) );
 			[dev->m_enc setVisibilityResultMode:MTLVisibilityResultModeCounting offset:dev->m_activeOcclusionSlot * 8];
 		}
+		else if ( dev->m_enc )
+			q->m_bOverflow = true;
 	}
 	if ( dwIssueFlags & D3DISSUE_END )
 	{
@@ -1147,7 +1150,7 @@ HRESULT IDirect3DQuery9::GetData( void* pData, DWORD dwSize, DWORD dwGetDataFlag
 	{
 		const ThreadId_t self = ThreadGetCurrentId();
 		if ( q->m_startThread != self || q->m_endThread != self || q->m_startDraws == q->m_endDraws ||
-			q->m_startFrame != q->m_endFrame || q->m_startCreates != q->m_endCreates )
+			q->m_startFrame != q->m_endFrame || q->m_startCreates != q->m_endCreates || q->m_bOverflow )
 		{
 			if ( flush && dev->m_cmd )
 				dev->Commit( false );		// ToGL glFlush()es here

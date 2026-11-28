@@ -330,23 +330,27 @@ static bool ArchiveSafe( MTLRenderPipelineDescriptor *desc )
 	return false;
 }
 
-// Adds a pipeline to the archive only if an archive holding just that pipeline can be written: some
-// pipelines (the colourless ones above, and others not yet identified) make serializeToURL fail for the whole
-// archive ("expecting 'fragment' stage in pipeline no. N"), so one bad add would lose every later one.
-// Runs on the archive queue; costs a second compile, on archive misses only.
+// Adds a pipeline to an archive shard (on the archive queue). See CMtlDevice::m_shards for why the archive
+// is sharded; -mtl_archive_probe and -mtl_archive_log are for finding pipelines that break serialization.
 static bool ArchiveAddChecked( id<MTLDevice> device, id<MTLBinaryArchive> archive, MTLRenderPipelineDescriptor *desc, const char *what )
 {
 	NSError *e = nil;
-	id<MTLBinaryArchive> probe = [device newBinaryArchiveWithDescriptor:[MTLBinaryArchiveDescriptor new] error:&e];
-	if ( !probe || ![probe addRenderPipelineFunctionsWithDescriptor:desc error:&e] )
-		return false;
-	NSURL *url = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:[NSString stringWithFormat:@"tometal-probe-%d.metalarchive", getpid()]]];
-	const bool ok = [probe serializeToURL:url error:&e];
-	unlink( [[url path] UTF8String] );
-	if ( !ok )
+	// -mtl_archive_probe: first add the pipeline to an archive of its own and keep it out if that cannot be
+	// written (a second compile per miss; every pipeline tested so far passes, so it is off by default).
+	static const bool s_bProbe = CommandLine()->FindParm( "-mtl_archive_probe" ) != 0;
+	if ( s_bProbe )
 	{
-		MtlLog( "pipeline kept out of the archive (%s): %s\n", what, [[e localizedDescription] UTF8String] );
-		return false;
+		id<MTLBinaryArchive> probe = [device newBinaryArchiveWithDescriptor:[MTLBinaryArchiveDescriptor new] error:&e];
+		if ( !probe || ![probe addRenderPipelineFunctionsWithDescriptor:desc error:&e] )
+			return false;
+		NSURL *url = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:[NSString stringWithFormat:@"tometal-probe-%d.metalarchive", getpid()]]];
+		const bool ok = [probe serializeToURL:url error:&e];
+		unlink( [[url path] UTF8String] );
+		if ( !ok )
+		{
+			MtlLog( "pipeline kept out of the archive (%s): %s\n", what, [[e localizedDescription] UTF8String] );
+			return false;
+		}
 	}
 	const bool added = [archive addRenderPipelineFunctionsWithDescriptor:desc error:&e];
 	// -mtl_archive_log: number the additions per archive, to match "pipeline no. N" in a serialize error.
@@ -685,7 +689,9 @@ void CMtlDevice::InitPipelineCache()
 	const double t0 = Plat_FloatTime();
 	CMtlDevice *dev = this;
 	m_prebuildPending = (int)prebuild.size();
-	dispatch_async( dispatch_get_global_queue( QOS_CLASS_UTILITY, 0 ), ^{
+	m_prebuildGroup = dispatch_group_create();
+	dispatch_group_t group = m_prebuildGroup;
+	dispatch_group_async( group, dispatch_get_global_queue( QOS_CLASS_UTILITY, 0 ), ^{
 		dispatch_semaphore_t slots = dispatch_semaphore_create( 16 );
 		auto finished = [dev, t0]( bool ok )
 		{
@@ -697,6 +703,8 @@ void CMtlDevice::InitPipelineCache()
 		};
 		for ( const MtlPipelineRecipe &r : prebuild )
 		{
+			if ( dev->m_stopPrebuild )
+				break;
 			id<MTLLibrary> vlib = dev->ShippedLibrary( r.vsHash ), flib = dev->ShippedLibrary( r.psHash );
 			MTLFunctionConstantValues *cv = [MTLFunctionConstantValues new];
 			bool at = r.alphaTest != 0;
@@ -732,13 +740,18 @@ void CMtlDevice::InitPipelineCache()
 				continue;
 			}
 			dispatch_semaphore_wait( slots, DISPATCH_TIME_FOREVER );
+			if ( dev->m_stopPrebuild )
+			{
+				dispatch_semaphore_signal( slots );
+				break;
+			}
 			if ( recipeArchive && dev->m_archiveQueue && archiveSafe )
 			{
 				// Compile it into the archive (so the next session finds it there), then take it from the archive.
 				id<MTLBinaryArchive> archive = recipeArchive;
 				dev->m_archiveAdds++;
 				dev->m_archiveTotalAdds++;
-				dispatch_async( dev->m_archiveQueue, ^{
+				dispatch_group_async( group, dev->m_archiveQueue, ^{
 					desc.binaryArchives = nil;
 					if ( ArchiveAddChecked( dev->m_device, archive, desc, CFmtStr( "recipe %016llx + %016llx", rc.vsHash, rc.psHash ) ) )
 						dev->MarkShardDirty( rc );
@@ -753,11 +766,13 @@ void CMtlDevice::InitPipelineCache()
 				} );
 				continue;
 			}
+			dispatch_group_enter( group );
 			[dev->m_device newRenderPipelineStateWithDescriptor:desc completionHandler:^( id<MTLRenderPipelineState> built, NSError * )
 			{
 				store( built );
 				finished( built != nil );
 				dispatch_semaphore_signal( slots );
+				dispatch_group_leave( group );
 			}];
 		}
 	} );
@@ -789,24 +804,33 @@ id<MTLBinaryArchive> CMtlDevice::ArchiveFor( const MtlPipelineRecipe &r )
 {
 	if ( m_archiveDir.empty() )
 		return nil;
-	ArchiveShard &sh = m_shards[MtlKeyHash()( r ) & 255];
+	const uint index = (uint)( MtlKeyHash()( r ) & 255 );
+	ArchiveShard &sh = m_shards[index];
+	{
+		std::lock_guard<std::mutex> lock( m_shardMutex );
+		if ( sh.opened )
+			return sh.archive;
+	}
+	// Opened outside the lock (it reads the file), published under it; a racing opener's copy is dropped.
+	char path[MAX_PATH];
+	V_snprintf( path, sizeof( path ), "%s/%02x.metalarchive", m_archiveDir.c_str(), index );
+	NSURL *url = [NSURL fileURLWithPath:[NSString stringWithUTF8String:path]];
+	MTLBinaryArchiveDescriptor *ad = [MTLBinaryArchiveDescriptor new];
+	if ( access( path, R_OK ) == 0 )
+		ad.url = url;
+	NSError *err = nil;
+	id<MTLBinaryArchive> archive = [m_device newBinaryArchiveWithDescriptor:ad error:&err];
+	if ( !archive && ad.url )
+	{
+		MtlLog( "pipeline archive %s unusable (%s); starting a new one\n", path, [[err localizedDescription] UTF8String] );
+		archive = [m_device newBinaryArchiveWithDescriptor:[MTLBinaryArchiveDescriptor new] error:&err];
+	}
 	std::lock_guard<std::mutex> lock( m_shardMutex );
 	if ( !sh.opened )
 	{
 		sh.opened = true;
-		char path[MAX_PATH];
-		V_snprintf( path, sizeof( path ), "%s/%02x.metalarchive", m_archiveDir.c_str(), (uint)( MtlKeyHash()( r ) & 255 ) );
-		sh.url = [NSURL fileURLWithPath:[NSString stringWithUTF8String:path]];
-		MTLBinaryArchiveDescriptor *ad = [MTLBinaryArchiveDescriptor new];
-		if ( access( path, R_OK ) == 0 )
-			ad.url = sh.url;
-		NSError *err = nil;
-		sh.archive = [m_device newBinaryArchiveWithDescriptor:ad error:&err];
-		if ( !sh.archive && ad.url )
-		{
-			MtlLog( "pipeline archive %s unusable (%s); starting a new one\n", path, [[err localizedDescription] UTF8String] );
-			sh.archive = [m_device newBinaryArchiveWithDescriptor:[MTLBinaryArchiveDescriptor new] error:&err];
-		}
+		sh.url = url;
+		sh.archive = archive;
 	}
 	return sh.archive;
 }
@@ -818,15 +842,24 @@ static void SaveShards( CMtlDevice *dev )
 {
 	for ( CMtlDevice::ArchiveShard &sh : dev->m_shards )
 	{
-		if ( !sh.archive || !sh.dirty.exchange( false ) )
+		if ( !sh.dirty.exchange( false ) )
+			continue;
+		id<MTLBinaryArchive> archive;
+		NSURL *url;
+		{
+			std::lock_guard<std::mutex> lock( dev->m_shardMutex );
+			archive = sh.archive;
+			url = sh.url;
+		}
+		if ( !archive || !url )
 			continue;
 		NSError *err = nil;
-		NSURL *tmp = [sh.url URLByAppendingPathExtension:@"tmp"];
-		if ( [sh.archive serializeToURL:tmp error:&err] )
-			rename( [[tmp path] UTF8String], [[sh.url path] UTF8String] );
+		NSURL *tmp = [url URLByAppendingPathExtension:@"tmp"];
+		if ( [archive serializeToURL:tmp error:&err] )
+			rename( [[tmp path] UTF8String], [[url path] UTF8String] );
 		else
 		{
-			MtlLog( "pipeline archive %s not saved (%s); starting it again\n", [[[sh.url path] lastPathComponent] UTF8String],
+			MtlLog( "pipeline archive %s not saved (%s); starting it again\n", [[[url path] lastPathComponent] UTF8String],
 				[[err localizedDescription] UTF8String] );
 			unlink( [[tmp path] UTF8String] );
 			std::lock_guard<std::mutex> lock( dev->m_shardMutex );
@@ -1034,7 +1067,9 @@ static bool CompileDone( CMtlShader *sh )
 
 int IDirect3DDevice9::CollectShaderPreloadWorker()
 {
-	int warmed = 0;
+	// As ToGL (m_shaderPreloadWorkerLinked): pairs counted when the worker stopped are reported here.
+	int warmed = m_mtl->m_preloadLinked;
+	m_mtl->m_preloadLinked = 0;
 	auto &pending = m_mtl->m_preloadPending;
 	for ( size_t i = 0; i < pending.size(); )
 	{
@@ -1057,7 +1092,7 @@ int IDirect3DDevice9::CollectShaderPreloadWorker()
 void IDirect3DDevice9::StopShaderPreloadWorker()
 {
 	// Nothing to stop (the compiles finish on their own); let go of the pairs.
-	CollectShaderPreloadWorker();
+	m_mtl->m_preloadLinked += CollectShaderPreloadWorker();
 	for ( CMtlDevice::PreloadPair &p : m_mtl->m_preloadPending )
 	{
 		p.vs->Release();

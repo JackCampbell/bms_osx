@@ -18,6 +18,10 @@ if ls "$build"/game/bin/tometal_shaders.*.metallib >/dev/null 2>&1; then
   rm -f "$stage"/bin/tometal_shaders.*.metallib
   cp "$build"/game/bin/tometal_shaders.*.metallib "$stage/bin/"
 fi
+if [ -f "$build/game/bin/tometal_pipelines.bin" ]; then
+  rm -f "$stage/bin/tometal_pipelines.bin"
+  cp "$build/game/bin/tometal_pipelines.bin" "$stage/bin/"
+fi
 for m in $modules; do
   src="$build/game/$m"
   [ -f "$src" ] || { echo "missing $src" >&2; exit 1; }
