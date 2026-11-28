@@ -87,7 +87,6 @@ struct MtlEncRef
 };
 static const uint64 kMtlUploadEnc = ~0ull;	// MtlEncRef::id of the upload blit (m_uploadFence)
 static const uint kMtlFencePool = 1024;		// encoder fences, by encoder id modulo this
-static const uint kMtlMaxReaders = 16;		// readers remembered per texture (CMtlTex::m_readers)
 
 // The present thread's mailbox (vsync off, mtl_present_thread 1). Present copies the finished backbuffer into a
 // free staging slot inside the frame command buffer. When that command buffer completes, the slot becomes the
@@ -173,11 +172,10 @@ struct CMtlTex
 	// Dependency tracking (CMtlDevice::TrackRead / TrackWrite, render thread only): the encoder that last
 	// wrote any view of this texture, and the encoders that read any view of it since, oldest first.
 	MtlEncRef				m_writer = { 0, 0 };
-	MtlEncRef				m_readers[kMtlMaxReaders];
-	uint					m_nReaders = 0;
-	uint64					m_overflowFrom = 0;		// nonzero: readers from this encoder id on were not kept...
-	uint64					m_overflowSerial = 0;	// ...the newest of them in this frame serial
-	uint64					m_statOverflows = 0;	// mtl_stats: readers forgotten (list full)
+	// Every reader since the last write whose command buffer has not completed: no fixed cap. With 16, a
+	// texture read by most passes overflowed ~12,800 times a second while walking, and its next writer then
+	// waited for every unfinished encoder since (lane bms-metal-rv2, S4).
+	std::vector<MtlEncRef>	m_readers;
 
 	// A draw that samples this texture while its pass renders to it samples this copy, made when the pass was
 	// (re)started for that draw (CMtlDevice::RestartPassForFeedback); m_feedbackPass is that pass's encoder id.
@@ -428,9 +426,8 @@ struct CMtlDevice
 	uint						m_statFeedback = 0;		// passes restarted to sample a copy of one of their targets
 	uint						m_statFeedbackBypass = 0;	// draws that sampled their own pass's target without the copy
 	uint64						m_statFeedbackBypassTotal = 0;
-	uint						m_statReaderOverflows = 0, m_statOverflowWaits = 0, m_statWaitListFull = 0;
-	uint64						m_statTopOverflows = 0;		// the texture whose reader list overflowed most, and how often
-	char						m_statTopOverflowName[64] = "-";
+	size_t						m_statMaxReaders = 0;		// mtl_stats: the longest reader list this second, and its texture
+	char						m_statMaxReadersName[64] = "-";
 	uint8						m_passRgbOnly = 0;	// bit i: m_passColor[i] has no alpha (MtlRgbOnly)
 	// pending load-action clear for the next pass
 	bool						m_pendingClearColor = false, m_pendingClearDepth = false, m_pendingClearStencil = false;
@@ -524,11 +521,13 @@ struct CMtlDevice
 	int							m_curEncMode = 0;		// mtl_fence when it began
 	id<MTLRenderCommandEncoder>	m_curRender = nil;		// it, if it is a render pass...
 	id<MTLBlitCommandEncoder>	m_curBlit = nil;		// ...or a blit
-	uint32						m_curWaited[32];		// fence slots it already waits for
-	uint						m_nCurWaited = 0;
+	// The encoder (m_curEnc) or upload blit (m_uploadBlitSeq) that last waited for each fence slot (the upload
+	// fence is slot kMtlFencePool): an encoder waits for a slot once, however many waits it asks for. The 32-entry
+	// lists these replace stopped remembering past 32, so the same fence could be waited for again.
+	uint64						m_slotWaitedBy[kMtlFencePool + 1] = {};
+	uint64						m_slotUploadWaitedBy[kMtlFencePool + 1] = {};
+	uint64						m_uploadBlitSeq = 0;
 	int							m_uploadMode = 0;		// mtl_fence when m_uploadBlit began
-	uint32						m_uploadWaited[32];
-	uint						m_nUploadWaited = 0;
 	uint						m_statFenceWaits = 0;
 	uint						m_statMidPassWaits = 0;		// waits encoded after a draw of the pass (mtl_fence_midpass 0)
 	uint						m_statDepBreaks = 0;		// passes restarted to wait at their start (mtl_fence_midpass 1)
@@ -623,7 +622,6 @@ struct CMtlDevice
 	void TrackUploadWrite( CMtlTex *tex );	// the upload blit writes tex
 	void WaitFor( const MtlEncRef &ref, bool upload );
 	void CountFeedbackBypass( CMtlTex *tex );
-	void WaitForReadersSince( uint64 fromId, bool upload );
 	void WaitFence( id<MTLFence> fence, uint32 slot, bool upload );
 	void AddReader( CMtlTex *tex );
 	bool RefNeedsWait( const MtlEncRef &ref ) const;	// WaitFor would encode a wait in the open render pass

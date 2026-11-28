@@ -481,7 +481,7 @@ id<MTLBlitCommandEncoder> CMtlDevice::UploadBlit()
 		}
 		m_uploadBlit = [m_uploadCmd blitCommandEncoder];
 		m_uploadMode = MtlFenceMode();
-		m_nUploadWaited = 0;
+		m_uploadBlitSeq++;
 		m_uploadBlitOps = 0;
 		// The upload blits run one after another, so waiting for the newest one covers the earlier ones.
 		[m_uploadBlit waitForFence:m_uploadFence];
@@ -514,14 +514,10 @@ id<MTLBlitCommandEncoder> CMtlDevice::UploadBlitFor( CMtlTex *tex )
 		{
 			if ( !r.id || r.id == kMtlUploadEnc || r.serial <= CompletedSerial() )
 				return false;
-			const uint32 slot = (uint32)( r.id % kMtlFencePool );
-			for ( uint i = 0; i < m_nUploadWaited; i++ )
-				if ( m_uploadWaited[i] == slot )
-					return false;
-			return true;
+			return m_slotUploadWaitedBy[r.id % kMtlFencePool] != m_uploadBlitSeq;
 		};
 		wait = needs( tex->m_writer );
-		for ( uint i = 0; i < tex->m_nReaders && !wait; i++ )
+		for ( size_t i = 0; i < tex->m_readers.size() && !wait; i++ )
 			wait = needs( tex->m_readers[i] );
 		if ( wait )
 		{
@@ -575,7 +571,6 @@ void CMtlDevice::BeginEncoder( id<MTLRenderCommandEncoder> render, id<MTLBlitCom
 	m_curEncMode = MtlFenceMode();
 	m_curRender = render;
 	m_curBlit = blit;
-	m_nCurWaited = 0;
 	const uint slot = (uint)( m_curEnc % kMtlFencePool );
 	m_encFenceId[slot] = m_curEnc;
 	m_encFenceSerial[slot] = m_frameSerial;
@@ -607,15 +602,11 @@ void CMtlDevice::EndEncoder()
 
 void CMtlDevice::WaitFence( id<MTLFence> fence, uint32 slot, bool upload )
 {
-	uint32 *waited = upload ? m_uploadWaited : m_curWaited;
-	uint &n = upload ? m_nUploadWaited : m_nCurWaited;
-	for ( uint i = 0; i < n; i++ )
-		if ( waited[i] == slot )
-			return;
-	if ( n < ARRAYSIZE( m_curWaited ) )
-		waited[n++] = slot;
-	else
-		m_statWaitListFull++;		// not remembered: this slot can be waited for again in this encoder
+	uint64 &waitedBy = upload ? m_slotUploadWaitedBy[slot] : m_slotWaitedBy[slot];
+	const uint64 me = upload ? m_uploadBlitSeq : m_curEnc;
+	if ( waitedBy == me )
+		return;
+	waitedBy = me;
 	if ( upload )
 		[m_uploadBlit waitForFence:fence];
 	else if ( m_curRender )
@@ -664,10 +655,7 @@ bool CMtlDevice::RefNeedsWait( const MtlEncRef &ref ) const
 			return false;
 		slot = (uint32)( ref.id % kMtlFencePool );
 	}
-	for ( uint i = 0; i < m_nCurWaited; i++ )
-		if ( m_curWaited[i] == slot )
-			return false;
-	return true;
+	return m_slotWaitedBy[slot] != m_curEnc;
 }
 
 bool CMtlDevice::DrawNeedsNewPass()
@@ -689,7 +677,7 @@ bool CMtlDevice::DrawNeedsNewPass()
 				return true;
 			continue;
 		}
-		if ( tex->m_nReaders && tex->m_readers[tex->m_nReaders - 1].id == m_curEnc )
+		if ( !tex->m_readers.empty() && tex->m_readers.back().id == m_curEnc )
 			continue;		// already read (and waited for) in this pass
 		if ( RefNeedsWait( tex->m_writer ) )
 			return true;
@@ -785,47 +773,22 @@ void CMtlDevice::CountFeedbackBypass( CMtlTex *tex )
 	m_statFeedbackBypass++;
 }
 
-// Readers that were not kept (CMtlTex::m_overflowFrom): wait for every unfinished encoder since.
-void CMtlDevice::WaitForReadersSince( uint64 fromId, bool upload )
-{
-	const uint64 done = CompletedSerial();
-	for ( uint slot = 0; slot < kMtlFencePool; slot++ )
-	{
-		const uint64 id = m_encFenceId[slot];
-		if ( id && id >= fromId && id != m_curEnc && m_encFenceSerial[slot] > done )
-		{
-			m_statOverflowWaits++;
-			WaitFor( MtlEncRef{ id, m_encFenceSerial[slot] }, upload );
-		}
-	}
-}
-
 void CMtlDevice::AddReader( CMtlTex *tex )
 {
+	// Readers are kept oldest first, and frame serials only grow: the completed ones are a prefix.
+	std::vector<MtlEncRef> &r = tex->m_readers;
 	const uint64 done = CompletedSerial();
-	uint n = 0;
-	for ( uint i = 0; i < tex->m_nReaders; i++ )
-		if ( tex->m_readers[i].serial > done )
-			tex->m_readers[n++] = tex->m_readers[i];
-	if ( tex->m_overflowFrom && tex->m_overflowSerial <= done )
-		tex->m_overflowFrom = 0;
-	if ( n == kMtlMaxReaders )
+	size_t n = 0;
+	while ( n < r.size() && r[n].serial <= done )
+		n++;
+	if ( n )
+		r.erase( r.begin(), r.begin() + n );
+	r.push_back( MtlEncRef{ m_curEnc, m_frameSerial } );
+	if ( r.size() > m_statMaxReaders )
 	{
-		// Forget the oldest; a writer then waits for every unfinished encoder from it on.
-		m_statReaderOverflows++;
-		if ( ++tex->m_statOverflows > m_statTopOverflows )
-		{
-			m_statTopOverflows = tex->m_statOverflows;
-			V_strncpy( m_statTopOverflowName, tex->m_name, sizeof( m_statTopOverflowName ) );
-		}
-		if ( !tex->m_overflowFrom )
-			tex->m_overflowFrom = tex->m_readers[0].id;
-		tex->m_overflowSerial = MAX( tex->m_overflowSerial, tex->m_readers[0].serial );
-		memmove( &tex->m_readers[0], &tex->m_readers[1], ( n - 1 ) * sizeof( MtlEncRef ) );
-		n--;
+		m_statMaxReaders = r.size();
+		V_strncpy( m_statMaxReadersName, tex->m_name, sizeof( m_statMaxReadersName ) );
 	}
-	tex->m_readers[n++] = MtlEncRef{ m_curEnc, m_frameSerial };
-	tex->m_nReaders = n;
 }
 
 void CMtlDevice::TrackRead( CMtlTex *tex )
@@ -833,7 +796,7 @@ void CMtlDevice::TrackRead( CMtlTex *tex )
 	if ( !tex )
 		return;
 	TouchTexture( tex );
-	if ( !m_curEnc || ( tex->m_nReaders && tex->m_readers[tex->m_nReaders - 1].id == m_curEnc ) )
+	if ( !m_curEnc || ( !tex->m_readers.empty() && tex->m_readers.back().id == m_curEnc ) )
 		return;		// already a reader in this encoder
 	WaitFor( tex->m_writer, false );
 	AddReader( tex );
@@ -847,13 +810,10 @@ void CMtlDevice::TrackWrite( CMtlTex *tex )
 	if ( !m_curEnc )
 		return;
 	WaitFor( tex->m_writer, false );
-	for ( uint i = 0; i < tex->m_nReaders; i++ )
-		WaitFor( tex->m_readers[i], false );
-	if ( tex->m_overflowFrom && tex->m_overflowSerial > CompletedSerial() )
-		WaitForReadersSince( tex->m_overflowFrom, false );
+	for ( const MtlEncRef &r : tex->m_readers )
+		WaitFor( r, false );
 	tex->m_writer = MtlEncRef{ m_curEnc, m_frameSerial };
-	tex->m_nReaders = 0;
-	tex->m_overflowFrom = 0;
+	tex->m_readers.clear();
 }
 
 bool CMtlDevice::UploadNeedsFrame( CMtlTex *tex )
@@ -864,10 +824,10 @@ bool CMtlDevice::UploadNeedsFrame( CMtlTex *tex )
 	// An unfinished dependency whose fence slot a later encoder (perhaps of the open frame) has taken.
 	const uint64 done = CompletedSerial();
 	auto reused = [&]( const MtlEncRef &r ) { return r.id && r.id != kMtlUploadEnc && r.serial > done && r.id + kMtlFencePool <= m_encCount; };
-	if ( reused( tex->m_writer ) || ( tex->m_overflowFrom && tex->m_overflowSerial > done ) )
+	if ( reused( tex->m_writer ) )
 		return true;
-	for ( uint i = 0; i < tex->m_nReaders; i++ )
-		if ( reused( tex->m_readers[i] ) )
+	for ( const MtlEncRef &r : tex->m_readers )
+		if ( reused( r ) )
 			return true;
 	return false;
 }
@@ -877,11 +837,10 @@ void CMtlDevice::TrackUploadWrite( CMtlTex *tex )
 	// Earlier frames' encoders only (UploadNeedsFrame); not a use by the open frame (m_lastUseSerial).
 	if ( tex->m_writer.id != kMtlUploadEnc )
 		WaitFor( tex->m_writer, true );
-	for ( uint i = 0; i < tex->m_nReaders; i++ )
-		WaitFor( tex->m_readers[i], true );
+	for ( const MtlEncRef &r : tex->m_readers )
+		WaitFor( r, true );
 	tex->m_writer = MtlEncRef{ kMtlUploadEnc, m_frameSerial };
-	tex->m_nReaders = 0;
-	tex->m_overflowFrom = 0;
+	tex->m_readers.clear();
 }
 
 void *CMtlDevice::RingAlloc( uint size, uint align, id<MTLBuffer> *pBuf, uint *pOffset )
@@ -1973,12 +1932,11 @@ void CMtlDevice::Present()
 			m_statPresentReplacedLast = replaced;
 			m_statPresentFailedLast = failed;
 		}
-		MtlLog( "tracking: %.1f reader-list overflows per frame (most: '%s', %llu in all), %.1f fence waits per frame for forgotten readers, "
-			"%.1f fence waits per frame not remembered (wait list full); %u draws sampled their pass's own target without its copy (%llu in all)\n",
-			(double)m_statReaderOverflows / MAX( 1u, m_statFrames ), m_statTopOverflowName, (unsigned long long)m_statTopOverflows,
-			(double)m_statOverflowWaits / MAX( 1u, m_statFrames ), (double)m_statWaitListFull / MAX( 1u, m_statFrames ),
-			m_statFeedbackBypass, (unsigned long long)m_statFeedbackBypassTotal );
-		m_statReaderOverflows = m_statOverflowWaits = m_statWaitListFull = m_statFeedbackBypass = 0;
+		MtlLog( "tracking: 0.0 reader-list overflows per frame (no cap; longest reader list %zu, '%s'), 0.0 fence waits per frame for forgotten readers, "
+			"0.0 fence waits per frame not remembered; %u draws sampled their pass's own target without its copy (%llu in all)\n",
+			m_statMaxReaders, m_statMaxReadersName, m_statFeedbackBypass, (unsigned long long)m_statFeedbackBypassTotal );
+		m_statMaxReaders = 0;
+		m_statFeedbackBypass = 0;
 		MtlLog( "%.0f fps: %.0f draws, %.0f passes, %.0f clears per frame; %u draws without a pipeline, %u frames without a drawable; %u pipelines; UI snapshots %llu, %.2f ms waiting per frame; nextDrawable %.2f ms per frame; present thread: %llu shown, %llu without a drawable, %.2f ms in nextDrawable per shown frame; %.1f fence waits per frame (%.1f in mid-pass, %.1f pass restarts); %.1f restarts to sample a copy of a target; GPU %.2f ms per frame; waiting for a free frame %.2f ms per frame\n",
 			m_statFrames / ( now - m_statLastPrint ), (double)m_statDraws / MAX( 1u, m_statFrames ), (double)m_statPasses / MAX( 1u, m_statFrames ),
 			(double)m_statClears / MAX( 1u, m_statFrames ), m_statNoPipeline, m_statNoDrawable, m_statPipelinesBuilt,
