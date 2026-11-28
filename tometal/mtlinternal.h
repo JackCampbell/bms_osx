@@ -24,7 +24,9 @@
 #undef BOOL
 
 #include <atomic>
+#include <condition_variable>
 #include <mutex>
+#include <thread>
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
@@ -454,6 +456,23 @@ struct CMtlDevice
 	uint64						m_presentsDropped = 0;
 	uint64						m_presentCount = 0;
 
+	// The present thread (vsync off, mtl_present_thread 1). Present copies the finished backbuffer into a
+	// staging texture in the frame command buffer and hands it over; the thread waits for a drawable, draws
+	// the staging texture into it and presents it in a command buffer of its own (same queue, so it runs
+	// after the copy). While the thread still has a frame, Present drops the new one, so the render thread
+	// never waits for a drawable, as GL's swap interval 0 never waits for the display.
+	std::thread					m_presentThread;
+	std::mutex					m_presentMutex;
+	std::condition_variable		m_presentCv;
+	bool						m_presentQuit = false;		// guarded by m_presentMutex
+	id<MTLTexture>				m_presentJob = nil;			// guarded by m_presentMutex: the staging texture to show
+	std::atomic<bool>			m_presentBusy{ false };		// a frame is handed over and not yet presented
+	id<MTLTexture>				m_presentStaging[2] = { nil, nil };
+	int							m_presentSlot = 0;
+	id<MTLRenderPipelineState>	m_presentPipeline = nil;	// drawable blit, made on the render thread
+	id<MTLSamplerState>			m_presentNearest = nil, m_presentLinear = nil;
+	std::atomic<uint64>			m_presentThreadShown{ 0 }, m_presentThreadNoDrawable{ 0 }, m_presentThreadWaitUs{ 0 };
+
 	// statistics
 	uint						m_statDraws = 0, m_statPasses = 0, m_statClears = 0, m_statFrames = 0, m_statNoPipeline = 0, m_statNoDrawable = 0;
 	double						m_statLastPrint = 0;
@@ -472,6 +491,11 @@ struct CMtlDevice
 	void EnsurePass();
 	void Commit( bool bWait );
 	void Present();
+	void EncodeDrawableBlit( id<MTLCommandBuffer> cmd, id<MTLTexture> src, id<CAMetalDrawable> drawable, id<MTLRenderPipelineState> pso, id<MTLSamplerState> nearest, id<MTLSamplerState> linear );
+	void StartPresentThread();
+	void StopPresentThread();
+	void PresentThreadMain();
+	void DrainPresentThread();		// waits until the present thread has shown what it was given
 	void FlushDrawState();
 	bool EncodeDraw( MTLPrimitiveType prim, uint vertexStart, uint vertexCount, id<MTLBuffer> indexBuf, uint indexOffset, MTLIndexType indexType, uint indexCount, int baseVertex );
 	void Clear( DWORD Count, const D3DRECT *pRects, DWORD Flags, D3DCOLOR Color, float Z, DWORD Stencil );

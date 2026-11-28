@@ -14,6 +14,7 @@
 #include "mtlinternal.h"
 #include "SDL.h"
 #include <dlfcn.h>
+#include <pthread.h>
 
 // SDL 2.0.12+ (the game links sdl2-compat); declared here because the tree's SDL headers predate SDL_metal.h.
 typedef void *SDL_MetalView;
@@ -29,14 +30,15 @@ extern "C" void *SDLCALL SDL_Metal_GetLayer( SDL_MetalView view );
 
 ConVar mtl_debug( "mtl_debug", "0", FCVAR_NONE, "tometal: 1 logs pipeline builds and pass breaks" );
 static ConVar mtl_stats( "mtl_stats", "0", FCVAR_NONE, "tometal: print per-second frame statistics" );
-static ConVar mtl_present_queue( "mtl_present_queue", "1", FCVAR_NONE, "tometal: with vsync off, frames waiting to be displayed before a new frame is dropped instead of shown", true, 1, true, 2 );
+static ConVar mtl_present_queue( "mtl_present_queue", "1", FCVAR_NONE, "tometal: with vsync off and mtl_present_thread 0, frames waiting to be displayed before a new frame is dropped instead of shown", true, 1, true, 2 );
+static ConVar mtl_present_thread( "mtl_present_thread", "1", FCVAR_NONE, "tometal: with vsync off, 1 presents from a separate thread (the render thread never waits for a drawable; a frame is dropped while that thread is busy), 0 presents on the render thread", true, 0, true, 1 );
 // Diagnostic only: 0 and 2 are ~1 ms faster in passes-heavy scenes (water) but showed stale tiles again (a black
 // rectangle in xen_fog, a foreign blob in water_expensive) in 1 of 2 capture runs each; 1 never did.
 static ConVar mtl_fence( "mtl_fence", "1", FCVAR_NONE, "tometal: order encoders with one fence: 0 = off (Metal's own hazard tracking), 1 = before the next pass's vertex work, 2 = before its fragment work", true, 0, true, 2 );
 int MtlFenceMode() { return mtl_fence.GetInt(); }
 static ConVar mtl_log_frame( "mtl_log_frame", "0", FCVAR_NONE, "tometal: 1 logs every draw of the next frame (shaders, textures, targets, viewport, blend), then resets to 0" );
 static int s_logFrame;		// 1: log draws until the next Present
-static uint64 s_drawableWaitUs;	// mtl_stats: time in nextDrawable
+static uint64 s_drawableWaitUs;	// mtl_stats: time in nextDrawable (render thread)
 static uint s_logDraw;
 
 static const char *MtlTexDesc( IDirect3DBaseTexture9 *bt, char *buf, int n )
@@ -329,6 +331,7 @@ bool CMtlDevice::Init( IDirect3DDevice9 *d3d, const D3DPRESENT_PARAMETERS *pp )
 	m_layer.displaySyncEnabled = NO;
 
 	InitPipelineCache();
+	StartPresentThread();
 
 	MtlLog( "device %s, layer drawable %.0fx%.0f, backbuffer %ux%u, %u samples\n", [[m_device name] UTF8String],
 		m_layer.drawableSize.width, m_layer.drawableSize.height, pp->BackBufferWidth, pp->BackBufferHeight, pp->MultiSampleType ? pp->MultiSampleType : 1 );
@@ -339,6 +342,7 @@ void CMtlDevice::Shutdown()
 {
 	EndPass();
 	Commit( true );
+	StopPresentThread();
 	// The startup pre-build holds this device in its blocks: stop it and let what is in flight finish.
 	m_stopPrebuild = true;
 	if ( m_prebuildGroup )
@@ -1111,6 +1115,114 @@ void CMtlDevice::Clear( DWORD Count, const D3DRECT *pRects, DWORD Flags, D3DCOLO
 // Present
 // ------------------------------------------------------------------------------------------------
 
+// Draw src into the drawable and present it in cmd. As ShowPixels: NEAREST when the sizes match, LINEAR
+// otherwise (a Retina drawable over a points-sized backbuffer, a window being resized); no sRGB conversion.
+void CMtlDevice::EncodeDrawableBlit( id<MTLCommandBuffer> cmd, id<MTLTexture> src, id<CAMetalDrawable> drawable, id<MTLRenderPipelineState> pso, id<MTLSamplerState> nearest, id<MTLSamplerState> linear )
+{
+	m_drawablesInFlight.fetch_add( 1, std::memory_order_acq_rel );
+	std::atomic<int> *inflight = &m_drawablesInFlight;
+	[drawable addPresentedHandler:^( id<MTLDrawable> ) { inflight->fetch_sub( 1, std::memory_order_acq_rel ); }];
+	id<MTLTexture> dst = drawable.texture;
+	MTLRenderPassDescriptor *rp = [MTLRenderPassDescriptor renderPassDescriptor];
+	rp.colorAttachments[0].texture = dst;
+	rp.colorAttachments[0].loadAction = MTLLoadActionDontCare;
+	rp.colorAttachments[0].storeAction = MTLStoreActionStore;
+	id<MTLRenderCommandEncoder> enc = [cmd renderCommandEncoderWithDescriptor:rp];
+	const bool inFrame = ( cmd == m_cmd );
+	if ( inFrame && MtlFenceMode() )
+		[enc waitForFence:m_fence beforeStages:MTLRenderStageFragment];
+	const bool same = dst.width == src.width && dst.height == src.height;
+	[enc setRenderPipelineState:pso];
+	[enc setFragmentTexture:src atIndex:0];
+	[enc setFragmentSamplerState:same ? nearest : linear atIndex:0];
+	[enc drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
+	if ( inFrame && MtlFenceMode() )
+		[enc updateFence:m_fence afterStages:MTLRenderStageFragment];
+	[enc endEncoding];
+	[cmd presentDrawable:drawable];
+}
+
+void CMtlDevice::StartPresentThread()
+{
+	// The drawable blit's pipeline and samplers come from caches only the render thread may touch.
+	MTLRenderPipelineDescriptor *desc = [MTLRenderPipelineDescriptor new];
+	desc.colorAttachments[0].pixelFormat = m_layer.pixelFormat;
+	m_presentPipeline = UtilPipeline( 0x50524553ull ^ ( (uint64)m_layer.pixelFormat << 32 ), @"util_fullscreen_vs", @"util_blit_fs", desc );
+	MtlSamplerKey sk;
+	memset( &sk, 0, sizeof( sk ) );
+	sk.addrU = sk.addrV = sk.addrW = D3DTADDRESS_CLAMP;
+	sk.aniso = 1;
+	sk.minF = sk.magF = D3DTEXF_POINT;
+	m_presentNearest = GetSampler( sk );
+	sk.minF = sk.magF = D3DTEXF_LINEAR;
+	m_presentLinear = GetSampler( sk );
+	if ( !m_presentPipeline )
+		return;		// presents stay on the render thread (UtilPipeline logged why)
+	m_presentQuit = false;
+	m_presentThread = std::thread( [this] { PresentThreadMain(); } );
+}
+
+void CMtlDevice::StopPresentThread()
+{
+	if ( !m_presentThread.joinable() )
+		return;
+	{
+		std::lock_guard<std::mutex> lock( m_presentMutex );
+		m_presentQuit = true;
+		m_presentCv.notify_all();
+	}
+	m_presentThread.join();		// it finishes the frame it holds first
+}
+
+void CMtlDevice::DrainPresentThread()
+{
+	if ( !m_presentBusy.load( std::memory_order_acquire ) )
+		return;
+	std::unique_lock<std::mutex> lock( m_presentMutex );
+	m_presentCv.wait( lock, [this] { return !m_presentBusy.load( std::memory_order_acquire ); } );
+}
+
+void CMtlDevice::PresentThreadMain()
+{
+	pthread_setname_np( "tometal present" );
+	for ( ;; )
+	{
+		id<MTLTexture> src = nil;
+		{
+			std::unique_lock<std::mutex> lock( m_presentMutex );
+			m_presentCv.wait( lock, [this] { return m_presentQuit || m_presentJob != nil; } );
+			if ( !m_presentJob )
+				return;		// quit, nothing left to show
+			src = m_presentJob;
+			m_presentJob = nil;
+		}
+		@autoreleasepool
+		{
+			// Waiting here is what the render thread no longer does. The drawable is autoreleased: the pool
+			// gives it back before the next one is asked for.
+			const double t0 = Plat_FloatTime();
+			id<CAMetalDrawable> drawable = [m_layer nextDrawable];
+			m_presentThreadWaitUs.fetch_add( (uint64)( ( Plat_FloatTime() - t0 ) * 1e6 ), std::memory_order_relaxed );
+			if ( !drawable )
+				m_presentThreadNoDrawable.fetch_add( 1, std::memory_order_relaxed );
+			else
+			{
+				// The same queue as the frame that copied src: this command buffer runs after it.
+				id<MTLCommandBuffer> cmd = [m_queue commandBuffer];
+				cmd.label = @"tometal present";
+				EncodeDrawableBlit( cmd, src, drawable, m_presentPipeline, m_presentNearest, m_presentLinear );
+				[cmd commit];
+				m_presentThreadShown.fetch_add( 1, std::memory_order_relaxed );
+			}
+		}
+		{
+			std::lock_guard<std::mutex> lock( m_presentMutex );
+			m_presentBusy.store( false, std::memory_order_release );
+			m_presentCv.notify_all();
+		}
+	}
+}
+
 void CMtlDevice::Present()
 {
 	IDirect3DDevice9 *d = m_d3d;
@@ -1131,63 +1243,81 @@ void CMtlDevice::Present()
 	const bool vsync = mat_vsync.IsValid() ? mat_vsync.GetBool() : false;
 	if ( vsync != m_vsync )
 	{
+		DrainPresentThread();		// the layer changes under no present of the thread
 		m_layer.displaySyncEnabled = vsync ? YES : NO;
 		m_vsync = vsync;
 	}
 
 	CMtlTex *bb = d->m_pDefaultColorSurface ? d->m_pDefaultColorSurface->m_tex : nullptr;
 	id<MTLTexture> src = bb ? ( bb->m_resolve ? bb->m_resolve : bb->m_tex ) : nil;
-	// With vsync off, GL's swap interval 0 never waits for the display: the compositor shows the newest frame.
-	// nextDrawable would block once every drawable is queued for display (the window server takes one per
-	// refresh), so then this frame is not shown (the backbuffer is still complete for readbacks).
-	// The window server can hold more than the drawable on screen, so even with one drawable left nextDrawable
-	// waited for the next refresh (a 120 fps cap on a ProMotion display): by default a frame is shown only when
-	// no earlier one is still waiting to be displayed (mtl_present_queue).
-	const bool mayBlock = !m_vsync && m_drawablesInFlight.load( std::memory_order_acquire ) >= mtl_present_queue.GetInt();
-	if ( mayBlock )
-		m_presentsDropped++;
-	if ( src && m_layer && !mayBlock )
+	const bool threaded = !m_vsync && m_presentThread.joinable() && mtl_present_thread.GetBool();
+	if ( !threaded )
 	{
-		const double tDrawable = Plat_FloatTime();
-		id<CAMetalDrawable> drawable = [m_layer nextDrawable];
-		s_drawableWaitUs += (uint64)( ( Plat_FloatTime() - tDrawable ) * 1e6 );
-		if ( !drawable )
-			m_statNoDrawable++;
-		if ( drawable )
+		// Presenting here: the present thread must have shown what it holds first, so frames stay in order
+		// (vsync just turned on, or mtl_present_thread 0).
+		DrainPresentThread();
+	}
+	bool handOver = false;
+	if ( threaded )
+	{
+		// The thread still has the last frame: drop this one (the backbuffer is still complete for readbacks).
+		if ( !src || !m_layer || m_presentBusy.load( std::memory_order_acquire ) )
+			m_presentsDropped++;
+		else
 		{
-			m_drawablesInFlight.fetch_add( 1, std::memory_order_acq_rel );
-			std::atomic<int> *inflight = &m_drawablesInFlight;
-			[drawable addPresentedHandler:^( id<MTLDrawable> ) { inflight->fetch_sub( 1, std::memory_order_acq_rel ); }];
-			id<MTLTexture> dst = drawable.texture;
-			MTLRenderPassDescriptor *rp = [MTLRenderPassDescriptor renderPassDescriptor];
-			rp.colorAttachments[0].texture = dst;
-			rp.colorAttachments[0].loadAction = MTLLoadActionDontCare;
-			rp.colorAttachments[0].storeAction = MTLStoreActionStore;
-			id<MTLRenderCommandEncoder> enc = [m_cmd renderCommandEncoderWithDescriptor:rp];
-			if ( MtlFenceMode() )
-				[enc waitForFence:m_fence beforeStages:MTLRenderStageFragment];
-			MTLRenderPipelineDescriptor *desc = [MTLRenderPipelineDescriptor new];
-			desc.colorAttachments[0].pixelFormat = dst.pixelFormat;
-			id<MTLRenderPipelineState> pso = UtilPipeline( 0x50524553ull ^ ( (uint64)dst.pixelFormat << 32 ), @"util_fullscreen_vs", @"util_blit_fs", desc );
-			// As ShowPixels: NEAREST when the sizes match, LINEAR otherwise; no sRGB conversion.
-			const bool same = dst.width == src.width && dst.height == src.height;
-			MtlSamplerKey sk;
-			memset( &sk, 0, sizeof( sk ) );
-			sk.addrU = sk.addrV = sk.addrW = D3DTADDRESS_CLAMP;
-			sk.minF = sk.magF = same ? D3DTEXF_POINT : D3DTEXF_LINEAR;
-			sk.aniso = 1;
-			[enc setRenderPipelineState:pso];
-			[enc setFragmentTexture:src atIndex:0];
-			[enc setFragmentSamplerState:GetSampler( sk ) atIndex:0];
-			[enc drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
-			if ( MtlFenceMode() )
-				[enc updateFence:m_fence afterStages:MTLRenderStageFragment];
-			[enc endEncoding];
-			[m_cmd presentDrawable:drawable];
+			// The thread is idle, so it uses neither staging texture: (re)make them for this backbuffer.
+			id<MTLTexture> staging = m_presentStaging[m_presentSlot ^ 1];
+			if ( !staging || staging.width != src.width || staging.height != src.height || staging.pixelFormat != src.pixelFormat )
+			{
+				MTLTextureDescriptor *td = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:src.pixelFormat width:src.width height:src.height mipmapped:NO];
+				td.storageMode = MTLStorageModePrivate;
+				td.usage = MTLTextureUsageShaderRead;
+				for ( int i = 0; i < 2; i++ )
+				{
+					m_presentStaging[i] = [m_device newTextureWithDescriptor:td];
+					m_presentStaging[i].label = @"tometal present staging";
+				}
+				staging = m_presentStaging[m_presentSlot ^ 1];
+			}
+			m_presentSlot ^= 1;
+			id<MTLBlitCommandEncoder> blit = FrameBlit();
+			[blit copyFromTexture:src toTexture:staging];
+			EndBlit( blit );
+			m_presentBusy.store( true, std::memory_order_release );
+			handOver = true;
+		}
+	}
+	else
+	{
+		// With vsync off, GL's swap interval 0 never waits for the display: the compositor shows the newest frame.
+		// nextDrawable would block once every drawable is queued for display (the window server takes one per
+		// refresh), so then this frame is not shown (the backbuffer is still complete for readbacks).
+		// The window server can hold more than the drawable on screen, so even with one drawable left nextDrawable
+		// waited for the next refresh (a 120 fps cap on a ProMotion display): by default a frame is shown only when
+		// no earlier one is still waiting to be displayed (mtl_present_queue).
+		const bool mayBlock = !m_vsync && m_drawablesInFlight.load( std::memory_order_acquire ) >= mtl_present_queue.GetInt();
+		if ( mayBlock )
+			m_presentsDropped++;
+		if ( src && m_layer && !mayBlock )
+		{
+			const double tDrawable = Plat_FloatTime();
+			id<CAMetalDrawable> drawable = [m_layer nextDrawable];
+			s_drawableWaitUs += (uint64)( ( Plat_FloatTime() - tDrawable ) * 1e6 );
+			if ( !drawable )
+				m_statNoDrawable++;
+			else
+				EncodeDrawableBlit( m_cmd, src, drawable, m_presentPipeline, m_presentNearest, m_presentLinear );
 		}
 	}
 	TouchTexture( bb );
 	Commit( false );
+	if ( handOver )
+	{
+		// After the commit: the thread's command buffer must be queued after the one holding the copy.
+		std::lock_guard<std::mutex> lock( m_presentMutex );
+		m_presentJob = m_presentStaging[m_presentSlot];
+		m_presentCv.notify_one();
+	}
 	if ( ++m_presentCount == 1 )
 		MtlRendererStarted();
 	// Test harnesses (the parity tool's SDL stand-in) can count presented frames, shown or dropped, as GL's swaps.
@@ -1227,10 +1357,12 @@ void CMtlDevice::Present()
 	if ( mtl_stats.GetBool() && now - m_statLastPrint >= 1.0 )
 	{
 		extern uint64 g_mtlUISnapshotWaitUs, g_mtlUISnapshots;
-		MtlLog( "%.0f fps: %.0f draws, %.0f passes, %.0f clears per frame; %u draws without a pipeline, %u frames without a drawable; %u pipelines; UI snapshots %llu, %.2f ms waiting per frame; nextDrawable %.2f ms per frame\n",
+		const uint64 threadShown = m_presentThreadShown.exchange( 0 ), threadNoDrawable = m_presentThreadNoDrawable.exchange( 0 ), threadWaitUs = m_presentThreadWaitUs.exchange( 0 );
+		MtlLog( "%.0f fps: %.0f draws, %.0f passes, %.0f clears per frame; %u draws without a pipeline, %u frames without a drawable; %u pipelines; UI snapshots %llu, %.2f ms waiting per frame; nextDrawable %.2f ms per frame; present thread: %llu shown, %llu without a drawable, %.2f ms in nextDrawable per shown frame\n",
 			m_statFrames / ( now - m_statLastPrint ), (double)m_statDraws / MAX( 1u, m_statFrames ), (double)m_statPasses / MAX( 1u, m_statFrames ),
 			(double)m_statClears / MAX( 1u, m_statFrames ), m_statNoPipeline, m_statNoDrawable, m_statPipelinesBuilt,
-			(unsigned long long)g_mtlUISnapshots, g_mtlUISnapshotWaitUs / 1000.0 / MAX( 1u, m_statFrames ), s_drawableWaitUs / 1000.0 / MAX( 1u, m_statFrames ) );
+			(unsigned long long)g_mtlUISnapshots, g_mtlUISnapshotWaitUs / 1000.0 / MAX( 1u, m_statFrames ), s_drawableWaitUs / 1000.0 / MAX( 1u, m_statFrames ),
+			(unsigned long long)threadShown, (unsigned long long)threadNoDrawable, threadWaitUs / 1000.0 / MAX( (uint64)1, threadShown ) );
 		g_mtlUISnapshotWaitUs = g_mtlUISnapshots = s_drawableWaitUs = 0;
 		m_statDraws = m_statPasses = m_statClears = m_statFrames = m_statNoPipeline = m_statNoDrawable = 0;
 		m_statLastPrint = now;
@@ -1394,6 +1526,7 @@ HRESULT IDirect3DDevice9::Reset( D3DPRESENT_PARAMETERS* pPresentationParameters 
 		pPresentationParameters->BackBufferFormat, pPresentationParameters->MultiSampleType );
 
 	m_mtl->Commit( true );
+	m_mtl->DrainPresentThread();		// nothing of the old size is still being shown
 	m_params.m_presentationParameters = *pPresentationParameters;
 	const D3DPRESENT_PARAMETERS &pp = m_params.m_presentationParameters;
 
