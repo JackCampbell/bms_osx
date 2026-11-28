@@ -984,12 +984,17 @@ void CShaderManager::Shutdown()
 		m_pShaderPreloadCache->deleteThis();
 	m_pShaderPreloadCache = m_pNextShaderPreloadEntry = NULL;
 	m_nShaderPreloadFile = m_nShaderPreloadEntries = m_nShaderPreloadLinked = 0;
-	m_bShaderPreloadPending.store( false, std::memory_order_relaxed );
+	// m_bShaderPreloadPending stays set for the save below.
 #endif
 	if (mat_autosave_glshaders.GetInt())
 	{
 		SaveShaderCache("glshaders.cfg");
 	}
+#ifdef OSX
+	m_bShaderPreloadPending.store( false, std::memory_order_relaxed );
+#else
+#line 992
+#endif
 #endif
 
 	DestroyAllShaders();
@@ -3032,6 +3037,16 @@ static bool IsCacheableShaderName( const char *pName )
 	static const char unlabeledPrefix[] = "undefined<>:";
 	return pName[0] && V_strncmp( pName, unlabeledPrefix, sizeof( unlabeledPrefix ) - 1 ) != 0;
 }
+
+// Identifies a shader cache row by its pair.
+static void GetShaderRowKey( KeyValues *pRow, char *pKey, int nKeySize )
+{
+	V_snprintf( pKey, nKeySize, "%s %s %d %d %d %d", pRow->GetString( "vs" ), pRow->GetString( "ps" ),
+		pRow->GetInt( "vs_static", -1 ), pRow->GetInt( "ps_static", -1 ),
+		pRow->GetInt( "vs_dynamic", -1 ), pRow->GetInt( "ps_dynamic", -1 ) );
+}
+#else
+#line 2983
 #endif
 #endif
 
@@ -3047,6 +3062,33 @@ void	CShaderManager::SaveShaderCache( char *cacheName )
 		return;
 	}
 
+#ifdef OSX
+	// A quit or a map load can save before the preload has linked every row of the user
+	// list. Until it has finished, keep the rows of the list being replaced.
+	KeyValues *pUserCache = NULL;
+	if ( HasPendingShaderPreload() && g_pFullFileSystem->FileExists( cacheName, "MOD" ) )
+		pUserCache = ReadShaderCache( cacheName, false );
+	KeyValues::AutoDelete deleteUserCache( pUserCache );
+	CUtlDict<KeyValues *> userRows;
+	for ( KeyValues *pRow = pUserCache ? pUserCache->GetFirstSubKey() : NULL; pRow; pRow = pRow->GetNextKey() )
+	{
+		if ( !IsCacheableShaderName( pRow->GetString( "vs" ) ) || !IsCacheableShaderName( pRow->GetString( "ps" ) ) ||
+			pRow->GetInt( "vs_static", -1 ) < 0 || pRow->GetInt( "ps_static", -1 ) < 0 ||
+			pRow->GetInt( "vs_dynamic", -1 ) < 0 || pRow->GetInt( "ps_dynamic", -1 ) < 0 )
+		{
+			continue;
+		}
+		char key[320];
+		GetShaderRowKey( pRow, key, sizeof( key ) );
+		const int nRow = userRows.Find( key );
+		if ( nRow == userRows.InvalidIndex() )
+			userRows.Insert( key, pRow );
+		else if ( pRow->GetString( "draw" )[0] )
+			userRows[nRow] = pRow;
+	}
+#else
+#line 2997
+#endif
 	int i=0;
 	GLMShaderPairInfo info;
 
@@ -3078,8 +3120,21 @@ void	CShaderManager::SaveShaderCache( char *cacheName )
 				pProgramKey->SetInt		( "vs_dynamic", info.m_vsDynamicIndex );
 				pProgramKey->SetInt		( "ps_dynamic", info.m_psDynamicIndex );
 #ifdef OSX
-				if ( info.m_drawState[0] )
-					pProgramKey->SetString( "draw", info.m_drawState );
+				const char *pDrawState = info.m_drawState;
+				char key[320];
+				GetShaderRowKey( pProgramKey, key, sizeof( key ) );
+				const int nUserRow = userRows.Find( key );
+				if ( nUserRow != userRows.InvalidIndex() )
+				{
+					// As in a finished preload, the user row's state replaces a warm-up
+					// state, and a real draw's state stays.
+					const char *pUserState = userRows[nUserRow]->GetString( "draw" );
+					if ( pUserState[0] && ( !pDrawState[0] || info.m_bDrawStateFromPreload ) )
+						pDrawState = pUserState;
+					userRows.RemoveAt( nUserRow );
+				}
+				if ( pDrawState[0] )
+					pProgramKey->SetString( "draw", pDrawState );
 #else
 #line 3075
 #endif
@@ -3088,6 +3143,13 @@ void	CShaderManager::SaveShaderCache( char *cacheName )
 		i++;
 	} while( info.m_status >= 0 );
 	
+#ifdef OSX
+	// The remaining rows have no linked pair yet: write them as they were read.
+	for ( int n = userRows.First(); n != userRows.InvalidIndex(); n = userRows.Next( n ) )
+		userRows[n]->CopySubkeys( pProgramCache->CreateNewKey() );
+#else
+#line 3080
+#endif
 	pProgramCache->SaveToFile( g_pFullFileSystem, cacheName, "MOD" );
 	pProgramCache->deleteThis();
 	

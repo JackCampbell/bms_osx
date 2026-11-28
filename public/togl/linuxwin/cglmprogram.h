@@ -213,6 +213,7 @@ struct GLMShaderPairInfo
 	int		m_psDynamicIndex;
 #ifdef OSX
 	char	m_drawState[kGLMShaderDrawStateLength];
+	bool	m_bDrawStateFromPreload;	// m_drawState came from a warm-up row, not from a draw
 #else
 #line 209
 #endif

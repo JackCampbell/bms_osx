@@ -1803,6 +1803,7 @@ void	CGLMShaderPairCache::QueryShaderPair( int index, GLMShaderPairInfo *infoOut
 
 #ifdef OSX
 			V_strncpy( infoOut->m_drawState, entry->m_pair->m_drawState, sizeof( infoOut->m_drawState ) );
+			infoOut->m_bDrawStateFromPreload = entry->m_pair->m_bDrawStateFromPreload;
 #else
 #line 1716
 #endif
