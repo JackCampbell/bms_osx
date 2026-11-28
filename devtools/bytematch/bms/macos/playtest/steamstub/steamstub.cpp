@@ -170,10 +170,11 @@ Object *Find(const char *name)
 		Set(e, 0, (void *)&One); Set(e, 4, (void *)&English); Set(e, 5, (void *)&English);
 		Set(e, 6, (void *)&LocalApp); Set(e, 19, (void *)&LocalApp); Set(e, 20, (void *)&OfflineID); Set(e, 21, (void *)&Empty);
 	} else if (!strcmp(name, "STEAMUGC_INTERFACE_VERSION015")) {
-		// Slots of ISteamUGC (STEAMUGC_INTERFACE_VERSION015) as this tree's header compiles on arm64.
-		Set(e, 0, (void *)&UserQuery); Set(e, 3, (void *)&SendQuery); Set(e, 4, (void *)&QueryResult);
-		Set(e, 17, (void *)&ReleaseQuery); Set(e, 64, (void *)&NumSubscribed); Set(e, 65, (void *)&Subscribed);
-		Set(e, 66, (void *)&ItemState); Set(e, 67, (void *)&InstallInfo);
+		// Slots of ISteamUGC (STEAMUGC_INTERFACE_VERSION015) as engine.dylib and client.dylib call them (their vtable
+		// offsets / 8, read from the arm64 disassembly of CBlackMesaWorkshopBase/Client and ListModEntries).
+		Set(e, 0, (void *)&UserQuery); Set(e, 4, (void *)&SendQuery); Set(e, 5, (void *)&QueryResult);
+		Set(e, 18, (void *)&ReleaseQuery); Set(e, 65, (void *)&NumSubscribed); Set(e, 66, (void *)&Subscribed);
+		Set(e, 67, (void *)&ItemState); Set(e, 68, (void *)&InstallInfo);
 	}
 	fprintf(stderr, "[steamstub] interface %s\n", name);
 	return &e.obj;
