@@ -612,10 +612,14 @@ FORCEINLINE void IDirect3DDevice9::MarkRenderStateDirty( D3DRENDERSTATETYPE Stat
 		case D3DRS_DESTBLENDALPHA:
 		case D3DRS_BLENDOPALPHA:
 		case D3DRS_SRGBWRITEENABLE:
-		case D3DRS_ALPHATESTENABLE:
-		case D3DRS_ALPHAFUNC:
 		case D3DRS_ADAPTIVETESS_Y:		// ToGL's alpha-to-coverage switch
 			m_nDirty |= kMtlDirtyPipeline;
+			break;
+		case D3DRS_ALPHATESTENABLE:
+		case D3DRS_ALPHAFUNC:
+			// Both pick the pipeline (the alpha-test function constant) and the function itself is in the
+			// per-draw state block: refresh both, or a test runs with the previous draw's function.
+			m_nDirty |= kMtlDirtyPipeline | kMtlDirtyMiscConst;
 			break;
 		case D3DRS_ALPHAREF:
 		case D3DRS_CLIPPLANEENABLE:
