@@ -48,6 +48,7 @@ static ConVar mtl_log_frame( "mtl_log_frame", "0", FCVAR_NONE, "tometal: 1 logs 
 static int s_logFrame;		// 1: log draws until the next Present
 static uint64 s_drawableWaitUs;	// mtl_stats: time in nextDrawable (render thread)
 static uint s_logDraw;
+static void MtlInitShownCount();
 
 static const char *MtlTexDesc( IDirect3DBaseTexture9 *bt, char *buf, int n )
 {
@@ -360,6 +361,7 @@ bool CMtlDevice::Init( IDirect3DDevice9 *d3d, const D3DPRESENT_PARAMETERS *pp )
 	if ( CommandLine()->FindParm( "-mtl_test_pipelinekey" ) )
 		MtlTestPipelineKey( this, d3d );
 
+	MtlInitShownCount();
 	MtlLog( "device %s, layer drawable %.0fx%.0f, backbuffer %ux%u, %u samples\n", [[m_device name] UTF8String],
 		m_layer.drawableSize.width, m_layer.drawableSize.height, pp->BackBufferWidth, pp->BackBufferHeight, pp->MultiSampleType ? pp->MultiSampleType : 1 );
 	return true;
@@ -1523,13 +1525,40 @@ void CMtlDevice::Clear( DWORD Count, const D3DRECT *pRects, DWORD Flags, D3DCOLO
 // Present
 // ------------------------------------------------------------------------------------------------
 
+// Frames shown, as opposed to frames rendered (Present calls). Counted from each drawable's presented handler
+// (any thread): presentedTime > 0 means the display showed it; an off-screen or invisible window (the test
+// launcher's) reports 0 for every frame, so the handler count itself is "handed to the display". mtl_stats
+// prints both per second; -gl_trace_frames prints a GL_SHOWN line per drawable next to GL_PRESENT; a test
+// harness can define tometal_shown_hook. Plain globals: a handler can run after the device is gone.
+static std::atomic<uint64> s_shownPresented{ 0 }, s_shownOnScreen{ 0 };
+static void ( *s_shownHook )( double ) = nullptr;
+static bool s_shownTrace = false;
+static void MtlInitShownCount()
+{
+	s_shownHook = (void ( * )( double ))dlsym( RTLD_DEFAULT, "tometal_shown_hook" );
+	s_shownTrace = CommandLine()->FindParm( "-gl_trace_frames" ) != 0;
+}
+
+void MtlCountShown( double presentedTime )
+{
+	s_shownPresented.fetch_add( 1, std::memory_order_relaxed );
+	if ( presentedTime > 0 )
+		s_shownOnScreen.fetch_add( 1, std::memory_order_relaxed );
+	if ( s_shownHook )
+		s_shownHook( presentedTime );
+	if ( s_shownTrace )
+		printf( "GL_SHOWN %.6f %.6f\n", Plat_FloatTime(), presentedTime );
+}
+
 // Draw src into the drawable and present it in cmd. As ShowPixels: NEAREST when the sizes match, LINEAR
 // otherwise (a Retina drawable over a points-sized backbuffer, a window being resized); no sRGB conversion.
 void CMtlDevice::EncodeDrawableBlit( id<MTLCommandBuffer> cmd, bool inFrame, CMtlTex *srcTex, id<MTLTexture> src, id<CAMetalDrawable> drawable, id<MTLRenderPipelineState> pso, id<MTLSamplerState> nearest, id<MTLSamplerState> linear )
 {
 	m_drawablesInFlight.fetch_add( 1, std::memory_order_acq_rel );
 	std::atomic<int> *inflight = &m_drawablesInFlight;
-	[drawable addPresentedHandler:^( id<MTLDrawable> ) { inflight->fetch_sub( 1, std::memory_order_acq_rel ); }];
+	// Frames shown: counted when the drawable is presented, not when Present is called, so a frame the present
+	// path drops can never pass for a shown one (see MtlCountShown).
+	[drawable addPresentedHandler:^( id<MTLDrawable> dr ) { inflight->fetch_sub( 1, std::memory_order_acq_rel ); MtlCountShown( dr.presentedTime ); }];
 	id<MTLTexture> dst = drawable.texture;
 	MTLRenderPassDescriptor *rp = [MTLRenderPassDescriptor renderPassDescriptor];
 	rp.colorAttachments[0].texture = dst;
@@ -1791,6 +1820,12 @@ void CMtlDevice::Present()
 	{
 		extern uint64 g_mtlUISnapshotWaitUs, g_mtlUISnapshots;
 		const uint64 threadShown = m_presentThreadShown.exchange( 0 ), threadNoDrawable = m_presentThreadNoDrawable.exchange( 0 ), threadWaitUs = m_presentThreadWaitUs.exchange( 0 );
+		const uint64 shown = s_shownPresented.load( std::memory_order_relaxed ), onScreen = s_shownOnScreen.load( std::memory_order_relaxed );
+		const double secs = now - m_statLastPrint;
+		MtlLog( "frames: %.1f rendered/s, %.1f shown/s (%.3f of rendered), %.1f on screen/s\n", m_statFrames / secs, ( shown - m_statShownLast ) / secs,
+			m_statFrames ? (double)( shown - m_statShownLast ) / m_statFrames : 0.0, ( onScreen - m_statOnScreenLast ) / secs );
+		m_statShownLast = shown;
+		m_statOnScreenLast = onScreen;
 		MtlLog( "%.0f fps: %.0f draws, %.0f passes, %.0f clears per frame; %u draws without a pipeline, %u frames without a drawable; %u pipelines; UI snapshots %llu, %.2f ms waiting per frame; nextDrawable %.2f ms per frame; present thread: %llu shown, %llu without a drawable, %.2f ms in nextDrawable per shown frame; %.1f fence waits per frame (%.1f in mid-pass, %.1f pass restarts); %.1f restarts to sample a copy of a target; GPU %.2f ms per frame; waiting for a free frame %.2f ms per frame\n",
 			m_statFrames / ( now - m_statLastPrint ), (double)m_statDraws / MAX( 1u, m_statFrames ), (double)m_statPasses / MAX( 1u, m_statFrames ),
 			(double)m_statClears / MAX( 1u, m_statFrames ), m_statNoPipeline, m_statNoDrawable, m_statPipelinesBuilt,

@@ -295,7 +295,7 @@ def percentile(values, q):
 def frame_stats(frames_file: Path, shot_mtime_ns: int):
     if not frames_file.exists():
         return None
-    frames = {"G": [], "M": []}
+    frames = {"G": [], "M": [], "S": []}
     for line in frames_file.read_text().splitlines():
         parts = line.split()
         if len(parts) == 3 and parts[0] in frames:
@@ -306,11 +306,23 @@ def frame_stats(frames_file: Path, shot_mtime_ns: int):
         if len(window) < 2:
             continue
         times = [(b - a) / 1e6 for a, b in zip(window, window[1:])]
-        return {"present": "SDL_GL_SwapWindow" if kind == "G" else "CAMetalLayer nextDrawable",
-                "frames": len(times), "complete": len(times) == WINDOW_FRAMES,
-                "median_ms": round(percentile(times, 0.5), 3), "p99_ms": round(percentile(times, 0.99), 3),
-                "max_ms": round(max(times), 3), "mean_ms": round(sum(times) / len(times), 3),
-                "total_presents": len(frames[kind])}
+        # Frames shown in the same window: Metal's presented handlers (S lines); every GL swap is handed to
+        # the window server. shown_ratio below 1 means rendered frames never reached the display.
+        if kind == "G":
+            shown = len(times)
+        else:
+            shown = sum(window[0] < up <= window[-1] for _, up in frames["S"]) if frames["S"] else None
+        span_s = (window[-1] - window[0]) / 1e9
+        result = {"present": "SDL_GL_SwapWindow" if kind == "G" else "CAMetalLayer nextDrawable",
+                  "frames": len(times), "complete": len(times) == WINDOW_FRAMES,
+                  "median_ms": round(percentile(times, 0.5), 3), "p99_ms": round(percentile(times, 0.99), 3),
+                  "max_ms": round(max(times), 3), "mean_ms": round(sum(times) / len(times), 3),
+                  "total_presents": len(frames[kind])}
+        if shown is not None:
+            result.update({"shown": shown, "shown_ratio": round(shown / len(times), 3),
+                           "shown_fps": round(shown / span_s, 1) if span_s > 0 else None,
+                           "shown_counted_by": "every swap" if kind == "G" else "presented handlers"})
+        return result
     return None
 
 
@@ -463,15 +475,17 @@ def write_summary(out: Path, run):
              f"`{' '.join(run['extra']) or '(none)'}`; bundle identifier `{run.get('bundle_identifier')}`.", "",
              "Drift is the share of pixels that moved by more than 2/255 between the screenshot and a second one "
              "taken after the frame-time window.", "",
-             "| scene | status | size | median ms | p99 ms | max ms | frames | drift % | load (1 min) | other games | secs |",
-             "|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|"]
+             "Shown is the frames that reached the display in the frame-time window, divided by the frames rendered "
+             "(Metal: drawables' presented handlers; GL: every swap).", "",
+             "| scene | status | size | median ms | p99 ms | max ms | frames | shown | drift % | load (1 min) | other games | secs |",
+             "|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|"]
     for r in run["scenes"].values():
         f = r.get("frametimes") or {}
         size = "x".join(map(str, r.get("size", []))) or "-"
         status = r["status"] + (f" ({r['reason']})" if r.get("reason") else "")
         load = r.get("load_avg_end", ["-"])[0]
         lines.append(f"| {r['scene']} | {status} | {size} | {f.get('median_ms', '-')} | {f.get('p99_ms', '-')} | "
-                     f"{f.get('max_ms', '-')} | {f.get('frames', '-')} | {r.get('drift_pct_over_2', '-')} | {load} | "
+                     f"{f.get('max_ms', '-')} | {f.get('frames', '-')} | {f.get('shown_ratio', '-')} | {r.get('drift_pct_over_2', '-')} | {load} | "
                      f"{r.get('other_games_peak', '-')} | {r.get('seconds', '-')} |")
     (out / "stats.md").write_text("\n".join(lines) + "\n")
 
@@ -560,7 +574,7 @@ def main():
             write_summary(out, run)
             f = result.get("frametimes") or {}
             log(f"{result['status']:7} {scene['name']:24} {result.get('seconds', 0):6}s "
-                f"median {f.get('median_ms', '-')} p99 {f.get('p99_ms', '-')} {result.get('reason', '')}")
+                f"median {f.get('median_ms', '-')} p99 {f.get('p99_ms', '-')} shown {f.get('shown_ratio', '-')} {result.get('reason', '')}")
             failed += result["status"] == "fail"
     finally:
         run_cache = metal_cache_dir(identifier)

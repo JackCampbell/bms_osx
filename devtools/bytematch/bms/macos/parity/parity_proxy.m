@@ -5,8 +5,12 @@
 //   GL     SDL_GL_SwapWindow (ToGL presents through it)
 //   Metal  -[CAMetalLayer nextDrawable] (one drawable per presented frame)
 //
+// and one per frame Metal actually showed: S, from tometal_shown_hook (a drawable's presented handler). A
+// frame Metal renders but drops never gets one, so frame times cannot hide dropped frames. GL hands every
+// swap to the window server, so its G lines are its frames shown.
+//
 // PARITY_FRAMES names the output file; without it nothing is recorded. Each line is
-//   <G|M> <CLOCK_REALTIME ns> <CLOCK_UPTIME_RAW ns>
+//   <G|M|S> <CLOCK_REALTIME ns> <CLOCK_UPTIME_RAW ns>
 // REALTIME lines the frames up with screenshot file times; UPTIME_RAW gives the intervals.
 //
 // PARITY_SHADER_TIME, in seconds, fixes IShaderDynamicAPI::CurrentTime. Shaders read the wall clock through
@@ -70,6 +74,12 @@ static int g_tometalHook;
 __attribute__((visibility("default"))) void tometal_frame_hook(void) {
   g_tometalHook = 1;
   record('M');
+}
+
+// tometal calls this from each drawable's presented handler (any thread): a frame that reached the display.
+__attribute__((visibility("default"))) void tometal_shown_hook(double presented_time) {
+  (void)presented_time;
+  record('S');
 }
 
 static id parity_nextDrawable(id self, SEL cmd) {

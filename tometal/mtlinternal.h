@@ -526,6 +526,7 @@ struct CMtlDevice
 	bool						m_vsync = false;
 	std::atomic<int>			m_drawablesInFlight{ 0 };
 	uint64						m_presentsDropped = 0;
+	uint64						m_statShownLast = 0, m_statOnScreenLast = 0;	// mtl_stats: MtlCountShown totals at the last print
 	uint64						m_presentCount = 0;
 
 	// The present thread (vsync off, mtl_present_thread 1). Present copies the finished backbuffer into a
@@ -626,6 +627,7 @@ bool MtlCreateSharedTexture( CMtlDevice *dev, CMtlTex *tex );
 void MtlDestroySharedTexture( CMtlTex *tex );
 id<MTLTexture> MtlSnapshotSharedTexture( CMtlDevice *dev, CMtlTex *tex, bool srgb );	// the caller waits for the upload fence
 bool MtlUISnapshotOnQueue();	// mtl_ui_snapshot: 1 copies in the upload command buffer, 0 on its own queue with a CPU wait
+void MtlCountShown( double presentedTime );	// a drawable was presented (its presented handler)
 void MtlRendererStarted();		// first frame presented: clears the launcher's Metal start mark
 void MtlRendererDeviceReady();	// device and layer up: a normal quit from now on is not a failed start
 extern std::atomic<int64> g_mtlLockCopyBytes;		// texture lock copies held (mtl_mem)
