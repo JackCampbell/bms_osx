@@ -794,7 +794,7 @@ static const char *MacRendererModule()
 	// It is made here, before sdlmgr creates the window, and covers the fallback. Never taken from the user's
 	// command line, and stripped again before an exec restart (RestartProcess), which decides afresh.
 	CommandLine()->RemoveParm( MAC_RENDERER_METAL_PARM );
-	if ( bMetal && bFlagMetal )
+	if ( bMetal )
 		CommandLine()->AppendParm( MAC_RENDERER_METAL_PARM, NULL );
 	return bMetal ? "shaderapimetal" DLL_EXT_STRING : "shaderapidx9" DLL_EXT_STRING;
 }
