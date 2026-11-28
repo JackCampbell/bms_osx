@@ -702,7 +702,7 @@ void CMtlDevice::EnsurePass()
 		if ( m_visNext < kMtlVisSlots )
 		{
 			m_activeOcclusionSlot = m_visNext++;
-			m_activeOcclusion->m_slots.push_back( std::make_pair( m_frameSerial, m_activeOcclusionSlot | ( m_visIndex << 16 ) ) );
+			m_activeOcclusion->m_slots.push_back( std::make_pair( m_visBufferGen[m_visIndex], m_activeOcclusionSlot | ( m_visIndex << 16 ) ) );
 			[m_enc setVisibilityResultMode:MTLVisibilityResultModeCounting offset:m_activeOcclusionSlot * 8];
 		}
 		else
@@ -1249,8 +1249,71 @@ void CMtlDevice::Present()
 		m_statDraws = m_statPasses = m_statClears = m_statFrames = m_statNoPipeline = m_statNoDrawable = 0;
 		m_statLastPrint = now;
 	}
+	NextVisBuffer();
+}
+
+static ConVar mtl_occlusion_harvest( "mtl_occlusion_harvest", "1", FCVAR_NONE,
+	"tometal: take pending occlusion counts out of a visibility buffer before it is written again (0: read it whenever "
+	"GetData asks, as before, and count the reads that came after the buffer was reused)" );
+
+// The 4 visibility buffers rotate with Present. A query polled 4 or more frames after it ended found its slot
+// already written by a later frame (another frame's count: glows flickered). Before a buffer is used again, the
+// counts still waiting in it are added to their queries; each slot carries the buffer's generation.
+void CMtlDevice::NextVisBuffer()
+{
 	m_visIndex = ( m_visIndex + 1 ) & 3;
 	m_visNext = 0;
+	if ( !m_pendingOcclusion.empty() && mtl_occlusion_harvest.GetBool() )
+	{
+		WaitForSerial( m_visBufferSerial[m_visIndex] );		// done long ago (3 frames in flight); not a stall
+		const uint64 *counts = (const uint64 *)[m_visBuffer[m_visIndex] contents];
+		const uint64 gen = m_visBufferGen[m_visIndex];
+		size_t keep = 0;
+		for ( CMtlQuery *q : m_pendingOcclusion )
+		{
+			size_t k = 0;
+			for ( const auto &slot : q->m_slots )
+			{
+				if ( ( slot.second >> 16 ) == (uint)m_visIndex && slot.first == gen )
+				{
+					q->m_harvested += counts[slot.second & 0xFFFF];
+					m_statOcclusionHarvested++;
+				}
+				else
+					q->m_slots[k++] = slot;
+			}
+			q->m_slots.resize( k );
+			if ( q->m_slots.empty() )
+				q->m_bPending = false;
+			else
+				m_pendingOcclusion[keep++] = q;
+		}
+		m_pendingOcclusion.resize( keep );
+	}
+	m_visBufferGen[m_visIndex]++;
+}
+
+void CMtlDevice::ForgetQuery( CMtlQuery *q )
+{
+	if ( !q->m_bPending )
+		return;
+	for ( size_t i = 0; i < m_pendingOcclusion.size(); i++ )
+	{
+		if ( m_pendingOcclusion[i] == q )
+		{
+			m_pendingOcclusion[i] = m_pendingOcclusion.back();
+			m_pendingOcclusion.pop_back();
+			break;
+		}
+	}
+	q->m_bPending = false;
+}
+
+CON_COMMAND( mtl_queries, "tometal: occlusion query counts read, taken from a buffer before its reuse, and read after it (stale)" )
+{
+	if ( CMtlDevice *dev = g_pMtlD3DDevice ? g_pMtlD3DDevice->Mtl() : nullptr )
+		MtlLog( "occlusion queries: %llu read, %llu slot counts taken before their buffer was reused, %llu slots read after it was reused (stale)\n",
+			(unsigned long long)dev->m_statOcclusionReads, (unsigned long long)dev->m_statOcclusionHarvested, (unsigned long long)dev->m_statOcclusionStale );
 }
 
 // ================================================================================================

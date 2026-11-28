@@ -1138,6 +1138,8 @@ IDirect3DQuery9::~IDirect3DQuery9()
 		CMtlDevice *dev = m_device->Mtl();
 		if ( dev && dev->m_activeOcclusion == m_query )
 			dev->m_activeOcclusion = nullptr;
+		if ( dev && m_query )
+			dev->ForgetQuery( m_query );
 		if ( m_query && m_query->m_type == D3DQUERYTYPE_OCCLUSION )
 			CMtlQuery::s_occlusionCreatesOrDeletes++;
 		delete m_query;
@@ -1180,7 +1182,9 @@ HRESULT IDirect3DQuery9::Issue( DWORD dwIssueFlags )
 	{
 		if ( dev->m_activeOcclusion && dev->m_activeOcclusion != q )
 			dev->m_activeOcclusion->m_bActive = false;
+		dev->ForgetQuery( q );
 		q->m_slots.clear();
+		q->m_harvested = 0;
 		q->m_bActive = true;
 		q->m_bDone = false;
 		q->m_bOverflow = false;
@@ -1189,7 +1193,7 @@ HRESULT IDirect3DQuery9::Issue( DWORD dwIssueFlags )
 		if ( dev->m_enc && dev->m_visNext < kMtlVisSlots )
 		{
 			dev->m_activeOcclusionSlot = dev->m_visNext++;
-			q->m_slots.push_back( std::make_pair( dev->m_frameSerial, dev->m_activeOcclusionSlot | ( dev->m_visIndex << 16 ) ) );
+			q->m_slots.push_back( std::make_pair( dev->m_visBufferGen[dev->m_visIndex], dev->m_activeOcclusionSlot | ( dev->m_visIndex << 16 ) ) );
 			[dev->m_enc setVisibilityResultMode:MTLVisibilityResultModeCounting offset:dev->m_activeOcclusionSlot * 8];
 		}
 		else if ( dev->m_enc )
@@ -1207,6 +1211,11 @@ HRESULT IDirect3DQuery9::Issue( DWORD dwIssueFlags )
 		q->m_bActive = false;
 		dev->BeginCommandBuffer();
 		q->m_issueSerial = dev->m_frameSerial;
+		if ( !q->m_slots.empty() && !q->m_bPending )
+		{
+			q->m_bPending = true;
+			dev->m_pendingOcclusion.push_back( q );
+		}
 	}
 	return S_OK;
 }
@@ -1240,12 +1249,16 @@ HRESULT IDirect3DQuery9::GetData( void* pData, DWORD dwSize, DWORD dwGetDataFlag
 				return S_FALSE;
 			dev->WaitForSerial( q->m_issueSerial );
 		}
-		uint64 total = 0;
+		uint64 total = q->m_harvested;
 		for ( auto &s : q->m_slots )
 		{
 			const uint slot = s.second & 0xFFFF, buf = s.second >> 16;
+			if ( s.first != dev->m_visBufferGen[buf] )
+				dev->m_statOcclusionStale++;		// only without mtl_occlusion_harvest: another frame's count
 			total += ( (const uint64 *)[dev->m_visBuffer[buf] contents] )[slot];
 		}
+		dev->ForgetQuery( q );
+		dev->m_statOcclusionReads++;
 		q->m_result = total;
 		q->m_bDone = true;
 	}

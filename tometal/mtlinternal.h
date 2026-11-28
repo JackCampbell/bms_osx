@@ -199,7 +199,9 @@ struct CMtlQuery
 {
 	D3DQUERYTYPE			m_type;
 	// occlusion: one visibility slot per render pass the query spans
-	std::vector<std::pair<uint64, uint>>	m_slots;	// (frame serial, slot)
+	std::vector<std::pair<uint64, uint>>	m_slots;	// (generation of the buffer, slot | buffer << 16)
+	uint64					m_harvested = 0;		// counts taken from buffers before they were written again
+	bool					m_bPending = false;		// in CMtlDevice::m_pendingOcclusion
 	uint64					m_issueSerial = 0;		// frame serial at Issue(END)
 	bool					m_bActive = false;		// between BEGIN and END
 	bool					m_bDone = false;
@@ -456,6 +458,11 @@ struct CMtlDevice
 	// occlusion queries
 	id<MTLBuffer>				m_visBuffer[4] = { nil, nil, nil, nil };
 	uint64						m_visBufferSerial[4] = { 0, 0, 0, 0 };
+	uint64						m_visBufferGen[4] = { 1, 1, 1, 1 };	// bumped each time a buffer is taken for a new frame
+	std::vector<CMtlQuery *>	m_pendingOcclusion;		// ended occlusion queries whose counts are not read yet
+	uint64						m_statOcclusionReads = 0, m_statOcclusionHarvested = 0, m_statOcclusionStale = 0;
+	void NextVisBuffer();
+	void ForgetQuery( CMtlQuery *q );
 	int							m_visIndex = 0;
 	uint						m_visNext = 0;		// next free slot in m_visBuffer[m_visIndex] (kMtlVisSlots per buffer)
 	CMtlQuery					*m_activeOcclusion = nullptr;
