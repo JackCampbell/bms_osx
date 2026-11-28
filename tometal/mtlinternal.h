@@ -394,8 +394,21 @@ struct MtlRing
 	uint64			m_serial = 0;	// frame that last used it
 };
 
+// What the command-buffer completion and drawable presented handlers write. Those run on Metal's threads and
+// can run after the device is deleted (Shutdown waits for the last frame's command buffer, not for its
+// handlers, nor for the display to release the last drawable), so they hold this, never the device
+// (lane bms-metal-rv2 S3, code review S9). The device reads it through the references below.
+struct MtlHandlerState
+{
+	std::atomic<uint64>			completedSerial{ 0 };		// newest finished frame command buffer
+	std::atomic<uint64>			uploadCompletedSerial{ 0 };	// frame serial of the newest finished upload command buffer
+	std::atomic<uint64>			gpuUs{ 0 };					// mtl_stats: GPU time of the frame command buffers
+	std::atomic<int>			drawablesInFlight{ 0 };		// drawables presented whose presented handler has not run
+};
+
 struct CMtlDevice
 {
+	std::shared_ptr<MtlHandlerState>	m_handlerState = std::make_shared<MtlHandlerState>();
 	IDirect3DDevice9			*m_d3d = nullptr;
 	id<MTLDevice>				m_device = nil;
 	id<MTLCommandQueue>			m_queue = nil;
@@ -410,7 +423,7 @@ struct CMtlDevice
 	id<MTLRenderCommandEncoder>	m_enc = nil;
 	uint64						m_frameSerial = 0;		// serial of m_cmd (0 = none open)
 	uint64						m_nextSerial = 1;
-	std::atomic<uint64>			m_completedSerial{ 0 };
+	std::atomic<uint64>			&m_completedSerial = m_handlerState->completedSerial;
 	dispatch_semaphore_t		m_inflight = nullptr;
 	int							m_maxInflight = 3;
 	uint						m_nDrawsInPass = 0;
@@ -515,7 +528,7 @@ struct CMtlDevice
 	uint64						m_encFenceId[kMtlFencePool] = {};		// encoder id that last took the slot
 	uint64						m_encFenceSerial[kMtlFencePool] = {};	// and its frame serial
 	id<MTLFence>				m_uploadFence = nil;	// the upload blits, chained one after another
-	std::atomic<uint64>			m_uploadCompletedSerial{ 0 };	// frame serial of the newest finished upload command buffer
+	std::atomic<uint64>			&m_uploadCompletedSerial = m_handlerState->uploadCompletedSerial;
 	uint64						m_encCount = 0;			// encoder ids handed out
 	uint64						m_curEnc = 0;			// the open frame encoder (0: none)
 	int							m_curEncMode = 0;		// mtl_fence when it began
@@ -531,7 +544,7 @@ struct CMtlDevice
 	uint						m_statFenceWaits = 0;
 	uint						m_statMidPassWaits = 0;		// waits encoded after a draw of the pass (mtl_fence_midpass 0)
 	uint						m_statDepBreaks = 0;		// passes restarted to wait at their start (mtl_fence_midpass 1)
-	std::atomic<uint64>			m_statGpuUs{ 0 };		// mtl_stats: GPU time of the frame command buffers
+	std::atomic<uint64>			&m_statGpuUs = m_handlerState->gpuUs;
 	uint64						m_statInflightWaitUs = 0;	// mtl_stats: render thread waiting for a free frame
 	id<MTLBuffer>				m_zeroBuffer = nil;
 	id<MTLBuffer>				m_defaultAttribBuffer = nil;	// (0,0,0,1): attributes missing from the declaration
@@ -560,7 +573,7 @@ struct CMtlDevice
 	// present
 	uint						m_backbufferWidth = 0, m_backbufferHeight = 0;
 	bool						m_vsync = false;
-	std::atomic<int>			m_drawablesInFlight{ 0 };
+	std::atomic<int>			&m_drawablesInFlight = m_handlerState->drawablesInFlight;
 	uint64						m_presentsDropped = 0;
 	uint64						m_statShownLast = 0, m_statOnScreenLast = 0;	// mtl_stats: MtlCountShown totals at the last print
 	uint64						m_presentCount = 0;

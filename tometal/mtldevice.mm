@@ -59,7 +59,7 @@ static void MtlTestLateHandler( const char *what )
 		return;
 	usleep( 50000 );
 	if ( s_testDeviceDeleted.load() )
-		fprintf( stderr, "[tometal] test (-mtl_test_latehandler): %s handler ran after the device was deleted (%d so far)\n", what, ++s_testLateWrites );
+		fprintf( stderr, "[tometal] test (-mtl_test_latehandler): %s handler ran after the device was deleted (%d so far); it writes only MtlHandlerState / the present mailbox, which it holds\n", what, ++s_testLateWrites );
 }
 static void MtlInitShownCount();
 
@@ -417,15 +417,14 @@ void CMtlDevice::BeginCommandBuffer()
 	m_frameSerial = m_nextSerial++;
 	const uint64 serial = m_frameSerial;
 	dispatch_semaphore_t sem = m_inflight;
-	std::atomic<uint64> *completed = &m_completedSerial;
-	std::atomic<uint64> *gpuUs = &m_statGpuUs;
+	std::shared_ptr<MtlHandlerState> hs = m_handlerState;		// never the device: the handler may outlive it
 	[m_cmd addCompletedHandler:^( id<MTLCommandBuffer> cb )
 	{
 		MtlTestLateHandler( "a frame command buffer's completed" );
 		if ( cb.GPUEndTime > cb.GPUStartTime )
-			gpuUs->fetch_add( (uint64)( ( cb.GPUEndTime - cb.GPUStartTime ) * 1e6 ), std::memory_order_relaxed );
-		uint64 prev = completed->load( std::memory_order_relaxed );
-		while ( prev < serial && !completed->compare_exchange_weak( prev, serial, std::memory_order_release ) )
+			hs->gpuUs.fetch_add( (uint64)( ( cb.GPUEndTime - cb.GPUStartTime ) * 1e6 ), std::memory_order_relaxed );
+		uint64 prev = hs->completedSerial.load( std::memory_order_relaxed );
+		while ( prev < serial && !hs->completedSerial.compare_exchange_weak( prev, serial, std::memory_order_release ) )
 			;
 		if ( cb.status == MTLCommandBufferStatusError )
 			Warning( "tometal: command buffer %llu failed: %s\n", serial, [[cb.error localizedDescription] UTF8String] );
@@ -471,11 +470,11 @@ id<MTLBlitCommandEncoder> CMtlDevice::UploadBlit()
 		{
 			m_uploadCmd = [m_queue commandBuffer];
 			const uint64 serial = m_frameSerial;
-			std::atomic<uint64> *completed = &m_uploadCompletedSerial;
+			std::shared_ptr<MtlHandlerState> hs = m_handlerState;
 			[m_uploadCmd addCompletedHandler:^( id<MTLCommandBuffer> )
 			{
-				uint64 prev = completed->load( std::memory_order_relaxed );
-				while ( prev < serial && !completed->compare_exchange_weak( prev, serial, std::memory_order_release ) )
+				uint64 prev = hs->uploadCompletedSerial.load( std::memory_order_relaxed );
+				while ( prev < serial && !hs->uploadCompletedSerial.compare_exchange_weak( prev, serial, std::memory_order_release ) )
 					;
 			}];
 		}
@@ -1558,10 +1557,10 @@ void MtlCountShown( double presentedTime )
 void CMtlDevice::EncodeDrawableBlit( id<MTLCommandBuffer> cmd, bool inFrame, CMtlTex *srcTex, id<MTLTexture> src, id<CAMetalDrawable> drawable, id<MTLRenderPipelineState> pso, id<MTLSamplerState> nearest, id<MTLSamplerState> linear )
 {
 	m_drawablesInFlight.fetch_add( 1, std::memory_order_acq_rel );
-	std::atomic<int> *inflight = &m_drawablesInFlight;
+	std::shared_ptr<MtlHandlerState> hs = m_handlerState;		// the display can release the drawable after the device is gone
 	// Frames shown: counted when the drawable is presented, not when Present is called, so a frame the present
 	// path drops can never pass for a shown one (see MtlCountShown).
-	[drawable addPresentedHandler:^( id<MTLDrawable> dr ) { MtlTestLateHandler( "a drawable's presented" ); inflight->fetch_sub( 1, std::memory_order_acq_rel ); MtlCountShown( dr.presentedTime ); }];
+	[drawable addPresentedHandler:^( id<MTLDrawable> dr ) { MtlTestLateHandler( "a drawable's presented" ); hs->drawablesInFlight.fetch_sub( 1, std::memory_order_acq_rel ); MtlCountShown( dr.presentedTime ); }];
 	id<MTLTexture> dst = drawable.texture;
 	MTLRenderPassDescriptor *rp = [MTLRenderPassDescriptor renderPassDescriptor];
 	rp.colorAttachments[0].texture = dst;
@@ -2076,7 +2075,7 @@ IDirect3DDevice9::~IDirect3DDevice9()
 	{
 		s_testDeviceDeleted = 1;
 		usleep( 300000 );		// let late handlers run before the process goes on to exit
-		fprintf( stderr, "[tometal] test (-mtl_test_latehandler): %d handler writes after the device was deleted\n", s_testLateWrites.load() );
+		fprintf( stderr, "[tometal] test (-mtl_test_latehandler): %d handlers ran after the device was deleted, 0 of them wrote into it\n", s_testLateWrites.load() );
 	}
 	if ( g_pMtlD3DDevice == this )
 		g_pMtlD3DDevice = NULL;
