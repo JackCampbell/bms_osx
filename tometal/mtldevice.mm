@@ -1718,3 +1718,22 @@ static void mtl_dump_stats_func( const CCommand &args )
 		g_pMtlD3DDevice->DumpStatsToConsole( &args );
 }
 static ConCommand mtl_dump_stats( "mtl_dump_stats", mtl_dump_stats_func );
+
+// What tometal holds: CPU memory beside the GPU's, and the Metal device's own allocations.
+CON_COMMAND( mtl_mem, "tometal: memory held (texture lock copies, staging rings, the Metal device's allocations)" )
+{
+	CMtlDevice *dev = g_pMtlD3DDevice ? g_pMtlD3DDevice->Mtl() : nullptr;
+	uint64 ringBytes = 0;
+	size_t pipelines = 0;
+	if ( dev )
+	{
+		for ( const MtlRing &r : dev->m_rings )
+			ringBytes += r.m_size;
+		std::lock_guard<std::mutex> lock( dev->m_pipelineMutex );
+		pipelines = dev->m_pipelines.size();
+	}
+	MtlLog( "texture lock copies held: %.1f MB; shader source text freed after creation: %.1f MB; staging rings %.1f MB; "
+		"%u pipeline keys; Metal device allocations %.1f MB\n",
+		g_mtlLockCopyBytes.load() / 1048576.0, g_mtlShaderTextBytes.load() / 1048576.0, ringBytes / 1048576.0, (uint)pipelines,
+		dev ? [dev->m_device currentAllocatedSize] / 1048576.0 : 0.0 );
+}

@@ -137,10 +137,20 @@ static uint64 s_phaseUs[4];		// ToGL translation, MSL rewrite, dump, library loo
 static uint s_phaseShaders;
 static inline uint64 PhaseNowUs() { return (uint64)( Plat_FloatTime() * 1e6 ); }
 
+std::atomic<int64> g_mtlShaderTextBytes{ 0 };	// shader source text freed after creation (mtl_stats)
+
 static CMtlShader *MtlCreateShader( CMtlDevice *dev, const DWORD *pFunction, bool vertex, const char *pShaderName, const char *pDebugLabel )
 {
 	const double t0 = Plat_FloatTime();
 	CMtlShader *sh = MtlCreateShaderImpl( dev, pFunction, vertex, pShaderName, pDebugLabel );
+	if ( sh )
+	{
+		// The GLSL and MSL text (about 25 KB a shader, thousands of shaders) is only needed to make the shader:
+		// the metadata is parsed, the hash taken, the compile has its own copy, dumps are written.
+		g_mtlShaderTextBytes += (int64)( sh->m_glsl.capacity() + sh->m_msl.capacity() );
+		std::string().swap( sh->m_glsl );
+		std::string().swap( sh->m_msl );
+	}
 	dev->m_shaderCreateUs += (uint64)( ( Plat_FloatTime() - t0 ) * 1e6 );
 	dev->m_shaderCreates++;
 	if ( ++s_phaseShaders % 1000 == 0 )

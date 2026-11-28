@@ -70,6 +70,18 @@ const MtlFormatInfo *MtlGetFormatInfo( D3DFORMAT format )
 	return nullptr;
 }
 
+std::atomic<int64> g_mtlLockCopyBytes{ 0 };
+
+void MtlFreeLockCopy( CMtlTex::LockState &l )
+{
+	if ( !l.m_data )
+		return;
+	g_mtlLockCopyBytes -= l.m_bytes;
+	free( l.m_data );
+	l.m_data = nullptr;
+	l.m_bytes = 0;
+}
+
 // A4R4G4B4 has no exact Metal equivalent with the same bit order; 4-bit to 8-bit by x*17 is exact.
 static inline bool IsExpand4444( const MtlFormatInfo *f ) { return f->d3d == D3DFMT_A4R4G4B4; }
 
@@ -137,7 +149,7 @@ CMtlTex::~CMtlTex()
 	if ( m_ioSurface )
 		MtlDestroySharedTexture( this );
 	for ( LockState &l : m_locks )
-		free( l.m_data );
+		MtlFreeLockCopy( l );
 	free( m_sysmem );
 	if ( m_dev )
 	{
@@ -304,8 +316,7 @@ static void MtlUploadRegion( CMtlDevice *dev, CMtlTex *tex, uint face, uint mip,
 		{
 			CMtlTex::LockState &l = tex->m_locks[face * tex->m_levels + level];
 			l.m_gpuHasData = true;
-			free( l.m_data );
-			l.m_data = nullptr;
+			MtlFreeLockCopy( l );
 		}
 	}
 	if ( inFrame )
@@ -377,10 +388,7 @@ static bool MtlKeepLockCopy( const CMtlTex *tex, const CMtlTex::LockState &l )
 static void MtlReleaseLockCopy( CMtlTex *tex, CMtlTex::LockState &l )
 {
 	if ( l.m_data && !MtlKeepLockCopy( tex, l ) )
-	{
-		free( l.m_data );
-		l.m_data = nullptr;
-	}
+		MtlFreeLockCopy( l );
 }
 
 // ToGL's CGLMTex::Lock: a CPU copy of the whole slice, valid on return; the pointer is at the region.
@@ -395,6 +403,8 @@ static HRESULT MtlLock( CMtlTex *tex, uint face, uint mip, uint x0, uint y0, uin
 	if ( !l.m_data )
 	{
 		l.m_data = (uint8 *)calloc( 1, slicePitch * depth );
+		l.m_bytes = slicePitch * depth;
+		g_mtlLockCopyBytes += l.m_bytes;
 		l.m_pitch = pitch;
 		l.m_slicePitch = slicePitch;
 		// ToGL copies the slice out of GL if GL holds data the CPU copy doesn't (a render target, a slice
@@ -1320,3 +1330,4 @@ void IDirect3DDevice9::ReleasedVertexDeclaration( IDirect3DVertexDeclaration9 *p
 void IDirect3DDevice9::ReleasedQuery( IDirect3DQuery9 *query )
 {
 }
+

@@ -120,6 +120,7 @@ struct CMtlTex
 		bool				m_readOnly = false;
 		bool				m_gpuHasData = false;	// the texture holds texels for this slice (uploaded or generated)
 		uint8				m_relocks = 0;			// locks that had to read the texels back (the copy had been freed)
+		uint				m_bytes = 0;			// size of m_data
 	};
 	std::vector<LockState>	m_locks;			// faces * levels
 
@@ -507,7 +508,9 @@ bool MtlCreateSharedTexture( CMtlDevice *dev, CMtlTex *tex );
 void MtlDestroySharedTexture( CMtlTex *tex );
 id<MTLTexture> MtlSnapshotSharedTexture( CMtlDevice *dev, CMtlTex *tex, bool srgb );
 void MtlRendererStarted();		// first frame presented: clears the launcher's Metal start mark
-void MtlRendererDeviceReady();	// device and layer up: a normal quit from now on is not a failed start
+void MtlRendererDeviceReady();
+extern std::atomic<int64> g_mtlLockCopyBytes;		// texture lock copies held (mtl_stats)
+extern std::atomic<int64> g_mtlShaderTextBytes;		// shader source text freed after creation (mtl_stats)	// device and layer up: a normal quit from now on is not a failed start
 
 // Logging
 void MtlLog( const char *fmt, ... ) __attribute__( ( format( printf, 1, 2 ) ) );
