@@ -2,11 +2,12 @@
 # Background launch for tests: never activates, no sound. usage: launch.sh <stage> <args...>
 root=$1; shift
 cd "$root" || exit 1
-# The user's own game comes first: while a bms_osx that isn't a test stage runs (a play folder such as
+# Optional (BMS_WAIT_FOR_USER_GAME=1): while a bms_osx that isn't a test stage runs (a play folder such as
 # int27/mac-game, bms-r9-fullscreen, or a Steam install), wait instead of competing with it for the GPU.
 # Test stages are launched through this script, so they carry -nobreakpad; the user's game doesn't.
+# Off by default: the user is fine with tests running while they play (2026-11-28).
 user_game_running() { pgrep -fl bms_osx | grep -v -- '-nobreakpad' | grep -q .; }
-if [ -z "$BMS_IGNORE_USER_GAME" ] && user_game_running; then
+if [ -n "$BMS_WAIT_FOR_USER_GAME" ] && user_game_running; then
   echo "[launch.sh] the user's Black Mesa is running: waiting until it quits" >&2
   while user_game_running; do sleep 20; done
   echo "[launch.sh] the user's game quit: launching" >&2
