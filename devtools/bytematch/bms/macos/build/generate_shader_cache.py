@@ -24,7 +24,7 @@ ROOT = 'GLShaderCache-20261112-01'
 FIELDS = ('vs', 'ps', 'vs_static', 'ps_static', 'vs_dynamic', 'ps_dynamic')
 TOKEN = re.compile(r'\s+|//[^\n]*|"(?:\\+"|[^"\n])*"|[{}]')
 SHADER = re.compile(r'[a-zA-Z0-9_]+')
-DRAW = re.compile(r'[0-9a-fA-F]+(?: [0-9a-fA-F]+){33}(?:(?: [0-9a-fA-F]+){16}(?: [0-3])?)?')
+DRAW = re.compile(r'[0-9a-fA-F]+(?: [0-9a-fA-F]+){33}(?:(?: [0-9a-fA-F]+){16}(?: [0-3](?: [0-9a-fA-F]{1,4})?)?)?')
 
 
 def tokens(path):
@@ -86,7 +86,8 @@ def read_links(path):
 def read_draw_states(path):
     """Pairs with each distinct draw state from a -gl_trace_draw_states log, in first-draw order."""
     record = re.compile(r'GL_DRAW_STATE t=\S+ n=\d+ preloaded=\d (\S+) (\d+) (\d+) (\S+) (\d+) (\d+) '
-                        r'\| ([0-9a-f ]+) \| clip=([0-3])')
+                        r'\| ([0-9a-f ]+) \| clip=([0-3])(.*)')
+    half_float = re.compile(r' s(\d+)=[0-9a-f]+/(?:881a|881b)/')
     traced = False
     with path.open(errors='replace') as source:
         for line in source:
@@ -94,11 +95,13 @@ def read_draw_states(path):
             if not match:
                 continue
             traced = True
-            vs, vs_static, vs_dynamic, ps, ps_static, ps_dynamic, draw, clip = match.groups()
+            vs, vs_static, vs_dynamic, ps, ps_static, ps_dynamic, draw, clip, extra = match.groups()
             draw = draw.strip()
-            # Early traces printed the clip plane mask only beside the state.
+            # Early traces printed the clip planes and the samplers' texture formats only beside the state.
             if len(draw.split()) == STATE_FIELDS + 16:
                 draw += ' ' + clip
+            if len(draw.split()) == STATE_FIELDS + 17:
+                draw += ' %x' % sum(1 << int(i) for i in half_float.findall(extra))
             if SHADER.fullmatch(vs) and SHADER.fullmatch(ps) and DRAW.fullmatch(draw):
                 yield (vs, ps, vs_static, ps_static, vs_dynamic, ps_dynamic), draw
     if not traced:
@@ -196,10 +199,10 @@ STATE_FIELDS = 34
 
 def pipeline_key(draw):
     """(fields that select a Metal pipeline, vertex layout or None) of a draw state. The clip plane
-    mask follows the layout and counts as a pipeline field; no mask means none enabled."""
+    and half-float sampler masks follow the layout and are pipeline fields; absent means 0."""
     fields = draw.split()
     core = tuple(v for i, v in enumerate(fields[:STATE_FIELDS]) if i not in DYNAMIC_FIELDS)
-    core += (fields[STATE_FIELDS + 16] if len(fields) > STATE_FIELDS + 16 else '0',)
+    core += tuple(fields[STATE_FIELDS + 16:STATE_FIELDS + 18]) + ('0',) * (STATE_FIELDS + 18 - max(len(fields), STATE_FIELDS + 16))
     return core, tuple(fields[STATE_FIELDS:STATE_FIELDS + 16]) or None
 
 

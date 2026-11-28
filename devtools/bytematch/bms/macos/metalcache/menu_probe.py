@@ -21,7 +21,7 @@ modes:
   mapchange  load maps while the worker is running, return to the menu so it restarts, change level
   resize     three windowed mat_setvideomode round trips while the worker is running, then quit
   quit       quit while the worker is running
-  warm       about 150 s on the menu (the whole warm-up list at the menu pacing), then quit
+  warm       15000 ticks (several minutes) on the menu (the whole warm-up list), then quit
 shader modes: default, fallback (-gl_nobgcompile), preload (-preloadglshaders).
 
 Load diagnostics: the share of the content depot in the file cache before launch, at the map
@@ -112,9 +112,11 @@ def write_cfg(path, mode):
                 ['echo BGC_TO_%d' % i, 'mat_setvideomode %d %d 1 0' % (width, height), 'echo BGC_AT_%d' % i,
                  'wait 45', 'jpeg r9_resize_%d 90' % i, 'wait 15'] + following)))
         lines.append('alias r9_done "mat_queue_mode; echo BGC_RESIZED; wait 30; echo BGC_QUIT; quit"')
+    elif mode == 'warmshort':
+        lines += [menu_begin(2500, 'r9_action'), 'alias r9_action "echo BGC_QUIT; quit"', 'alias int20_hook ""']
     elif mode == 'warm':
-        # Lane bms-r11-warmvariants: stay on the menu while the worker warms the whole list (~150 s), then quit.
-        lines += [menu_begin(4500, 'r9_action'), 'alias r9_action "echo BGC_QUIT; quit"', 'alias int20_hook ""']
+        # Lane bms-r11-warmvariants: stay on the menu while the whole list is warmed (15000 ticks), then quit.
+        lines += [menu_begin(15000, 'r9_action'), 'alias r9_action "echo BGC_QUIT; quit"', 'alias int20_hook ""']
     elif mode == 'quit':
         lines += [menu_begin(45, 'r9_action'), 'alias r9_action "echo BGC_QUIT; quit"', 'alias int20_hook ""']
     for line in lines:
@@ -149,7 +151,7 @@ def main():
     parser.add_argument('label')
     parser.add_argument('cache_letter')
     parser.add_argument('--source', type=Path)
-    parser.add_argument('--mode', choices=('full', 'load', 'mapchange', 'resize', 'quit', 'warm'), default='full')
+    parser.add_argument('--mode', choices=('full', 'load', 'mapchange', 'resize', 'quit', 'warm', 'warmshort'), default='full')
     parser.add_argument('--shader-mode', choices=('default', 'fallback', 'preload'), default='default')
     parser.add_argument('--evict-at-menu', action='store_true')
     parser.add_argument('--stacks', action='store_true')
@@ -321,6 +323,8 @@ def main():
                                                     for p in sorted((bms / 'screenshots').glob('r9_*.jpg'))]:
         if (bms / name).is_file():
             shutil.copy2(bms / name, out)
+    if (stage / 'shaderdump.txt').is_file():  # -dumpallshaders
+        shutil.copy2(stage / 'shaderdump.txt', out)
     sizes = {p.stem: probe.jpeg_size(p) for p in sorted(out.glob('r9_*.jpg'))}
     (out / 'driver-cache.txt').write_text(cache_listing(cache))
     if cache.exists() and not args.keep_cache:

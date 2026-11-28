@@ -13,6 +13,7 @@
 //   cps                                       compute pipelines
 // MTLSPY_DUMP=<dir>: write the first 64 library inputs there (lib-<hash>.<ext>).
 // MTLSPY_QUIET=1: no per-call lines, only the summary at exit.
+// MTLSPY_PROPS=1: also every scalar descriptor property per render pipeline call (see log_props).
 //
 // Binary archive prototype, MTLSPY_ARCHIVE=<path>:
 //   at the first pipeline call, load <path> as an MTLBinaryArchive if it exists (else create an empty one);
@@ -218,6 +219,101 @@ static void describe_rps(char *out, size_t cap, MTLRenderPipelineDescriptor *d)
 		                (unsigned long)d.binaryArchives.count);
 }
 
+
+// MTLSPY_PROPS=1: after each render pipeline call, one "MTLSPY props" line with every scalar ObjC property
+// (public and SPI) of the descriptor and of its first four colour attachments, to find pipeline key fields
+// that describe_rps does not print (lane bms-r11-warmvariants).
+static int props_enabled;
+static void append_props(NSMutableString *out, id obj, const char *prefix)
+{
+	static const char *skip[] = { "description", "debugDescription", "hash", "superclass", "label", NULL };
+	for (Class c = object_getClass(obj); c && c != [NSObject class]; c = class_getSuperclass(c)) {
+		unsigned n = 0;
+		objc_property_t *list = class_copyPropertyList(c, &n);
+		for (unsigned i = 0; i < n; i++) {
+			const char *name = property_getName(list[i]);
+			const char *attr = property_getAttributes(list[i]);
+			int skipped = 0;
+			for (int k = 0; skip[k]; k++)
+				skipped |= !strcmp(name, skip[k]);
+			// scalars only: T followed by a C type code
+			if (skipped || !attr || attr[0] != 'T' || !strchr("cislqCISLQfdB", attr[1]))
+				continue;
+			@try {
+				id v = [obj valueForKey:[NSString stringWithUTF8String:name]];
+				[out appendFormat:@" %s%s=%@", prefix, name, v];
+			} @catch (id e) {
+			}
+		}
+		free(list);
+	}
+}
+
+// Every property of a function object, as a hash of its value (NSData: its bytes; else its description).
+static void append_function_props(NSMutableString *out, id f, const char *prefix)
+{
+	if (!f)
+		return;
+	static const char *skip[] = { "debugDescription", "hash", "superclass", "label", "device", "functionHandle", NULL };
+	for (Class c = object_getClass(f); c && c != [NSObject class]; c = class_getSuperclass(c)) {
+		unsigned n = 0;
+		objc_property_t *list = class_copyPropertyList(c, &n);
+		for (unsigned i = 0; i < n; i++) {
+			const char *name = property_getName(list[i]);
+			int skipped = 0;
+			for (int k = 0; skip[k]; k++)
+				skipped |= !strcmp(name, skip[k]);
+			if (skipped)
+				continue;
+			@try {
+				id v = [f valueForKey:[NSString stringWithUTF8String:name]];
+				uint64_t h = 0;
+				unsigned long len = 0;
+				if ([v isKindOfClass:[NSData class]]) {
+					len = [(NSData *)v length];
+					h = fnv([(NSData *)v bytes], len);
+					if (props_enabled > 1 && !strcmp(name, "pluginData")) {
+						// MTLSPY_PROPS=2: the bytes too
+						const unsigned char *b = [(NSData *)v bytes];
+						[out appendFormat:@" %s%s.hex=", prefix, name];
+						for (unsigned long j = 0; j < len; j++)
+							[out appendFormat:@"%02x", b[j]];
+					}
+				} else if (v) {
+					const char *text = [[v description] UTF8String];
+					len = strlen(text);
+					h = fnv(text, len);
+				}
+				[out appendFormat:@" %s%s=%016llx/%lu", prefix, name, (unsigned long long)h, len];
+			} @catch (id e) {
+			}
+		}
+		free(list);
+	}
+}
+
+static void log_props(MTLRenderPipelineDescriptor *d)
+{
+	if (!props_enabled)
+		return;
+	@autoreleasepool {
+		char vs[160], fs[160];
+		describe_function(vs, sizeof vs, d.vertexFunction);
+		describe_function(fs, sizeof fs, d.fragmentFunction);
+		NSMutableString *out = [NSMutableString string];
+		append_props(out, d, "");
+		for (int i = 0; i < 4; i++)
+			append_props(out, d.colorAttachments[i], [NSString stringWithFormat:@"c%d.", i].UTF8String);
+		append_function_props(out, d.vertexFunction, "vf.");
+		append_function_props(out, d.fragmentFunction, "ff.");
+		if (d.vertexDescriptor) {
+			const char *text = [[d.vertexDescriptor description] UTF8String];
+			[out appendFormat:@" vdesc=%016llx", (unsigned long long)fnv(text, strlen(text))];
+		}
+		fprintf(stderr, "MTLSPY props t=%.6f vs=%s fs=%s%s\n", stamp(), vs, fs, out.UTF8String);
+	}
+}
+
 #define LOG(...)                                                                                                   \
 	do {                                                                                                           \
 		if (!quiet)                                                                                                \
@@ -331,6 +427,7 @@ static id h_rps_opts(id self, SEL sel, MTLRenderPipelineDescriptor *d, MTLPipeli
 	count(T_RPS, ms);
 	LOG("MTLSPY rps t=%.6f ms=%.3f tid=%llu thread=%s ok=%d opts=%lx %s\n", stamp(), ms, tid(), thread_name(), r != nil,
 	    (unsigned long)options, info);
+	log_props(d);
 	return r;
 }
 
@@ -346,6 +443,7 @@ static id h_rps(id self, SEL sel, MTLRenderPipelineDescriptor *d, NSError **erro
 	double ms = ms_since(start);
 	count(T_RPS, ms);
 	LOG("MTLSPY rps t=%.6f ms=%.3f tid=%llu thread=%s ok=%d plain %s\n", stamp(), ms, tid(), thread_name(), r != nil, info);
+	log_props(d);
 	return r;
 }
 
@@ -607,6 +705,7 @@ __attribute__((constructor)) static void mtlspy_init(void)
 {
 	mach_timebase_info(&timebase);
 	quiet = getenv("MTLSPY_QUIET") != NULL;
+	props_enabled = getenv("MTLSPY_PROPS") ? atoi(getenv("MTLSPY_PROPS")) : 0;
 	dump_dir = getenv("MTLSPY_DUMP");
 	archive_fail = getenv("MTLSPY_ARCHIVE_FAIL") != NULL;
 	if (getenv("MTLSPY_ARCHIVE"))
