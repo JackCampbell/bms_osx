@@ -7,7 +7,9 @@ usage: compare.py <refdir> <testdir> [--out DIR] [--scenes a,b]
 <refdir> holds one capture per sub-folder (run1, run2, run3, as written by capture.sh), or is a single capture.
 <testdir> is a capture (or a folder of runs; then every run must pass). The floor of a scene is the worst
 value of each metric over all pairs of reference runs. A test image is measured against every reference run
-and keeps its best value of each metric. Exit status: 0 all scenes pass, 1 a scene fails, 2 usage error.
+and keeps its best value of each metric. A scene also fails when, in any test run, its late shot differs from its
+main shot in more than DRIFT_LIMIT % of pixels (capture.py's drift_pct_over_2): a frozen scene must render the
+same frame twice. Exit status: 0 all scenes pass, 1 a scene fails, 2 usage error.
 """
 import os
 import sys
@@ -27,6 +29,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 BLOCK = 16
+DRIFT_LIMIT = 1.0       # % of pixels over 2/255 between a scene's main and late shot (GL references: at most 0.25)
 # name -> (limit from the floor value, True if larger is worse, format). These are the stated margins.
 GATES = {
     "mean_abs":    (lambda f: max(f * 1.25, f + 0.5), True, "{:.3f}"),
@@ -39,7 +42,8 @@ GATES = {
 MARGINS = ("A scene passes when, against the reference noise floor f: mean abs <= max(1.25f, f+0.5); "
            "% pixels over 2/255 <= max(1.25f, f+0.25 points); % over 8/255 <= max(1.25f, f+0.02 points); "
            f"worst {BLOCK}x{BLOCK} block mean abs <= max(1.25f, f+3); PSNR >= min(f-2 dB, 45 dB); "
-           "SSIM >= min(f-0.002, 0.995). Max abs is reported, not gated.")
+           "SSIM >= min(f-0.002, 0.995). Max abs is reported, not gated. "
+           f"The late shot may differ from the main shot in at most {DRIFT_LIMIT:g} % of pixels (over 2/255).")
 
 
 def load(path: Path):
@@ -152,6 +156,13 @@ def scene_order(folders):
     return list(dict.fromkeys(names))
 
 
+def drift(run, scene):
+    stats = run / "stats.json"
+    if not stats.exists():
+        return None
+    return json.loads(stats.read_text())["scenes"].get(scene, {}).get("drift_pct_over_2")
+
+
 def frame_times(runs, scene):
     values = []
     for run in runs:
@@ -253,6 +264,10 @@ def main():
             path = run / f"{scene}.png"
             if scene not in floors:
                 break
+            moved = drift(run, scene)
+            if moved is not None and moved > DRIFT_LIMIT:
+                entry["reasons"].append(f"{run.name}: late shot differs from the main shot in {moved:g} % of pixels "
+                                        f"> {DRIFT_LIMIT:g} %")
             if not path.exists():
                 entry["reasons"].append(f"{run.name}: no test image")
                 continue
