@@ -370,14 +370,19 @@ void CMtlDevice::BeginCommandBuffer()
 {
 	if ( m_cmd )
 		return;
+	const double tWait = Plat_FloatTime();
 	dispatch_semaphore_wait( m_inflight, DISPATCH_TIME_FOREVER );
+	m_statInflightWaitUs += (uint64)( ( Plat_FloatTime() - tWait ) * 1e6 );
 	m_cmd = [m_queue commandBuffer];
 	m_frameSerial = m_nextSerial++;
 	const uint64 serial = m_frameSerial;
 	dispatch_semaphore_t sem = m_inflight;
 	std::atomic<uint64> *completed = &m_completedSerial;
+	std::atomic<uint64> *gpuUs = &m_statGpuUs;
 	[m_cmd addCompletedHandler:^( id<MTLCommandBuffer> cb )
 	{
+		if ( cb.GPUEndTime > cb.GPUStartTime )
+			gpuUs->fetch_add( (uint64)( ( cb.GPUEndTime - cb.GPUStartTime ) * 1e6 ), std::memory_order_relaxed );
 		uint64 prev = completed->load( std::memory_order_relaxed );
 		while ( prev < serial && !completed->compare_exchange_weak( prev, serial, std::memory_order_release ) )
 			;
@@ -1570,13 +1575,15 @@ void CMtlDevice::Present()
 	{
 		extern uint64 g_mtlUISnapshotWaitUs, g_mtlUISnapshots;
 		const uint64 threadShown = m_presentThreadShown.exchange( 0 ), threadNoDrawable = m_presentThreadNoDrawable.exchange( 0 ), threadWaitUs = m_presentThreadWaitUs.exchange( 0 );
-		MtlLog( "%.0f fps: %.0f draws, %.0f passes, %.0f clears per frame; %u draws without a pipeline, %u frames without a drawable; %u pipelines; UI snapshots %llu, %.2f ms waiting per frame; nextDrawable %.2f ms per frame; present thread: %llu shown, %llu without a drawable, %.2f ms in nextDrawable per shown frame; %.1f fence waits per frame\n",
+		MtlLog( "%.0f fps: %.0f draws, %.0f passes, %.0f clears per frame; %u draws without a pipeline, %u frames without a drawable; %u pipelines; UI snapshots %llu, %.2f ms waiting per frame; nextDrawable %.2f ms per frame; present thread: %llu shown, %llu without a drawable, %.2f ms in nextDrawable per shown frame; %.1f fence waits per frame; GPU %.2f ms per frame; waiting for a free frame %.2f ms per frame\n",
 			m_statFrames / ( now - m_statLastPrint ), (double)m_statDraws / MAX( 1u, m_statFrames ), (double)m_statPasses / MAX( 1u, m_statFrames ),
 			(double)m_statClears / MAX( 1u, m_statFrames ), m_statNoPipeline, m_statNoDrawable, m_statPipelinesBuilt,
 			(unsigned long long)g_mtlUISnapshots, g_mtlUISnapshotWaitUs / 1000.0 / MAX( 1u, m_statFrames ), s_drawableWaitUs / 1000.0 / MAX( 1u, m_statFrames ),
 			(unsigned long long)threadShown, (unsigned long long)threadNoDrawable, threadWaitUs / 1000.0 / MAX( (uint64)1, threadShown ),
-			(double)m_statFenceWaits / MAX( 1u, m_statFrames ) );
+			(double)m_statFenceWaits / MAX( 1u, m_statFrames ), m_statGpuUs.exchange( 0 ) / 1000.0 / MAX( 1u, m_statFrames ),
+			m_statInflightWaitUs / 1000.0 / MAX( 1u, m_statFrames ) );
 		m_statFenceWaits = 0;
+		m_statInflightWaitUs = 0;
 		g_mtlUISnapshotWaitUs = g_mtlUISnapshots = s_drawableWaitUs = 0;
 		m_statDraws = m_statPasses = m_statClears = m_statFrames = m_statNoPipeline = m_statNoDrawable = 0;
 		m_statLastPrint = now;

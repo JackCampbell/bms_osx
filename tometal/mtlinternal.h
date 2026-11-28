@@ -471,6 +471,8 @@ struct CMtlDevice
 	uint32						m_uploadWaited[32];
 	uint						m_nUploadWaited = 0;
 	uint						m_statFenceWaits = 0;
+	std::atomic<uint64>			m_statGpuUs{ 0 };		// mtl_stats: GPU time of the frame command buffers
+	uint64						m_statInflightWaitUs = 0;	// mtl_stats: render thread waiting for a free frame
 	id<MTLBuffer>				m_zeroBuffer = nil;
 	id<MTLTexture>				m_dummyTex2D = nil, m_dummyTexCube = nil, m_dummyTex3D = nil, m_dummyDepth = nil;
 
