@@ -26,6 +26,10 @@ for m in $modules; do
     esac
     install_name_tool -change "$dep" "$new" "$stage/$m" 2>/dev/null
   done
+  # stage.py's game rpaths (Qt frameworks live in bin/thirdparty/qt5/lib).
+  for rp in @executable_path/bin @executable_path/bin/thirdparty/qt5/lib @loader_path @loader_path/thirdparty/qt5/lib; do
+    install_name_tool -add_rpath "$rp" "$stage/$m" 2>/dev/null || true
+  done
   codesign --force --sign - "$stage/$m" 2>/dev/null
 done
 echo "staged: $stage"

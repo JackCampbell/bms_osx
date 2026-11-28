@@ -142,10 +142,15 @@ void MtlDestroySharedTexture( CMtlTex *tex )
 		NSOpenGLContext *ctx = InteropContext();
 		if ( ctx )
 		{
+			// Never hand the name back to GL: BlackMesaUI only compares a new texture name with its last
+			// one, so a reused name would keep it rendering into the dead texture (ToGL's texture name
+			// cache avoids reuse the same way). Respecify it to 1x1 to drop the IOSurface instead.
 			CGLContextObj prev = CGLGetCurrentContext();
 			CGLSetCurrentContext( [ctx CGLContextObj] );
-			GLuint name = tex->m_pSharedHandle->m_texName;
-			glDeleteTextures( 1, &name );
+			glBindTexture( GL_TEXTURE_RECTANGLE_ARB, tex->m_pSharedHandle->m_texName );
+			glTexImage2D( GL_TEXTURE_RECTANGLE_ARB, 0, GL_RGBA8, 1, 1, 0, GL_BGRA, GL_UNSIGNED_INT_8_8_8_8_REV, NULL );
+			glBindTexture( GL_TEXTURE_RECTANGLE_ARB, 0 );
+			glFlush();
 			CGLSetCurrentContext( prev );
 		}
 		delete tex->m_pSharedHandle;
@@ -172,5 +177,28 @@ id<MTLTexture> MtlSnapshotSharedTexture( CMtlDevice *dev, CMtlTex *tex )
 	[cb commit];
 	[cb waitUntilCompleted];
 	tex->m_uiSnapshotSerial = dev->m_frameSerial;
+	if ( mtl_debug.GetInt() )
+	{
+		// What Qt left in the IOSurface (alpha coverage), to tell "not drawn" from "drawn but not composited".
+		IOSurfaceLock( tex->m_ioSurface, kIOSurfaceLockReadOnly, NULL );
+		const uint8 *base = (const uint8 *)IOSurfaceGetBaseAddress( tex->m_ioSurface );
+		const size_t pitch = IOSurfaceGetBytesPerRow( tex->m_ioSurface );
+		uint nonZero = 0, firstRow = ~0u, lastRow = 0;
+		for ( uint y = 0; y < tex->m_height; y += 4 )
+			for ( uint x = 0; x < tex->m_width; x += 4 )
+				if ( base[y * pitch + x * 4 + 3] )
+				{
+					nonZero++;
+					firstRow = MIN( firstRow, y );
+					lastRow = MAX( lastRow, y );
+				}
+		IOSurfaceUnlock( tex->m_ioSurface, kIOSurfaceLockReadOnly, NULL );
+		static double s_last = 0;
+		if ( Plat_FloatTime() - s_last > 1.0 )
+		{
+			s_last = Plat_FloatTime();
+			MtlLog( "UI IOSurface %u: %u of %u samples with alpha, rows %u..%u\n", IOSurfaceGetID( tex->m_ioSurface ), nonZero, ( tex->m_width / 4 ) * ( tex->m_height / 4 ), firstRow, lastRow );
+		}
+	}
 	return dst;
 }

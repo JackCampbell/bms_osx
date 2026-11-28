@@ -381,7 +381,7 @@ void BlackMesaUIInstance::updateWindowGeometry()
 }
 
 #ifdef __LP64__
-// Mirrors GLMTexSharedHandle_t (public/togl/linuxwin/cglmtex.h).
+// Mirrors GLMTexSharedHandle_t (public/togl/linuxwin/cglmtex.h); tometal sets nReserved 'MTL1' (IOSurface, rectangle texture).
 struct SharedTextureLayout_t
 {
 	void *pContext;
@@ -396,7 +396,7 @@ void BlackMesaUIInstance::setShareableTextureHandle( ShareableTextureHandle_t ha
 {
 	QMutexLocker lock( m_pRenderer->mutex() );
 #ifdef __LP64__
-	m_pRenderer->setExternalTexture( handle ? reinterpret_cast<const SharedTextureLayout_t *>( handle )->texName : 0, width, height );
+	m_pRenderer->setExternalTexture( handle ? ( reinterpret_cast<const SharedTextureLayout_t *>( handle )->texName | ( reinterpret_cast<const SharedTextureLayout_t *>( handle )->nReserved == 0x4d544c31u ? 0x80000000u : 0u ) ) : 0, width, height );
 #else
 	m_pRenderer->setExternalTexture( reinterpret_cast<const GLuint *>( handle )[4], width, height );
 #endif
