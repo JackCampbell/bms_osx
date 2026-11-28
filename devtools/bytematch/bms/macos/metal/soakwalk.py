@@ -4,7 +4,8 @@
 usage: soakwalk.py <stage> <out-dir> <minutes> [-- extra launch args, e.g. -metal or -gl]
 
 From lane bms-metal-rv2's soak.py: god + notarget, +forward with a turn and a jump every few seconds, from the
-same outdoor spot. mat_vsync and mtl_present_thread come from SOAK_VSYNC (default 0) and SOAK_PT (default 1).
+same outdoor spot. mat_vsync and mtl_present_thread come from SOAK_VSYNC (default 0) and SOAK_PT (default 1); SOAK_VIDEOMODE
+("2560 1440") renders larger so the GPU limits the frame rate (frames shown can never exceed the display's refresh).
 Every loop the game execs cfg/soakctl.cfg, which this driver rewrites to `quit` at the end, so the game leaves
 through a normal quit. Every 60 s: footprint (phys_footprint, MALLOC_*, IOAccelerator) and the load average.
 
@@ -37,6 +38,8 @@ ctl.write_text("\n")
     "con_timestamp 1", "sv_cheats 1", "engine_no_focus_sleep 0", "mat_vsync " + os.environ.get("SOAK_VSYNC", "0"), "fps_max 0", "mtl_stats 1",
     "mtl_present_thread " + os.environ.get("SOAK_PT", "1"),
     'alias soakloop "+forward; wait 240; +right; wait 45; -right; +jump; wait 4; -jump; getpos; exec soakctl; soakloop"',
+    # SOAK_VIDEOMODE "2560 1440": render at that size (windowed) so the GPU, not the display, limits the frame rate.
+    *([f"mat_setvideomode {os.environ['SOAK_VIDEOMODE']} 1"] if os.environ.get("SOAK_VIDEOMODE") else []),
     'alias soakstart "alias soakstart; wait 300; gameui_hide; god; notarget; ent_fire env_fade Kill; wait 30; '
     'setpos_exact 1810.78 -3582.26 3056; setang_exact 0 90 0; wait 60; getpos; echo WALK_START; soakloop"',
     "soakstart",
@@ -54,7 +57,7 @@ log.unlink(missing_ok=True)
 watch = subprocess.Popen([FRONTWATCH, str(int(minutes * 60) + 600)], stdout=open(out / "frontmost.txt", "w"),
                          stderr=subprocess.STDOUT)
 cmd = [LAUNCH, str(stage), "-gl_trace_frames"] + extra + ["+map", "bm_c2a5a"]
-(out / "cmd.txt").write_text(" ".join(cmd) + f"\nSOAK_VSYNC={os.environ.get('SOAK_VSYNC', '0')} SOAK_PT={os.environ.get('SOAK_PT', '1')}\n")
+(out / "cmd.txt").write_text(" ".join(cmd) + f"\nSOAK_VSYNC={os.environ.get('SOAK_VSYNC', '0')} SOAK_PT={os.environ.get('SOAK_PT', '1')} SOAK_VIDEOMODE={os.environ.get('SOAK_VIDEOMODE', '')}\n")
 t0 = time.time()
 p = subprocess.Popen(cmd, stdout=open(out / "stdout.log", "w"), stderr=open(out / "stderr.log", "w"), start_new_session=True)
 mem = open(out / "mem.txt", "w")
