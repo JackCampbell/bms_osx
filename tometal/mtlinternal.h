@@ -27,6 +27,7 @@
 #include <mutex>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 #include "togl/rendermechanism.h"
@@ -96,6 +97,7 @@ struct CMtlTex
 	IOSurfaceRef			m_ioSurface = nullptr;
 	GLMTexSharedHandle_t	*m_pSharedHandle = nullptr;
 	id<MTLTexture>			m_uiSnapshot[3] = { nil, nil, nil };
+	id<MTLTexture>			m_uiSnapshotSRGB[3] = { nil, nil, nil };	// sRGB views of the snapshots (what the engine samples)
 	uint64					m_uiSnapshotSerial = 0;
 	int						m_uiSnapshotIndex = 0;
 
@@ -154,10 +156,12 @@ struct CMtlShader
 	std::string				m_msl;					// rewritten
 	uint64					m_hash = 0;				// hash of m_msl
 	id<MTLLibrary>			m_library = nil;
+	NSString				*m_entry = @"togl_main";	// "togl_<hash>" in the shipped metallib
+	bool					m_bShipped = false;
 	id<MTLFunction>			m_fn = nil;
 	id<MTLFunction>			m_fnAlphaTest = nil;	// PS variant with the D3D9 alpha test appended
 	bool					m_bCompileFailed = false;
-	std::mutex				m_compileMutex;
+	dispatch_group_t		m_compileGroup = nullptr;	// left when the asynchronous compile finished
 
 	// translator metadata
 	uint					m_highWater = 0;
@@ -185,6 +189,14 @@ struct CMtlQuery
 	bool					m_bActive = false;		// between BEGIN and END
 	bool					m_bDone = false;
 	uint64					m_result = 0;
+	// ToGL's bookkeeping for GetData (IDirect3DQuery9::Issue): an occlusion query whose BEGIN and END saw
+	// no draw or clear, spanned a Present, came from different threads or saw occlusion queries created
+	// or deleted reports D3DERR_NOTAVAILABLE.
+	ThreadId_t				m_startThread = 0, m_endThread = 0;
+	uint					m_startDraws = 0, m_endDraws = 0;
+	uint64					m_startFrame = 0, m_endFrame = 0;
+	uint					m_startCreates = 0, m_endCreates = 0;
+	static uint				s_occlusionCreatesOrDeletes;
 };
 
 // ------------------------------------------------------------------------------------------------
@@ -241,6 +253,25 @@ struct MtlSamplerKey
 	uint8	border;
 	uint16	pad;
 	bool operator==( const MtlSamplerKey &o ) const { return memcmp( this, &o, sizeof( *this ) ) == 0; }
+};
+
+// Everything a render pipeline is made from, independent of object identities: the key of the persisted
+// pipeline list (mtlpipelines.bin) and of the startup pre-build.
+struct MtlPipelineRecipe
+{
+	uint64	vsHash, psHash;
+	uint32	colorFormats[4];
+	uint32	depthFormat, stencilFormat;
+	uint32	attrFormat[16];
+	uint16	attrOffset[16];
+	uint8	attrBuffer[16];
+	uint16	layoutStride[8];
+	uint8	layoutStep[8];
+	uint8	writeMask[4];
+	uint8	alphaTest, samples, alphaToCoverage, blendEnable;
+	uint8	srcRGB, dstRGB, opRGB, srcA, dstA, opA;
+	uint8	pad[2];
+	bool operator==( const MtlPipelineRecipe &o ) const { return memcmp( this, &o, sizeof( *this ) ) == 0; }
 };
 
 // Per-draw state block for the vertex stage (buffer(1)); must match glsltomsl.cpp's struct.
@@ -332,6 +363,36 @@ struct CMtlDevice
 	std::unordered_map<uint64, id<MTLRenderPipelineState>>						m_utilPipelines;	// clear / present / blit
 
 	id<MTLLibrary>				m_utilLibrary = nil;
+	// bin/tometal_shaders.<x>.metallib: shaders recorded ahead of time, sharded by the first hex digit of
+	// their MSL hash (one library of all of them takes the linker over 15 GB), entry points togl_<hash>.
+	std::vector<id<MTLLibrary>>	m_shippedLibraries;
+	std::unordered_map<uint64, uint16>	m_shippedIndex;	// MSL hash -> m_shippedLibraries index
+	id<MTLLibrary> ShippedLibrary( uint64 hash ) const
+	{
+		auto it = m_shippedIndex.find( hash );
+		return it == m_shippedIndex.end() ? nil : m_shippedLibraries[it->second];
+	}
+	uint						m_shadersShipped = 0, m_shadersCompiled = 0;
+	id<MTLBinaryArchive>		m_archive = nil;			// compiled pipelines, persisted in the game's write path
+	NSURL						*m_archiveURL = nil;
+	dispatch_queue_t			m_archiveQueue = nullptr;
+	std::atomic<int>			m_archiveAdds{ 0 };
+	uint						m_archiveTotalAdds = 0, m_archiveSavedAdds = 0;
+	std::unordered_map<MtlPipelineRecipe, id<MTLRenderPipelineState>, MtlKeyHash>	m_recipePipelines;	// guarded by m_pipelineMutex
+	std::vector<MtlPipelineRecipe>	m_recipes;				// the persisted list plus this session's new ones
+	bool						m_recipesDirty = false;
+	std::atomic<int>			m_prebuildPending{ 0 };
+	uint						m_prebuildDone = 0, m_prebuildFailed = 0;
+
+	// shaderapi's background shader preload (ToGL's preload worker contract): pairs whose libraries
+	// are still compiling on the Metal compiler service; collected once both are done.
+	struct PreloadPair { IDirect3DVertexShader9 *vs; IDirect3DPixelShader9 *ps; };
+	std::vector<PreloadPair>	m_preloadPending;
+	bool						m_bPreloadWorker = false;
+	uint						m_drawsOrClears = 0;		// ToGL's g_nTotalDrawsOrClears: DrawIndexedPrimitive + Clear calls this frame
+	uint64						m_presents = 0;				// ToGL's GLMContext::m_nCurFrame
+	uint64						m_shaderCreateUs = 0;		// this frame's shader translation time (render thread)
+	uint						m_shaderCreates = 0;
 	id<MTLBuffer>				m_zeroBuffer = nil;
 	id<MTLTexture>				m_dummyTex2D = nil, m_dummyTexCube = nil, m_dummyTex3D = nil, m_dummyDepth = nil;
 
@@ -360,6 +421,9 @@ struct CMtlDevice
 	// statistics
 	uint						m_statDraws = 0, m_statPasses = 0, m_statClears = 0, m_statFrames = 0, m_statNoPipeline = 0, m_statNoDrawable = 0;
 	double						m_statLastPrint = 0;
+	double						m_lastPresentTime = 0, m_lastCacheSave = 0;
+	uint						m_hitches = 0;
+	double						m_worstHitchMs = 0;
 	uint						m_statPipelinesBuilt = 0;
 	double						m_statPipelineMs = 0;
 	double						m_statWorstPipelineMs = 0;
@@ -386,6 +450,10 @@ struct CMtlDevice
 	id<MTLRenderPipelineState> UtilPipeline( uint64 key, NSString *vs, NSString *fs, MTLRenderPipelineDescriptor *desc );
 
 	// mtlshaders.mm
+	void InitPipelineCache();
+	void SavePipelineCache();
+	void SavePipelineCacheAsync();
+	void SaveRecipeList();
 	id<MTLRenderPipelineState> GetPipeline( const MtlPipelineKey &key, CMtlShader *vs, CMtlShader *ps, IDirect3DVertexDeclaration9 *decl );
 	id<MTLDepthStencilState> GetDepthStencil( const MtlDepthStencilKey &key );
 	id<MTLSamplerState> GetSampler( const MtlSamplerKey &key );
@@ -398,7 +466,7 @@ bool MtlCompileShader( CMtlDevice *dev, CMtlShader *shader );
 bool MtlInteropInit();
 bool MtlCreateSharedTexture( CMtlDevice *dev, CMtlTex *tex );
 void MtlDestroySharedTexture( CMtlTex *tex );
-id<MTLTexture> MtlSnapshotSharedTexture( CMtlDevice *dev, CMtlTex *tex );
+id<MTLTexture> MtlSnapshotSharedTexture( CMtlDevice *dev, CMtlTex *tex, bool srgb );
 
 // Logging
 void MtlLog( const char *fmt, ... ) __attribute__( ( format( printf, 1, 2 ) ) );

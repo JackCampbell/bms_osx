@@ -13,6 +13,11 @@ if [ ! -d "$stage/bin" ]; then
   cp -c -R "$base" "$stage"
 fi
 modules="bin/libtometal.dylib bin/shaderapimetal.dylib bin/launcher.dylib ${STAGE_EXTRA:-}"
+# tometal's shipped shader libraries (build_metallib.py), when the build has them.
+if ls "$build"/game/bin/tometal_shaders.*.metallib >/dev/null 2>&1; then
+  rm -f "$stage"/bin/tometal_shaders.*.metallib
+  cp "$build"/game/bin/tometal_shaders.*.metallib "$stage/bin/"
+fi
 for m in $modules; do
   src="$build/game/$m"
   [ -f "$src" ] || { echo "missing $src" >&2; exit 1; }

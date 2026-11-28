@@ -142,6 +142,16 @@ def build(bld):
     projects = json.loads(bld.path.find_resource('projects.json').read())
     if bld.env.BMS_ARCH == 'arm64':
         projects.update(metal_projects(projects))
+        if bld.env.BMS_METAL_CORPUS:
+            # Shaders known ahead of time, compiled into the libraries tometal loads at startup.
+            corpus = bld.root.find_dir(bld.env.BMS_METAL_CORPUS)
+            tool = bld.srcnode.find_resource('devtools/bytematch/bms/macos/metal/build_metallib.py')
+            bin_dir = bld.bldnode.make_node('game/bin')
+            bld(name='tometal_shaders', source=[tool] + corpus.ant_glob('*.metal'),
+                target=[bin_dir.make_node('tometal_shaders.%x.metallib' % i) for i in range(16)],
+                rule='python3 ${SRC[0].abspath()} %s %s --cache %s' % (
+                    corpus.abspath(), bin_dir.abspath(), bld.bldnode.make_node('tometal_air').abspath()),
+                install_path=None)
     # common/crypto.cpp includes the vendored 5.6.1 headers. Newer packaged
     # releases changed class layouts, so build that release for both targets.
     cryptopp = bld.srcnode.find_dir('external/crypto++-5.61')

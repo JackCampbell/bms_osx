@@ -14,8 +14,38 @@
 namespace
 {
 
-const char *s_prelude = R"MSL(#include <metal_stdlib>
+// The prelude and helpers go into an anonymous namespace, so the build step can link many translated
+// shaders into one metallib (their helpers have the same names); only the entry point, renamed per shader
+// there, is external. The types in the entry point's signature (state blocks, stage structs) stay outside:
+// a function whose signature names an unnamed-namespace type has internal linkage, and the compiler drops it.
+const char *s_preludeHead = R"MSL(#include <metal_stdlib>
 using namespace metal;
+constant bool togl_alpha_test [[function_constant( 0 )]];
+
+struct togl_VSState
+{
+	float4	vcscreen;
+	float4	clip[2];
+	int4	vi[16];
+	int		vb[16];
+	uint	clipMask;
+	uint	pad[3];
+};
+
+struct togl_PSState
+{
+	int4	pi[16];
+	int		pb[16];
+	float	alphaRef;
+	uint	alphaFunc;
+	uint	alphaSaturate;
+	uint	pad;
+};
+
+namespace {
+)MSL";
+
+const char *s_prelude = R"MSL(
 // GLSL names over MSL types and functions, so ToGL's GLSL body compiles unchanged.
 typedef float2 vec2;
 typedef float3 vec3;
@@ -81,28 +111,6 @@ inline float tm_pow( float x, float y ) { return pow( x, y ); }
 TOGL_VEC_SHIMS( float2 )
 TOGL_VEC_SHIMS( float3 )
 TOGL_VEC_SHIMS( float4 )
-
-constant bool togl_alpha_test [[function_constant( 0 )]];
-
-struct togl_VSState
-{
-	float4	vcscreen;
-	float4	clip[2];
-	int4	vi[16];
-	int		vb[16];
-	uint	clipMask;
-	uint	pad[3];
-};
-
-struct togl_PSState
-{
-	int4	pi[16];
-	int		pb[16];
-	float	alphaRef;
-	uint	alphaFunc;
-	uint	alphaSaturate;
-	uint	pad;
-};
 
 // D3D9's alpha test, run on colour 0 as the GL fixed-function test does (after GL's clamp of a fixed-point colour).
 inline bool togl_alpha_pass( float a, constant togl_PSState &s )
@@ -490,9 +498,12 @@ bool GLSLToMSL( const std::string &glsl, bool vertex, std::string *msl, std::str
 	// ---- assemble ----
 	std::string o;
 	o.reserve( header.size() + body.size() + 4096 );
+	o += s_preludeHead;
 	o += s_prelude;
 	o += keptHeader;
 	o += "\n";
+
+	o += "} // namespace\n\n";
 
 	if ( vertex )
 	{

@@ -29,6 +29,10 @@ extern "C" void *SDLCALL SDL_Metal_GetLayer( SDL_MetalView view );
 
 ConVar mtl_debug( "mtl_debug", "0", FCVAR_NONE, "tometal: 1 logs pipeline builds and pass breaks" );
 static ConVar mtl_stats( "mtl_stats", "0", FCVAR_NONE, "tometal: print per-second frame statistics" );
+static ConVar mtl_hitch_ms( "mtl_hitch_ms", "50", FCVAR_NONE, "tometal: log frames longer than this (ms) with what the device waited for; 0 = off" );
+
+uint64 MtlTakeShaderWaitUs();
+uint64 MtlTakePipelineBuildUs( uint *pCount );
 
 static IDirect3DDevice9 *g_pMtlD3DDevice = NULL;
 
@@ -260,6 +264,8 @@ bool CMtlDevice::Init( IDirect3DDevice9 *d3d, const D3DPRESENT_PARAMETERS *pp )
 	m_layer.allowsNextDrawableTimeout = YES;
 	m_layer.displaySyncEnabled = NO;
 
+	InitPipelineCache();
+
 	MtlLog( "device %s, layer drawable %.0fx%.0f, backbuffer %ux%u, %u samples\n", [[m_device name] UTF8String],
 		m_layer.drawableSize.width, m_layer.drawableSize.height, pp->BackBufferWidth, pp->BackBufferHeight, pp->MultiSampleType ? pp->MultiSampleType : 1 );
 	return true;
@@ -269,6 +275,7 @@ void CMtlDevice::Shutdown()
 {
 	EndPass();
 	Commit( true );
+	SavePipelineCache();
 	ReapGraveyard();
 	if ( m_view )
 	{
@@ -818,7 +825,7 @@ void CMtlDevice::FlushDrawState()
 			{
 				CMtlTex *tex = bt->m_tex;
 				if ( tex->m_ioSurface )
-					t = MtlSnapshotSharedTexture( this, tex );
+					t = MtlSnapshotSharedTexture( this, tex, ss[D3DSAMP_SRGBTEXTURE] != 0 );
 				else
 					t = tex->SampleTexture( ss[D3DSAMP_SRGBTEXTURE] != 0 );
 				TouchTexture( tex );
@@ -1052,6 +1059,34 @@ void CMtlDevice::Present()
 		s_frameHook();
 	m_statFrames++;
 	const double now = Plat_FloatTime();
+
+	// Frame hitches and what the device itself waited for in them (pipeline builds, shader compiles).
+	uint nBuilds = 0;
+	const double buildMs = MtlTakePipelineBuildUs( &nBuilds ) / 1000.0;
+	const double shaderWaitMs = MtlTakeShaderWaitUs() / 1000.0;
+	const double createMs = m_shaderCreateUs / 1000.0;
+	const uint nCreates = m_shaderCreates;
+	m_shaderCreateUs = 0;
+	m_shaderCreates = 0;
+	if ( m_lastPresentTime > 0 && mtl_hitch_ms.GetFloat() > 0 )
+	{
+		const double frameMs = ( now - m_lastPresentTime ) * 1000.0;
+		if ( frameMs > mtl_hitch_ms.GetFloat() )
+		{
+			m_hitches++;
+			m_worstHitchMs = MAX( m_worstHitchMs, frameMs );
+			MtlLog( "hitch %.1f ms: %u pipeline builds %.1f ms (shader compile waits %.1f ms), %u shaders translated %.1f ms\n",
+				frameMs, nBuilds, buildMs, shaderWaitMs, nCreates, createMs );
+		}
+	}
+	m_lastPresentTime = now;
+
+	// Keep the pipeline list and archive on disk (the game may leave through _exit, skipping Shutdown).
+	if ( now - m_lastCacheSave > 20.0 )
+	{
+		m_lastCacheSave = now;
+		SavePipelineCacheAsync();
+	}
 	if ( mtl_stats.GetBool() && now - m_statLastPrint >= 1.0 )
 	{
 		MtlLog( "%.0f fps: %.0f draws, %.0f passes, %.0f clears per frame; %u draws without a pipeline, %u frames without a drawable; %u pipelines\n",
@@ -1281,6 +1316,7 @@ HRESULT IDirect3DDevice9::EndScene()
 
 HRESULT IDirect3DDevice9::Clear( DWORD Count, CONST D3DRECT* pRects, DWORD Flags, D3DCOLOR Color, float Z, DWORD Stencil )
 {
+	m_mtl->m_drawsOrClears++;
 	m_mtl->Clear( Count, pRects, Flags, Color, Z, Stencil );
 	return S_OK;
 }
@@ -1288,6 +1324,8 @@ HRESULT IDirect3DDevice9::Clear( DWORD Count, CONST D3DRECT* pRects, DWORD Flags
 HRESULT IDirect3DDevice9::Present( CONST RECT* pSourceRect, CONST RECT* pDestRect, VD3DHWND hDestWindowOverride, CONST RGNDATA* pDirtyRegion )
 {
 	m_mtl->Present();
+	m_mtl->m_drawsOrClears = 0;
+	m_mtl->m_presents++;
 	static const bool bTraceFrames = CommandLine()->FindParm( "-gl_trace_frames" ) != 0;
 	if ( bTraceFrames )
 		printf( "GL_PRESENT %.6f\n", Plat_FloatTime() );
@@ -1434,6 +1472,7 @@ HRESULT IDirect3DDevice9::DrawPrimitiveUP( D3DPRIMITIVETYPE PrimitiveType, UINT 
 HRESULT IDirect3DDevice9::DrawIndexedPrimitive( D3DPRIMITIVETYPE Type, INT BaseVertexIndex, UINT MinVertexIndex, UINT NumVertices, UINT startIndex, UINT primCount )
 {
 	Assert( m_nCurOwnerThreadId == ThreadGetCurrentId() );
+	m_mtl->m_drawsOrClears++;
 	if ( !m_indices.m_idxBuffer || !m_vertexShader || !m_pixelShader )
 		return S_OK;
 	MTLPrimitiveType prim;

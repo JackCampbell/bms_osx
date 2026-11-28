@@ -101,6 +101,12 @@ def stage(args):
             relative = source.relative_to(binaries)
             if 'thirdparty' in relative.parts:
                 continue
+            if source.is_file() and source.suffix == '.metallib':
+                # tometal's prebuilt shaders (-metal), built from a recorded MSL corpus (see build/wscript).
+                dest = target / relative
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(source, dest)
+                continue
             if not source.is_file() or (source.suffix != '.dylib' and source.name not in ('bms_osx', 'srcds_osx')):
                 continue
             verify_macho(source, args.arch)

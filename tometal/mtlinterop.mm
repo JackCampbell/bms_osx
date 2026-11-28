@@ -128,8 +128,11 @@ bool MtlCreateSharedTexture( CMtlDevice *dev, CMtlTex *tex )
 	{
 		MTLTextureDescriptor *sd = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatBGRA8Unorm width:tex->m_width height:tex->m_height mipmapped:NO];
 		sd.storageMode = MTLStorageModePrivate;
-		sd.usage = MTLTextureUsageShaderRead;
+		sd.usage = MTLTextureUsageShaderRead | MTLTextureUsagePixelFormatView;
 		tex->m_uiSnapshot[i] = [dev->m_device newTextureWithDescriptor:sd];
+		// ToGL's shareable texture is an sRGB GL texture (A8R8G8B8 has an sRGB twin), decoded when the
+		// sampler asks (D3DSAMP_SRGBTEXTURE, see CMtlTex::SampleTexture); Qt writes it without encoding.
+		tex->m_uiSnapshotSRGB[i] = [tex->m_uiSnapshot[i] newTextureViewWithPixelFormat:MTLPixelFormatBGRA8Unorm_sRGB];
 	}
 	MtlLog( "shareable UI texture %ux%u: IOSurface %u, GL rectangle texture %u\n", tex->m_width, tex->m_height, IOSurfaceGetID( tex->m_ioSurface ), name );
 	return true;
@@ -163,10 +166,10 @@ void MtlDestroySharedTexture( CMtlTex *tex )
 	}
 }
 
-id<MTLTexture> MtlSnapshotSharedTexture( CMtlDevice *dev, CMtlTex *tex )
+id<MTLTexture> MtlSnapshotSharedTexture( CMtlDevice *dev, CMtlTex *tex, bool srgb )
 {
 	if ( tex->m_uiSnapshotSerial == dev->m_frameSerial && tex->m_uiSnapshotSerial )
-		return tex->m_uiSnapshot[tex->m_uiSnapshotIndex];
+		return ( srgb ? tex->m_uiSnapshotSRGB : tex->m_uiSnapshot )[tex->m_uiSnapshotIndex];
 	// One snapshot per frame, rotated over three so a frame still in flight keeps its copy.
 	tex->m_uiSnapshotIndex = ( tex->m_uiSnapshotIndex + 1 ) % 3;
 	id<MTLTexture> dst = tex->m_uiSnapshot[tex->m_uiSnapshotIndex];
@@ -200,5 +203,5 @@ id<MTLTexture> MtlSnapshotSharedTexture( CMtlDevice *dev, CMtlTex *tex )
 			MtlLog( "UI IOSurface %u: %u of %u samples with alpha, rows %u..%u\n", IOSurfaceGetID( tex->m_ioSurface ), nonZero, ( tex->m_width / 4 ) * ( tex->m_height / 4 ), firstRow, lastRow );
 		}
 	}
-	return dst;
+	return ( srgb ? tex->m_uiSnapshotSRGB : tex->m_uiSnapshot )[tex->m_uiSnapshotIndex];
 }

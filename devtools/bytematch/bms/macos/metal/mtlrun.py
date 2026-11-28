@@ -5,7 +5,9 @@ usage: mtlrun.py <stage> <out-dir> [--map MAP] [--cmds "c1; c2; ..."] [--frames 
 
 Never activates the game: it goes through playtest/nofocus/launch.sh (no-focus shim, windowed, app 480 or
 the offline Steam stand-in). Without --map the commands run from autoexec.cfg at the main menu; with --map
-they run after every map load (BMS execs cfg/skill_manifest.cfg then). The commands run after N frames
+they run after every map load (BMS execs cfg/skill_manifest.cfg then). At the menu `wait` also ticks while
+the background map loads, so a shot can come before it is in: use the parity harness's menu_main scene
+(capture.py --scenes menu_main) for menu images. The commands run after N frames
 (default 300), then the game takes `jpeg mtl_<n>` shots where the commands say `SHOT`, and quits.
 Console log, stderr and screenshots land in <out-dir>.
 """

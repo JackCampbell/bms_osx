@@ -90,6 +90,9 @@ id<MTLTexture> CMtlTex::SampleTexture( bool srgb )
 {
 	if ( !m_tex )
 		return nil;
+	// With GL_EXT_texture_sRGB_decode (Apple GL has it) ToGL makes every texture whose format has an sRGB
+	// twin an sRGB GL texture and lets each sampler's D3DSAMP_SRGBTEXTURE decode or skip (CGLMTexLayout
+	// creation, GLMTexSamplingParams): render targets included, so the sampler state decides here too.
 	id<MTLTexture> base = m_resolve ? m_resolve : m_tex;
 	if ( srgb && m_fmt->mtlSRGB != MTLPixelFormatInvalid )
 	{
@@ -116,6 +119,7 @@ id<MTLTexture> CMtlTex::RenderTexture( bool srgb )
 {
 	if ( !m_tex )
 		return nil;
+	// SRGBWRITEENABLE (GL_FRAMEBUFFER_SRGB) encodes into any of those sRGB GL textures.
 	if ( srgb && m_fmt->mtlSRGB != MTLPixelFormatInvalid && m_bRenderTarget )
 	{
 		if ( !m_texSRGB )
@@ -1044,6 +1048,8 @@ HRESULT IDirect3DDevice9::CreateQuery( D3DQUERYTYPE Type, IDirect3DQuery9** ppQu
 	q->m_type = Type;
 	q->m_query = new CMtlQuery;
 	q->m_query->m_type = Type;
+	if ( Type == D3DQUERYTYPE_OCCLUSION )
+		CMtlQuery::s_occlusionCreatesOrDeletes++;
 	*ppQuery = q;
 	return S_OK;
 }
@@ -1056,15 +1062,33 @@ IDirect3DQuery9::~IDirect3DQuery9()
 		CMtlDevice *dev = m_device->Mtl();
 		if ( dev && dev->m_activeOcclusion == m_query )
 			dev->m_activeOcclusion = nullptr;
+		if ( m_query && m_query->m_type == D3DQUERYTYPE_OCCLUSION )
+			CMtlQuery::s_occlusionCreatesOrDeletes++;
 		delete m_query;
 		m_query = NULL;
 	}
 }
 
+uint CMtlQuery::s_occlusionCreatesOrDeletes = 0;
+
 HRESULT IDirect3DQuery9::Issue( DWORD dwIssueFlags )
 {
 	CMtlDevice *dev = m_device->Mtl();
 	CMtlQuery *q = m_query;
+	if ( dwIssueFlags & D3DISSUE_BEGIN )
+	{
+		q->m_startThread = ThreadGetCurrentId();
+		q->m_startDraws = dev->m_drawsOrClears;
+		q->m_startFrame = dev->m_presents;
+		q->m_startCreates = CMtlQuery::s_occlusionCreatesOrDeletes;
+	}
+	if ( dwIssueFlags & D3DISSUE_END )
+	{
+		q->m_endThread = ThreadGetCurrentId();
+		q->m_endDraws = dev->m_drawsOrClears;
+		q->m_endFrame = dev->m_presents;
+		q->m_endCreates = CMtlQuery::s_occlusionCreatesOrDeletes;
+	}
 	if ( m_type == D3DQUERYTYPE_EVENT )
 	{
 		if ( dwIssueFlags & D3DISSUE_END )
@@ -1112,15 +1136,30 @@ HRESULT IDirect3DQuery9::GetData( void* pData, DWORD dwSize, DWORD dwGetDataFlag
 {
 	CMtlDevice *dev = m_device->Mtl();
 	CMtlQuery *q = m_query;
+	if ( pData && dwSize >= sizeof( DWORD ) )
+		*(DWORD *)pData = 0;
 	if ( q->m_bActive )
 		return S_FALSE;
+	const bool flush = ( dwGetDataFlags & D3DGETDATA_FLUSH ) != 0;
+	if ( m_type == D3DQUERYTYPE_OCCLUSION )
+	{
+		const ThreadId_t self = ThreadGetCurrentId();
+		if ( q->m_startThread != self || q->m_endThread != self || q->m_startDraws == q->m_endDraws ||
+			q->m_startFrame != q->m_endFrame || q->m_startCreates != q->m_endCreates )
+		{
+			if ( flush && dev->m_cmd )
+				dev->Commit( false );		// ToGL glFlush()es here
+			return D3DERR_NOTAVAILABLE;
+		}
+	}
 	if ( !q->m_bDone )
 	{
 		if ( dev->CompletedSerial() < q->m_issueSerial )
 		{
-			if ( ( dwGetDataFlags & D3DGETDATA_FLUSH ) && q->m_issueSerial == dev->m_frameSerial && dev->m_cmd )
-				dev->Commit( false );
-			return S_FALSE;
+			// D3DGETDATA_FLUSH: ToGL waits for the answer (CGLMQuery::Complete) and returns it.
+			if ( !flush )
+				return S_FALSE;
+			dev->WaitForSerial( q->m_issueSerial );
 		}
 		uint64 total = 0;
 		for ( auto &s : q->m_slots )

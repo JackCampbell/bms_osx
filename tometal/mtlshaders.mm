@@ -17,6 +17,8 @@
 #include "tier1/strtools.h"
 #include "tier1/fmtstr.h"
 #include "filesystem.h"
+#include <dlfcn.h>
+#include <unistd.h>
 
 #include "tier0/memdbgon.h"
 
@@ -127,7 +129,27 @@ static void DumpShader( CMtlShader *sh )
 }
 
 // Translate D3D9 bytecode -> GLSL (ToGL) -> MSL, and start the Metal compile.
+static CMtlShader *MtlCreateShaderImpl( CMtlDevice *dev, const DWORD *pFunction, bool vertex, const char *pShaderName, const char *pDebugLabel );
+
+// Where shader creation time goes (render thread), logged every 1000 shaders.
+static uint64 s_phaseUs[4];		// ToGL translation, MSL rewrite, dump, library lookup / compile submit
+static uint s_phaseShaders;
+static inline uint64 PhaseNowUs() { return (uint64)( Plat_FloatTime() * 1e6 ); }
+
 static CMtlShader *MtlCreateShader( CMtlDevice *dev, const DWORD *pFunction, bool vertex, const char *pShaderName, const char *pDebugLabel )
+{
+	const double t0 = Plat_FloatTime();
+	CMtlShader *sh = MtlCreateShaderImpl( dev, pFunction, vertex, pShaderName, pDebugLabel );
+	dev->m_shaderCreateUs += (uint64)( ( Plat_FloatTime() - t0 ) * 1e6 );
+	dev->m_shaderCreates++;
+	if ( ++s_phaseShaders % 1000 == 0 )
+		MtlLog( "%u shaders created (%u from the shipped library, %u compiled): translate %.0f ms, rewrite %.0f ms, dump %.0f ms, library %.0f ms\n",
+			s_phaseShaders, dev->m_shadersShipped, dev->m_shadersCompiled,
+			s_phaseUs[0] / 1000.0, s_phaseUs[1] / 1000.0, s_phaseUs[2] / 1000.0, s_phaseUs[3] / 1000.0 );
+	return sh;
+}
+
+static CMtlShader *MtlCreateShaderImpl( CMtlDevice *dev, const DWORD *pFunction, bool vertex, const char *pShaderName, const char *pDebugLabel )
 {
 	CMtlShader *sh = new CMtlShader;
 	sh->m_bVertex = vertex;
@@ -145,6 +167,7 @@ static CMtlShader *MtlCreateShader( CMtlDevice *dev, const DWORD *pFunction, boo
 	if ( vertex )
 		options |= D3DToGL_OptionDoFixupZ | D3DToGL_OptionDoFixupY | D3DToGL_OptionDoUserClipPlanes;
 
+	uint64 tPhase = PhaseNowUs();
 	CUtlBuffer tempbuf( 3000, vertex ? 500000 : 50000, CUtlBuffer::TEXT_BUFFER );
 	tempbuf.EnsureCapacity( vertex ? 500000 : 50000 );
 	bool bVertexShader = false;
@@ -162,6 +185,7 @@ static CMtlShader *MtlCreateShader( CMtlDevice *dev, const DWORD *pFunction, boo
 	}
 	sh->m_glsl = (const char *)tempbuf.Base();
 	ParseMetadata( sh->m_glsl.c_str(), sh );
+	{ const uint64 t = PhaseNowUs(); s_phaseUs[0] += t - tPhase; tPhase = t; }
 
 	std::string error;
 	MSLShaderInfo info;
@@ -177,16 +201,42 @@ static CMtlShader *MtlCreateShader( CMtlDevice *dev, const DWORD *pFunction, boo
 	if ( !vertex )
 		sh->m_fragDataMask = info.fragDataMask;
 	sh->m_hash = HashString( sh->m_msl );
+	{ const uint64 t = PhaseNowUs(); s_phaseUs[1] += t - tPhase; tPhase = t; }
 
-	if ( mtl_dump_shaders.GetBool() )
+	// -mtl_dump_shaders records from the first shader on (startup preload runs before cfgs execute).
+	static const bool s_bDumpFromStart = CommandLine()->FindParm( "-mtl_dump_shaders" ) != 0;
+	if ( s_bDumpFromStart || mtl_dump_shaders.GetBool() )
 		DumpShader( sh );
+	{ const uint64 t = PhaseNowUs(); s_phaseUs[2] += t - tPhase; tPhase = t; }
+	struct PhaseEnd { uint64 t0; ~PhaseEnd() { s_phaseUs[3] += PhaseNowUs() - t0; } } phaseEnd{ tPhase };
 
-	// Compile on the Metal compiler service; pipelines wait for it if they need the function first.
+	// Built ahead of time? The build step links recorded shaders into bin/tometal_shaders.metallib, each
+	// entry point named after the hash of its MSL (the same text this produces).
+	if ( id<MTLLibrary> shipped = dev->ShippedLibrary( sh->m_hash ) )
+	{
+		NSString *entry = [NSString stringWithFormat:@"togl_%016llx", sh->m_hash];
+		id<MTLFunction> fn = vertex ? [shipped newFunctionWithName:entry] : nil;
+		if ( !vertex || fn )
+		{
+			sh->m_library = shipped;
+			sh->m_entry = entry;
+			sh->m_bShipped = true;
+			sh->m_fn = fn;		// pixel shaders are specialised (alpha test) when a pipeline needs them
+			dev->m_shadersShipped++;
+			return sh;
+		}
+	}
+	dev->m_shadersCompiled++;
+
+	// Otherwise compile on the Metal compiler service (Metal keeps its own on-disk cache of these);
+	// pipelines wait for it if they need the function first.
 	MTLCompileOptions *opts = [MTLCompileOptions new];
 	opts.preserveInvariance = YES;
-	sh->m_compileMutex.lock();
+	sh->m_compileGroup = dispatch_group_create();
+	dispatch_group_enter( sh->m_compileGroup );
 	NSString *src = [NSString stringWithUTF8String:sh->m_msl.c_str()];
 	CMtlShader *shp = sh;
+	dispatch_group_t group = sh->m_compileGroup;
 	[dev->m_device newLibraryWithSource:src options:opts completionHandler:^( id<MTLLibrary> lib, NSError *err )
 	{
 		if ( !lib )
@@ -200,17 +250,28 @@ static CMtlShader *MtlCreateShader( CMtlDevice *dev, const DWORD *pFunction, boo
 			if ( shp->m_bVertex )
 				shp->m_fn = [lib newFunctionWithName:@"togl_main"];
 		}
-		shp->m_compileMutex.unlock();
+		dispatch_group_leave( group );
 	}];
 	return sh;
 }
 
+static std::atomic<uint64> s_shaderWaitUs{ 0 };
+
 bool MtlCompileShader( CMtlDevice *dev, CMtlShader *shader )
 {
-	// Wait for the asynchronous compile started at creation.
-	shader->m_compileMutex.lock();
-	shader->m_compileMutex.unlock();
+	// Wait for the asynchronous compile started at creation (no wait for shipped functions).
+	if ( shader->m_compileGroup && dispatch_group_wait( shader->m_compileGroup, DISPATCH_TIME_NOW ) != 0 )
+	{
+		const double t0 = Plat_FloatTime();
+		dispatch_group_wait( shader->m_compileGroup, DISPATCH_TIME_FOREVER );
+		s_shaderWaitUs += (uint64)( ( Plat_FloatTime() - t0 ) * 1e6 );
+	}
 	return shader->m_library != nil;
+}
+
+uint64 MtlTakeShaderWaitUs()
+{
+	return s_shaderWaitUs.exchange( 0 );
 }
 
 static id<MTLFunction> FragmentFunction( CMtlShader *ps, bool alphaTest )
@@ -222,7 +283,7 @@ static id<MTLFunction> FragmentFunction( CMtlShader *ps, bool alphaTest )
 		bool v = alphaTest;
 		[cv setConstantValue:&v type:MTLDataTypeBool atIndex:0];
 		NSError *err = nil;
-		fn = [ps->m_library newFunctionWithName:@"togl_main" constantValues:cv error:&err];
+		fn = [ps->m_library newFunctionWithName:ps->m_entry constantValues:cv error:&err];
 		if ( !fn )
 			Warning( "tometal: fragment function %s: %s\n", ps->m_name.c_str(), [[err localizedDescription] UTF8String] );
 	}
@@ -247,6 +308,116 @@ static MTLVertexFormat DeclTypeToMtl( BYTE type )
 	}
 }
 
+// The recipe of a draw's pipeline: shaders by MSL hash, the vertex layout ToGL would set up, blend and targets.
+static void BuildRecipe( const MtlPipelineKey &key, CMtlShader *vs, CMtlShader *ps, IDirect3DVertexDeclaration9 *decl, MtlPipelineRecipe *r )
+{
+	memset( r, 0, sizeof( *r ) );
+	r->vsHash = vs->m_hash;
+	r->psHash = ps->m_hash;
+	for ( int a = 0; a < 16; a++ )
+	{
+		if ( !( vs->m_attribMask & ( 1u << a ) ) )
+			continue;
+		const uint8 usage = vs->m_attribMap[a];
+		const uint8 idx = ( decl && usage != 0xBB ) ? decl->m_VertexAttribDescToStreamIndex[usage] : 0xFF;
+		const D3DVERTEXELEMENT9 *e = ( idx != 0xFF ) ? &decl->m_elements[idx] : nullptr;
+		const MTLVertexFormat fmt = e ? DeclTypeToMtl( e->Type ) : MTLVertexFormatInvalid;
+		if ( e && fmt != MTLVertexFormatInvalid && key.strides[e->Stream] > 0 )
+		{
+			r->attrFormat[a] = (uint32)fmt;
+			r->attrOffset[a] = e->Offset;
+			r->attrBuffer[a] = (uint8)( kMtlBufStream0 + e->Stream );
+			r->layoutStride[kMtlBufStream0 + e->Stream] = key.strides[e->Stream];
+			r->layoutStep[kMtlBufStream0 + e->Stream] = 1;
+		}
+		else
+		{
+			// ToGL disables the GL attribute array: the shader reads GL's current value (0,0,0,1).
+			r->attrFormat[a] = (uint32)MTLVertexFormatFloat4;
+			r->attrOffset[a] = 0;
+			r->attrBuffer[a] = kMtlBufZeroAttrib;
+			r->layoutStride[kMtlBufZeroAttrib] = 16;
+			r->layoutStep[kMtlBufZeroAttrib] = 2;
+		}
+	}
+	for ( int i = 0; i < 4; i++ )
+	{
+		r->colorFormats[i] = key.colorFormats[i];
+		if ( !key.colorFormats[i] )
+			continue;
+		// glDrawBuffers lists only the outputs the pixel shader writes: the others keep their contents.
+		const bool written = ( ps->m_fragDataMask & ( 1u << i ) ) || ( !ps->m_fragDataMask && i == 0 );
+		r->writeMask[i] = written ? key.writeMask[i] : 0;
+	}
+	r->depthFormat = key.depthFormat;
+	r->stencilFormat = key.stencilFormat;
+	r->samples = key.samples;
+	r->alphaToCoverage = key.alphaToCoverage;
+	r->alphaTest = key.alphaTest;
+	r->blendEnable = key.blendEnable;
+	r->srcRGB = key.srcRGB; r->dstRGB = key.dstRGB; r->opRGB = key.opRGB;
+	r->srcA = key.srcA; r->dstA = key.dstA; r->opA = key.opA;
+}
+
+static MTLRenderPipelineDescriptor *DescriptorFromRecipe( const MtlPipelineRecipe &r, id<MTLFunction> vfn, id<MTLFunction> ffn )
+{
+	MTLRenderPipelineDescriptor *desc = [MTLRenderPipelineDescriptor new];
+	desc.vertexFunction = vfn;
+	desc.fragmentFunction = ffn;
+	MTLVertexDescriptor *vd = [MTLVertexDescriptor vertexDescriptor];
+	for ( int a = 0; a < 16; a++ )
+	{
+		if ( !r.attrFormat[a] )
+			continue;
+		vd.attributes[a].format = (MTLVertexFormat)r.attrFormat[a];
+		vd.attributes[a].offset = r.attrOffset[a];
+		vd.attributes[a].bufferIndex = r.attrBuffer[a];
+	}
+	for ( int b = 0; b < 8; b++ )
+	{
+		if ( !r.layoutStep[b] )
+			continue;
+		vd.layouts[b].stride = r.layoutStride[b];
+		vd.layouts[b].stepFunction = ( r.layoutStep[b] == 2 ) ? MTLVertexStepFunctionConstant : MTLVertexStepFunctionPerVertex;
+		vd.layouts[b].stepRate = ( r.layoutStep[b] == 2 ) ? 0 : 1;
+	}
+	desc.vertexDescriptor = vd;
+	for ( int i = 0; i < 4; i++ )
+	{
+		if ( !r.colorFormats[i] )
+			continue;
+		MTLRenderPipelineColorAttachmentDescriptor *ca = desc.colorAttachments[i];
+		ca.pixelFormat = (MTLPixelFormat)r.colorFormats[i];
+		const uint8 m = r.writeMask[i];
+		ca.writeMask = ( ( m & D3DCOLORWRITEENABLE_RED ) ? MTLColorWriteMaskRed : 0 ) | ( ( m & D3DCOLORWRITEENABLE_GREEN ) ? MTLColorWriteMaskGreen : 0 ) |
+			( ( m & D3DCOLORWRITEENABLE_BLUE ) ? MTLColorWriteMaskBlue : 0 ) | ( ( m & D3DCOLORWRITEENABLE_ALPHA ) ? MTLColorWriteMaskAlpha : 0 );
+		if ( r.blendEnable )
+		{
+			ca.blendingEnabled = YES;
+			ca.sourceRGBBlendFactor = MtlBlendFactor( r.srcRGB );
+			ca.destinationRGBBlendFactor = MtlBlendFactor( r.dstRGB );
+			ca.rgbBlendOperation = MtlBlendOp( r.opRGB );
+			ca.sourceAlphaBlendFactor = MtlBlendFactor( r.srcA );
+			ca.destinationAlphaBlendFactor = MtlBlendFactor( r.dstA );
+			ca.alphaBlendOperation = MtlBlendOp( r.opA );
+		}
+	}
+	desc.depthAttachmentPixelFormat = (MTLPixelFormat)r.depthFormat;
+	desc.stencilAttachmentPixelFormat = (MTLPixelFormat)r.stencilFormat;
+	desc.rasterSampleCount = r.samples;
+	desc.alphaToCoverageEnabled = r.alphaToCoverage ? YES : NO;
+	return desc;
+}
+
+static std::atomic<uint64> s_pipelineBuildUs{ 0 };
+static std::atomic<uint> s_pipelineBuilds{ 0 };
+
+uint64 MtlTakePipelineBuildUs( uint *pCount )
+{
+	*pCount = s_pipelineBuilds.exchange( 0 );
+	return s_pipelineBuildUs.exchange( 0 );
+}
+
 id<MTLRenderPipelineState> CMtlDevice::GetPipeline( const MtlPipelineKey &key, CMtlShader *vs, CMtlShader *ps, IDirect3DVertexDeclaration9 *decl )
 {
 	{
@@ -263,88 +434,262 @@ id<MTLRenderPipelineState> CMtlDevice::GetPipeline( const MtlPipelineKey &key, C
 		return nil;
 	}
 
-	MTLRenderPipelineDescriptor *desc = [MTLRenderPipelineDescriptor new];
-	desc.vertexFunction = vs->m_fn;
-	desc.fragmentFunction = FragmentFunction( ps, key.alphaTest != 0 );
-
-	MTLVertexDescriptor *vd = [MTLVertexDescriptor vertexDescriptor];
-	bool needZero = false;
-	for ( int a = 0; a < 16; a++ )
+	MtlPipelineRecipe recipe;
+	BuildRecipe( key, vs, ps, decl, &recipe );
 	{
-		if ( !( vs->m_attribMask & ( 1u << a ) ) )
-			continue;
-		const uint8 usage = vs->m_attribMap[a];
-		const uint8 idx = ( decl && usage != 0xBB ) ? decl->m_VertexAttribDescToStreamIndex[usage] : 0xFF;
-		MTLVertexFormat fmt = MTLVertexFormatInvalid;
-		const D3DVERTEXELEMENT9 *e = ( idx != 0xFF ) ? &decl->m_elements[idx] : nullptr;
-		if ( e )
-			fmt = DeclTypeToMtl( e->Type );
-		if ( e && fmt != MTLVertexFormatInvalid && key.strides[e->Stream] > 0 )
+		// Built at startup from the persisted list, or for another draw with the same recipe.
+		std::lock_guard<std::mutex> lock( m_pipelineMutex );
+		auto it = m_recipePipelines.find( recipe );
+		if ( it != m_recipePipelines.end() && it->second )
 		{
-			vd.attributes[a].format = fmt;
-			vd.attributes[a].offset = e->Offset;
-			vd.attributes[a].bufferIndex = kMtlBufStream0 + e->Stream;
-			vd.layouts[kMtlBufStream0 + e->Stream].stride = key.strides[e->Stream];
-			vd.layouts[kMtlBufStream0 + e->Stream].stepFunction = MTLVertexStepFunctionPerVertex;
-		}
-		else
-		{
-			// ToGL disables the GL attribute array: the shader reads GL's current value (0,0,0,1).
-			vd.attributes[a].format = MTLVertexFormatFloat4;
-			vd.attributes[a].offset = 0;
-			vd.attributes[a].bufferIndex = kMtlBufZeroAttrib;
-			needZero = true;
+			m_pipelines[key] = it->second;
+			return it->second;
 		}
 	}
-	if ( needZero )
-	{
-		vd.layouts[kMtlBufZeroAttrib].stride = 16;
-		vd.layouts[kMtlBufZeroAttrib].stepFunction = MTLVertexStepFunctionConstant;
-		vd.layouts[kMtlBufZeroAttrib].stepRate = 0;
-	}
-	desc.vertexDescriptor = vd;
 
-	for ( int i = 0; i < 4; i++ )
-	{
-		if ( !key.colorFormats[i] )
-			continue;
-		MTLRenderPipelineColorAttachmentDescriptor *ca = desc.colorAttachments[i];
-		ca.pixelFormat = (MTLPixelFormat)key.colorFormats[i];
-		// glDrawBuffers lists only the outputs the pixel shader writes: the others keep their contents.
-		const bool written = ( ps->m_fragDataMask & ( 1u << i ) ) || ( !ps->m_fragDataMask && i == 0 );
-		const uint8 m = written ? key.writeMask[i] : 0;
-		ca.writeMask = ( ( m & D3DCOLORWRITEENABLE_RED ) ? MTLColorWriteMaskRed : 0 ) | ( ( m & D3DCOLORWRITEENABLE_GREEN ) ? MTLColorWriteMaskGreen : 0 ) |
-			( ( m & D3DCOLORWRITEENABLE_BLUE ) ? MTLColorWriteMaskBlue : 0 ) | ( ( m & D3DCOLORWRITEENABLE_ALPHA ) ? MTLColorWriteMaskAlpha : 0 );
-		if ( key.blendEnable )
-		{
-			ca.blendingEnabled = YES;
-			ca.sourceRGBBlendFactor = MtlBlendFactor( key.srcRGB );
-			ca.destinationRGBBlendFactor = MtlBlendFactor( key.dstRGB );
-			ca.rgbBlendOperation = MtlBlendOp( key.opRGB );
-			ca.sourceAlphaBlendFactor = MtlBlendFactor( key.srcA );
-			ca.destinationAlphaBlendFactor = MtlBlendFactor( key.dstA );
-			ca.alphaBlendOperation = MtlBlendOp( key.opA );
-		}
-	}
-	desc.depthAttachmentPixelFormat = (MTLPixelFormat)key.depthFormat;
-	desc.stencilAttachmentPixelFormat = (MTLPixelFormat)key.stencilFormat;
-	desc.rasterSampleCount = key.samples;
-	desc.alphaToCoverageEnabled = key.alphaToCoverage ? YES : NO;
-
+	MTLRenderPipelineDescriptor *desc = DescriptorFromRecipe( recipe, vs->m_fn, FragmentFunction( ps, key.alphaTest != 0 ) );
 	NSError *err = nil;
-	id<MTLRenderPipelineState> pso = desc.fragmentFunction ? [m_device newRenderPipelineStateWithDescriptor:desc error:&err] : nil;
+	id<MTLRenderPipelineState> pso = nil;
+	bool fromArchive = false;
+	if ( desc.fragmentFunction && m_archive )
+	{
+		// Compiled on an earlier run: the archive has it (no compiler work).
+		desc.binaryArchives = @[ m_archive ];
+		pso = [m_device newRenderPipelineStateWithDescriptor:desc options:MTLPipelineOptionFailOnBinaryArchiveMiss reflection:nil error:nil];
+		fromArchive = pso != nil;
+	}
+	if ( !pso && desc.fragmentFunction )
+		pso = [m_device newRenderPipelineStateWithDescriptor:desc error:&err];
 	const double ms = ( Plat_FloatTime() - t0 ) * 1000.0;
 	if ( !pso )
 		Warning( "tometal: pipeline %s + %s failed: %s\n", vs->m_name.c_str(), ps->m_name.c_str(), err ? [[err localizedDescription] UTF8String] : "no function" );
 	m_statPipelinesBuilt++;
 	m_statPipelineMs += ms;
 	m_statWorstPipelineMs = MAX( m_statWorstPipelineMs, ms );
+	s_pipelineBuildUs += (uint64)( ms * 1000.0 );
+	s_pipelineBuilds++;
 	if ( ms > mtl_pipeline_log_ms.GetFloat() || mtl_debug.GetInt() )
-		MtlLog( "pipeline %u: %s %s + %s %s, %.1f ms\n", m_statPipelinesBuilt, vs->m_name.c_str(), vs->m_label.c_str(), ps->m_name.c_str(), ps->m_label.c_str(), ms );
+		MtlLog( "pipeline %u%s: %s %s + %s %s, %.1f ms\n", m_statPipelinesBuilt, fromArchive ? " (archive)" : "", vs->m_name.c_str(), vs->m_label.c_str(), ps->m_name.c_str(), ps->m_label.c_str(), ms );
+
+	if ( pso && !fromArchive && m_archive && m_archiveQueue )
+	{
+		// Adding compiles the pipeline again (tens of ms): keep it off the render thread.
+		id<MTLBinaryArchive> archive = m_archive;
+		std::atomic<int> *adds = &m_archiveAdds;
+		adds->fetch_add( 1 );
+		m_archiveTotalAdds++;
+		desc.binaryArchives = nil;
+		dispatch_async( m_archiveQueue, ^{
+			NSError *e = nil;
+			if ( ![archive addRenderPipelineFunctionsWithDescriptor:desc error:&e] && mtl_debug.GetInt() )
+				MtlLog( "archive add failed: %s\n", [[e localizedDescription] UTF8String] );
+			adds->fetch_sub( 1 );
+		} );
+	}
 
 	std::lock_guard<std::mutex> lock( m_pipelineMutex );
 	m_pipelines[key] = pso;
+	if ( pso && !m_recipePipelines.count( recipe ) )
+	{
+		m_recipePipelines[recipe] = pso;
+		// Recipes of shaders that can be built at startup (in the shipped metallib) are kept for next time.
+		if ( vs->m_bShipped && ps->m_bShipped )
+		{
+			m_recipes.push_back( recipe );
+			m_recipesDirty = true;
+		}
+	}
 	return pso;
+}
+
+// ------------------------------------------------------------------------------------------------
+// Persistence: the shipped shader library, the pipeline archive and the recipe list
+// ------------------------------------------------------------------------------------------------
+
+static const uint32 kRecipeMagic = 0x504c544d;	// 'MTLP'
+static const uint32 kRecipeVersion = 1;
+
+// <game write directory>/<file> (where config.cfg and screenshots go).
+static bool ModWritePath( const char *file, char *out, int len )
+{
+	char paths[MAX_PATH * 8];
+	if ( !g_pFullFileSystem || !g_pFullFileSystem->GetSearchPath( "DEFAULT_WRITE_PATH", false, paths, sizeof( paths ) ) )
+		return false;
+	for ( char *p = paths; *p; )
+	{
+		char *semi = strchr( p, ';' );
+		if ( semi )
+			*semi = 0;
+		const size_t n = strlen( p );
+		if ( n && ( p[n - 1] == '/' || p[n - 1] == '\\' ) )		// a directory, not a VPK
+		{
+			V_snprintf( out, len, "%s%s", p, file );
+			return true;
+		}
+		if ( !semi )
+			break;
+		p = semi + 1;
+	}
+	return false;
+}
+
+void CMtlDevice::InitPipelineCache()
+{
+	// The shader libraries built from recorded shaders, next to libtometal.
+	Dl_info info;
+	if ( dladdr( (const void *)&MtlTakeShaderWaitUs, &info ) && info.dli_fname && !CommandLine()->FindParm( "-mtl_noshippedshaders" ) )
+	{
+		NSString *dir = [[NSString stringWithUTF8String:info.dli_fname] stringByDeletingLastPathComponent];
+		NSArray<NSString *> *files = [[[NSFileManager defaultManager] contentsOfDirectoryAtPath:dir error:nil] sortedArrayUsingSelector:@selector( compare: )];
+		const double t0 = Plat_FloatTime();
+		for ( NSString *file in files )
+		{
+			if ( ![file hasPrefix:@"tometal_shaders."] || ![file hasSuffix:@".metallib"] )
+				continue;
+			NSError *err = nil;
+			id<MTLLibrary> lib = [m_device newLibraryWithURL:[NSURL fileURLWithPath:[dir stringByAppendingPathComponent:file]] error:&err];
+			if ( !lib )
+			{
+				Warning( "tometal: shader library %s unusable: %s\n", [file UTF8String], [[err localizedDescription] UTF8String] );
+				continue;
+			}
+			const uint16 index = (uint16)m_shippedLibraries.size();
+			m_shippedLibraries.push_back( lib );
+			for ( NSString *name in [lib functionNames] )
+			{
+				const char *n = [name UTF8String];
+				if ( !strncmp( n, "togl_", 5 ) )
+					m_shippedIndex[strtoull( n + 5, nullptr, 16 )] = index;
+			}
+		}
+		if ( !m_shippedLibraries.empty() )
+			MtlLog( "shipped shader libraries: %u with %u functions (%.0f ms)\n", (uint)m_shippedLibraries.size(), (uint)m_shippedIndex.size(),
+				( Plat_FloatTime() - t0 ) * 1000.0 );
+	}
+
+	char path[MAX_PATH];
+	if ( CommandLine()->FindParm( "-mtl_nopipelinecache" ) || !ModWritePath( "mtlpipelines.metalarchive", path, sizeof( path ) ) )
+		return;
+	m_archiveURL = [NSURL fileURLWithPath:[NSString stringWithUTF8String:path]];
+	m_archiveQueue = dispatch_queue_create( "tometal.archive", DISPATCH_QUEUE_SERIAL );
+	MTLBinaryArchiveDescriptor *ad = [MTLBinaryArchiveDescriptor new];
+	if ( access( path, R_OK ) == 0 )
+		ad.url = m_archiveURL;
+	NSError *err = nil;
+	m_archive = [m_device newBinaryArchiveWithDescriptor:ad error:&err];
+	if ( !m_archive && ad.url )
+	{
+		MtlLog( "pipeline archive %s unusable (%s); starting a new one\n", path, [[err localizedDescription] UTF8String] );
+		ad.url = nil;
+		m_archive = [m_device newBinaryArchiveWithDescriptor:ad error:&err];
+	}
+
+	// The recipes of pipelines used before: build them now, in the background, from the shipped library.
+	char rpath[MAX_PATH];
+	if ( m_shippedLibraries.empty() || !ModWritePath( "mtlpipelines.bin", rpath, sizeof( rpath ) ) )
+		return;
+	FILE *f = fopen( rpath, "rb" );
+	if ( !f )
+		return;
+	uint32 hdr[3] = { 0, 0, 0 };
+	if ( fread( hdr, sizeof( hdr ), 1, f ) == 1 && hdr[0] == kRecipeMagic && hdr[1] == kRecipeVersion && hdr[2] == sizeof( MtlPipelineRecipe ) )
+	{
+		MtlPipelineRecipe r;
+		while ( fread( &r, sizeof( r ), 1, f ) == 1 )
+			m_recipes.push_back( r );
+	}
+	fclose( f );
+
+	const double t0 = Plat_FloatTime();
+	for ( const MtlPipelineRecipe &r : m_recipes )
+	{
+		id<MTLLibrary> vlib = ShippedLibrary( r.vsHash ), flib = ShippedLibrary( r.psHash );
+		MTLFunctionConstantValues *cv = [MTLFunctionConstantValues new];
+		bool at = r.alphaTest != 0;
+		[cv setConstantValue:&at type:MTLDataTypeBool atIndex:0];
+		id<MTLFunction> vfn = vlib ? [vlib newFunctionWithName:[NSString stringWithFormat:@"togl_%016llx", r.vsHash]] : nil;
+		id<MTLFunction> ffn = flib ? [flib newFunctionWithName:[NSString stringWithFormat:@"togl_%016llx", r.psHash] constantValues:cv error:nil] : nil;
+		if ( !vfn || !ffn )
+		{
+			m_prebuildFailed++;
+			continue;
+		}
+		MTLRenderPipelineDescriptor *desc = DescriptorFromRecipe( r, vfn, ffn );
+		if ( m_archive )
+			desc.binaryArchives = @[ m_archive ];
+		m_prebuildPending++;
+		CMtlDevice *dev = this;
+		MtlPipelineRecipe rc = r;
+		[m_device newRenderPipelineStateWithDescriptor:desc completionHandler:^( id<MTLRenderPipelineState> pso, NSError * )
+		{
+			std::lock_guard<std::mutex> lock( dev->m_pipelineMutex );
+			if ( pso && !dev->m_recipePipelines.count( rc ) )
+				dev->m_recipePipelines[rc] = pso;
+			if ( pso )
+				dev->m_prebuildDone++;
+			else
+				dev->m_prebuildFailed++;
+			if ( --dev->m_prebuildPending == 0 )
+				MtlLog( "pre-built %u pipelines from the last session's list (%u failed) in %.0f ms\n", dev->m_prebuildDone, dev->m_prebuildFailed, ( Plat_FloatTime() - t0 ) * 1000.0 );
+		}];
+	}
+}
+
+void CMtlDevice::SaveRecipeList()
+{
+	if ( !m_recipesDirty )
+		return;
+	m_recipesDirty = false;
+	char rpath[MAX_PATH], tmp[MAX_PATH];
+	if ( !ModWritePath( "mtlpipelines.bin", rpath, sizeof( rpath ) ) )
+		return;
+	V_snprintf( tmp, sizeof( tmp ), "%s.tmp", rpath );
+	FILE *f = fopen( tmp, "wb" );
+	if ( !f )
+		return;
+	const uint32 hdr[3] = { kRecipeMagic, kRecipeVersion, (uint32)sizeof( MtlPipelineRecipe ) };
+	fwrite( hdr, sizeof( hdr ), 1, f );
+	{
+		std::lock_guard<std::mutex> lock( m_pipelineMutex );
+		fwrite( m_recipes.data(), sizeof( MtlPipelineRecipe ), m_recipes.size(), f );
+	}
+	fclose( f );
+	rename( tmp, rpath );
+}
+
+static void SerializeArchive( id<MTLBinaryArchive> archive, NSURL *url )
+{
+	NSError *err = nil;
+	NSURL *tmp = [url URLByAppendingPathExtension:@"tmp"];
+	if ( [archive serializeToURL:tmp error:&err] )
+		rename( [[tmp path] UTF8String], [[url path] UTF8String] );
+	else
+		MtlLog( "pipeline archive not saved: %s\n", [[err localizedDescription] UTF8String] );
+}
+
+// From Present: the list is small and written here; the archive is written on its own queue, after the
+// additions queued before it, so the render thread never waits for it.
+void CMtlDevice::SavePipelineCacheAsync()
+{
+	SaveRecipeList();
+	if ( !m_archive || !m_archiveQueue || !m_archiveURL || m_archiveSavedAdds == m_archiveTotalAdds )
+		return;
+	m_archiveSavedAdds = m_archiveTotalAdds;
+	id<MTLBinaryArchive> archive = m_archive;
+	NSURL *url = m_archiveURL;
+	dispatch_async( m_archiveQueue, ^{ SerializeArchive( archive, url ); } );
+}
+
+void CMtlDevice::SavePipelineCache()
+{
+	SaveRecipeList();
+	if ( m_archive && m_archiveQueue && m_archiveURL && m_archiveSavedAdds != m_archiveTotalAdds )
+	{
+		m_archiveSavedAdds = m_archiveTotalAdds;
+		id<MTLBinaryArchive> archive = m_archive;
+		NSURL *url = m_archiveURL;
+		dispatch_sync( m_archiveQueue, ^{ SerializeArchive( archive, url ); } );
+	}
 }
 
 id<MTLDepthStencilState> CMtlDevice::GetDepthStencil( const MtlDepthStencilKey &k )
@@ -496,15 +841,69 @@ HRESULT IDirect3DDevice9::LinkShaderPair( IDirect3DVertexShader9* vs, IDirect3DP
 
 HRESULT IDirect3DDevice9::WarmShaderPair( IDirect3DVertexShader9 *vs, IDirect3DPixelShader9 *ps, const char *drawState, bool background )
 {
-	return LinkShaderPair( vs, ps );
+	if ( !background )
+		return LinkShaderPair( vs, ps );
+	// The compiles started when the shaders were created; the "worker" is the Metal compiler service.
+	if ( !vs || !ps || !vs->m_shader || !ps->m_shader || !ShaderPreloadWorkerHasCapacity() )
+		return D3DERR_INVALIDCALL;
+	vs->AddRef();
+	ps->AddRef();
+	m_mtl->m_preloadPending.push_back( { vs, ps } );
+	return S_FALSE;
 }
 
-bool IDirect3DDevice9::CanStartShaderPreloadWorker() const { return false; }
-bool IDirect3DDevice9::StartShaderPreloadWorker() { return false; }
-bool IDirect3DDevice9::ShaderPreloadWorkerHasCapacity() { return true; }
-bool IDirect3DDevice9::ShaderPreloadWorkerHasWork() const { return false; }
-int IDirect3DDevice9::CollectShaderPreloadWorker() { return 0; }
-void IDirect3DDevice9::StopShaderPreloadWorker() {}
+// ToGL's worker contract: shaderapi translates only the combos the cache rows name (instead of every
+// combo of each static set) while a worker exists, and stops queuing when it has no capacity.
+bool IDirect3DDevice9::CanStartShaderPreloadWorker() const { return !CommandLine()->FindParm( "-mtl_nobgcompile" ); }
+bool IDirect3DDevice9::StartShaderPreloadWorker()
+{
+	if ( !CanStartShaderPreloadWorker() )
+		return false;
+	m_mtl->m_bPreloadWorker = true;
+	return true;
+}
+bool IDirect3DDevice9::ShaderPreloadWorkerHasCapacity() { return m_mtl->m_bPreloadWorker && m_mtl->m_preloadPending.size() < 16; }
+bool IDirect3DDevice9::ShaderPreloadWorkerHasWork() const { return !m_mtl->m_preloadPending.empty(); }
+
+static bool CompileDone( CMtlShader *sh )
+{
+	return !sh->m_compileGroup || dispatch_group_wait( sh->m_compileGroup, DISPATCH_TIME_NOW ) == 0;
+}
+
+int IDirect3DDevice9::CollectShaderPreloadWorker()
+{
+	int warmed = 0;
+	auto &pending = m_mtl->m_preloadPending;
+	for ( size_t i = 0; i < pending.size(); )
+	{
+		CMtlDevice::PreloadPair &p = pending[i];
+		if ( !CompileDone( p.vs->m_shader ) || !CompileDone( p.ps->m_shader ) )
+		{
+			i++;
+			continue;
+		}
+		if ( p.vs->m_shader->m_library && p.ps->m_shader->m_library )
+			warmed++;
+		p.vs->Release();
+		p.ps->Release();
+		pending[i] = pending.back();
+		pending.pop_back();
+	}
+	return warmed;
+}
+
+void IDirect3DDevice9::StopShaderPreloadWorker()
+{
+	// Nothing to stop (the compiles finish on their own); let go of the pairs.
+	CollectShaderPreloadWorker();
+	for ( CMtlDevice::PreloadPair &p : m_mtl->m_preloadPending )
+	{
+		p.vs->Release();
+		p.ps->Release();
+	}
+	m_mtl->m_preloadPending.clear();
+	m_mtl->m_bPreloadWorker = false;
+}
 
 HRESULT IDirect3DDevice9::ValidateShaderPair( IDirect3DVertexShader9* vs, IDirect3DPixelShader9* ps )
 {
