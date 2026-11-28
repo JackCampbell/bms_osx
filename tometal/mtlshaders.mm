@@ -142,7 +142,11 @@ std::atomic<int64> g_mtlShaderTextBytes{ 0 };	// shader source text freed after 
 static CMtlShader *MtlCreateShader( CMtlDevice *dev, const DWORD *pFunction, bool vertex, const char *pShaderName, const char *pDebugLabel )
 {
 	const double t0 = Plat_FloatTime();
-	CMtlShader *sh = MtlCreateShaderImpl( dev, pFunction, vertex, pShaderName, pDebugLabel );
+	CMtlShader *sh;
+	@autoreleasepool		// shaderapi's preload worker makes shaders on a thread with no pool of its own
+	{
+		sh = MtlCreateShaderImpl( dev, pFunction, vertex, pShaderName, pDebugLabel );
+	}
 	if ( sh )
 	{
 		// The GLSL and MSL text (about 25 KB a shader, thousands of shaders) is only needed to make the shader:
@@ -719,7 +723,8 @@ void CMtlDevice::InitPipelineCache()
 		return;
 	mkdir( dir, 0755 );
 	m_archiveDir = dir;
-	m_archiveQueue = dispatch_queue_create( "tometal.archive", DISPATCH_QUEUE_SERIAL );
+	m_archiveQueue = dispatch_queue_create( "tometal.archive",
+		dispatch_queue_attr_make_with_autorelease_frequency( DISPATCH_QUEUE_SERIAL, DISPATCH_AUTORELEASE_FREQUENCY_WORK_ITEM ) );
 
 	// The recipes of pipelines used before (this install's list, and the list shipped next to the shader
 	// libraries, recorded from test runs): build them now, in the background, from the shipped libraries.
@@ -781,6 +786,7 @@ void CMtlDevice::InitPipelineCache()
 					( Plat_FloatTime() - t0 ) * 1000.0 );
 		};
 		for ( const MtlPipelineRecipe &r : prebuild )
+		@autoreleasepool		// this block runs for thousands of recipes on one GCD thread
 		{
 			if ( dev->m_stopPrebuild )
 				break;

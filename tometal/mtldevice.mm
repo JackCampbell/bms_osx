@@ -1252,6 +1252,31 @@ void CMtlDevice::Present()
 // IDirect3DDevice9 (device-level methods)
 // ================================================================================================
 
+// Autorelease pools. Metal and Foundation calls return autoreleased objects (pass descriptors, encoders, the
+// drawable, strings), and the threads that render (the main thread, the material system's queue thread) have no
+// pool between frames, so those objects were never released (about 0.4 KB a frame). Each thread that presents
+// keeps a pool for its frame: drained and opened again at every Present, closed when the thread gives up the
+// device. Present itself runs in its own pool, so the drawable goes back to the layer at once.
+extern "C" void *objc_autoreleasePoolPush( void );
+extern "C" void objc_autoreleasePoolPop( void *pool );
+static thread_local void *t_mtlFramePool = nullptr;
+
+static void MtlNextFramePool()
+{
+	if ( t_mtlFramePool )
+		objc_autoreleasePoolPop( t_mtlFramePool );
+	t_mtlFramePool = objc_autoreleasePoolPush();
+}
+
+static void MtlEndFramePool()
+{
+	if ( t_mtlFramePool )
+	{
+		objc_autoreleasePoolPop( t_mtlFramePool );
+		t_mtlFramePool = nullptr;
+	}
+}
+
 IDirect3DDevice9::IDirect3DDevice9()
 {
 	m_mtl = NULL;
@@ -1259,6 +1284,7 @@ IDirect3DDevice9::IDirect3DDevice9()
 
 IDirect3DDevice9::~IDirect3DDevice9()
 {
+	MtlEndFramePool();
 	if ( m_mtl )
 		m_mtl->Shutdown();
 	for ( int i = 0; i < 4; i++ )
@@ -1397,7 +1423,12 @@ HRESULT IDirect3DDevice9::Create( IDirect3DDevice9Params *params )
 	MtlInteropInit();
 
 	m_mtl = new CMtlDevice;
-	if ( !m_mtl->Init( this, &pp ) )
+	bool bInit;
+	@autoreleasepool
+	{
+		bInit = m_mtl->Init( this, &pp );
+	}
+	if ( !bInit )
 		return (HRESULT)-1;
 
 	HRESULT result = CreateRenderTarget( pp.BackBufferWidth, pp.BackBufferHeight, pp.BackBufferFormat, pp.MultiSampleType,
@@ -1501,7 +1532,11 @@ HRESULT IDirect3DDevice9::Clear( DWORD Count, CONST D3DRECT* pRects, DWORD Flags
 
 HRESULT IDirect3DDevice9::Present( CONST RECT* pSourceRect, CONST RECT* pDestRect, VD3DHWND hDestWindowOverride, CONST RGNDATA* pDirtyRegion )
 {
-	m_mtl->Present();
+	@autoreleasepool
+	{
+		m_mtl->Present();
+	}
+	MtlNextFramePool();
 	m_mtl->m_drawsOrClears = 0;
 	m_mtl->m_presents++;
 	static const bool bTraceFrames = CommandLine()->FindParm( "-gl_trace_frames" ) != 0;
@@ -1736,6 +1771,7 @@ void IDirect3DDevice9::AcquireThreadOwnership()
 
 void IDirect3DDevice9::ReleaseThreadOwnership()
 {
+	MtlEndFramePool();
 	m_nCurOwnerThreadId = 0;
 }
 
