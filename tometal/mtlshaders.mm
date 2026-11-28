@@ -227,6 +227,10 @@ static CMtlShader *MtlCreateShaderImpl( CMtlDevice *dev, const DWORD *pFunction,
 		}
 	}
 	dev->m_shadersCompiled++;
+	// -mtl_dump_new_shaders records only what the shipped libraries lack (to grow the corpus cheaply).
+	static const bool s_bDumpNew = CommandLine()->FindParm( "-mtl_dump_new_shaders" ) != 0;
+	if ( s_bDumpNew && !s_bDumpFromStart && !mtl_dump_shaders.GetBool() )
+		DumpShader( sh );
 
 	// Otherwise compile on the Metal compiler service (Metal keeps its own on-disk cache of these);
 	// pipelines wait for it if they need the function first.

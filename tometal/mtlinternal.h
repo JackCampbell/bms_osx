@@ -100,6 +100,8 @@ struct CMtlTex
 	id<MTLTexture>			m_uiSnapshotSRGB[3] = { nil, nil, nil };	// sRGB views of the snapshots (what the engine samples)
 	uint64					m_uiSnapshotSerial = 0;
 	int						m_uiSnapshotIndex = 0;
+	double					m_createdTime = 0;		// shareable UI texture: when it was made (coverage log)
+	uint					m_uiChecks = 0;
 
 	// CPU memory: sysmem surfaces, and the per-(face,mip) lock staging
 	uint8					*m_sysmem = nullptr;

@@ -134,7 +134,8 @@ bool MtlCreateSharedTexture( CMtlDevice *dev, CMtlTex *tex )
 		// sampler asks (D3DSAMP_SRGBTEXTURE, see CMtlTex::SampleTexture); Qt writes it without encoding.
 		tex->m_uiSnapshotSRGB[i] = [tex->m_uiSnapshot[i] newTextureViewWithPixelFormat:MTLPixelFormatBGRA8Unorm_sRGB];
 	}
-	MtlLog( "shareable UI texture %ux%u: IOSurface %u, GL rectangle texture %u\n", tex->m_width, tex->m_height, IOSurfaceGetID( tex->m_ioSurface ), name );
+	tex->m_createdTime = Plat_FloatTime();
+	MtlLog( "shareable UI texture %ux%u:IOSurface %u, GL rectangle texture %u\n", tex->m_width, tex->m_height, IOSurfaceGetID( tex->m_ioSurface ), name );
 	return true;
 }
 
@@ -180,7 +181,14 @@ id<MTLTexture> MtlSnapshotSharedTexture( CMtlDevice *dev, CMtlTex *tex, bool srg
 	[cb commit];
 	[cb waitUntilCompleted];
 	tex->m_uiSnapshotSerial = dev->m_frameSerial;
-	if ( mtl_debug.GetInt() )
+	// What Qt left in the IOSurface, logged a few times after creation (and every second with mtl_debug):
+	// tells "Qt drew nothing" from "drawn but not composited" when the menu shows no UI.
+	static const double s_checkAt[] = { 2.0, 5.0, 10.0, 20.0 };
+	const double age = Plat_FloatTime() - tex->m_createdTime;
+	const bool bScheduledCheck = tex->m_uiChecks < ARRAYSIZE( s_checkAt ) && age >= s_checkAt[tex->m_uiChecks];
+	if ( bScheduledCheck )
+		tex->m_uiChecks++;
+	if ( bScheduledCheck || mtl_debug.GetInt() )
 	{
 		// What Qt left in the IOSurface (alpha coverage), to tell "not drawn" from "drawn but not composited".
 		IOSurfaceLock( tex->m_ioSurface, kIOSurfaceLockReadOnly, NULL );
@@ -197,10 +205,11 @@ id<MTLTexture> MtlSnapshotSharedTexture( CMtlDevice *dev, CMtlTex *tex, bool srg
 				}
 		IOSurfaceUnlock( tex->m_ioSurface, kIOSurfaceLockReadOnly, NULL );
 		static double s_last = 0;
-		if ( Plat_FloatTime() - s_last > 1.0 )
+		if ( bScheduledCheck || Plat_FloatTime() - s_last > 1.0 )
 		{
 			s_last = Plat_FloatTime();
-			MtlLog( "UI IOSurface %u: %u of %u samples with alpha, rows %u..%u\n", IOSurfaceGetID( tex->m_ioSurface ), nonZero, ( tex->m_width / 4 ) * ( tex->m_height / 4 ), firstRow, lastRow );
+			MtlLog( "UI IOSurface %u at %.0f s: %u of %u samples with alpha, rows %u..%u\n", IOSurfaceGetID( tex->m_ioSurface ), age, nonZero,
+				( tex->m_width / 4 ) * ( tex->m_height / 4 ), firstRow, lastRow );
 		}
 	}
 	return ( srgb ? tex->m_uiSnapshotSRGB : tex->m_uiSnapshot )[tex->m_uiSnapshotIndex];
