@@ -2066,7 +2066,7 @@ FORCEINLINE void GLMContext::DrawRangeElements(	GLenum mode, GLuint start, GLuin
 	{
 		gGL->glDrawRangeElementsBaseVertex( mode, start, end, count, type, indicesActual, baseVertex );
 #ifdef OSX
-		if ( !m_pBoundPair->m_drawState[0] || m_bTraceDrawStates )
+		if ( !m_pBoundPair->m_drawState[0] || m_pBoundPair->m_bDrawStateFromPreload || m_bTraceDrawStates )
 			RecordShaderDrawState( mode );
 #endif
 

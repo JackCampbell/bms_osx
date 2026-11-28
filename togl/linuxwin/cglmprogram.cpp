@@ -1138,7 +1138,7 @@ bool CGLMShaderPair::SetProgramPair( CGLMProgram *vp, CGLMProgram *fp )
 {
 	static bool bTimeShaderCompiles = (CommandLine()->FindParm( "-gl_time_shader_compiles" ) != 0);
 #ifdef OSX
-	m_bPreloadDrawn = false;
+	m_bPreloadDrawn = m_bDrawStateFromPreload = false;
 	m_drawState[0] = '\0';
 	for ( float *&uniforms : m_floatUniforms )
 	{
@@ -1631,6 +1631,14 @@ static void WriteToProgramCache( CGLMShaderPair *pair )
 
 // Calls glUseProgram() as a side effect
 #ifdef OSX
+void CGLMShaderPair::SeedDrawState( const char *state )
+{
+	if ( m_drawState[0] && !m_bDrawStateFromPreload )
+		return;
+	V_strncpy( m_drawState, state, sizeof( m_drawState ) );
+	m_bDrawStateFromPreload = true;
+}
+
 bool CGLMShaderPairCache::AdoptPreloadedPair( CGLMShaderPair *pair )
 {
 	CGLMProgram *vp = pair->m_vertexProg;
@@ -1640,8 +1648,11 @@ bool CGLMShaderPairCache::AdoptPreloadedPair( CGLMShaderPair *pair )
 	HashRowProbe( row, vp, fp, 0, hit, empty, oldest );
 	if ( hit >= 0 || empty < 0 )
 	{
-		// A render draw may have linked this pair before the worker finished.
+		// A render draw or an earlier row may have linked this pair before the
+		// worker finished. Keep this row's state on it.
 		// Also leave a full row alone: any of its programs may be in use.
+		if ( hit >= 0 && pair->m_bDrawStateFromPreload )
+			row[hit].m_pair->SeedDrawState( pair->m_drawState );
 		delete pair;
 		return false;
 	}
@@ -1792,6 +1803,7 @@ void	CGLMShaderPairCache::QueryShaderPair( int index, GLMShaderPairInfo *infoOut
 
 #ifdef OSX
 			V_strncpy( infoOut->m_drawState, entry->m_pair->m_drawState, sizeof( infoOut->m_drawState ) );
+			infoOut->m_bDrawStateFromPreload = entry->m_pair->m_bDrawStateFromPreload;
 #else
 #line 1716
 #endif

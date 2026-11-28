@@ -213,6 +213,7 @@ struct GLMShaderPairInfo
 	int		m_psDynamicIndex;
 #ifdef OSX
 	char	m_drawState[kGLMShaderDrawStateLength];
+	bool	m_bDrawStateFromPreload;	// m_drawState came from a warm-up row, not from a draw
 #else
 #line 209
 #endif
@@ -320,7 +321,13 @@ public:
 private:
 	float *m_floatUniforms[kGLMNumProgramTypes];
 	bool m_bPreloadDrawn = false;
+	bool m_bDrawStateFromPreload = false;	// m_drawState came from a warm-up row, not from a draw
 	char m_drawState[kGLMShaderDrawStateLength] = {};
+	// Keeps a warm-up row's state for the saved list. A later row (the user list loads after
+	// the factory list) replaces it; the state of a real draw replaces it and then stays.
+	void SeedDrawState( const char *state );
+#else
+#line 319
 #endif
 		
 };	
