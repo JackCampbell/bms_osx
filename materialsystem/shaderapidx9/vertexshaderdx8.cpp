@@ -3162,8 +3162,8 @@ void	CShaderManager::SaveShaderCache( char *cacheName )
 KeyValues *CShaderManager::ReadShaderCache( const char *cacheName, bool bBaseCache )
 {
 	KeyValues *pProgramCache = new KeyValues( "" );
-	KeyValues::AutoDelete deleteProgramCache( pProgramCache );
-	if ( !pProgramCache->LoadFromFile( g_pFullFileSystem, cacheName, "MOD" ) )
+	KeyValues::AutoDelete deleteProgramCache( pProgramCache ); // A game such as Blue Shift has no factory list of its own: use Black Mesa's (bms is a GAME path).
+	if ( !pProgramCache->LoadFromFile( g_pFullFileSystem, cacheName, "MOD" ) && !( bBaseCache && pProgramCache->LoadFromFile( g_pFullFileSystem, cacheName, "GAME" ) ) )
 	{
 		Warning( "Could not load program cache file %s\n", cacheName );
 		return NULL;
