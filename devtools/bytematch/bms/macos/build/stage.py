@@ -85,6 +85,7 @@ def patch_bms_sh(path):
         raise ValueError(f'{path}: no Darwin library-path line to add FONTCONFIG_FILE and SSL_CERT_FILE after '
                          '(retail bms.sh changed?)')
     text = text.replace(BMS_SH_ANCHOR, BMS_SH_ANCHOR + BMS_SH_ENV)
+    path.chmod(path.stat().st_mode | stat.S_IWUSR)     # the copy keeps the read-only depot file's mode
     path.write_text(text)
 
 
