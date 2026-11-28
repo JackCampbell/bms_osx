@@ -330,44 +330,54 @@ static bool ArchiveSafe( MTLRenderPipelineDescriptor *desc )
 	return false;
 }
 
-// Adds a pipeline to an archive shard (on the archive queue). See CMtlDevice::m_shards for why the archive
-// is sharded; -mtl_archive_probe and -mtl_archive_log are for finding pipelines that break serialization.
-static bool ArchiveAddChecked( id<MTLDevice> device, id<MTLBinaryArchive> archive, MTLRenderPipelineDescriptor *desc, const char *what )
+// Adds a pipeline to its archive shard and rewrites the shard file, keeping the result only if it can be
+// written (runs on the archive queue). Some small sets of pipelines make serializeToURL fail ("expecting
+// 'fragment' stage in pipeline no. N", though each one alone serializes): adding one at a time to the last
+// good file means such a pipeline is left out (and compiled at runtime each session) and nothing already
+// saved is lost. Returns the updated archive (also used for lookups from then on), or nil.
+static id<MTLBinaryArchive> ArchiveAdd( CMtlDevice *dev, const MtlPipelineRecipe &r, MTLRenderPipelineDescriptor *desc, const char *what )
 {
+	if ( dev->m_archiveDir.empty() )
+		return nil;
+	const uint index = (uint)( MtlKeyHash()( r ) & 255 );
+	char path[MAX_PATH];
+	V_snprintf( path, sizeof( path ), "%s/%02x.metalarchive", dev->m_archiveDir.c_str(), index );
+	NSURL *url = [NSURL fileURLWithPath:[NSString stringWithUTF8String:path]];
+	MTLBinaryArchiveDescriptor *ad = [MTLBinaryArchiveDescriptor new];
+	if ( access( path, R_OK ) == 0 )
+		ad.url = url;
 	NSError *e = nil;
-	// -mtl_archive_probe: first add the pipeline to an archive of its own and keep it out if that cannot be
-	// written (a second compile per miss; every pipeline tested so far passes, so it is off by default).
-	static const bool s_bProbe = CommandLine()->FindParm( "-mtl_archive_probe" ) != 0;
-	if ( s_bProbe )
+	id<MTLBinaryArchive> archive = [dev->m_device newBinaryArchiveWithDescriptor:ad error:&e];
+	if ( !archive )
+		archive = [dev->m_device newBinaryArchiveWithDescriptor:[MTLBinaryArchiveDescriptor new] error:&e];
+	MTLRenderPipelineDescriptor *d = [desc copy];
+	d.binaryArchives = nil;
+	if ( !archive || ![archive addRenderPipelineFunctionsWithDescriptor:d error:&e] )
+		return nil;
+	NSURL *tmp = [url URLByAppendingPathExtension:@"tmp"];
+	if ( ![archive serializeToURL:tmp error:&e] )
 	{
-		id<MTLBinaryArchive> probe = [device newBinaryArchiveWithDescriptor:[MTLBinaryArchiveDescriptor new] error:&e];
-		if ( !probe || ![probe addRenderPipelineFunctionsWithDescriptor:desc error:&e] )
-			return false;
-		NSURL *url = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:[NSString stringWithFormat:@"tometal-probe-%d.metalarchive", getpid()]]];
-		const bool ok = [probe serializeToURL:url error:&e];
-		unlink( [[url path] UTF8String] );
-		if ( !ok )
-		{
-			MtlLog( "pipeline kept out of the archive (%s): %s\n", what, [[e localizedDescription] UTF8String] );
-			return false;
-		}
+		unlink( [[tmp path] UTF8String] );
+		MtlLog( "pipeline left out of archive %02x (%s): %s\n", index, what, [[e localizedDescription] UTF8String] );
+		return nil;
 	}
-	const bool added = [archive addRenderPipelineFunctionsWithDescriptor:desc error:&e];
-	// -mtl_archive_log: number the additions per archive, to match "pipeline no. N" in a serialize error.
+	rename( [[tmp path] UTF8String], path );
+	// -mtl_archive_log: list what each shard holds.
 	static const bool s_bLog = CommandLine()->FindParm( "-mtl_archive_log" ) != 0;
-	if ( s_bLog && added )
-	{
-		static std::unordered_map<void *, int> s_counts;
-		int n = s_counts[(__bridge void *)archive]++;
-		MtlLog( "archive %p add %d: %s; formats %u/%u/%u/%u depth %u, masks %u/%u/%u/%u, blend %d, samples %u, vertex %s fragment %s\n",
-			(__bridge void *)archive, n, what,
-			(uint)desc.colorAttachments[0].pixelFormat, (uint)desc.colorAttachments[1].pixelFormat, (uint)desc.colorAttachments[2].pixelFormat, (uint)desc.colorAttachments[3].pixelFormat,
-			(uint)desc.depthAttachmentPixelFormat,
-			(uint)desc.colorAttachments[0].writeMask, (uint)desc.colorAttachments[1].writeMask, (uint)desc.colorAttachments[2].writeMask, (uint)desc.colorAttachments[3].writeMask,
-			(int)desc.colorAttachments[0].blendingEnabled, (uint)desc.rasterSampleCount,
-			[desc.vertexFunction.name UTF8String], [desc.fragmentFunction.name UTF8String] );
-	}
-	return added;
+	if ( s_bLog )
+		MtlLog( "archive %02x add: %s; formats %u/%u/%u/%u depth %u, masks %u/%u/%u/%u, blend %d, samples %u, vertex %s fragment %s\n",
+			index, what,
+			(uint)d.colorAttachments[0].pixelFormat, (uint)d.colorAttachments[1].pixelFormat, (uint)d.colorAttachments[2].pixelFormat, (uint)d.colorAttachments[3].pixelFormat,
+			(uint)d.depthAttachmentPixelFormat,
+			(uint)d.colorAttachments[0].writeMask, (uint)d.colorAttachments[1].writeMask, (uint)d.colorAttachments[2].writeMask, (uint)d.colorAttachments[3].writeMask,
+			(int)d.colorAttachments[0].blendingEnabled, (uint)d.rasterSampleCount,
+			[d.vertexFunction.name UTF8String], [d.fragmentFunction.name UTF8String] );
+	CMtlDevice::ArchiveShard &sh = dev->m_shards[index];
+	std::lock_guard<std::mutex> lock( dev->m_shardMutex );
+	sh.opened = true;
+	sh.url = url;
+	sh.archive = archive;
+	return archive;
 }
 
 // The recipe of a draw's pipeline: shaders by MSL hash, the vertex layout ToGL would set up, blend and targets.
@@ -538,18 +548,15 @@ id<MTLRenderPipelineState> CMtlDevice::GetPipeline( const MtlPipelineKey &key, C
 	if ( pso && !fromArchive && keyArchive && m_archiveQueue && archiveSafe )
 	{
 		// Adding compiles the pipeline again (tens of ms): keep it off the render thread.
-		id<MTLBinaryArchive> archive = keyArchive;
 		std::atomic<int> *adds = &m_archiveAdds;
 		adds->fetch_add( 1 );
 		m_archiveTotalAdds++;
 		desc.binaryArchives = nil;
-		id<MTLDevice> device = m_device;
 		std::string what = vs->m_name + " " + vs->m_label + " + " + ps->m_name + " " + ps->m_label;
 		CMtlDevice *dev = this;
 		MtlPipelineRecipe rc = recipe;
 		dispatch_async( m_archiveQueue, ^{
-			if ( ArchiveAddChecked( device, archive, desc, what.c_str() ) )
-				dev->MarkShardDirty( rc );
+			ArchiveAdd( dev, rc, desc, what.c_str() );
 			adds->fetch_sub( 1 );
 		} );
 	}
@@ -752,11 +759,9 @@ void CMtlDevice::InitPipelineCache()
 				dev->m_archiveAdds++;
 				dev->m_archiveTotalAdds++;
 				dispatch_group_async( group, dev->m_archiveQueue, ^{
-					desc.binaryArchives = nil;
-					if ( ArchiveAddChecked( dev->m_device, archive, desc, CFmtStr( "recipe %016llx + %016llx", rc.vsHash, rc.psHash ) ) )
-						dev->MarkShardDirty( rc );
-					desc.binaryArchives = @[ archive ];
-					id<MTLRenderPipelineState> built = [dev->m_device newRenderPipelineStateWithDescriptor:desc options:MTLPipelineOptionFailOnBinaryArchiveMiss reflection:nil error:nil];
+					id<MTLBinaryArchive> updated = ArchiveAdd( dev, rc, desc, CFmtStr( "recipe %016llx + %016llx", rc.vsHash, rc.psHash ) );
+					desc.binaryArchives = updated ? @[ updated ] : nil;
+					id<MTLRenderPipelineState> built = updated ? [dev->m_device newRenderPipelineStateWithDescriptor:desc options:MTLPipelineOptionFailOnBinaryArchiveMiss reflection:nil error:nil] : nil;
 					if ( !built )
 						built = [dev->m_device newRenderPipelineStateWithDescriptor:desc error:nil];
 					store( built );
@@ -835,56 +840,17 @@ id<MTLBinaryArchive> CMtlDevice::ArchiveFor( const MtlPipelineRecipe &r )
 	return sh.archive;
 }
 
-// Writes the shards that changed (on the archive queue, after the additions queued before). A shard that
-// cannot be written starts again empty, so the pipelines that broke it are compiled again next time
-// instead of breaking every later save.
-static void SaveShards( CMtlDevice *dev )
-{
-	for ( CMtlDevice::ArchiveShard &sh : dev->m_shards )
-	{
-		if ( !sh.dirty.exchange( false ) )
-			continue;
-		id<MTLBinaryArchive> archive;
-		NSURL *url;
-		{
-			std::lock_guard<std::mutex> lock( dev->m_shardMutex );
-			archive = sh.archive;
-			url = sh.url;
-		}
-		if ( !archive || !url )
-			continue;
-		NSError *err = nil;
-		NSURL *tmp = [url URLByAppendingPathExtension:@"tmp"];
-		if ( [archive serializeToURL:tmp error:&err] )
-			rename( [[tmp path] UTF8String], [[url path] UTF8String] );
-		else
-		{
-			MtlLog( "pipeline archive %s not saved (%s); starting it again\n", [[[url path] lastPathComponent] UTF8String],
-				[[err localizedDescription] UTF8String] );
-			unlink( [[tmp path] UTF8String] );
-			std::lock_guard<std::mutex> lock( dev->m_shardMutex );
-			sh.archive = [dev->m_device newBinaryArchiveWithDescriptor:[MTLBinaryArchiveDescriptor new] error:nil];
-		}
-	}
-}
-
-// From Present: the list is small and written here; the archives are written on their queue.
+// From Present: the recipe list (small). Archive shards are written as pipelines are added (ArchiveAdd).
 void CMtlDevice::SavePipelineCacheAsync()
 {
 	SaveRecipeList();
-	if ( !m_archiveQueue )
-		return;
-	CMtlDevice *dev = this;
-	dispatch_async( m_archiveQueue, ^{ SaveShards( dev ); } );
 }
 
 void CMtlDevice::SavePipelineCache()
 {
 	SaveRecipeList();
-	if ( !m_archiveQueue )
-		return;
-	CMtlDevice *dev = this;
-	dispatch_sync( m_archiveQueue, ^{ SaveShards( dev ); } );
+	if ( m_archiveQueue )
+		dispatch_sync( m_archiveQueue, ^{} );		// let the queued additions reach their files
 }
 
 id<MTLDepthStencilState> CMtlDevice::GetDepthStencil( const MtlDepthStencilKey &k )

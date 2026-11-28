@@ -379,21 +379,18 @@ struct CMtlDevice
 	}
 	uint						m_shadersShipped = 0, m_shadersCompiled = 0;
 	// Compiled pipelines, persisted in the game's write path (mtlpipelines/<xx>.metalarchive): 256 small
-	// archives by recipe hash. Some combinations of pipelines make MTLBinaryArchive fail to serialize
-	// ("expecting 'fragment' stage in pipeline no. N", though each pipeline alone serializes): a failure
-	// costs one shard (it starts again empty), and a save writes only the shards that changed.
+	// archives by recipe hash, each rewritten as a pipeline is added (ArchiveAdd), so a pipeline that makes
+	// its shard unwritable is left out without losing the rest, and no save rewrites everything.
 	struct ArchiveShard
 	{
 		id<MTLBinaryArchive>	archive = nil;
 		NSURL					*url = nil;
 		bool					opened = false;
-		std::atomic<bool>		dirty{ false };
 	};
 	ArchiveShard				m_shards[256];
 	std::mutex					m_shardMutex;
 	std::string					m_archiveDir;
 	id<MTLBinaryArchive> ArchiveFor( const MtlPipelineRecipe &r );		// opens the recipe's shard; nil without a cache
-	void MarkShardDirty( const MtlPipelineRecipe &r ) { m_shards[MtlKeyHash()( r ) & 255].dirty = true; }
 	dispatch_queue_t			m_archiveQueue = nullptr;
 	std::atomic<int>			m_archiveAdds{ 0 };
 	std::atomic<uint>			m_archiveTotalAdds{ 0 };
