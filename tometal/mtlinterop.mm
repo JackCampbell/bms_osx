@@ -118,7 +118,13 @@ bool MtlCreateSharedTexture( CMtlDevice *dev, CMtlTex *tex )
 		return false;
 	}
 
+	// The client notices a new UI texture by its handle's address (ProxyUIRootPanel::Paint compares the
+	// pointer). A freed handle's address can come back for the next one, and then the client never tells
+	// BlackMesaUI, which keeps rendering into the dead texture (the menu without its QML layer). Handles are
+	// therefore never freed: one small struct per UI texture ever made (they are remade on resolution changes).
+	static std::vector<GLMTexSharedHandle_t *> s_handles;
 	tex->m_pSharedHandle = new GLMTexSharedHandle_t;
+	s_handles.push_back( tex->m_pSharedHandle );
 	memset( tex->m_pSharedHandle, 0, sizeof( *tex->m_pSharedHandle ) );
 	tex->m_pSharedHandle->m_pContext = (__bridge void *)ctx;
 	tex->m_pSharedHandle->m_nReserved = kMtlSharedHandleIOSurface;
@@ -157,8 +163,7 @@ void MtlDestroySharedTexture( CMtlTex *tex )
 			glFlush();
 			CGLSetCurrentContext( prev );
 		}
-		delete tex->m_pSharedHandle;
-		tex->m_pSharedHandle = nullptr;
+		tex->m_pSharedHandle = nullptr;		// kept alive (see MtlCreateSharedTexture)
 	}
 	if ( tex->m_ioSurface )
 	{
