@@ -2103,8 +2103,11 @@ void GLMContext::RecordShaderDrawState( GLenum mode )
 		length += V_snprintf( state + length, kGLMShaderDrawStateLength - length, " %x %x", EnabledClipPlanes(),
 			HalfFloatSamplers() );
 	}
-	if ( !m_pBoundPair->m_drawState[0] )
+	if ( !m_pBoundPair->m_drawState[0] || m_pBoundPair->m_bDrawStateFromPreload )
+	{
 		V_strncpy( m_pBoundPair->m_drawState, state, sizeof( m_pBoundPair->m_drawState ) );
+		m_pBoundPair->m_bDrawStateFromPreload = false;
+	}
 	if ( m_bTraceDrawStates )
 		TraceShaderDrawState( state );
 }
@@ -2501,6 +2504,8 @@ bool GLMContext::ShaderPreloadDraw::Draw( CGLMShaderPair *pair, const unsigned c
 				gGL->glFinish();
 			drew = true;
 			pair->m_bPreloadDrawn = true;
+			if ( replay )
+				pair->SeedDrawState( drawState );
 		}
 	}
 
