@@ -51,14 +51,16 @@
    "name": "menu_main",
    "map": null,
    "covers": "Qt/QML main menu composited over a background level",
-   "args": [
-    "+map_background",
-    "background01"
-   ],
    "steps": [
     {
      "do": [
       "echo parity_menu"
+     ],
+     "wait": 600
+    },
+    {
+     "do": [
+      "map_background background11"
      ],
      "wait": 900
     }
@@ -356,7 +358,7 @@
   {
    "name": "decals",
    "map": "dm_stalkyard",
-   "covers": "bullet-hole decals over lightmapped geometry",
+   "covers": "decals placed at run time over lightmapped geometry: translucent, modulating and self-lit",
    "steps": [
     {
      "do": [
@@ -364,46 +366,149 @@
       "noclip",
       "ent_fire env_fade Kill",
       "jointeam 0",
-      "give item_suit",
-      "give weapon_shotgun",
-      "use weapon_shotgun",
-      "cl_drawhud 0"
+      "cl_drawhud 0",
+      "r_drawviewmodel 0"
      ],
      "wait": 200
     },
     {
      "do": [
-      "setpos_exact 3856 -1120 -120",
+      "setpos_exact 3960 -1120 -120",
       "setang_exact 8 180 0"
      ],
      "wait": 100
     },
     {
      "do": [
-      "+attack"
+      "setang_exact 14 192 0"
      ],
-     "wait": 6
+     "wait": 20
     },
     {
      "do": [
-      "-attack",
-      "setang_exact 2 165 0"
+      "ent_create infodecal targetname parity_decal0 texture decals/trashdecal01a"
      ],
-     "wait": 200
+     "wait": 20
     },
     {
      "do": [
-      "+attack"
+      "ent_fire parity_decal0 Activate"
      ],
-     "wait": 6
+     "wait": 20
     },
     {
      "do": [
-      "-attack",
-      "setang_exact 8 175 0",
-      "r_drawviewmodel 0"
+      "setang_exact 14 168 0"
      ],
-     "wait": 600
+     "wait": 20
+    },
+    {
+     "do": [
+      "ent_create infodecal targetname parity_decal1 texture decals/trashdecal02a"
+     ],
+     "wait": 20
+    },
+    {
+     "do": [
+      "ent_fire parity_decal1 Activate"
+     ],
+     "wait": 20
+    },
+    {
+     "do": [
+      "setang_exact 2 180 0"
+     ],
+     "wait": 20
+    },
+    {
+     "do": [
+      "ent_create infodecal targetname parity_decal2 texture decals/trashdecal03a"
+     ],
+     "wait": 20
+    },
+    {
+     "do": [
+      "ent_fire parity_decal2 Activate"
+     ],
+     "wait": 20
+    },
+    {
+     "do": [
+      "setang_exact 8 188 0"
+     ],
+     "wait": 20
+    },
+    {
+     "do": [
+      "ent_create infodecal targetname parity_decal3 texture decals/plugsocket01"
+     ],
+     "wait": 20
+    },
+    {
+     "do": [
+      "ent_fire parity_decal3 Activate"
+     ],
+     "wait": 20
+    },
+    {
+     "do": [
+      "setang_exact 6 172 0"
+     ],
+     "wait": 20
+    },
+    {
+     "do": [
+      "ent_create infodecal targetname parity_decal4 texture decals/papers/photos1"
+     ],
+     "wait": 20
+    },
+    {
+     "do": [
+      "ent_fire parity_decal4 Activate"
+     ],
+     "wait": 20
+    },
+    {
+     "do": [
+      "setang_exact -6 190 0"
+     ],
+     "wait": 20
+    },
+    {
+     "do": [
+      "ent_create infodecal targetname parity_decal5 texture decals/cagelight_redlight"
+     ],
+     "wait": 20
+    },
+    {
+     "do": [
+      "ent_fire parity_decal5 Activate"
+     ],
+     "wait": 20
+    },
+    {
+     "do": [
+      "setang_exact 12 180 0"
+     ],
+     "wait": 20
+    },
+    {
+     "do": [
+      "ent_create infodecal targetname parity_decal6 texture decals/stains/waste3"
+     ],
+     "wait": 20
+    },
+    {
+     "do": [
+      "ent_fire parity_decal6 Activate"
+     ],
+     "wait": 20
+    },
+    {
+     "do": [
+      "setang_exact 8 180 0"
+     ],
+     "wait": 400
     }
    ]
   },
@@ -562,7 +667,7 @@
      "do": [
       "ent_fire parity_cam Enable"
      ],
-     "wait": 10
+     "wait": 4
     }
    ]
   },
