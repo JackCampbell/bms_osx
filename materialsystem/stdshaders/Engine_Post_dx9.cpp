@@ -100,14 +100,14 @@ BEGIN_VS_SHADER_FLAGS( Engine_Post_dx9, "Engine post-processing effects (softwar
 			// one; gamma colours more closely match luminance perception. The color-correction process
 			// has always taken gamma-space values as input anyway).
 
-			// On OpenGL OSX, we MUST do sRGB reads from the bloom and full framebuffer textures AND sRGB
+			// On Valve's togl/osx (not the 64-bit port), we MUST do sRGB reads from the bloom and full framebuffer textures AND sRGB
 			// writes on the way out to the framebuffer.  Hence, our colors are linear in the shader.
 			// Given this, we use the LINEAR_INPUTS combo to convert to sRGB for the purposes of color
 			// correction, since that is how the color correction textures are authored.
-			bool bLinearInput = IsOSX() && g_pHardwareConfig->CanDoSRGBReadFromRTs();
-			bool bLinearOutput = IsOSX() && !g_pHardwareConfig->FakeSRGBWrite() && g_pHardwareConfig->CanDoSRGBReadFromRTs();
+			bool bLinearInput = IsOSX() && !IsPlatform64Bits() && g_pHardwareConfig->CanDoSRGBReadFromRTs();
+			bool bLinearOutput = IsOSX() && !IsPlatform64Bits() && !g_pHardwareConfig->FakeSRGBWrite() && g_pHardwareConfig->CanDoSRGBReadFromRTs();
 
-			bool bForceSRGBReadsAndWrites = IsOSX() && g_pHardwareConfig->CanDoSRGBReadFromRTs();
+			bool bForceSRGBReadsAndWrites = IsOSX() && !IsPlatform64Bits() && g_pHardwareConfig->CanDoSRGBReadFromRTs();
 
 			pShaderShadow->EnableBlending( false );
 
