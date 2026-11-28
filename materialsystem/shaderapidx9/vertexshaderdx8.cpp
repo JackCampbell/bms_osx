@@ -734,7 +734,7 @@ private:
 	
 	void					SaveShaderCache( char *cacheName );	// query GLM pair cache for all active shader pairs and write them to disk in named file
 #if defined( OSX ) && defined( DX_TO_GL_ABSTRACTION )
-	KeyValues				*ReadShaderCache( const char *pCacheName, bool bBaseCache );
+	KeyValues				*ReadShaderCache( const char *pCacheName, bool bBaseCache, bool bForSave = false );
 	void					LinkShaderCacheEntries( double flDeadline, bool background );
 #ifndef DYNAMIC_SHADER_COMPILE
 	HardwareShader_t		GetOrCreateDynamicShader( ShaderLookup_t &lookup, int nDynamicIndex, bool bVertexShader );
@@ -748,7 +748,9 @@ private:
 	KeyValues				*m_pNextShaderPreloadEntry = NULL;
 	int						m_nShaderPreloadEntries = 0;
 	int						m_nShaderPreloadLinked = 0;
+	bool					m_bUserShaderListLinked = false;	// every row of glshaders.cfg has been through the preload
 #else
+#line 752
 	bool					LoadShaderCache( char *cacheName, bool bBaseCache );	// read named file, establish compiled shader sets for each vertex+static and pixel+static, then link pairs as listed in table
 																// return true on success, false if file not found
 #endif
@@ -984,7 +986,7 @@ void CShaderManager::Shutdown()
 		m_pShaderPreloadCache->deleteThis();
 	m_pShaderPreloadCache = m_pNextShaderPreloadEntry = NULL;
 	m_nShaderPreloadFile = m_nShaderPreloadEntries = m_nShaderPreloadLinked = 0;
-	// m_bShaderPreloadPending stays set for the save below.
+	// The save below still needs m_bUserShaderListLinked.
 #endif
 	if (mat_autosave_glshaders.GetInt())
 	{
@@ -992,6 +994,7 @@ void CShaderManager::Shutdown()
 	}
 #ifdef OSX
 	m_bShaderPreloadPending.store( false, std::memory_order_relaxed );
+	m_bUserShaderListLinked = false;
 #else
 #line 992
 #endif
@@ -3064,10 +3067,11 @@ void	CShaderManager::SaveShaderCache( char *cacheName )
 
 #ifdef OSX
 	// A quit or a map load can save before the preload has linked every row of the user
-	// list. Until it has finished, keep the rows of the list being replaced.
+	// list, and a session may never preload it (auto-configuration, mat_autoload_glshaders 0).
+	// Until it has, keep the rows of the list being replaced.
 	KeyValues *pUserCache = NULL;
-	if ( HasPendingShaderPreload() && g_pFullFileSystem->FileExists( cacheName, "MOD" ) )
-		pUserCache = ReadShaderCache( cacheName, false );
+	if ( !m_bUserShaderListLinked && g_pFullFileSystem->FileExists( cacheName, "MOD" ) )
+		pUserCache = ReadShaderCache( cacheName, false, true );
 	KeyValues::AutoDelete deleteUserCache( pUserCache );
 	CUtlDict<KeyValues *> userRows;
 	for ( KeyValues *pRow = pUserCache ? pUserCache->GetFirstSubKey() : NULL; pRow; pRow = pRow->GetNextKey() )
@@ -3159,7 +3163,7 @@ void	CShaderManager::SaveShaderCache( char *cacheName )
 
 #ifdef DX_TO_GL_ABSTRACTION
 #ifdef OSX
-KeyValues *CShaderManager::ReadShaderCache( const char *cacheName, bool bBaseCache )
+KeyValues *CShaderManager::ReadShaderCache( const char *cacheName, bool bBaseCache, bool bForSave )
 {
 	KeyValues *pProgramCache = new KeyValues( "" );
 	KeyValues::AutoDelete deleteProgramCache( pProgramCache ); // A game such as Blue Shift has no factory list of its own: use Black Mesa's (bms is a GAME path).
@@ -3176,7 +3180,7 @@ KeyValues *CShaderManager::ReadShaderCache( const char *cacheName, bool bBaseCac
 	}
 
 	ConVarRef mat_autoconfigtriggered( "mat_autoconfigtriggered" );
-	if ( !bBaseCache && mat_autoconfigtriggered.GetBool() )
+	if ( !bBaseCache && !bForSave && mat_autoconfigtriggered.GetBool() )
 	{
 		Warning( "The auto-configuration has been activated, and the shader cache will be disregarded\n" );
 		return NULL;
@@ -4151,6 +4155,7 @@ void CShaderManager::PreloadShaderCache( double flBudgetSeconds )
 		m_pShaderPreloadCache->deleteThis();
 		m_pShaderPreloadCache = NULL;
 		m_nShaderPreloadEntries = m_nShaderPreloadLinked = 0;
+		m_bUserShaderListLinked = m_nShaderPreloadFile == 1;	// the factory list is 0
 		++m_nShaderPreloadFile;
 	}
 
@@ -4160,6 +4165,8 @@ void CShaderManager::PreloadShaderCache( double flBudgetSeconds )
 		m_bShaderPreloadPending.store( false, std::memory_order_relaxed );
 	}
 }
+#else
+#line 4046
 #endif
 
 void	CShaderManager::DoStartupShaderPreloading()
