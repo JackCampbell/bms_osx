@@ -66,6 +66,27 @@ def copy_retail_script(source, dest):
     shutil.copy2(source, dest)
     dest.chmod(dest.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
 
+# The retail bms.sh sets only the library path on Darwin. The macOS build's Qt UI needs fontconfig's config and
+# libcurl needs a CA bundle, which players had to pass by hand; a Steam launch could not. Set them unless the
+# environment already does. Applying it again changes nothing; a bms.sh without the anchor is refused.
+BMS_SH_ANCHOR = '   export DYLD_LIBRARY_PATH="${GAMEROOT}"/bin:$DYLD_LIBRARY_PATH\n'
+BMS_SH_ENV = ('   # Qt fonts and HTTPS certificates for the macOS build (only when not already set)\n'
+              '   export FONTCONFIG_FILE="${FONTCONFIG_FILE:-${GAMEROOT}/fonts.conf}"\n'
+              '   export SSL_CERT_FILE="${SSL_CERT_FILE:-/etc/ssl/cert.pem}"\n')
+
+
+def patch_bms_sh(path):
+    text = path.read_text()
+    if BMS_SH_ANCHOR + BMS_SH_ENV in text:
+        return
+    # The Darwin branch's DYLD_LIBRARY_PATH line (the Linux branch sets LD_LIBRARY_PATH).
+    if text.count(BMS_SH_ANCHOR) != 1:
+        raise ValueError(f'{path}: no Darwin library-path line to add FONTCONFIG_FILE and SSL_CERT_FILE after '
+                         '(retail bms.sh changed?)')
+    text = text.replace(BMS_SH_ANCHOR, BMS_SH_ANCHOR + BMS_SH_ENV)
+    path.write_text(text)
+
+
 
 def stage(args):
     build = args.build.resolve(strict=True)
@@ -122,6 +143,7 @@ def stage(args):
             subprocess.run(['install_name_tool', '-id', '@rpath/libsteam_api.dylib', str(steam)], check=True)
         vendor_into_game(target, args.qt)
         copy_retail_script(retail_sh, target / 'bms.sh')
+        patch_bms_sh(target / 'bms.sh')
         (target / 'steam_appid.txt').write_text('362890\n')
         target.rename(game)
     print(game)
@@ -150,6 +172,7 @@ def install(staged, destination):
     for path in [*files, Path('bin/launcher.dylib'), Path('bms/bin/client.dylib')]:
         if not (source / path).is_file():
             raise ValueError(f'Missing staged file: {source / path}')
+    patch_bms_sh(source / 'bms.sh')     # a stage made before bms.sh set its own environment
     if not (source / qt).is_dir():
         raise ValueError(f'Missing staged Qt runtime: {source / qt}')
 
