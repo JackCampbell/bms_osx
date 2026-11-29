@@ -1,0 +1,2 @@
+# tometal per-map pipeline recipes: <map> <vs glsl hash> <ps glsl hash> <hex of the rest of the MtlPipelineRecipe record>
+# (shipped_add.py --map-recipes; the recipes a recorded session on that map used, beyond the ones shipped before it)

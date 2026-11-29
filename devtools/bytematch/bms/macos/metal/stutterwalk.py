@@ -55,6 +55,8 @@ GAMEDIR = os.environ.get("STUT_GAMEDIR", "bms")
 # STUT_ENDWAIT=<secs>: stay that long after the route before quitting (tometal saves its recipe list every 20 s and a
 # quit can leave through _exit: 22 s keeps the route's last pipelines in bms/mtlpipelines.bin).
 ENDWAIT = float(os.environ.get("STUT_ENDWAIT", "0"))
+# STUT_LOADWAIT=<secs>: how long a save or map load may take (default 300; a busy USB disk needs more).
+LOADWAIT = float(os.environ.get("STUT_LOADWAIT", "300"))
 
 argv = sys.argv[1:]
 extra = []
@@ -259,10 +261,10 @@ try:
     # server Host_Error on these saves in test runs (a reliable user message to client 1 while the restore has no
     # client yet), so the save is loaded from the command line, as the first thing the game does.
     loads = 0
-    ok = wait_for("STUT_MAPLOADED", 300, count=1)
+    ok = wait_for("STUT_MAPLOADED", LOADWAIT, count=1)
     note(f"{MAP or SAVE} loaded: {ok}")
     if not ok:
-        note("the save or map did not load within 300 s: stopped")
+        note(f"the save or map did not load within {LOADWAIT:.0f} s: stopped")
         raise SystemExit
     time.sleep(3)
     if MAP:
@@ -301,7 +303,7 @@ try:
     marker("STUT_TRANSITION")
     loads = text().count("STUT_MAPLOADED")
     send("ent_fire c2a1a_c2a1b_changelevel ChangeLevel")
-    ok = wait_for("STUT_MAPLOADED", 300, count=loads + 1)
+    ok = wait_for("STUT_MAPLOADED", LOADWAIT, count=loads + 1)
     note(f"bm_c2a1b loaded: {ok}")
     time.sleep(2)
     send("god", "notarget")

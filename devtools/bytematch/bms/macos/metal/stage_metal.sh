@@ -31,7 +31,7 @@ rm -rf "$stage/bin/tometal_pipelines"
 if [ -d "$build/game/bin/tometal_pipelines" ]; then
   cp -R "$build/game/bin/tometal_pipelines" "$stage/bin/"
 fi
-for f in tometal_pipelines.bin tometal_shipped.json; do
+for f in tometal_pipelines.bin tometal_maprecipes.bin tometal_shipped.json; do
   if [ -f "$build/game/bin/$f" ]; then
     rm -f "$stage/bin/$f"
     cp "$build/game/bin/$f" "$stage/bin/"

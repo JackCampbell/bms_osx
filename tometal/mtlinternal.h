@@ -25,6 +25,7 @@
 
 #include <atomic>
 #include <condition_variable>
+#include <deque>
 #include <memory>
 #include <mutex>
 #include <thread>
@@ -516,6 +517,17 @@ struct CMtlDevice
 	// loop and waits for the group before the device goes away.
 	dispatch_group_t			m_prebuildGroup = nullptr;
 	std::atomic<bool>			m_stopPrebuild{ false };
+	// Per-map recipe lists (bin/tometal_maprecipes.bin, recorded with the shipped corpus). When a map starts loading
+	// (PrebuildMap, from the engine's loading plaque) the startup pre-build takes that map's recipes first, so its
+	// pipelines are built during its loading screen rather than skipped (pop-in) in its first seconds.
+	std::unordered_map<std::string, std::vector<MtlPipelineRecipe>>	m_mapRecipes;
+	std::deque<MtlPipelineRecipe>	m_prebuildFront;		// guarded by m_pipelineMutex
+	bool						m_prebuildLoopDone = true;	// the pre-build loop has no list left (m_pipelineMutex)
+	std::string					m_mapPrebuildName;			// the map whose recipes are in m_prebuildFront (m_pipelineMutex)
+	uint						m_mapPrebuildLeft = 0, m_mapPrebuildBuilt = 0;
+	double						m_mapPrebuildT0 = 0;
+	void PrebuildMap( const char *map );
+	void MapPrebuildStep( bool built );		// a front recipe was handled (m_pipelineMutex held)
 	// Pipelines the render thread found missing are built off it (mtl_async_pipelines): the draws that need one
 	// are skipped until it is ready, as GL drivers skip ahead of their own compiles, instead of the render thread
 	// waiting tens to hundreds of ms for the compiler. m_pendingRecipes also holds the pre-build's pipelines in

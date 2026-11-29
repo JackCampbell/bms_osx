@@ -4,6 +4,7 @@
 # file names one of them, with the integrations' makefiles, image and flags (build_int22.sh, FASTAS=1,
 # TARGET=objs), and compare each with integration 22's object byte for byte.
 #   linux_proof.sh            (writes $OUT/objs, $OUT/logs, $OUT/result.txt)
+#   PATTERN='<regex of sources>' OUT=<dir> LANE_NAME=<name> linux_proof.sh: other files (lane bms-metal-firstload)
 # Container: --rm --cpus 2, named bms-metal-linux-*.
 set -euo pipefail
 SRC=$(cd "$(dirname "$0")/../../../../.." && pwd)
@@ -14,7 +15,7 @@ PLAN=${PLAN:-$B/int22/int3-i3/plan.tsv}
 MAKS=${MAKS:-$B/worktrees/bms-int-13}
 HERE=$SRC/devtools/bytematch/bms/linux
 VAR=int3-i3
-PATTERN='togl/rendermechanism\.h|launcher/launcher\.cpp|appframework/sdlmgr\.cpp|BlackMesaUIRenderer\.cpp|BlackMesaUIInstance\.cpp|BlackMesaUINetworkAccessManager\.cpp'
+PATTERN=${PATTERN:-'togl/rendermechanism\.h|launcher/launcher\.cpp|appframework/sdlmgr\.cpp|BlackMesaUIRenderer\.cpp|BlackMesaUIInstance\.cpp|BlackMesaUINetworkAccessManager\.cpp'}
 rm -rf "$OUT/objs" "$OUT/logs"; mkdir -p "$OUT/objs" "$OUT/logs"
 
 # (project, makefile, suffix) per object directory, from integration 22's plan.

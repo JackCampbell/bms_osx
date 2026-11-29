@@ -7,12 +7,16 @@ The inputs (shipped/ next to this file):
                   GLSL does not depend on the MSL rewriter, so it stays valid when tometal/glsltomsl.cpp changes.
   recipes.tsv     the pipelines tometal pre-builds at startup, keyed by the GLSL hashes of their shaders:
                   <vs glsl hash> <ps glsl hash> <hex of the rest of the MtlPipelineRecipe record>.
+  maprecipes.tsv  per map, the recipes a recorded session on it used (<map> then the recipes.tsv columns):
+                  tometal pre-builds a map's first while its loading screen shows (bin/tometal_maprecipes.bin).
 
 build:  shipped.py build <source root> <bin dir> <work dir> [--min-macos 11.0]
   1. compiles the rewriter for the host (tometal/glsltomsl.cpp with metal/glsltomsl_cli.cpp),
   2. translates the corpus into MSL, exactly what tometal produces at runtime, named by its hash,
   3. builds bin/tometal_shaders.<x>.metallib with build_metallib.py (compiled functions cached in the work dir),
-  4. writes bin/tometal_pipelines.bin from recipes.tsv with the MSL hashes of the current rewriter,
+  4. writes bin/tometal_pipelines.bin from recipes.tsv and bin/tometal_maprecipes.bin from maprecipes.tsv with the
+     MSL hashes of the current rewriter (steps 2 and 3 write no files when only the recipe lists changed: the
+     libraries are kept),
   5. with --pipeline-archive, builds bin/tometal_pipelines/<arch>.metalarchive from that list with
      pipeline_archive.py: the pipelines compiled offline (metal-tt) for every Apple GPU family (see step 6 in
      cmd_build for why it is off),
@@ -82,6 +86,25 @@ def read_recipes_bin(path: Path):
     if magic != RECIPE_MAGIC or version != RECIPE_VERSION:
         raise SystemExit(f"{path}: not a version {RECIPE_VERSION} recipe list")
     return size, [data[12 + i:12 + i + size] for i in range(0, len(data) - 12 - size + 1, size)]
+
+
+MAP_MAGIC, MAP_VERSION = 0x4D50414D, 1		# 'MAPM': bin/tometal_maprecipes.bin
+
+
+def read_map_recipes_tsv(path: Path, size):
+    """shipped/maprecipes.tsv: <map> <vs glsl hash> <ps glsl hash> <hex of the rest of the record> -> {map: [recipes]}."""
+    by_map = {}
+    if not path.exists():
+        return by_map
+    for line in path.read_text().splitlines():
+        if not line or line.startswith("#"):
+            continue
+        name, vs, ps, rest = line.split()
+        rest = bytes.fromhex(rest)
+        if 16 + len(rest) != size:
+            raise SystemExit(f"{path}: a {16 + len(rest)}-byte record, recipes.tsv has {size}")
+        by_map.setdefault(name, []).append((int(vs, 16), int(ps, 16), rest))
+    return by_map
 
 
 def read_recipes_tsv(path: Path):
@@ -158,9 +181,24 @@ def cmd_build(a):
     cli = rewriter_cli(root, work)
     glsl, rows = extract_corpus(work)
     msl = work / "msl"
-    mapping = translate(cli, glsl, rows, msl)
-    subprocess.run([sys.executable, str(HERE / "build_metallib.py"), str(msl), str(bin_dir), "--cache", str(work / "air"),
-                    "--min-macos", a.min_macos], check=True)
+    # Only the recipes changed (same corpus, rewriter and target, libraries still the files the manifest names):
+    # keep the libraries; translating the corpus for the MSL hashes is enough (no files, no compile, no link).
+    reuse = False
+    old_manifest = bin_dir / "tometal_shipped.json"
+    if old_manifest.exists():
+        om = json.loads(old_manifest.read_text())
+        old_libs = sorted(bin_dir.glob("tometal_shaders.*.metallib"))
+        reuse = (om.get("corpus_sha256") == sha256(SHIPPED / "corpus.tar.xz") and om.get("rewriter_sha256") == rewriter_sha(root)
+                 and om.get("min_macos") == a.min_macos and old_libs
+                 and {k for k in om["files"] if k.startswith("tometal_shaders.")} == {p.name for p in old_libs}
+                 and all(om["files"].get(p.name) == sha256(p) for p in old_libs))
+    if reuse:
+        print(f"{bin_dir}: corpus, rewriter and target unchanged: the shader libraries are kept")
+        mapping = translate(cli, glsl, rows, None)
+    else:
+        mapping = translate(cli, glsl, rows, msl)
+        subprocess.run([sys.executable, str(HERE / "build_metallib.py"), str(msl), str(bin_dir), "--cache", str(work / "air"),
+                        "--min-macos", a.min_macos], check=True)
     size, recs = read_recipes_tsv(SHIPPED / "recipes.tsv")
     out, missing = [], 0
     for vs, ps, rest in recs:
@@ -172,6 +210,15 @@ def cmd_build(a):
         raise SystemExit(f"recipes.tsv: {missing} recipes name shaders the corpus does not have")
     pipelines = bin_dir / "tometal_pipelines.bin"
     pipelines.write_bytes(struct.pack("<III", RECIPE_MAGIC, RECIPE_VERSION, size) + b"".join(out))
+    # The per-map lists (maprecipes.tsv): what tometal pre-builds first while that map's loading screen shows.
+    maps = bin_dir / "tometal_maprecipes.bin"
+    by_map = read_map_recipes_tsv(SHIPPED / "maprecipes.tsv", size)
+    blob = [struct.pack("<IIII", MAP_MAGIC, MAP_VERSION, size, len(by_map))]
+    for name in sorted(by_map):
+        rs = [struct.pack("<QQ", mapping[vs][0], mapping[ps][0]) + rest for vs, ps, rest in by_map[name]
+              if vs in mapping and ps in mapping]
+        blob.append(struct.pack("<I", len(name)) + name.encode() + struct.pack("<I", len(rs)) + b"".join(rs))
+    maps.write_bytes(b"".join(blob))
     # 6. Optionally (--pipeline-archive), the pipeline list compiled offline for every Apple GPU family
     #    (pipeline_archive.py, Xcode's metal-tt). Off by default: Metal keys an archived pipeline on the GPU
     #    compiler that built it, and Xcode 26.6's does not match macOS 26.5's, so the 300 MB of archives hit
@@ -198,13 +245,16 @@ def cmd_build(a):
         "rewriter_sha256": rewriter_sha(root),
         "corpus_sha256": sha256(SHIPPED / "corpus.tar.xz"),
         "recipes_sha256": sha256(SHIPPED / "recipes.tsv"),
+        "maprecipes_sha256": sha256(SHIPPED / "maprecipes.tsv") if (SHIPPED / "maprecipes.tsv").exists() else None,
+        "maps": len(by_map),
         "min_macos": a.min_macos,
         "shaders": len(rows), "functions": len(functions), "recipes": len(out),
         "work_dir": str(work),
-        "files": {str(p.relative_to(bin_dir)): sha256(p) for p in libs + [pipelines] + sorted(archives.glob("*.metalarchive"))},
+        "files": {str(p.relative_to(bin_dir)): sha256(p) for p in libs + [pipelines, maps] + sorted(archives.glob("*.metalarchive"))},
     }
     (bin_dir / "tometal_shipped.json").write_text(json.dumps(manifest, indent=1) + "\n")
-    print(f"{bin_dir}: {len(functions)} functions in {len(libs)} libraries, {len(out)} recipes, rewriter {manifest['rewriter_sha256'][:12]}")
+    print(f"{bin_dir}: {len(functions)} functions in {len(libs)} libraries, {len(out)} recipes, {len(by_map)} map lists, "
+          f"rewriter {manifest['rewriter_sha256'][:12]}")
 
 
 def check(root: Path, lib_dir: Path, work=None):
@@ -213,12 +263,13 @@ def check(root: Path, lib_dir: Path, work=None):
     manifest_path = lib_dir / "tometal_shipped.json"
     libs = sorted(lib_dir.glob("tometal_shaders.*.metallib"))
     pipelines = lib_dir / "tometal_pipelines.bin"
+    maps = lib_dir / "tometal_maprecipes.bin"
     if not manifest_path.exists():
         return [f"{manifest_path.name} is missing: these libraries were not built by shipped.py from git "
                 "(copied from a lane folder?); rebuild with waf"]
     m = json.loads(manifest_path.read_text())
     archives = sorted((lib_dir / "tometal_pipelines").glob("*.metalarchive"))
-    for p in libs + ([pipelines] if pipelines.exists() else []) + archives:
+    for p in libs + [x for x in (pipelines, maps) if x.exists()] + archives:
         name = str(p.relative_to(lib_dir))
         if m["files"].get(name) != sha256(p):
             problems.append(f"{name} is not the file its manifest names (a stale or foreign copy)")

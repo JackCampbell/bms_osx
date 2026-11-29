@@ -1705,6 +1705,34 @@ void CMtlDevice::InitPipelineCache()
 		V_StripFilename( spath );
 		V_strncat( spath, "/tometal_pipelines.bin", sizeof( spath ) );
 		readList( spath, false );
+		// The per-map lists (shipped.py, from maprecipes.tsv): name, count, recipes.
+		V_StripFilename( spath );
+		V_strncat( spath, "/tometal_maprecipes.bin", sizeof( spath ) );
+		FILE *f = CommandLine()->FindParm( "-mtl_nomapprebuild" ) ? nullptr : fopen( spath, "rb" );
+		uint32 hdr[4] = { 0, 0, 0, 0 };
+		uint nRecipes = 0;
+		if ( f && fread( hdr, sizeof( hdr ), 1, f ) == 1 && hdr[0] == 0x4D50414D && hdr[1] == 1 && hdr[2] == sizeof( MtlPipelineRecipe ) )
+		{
+			for ( uint m = 0; m < hdr[3]; m++ )
+			{
+				uint32 len = 0, count = 0;
+				char name[256];
+				if ( fread( &len, 4, 1, f ) != 1 || len >= sizeof( name ) || fread( name, 1, len, f ) != len || fread( &count, 4, 1, f ) != 1 )
+					break;
+				name[len] = 0;
+				std::vector<MtlPipelineRecipe> &list = m_mapRecipes[name];
+				list.resize( count );
+				if ( count && fread( list.data(), sizeof( MtlPipelineRecipe ), count, f ) != count )
+				{
+					m_mapRecipes.erase( name );
+					break;
+				}
+				nRecipes += count;
+			}
+			MtlLog( "per-map pipeline lists: %u maps, %u recipes, from %s\n", (uint)m_mapRecipes.size(), nRecipes, spath );
+		}
+		if ( f )
+			fclose( f );
 	}
 
 	// On a low-priority queue, at most 16 compiles in flight: a first launch without the shipped archive (or on
@@ -1717,11 +1745,12 @@ void CMtlDevice::InitPipelineCache()
 	const double t0 = Plat_FloatTime();
 	CMtlDevice *dev = this;
 	m_prebuildPending = (int)prebuild.size();
+	m_prebuildLoopDone = false;
 	m_prebuildGroup = dispatch_group_create();
 	dispatch_group_t group = m_prebuildGroup;
 	dispatch_group_async( group, dispatch_get_global_queue( QOS_CLASS_UTILITY, 0 ), ^{
 		dispatch_semaphore_t slots = dispatch_semaphore_create( 16 );
-		auto finished = [dev, t0]( bool ok, bool compiled )
+		auto listFinished = [dev, t0]( bool ok, bool compiled )
 		{
 			std::lock_guard<std::mutex> lock( dev->m_pipelineMutex );
 			( ok ? dev->m_prebuildDone : dev->m_prebuildFailed )++;
@@ -1732,11 +1761,42 @@ void CMtlDevice::InitPipelineCache()
 					dev->m_prebuildDone, dev->m_prebuildFailed, dev->m_prebuildCompiled, dev->m_statShippedHits.load(),
 					( Plat_FloatTime() - t0 ) * 1000.0, s_prebuildLookupUs / 1000.0, s_prebuildSlotWaitUs / 1000.0 );
 		};
-		for ( const MtlPipelineRecipe &r : prebuild )
+		// The next recipe: a loading map's first (PrebuildMap), then the lists in order.
+		size_t nextIndex = 0;
+		for ( ;; )
 		@autoreleasepool		// this block runs for thousands of recipes on one GCD thread
 		{
 			if ( dev->m_stopPrebuild )
 				break;
+			MtlPipelineRecipe r;
+			bool front = false;
+			{
+				std::lock_guard<std::mutex> lock( dev->m_pipelineMutex );
+				if ( !dev->m_prebuildFront.empty() )
+				{
+					r = dev->m_prebuildFront.front();
+					dev->m_prebuildFront.pop_front();
+					front = true;
+				}
+				else if ( nextIndex < prebuild.size() )
+					r = prebuild[nextIndex++];
+				else
+				{
+					dev->m_prebuildLoopDone = true;
+					break;
+				}
+			}
+			// A list recipe counts towards the pre-build's total; a map's own (a copy of one further on) towards the map.
+			auto finished = [dev, front, listFinished]( bool ok, bool compiled )
+			{
+				if ( !front )
+					listFinished( ok, compiled );
+				else
+				{
+					std::lock_guard<std::mutex> lock( dev->m_pipelineMutex );
+					dev->MapPrebuildStep( ok && compiled );
+				}
+			};
 			auto haveIt = [dev]( const MtlPipelineRecipe &x )		// already built, or being built for a draw
 			{
 				std::lock_guard<std::mutex> lock( dev->m_pipelineMutex );
@@ -1892,6 +1952,53 @@ void CMtlDevice::SavePipelineCache()
 	MtlShaderCacheSave( true );
 	if ( m_archiveQueue )
 		dispatch_sync( m_archiveQueue, ^{} );		// let the queued additions reach their files
+}
+
+// A map starts loading (the engine's loading plaque, through shaderapi): while the startup pre-build is still going,
+// the map's recorded recipes that are neither built nor building go to its front, so they are compiled during the
+// loading screen. Once the pre-build is done there is nothing left to do: every map recipe is in its lists.
+void CMtlDevice::PrebuildMap( const char *map )
+{
+	char name[256];
+	V_strncpy( name, V_UnqualifiedFileName( map ), sizeof( name ) );
+	V_StripExtension( name, name, sizeof( name ) );
+	V_strlower( name );
+	auto it = m_mapRecipes.find( name );
+	std::lock_guard<std::mutex> lock( m_pipelineMutex );
+	if ( it == m_mapRecipes.end() || m_prebuildLoopDone )
+	{
+		if ( it != m_mapRecipes.end() || mtl_debug.GetInt() )
+			MtlLog( "map %s: %s\n", name, it == m_mapRecipes.end() ? "no recorded pipeline list" : "pre-build already done" );
+		return;
+	}
+	m_prebuildFront.clear();
+	uint queued = 0;
+	for ( const MtlPipelineRecipe &r : it->second )
+	{
+		if ( m_recipePipelines.count( r ) || m_pendingRecipes.count( r ) )
+			continue;
+		m_prebuildFront.push_back( r );
+		queued++;
+	}
+	m_mapPrebuildName = name;
+	m_mapPrebuildLeft = queued;
+	m_mapPrebuildBuilt = 0;
+	m_mapPrebuildT0 = Plat_FloatTime();
+	MtlLog( "map %s: %u recorded pipelines, %u not built yet: pre-built first\n", name, (uint)it->second.size(), queued );
+}
+
+void CMtlDevice::MapPrebuildStep( bool built )
+{
+	m_mapPrebuildBuilt += built;
+	if ( m_mapPrebuildLeft && --m_mapPrebuildLeft == 0 )
+		MtlLog( "map %s: its pipelines ready %.0f ms after its load began (%u compiled)\n", m_mapPrebuildName.c_str(),
+			( Plat_FloatTime() - m_mapPrebuildT0 ) * 1000.0, m_mapPrebuildBuilt );
+}
+
+void IDirect3DDevice9::PrebuildMapPipelines( const char *pMapName )
+{
+	if ( m_mtl && pMapName && pMapName[0] )
+		m_mtl->PrebuildMap( pMapName );
 }
 
 id<MTLDepthStencilState> CMtlDevice::GetDepthStencil( const MtlDepthStencilKey &k )
