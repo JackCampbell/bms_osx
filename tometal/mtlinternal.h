@@ -110,6 +110,10 @@ struct MtlPresentMailbox
 	int						reading = -1;		// the slot of the thread's present command buffer in flight
 	double					readingSince = 0;
 	uint					generation = 0;		// DrainPresentThread: frames copied before it are not shown
+	// DrainPresentThread gave up waiting for the present in flight: that command buffer may never complete, and every
+	// one behind it on the thread's queue would wait for it. The thread replaces its queue before its next present
+	// (lane bms-metal-rv3, item 4: clearing reading alone let the next present go onto the stalled queue).
+	bool					replaceQueue = false;
 	bool					quit = false;
 	uint64					replaced = 0;		// finished frames a newer one replaced before the thread took them
 	uint64					failedFrames = 0, failedPresents = 0, lostPresents = 0;
@@ -674,6 +678,7 @@ struct CMtlDevice
 	void BeginEncoder( id<MTLRenderCommandEncoder> render, id<MTLBlitCommandEncoder> blit );	// after creating a frame encoder
 	void EndEncoder();				// before its endEncoding
 	void TrackRead( CMtlTex *tex );		// the open frame encoder reads (samples, copies from) tex
+	std::atomic<uint64>			m_presentThreadStale{ 0 };	// frames whose drain came while the thread waited for a drawable
 	void TrackWrite( CMtlTex *tex );	// the open frame encoder writes (renders into, copies to) tex
 	bool UploadNeedsFrame( CMtlTex *tex );	// an upload of tex cannot go into the upload command buffer
 	void TrackUploadWrite( CMtlTex *tex );	// the upload blit writes tex
