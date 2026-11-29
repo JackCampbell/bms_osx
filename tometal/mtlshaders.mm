@@ -260,6 +260,8 @@ static int MtlXlatThreadCount()
 static void MtlXlatStart( CMtlDevice *dev )
 {
 	s_pool.dev = dev;
+	if ( !s_pool.threads.empty() )
+		return;		// still running (no Shutdown since)
 	const int n = MtlXlatThreadCount();
 	for ( int i = 0; i < n; i++ )
 		s_pool.threads.emplace_back( MtlXlatWorker, i );
@@ -285,6 +287,9 @@ void MtlShaderWorkersStop()
 	for ( CMtlShader *sh : left )
 		MtlShaderDropRef( sh );
 	s_queued = 0;
+	// A device made later in this process starts new workers (a full mode change can make one: lane bms-metal-rv3, item 7).
+	std::lock_guard<std::mutex> lock( s_pool.mutex );
+	s_pool.stop = false;
 }
 
 void MtlShaderWaitReady( CMtlShader *sh )

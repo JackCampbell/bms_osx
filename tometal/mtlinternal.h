@@ -734,3 +734,4 @@ void MtlLog( const char *fmt, ... ) __attribute__( ( format( printf, 1, 2 ) ) );
 extern ConVar mtl_debug;
 
 #endif // TOMETAL_MTLINTERNAL_H
+void MtlShaderCacheShutdown();							// Shutdown, after the last save: the cache's work is done, its state cleared

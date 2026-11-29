@@ -410,6 +410,7 @@ void CMtlDevice::Shutdown()
 	MtlShaderWorkersStop();		// they finish the shader in hand; the queued ones stay untranslated
 	LogSession();
 	SavePipelineCache();
+	MtlShaderCacheShutdown();
 	ReapGraveyard();
 	if ( m_view )
 	{

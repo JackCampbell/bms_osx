@@ -156,6 +156,18 @@ static void MacPublishAAModes()
 	mat_antialias_modes_mac.SetValue( szModes );
 	Msg( "MSAA sample counts supported: %s\n", szModes[0] ? szModes : "none" );
 }
+
+// Tests: the shader API destroys its device and makes a new one in this process (the material system's SetMode with a
+// device up: its full mode-change path). Metal must start a working translator pool and cache for the new device.
+CON_COMMAND_F( mat_mac_test_recreate_device, "macOS tests: destroys the rendering device and creates a new one in this process, then reloads the materials (any argument: no reload)", FCVAR_CHEAT | FCVAR_HIDDEN )
+{
+	Msg( "mat_mac_test_recreate_device: making a new device\n" );
+	const bool bOk = materials->SetMode( (void *)game->GetMainDeviceWindow(), materials->GetCurrentConfigForVideoCard() );
+	// The shader API's state snapshots start again with the new device; the materials' cached ones are made again.
+	if ( bOk && args.ArgC() < 2 )
+		materials->ReloadMaterials();
+	Msg( "mat_mac_test_recreate_device: %s\n", bOk ? "done" : "failed" );
+}
 #else
 #line 126
 #endif
