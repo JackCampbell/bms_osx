@@ -16,8 +16,9 @@ Before every run the script waits until no other game runs and the external disk
 writes (proc_pid_rusage), so the rest is other processes' traffic, and the machine's memory use before the launch
 (a short machine drops the file cache between runs). A cold run stays until tometal reports its pipeline pre-build
 (Metal) or for a minute (GL) before quitting, so the warm run starts from a full session. A pair in which a run
-failed, started on a busy disk or overlapped another game does not count and is run again (its results are kept,
-renamed <run>~N), up to RETRIES times; pairs that already count are skipped, so the script can be run again.
+failed, started on a busy disk or overlapped another game before the player walked (such a run is stopped at once)
+does not count and is run again (its results are kept, renamed <run>~N), up to RETRIES times; pairs that already
+count are skipped, so the script can be run again.
 Results: <int29-dir>/evidence/loadtime/<round>-<renderer>-<state>/result.json and table.md.
 """
 import argparse
@@ -41,7 +42,7 @@ import seed  # noqa: E402
 
 QUIET_MBPS = 4.0
 QUIET_WAIT = 2700           # seconds a run waits for a quiet disk before it runs anyway (and says so)
-RETRIES = 3
+RETRIES = 6
 CFG = '''con_timestamp 1
 sv_allow_wait_command 1
 engine_no_focus_sleep 0
@@ -123,11 +124,22 @@ def memory():
 
 
 def counts(result):
-    return bool(result['passed'] and result['quiet']['quiet'] and not result['other_games_during'])
+    overlapped = result.get('games_before_walking', result['other_games_during'])
+    return bool(result['passed'] and result['quiet']['quiet'] and not overlapped)
 
 
 def resident_gb(filecache, folders):
     return round(sum(filecache.resident(f)['resident_bytes'] for f in folders) / 1e9, 2)
+
+
+def position(text, marker):
+    """The first getpos output from the marker's line on (the console can join neighbouring lines)."""
+    found = re.search(r'(?<!\w)%s(?!\w)' % marker, text)
+    if not found:
+        return None
+    line = text.rfind('\n', 0, found.start()) + 1
+    pos = re.search(r'setpos ([-\d.]+) ([-\d.]+) ([-\d.]+);', text[line:])
+    return pos and [float(v) for v in pos.groups()]
 
 
 def restore(stage, user, renderer, glshaders):
@@ -191,12 +203,14 @@ def run(root, stage, user, renderer, state, name, port, filecache, disk, log):
                                 env=environment)
         quit_sent = None
         looked = 0.0
+        overlap_at_walking = None
         try:
             while game.poll() is None:
                 now = time.time() - started
                 text = console()
                 for marker in ('I29_LOADED', 'I29_WALKING', 'I29_AFTER', 'I29_POLL'):
-                    if marker not in seen and re.search(r': %s(?!\w)' % marker, text):
+                    # The Mac console can put an echo on the end of another command's line (getpos's).
+                    if marker not in seen and re.search(r'(?<!\w)%s(?!\w)' % marker, text):
                         seen[marker] = round(now, 2)
                         if marker == 'I29_WALKING':
                             io = process_io(game.pid)
@@ -207,6 +221,12 @@ def run(root, stage, user, renderer, state, name, port, filecache, disk, log):
                     looked = now
                     others_seen.update(p for p in games() if int(p) != game.pid)
                     load.append(os.getloadavg()[0])
+                if 'I29_WALKING' not in seen:
+                    if others_seen:     # the measurement is spoilt: stop this game and try the pair again
+                        os.killpg(game.pid, signal.SIGKILL)
+                        break
+                elif overlap_at_walking is None:
+                    overlap_at_walking = len(others_seen)
                 if 'I29_POLL' in seen and quit_sent is None:
                     after = now - seen['I29_POLL']
                     printed = (out / 'stdout.log').read_text(errors='replace') + text
@@ -224,7 +244,7 @@ def run(root, stage, user, renderer, state, name, port, filecache, disk, log):
                                          else 'echo I29_QUIT; quit\n')
                         fresh.replace(poll)
                         quit_sent = now
-                if now > 1500 or (quit_sent and now - quit_sent > 150):
+                if now > 1500 or (quit_sent and now - quit_sent > 400):
                     os.killpg(game.pid, signal.SIGKILL)
                     break
                 time.sleep(0.05)
@@ -237,17 +257,18 @@ def run(root, stage, user, renderer, state, name, port, filecache, disk, log):
     text = console()
     (out / 'console.log').write_text(text)
     stdout = (out / 'stdout.log').read_text(errors='replace')
-    before = probe.player_state(text.replace('I29_', 'INT23_'), 'INT23_BEFORE')
-    after = probe.player_state(text.replace('I29_', 'INT23_'), 'INT23_AFTER')
+    before, after = position(text, 'I29_BEFORE'), position(text, 'I29_AFTER')
     moved = None
-    if before and after and before['pos'] and after['pos']:
-        moved = round(sum((a - b) ** 2 for a, b in zip(before['pos'], after['pos'])) ** 0.5, 1)
+    if before and after:
+        moved = round(sum((a - b) ** 2 for a, b in zip(before, after)) ** 0.5, 1)
     expected = 'Renderer: %s' % ('Metal (saved setting)' if renderer == 'metal' else 'OpenGL (default)')
     result = dict(
         run=name, renderer=sorted(set(re.findall(r'^Renderer: .*$', stdout, re.M))), state=state, exit=status,
         save=newest.name, loaded_s=seen.get('I29_LOADED'), walking_s=seen.get('I29_WALKING'), moved_units=moved,
         prebuilt_s=seen.get('prebuilt'), io_at_walking=seen.get('io_at_walking'), quiet=quiet,
-        other_games_during=len(others_seen), load=[round(v, 1) for v in load], **notes,
+        other_games_during=len(others_seen),
+        games_before_walking=len(others_seen) if overlap_at_walking is None else overlap_at_walking,
+        load=[round(v, 1) for v in load], **notes,
         session=re.findall(r'\[tometal\] (session: .*)', stdout + text)[-1:],
         problems=sorted(set(re.findall(r'.*(?:Host_Error|GL_INVALID|failed assertion).*', stdout + text)))[:10],
         suppressed=re.findall(r'.*\[nofocus\] suppressed.*', stdout),
