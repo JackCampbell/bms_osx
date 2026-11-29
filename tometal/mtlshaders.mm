@@ -23,6 +23,7 @@
 #include <mach-o/loader.h>
 #include <pthread.h>
 #include <sys/sysctl.h>
+#include <errno.h>
 #include <fcntl.h>
 #include <sys/file.h>
 #include <sys/stat.h>
@@ -935,8 +936,11 @@ static bool ArchiveSafe( MTLRenderPipelineDescriptor *desc )
 // at every start, and the launcher's start marker then moves the player to OpenGL. So every shard is written
 // with a record beside it (<shard>.sum: size and a 64-bit checksum, made from the bytes Metal serialized), and a
 // shard is handed to Metal only if it matches; otherwise it is deleted, logged, and rebuilt. Temporary files are
-// per process, and the shard and its record are renamed into place under a lock on the directory, so two games
-// on one install cannot interleave them.
+// per process. Every check (and deletion), open and replacement of a shard holds an flock on <dir>/.lock, a file
+// that is never replaced, in every game on the install (lane bms-metal-rv3, item 8): a reader can no longer see a new
+// shard with the old record and delete it. Adding to a shard reads it, adds and serializes outside the lock, then
+// replaces it only if its record is still the one read; if another game replaced it meanwhile, the additions are
+// made again on top of that game's shard, so neither game's pipelines are lost.
 // ------------------------------------------------------------------------------------------------
 struct MtlArchiveSum
 {
@@ -1001,7 +1005,28 @@ static const char *MtlArchiveCheck( const char *path, bool *pNoRecord )
 	return NULL;
 }
 
+// The archive directory's lock (see above), held for the object's life.
+struct MtlArchiveLock
+{
+	int fd = -1;
+	explicit MtlArchiveLock( const std::string &dir )
+	{
+		fd = open( ( dir + "/.lock" ).c_str(), O_RDWR | O_CREAT, 0644 );
+		if ( fd >= 0 )
+			while ( flock( fd, LOCK_EX ) != 0 && errno == EINTR ) {}
+	}
+	~MtlArchiveLock()
+	{
+		if ( fd >= 0 )
+		{
+			flock( fd, LOCK_UN );
+			close( fd );
+		}
+	}
+};
+
 // The shard's URL for MTLBinaryArchiveDescriptor if the file exists and passes its check, else nil (deleted).
+// Called with the directory locked.
 static NSURL *MtlCheckedArchiveURL( const char *path )
 {
 	if ( access( path, R_OK ) != 0 )
@@ -1022,16 +1047,49 @@ static NSURL *MtlCheckedArchiveURL( const char *path )
 	return [NSURL fileURLWithPath:[NSString stringWithUTF8String:path]];
 }
 
-// Puts a freshly serialized shard (tmpPath) in place at path, with its record.
-static bool MtlInstallArchive( const char *dir, const char *tmpPath, const char *path )
+// The shard's record as it is now (all zeros without one): what a replacement checks has not changed.
+static MtlArchiveSum MtlShardRecord( const char *path )
 {
+	char sumPath[MAX_PATH];
+	V_snprintf( sumPath, sizeof( sumPath ), "%s.sum", path );
+	MtlArchiveSum rec = { 0, 0, 0 };
+	if ( FILE *f = fopen( sumPath, "rb" ) )
+	{
+		if ( fread( &rec, sizeof( rec ), 1, f ) != 1 )
+			memset( &rec, 0, sizeof( rec ) );
+		fclose( f );
+	}
+	return rec;
+}
+
+// The shard at path, checked and opened under the lock (a new empty archive if it is missing or unusable), and the
+// record it was opened with.
+static id<MTLBinaryArchive> MtlOpenShard( CMtlDevice *dev, const char *path, MtlArchiveSum *pRecord )
+{
+	MtlArchiveLock lock( dev->m_archiveDir );
+	MTLBinaryArchiveDescriptor *ad = [MTLBinaryArchiveDescriptor new];
+	ad.url = MtlCheckedArchiveURL( path );
+	NSError *err = nil;
+	id<MTLBinaryArchive> archive = [dev->m_device newBinaryArchiveWithDescriptor:ad error:&err];
+	if ( !archive && ad.url )
+		MtlLog( "pipeline archive %s unusable (%s); starting a new one\n", path, [[err localizedDescription] UTF8String] );
+	if ( !archive )
+		archive = [dev->m_device newBinaryArchiveWithDescriptor:[MTLBinaryArchiveDescriptor new] error:&err];
+	*pRecord = ad.url ? MtlShardRecord( path ) : MtlArchiveSum{ 0, 0, 0 };
+	return archive;
+}
+
+// Puts a freshly serialized shard (tmpPath) in place at path, with its record, if the shard is still the one read
+// (base). *pChanged: another game replaced it since.
+static bool MtlInstallArchive( const char *dir, const char *tmpPath, const char *path, const MtlArchiveSum &base, bool *pChanged )
+{
+	*pChanged = false;
 	uint64 size, sum;
 	if ( !MtlFileChecksum( tmpPath, &size, &sum ) )
 		return false;
-	char sumPath[MAX_PATH], sumTmp[MAX_PATH], lockPath[MAX_PATH];
+	char sumPath[MAX_PATH], sumTmp[MAX_PATH];
 	V_snprintf( sumPath, sizeof( sumPath ), "%s.sum", path );
 	V_snprintf( sumTmp, sizeof( sumTmp ), "%s.sum.%d.tmp", path, (int)getpid() );
-	V_snprintf( lockPath, sizeof( lockPath ), "%s/.lock", dir );
 	const MtlArchiveSum rec = { kArchiveSumMagic, size, sum };
 	FILE *f = fopen( sumTmp, "wb" );
 	bool ok = f && fwrite( &rec, sizeof( rec ), 1, f ) == 1;
@@ -1042,71 +1100,99 @@ static bool MtlInstallArchive( const char *dir, const char *tmpPath, const char 
 		unlink( sumTmp );
 		return false;
 	}
-	const int lockFd = open( lockPath, O_RDWR | O_CREAT, 0644 );
-	if ( lockFd >= 0 )
-		flock( lockFd, LOCK_EX );
-	ok = rename( tmpPath, path ) == 0 && rename( sumTmp, sumPath ) == 0;
-	if ( lockFd >= 0 )
 	{
-		flock( lockFd, LOCK_UN );
-		close( lockFd );
+		MtlArchiveLock lock( dir );
+		const MtlArchiveSum now = MtlShardRecord( path );
+		if ( memcmp( &now, &base, sizeof( now ) ) != 0 )
+			*pChanged = true;
+		else
+			ok = rename( tmpPath, path ) == 0 && rename( sumTmp, sumPath ) == 0;
 	}
-	if ( !ok )
+	if ( !ok || *pChanged )
 		unlink( sumTmp );
-	return ok;
+	return ok && !*pChanged;
 }
 
-// Adds a pipeline to its archive shard and rewrites the shard file, keeping the result only if it can be
-// written (runs on the archive queue). Some small sets of pipelines make serializeToURL fail ("expecting
-// 'fragment' stage in pipeline no. N", though each one alone serializes): adding one at a time to the last
-// good file means such a pipeline is left out (and compiled at runtime each session) and nothing already
-// saved is lost. Returns the updated archive (also used for lookups from then on), or nil.
-static id<MTLBinaryArchive> ArchiveAdd( CMtlDevice *dev, const MtlPipelineRecipe &r, MTLRenderPipelineDescriptor *desc, const char *what )
+// Adds pipelines to their shard and rewrites the shard file, keeping the result only if it can be written (runs on
+// the archive queue). Returns the updated archive (also used for lookups from then on), or nil: the set would not
+// serialize (*pSerializeFailed) or the file could not be written.
+static id<MTLBinaryArchive> ArchiveRewrite( CMtlDevice *dev, uint index, const CMtlDevice::ArchivePending *items, size_t count, bool *pSerializeFailed )
 {
-	if ( dev->m_archiveDir.empty() )
-		return nil;
-	const uint index = (uint)( MtlKeyHash()( r ) & 255 );
+	*pSerializeFailed = false;
 	char path[MAX_PATH];
 	V_snprintf( path, sizeof( path ), "%s/%02x.metalarchive", dev->m_archiveDir.c_str(), index );
 	NSURL *url = [NSURL fileURLWithPath:[NSString stringWithUTF8String:path]];
-	MTLBinaryArchiveDescriptor *ad = [MTLBinaryArchiveDescriptor new];
-	ad.url = MtlCheckedArchiveURL( path );
-	NSError *e = nil;
-	id<MTLBinaryArchive> archive = [dev->m_device newBinaryArchiveWithDescriptor:ad error:&e];
-	if ( !archive )
-		archive = [dev->m_device newBinaryArchiveWithDescriptor:[MTLBinaryArchiveDescriptor new] error:&e];
-	MTLRenderPipelineDescriptor *d = [desc copy];
-	d.binaryArchives = nil;
-	if ( !archive || ![archive addRenderPipelineFunctionsWithDescriptor:d error:&e] )
-		return nil;
 	NSURL *tmp = [url URLByAppendingPathExtension:[NSString stringWithFormat:@"%d.tmp", (int)getpid()]];
-	if ( ![archive serializeToURL:tmp error:&e] )
+	for ( int attempt = 0; attempt < 4; attempt++ )
 	{
+		MtlArchiveSum base;
+		id<MTLBinaryArchive> archive = MtlOpenShard( dev, path, &base );
+		NSError *e = nil;
+		bool ok = archive != nil;
+		for ( size_t i = 0; ok && i < count; i++ )
+		{
+			MTLRenderPipelineDescriptor *d = [items[i].desc copy];
+			d.binaryArchives = nil;
+			ok = [archive addRenderPipelineFunctionsWithDescriptor:d error:&e];
+		}
+		if ( !ok )
+		{
+			*pSerializeFailed = true;
+			return nil;
+		}
+		if ( ![archive serializeToURL:tmp error:&e] )
+		{
+			unlink( [[tmp path] UTF8String] );
+			*pSerializeFailed = true;
+			if ( count == 1 )
+				MtlLog( "pipeline left out of archive %02x (%s): %s\n", index, items[0].what.c_str(), [[e localizedDescription] UTF8String] );
+			return nil;
+		}
+		bool changed = false;
+		if ( MtlInstallArchive( dev->m_archiveDir.c_str(), [[tmp path] UTF8String], path, base, &changed ) )
+		{
+			CMtlDevice::ArchiveShard &sh = dev->m_shards[index];
+			std::lock_guard<std::mutex> lock( dev->m_shardMutex );
+			sh.opened = true;
+			sh.url = url;
+			sh.archive = archive;
+			return archive;
+		}
 		unlink( [[tmp path] UTF8String] );
-		MtlLog( "pipeline left out of archive %02x (%s): %s\n", index, what, [[e localizedDescription] UTF8String] );
-		return nil;
+		if ( !changed )
+		{
+			MtlLog( "pipeline archive %02x could not be written\n", index );
+			return nil;
+		}
+		MtlLog( "pipeline archive %02x was replaced by another game while this one added to it; adding again on top of it\n", index );
 	}
-	if ( !MtlInstallArchive( dev->m_archiveDir.c_str(), [[tmp path] UTF8String], path ) )
-	{
-		unlink( [[tmp path] UTF8String] );
-		MtlLog( "pipeline archive %02x could not be written\n", index );
+	MtlLog( "pipeline archive %02x kept changing under this game; its %u additions are left for the next session\n", index, (uint)count );
+	return nil;
+}
+
+// Adds a pipeline to its archive shard. Some small sets of pipelines make serializeToURL fail ("expecting 'fragment'
+// stage in pipeline no. N", though each one alone serializes): adding one at a time to the last good file means such
+// a pipeline is left out (and compiled at runtime each session) and nothing already saved is lost.
+static id<MTLBinaryArchive> ArchiveAdd( CMtlDevice *dev, const CMtlDevice::ArchivePending &item )
+{
+	if ( dev->m_archiveDir.empty() )
 		return nil;
-	}
+	const uint index = (uint)( MtlKeyHash()( item.recipe ) & 255 );
+	bool serializeFailed;
+	id<MTLBinaryArchive> archive = ArchiveRewrite( dev, index, &item, 1, &serializeFailed );
 	// -mtl_archive_log: list what each shard holds.
 	static const bool s_bLog = CommandLine()->FindParm( "-mtl_archive_log" ) != 0;
-	if ( s_bLog )
+	if ( archive && s_bLog )
+	{
+		MTLRenderPipelineDescriptor *d = item.desc;
 		MtlLog( "archive %02x add: %s; formats %u/%u/%u/%u depth %u, masks %u/%u/%u/%u, blend %d, samples %u, vertex %s fragment %s\n",
-			index, what,
+			index, item.what.c_str(),
 			(uint)d.colorAttachments[0].pixelFormat, (uint)d.colorAttachments[1].pixelFormat, (uint)d.colorAttachments[2].pixelFormat, (uint)d.colorAttachments[3].pixelFormat,
 			(uint)d.depthAttachmentPixelFormat,
 			(uint)d.colorAttachments[0].writeMask, (uint)d.colorAttachments[1].writeMask, (uint)d.colorAttachments[2].writeMask, (uint)d.colorAttachments[3].writeMask,
 			(int)d.colorAttachments[0].blendingEnabled, (uint)d.rasterSampleCount,
 			[d.vertexFunction.name UTF8String], [d.fragmentFunction.name UTF8String] );
-	CMtlDevice::ArchiveShard &sh = dev->m_shards[index];
-	std::lock_guard<std::mutex> lock( dev->m_shardMutex );
-	sh.opened = true;
-	sh.url = url;
-	sh.archive = archive;
+	}
 	return archive;
 }
 
@@ -1120,32 +1206,12 @@ static void ArchiveAddBatch( CMtlDevice *dev, uint index, const std::vector<CMtl
 		return;
 	if ( items.size() > 1 )
 	{
-		char path[MAX_PATH];
-		V_snprintf( path, sizeof( path ), "%s/%02x.metalarchive", dev->m_archiveDir.c_str(), index );
-		NSURL *url = [NSURL fileURLWithPath:[NSString stringWithUTF8String:path]];
-		MTLBinaryArchiveDescriptor *ad = [MTLBinaryArchiveDescriptor new];
-		ad.url = MtlCheckedArchiveURL( path );
-		NSError *e = nil;
-		id<MTLBinaryArchive> archive = [dev->m_device newBinaryArchiveWithDescriptor:ad error:&e];
-		if ( !archive )
-			archive = [dev->m_device newBinaryArchiveWithDescriptor:[MTLBinaryArchiveDescriptor new] error:&e];
-		bool ok = archive != nil;
-		for ( const CMtlDevice::ArchivePending &it : items )
-			ok = ok && [archive addRenderPipelineFunctionsWithDescriptor:it.desc error:&e];
-		NSURL *tmp = [url URLByAppendingPathExtension:[NSString stringWithFormat:@"%d.tmp", (int)getpid()]];
-		if ( ok && [archive serializeToURL:tmp error:&e] && MtlInstallArchive( dev->m_archiveDir.c_str(), [[tmp path] UTF8String], path ) )
-		{
-			CMtlDevice::ArchiveShard &sh = dev->m_shards[index];
-			std::lock_guard<std::mutex> lock( dev->m_shardMutex );
-			sh.opened = true;
-			sh.url = url;
-			sh.archive = archive;
+		bool serializeFailed;
+		if ( ArchiveRewrite( dev, index, items.data(), items.size(), &serializeFailed ) || !serializeFailed )
 			return;
-		}
-		unlink( [[tmp path] UTF8String] );
 	}
 	for ( const CMtlDevice::ArchivePending &it : items )
-		ArchiveAdd( dev, it.recipe, it.desc, it.what.c_str() );
+		ArchiveAdd( dev, it );
 }
 
 // The recipe of a draw's pipeline: shaders by MSL hash, the vertex layout ToGL would set up, blend and targets.
@@ -1889,19 +1955,13 @@ id<MTLBinaryArchive> CMtlDevice::ArchiveFor( const MtlPipelineRecipe &r )
 		if ( sh.opened )
 			return sh.archive;
 	}
-	// Opened outside the lock (it reads the file), published under it; a racing opener's copy is dropped.
+	// Checked and opened under the directory lock (MtlOpenShard: it reads the file), published under m_shardMutex; a
+	// racing opener's copy is dropped.
 	char path[MAX_PATH];
 	V_snprintf( path, sizeof( path ), "%s/%02x.metalarchive", m_archiveDir.c_str(), index );
 	NSURL *url = [NSURL fileURLWithPath:[NSString stringWithUTF8String:path]];
-	MTLBinaryArchiveDescriptor *ad = [MTLBinaryArchiveDescriptor new];
-	ad.url = MtlCheckedArchiveURL( path );
-	NSError *err = nil;
-	id<MTLBinaryArchive> archive = [m_device newBinaryArchiveWithDescriptor:ad error:&err];
-	if ( !archive && ad.url )
-	{
-		MtlLog( "pipeline archive %s unusable (%s); starting a new one\n", path, [[err localizedDescription] UTF8String] );
-		archive = [m_device newBinaryArchiveWithDescriptor:[MTLBinaryArchiveDescriptor new] error:&err];
-	}
+	MtlArchiveSum record;
+	id<MTLBinaryArchive> archive = MtlOpenShard( this, path, &record );
 	std::lock_guard<std::mutex> lock( m_shardMutex );
 	if ( !sh.opened )
 	{
