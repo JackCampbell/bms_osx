@@ -2001,6 +2001,27 @@ void CShaderDeviceDx8::SetPresentParameters( void* hWnd, int nAdapter, const Sha
 			hr = D3D()->CheckDeviceMultiSampleType( nAdapter, DX8_DEVTYPE, 
 				m_PresentParameters.BackBufferFormat, m_PresentParameters.Windowed, 
 				multiSampleType, &nQualityLevel );
+#ifdef OSX
+			// macOS: Video options offer 2x/4x/8x. A count this renderer can't do (saved under the other renderer, or
+			// typed in the console) gets the largest smaller one, not none. The result goes to the console.
+			static const int s_nMacSampleCounts[] = { 8, 4, 2 };
+			for ( int i = 0; FAILED( hr ) && i < (int)ARRAYSIZE( s_nMacSampleCounts ); i++ )
+			{
+				if ( s_nMacSampleCounts[i] >= info.m_nAASamples )
+					continue;
+				multiSampleType = ComputeMultisampleType( s_nMacSampleCounts[i] );
+				hr = D3D()->CheckDeviceMultiSampleType( nAdapter, DX8_DEVTYPE,
+					m_PresentParameters.BackBufferFormat, m_PresentParameters.Windowed,
+					multiSampleType, &nQualityLevel );
+			}
+			if ( FAILED( hr ) )
+			{
+				multiSampleType = D3DMULTISAMPLE_NONE;
+				hr = S_OK;
+			}
+			Msg( "MSAA: %d samples requested, %d in use\n", info.m_nAASamples, (int)multiSampleType );
+#endif
+#line 1863
 
 			nQualityLevel = 0;
 		}

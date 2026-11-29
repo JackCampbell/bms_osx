@@ -1800,7 +1800,15 @@ static ConVar mat_monitorgamma_tv_enabled( "mat_monitorgamma_tv_enabled", "1", F
 static ConVar mat_monitorgamma_tv_enabled( "mat_monitorgamma_tv_enabled", "0", FCVAR_ARCHIVE, "" );
 #endif
 
+#ifdef OSX
+// Black Mesa caps this at 0 on Windows and Linux (MSAA was dropped in the Definitive Edition). The Mac port offers
+// 2x/4x/8x: ToGL and tometal both have a multisampled backbuffer, and the shader API checks the count against the device.
+static ConVar mat_antialias(		"mat_antialias", "0", FCVAR_ARCHIVE, "", true, 0.0f, true, 8.0f );
+#else
+#line 1795
 static ConVar mat_antialias(		"mat_antialias", "0", FCVAR_ARCHIVE, "", true, 0.0f, true, 0.0f );
+#endif
+#line 1796
 static ConVar mat_aaquality(		"mat_aaquality", "0", FCVAR_ARCHIVE, "", true, 0.0f, true, 0.0f );
 static ConVar mat_fxaa_enabled(		"mat_fxaa_enabled", "0", FCVAR_ARCHIVE );
 static ConVar mat_diffuse(			"mat_diffuse", "1", FCVAR_CHEAT );
