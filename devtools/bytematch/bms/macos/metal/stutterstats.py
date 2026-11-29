@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Hitches in frames shown, per phase, of a stutterwalk.py run (or any -gl_trace_frames log with STUT_ markers).
 
-usage: stutterstats.py <stdout.log> [--list MS] [--json]
+usage: stutterstats.py <stdout.log> [--list MS] [--json] [--present]
 
 Frames shown: under Metal the GL_SHOWN lines (one per drawable the present path handed to the display), under
 GL every GL_PRESENT (every swap reaches the window server). A hitch is the gap between two frames shown. Each
@@ -19,13 +19,15 @@ time since the first frame and since its phase start, and the tometal hitch line
 import json
 import sys
 
+FORCE_PRESENT = "--present" in sys.argv		# count Present calls even when GL_SHOWN lines exist
+
 PHASES = [("STUT_LOAD", "load"), ("STUT_WALK1", "walk1"), ("STUT_TRANSITION", "transition"),
           ("STUT_WALK2", "walk2"), ("STUT_END", "end")]
 
 
 def parse(path):
     lines = open(path, errors="replace").read().splitlines()
-    shown_key = "GL_SHOWN " if any(l.startswith("GL_SHOWN ") for l in lines) else "GL_PRESENT "
+    shown_key = "GL_SHOWN " if any(l.startswith("GL_SHOWN ") for l in lines) and not FORCE_PRESENT else "GL_PRESENT "
     phase, frames, starts, pending_hitch = "start", [], {}, []
     marks = dict(PHASES)
     for l in lines:

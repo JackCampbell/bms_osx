@@ -491,6 +491,9 @@ struct CMtlDevice
 	id<MTLBinaryArchive> ArchiveFor( const MtlPipelineRecipe &r );		// opens the recipe's shard; nil without a cache
 	dispatch_queue_t			m_archiveQueue = nullptr;
 	std::atomic<int>			m_archiveAdds{ 0 };
+	struct ArchivePending { MtlPipelineRecipe recipe; MTLRenderPipelineDescriptor *desc; std::string what; };
+	std::vector<ArchivePending>	m_archivePending[256];		// additions waiting for their shard's drain (m_shardMutex)
+	bool						m_archiveScheduled[256] = {};	// a drain of that shard is on the archive queue (m_shardMutex)
 	std::atomic<uint>			m_archiveTotalAdds{ 0 };
 	uint						m_archiveSavedAdds = 0;
 	std::unordered_map<MtlPipelineRecipe, id<MTLRenderPipelineState>, MtlKeyHash>	m_recipePipelines;	// guarded by m_pipelineMutex

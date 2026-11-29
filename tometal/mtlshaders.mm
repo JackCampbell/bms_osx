@@ -536,6 +536,44 @@ static id<MTLBinaryArchive> ArchiveAdd( CMtlDevice *dev, const MtlPipelineRecipe
 	return archive;
 }
 
+// Adds several pipelines to one shard with a single rewrite of its file (the archive queue drains a shard's
+// pending additions at once: a first session adds hundreds right after its pre-build, and a rewrite per
+// pipeline wrote the same shard again and again to the game's disk while the player walked). A set that will
+// not serialize is added one at a time instead (ArchiveAdd keeps what it can).
+static void ArchiveAddBatch( CMtlDevice *dev, uint index, const std::vector<CMtlDevice::ArchivePending> &items )
+{
+	if ( items.empty() || dev->m_archiveDir.empty() )
+		return;
+	if ( items.size() > 1 )
+	{
+		char path[MAX_PATH];
+		V_snprintf( path, sizeof( path ), "%s/%02x.metalarchive", dev->m_archiveDir.c_str(), index );
+		NSURL *url = [NSURL fileURLWithPath:[NSString stringWithUTF8String:path]];
+		MTLBinaryArchiveDescriptor *ad = [MTLBinaryArchiveDescriptor new];
+		ad.url = MtlCheckedArchiveURL( path );
+		NSError *e = nil;
+		id<MTLBinaryArchive> archive = [dev->m_device newBinaryArchiveWithDescriptor:ad error:&e];
+		if ( !archive )
+			archive = [dev->m_device newBinaryArchiveWithDescriptor:[MTLBinaryArchiveDescriptor new] error:&e];
+		bool ok = archive != nil;
+		for ( const CMtlDevice::ArchivePending &it : items )
+			ok = ok && [archive addRenderPipelineFunctionsWithDescriptor:it.desc error:&e];
+		NSURL *tmp = [url URLByAppendingPathExtension:[NSString stringWithFormat:@"%d.tmp", (int)getpid()]];
+		if ( ok && [archive serializeToURL:tmp error:&e] && MtlInstallArchive( dev->m_archiveDir.c_str(), [[tmp path] UTF8String], path ) )
+		{
+			CMtlDevice::ArchiveShard &sh = dev->m_shards[index];
+			std::lock_guard<std::mutex> lock( dev->m_shardMutex );
+			sh.opened = true;
+			sh.url = url;
+			sh.archive = archive;
+			return;
+		}
+		unlink( [[tmp path] UTF8String] );
+	}
+	for ( const CMtlDevice::ArchivePending &it : items )
+		ArchiveAdd( dev, it.recipe, it.desc, it.what.c_str() );
+}
+
 // The recipe of a draw's pipeline: shaders by MSL hash, the vertex layout ToGL would set up, blend and targets.
 static void BuildRecipe( const MtlPipelineKey &key, CMtlShader *vs, CMtlShader *ps, IDirect3DVertexDeclaration9 *decl, MtlPipelineRecipe *r )
 {
@@ -747,15 +785,29 @@ static void QueueArchiveAdd( CMtlDevice *dev, const MtlPipelineRecipe &recipe, M
 {
 	if ( !dev->m_archiveQueue || !ArchiveSafe( desc ) || !dev->ArchiveFor( recipe ) )
 		return;
-	std::atomic<int> *adds = &dev->m_archiveAdds;
-	adds->fetch_add( 1 );
-	dev->m_archiveTotalAdds++;
+	const uint index = (uint)( MtlKeyHash()( recipe ) & 255 );
 	MTLRenderPipelineDescriptor *d = [desc copy];
 	d.binaryArchives = nil;
-	MtlPipelineRecipe rc = recipe;
+	dev->m_archiveAdds++;
+	dev->m_archiveTotalAdds++;
+	bool schedule;
+	{
+		std::lock_guard<std::mutex> lock( dev->m_shardMutex );
+		dev->m_archivePending[index].push_back( { recipe, d, std::move( what ) } );
+		schedule = !dev->m_archiveScheduled[index];
+		dev->m_archiveScheduled[index] = true;
+	}
+	if ( !schedule )
+		return;		// joins the drain already queued for its shard
 	dispatch_async( dev->m_archiveQueue, ^{
-		ArchiveAdd( dev, rc, d, what.c_str() );
-		adds->fetch_sub( 1 );
+		std::vector<CMtlDevice::ArchivePending> items;
+		{
+			std::lock_guard<std::mutex> lock( dev->m_shardMutex );
+			items.swap( dev->m_archivePending[index] );
+			dev->m_archiveScheduled[index] = false;
+		}
+		ArchiveAddBatch( dev, index, items );
+		dev->m_archiveAdds -= (int)items.size();
 	} );
 }
 
@@ -1007,8 +1059,9 @@ void CMtlDevice::InitPipelineCache()
 		return;
 	mkdir( dir, 0755 );
 	m_archiveDir = dir;
-	m_archiveQueue = dispatch_queue_create( "tometal.archive",
-		dispatch_queue_attr_make_with_autorelease_frequency( DISPATCH_QUEUE_SERIAL, DISPATCH_AUTORELEASE_FREQUENCY_WORK_ITEM ) );
+	// Background QoS: the additions only matter to the next session; they yield CPU and disk to the game.
+	m_archiveQueue = dispatch_queue_create( "tometal.archive", dispatch_queue_attr_make_with_qos_class(
+		dispatch_queue_attr_make_with_autorelease_frequency( DISPATCH_QUEUE_SERIAL, DISPATCH_AUTORELEASE_FREQUENCY_WORK_ITEM ), QOS_CLASS_BACKGROUND, 0 ) );
 
 	// The recipes of pipelines used before (this install's list, and the list shipped next to the shader
 	// libraries, recorded from test runs): build them now, in the background, from the shipped libraries.

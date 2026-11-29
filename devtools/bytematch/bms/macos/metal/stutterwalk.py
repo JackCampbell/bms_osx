@@ -231,6 +231,9 @@ try:
     loads = 0
     ok = wait_for("STUT_MAPLOADED", 300, count=1)
     note(f"{SAVE} loaded: {ok}")
+    if not ok:
+        note("the save did not load within 300 s: stopped")
+        raise SystemExit
     time.sleep(3)
     send("sv_cheats 1", "god", "notarget", "gameui_hide")
     marker("STUT_WALK1")
