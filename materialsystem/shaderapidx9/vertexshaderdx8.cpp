@@ -602,6 +602,9 @@ public:
 	bool						HasPendingShaderPreload() const override;
 	void						PreloadShaderCache( double flBudgetSeconds ) override;
 	bool						StopBackgroundShaderPreload() override;
+	void						BeginMapLoad( const char *pMapName ) override;
+#else
+#line 605
 #endif
 #endif
 
@@ -4164,6 +4167,15 @@ void CShaderManager::PreloadShaderCache( double flBudgetSeconds )
 		device->StopShaderPreloadWorker();
 		m_bShaderPreloadPending.store( false, std::memory_order_relaxed );
 	}
+}
+
+void CShaderManager::BeginMapLoad( const char *pMapName )
+{
+#ifdef DX_TO_METAL_ABSTRACTION
+	// Metal: the pipelines recorded on this map are pre-built first, while its loading screen shows.
+	if ( auto *device = Dx9Device() )
+		device->PrebuildMapPipelines( pMapName );
+#endif
 }
 #else
 #line 4046

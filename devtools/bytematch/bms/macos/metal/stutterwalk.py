@@ -13,7 +13,8 @@ Built for lane bms-metal-stutter (the user's "multi-second stutters" in their fi
 4. The map's own transition to bm_c2a1b (`ent_fire c2a1a_c2a1b_changelevel ChangeLevel` from its landmark).
 5. 30 s of walking on bm_c2a1b, then a normal quit.
 
---cold deletes the stage's tometal pipeline archive and recipe list (bms/mtlpipelines*) and the stage's own
+--cold deletes the stage's tometal pipeline archive and recipe list (bms/mtlpipelines*), its shader translation
+cache (bms/mtlshadercache.bin) and the stage's own
 macOS Metal/GL cache (DARWIN_USER_CACHE_DIR/<bundle id>) first. The bundle id must be a private one: the run
 refuses the game's own (com.crowbarcollective.blackmesa).
 
@@ -43,6 +44,19 @@ SEGMENT = float(os.environ.get("STUT_SEGMENT", "15"))
 WALK2 = float(os.environ.get("STUT_WALK2", "30"))
 SAVE = os.environ.get("STUT_SAVE", "autosave")	# the user's newest save (bm_c2a1a)
 MENU_ONLY = os.environ.get("STUT_MENU_ONLY") == "1"
+# STUT_LOADONLY=<secs>: the save load alone (lane bms-metal-firstload): after the map-load hook, stay that long, quit.
+LOAD_ONLY = float(os.environ.get("STUT_LOADONLY", "0"))
+# STUT_MAP=<map> (with STUT_MAPWALK=<secs>, default 30): `+map <map>` with cheats instead of the save, then a walk
+# from the spawn point (forward, turns and jumps), then quit: the corpus recordings of lane bms-metal-firstload.
+MAP = os.environ.get("STUT_MAP", "")
+MAPWALK = float(os.environ.get("STUT_MAPWALK", "30"))
+# STUT_GAMEDIR=bshift: another game folder of the stage (Blue Shift), passed to launch.sh as BMS_GAME.
+GAMEDIR = os.environ.get("STUT_GAMEDIR", "bms")
+# STUT_ENDWAIT=<secs>: stay that long after the route before quitting (tometal saves its recipe list every 20 s and a
+# quit can leave through _exit: 22 s keeps the route's last pipelines in bms/mtlpipelines.bin).
+ENDWAIT = float(os.environ.get("STUT_ENDWAIT", "0"))
+# STUT_LOADWAIT=<secs>: how long a save or map load may take (default 300; a busy USB disk needs more).
+LOADWAIT = float(os.environ.get("STUT_LOADWAIT", "300"))
 
 argv = sys.argv[1:]
 extra = []
@@ -72,24 +86,26 @@ else:
     sys.exit(f"a game of {stage} is still running")
 notes = [f"bundle id {bundle}", f"cache {cache} exists before: {cache.exists()}"]
 if cold:
-    shutil.rmtree(stage / "bms" / "mtlpipelines", ignore_errors=True)
-    (stage / "bms" / "mtlpipelines.bin").unlink(missing_ok=True)
+    shutil.rmtree(stage / GAMEDIR / "mtlpipelines", ignore_errors=True)
+    (stage / GAMEDIR / "mtlpipelines.bin").unlink(missing_ok=True)
+    (stage / GAMEDIR / "mtlshadercache.bin").unlink(missing_ok=True)
     shutil.rmtree(cache, ignore_errors=True)
-    if cache.exists() or (stage / "bms" / "mtlpipelines").exists():
+    if cache.exists() or (stage / GAMEDIR / "mtlpipelines").exists() or (stage / GAMEDIR / "mtlshadercache.bin").exists():
         sys.exit("cold: the cache or archive came back after deletion")
-    notes.append("cold: removed bms/mtlpipelines* and the stage's Metal cache (verified gone)")
+    notes.append("cold: removed bms/mtlpipelines*, bms/mtlshadercache.bin and the stage's Metal cache (verified gone)")
 # The transition autosaves over autosave.sav: every run starts from the saves the stage had on its first run.
-saves, orig = stage / "bms" / "save", stage / "bms" / "save.stut-orig"
-if not orig.exists():
-    shutil.copytree(saves, orig)
-shutil.rmtree(saves)
-shutil.copytree(orig, saves)
-notes.append(f"saves restored from {orig.name}")
-arch = stage / "bms" / "mtlpipelines"
+saves, orig = stage / GAMEDIR / "save", stage / GAMEDIR / "save.stut-orig"
+if saves.exists() or orig.exists():
+    if not orig.exists():
+        shutil.copytree(saves, orig)
+    shutil.rmtree(saves, ignore_errors=True)
+    shutil.copytree(orig, saves)
+    notes.append(f"saves restored from {orig.name}")
+arch = stage / GAMEDIR / "mtlpipelines"
 notes.append(f"tometal archive shards before: {len(list(arch.glob('*.metalarchive'))) if arch.exists() else 0}, "
              f"recipe list: {(stage / 'bms' / 'mtlpipelines.bin').exists()}")
 
-cfg = stage / "bms" / "cfg"
+cfg = stage / GAMEDIR / "cfg"
 ctl = cfg / "stutctl.txt"
 ctl.write_text("0\n")
 ctlcfg = cfg / "stutctl.cfg"
@@ -108,9 +124,9 @@ vsync = os.environ.get("STUT_VSYNC", "1")
 if os.environ.get("STUT_QML") == "1":
     sys.path.insert(0, str(HERE.parent / "parity"))
     import vpk  # noqa: E402
-    qml_dir = stage / "bms" / "custom" / "stuttest" / "ui" / "themes" / "default"
+    qml_dir = stage / GAMEDIR / "custom" / "stuttest" / "ui" / "themes" / "default"
     qml_dir.mkdir(parents=True, exist_ok=True)
-    main = vpk.Archive(stage / "bms" / "bms_misc_dir.vpk").read("ui/themes/default/main.qml").decode("utf-8-sig")
+    main = vpk.Archive(stage / GAMEDIR / "bms_misc_dir.vpk").read("ui/themes/default/main.qml").decode("utf-8-sig")
     anchor = "    readonly property Route mainMenuIndexRoute: Routes.index\n"
     assert main.count(anchor) == 1
     timer = ("    property int stutSeq: 0\n"
@@ -130,14 +146,18 @@ base = "\n".join(l for l in hook.read_text(errors="replace").splitlines() if "st
 # Nothing of the driver's may run during a save's restore (commands then make the server send a user message
 # before its client exists: Host_Error), so the hook starts the loop 300 frames later, once.
 hook.write_text(base.rstrip() + "\necho STUT_MAPLOADED\nstut_kick\n")
-log = stage / "bms" / "console.log"
+log = stage / GAMEDIR / "console.log"
 log.unlink(missing_ok=True)
 stdout_path = out / "stdout.log"
 watch = subprocess.Popen([FRONTWATCH, "1800"], stdout=open(out / "frontmost.txt", "w"), stderr=subprocess.STDOUT)
-cmd = [LAUNCH, str(stage), "-gl_trace_frames"] + extra + ["+exec", "stutwalk"] + ([] if MENU_ONLY else ["+load", SAVE])
+cmd = [LAUNCH, str(stage), "-gl_trace_frames"] + extra + ["+exec", "stutwalk"] + (
+    [] if MENU_ONLY else ["+sv_cheats", "1", "+map", MAP] if MAP else ["+load", SAVE])
 load0 = os.getloadavg()
 t0 = time.time()
-p = subprocess.Popen(cmd, stdout=open(stdout_path, "w"), stderr=open(out / "stderr.log", "w"), start_new_session=True)
+env = dict(os.environ)
+if GAMEDIR != "bms":
+    env["BMS_GAME"] = str(stage / GAMEDIR)
+p = subprocess.Popen(cmd, stdout=open(stdout_path, "w"), stderr=open(out / "stderr.log", "w"), start_new_session=True, env=env)
 seq = 0
 
 # STUT_SAMPLE=1: a 1 s `sample` of the game every STUT_SAMPLE_EVERY seconds (default 5) into samples/, named by
@@ -241,12 +261,35 @@ try:
     # server Host_Error on these saves in test runs (a reliable user message to client 1 while the restore has no
     # client yet), so the save is loaded from the command line, as the first thing the game does.
     loads = 0
-    ok = wait_for("STUT_MAPLOADED", 300, count=1)
-    note(f"{SAVE} loaded: {ok}")
+    ok = wait_for("STUT_MAPLOADED", LOADWAIT, count=1)
+    note(f"{MAP or SAVE} loaded: {ok}")
     if not ok:
-        note("the save did not load within 300 s: stopped")
+        note(f"the save or map did not load within {LOADWAIT:.0f} s: stopped")
         raise SystemExit
     time.sleep(3)
+    if MAP:
+        send("sv_cheats 1", "god", "notarget", "gameui_hide")
+        marker("STUT_WALK1")
+        note(f"{MAP}: walking {MAPWALK:.0f} s")
+        walk(MAPWALK)
+        marker("STUT_END")
+        time.sleep(ENDWAIT)
+        send("mtl_mem", "quit", timeout=30)
+        end = time.time() + 120
+        while p.poll() is None and time.time() < end:
+            time.sleep(1)
+        raise SystemExit
+    if LOAD_ONLY:
+        marker("STUT_WALK1")
+        note(f"load only: staying {LOAD_ONLY:.0f} s")
+        time.sleep(LOAD_ONLY)
+        marker("STUT_END")
+        time.sleep(ENDWAIT)
+        send("mtl_mem", "quit", timeout=30)
+        end = time.time() + 120
+        while p.poll() is None and time.time() < end:
+            time.sleep(1)
+        raise SystemExit
     send("sv_cheats 1", "god", "notarget", "gameui_hide")
     marker("STUT_WALK1")
     note("walk 1")
@@ -259,8 +302,22 @@ try:
     time.sleep(1)
     marker("STUT_TRANSITION")
     loads = text().count("STUT_MAPLOADED")
+    aborts = text().count("PVS, aborting")
     send("ent_fire c2a1a_c2a1b_changelevel ChangeLevel")
-    ok = wait_for("STUT_MAPLOADED", 300, count=loads + 1)
+    # The trigger refuses while the player is not yet in its landmark's PVS ("... PVS, aborting"): place them again.
+    for attempt in range(3):
+        end = time.time() + 20
+        while time.time() < end and p.poll() is None and text().count("STUT_MAPLOADED") <= loads \
+                and text().count("PVS, aborting") <= aborts:
+            time.sleep(0.5)
+        if text().count("PVS, aborting") <= aborts:
+            break
+        aborts = text().count("PVS, aborting")
+        note(f"level change refused (landmark PVS): placing the player again ({attempt + 1})")
+        send("setpos_exact 768 800 80")
+        time.sleep(3)
+        send("ent_fire c2a1a_c2a1b_changelevel ChangeLevel")
+    ok = wait_for("STUT_MAPLOADED", LOADWAIT, count=loads + 1)
     note(f"bm_c2a1b loaded: {ok}")
     time.sleep(2)
     send("god", "notarget")
@@ -268,6 +325,7 @@ try:
     walk(WALK2)
     marker("STUT_END")
     note("quit")
+    time.sleep(ENDWAIT)
     send("mtl_mem", "quit", timeout=30)
     end = time.time() + 120
     while p.poll() is None and time.time() < end:
@@ -282,7 +340,7 @@ finally:
     ctl.unlink(missing_ok=True)
     ctlcfg.unlink(missing_ok=True)
     (cfg / "stutwalk.cfg").unlink(missing_ok=True)
-    shutil.rmtree(stage / "bms" / "custom" / "stuttest", ignore_errors=True)
+    shutil.rmtree(stage / GAMEDIR / "custom" / "stuttest", ignore_errors=True)
     if log.exists():
         log.replace(out / "console.log")
     shards = len(list(arch.glob("*.metalarchive"))) if arch.exists() else 0

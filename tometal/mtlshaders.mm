@@ -18,6 +18,10 @@
 #include "tier1/fmtstr.h"
 #include "filesystem.h"
 #include <dlfcn.h>
+#include <deque>
+#include <mach-o/loader.h>
+#include <pthread.h>
+#include <sys/sysctl.h>
 #include <fcntl.h>
 #include <sys/file.h>
 #include <sys/stat.h>
@@ -33,8 +37,6 @@ static ConVar mtl_dump_shaders( "mtl_dump_shaders", "0", FCVAR_NONE, "tometal: w
 static ConVar mtl_pipeline_log_ms( "mtl_pipeline_log_ms", "20", FCVAR_NONE, "tometal: log pipeline builds slower than this many milliseconds" );
 static ConVar mtl_async_pipelines( "mtl_async_pipelines", "1", FCVAR_NONE, "tometal: a pipeline the render thread does not have yet: 1 = built in the background, the draws that need it skipped until it is ready (no frame waits for the compiler); 0 = built on the render thread, the frame waiting for it" );
 
-static D3DToGL s_translator;
-static std::mutex s_translatorMutex;
 
 // ToGL's name-based shader knowledge (dxabstract.cpp), unchanged.
 static uint32 CentroidMaskFromName( const char *pName )
@@ -133,38 +135,478 @@ static void DumpShader( CMtlShader *sh )
 	}
 }
 
-// Translate D3D9 bytecode -> GLSL (ToGL) -> MSL, and start the Metal compile.
-static CMtlShader *MtlCreateShaderImpl( CMtlDevice *dev, const DWORD *pFunction, bool vertex, const char *pShaderName, const char *pDebugLabel );
+// ================================================================================================
+// Shader creation: translation workers and the translation cache
+// ================================================================================================
+//
+// The material system makes every dynamic combo of a static combo set when it loads the set: thousands of
+// shaders per map load, on its own thread. Translating each one there (ToGL's translator behind one mutex,
+// the MSL rewrite, the shipped-library lookup) was 11-13 s of loading-screen frames at a first save load.
+// Now:
+// - Creation copies the D3D9 tokens and queues the shader. tometal's workers, one translator each, do the rest
+//   in parallel, while the map goes on loading.
+// - A draw that binds a shader no worker has reached yet translates it right there (one shader, as before);
+//   one a worker is translating waits for it (MtlShaderReady).
+// - Each translation is kept on disk (<game write path>/mtlshadercache.bin), keyed by a hash of the tokens and
+//   of the translation's other inputs (stage, shadow and centroid masks, debug label), in a file stamped with
+//   the libtometal build (its LC_UUID: the translator, the rewriter and their options all live in it, so any
+//   change to them starts a new file). A later launch takes the metadata and the MSL hash from it and skips
+//   both translation steps. The MSL text is stored only for the shaders the shipped libraries lack: those
+//   compile from it (newLibraryWithSource; the compiled form is in Metal's own per-app cache, keyed by the
+//   source). A shipped shader's function comes from the shipped library, as before.
+//
+// -mtl_xlat_threads <n>: workers (default: performance cores - 1, 2..8); 0 translates on the creating thread,
+// as before. -mtl_noxlatcache: no translation cache. The shader dumps (-mtl_dump_shaders and
+// -mtl_dump_new_shaders, mtl_dump_shaders) bypass the cache: they need the GLSL.
 
-// Where shader creation time goes (render thread), logged every 1000 shaders.
-static uint64 s_phaseUs[4];		// ToGL translation, MSL rewrite, dump, library lookup / compile submit
-static uint s_phaseShaders;
+static CMtlShader *MtlCreateShaderImpl( CMtlDevice *dev, const DWORD *pFunction, bool vertex, const char *pShaderName, const char *pDebugLabel );
+static bool ModWritePath( const char *file, char *out, int len );
+static void MtlTranslateShader( CMtlDevice *dev, CMtlShader *sh, const uint32 *tokens, uint32 count, bool drawPath );
+static void FinishShader( CMtlDevice *dev, CMtlShader *sh, bool fromCache, uint64 key, uint64 check, bool cacheable );
+
+// Where translation time goes (summed over every thread that translates), logged every 1000 shaders.
+static std::atomic<uint64> s_phaseUs[4];		// ToGL translation, MSL rewrite, dump, library lookup / compile submit
+static std::atomic<uint> s_phaseShaders{ 0 };
 static inline uint64 PhaseNowUs() { return (uint64)( Plat_FloatTime() * 1e6 ); }
 
 std::atomic<int64> g_mtlShaderTextBytes{ 0 };	// shader source text freed after creation (mtl_stats)
 
+// --- the workers ---
+
+struct MtlXlatPool
+{
+	std::mutex					mutex;
+	std::condition_variable		work;		// workers: a shader was queued, or stop
+	std::condition_variable		done;		// MtlShaderWaitReady: a translation finished
+	std::deque<CMtlShader *>	queue;		// each holds a reference
+	std::vector<std::thread>	threads;
+	bool						stop = false;
+	CMtlDevice					*dev = nullptr;
+};
+static MtlXlatPool s_pool;
+static std::atomic<uint> s_xlatBackground{ 0 }, s_xlatInline{ 0 }, s_xlatCreator{ 0 };	// translations by workers / draw path / creating thread
+static std::atomic<uint64> s_xlatWorkerUs{ 0 };			// worker time spent translating
+static std::atomic<uint64> s_drawWaitUs{ 0 };			// draw path: time waiting for or doing translations (this frame)
+static std::atomic<uint> s_drawWaits{ 0 }, s_drawInline{ 0 };
+static std::atomic<uint64> s_drawWaitUsTotal{ 0 };
+static std::atomic<uint> s_drawWaitsTotal{ 0 };
+static std::atomic<int> s_queued{ 0 };					// shaders waiting for a worker
+static std::atomic<int> s_queuedMax{ 0 };
+
+static void MtlShaderDropRef( CMtlShader *sh )
+{
+	if ( sh->m_refs.fetch_sub( 1, std::memory_order_acq_rel ) == 1 )
+		delete sh;
+}
+
+static void MtlFinishXlat( CMtlShader *sh )
+{
+	{
+		std::lock_guard<std::mutex> lock( s_pool.mutex );
+		sh->m_xlatState.store( kMtlXlatDone, std::memory_order_release );
+	}
+	s_pool.done.notify_all();
+}
+
+static void MtlXlatWorker( int index )
+{
+	pthread_set_qos_class_self_np( QOS_CLASS_USER_INITIATED, 0 );
+	char name[32];
+	V_snprintf( name, sizeof( name ), "tometal.xlat.%d", index );
+	pthread_setname_np( name );
+	for ( ;; )
+	{
+		CMtlShader *sh;
+		{
+			std::unique_lock<std::mutex> lock( s_pool.mutex );
+			s_pool.work.wait( lock, [] { return s_pool.stop || !s_pool.queue.empty(); } );
+			if ( s_pool.stop )
+				return;
+			sh = s_pool.queue.front();
+			s_pool.queue.pop_front();
+		}
+		s_queued--;
+		int expected = kMtlXlatQueued;
+		if ( sh->m_xlatState.compare_exchange_strong( expected, kMtlXlatRunning, std::memory_order_acq_rel ) )
+		{
+			const uint64 t0 = PhaseNowUs();
+			@autoreleasepool
+			{
+				MtlTranslateShader( s_pool.dev, sh, sh->m_tokens.data(), (uint32)sh->m_tokens.size(), false );
+			}
+			s_xlatWorkerUs += PhaseNowUs() - t0;
+			s_xlatBackground++;
+			MtlFinishXlat( sh );
+		}
+		MtlShaderDropRef( sh );		// the queue's reference
+	}
+}
+
+static int MtlXlatThreadCount()
+{
+	int n = CommandLine()->ParmValue( "-mtl_xlat_threads", -1 );
+	if ( n < 0 )
+	{
+		int perf = 0;
+		size_t len = sizeof( perf );
+		if ( sysctlbyname( "hw.perflevel0.physicalcpu", &perf, &len, nullptr, 0 ) != 0 || perf <= 0 )
+			perf = (int)std::thread::hardware_concurrency() / 2;
+		n = MIN( 8, MAX( 2, perf - 1 ) );
+	}
+	return MIN( n, 32 );
+}
+
+static void MtlXlatStart( CMtlDevice *dev )
+{
+	s_pool.dev = dev;
+	const int n = MtlXlatThreadCount();
+	for ( int i = 0; i < n; i++ )
+		s_pool.threads.emplace_back( MtlXlatWorker, i );
+	MtlLog( "shader translation: %d worker threads\n", n );
+}
+
+void MtlShaderWorkersStop()
+{
+	{
+		std::lock_guard<std::mutex> lock( s_pool.mutex );
+		s_pool.stop = true;
+	}
+	s_pool.work.notify_all();
+	for ( std::thread &t : s_pool.threads )
+		t.join();
+	s_pool.threads.clear();
+	// Shaders still queued keep their state: a draw would translate one itself, its release cancels it.
+	std::deque<CMtlShader *> left;
+	{
+		std::lock_guard<std::mutex> lock( s_pool.mutex );
+		left.swap( s_pool.queue );
+	}
+	for ( CMtlShader *sh : left )
+		MtlShaderDropRef( sh );
+	s_queued = 0;
+}
+
+void MtlShaderWaitReady( CMtlShader *sh )
+{
+	const uint64 t0 = PhaseNowUs();
+	int expected = kMtlXlatQueued;
+	if ( sh->m_xlatState.compare_exchange_strong( expected, kMtlXlatRunning, std::memory_order_acq_rel ) )
+	{
+		// No worker has started it: translate it here (the queue drops it when it gets to it).
+		@autoreleasepool
+		{
+			MtlTranslateShader( s_pool.dev, sh, sh->m_tokens.data(), (uint32)sh->m_tokens.size(), true );
+		}
+		s_xlatInline++;
+		s_drawInline++;
+		MtlFinishXlat( sh );
+	}
+	else
+	{
+		std::unique_lock<std::mutex> lock( s_pool.mutex );
+		s_pool.done.wait( lock, [sh] { return sh->m_xlatState.load( std::memory_order_acquire ) == kMtlXlatDone; } );
+	}
+	const uint64 us = PhaseNowUs() - t0;
+	s_drawWaitUs += us;
+	s_drawWaits++;
+	s_drawWaitUsTotal += us;
+	s_drawWaitsTotal++;
+}
+
+void MtlReleaseShader( CMtlShader *sh )
+{
+	int expected = kMtlXlatQueued;
+	if ( !sh->m_xlatState.compare_exchange_strong( expected, kMtlXlatCancelled, std::memory_order_acq_rel ) &&
+		expected == kMtlXlatRunning )
+	{
+		std::unique_lock<std::mutex> lock( s_pool.mutex );
+		s_pool.done.wait( lock, [sh] { return sh->m_xlatState.load( std::memory_order_acquire ) == kMtlXlatDone; } );
+	}
+	if ( sh->m_compileGroup )
+		dispatch_group_wait( sh->m_compileGroup, DISPATCH_TIME_FOREVER );	// let an in-flight compile finish first
+	MtlShaderDropRef( sh );
+}
+
+void MtlShaderTakeStats( uint64 *waitUs, uint *waits, uint *inline_ )
+{
+	*waitUs = s_drawWaitUs.exchange( 0 );
+	*waits = s_drawWaits.exchange( 0 );
+	*inline_ = s_drawInline.exchange( 0 );
+}
+
+// --- the translation cache ---
+
+static const uint32 kXlatMagic = 0x584c544d;	// 'MTLX'
+static const uint32 kXlatVersion = 1;
+static const size_t kXlatMaxFile = 64u << 20;		// a bigger file is started again
+
+struct MtlXlatHeader
+{
+	uint32		magic, version;
+	uint8		build[16];		// libtometal's LC_UUID
+};
+
+struct MtlXlatRecord			// followed by mslLen bytes of MSL
+{
+	uint64		key, check;		// two hashes of the tokens and the translation inputs (XlatKey)
+	uint64		mslHash;		// CMtlShader::m_hash
+	uint32		mslLen;			// 0: not stored (the shipped libraries had it)
+	uint32		flags;			// 1 vertex, 2 writes depth, 4 uses the clip vertex
+	uint32		highWater, highWaterBone, samplerMask, samplerTypes, fragDataMask, attribMask;
+	uint8		attribMap[16];
+};
+static_assert( sizeof( MtlXlatRecord ) == 72, "on-disk layout" );
+
+struct MtlXlatEntry
+{
+	MtlXlatRecord	rec;
+	std::string		msl;
+};
+
+static std::mutex s_cacheMutex;
+static std::unordered_map<uint64, MtlXlatEntry> s_cache;	// by key (guarded by s_cacheMutex)
+static std::string s_cacheAppend;							// records not written yet (s_cacheMutex)
+static bool s_cacheRewrite = false;						// the file is missing or stale: start it again (s_cacheMutex)
+static size_t s_cacheFileBytes = 0;						// (s_cacheMutex)
+static std::string s_cachePath;
+static MtlXlatHeader s_cacheHeader;
+static bool s_cacheOn = false;
+static dispatch_group_t s_cacheLoad = nullptr;			// left when the file has been read
+static dispatch_queue_t s_cacheQueue = nullptr;			// writes
+static std::atomic<uint> s_cacheHits{ 0 }, s_cacheMisses{ 0 }, s_cacheStored{ 0 }, s_cacheLoaded{ 0 };
+
+static bool MtlBuildId( uint8 out[16] )
+{
+	Dl_info info;
+	if ( !dladdr( (const void *)&MtlShaderWaitReady, &info ) || !info.dli_fbase )
+		return false;
+	const mach_header_64 *mh = (const mach_header_64 *)info.dli_fbase;
+	if ( mh->magic != MH_MAGIC_64 )
+		return false;
+	const load_command *lc = (const load_command *)( mh + 1 );
+	for ( uint32 i = 0; i < mh->ncmds; i++ )
+	{
+		if ( lc->cmd == LC_UUID )
+		{
+			memcpy( out, ( (const uuid_command *)lc )->uuid, 16 );
+			return true;
+		}
+		lc = (const load_command *)( (const char *)lc + lc->cmdsize );
+	}
+	return false;
+}
+
+static void XlatKey( const CMtlShader *sh, const uint32 *tokens, uint32 count, uint64 *key, uint64 *check )
+{
+	uint64 a = 1469598103934665603ull, b = 0x9E3779B97F4A7C15ull;
+	auto mix = [&]( uint32 w )
+	{
+		a = ( a ^ w ) * 1099511628211ull;
+		b = ( b ^ w ) * 0xBF58476D1CE4E5B9ull;
+		b ^= b >> 29;
+	};
+	for ( uint32 i = 0; i < count; i++ )
+		mix( tokens[i] );
+	mix( count );
+	mix( sh->m_bVertex ? 1 : 0 );
+	mix( (uint32)sh->m_shadowSamplerMask );
+	mix( sh->m_centroidMask );
+	for ( unsigned char c : sh->m_label )
+		mix( c );
+	mix( (uint32)sh->m_label.size() );
+	*key = a;
+	*check = b;
+}
+
+static void MtlShaderCacheLoad()
+{
+	FILE *f = fopen( s_cachePath.c_str(), "rb" );
+	std::string data;
+	if ( f )
+	{
+		fseek( f, 0, SEEK_END );
+		const long size = ftell( f );
+		fseek( f, 0, SEEK_SET );
+		if ( size > 0 && (size_t)size <= kXlatMaxFile )
+		{
+			data.resize( (size_t)size );
+			if ( fread( &data[0], 1, data.size(), f ) != data.size() )
+				data.clear();
+		}
+		fclose( f );
+	}
+	std::lock_guard<std::mutex> lock( s_cacheMutex );
+	if ( data.size() < sizeof( MtlXlatHeader ) || memcmp( data.data(), &s_cacheHeader, sizeof( MtlXlatHeader ) ) != 0 )
+	{
+		s_cacheRewrite = true;		// missing, too big, or from another build: started again at the first save
+		s_cacheFileBytes = 0;
+		return;
+	}
+	size_t pos = sizeof( MtlXlatHeader );
+	while ( pos + sizeof( MtlXlatRecord ) <= data.size() )
+	{
+		MtlXlatEntry e;
+		memcpy( &e.rec, data.data() + pos, sizeof( MtlXlatRecord ) );
+		if ( pos + sizeof( MtlXlatRecord ) + e.rec.mslLen > data.size() )
+			break;			// a record cut short (a session that ended while writing)
+		e.msl.assign( data.data() + pos + sizeof( MtlXlatRecord ), e.rec.mslLen );
+		pos += sizeof( MtlXlatRecord ) + e.rec.mslLen;
+		s_cache[e.rec.key] = e;
+	}
+	s_cacheFileBytes = pos;
+	if ( pos != data.size() )
+		s_cacheRewrite = true;	// write it again whole rather than append after a torn record
+	s_cacheLoaded = (uint)s_cache.size();
+}
+
+void MtlShaderCacheInit( CMtlDevice *dev )
+{
+	s_pool.dev = dev;
+	char path[MAX_PATH];
+	memset( &s_cacheHeader, 0, sizeof( s_cacheHeader ) );
+	s_cacheHeader.magic = kXlatMagic;
+	s_cacheHeader.version = kXlatVersion;
+	const bool dumping = CommandLine()->FindParm( "-mtl_dump_shaders" ) || CommandLine()->FindParm( "-mtl_dump_new_shaders" );
+	if ( !CommandLine()->FindParm( "-mtl_noxlatcache" ) && !dumping && MtlBuildId( s_cacheHeader.build ) &&
+		ModWritePath( "mtlshadercache.bin", path, sizeof( path ) ) )
+	{
+		s_cachePath = path;
+		s_cacheOn = true;
+		s_cacheQueue = dispatch_queue_create( "tometal.xlatcache", dispatch_queue_attr_make_with_qos_class( DISPATCH_QUEUE_SERIAL, QOS_CLASS_UTILITY, 0 ) );
+		// Read in the background: the first workers wait for it, shaderapi's thread never does.
+		s_cacheLoad = dispatch_group_create();
+		dispatch_group_async( s_cacheLoad, dispatch_get_global_queue( QOS_CLASS_USER_INITIATED, 0 ), ^
+		{
+			const double t0 = Plat_FloatTime();
+			MtlShaderCacheLoad();
+			MtlLog( "shader translation cache: %u translations from %s (%.0f ms)%s\n", s_cacheLoaded.load(), s_cachePath.c_str(),
+				( Plat_FloatTime() - t0 ) * 1000.0, s_cacheRewrite ? ", file started again" : "" );
+		} );
+	}
+	if ( MtlXlatThreadCount() > 0 )
+		MtlXlatStart( dev );
+}
+
+static bool MtlShaderCacheFind( uint64 key, uint64 check, MtlXlatEntry *out )
+{
+	if ( !s_cacheOn )
+		return false;
+	dispatch_group_wait( s_cacheLoad, DISPATCH_TIME_FOREVER );
+	std::lock_guard<std::mutex> lock( s_cacheMutex );
+	auto it = s_cache.find( key );
+	if ( it == s_cache.end() || it->second.rec.check != check )
+		return false;
+	*out = it->second;
+	return true;
+}
+
+static void MtlShaderCacheStore( const MtlXlatRecord &rec, const std::string &msl )
+{
+	if ( !s_cacheOn )
+		return;
+	std::lock_guard<std::mutex> lock( s_cacheMutex );
+	if ( s_cacheFileBytes + s_cacheAppend.size() + sizeof( rec ) + msl.size() > kXlatMaxFile )
+		return;
+	MtlXlatEntry &e = s_cache[rec.key];
+	e.rec = rec;
+	e.msl = msl;
+	s_cacheAppend.append( (const char *)&rec, sizeof( rec ) );
+	s_cacheAppend.append( msl );
+	s_cacheStored++;
+}
+
+void MtlShaderCacheSave( bool wait )
+{
+	if ( !s_cacheOn )
+		return;
+	dispatch_block_t block = ^
+	{
+		std::string data;
+		bool rewrite;
+		{
+			std::lock_guard<std::mutex> lock( s_cacheMutex );
+			if ( s_cacheAppend.empty() )
+				return;
+			rewrite = s_cacheRewrite;
+			if ( rewrite )
+			{
+				// The whole file: the header, then every translation known (the file's own and this session's).
+				data.append( (const char *)&s_cacheHeader, sizeof( s_cacheHeader ) );
+				for ( const auto &it : s_cache )
+				{
+					data.append( (const char *)&it.second.rec, sizeof( MtlXlatRecord ) );
+					data.append( it.second.msl );
+				}
+			}
+			else
+				data.swap( s_cacheAppend );
+			s_cacheAppend.clear();
+			s_cacheRewrite = false;
+			s_cacheFileBytes = rewrite ? data.size() : s_cacheFileBytes + data.size();
+		}
+		if ( rewrite )
+		{
+			// A new file moved into place, so a reader never sees half of it.
+			const std::string tmp = s_cachePath + CFmtStr( ".%d.tmp", (int)getpid() ).Access();
+			FILE *f = fopen( tmp.c_str(), "wb" );
+			const bool ok = f && fwrite( data.data(), 1, data.size(), f ) == data.size();
+			if ( f )
+				fclose( f );
+			if ( !ok || rename( tmp.c_str(), s_cachePath.c_str() ) != 0 )
+				unlink( tmp.c_str() );
+			return;
+		}
+		const int fd = open( s_cachePath.c_str(), O_WRONLY | O_APPEND );
+		if ( fd < 0 )
+			return;
+		flock( fd, LOCK_EX );
+		const ssize_t n = write( fd, data.data(), data.size() );
+		(void)n;
+		flock( fd, LOCK_UN );
+		close( fd );
+	};
+	if ( wait )
+		dispatch_sync( s_cacheQueue, block );
+	else
+		dispatch_async( s_cacheQueue, block );
+}
+
+void MtlShaderStatsLine( char *buf, int len )
+{
+	V_snprintf( buf, len, "shader translation: %u by workers (%.0f ms), %u in draws, %u on the creating thread, %d queued (most %d); "
+		"draws waited for %u (%.1f ms in all); cache %u hits, %u misses, %u stored",
+		s_xlatBackground.load(), s_xlatWorkerUs.load() / 1000.0, s_xlatInline.load(), s_xlatCreator.load(), s_queued.load(), s_queuedMax.load(),
+		s_drawWaitsTotal.load(), s_drawWaitUsTotal.load() / 1000.0, s_cacheHits.load(), s_cacheMisses.load(), s_cacheStored.load() );
+}
+
+// --- creation ---
+
+// The D3D9 token stream's length in DWORDs, through the end token, from the lengths shader model 2.0 and later
+// encode in each instruction token (bits 24-27; a comment's in bits 16-30). 0 for an older or malformed stream.
+static uint32 MtlShaderTokenCount( const DWORD *p )
+{
+	if ( ( ( p[0] >> 8 ) & 0xFF ) < 2 )
+		return 0;
+	const uint32 kMaxTokens = 1u << 22;
+	for ( uint32 i = 1; i < kMaxTokens; )
+	{
+		const uint32 tok = p[i];
+		if ( tok == 0x0000FFFF )
+			return i + 1;
+		if ( ( tok & 0xFFFF ) == 0xFFFE )
+			i += 1 + ( ( tok >> 16 ) & 0x7FFF );
+		else
+			i += 1 + ( ( tok >> 24 ) & 0x0F );
+	}
+	return 0;
+}
+
 static CMtlShader *MtlCreateShader( CMtlDevice *dev, const DWORD *pFunction, bool vertex, const char *pShaderName, const char *pDebugLabel )
 {
 	const double t0 = Plat_FloatTime();
-	CMtlShader *sh;
-	@autoreleasepool		// shaderapi's preload worker makes shaders on a thread with no pool of its own
-	{
-		sh = MtlCreateShaderImpl( dev, pFunction, vertex, pShaderName, pDebugLabel );
-	}
-	if ( sh )
-	{
-		// The GLSL and MSL text (about 25 KB a shader, thousands of shaders) is only needed to make the shader:
-		// the metadata is parsed, the hash taken, the compile has its own copy, dumps are written.
-		g_mtlShaderTextBytes += (int64)( sh->m_glsl.capacity() + sh->m_msl.capacity() );
-		std::string().swap( sh->m_glsl );
-		std::string().swap( sh->m_msl );
-	}
+	CMtlShader *sh = MtlCreateShaderImpl( dev, pFunction, vertex, pShaderName, pDebugLabel );
 	dev->m_shaderCreateUs += (uint64)( ( Plat_FloatTime() - t0 ) * 1e6 );
 	dev->m_shaderCreates++;
-	if ( ++s_phaseShaders % 1000 == 0 )
-		MtlLog( "%u shaders created (%u from the shipped library, %u compiled): translate %.0f ms, rewrite %.0f ms, dump %.0f ms, library %.0f ms\n",
-			s_phaseShaders, dev->m_shadersShipped, dev->m_shadersCompiled,
-			s_phaseUs[0] / 1000.0, s_phaseUs[1] / 1000.0, s_phaseUs[2] / 1000.0, s_phaseUs[3] / 1000.0 );
 	return sh;
 }
 
@@ -178,9 +620,45 @@ static CMtlShader *MtlCreateShaderImpl( CMtlDevice *dev, const DWORD *pFunction,
 	sh->m_label = pDebugLabel ? pDebugLabel : "";
 	sh->m_centroidMask = CentroidMaskFromName( pShaderName );
 	sh->m_shadowSamplerMask = vertex ? 0 : ShadowDepthSamplerMaskFromName( pShaderName );
+	memset( sh->m_attribMap, 0xBB, sizeof( sh->m_attribMap ) );
 	if ( pDebugLabel )
 		sscanf( pDebugLabel, "%*s %*s %*s %d %*s %d", &sh->m_staticIndex, &sh->m_dynamicIndex );
 
+	// On a worker: the caller's tokens are copied (shaderapi frees them). A stream whose length is not known
+	// (before shader model 2.0), or no workers: translated here, as before.
+	const uint32 count = MtlShaderTokenCount( pFunction );
+	if ( count && !s_pool.threads.empty() )
+	{
+		sh->m_tokens.assign( (const uint32 *)pFunction, (const uint32 *)pFunction + count );
+		sh->m_xlatState.store( kMtlXlatQueued, std::memory_order_relaxed );
+		sh->m_refs.fetch_add( 1, std::memory_order_relaxed );		// the queue's
+		{
+			std::lock_guard<std::mutex> lock( s_pool.mutex );
+			s_pool.queue.push_back( sh );
+		}
+		const int q = ++s_queued;
+		if ( q > s_queuedMax.load( std::memory_order_relaxed ) )
+			s_queuedMax = q;
+		s_pool.work.notify_one();
+		return sh;
+	}
+	@autoreleasepool		// shaderapi's preload worker makes shaders on a thread with no pool of its own
+	{
+		MtlTranslateShader( dev, sh, (const uint32 *)pFunction, count, false );
+	}
+	s_xlatCreator++;
+	if ( sh->m_bXlatFailed )
+	{
+		delete sh;
+		return nullptr;
+	}
+	return sh;
+}
+
+// ToGL's translator, then the MSL rewrite: the GLSL, MSL, metadata and MSL hash of sh. false if either fails.
+static bool MtlTranslateText( CMtlShader *sh, const uint32 *tokens, uint64 *tPhase )
+{
+	const bool vertex = sh->m_bVertex;
 	// ToGL's options on this Mac: env params; for vertex shaders the z/y fixups (whose lines the MSL
 	// rewriter removes: they only emit the gl_Position plumbing) and gl_ClipVertex (native clip vertex
 	// mode); GL_ARB_shader_texture_lod. No bone UBO (legacy profile) and no sRGB suffix (gamma writes).
@@ -188,33 +666,30 @@ static CMtlShader *MtlCreateShaderImpl( CMtlDevice *dev, const DWORD *pFunction,
 	if ( vertex )
 		options |= D3DToGL_OptionDoFixupZ | D3DToGL_OptionDoFixupY | D3DToGL_OptionDoUserClipPlanes;
 
-	uint64 tPhase = PhaseNowUs();
+	// One translator per thread (it keeps its state in itself), so the workers translate in parallel.
+	static thread_local D3DToGL *t_translator = nullptr;
+	if ( !t_translator )
+		t_translator = new D3DToGL;
 	CUtlBuffer tempbuf( 3000, vertex ? 500000 : 50000, CUtlBuffer::TEXT_BUFFER );
 	tempbuf.EnsureCapacity( vertex ? 500000 : 50000 );
 	bool bVertexShader = false;
-	int result;
-	{
-		std::lock_guard<std::mutex> lock( s_translatorMutex );
-		result = s_translator.TranslateShader( (uint32 *)pFunction, &tempbuf, &bVertexShader, options,
-			vertex ? -1 : sh->m_shadowSamplerMask, sh->m_centroidMask, (char *)pDebugLabel );
-	}
+	const int result = t_translator->TranslateShader( (uint32 *)tokens, &tempbuf, &bVertexShader, options,
+		vertex ? -1 : sh->m_shadowSamplerMask, sh->m_centroidMask, sh->m_label.empty() ? nullptr : (char *)sh->m_label.c_str() );
 	if ( result != DISASM_OK || bVertexShader != vertex )
 	{
 		Warning( "tometal: translation failed for %s %s\n", sh->m_name.c_str(), sh->m_label.c_str() );
-		delete sh;
-		return nullptr;
+		return false;
 	}
 	sh->m_glsl = (const char *)tempbuf.Base();
 	ParseMetadata( sh->m_glsl.c_str(), sh );
-	{ const uint64 t = PhaseNowUs(); s_phaseUs[0] += t - tPhase; tPhase = t; }
+	{ const uint64 t = PhaseNowUs(); s_phaseUs[0] += t - *tPhase; *tPhase = t; }
 
 	std::string error;
 	MSLShaderInfo info;
 	if ( !GLSLToMSL( sh->m_glsl, vertex, &sh->m_msl, &error, &info ) )
 	{
 		Warning( "tometal: MSL rewrite failed for %s %s: %s\n", sh->m_name.c_str(), sh->m_label.c_str(), error.c_str() );
-		delete sh;
-		return nullptr;
+		return false;
 	}
 	sh->m_attribMask = info.attribMask;
 	sh->m_bWritesDepth = info.writesDepth;
@@ -222,14 +697,126 @@ static CMtlShader *MtlCreateShaderImpl( CMtlDevice *dev, const DWORD *pFunction,
 	if ( !vertex )
 		sh->m_fragDataMask = info.fragDataMask;
 	sh->m_hash = HashString( sh->m_msl );
-	{ const uint64 t = PhaseNowUs(); s_phaseUs[1] += t - tPhase; tPhase = t; }
+	{ const uint64 t = PhaseNowUs(); s_phaseUs[1] += t - *tPhase; *tPhase = t; }
+	return true;
+}
 
-	// -mtl_dump_shaders records from the first shader on (startup preload runs before cfgs execute).
+// Metadata from the translation cache, or ToGL -> GLSL -> MSL; then the shipped library or a compile.
+static void MtlTranslateShader( CMtlDevice *dev, CMtlShader *sh, const uint32 *tokens, uint32 count, bool drawPath )
+{
+	const bool vertex = sh->m_bVertex;
+	uint64 tPhase = PhaseNowUs();
 	static const bool s_bDumpFromStart = CommandLine()->FindParm( "-mtl_dump_shaders" ) != 0;
-	if ( s_bDumpFromStart || mtl_dump_shaders.GetBool() )
-		DumpShader( sh );
-	{ const uint64 t = PhaseNowUs(); s_phaseUs[2] += t - tPhase; tPhase = t; }
-	struct PhaseEnd { uint64 t0; ~PhaseEnd() { s_phaseUs[3] += PhaseNowUs() - t0; } } phaseEnd{ tPhase };
+	const bool dumping = s_bDumpFromStart || mtl_dump_shaders.GetBool();
+	uint64 key = 0, check = 0;
+	MtlXlatEntry cached;
+	bool fromCache = false;
+	if ( s_cacheOn && count && !dumping )
+	{
+		XlatKey( sh, tokens, count, &key, &check );
+		if ( MtlShaderCacheFind( key, check, &cached ) && ( cached.rec.flags & 1 ) == ( vertex ? 1u : 0u ) &&
+			( cached.rec.mslLen || dev->ShippedLibrary( cached.rec.mslHash ) ) )
+		{
+			const MtlXlatRecord &r = cached.rec;
+			sh->m_highWater = r.highWater;
+			sh->m_highWaterBone = r.highWaterBone;
+			sh->m_samplerMask = r.samplerMask;
+			sh->m_samplerTypes = r.samplerTypes;
+			sh->m_fragDataMask = r.fragDataMask;
+			sh->m_attribMask = r.attribMask;
+			memcpy( sh->m_attribMap, r.attribMap, sizeof( sh->m_attribMap ) );
+			sh->m_bWritesDepth = ( r.flags & 2 ) != 0;
+			sh->m_bUsesClip = ( r.flags & 4 ) != 0;
+			sh->m_hash = r.mslHash;
+			sh->m_msl.swap( cached.msl );
+			fromCache = true;
+			s_cacheHits++;
+			// -mtl_xlatcache_verify (tests): translate it anyway and compare with what the cache gave.
+			static const bool s_bVerify = CommandLine()->FindParm( "-mtl_xlatcache_verify" ) != 0;
+			if ( s_bVerify )
+			{
+				CMtlShader t;
+				t.m_bVertex = vertex;
+				t.m_name = sh->m_name;
+				t.m_label = sh->m_label;
+				t.m_centroidMask = sh->m_centroidMask;
+				t.m_shadowSamplerMask = sh->m_shadowSamplerMask;
+				uint64 tv = PhaseNowUs();
+				const bool ok = MtlTranslateText( &t, tokens, &tv );
+				const bool same = ok && t.m_hash == sh->m_hash && t.m_highWater == sh->m_highWater && t.m_highWaterBone == sh->m_highWaterBone &&
+					t.m_samplerMask == sh->m_samplerMask && t.m_samplerTypes == sh->m_samplerTypes && t.m_fragDataMask == sh->m_fragDataMask &&
+					t.m_attribMask == sh->m_attribMask && !memcmp( t.m_attribMap, sh->m_attribMap, sizeof( t.m_attribMap ) ) &&
+					t.m_bWritesDepth == sh->m_bWritesDepth && t.m_bUsesClip == sh->m_bUsesClip && ( sh->m_msl.empty() || t.m_msl == sh->m_msl );
+				static std::atomic<uint> s_verified{ 0 }, s_mismatches{ 0 };
+				if ( !same )
+				{
+					s_mismatches++;
+					Warning( "tometal: translation cache MISMATCH for %s %s\n", sh->m_name.c_str(), sh->m_label.c_str() );
+				}
+				if ( ++s_verified % 1000 == 0 )
+					MtlLog( "translation cache verify: %u hits checked, %u mismatches\n", s_verified.load(), s_mismatches.load() );
+			}
+		}
+		else
+			s_cacheMisses++;
+	}
+
+	if ( !fromCache )
+	{
+		if ( !MtlTranslateText( sh, tokens, &tPhase ) )
+		{
+			sh->m_bXlatFailed = true;
+			std::vector<uint32>().swap( sh->m_tokens );
+			return;
+		}
+
+		// -mtl_dump_shaders records from the first shader on (startup preload runs before cfgs execute).
+		if ( dumping )
+			DumpShader( sh );
+		{ const uint64 t = PhaseNowUs(); s_phaseUs[2] += t - tPhase; tPhase = t; }
+	}
+	std::vector<uint32>().swap( sh->m_tokens );
+
+	FinishShader( dev, sh, fromCache, key, check, count != 0 && !dumping );
+	s_phaseUs[3] += PhaseNowUs() - tPhase;
+
+	// The GLSL and MSL text (about 25 KB a shader, thousands of shaders) is only needed to make the shader:
+	// the metadata is parsed, the hash taken, the compile has its own copy, dumps are written.
+	g_mtlShaderTextBytes += (int64)( sh->m_glsl.capacity() + sh->m_msl.capacity() );
+	std::string().swap( sh->m_glsl );
+	std::string().swap( sh->m_msl );
+
+	const uint n = ++s_phaseShaders;
+	if ( n % 1000 == 0 )
+		MtlLog( "%u shaders translated (%u from the shipped library, %u compiled; %u from the translation cache): translate %.0f ms, rewrite %.0f ms, dump %.0f ms, library %.0f ms (summed over threads)\n",
+			n, dev->m_shadersShipped.load(), dev->m_shadersCompiled.load(), s_cacheHits.load(),
+			s_phaseUs[0] / 1000.0, s_phaseUs[1] / 1000.0, s_phaseUs[2] / 1000.0, s_phaseUs[3] / 1000.0 );
+}
+
+// The shipped library's function, or the compile started; the translation remembered.
+static void FinishShader( CMtlDevice *dev, CMtlShader *sh, bool fromCache, uint64 key, uint64 check, bool cacheable )
+{
+	const bool vertex = sh->m_bVertex;
+	auto remember = [&]( bool stored )
+	{
+		if ( fromCache || !cacheable )
+			return;
+		MtlXlatRecord r;
+		memset( &r, 0, sizeof( r ) );
+		r.key = key;
+		r.check = check;
+		r.mslHash = sh->m_hash;
+		r.mslLen = stored ? (uint32)sh->m_msl.size() : 0;
+		r.flags = ( vertex ? 1 : 0 ) | ( sh->m_bWritesDepth ? 2 : 0 ) | ( sh->m_bUsesClip ? 4 : 0 );
+		r.highWater = sh->m_highWater;
+		r.highWaterBone = sh->m_highWaterBone;
+		r.samplerMask = sh->m_samplerMask;
+		r.samplerTypes = sh->m_samplerTypes;
+		r.fragDataMask = sh->m_fragDataMask;
+		r.attribMask = sh->m_attribMask;
+		memcpy( r.attribMap, sh->m_attribMap, sizeof( r.attribMap ) );
+		MtlShaderCacheStore( r, stored ? sh->m_msl : std::string() );
+	};
 
 	// Built ahead of time? The build step links recorded shaders into bin/tometal_shaders.metallib, each
 	// entry point named after the hash of its MSL (the same text this produces).
@@ -244,13 +831,23 @@ static CMtlShader *MtlCreateShaderImpl( CMtlDevice *dev, const DWORD *pFunction,
 			sh->m_bShipped = true;
 			sh->m_fn = fn;		// pixel shaders are specialised (alpha test) when a pipeline needs them
 			dev->m_shadersShipped++;
-			return sh;
+			remember( false );
+			return;
 		}
 	}
+	if ( sh->m_msl.empty() )
+	{
+		// Cached as shipped, and the shipped library has no such function after all: nothing to compile.
+		Warning( "tometal: no function for %s %s\n", sh->m_name.c_str(), sh->m_label.c_str() );
+		sh->m_bXlatFailed = true;
+		return;
+	}
 	dev->m_shadersCompiled++;
+	remember( true );
 	// -mtl_dump_new_shaders records only what the shipped libraries lack (to grow the corpus cheaply).
+	static const bool s_bDumpFromStart = CommandLine()->FindParm( "-mtl_dump_shaders" ) != 0;
 	static const bool s_bDumpNew = CommandLine()->FindParm( "-mtl_dump_new_shaders" ) != 0;
-	if ( s_bDumpNew && !s_bDumpFromStart && !mtl_dump_shaders.GetBool() )
+	if ( s_bDumpNew && !s_bDumpFromStart && !mtl_dump_shaders.GetBool() && !sh->m_glsl.empty() )
 		DumpShader( sh );
 
 	// Otherwise compile on the Metal compiler service (Metal keeps its own on-disk cache of these);
@@ -282,13 +879,15 @@ static CMtlShader *MtlCreateShaderImpl( CMtlDevice *dev, const DWORD *pFunction,
 		}
 		dispatch_group_leave( group );
 	}];
-	return sh;
 }
 
 static std::atomic<uint64> s_shaderWaitUs{ 0 };
 
 bool MtlCompileShader( CMtlDevice *dev, CMtlShader *shader )
 {
+	MtlShaderReady( shader );
+	if ( shader->m_bXlatFailed )
+		return false;
 	// Wait for the asynchronous compile started at creation (no wait for shipped functions).
 	if ( shader->m_compileGroup && dispatch_group_wait( shader->m_compileGroup, DISPATCH_TIME_NOW ) != 0 )
 	{
@@ -301,6 +900,8 @@ bool MtlCompileShader( CMtlDevice *dev, CMtlShader *shader )
 
 bool MtlShaderCompileDone( CMtlShader *shader )
 {
+	if ( shader->m_xlatState.load( std::memory_order_acquire ) != kMtlXlatDone )
+		return false;
 	return !shader->m_compileGroup || dispatch_group_wait( shader->m_compileGroup, DISPATCH_TIME_NOW ) == 0;
 }
 
@@ -1024,6 +1625,9 @@ void CMtlDevice::InitPipelineCache()
 
 	m_asyncGroup = dispatch_group_create();
 
+	// The translation cache and workers (after the shipped libraries, which the workers look shaders up in).
+	MtlShaderCacheInit( this );
+
 	// The recorded pipelines compiled offline (shipped.py / pipeline_archive.py, Xcode's metal-tt), one archive per
 	// Apple GPU architecture: bin/tometal_pipelines/<arch>.metalarchive. Only this GPU's is opened (Metal reads an
 	// archive whole when it opens it). Needs MTLDevice.architecture (macOS 14); on older systems, and on GPUs
@@ -1101,6 +1705,34 @@ void CMtlDevice::InitPipelineCache()
 		V_StripFilename( spath );
 		V_strncat( spath, "/tometal_pipelines.bin", sizeof( spath ) );
 		readList( spath, false );
+		// The per-map lists (shipped.py, from maprecipes.tsv): name, count, recipes.
+		V_StripFilename( spath );
+		V_strncat( spath, "/tometal_maprecipes.bin", sizeof( spath ) );
+		FILE *f = CommandLine()->FindParm( "-mtl_nomapprebuild" ) ? nullptr : fopen( spath, "rb" );
+		uint32 hdr[4] = { 0, 0, 0, 0 };
+		uint nRecipes = 0;
+		if ( f && fread( hdr, sizeof( hdr ), 1, f ) == 1 && hdr[0] == 0x4D50414D && hdr[1] == 1 && hdr[2] == sizeof( MtlPipelineRecipe ) )
+		{
+			for ( uint m = 0; m < hdr[3]; m++ )
+			{
+				uint32 len = 0, count = 0;
+				char name[256];
+				if ( fread( &len, 4, 1, f ) != 1 || len >= sizeof( name ) || fread( name, 1, len, f ) != len || fread( &count, 4, 1, f ) != 1 )
+					break;
+				name[len] = 0;
+				std::vector<MtlPipelineRecipe> &list = m_mapRecipes[name];
+				list.resize( count );
+				if ( count && fread( list.data(), sizeof( MtlPipelineRecipe ), count, f ) != count )
+				{
+					m_mapRecipes.erase( name );
+					break;
+				}
+				nRecipes += count;
+			}
+			MtlLog( "per-map pipeline lists: %u maps, %u recipes, from %s\n", (uint)m_mapRecipes.size(), nRecipes, spath );
+		}
+		if ( f )
+			fclose( f );
 	}
 
 	// On a low-priority queue, at most 16 compiles in flight: a first launch without the shipped archive (or on
@@ -1113,11 +1745,12 @@ void CMtlDevice::InitPipelineCache()
 	const double t0 = Plat_FloatTime();
 	CMtlDevice *dev = this;
 	m_prebuildPending = (int)prebuild.size();
+	m_prebuildLoopDone = false;
 	m_prebuildGroup = dispatch_group_create();
 	dispatch_group_t group = m_prebuildGroup;
 	dispatch_group_async( group, dispatch_get_global_queue( QOS_CLASS_UTILITY, 0 ), ^{
 		dispatch_semaphore_t slots = dispatch_semaphore_create( 16 );
-		auto finished = [dev, t0]( bool ok, bool compiled )
+		auto listFinished = [dev, t0]( bool ok, bool compiled )
 		{
 			std::lock_guard<std::mutex> lock( dev->m_pipelineMutex );
 			( ok ? dev->m_prebuildDone : dev->m_prebuildFailed )++;
@@ -1128,11 +1761,42 @@ void CMtlDevice::InitPipelineCache()
 					dev->m_prebuildDone, dev->m_prebuildFailed, dev->m_prebuildCompiled, dev->m_statShippedHits.load(),
 					( Plat_FloatTime() - t0 ) * 1000.0, s_prebuildLookupUs / 1000.0, s_prebuildSlotWaitUs / 1000.0 );
 		};
-		for ( const MtlPipelineRecipe &r : prebuild )
+		// The next recipe: a loading map's first (PrebuildMap), then the lists in order.
+		size_t nextIndex = 0;
+		for ( ;; )
 		@autoreleasepool		// this block runs for thousands of recipes on one GCD thread
 		{
 			if ( dev->m_stopPrebuild )
 				break;
+			MtlPipelineRecipe r;
+			bool front = false;
+			{
+				std::lock_guard<std::mutex> lock( dev->m_pipelineMutex );
+				if ( !dev->m_prebuildFront.empty() )
+				{
+					r = dev->m_prebuildFront.front();
+					dev->m_prebuildFront.pop_front();
+					front = true;
+				}
+				else if ( nextIndex < prebuild.size() )
+					r = prebuild[nextIndex++];
+				else
+				{
+					dev->m_prebuildLoopDone = true;
+					break;
+				}
+			}
+			// A list recipe counts towards the pre-build's total; a map's own (a copy of one further on) towards the map.
+			auto finished = [dev, front, listFinished]( bool ok, bool compiled )
+			{
+				if ( !front )
+					listFinished( ok, compiled );
+				else
+				{
+					std::lock_guard<std::mutex> lock( dev->m_pipelineMutex );
+					dev->MapPrebuildStep( ok && compiled );
+				}
+			};
 			auto haveIt = [dev]( const MtlPipelineRecipe &x )		// already built, or being built for a draw
 			{
 				std::lock_guard<std::mutex> lock( dev->m_pipelineMutex );
@@ -1279,13 +1943,62 @@ id<MTLBinaryArchive> CMtlDevice::ArchiveFor( const MtlPipelineRecipe &r )
 void CMtlDevice::SavePipelineCacheAsync()
 {
 	SaveRecipeList();
+	MtlShaderCacheSave( false );
 }
 
 void CMtlDevice::SavePipelineCache()
 {
 	SaveRecipeList();
+	MtlShaderCacheSave( true );
 	if ( m_archiveQueue )
 		dispatch_sync( m_archiveQueue, ^{} );		// let the queued additions reach their files
+}
+
+// A map starts loading (the engine's loading plaque, through shaderapi): while the startup pre-build is still going,
+// the map's recorded recipes that are neither built nor building go to its front, so they are compiled during the
+// loading screen. Once the pre-build is done there is nothing left to do: every map recipe is in its lists.
+void CMtlDevice::PrebuildMap( const char *map )
+{
+	char name[256];
+	V_strncpy( name, V_UnqualifiedFileName( map ), sizeof( name ) );
+	V_StripExtension( name, name, sizeof( name ) );
+	V_strlower( name );
+	auto it = m_mapRecipes.find( name );
+	std::lock_guard<std::mutex> lock( m_pipelineMutex );
+	if ( it == m_mapRecipes.end() || m_prebuildLoopDone )
+	{
+		if ( it != m_mapRecipes.end() || mtl_debug.GetInt() )
+			MtlLog( "map %s: %s\n", name, it == m_mapRecipes.end() ? "no recorded pipeline list" : "pre-build already done" );
+		return;
+	}
+	m_prebuildFront.clear();
+	uint queued = 0;
+	for ( const MtlPipelineRecipe &r : it->second )
+	{
+		if ( m_recipePipelines.count( r ) || m_pendingRecipes.count( r ) )
+			continue;
+		m_prebuildFront.push_back( r );
+		queued++;
+	}
+	m_mapPrebuildName = name;
+	m_mapPrebuildLeft = queued;
+	m_mapPrebuildBuilt = 0;
+	m_mapPrebuildT0 = Plat_FloatTime();
+	MtlLog( "map %s: %u recorded pipelines, %u not built yet: pre-built first\n", name, (uint)it->second.size(), queued );
+}
+
+void CMtlDevice::MapPrebuildStep( bool built )
+{
+	m_mapPrebuildBuilt += built;
+	if ( m_mapPrebuildLeft && --m_mapPrebuildLeft == 0 )
+		MtlLog( "map %s: its pipelines ready %.0f ms after its load began (%u compiled)\n", m_mapPrebuildName.c_str(),
+			( Plat_FloatTime() - m_mapPrebuildT0 ) * 1000.0, m_mapPrebuildBuilt );
+}
+
+void IDirect3DDevice9::PrebuildMapPipelines( const char *pMapName )
+{
+	if ( m_mtl && pMapName && pMapName[0] )
+		m_mtl->PrebuildMap( pMapName );
 }
 
 id<MTLDepthStencilState> CMtlDevice::GetDepthStencil( const MtlDepthStencilKey &k )
@@ -1369,10 +2082,14 @@ HRESULT IDirect3DDevice9::CreatePixelShader( CONST DWORD* pFunction, IDirect3DPi
 	ps->m_restype = (D3DRESOURCETYPE)0;
 	ps->m_device = this;
 	ps->m_shader = sh;
-	ps->m_pixHighWater = sh->m_highWater;
-	ps->m_pixSamplerMask = sh->m_samplerMask;
-	ps->m_pixSamplerTypes = sh->m_samplerTypes;
-	ps->m_pixFragDataMask = sh->m_fragDataMask;
+	// (Copies for ToGL's interface, which nothing reads: the device reads the CMtlShader once it is translated.)
+	if ( sh->m_xlatState.load( std::memory_order_acquire ) == kMtlXlatDone )
+	{
+		ps->m_pixHighWater = sh->m_highWater;
+		ps->m_pixSamplerMask = sh->m_samplerMask;
+		ps->m_pixSamplerTypes = sh->m_samplerTypes;
+		ps->m_pixFragDataMask = sh->m_fragDataMask;
+	}
 	*ppShader = ps;
 	return S_OK;
 }
@@ -1385,8 +2102,7 @@ IDirect3DPixelShader9::~IDirect3DPixelShader9()
 		if ( m_shader )
 		{
 			m_device->Mtl()->ForgetShader( m_shader );
-			MtlCompileShader( m_device->Mtl(), m_shader );	// let an in-flight compile finish first
-			delete m_shader;
+			MtlReleaseShader( m_shader );	// cancels a queued translation, lets one in flight and a compile finish
 			m_shader = NULL;
 		}
 	}
@@ -1402,14 +2118,18 @@ HRESULT IDirect3DDevice9::CreateVertexShader( CONST DWORD* pFunction, IDirect3DV
 	vs->m_restype = (D3DRESOURCETYPE)0;
 	vs->m_device = this;
 	vs->m_shader = sh;
-	vs->m_vtxHighWater = sh->m_highWater;
-	vs->m_vtxHighWaterBone = sh->m_highWaterBone;
-	memcpy( vs->m_vtxAttribMap, sh->m_attribMap, sizeof( vs->m_vtxAttribMap ) );
-	uint maxAttr = 0;
-	for ( int i = 0; i < 16; i++ )
-		if ( sh->m_attribMap[i] != 0xBB )
-			maxAttr = i;
-	vs->m_maxVertexAttrs = maxAttr + 1;
+	// (Copies for ToGL's interface, which nothing reads: the device reads the CMtlShader once it is translated.)
+	if ( sh->m_xlatState.load( std::memory_order_acquire ) == kMtlXlatDone )
+	{
+		vs->m_vtxHighWater = sh->m_highWater;
+		vs->m_vtxHighWaterBone = sh->m_highWaterBone;
+		memcpy( vs->m_vtxAttribMap, sh->m_attribMap, sizeof( vs->m_vtxAttribMap ) );
+		uint maxAttr = 0;
+		for ( int i = 0; i < 16; i++ )
+			if ( sh->m_attribMap[i] != 0xBB )
+				maxAttr = i;
+		vs->m_maxVertexAttrs = maxAttr + 1;
+	}
 	*ppShader = vs;
 	return S_OK;
 }
@@ -1422,8 +2142,7 @@ IDirect3DVertexShader9::~IDirect3DVertexShader9()
 		if ( m_shader )
 		{
 			m_device->Mtl()->ForgetShader( m_shader );
-			MtlCompileShader( m_device->Mtl(), m_shader );
-			delete m_shader;
+			MtlReleaseShader( m_shader );
 			m_shader = NULL;
 		}
 	}
@@ -1465,7 +2184,7 @@ bool IDirect3DDevice9::ShaderPreloadWorkerHasWork() const { return !m_mtl->m_pre
 
 static bool CompileDone( CMtlShader *sh )
 {
-	return !sh->m_compileGroup || dispatch_group_wait( sh->m_compileGroup, DISPATCH_TIME_NOW ) == 0;
+	return MtlShaderCompileDone( sh );		// translated, and its library compiled
 }
 
 int IDirect3DDevice9::CollectShaderPreloadWorker()
@@ -1545,6 +2264,8 @@ void MtlTestPipelineKey( CMtlDevice *dev, IDirect3DDevice9 *d3d )
 	key.colorFormats[0] = (uint32)MTLPixelFormatBGRA8Unorm;
 	key.samples = 1;
 	key.writeMask[0] = 0xF;
+	MtlShaderReady( vs->m_shader );
+	MtlShaderReady( psA->m_shader );
 	key.vs = MtlShaderKeyId( vs->m_shader );
 	key.ps = MtlShaderKeyId( psA->m_shader );
 	id<MTLRenderPipelineState> red = dev->GetPipeline( key, vs->m_shader, psA->m_shader, nullptr );
@@ -1564,6 +2285,7 @@ void MtlTestPipelineKey( CMtlDevice *dev, IDirect3DDevice9 *d3d )
 		after = dev->m_pipelines.size();
 	}
 	MtlLog( "pipeline key test: pipeline keys %u before the purge, %u after\n", (uint)before, (uint)after );
+	MtlShaderReady( psB->m_shader );
 	key.ps = MtlShaderKeyId( psB->m_shader );
 	id<MTLRenderPipelineState> green = dev->GetPipeline( key, vs->m_shader, psB->m_shader, nullptr );
 	MtlLog( "pipeline key test: red shader %p (msl %016llx), green shader %p (msl %016llx), same address %s; pipelines %s\n",

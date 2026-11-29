@@ -439,6 +439,8 @@ struct TOGL_CLASS IDirect3DDevice9 : public IUnknown
 	// POSIX only - preheating for a specific vertex/pixel shader pair (pipeline build on Metal)
 	HRESULT TOGLMETHODCALLTYPE LinkShaderPair( IDirect3DVertexShader9* vs, IDirect3DPixelShader9* ps );
 	HRESULT TOGLMETHODCALLTYPE WarmShaderPair( IDirect3DVertexShader9 *vs, IDirect3DPixelShader9 *ps, const char *drawState, bool background );
+	// A map starts loading: pre-build the pipelines recorded on it first (tometal_maprecipes.bin).
+	void PrebuildMapPipelines( const char *pMapName );
 	bool CanStartShaderPreloadWorker() const;
 	bool StartShaderPreloadWorker();
 	bool ShaderPreloadWorkerHasCapacity();

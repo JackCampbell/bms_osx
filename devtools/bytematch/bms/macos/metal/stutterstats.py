@@ -12,8 +12,9 @@ gap belongs to the phase its later frame is in:
   walk1       bm_c2a1a, STUT_WALK1 .. STUT_TRANSITION
   transition  STUT_TRANSITION .. STUT_WALK2 (the bm_c2a1b load)
   walk2       STUT_WALK2 .. STUT_END
-Per phase: frames, worst gap, gaps over 100 ms and 50 ms, and "smooth after": seconds from the phase start to
-the end of its last gap over 100 ms (0 when none). Every gap over --list ms (default 100) is listed with the
+Per phase: frames, worst gap, gaps over 100 ms and 50 ms, "smooth after": seconds from the phase start to
+the end of its last gap over 100 ms (0 when none), and pop-in: frames that left out draws for want of a
+pipeline, and those draws (GL_SKIPPED lines, Metal builds from lane bms-metal-firstload on). Every gap over --list ms (default 100) is listed with the
 time since the first frame and since its phase start, and the tometal hitch line logged with it, if any.
 """
 import json
@@ -29,8 +30,14 @@ def parse(path):
     lines = open(path, errors="replace").read().splitlines()
     shown_key = "GL_SHOWN " if any(l.startswith("GL_SHOWN ") for l in lines) and not FORCE_PRESENT else "GL_PRESENT "
     phase, frames, starts, pending_hitch = "start", [], {}, []
+    skipped = {}	# per phase: [frames that left out draws for want of a pipeline (GL_SKIPPED), draws]
     marks = dict(PHASES)
     for l in lines:
+        if l.startswith("GL_SKIPPED "):
+            d = skipped.setdefault(phase, [0, 0])
+            d[0] += 1
+            d[1] += int(l.split()[2])
+            continue
         if l.startswith(shown_key):
             t = float(l.split()[1])
             frames.append((t, phase, list(pending_hitch)))
@@ -46,6 +53,7 @@ def parse(path):
             if mk in s.split() and not s.startswith("alias") and "echo" not in s:
                 phase = name
                 starts.setdefault(name + "_mark", frames[-1][0] if frames else 0.0)
+    starts["_skipped"] = skipped
     return shown_key.strip(), frames, starts
 
 
@@ -81,7 +89,9 @@ def main():
         print(json.dumps({"key": key, "phases": per, "hitches": listed}, indent=1))
         return
     print(f"{path}: frames shown counted from {key} ({len(frames)} frames, {frames[-1][0] - t_first:.0f} s)")
-    print(f"{'phase':<11} {'secs':>6} {'frames':>7} {'fps':>6} {'worst ms':>9} {'>100':>5} {'>50':>5} {'smooth after s':>15}")
+    skipped = starts.get("_skipped", {})
+    print(f"{'phase':<11} {'secs':>6} {'frames':>7} {'fps':>6} {'worst ms':>9} {'>100':>5} {'>50':>5} {'smooth after s':>15} "
+          f"{'pop-in frames':>13} {'draws':>6}")
     order = ["start", "load", "walk1", "transition", "walk2", "end"]
     for ph in order:
         if ph not in per:
@@ -89,7 +99,7 @@ def main():
         d = per[ph]
         secs = d["end"] - d["start"]
         print(f"{ph:<11} {secs:6.1f} {d['frames']:7d} {d['frames'] / secs if secs > 0 else 0:6.1f} {d['worst']:9.1f} "
-              f"{d['over100']:5d} {d['over50']:5d} {d['smooth_after']:15.1f}")
+              f"{d['over100']:5d} {d['over50']:5d} {d['smooth_after']:15.1f} {skipped.get(ph, [0, 0])[0]:13d} {skipped.get(ph, [0, 0])[1]:6d}")
     print(f"gaps over {list_ms:.0f} ms (phase, s since first frame, s into phase, gap ms, engine clock = s since launch at "
           f"its end; tometal lines logged with it):")
     for ph, t, tp, gap, hl, tabs in listed:
