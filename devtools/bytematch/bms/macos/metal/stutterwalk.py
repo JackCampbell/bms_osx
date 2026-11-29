@@ -173,22 +173,34 @@ def wait_for(marker, timeout, count=1):
     return False
 
 
+def write_atomic(path, text):
+    # The game may exec the file at any moment: never let it read a half-written one.
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(text)
+    os.replace(tmp, path)
+
+
 def send(*commands, timeout=60):
     """Run commands once in the game; returns when its marker shows.
 
-    Two readers of the same command: the QML timer (runs while the UI shows: menu, loading screens) reads
-    cfg/stutctl.txt; the console tick loop (in game, where Qt is stopped) execs cfg/stutctl.cfg every few frames.
-    Each runs block N only once: QML by its sequence number, the console through gate N, which only block N-1's
-    run defines and block N's run clears; both run it through stut_body_N, which clears gate N."""
+    Two readers of the same command: the QML timer (STUT_QML=1; runs while the UI shows) reads cfg/stutctl.txt;
+    the console tick loop (in game, where Qt is stopped) execs cfg/stutctl.cfg every few frames. Each runs block
+    N only once: QML by its sequence number, the console through gate N, which only block N-1's run defines and
+    block N's run clears. A block that did not run in time is sent again once with its gate defined by itself
+    (the chain would otherwise stop for good)."""
     global seq
     seq += 1
     mark = f"STUT_CTL_{seq}"
     body = "; ".join(commands)
     defn = f'alias stut_body_{seq} "alias stut_gate_{seq}; alias stut_gate_{seq + 1} stut_body_{seq + 1}; {body}; echo {mark}"'
-    ctlcfg.write_text(defn + f"\nstut_gate_{seq}\n")
-    ctl.write_text(f"{seq}\nexec stutctl\n")
+    write_atomic(ctlcfg, defn + f"\nstut_gate_{seq}\n")
+    write_atomic(ctl, f"{seq}\nexec stutctl\n")
     ok = wait_for(mark, timeout)
-    ctlcfg.write_text("\n")
+    if not ok and p.poll() is None:
+        note(f"block {seq} did not run: sent again")
+        write_atomic(ctlcfg, defn + f"\nalias stut_gate_{seq} stut_body_{seq}\nstut_gate_{seq}\n")
+        ok = wait_for(mark, 30)
+    write_atomic(ctlcfg, "\n")
     return ok
 
 
