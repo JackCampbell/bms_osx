@@ -68,17 +68,14 @@ With Steam running, launch from Terminal.
 
 ```sh
 cd "$game"
-FONTCONFIG_FILE="$PWD/fonts.conf" SSL_CERT_FILE=/etc/ssl/cert.pem \
-  ./bms.sh -game bms -windowed
+./bms.sh -game bms -windowed
 ```
+
+The staged `bms.sh` sets `FONTCONFIG_FILE` (the game's `fonts.conf`) and `SSL_CERT_FILE` (`/etc/ssl/cert.pem`) itself on macOS, unless they are already set, so Steam and a plain `./bms.sh` need nothing else.
 
 Steam lists launch entries for Linux and Windows only. Expect the official Black Mesa entry to reject Play on macOS even with the manifest in place. The publisher would need to register a macOS launch entry for app `362890`. [SteamDB launch configuration](https://steamdb.info/app/362890/config/#launch) · [Steam platform requirements](https://help.steampowered.com/en/faqs/view/29ED-68C9-0171-2BA8)
 
-For a Play button in the library, try **Games > Add a Non-Steam Game to My Library**. Set the shortcut's **Target** to `"/usr/bin/env"` and **Start In** to the full game folder path in quotes. Paste the output of this command into **Launch Options**, then press **Play** on the shortcut. [Steam shortcut instructions](https://help.steampowered.com/en/faqs/view/4B8B-9697-2338-40EC)
-
-```sh
-printf '"FONTCONFIG_FILE=%s/fonts.conf" SSL_CERT_FILE=/etc/ssl/cert.pem ./bms.sh -game bms -windowed\n' "$game"
-```
+For a Play button in the library, try **Games > Add a Non-Steam Game to My Library**. Set the shortcut's **Target** to `"/usr/bin/env"` and **Start In** to the full game folder path in quotes. Set **Launch Options** to `./bms.sh -game bms -windowed`, then press **Play** on the shortcut. [Steam shortcut instructions](https://help.steampowered.com/en/faqs/view/4B8B-9697-2338-40EC)
 
 ## Known limits and verification
 

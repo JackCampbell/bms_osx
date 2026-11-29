@@ -1,0 +1,739 @@
+{
+ "defaults": {
+  "video": {
+   "AutoConfigVersion": "13",
+   "VendorID": "1",
+   "DeviceID": "1",
+   "DXLevel_V1": "95",
+   "ScreenDisplayIndex": "0",
+   "ScreenWindowed": "1",
+   "ScreenWindoNoBorder": "0",
+   "ScreenMSAA": "0",
+   "ScreenMSAAQuality": "0",
+   "MotionBlur": "0",
+   "ShadowDepthTexture": "1",
+   "VRModeAdapter": "-1",
+   "ScreenMonitorGamma": "2.200000",
+   "mat_hidpi": "0",
+   "mat_forceaniso": "8",
+   "mat_picmip": "0",
+   "mat_trilinear": "0",
+   "mat_vsync": "0",
+   "mat_forcehardwaresync": "1",
+   "mat_parallaxmap": "0",
+   "mat_reducefillrate": "0",
+   "r_shadowrendertotexture": "0",
+   "r_rootlod": "0",
+   "r_waterforceexpensive": "1",
+   "r_waterforcereflectentities": "1",
+   "mat_antialias": "0",
+   "mat_aaquality": "0",
+   "mat_specular": "1",
+   "mat_bumpmap": "1",
+   "mat_hdr_level": "2",
+   "mat_colorcorrection": "1"
+  },
+  "convars": {
+   "name": "parity",
+   "con_enable": "1",
+   "engine_no_focus_sleep": "0",
+   "cl_savescreenshotstosteam": "0",
+   "mat_queue_mode": "2",
+   "mat_fxaa_enabled": "1",
+   "mat_software_aa_strength": "0",
+   "closecaption": "0",
+   "volume": "0",
+   "con_timestamp": "1"
+  }
+ },
+ "scenes": [
+  {
+   "name": "menu_main",
+   "map": null,
+   "covers": "Qt/QML main menu composited over a background level",
+   "steps": [
+    {
+     "do": [
+      "echo parity_menu"
+     ],
+     "wait": 600
+    },
+    {
+     "do": [
+      "map_background background11"
+     ],
+     "wait": 900
+    }
+   ]
+  },
+  {
+   "name": "loading_screen",
+   "map": null,
+   "covers": "Qt/QML loading screen (dimmed wallpaper, progress text and bar), held up after a real map load",
+   "steps": [
+    {
+     "do": [
+      "echo parity_menu"
+     ],
+     "wait": 600
+    },
+    {
+     "do": [
+      "map bm_c1a2b"
+     ],
+     "wait": 700
+    }
+   ],
+   "qml_patches": [
+    {
+     "file": "ui/themes/default/main.qml",
+     "find": "if (_hasLoadFadeStarted) {",
+     "replace": "return; if (_hasLoadFadeStarted) {"
+    },
+    {
+     "file": "ui/themes/default/component-spinner.qml",
+     "find": "running: spinner.visible",
+     "replace": "running: false"
+    }
+   ]
+  },
+  {
+   "name": "hud_cc_on",
+   "map": "dm_stalkyard",
+   "covers": "HUD and MP5 viewmodel with colour correction on",
+   "steps": [
+    {
+     "do": [
+      "gameui_hide",
+      "noclip",
+      "ent_fire env_fade Kill",
+      "jointeam 0",
+      "give item_suit",
+      "give weapon_mp5",
+      "use weapon_mp5"
+     ],
+     "wait": 200
+    },
+    {
+     "do": [
+      "setpos_exact 3584 192 -120",
+      "setang_exact 0 0 0"
+     ],
+     "wait": 500
+    }
+   ]
+  },
+  {
+   "name": "hud_cc_off",
+   "map": "dm_stalkyard",
+   "covers": "the same view with colour correction off (dev/bloomadd path)",
+   "steps": [
+    {
+     "do": [
+      "gameui_hide",
+      "noclip",
+      "ent_fire env_fade Kill",
+      "jointeam 0",
+      "give item_suit",
+      "give weapon_mp5",
+      "use weapon_mp5"
+     ],
+     "wait": 200
+    },
+    {
+     "do": [
+      "setpos_exact 3584 192 -120",
+      "setang_exact 0 0 0"
+     ],
+     "wait": 500
+    }
+   ],
+   "video": {
+    "mat_colorcorrection": "0"
+   }
+  },
+  {
+   "name": "world_viewmodel",
+   "map": "bm_c1a2b",
+   "covers": "lightmapped BSP, static and physics props, lit viewmodel",
+   "steps": [
+    {
+     "do": [
+      "gameui_hide",
+      "noclip",
+      "ent_fire env_fade Kill",
+      "ai_disable",
+      "give item_suit",
+      "give weapon_mp5",
+      "use weapon_mp5",
+      "cl_drawhud 0"
+     ],
+     "wait": 200
+    },
+    {
+     "do": [
+      "setpos_exact -113 600 292",
+      "setang_exact 10 -90 0"
+     ],
+     "wait": 400
+    }
+   ]
+  },
+  {
+   "name": "flashlight_shadows",
+   "map": "bm_c1a2b",
+   "covers": "flashlight projected texture with shadow-map depth compare",
+   "steps": [
+    {
+     "do": [
+      "gameui_hide",
+      "noclip",
+      "ent_fire env_fade Kill",
+      "ai_disable",
+      "give item_suit",
+      "give weapon_mp5",
+      "use weapon_mp5",
+      "cl_drawhud 0"
+     ],
+     "wait": 200
+    },
+    {
+     "do": [
+      "setpos_exact -113 600 292",
+      "setang_exact 20 -150 0"
+     ],
+     "wait": 100
+    },
+    {
+     "do": [
+      "impulse 100"
+     ],
+     "wait": 400
+    }
+   ]
+  },
+  {
+   "name": "sky_csm_desert",
+   "map": "background13",
+   "covers": "2D and 3D skybox, cascaded sun shadows, desert detail, lamps",
+   "steps": [
+    {
+     "do": [
+      "gameui_hide",
+      "cl_drawhud 0"
+     ],
+     "wait": 500
+    }
+   ]
+  },
+  {
+   "name": "lobby_sun_shadows",
+   "map": "background11",
+   "covers": "sun shadows indoors, foliage alpha test",
+   "steps": [
+    {
+     "do": [
+      "gameui_hide",
+      "cl_drawhud 0"
+     ],
+     "wait": 500
+    }
+   ]
+  },
+  {
+   "name": "xen_fog",
+   "map": "background16",
+   "covers": "Xen fog, translucent crystals, water, light shafts",
+   "steps": [
+    {
+     "do": [
+      "gameui_hide",
+      "cl_drawhud 0"
+     ],
+     "wait": 500
+    }
+   ]
+  },
+  {
+   "name": "xen_bloom_sprites",
+   "map": "background18",
+   "covers": "Xen sky, bloom, additive sprites and particle trails",
+   "steps": [
+    {
+     "do": [
+      "gameui_hide",
+      "cl_drawhud 0"
+     ],
+     "wait": 500
+    }
+   ]
+  },
+  {
+   "name": "water_expensive",
+   "map": "background10",
+   "covers": "expensive water: reflection and refraction render targets",
+   "steps": [
+    {
+     "do": [
+      "gameui_hide",
+      "noclip",
+      "ent_fire env_fade Kill",
+      "cl_drawhud 0",
+      "r_drawviewmodel 0",
+      "ent_fire point_viewcontrol Disable",
+      "r_waterforceexpensive 1",
+      "r_waterforcereflectentities 1",
+      "r_cheapwaterstart 10000",
+      "r_cheapwaterend 20000"
+     ],
+     "wait": 300
+    },
+    {
+     "do": [
+      "setpos_exact -150 -200 -150",
+      "setang_exact 15 225 0"
+     ],
+     "wait": 400
+    }
+   ]
+  },
+  {
+   "name": "water_cheap",
+   "map": "background10",
+   "covers": "the same view with cheap (cube-map) water",
+   "steps": [
+    {
+     "do": [
+      "gameui_hide",
+      "noclip",
+      "ent_fire env_fade Kill",
+      "cl_drawhud 0",
+      "r_drawviewmodel 0",
+      "ent_fire point_viewcontrol Disable",
+      "r_waterforceexpensive 0",
+      "r_waterforcereflectentities 0",
+      "r_cheapwaterstart 1",
+      "r_cheapwaterend 2"
+     ],
+     "wait": 300
+    },
+    {
+     "do": [
+      "setpos_exact -150 -200 -150",
+      "setang_exact 15 225 0"
+     ],
+     "wait": 400
+    }
+   ],
+   "video": {
+    "r_waterforceexpensive": "0",
+    "r_waterforcereflectentities": "0"
+   }
+  },
+  {
+   "name": "hdr_bloom",
+   "map": "bm_c1a4e",
+   "covers": "HDR auto exposure and tonemap, bloom from emissive toxic waste",
+   "steps": [
+    {
+     "do": [
+      "gameui_hide",
+      "noclip",
+      "ent_fire env_fade Kill",
+      "ai_disable",
+      "cl_drawhud 0",
+      "r_drawviewmodel 0"
+     ],
+     "wait": 200
+    },
+    {
+     "do": [
+      "setpos_exact 0 0 -1850",
+      "setang_exact 50 0 0"
+     ],
+     "wait": 600
+    }
+   ]
+  },
+  {
+   "name": "decals",
+   "map": "dm_stalkyard",
+   "covers": "decals placed at run time over lightmapped geometry: translucent, modulating and self-lit",
+   "steps": [
+    {
+     "do": [
+      "gameui_hide",
+      "noclip",
+      "ent_fire env_fade Kill",
+      "jointeam 0",
+      "cl_drawhud 0",
+      "r_drawviewmodel 0"
+     ],
+     "wait": 200
+    },
+    {
+     "do": [
+      "setpos_exact 3960 -1120 -120",
+      "setang_exact 8 180 0"
+     ],
+     "wait": 100
+    },
+    {
+     "do": [
+      "setang_exact 14 192 0"
+     ],
+     "wait": 20
+    },
+    {
+     "do": [
+      "ent_create infodecal targetname parity_decal0 texture decals/trashdecal01a"
+     ],
+     "wait": 20
+    },
+    {
+     "do": [
+      "ent_fire parity_decal0 Activate"
+     ],
+     "wait": 20
+    },
+    {
+     "do": [
+      "setang_exact 14 168 0"
+     ],
+     "wait": 20
+    },
+    {
+     "do": [
+      "ent_create infodecal targetname parity_decal1 texture decals/trashdecal02a"
+     ],
+     "wait": 20
+    },
+    {
+     "do": [
+      "ent_fire parity_decal1 Activate"
+     ],
+     "wait": 20
+    },
+    {
+     "do": [
+      "setang_exact 2 180 0"
+     ],
+     "wait": 20
+    },
+    {
+     "do": [
+      "ent_create infodecal targetname parity_decal2 texture decals/trashdecal03a"
+     ],
+     "wait": 20
+    },
+    {
+     "do": [
+      "ent_fire parity_decal2 Activate"
+     ],
+     "wait": 20
+    },
+    {
+     "do": [
+      "setang_exact 8 188 0"
+     ],
+     "wait": 20
+    },
+    {
+     "do": [
+      "ent_create infodecal targetname parity_decal3 texture decals/plugsocket01"
+     ],
+     "wait": 20
+    },
+    {
+     "do": [
+      "ent_fire parity_decal3 Activate"
+     ],
+     "wait": 20
+    },
+    {
+     "do": [
+      "setang_exact 6 172 0"
+     ],
+     "wait": 20
+    },
+    {
+     "do": [
+      "ent_create infodecal targetname parity_decal4 texture decals/papers/photos1"
+     ],
+     "wait": 20
+    },
+    {
+     "do": [
+      "ent_fire parity_decal4 Activate"
+     ],
+     "wait": 20
+    },
+    {
+     "do": [
+      "setang_exact -6 190 0"
+     ],
+     "wait": 20
+    },
+    {
+     "do": [
+      "ent_create infodecal targetname parity_decal5 texture decals/cagelight_redlight"
+     ],
+     "wait": 20
+    },
+    {
+     "do": [
+      "ent_fire parity_decal5 Activate"
+     ],
+     "wait": 20
+    },
+    {
+     "do": [
+      "setang_exact 12 180 0"
+     ],
+     "wait": 20
+    },
+    {
+     "do": [
+      "ent_create infodecal targetname parity_decal6 texture decals/stains/waste3"
+     ],
+     "wait": 20
+    },
+    {
+     "do": [
+      "ent_fire parity_decal6 Activate"
+     ],
+     "wait": 20
+    },
+    {
+     "do": [
+      "setang_exact 8 180 0"
+     ],
+     "wait": 400
+    }
+   ]
+  },
+  {
+   "name": "character_eyes_phong",
+   "map": "dm_stalkyard",
+   "covers": "NPC with phong and rim lighting, eye refraction (gbEyes), glasses",
+   "steps": [
+    {
+     "do": [
+      "gameui_hide",
+      "noclip",
+      "ent_fire env_fade Kill",
+      "jointeam 0",
+      "ai_disable",
+      "cl_drawhud 0",
+      "r_drawviewmodel 0"
+     ],
+     "wait": 200
+    },
+    {
+     "do": [
+      "setpos_exact 3300 192 -120",
+      "setang_exact 20 0 0"
+     ],
+     "wait": 60
+    },
+    {
+     "do": [
+      "npc_create npc_kleiner"
+     ],
+     "wait": 200
+    },
+    {
+     "do": [
+      "setpos_exact 3530 192 -120",
+      "setang_exact 5 180 0"
+     ],
+     "wait": 400
+    }
+   ]
+  },
+  {
+   "name": "monitor_rtt",
+   "map": "bm_c1a0b",
+   "covers": "func_monitor render-to-texture CRT feed from a point_camera",
+   "steps": [
+    {
+     "do": [
+      "gameui_hide",
+      "noclip",
+      "ent_fire env_fade Kill",
+      "ai_disable",
+      "cl_drawhud 0",
+      "r_drawviewmodel 0",
+      "ent_fire control_cam SetOn",
+      "ent_fire cam_m Enable"
+     ],
+     "wait": 200
+    },
+    {
+     "do": [
+      "setpos_exact -3909 400 -280",
+      "setang_exact 12 90 0"
+     ],
+     "wait": 400
+    }
+   ]
+  },
+  {
+   "name": "xen_portal_beams",
+   "map": "bm_c1a2b",
+   "covers": "teleport portals: beams, additive particles, dynamic light",
+   "steps": [
+    {
+     "do": [
+      "gameui_hide",
+      "noclip",
+      "ent_fire env_fade Kill",
+      "give item_suit",
+      "give weapon_mp5",
+      "use weapon_mp5",
+      "cl_drawhud 0"
+     ],
+     "wait": 200
+    },
+    {
+     "do": [
+      "setpos_exact 44 508 292"
+     ],
+     "wait": 32
+    },
+    {
+     "do": [
+      "setpos_exact -113 600 292",
+      "setang_exact 10 -90 0"
+     ],
+     "wait": 56
+    }
+   ]
+  },
+  {
+   "name": "vort_dispel_ring",
+   "map": "dm_stalkyard",
+   "covers": "vortigaunt dispel at sk_xorteb_dispel_range 3000: ring, refraction ripple, beams, particles",
+   "cfg": {
+    "parity_hostile.cfg": "ent_fire npc_xorteb SetRelationship \"player D_HT 99\"\nent_fire npc_xorteb UpdateEnemyMemory !player\n",
+    "parity_camera.cfg": "ent_fire parity_cam AddOutput \"origin 3640 192 -56\"\nent_fire parity_cam AddOutput \"angles 10 180 0\"\n"
+   },
+   "steps": [
+    {
+     "do": [
+      "gameui_hide",
+      "noclip",
+      "ent_fire env_fade Kill",
+      "jointeam 0",
+      "cl_drawhud 0",
+      "r_drawviewmodel 0",
+      "sk_xorteb_dispel_range 3000",
+      "sk_xorteb_dispel_time 999",
+      "sk_xorteb_dispel_force 0",
+      "sk_xorteb_dispel_forcez 0",
+      "r_drawdecals 0"
+     ],
+     "wait": 200
+    },
+    {
+     "do": [
+      "setpos_exact 3300 192 -120",
+      "setang_exact 20 0 0"
+     ],
+     "wait": 100
+    },
+    {
+     "do": [
+      "npc_create npc_xorteb"
+     ],
+     "wait": 4
+    },
+    {
+     "do": [
+      "ent_create point_viewcontrol targetname parity_cam",
+      "exec parity_camera"
+     ],
+     "wait": 4
+    },
+    {
+     "do": [
+      "setpos_exact 3640 192 -120",
+      "setang_exact 10 180 0",
+      "exec parity_hostile"
+     ],
+     "wait": 392
+    },
+    {
+     "do": [
+      "ent_fire parity_cam Enable"
+     ],
+     "wait": 4
+    }
+   ]
+  },
+  {
+   "name": "msaa4",
+   "map": "dm_stalkyard",
+   "covers": "4x MSAA resolve on geometry and alpha-tested edges",
+   "video": {
+    "mat_antialias": "4",
+    "ScreenMSAA": "4",
+    "mat_fxaa_enabled": "0"
+   },
+   "convars": {
+    "mat_antialias": "4",
+    "mat_fxaa_enabled": "0"
+   },
+   "steps": [
+    {
+     "do": [
+      "gameui_hide",
+      "noclip",
+      "ent_fire env_fade Kill",
+      "jointeam 0",
+      "cl_drawhud 0",
+      "r_drawviewmodel 0"
+     ],
+     "wait": 200
+    },
+    {
+     "do": [
+      "setpos_exact 2672 -800 -110",
+      "setang_exact -5 60 0"
+     ],
+     "wait": 500
+    }
+   ]
+  },
+  {
+   "name": "retina_native",
+   "map": "dm_stalkyard",
+   "covers": "native-resolution (2x) rendering with HUD on a Retina display",
+   "steps": [
+    {
+     "do": [
+      "gameui_hide",
+      "noclip",
+      "ent_fire env_fade Kill",
+      "jointeam 0",
+      "give item_suit",
+      "give weapon_mp5",
+      "use weapon_mp5"
+     ],
+     "wait": 200
+    },
+    {
+     "do": [
+      "setpos_exact 3584 192 -120",
+      "setang_exact 0 0 0"
+     ],
+     "wait": 500
+    }
+   ],
+   "retina": true,
+   "video": {
+    "mat_hidpi": "1"
+   }
+  }
+ ]
+}

@@ -23,11 +23,11 @@ rsync -a --copy-unsafe-links "$stage/bms/bin/" "$game/bms/bin/"
 cp -fp "$stage/bms/glbaseshaders_osx.cfg" "$game/bms/"
 ```
 
-With Steam running, launch in a window. `bms.sh` restarts the game on exit 42.
+With Steam running, launch in a window. `bms.sh` restarts the game on exit 42. `stage.py` adds `FONTCONFIG_FILE` and `SSL_CERT_FILE` to the Darwin branch of the copied `bms.sh` (only when unset), so nothing else is needed.
 
 ```sh
 cd "$game"
-FONTCONFIG_FILE="$PWD/fonts.conf" SSL_CERT_FILE=/etc/ssl/cert.pem ./bms.sh -game bms -windowed -condebug
+./bms.sh -game bms -windowed -condebug
 ```
 
 The port uses legacy OpenGL and can stall in large outdoor scenes. Fullscreen, display switching and physical Steam Input still need hands-on checks. VR requires a native OpenVR library. `Black Mesa.app` is an optional build output whose runtime path still needs verification.
