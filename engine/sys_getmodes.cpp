@@ -134,6 +134,28 @@ static void MacRenderSizeToWindowPoints( SDL_Window *pWindow, int &nWide, int &n
 		nTall = Max( 1, RoundFloatToInt( (double)nTall * nPointsTall / nPixelTall ) );
 	}
 }
+
+// The MSAA sample counts (of 2, 4 and 8) the renderer in use supports, for the Video options row that BlackMesaUI
+// adds (BlackMesaUINetworkAccessManager.cpp). Empty until the device exists, and when there are none.
+static ConVar mat_antialias_modes_mac( "mat_antialias_modes_mac", "", FCVAR_HIDDEN | FCVAR_DONTRECORD,
+	"MSAA sample counts this Mac's renderer supports (set by the engine)." );
+
+static void MacPublishAAModes()
+{
+	static bool s_bPublished = false;
+	if ( s_bPublished )
+		return;
+	s_bPublished = true;
+
+	char szModes[16] = "";
+	for ( int nSamples = 2; nSamples <= 8; nSamples *= 2 )
+	{
+		if ( materials->SupportsMSAAMode( nSamples ) )
+			V_snprintf( szModes + V_strlen( szModes ), sizeof( szModes ) - V_strlen( szModes ), "%s%d", szModes[0] ? " " : "", nSamples );
+	}
+	mat_antialias_modes_mac.SetValue( szModes );
+	Msg( "MSAA sample counts supported: %s\n", szModes[0] ? szModes : "none" );
+}
 #else
 #line 126
 #endif
@@ -2717,6 +2739,8 @@ void CVideoMode_MaterialSystem::UpdateMacDrawable()
 {
 	if ( !m_bSetModeOnce || InEditMode() || m_bVROverride )
 		return;
+
+	MacPublishAAModes();
 
 	SDL_Window *pWindow = MacGameWindow();
 	if ( !pWindow || ( SDL_GetWindowFlags( pWindow ) & SDL_WINDOW_MINIMIZED ) )
