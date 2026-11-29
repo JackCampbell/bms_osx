@@ -514,7 +514,8 @@ struct CMtlDevice
 	std::unordered_map<MtlPipelineRecipe, id<MTLRenderPipelineState>, MtlKeyHash>	m_recipePipelines;	// guarded by m_pipelineMutex
 	std::vector<MtlPipelineRecipe>	m_recipes;				// the persisted list plus this session's new ones
 	std::unordered_set<MtlPipelineRecipe, MtlKeyHash>	m_recipeSet;	// m_recipes, plus bin/tometal_pipelines.bin's
-	bool						m_recipesDirty = false;
+	bool						m_recipesDirty = false;		// m_recipes has recipes the file lacks (m_pipelineMutex)
+	dispatch_queue_t			m_recipeSaveQueue = nullptr;	// SaveRecipeList's writes
 	std::atomic<int>			m_prebuildPending{ 0 };
 	uint						m_prebuildDone = 0, m_prebuildFailed = 0, m_prebuildCompiled = 0;
 	// Every block and completion handler of the startup pre-build is in this group; Shutdown stops the
@@ -698,7 +699,7 @@ struct CMtlDevice
 	void InitPipelineCache();
 	void SavePipelineCache();
 	void SavePipelineCacheAsync();
-	void SaveRecipeList();
+	void SaveRecipeList( bool wait );
 	id<MTLRenderPipelineState> GetPipeline( const MtlPipelineKey &key, CMtlShader *vs, CMtlShader *ps, IDirect3DVertexDeclaration9 *decl );
 	id<MTLDepthStencilState> GetDepthStencil( const MtlDepthStencilKey &key );
 	id<MTLSamplerState> GetSampler( const MtlSamplerKey &key );

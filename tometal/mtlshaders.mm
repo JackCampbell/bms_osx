@@ -1917,31 +1917,58 @@ void CMtlDevice::InitPipelineCache()
 
 std::atomic<uint64> s_prebuildLookupUs{ 0 }, s_prebuildSlotWaitUs{ 0 };	// the pre-build's own time (its log line)
 
-void CMtlDevice::SaveRecipeList()
+// The list is taken, and the dirty flag cleared, under m_pipelineMutex (where the builds add to it); the file is written
+// on its own queue. A write that fails marks the list dirty again, so the next save tries again (lane bms-metal-rv3,
+// item 6). wait: return once it is written (Shutdown).
+void CMtlDevice::SaveRecipeList( bool wait )
 {
-	if ( !m_recipesDirty )
-		return;
-	m_recipesDirty = false;
-	char rpath[MAX_PATH], tmp[MAX_PATH];
+	char rpath[MAX_PATH];
 	if ( !ModWritePath( "mtlpipelines.bin", rpath, sizeof( rpath ) ) )
 		return;
-	V_snprintf( tmp, sizeof( tmp ), "%s.%d.tmp", rpath, (int)getpid() );
-	FILE *f = fopen( tmp, "wb" );
-	if ( !f )
-		return;
-	const uint32 hdr[3] = { kRecipeMagic, kRecipeVersion, (uint32)sizeof( MtlPipelineRecipe ) };
-	bool ok = fwrite( hdr, sizeof( hdr ), 1, f ) == 1;
+	std::vector<MtlPipelineRecipe> list;
 	{
 		std::lock_guard<std::mutex> lock( m_pipelineMutex );
-		ok = ok && fwrite( m_recipes.data(), sizeof( MtlPipelineRecipe ), m_recipes.size(), f ) == m_recipes.size();
+		if ( !m_recipesDirty )
+		{
+			if ( wait && m_recipeSaveQueue )
+				dispatch_sync( m_recipeSaveQueue, ^{} );
+			return;
+		}
+		m_recipesDirty = false;
+		list = m_recipes;
 	}
-	ok = ( fclose( f ) == 0 ) && ok;
-	// A short write (a full disk) must not replace the good list.
-	if ( !ok || rename( tmp, rpath ) != 0 )
+	if ( !m_recipeSaveQueue )
+		m_recipeSaveQueue = dispatch_queue_create( "tometal.recipes", dispatch_queue_attr_make_with_qos_class( DISPATCH_QUEUE_SERIAL, QOS_CLASS_UTILITY, 0 ) );
+	CMtlDevice *dev = this;
+	std::string path = rpath;
+	dispatch_block_t block = ^
 	{
-		unlink( tmp );
-		Warning( "tometal: could not write the pipeline list %s\n", rpath );
-	}
+		char tmp[MAX_PATH];
+		V_snprintf( tmp, sizeof( tmp ), "%s.%d.tmp", path.c_str(), (int)getpid() );
+		FILE *f = fopen( tmp, "wb" );
+		const uint32 hdr[3] = { kRecipeMagic, kRecipeVersion, (uint32)sizeof( MtlPipelineRecipe ) };
+		const bool testFail = MtlTestSaveFails( s_testRecipeSaveFails );
+		bool ok = f && fwrite( hdr, sizeof( hdr ), 1, f ) == 1 &&
+			fwrite( list.data(), sizeof( MtlPipelineRecipe ), testFail ? list.size() / 2 : list.size(), f ) == ( testFail ? list.size() / 2 : list.size() ) && !testFail;
+		if ( f && fclose( f ) != 0 )
+			ok = false;
+		if ( testFail )
+			MtlLog( "test (-mtl_test_savefail): this pipeline list save stops part-way\n" );
+		else if ( ok )
+			MtlLog( "pipeline list saved: %u recipes\n", (uint)list.size() );
+		// A short write (a full disk) must not replace the good list.
+		if ( !ok || rename( tmp, path.c_str() ) != 0 )
+		{
+			unlink( tmp );
+			Warning( "tometal: could not write the pipeline list %s; trying again at the next save\n", path.c_str() );
+			std::lock_guard<std::mutex> lock( dev->m_pipelineMutex );
+			dev->m_recipesDirty = true;
+		}
+	};
+	if ( wait )
+		dispatch_sync( m_recipeSaveQueue, block );
+	else
+		dispatch_async( m_recipeSaveQueue, block );
 }
 
 id<MTLBinaryArchive> CMtlDevice::ArchiveFor( const MtlPipelineRecipe &r )
@@ -1975,13 +2002,13 @@ id<MTLBinaryArchive> CMtlDevice::ArchiveFor( const MtlPipelineRecipe &r )
 // From Present: the recipe list (small). Archive shards are written as pipelines are added (ArchiveAdd).
 void CMtlDevice::SavePipelineCacheAsync()
 {
-	SaveRecipeList();
+	SaveRecipeList( false );
 	MtlShaderCacheSave( false );
 }
 
 void CMtlDevice::SavePipelineCache()
 {
-	SaveRecipeList();
+	SaveRecipeList( true );
 	MtlShaderCacheSave( true );
 	if ( m_archiveQueue )
 		dispatch_sync( m_archiveQueue, ^{} );		// let the queued additions reach their files
