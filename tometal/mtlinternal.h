@@ -215,9 +215,19 @@ struct CMtlBuffer
 };
 
 // Shader metadata parsed from the translator's comments.
+// A shader is made in two steps: creation (on shaderapi's thread) takes a copy of the D3D9 tokens and queues
+// the translation (ToGL's translator, the MSL rewrite, the library lookup or compile start) on tometal's
+// translation workers, or finds it in the translation cache. Everything below "translator output" is valid
+// once m_xlatState is kMtlXlatDone: the draw path makes sure of that (MtlShaderReady) before it reads any of it.
+enum { kMtlXlatQueued = 0, kMtlXlatRunning = 1, kMtlXlatDone = 2, kMtlXlatCancelled = 3 };
+
 struct CMtlShader
 {
 	bool					m_bVertex = false;
+	std::atomic<int>		m_xlatState{ kMtlXlatDone };
+	std::atomic<int>		m_refs{ 1 };			// the owner's, plus one while the translation queue holds it
+	std::vector<uint32>		m_tokens;				// the D3D9 tokens until translated
+	bool					m_bXlatFailed = false;	// translation or rewrite failed: its draws are skipped
 	std::string				m_name;					// shader name from shaderapi
 	std::string				m_label;				// debug label (static/dynamic combo)
 	std::string				m_glsl;					// translator output
@@ -475,7 +485,7 @@ struct CMtlDevice
 		auto it = m_shippedIndex.find( hash );
 		return it == m_shippedIndex.end() ? nil : m_shippedLibraries[it->second];
 	}
-	uint						m_shadersShipped = 0, m_shadersCompiled = 0;
+	std::atomic<uint>			m_shadersShipped{ 0 }, m_shadersCompiled{ 0 };
 	// Compiled pipelines, persisted in the game's write path (mtlpipelines/<xx>.metalarchive): 256 small
 	// archives by recipe hash, each rewritten as a pipeline is added (ArchiveAdd), so a pipeline that makes
 	// its shard unwritable is left out without losing the rest, and no save rewrites everything.
@@ -517,6 +527,8 @@ struct CMtlDevice
 	uint						m_statAsyncBuilds = 0;		// mtl_stats: render-thread misses sent off the thread this second
 	uint						m_statPendingSkips = 0;		// draws skipped this second because their pipeline was being built
 	uint64						m_statPendingSkipsTotal = 0, m_statAsyncBuildsTotal = 0;
+	uint						m_frameSkippedDraws = 0;	// draws left out this frame for want of a pipeline (-gl_trace_frames: GL_SKIPPED)
+	uint64						m_framesWithSkips = 0, m_skippedDrawsTotal = 0;
 	// bin/tometal_pipelines.metalarchive: the recorded pipelines compiled offline (metal-tt) for the Apple GPU
 	// families, tried before the local archive; a miss (another GPU or OS compiler) falls back to the local
 	// archive and then to a background build.
@@ -532,7 +544,7 @@ struct CMtlDevice
 	bool						m_bPreloadWorker = false;
 	uint						m_drawsOrClears = 0;		// ToGL's g_nTotalDrawsOrClears: DrawIndexedPrimitive + Clear calls this frame
 	uint64						m_presents = 0;				// ToGL's GLMContext::m_nCurFrame
-	uint64						m_shaderCreateUs = 0;		// this frame's shader translation time (render thread)
+	uint64						m_shaderCreateUs = 0;		// this frame's shader creation time (shaderapi's thread)
 	uint						m_shaderCreates = 0;
 	// Ordering between encoders. Render targets are written and read through different texture objects (sRGB
 	// views and the base texture), and Metal's hazard tracking between a view and its parent cannot be relied
@@ -665,6 +677,7 @@ struct CMtlDevice
 	id<MTLRenderPipelineState> UtilPipeline( uint64 key, NSString *vs, NSString *fs, MTLRenderPipelineDescriptor *desc );
 
 	// mtlshaders.mm
+	void LogSession();
 	void InitPipelineCache();
 	void SavePipelineCache();
 	void SavePipelineCacheAsync();
@@ -677,6 +690,18 @@ struct CMtlDevice
 // shader compile helpers (mtlshaders.mm)
 bool MtlCompileShader( CMtlDevice *dev, CMtlShader *shader );
 bool MtlShaderCompileDone( CMtlShader *shader );		// no wait: false while its library is still compiling
+void MtlShaderWaitReady( CMtlShader *shader );			// translates it here if no worker has started it, else waits
+inline void MtlShaderReady( CMtlShader *shader )		// before anything reads the translator's output
+{
+	if ( shader && shader->m_xlatState.load( std::memory_order_acquire ) != kMtlXlatDone )
+		MtlShaderWaitReady( shader );
+}
+void MtlReleaseShader( CMtlShader *shader );			// the owner's reference (a queued translation is cancelled)
+void MtlShaderCacheInit( CMtlDevice *dev );				// the translation cache and workers (InitPipelineCache)
+void MtlShaderCacheSave( bool wait );					// append this session's new translations to the cache file
+void MtlShaderWorkersStop();							// Shutdown: workers finish their shader and exit
+void MtlShaderTakeStats( uint64 *waitUs, uint *waits, uint *inline_ );	// this frame's draw-path waits for translations
+void MtlShaderStatsLine( char *buf, int len );			// mtl_stats: translations so far
 CMtlTex *MtlNewFeedbackCopy( CMtlTex *tex );	// mtlresources.mm: a sampled-only texture tex can be copied into
 
 // IOSurface / GL interop (mtlinterop.mm)

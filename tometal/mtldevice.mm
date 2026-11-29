@@ -386,6 +386,16 @@ bool CMtlDevice::Init( IDirect3DDevice9 *d3d, const D3DPRESENT_PARAMETERS *pp )
 	return true;
 }
 
+// The session's shader and pop-in totals (Shutdown, and mtl_mem: a quit can leave through _exit, skipping Shutdown).
+void CMtlDevice::LogSession()
+{
+	char line[512];
+	MtlShaderStatsLine( line, sizeof( line ) );
+	MtlLog( "session: %s; shaders %u from the shipped libraries, %u compiled here; %llu frames left out draws (%llu draws) "
+		"for want of a pipeline, %llu draws skipped while one was built\n", line, m_shadersShipped.load(), m_shadersCompiled.load(),
+		(unsigned long long)m_framesWithSkips, (unsigned long long)m_skippedDrawsTotal, (unsigned long long)( m_statPendingSkipsTotal + m_statPendingSkips ) );
+}
+
 void CMtlDevice::Shutdown()
 {
 	EndPass();
@@ -397,6 +407,8 @@ void CMtlDevice::Shutdown()
 		dispatch_group_wait( m_prebuildGroup, DISPATCH_TIME_FOREVER );
 	if ( m_asyncGroup )
 		dispatch_group_wait( m_asyncGroup, DISPATCH_TIME_FOREVER );		// background pipeline builds (they write into the device)
+	MtlShaderWorkersStop();		// they finish the shader in hand; the queued ones stay untranslated
+	LogSession();
 	SavePipelineCache();
 	ReapGraveyard();
 	if ( m_view )
@@ -1387,6 +1399,7 @@ bool CMtlDevice::EncodeDraw( MTLPrimitiveType prim, uint vertexStart, uint verte
 	if ( !m_enc || !m_encPipeline )
 	{
 		m_statNoPipeline++;
+		m_frameSkippedDraws++;
 		return false;
 	}
 	m_statDraws++;
@@ -1899,6 +1912,9 @@ void CMtlDevice::Present()
 	const uint nCreates = m_shaderCreates;
 	m_shaderCreateUs = 0;
 	m_shaderCreates = 0;
+	uint64 xlatWaitUs;
+	uint xlatWaits, xlatInline;
+	MtlShaderTakeStats( &xlatWaitUs, &xlatWaits, &xlatInline );
 	if ( m_lastPresentTime > 0 && mtl_hitch_ms.GetFloat() > 0 )
 	{
 		const double frameMs = ( now - m_lastPresentTime ) * 1000.0;
@@ -1906,8 +1922,9 @@ void CMtlDevice::Present()
 		{
 			m_hitches++;
 			m_worstHitchMs = MAX( m_worstHitchMs, frameMs );
-			MtlLog( "hitch %.1f ms: %u pipeline builds %.1f ms (shader compile waits %.1f ms), %u shaders translated %.1f ms\n",
-				frameMs, nBuilds, buildMs, shaderWaitMs, nCreates, createMs );
+			MtlLog( "hitch %.1f ms: %u pipeline builds %.1f ms (shader compile waits %.1f ms), %u shaders created %.1f ms, "
+				"draws waited for %u translations %.1f ms (%u translated in the draw)\n",
+				frameMs, nBuilds, buildMs, shaderWaitMs, nCreates, createMs, xlatWaits, xlatWaitUs / 1000.0, xlatInline );
 		}
 	}
 	m_lastPresentTime = now;
@@ -1957,6 +1974,11 @@ void CMtlDevice::Present()
 				m_statAsyncBuilds, m_statPendingSkips, (unsigned long long)m_statAsyncBuildsTotal, (unsigned long long)( m_statPendingSkipsTotal += m_statPendingSkips ),
 				pending, m_prebuildPending.load(), m_statShippedHits.load(), m_statShippedMisses.load() );
 			m_statAsyncBuilds = m_statPendingSkips = 0;
+		}
+		{
+			char line[512];
+			MtlShaderStatsLine( line, sizeof( line ) );
+			MtlLog( "%s\n", line );
 		}
 		MtlLog( "%.0f fps: %.0f draws, %.0f passes, %.0f clears per frame; %u draws without a pipeline, %u frames without a drawable; %u pipelines; UI snapshots %llu, %.2f ms waiting per frame; nextDrawable %.2f ms per frame; present thread: %llu shown, %llu without a drawable, %.2f ms in nextDrawable per shown frame; %.1f fence waits per frame (%.1f in mid-pass, %.1f pass restarts); %.1f restarts to sample a copy of a target; GPU %.2f ms per frame; waiting for a free frame %.2f ms per frame\n",
 			m_statFrames / ( now - m_statLastPrint ), (double)m_statDraws / MAX( 1u, m_statFrames ), (double)m_statPasses / MAX( 1u, m_statFrames ),
@@ -2515,6 +2537,15 @@ HRESULT IDirect3DDevice9::Present( CONST RECT* pSourceRect, CONST RECT* pDestRec
 	static const bool bTraceFrames = CommandLine()->FindParm( "-gl_trace_frames" ) != 0;
 	if ( bTraceFrames )
 		printf( "GL_PRESENT %.6f\n", Plat_FloatTime() );
+	// Pop-in: frames that left out draws whose pipeline was missing (still building, or failed).
+	if ( m_mtl->m_frameSkippedDraws )
+	{
+		m_mtl->m_framesWithSkips++;
+		m_mtl->m_skippedDrawsTotal += m_mtl->m_frameSkippedDraws;
+		if ( bTraceFrames )
+			printf( "GL_SKIPPED %.6f %u\n", Plat_FloatTime(), m_mtl->m_frameSkippedDraws );
+		m_mtl->m_frameSkippedDraws = 0;
+	}
 	return S_OK;
 }
 
@@ -2661,6 +2692,9 @@ HRESULT IDirect3DDevice9::DrawIndexedPrimitive( D3DPRIMITIVETYPE Type, INT BaseV
 	m_mtl->m_drawsOrClears++;
 	if ( !m_indices.m_idxBuffer || !m_vertexShader || !m_pixelShader )
 		return S_OK;
+	// Shaders are translated on tometal's workers: one no worker has finished is translated (or waited for) here.
+	MtlShaderReady( m_vertexShader->m_shader );
+	MtlShaderReady( m_pixelShader->m_shader );
 	MTLPrimitiveType prim;
 	uint count;
 	// ToGL draws D3DPT_LINELIST, TRIANGLELIST and TRIANGLESTRIP, always with 16-bit indices.
@@ -2799,4 +2833,9 @@ CON_COMMAND( mtl_mem, "tometal: memory held (texture lock copies, staging rings,
 		"%u pipeline keys; Metal device allocations %.1f MB\n",
 		g_mtlLockCopyBytes.load() / 1048576.0, g_mtlShaderTextBytes.load() / 1048576.0, ringBytes / 1048576.0, (uint)pipelines,
 		dev ? [dev->m_device currentAllocatedSize] / 1048576.0 : 0.0 );
+	if ( dev )
+	{
+		dev->LogSession();
+		MtlShaderCacheSave( false );
+	}
 }
