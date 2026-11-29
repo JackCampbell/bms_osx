@@ -122,6 +122,49 @@ static bool InsertMacRetinaRow( QByteArray &source )
 	return true;
 }
 
+// MSAA (mat_antialias: retail caps it at 0 on Windows and Linux; the Mac build allows 2x/4x/8x), right after the
+// retail Anti-Aliasing row, which is FXAA. Only the sample counts the renderer supports are listed (the engine
+// publishes them in mat_antialias_modes_mac); with none the row is left out. Apply runs the page's own
+// "mat_savechanges", which resets the device with the new count and saves it in the video config.
+static bool InsertMacMsaaRow( QByteArray &source, IProxyUIEngineClient *pEngineClient )
+{
+	if ( source.contains( "key: \"video_msaa_mac\"" ) )
+		return false;
+	const QStringList modes = QString::fromUtf8( pEngineClient->GetConsoleVariableAsString( "mat_antialias_modes_mac" ) )
+		.split( QLatin1Char( ' ' ), Qt::SkipEmptyParts );
+	if ( modes.isEmpty() )
+		return false;
+	static const char s_anchor[] = "key: \"video_antialiasing\",";
+	const int key = source.indexOf( s_anchor );
+	const int end = key >= 0 && source.indexOf( s_anchor, key + 1 ) < 0 ? source.indexOf( "});", key ) : -1;
+	const int lineEnd = end >= 0 ? source.indexOf( '\n', end ) : -1;
+	if ( lineEnd < 0 )
+	{
+		qWarning( "Video options: the Anti-Aliasing row was not found; the Multisample Anti-Aliasing row is left out" );
+		return false;
+	}
+
+	QByteArray options = "{ label: values.off, value: \"0\" }";
+	for ( const QString &mode : modes )
+		options += QStringLiteral( ",\n                        { label: \"%1x\", value: \"%1\" }" ).arg( mode.toInt() ).toUtf8();
+	source.insert( lineEnd + 1, QByteArray( R"QML(
+                // macOS port: multisample anti-aliasing (mat_antialias).
+                append({
+                    label: "Multisample Anti-Aliasing",
+                    type: "select",
+                    valueType: "int",
+                    value: "",
+                    key: "video_msaa_mac",
+                    cvar: "mat_antialias",
+                    options: [
+                        )QML" ) + options + R"QML(
+                    ],
+                    description_main: "Smooths the edges of geometry by rendering several samples per pixel. Works alongside FXAA. Higher values cost more."
+                });
+)QML" );
+	return true;
+}
+
 #if defined( __aarch64__ ) || defined( __arm64__ )
 // OpenGL or Metal (launcher.cpp: mat_renderer_mac, saved per install, applies at the next start), first under
 // Advanced Settings. The Metal renderer is built for Apple silicon only.
@@ -175,6 +218,7 @@ void BlackMesaUINetworkReply::addMacVideoOptions()
 	}
 
 	bool bChanged = InsertMacRetinaRow( source );
+	bChanged = InsertMacMsaaRow( source, pEngineClient ) || bChanged;
 #if defined( __aarch64__ ) || defined( __arm64__ )
 	bChanged = InsertMacRendererRow( source ) || bChanged;
 #endif
