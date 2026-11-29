@@ -18,7 +18,7 @@ cache (bms/mtlshadercache.bin) and the stage's own
 macOS Metal/GL cache (DARWIN_USER_CACHE_DIR/<bundle id>) first. The bundle id must be a private one: the run
 refuses the game's own (com.crowbarcollective.blackmesa).
 
-mat_vsync comes from STUT_VSYNC (default 1, the user's setting). The game runs with -gl_trace_frames: stdout
+mat_vsync comes from STUT_VSYNC (default 1, the user's setting), the resend wait from STUT_BLOCK_TIMEOUT (60 s). The game runs with -gl_trace_frames: stdout
 has GL_PRESENT per rendered frame and, under Metal, GL_SHOWN per drawable presented. Phase markers (STUT_*)
 are echoed to the same stdout. stutterstats.py (run at the end into stats.txt) lists the hitches.
 
@@ -57,6 +57,9 @@ GAMEDIR = os.environ.get("STUT_GAMEDIR", "bms")
 ENDWAIT = float(os.environ.get("STUT_ENDWAIT", "0"))
 # STUT_LOADWAIT=<secs>: how long a save or map load may take (default 300; a busy USB disk needs more).
 LOADWAIT = float(os.environ.get("STUT_LOADWAIT", "300"))
+# Seconds before a block is sent again. When a slow disk holds frames back, a block resent too early can be lost or
+# run twice (god and notarget toggle), which voids the walk: raise it on a busy machine.
+BLOCK_TIMEOUT = float(os.environ.get("STUT_BLOCK_TIMEOUT", "60"))
 
 argv = sys.argv[1:]
 extra = []
@@ -200,7 +203,7 @@ def write_atomic(path, text):
     os.replace(tmp, path)
 
 
-def send(*commands, timeout=60):
+def send(*commands, timeout=BLOCK_TIMEOUT):
     """Run commands once in the game; returns when its marker shows.
 
     Two readers of the same command: the QML timer (STUT_QML=1; runs while the UI shows) reads cfg/stutctl.txt;
