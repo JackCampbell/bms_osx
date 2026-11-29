@@ -1868,6 +1868,19 @@ void CStaticPropMgr::DisableCSMRenderingForStaticProp( int nIndex )
 
 void CStaticPropMgr::RestoreStaticProps()
 {
+#ifdef OSX
+	// A device reset during a map load (mat_setvideomode run from a cfg the load execs, under GL and Metal alike)
+	// restores between the engine's LevelInit and the client's LevelInitClient. The client leaf system has no
+	// leaves yet, so creating the props' renderables here wrote through an empty leaf array (SIGSEGV in
+	// CClientLeafSystem::AddRenderableToLeaf). LevelInitClient creates them, lighting and visibility included.
+	if ( !m_bClientInitialized )
+	{
+		RecomputeStaticLighting();		// no model instances yet: returns at once for each prop
+		return;
+	}
+#else
+#line 1845
+#endif
 	UpdatePropVisibility( 0, 0 );
 	RecomputeStaticLighting();
 }
