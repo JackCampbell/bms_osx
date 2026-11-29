@@ -52,6 +52,9 @@ MAP = os.environ.get("STUT_MAP", "")
 MAPWALK = float(os.environ.get("STUT_MAPWALK", "30"))
 # STUT_GAMEDIR=bshift: another game folder of the stage (Blue Shift), passed to launch.sh as BMS_GAME.
 GAMEDIR = os.environ.get("STUT_GAMEDIR", "bms")
+# STUT_ENDWAIT=<secs>: stay that long after the route before quitting (tometal saves its recipe list every 20 s and a
+# quit can leave through _exit: 22 s keeps the route's last pipelines in bms/mtlpipelines.bin).
+ENDWAIT = float(os.environ.get("STUT_ENDWAIT", "0"))
 
 argv = sys.argv[1:]
 extra = []
@@ -268,6 +271,7 @@ try:
         note(f"{MAP}: walking {MAPWALK:.0f} s")
         walk(MAPWALK)
         marker("STUT_END")
+        time.sleep(ENDWAIT)
         send("mtl_mem", "quit", timeout=30)
         end = time.time() + 120
         while p.poll() is None and time.time() < end:
@@ -278,6 +282,7 @@ try:
         note(f"load only: staying {LOAD_ONLY:.0f} s")
         time.sleep(LOAD_ONLY)
         marker("STUT_END")
+        time.sleep(ENDWAIT)
         send("mtl_mem", "quit", timeout=30)
         end = time.time() + 120
         while p.poll() is None and time.time() < end:
@@ -304,6 +309,7 @@ try:
     walk(WALK2)
     marker("STUT_END")
     note("quit")
+    time.sleep(ENDWAIT)
     send("mtl_mem", "quit", timeout=30)
     end = time.time() + 120
     while p.poll() is None and time.time() < end:
