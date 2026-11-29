@@ -593,6 +593,21 @@ static void BuildRecipe( const MtlPipelineKey &key, CMtlShader *vs, CMtlShader *
 	r->rgbOnly = key.rgbOnly;
 }
 
+static uint32 MtlVertexFormatSize( MTLVertexFormat f )
+{
+	switch ( f )
+	{
+		case MTLVertexFormatFloat:				return 4;
+		case MTLVertexFormatFloat2:				return 8;
+		case MTLVertexFormatFloat3:				return 12;
+		case MTLVertexFormatFloat4:				return 16;
+		case MTLVertexFormatUChar4:
+		case MTLVertexFormatUChar4Normalized:
+		case MTLVertexFormatShort2:				return 4;
+		default:								return 16;
+	}
+}
+
 static MTLRenderPipelineDescriptor *DescriptorFromRecipe( const MtlPipelineRecipe &r, id<MTLFunction> vfn, id<MTLFunction> ffn )
 {
 	MTLRenderPipelineDescriptor *desc = [MTLRenderPipelineDescriptor new];
@@ -607,13 +622,23 @@ static MTLRenderPipelineDescriptor *DescriptorFromRecipe( const MtlPipelineRecip
 		vd.attributes[a].offset = r.attrOffset[a];
 		vd.attributes[a].bufferIndex = r.attrBuffer[a];
 	}
+	// A stream whose declared attributes do not fit in its stride holds no per-vertex data: shaderapi binds a
+	// 4 KB all-zero buffer at stride 4 to the flex/wrinkle stream (meshdx8.cpp) so the shader reads zeros, but
+	// a per-vertex fetch at that stride runs past the buffer after about a thousand vertices. Such a stream is
+	// read as a constant instead (always the zeros at its start); it is also the only form Xcode's offline
+	// pipeline compiler accepts (pipeline_archive.py writes the same).
+	uint32 attrEnd[8] = {};
+	for ( int a = 0; a < 16; a++ )
+		if ( r.attrFormat[a] && r.attrBuffer[a] < 8 )
+			attrEnd[r.attrBuffer[a]] = MAX( attrEnd[r.attrBuffer[a]], (uint32)r.attrOffset[a] + MtlVertexFormatSize( (MTLVertexFormat)r.attrFormat[a] ) );
 	for ( int b = 0; b < 8; b++ )
 	{
 		if ( !r.layoutStep[b] )
 			continue;
-		vd.layouts[b].stride = r.layoutStride[b];
-		vd.layouts[b].stepFunction = ( r.layoutStep[b] == 2 ) ? MTLVertexStepFunctionConstant : MTLVertexStepFunctionPerVertex;
-		vd.layouts[b].stepRate = ( r.layoutStep[b] == 2 ) ? 0 : 1;
+		const bool constant = r.layoutStep[b] == 2 || ( r.layoutStride[b] && attrEnd[b] > r.layoutStride[b] );
+		vd.layouts[b].stride = constant && r.layoutStep[b] != 2 ? ( ( attrEnd[b] + 3 ) & ~3u ) : r.layoutStride[b];
+		vd.layouts[b].stepFunction = constant ? MTLVertexStepFunctionConstant : MTLVertexStepFunctionPerVertex;
+		vd.layouts[b].stepRate = constant ? 0 : 1;
 	}
 	desc.vertexDescriptor = vd;
 	for ( int i = 0; i < 4; i++ )
@@ -908,6 +933,8 @@ void MtlRendererStarted()
 		unlink( path );
 }
 
+extern std::atomic<uint64> s_prebuildLookupUs, s_prebuildSlotWaitUs;
+
 void CMtlDevice::InitPipelineCache()
 {
 	// The shader libraries built from recorded shaders, next to libtometal.
@@ -945,16 +972,21 @@ void CMtlDevice::InitPipelineCache()
 
 	m_asyncGroup = dispatch_group_create();
 
-	// The recorded pipelines compiled offline for the Apple GPU families (build_pipeline_archive.py), next to
-	// the shader libraries. Metal reads only what a lookup needs from it.
+	// The recorded pipelines compiled offline (shipped.py / pipeline_archive.py, Xcode's metal-tt), one archive per
+	// Apple GPU architecture: bin/tometal_pipelines/<arch>.metalarchive. Only this GPU's is opened (Metal reads an
+	// archive whole when it opens it). Needs MTLDevice.architecture (macOS 14); on older systems, and on GPUs
+	// without an archive, pipelines are compiled on the Mac as before.
 	if ( !m_shippedLibraries.empty() && !CommandLine()->FindParm( "-mtl_noshippedarchive" ) && dladdr( (const void *)&MtlTakeShaderWaitUs, &info ) && info.dli_fname )
 	{
+		NSString *archName = nil;
+		if ( @available( macOS 14.0, * ) )
+			archName = m_device.architecture.name;
 		char apath[MAX_PATH];
 		V_strncpy( apath, info.dli_fname, sizeof( apath ) );
 		V_StripFilename( apath );
-		V_strncat( apath, "/tometal_pipelines.metalarchive", sizeof( apath ) );
+		V_strncat( apath, CFmtStr( "/tometal_pipelines/%s.metalarchive", archName ? [archName UTF8String] : "-" ), sizeof( apath ) );
 		struct stat st;
-		if ( stat( apath, &st ) == 0 )
+		if ( archName && stat( apath, &st ) == 0 )
 		{
 			const double t0 = Plat_FloatTime();
 			MTLBinaryArchiveDescriptor *ad = [MTLBinaryArchiveDescriptor new];
@@ -966,6 +998,8 @@ void CMtlDevice::InitPipelineCache()
 			else
 				MtlLog( "shipped pipeline archive %s unusable here (%s): pipelines are compiled on this Mac\n", apath, [[err localizedDescription] UTF8String] );
 		}
+		else
+			MtlLog( "no shipped pipeline archive for this GPU (%s): pipelines are compiled on this Mac\n", archName ? [archName UTF8String] : "architecture unknown before macOS 14" );
 	}
 
 	char dir[MAX_PATH];
@@ -1036,9 +1070,10 @@ void CMtlDevice::InitPipelineCache()
 			( ok ? dev->m_prebuildDone : dev->m_prebuildFailed )++;
 			dev->m_prebuildCompiled += compiled;
 			if ( --dev->m_prebuildPending == 0 )
-				MtlLog( "pre-built %u pipelines from the recipe lists (%u failed; %u compiled, %u from the shipped archive) in %.0f ms\n",
+				MtlLog( "pre-built %u pipelines from the recipe lists (%u failed; %u compiled, %u from the shipped archive) in %.0f ms "
+					"(archive lookups %.0f ms, waiting for a free compile slot %.0f ms)\n",
 					dev->m_prebuildDone, dev->m_prebuildFailed, dev->m_prebuildCompiled, dev->m_statShippedHits.load(),
-					( Plat_FloatTime() - t0 ) * 1000.0 );
+					( Plat_FloatTime() - t0 ) * 1000.0, s_prebuildLookupUs / 1000.0, s_prebuildSlotWaitUs / 1000.0 );
 		};
 		for ( const MtlPipelineRecipe &r : prebuild )
 		@autoreleasepool		// this block runs for thousands of recipes on one GCD thread
@@ -1078,15 +1113,19 @@ void CMtlDevice::InitPipelineCache()
 			// In the shipped or the local archive: no compiler work.
 			bool shipped = false;
 			const bool archiveSafe = ArchiveSafe( desc );
+			const double tl = Plat_FloatTime();
 			id<MTLBinaryArchive> recipeArchive = archiveSafe ? dev->ArchiveFor( r ) : nil;
 			id<MTLRenderPipelineState> pso = dev->NewPipelineFromArchives( desc, recipeArchive, &shipped );
+			s_prebuildLookupUs += (uint64)( ( Plat_FloatTime() - tl ) * 1e6 );
 			if ( pso )
 			{
 				store( pso );
 				finished( true, false );
 				continue;
 			}
+			const double tw = Plat_FloatTime();
 			dispatch_semaphore_wait( slots, DISPATCH_TIME_FOREVER );
+			s_prebuildSlotWaitUs += (uint64)( ( Plat_FloatTime() - tw ) * 1e6 );
 			// A draw waits for a pipeline of its own: let the compiler service take that one first.
 			for ( int i = 0; i < 500 && dev->m_urgentBuilds > 0 && !dev->m_stopPrebuild; i++ )
 				usleep( 2000 );
@@ -1119,6 +1158,8 @@ void CMtlDevice::InitPipelineCache()
 		}
 	} );
 }
+
+std::atomic<uint64> s_prebuildLookupUs{ 0 }, s_prebuildSlotWaitUs{ 0 };	// the pre-build's own time (its log line)
 
 void CMtlDevice::SaveRecipeList()
 {
