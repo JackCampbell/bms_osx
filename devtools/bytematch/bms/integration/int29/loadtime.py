@@ -13,8 +13,11 @@ warm   the run straight after that renderer's cold run, everything it left kept
 Order per round: one renderer cold then warm, then the other; the first renderer alternates between rounds.
 Before every run the script waits until no other game runs and the external disk moves little (iostat, mean of
 15 s below QUIET_MBPS). During the run it records the disk's total transfer and the game's own disk reads and
-writes (proc_pid_rusage), so the rest is other processes' traffic. A cold run stays until tometal reports its
-pipeline pre-build (Metal) or for a minute (GL) before quitting, so the warm run starts from a full session.
+writes (proc_pid_rusage), so the rest is other processes' traffic, and the machine's memory use before the launch
+(a short machine drops the file cache between runs). A cold run stays until tometal reports its pipeline pre-build
+(Metal) or for a minute (GL) before quitting, so the warm run starts from a full session. A pair in which a run
+failed, started on a busy disk or overlapped another game does not count and is run again (its results are kept,
+renamed <run>~N), up to RETRIES times; pairs that already count are skipped, so the script can be run again.
 Results: <int29-dir>/evidence/loadtime/<round>-<renderer>-<state>/result.json and table.md.
 """
 import argparse
@@ -38,6 +41,7 @@ import seed  # noqa: E402
 
 QUIET_MBPS = 4.0
 QUIET_WAIT = 2700           # seconds a run waits for a quiet disk before it runs anyway (and says so)
+RETRIES = 3
 CFG = '''con_timestamp 1
 sv_allow_wait_command 1
 engine_no_focus_sleep 0
@@ -107,6 +111,21 @@ def wait_quiet(disk, log):
         time.sleep(10 if others else 5)
 
 
+def memory():
+    """GB free, file-backed and held by the compressor (vm_stat)."""
+    out = subprocess.run(['vm_stat'], capture_output=True, text=True, check=True).stdout
+    page = int(re.search(r'page size of (\d+) bytes', out)[1])
+
+    def gb(name):
+        return round(int(re.search(name + r':\s+(\d+)', out)[1]) * page / 1e9, 2)
+    return dict(free_gb=gb('Pages free'), file_backed_gb=gb('File-backed pages'),
+                compressor_gb=gb('Pages occupied by compressor'))
+
+
+def counts(result):
+    return bool(result['passed'] and result['quiet']['quiet'] and not result['other_games_during'])
+
+
 def resident_gb(filecache, folders):
     return round(sum(filecache.resident(f)['resident_bytes'] for f in folders) / 1e9, 2)
 
@@ -154,6 +173,7 @@ def run(root, stage, user, renderer, state, name, port, filecache, disk, log):
         for folder in folders:
             filecache.evict(folder)
     notes['resident_gb_before'] = resident_gb(filecache, folders)
+    notes['memory_before'] = memory()
     (out / 'command.json').write_text(json.dumps(command, indent=1))
     environment = dict(os.environ, BMS_STEAMSTUB='1', TMPDIR=str(root / 'tmp'))
     environment.pop('MTL_DEBUG_LAYER', None)
@@ -248,21 +268,25 @@ def run(root, stage, user, renderer, state, name, port, filecache, disk, log):
 
 
 def table(root):
-    rows = [json.loads(p.read_text()) for p in sorted((root / 'evidence/loadtime').glob('*/result.json'))]
-    lines = ['| run | passed | loaded s | walking s | disk MB to walking | game read MB | other MB | disk MB/s | '
-             'MB/s before | waited s | load at start | cached GB before | other games |',
-             '|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|']
+    rows = [dict(json.loads(p.read_text()), directory=p.parent.name)
+            for p in sorted((root / 'evidence/loadtime').glob('*/result.json'))]
+    lines = ['| run | counts | loaded s | walking s | disk MB to walking | game read MB | other MB | disk MB/s | '
+             'MB/s before | waited s | load at start | cached GB before | other games | free / file / compressor GB |',
+             '|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|']
     for r in rows:
         io = r.get('io_at_walking') or {}
-        lines.append('| %s | %s | %s | %s | %s | %s | %s | %s | %s%s | %s | %s | %s | %s |' % (
-            r['run'], 'yes' if r['passed'] else 'NO', r['loaded_s'], r['walking_s'], io.get('disk_mb'),
-            io.get('game_read_mb'), io.get('other_mb'), io.get('disk_mbps'), r['quiet']['mbps_before'],
-            '' if r['quiet']['quiet'] else ' (busy)', r['quiet']['waited_s'], r['load'][0], r['resident_gb_before'],
-            r['other_games_during']))
+        mem = r.get('memory_before') or {}
+        lines.append('| %s | %s | %s | %s | %s | %s | %s | %s | %s%s | %s | %s | %s | %s | %s / %s / %s |' % (
+            r['directory'], 'yes' if counts(r) and '~' not in r['directory'] else 'no', r['loaded_s'],
+            r['walking_s'], io.get('disk_mb'), io.get('game_read_mb'), io.get('other_mb'), io.get('disk_mbps'),
+            r['quiet']['mbps_before'], '' if r['quiet']['quiet'] else ' (busy)', r['quiet']['waited_s'], r['load'][0],
+            r['resident_gb_before'], r['other_games_during'], mem.get('free_gb'), mem.get('file_backed_gb'),
+            mem.get('compressor_gb')))
     lines += ['', '| renderer | state | runs | walking s, median (min-max) | loaded s, median |', '|---|---|---:|---|---:|']
     for state in ('cold', 'warm'):
         for renderer in ('gl', 'metal'):
-            got = [r for r in rows if r['passed'] and r['state'] == state and r['run'].split('-')[1] == renderer]
+            got = [r for r in rows if counts(r) and '~' not in r['directory'] and r['state'] == state
+                   and r['run'].split('-')[1] == renderer]
             if not got:
                 continue
             walk = sorted(r['walking_s'] for r in got)
@@ -294,20 +318,41 @@ def main():
     def log(line):
         print(time.strftime('%H:%M:%S'), line, flush=True)
 
-    passed = []
+    results = root / 'evidence/loadtime'
+
+    def counted(name):
+        path = results / name / 'result.json'
+        return path.is_file() and counts(json.loads(path.read_text()))
+
+    def set_aside(name):
+        if (results / name).exists():
+            number = 1
+            while (results / ('%s~%d' % (name, number))).exists():
+                number += 1
+            (results / name).rename(results / ('%s~%d' % (name, number)))
+
+    done = []
     for number in range(args.first_round, args.first_round + args.rounds):
         order = ('gl', 'metal') if number % 2 else ('metal', 'gl')
         for renderer in order:
-            for state in ('cold', 'warm'):
-                name = '%d-%s-%s' % (number, renderer, state)
-                log('run %s' % name)
-                result = run(root, stages[renderer], user, renderer, state, name,
-                             29200 + 8 * number + 2 * (renderer == 'metal') + 4 * (state == 'warm'), filecache,
-                             disk, log)
-                passed.append(result['passed'])
-                print(table(root), flush=True)
-    print('passed %d / %d' % (sum(passed), len(passed)))
-    sys.exit(0 if all(passed) else 1)
+            names = ['%d-%s-%s' % (number, renderer, state) for state in ('cold', 'warm')]
+            for attempt in range(RETRIES):
+                if all(counted(n) for n in names):
+                    break
+                for name in names:
+                    set_aside(name)
+                for name, state in zip(names, ('cold', 'warm')):
+                    log('run %s (attempt %d)' % (name, attempt + 1))
+                    result = run(root, stages[renderer], user, renderer, state, name,
+                                 29200 + 8 * number + 2 * (renderer == 'metal') + 4 * (state == 'warm'), filecache,
+                                 disk, log)
+                    print(table(root), flush=True)
+                    if not counts(result):
+                        break
+            done.append(all(counted(n) for n in names))
+    print(table(root), flush=True)
+    print('pairs that count: %d / %d' % (sum(done), len(done)))
+    sys.exit(0 if all(done) else 1)
 
 
 if __name__ == '__main__':
