@@ -13,7 +13,10 @@ build:  shipped.py build <source root> <bin dir> <work dir> [--min-macos 11.0]
   2. translates the corpus into MSL, exactly what tometal produces at runtime, named by its hash,
   3. builds bin/tometal_shaders.<x>.metallib with build_metallib.py (compiled functions cached in the work dir),
   4. writes bin/tometal_pipelines.bin from recipes.tsv with the MSL hashes of the current rewriter,
-  5. writes bin/tometal_shipped.json: the rewriter's and inputs' SHA-256, each library's SHA-256, counts.
+  5. with --pipeline-archive, builds bin/tometal_pipelines/<arch>.metalarchive from that list with
+     pipeline_archive.py: the pipelines compiled offline (metal-tt) for every Apple GPU family (see step 6 in
+     cmd_build for why it is off),
+  6. writes bin/tometal_shipped.json: the rewriter's and inputs' SHA-256, each library's SHA-256, counts.
   So the libraries and the list always match the rewriter they were built with: a rewriter change rebuilds both.
 
 check:  shipped.py check <source root> <dir with the libraries> [--work <dir>]
@@ -169,6 +172,21 @@ def cmd_build(a):
         raise SystemExit(f"recipes.tsv: {missing} recipes name shaders the corpus does not have")
     pipelines = bin_dir / "tometal_pipelines.bin"
     pipelines.write_bytes(struct.pack("<III", RECIPE_MAGIC, RECIPE_VERSION, size) + b"".join(out))
+    # 6. Optionally (--pipeline-archive), the pipeline list compiled offline for every Apple GPU family
+    #    (pipeline_archive.py, Xcode's metal-tt). Off by default: Metal keys an archived pipeline on the GPU
+    #    compiler that built it, and Xcode 26.6's does not match macOS 26.5's, so the 300 MB of archives hit
+    #    0 of 777 pipelines there (lane bms-metal-stutter); any macOS update changes the OS compiler again.
+    #    tometal compiles the pipelines on the Mac, in the background, whenever an archive misses.
+    archives = bin_dir / "tometal_pipelines"
+    for old in archives.glob("*.metalarchive"):
+        old.unlink()
+    if not a.pipeline_archive:
+        pass
+    elif subprocess.run(["xcrun", "-f", "metal-tt"], capture_output=True).returncode == 0:
+        subprocess.run([sys.executable, str(HERE / "pipeline_archive.py"), str(pipelines),
+                        str(work / "air" / f"macos{a.min_macos}"), str(archives), str(work / "archive")], check=True)
+    else:
+        print("shipped.py: no metal-tt in this toolchain: no shipped pipeline archive", file=sys.stderr)
     libs = sorted(bin_dir.glob("tometal_shaders.*.metallib"))
     functions = library_functions(bin_dir)
     want = {m for m, _ in mapping.values()}
@@ -183,7 +201,7 @@ def cmd_build(a):
         "min_macos": a.min_macos,
         "shaders": len(rows), "functions": len(functions), "recipes": len(out),
         "work_dir": str(work),
-        "files": {p.name: sha256(p) for p in libs + [pipelines]},
+        "files": {str(p.relative_to(bin_dir)): sha256(p) for p in libs + [pipelines] + sorted(archives.glob("*.metalarchive"))},
     }
     (bin_dir / "tometal_shipped.json").write_text(json.dumps(manifest, indent=1) + "\n")
     print(f"{bin_dir}: {len(functions)} functions in {len(libs)} libraries, {len(out)} recipes, rewriter {manifest['rewriter_sha256'][:12]}")
@@ -199,9 +217,11 @@ def check(root: Path, lib_dir: Path, work=None):
         return [f"{manifest_path.name} is missing: these libraries were not built by shipped.py from git "
                 "(copied from a lane folder?); rebuild with waf"]
     m = json.loads(manifest_path.read_text())
-    for p in libs + ([pipelines] if pipelines.exists() else []):
-        if m["files"].get(p.name) != sha256(p):
-            problems.append(f"{p.name} is not the file its manifest names (a stale or foreign copy)")
+    archives = sorted((lib_dir / "tometal_pipelines").glob("*.metalarchive"))
+    for p in libs + ([pipelines] if pipelines.exists() else []) + archives:
+        name = str(p.relative_to(lib_dir))
+        if m["files"].get(name) != sha256(p):
+            problems.append(f"{name} is not the file its manifest names (a stale or foreign copy)")
     for name in m["files"]:
         if not (lib_dir / name).exists():
             problems.append(f"{name} is missing")
@@ -290,6 +310,7 @@ def main():
     b.add_argument("bin", type=Path)
     b.add_argument("work", type=Path)
     b.add_argument("--min-macos", default="11.0")
+    b.add_argument("--pipeline-archive", action="store_true", help="also build the offline pipeline archives (pipeline_archive.py)")
     c = sub.add_parser("check")
     c.add_argument("root", type=Path)
     c.add_argument("dir", type=Path)

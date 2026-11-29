@@ -139,7 +139,7 @@ def stage(args):
             relative = source.relative_to(binaries)
             if 'thirdparty' in relative.parts:
                 continue
-            if source.is_file() and (source.suffix == '.metallib' or source.name in ('tometal_pipelines.bin', 'tometal_shipped.json')):
+            if source.is_file() and (source.suffix in ('.metallib', '.metalarchive') or source.name in ('tometal_pipelines.bin', 'tometal_shipped.json')):
                 # tometal's prebuilt shaders and pipeline list (-metal), see build/wscript.
                 dest = target / relative
                 dest.parent.mkdir(parents=True, exist_ok=True)

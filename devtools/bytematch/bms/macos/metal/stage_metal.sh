@@ -26,6 +26,11 @@ if ls "$build"/game/bin/tometal_shaders.*.metallib >/dev/null 2>&1; then
   rm -f "$stage"/bin/tometal_shaders.*.metallib
   cp "$build"/game/bin/tometal_shaders.*.metallib "$stage/bin/"
 fi
+# The pipelines compiled offline, one archive per GPU architecture (shipped.py build): replaced as a whole.
+rm -rf "$stage/bin/tometal_pipelines"
+if [ -d "$build/game/bin/tometal_pipelines" ]; then
+  cp -R "$build/game/bin/tometal_pipelines" "$stage/bin/"
+fi
 for f in tometal_pipelines.bin tometal_shipped.json; do
   if [ -f "$build/game/bin/$f" ]; then
     rm -f "$stage/bin/$f"
