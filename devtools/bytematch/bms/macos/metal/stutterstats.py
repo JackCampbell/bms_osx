@@ -41,7 +41,7 @@ def parse(path):
             continue
         s = l.strip()
         for mk, name in PHASES:
-            if s.endswith(mk) and not s.startswith("alias") and "echo" not in s:
+            if mk in s.split() and not s.startswith("alias") and "echo" not in s:
                 phase = name
                 starts.setdefault(name + "_mark", frames[-1][0] if frames else 0.0)
     return shown_key.strip(), frames, starts
@@ -74,7 +74,7 @@ def main():
             d["over100"] += 1
             d["smooth_after"] = max(d["smooth_after"], tb - d["start"])
         if gap > list_ms:
-            listed.append((ph, tb - t_first, tb - d["start"], gap, hl))
+            listed.append((ph, tb - t_first, tb - d["start"], gap, hl, tb))
     if as_json:
         print(json.dumps({"key": key, "phases": per, "hitches": listed}, indent=1))
         return
@@ -88,9 +88,10 @@ def main():
         secs = d["end"] - d["start"]
         print(f"{ph:<11} {secs:6.1f} {d['frames']:7d} {d['frames'] / secs if secs > 0 else 0:6.1f} {d['worst']:9.1f} "
               f"{d['over100']:5d} {d['over50']:5d} {d['smooth_after']:15.1f}")
-    print(f"gaps over {list_ms:.0f} ms (phase, s since first frame, s into phase, gap ms; tometal lines logged with it):")
-    for ph, t, tp, gap, hl in listed:
-        print(f"  {ph:<10} t={t:7.2f}s +{tp:6.2f}s {gap:8.1f} ms")
+    print(f"gaps over {list_ms:.0f} ms (phase, s since first frame, s into phase, gap ms, engine clock = s since launch at "
+          f"its end; tometal lines logged with it):")
+    for ph, t, tp, gap, hl, tabs in listed:
+        print(f"  {ph:<10} t={t:7.2f}s +{tp:6.2f}s {gap:8.1f} ms  (engine clock {tabs:.1f})")
         for h in hl[-3:]:
             print(f"      {h}")
 

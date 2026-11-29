@@ -97,27 +97,29 @@ ctlcfg.write_text("\n")
 vsync = os.environ.get("STUT_VSYNC", "1")
 (cfg / "stutwalk.cfg").write_text("\n".join([
     # engine_no_focus_sleep: a test window never has focus; at its default (50) the engine sleeps every frame.
-    "con_timestamp 1", "engine_no_focus_sleep 0", "mat_vsync " + vsync, "mtl_hitch_ms 50", "mtl_pipeline_log_ms 20",
+    "con_timestamp 1", "engine_no_focus_sleep 0", "mat_vsync " + vsync, "mtl_hitch_ms 50", "mtl_pipeline_log_ms 20", "mtl_stats 1",
     'alias stut_tick "wait 5; exec stutctl; stut_tick"', "alias stut_gate_1 stut_body_1",
     'alias stut_hb "wait 300; echo STUT_HEARTBEAT; stut_hb"', 'alias stut_doload "load ' + SAVE + '"',
-]) + "\n")
-# The control channel: a test-only copy of the menu's main.qml (in the stage's bms/custom/stuttest) with a timer
-# that polls cfg/stutctl.txt ("<seq>\n<command line>") and runs each new line once through the UI's own
-# BlackMesaEngine.executeClientCommandUnrestricted. Console `wait` loops cannot carry this: a save load ends them.
-sys.path.insert(0, str(HERE.parent / "parity"))
-import vpk  # noqa: E402
-qml_dir = stage / "bms" / "custom" / "stuttest" / "ui" / "themes" / "default"
-qml_dir.mkdir(parents=True, exist_ok=True)
-main = vpk.Archive(stage / "bms" / "bms_misc_dir.vpk").read("ui/themes/default/main.qml").decode("utf-8-sig")
-anchor = "    readonly property Route mainMenuIndexRoute: Routes.index\n"
-assert main.count(anchor) == 1
-timer = ("    property int stutSeq: 0\n"
-         "    Timer { interval: 50; running: true; repeat: true; onTriggered: {"
-         " var x = new XMLHttpRequest(); x.open(\"GET\", \"file://" + str(ctl) + "\", false); x.send(null);"
-         " var t = x.responseText; var nl = t.indexOf(\"\\n\"); if (nl < 0) return;"
-         " var n = parseInt(t.substring(0, nl)); if (!(n > stutSeq)) return; stutSeq = n;"
-         " BlackMesaEngine.executeClientCommandUnrestricted(t.substring(nl + 1)); } }\n")
-(qml_dir / "main.qml").write_text(main.replace(anchor, anchor + timer), encoding="utf-8")
+    'alias stut_kick "alias stut_kick; wait 300; stut_tick; stut_hb"',
+] + (["stut_tick"] if MENU_ONLY else [])) + "\n")
+# The control channel: the console tick loop execs cfg/stutctl.cfg every few frames (stutwalk.cfg starts it,
+# the map-load hook restarts it). STUT_QML=1 adds a test-only main.qml timer reading cfg/stutctl.txt (for the
+# menu's own Load Game path; Qt stops while the UI is hidden, so it cannot carry the walk).
+if os.environ.get("STUT_QML") == "1":
+    sys.path.insert(0, str(HERE.parent / "parity"))
+    import vpk  # noqa: E402
+    qml_dir = stage / "bms" / "custom" / "stuttest" / "ui" / "themes" / "default"
+    qml_dir.mkdir(parents=True, exist_ok=True)
+    main = vpk.Archive(stage / "bms" / "bms_misc_dir.vpk").read("ui/themes/default/main.qml").decode("utf-8-sig")
+    anchor = "    readonly property Route mainMenuIndexRoute: Routes.index\n"
+    assert main.count(anchor) == 1
+    timer = ("    property int stutSeq: 0\n"
+             "    Timer { interval: 50; running: true; repeat: true; onTriggered: {"
+             " var x = new XMLHttpRequest(); x.open(\"GET\", \"file://" + str(ctl) + "\", false); x.send(null);"
+             " var t = x.responseText; var nl = t.indexOf(\"\\n\"); if (nl < 0) return;"
+             " var n = parseInt(t.substring(0, nl)); if (!(n > stutSeq)) return; stutSeq = n;"
+             " BlackMesaEngine.executeClientCommandUnrestricted(t.substring(nl + 1)); } }\n")
+    (qml_dir / "main.qml").write_text(main.replace(anchor, anchor + timer), encoding="utf-8")
 # BMS execs skill_manifest.cfg on every map load (three times; the menu's background map too): it marks map loads.
 hook = cfg / "skill_manifest.cfg"
 if hook.is_symlink():
@@ -125,7 +127,9 @@ if hook.is_symlink():
     hook.unlink()
     hook.write_text(text)
 base = "\n".join(l for l in hook.read_text(errors="replace").splitlines() if "stut" not in l)
-hook.write_text(base.rstrip() + "\necho STUT_MAPLOADED\nstut_tick\nstut_hb\n")
+# Nothing of the driver's may run during a save's restore (commands then make the server send a user message
+# before its client exists: Host_Error), so the hook starts the loop 300 frames later, once.
+hook.write_text(base.rstrip() + "\necho STUT_MAPLOADED\nstut_kick\n")
 log = stage / "bms" / "console.log"
 log.unlink(missing_ok=True)
 stdout_path = out / "stdout.log"
@@ -135,6 +139,21 @@ load0 = os.getloadavg()
 t0 = time.time()
 p = subprocess.Popen(cmd, stdout=open(stdout_path, "w"), stderr=open(out / "stderr.log", "w"), start_new_session=True)
 seq = 0
+
+# STUT_SAMPLE=1: a 1 s `sample` of the game every STUT_SAMPLE_EVERY seconds (default 5) into samples/, named by
+# seconds since launch, to see what each thread does in a long gap.
+if os.environ.get("STUT_SAMPLE") == "1":
+    import threading
+
+    def sampler():
+        (out / "samples").mkdir(exist_ok=True)
+        every = float(os.environ.get("STUT_SAMPLE_EVERY", "5"))
+        while p.poll() is None:
+            t = time.time() - t0
+            subprocess.run(["sample", str(p.pid), "1", "-mayDie", "-file", str(out / "samples" / f"t{t:06.1f}.txt")],
+                           capture_output=True)
+            time.sleep(max(0.0, every - (time.time() - t0 - t)))
+    threading.Thread(target=sampler, daemon=True).start()
 
 
 def text():
@@ -214,7 +233,6 @@ try:
     note(f"{SAVE} loaded: {ok}")
     time.sleep(3)
     send("sv_cheats 1", "god", "notarget", "gameui_hide")
-    send("stut_tick")	# the console loop carries the walk (Qt stops while the UI is hidden)
     marker("STUT_WALK1")
     note("walk 1")
     walk(SEGMENT)
