@@ -14,7 +14,7 @@ PLAN=${PLAN:-$B/int22/int3-i3/plan.tsv}
 MAKS=${MAKS:-$B/worktrees/bms-int-13}
 HERE=$SRC/devtools/bytematch/bms/linux
 VAR=int3-i3
-PATTERN='togl/rendermechanism\.h|launcher/launcher\.cpp|appframework/sdlmgr\.cpp|BlackMesaUIRenderer\.cpp|BlackMesaUIInstance\.cpp|BlackMesaUINetworkAccessManager\.cpp'
+PATTERN=${PATTERN:-'togl/rendermechanism\.h|launcher/launcher\.cpp|appframework/sdlmgr\.cpp|BlackMesaUIRenderer\.cpp|BlackMesaUIInstance\.cpp|BlackMesaUINetworkAccessManager\.cpp'}
 rm -rf "$OUT/objs" "$OUT/logs"; mkdir -p "$OUT/objs" "$OUT/logs"
 
 # (project, makefile, suffix) per object directory, from integration 22's plan.
