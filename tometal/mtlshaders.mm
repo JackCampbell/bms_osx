@@ -11,6 +11,7 @@
 
 #include "mtlinternal.h"
 #include "glsltomsl.h"
+#include "mtlxlatcache.h"
 #include "../togl/linuxwin/dx9asmtogl2.h"
 #include "tier0/icommandline.h"
 #include "tier1/utlbuffer.h"
@@ -147,10 +148,10 @@ static void DumpShader( CMtlShader *sh )
 //   in parallel, while the map goes on loading.
 // - A draw that binds a shader no worker has reached yet translates it right there (one shader, as before);
 //   one a worker is translating waits for it (MtlShaderReady).
-// - Each translation is kept on disk (<game write path>/mtlshadercache.bin), keyed by a hash of the tokens and
-//   of the translation's other inputs (stage, shadow and centroid masks, debug label), in a file stamped with
-//   the libtometal build (its LC_UUID: the translator, the rewriter and their options all live in it, so any
-//   change to them starts a new file). A later launch takes the metadata and the MSL hash from it and skips
+// - Each translation is kept on disk (<game write path>/mtlshadercache/<build>.bin), keyed by a hash of the tokens
+//   and of the translation's other inputs (stage, shadow and centroid masks, debug label), in a file of the
+//   libtometal build (named after and stamped with its LC_UUID: the translator, the rewriter and their options all
+//   live in it, so any change to them uses a new file, and games of two builds never write into each other's). A later launch takes the metadata and the MSL hash from it and skips
 //   both translation steps. The MSL text is stored only for the shaders the shipped libraries lack: those
 //   compile from it (newLibraryWithSource; the compiled form is in Metal's own per-app cache, keyed by the
 //   source). A shipped shader's function comes from the shipped library, as before.
@@ -336,44 +337,30 @@ void MtlShaderTakeStats( uint64 *waitUs, uint *waits, uint *inline_ )
 
 // --- the translation cache ---
 
-static const uint32 kXlatMagic = 0x584c544d;	// 'MTLX'
-static const uint32 kXlatVersion = 1;
-static const size_t kXlatMaxFile = 64u << 20;		// a bigger file is started again
-
-struct MtlXlatHeader
-{
-	uint32		magic, version;
-	uint8		build[16];		// libtometal's LC_UUID
-};
-
-struct MtlXlatRecord			// followed by mslLen bytes of MSL
-{
-	uint64		key, check;		// two hashes of the tokens and the translation inputs (XlatKey)
-	uint64		mslHash;		// CMtlShader::m_hash
-	uint32		mslLen;			// 0: not stored (the shipped libraries had it)
-	uint32		flags;			// 1 vertex, 2 writes depth, 4 uses the clip vertex
-	uint32		highWater, highWaterBone, samplerMask, samplerTypes, fragDataMask, attribMask;
-	uint8		attribMap[16];
-};
-static_assert( sizeof( MtlXlatRecord ) == 72, "on-disk layout" );
-
-struct MtlXlatEntry
-{
-	MtlXlatRecord	rec;
-	std::string		msl;
-};
+// The file: one per libtometal build in <write path>/mtlshadercache/, under a lock every process takes (mtlxlatcache.cpp).
+typedef MtlXlatCache::Record MtlXlatRecord;
+typedef MtlXlatCache::Entry MtlXlatEntry;
 
 static std::mutex s_cacheMutex;
 static std::unordered_map<uint64, MtlXlatEntry> s_cache;	// by key (guarded by s_cacheMutex)
-static std::string s_cacheAppend;							// records not written yet (s_cacheMutex)
-static bool s_cacheRewrite = false;						// the file is missing or stale: start it again (s_cacheMutex)
-static size_t s_cacheFileBytes = 0;						// (s_cacheMutex)
-static std::string s_cachePath;
-static MtlXlatHeader s_cacheHeader;
+static std::string s_cacheAppend;							// records not written yet, kept until a save succeeds (s_cacheMutex)
+static size_t s_cacheBytes = 0;							// the file's bytes and s_cacheAppend's: the size cap (s_cacheMutex)
+static MtlXlatCache::File s_cacheFile;					// used by the load and then only on s_cacheQueue
 static bool s_cacheOn = false;
 static dispatch_group_t s_cacheLoad = nullptr;			// left when the file has been read
 static dispatch_queue_t s_cacheQueue = nullptr;			// writes
-static std::atomic<uint> s_cacheHits{ 0 }, s_cacheMisses{ 0 }, s_cacheStored{ 0 }, s_cacheLoaded{ 0 };
+static std::atomic<uint> s_cacheHits{ 0 }, s_cacheMisses{ 0 }, s_cacheStored{ 0 }, s_cacheLoaded{ 0 }, s_cacheSaveFailures{ 0 };
+// -mtl_test_savefail <n> (tests): the first n saves of the translation cache and of the recipe list fail part-way, as on a
+// full disk; what they held must be written by a later save.
+static std::atomic<int> s_testCacheSaveFails{ -1 }, s_testRecipeSaveFails{ -1 };
+static bool MtlTestSaveFails( std::atomic<int> &left )
+{
+	int n = left.load();
+	if ( n < 0 )
+		left = n = CommandLine()->ParmValue( "-mtl_test_savefail", 0 );
+	while ( n > 0 && !left.compare_exchange_weak( n, n - 1 ) ) {}
+	return n > 0;
+}
 
 static bool MtlBuildId( uint8 out[16] )
 {
@@ -418,69 +405,54 @@ static void XlatKey( const CMtlShader *sh, const uint32 *tokens, uint32 count, u
 	*check = b;
 }
 
-static void MtlShaderCacheLoad()
+// Waits for the device before this one's cache work (a second device in the process: lane bms-metal-rv3, item 7) and
+// forgets its translations: Shutdown wrote them (MtlShaderCacheSave( true )), and the new device reads the file again.
+void MtlShaderCacheShutdown()
 {
-	FILE *f = fopen( s_cachePath.c_str(), "rb" );
-	std::string data;
-	if ( f )
-	{
-		fseek( f, 0, SEEK_END );
-		const long size = ftell( f );
-		fseek( f, 0, SEEK_SET );
-		if ( size > 0 && (size_t)size <= kXlatMaxFile )
-		{
-			data.resize( (size_t)size );
-			if ( fread( &data[0], 1, data.size(), f ) != data.size() )
-				data.clear();
-		}
-		fclose( f );
-	}
+	if ( s_cacheLoad )
+		dispatch_group_wait( s_cacheLoad, DISPATCH_TIME_FOREVER );
+	if ( s_cacheQueue )
+		dispatch_sync( s_cacheQueue, ^{} );
 	std::lock_guard<std::mutex> lock( s_cacheMutex );
-	if ( data.size() < sizeof( MtlXlatHeader ) || memcmp( data.data(), &s_cacheHeader, sizeof( MtlXlatHeader ) ) != 0 )
-	{
-		s_cacheRewrite = true;		// missing, too big, or from another build: started again at the first save
-		s_cacheFileBytes = 0;
-		return;
-	}
-	size_t pos = sizeof( MtlXlatHeader );
-	while ( pos + sizeof( MtlXlatRecord ) <= data.size() )
-	{
-		MtlXlatEntry e;
-		memcpy( &e.rec, data.data() + pos, sizeof( MtlXlatRecord ) );
-		if ( pos + sizeof( MtlXlatRecord ) + e.rec.mslLen > data.size() )
-			break;			// a record cut short (a session that ended while writing)
-		e.msl.assign( data.data() + pos + sizeof( MtlXlatRecord ), e.rec.mslLen );
-		pos += sizeof( MtlXlatRecord ) + e.rec.mslLen;
-		s_cache[e.rec.key] = e;
-	}
-	s_cacheFileBytes = pos;
-	if ( pos != data.size() )
-		s_cacheRewrite = true;	// write it again whole rather than append after a torn record
-	s_cacheLoaded = (uint)s_cache.size();
+	s_cacheOn = false;
+	s_cache.clear();
+	std::string().swap( s_cacheAppend );
+	s_cacheBytes = 0;
 }
 
 void MtlShaderCacheInit( CMtlDevice *dev )
 {
+	MtlShaderCacheShutdown();
 	s_pool.dev = dev;
-	char path[MAX_PATH];
-	memset( &s_cacheHeader, 0, sizeof( s_cacheHeader ) );
-	s_cacheHeader.magic = kXlatMagic;
-	s_cacheHeader.version = kXlatVersion;
+	s_cacheHits = s_cacheMisses = s_cacheStored = s_cacheLoaded = s_cacheSaveFailures = 0;
+	char dir[MAX_PATH], legacy[MAX_PATH];
+	struct { uint8 b[16]; } build;		// (blocks copy structs, not arrays)
 	const bool dumping = CommandLine()->FindParm( "-mtl_dump_shaders" ) || CommandLine()->FindParm( "-mtl_dump_new_shaders" );
-	if ( !CommandLine()->FindParm( "-mtl_noxlatcache" ) && !dumping && MtlBuildId( s_cacheHeader.build ) &&
-		ModWritePath( "mtlshadercache.bin", path, sizeof( path ) ) )
+	if ( !CommandLine()->FindParm( "-mtl_noxlatcache" ) && !dumping && MtlBuildId( build.b ) &&
+		ModWritePath( "mtlshadercache", dir, sizeof( dir ) ) && ModWritePath( "mtlshadercache.bin", legacy, sizeof( legacy ) ) )
 	{
-		s_cachePath = path;
 		s_cacheOn = true;
-		s_cacheQueue = dispatch_queue_create( "tometal.xlatcache", dispatch_queue_attr_make_with_qos_class( DISPATCH_QUEUE_SERIAL, QOS_CLASS_UTILITY, 0 ) );
+		if ( !s_cacheQueue )
+			s_cacheQueue = dispatch_queue_create( "tometal.xlatcache", dispatch_queue_attr_make_with_qos_class( DISPATCH_QUEUE_SERIAL, QOS_CLASS_UTILITY, 0 ) );
 		// Read in the background: the first workers wait for it, shaderapi's thread never does.
-		s_cacheLoad = dispatch_group_create();
+		if ( !s_cacheLoad )
+			s_cacheLoad = dispatch_group_create();
+		std::string dirPath = dir, legacyPath = legacy;
 		dispatch_group_async( s_cacheLoad, dispatch_get_global_queue( QOS_CLASS_USER_INITIATED, 0 ), ^
 		{
 			const double t0 = Plat_FloatTime();
-			MtlShaderCacheLoad();
-			MtlLog( "shader translation cache: %u translations from %s (%.0f ms)%s\n", s_cacheLoaded.load(), s_cachePath.c_str(),
-				( Plat_FloatTime() - t0 ) * 1000.0, s_cacheRewrite ? ", file started again" : "" );
+			std::unordered_map<uint64, MtlXlatEntry> loaded;
+			bool torn = false;
+			const bool ok = s_cacheFile.Open( dirPath, build.b, 14, legacyPath ) && s_cacheFile.Load( &loaded, &torn );
+			{
+				std::lock_guard<std::mutex> lock( s_cacheMutex );
+				for ( auto &it : loaded )
+					s_cache.emplace( it.first, std::move( it.second ) );
+				s_cacheBytes = s_cacheFile.Bytes() + s_cacheAppend.size();
+				s_cacheLoaded = (uint)loaded.size();
+			}
+			MtlLog( "shader translation cache: %u translations from %s (%.0f ms)%s\n", s_cacheLoaded.load(), s_cacheFile.Path().c_str(),
+				( Plat_FloatTime() - t0 ) * 1000.0, !ok ? ", unreadable" : torn ? ", a damaged or cut-short end is not used (rewritten at the next save)" : "" );
 		} );
 	}
 	if ( MtlXlatThreadCount() > 0 )
@@ -505,13 +477,14 @@ static void MtlShaderCacheStore( const MtlXlatRecord &rec, const std::string &ms
 	if ( !s_cacheOn )
 		return;
 	std::lock_guard<std::mutex> lock( s_cacheMutex );
-	if ( s_cacheFileBytes + s_cacheAppend.size() + sizeof( rec ) + msl.size() > kXlatMaxFile )
+	if ( s_cacheBytes + sizeof( rec ) + msl.size() > MtlXlatCache::kMaxFile )
 		return;
 	MtlXlatEntry &e = s_cache[rec.key];
 	e.rec = rec;
 	e.msl = msl;
-	s_cacheAppend.append( (const char *)&rec, sizeof( rec ) );
-	s_cacheAppend.append( msl );
+	const size_t before = s_cacheAppend.size();
+	MtlXlatCache::AppendRecord( &s_cacheAppend, rec, msl );
+	s_cacheBytes += s_cacheAppend.size() - before;
 	s_cacheStored++;
 }
 
@@ -521,49 +494,44 @@ void MtlShaderCacheSave( bool wait )
 		return;
 	dispatch_block_t block = ^
 	{
-		std::string data;
-		bool rewrite;
+		dispatch_group_wait( s_cacheLoad, DISPATCH_TIME_FOREVER );
+		std::string batch;
 		{
 			std::lock_guard<std::mutex> lock( s_cacheMutex );
 			if ( s_cacheAppend.empty() )
 				return;
-			rewrite = s_cacheRewrite;
-			if ( rewrite )
-			{
-				// The whole file: the header, then every translation known (the file's own and this session's).
-				data.append( (const char *)&s_cacheHeader, sizeof( s_cacheHeader ) );
-				for ( const auto &it : s_cache )
-				{
-					data.append( (const char *)&it.second.rec, sizeof( MtlXlatRecord ) );
-					data.append( it.second.msl );
-				}
-			}
-			else
-				data.swap( s_cacheAppend );
-			s_cacheAppend.clear();
-			s_cacheRewrite = false;
-			s_cacheFileBytes = rewrite ? data.size() : s_cacheFileBytes + data.size();
+			batch = s_cacheAppend;
 		}
-		if ( rewrite )
+		// Only a missing or unusable file is written whole: then every translation known goes in.
+		auto serializeAll = []( std::string *out )
 		{
-			// A new file moved into place, so a reader never sees half of it.
-			const std::string tmp = s_cachePath + CFmtStr( ".%d.tmp", (int)getpid() ).Access();
-			FILE *f = fopen( tmp.c_str(), "wb" );
-			const bool ok = f && fwrite( data.data(), 1, data.size(), f ) == data.size();
-			if ( f )
-				fclose( f );
-			if ( !ok || rename( tmp.c_str(), s_cachePath.c_str() ) != 0 )
-				unlink( tmp.c_str() );
+			std::lock_guard<std::mutex> lock( s_cacheMutex );
+			for ( const auto &it : s_cache )
+				MtlXlatCache::AppendRecord( out, it.second.rec, it.second.msl );
+		};
+		std::unordered_map<uint64, MtlXlatEntry> theirs;
+		bool rewrote = false;
+		if ( MtlTestSaveFails( s_testCacheSaveFails ) )
+		{
+			s_cacheFile.m_testShortWrite = (long)( batch.size() / 2 );
+			MtlLog( "test (-mtl_test_savefail): this translation cache save stops after %ld bytes\n", s_cacheFile.m_testShortWrite );
+		}
+		const bool ok = s_cacheFile.Save( batch, serializeAll, &theirs, &rewrote );
+		std::lock_guard<std::mutex> lock( s_cacheMutex );
+		if ( !ok )
+		{
+			// Kept for the next save (the file is as it was before this one).
+			if ( s_cacheSaveFailures++ == 0 )
+				Warning( "tometal: the shader translation cache %s could not be written; trying again at the next save\n", s_cacheFile.Path().c_str() );
 			return;
 		}
-		const int fd = open( s_cachePath.c_str(), O_WRONLY | O_APPEND );
-		if ( fd < 0 )
-			return;
-		flock( fd, LOCK_EX );
-		const ssize_t n = write( fd, data.data(), data.size() );
-		(void)n;
-		flock( fd, LOCK_UN );
-		close( fd );
+		if ( rewrote || s_cacheSaveFailures || theirs.size() || mtl_debug.GetInt() )
+			MtlLog( "shader translation cache: %zu bytes saved (%s)%s\n", batch.size(), rewrote ? "the file written whole" : "appended",
+				theirs.size() ? CFmtStr( "; %u translations other games added taken in", (uint)theirs.size() ).Get() : "" );
+		s_cacheAppend.erase( 0, batch.size() );		// records stored meanwhile stay for the next save
+		for ( auto &it : theirs )						// other games of this build added these
+			s_cache.emplace( it.first, std::move( it.second ) );
+		s_cacheBytes = s_cacheFile.Bytes() + s_cacheAppend.size();
 	};
 	if ( wait )
 		dispatch_sync( s_cacheQueue, block );
@@ -574,9 +542,9 @@ void MtlShaderCacheSave( bool wait )
 void MtlShaderStatsLine( char *buf, int len )
 {
 	V_snprintf( buf, len, "shader translation: %u by workers (%.0f ms), %u in draws, %u on the creating thread, %d queued (most %d); "
-		"draws waited for %u (%.1f ms in all); cache %u hits, %u misses, %u stored",
+		"draws waited for %u (%.1f ms in all); cache %u hits, %u misses, %u stored, %u failed saves",
 		s_xlatBackground.load(), s_xlatWorkerUs.load() / 1000.0, s_xlatInline.load(), s_xlatCreator.load(), s_queued.load(), s_queuedMax.load(),
-		s_drawWaitsTotal.load(), s_drawWaitUsTotal.load() / 1000.0, s_cacheHits.load(), s_cacheMisses.load(), s_cacheStored.load() );
+		s_drawWaitsTotal.load(), s_drawWaitUsTotal.load() / 1000.0, s_cacheHits.load(), s_cacheMisses.load(), s_cacheStored.load(), s_cacheSaveFailures.load() );
 }
 
 // --- creation ---

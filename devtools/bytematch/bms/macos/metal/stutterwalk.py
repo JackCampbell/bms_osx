@@ -14,7 +14,7 @@ Built for lane bms-metal-stutter (the user's "multi-second stutters" in their fi
 5. 30 s of walking on bm_c2a1b, then a normal quit.
 
 --cold deletes the stage's tometal pipeline archive and recipe list (bms/mtlpipelines*), its shader translation
-cache (bms/mtlshadercache.bin) and the stage's own
+cache (bms/mtlshadercache/, and the single-file bms/mtlshadercache.bin of earlier builds) and the stage's own
 macOS Metal/GL cache (DARWIN_USER_CACHE_DIR/<bundle id>) first. The bundle id must be a private one: the run
 refuses the game's own (com.crowbarcollective.blackmesa).
 
@@ -89,10 +89,12 @@ if cold:
     shutil.rmtree(stage / GAMEDIR / "mtlpipelines", ignore_errors=True)
     (stage / GAMEDIR / "mtlpipelines.bin").unlink(missing_ok=True)
     (stage / GAMEDIR / "mtlshadercache.bin").unlink(missing_ok=True)
+    shutil.rmtree(stage / GAMEDIR / "mtlshadercache", ignore_errors=True)
     shutil.rmtree(cache, ignore_errors=True)
-    if cache.exists() or (stage / GAMEDIR / "mtlpipelines").exists() or (stage / GAMEDIR / "mtlshadercache.bin").exists():
+    if cache.exists() or (stage / GAMEDIR / "mtlpipelines").exists() or (stage / GAMEDIR / "mtlshadercache.bin").exists() \
+            or (stage / GAMEDIR / "mtlshadercache").exists():
         sys.exit("cold: the cache or archive came back after deletion")
-    notes.append("cold: removed bms/mtlpipelines*, bms/mtlshadercache.bin and the stage's Metal cache (verified gone)")
+    notes.append("cold: removed bms/mtlpipelines*, bms/mtlshadercache* and the stage's Metal cache (verified gone)")
 # The transition autosaves over autosave.sav: every run starts from the saves the stage had on its first run.
 saves, orig = stage / GAMEDIR / "save", stage / GAMEDIR / "save.stut-orig"
 if saves.exists() or orig.exists():
