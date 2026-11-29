@@ -302,7 +302,21 @@ try:
     time.sleep(1)
     marker("STUT_TRANSITION")
     loads = text().count("STUT_MAPLOADED")
+    aborts = text().count("PVS, aborting")
     send("ent_fire c2a1a_c2a1b_changelevel ChangeLevel")
+    # The trigger refuses while the player is not yet in its landmark's PVS ("... PVS, aborting"): place them again.
+    for attempt in range(3):
+        end = time.time() + 20
+        while time.time() < end and p.poll() is None and text().count("STUT_MAPLOADED") <= loads \
+                and text().count("PVS, aborting") <= aborts:
+            time.sleep(0.5)
+        if text().count("PVS, aborting") <= aborts:
+            break
+        aborts = text().count("PVS, aborting")
+        note(f"level change refused (landmark PVS): placing the player again ({attempt + 1})")
+        send("setpos_exact 768 800 80")
+        time.sleep(3)
+        send("ent_fire c2a1a_c2a1b_changelevel ChangeLevel")
     ok = wait_for("STUT_MAPLOADED", LOADWAIT, count=loads + 1)
     note(f"bm_c2a1b loaded: {ok}")
     time.sleep(2)
