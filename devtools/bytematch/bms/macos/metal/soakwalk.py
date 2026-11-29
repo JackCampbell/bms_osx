@@ -39,8 +39,10 @@ ctl.write_text("\n")
     "mtl_present_thread " + os.environ.get("SOAK_PT", "1"),
     'alias soakloop "+forward; wait 240; +right; wait 45; -right; +jump; wait 4; -jump; getpos; exec soakctl; soakloop"',
     # SOAK_VIDEOMODE "2560 1440": render at that size (windowed) so the GPU, not the display, limits the frame rate.
-    *([f"mat_setvideomode {os.environ['SOAK_VIDEOMODE']} 1"] if os.environ.get("SOAK_VIDEOMODE") else []),
-    'alias soakstart "alias soakstart; wait 300; gameui_hide; god; notarget; ent_fire env_fade Kill; wait 30; '
+    # Set once the map is in: run from this cfg during the map load, mat_setvideomode crashed the game (SIGSEGV,
+    # Metal before and after lane bms-metal-fix2).
+    'alias soakmode "' + (f"mat_setvideomode {os.environ['SOAK_VIDEOMODE']} 1; wait 120" if os.environ.get("SOAK_VIDEOMODE") else "") + '"',
+    'alias soakstart "alias soakstart; wait 300; soakmode; gameui_hide; god; notarget; ent_fire env_fade Kill; wait 30; '
     'setpos_exact 1810.78 -3582.26 3056; setang_exact 0 90 0; wait 60; getpos; echo WALK_START; soakloop"',
     "soakstart",
 ]) + "\n")
