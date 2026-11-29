@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Integration 29: quiet-disk A/B of the total load time, OpenGL against Metal, cold and warm.
 
-usage: loadtime.py <int29-dir> <user bms folder (read)> [--rounds N] [--first-round N]
+usage: loadtime.py <int29-dir> <user bms folder (read)> [--rounds N] [--first-round N] [--deadline HH:MM]
 Two private stages (identity.py), <int29-dir>/s-load-gl (no renderer choice saved: OpenGL) and s-load-metal (the
 user's saved Metal choice), each with the user's saves, settings and shader list. One run is: launch with
 `+load <newest save>`, until the player walks (console markers, timed as they appear: "loaded" is the first
@@ -18,7 +18,7 @@ writes (proc_pid_rusage), so the rest is other processes' traffic, and the machi
 (Metal) or for a minute (GL) before quitting, so the warm run starts from a full session. A pair in which a run
 failed, started on a busy disk or overlapped another game before the player walked (such a run is stopped at once)
 does not count and is run again (its results are kept, renamed <run>~N), up to RETRIES times; pairs that already
-count are skipped, so the script can be run again.
+count are skipped, so the script can be run again. After --deadline no further run starts, a wait for quiet included.
 Results: <int29-dir>/evidence/loadtime/<round>-<renderer>-<state>/result.json and table.md.
 """
 import argparse
@@ -90,7 +90,11 @@ def games():
     return subprocess.run(['pgrep', '-x', 'bms_osx'], capture_output=True, text=True).stdout.split()
 
 
-def wait_quiet(disk, log):
+class Deadline(Exception):
+    pass
+
+
+def wait_quiet(disk, log, deadline):
     """Wait for no game and a quiet disk; returns what was seen last."""
     started = time.time()
     while True:
@@ -104,7 +108,10 @@ def wait_quiet(disk, log):
             rates, mean = [], None
         quiet = not others and mean is not None and mean < QUIET_MBPS
         waited = time.time() - started
-        if quiet or waited > QUIET_WAIT:
+        if deadline and time.time() > deadline:
+            raise Deadline
+        # With a game running the run would not count, so only a busy disk alone ends the wait.
+        if quiet or (waited > QUIET_WAIT and not others):
             return dict(quiet=quiet, waited_s=round(waited), mbps_before=mean and round(mean, 2), samples=rates,
                         other_games=len(others))
         log('waiting for a quiet disk: %s, other games %d (%.0f s)' % (
@@ -152,7 +159,7 @@ def restore(stage, user, renderer, glshaders):
         (bms / 'glshaders.cfg').write_bytes(keep)
 
 
-def run(root, stage, user, renderer, state, name, port, filecache, disk, log):
+def run(root, stage, user, renderer, state, name, port, filecache, disk, log, deadline):
     bms = stage / 'bms'
     out = root / 'evidence/loadtime' / name
     shutil.rmtree(out, ignore_errors=True)
@@ -180,7 +187,7 @@ def run(root, stage, user, renderer, state, name, port, filecache, disk, log):
     command = [str(probe.LAUNCH), str(stage), '-port', str(port), '+clientport', str(port + 1),
                '+con_timestamp', '1', '+exec', 'i29_load', '+load', newest.stem]
     # Quiet first, then (cold) drop the file cache and check; nothing reads the content between that and the launch.
-    quiet = wait_quiet(disk, log)
+    quiet = wait_quiet(disk, log, deadline)
     if cold:
         for folder in folders:
             filecache.evict(folder)
@@ -324,6 +331,7 @@ def main():
     parser.add_argument('user', type=Path)
     parser.add_argument('--rounds', type=int, default=3)
     parser.add_argument('--first-round', type=int, default=1)
+    parser.add_argument('--deadline', help='HH:MM today')
     args = parser.parse_args()
     root, user = args.root.resolve(), args.user.resolve()
     sys.path.insert(0, str(root / 'tools'))
@@ -331,6 +339,8 @@ def main():
     (root / 'tmp').mkdir(exist_ok=True)
     (root / 'evidence/loadtime').mkdir(parents=True, exist_ok=True)
     disk = physical_disk(root)
+    deadline = args.deadline and time.mktime(time.strptime(
+        time.strftime('%Y-%m-%d ') + args.deadline, '%Y-%m-%d %H:%M'))
     stages = {r: root / ('s-load-' + r) for r in ('gl', 'metal')}
     for renderer, stage in stages.items():
         if not stage.exists():
@@ -364,9 +374,14 @@ def main():
                     set_aside(name)
                 for name, state in zip(names, ('cold', 'warm')):
                     log('run %s (attempt %d)' % (name, attempt + 1))
-                    result = run(root, stages[renderer], user, renderer, state, name,
-                                 29200 + 8 * number + 2 * (renderer == 'metal') + 4 * (state == 'warm'), filecache,
-                                 disk, log)
+                    try:
+                        result = run(root, stages[renderer], user, renderer, state, name,
+                                     29200 + 8 * number + 2 * (renderer == 'metal') + 4 * (state == 'warm'),
+                                     filecache, disk, log, deadline)
+                    except Deadline:
+                        log('deadline %s reached: no further runs' % args.deadline)
+                        print(table(root), flush=True)
+                        sys.exit(1)
                     print(table(root), flush=True)
                     if not counts(result):
                         break
