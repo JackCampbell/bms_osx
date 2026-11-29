@@ -2801,6 +2801,11 @@ void CheckSpecialCheatVars()
 }
 
 
+#ifdef OSX
+#include "shaderapi/iglshaderpreload.h"
+#else
+#line 2773
+#endif
 void _Host_RunFrame_Render()
 {
 #ifndef SWDS
@@ -2815,6 +2820,15 @@ void _Host_RunFrame_Render()
 	{
 		// turn off no-rendering mode, if taking screenshot
 		mat_norendering.SetValue( 0 );
+#ifdef OSX
+		// Metal leaves out draws whose pipelines are still being built; none of the captured frame's.
+		IGLShaderPreload *pCapturePreload = static_cast<IGLShaderPreload *>(
+			materials->QueryInterface( GL_SHADER_PRELOAD_INTERFACE_VERSION ) );
+		if ( pCapturePreload )
+			pCapturePreload->BeginCaptureFrame();
+#else
+#line 2787
+#endif
 	}
 
 	// update video if not running in background
@@ -2845,6 +2859,10 @@ void _Host_RunFrame_Render()
 #endif
 
 	mat_norendering.SetValue( nOrgNoRendering );
+#endif
+// (The dedicated server skips the OSX block above with the rest of this function, and its #line with it.)
+#ifndef OSX
+#line 2818
 #endif
 }
 

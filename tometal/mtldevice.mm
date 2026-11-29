@@ -400,6 +400,14 @@ void CMtlDevice::LogSession()
 	MtlLog( "session: %s; shaders %u from the shipped libraries, %u compiled here; %llu frames left out draws (%llu draws) "
 		"for want of a pipeline, %llu draws skipped while one was built\n", line, m_shadersShipped.load(), m_shadersCompiled.load(),
 		(unsigned long long)m_framesWithSkips, (unsigned long long)m_skippedDrawsTotal, (unsigned long long)( m_statPendingSkipsTotal + m_statPendingSkips ) );
+	uint64 required = 0;
+	for ( uint64 n : m_statRequired )
+		required += n;
+	MtlLog( "session: %llu draws not skipped for want of a pipeline (query %llu, stencil %llu, depth %llu, off-screen target %llu, capture %llu; "
+		"%llu waited for a build in flight), %.1f ms in all; %llu pre-build claims taken over by draws; %llu readbacks of a target with a draw left out\n",
+		(unsigned long long)required, (unsigned long long)m_statRequired[kReqQuery], (unsigned long long)m_statRequired[kReqStencil],
+		(unsigned long long)m_statRequired[kReqDepth], (unsigned long long)m_statRequired[kReqTarget], (unsigned long long)m_statRequired[kReqCapture],
+		(unsigned long long)m_statRequiredWaits, m_statRequiredMs, (unsigned long long)m_statPromoted, (unsigned long long)m_statIncompleteReadbacks );
 }
 
 void CMtlDevice::Shutdown()
@@ -1089,6 +1097,24 @@ void CMtlDevice::EnsurePass()
 		m_passTex[i] = colorTex[i];
 	m_passTex[4] = depthTex;
 	m_passHasStencil = stencil;
+	// An off-screen colour target that was not a target in the frame before (a cubemap face, a texture rendered once
+	// or now and then): what is drawn into it now is all it will hold, so no draw into it is skipped (DrawRequired).
+	m_passPersistent = false;
+	{
+		CMtlTex *bb = d->m_pDefaultColorSurface ? d->m_pDefaultColorSurface->m_tex : nullptr;
+		for ( int i = 0; i < 4; i++ )
+		{
+			CMtlTex *t = colorTex[i];
+			if ( !t || t == bb )
+				continue;
+			if ( t->m_rtFrame != m_presentCount )
+			{
+				t->m_rtEveryFrame = t->m_rtFrame != ~0ull && t->m_rtFrame + 1 == m_presentCount;
+				t->m_rtFrame = m_presentCount;
+			}
+			m_passPersistent = m_passPersistent || !t->m_rtEveryFrame;
+		}
+	}
 	m_passWidth = width;
 	m_passHeight = height;
 	m_passSamples = samples;
@@ -1142,6 +1168,35 @@ static void SamplerKeyFromStates( const DWORD *s, bool shadow, MtlSamplerKey *k 
 	k->border = ( s[D3DSAMP_BORDERCOLOR] & 0xFF000000 ) ? ( ( s[D3DSAMP_BORDERCOLOR] & 0x00FFFFFF ) ? 2 : 1 ) : 0;
 }
 
+// Whether a draw must not be skipped while its pipeline is missing (lane bms-metal-rv3, item 3), and why. Skipping a
+// draw is only right for one whose output is redrawn next frame and that nothing else depends on; these are built for
+// (or wait for their build) on the render thread instead:
+// - an occlusion query's draw: a query that counted no samples fades its glow out over the next frames;
+// - a draw that writes stencil, or depth without colour: later draws are masked or depth-tested against it;
+// - a draw into an off-screen target not drawn in the frame before (DrawRequired's m_passPersistent): nothing redraws it;
+// - every draw of a frame the engine captures (a screenshot) or while it builds cubemaps (each face is read back).
+const char *CMtlDevice::DrawRequired( const DWORD *rs, const MtlPipelineKey &key, int *pWhy ) const
+{
+	static const char *const s_names[kReqCount] = { "query", "stencil", "depth", "off-screen target", "capture" };
+	int why = -1;
+	bool color = false;
+	for ( int i = 0; i < 4; i++ )
+		color = color || ( key.colorFormats[i] && key.writeMask[i] );
+	if ( m_activeOcclusion )
+		why = kReqQuery;
+	else if ( m_captureFrames.load( std::memory_order_relaxed ) > 0 || m_buildingCubemaps )
+		why = kReqCapture;
+	else if ( rs[D3DRS_STENCILENABLE] && m_passHasStencil && ( rs[D3DRS_STENCILWRITEMASK] & 0xFF ) &&
+		( rs[D3DRS_STENCILFAIL] > D3DSTENCILOP_KEEP || rs[D3DRS_STENCILZFAIL] > D3DSTENCILOP_KEEP || rs[D3DRS_STENCILPASS] > D3DSTENCILOP_KEEP ) )
+		why = kReqStencil;
+	else if ( !color && rs[D3DRS_ZENABLE] && m_passDepth && rs[D3DRS_ZWRITEENABLE] )
+		why = kReqDepth;
+	else if ( m_passPersistent )
+		why = kReqTarget;
+	*pWhy = why;
+	return why >= 0 ? s_names[why] : nullptr;
+}
+
 void CMtlDevice::FlushDrawState()
 {
 	IDirect3DDevice9 *d = m_d3d;
@@ -1185,7 +1240,9 @@ void CMtlDevice::FlushDrawState()
 		key.alphaTest = ( rs[D3DRS_ALPHATESTENABLE] && rs[D3DRS_ALPHAFUNC] != D3DCMP_ALWAYS ) ? 1 : 0;
 
 		m_drawPipelinePending = false;
-		id<MTLRenderPipelineState> pso = ( vs && ps ) ? GetPipeline( key, vs, ps, d->m_pVertDecl ) : nil;
+		int required = -1;
+		DrawRequired( rs, key, &required );
+		id<MTLRenderPipelineState> pso = ( vs && ps ) ? GetPipeline( key, vs, ps, d->m_pVertDecl, required ) : nil;
 		if ( pso && pso != m_encPipeline )
 		{
 			[m_enc setRenderPipelineState:pso];
@@ -1407,6 +1464,9 @@ bool CMtlDevice::EncodeDraw( MTLPrimitiveType prim, uint vertexStart, uint verte
 	{
 		m_statNoPipeline++;
 		m_frameSkippedDraws++;
+		for ( CMtlTex *t : m_passTex )
+			if ( t )
+				t->m_skipFrame = m_presentCount;
 		return false;
 	}
 	m_statDraws++;
@@ -1932,6 +1992,10 @@ void CMtlDevice::Present()
 	Commit( false );
 	if ( ++m_presentCount == 1 )
 		MtlRendererStarted();
+	if ( m_captureFrames.load( std::memory_order_relaxed ) > 0 )
+		m_captureFrames--;
+	static ConVarRef building_cubemaps( "building_cubemaps" );
+	m_buildingCubemaps = building_cubemaps.IsValid() && building_cubemaps.GetBool();
 	// Test harnesses (the parity tool's SDL stand-in) can count presented frames, shown or dropped, as GL's swaps.
 	static void ( *s_frameHook )( void ) = (void ( * )( void ))dlsym( RTLD_DEFAULT, "tometal_frame_hook" );
 	if ( s_frameHook )

@@ -1406,18 +1406,52 @@ id<MTLRenderPipelineState> CMtlDevice::NewPipelineFromArchives( MTLRenderPipelin
 	return pso;
 }
 
-// Keeps a pipeline built for a recipe (render thread, background build or pre-build), with the recipe for
-// next time when its shaders can be built at startup. Called with m_pipelineMutex held.
-static void KeepRecipePipeline( CMtlDevice *dev, const MtlPipelineRecipe &recipe, id<MTLRenderPipelineState> pso, bool shipped )
+// ---- recipe claims (see CMtlDevice::PendingBuild) ----
+
+uint64 CMtlDevice::ClaimLocked( const MtlPipelineRecipe &r )
 {
-	if ( !pso || dev->m_recipePipelines.count( recipe ) )
-		return;
-	dev->m_recipePipelines[recipe] = pso;
-	if ( shipped && dev->m_recipeSet.insert( recipe ).second )
+	if ( m_recipePipelines.count( r ) )
+		return 0;
+	auto ins = m_pendingRecipes.emplace( r, PendingBuild() );
+	if ( !ins.second )
+		return 0;
+	ins.first->second.token = ++m_buildTokens;
+	return ins.first->second.token;
+}
+
+bool CMtlDevice::OwnsLocked( const MtlPipelineRecipe &r, uint64 token ) const
+{
+	auto it = m_pendingRecipes.find( r );
+	return it != m_pendingRecipes.end() && it->second.token == token;
+}
+
+void CMtlDevice::ReleaseLocked( const MtlPipelineRecipe &r, uint64 token )
+{
+	auto it = m_pendingRecipes.find( r );
+	if ( it != m_pendingRecipes.end() && it->second.token == token )
 	{
-		dev->m_recipes.push_back( recipe );
-		dev->m_recipesDirty = true;
+		m_pendingRecipes.erase( it );
+		m_pipelineBuilt.notify_all();
 	}
+}
+
+// keepRecipe: the recipe goes into the persisted list (its shaders are in the shipped libraries, so the pre-build can
+// make it at the next start).
+id<MTLRenderPipelineState> CMtlDevice::PublishLocked( const MtlPipelineRecipe &r, id<MTLRenderPipelineState> pso, uint64 token, bool keepRecipe )
+{
+	auto it = m_recipePipelines.find( r );
+	if ( it == m_recipePipelines.end() )
+		it = m_recipePipelines.emplace( r, pso ).first;
+	else if ( !it->second && pso )
+		it->second = pso;
+	if ( pso && keepRecipe && m_recipeSet.insert( r ).second )
+	{
+		m_recipes.push_back( r );
+		m_recipesDirty = true;
+	}
+	ReleaseLocked( r, token );
+	MapNoteLocked( r, it->second != nil );
+	return it->second;
 }
 
 // Adding to the local archive compiles the pipeline again (tens of ms): it runs on the archive queue.
@@ -1451,7 +1485,9 @@ static void QueueArchiveAdd( CMtlDevice *dev, const MtlPipelineRecipe &recipe, M
 	} );
 }
 
-id<MTLRenderPipelineState> CMtlDevice::GetPipeline( const MtlPipelineKey &key, CMtlShader *vs, CMtlShader *ps, IDirect3DVertexDeclaration9 *decl )
+// required >= 0 (DrawRequired's reason): the draw must not be skipped, so a missing pipeline is built here, or a build
+// already in flight waited for, instead of being left to the background (lane bms-metal-rv3, item 3).
+id<MTLRenderPipelineState> CMtlDevice::GetPipeline( const MtlPipelineKey &key, CMtlShader *vs, CMtlShader *ps, IDirect3DVertexDeclaration9 *decl, int required )
 {
 	{
 		std::lock_guard<std::mutex> lock( m_pipelineMutex );
@@ -1459,7 +1495,7 @@ id<MTLRenderPipelineState> CMtlDevice::GetPipeline( const MtlPipelineKey &key, C
 		if ( it != m_pipelines.end() )
 			return it->second;
 	}
-	const bool async = mtl_async_pipelines.GetBool() && m_asyncGroup;
+	const bool async = mtl_async_pipelines.GetBool() && m_asyncGroup && required < 0;
 	// A shader still compiling on the Metal compiler service (not in the shipped libraries): skip the draw
 	// until it is done rather than wait for it.
 	if ( async && ( !MtlShaderCompileDone( vs ) || !MtlShaderCompileDone( ps ) ) )
@@ -1478,26 +1514,66 @@ id<MTLRenderPipelineState> CMtlDevice::GetPipeline( const MtlPipelineKey &key, C
 
 	MtlPipelineRecipe recipe;
 	BuildRecipe( key, vs, ps, decl, &recipe );
+	const bool shippedShaders = vs->m_bShipped && ps->m_bShipped;
+	auto countRequired = [&]( bool waited )
 	{
-		// Built at startup from the persisted list, in the background, or for another draw with the same recipe.
-		std::lock_guard<std::mutex> lock( m_pipelineMutex );
-		// (nil: a background build of it failed; its draws stay skipped, as a failed build here would.)
-		auto it = m_recipePipelines.find( recipe );
-		if ( it != m_recipePipelines.end() )
+		const double ms = ( Plat_FloatTime() - t0 ) * 1000.0;
+		m_statRequired[required]++;
+		m_statRequiredWaits += waited;
+		m_statRequiredMs += ms;
+		s_pipelineBuildUs += (uint64)( ms * 1000.0 );		// the frame's hitch line counts it as pipeline work
+		s_pipelineBuilds++;
+	};
+	uint64 token = 0;
+	{
+		// Built at startup from the persisted list, in the background, or for another draw with the same recipe; else
+		// claim it (or take over the pre-build's claim), wait for a build in flight, or skip the draw.
+		std::unique_lock<std::mutex> lock( m_pipelineMutex );
+		bool waited = false;
+		for ( ;; )
 		{
-			m_pipelines[key] = it->second;
-			return it->second;
-		}
-		if ( async && m_pendingRecipes.count( recipe ) )
-		{
-			m_drawPipelinePending = true;
-			m_statPendingSkips++;
-			return nil;
+			// (nil: a build of it failed; its draws stay skipped, as a failed build here would.)
+			auto it = m_recipePipelines.find( recipe );
+			if ( it != m_recipePipelines.end() )
+			{
+				m_pipelines[key] = it->second;
+				if ( waited )
+					countRequired( true );
+				return it->second;
+			}
+			auto p = m_pendingRecipes.find( recipe );
+			if ( p == m_pendingRecipes.end() )
+			{
+				token = ClaimLocked( recipe );
+				break;
+			}
+			if ( !p->second.submitted )
+			{
+				// The pre-build claimed it and has not handed it to the compiler yet: this draw builds it now.
+				p->second.token = token = ++m_buildTokens;
+				m_statPromoted++;
+				break;
+			}
+			if ( required < 0 || p->second.gaveUp )
+			{
+				m_drawPipelinePending = true;
+				m_statPendingSkips++;
+				return nil;
+			}
+			waited = true;
+			if ( Plat_FloatTime() - t0 > 5.0 )
+			{
+				Warning( "tometal: a pipeline build did not finish in 5 s; its draws are left out until it does\n" );
+				p->second.gaveUp = true;
+				m_drawPipelinePending = true;
+				m_statPendingSkips++;
+				return nil;
+			}
+			m_pipelineBuilt.wait_for( lock, std::chrono::milliseconds( 100 ) );
 		}
 	}
 
 	MTLRenderPipelineDescriptor *desc = DescriptorFromRecipe( recipe, vs->m_fn, FragmentFunction( ps, key.alphaTest != 0 ) );
-	const bool shippedShaders = vs->m_bShipped && ps->m_bShipped;
 	const std::string what = vs->m_name + " " + vs->m_label + " + " + ps->m_name + " " + ps->m_label;
 	NSError *err = nil;
 	bool fromShipped = false;
@@ -1509,7 +1585,14 @@ id<MTLRenderPipelineState> CMtlDevice::GetPipeline( const MtlPipelineKey &key, C
 	{
 		// Build it in the background; the draws that need it are skipped until then.
 		std::lock_guard<std::mutex> lock( m_pipelineMutex );
-		m_pendingRecipes.insert( recipe );
+		auto p = m_pendingRecipes.find( recipe );
+		if ( p == m_pendingRecipes.end() || p->second.token != token )
+		{
+			m_drawPipelinePending = true;		// (cannot happen: only this thread takes claims over)
+			m_statPendingSkips++;
+			return nil;
+		}
+		p->second.submitted = true;
 		m_drawPipelinePending = true;
 		m_statPendingSkips++;
 		m_statAsyncBuilds++;
@@ -1525,13 +1608,10 @@ id<MTLRenderPipelineState> CMtlDevice::GetPipeline( const MtlPipelineKey &key, C
 			if ( !built )
 				Warning( "tometal: pipeline %s failed: %s\n", what.c_str(), e ? [[e localizedDescription] UTF8String] : "?" );
 			{
+				// A failed build stays failed (nil), as on the render thread: its draws are skipped. It never replaces
+				// a pipeline another build published.
 				std::lock_guard<std::mutex> lock2( dev->m_pipelineMutex );
-				dev->m_pendingRecipes.erase( rc );
-				// A failed build stays failed (nil), as on the render thread: its draws are skipped.
-				if ( built )
-					KeepRecipePipeline( dev, rc, built, shippedShaders );
-				else
-					dev->m_recipePipelines[rc] = nil;
+				dev->PublishLocked( rc, built, token, shippedShaders );
 			}
 			if ( ms > mtl_pipeline_log_ms.GetFloat() || mtl_debug.GetInt() )
 				MtlLog( "pipeline (background) %s, %.1f ms until ready\n", what.c_str(), ms );
@@ -1547,19 +1627,25 @@ id<MTLRenderPipelineState> CMtlDevice::GetPipeline( const MtlPipelineKey &key, C
 	const double ms = ( Plat_FloatTime() - t0 ) * 1000.0;
 	if ( !pso )
 		Warning( "tometal: pipeline %s + %s failed: %s\n", vs->m_name.c_str(), ps->m_name.c_str(), err ? [[err localizedDescription] UTF8String] : "no function" );
+	if ( required >= 0 && !fromArchive )
+		countRequired( false );
+	else
+	{
+		s_pipelineBuildUs += (uint64)( ms * 1000.0 );
+		s_pipelineBuilds++;
+	}
 	m_statPipelinesBuilt++;
 	m_statPipelineMs += ms;
 	m_statWorstPipelineMs = MAX( m_statWorstPipelineMs, ms );
-	s_pipelineBuildUs += (uint64)( ms * 1000.0 );
-	s_pipelineBuilds++;
 	if ( ms > mtl_pipeline_log_ms.GetFloat() || mtl_debug.GetInt() )
-		MtlLog( "pipeline %u%s: %s, %.1f ms\n", m_statPipelinesBuilt, fromShipped ? " (shipped archive)" : fromArchive ? " (archive)" : "", what.c_str(), ms );
+		MtlLog( "pipeline %u%s%s: %s, %.1f ms\n", m_statPipelinesBuilt, fromShipped ? " (shipped archive)" : fromArchive ? " (archive)" : "",
+			required >= 0 && !fromArchive ? " (built for a draw that is not skipped)" : "", what.c_str(), ms );
 	if ( pso && !fromArchive )
 		QueueArchiveAdd( this, recipe, desc, what );
 
 	std::lock_guard<std::mutex> lock( m_pipelineMutex );
+	pso = PublishLocked( recipe, pso, token, shippedShaders );
 	m_pipelines[key] = pso;
-	KeepRecipePipeline( this, recipe, pso, shippedShaders );
 	return pso;
 }
 
@@ -1774,7 +1860,7 @@ void CMtlDevice::InitPipelineCache()
 			fclose( f );
 	}
 
-	// On a low-priority queue, at most 16 compiles in flight: a first launch without the shipped archive (or on
+	// On a low-priority queue, at most 12 compiles in flight: a first launch without the shipped archive (or on
 	// a GPU or OS it was not built for) compiles hundreds, in parallel on the Metal compiler service. Each one
 	// is in m_pendingRecipes while it builds, so a draw that needs it waits for it (skipped) instead of
 	// building it again; a pipeline the render thread is waiting for goes first (m_urgentBuilds). The local
@@ -1788,7 +1874,8 @@ void CMtlDevice::InitPipelineCache()
 	m_prebuildGroup = dispatch_group_create();
 	dispatch_group_t group = m_prebuildGroup;
 	dispatch_group_async( group, dispatch_get_global_queue( QOS_CLASS_UTILITY, 0 ), ^{
-		dispatch_semaphore_t slots = dispatch_semaphore_create( 16 );
+		// 12 compiles in flight at most: the compiler service keeps room for the draws' own builds (item 9).
+		dispatch_semaphore_t slots = dispatch_semaphore_create( 12 );
 		auto listFinished = [dev, t0]( bool ok, bool compiled )
 		{
 			std::lock_guard<std::mutex> lock( dev->m_pipelineMutex );
@@ -1825,23 +1912,20 @@ void CMtlDevice::InitPipelineCache()
 					break;
 				}
 			}
-			// A list recipe counts towards the pre-build's total; a map's own (a copy of one further on) towards the map.
-			auto finished = [dev, front, listFinished]( bool ok, bool compiled )
+			// A list recipe counts towards the pre-build's total; a map's own (a copy of one further on) is counted by the
+			// map's accounting (PublishLocked / MapNoteLocked).
+			auto finished = [front, listFinished]( bool ok, bool compiled )
 			{
 				if ( !front )
 					listFinished( ok, compiled );
-				else
-				{
-					std::lock_guard<std::mutex> lock( dev->m_pipelineMutex );
-					dev->MapPrebuildStep( ok && compiled );
-				}
 			};
-			auto haveIt = [dev]( const MtlPipelineRecipe &x )		// already built, or being built for a draw
+			// Claimed before anything else (lane bms-metal-rv3, item 5): already built, or someone else's, is skipped.
+			uint64 token;
 			{
 				std::lock_guard<std::mutex> lock( dev->m_pipelineMutex );
-				return dev->m_recipePipelines.count( x ) || dev->m_pendingRecipes.count( x );
-			};
-			if ( haveIt( r ) )
+				token = dev->ClaimLocked( r );
+			}
+			if ( !token )
 			{
 				finished( true, false );
 				continue;
@@ -1854,18 +1938,17 @@ void CMtlDevice::InitPipelineCache()
 			id<MTLFunction> ffn = flib ? [flib newFunctionWithName:[NSString stringWithFormat:@"togl_%016llx", r.psHash] constantValues:cv error:nil] : nil;
 			if ( !vfn || !ffn )
 			{
-				finished( false, false );
+				// Not buildable ahead (a draw builds it from its own shaders): not a failure of the recipe.
+				{
+					std::lock_guard<std::mutex> lock( dev->m_pipelineMutex );
+					dev->ReleaseLocked( r, token );
+					dev->MapNoteLocked( r, false );
+				}
+				finished( false, false );		// (takes m_pipelineMutex itself)
 				continue;
 			}
 			MTLRenderPipelineDescriptor *desc = DescriptorFromRecipe( r, vfn, ffn );
 			MtlPipelineRecipe rc = r;
-			auto store = [dev, rc]( id<MTLRenderPipelineState> pso )
-			{
-				std::lock_guard<std::mutex> lock( dev->m_pipelineMutex );
-				dev->m_pendingRecipes.erase( rc );
-				if ( pso && !dev->m_recipePipelines.count( rc ) )
-					dev->m_recipePipelines[rc] = pso;
-			};
 			// In the shipped or the local archive: no compiler work.
 			bool shipped = false;
 			const bool archiveSafe = ArchiveSafe( desc );
@@ -1875,36 +1958,51 @@ void CMtlDevice::InitPipelineCache()
 			s_prebuildLookupUs += (uint64)( ( Plat_FloatTime() - tl ) * 1e6 );
 			if ( pso )
 			{
-				store( pso );
+				{
+					std::lock_guard<std::mutex> lock( dev->m_pipelineMutex );
+					dev->PublishLocked( r, pso, token, false );
+				}
 				finished( true, false );
 				continue;
 			}
 			const double tw = Plat_FloatTime();
 			dispatch_semaphore_wait( slots, DISPATCH_TIME_FOREVER );
 			s_prebuildSlotWaitUs += (uint64)( ( Plat_FloatTime() - tw ) * 1e6 );
-			// A draw waits for a pipeline of its own: let the compiler service take that one first.
-			for ( int i = 0; i < 500 && dev->m_urgentBuilds > 0 && !dev->m_stopPrebuild; i++ )
+			// Live misses first (item 9): while a draw's own build is in flight, nothing more of the pre-build goes to the
+			// compiler service (for up to 5 s per recipe, so a stuck build cannot stop the pre-build). The claim stays open
+			// meanwhile, so a draw that needs this recipe takes it over and builds it itself.
+			for ( int i = 0; i < 2500 && dev->m_urgentBuilds > 0 && !dev->m_stopPrebuild; i++ )
 				usleep( 2000 );
+			bool taken = false;
+			{
+				std::lock_guard<std::mutex> lock( dev->m_pipelineMutex );
+				if ( dev->m_stopPrebuild || !dev->OwnsLocked( r, token ) )
+				{
+					taken = true;
+					if ( dev->m_stopPrebuild )
+						dev->ReleaseLocked( r, token );
+				}
+				else
+					dev->m_pendingRecipes[r].submitted = true;
+			}
 			if ( dev->m_stopPrebuild )
 			{
 				dispatch_semaphore_signal( slots );
 				break;
 			}
-			bool taken;
-			{
-				std::lock_guard<std::mutex> lock( dev->m_pipelineMutex );
-				taken = dev->m_recipePipelines.count( r ) || !dev->m_pendingRecipes.insert( r ).second;
-			}
 			if ( taken )
 			{
-				dispatch_semaphore_signal( slots );
+				dispatch_semaphore_signal( slots );		// a draw took it over
 				finished( true, false );
 				continue;
 			}
 			dispatch_group_enter( group );
 			[dev->m_device newRenderPipelineStateWithDescriptor:desc completionHandler:^( id<MTLRenderPipelineState> built, NSError * )
 			{
-				store( built );
+				{
+					std::lock_guard<std::mutex> lock( dev->m_pipelineMutex );
+					dev->PublishLocked( rc, built, token, false );
+				}
 				finished( built != nil, true );
 				if ( built && recipeArchive )
 					QueueArchiveAdd( dev, rc, desc, CFmtStr( "recipe %016llx + %016llx", rc.vsHash, rc.psHash ).Get() );
@@ -2017,6 +2115,8 @@ void CMtlDevice::SavePipelineCache()
 // A map starts loading (the engine's loading plaque, through shaderapi): while the startup pre-build is still going,
 // the map's recorded recipes that are neither built nor building go to its front, so they are compiled during the
 // loading screen. Once the pre-build is done there is nothing left to do: every map recipe is in its lists.
+// Every named load replaces what the one before put at the front, also when this map has no list (lane bms-metal-rv3,
+// item 9: the old map's remaining recipes stayed ahead of everything else).
 void CMtlDevice::PrebuildMap( const char *map )
 {
 	char name[256];
@@ -2025,40 +2125,67 @@ void CMtlDevice::PrebuildMap( const char *map )
 	V_strlower( name );
 	auto it = m_mapRecipes.find( name );
 	std::lock_guard<std::mutex> lock( m_pipelineMutex );
+	const size_t dropped = m_prebuildFront.size();
+	m_prebuildFront.clear();
+	m_mapWaiting.clear();
+	m_mapGen++;
+	m_mapPrebuildName = name;
+	m_mapTotal = m_mapBuilt = m_mapFailed = 0;
+	m_mapPrebuildT0 = Plat_FloatTime();
 	if ( it == m_mapRecipes.end() || m_prebuildLoopDone )
 	{
-		if ( it != m_mapRecipes.end() || mtl_debug.GetInt() )
-			MtlLog( "map %s: %s\n", name, it == m_mapRecipes.end() ? "no recorded pipeline list" : "pre-build already done" );
+		if ( it != m_mapRecipes.end() || dropped || mtl_debug.GetInt() )
+			MtlLog( "map %s (load %u): %s%s\n", name, m_mapGen, it == m_mapRecipes.end() ? "no recorded pipeline list" : "pre-build already done",
+				dropped ? CFmtStr( "; %u recipes of the map before no longer go first", (uint)dropped ).Get() : "" );
 		return;
 	}
-	m_prebuildFront.clear();
-	uint queued = 0;
+	uint queued = 0, building = 0;
 	for ( const MtlPipelineRecipe &r : it->second )
 	{
-		if ( m_recipePipelines.count( r ) || m_pendingRecipes.count( r ) )
+		if ( m_recipePipelines.count( r ) || !m_mapWaiting.insert( r ).second )
+			continue;		// built (or failed) already, or listed twice
+		if ( m_pendingRecipes.count( r ) )
+		{
+			building++;		// counted when its build ends
 			continue;
+		}
 		m_prebuildFront.push_back( r );
 		queued++;
 	}
-	m_mapPrebuildName = name;
-	m_mapPrebuildLeft = queued;
-	m_mapPrebuildBuilt = 0;
-	m_mapPrebuildT0 = Plat_FloatTime();
-	MtlLog( "map %s: %u recorded pipelines, %u not built yet: pre-built first\n", name, (uint)it->second.size(), queued );
+	m_mapTotal = (uint)m_mapWaiting.size();
+	MtlLog( "map %s (load %u): %u recorded pipelines, %u not built yet (%u being built): pre-built first\n", name, m_mapGen,
+		(uint)it->second.size(), queued, building );
 }
 
-void CMtlDevice::MapPrebuildStep( bool built )
+// r's build ended (built, failed, or the pre-build could not make it): if the loading map needs it, count it. The last
+// one logs how long the map's pipelines took, and says ready only if every one of them was built.
+void CMtlDevice::MapNoteLocked( const MtlPipelineRecipe &r, bool built )
 {
-	m_mapPrebuildBuilt += built;
-	if ( m_mapPrebuildLeft && --m_mapPrebuildLeft == 0 )
-		MtlLog( "map %s: its pipelines ready %.0f ms after its load began (%u compiled)\n", m_mapPrebuildName.c_str(),
-			( Plat_FloatTime() - m_mapPrebuildT0 ) * 1000.0, m_mapPrebuildBuilt );
+	if ( m_mapWaiting.empty() || !m_mapWaiting.erase( r ) )
+		return;
+	( built ? m_mapBuilt : m_mapFailed )++;
+	if ( !m_mapWaiting.empty() )
+		return;
+	const double ms = ( Plat_FloatTime() - m_mapPrebuildT0 ) * 1000.0;
+	if ( !m_mapFailed )
+		MtlLog( "map %s (load %u): its pipelines ready %.0f ms after its load began (%u built)\n", m_mapPrebuildName.c_str(), m_mapGen, ms, m_mapBuilt );
+	else
+		MtlLog( "map %s (load %u): its pipelines' builds done %.0f ms after its load began: %u built, %u failed or left to its draws\n",
+			m_mapPrebuildName.c_str(), m_mapGen, ms, m_mapBuilt, m_mapFailed );
 }
 
 void IDirect3DDevice9::PrebuildMapPipelines( const char *pMapName )
 {
 	if ( m_mtl && pMapName && pMapName[0] )
 		m_mtl->PrebuildMap( pMapName );
+}
+
+// The engine asks from its main thread, before it renders the frame it captures. The frames still queued for the
+// render thread are counted in: the three frames from now are drawn whole (DrawRequired).
+void IDirect3DDevice9::CaptureFrame()
+{
+	if ( m_mtl )
+		m_mtl->m_captureFrames = 3;
 }
 
 id<MTLDepthStencilState> CMtlDevice::GetDepthStencil( const MtlDepthStencilKey &k )
