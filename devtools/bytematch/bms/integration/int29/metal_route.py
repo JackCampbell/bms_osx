@@ -33,6 +33,7 @@ sys.path.insert(0, str(METAL))
 import stutterstats  # noqa: E402
 
 PY = [sys.executable, '-I']
+LEFT_OUT = r"\[tometal\] pipeline left out of archive .*expecting 'fragment' stage.*"
 
 
 def renamed(source, target, pairs):
@@ -104,21 +105,27 @@ def main():
     code = re.search(r'exit (-?\d+) after (\d+)s', run)
     game_pids = re.findall(r'^\S+\s+bms_osx.*$', (out / 'frontmost.txt').read_text(errors='replace'), re.M)
     result = dict(
-        run=name, renderer=sorted(set(re.findall(r'^Renderer: .*$', stdout, re.M))),
+        run=name, renderer=sorted(set(re.findall(r'^Renderer: .*$', both, re.M))),
         save=newest.name, exit=code and int(code[1]), seconds=code and int(code[2]),
         start_s=round(phases['start']['end'] - phases['start']['start'], 1) if 'start' in phases else None,
         phases={p: dict(frames=d['frames'], worst_ms=round(d['worst']), over100=d['over100'], over50=d['over50'])
                 for p, d in phases.items()},
         skipped_draw_frames={p: dict(frames=v[0], draws=v[1]) for p, v in skipped.items()},
-        worker_lines=sorted(set(re.findall(r'\[tometal\] (shader translation(?: cache)?: .*)', console + stdout))),
+        # The startup lines are printed before console.log opens (stderr).
+        worker_lines=sorted(set(re.findall(
+            r'\[tometal\] (shader translation: \d+ worker threads|shader translation cache: .*)', console + both))),
         loading_thread_shader_ms=round(sum(created), 1), loading_thread_hitch_values=created,
         draw_wait_ms=round(sum(waits), 1), session=session, session_numbers=numbers,
         map_prebuild=sorted(set(re.findall(r'\[tometal\] (map .*|per-map pipeline lists.*)', console + stdout))),
         prebuild=sorted(set(re.findall(r'\[tometal\] (pre-built .*|pipeline recipes: .*)', console + stdout))),
         walkstats=walk,
-        problems=sorted(set(re.findall(
+        # Not problems: pipelines without colour output stay out of the local archive (built again next launch, as
+        # in every Metal run), and the summaries that count 0 failures.
+        left_out_of_archive=len(set(re.findall(LEFT_OUT, both))),
+        problems=sorted({l for l in re.findall(
             r'.*(?:Host_Error|GL_INVALID|GL error 0x[1-9a-f]|failed assertion|shader library .* unusable'
-            r'|\[tometal\].*(?:fail|error)).*', both, re.I)))[:20],
+            r'|\[tometal\].*(?:fail|error)).*', both, re.I)
+            if not re.search(LEFT_OUT, l) and ' (0 failed; ' not in l and ' 0 failed command buffers' not in l})[:20],
         suppressed=re.findall(r'.*\[nofocus\] suppressed.*', both), frontmost=game_pids,
         god=re.findall(r'godmode (ON|OFF)', console), save_loads=console.count('Loading game from save/'),
         transition_loaded='bm_c2a1b loaded: True' in run, blocks_resent=re.findall(r'block \d+ did not run: sent again', run),
