@@ -14,6 +14,8 @@ play    `timedemo_runcount <runs>; timedemoquit <demo>` at the main menu with ma
         (<out>/time.trace).
 report  <run name>: reads a finished run again.
 passlog <stage name> <demo> <run name>: one frame's draw list and some frames' pass breaks, from the console log.
+deps    <stage name> <gl|metal> <demo> <run name>: timedemo as `play`, with mtl_debug 2 (pass breaks and the textures
+        that caused them) switched on for a few frames at a few points of the demo.
 Games run through playtest/nofocus/launch.sh only. Results: <work dir>/ev/<run name>/.
 """
 import json
@@ -151,7 +153,9 @@ def play(work, stage, renderer, demo, name, size, runs, profile, template, extra
                 if (profile and tracer is None and text.count('Playing demo') == runs
                         and len(drawn) >= 3 and all(drawn[-2:])):
                     tracer = subprocess.Popen(
-                        ['xcrun', 'xctrace', 'record', '--template', template, '--attach', str(game.pid),
+                        ['xcrun', 'xctrace', 'record', '--template', template] +
+                        sum((['--instrument', i] for i in os.environ.get('BENCH_INSTRUMENTS', '').split(',') if i), []) +
+                        ['--attach', str(game.pid),
                          '--time-limit', '%ds' % profile, '--output', str(out / 'time.trace')],
                         stdout=open(out / 'xctrace.log', 'w'), stderr=subprocess.STDOUT)
                 time.sleep(0.5)
@@ -227,6 +231,38 @@ def passlog(work, stage, demo, name, size, extra):
     print(len(text.splitlines()), 'console lines')
 
 
+def deps(work, stage, demo, name, size, extra):
+    """The passes restarted for a dependency wait (mtl_log_deps) in the second of two timedemo runs: per pass target and
+    texture, restarts per frame."""
+    bms = stage / 'bms'
+    shutil.copy2(work / 'demos' / (demo + '.dem'), bms / (demo + '.dem'))
+    hook(stage, '')
+    wide, tall = size.split('x')
+    (bms / 'cfg/bench_play.cfg').write_text('\n'.join([
+        'con_timestamp 0', 'engine_no_focus_sleep 0', 'mat_vsync 0', 'fps_max 0', 'mtl_stats 1', 'mtl_log_deps 30000',
+        'mat_setvideomode %s %s 1 0' % (wide, tall),
+        'alias bench_go "wait 600; timedemo_runcount 2; timedemoquit %s"' % demo, 'bench_go']) + '\n')
+    out = work / 'ev' / name
+    shutil.rmtree(out, ignore_errors=True)
+    out.mkdir(parents=True)
+    (bms / 'console.log').unlink(missing_ok=True)
+    load0 = os.getloadavg()
+    with open(out / 'stdout.log', 'wb') as stream:
+        subprocess.run([LAUNCH, str(stage), '-metal', '+mat_vsync', '0'] + extra + ['+exec', 'bench_play'],
+                       stdout=stream, stderr=subprocess.STDOUT, env=env(), timeout=900)
+    shutil.copy2(bms / 'console.log', out / 'console.log')
+    text = (out / 'stdout.log').read_text(errors='replace').split('Playing demo')[-1]
+    frames = [int(f) for f in re.findall(r'dependency: frame (\d+)', text)]
+    span = (max(frames) - min(frames) + 1) if frames else 1
+    counts = {}
+    for m in re.finditer(r"dependency: frame \d+ pass '([^']*)' \(enc \d+\) draw (\d+) samples s(\d+),? ('[^']*'|the UI snapshot)", text):
+        key = (m[1], m[4], 's' + m[3])
+        counts[key] = counts.get(key, 0) + 1
+    print('load', [round(v, 1) for v in load0], 'restarts logged', len(frames), 'over', span, 'frames')
+    for k, c in sorted(counts.items(), key=lambda x: -x[1])[:30]:
+        print('%6.2f per frame  pass %s samples %s %s' % (c / span, *k))
+
+
 def main():
     argv, extra = sys.argv[1:], []
     if '--' in argv:
@@ -249,6 +285,8 @@ def main():
         print(stage, probe.test_identifier(stage).decode())
     elif action == 'record':
         record(work, stage, argv[4], seconds)
+    elif action == 'deps':
+        deps(work, stage, argv[4], argv[5], size, extra)
     elif action == 'passlog':
         passlog(work, stage, argv[4], argv[5], size, extra)
     elif action == 'play':

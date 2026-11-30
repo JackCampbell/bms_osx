@@ -160,6 +160,8 @@ id<MTLTexture> CMtlTex::ResolveTexture( bool srgb )
 
 CMtlTex::~CMtlTex()
 {
+	if ( m_dev )
+		m_dev->ForgetTexture( this );
 	if ( m_ioSurface )
 		MtlDestroySharedTexture( this );
 	for ( LockState &l : m_locks )

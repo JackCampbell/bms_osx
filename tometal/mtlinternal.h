@@ -88,6 +88,8 @@ struct MtlEncRef
 };
 static const uint64 kMtlUploadEnc = ~0ull;	// MtlEncRef::id of the upload blit (m_uploadFence)
 static const uint kMtlFencePool = 1024;		// encoder fences, by encoder id modulo this
+static const uint kMtlPreWaitFrames = 300;		// CMtlDevice::m_passPreWaits: frames an unused entry is kept
+static const uint kMtlPreWaitMax = 64;
 
 // The present thread's mailbox (vsync off, mtl_present_thread 1). Present copies the finished backbuffer into a
 // free staging slot inside the frame command buffer. When that command buffer completes, the slot becomes the
@@ -673,6 +675,21 @@ struct CMtlDevice
 	uint						m_statFenceWaits = 0;
 	uint						m_statMidPassWaits = 0;		// waits encoded after a draw of the pass (mtl_fence_midpass 0)
 	uint						m_statDepBreaks = 0;		// passes restarted to wait at their start (mtl_fence_midpass 1)
+	// Learned start-of-pass waits (mtl_fence_prewait, with mtl_fence 1). A pass restarted for a dependency
+	// (DrawNeedsNewPass) records the texture it waited for against the pass's first target; later passes into that
+	// target wait for the texture's writer at their start, as the restarted pass would have, and are not broken.
+	// Black Mesa's light buffer samples each light's shadow map and the composite samples the light buffer this way,
+	// several times a frame. Waiting earlier only adds ordering (for encoders already encoded or committed, as
+	// WaitFor does); a texture not learned yet still restarts the pass. An entry lapses kMtlPreWaitFrames frames after
+	// a pass last sampled the texture it waited for.
+	struct PassPreWait { CMtlTex *target; CMtlTex *tex; uint64 lastUse; };
+	std::vector<PassPreWait>	m_passPreWaits;
+	CMtlTex						*m_passPreWaited[8] = {};	// the open pass's learned waits (refreshed when sampled)
+	int							m_nPassPreWaited = 0;
+	uint						m_statPreWaits = 0;			// learned waits encoded at a pass's start
+	void LearnPreWait( CMtlTex *tex );
+	void PreWaitForPass( CMtlTex *target );
+	void ForgetTexture( CMtlTex *tex );		// a texture is destroyed: drop it from m_passPreWaits
 	std::atomic<uint64>			&m_statGpuUs = m_handlerState->gpuUs;
 	uint64						m_statInflightWaitUs = 0;	// mtl_stats: render thread waiting for a free frame
 	id<MTLBuffer>				m_zeroBuffer = nil;
