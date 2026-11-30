@@ -676,19 +676,24 @@ struct CMtlDevice
 	uint						m_statMidPassWaits = 0;		// waits encoded after a draw of the pass (mtl_fence_midpass 0)
 	uint						m_statDepBreaks = 0;		// passes restarted to wait at their start (mtl_fence_midpass 1)
 	// Learned start-of-pass waits (mtl_fence_prewait, with mtl_fence 1). A pass restarted for a dependency
-	// (DrawNeedsNewPass) records the texture it waited for against the pass's first target; later passes into that
-	// target wait for the texture's writer at their start, as the restarted pass would have, and are not broken.
-	// Black Mesa's light buffer samples each light's shadow map and the composite samples the light buffer this way,
-	// several times a frame. Waiting earlier only adds ordering (for encoders already encoded or committed, as
-	// WaitFor does); a texture not learned yet still restarts the pass. An entry lapses kMtlPreWaitFrames frames after
-	// a pass last sampled the texture it waited for.
-	struct PassPreWait { CMtlTex *target; CMtlTex *tex; uint64 lastUse; };
+	// (DrawNeedsNewPass) records the texture it waited for against the pass's first target and the pixel shader of
+	// its first draw; a later pass with the same target and first pixel shader waits for the texture's writer at that
+	// first draw, before anything is drawn, as the restarted pass would have, and is not broken. Black Mesa's light
+	// buffer samples each light's shadow map and the composite samples the light buffer this way, several times a
+	// frame. Waiting earlier only adds ordering (for encoders already encoded or committed, as WaitFor does); a
+	// texture not learned yet still restarts the pass. An entry lapses kMtlPreWaitFrames frames after a pass last
+	// sampled the texture it waited for. The shader is only a key, never dereferenced.
+	struct PassPreWait { CMtlTex *target; const void *ps; CMtlTex *tex; uint64 lastUse; };
 	std::vector<PassPreWait>	m_passPreWaits;
+	const void					*m_passFirstPS = nullptr;	// the open pass's first draw's pixel shader (once it had one)
+	bool						m_passPreWaitDone = false;	// the open pass's learned waits were looked up
 	CMtlTex						*m_passPreWaited[8] = {};	// the open pass's learned waits (refreshed when sampled)
+	bool						m_passPreWaitedEncoded[8] = {};	// ...and whether a fence wait was encoded for it
 	int							m_nPassPreWaited = 0;
 	uint						m_statPreWaits = 0;			// learned waits encoded at a pass's start
+	uint						m_statPreWaitsSampled = 0;	// of those, for a texture the pass then sampled
 	void LearnPreWait( CMtlTex *tex );
-	void PreWaitForPass( CMtlTex *target );
+	void PreWaitForPass( const void *ps );	// at the pass's first draw, before it is encoded
 	void ForgetTexture( CMtlTex *tex );		// a texture is destroyed: drop it from m_passPreWaits
 	std::atomic<uint64>			&m_statGpuUs = m_handlerState->gpuUs;
 	uint64						m_statInflightWaitUs = 0;	// mtl_stats: render thread waiting for a free frame

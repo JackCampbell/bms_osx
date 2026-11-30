@@ -792,11 +792,11 @@ bool CMtlDevice::DrawNeedsNewPass()
 void CMtlDevice::LearnPreWait( CMtlTex *tex )
 {
 	CMtlTex *target = m_passTex[0] ? m_passTex[0] : m_passTex[4];
-	if ( !target || !mtl_fence_prewait.GetBool() )
+	if ( !target || !m_passPreWaitDone || !mtl_fence_prewait.GetBool() )
 		return;
 	for ( PassPreWait &p : m_passPreWaits )
 	{
-		if ( p.target == target && p.tex == tex )
+		if ( p.target == target && p.ps == m_passFirstPS && p.tex == tex )
 		{
 			p.lastUse = m_presentCount;
 			return;
@@ -811,12 +811,18 @@ void CMtlDevice::LearnPreWait( CMtlTex *tex )
 				oldest = i;
 		m_passPreWaits.erase( m_passPreWaits.begin() + oldest );
 	}
-	m_passPreWaits.push_back( PassPreWait{ target, tex, m_presentCount } );
+	m_passPreWaits.push_back( PassPreWait{ target, m_passFirstPS, tex, m_presentCount } );
 }
 
-void CMtlDevice::PreWaitForPass( CMtlTex *target )
+void CMtlDevice::PreWaitForPass( const void *ps )
 {
+	// Only before anything is drawn in the pass (a partial clear draws a quad): waits stay at an encoder's start.
+	if ( m_passPreWaitDone || m_nDrawsInPass )
+		return;
+	m_passPreWaitDone = true;
+	m_passFirstPS = ps;
 	m_nPassPreWaited = 0;
+	CMtlTex *target = m_passTex[0] ? m_passTex[0] : m_passTex[4];
 	if ( !target || m_curEncMode != 1 || !mtl_fence_prewait.GetBool() || m_passPreWaits.empty() )
 		return;
 	for ( size_t i = 0; i < m_passPreWaits.size(); )
@@ -827,15 +833,19 @@ void CMtlDevice::PreWaitForPass( CMtlTex *target )
 			m_passPreWaits.erase( m_passPreWaits.begin() + i );
 			continue;
 		}
-		if ( p.target == target && !IsPassTarget( p.tex ) )
+		if ( p.target == target && p.ps == ps && !IsPassTarget( p.tex ) )
 		{
-			if ( RefNeedsWait( p.tex->m_writer ) )
+			const bool wait = RefNeedsWait( p.tex->m_writer );
+			if ( wait )
 			{
 				WaitFor( p.tex->m_writer, false );
 				m_statPreWaits++;
 			}
 			if ( m_nPassPreWaited < (int)ARRAYSIZE( m_passPreWaited ) )
+			{
+				m_passPreWaitedEncoded[m_nPassPreWaited] = wait;
 				m_passPreWaited[m_nPassPreWaited++] = p.tex;
+			}
 		}
 		i++;
 	}
@@ -976,9 +986,14 @@ void CMtlDevice::TrackRead( CMtlTex *tex )
 		{
 			if ( m_passPreWaited[i] != tex )
 				continue;
+			if ( m_passPreWaitedEncoded[i] )
+			{
+				m_statPreWaitsSampled++;
+				m_passPreWaitedEncoded[i] = false;
+			}
 			CMtlTex *target = m_passTex[0] ? m_passTex[0] : m_passTex[4];
 			for ( PassPreWait &p : m_passPreWaits )
-				if ( p.target == target && p.tex == tex )
+				if ( p.target == target && p.ps == m_passFirstPS && p.tex == tex )
 					p.lastUse = m_presentCount;
 			break;
 		}
@@ -1277,7 +1292,9 @@ void CMtlDevice::EnsurePass()
 	for ( int i = 0; i < 4; i++ )
 		m_passTex[i] = colorTex[i];
 	m_passTex[4] = depthTex;
-	PreWaitForPass( colorTex[0] ? colorTex[0] : depthTex );
+	m_passPreWaitDone = false;		// looked up at the pass's first draw (PreWaitForPass)
+	m_passFirstPS = nullptr;
+	m_nPassPreWaited = 0;
 	m_passHasStencil = stencil;
 	// What DrawRequired needs to know of the targets (lane bms-metal-required): an off-screen target (the G-buffer, water
 	// reflection and refraction, monitors, shadow depth, post-processing) is drawn again on later frames, so a draw into
@@ -2356,16 +2373,16 @@ void CMtlDevice::Present()
 			MtlShaderStatsLine( line, sizeof( line ) );
 			MtlLog( "%s\n", line );
 		}
-		MtlLog( "%.0f fps: %.0f draws, %.0f passes, %.0f clears per frame; %u draws without a pipeline, %u frames without a drawable; %u pipelines; UI snapshots %llu, %.2f ms waiting per frame; nextDrawable %.2f ms per frame; present thread: %llu shown, %llu without a drawable, %.2f ms in nextDrawable per shown frame; %.1f fence waits per frame (%.1f in mid-pass, %.1f pass restarts, %.1f learned at a pass start); %.1f restarts to sample a copy of a target; GPU %.2f ms per frame; waiting for a free frame %.2f ms per frame\n",
+		MtlLog( "%.0f fps: %.0f draws, %.0f passes, %.0f clears per frame; %u draws without a pipeline, %u frames without a drawable; %u pipelines; UI snapshots %llu, %.2f ms waiting per frame; nextDrawable %.2f ms per frame; present thread: %llu shown, %llu without a drawable, %.2f ms in nextDrawable per shown frame; %.1f fence waits per frame (%.1f in mid-pass, %.1f pass restarts, %.1f learned at a pass start, %.1f of them sampled); %.1f restarts to sample a copy of a target; GPU %.2f ms per frame; waiting for a free frame %.2f ms per frame\n",
 			m_statFrames / ( now - m_statLastPrint ), (double)m_statDraws / MAX( 1u, m_statFrames ), (double)m_statPasses / MAX( 1u, m_statFrames ),
 			(double)m_statClears / MAX( 1u, m_statFrames ), m_statNoPipeline, m_statNoDrawable, m_statPipelinesBuilt,
 			(unsigned long long)g_mtlUISnapshots, g_mtlUISnapshotWaitUs / 1000.0 / MAX( 1u, m_statFrames ), s_drawableWaitUs / 1000.0 / MAX( 1u, m_statFrames ),
 			(unsigned long long)threadShown, (unsigned long long)threadNoDrawable, threadWaitUs / 1000.0 / MAX( (uint64)1, threadShown ),
 			(double)m_statFenceWaits / MAX( 1u, m_statFrames ), (double)m_statMidPassWaits / MAX( 1u, m_statFrames ),
-			(double)m_statDepBreaks / MAX( 1u, m_statFrames ), (double)m_statPreWaits / MAX( 1u, m_statFrames ),
+			(double)m_statDepBreaks / MAX( 1u, m_statFrames ), (double)m_statPreWaits / MAX( 1u, m_statFrames ), (double)m_statPreWaitsSampled / MAX( 1u, m_statFrames ),
 			(double)m_statFeedback / MAX( 1u, m_statFrames ), m_statGpuUs.exchange( 0 ) / 1000.0 / MAX( 1u, m_statFrames ),
 			m_statInflightWaitUs / 1000.0 / MAX( 1u, m_statFrames ) );
-		m_statFenceWaits = m_statMidPassWaits = m_statDepBreaks = m_statPreWaits = m_statFeedback = 0;
+		m_statFenceWaits = m_statMidPassWaits = m_statDepBreaks = m_statPreWaits = m_statPreWaitsSampled = m_statFeedback = 0;
 		m_statInflightWaitUs = 0;
 		g_mtlUISnapshotWaitUs = g_mtlUISnapshots = s_drawableWaitUs = 0;
 		m_statDraws = m_statPasses = m_statClears = m_statFrames = m_statNoPipeline = m_statNoDrawable = 0;
@@ -3231,6 +3248,8 @@ HRESULT IDirect3DDevice9::DrawIndexedPrimitive( D3DPRIMITIVETYPE Type, INT BaseV
 		if ( !m_mtl->m_enc )
 			return S_OK;
 	}
+	// A pass's first draw (perhaps of a pass just restarted above): its learned waits, before it is encoded.
+	m_mtl->PreWaitForPass( m_pixelShader->m_shader );
 	m_mtl->FlushDrawState();
 
 	CMtlBuffer *ib = m_indices.m_idxBuffer->m_idxBuffer;
