@@ -718,6 +718,8 @@ struct CMtlDevice
 	// mtl_stats: why a pass started after another on the same colour textures: only another view of them (the sRGB
 	// write state), another depth buffer, or the same attachments (a restart or a clear); the targets of the last pass.
 	uint						m_statNewSrgbView = 0, m_statNewDepth = 0, m_statNewSame = 0;
+	bool						m_drawWritesNoColor = false;	// EnsurePass for a draw with colour writes off (DrawIndexedPrimitive)
+	uint						m_statSrgbKept = 0;			// such draws kept in the open pass despite another view
 	CMtlTex						*m_lastPassTex[5] = {};
 	id<MTLTexture>				m_lastPassView[4] = {};
 	// Lazy MSAA resolve (mtl_msaa_lazy_resolve 1): a pass stores multisampled colour without resolving it unless a read
