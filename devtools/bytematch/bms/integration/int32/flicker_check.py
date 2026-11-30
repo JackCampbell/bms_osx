@@ -36,7 +36,8 @@ def match(a, b, out, name):
     run = subprocess.run([PYTHON, '-I', str(METAL / 'flicker/bestmatch.py'), str(a), str(b), '--sheet',
                           str(out / (name + '.png'))], capture_output=True, text=True, check=True)
     (out / (name + '.txt')).write_text(run.stdout)
-    rows = [float(v) for v in re.findall(r'black-in-A\s+([\d.]+)', run.stdout)]
+    # One row per frame of A (the summary line that follows them is not a frame).
+    rows = [float(v) for v in re.findall(r'^\s*\d+ ~\s*\d+.*black-in-A\s+([\d.]+)', run.stdout, re.M)]
     mean = re.search(r'mean best diff ([\d.]+)', run.stdout)
     return dict(worst_black=max(rows), over_1pct=sum(v > 1 for v in rows), frames=len(rows),
                 mean_diff=float(mean[1]))
