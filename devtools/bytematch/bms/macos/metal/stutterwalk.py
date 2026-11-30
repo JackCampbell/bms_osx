@@ -233,6 +233,45 @@ def marker(name):
     send(f"echo {name}")
 
 
+def toggled_on(mode, command):
+    """god and notarget toggle: run until the game reports the mode on (they print "<mode> ON/OFF" a few frames later)."""
+    pattern = mode + r" (ON|OFF)"
+    for _ in range(4):
+        states = re.findall(pattern, text())
+        if states and states[-1] == "ON":
+            return True
+        send(command)
+        end = time.time() + 30
+        while time.time() < end and p.poll() is None and len(re.findall(pattern, text())) <= len(states):
+            time.sleep(0.5)
+    return re.findall(pattern, text())[-1:] == ["ON"]
+
+
+def cheats():
+    """sv_cheats, god and notarget, checked. Without sv_cheats, setpos_exact and god do nothing: lane bms-metal-fix3's
+    first command block was lost while a slow start held frames back, so its player was mortal and never moved, died
+    and reloaded the save along the route, and its level change fired from the wrong place and was refused."""
+    for _ in range(4):
+        if send("sv_cheats 1", "gameui_hide"):
+            break
+    else:
+        return False
+    return toggled_on("godmode", "god") and toggled_on("notarget", "notarget")
+
+
+def stands_at(x, y):
+    """True once the player is within 64 units of (x, y): getpos prints "setpos x y z;..."."""
+    before = len(re.findall(r"setpos [-\d.]+ [-\d.]+ [-\d.]+;", text()))
+    send("getpos")
+    end = time.time() + 20
+    while time.time() < end and p.poll() is None:
+        seen = re.findall(r"setpos ([-\d.]+) ([-\d.]+) [-\d.]+;", text())
+        if len(seen) > before:
+            return abs(float(seen[-1][0]) - x) < 64 and abs(float(seen[-1][1]) - y) < 64
+        time.sleep(0.2)
+    return False
+
+
 timeline = []
 
 
@@ -272,8 +311,10 @@ try:
         note(f"the save or map did not load within {LOADWAIT:.0f} s: stopped")
         raise SystemExit
     time.sleep(3)
+    if not LOAD_ONLY and not cheats():
+        note("sv_cheats, god or notarget did not take: stopped (the route would not run as meant)")
+        raise SystemExit
     if MAP:
-        send("sv_cheats 1", "god", "notarget", "gameui_hide")
         marker("STUT_WALK1")
         note(f"{MAP}: walking {MAPWALK:.0f} s")
         walk(MAPWALK)
@@ -295,7 +336,6 @@ try:
         while p.poll() is None and time.time() < end:
             time.sleep(1)
         raise SystemExit
-    send("sv_cheats 1", "god", "notarget", "gameui_hide")
     marker("STUT_WALK1")
     note("walk 1")
     walk(SEGMENT)
@@ -303,25 +343,23 @@ try:
         send(f"setpos_exact {x} {y} {z}")
         walk(SEGMENT)
     note("transition")
-    send("setpos_exact 768 800 80")
-    time.sleep(1)
+    # The trigger fires only from the landmark's PVS, and one refused ChangeLevel latches it until the map is loaded
+    # again (retail code, CChangeLevel::ChangeLevelNow): be there before firing it once.
+    for attempt in range(4):
+        send("setpos_exact 768 800 80")
+        time.sleep(1)
+        if stands_at(768, 800):
+            break
+        note(f"not at the landmark yet: placing the player again ({attempt + 1})")
+    else:
+        note("the player never reached the landmark: stopped")
+        raise SystemExit
     marker("STUT_TRANSITION")
     loads = text().count("STUT_MAPLOADED")
-    aborts = text().count("PVS, aborting")
     send("ent_fire c2a1a_c2a1b_changelevel ChangeLevel")
-    # The trigger refuses while the player is not yet in its landmark's PVS ("... PVS, aborting"): place them again.
-    for attempt in range(3):
-        end = time.time() + 20
-        while time.time() < end and p.poll() is None and text().count("STUT_MAPLOADED") <= loads \
-                and text().count("PVS, aborting") <= aborts:
-            time.sleep(0.5)
-        if text().count("PVS, aborting") <= aborts:
-            break
-        aborts = text().count("PVS, aborting")
-        note(f"level change refused (landmark PVS): placing the player again ({attempt + 1})")
-        send("setpos_exact 768 800 80")
-        time.sleep(3)
-        send("ent_fire c2a1a_c2a1b_changelevel ChangeLevel")
+    if wait_for("PVS, aborting", 5):
+        note("level change refused (landmark PVS)")
+        raise SystemExit
     ok = wait_for("STUT_MAPLOADED", LOADWAIT, count=loads + 1)
     note(f"bm_c2a1b loaded: {ok}")
     time.sleep(2)
