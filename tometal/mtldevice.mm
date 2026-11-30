@@ -2974,6 +2974,46 @@ static void ResetViewportAndScissor( IDirect3DDevice9 *d, uint w, uint h )
 
 // -mtl_test_msaasrgb (tests only): an sRGB-writing clear of a 4x MSAA target, read back from its resolve.
 // Run it with MTL_DEBUG_LAYER=1: Metal's validation checks that the resolve texture's format matches.
+// -mtl_test_lazyresolve (tests only): a multisampled target cleared whole, read; then a corner cleared (a quad drawn,
+// samples stored without resolving them), read again through ResolveForRead's own resolve pass.
+static void MtlTestLazyResolve( IDirect3DDevice9 *d )
+{
+	IDirect3DSurface9 *rt = NULL;
+	if ( d->CreateRenderTarget( 512, 512, D3DFMT_A8R8G8B8, (D3DMULTISAMPLE_TYPE)4, 0, FALSE, &rt, NULL, (char *)"lazy resolve test" ) != S_OK )
+		return;
+	auto read = [&]( int x, int y, uint8 *px )
+	{
+		// End the target's pass with a pass on another target first, so the read resolves in a pass of its own.
+		d->SetRenderTarget( 0, d->m_pDefaultColorSurface );
+		d->Clear( 0, NULL, D3DCLEAR_TARGET, 0xFF000000, 1.0f, 0 );
+		D3DLOCKED_RECT lr;
+		px[0] = px[1] = px[2] = px[3] = 0;
+		if ( rt->LockRect( &lr, NULL, D3DLOCK_READONLY | D3DLOCK_NOSYSLOCK ) == S_OK )
+		{
+			memcpy( px, (uint8 *)lr.pBits + y * lr.Pitch + x * 4, 4 );
+			rt->UnlockRect();
+		}
+	};
+	CMtlDevice *mtl = d->Mtl();
+	d->SetRenderTarget( 0, rt );
+	d->SetRenderState( D3DRS_SRGBWRITEENABLE, FALSE );
+	d->SetRenderState( D3DRS_SCISSORTESTENABLE, FALSE );
+	d->Clear( 0, NULL, D3DCLEAR_TARGET, 0xFF0A141E, 1.0f, 0 );			// whole: BGRA 30 20 10
+	const uint lateBefore = mtl->m_statResolvesLate;
+	uint8 a[4], b[4], c[4];
+	read( 400, 400, a );
+	d->SetRenderTarget( 0, rt );
+	D3DRECT box = { 0, 0, 16, 16 };
+	d->Clear( 1, &box, D3DCLEAR_TARGET, 0xFF285078, 1.0f, 0 );			// corner: BGRA 120 80 40
+	read( 8, 8, b );
+	read( 400, 400, c );
+	MtlLog( "lazy resolve test: whole clear read %u %u %u (want 30 20 10); corner after a partial clear %u %u %u (want 120 80 40), elsewhere %u %u %u (want 30 20 10); %u resolve passes of their own\n",
+		a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2], mtl->m_statResolvesLate - lateBefore );
+	d->SetRenderState( D3DRS_SCISSORTESTENABLE, TRUE );
+	d->SetRenderTarget( 0, d->m_pDefaultColorSurface );
+	rt->Release( 0 );
+}
+
 static void MtlTestMsaaSrgb( IDirect3DDevice9 *d )
 {
 	IDirect3DSurface9 *rt = NULL;
@@ -3339,6 +3379,11 @@ HRESULT IDirect3DDevice9::Create( IDirect3DDevice9Params *params )
 	if ( CommandLine()->FindParm( "-mtl_test_feedback" ) )
 	{
 		MtlTestFeedback( this );
+		ResetViewportAndScissor( this, pp.BackBufferWidth, pp.BackBufferHeight );
+	}
+	if ( CommandLine()->FindParm( "-mtl_test_lazyresolve" ) )
+	{
+		MtlTestLazyResolve( this );
 		ResetViewportAndScissor( this, pp.BackBufferWidth, pp.BackBufferHeight );
 	}
 	if ( CommandLine()->FindParm( "-mtl_test_prewait" ) )
