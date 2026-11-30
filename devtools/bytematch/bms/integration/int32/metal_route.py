@@ -197,7 +197,9 @@ def main():
                STUT_VSYNC=settings['mat_vsync'] if vsync == 'user' else '1')
     command = PY + [str(METAL / 'stutterwalk.py'), str(stage), str(out), '--cold']
     wide, tall = size.split('x')
-    command += ['--', '+mat_setvideomode', wide, tall, '1', '0'] + extra
+    env['STUT_VIDEOMODE'] = '%s %s' % (wide, tall)
+    if extra:
+        command += ['--'] + extra
     with open(out / 'driver.log', 'w') as log:
         subprocess.run(command, env=env, stdout=log, stderr=subprocess.STDOUT, timeout=3600)
     stdout = (out / 'stdout.log').read_text(errors='replace')

@@ -32,7 +32,8 @@ def scenario(name):
     if name == 'saveload':
         spec['parts'][0].insert(1, ['wait 1500'])
     if user:
-        spec['args'] = ['+mat_setvideomode', '1920', '1200', '1', '0'] + spec.get('args', [])
+        # In the cfg, not on the command line: launch.sh's -w 1280 -h 720 win over a +mat_setvideomode there.
+        spec['parts'][0].insert(0, ['mat_setvideomode 1920 1200 1 0', 'wait 300'])
     return spec
 
 

@@ -18,7 +18,11 @@ cache (bms/mtlshadercache/, and the single-file bms/mtlshadercache.bin of earlie
 macOS Metal/GL cache (DARWIN_USER_CACHE_DIR/<bundle id>) first. The bundle id must be a private one: the run
 refuses the game's own (com.crowbarcollective.blackmesa).
 
-mat_vsync comes from STUT_VSYNC (default 1, the user's setting), the resend wait from STUT_BLOCK_TIMEOUT (60 s). The game runs with -gl_trace_frames: stdout
+mat_vsync comes from STUT_VSYNC (default 1, the user's setting), the resend wait from STUT_BLOCK_TIMEOUT (60 s).
+STUT_VIDEOMODE="<w> <h>" sets that window mode at start, before the save loads (launch.sh's -w 1280 -h 720 come first
+on the command line, and a +mat_setvideomode there does not take effect).
+STUT_LLDB=<log> attaches lldb to the game once the save or map has loaded and writes every thread's stack there if it
+crashes (a test stage's own game: its signature allows it). The game runs with -gl_trace_frames: stdout
 has GL_PRESENT per rendered frame and, under Metal, GL_SHOWN per drawable presented. Phase markers (STUT_*)
 are echoed to the same stdout. stutterstats.py (run at the end into stats.txt) lists the hitches.
 
@@ -116,13 +120,14 @@ ctl.write_text("0\n")
 ctlcfg = cfg / "stutctl.cfg"
 ctlcfg.write_text("\n")
 vsync = os.environ.get("STUT_VSYNC", "1")
+videomode = os.environ.get("STUT_VIDEOMODE", "")
 (cfg / "stutwalk.cfg").write_text("\n".join([
     # engine_no_focus_sleep: a test window never has focus; at its default (50) the engine sleeps every frame.
     "con_timestamp 1", "engine_no_focus_sleep 0", "mat_vsync " + vsync, "mtl_hitch_ms 50", "mtl_pipeline_log_ms 20", "mtl_stats 1",
     'alias stut_tick "wait 5; exec stutctl; stut_tick"', "alias stut_gate_1 stut_body_1",
     'alias stut_hb "wait 300; echo STUT_HEARTBEAT; stut_hb"', 'alias stut_doload "load ' + SAVE + '"',
     'alias stut_kick "alias stut_kick; wait 300; stut_tick; stut_hb"',
-] + (["stut_tick"] if MENU_ONLY else [])) + "\n")
+] + (["mat_setvideomode %s 1 0" % videomode] if videomode else []) + (["stut_tick"] if MENU_ONLY else [])) + "\n")
 # The control channel: the console tick loop execs cfg/stutctl.cfg every few frames (stutwalk.cfg starts it,
 # the map-load hook restarts it). STUT_QML=1 adds a test-only main.qml timer reading cfg/stutctl.txt (for the
 # menu's own Load Game path; Qt stops while the UI is hidden, so it cannot carry the walk).
@@ -292,6 +297,34 @@ def walk(seconds):
     send("-forward", "-right", "-left")
 
 
+class Traced:
+    """The game once lldb is attached: the debugger becomes its parent, so this process cannot wait for it."""
+    def __init__(self, game, log):
+        self.pid, self.log, self.returncode = game.pid, Path(log), None
+        self.lldb = subprocess.Popen(
+            ["lldb", "--batch", "-p", str(game.pid),
+             "-o", "process handle SIGPIPE SIGUSR1 SIGUSR2 SIGALRM SIGCHLD -n false -p true -s false", "-o", "continue",
+             "-k", "bt", "-k", "register read", "-k", "thread backtrace all", "-k", "image list -o -f", "-k", "kill",
+             "-k", "quit 1"], stdout=open(self.log, "w"), stderr=subprocess.STDOUT)
+
+    def poll(self):
+        if self.lldb.poll() is None:
+            return None
+        found = re.findall(r"exited with status = (-?\d+)", self.log.read_text(errors="replace"))
+        self.returncode = int(found[-1]) if found else -11
+        return self.returncode
+
+    def wait(self):
+        self.lldb.wait()
+        return self.poll()
+
+    def kill(self):
+        try:
+            os.kill(self.pid, 9)
+        except ProcessLookupError:
+            pass
+
+
 try:
     if MENU_ONLY:
         # Scenario 2: the menu alone (its background level), cold or warm, then quit.
@@ -311,6 +344,10 @@ try:
         note(f"the save or map did not load within {LOADWAIT:.0f} s: stopped")
         raise SystemExit
     time.sleep(3)
+    if os.environ.get("STUT_LLDB"):
+        p = Traced(p, os.environ["STUT_LLDB"])
+        note("lldb attaching")
+        time.sleep(15)
     if not LOAD_ONLY and not cheats():
         note("sv_cheats, god or notarget did not take: stopped (the route would not run as meant)")
         raise SystemExit
