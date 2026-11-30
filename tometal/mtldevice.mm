@@ -3015,6 +3015,115 @@ static void MtlTestLazyResolve( IDirect3DDevice9 *d )
 	rt->Release( 0 );
 }
 
+// -mtl_test_rv4_emptypass (review probe, lane bms-metal-rv4): a read of a multisampled target whose open pass has no
+// encoded draw. P1 draws B into a corner and ends without a resolve (stale); P2 opens on the same target and draws
+// nothing: (1) opened directly, as DrawIndexedPrimitive opens it before a draw it then skips; (2) through a real draw
+// of a pipeline that is not built yet (skipped). A read then ends P2 through ResolveForRead's hint.
+static void MtlTestRv4EmptyPass( IDirect3DDevice9 *d )
+{
+	const DWORD vsPos[] = { 0xFFFE0200, 0x0200001F, 0x80000000, 0x900F0000, 0x02000001, 0xC00F0000, 0x90E40000,
+		0x02000001, 0xE00F0000, 0x90E40000, 0x0000FFFF };
+	const DWORD psConst[] = { 0xFFFF0200, 0x02000001, 0x800F0800, 0xA0E40000, 0x0000FFFF };	// mov oC0, c0
+	static const D3DVERTEXELEMENT9 elems[] = { { 0, 0, D3DDECLTYPE_FLOAT4, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_POSITION, 0 }, D3DDECL_END() };
+	char label[] = "rv4 empty pass probe";
+	IDirect3DSurface9 *rt[2] = { NULL, NULL };
+	IDirect3DVertexShader9 *vs = NULL;
+	IDirect3DPixelShader9 *ps = NULL;
+	IDirect3DVertexDeclaration9 *decl = NULL;
+	IDirect3DVertexBuffer9 *vb = NULL;
+	IDirect3DIndexBuffer9 *ib = NULL;
+	if ( d->CreateRenderTarget( 64, 64, D3DFMT_A8R8G8B8, (D3DMULTISAMPLE_TYPE)4, 0, FALSE, &rt[0], NULL, (char *)"rv4 probe 1" ) != S_OK ||
+		d->CreateRenderTarget( 64, 64, D3DFMT_A8R8G8B8, (D3DMULTISAMPLE_TYPE)4, 0, FALSE, &rt[1], NULL, (char *)"rv4 probe 2" ) != S_OK ||
+		d->CreateVertexShader( vsPos, &vs, "rv4probe_pos_vs", label ) != S_OK || d->CreatePixelShader( psConst, &ps, "rv4probe_const_ps", label ) != S_OK ||
+		d->CreateVertexDeclaration( elems, &decl ) != S_OK || d->CreateVertexBuffer( 3 * 16, D3DUSAGE_WRITEONLY, 0, D3DPOOL_DEFAULT, &vb, NULL ) != S_OK ||
+		d->CreateIndexBuffer( 6, D3DUSAGE_WRITEONLY, D3DFMT_INDEX16, D3DPOOL_DEFAULT, &ib, NULL ) != S_OK )
+	{
+		MtlLog( "rv4 empty pass probe: setup failed\n" );
+		return;
+	}
+	float *v;
+	vb->Lock( 0, 0, (void **)&v, D3DLOCK_DISCARD );
+	const float tri[12] = { -1, -1, 0.5f, 1, -1, 3, 0.5f, 1, 3, -1, 0.5f, 1 };
+	memcpy( v, tri, sizeof( tri ) );
+	vb->Unlock();
+	uint16 *idx;
+	ib->Lock( 0, 0, (void **)&idx, D3DLOCK_DISCARD );
+	idx[0] = 0; idx[1] = 1; idx[2] = 2;
+	ib->Unlock();
+	CMtlDevice *mtl = d->Mtl();
+	auto read = [&]( IDirect3DSurface9 *s, int x, int y, uint8 *px )
+	{
+		D3DLOCKED_RECT lr;
+		px[0] = px[1] = px[2] = px[3] = 0;
+		if ( s->LockRect( &lr, NULL, D3DLOCK_READONLY | D3DLOCK_NOSYSLOCK ) == S_OK )
+		{
+			memcpy( px, (uint8 *)lr.pBits + y * lr.Pitch + x * 4, 4 );
+			s->UnlockRect();
+		}
+	};
+	d->SetDepthStencilSurface( NULL );
+	d->SetRenderState( D3DRS_SRGBWRITEENABLE, FALSE );
+	d->SetRenderState( D3DRS_SCISSORTESTENABLE, FALSE );
+	d->SetRenderState( D3DRS_ZENABLE, FALSE );
+	d->SetRenderState( D3DRS_CULLMODE, D3DCULL_NONE );
+	const D3DVIEWPORT9 vp = { 0, 0, 64, 64, 0.0f, 1.0f };
+	D3DRECT box = { 0, 0, 32, 32 };
+	uint8 a[2][4], b[2][4], c[2][4];
+	bool staleAfter[2];
+	uint encoded = 0, skipped = 0;
+	for ( int k = 0; k < 2; k++ )
+	{
+		d->SetRenderTarget( 0, rt[k] );
+		d->SetViewport( &vp );
+		d->Clear( 0, NULL, D3DCLEAR_TARGET, 0xFF0A141E, 1.0f, 0 );		// whole: A (BGRA 30 20 10), pass open
+		read( rt[k], 40, 40, a[k] );									// resolved through the hint (open pass)
+		d->SetRenderTarget( 0, rt[k] );
+		d->SetViewport( &vp );
+		d->Clear( 1, &box, D3DCLEAR_TARGET, 0xFF285078, 1.0f, 0 );		// P1: corner B (BGRA 120 80 40), a quad
+		d->SetRenderTarget( 0, d->m_pDefaultColorSurface );				// P1 ends: stored, resolve left stale
+		d->Clear( 0, NULL, D3DCLEAR_TARGET, 0xFF000000, 1.0f, 0 );
+		d->SetRenderTarget( 0, rt[k] );
+		d->SetViewport( &vp );
+		if ( k == 0 )
+			mtl->EnsurePass();		// P2, nothing drawn (what a draw skipped for want of a pipeline leaves)
+		else
+		{
+			// P2 through a real draw whose pipeline is not built yet; it writes B as well if it is encoded.
+			const float bColor[4] = { 40 / 255.0f, 80 / 255.0f, 120 / 255.0f, 1.0f };
+			d->SetVertexDeclaration( decl );
+			d->SetStreamSource( 0, vb, 0, 16 );
+			d->SetIndices( ib );
+			d->SetVertexShader( vs );
+			d->SetPixelShader( ps );
+			d->SetPixelShaderConstantF( 0, bColor, 1 );
+			const uint64 draws = mtl->m_statDraws;
+			const uint noPipe = mtl->m_statNoPipeline;
+			d->DrawIndexedPrimitive( D3DPT_TRIANGLELIST, 0, 0, 3, 0, 1 );
+			encoded = (uint)( mtl->m_statDraws - draws );
+			skipped = mtl->m_statNoPipeline - noPipe;
+		}
+		read( rt[k], 8, 8, b[k] );		// want B
+		staleAfter[k] = rt[k]->m_tex->m_resolveStale;
+		d->SetRenderTarget( 0, d->m_pDefaultColorSurface );
+		d->Clear( 0, NULL, D3DCLEAR_TARGET, 0xFF000000, 1.0f, 0 );
+		read( rt[k], 8, 8, c[k] );		// read again with no pass open on it: through the resolve pass of its own
+	}
+	MtlLog( "rv4 empty pass probe 1 (pass opened, nothing drawn): whole %u %u %u (want 30 20 10); corner read with P2 open %u %u %u (want 120 80 40), resolve still stale after it %d; corner read again with no pass open %u %u %u\n",
+		a[0][0], a[0][1], a[0][2], b[0][0], b[0][1], b[0][2], (int)staleAfter[0], c[0][0], c[0][1], c[0][2] );
+	MtlLog( "rv4 empty pass probe 2 (a real draw: %u encoded, %u skipped for want of a pipeline): whole %u %u %u (want 30 20 10); corner read with P2 open %u %u %u (want 120 80 40), resolve still stale after it %d; corner read again with no pass open %u %u %u\n",
+		encoded, skipped, a[1][0], a[1][1], a[1][2], b[1][0], b[1][1], b[1][2], (int)staleAfter[1], c[1][0], c[1][1], c[1][2] );
+	d->SetVertexShader( NULL );
+	d->SetPixelShader( NULL );
+	d->SetStreamSource( 0, NULL, 0, 0 );
+	d->SetIndices( NULL );
+	d->SetVertexDeclaration( NULL );
+	d->SetRenderState( D3DRS_SCISSORTESTENABLE, TRUE );
+	d->SetRenderTarget( 0, d->m_pDefaultColorSurface );
+	d->SetDepthStencilSurface( d->m_pDefaultDepthStencilSurface );
+	rt[0]->Release( 0 ); rt[1]->Release( 0 );
+	ib->Release( 0 ); vb->Release( 0 ); decl->Release( 0 ); ps->Release( 0 ); vs->Release( 0 );
+}
+
 static void MtlTestMsaaSrgb( IDirect3DDevice9 *d )
 {
 	IDirect3DSurface9 *rt = NULL;
@@ -3380,6 +3489,11 @@ HRESULT IDirect3DDevice9::Create( IDirect3DDevice9Params *params )
 	if ( CommandLine()->FindParm( "-mtl_test_feedback" ) )
 	{
 		MtlTestFeedback( this );
+		ResetViewportAndScissor( this, pp.BackBufferWidth, pp.BackBufferHeight );
+	}
+	if ( CommandLine()->FindParm( "-mtl_test_rv4_emptypass" ) )
+	{
+		MtlTestRv4EmptyPass( this );
 		ResetViewportAndScissor( this, pp.BackBufferWidth, pp.BackBufferHeight );
 	}
 	if ( CommandLine()->FindParm( "-mtl_test_lazyresolve" ) )
