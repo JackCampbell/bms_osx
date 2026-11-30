@@ -1412,6 +1412,14 @@ static MTLRenderPipelineDescriptor *DescriptorFromRecipe( const MtlPipelineRecip
 
 static std::atomic<uint64> s_pipelineBuildUs{ 0 };
 static std::atomic<uint> s_pipelineBuilds{ 0 };
+static std::atomic<uint64> s_pipelineWaitUs{ 0 };		// budgeted waits (DrawRequired) in the frame
+static std::atomic<uint> s_pipelineWaits{ 0 };
+
+uint64 MtlTakePipelineWaitUs( uint *pCount )
+{
+	*pCount = s_pipelineWaits.exchange( 0 );
+	return s_pipelineWaitUs.exchange( 0 );
+}
 
 uint64 MtlTakePipelineBuildUs( uint *pCount )
 {
@@ -1491,8 +1499,19 @@ void CMtlDevice::ReleaseLocked( const MtlPipelineRecipe &r, uint64 token )
 	auto it = m_pendingRecipes.find( r );
 	if ( it != m_pendingRecipes.end() && it->second.token == token )
 	{
+		if ( it->second.urgent )
+			m_urgentBuilds--;
 		m_pendingRecipes.erase( it );
 		m_pipelineBuilt.notify_all();
+	}
+}
+
+void CMtlDevice::MarkUrgentLocked( PendingBuild &b )
+{
+	if ( !b.urgent )
+	{
+		b.urgent = true;
+		m_urgentBuilds++;
 	}
 }
 
@@ -1546,9 +1565,12 @@ static void QueueArchiveAdd( CMtlDevice *dev, const MtlPipelineRecipe &recipe, M
 	} );
 }
 
-// required >= 0 (DrawRequired's reason): the draw must not be skipped, so a missing pipeline is built here, or a build
-// already in flight waited for, instead of being left to the background (lane bms-metal-rv3, item 3).
-id<MTLRenderPipelineState> CMtlDevice::GetPipeline( const MtlPipelineKey &key, CMtlShader *vs, CMtlShader *ps, IDirect3DVertexDeclaration9 *decl, int required )
+// required >= 0 (DrawRequired's reason) and waitMs kMtlWaitBlock: the draw must not be skipped, so a missing pipeline is
+// built here, or a build already in flight waited for, instead of being left to the background (lane bms-metal-rv3,
+// item 3). required >= 0 and waitMs >= 0 (lane bms-metal-required): the pipeline goes to the background first, ahead of
+// the pre-build (PendingBuild::urgent), and the draw waits at most waitMs for it or for its build in flight (its shaders'
+// compiles included); then it is skipped. Every such wait counts towards the frame's budget (m_frameWaitMs).
+id<MTLRenderPipelineState> CMtlDevice::GetPipeline( const MtlPipelineKey &key, CMtlShader *vs, CMtlShader *ps, IDirect3DVertexDeclaration9 *decl, int required, double waitMs )
 {
 	{
 		std::lock_guard<std::mutex> lock( m_pipelineMutex );
@@ -1556,16 +1578,45 @@ id<MTLRenderPipelineState> CMtlDevice::GetPipeline( const MtlPipelineKey &key, C
 		if ( it != m_pipelines.end() )
 			return it->second;
 	}
-	const bool async = mtl_async_pipelines.GetBool() && m_asyncGroup && required < 0;
-	// A shader still compiling on the Metal compiler service (not in the shipped libraries): skip the draw
-	// until it is done rather than wait for it.
-	if ( async && ( !MtlShaderCompileDone( vs ) || !MtlShaderCompileDone( ps ) ) )
+	const bool block = required >= 0 && waitMs < 0;
+	const bool budgeted = required >= 0 && !block;
+	const bool async = mtl_async_pipelines.GetBool() && m_asyncGroup && !block;
+	const double t0 = Plat_FloatTime();
+	const double deadline = t0 + ( budgeted ? waitMs : 0.0 ) / 1000.0;
+	// A budgeted draw's outcome: the time it waited counts towards the frame's budget and the hitch line.
+	auto budgetEnd = [&]( id<MTLRenderPipelineState> pso )
+	{
+		if ( !budgeted )
+			return;
+		const double ms = ( Plat_FloatTime() - t0 ) * 1000.0;
+		m_frameWaitMs[required == kReqQuery ? 1 : 0] += ms;
+		m_statBudgetMs += ms;
+		( pso ? m_statBudgetHits : m_statBudgetSkips )[required]++;
+		s_pipelineWaitUs += (uint64)( ms * 1000.0 );
+		s_pipelineWaits++;
+	};
+	auto skip = [&]() -> id<MTLRenderPipelineState>
 	{
 		m_drawPipelinePending = true;
 		m_statPendingSkips++;
+		budgetEnd( nil );
 		return nil;
+	};
+	// A shader still compiling on the Metal compiler service (not in the shipped libraries): skip the draw
+	// until it is done rather than wait for it (a budgeted draw waits for it within its budget).
+	if ( async && ( !MtlShaderCompileDone( vs ) || !MtlShaderCompileDone( ps ) ) )
+	{
+		for ( CMtlShader *sh : { vs, ps } )
+		{
+			if ( !budgeted || MtlShaderCompileDone( sh ) || sh->m_xlatState.load( std::memory_order_acquire ) != kMtlXlatDone || !sh->m_compileGroup )
+				continue;
+			const double left = deadline - Plat_FloatTime();
+			if ( left > 0 )
+				dispatch_group_wait( sh->m_compileGroup, dispatch_time( DISPATCH_TIME_NOW, (int64_t)( left * 1e9 ) ) );
+		}
+		if ( !MtlShaderCompileDone( vs ) || !MtlShaderCompileDone( ps ) )
+			return skip();
 	}
-	const double t0 = Plat_FloatTime();
 	if ( !MtlCompileShader( this, vs ) || !MtlCompileShader( this, ps ) )
 	{
 		std::lock_guard<std::mutex> lock( m_pipelineMutex );
@@ -1598,8 +1649,9 @@ id<MTLRenderPipelineState> CMtlDevice::GetPipeline( const MtlPipelineKey &key, C
 			if ( it != m_recipePipelines.end() )
 			{
 				m_pipelines[key] = it->second;
-				if ( waited )
+				if ( waited && block )
 					countRequired( true );
+				budgetEnd( it->second );
 				return it->second;
 			}
 			auto p = m_pendingRecipes.find( recipe );
@@ -1616,19 +1668,26 @@ id<MTLRenderPipelineState> CMtlDevice::GetPipeline( const MtlPipelineKey &key, C
 				break;
 			}
 			if ( required < 0 || p->second.gaveUp )
+				return skip();
+			if ( budgeted )
 			{
-				m_drawPipelinePending = true;
-				m_statPendingSkips++;
-				return nil;
+				// In flight (the pre-build's, or this thread's for an earlier draw): ahead of the rest of the pre-build,
+				// and waited for while the frame's budget lasts.
+				if ( !p->second.urgent )
+					m_statUrgent++;
+				MarkUrgentLocked( p->second );
+				const double now = Plat_FloatTime();
+				if ( now >= deadline )
+					return skip();
+				m_pipelineBuilt.wait_for( lock, std::chrono::microseconds( (int64_t)( ( deadline - now ) * 1e6 ) + 1 ) );
+				continue;
 			}
 			waited = true;
 			if ( Plat_FloatTime() - t0 > 5.0 )
 			{
 				Warning( "tometal: a pipeline build did not finish in 5 s; its draws are left out until it does\n" );
 				p->second.gaveUp = true;
-				m_drawPipelinePending = true;
-				m_statPendingSkips++;
-				return nil;
+				return skip();
 			}
 			m_pipelineBuilt.wait_for( lock, std::chrono::milliseconds( 100 ) );
 		}
@@ -1644,21 +1703,16 @@ id<MTLRenderPipelineState> CMtlDevice::GetPipeline( const MtlPipelineKey &key, C
 	const bool fromArchive = pso != nil;
 	if ( !pso && desc.fragmentFunction && async )
 	{
-		// Build it in the background; the draws that need it are skipped until then.
-		std::lock_guard<std::mutex> lock( m_pipelineMutex );
+		// Build it in the background, ahead of the pre-build; the draws that need it are skipped until then (a budgeted
+		// draw first waits for it while its budget lasts).
+		std::unique_lock<std::mutex> lock( m_pipelineMutex );
 		auto p = m_pendingRecipes.find( recipe );
 		if ( p == m_pendingRecipes.end() || p->second.token != token )
-		{
-			m_drawPipelinePending = true;		// (cannot happen: only this thread takes claims over)
-			m_statPendingSkips++;
-			return nil;
-		}
+			return skip();		// (cannot happen: only this thread takes claims over)
 		p->second.submitted = true;
-		m_drawPipelinePending = true;
-		m_statPendingSkips++;
+		MarkUrgentLocked( p->second );		// (the claim's end, PublishLocked, takes it off m_urgentBuilds)
 		m_statAsyncBuilds++;
 		m_statAsyncBuildsTotal++;
-		m_urgentBuilds++;
 		dispatch_group_enter( m_asyncGroup );
 		CMtlDevice *dev = this;
 		dispatch_group_t group = m_asyncGroup;
@@ -1678,18 +1732,34 @@ id<MTLRenderPipelineState> CMtlDevice::GetPipeline( const MtlPipelineKey &key, C
 				MtlLog( "pipeline (background) %s, %.1f ms until ready\n", what.c_str(), ms );
 			if ( built )
 				QueueArchiveAdd( dev, rc, desc, what );
-			dev->m_urgentBuilds--;
 			dispatch_group_leave( group );
 		}];
-		return nil;
+		// A budgeted draw: wait for it while the frame's budget lasts.
+		while ( budgeted )
+		{
+			auto it = m_recipePipelines.find( recipe );
+			if ( it != m_recipePipelines.end() )
+			{
+				m_pipelines[key] = it->second;
+				budgetEnd( it->second );
+				return it->second;
+			}
+			const double now = Plat_FloatTime();
+			if ( now >= deadline )
+				break;
+			m_pipelineBuilt.wait_for( lock, std::chrono::microseconds( (int64_t)( ( deadline - now ) * 1e6 ) + 1 ) );
+		}
+		return skip();
 	}
 	if ( !pso && desc.fragmentFunction )
 		pso = [m_device newRenderPipelineStateWithDescriptor:desc error:&err];
 	const double ms = ( Plat_FloatTime() - t0 ) * 1000.0;
 	if ( !pso )
 		Warning( "tometal: pipeline %s + %s failed: %s\n", vs->m_name.c_str(), ps->m_name.c_str(), err ? [[err localizedDescription] UTF8String] : "no function" );
-	if ( required >= 0 && !fromArchive )
+	if ( block && !fromArchive )
 		countRequired( false );
+	else if ( budgeted )
+		budgetEnd( pso );		// an archive hit (or mtl_async_pipelines 0)
 	else
 	{
 		s_pipelineBuildUs += (uint64)( ms * 1000.0 );
@@ -1700,7 +1770,7 @@ id<MTLRenderPipelineState> CMtlDevice::GetPipeline( const MtlPipelineKey &key, C
 	m_statWorstPipelineMs = MAX( m_statWorstPipelineMs, ms );
 	if ( ms > mtl_pipeline_log_ms.GetFloat() || mtl_debug.GetInt() )
 		MtlLog( "pipeline %u%s%s: %s, %.1f ms\n", m_statPipelinesBuilt, fromShipped ? " (shipped archive)" : fromArchive ? " (archive)" : "",
-			required >= 0 && !fromArchive ? " (built for a draw that is not skipped)" : "", what.c_str(), ms );
+			block && !fromArchive ? " (built for a draw that is not skipped)" : "", what.c_str(), ms );
 	if ( pso && !fromArchive )
 		QueueArchiveAdd( this, recipe, desc, what );
 
@@ -2264,7 +2334,10 @@ void IDirect3DDevice9::PrebuildMapPipelines( const char *pMapName )
 // render thread are counted in: the three frames from now are drawn whole (DrawRequired).
 void IDirect3DDevice9::CaptureFrame()
 {
-	if ( m_mtl )
+	// -mtl_test_capture_asplayed: a screenshot shows the frame as it is played, its skipped draws left out (the jpeg
+	// pairs of lane bms-metal-required).
+	static const bool bAsPlayed = CommandLine()->FindParm( "-mtl_test_capture_asplayed" ) != 0;
+	if ( m_mtl && !bAsPlayed )
 		m_mtl->m_captureFrames = 3;
 }
 
