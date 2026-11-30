@@ -10,6 +10,7 @@ is checked. A destination file newer than what would replace it is kept as it is
 the player's own game, or one from any of these folders, is running.
 """
 import hashlib
+import os
 import shutil
 import subprocess
 import sys
@@ -46,9 +47,15 @@ def main():
         sys.exit(__doc__)
     # The player's own game (any without -nobreakpad: test games run through launch.sh, which adds it) or one from
     # any of these folders: wait until it quits, its files change while it runs.
-    listed = subprocess.run(['pgrep', '-fl', '(bms_osx|srcds_osx)'], capture_output=True, text=True).stdout
-    running = [l for l in listed.splitlines() if '-nobreakpad' not in l
-               or any(str(folder) + '/' in l for folder in [destination, *sources])]
+    # Processes whose executable is the game (a shell or a tool that only names it does not count).
+    running = []
+    for line in subprocess.run(['ps', '-axo', 'pid=,comm='], capture_output=True, text=True).stdout.splitlines():
+        pid, _, executable = line.strip().partition(' ')
+        if os.path.basename(executable.strip()) not in ('bms_osx', 'srcds_osx'):
+            continue
+        command = subprocess.run(['ps', '-o', 'command=', '-p', pid], capture_output=True, text=True).stdout.strip()
+        if '-nobreakpad' not in command or any(str(folder) + '/' in command for folder in [destination, *sources]):
+            running.append('%s %s' % (pid, command))
     if running:
         sys.exit('a game is running, nothing copied:\n%s' % '\n'.join(running))
     wrong = 0
