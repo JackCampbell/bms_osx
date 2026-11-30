@@ -114,7 +114,7 @@ def main():
     # Shader work on the loading (shaderapi's) thread, from tometal's hitch lines, as the lane's loadtable.py counts it.
     created = [float(v) for v in re.findall(r'shaders (?:translated|created) ([\d.]+) ms', console)]
     waits = [float(v) for v in re.findall(r'draws waited for \d+ translations ([\d.]+) ms', console)]
-    session = re.findall(r'\[tometal\] (session: .*)', console + stdout)[-1:]
+    session = re.findall(r'\[tometal\] (session: shader translation.*)', console + stdout)[-1:]
     numbers = {}
     if session:
         for key, pattern in dict(
@@ -150,6 +150,7 @@ def main():
         worker_lines=sorted(set(re.findall(
             r'\[tometal\] (shader translation: \d+ worker threads|shader translation cache: .*)', console + both))),
         loading_thread_shader_ms=round(sum(created), 1), loading_thread_hitch_values=created,
+        not_skipped=re.findall(r'\[tometal\] session: (\d+ draws not skipped.*)', console + stdout)[-1:],
         draw_wait_ms=round(sum(waits), 1), session=session, session_numbers=numbers,
         map_prebuild=sorted(set(re.findall(r'\[tometal\] (map .*|per-map pipeline lists.*)', console + stdout))),
         prebuild=sorted(set(re.findall(r'\[tometal\] (pre-built .*|pipeline recipes: .*)', console + stdout))),

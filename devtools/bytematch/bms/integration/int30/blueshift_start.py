@@ -152,7 +152,7 @@ def main():
         renderer=sorted(set(re.findall(r'^Renderer: .*$', stdout, re.M))),
         metal_cache_created=cache.exists(),
         tometal=sorted(set(re.findall(r'\[tometal\] (pre-built .*|pipeline recipes: .*|\d+ shaders created .*)', stdout))),
-        session=re.findall(r'\[tometal\] (session: .*)', stdout + text)[-1:])
+        session=re.findall(r'\[tometal\] (session: shader translation.*)', stdout + text)[-1:])
     compiled = [int(n) for l in result['session'] for n in re.findall(r'shaders \d+ from the shipped libraries, (\d+) compiled here', l)]
     result['compiled_at_runtime'] = compiled[-1] if compiled else None
     result['passed'] = bool(status == 0 and len(result['markers']) == 5 and result['map_ran'] and pids

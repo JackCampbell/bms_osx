@@ -46,7 +46,7 @@ def main():
                        env=env, stdout=log, stderr=subprocess.STDOUT, timeout=2400)
     both = ''.join((out / n).read_text(errors='replace') for n in ('stdout.log', 'stderr.log', 'console.log'))
     run = (out / 'run.txt').read_text()
-    session = re.findall(r'\[tometal\] (session: .*)', both)[-1:]
+    session = re.findall(r'\[tometal\] (session: shader translation.*)', both)[-1:]
     compiled = [int(v) for l in session for v in re.findall(r'(\d+) compiled here', l)]
     code = re.search(r'exit (-?\d+) after (\d+)s', run)
     result = dict(
