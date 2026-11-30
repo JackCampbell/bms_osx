@@ -608,6 +608,7 @@ id<MTLBlitCommandEncoder> CMtlDevice::FrameBlit()
 	if ( m_enc && mtl_debug.GetInt() )
 		MtlLog( "pass break for a frame blit after %u draws\n", m_nDrawsInPass );
 	EndPass();
+	m_passStartReason = "after-blit";
 	id<MTLBlitCommandEncoder> blit = [m_cmd blitCommandEncoder];
 	BeginEncoder( nil, blit );
 	return blit;
@@ -830,6 +831,7 @@ void CMtlDevice::RestartPassForFeedback()
 		EndBlit( blit );
 	}
 	d->m_bRenderTargetsDirty = true;
+	m_passStartReason = "feedback";
 	EnsurePass();
 	for ( int i = 0; i < n; i++ )
 		copied[i]->m_feedbackPass = m_curEnc;
@@ -949,8 +951,19 @@ void *CMtlDevice::RingAlloc( uint size, uint align, id<MTLBuffer> *pBuf, uint *p
 	return (uint8 *)[m_curRing->m_buf contents] + offset;
 }
 
+// -mtl_pass_labels: name each render encoder after its first target, with its size and load actions, its first pixel
+// shader, draw count and why it started, so a Metal System Trace shows GPU time per pass
+// (devtools/bytematch/bms/macos/metal/profile).
+static bool MtlPassLabels()
+{
+	static const bool s_bPassLabels = CommandLine()->FindParm( "-mtl_pass_labels" ) != 0;
+	return s_bPassLabels;
+}
+
 void CMtlDevice::EndPass()
 {
+	if ( m_enc && MtlPassLabels() )
+		m_enc.label = [NSString stringWithFormat:@"%@ | %s x%u | %s", m_enc.label, m_passFirstShader, m_nDrawsInPass, m_openPassReason];
 	for ( int i = 0; i < 5; i++ )
 		m_passTex[i] = nullptr;
 	if ( m_enc )
@@ -1069,6 +1082,7 @@ void CMtlDevice::EnsurePass()
 		if ( mtl_debug.GetInt() > 1 )
 			MtlLog( "pass break: targets changed after %u draws\n", m_nDrawsInPass );
 		EndPass();
+		m_passStartReason = same ? "clear" : "targets";
 	}
 
 	MTLRenderPassDescriptor *rp = [MTLRenderPassDescriptor renderPassDescriptor];
@@ -1123,6 +1137,20 @@ void CMtlDevice::EnsurePass()
 	m_visBufferSerial[m_visIndex] = m_frameSerial;
 
 	m_enc = [m_cmd renderCommandEncoderWithDescriptor:rp];
+	if ( MtlPassLabels() )
+	{
+		m_openPassReason = m_passStartReason;
+		m_passStartReason = "other";
+		m_passFirstShader[0] = 0;
+		CMtlTex *t = colorTex[0] ? colorTex[0] : depthTex;
+		const bool isBackBuffer = t && d->m_pDefaultColorSurface && t == d->m_pDefaultColorSurface->m_tex;
+		const MTLRenderPassColorAttachmentDescriptor *ca = rp.colorAttachments[0];
+		m_enc.label = [NSString stringWithFormat:@"%s %ux%u%s%s %s%s",
+			isBackBuffer ? "backbuffer" : ( t && t->m_name[0] ? t->m_name : "unnamed" ), width, height,
+			colorTex[1] ? " mrt" : "", color[0] ? ( depth ? " +depth" : "" ) : " depth-only",
+			color[0] ? ( ca.loadAction == MTLLoadActionClear ? "clear" : "load" ) : "",
+			depth ? ( rp.depthAttachment.loadAction == MTLLoadActionClear ? " zclear" : " zload" ) : ""];
+	}
 	BeginEncoder( m_enc, nil );
 	for ( int i = 0; i < 4; i++ )
 		TrackWrite( colorTex[i] );
@@ -1600,6 +1628,8 @@ bool CMtlDevice::EncodeDraw( MTLPrimitiveType prim, uint vertexStart, uint verte
 		return false;
 	}
 	m_statDraws++;
+	if ( !m_nDrawsInPass && MtlPassLabels() && m_d3d->m_pixelShader && m_d3d->m_pixelShader->m_shader )
+		V_strncpy( m_passFirstShader, m_d3d->m_pixelShader->m_shader->m_name.c_str(), sizeof( m_passFirstShader ) );
 	if ( indexBuf )
 		[m_enc drawIndexedPrimitives:prim indexCount:indexCount indexType:indexType indexBuffer:indexBuf indexBufferOffset:indexOffset instanceCount:1 baseVertex:baseVertex baseInstance:0];
 	else
@@ -2963,6 +2993,7 @@ HRESULT IDirect3DDevice9::DrawIndexedPrimitive( D3DPRIMITIVETYPE Type, INT BaseV
 		if ( mtl_debug.GetInt() > 1 )
 			MtlLog( "pass break: a sampled texture's writer after %u draws\n", m_mtl->m_nDrawsInPass );
 		m_mtl->EndPass();
+		m_mtl->m_passStartReason = "fence-wait";
 		m_bRenderTargetsDirty = true;
 		m_mtl->EnsurePass();
 		if ( !m_mtl->m_enc )

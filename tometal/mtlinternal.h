@@ -455,6 +455,9 @@ struct CMtlDevice
 	dispatch_semaphore_t		m_inflight = nullptr;
 	int							m_maxInflight = 3;
 	uint						m_nDrawsInPass = 0;
+	// -mtl_pass_labels: why the next pass starts, and the open pass's first pixel shader.
+	const char					*m_passStartReason = "other", *m_openPassReason = "other";
+	char						m_passFirstShader[48] = {};
 
 	// render pass targets as bound in the open encoder
 	id<MTLTexture>				m_passColor[4] = { nil, nil, nil, nil };
