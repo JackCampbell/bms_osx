@@ -1378,20 +1378,6 @@ void CMtlDevice::EnsurePass( bool bForClear )
 		bool same = ( depth == m_passDepth );
 		for ( int i = 0; i < 4 && same; i++ )
 			same = ( color[i] == m_passColor[i] );
-		if ( !same && m_drawWritesNoColor && depthTex == m_passTex[4] )
-		{
-			// A draw that writes no colour (D3DRS_COLORWRITEENABLE 0: occlusion queries, depth-only draws) into the open
-			// pass's textures through other views of them (the sRGB write state): the view only changes how colour is
-			// stored, so the draw stays in the open pass.
-			bool sameTex = true;
-			for ( int i = 0; i < 4 && sameTex; i++ )
-				sameTex = ( colorTex[i] == m_passTex[i] );
-			if ( sameTex )
-			{
-				same = true;
-				m_statSrgbKept++;
-			}
-		}
 		if ( same && !d->m_bRenderTargetsDirty )
 			return;
 		if ( same && !m_pendingClearColor && !m_pendingClearDepth && !m_pendingClearStencil )
@@ -2665,7 +2651,7 @@ void CMtlDevice::Present()
 			MtlShaderStatsLine( line, sizeof( line ) );
 			MtlLog( "%s\n", line );
 		}
-		MtlLog( "%.0f fps: %.0f draws, %.0f passes, %.0f clears per frame; %u draws without a pipeline, %u frames without a drawable; %u pipelines; UI snapshots %llu, %.2f ms waiting per frame; nextDrawable %.2f ms per frame; present thread: %llu shown, %llu without a drawable, %.2f ms in nextDrawable per shown frame; %.1f fence waits per frame (%.1f in mid-pass, %.1f pass restarts, %.1f learned at a pass start, %.1f of them sampled); %.1f restarts to sample a copy of a target; GPU %.2f ms per frame; waiting for a free frame %.2f ms per frame; attachments per frame: %.1f MB loaded, %.1f MB stored, %.1f MB resolved, %.1f passes with no draw or clear (%.1f MB of that); passes after one on the same colour targets: %.1f for another view (sRGB write), %.1f for another depth buffer, %.1f on the same attachments, %.1f colourless draws kept in the open pass; MSAA resolves: %.1f before a read, %.1f learned, %.1f in a pass of their own, %.1f left out\n",
+		MtlLog( "%.0f fps: %.0f draws, %.0f passes, %.0f clears per frame; %u draws without a pipeline, %u frames without a drawable; %u pipelines; UI snapshots %llu, %.2f ms waiting per frame; nextDrawable %.2f ms per frame; present thread: %llu shown, %llu without a drawable, %.2f ms in nextDrawable per shown frame; %.1f fence waits per frame (%.1f in mid-pass, %.1f pass restarts, %.1f learned at a pass start, %.1f of them sampled); %.1f restarts to sample a copy of a target; GPU %.2f ms per frame; waiting for a free frame %.2f ms per frame; attachments per frame: %.1f MB loaded, %.1f MB stored, %.1f MB resolved, %.1f passes with no draw or clear (%.1f MB of that); passes after one on the same colour targets: %.1f for another view (sRGB write), %.1f for another depth buffer, %.1f on the same attachments; MSAA resolves: %.1f before a read, %.1f learned, %.1f in a pass of their own, %.1f left out\n",
 			m_statFrames / ( now - m_statLastPrint ), (double)m_statDraws / MAX( 1u, m_statFrames ), (double)m_statPasses / MAX( 1u, m_statFrames ),
 			(double)m_statClears / MAX( 1u, m_statFrames ), m_statNoPipeline, m_statNoDrawable, m_statPipelinesBuilt,
 			(unsigned long long)g_mtlUISnapshots, g_mtlUISnapshotWaitUs / 1000.0 / MAX( 1u, m_statFrames ), s_drawableWaitUs / 1000.0 / MAX( 1u, m_statFrames ),
@@ -2676,10 +2662,10 @@ void CMtlDevice::Present()
 			m_statInflightWaitUs / 1000.0 / MAX( 1u, m_statFrames ),
 			m_statLoadBytes / 1e6 / MAX( 1u, m_statFrames ), m_statStoreBytes / 1e6 / MAX( 1u, m_statFrames ), m_statResolveBytes / 1e6 / MAX( 1u, m_statFrames ),
 			(double)m_statEmptyPasses / MAX( 1u, m_statFrames ), m_statEmptyPassBytes / 1e6 / MAX( 1u, m_statFrames ),
-			(double)m_statNewSrgbView / MAX( 1u, m_statFrames ), (double)m_statNewDepth / MAX( 1u, m_statFrames ), (double)m_statNewSame / MAX( 1u, m_statFrames ), (double)m_statSrgbKept / MAX( 1u, m_statFrames ),
+			(double)m_statNewSrgbView / MAX( 1u, m_statFrames ), (double)m_statNewDepth / MAX( 1u, m_statFrames ), (double)m_statNewSame / MAX( 1u, m_statFrames ),
 			(double)m_statResolvesHint / MAX( 1u, m_statFrames ), (double)m_statResolvesLearned / MAX( 1u, m_statFrames ),
 			(double)m_statResolvesLate / MAX( 1u, m_statFrames ), (double)m_statResolvesSkipped / MAX( 1u, m_statFrames ) );
-		m_statNewSrgbView = m_statNewDepth = m_statNewSame = m_statSrgbKept = 0;
+		m_statNewSrgbView = m_statNewDepth = m_statNewSame = 0;
 		m_statResolvesHint = m_statResolvesLearned = m_statResolvesLate = m_statResolvesSkipped = 0;
 		m_statLoadBytes = m_statStoreBytes = m_statResolveBytes = m_statEmptyPassBytes = 0;
 		m_statEmptyPasses = 0;
@@ -3531,9 +3517,7 @@ HRESULT IDirect3DDevice9::DrawIndexedPrimitive( D3DPRIMITIVETYPE Type, INT BaseV
 		if ( bt && bt->m_tex && bt->m_tex->m_resolve && bt->m_tex->m_resolveStale )
 			m_mtl->ResolveForRead( bt->m_tex );
 	}
-	m_mtl->m_drawWritesNoColor = ( m_renderStates[D3DRS_COLORWRITEENABLE] & 0xF ) == 0;
 	m_mtl->EnsurePass();
-	m_mtl->m_drawWritesNoColor = false;
 	if ( !m_mtl->m_enc )
 		return S_OK;
 	// The dependency restart first: the new pass it starts has no copy of its own targets yet, so the feedback
