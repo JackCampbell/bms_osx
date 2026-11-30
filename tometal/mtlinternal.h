@@ -747,7 +747,7 @@ struct CMtlDevice
 	bool ResolveLearned( CMtlTex *tex, const void *ps, bool refresh );
 	void LearnPreWait( CMtlTex *tex );
 	void PreWaitForPass( const void *ps );	// at the pass's first draw, before it is encoded
-	void ForgetTexture( CMtlTex *tex );		// a texture is destroyed: drop it from m_passPreWaits
+	void ForgetTexture( CMtlTex *tex );		// a texture is destroyed: drop it from the learned tables and the pass's targets
 	std::atomic<uint64>			&m_statGpuUs = m_handlerState->gpuUs;
 	uint64						m_statInflightWaitUs = 0;	// mtl_stats: render thread waiting for a free frame
 	id<MTLBuffer>				m_zeroBuffer = nil;

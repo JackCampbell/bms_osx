@@ -945,8 +945,12 @@ void CMtlDevice::ForgetTexture( CMtlTex *tex )
 			i++;
 	}
 	for ( int i = 0; i < 5; i++ )
+	{
 		if ( m_lastPassTex[i] == tex )
 			m_lastPassTex[i] = nullptr;
+		if ( m_passTex[i] == tex )
+			m_passTex[i] = nullptr;		// the pass can still be open: EndPass resolves it, without writing to tex
+	}
 	for ( size_t i = 0; i < m_passPreWaits.size(); )
 	{
 		if ( m_passPreWaits[i].target == tex || m_passPreWaits[i].tex == tex )
