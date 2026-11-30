@@ -62,6 +62,13 @@ public:
 	// Advance frame
 	void AdvanceFrame();
 
+#ifdef OSX
+	// -mat_test_occrace (lane bms-r12-occrace): RaceTestFrame is called by CMaterialSystem::BeginFrame on the main
+	// thread; it queues RaceTestReader for the queue thread.
+	void RaceTestFrame( IMatRenderContextInternal *pRenderContext );
+	void RaceTestReader();
+#endif
+
 private:
 	//-----------------------------------------------------------------------------
 	// Occlusion query objects

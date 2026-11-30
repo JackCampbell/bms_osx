@@ -3572,6 +3572,10 @@ void CMaterialSystem::BeginFrame( float frameTime )
 	pRenderContext->SetFrameTime( frameTime );
 	pRenderContext->SetToneMappingScaleLinear( Vector( 1,1,1) );
 
+#ifdef OSX
+	g_pOcclusionQueryMgr->RaceTestFrame( pRenderContext );		// -mat_test_occrace only
+#endif
+
 	Assert( !m_bInFrame );
 	m_bInFrame = true;
 }

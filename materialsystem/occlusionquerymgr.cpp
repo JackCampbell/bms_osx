@@ -35,9 +35,35 @@ COcclusionQueryMgr::COcclusionQueryMgr()
 //-----------------------------------------------------------------------------
 // Allocate and delete query objects.
 //-----------------------------------------------------------------------------
+#ifdef OSX
+static bool RaceTestEnabled();
+static const int kRaceGrowSize = 4096;
+#endif
+
 OcclusionQueryObjectHandle_t COcclusionQueryMgr::CreateOcclusionQueryObject( )
 {
 	m_Mutex.Lock();
+#ifdef OSX
+	// -mat_test_occrace: blocks of kRaceGrowSize objects (see RaceTestFrame). Set before the first object exists
+	// (SetGrowSize empties the list).
+	static bool s_bRaceTestChecked = false;
+	if ( !s_bRaceTestChecked )
+	{
+		s_bRaceTestChecked = true;
+		if ( RaceTestEnabled() )
+		{
+			if ( m_OcclusionQueryObjects.Count() == 0 )
+			{
+				m_OcclusionQueryObjects.SetGrowSize( kRaceGrowSize );
+				Msg( "[occrace] grow size %d: the block table grows one entry per %d objects\n", kRaceGrowSize, kRaceGrowSize );
+			}
+			else
+			{
+				Warning( "[occrace] %d objects exist already: grow size unchanged\n", m_OcclusionQueryObjects.Count() );
+			}
+		}
+	}
+#endif
 	int h = m_OcclusionQueryObjects.AddToTail();
 	m_Mutex.Unlock();
 	return (OcclusionQueryObjectHandle_t)h;
@@ -265,3 +291,116 @@ int COcclusionQueryMgr::OcclusionQuery_GetNumPixelsRendered( OcclusionQueryObjec
 	int nPixels = m_OcclusionQueryObjects[OcclusionQueryIndex( h )].m_LastResult;
 	return nPixels;
 }
+
+
+#ifdef OSX
+//-----------------------------------------------------------------------------
+// -mat_test_occrace (test hook, lane bms-r12-occrace; off unless the parameter is given).
+//
+// Reproduces the race that crashed integration 33 in EndOcclusionQueryDrawing on the material system's queue thread.
+// With 64-bit pointers CUtlFixedMemory finds an element through a table of its blocks, which Grow reallocates
+// (public/tier1/utlfixedmemory.h). CreateOcclusionQueryObject grows the list on the main thread while the queue thread
+// looks handles up in the same table. When realloc moves a small table, macOS zeroes the old one as it frees it, and a
+// lookup that loaded the old table's address finds a null block: the fault at 0x10 of integration 33's minidump.
+//
+// The list gets blocks of kRaceGrowSize objects (set at the first create), so its table stays small and realloc moves
+// it now and then, as with the game's own doubling blocks. In queued mode, each frame:
+// - the main thread queues RaceTestReader, which runs on the queue thread at the start of that frame's queue and keeps
+//   looking up kRaceQueries real queries through the manager's own calls until the main thread's next burst is over
+//   (or kRaceReaderMs);
+// - the main thread waits (at most kRaceReaderMs) until the previous frame's reader is running, then creates
+//   kRaceGrowSize objects (exactly one table growth) as CMatQueuedRenderContext::CreateOcclusionQueryObject does, with
+//   no shader-API queries; they are never used or destroyed.
+// After kRaceBursts bursts the hook only keeps its real queries running.
+//-----------------------------------------------------------------------------
+static const int kRaceQueries = 16;
+static const int kRacePasses = 4;
+static const int kRaceBursts = 256;
+static const float kRaceReaderMs = 4.0f;
+
+static OcclusionQueryObjectHandle_t s_hRaceQueries[kRaceQueries];
+static CInterlockedInt s_nRaceReaderRunning;
+static CInterlockedInt s_nRaceBurstDone;
+static int s_nRaceReaderCalls;
+
+static bool RaceTestEnabled()
+{
+	static int s_nEnabled = -1;
+	if ( s_nEnabled < 0 )
+		s_nEnabled = CommandLine()->FindParm( "-mat_test_occrace" ) ? 1 : 0;
+	return s_nEnabled != 0;
+}
+
+// Queue thread.
+void COcclusionQueryMgr::RaceTestReader()
+{
+	s_nRaceBurstDone = 0;
+	s_nRaceReaderRunning = 1;
+	const double flEnd = Plat_FloatTime() + kRaceReaderMs / 1000.0;
+	int nCalls = 0;
+	while ( !s_nRaceBurstDone && Plat_FloatTime() < flEnd )
+	{
+		for ( int i = 0; i < kRaceQueries; i++ )
+		{
+			OcclusionQuery_IssueNumPixelsRenderedQuery( s_hRaceQueries[i] );
+		}
+		nCalls += kRaceQueries;
+	}
+	s_nRaceReaderCalls += nCalls;
+	s_nRaceReaderRunning = 0;
+}
+
+// Main thread.
+void COcclusionQueryMgr::RaceTestFrame( IMatRenderContextInternal *pRenderContext )
+{
+	if ( !RaceTestEnabled() )
+		return;
+
+	static int s_nFrames = 0;
+	static int s_nBursts = 0;
+	static int s_nOverlapped = 0;
+	if ( s_nFrames++ == 0 )
+	{
+		for ( int i = 0; i < kRaceQueries; i++ )
+			s_hRaceQueries[i] = pRenderContext->CreateOcclusionQueryObject();
+		Msg( "[occrace] started: %d queries; %d bursts of %d objects, each while the queue thread looks queries up\n",
+			kRaceQueries, kRaceBursts, kRaceGrowSize );
+	}
+
+	for ( int nPass = 0; nPass < kRacePasses; nPass++ )
+	{
+		for ( int i = 0; i < kRaceQueries; i++ )
+		{
+			pRenderContext->BeginOcclusionQueryDrawing( s_hRaceQueries[i] );
+			pRenderContext->EndOcclusionQueryDrawing( s_hRaceQueries[i] );
+		}
+	}
+	for ( int i = 0; i < kRaceQueries; i++ )
+		pRenderContext->OcclusionQuery_GetNumPixelsRendered( s_hRaceQueries[i] );
+
+	ICallQueue *pCallQueue = pRenderContext->GetCallQueue();
+	if ( !pCallQueue )
+		return;		// not queued (a map load, mat_queue_mode 0): nothing runs concurrently
+
+	if ( s_nBursts < kRaceBursts )
+	{
+		// The reader queued last frame starts once the queue thread takes that frame's queue (after EndFrame).
+		const double flEnd = Plat_FloatTime() + kRaceReaderMs / 1000.0;
+		while ( !s_nRaceReaderRunning && Plat_FloatTime() < flEnd )
+			ThreadPause();
+		const bool bOverlapped = s_nRaceReaderRunning != 0;
+		for ( int n = 0; n < kRaceGrowSize; n++ )
+			CreateOcclusionQueryObject();
+		s_nRaceBurstDone = 1;
+		s_nRaceReaderRunning = 0;		// the next wait is for the next frame's reader
+		s_nBursts++;
+		s_nOverlapped += bOverlapped ? 1 : 0;
+		if ( s_nBursts % 16 == 0 || s_nBursts == kRaceBursts )
+		{
+			Msg( "[occrace] %d bursts, %d of them while the reader ran; %d objects; %d reader lookups\n",
+				s_nBursts, s_nOverlapped, m_OcclusionQueryObjects.Count(), s_nRaceReaderCalls );
+		}
+	}
+	pCallQueue->QueueCall( this, &COcclusionQueryMgr::RaceTestReader );
+}
+#endif
