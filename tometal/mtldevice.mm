@@ -2774,6 +2774,7 @@ HRESULT IDirect3DDevice9::Create( IDirect3DDevice9Params *params )
 	ResetViewportAndScissor( this, pp.BackBufferWidth, pp.BackBufferHeight );
 	m_mtl->m_backbufferWidth = pp.BackBufferWidth;
 	m_mtl->m_backbufferHeight = pp.BackBufferHeight;
+	m_mtl->SetBackbufferSamples( pp.MultiSampleType );
 	if ( CommandLine()->FindParm( "-mtl_test_msaasrgb" ) )
 		MtlTestMsaaSrgb( this );
 	if ( CommandLine()->FindParm( "-mtl_test_vertexinputs" ) )
@@ -2832,6 +2833,7 @@ HRESULT IDirect3DDevice9::Reset( D3DPRESENT_PARAMETERS* pPresentationParameters 
 	ResetViewportAndScissor( this, pp.BackBufferWidth, pp.BackBufferHeight );
 	m_mtl->m_backbufferWidth = pp.BackBufferWidth;
 	m_mtl->m_backbufferHeight = pp.BackBufferHeight;
+	m_mtl->SetBackbufferSamples( pp.MultiSampleType );
 	uint w = pp.BackBufferWidth, h = pp.BackBufferHeight;
 	g_pLauncherMgr->RenderedSize( w, h, true );
 	return S_OK;
