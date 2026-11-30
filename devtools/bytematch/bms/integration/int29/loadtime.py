@@ -28,6 +28,7 @@ import os
 import re
 import shutil
 import signal
+import statistics
 import subprocess
 import sys
 import time
@@ -139,14 +140,14 @@ def resident_gb(filecache, folders):
     return round(sum(filecache.resident(f)['resident_bytes'] for f in folders) / 1e9, 2)
 
 
-def position(text, marker):
-    """The first getpos output from the marker's line on (the console can join neighbouring lines)."""
-    found = re.search(r'(?<!\w)%s(?!\w)' % marker, text)
-    if not found:
+def moved_units(text):
+    """How far the player moved between the run's two getpos outputs. The console can print a command's output
+    before or after the neighbouring echo, so the outputs are taken in order, not by their markers."""
+    loaded = text.find('I29_LOADED')
+    found = re.findall(r'setpos ([-\d.]+) ([-\d.]+) ([-\d.]+);', text[max(loaded, 0):])
+    if len(found) != 2 or 'I29_AFTER' not in text:
         return None
-    line = text.rfind('\n', 0, found.start()) + 1
-    pos = re.search(r'setpos ([-\d.]+) ([-\d.]+) ([-\d.]+);', text[line:])
-    return pos and [float(v) for v in pos.groups()]
+    return round(sum((float(a) - float(b)) ** 2 for a, b in zip(*found)) ** 0.5, 1)
 
 
 def restore(stage, user, renderer, glshaders):
@@ -264,10 +265,7 @@ def run(root, stage, user, renderer, state, name, port, filecache, disk, log, de
     text = console()
     (out / 'console.log').write_text(text)
     stdout = (out / 'stdout.log').read_text(errors='replace')
-    before, after = position(text, 'I29_BEFORE'), position(text, 'I29_AFTER')
-    moved = None
-    if before and after:
-        moved = round(sum((a - b) ** 2 for a, b in zip(before, after)) ** 0.5, 1)
+    moved = moved_units(text)
     expected = 'Renderer: %s' % ('Metal (saved setting)' if renderer == 'metal' else 'OpenGL (default)')
     result = dict(
         run=name, renderer=sorted(set(re.findall(r'^Renderer: .*$', stdout, re.M))), state=state, exit=status,
@@ -320,7 +318,7 @@ def table(root):
             walk = sorted(r['walking_s'] for r in got)
             loaded = sorted(r['loaded_s'] for r in got)
             lines.append('| %s | %s | %d | %.1f (%.1f-%.1f) | %.1f |' % (
-                renderer, state, len(got), walk[len(walk) // 2], walk[0], walk[-1], loaded[len(loaded) // 2]))
+                renderer, state, len(got), statistics.median(walk), walk[0], walk[-1], statistics.median(loaded)))
     (root / 'evidence/loadtime/table.md').write_text('\n'.join(lines) + '\n')
     return '\n'.join(lines)
 
