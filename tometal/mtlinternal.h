@@ -768,7 +768,11 @@ struct CMtlDevice
 	void Shutdown();
 	void BeginCommandBuffer();
 	void EndPass();
-	void EnsurePass();
+	// bForClear (Clear only): if the bound targets need a new pass, end the open one and note the new pass's targets
+	// and size without opening it (m_enc nil, m_passDeferred), so a whole-target clear can open it with clear load
+	// actions instead of after an empty pass that loads and stores them.
+	void EnsurePass( bool bForClear = false );
+	bool						m_passDeferred = false;
 	void Commit( bool bWait );
 	void Present();
 	void EncodeDrawableBlit( id<MTLCommandBuffer> cmd, bool inFrame, CMtlTex *srcTex, id<MTLTexture> src, id<CAMetalDrawable> drawable, id<MTLRenderPipelineState> pso, id<MTLSamplerState> nearest, id<MTLSamplerState> linear );

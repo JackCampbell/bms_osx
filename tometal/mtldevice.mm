@@ -1174,10 +1174,11 @@ void CMtlDevice::AddPassBox( int x0, int y0, int x1, int y1 )
 	m_passBox[2] = MAX( m_passBox[2], x1 ); m_passBox[3] = MAX( m_passBox[3], y1 );
 }
 
-void CMtlDevice::EnsurePass()
+void CMtlDevice::EnsurePass( bool bForClear )
 {
 	IDirect3DDevice9 *d = m_d3d;
 	BeginCommandBuffer();
+	m_passDeferred = false;
 
 	const bool srgbWrite = d->m_renderStates[D3DRS_SRGBWRITEENABLE] != 0;
 	id<MTLTexture> color[4] = { nil, nil, nil, nil };
@@ -1248,6 +1249,25 @@ void CMtlDevice::EnsurePass()
 		m_passStartReason = same ? "clear" : "targets";
 	}
 
+	if ( bForClear && ( color[0] || color[1] || color[2] || color[3] || depth ) )
+	{
+		// What Clear needs to know of the pass it may open with clear load actions (the same as below).
+		EndPass();
+		for ( int i = 0; i < 4; i++ )
+		{
+			m_passColor[i] = color[i];
+			m_passColorResolve[i] = resolve[i];
+		}
+		m_passDepth = depth;
+		m_passHasStencil = stencil;
+		m_passWidth = width;
+		m_passHeight = height;
+		m_passSamples = samples;
+		m_nDrawsInPass = 0;
+		m_passDeferred = true;
+		d->m_bRenderTargetsDirty = true;
+		return;
+	}
 	MTLRenderPassDescriptor *rp = [MTLRenderPassDescriptor renderPassDescriptor];
 	for ( int i = 0; i < 4; i++ )
 	{
@@ -1852,8 +1872,8 @@ void CMtlDevice::Clear( DWORD Count, const D3DRECT *pRects, DWORD Flags, D3DCOLO
 	// What GL's glClear covers: the scissor box if scissoring (ToGL), else the whole target; ToGL clears
 	// each rect with the scissor box set to it. Clears ignore the colour, depth and stencil write masks.
 	BeginCommandBuffer();
-	EnsurePass();
-	if ( !m_enc && !m_passWidth )
+	EnsurePass( true );
+	if ( !m_enc && !m_passDeferred )
 		return;
 	m_statClears++;
 
@@ -1883,6 +1903,7 @@ void CMtlDevice::Clear( DWORD Count, const D3DRECT *pRects, DWORD Flags, D3DCOLO
 		if ( bDepth ) { m_pendingClearDepth = true; m_pendingClearDepthValue = Z; }
 		if ( bStencil ) { m_pendingClearStencil = true; m_pendingClearStencilValue = Stencil & 0xFF; }
 		// Restart the (empty) pass with the clears as load actions, keeping clears already pending.
+		// (A pass not opened yet, m_passDeferred, is simply opened with them.)
 		const bool c = m_pendingClearColor, dd = m_pendingClearDepth, s = m_pendingClearStencil;
 		const MTLClearColor cv = m_pendingClearColorValue;
 		const double dv = m_pendingClearDepthValue;
@@ -1893,6 +1914,14 @@ void CMtlDevice::Clear( DWORD Count, const D3DRECT *pRects, DWORD Flags, D3DCOLO
 		d->m_bRenderTargetsDirty = true;
 		EnsurePass();
 		return;
+	}
+
+	// A partial clear draws into the pass: open it now (with loads).
+	if ( m_passDeferred )
+	{
+		EnsurePass();
+		if ( !m_enc )
+			return;
 	}
 
 	// -mtl_log_clears: partial colour clears (a black rectangle in a screenshot could be one of these).
