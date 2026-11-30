@@ -12,6 +12,7 @@
 #include "mtlinternal.h"
 #include "glsltomsl.h"
 #include "mtlxlatcache.h"
+#include <functional>
 #include "../togl/linuxwin/dx9asmtogl2.h"
 #include "tier0/icommandline.h"
 #include "tier1/utlbuffer.h"
@@ -1583,17 +1584,25 @@ id<MTLRenderPipelineState> CMtlDevice::GetPipeline( const MtlPipelineKey &key, C
 	const bool async = mtl_async_pipelines.GetBool() && m_asyncGroup && !block;
 	const double t0 = Plat_FloatTime();
 	const double deadline = t0 + ( budgeted ? waitMs : 0.0 ) / 1000.0;
-	// A budgeted draw's outcome: the time it waited counts towards the frame's budget and the hitch line.
+	// A budgeted draw's outcome: the time it was blocked waiting (not the lookups every missing pipeline costs) counts
+	// towards the frame's budget and the hitch line.
+	double blockedUs = 0;
+	auto waitUntil = [&]( const std::function<void()> &waitFn )
+	{
+		const double tw = Plat_FloatTime();
+		waitFn();
+		blockedUs += ( Plat_FloatTime() - tw ) * 1e6;
+	};
 	auto budgetEnd = [&]( id<MTLRenderPipelineState> pso )
 	{
 		if ( !budgeted )
 			return;
-		const double ms = ( Plat_FloatTime() - t0 ) * 1000.0;
+		const double ms = blockedUs / 1000.0;
 		m_frameWaitMs[required == kReqQuery ? 1 : 0] += ms;
 		m_statBudgetMs += ms;
 		( pso ? m_statBudgetHits : m_statBudgetSkips )[required]++;
-		s_pipelineWaitUs += (uint64)( ms * 1000.0 );
-		s_pipelineWaits++;
+		s_pipelineWaitUs += (uint64)blockedUs;
+		s_pipelineWaits += blockedUs > 0;
 	};
 	auto skip = [&]() -> id<MTLRenderPipelineState>
 	{
@@ -1612,7 +1621,7 @@ id<MTLRenderPipelineState> CMtlDevice::GetPipeline( const MtlPipelineKey &key, C
 				continue;
 			const double left = deadline - Plat_FloatTime();
 			if ( left > 0 )
-				dispatch_group_wait( sh->m_compileGroup, dispatch_time( DISPATCH_TIME_NOW, (int64_t)( left * 1e9 ) ) );
+				waitUntil( [&] { dispatch_group_wait( sh->m_compileGroup, dispatch_time( DISPATCH_TIME_NOW, (int64_t)( left * 1e9 ) ) ); } );
 		}
 		if ( !MtlShaderCompileDone( vs ) || !MtlShaderCompileDone( ps ) )
 			return skip();
@@ -1679,7 +1688,7 @@ id<MTLRenderPipelineState> CMtlDevice::GetPipeline( const MtlPipelineKey &key, C
 				const double now = Plat_FloatTime();
 				if ( now >= deadline )
 					return skip();
-				m_pipelineBuilt.wait_for( lock, std::chrono::microseconds( (int64_t)( ( deadline - now ) * 1e6 ) + 1 ) );
+				waitUntil( [&] { m_pipelineBuilt.wait_for( lock, std::chrono::microseconds( (int64_t)( ( deadline - now ) * 1e6 ) + 1 ) ); } );
 				continue;
 			}
 			waited = true;
@@ -1747,7 +1756,7 @@ id<MTLRenderPipelineState> CMtlDevice::GetPipeline( const MtlPipelineKey &key, C
 			const double now = Plat_FloatTime();
 			if ( now >= deadline )
 				break;
-			m_pipelineBuilt.wait_for( lock, std::chrono::microseconds( (int64_t)( ( deadline - now ) * 1e6 ) + 1 ) );
+			waitUntil( [&] { m_pipelineBuilt.wait_for( lock, std::chrono::microseconds( (int64_t)( ( deadline - now ) * 1e6 ) + 1 ) ); } );
 		}
 		return skip();
 	}

@@ -596,8 +596,9 @@ struct CMtlDevice
 	bool						m_passReadback = false;		// one of its targets has been read back (CMtlTex::m_readBack)
 	int							m_drawReq = -1;				// the reason DrawRequired gave for the draw's pipeline
 	double						m_frameWaitMs[2] = {};		// this frame's budgeted waits: [0] off-screen and depth, [1] queries
-	// A depth-only draw left out this frame: a later draw of the same geometry against the same depth buffer that tests
-	// depth without writing it (or with D3DCMP_EQUAL) would draw unmasked, so it is left out too (cleared at Present).
+	// A depth-only draw (or an off-screen draw that writes depth, such as a G-buffer draw) left out this frame: a later
+	// draw of the same geometry against the same depth buffer that tests depth without writing it (or with D3DCMP_EQUAL)
+	// would draw unmasked, so it is left out too (cleared at Present).
 	struct SkippedDepthDraw { void *ib, *vb; uint vbOffset, indexOffset, indexCount; int baseVertex; void *depth; };
 	std::vector<SkippedDepthDraw>	m_skippedDepthDraws;
 	// -gl_trace_frames: the targets of this frame's skipped draws and why (a GL_SKIPTARGETS line at Present).

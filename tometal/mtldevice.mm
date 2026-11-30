@@ -1194,10 +1194,11 @@ static void SamplerKeyFromStates( const DWORD *s, bool shadow, MtlSamplerKey *k 
 // - waited for at most what is left of this frame's mtl_wait_query_ms, then skipped: an occlusion query's draw. The
 //   query then reports "not available" (CMtlQuery::m_bSkippedDraw), so the material system keeps its last count and a
 //   glow keeps its brightness, instead of a count of 0 fading it out;
-// - waited for at most what is left of this frame's mtl_wait_offscreen_ms, then skipped: a depth-only draw (its later
-//   colour draw of the same geometry is left out with it: m_skippedDepthDraws) and a draw into another off-screen
-//   target (water reflection and refraction, monitors, shadow depth, post-processing), which is drawn again on the
-//   next frames;
+// - waited for at most what is left of this frame's mtl_wait_offscreen_ms, then skipped: a depth-only draw and a draw
+//   into another off-screen target (the deferred renderer's G-buffer and light buffers, water reflection and
+//   refraction, monitors, shadow depth, post-processing), which is drawn again on the next frames. When a skipped one
+//   wrote depth, its object's later draws of the same geometry against that depth buffer are left out with it
+//   (m_skippedDepthDraws);
 // - skipped at once (no reason, -1): the rest.
 // A missing pipeline of any of them goes to the front of the build queue (GetPipeline).
 static ConVar mtl_test_skip_queries( "mtl_test_skip_queries", "0", FCVAR_CHEAT | FCVAR_HIDDEN, "tometal test: each new value leaves out every occlusion-query draw of that many frames from then on, as if its pipeline were missing" );
@@ -1520,12 +1521,17 @@ bool CMtlDevice::EncodeDraw( MTLPrimitiveType prim, uint vertexStart, uint verte
 	{
 		if ( m_activeOcclusion )
 			m_activeOcclusion->m_bSkippedDraw = true;		// its count would be short: "not available" (GetData)
-		if ( m_drawReq == kReqDepth && m_skippedDepthDraws.size() < 256 )
+		// A skipped draw that wrote depth (a depth-only draw, or a G-buffer draw of the deferred renderer, which draws
+		// into the main view's depth buffer before the colour pass): its object's later draws against that depth are
+		// left out too (below).
+		const DWORD *rsk = m_d3d->m_renderStates;
+		if ( ( m_drawReq == kReqDepth || ( m_drawReq == kReqTarget && rsk[D3DRS_ZENABLE] && rsk[D3DRS_ZWRITEENABLE] && m_passDepth ) ) &&
+			m_skippedDepthDraws.size() < 256 )
 			m_skippedDepthDraws.push_back( { (__bridge void *)indexBuf, s0.m_vtxBuffer, s0.m_offset, indexOffset, indexCount, baseVertex, (__bridge void *)m_passDepth } );
 	}
 	else if ( !skip && !m_skippedDepthDraws.empty() )
 	{
-		// The colour draw of an object whose depth-only draw was left out this frame: without that depth it would draw
+		// The colour draw of an object whose depth-writing draw was left out this frame: without that depth it would draw
 		// unmasked (depth tested but not written, or tested for equality), so it is left out as well.
 		const DWORD *rs = m_d3d->m_renderStates;
 		if ( rs[D3DRS_ZENABLE] && m_passDepth && ( !rs[D3DRS_ZWRITEENABLE] || rs[D3DRS_ZFUNC] == D3DCMP_EQUAL ) )
