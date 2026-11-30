@@ -103,8 +103,11 @@ def record(work, stage, demo, seconds):
 
 # mtl_stats' per-second line.
 STATS = re.compile(r'(?P<fps>[\d.]+) fps: (?P<draws>\d+) draws, (?P<passes>\d+) passes, (?P<clears>\d+) clears per frame.*?'
-                   r'(?P<fence_waits>[\d.]+) fence waits per frame.*?(?P<copies>[\d.]+) restarts to sample a copy of a target; '
-                   r'GPU (?P<gpu_ms>[\d.]+) ms per frame; waiting for a free frame (?P<frame_wait_ms>[\d.]+) ms')
+                   r'(?P<fence_waits>[\d.]+) fence waits per frame \([\d.]+ in mid-pass, (?P<restarts>[\d.]+) pass restarts'
+                   r'(?:, (?P<learned>[\d.]+) learned at a pass start)?.*?(?P<copies>[\d.]+) restarts to sample a copy of a target; '
+                   r'GPU (?P<gpu_ms>[\d.]+) ms per frame; waiting for a free frame (?P<frame_wait_ms>[\d.]+) ms'
+                   r'(?:.*?attachments per frame: (?P<load_mb>[\d.]+) MB loaded, (?P<store_mb>[\d.]+) MB stored, '
+                   r'(?P<resolve_mb>[\d.]+) MB resolved, (?P<empty_passes>[\d.]+) passes with no draw or clear \((?P<empty_mb>[\d.]+) MB)?')
 
 
 def percentile(values, q):

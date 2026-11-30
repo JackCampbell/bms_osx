@@ -1095,6 +1095,18 @@ void CMtlDevice::EndPass()
 	m_nPassPreWaited = 0;
 	if ( m_enc )
 	{
+		const uint64 full = (uint64)m_passWidth * m_passHeight;
+		const uint64 box = ( m_passBox[2] > m_passBox[0] && m_passBox[3] > m_passBox[1] ) ? (uint64)( m_passBox[2] - m_passBox[0] ) * ( m_passBox[3] - m_passBox[1] ) : 0;
+		const uint64 area = m_passClears ? full : box;
+		m_statLoadBytes += area * m_passLoadBpp;
+		m_statStoreBytes += area * m_passStoreBpp;
+		m_statResolveBytes += area * m_passResolveBpp;
+		if ( !m_nDrawsInPass && !m_passClears )
+		{
+			// The box is empty: what the pass would cost if the GPU did load and store every tile.
+			m_statEmptyPasses++;
+			m_statEmptyPassBytes += full * ( m_passLoadBpp + m_passStoreBpp );
+		}
 		if ( m_activeOcclusion )
 			[m_enc setVisibilityResultMode:MTLVisibilityResultModeDisabled offset:0];
 		EndEncoder();
@@ -1136,6 +1148,30 @@ static id<MTLTexture> AttachmentFor( IDirect3DSurface9 *surf, bool srgb, uint *p
 	*pSamples = tex->m_samples;
 	*pResolve = tex->ResolveTexture( srgb );
 	return tex->RenderTexture( srgb );
+}
+
+// Bytes per sample of a render-target pixel format (mtl_stats' attachment traffic).
+static uint MtlPixelBytes( MTLPixelFormat f )
+{
+	switch ( f )
+	{
+		case MTLPixelFormatR8Unorm: case MTLPixelFormatA8Unorm: return 1;
+		case MTLPixelFormatR16Float: case MTLPixelFormatRG8Unorm: case MTLPixelFormatDepth16Unorm: case MTLPixelFormatB5G6R5Unorm:
+		case MTLPixelFormatA1BGR5Unorm: case MTLPixelFormatABGR4Unorm: case MTLPixelFormatBGR5A1Unorm: return 2;
+		case MTLPixelFormatRGBA16Float: case MTLPixelFormatRGBA16Unorm: case MTLPixelFormatRG32Float: case MTLPixelFormatDepth32Float_Stencil8: return 8;
+		case MTLPixelFormatRGBA32Float: return 16;
+		default: return 4;
+	}
+}
+
+void CMtlDevice::AddPassBox( int x0, int y0, int x1, int y1 )
+{
+	x0 = MAX( x0, 0 ); y0 = MAX( y0, 0 );
+	x1 = MIN( x1, (int)m_passWidth ); y1 = MIN( y1, (int)m_passHeight );
+	if ( x1 <= x0 || y1 <= y0 )
+		return;
+	m_passBox[0] = MIN( m_passBox[0], x0 ); m_passBox[1] = MIN( m_passBox[1], y0 );
+	m_passBox[2] = MAX( m_passBox[2], x1 ); m_passBox[3] = MAX( m_passBox[3], y1 );
 }
 
 void CMtlDevice::EnsurePass()
@@ -1263,6 +1299,30 @@ void CMtlDevice::EnsurePass()
 	rp.visibilityResultBuffer = m_visBuffer[m_visIndex];
 	m_visBufferSerial[m_visIndex] = m_frameSerial;
 
+	{
+		// Attachment traffic (mtl_stats).
+		m_passLoadBpp = m_passStoreBpp = m_passResolveBpp = 0;
+		m_passClears = false;
+		m_passBox[0] = m_passBox[1] = INT_MAX;
+		m_passBox[2] = m_passBox[3] = INT_MIN;
+		auto account = [&]( MTLRenderPassAttachmentDescriptor *a, uint64 sampleBytes, bool resolveToo )
+		{
+			const uint64 bytes = sampleBytes * MAX( 1u, samples );
+			if ( a.loadAction == MTLLoadActionLoad )
+				m_passLoadBpp += bytes;
+			else if ( a.loadAction == MTLLoadActionClear )
+				m_passClears = true;
+			if ( a.storeAction == MTLStoreActionStore || a.storeAction == MTLStoreActionStoreAndMultisampleResolve )
+				m_passStoreBpp += bytes;
+			if ( resolveToo )
+				m_passResolveBpp += sampleBytes;
+		};
+		for ( int i = 0; i < 4; i++ )
+			if ( color[i] )
+				account( rp.colorAttachments[i], MtlPixelBytes( color[i].pixelFormat ), resolve[i] != nil );
+		if ( depth )
+			account( rp.depthAttachment, MtlPixelBytes( depth.pixelFormat ), false );
+	}
 	m_enc = [m_cmd renderCommandEncoderWithDescriptor:rp];
 	if ( MtlPassLabels() )
 	{
@@ -1577,6 +1637,8 @@ void CMtlDevice::FlushDrawState()
 			sr.height = m_passHeight;
 		}
 		[m_enc setScissorRect:sr];
+		m_encScissor[0] = (int)sr.x; m_encScissor[1] = (int)sr.y;
+		m_encScissor[2] = (int)( sr.x + sr.width ); m_encScissor[3] = (int)( sr.y + sr.height );
 	}
 
 	// --- vertex streams ---
@@ -1758,6 +1820,11 @@ bool CMtlDevice::EncodeDraw( MTLPrimitiveType prim, uint vertexStart, uint verte
 		return false;
 	}
 	m_statDraws++;
+	{
+		const D3DVIEWPORT9 &vp = m_d3d->m_viewport;
+		AddPassBox( MAX( (int)vp.X, m_encScissor[0] ), MAX( (int)vp.Y, m_encScissor[1] ),
+			MIN( (int)( vp.X + vp.Width ), m_encScissor[2] ), MIN( (int)( vp.Y + vp.Height ), m_encScissor[3] ) );
+	}
 	if ( !m_nDrawsInPass && MtlPassLabels() && m_d3d->m_pixelShader && m_d3d->m_pixelShader->m_shader )
 		V_strncpy( m_passFirstShader, m_d3d->m_pixelShader->m_shader->m_name.c_str(), sizeof( m_passFirstShader ) );
 	if ( indexBuf )
@@ -1890,6 +1957,7 @@ void CMtlDevice::Clear( DWORD Count, const D3DRECT *pRects, DWORD Flags, D3DCOLO
 			continue;
 		MTLScissorRect sr = { (NSUInteger)x0, (NSUInteger)y0, (NSUInteger)( x1 - x0 ), (NSUInteger)( y1 - y0 ) };
 		[m_enc setScissorRect:sr];
+		AddPassBox( x0, y0, x1, y1 );
 		[m_enc drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
 	}
 	m_nDrawsInPass++;
@@ -2373,7 +2441,7 @@ void CMtlDevice::Present()
 			MtlShaderStatsLine( line, sizeof( line ) );
 			MtlLog( "%s\n", line );
 		}
-		MtlLog( "%.0f fps: %.0f draws, %.0f passes, %.0f clears per frame; %u draws without a pipeline, %u frames without a drawable; %u pipelines; UI snapshots %llu, %.2f ms waiting per frame; nextDrawable %.2f ms per frame; present thread: %llu shown, %llu without a drawable, %.2f ms in nextDrawable per shown frame; %.1f fence waits per frame (%.1f in mid-pass, %.1f pass restarts, %.1f learned at a pass start, %.1f of them sampled); %.1f restarts to sample a copy of a target; GPU %.2f ms per frame; waiting for a free frame %.2f ms per frame\n",
+		MtlLog( "%.0f fps: %.0f draws, %.0f passes, %.0f clears per frame; %u draws without a pipeline, %u frames without a drawable; %u pipelines; UI snapshots %llu, %.2f ms waiting per frame; nextDrawable %.2f ms per frame; present thread: %llu shown, %llu without a drawable, %.2f ms in nextDrawable per shown frame; %.1f fence waits per frame (%.1f in mid-pass, %.1f pass restarts, %.1f learned at a pass start, %.1f of them sampled); %.1f restarts to sample a copy of a target; GPU %.2f ms per frame; waiting for a free frame %.2f ms per frame; attachments per frame: %.1f MB loaded, %.1f MB stored, %.1f MB resolved, %.1f passes with no draw or clear (%.1f MB of that)\n",
 			m_statFrames / ( now - m_statLastPrint ), (double)m_statDraws / MAX( 1u, m_statFrames ), (double)m_statPasses / MAX( 1u, m_statFrames ),
 			(double)m_statClears / MAX( 1u, m_statFrames ), m_statNoPipeline, m_statNoDrawable, m_statPipelinesBuilt,
 			(unsigned long long)g_mtlUISnapshots, g_mtlUISnapshotWaitUs / 1000.0 / MAX( 1u, m_statFrames ), s_drawableWaitUs / 1000.0 / MAX( 1u, m_statFrames ),
@@ -2381,7 +2449,11 @@ void CMtlDevice::Present()
 			(double)m_statFenceWaits / MAX( 1u, m_statFrames ), (double)m_statMidPassWaits / MAX( 1u, m_statFrames ),
 			(double)m_statDepBreaks / MAX( 1u, m_statFrames ), (double)m_statPreWaits / MAX( 1u, m_statFrames ), (double)m_statPreWaitsSampled / MAX( 1u, m_statFrames ),
 			(double)m_statFeedback / MAX( 1u, m_statFrames ), m_statGpuUs.exchange( 0 ) / 1000.0 / MAX( 1u, m_statFrames ),
-			m_statInflightWaitUs / 1000.0 / MAX( 1u, m_statFrames ) );
+			m_statInflightWaitUs / 1000.0 / MAX( 1u, m_statFrames ),
+			m_statLoadBytes / 1e6 / MAX( 1u, m_statFrames ), m_statStoreBytes / 1e6 / MAX( 1u, m_statFrames ), m_statResolveBytes / 1e6 / MAX( 1u, m_statFrames ),
+			(double)m_statEmptyPasses / MAX( 1u, m_statFrames ), m_statEmptyPassBytes / 1e6 / MAX( 1u, m_statFrames ) );
+		m_statLoadBytes = m_statStoreBytes = m_statResolveBytes = m_statEmptyPassBytes = 0;
+		m_statEmptyPasses = 0;
 		m_statFenceWaits = m_statMidPassWaits = m_statDepBreaks = m_statPreWaits = m_statPreWaitsSampled = m_statFeedback = 0;
 		m_statInflightWaitUs = 0;
 		g_mtlUISnapshotWaitUs = g_mtlUISnapshots = s_drawableWaitUs = 0;

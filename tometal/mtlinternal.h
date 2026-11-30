@@ -692,6 +692,19 @@ struct CMtlDevice
 	int							m_nPassPreWaited = 0;
 	uint						m_statPreWaits = 0;			// learned waits encoded at a pass's start
 	uint						m_statPreWaitsSampled = 0;	// of those, for a texture the pass then sampled
+	// mtl_stats: attachment bytes the open pass loads, stores and resolves (render area x samples x pixel size, before
+	// the GPU's own compression), added to the second's totals when it ends; passes ended with no draw counted apart.
+	// See m_passBox for the area.
+	// Bytes per pixel of the render area; the area counted is the whole target for a pass that clears by load action,
+	// else the box its draws covered (viewport and scissor): Apple GPUs skip the tiles no draw touches.
+	uint64						m_passLoadBpp = 0, m_passStoreBpp = 0, m_passResolveBpp = 0;
+	bool						m_passClears = false;		// the open pass clears an attachment (load action)
+	int							m_passBox[4] = {};			// x0, y0, x1, y1 its draws covered (x1 <= x0: none)
+	int							m_encScissor[4] = {};		// the encoder's scissor box (FlushDrawState)
+	void AddPassBox( int x0, int y0, int x1, int y1 );
+	uint64						m_statLoadBytes = 0, m_statStoreBytes = 0, m_statResolveBytes = 0;
+	uint64						m_statEmptyPassBytes = 0;	// load + store of passes ended with no draw and no clear
+	uint						m_statEmptyPasses = 0;
 	void LearnPreWait( CMtlTex *tex );
 	void PreWaitForPass( const void *ps );	// at the pass's first draw, before it is encoded
 	void ForgetTexture( CMtlTex *tex );		// a texture is destroyed: drop it from m_passPreWaits
