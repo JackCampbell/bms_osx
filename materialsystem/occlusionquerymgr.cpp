@@ -78,12 +78,60 @@ static int OcclusionQueryIndex( OcclusionQueryObjectHandle_t handle )
 #endif
 }
 
+#ifdef OSX
+//-----------------------------------------------------------------------------
+// Lookups under m_Mutex (lane bms-r12-occrace).
+//
+// With 64-bit pointers an index is not the element's address: CUtlFixedMemory finds the element through a table of its
+// blocks, which Grow reallocates and extends (public/tier1/utlfixedmemory.h). In the queued modes the main thread
+// creates objects (CMatQueuedRenderContext::CreateOcclusionQueryObject calls CreateOcclusionQueryObject directly, and
+// a create that needs a new block grows the table) while the queue thread looks handles up for the queued begin/end,
+// result, reset and destroy calls. A lookup that read the table while Grow replaced it found a null block, which
+// crashed integration 33 in EndOcclusionQueryDrawing. On i386 the index is the element's address, so these lookups
+// never read the table.
+//
+// Every lookup takes m_Mutex, which guards every change to the list (create and remove). Elements never move, so the
+// object's pointer stays good after the lock is released: callers use it across shader-API calls and the result
+// wait in BeginOcclusionQueryDrawing without holding the lock, so the main thread never waits on the GPU here.
+//-----------------------------------------------------------------------------
+COcclusionQueryMgr::OcclusionQueryObject_t *COcclusionQueryMgr::FindObject( OcclusionQueryObjectHandle_t hOcclusionQuery )
+{
+	const int h = OcclusionQueryIndex( hOcclusionQuery );
+	m_Mutex.Lock();
+	OcclusionQueryObject_t *pObject = m_OcclusionQueryObjects.IsValidIndex( h ) ? &m_OcclusionQueryObjects[h] : NULL;
+	m_Mutex.Unlock();
+	return pObject;
+}
+
+void COcclusionQueryMgr::GetAllObjects( CUtlVector<OcclusionQueryObject_t *> &objects )
+{
+	m_Mutex.Lock();
+	objects.EnsureCapacity( m_OcclusionQueryObjects.Count() );
+	FOR_EACH_LL( m_OcclusionQueryObjects, iterator )
+	{
+		objects.AddToTail( &m_OcclusionQueryObjects[iterator] );
+	}
+	m_Mutex.Unlock();
+}
+#endif
+
 void COcclusionQueryMgr::OnCreateOcclusionQueryObject( OcclusionQueryObjectHandle_t h )
 {
+#ifdef OSX
+	OcclusionQueryObject_t *pObject = FindObject( h );
+	Assert( pObject );
+	if ( !pObject )
+		return;
+	for ( int i = 0; i < COUNT_OCCLUSION_QUERY_STACK; i++)
+	{
+		pObject->m_QueryHandle[i] = g_pShaderAPI->CreateOcclusionQueryObject( );
+	}
+#else
 	for ( int i = 0; i < COUNT_OCCLUSION_QUERY_STACK; i++)
 	{
 		m_OcclusionQueryObjects[OcclusionQueryIndex( h )].m_QueryHandle[i] = g_pShaderAPI->CreateOcclusionQueryObject( );
 	}
+#endif
 }
 
 // Flushes an outstanding query
@@ -91,6 +139,16 @@ void COcclusionQueryMgr::OnCreateOcclusionQueryObject( OcclusionQueryObjectHandl
 void COcclusionQueryMgr::FlushQuery( OcclusionQueryObjectHandle_t hOcclusionQuery, int nIndex )
 {
 	// Flush out any previous queries
+#ifdef OSX
+	OcclusionQueryObject_t *pObject = FindObject( hOcclusionQuery );
+	if ( pObject && pObject->m_bHasBeenIssued[nIndex] )
+	{
+		ShaderAPIOcclusionQuery_t hQuery = pObject->m_QueryHandle[nIndex];
+
+		while ( OCCLUSION_QUERY_RESULT_PENDING == g_pShaderAPI->OcclusionQuery_GetNumPixelsRendered( hQuery, true ) )
+			continue;
+	}
+#else
 	int h = OcclusionQueryIndex( hOcclusionQuery );
 	if ( m_OcclusionQueryObjects[h].m_bHasBeenIssued[nIndex] )
 	{
@@ -99,10 +157,28 @@ void COcclusionQueryMgr::FlushQuery( OcclusionQueryObjectHandle_t hOcclusionQuer
 		while ( OCCLUSION_QUERY_RESULT_PENDING == g_pShaderAPI->OcclusionQuery_GetNumPixelsRendered( hQuery, true ) )
 			continue;
 	}
+#endif
 }
 
 void COcclusionQueryMgr::DestroyOcclusionQueryObject( OcclusionQueryObjectHandle_t hOcclusionQuery )
 {
+#ifdef OSX
+	OcclusionQueryObject_t *pObject = FindObject( hOcclusionQuery );
+	Assert( pObject );
+	if ( pObject )
+	{
+		for ( int i = 0; i < COUNT_OCCLUSION_QUERY_STACK; i++)
+		{
+			if ( pObject->m_QueryHandle[i] != INVALID_SHADERAPI_OCCLUSION_QUERY_HANDLE )
+			{
+				g_pShaderAPI->DestroyOcclusionQueryObject( pObject->m_QueryHandle[i] );
+			}
+		}
+		m_Mutex.Lock();
+		m_OcclusionQueryObjects.Remove( OcclusionQueryIndex( hOcclusionQuery ) );
+		m_Mutex.Unlock();
+	}
+#else
 	int h = OcclusionQueryIndex( hOcclusionQuery );
 	Assert( m_OcclusionQueryObjects.IsValidIndex( h ) );
 	if ( m_OcclusionQueryObjects.IsValidIndex( h ) )
@@ -118,6 +194,7 @@ void COcclusionQueryMgr::DestroyOcclusionQueryObject( OcclusionQueryObjectHandle
 		m_OcclusionQueryObjects.Remove( h );
 		m_Mutex.Unlock();
 	}
+#endif
 }
 
 
@@ -136,6 +213,18 @@ void COcclusionQueryMgr::AdvanceFrame()
 //-----------------------------------------------------------------------------
 void COcclusionQueryMgr::AllocOcclusionQueryObjects( void )
 {
+#ifdef OSX
+	CUtlVector<OcclusionQueryObject_t *> objects;
+	GetAllObjects( objects );
+	FOR_EACH_VEC( objects, n )
+	{
+		for ( int i = 0; i < COUNT_OCCLUSION_QUERY_STACK; i++)
+		{
+			objects[n]->m_QueryHandle[i] = g_pShaderAPI->CreateOcclusionQueryObject();
+			objects[n]->m_bHasBeenIssued[i] = false;		// any in-flight queries are never returning
+		}
+	}
+#else
 	FOR_EACH_LL( m_OcclusionQueryObjects, iterator )
 	{
 		for ( int i = 0; i < COUNT_OCCLUSION_QUERY_STACK; i++)
@@ -144,10 +233,27 @@ void COcclusionQueryMgr::AllocOcclusionQueryObjects( void )
 			m_OcclusionQueryObjects[iterator].m_bHasBeenIssued[i] = false;		// any in-flight queries are never returning
 		}
 	}
+#endif
 }
 
 void COcclusionQueryMgr::FreeOcclusionQueryObjects( void )
 {
+#ifdef OSX
+	CUtlVector<OcclusionQueryObject_t *> objects;
+	GetAllObjects( objects );
+	FOR_EACH_VEC( objects, n )
+	{
+		for ( int i = 0; i < COUNT_OCCLUSION_QUERY_STACK; i++)
+		{
+			if ( objects[n]->m_QueryHandle[i] != INVALID_SHADERAPI_OCCLUSION_QUERY_HANDLE )
+			{
+				g_pShaderAPI->DestroyOcclusionQueryObject( objects[n]->m_QueryHandle[i] );
+				objects[n]->m_QueryHandle[i] = INVALID_SHADERAPI_OCCLUSION_QUERY_HANDLE;
+				objects[n]->m_bHasBeenIssued[i] = false;
+			}
+		}
+	}
+#else
 	FOR_EACH_LL( m_OcclusionQueryObjects, iterator )
 	{
 		for ( int i = 0; i < COUNT_OCCLUSION_QUERY_STACK; i++)
@@ -160,6 +266,7 @@ void COcclusionQueryMgr::FreeOcclusionQueryObjects( void )
 			}
 		}
 	}
+#endif
 }
 
 
@@ -168,6 +275,21 @@ void COcclusionQueryMgr::FreeOcclusionQueryObjects( void )
 //-----------------------------------------------------------------------------
 void COcclusionQueryMgr::ResetOcclusionQueryObject( OcclusionQueryObjectHandle_t hOcclusionQuery )
 {
+#ifdef OSX
+	OcclusionQueryObject_t *pObject = FindObject( hOcclusionQuery );
+	Assert( pObject );
+	if ( pObject )
+	{
+		// Forget we've issued any previous queries - there's no need to flush them.
+		for ( int i = 0; i < COUNT_OCCLUSION_QUERY_STACK; i++)
+		{
+			pObject->m_bHasBeenIssued[i] = false;
+		}
+
+		pObject->m_LastResult = -1;
+		pObject->m_nFrameIssued = -1;
+	}
+#else
 	int h = OcclusionQueryIndex( hOcclusionQuery );
 	Assert( m_OcclusionQueryObjects.IsValidIndex( h ) );
 	if ( m_OcclusionQueryObjects.IsValidIndex( h ) )
@@ -181,6 +303,7 @@ void COcclusionQueryMgr::ResetOcclusionQueryObject( OcclusionQueryObjectHandle_t
 		m_OcclusionQueryObjects[h].m_LastResult = -1;
 		m_OcclusionQueryObjects[h].m_nFrameIssued = -1;
 	}
+#endif
 }
 
 
@@ -189,6 +312,43 @@ void COcclusionQueryMgr::ResetOcclusionQueryObject( OcclusionQueryObjectHandle_t
 //-----------------------------------------------------------------------------
 void COcclusionQueryMgr::BeginOcclusionQueryDrawing( OcclusionQueryObjectHandle_t hOcclusionQuery )
 {
+#ifdef OSX
+	OcclusionQueryObject_t *pObject = FindObject( hOcclusionQuery );
+	Assert( pObject );
+	if ( pObject )
+	{
+		int nCurrent = pObject->m_nCurrentIssue;
+		ShaderAPIOcclusionQuery_t hQuery = pObject->m_QueryHandle[nCurrent];
+		if ( hQuery != INVALID_SHADERAPI_OCCLUSION_QUERY_HANDLE )
+		{
+			// If it's been issued, but we haven't gotten a result when we polled last time,
+			// try polling one last time, since we can't poll again after we issue again.
+			if ( pObject->m_bHasBeenIssued[nCurrent] )
+			{
+				int nPixels = g_pShaderAPI->OcclusionQuery_GetNumPixelsRendered( hQuery, false );
+				if ( ( nPixels == OCCLUSION_QUERY_RESULT_PENDING ) && ( pObject->m_nFrameIssued == m_nFrameCount ) )
+				{
+					static int s_nWarnCount = 0;
+					if ( s_nWarnCount++ < 5 )
+					{
+						DevWarning( "blocking issue in occlusion queries! Grab brian!\n" );
+					}
+				}
+				while( !OCCLUSION_QUERY_FINISHED( nPixels ) )
+				{
+					// We're going to reuse this query, so issue a flush to force the query results to come back.
+					nPixels = g_pShaderAPI->OcclusionQuery_GetNumPixelsRendered( hQuery, true );
+				}
+				if ( nPixels >= 0 )
+				{
+					pObject->m_LastResult = nPixels;
+				}
+				pObject->m_bHasBeenIssued[nCurrent] = false;
+			}
+			g_pShaderAPI->BeginOcclusionQueryDrawing( hQuery );
+		}
+	}
+#else
 	int h = OcclusionQueryIndex( hOcclusionQuery );
 	Assert( m_OcclusionQueryObjects.IsValidIndex( h ) );
 	if ( m_OcclusionQueryObjects.IsValidIndex( h ) )
@@ -224,11 +384,31 @@ void COcclusionQueryMgr::BeginOcclusionQueryDrawing( OcclusionQueryObjectHandle_
 			g_pShaderAPI->BeginOcclusionQueryDrawing( hQuery );
 		}
 	}
+#endif
 }
 
 
 void COcclusionQueryMgr::EndOcclusionQueryDrawing( OcclusionQueryObjectHandle_t hOcclusionQuery )
 {
+#ifdef OSX
+	OcclusionQueryObject_t *pObject = FindObject( hOcclusionQuery );
+	Assert( pObject );
+	if ( pObject )
+	{
+		int nCurrent = pObject->m_nCurrentIssue;
+		ShaderAPIOcclusionQuery_t hQuery = pObject->m_QueryHandle[nCurrent];
+		if ( hQuery != INVALID_SHADERAPI_OCCLUSION_QUERY_HANDLE )
+		{
+			g_pShaderAPI->EndOcclusionQueryDrawing( hQuery );
+
+			pObject->m_bHasBeenIssued[nCurrent] = true;
+			pObject->m_nFrameIssued = m_nFrameCount;
+
+			nCurrent = ( nCurrent + 1 ) % COUNT_OCCLUSION_QUERY_STACK;
+			pObject->m_nCurrentIssue = nCurrent;
+		}
+	}
+#else
 	int h = OcclusionQueryIndex( hOcclusionQuery );
 	Assert( m_OcclusionQueryObjects.IsValidIndex( h ) );
 	if ( m_OcclusionQueryObjects.IsValidIndex( h ) )
@@ -246,6 +426,7 @@ void COcclusionQueryMgr::EndOcclusionQueryDrawing( OcclusionQueryObjectHandle_t 
 			m_OcclusionQueryObjects[h].m_nCurrentIssue = nCurrent;
 		}
 	}
+#endif
 }
 
 
@@ -255,6 +436,32 @@ void COcclusionQueryMgr::EndOcclusionQueryDrawing( OcclusionQueryObjectHandle_t 
 //-----------------------------------------------------------------------------
 void COcclusionQueryMgr::OcclusionQuery_IssueNumPixelsRenderedQuery( OcclusionQueryObjectHandle_t hOcclusionQuery )
 {
+#ifdef OSX
+	OcclusionQueryObject_t *pObject = FindObject( hOcclusionQuery );
+	Assert( pObject );
+	if ( pObject )
+	{
+		for( int i = 0; i < COUNT_OCCLUSION_QUERY_STACK; i++ )
+		{
+			int nIndex = ( pObject->m_nCurrentIssue + i ) % COUNT_OCCLUSION_QUERY_STACK;
+			ShaderAPIOcclusionQuery_t hQuery = pObject->m_QueryHandle[nIndex];
+			if ( hQuery != INVALID_SHADERAPI_OCCLUSION_QUERY_HANDLE && pObject->m_bHasBeenIssued[nIndex] )
+			{
+				int nPixels = g_pShaderAPI->OcclusionQuery_GetNumPixelsRendered( hQuery );
+				if ( nPixels == OCCLUSION_QUERY_RESULT_ERROR )
+				{
+					// In GL mode, it's possible for queries to fail (say when mat_queue_mode is toggled). In this case, just clear m_bHasBeenIssued and forget we ever issued this query.
+					pObject->m_bHasBeenIssued[nIndex] = false;
+				}
+				else if ( nPixels >= 0 )
+				{
+					pObject->m_LastResult = nPixels;
+					pObject->m_bHasBeenIssued[nIndex] = false;
+				}
+			}
+		}
+	}
+#else
 	int h = OcclusionQueryIndex( hOcclusionQuery );
 	Assert( m_OcclusionQueryObjects.IsValidIndex( h ) );
 	if ( m_OcclusionQueryObjects.IsValidIndex( h ) )
@@ -279,6 +486,7 @@ void COcclusionQueryMgr::OcclusionQuery_IssueNumPixelsRenderedQuery( OcclusionQu
 			}
 		}
 	}
+#endif
 }
 
 int COcclusionQueryMgr::OcclusionQuery_GetNumPixelsRendered( OcclusionQueryObjectHandle_t h, bool bDoQuery )
@@ -288,8 +496,15 @@ int COcclusionQueryMgr::OcclusionQuery_GetNumPixelsRendered( OcclusionQueryObjec
 		OcclusionQuery_IssueNumPixelsRenderedQuery( h );
 	}
 
+#ifdef OSX
+	// The queued context calls this on the main thread (its issue is queued).
+	OcclusionQueryObject_t *pObject = FindObject( h );
+	Assert( pObject );
+	return pObject ? pObject->m_LastResult : OCCLUSION_QUERY_RESULT_PENDING;
+#else
 	int nPixels = m_OcclusionQueryObjects[OcclusionQueryIndex( h )].m_LastResult;
 	return nPixels;
+#endif
 }
 
 

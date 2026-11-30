@@ -21,6 +21,9 @@
 
 #include "tier1/utllinkedlist.h"
 #include "shaderapi/ishaderapi.h"
+#ifdef OSX
+#include "tier1/utlvector.h"
+#endif
 
 
 class IMatRenderContextInternal;
@@ -96,6 +99,13 @@ private:
 
 	// Flushes an outstanding query
 	void FlushQuery( OcclusionQueryObjectHandle_t hOcclusionQuery, int nIndex );
+
+#ifdef OSX
+	// The object for a handle, looked up under m_Mutex; NULL for an invalid handle. See occlusionquerymgr.cpp.
+	OcclusionQueryObject_t *FindObject( OcclusionQueryObjectHandle_t hOcclusionQuery );
+	// Every object, collected under m_Mutex.
+	void GetAllObjects( CUtlVector<OcclusionQueryObject_t *> &objects );
+#endif
 
 	// Occlusion query objects
 	CUtlFixedLinkedList<OcclusionQueryObject_t>	m_OcclusionQueryObjects;
