@@ -13,7 +13,8 @@ the shader labels of the index) and adds:
              a list recorded on those maps: added as --recipes, and to shipped/maprecipes.tsv under each map
              (tometal pre-builds a map's recipes first while its loading screen shows).
 Run --shaders first and rebuild (waf), then record the recipes on the new libraries (a game keeps only the
-recipes of shaders in its shipped libraries) and run --recipes.
+recipes of shaders in its shipped libraries) and run --recipes. Then run msaa_variants.py (the 2x, 4x and 8x copies
+of the new backbuffer recipes) and rebuild.
 """
 import argparse
 import io
