@@ -200,6 +200,16 @@ struct CMtlTex
 	int8					m_renderOnce = -1;		// -1 not looked at yet
 	uint64					m_skipFrame = ~0ull;
 
+	// Lazy MSAA resolve (CMtlDevice::ResolveForRead, mtl_msaa_lazy_resolve): m_resolve is older than the samples (a pass
+	// stored them without resolving); m_resolveSrgb is that pass's attachment view (an sRGB view resolves in linear
+	// space), m_staleKeyPS its first draw's pixel shader; m_resolvedByLearnPS: resolved at a pass's end because that
+	// pass was learned to be followed by a read (CMtlDevice::m_resolveLearn), not read since.
+	bool					m_resolveStale = false;
+	bool					m_resolveSrgb = false;
+	const void				*m_staleKeyPS = nullptr;
+	const void				*m_resolvedByLearnPS = nullptr;
+	bool					m_resolvedByLearn = false;
+
 	uint MipWidth( uint mip ) const { return MAX( 1u, m_width >> mip ); }
 	uint MipHeight( uint mip ) const { return MAX( 1u, m_height >> mip ); }
 	uint MipDepth( uint mip ) const { return MAX( 1u, m_depth >> mip ); }
@@ -705,6 +715,25 @@ struct CMtlDevice
 	uint64						m_statLoadBytes = 0, m_statStoreBytes = 0, m_statResolveBytes = 0;
 	uint64						m_statEmptyPassBytes = 0;	// load + store of passes ended with no draw and no clear
 	uint						m_statEmptyPasses = 0;
+	// mtl_stats: why a pass started after another on the same colour textures: only another view of them (the sRGB
+	// write state), another depth buffer, or the same attachments (a restart or a clear); the targets of the last pass.
+	uint						m_statNewSrgbView = 0, m_statNewDepth = 0, m_statNewSame = 0;
+	CMtlTex						*m_lastPassTex[5] = {};
+	id<MTLTexture>				m_lastPassView[4] = {};
+	// Lazy MSAA resolve (mtl_msaa_lazy_resolve 1): a pass stores multisampled colour without resolving it unless a read
+	// of the resolved texture is known to follow (ResolveForRead before StretchRect, readbacks and Present ends the pass
+	// with the resolve) or was learned to follow a pass of this target and first pixel shader; a read of a stale
+	// resolve first resolves it in a pass of its own (load, store and resolve, nothing drawn) and learns that pass.
+	// macOS's OpenGL resolves only when the game blits; resolving at every pass end cost about 4 ms a frame at 8x.
+	struct ResolveLearn { CMtlTex *tex; const void *ps; uint64 lastUse; };
+	std::vector<ResolveLearn>	m_resolveLearn;
+	uint8						m_passLazyResolveMask = 0;	// the open pass's MSAA colour attachments (store action Unknown)
+	uint8						m_passResolveHint = 0;		// of those, to resolve when it ends
+	bool						m_passSrgb = false;			// the open pass's sRGB write state (its attachment views)
+	uint						m_passResolveSampleBytes[4] = {};
+	uint						m_statResolvesHint = 0, m_statResolvesLearned = 0, m_statResolvesSkipped = 0, m_statResolvesLate = 0;
+	void ResolveForRead( CMtlTex *tex );
+	bool ResolveLearned( CMtlTex *tex, const void *ps, bool refresh );
 	void LearnPreWait( CMtlTex *tex );
 	void PreWaitForPass( const void *ps );	// at the pass's first draw, before it is encoded
 	void ForgetTexture( CMtlTex *tex );		// a texture is destroyed: drop it from m_passPreWaits

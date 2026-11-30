@@ -46,7 +46,11 @@ static MTLRenderStages MtlFenceWaitStage() { return mtl_fence_stage.GetBool() ? 
 // (MTLRenderCommandEncoder.h); Apple-silicon Macs share that GPU. So a wait is never left after a draw: a draw
 // that needs one the pass did not take at its start gets a new pass on the same targets.
 static ConVar mtl_fence_midpass( "mtl_fence_midpass", "1", FCVAR_NONE, "tometal: a draw that samples a texture whose writer the open pass did not wait for: 1 = end the pass and start another that waits at its start, 0 = wait in the middle of the pass (diagnostic)", true, 0, true, 1 );
+static bool MtlPassLabels();
+static uint MtlPixelBytes( MTLPixelFormat f );
 static ConVar mtl_fence_prewait( "mtl_fence_prewait", "1", FCVAR_NONE, "tometal: with mtl_fence 1, a pass waits at its start for the writers of textures that passes into the same target had to be restarted for (1), instead of being restarted again at the draw that samples them (0)", true, 0, true, 1 );
+static ConVar mtl_msaa_lazy_resolve( "mtl_msaa_lazy_resolve", "1", FCVAR_NONE, "tometal: multisampled render targets are resolved 1 = when the resolved texture is read (StretchRect, readbacks, Present), 0 = at the end of every pass", true, 0, true, 1 );
+static ConVar mtl_diag_msaa( "mtl_diag_msaa", "0", FCVAR_CHEAT | FCVAR_HIDDEN, "tometal timing diagnostic, wrong images: 1 = multisampled colour is stored without its resolve, 2 = depth and stencil are not stored (DontCare), 3 = both" );
 static ConVar mtl_log_deps( "mtl_log_deps", "0", FCVAR_NONE, "tometal: log the next this many passes restarted for a dependency wait, with the texture and its writer (diagnostic)" );
 static bool MtlLogDep()
 {
@@ -851,8 +855,101 @@ void CMtlDevice::PreWaitForPass( const void *ps )
 	}
 }
 
+bool CMtlDevice::ResolveLearned( CMtlTex *tex, const void *ps, bool refresh )
+{
+	for ( size_t i = 0; i < m_resolveLearn.size(); )
+	{
+		ResolveLearn &r = m_resolveLearn[i];
+		if ( m_presentCount - r.lastUse > kMtlPreWaitFrames )
+		{
+			m_resolveLearn.erase( m_resolveLearn.begin() + i );
+			continue;
+		}
+		if ( r.tex == tex && r.ps == ps )
+		{
+			if ( refresh )
+				r.lastUse = m_presentCount;
+			return true;
+		}
+		i++;
+	}
+	return false;
+}
+
+void CMtlDevice::ResolveForRead( CMtlTex *tex )
+{
+	if ( !tex || !tex->m_resolve )
+		return;
+	if ( m_enc && m_passLazyResolveMask )
+	{
+		// The open pass renders to it: it resolves when it ends, now.
+		bool target = false;
+		for ( int i = 0; i < 4; i++ )
+		{
+			if ( m_passTex[i] == tex && ( m_passLazyResolveMask & ( 1u << i ) ) )
+			{
+				m_passResolveHint |= (uint8)( 1u << i );
+				target = true;
+			}
+		}
+		if ( target )
+		{
+			EndPass();
+			return;
+		}
+	}
+	if ( !tex->m_resolveStale )
+	{
+		if ( tex->m_resolvedByLearn )
+		{
+			ResolveLearned( tex, tex->m_resolvedByLearnPS, true );		// the learned resolve was used: keep it
+			tex->m_resolvedByLearn = false;
+		}
+		return;
+	}
+	// A pass stored the samples without resolving them: resolve in a pass of its own, through the same views.
+	BeginCommandBuffer();
+	EndPass();
+	MTLRenderPassDescriptor *rp = [MTLRenderPassDescriptor renderPassDescriptor];
+	MTLRenderPassColorAttachmentDescriptor *ca = rp.colorAttachments[0];
+	ca.texture = tex->RenderTexture( tex->m_resolveSrgb );
+	ca.resolveTexture = tex->ResolveTexture( tex->m_resolveSrgb );
+	ca.loadAction = MTLLoadActionLoad;
+	ca.storeAction = MTLStoreActionStoreAndMultisampleResolve;
+	id<MTLRenderCommandEncoder> enc = [m_cmd renderCommandEncoderWithDescriptor:rp];
+	if ( MtlPassLabels() )
+		enc.label = [NSString stringWithFormat:@"resolve %s", tex->m_name[0] ? tex->m_name : "unnamed"];
+	BeginEncoder( enc, nil );
+	TrackWrite( tex );
+	EndEncoder();
+	[enc endEncoding];
+	tex->m_resolveStale = false;
+	tex->m_resolvedByLearn = false;
+	m_statResolvesLate++;
+	m_statResolveBytes += (uint64)tex->m_width * tex->m_height * MtlPixelBytes( ca.resolveTexture.pixelFormat );
+	m_statLoadBytes += (uint64)tex->m_width * tex->m_height * tex->m_samples * MtlPixelBytes( ca.texture.pixelFormat );
+	m_statStoreBytes += (uint64)tex->m_width * tex->m_height * tex->m_samples * MtlPixelBytes( ca.texture.pixelFormat );
+	// Next time, resolve at the end of the pass that left it stale.
+	if ( !ResolveLearned( tex, tex->m_staleKeyPS, true ) )
+	{
+		if ( m_resolveLearn.size() >= kMtlPreWaitMax )
+			m_resolveLearn.erase( m_resolveLearn.begin() );
+		m_resolveLearn.push_back( ResolveLearn{ tex, tex->m_staleKeyPS, m_presentCount } );
+	}
+}
+
 void CMtlDevice::ForgetTexture( CMtlTex *tex )
 {
+	for ( size_t i = 0; i < m_resolveLearn.size(); )
+	{
+		if ( m_resolveLearn[i].tex == tex )
+			m_resolveLearn.erase( m_resolveLearn.begin() + i );
+		else
+			i++;
+	}
+	for ( int i = 0; i < 5; i++ )
+		if ( m_lastPassTex[i] == tex )
+			m_lastPassTex[i] = nullptr;
 	for ( size_t i = 0; i < m_passPreWaits.size(); )
 	{
 		if ( m_passPreWaits[i].target == tex || m_passPreWaits[i].tex == tex )
@@ -922,6 +1019,7 @@ void CMtlDevice::RestartPassForFeedback()
 	for ( int i = 0; i < n; i++ )
 	{
 		CMtlTex *tex = copied[i];
+		ResolveForRead( tex );		// (multisampled: the copy reads the resolve)
 		if ( !tex->m_feedbackCopy )
 			tex->m_feedbackCopy = MtlNewFeedbackCopy( tex );
 		if ( !tex->m_feedbackCopy )
@@ -1090,6 +1188,50 @@ void CMtlDevice::EndPass()
 {
 	if ( m_enc && MtlPassLabels() )
 		m_enc.label = [NSString stringWithFormat:@"%@ | %s x%u | %s", m_enc.label, m_passFirstShader, m_nDrawsInPass, m_openPassReason];
+	if ( m_enc && m_passLazyResolveMask )
+	{
+		// Multisampled colour: resolve now only if a read is known or learned to follow (ResolveForRead).
+		const bool changed = m_nDrawsInPass || m_passClears;
+		for ( int i = 0; i < 4; i++ )
+		{
+			if ( !( m_passLazyResolveMask & ( 1u << i ) ) )
+				continue;
+			CMtlTex *tex = m_passTex[i];
+			if ( tex && !changed )
+			{
+				// Nothing drawn or cleared: the samples, and so the resolve's state, are as they were.
+				[m_enc setColorStoreAction:MTLStoreActionStore atIndex:i];
+				continue;
+			}
+			const bool hint = ( m_passResolveHint >> i ) & 1;
+			const bool learned = !hint && tex && ResolveLearned( tex, m_passFirstPS, false );
+			const bool now = hint || learned || !tex;
+			[m_enc setColorStoreAction:( now ? MTLStoreActionStoreAndMultisampleResolve : MTLStoreActionStore ) atIndex:i];
+			if ( !tex )
+				continue;
+			if ( now )
+			{
+				tex->m_resolveStale = false;
+				tex->m_resolvedByLearn = learned;
+				tex->m_resolvedByLearnPS = m_passFirstPS;
+				m_statResolveBytes += (uint64)m_passWidth * m_passHeight * m_passResolveSampleBytes[i];
+				if ( hint )
+					m_statResolvesHint++;
+				else if ( learned )
+					m_statResolvesLearned++;
+			}
+			else
+			{
+				tex->m_resolveStale = true;
+				tex->m_resolveSrgb = m_passSrgb;
+				tex->m_staleKeyPS = m_passFirstPS;
+				tex->m_resolvedByLearn = false;
+				m_statResolvesSkipped++;
+			}
+		}
+		m_passLazyResolveMask = 0;
+		m_passResolveHint = 0;
+	}
 	for ( int i = 0; i < 5; i++ )
 		m_passTex[i] = nullptr;
 	m_nPassPreWaited = 0;
@@ -1280,10 +1422,11 @@ void CMtlDevice::EnsurePass( bool bForClear )
 		const bool clear = ( i == 0 || true ) && m_pendingClearColor;
 		ca.loadAction = clear ? MTLLoadActionClear : MTLLoadActionLoad;
 		ca.clearColor = m_pendingClearColorValue;
-		if ( resolve[i] )
+		if ( resolve[i] && !( mtl_diag_msaa.GetInt() & 1 ) )
 		{
 			ca.resolveTexture = resolve[i];
-			ca.storeAction = MTLStoreActionStoreAndMultisampleResolve;
+			// Lazy resolve: decided when the pass ends (EndPass).
+			ca.storeAction = mtl_msaa_lazy_resolve.GetBool() ? MTLStoreActionUnknown : MTLStoreActionStoreAndMultisampleResolve;
 		}
 		else
 			ca.storeAction = MTLStoreActionStore;
@@ -1294,14 +1437,14 @@ void CMtlDevice::EnsurePass( bool bForClear )
 		rp.depthAttachment.level = depthMip;
 		rp.depthAttachment.loadAction = m_pendingClearDepth ? MTLLoadActionClear : MTLLoadActionLoad;
 		rp.depthAttachment.clearDepth = m_pendingClearDepthValue;
-		rp.depthAttachment.storeAction = MTLStoreActionStore;
+		rp.depthAttachment.storeAction = ( mtl_diag_msaa.GetInt() & 2 ) ? MTLStoreActionDontCare : MTLStoreActionStore;
 		if ( stencil )
 		{
 			rp.stencilAttachment.texture = depth;
 			rp.stencilAttachment.level = depthMip;
 			rp.stencilAttachment.loadAction = m_pendingClearStencil ? MTLLoadActionClear : MTLLoadActionLoad;
 			rp.stencilAttachment.clearStencil = m_pendingClearStencilValue;
-			rp.stencilAttachment.storeAction = MTLStoreActionStore;
+			rp.stencilAttachment.storeAction = ( mtl_diag_msaa.GetInt() & 2 ) ? MTLStoreActionDontCare : MTLStoreActionStore;
 		}
 	}
 	if ( !color[0] && !color[1] && !color[2] && !color[3] && !depth )
@@ -1332,8 +1475,10 @@ void CMtlDevice::EnsurePass( bool bForClear )
 				m_passLoadBpp += bytes;
 			else if ( a.loadAction == MTLLoadActionClear )
 				m_passClears = true;
-			if ( a.storeAction == MTLStoreActionStore || a.storeAction == MTLStoreActionStoreAndMultisampleResolve )
+			if ( a.storeAction == MTLStoreActionStore || a.storeAction == MTLStoreActionStoreAndMultisampleResolve || a.storeAction == MTLStoreActionUnknown )
 				m_passStoreBpp += bytes;
+			if ( a.storeAction == MTLStoreActionUnknown )
+				resolveToo = false;		// counted when the pass ends and resolves (EndPass)
 			if ( resolveToo )
 				m_passResolveBpp += sampleBytes;
 		};
@@ -1342,6 +1487,17 @@ void CMtlDevice::EnsurePass( bool bForClear )
 				account( rp.colorAttachments[i], MtlPixelBytes( color[i].pixelFormat ), resolve[i] != nil );
 		if ( depth )
 			account( rp.depthAttachment, MtlPixelBytes( depth.pixelFormat ), false );
+		m_passLazyResolveMask = 0;
+		m_passResolveHint = 0;
+		for ( int i = 0; i < 4; i++ )
+		{
+			if ( color[i] && rp.colorAttachments[i].storeAction == MTLStoreActionUnknown )
+			{
+				m_passLazyResolveMask |= (uint8)( 1u << i );
+				m_passResolveSampleBytes[i] = MtlPixelBytes( color[i].pixelFormat );
+			}
+		}
+		m_passSrgb = srgbWrite;
 	}
 	m_enc = [m_cmd renderCommandEncoderWithDescriptor:rp];
 	if ( MtlPassLabels() )
@@ -1357,6 +1513,29 @@ void CMtlDevice::EnsurePass( bool bForClear )
 			colorTex[1] ? " mrt" : "", color[0] ? ( depth ? " +depth" : "" ) : " depth-only",
 			color[0] ? ( ca.loadAction == MTLLoadActionClear ? "clear" : "load" ) : "",
 			depth ? ( rp.depthAttachment.loadAction == MTLLoadActionClear ? " zclear" : " zload" ) : ""];
+	}
+	{
+		bool sameTex = true, sameViews = true;
+		for ( int i = 0; i < 4; i++ )
+		{
+			sameTex = sameTex && colorTex[i] == m_lastPassTex[i];
+			sameViews = sameViews && color[i] == m_lastPassView[i];
+		}
+		if ( sameTex && ( colorTex[0] || colorTex[1] ) )
+		{
+			if ( !sameViews )
+				m_statNewSrgbView++;
+			else if ( depthTex != m_lastPassTex[4] )
+				m_statNewDepth++;
+			else
+				m_statNewSame++;
+		}
+		for ( int i = 0; i < 4; i++ )
+		{
+			m_lastPassTex[i] = colorTex[i];
+			m_lastPassView[i] = color[i];
+		}
+		m_lastPassTex[4] = depthTex;
 	}
 	BeginEncoder( m_enc, nil );
 	for ( int i = 0; i < 4; i++ )
@@ -2262,6 +2441,8 @@ void CMtlDevice::Present()
 {
 	IDirect3DDevice9 *d = m_d3d;
 	BeginCommandBuffer();
+	// The backbuffer is read (shown): its resolve, if multisampled.
+	ResolveForRead( d->m_pDefaultColorSurface ? d->m_pDefaultColorSurface->m_tex : nullptr );
 	EndPass();
 	if ( s_logFrame )
 		MtlLog( "---- end of logged frame (%u draws)\n", s_logDraw );
@@ -2470,7 +2651,7 @@ void CMtlDevice::Present()
 			MtlShaderStatsLine( line, sizeof( line ) );
 			MtlLog( "%s\n", line );
 		}
-		MtlLog( "%.0f fps: %.0f draws, %.0f passes, %.0f clears per frame; %u draws without a pipeline, %u frames without a drawable; %u pipelines; UI snapshots %llu, %.2f ms waiting per frame; nextDrawable %.2f ms per frame; present thread: %llu shown, %llu without a drawable, %.2f ms in nextDrawable per shown frame; %.1f fence waits per frame (%.1f in mid-pass, %.1f pass restarts, %.1f learned at a pass start, %.1f of them sampled); %.1f restarts to sample a copy of a target; GPU %.2f ms per frame; waiting for a free frame %.2f ms per frame; attachments per frame: %.1f MB loaded, %.1f MB stored, %.1f MB resolved, %.1f passes with no draw or clear (%.1f MB of that)\n",
+		MtlLog( "%.0f fps: %.0f draws, %.0f passes, %.0f clears per frame; %u draws without a pipeline, %u frames without a drawable; %u pipelines; UI snapshots %llu, %.2f ms waiting per frame; nextDrawable %.2f ms per frame; present thread: %llu shown, %llu without a drawable, %.2f ms in nextDrawable per shown frame; %.1f fence waits per frame (%.1f in mid-pass, %.1f pass restarts, %.1f learned at a pass start, %.1f of them sampled); %.1f restarts to sample a copy of a target; GPU %.2f ms per frame; waiting for a free frame %.2f ms per frame; attachments per frame: %.1f MB loaded, %.1f MB stored, %.1f MB resolved, %.1f passes with no draw or clear (%.1f MB of that); passes after one on the same colour targets: %.1f for another view (sRGB write), %.1f for another depth buffer, %.1f on the same attachments; MSAA resolves: %.1f before a read, %.1f learned, %.1f in a pass of their own, %.1f left out\n",
 			m_statFrames / ( now - m_statLastPrint ), (double)m_statDraws / MAX( 1u, m_statFrames ), (double)m_statPasses / MAX( 1u, m_statFrames ),
 			(double)m_statClears / MAX( 1u, m_statFrames ), m_statNoPipeline, m_statNoDrawable, m_statPipelinesBuilt,
 			(unsigned long long)g_mtlUISnapshots, g_mtlUISnapshotWaitUs / 1000.0 / MAX( 1u, m_statFrames ), s_drawableWaitUs / 1000.0 / MAX( 1u, m_statFrames ),
@@ -2480,7 +2661,12 @@ void CMtlDevice::Present()
 			(double)m_statFeedback / MAX( 1u, m_statFrames ), m_statGpuUs.exchange( 0 ) / 1000.0 / MAX( 1u, m_statFrames ),
 			m_statInflightWaitUs / 1000.0 / MAX( 1u, m_statFrames ),
 			m_statLoadBytes / 1e6 / MAX( 1u, m_statFrames ), m_statStoreBytes / 1e6 / MAX( 1u, m_statFrames ), m_statResolveBytes / 1e6 / MAX( 1u, m_statFrames ),
-			(double)m_statEmptyPasses / MAX( 1u, m_statFrames ), m_statEmptyPassBytes / 1e6 / MAX( 1u, m_statFrames ) );
+			(double)m_statEmptyPasses / MAX( 1u, m_statFrames ), m_statEmptyPassBytes / 1e6 / MAX( 1u, m_statFrames ),
+			(double)m_statNewSrgbView / MAX( 1u, m_statFrames ), (double)m_statNewDepth / MAX( 1u, m_statFrames ), (double)m_statNewSame / MAX( 1u, m_statFrames ),
+			(double)m_statResolvesHint / MAX( 1u, m_statFrames ), (double)m_statResolvesLearned / MAX( 1u, m_statFrames ),
+			(double)m_statResolvesLate / MAX( 1u, m_statFrames ), (double)m_statResolvesSkipped / MAX( 1u, m_statFrames ) );
+		m_statNewSrgbView = m_statNewDepth = m_statNewSame = 0;
+		m_statResolvesHint = m_statResolvesLearned = m_statResolvesLate = m_statResolvesSkipped = 0;
 		m_statLoadBytes = m_statStoreBytes = m_statResolveBytes = m_statEmptyPassBytes = 0;
 		m_statEmptyPasses = 0;
 		m_statFenceWaits = m_statMidPassWaits = m_statDepBreaks = m_statPreWaits = m_statPreWaitsSampled = m_statFeedback = 0;
@@ -3323,6 +3509,14 @@ HRESULT IDirect3DDevice9::DrawIndexedPrimitive( D3DPRIMITIVETYPE Type, INT BaseV
 	if ( !PrimToMtl( Type, primCount, &prim, &count ) )
 		return S_OK;
 
+	// A multisampled texture sampled (through its resolve) whose resolve is stale (mtl_msaa_lazy_resolve): resolve it
+	// first. D3D9 cannot sample a multisampled surface, so this is not expected to happen.
+	for ( uint mask = m_pixelShader->m_shader ? m_pixelShader->m_shader->m_samplerMask : 0; mask; mask &= mask - 1 )
+	{
+		IDirect3DBaseTexture9 *bt = m_textures[__builtin_ctz( mask )];
+		if ( bt && bt->m_tex && bt->m_tex->m_resolve && bt->m_tex->m_resolveStale )
+			m_mtl->ResolveForRead( bt->m_tex );
+	}
 	m_mtl->EnsurePass();
 	if ( !m_mtl->m_enc )
 		return S_OK;
