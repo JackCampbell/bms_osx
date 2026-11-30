@@ -2338,7 +2338,13 @@ void CMtlDevice::PrebuildMap( const char *map )
 		return;
 	}
 	uint listed = 0, queued = 0, building = 0;
-	for ( const MtlPipelineRecipe &r : it->second )
+	// With MSAA, the 1x recipes that have a copy at its sample count go last: they draw into the backbuffer only
+	// without it.
+	std::vector<MtlPipelineRecipe> ordered = it->second;
+	if ( m_backSamples > 1 )
+		std::stable_partition( ordered.begin(), ordered.end(),
+			[this]( const MtlPipelineRecipe &r ) { return !m_msaaOriginals.count( r ); } );
+	for ( const MtlPipelineRecipe &r : ordered )
 	{
 		if ( r.samples > 1 && r.samples != m_backSamples )
 			continue;		// another MSAA setting's
