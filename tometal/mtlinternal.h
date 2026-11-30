@@ -188,12 +188,14 @@ struct CMtlTex
 	uint64					m_feedbackPass = 0;
 	bool					m_feedbackCopyFailed = false;	// MtlNewFeedbackCopy failed: sample the texture itself
 
-	// Skipped draws (CMtlDevice::DrawRequired, lane bms-metal-rv3 item 3): the frame (CMtlDevice::m_presentCount) in which
-	// this texture was last a pass target, whether it was one in the frame before that too (an off-screen target drawn
-	// every frame: a draw left out of it is redrawn next frame), and the frame in which a draw into it was left out
-	// (a readback in that frame logs it).
-	uint64					m_rtFrame = ~0ull;
-	bool					m_rtEveryFrame = false;
+	// Skipped draws (CMtlDevice::DrawRequired, lanes bms-metal-rv3 item 3 and bms-metal-required): whether the texture
+	// was ever read back to the CPU (GetRenderTargetData; the backbuffer's readbacks are captured frames instead): what
+	// is drawn into such a target is kept, so no draw into it is skipped from then on. And the frame
+	// (CMtlDevice::m_presentCount) in which a draw into it was left out (a readback in that frame logs it).
+	bool					m_readBack = false;
+	// A target the game renders once and then reuses (mtl_render_once_targets, matched by name at its first pass: Black
+	// Mesa's static shadow map, which each light's later shadow updates copy from): no draw into it is skipped either.
+	int8					m_renderOnce = -1;		// -1 not looked at yet
 	uint64					m_skipFrame = ~0ull;
 
 	uint MipWidth( uint mip ) const { return MAX( 1u, m_width >> mip ); }
@@ -285,6 +287,9 @@ struct CMtlQuery
 	bool					m_bActive = false;		// between BEGIN and END
 	bool					m_bDone = false;
 	bool					m_bOverflow = false;	// ran out of visibility slots: reports D3DERR_NOTAVAILABLE
+	// A draw between BEGIN and END was left out for want of a pipeline (lane bms-metal-required): the count would be
+	// short, so the query reports D3DERR_NOTAVAILABLE and the material system keeps the query's last result.
+	bool					m_bSkippedDraw = false;
 	uint64					m_result = 0;
 	// ToGL's bookkeeping for GetData (IDirect3DQuery9::Issue): an occlusion query whose BEGIN and END saw
 	// no draw or clear, spanned a Present, came from different threads or saw occlusion queries created
@@ -563,6 +568,7 @@ struct CMtlDevice
 		uint64	token = 0;
 		bool	submitted = false;	// handed to the Metal compiler
 		bool	gaveUp = false;		// a draw waited 5 s for it: later draws are skipped until it is done, not waited for
+		bool	urgent = false;		// a draw needs it (counted in m_urgentBuilds until the claim ends): the pre-build holds back
 	};
 	std::unordered_map<MtlPipelineRecipe, PendingBuild, MtlKeyHash>	m_pendingRecipes;	// guarded by m_pipelineMutex
 	uint64						m_buildTokens = 0;			// (m_pipelineMutex)
@@ -573,21 +579,44 @@ struct CMtlDevice
 	// (a failure never replaces a pipeline). Returns what r has now.
 	id<MTLRenderPipelineState> PublishLocked( const MtlPipelineRecipe &r, id<MTLRenderPipelineState> pso, uint64 token, bool keepRecipe );
 	void ReleaseLocked( const MtlPipelineRecipe &r, uint64 token );	// ends the claim without a result
+	void MarkUrgentLocked( PendingBuild &b );		// a draw wants it first (once per claim)
 	dispatch_group_t			m_asyncGroup = nullptr;
-	std::atomic<int>			m_urgentBuilds{ 0 };		// render-thread builds in flight: the pre-build waits for them
+	std::atomic<int>			m_urgentBuilds{ 0 };		// claims a draw is waiting on (PendingBuild::urgent): the pre-build holds back
 	bool						m_drawPipelinePending = false;	// set by GetPipeline: the draw's pipeline is still being built
-	// Draws that are not skipped for want of a pipeline (DrawRequired): occlusion-query draws, depth- or stencil-only
-	// draws, stencil writes, draws into an off-screen target not drawn in the frame before, and frames that are
-	// captured (the engine's screenshots, building_cubemaps).
-	enum { kReqQuery, kReqStencil, kReqDepth, kReqTarget, kReqCapture, kReqCount };
-	const char *DrawRequired( const DWORD *rs, const MtlPipelineKey &key, int *pWhy ) const;
+	// What a draw does while its pipeline is missing (DrawRequired, lanes bms-metal-rv3 item 3 and bms-metal-required):
+	// - built in the frame (kMtlWaitBlock): stencil writes, draws into a target that is read back or rendered once
+	//   (mtl_render_once_targets), and every draw of a captured frame (the engine's screenshots, building_cubemaps);
+	// - waited for within a per-frame budget, then skipped: occlusion-query draws (mtl_wait_query_ms; a query with a
+	//   skipped draw reports "not available"), depth-only draws and draws into other off-screen targets
+	//   (mtl_wait_offscreen_ms; these targets are drawn again on later frames);
+	// - skipped at once (no reason): the rest, as before.
+	enum { kReqQuery, kReqStencil, kReqDepth, kReqTarget, kReqCapture, kReqReadback, kReqCount };
+	static constexpr double kMtlWaitBlock = -1.0;
+	const char *DrawRequired( const DWORD *rs, const MtlPipelineKey &key, int *pWhy, double *pWaitMs );
 	std::atomic<int>			m_captureFrames{ 0 };		// frames still to be drawn whole (CaptureFrame)
 	bool						m_buildingCubemaps = false;	// the engine's building_cubemaps (read at each Present)
-	bool						m_passPersistent = false;	// the open pass renders to an off-screen target not drawn last frame
-	uint64						m_statRequired[kReqCount] = {};	// draws built or waited for instead of skipped, by reason
+	bool						m_passOffscreen = false;	// the open pass renders to a target other than the backbuffer
+	bool						m_passReadback = false;		// one of its targets is read back or rendered once (m_readBack, m_renderOnce)
+	int							m_drawReq = -1;				// the reason DrawRequired gave for the draw's pipeline
+	double						m_frameWaitMs[2] = {};		// this frame's budgeted waits: [0] off-screen and depth, [1] queries
+	// A depth-only draw (or an off-screen draw that writes depth, such as a G-buffer draw) left out this frame: a later
+	// draw of the same geometry against the same depth buffer that tests depth without writing it (or with D3DCMP_EQUAL)
+	// would draw unmasked, so it is left out too (cleared at Present).
+	struct SkippedDepthDraw { void *ib, *vb; uint vbOffset, indexOffset, indexCount; int baseVertex; void *depth; };
+	std::vector<SkippedDepthDraw>	m_skippedDepthDraws;
+	// -gl_trace_frames: the targets of this frame's skipped draws and why (a GL_SKIPTARGETS line at Present).
+	struct FrameSkip { CMtlTex *tex; int why; uint count; };
+	std::vector<FrameSkip>		m_frameSkips;
+	uint64						m_statRequired[kReqCount] = {};	// draws built or waited for in the frame (kMtlWaitBlock), by reason
 	uint64						m_statRequiredWaits = 0;	// of those, waits for a build already in flight
 	double						m_statRequiredMs = 0;
+	uint64						m_statBudgetHits[kReqCount] = {};	// budgeted draws whose pipeline was ready within the wait
+	uint64						m_statBudgetSkips[kReqCount] = {};	// budgeted draws left out after it
+	double						m_statBudgetMs = 0;			// time spent in those waits
+	uint64						m_statQueriesNotAvailable = 0;	// queries that reported "not available" for a skipped draw
+	uint64						m_statDependentSkips = 0;	// draws left out after their depth-only draw (m_skippedDepthDraws)
 	uint64						m_statPromoted = 0;			// pre-build claims a draw took over
+	uint64						m_statUrgent = 0;			// in-flight pre-build claims a draw asked for first
 	uint64						m_statIncompleteReadbacks = 0;	// readbacks of a target that had a draw left out that frame
 	uint						m_statAsyncBuilds = 0;		// mtl_stats: render-thread misses sent off the thread this second
 	uint						m_statPendingSkips = 0;		// draws skipped this second because their pipeline was being built
@@ -748,8 +777,10 @@ struct CMtlDevice
 	void SavePipelineCache();
 	void SavePipelineCacheAsync();
 	void SaveRecipeList( bool wait );
-	// The pipeline for a draw; nil while it is built in the background (the draw is skipped), unless required (DrawRequired).
-	id<MTLRenderPipelineState> GetPipeline( const MtlPipelineKey &key, CMtlShader *vs, CMtlShader *ps, IDirect3DVertexDeclaration9 *decl, int required = -1 );
+	// The pipeline for a draw; nil while it is built in the background (the draw is skipped). required >= 0 (DrawRequired's
+	// reason): waitMs kMtlWaitBlock builds it here (or waits for its build in flight); waitMs >= 0 sends it to the
+	// background first and waits that long at most for it (or for its build in flight), then skips the draw.
+	id<MTLRenderPipelineState> GetPipeline( const MtlPipelineKey &key, CMtlShader *vs, CMtlShader *ps, IDirect3DVertexDeclaration9 *decl, int required = -1, double waitMs = 0 );
 	id<MTLDepthStencilState> GetDepthStencil( const MtlDepthStencilKey &key );
 	id<MTLSamplerState> GetSampler( const MtlSamplerKey &key );
 };
