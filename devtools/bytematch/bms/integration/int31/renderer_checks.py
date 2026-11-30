@@ -87,8 +87,10 @@ STEPS = {
     'ui-view': dict(hook='view', phases=[
         ('M7TEST opening the Video page', 12, 'hideconsole; wait 60; jpeg i31_video_page 95; wait 60; echo I31_PAGE_SHOT',
          'I31_PAGE_SHOT')]),
+    # Keyed on the Apply, not on the page scrolling to the row: on a loaded machine main.qml's hook can see the page
+    # as the current route before Apply closes it, and then no second page ever scrolls (integration 31's first try).
     'ui-select': dict(hook='select', phases=[
-        ('M7TEST scrolled', 4, 'hideconsole; wait 60; jpeg i31_video_applied 95; wait 60; echo I31_PAGE_SHOT',
+        ('M7TEST applied', 30, 'hideconsole; wait 60; jpeg i31_video_applied 95; wait 60; echo I31_PAGE_SHOT',
          'I31_PAGE_SHOT')]),
     'saved-metal': dict(phases=[menu_phase()] + map_phases()),
     'flag-gl': dict(args=['-gl'], phases=[menu_phase()] + map_phases()),

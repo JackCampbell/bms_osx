@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Integration 31: lane bms-metal-firstload's cold route on the user's newest save, on the saved Metal choice.
 
-usage: metal_route.py <int31-dir> <user bms folder (read)> <run-name> [--vsync user|1] [--keep] [-- launch args]
+usage: metal_route.py <int31-dir> <user bms folder (read)> <run-name> [--vsync user|1] [--keep]
+                      [--libtometal <staged libtometal.dylib (read)>] [-- launch args]
+--libtometal swaps the stage's libtometal for another build's staged one (integration 30's, for an A/B pair run back to
+back: only libtometal's code differs from integration 30).
 A private stage <int31-dir>/s-<run-name> (identity.py: empty Metal cache) with the user's saves, settings
 (ScreenWindowed 1), shader list and saved renderer choice runs macos/metal/stutterwalk.py --cold as the lane ran it:
 8 s segments on bm_c2a1a, the level change, 30 s on bm_c2a1b. No launch flag chooses the renderer.
@@ -82,9 +85,9 @@ def play_frames(stdout_path):
                     targets.setdefault((phase, name, why), []).append((len(times) - 1, int(draws)))
             continue
         m = re.search(r'\[tometal\] hitch ([\d.]+) ms: (\d+) pipeline builds ([\d.]+) ms \(shader compile waits '
-                      r'([\d.]+) ms\), (\d+) budgeted pipeline waits ([\d.]+) ms', line)
+                      r'([\d.]+) ms\)(?:, (\d+) budgeted pipeline waits ([\d.]+) ms)?', line)
         if m:
-            ms, builds, build_ms, compile_ms, waits, wait_ms = (float(v) for v in m.groups())
+            ms, builds, build_ms, compile_ms, waits, wait_ms = (float(v or 0) for v in m.groups())
             if phase in ('walk1', 'walk2') and ms > 100 and (builds or waits or compile_ms):
                 work = build_ms + wait_ms + compile_ms
                 slow.append(dict(phase=phase, frame_ms=ms, builds=int(builds), build_ms=build_ms, waits=int(waits),
@@ -136,6 +139,11 @@ def main():
         at = argv.index('--vsync')
         vsync = argv[at + 1]
         del argv[at:at + 2]
+    library = None
+    if '--libtometal' in argv:
+        at = argv.index('--libtometal')
+        library = Path(argv[at + 1]).resolve()
+        del argv[at:at + 2]
     if len(argv) != 3 or vsync not in ('user', '1'):
         sys.exit(__doc__)
     root, user, name = Path(argv[0]).resolve(), Path(argv[1]).resolve(), argv[2]
@@ -145,6 +153,9 @@ def main():
     out = root / 'evidence/route' / name
     seed.clone(identity.source(root), stage)
     seed.user_data(stage, user, 'saved', saves=True)
+    if library:
+        (stage / 'bin/libtometal.dylib').unlink()
+        shutil.copy2(library, stage / 'bin/libtometal.dylib')
     out.mkdir(parents=True)
     cache = seed.metal_cache(stage)
     assert not cache.exists(), cache
@@ -199,7 +210,7 @@ def main():
     code = re.search(r'exit (-?\d+) after (\d+)s', run)
     game_pids = re.findall(r'^\S+\s+bms_osx.*$', (out / 'frontmost.txt').read_text(errors='replace'), re.M)
     result = dict(
-        run=name, renderer=sorted(set(re.findall(r'^Renderer: .*$', both, re.M))),
+        run=name, libtometal=str(library or 'staged'), renderer=sorted(set(re.findall(r'^Renderer: .*$', both, re.M))),
         save=newest.name, exit=code and int(code[1]), seconds=code and int(code[2]),
         start_s=round(phases['start']['end'] - phases['start']['start'], 1) if 'start' in phases else None,
         phases={p: dict(frames=d['frames'], worst_ms=round(d['worst']), over100=d['over100'], over50=d['over50'])
