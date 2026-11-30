@@ -441,6 +441,8 @@ struct TOGL_CLASS IDirect3DDevice9 : public IUnknown
 	HRESULT TOGLMETHODCALLTYPE WarmShaderPair( IDirect3DVertexShader9 *vs, IDirect3DPixelShader9 *ps, const char *drawState, bool background );
 	// A map starts loading: pre-build the pipelines recorded on it first (tometal_maprecipes.bin).
 	void PrebuildMapPipelines( const char *pMapName );
+	// The next frame is captured (the engine's screenshots): none of its draws is skipped while its pipeline builds.
+	void CaptureFrame();
 	bool CanStartShaderPreloadWorker() const;
 	bool StartShaderPreloadWorker();
 	bool ShaderPreloadWorkerHasCapacity();

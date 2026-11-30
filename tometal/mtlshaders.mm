@@ -11,6 +11,7 @@
 
 #include "mtlinternal.h"
 #include "glsltomsl.h"
+#include "mtlxlatcache.h"
 #include "../togl/linuxwin/dx9asmtogl2.h"
 #include "tier0/icommandline.h"
 #include "tier1/utlbuffer.h"
@@ -22,6 +23,10 @@
 #include <mach-o/loader.h>
 #include <pthread.h>
 #include <sys/sysctl.h>
+#include <errno.h>
+#include <copyfile.h>
+#include <dirent.h>
+#include <signal.h>
 #include <fcntl.h>
 #include <sys/file.h>
 #include <sys/stat.h>
@@ -147,10 +152,10 @@ static void DumpShader( CMtlShader *sh )
 //   in parallel, while the map goes on loading.
 // - A draw that binds a shader no worker has reached yet translates it right there (one shader, as before);
 //   one a worker is translating waits for it (MtlShaderReady).
-// - Each translation is kept on disk (<game write path>/mtlshadercache.bin), keyed by a hash of the tokens and
-//   of the translation's other inputs (stage, shadow and centroid masks, debug label), in a file stamped with
-//   the libtometal build (its LC_UUID: the translator, the rewriter and their options all live in it, so any
-//   change to them starts a new file). A later launch takes the metadata and the MSL hash from it and skips
+// - Each translation is kept on disk (<game write path>/mtlshadercache/<build>.bin), keyed by a hash of the tokens
+//   and of the translation's other inputs (stage, shadow and centroid masks, debug label), in a file of the
+//   libtometal build (named after and stamped with its LC_UUID: the translator, the rewriter and their options all
+//   live in it, so any change to them uses a new file, and games of two builds never write into each other's). A later launch takes the metadata and the MSL hash from it and skips
 //   both translation steps. The MSL text is stored only for the shaders the shipped libraries lack: those
 //   compile from it (newLibraryWithSource; the compiled form is in Metal's own per-app cache, keyed by the
 //   source). A shipped shader's function comes from the shipped library, as before.
@@ -259,6 +264,8 @@ static int MtlXlatThreadCount()
 static void MtlXlatStart( CMtlDevice *dev )
 {
 	s_pool.dev = dev;
+	if ( !s_pool.threads.empty() )
+		return;		// still running (no Shutdown since)
 	const int n = MtlXlatThreadCount();
 	for ( int i = 0; i < n; i++ )
 		s_pool.threads.emplace_back( MtlXlatWorker, i );
@@ -284,6 +291,9 @@ void MtlShaderWorkersStop()
 	for ( CMtlShader *sh : left )
 		MtlShaderDropRef( sh );
 	s_queued = 0;
+	// A device made later in this process starts new workers (a full mode change can make one: lane bms-metal-rv3, item 7).
+	std::lock_guard<std::mutex> lock( s_pool.mutex );
+	s_pool.stop = false;
 }
 
 void MtlShaderWaitReady( CMtlShader *sh )
@@ -336,44 +346,30 @@ void MtlShaderTakeStats( uint64 *waitUs, uint *waits, uint *inline_ )
 
 // --- the translation cache ---
 
-static const uint32 kXlatMagic = 0x584c544d;	// 'MTLX'
-static const uint32 kXlatVersion = 1;
-static const size_t kXlatMaxFile = 64u << 20;		// a bigger file is started again
-
-struct MtlXlatHeader
-{
-	uint32		magic, version;
-	uint8		build[16];		// libtometal's LC_UUID
-};
-
-struct MtlXlatRecord			// followed by mslLen bytes of MSL
-{
-	uint64		key, check;		// two hashes of the tokens and the translation inputs (XlatKey)
-	uint64		mslHash;		// CMtlShader::m_hash
-	uint32		mslLen;			// 0: not stored (the shipped libraries had it)
-	uint32		flags;			// 1 vertex, 2 writes depth, 4 uses the clip vertex
-	uint32		highWater, highWaterBone, samplerMask, samplerTypes, fragDataMask, attribMask;
-	uint8		attribMap[16];
-};
-static_assert( sizeof( MtlXlatRecord ) == 72, "on-disk layout" );
-
-struct MtlXlatEntry
-{
-	MtlXlatRecord	rec;
-	std::string		msl;
-};
+// The file: one per libtometal build in <write path>/mtlshadercache/, under a lock every process takes (mtlxlatcache.cpp).
+typedef MtlXlatCache::Record MtlXlatRecord;
+typedef MtlXlatCache::Entry MtlXlatEntry;
 
 static std::mutex s_cacheMutex;
 static std::unordered_map<uint64, MtlXlatEntry> s_cache;	// by key (guarded by s_cacheMutex)
-static std::string s_cacheAppend;							// records not written yet (s_cacheMutex)
-static bool s_cacheRewrite = false;						// the file is missing or stale: start it again (s_cacheMutex)
-static size_t s_cacheFileBytes = 0;						// (s_cacheMutex)
-static std::string s_cachePath;
-static MtlXlatHeader s_cacheHeader;
+static std::string s_cacheAppend;							// records not written yet, kept until a save succeeds (s_cacheMutex)
+static size_t s_cacheBytes = 0;							// the file's bytes and s_cacheAppend's: the size cap (s_cacheMutex)
+static MtlXlatCache::File s_cacheFile;					// used by the load and then only on s_cacheQueue
 static bool s_cacheOn = false;
 static dispatch_group_t s_cacheLoad = nullptr;			// left when the file has been read
 static dispatch_queue_t s_cacheQueue = nullptr;			// writes
-static std::atomic<uint> s_cacheHits{ 0 }, s_cacheMisses{ 0 }, s_cacheStored{ 0 }, s_cacheLoaded{ 0 };
+static std::atomic<uint> s_cacheHits{ 0 }, s_cacheMisses{ 0 }, s_cacheStored{ 0 }, s_cacheLoaded{ 0 }, s_cacheSaveFailures{ 0 };
+// -mtl_test_savefail <n> (tests): the first n saves of the translation cache and of the recipe list fail part-way, as on a
+// full disk; what they held must be written by a later save.
+static std::atomic<int> s_testCacheSaveFails{ -1 }, s_testRecipeSaveFails{ -1 };
+static bool MtlTestSaveFails( std::atomic<int> &left )
+{
+	int n = left.load();
+	if ( n < 0 )
+		left = n = CommandLine()->ParmValue( "-mtl_test_savefail", 0 );
+	while ( n > 0 && !left.compare_exchange_weak( n, n - 1 ) ) {}
+	return n > 0;
+}
 
 static bool MtlBuildId( uint8 out[16] )
 {
@@ -418,69 +414,54 @@ static void XlatKey( const CMtlShader *sh, const uint32 *tokens, uint32 count, u
 	*check = b;
 }
 
-static void MtlShaderCacheLoad()
+// Waits for the device before this one's cache work (a second device in the process: lane bms-metal-rv3, item 7) and
+// forgets its translations: Shutdown wrote them (MtlShaderCacheSave( true )), and the new device reads the file again.
+void MtlShaderCacheShutdown()
 {
-	FILE *f = fopen( s_cachePath.c_str(), "rb" );
-	std::string data;
-	if ( f )
-	{
-		fseek( f, 0, SEEK_END );
-		const long size = ftell( f );
-		fseek( f, 0, SEEK_SET );
-		if ( size > 0 && (size_t)size <= kXlatMaxFile )
-		{
-			data.resize( (size_t)size );
-			if ( fread( &data[0], 1, data.size(), f ) != data.size() )
-				data.clear();
-		}
-		fclose( f );
-	}
+	if ( s_cacheLoad )
+		dispatch_group_wait( s_cacheLoad, DISPATCH_TIME_FOREVER );
+	if ( s_cacheQueue )
+		dispatch_sync( s_cacheQueue, ^{} );
 	std::lock_guard<std::mutex> lock( s_cacheMutex );
-	if ( data.size() < sizeof( MtlXlatHeader ) || memcmp( data.data(), &s_cacheHeader, sizeof( MtlXlatHeader ) ) != 0 )
-	{
-		s_cacheRewrite = true;		// missing, too big, or from another build: started again at the first save
-		s_cacheFileBytes = 0;
-		return;
-	}
-	size_t pos = sizeof( MtlXlatHeader );
-	while ( pos + sizeof( MtlXlatRecord ) <= data.size() )
-	{
-		MtlXlatEntry e;
-		memcpy( &e.rec, data.data() + pos, sizeof( MtlXlatRecord ) );
-		if ( pos + sizeof( MtlXlatRecord ) + e.rec.mslLen > data.size() )
-			break;			// a record cut short (a session that ended while writing)
-		e.msl.assign( data.data() + pos + sizeof( MtlXlatRecord ), e.rec.mslLen );
-		pos += sizeof( MtlXlatRecord ) + e.rec.mslLen;
-		s_cache[e.rec.key] = e;
-	}
-	s_cacheFileBytes = pos;
-	if ( pos != data.size() )
-		s_cacheRewrite = true;	// write it again whole rather than append after a torn record
-	s_cacheLoaded = (uint)s_cache.size();
+	s_cacheOn = false;
+	s_cache.clear();
+	std::string().swap( s_cacheAppend );
+	s_cacheBytes = 0;
 }
 
 void MtlShaderCacheInit( CMtlDevice *dev )
 {
+	MtlShaderCacheShutdown();
 	s_pool.dev = dev;
-	char path[MAX_PATH];
-	memset( &s_cacheHeader, 0, sizeof( s_cacheHeader ) );
-	s_cacheHeader.magic = kXlatMagic;
-	s_cacheHeader.version = kXlatVersion;
+	s_cacheHits = s_cacheMisses = s_cacheStored = s_cacheLoaded = s_cacheSaveFailures = 0;
+	char dir[MAX_PATH], legacy[MAX_PATH];
+	struct { uint8 b[16]; } build;		// (blocks copy structs, not arrays)
 	const bool dumping = CommandLine()->FindParm( "-mtl_dump_shaders" ) || CommandLine()->FindParm( "-mtl_dump_new_shaders" );
-	if ( !CommandLine()->FindParm( "-mtl_noxlatcache" ) && !dumping && MtlBuildId( s_cacheHeader.build ) &&
-		ModWritePath( "mtlshadercache.bin", path, sizeof( path ) ) )
+	if ( !CommandLine()->FindParm( "-mtl_noxlatcache" ) && !dumping && MtlBuildId( build.b ) &&
+		ModWritePath( "mtlshadercache", dir, sizeof( dir ) ) && ModWritePath( "mtlshadercache.bin", legacy, sizeof( legacy ) ) )
 	{
-		s_cachePath = path;
 		s_cacheOn = true;
-		s_cacheQueue = dispatch_queue_create( "tometal.xlatcache", dispatch_queue_attr_make_with_qos_class( DISPATCH_QUEUE_SERIAL, QOS_CLASS_UTILITY, 0 ) );
+		if ( !s_cacheQueue )
+			s_cacheQueue = dispatch_queue_create( "tometal.xlatcache", dispatch_queue_attr_make_with_qos_class( DISPATCH_QUEUE_SERIAL, QOS_CLASS_UTILITY, 0 ) );
 		// Read in the background: the first workers wait for it, shaderapi's thread never does.
-		s_cacheLoad = dispatch_group_create();
+		if ( !s_cacheLoad )
+			s_cacheLoad = dispatch_group_create();
+		std::string dirPath = dir, legacyPath = legacy;
 		dispatch_group_async( s_cacheLoad, dispatch_get_global_queue( QOS_CLASS_USER_INITIATED, 0 ), ^
 		{
 			const double t0 = Plat_FloatTime();
-			MtlShaderCacheLoad();
-			MtlLog( "shader translation cache: %u translations from %s (%.0f ms)%s\n", s_cacheLoaded.load(), s_cachePath.c_str(),
-				( Plat_FloatTime() - t0 ) * 1000.0, s_cacheRewrite ? ", file started again" : "" );
+			std::unordered_map<uint64, MtlXlatEntry> loaded;
+			bool torn = false;
+			const bool ok = s_cacheFile.Open( dirPath, build.b, 14, legacyPath ) && s_cacheFile.Load( &loaded, &torn );
+			{
+				std::lock_guard<std::mutex> lock( s_cacheMutex );
+				for ( auto &it : loaded )
+					s_cache.emplace( it.first, std::move( it.second ) );
+				s_cacheBytes = s_cacheFile.Bytes() + s_cacheAppend.size();
+				s_cacheLoaded = (uint)loaded.size();
+			}
+			MtlLog( "shader translation cache: %u translations from %s (%.0f ms)%s\n", s_cacheLoaded.load(), s_cacheFile.Path().c_str(),
+				( Plat_FloatTime() - t0 ) * 1000.0, !ok ? ", unreadable" : torn ? ", a damaged or cut-short end is not used (rewritten at the next save)" : "" );
 		} );
 	}
 	if ( MtlXlatThreadCount() > 0 )
@@ -505,13 +486,14 @@ static void MtlShaderCacheStore( const MtlXlatRecord &rec, const std::string &ms
 	if ( !s_cacheOn )
 		return;
 	std::lock_guard<std::mutex> lock( s_cacheMutex );
-	if ( s_cacheFileBytes + s_cacheAppend.size() + sizeof( rec ) + msl.size() > kXlatMaxFile )
+	if ( s_cacheBytes + sizeof( rec ) + msl.size() > MtlXlatCache::kMaxFile )
 		return;
 	MtlXlatEntry &e = s_cache[rec.key];
 	e.rec = rec;
 	e.msl = msl;
-	s_cacheAppend.append( (const char *)&rec, sizeof( rec ) );
-	s_cacheAppend.append( msl );
+	const size_t before = s_cacheAppend.size();
+	MtlXlatCache::AppendRecord( &s_cacheAppend, rec, msl );
+	s_cacheBytes += s_cacheAppend.size() - before;
 	s_cacheStored++;
 }
 
@@ -521,49 +503,44 @@ void MtlShaderCacheSave( bool wait )
 		return;
 	dispatch_block_t block = ^
 	{
-		std::string data;
-		bool rewrite;
+		dispatch_group_wait( s_cacheLoad, DISPATCH_TIME_FOREVER );
+		std::string batch;
 		{
 			std::lock_guard<std::mutex> lock( s_cacheMutex );
 			if ( s_cacheAppend.empty() )
 				return;
-			rewrite = s_cacheRewrite;
-			if ( rewrite )
-			{
-				// The whole file: the header, then every translation known (the file's own and this session's).
-				data.append( (const char *)&s_cacheHeader, sizeof( s_cacheHeader ) );
-				for ( const auto &it : s_cache )
-				{
-					data.append( (const char *)&it.second.rec, sizeof( MtlXlatRecord ) );
-					data.append( it.second.msl );
-				}
-			}
-			else
-				data.swap( s_cacheAppend );
-			s_cacheAppend.clear();
-			s_cacheRewrite = false;
-			s_cacheFileBytes = rewrite ? data.size() : s_cacheFileBytes + data.size();
+			batch = s_cacheAppend;
 		}
-		if ( rewrite )
+		// Only a missing or unusable file is written whole: then every translation known goes in.
+		auto serializeAll = []( std::string *out )
 		{
-			// A new file moved into place, so a reader never sees half of it.
-			const std::string tmp = s_cachePath + CFmtStr( ".%d.tmp", (int)getpid() ).Access();
-			FILE *f = fopen( tmp.c_str(), "wb" );
-			const bool ok = f && fwrite( data.data(), 1, data.size(), f ) == data.size();
-			if ( f )
-				fclose( f );
-			if ( !ok || rename( tmp.c_str(), s_cachePath.c_str() ) != 0 )
-				unlink( tmp.c_str() );
+			std::lock_guard<std::mutex> lock( s_cacheMutex );
+			for ( const auto &it : s_cache )
+				MtlXlatCache::AppendRecord( out, it.second.rec, it.second.msl );
+		};
+		std::unordered_map<uint64, MtlXlatEntry> theirs;
+		bool rewrote = false;
+		if ( MtlTestSaveFails( s_testCacheSaveFails ) )
+		{
+			s_cacheFile.m_testShortWrite = (long)( batch.size() / 2 );
+			MtlLog( "test (-mtl_test_savefail): this translation cache save stops after %ld bytes\n", s_cacheFile.m_testShortWrite );
+		}
+		const bool ok = s_cacheFile.Save( batch, serializeAll, &theirs, &rewrote );
+		std::lock_guard<std::mutex> lock( s_cacheMutex );
+		if ( !ok )
+		{
+			// Kept for the next save (the file is as it was before this one).
+			if ( s_cacheSaveFailures++ == 0 )
+				Warning( "tometal: the shader translation cache %s could not be written; trying again at the next save\n", s_cacheFile.Path().c_str() );
 			return;
 		}
-		const int fd = open( s_cachePath.c_str(), O_WRONLY | O_APPEND );
-		if ( fd < 0 )
-			return;
-		flock( fd, LOCK_EX );
-		const ssize_t n = write( fd, data.data(), data.size() );
-		(void)n;
-		flock( fd, LOCK_UN );
-		close( fd );
+		if ( rewrote || s_cacheSaveFailures || theirs.size() || mtl_debug.GetInt() )
+			MtlLog( "shader translation cache: %zu bytes saved (%s)%s\n", batch.size(), rewrote ? "the file written whole" : "appended",
+				theirs.size() ? CFmtStr( "; %u translations other games added taken in", (uint)theirs.size() ).Get() : "" );
+		s_cacheAppend.erase( 0, batch.size() );		// records stored meanwhile stay for the next save
+		for ( auto &it : theirs )						// other games of this build added these
+			s_cache.emplace( it.first, std::move( it.second ) );
+		s_cacheBytes = s_cacheFile.Bytes() + s_cacheAppend.size();
 	};
 	if ( wait )
 		dispatch_sync( s_cacheQueue, block );
@@ -574,9 +551,9 @@ void MtlShaderCacheSave( bool wait )
 void MtlShaderStatsLine( char *buf, int len )
 {
 	V_snprintf( buf, len, "shader translation: %u by workers (%.0f ms), %u in draws, %u on the creating thread, %d queued (most %d); "
-		"draws waited for %u (%.1f ms in all); cache %u hits, %u misses, %u stored",
+		"draws waited for %u (%.1f ms in all); cache %u hits, %u misses, %u stored, %u failed saves",
 		s_xlatBackground.load(), s_xlatWorkerUs.load() / 1000.0, s_xlatInline.load(), s_xlatCreator.load(), s_queued.load(), s_queuedMax.load(),
-		s_drawWaitsTotal.load(), s_drawWaitUsTotal.load() / 1000.0, s_cacheHits.load(), s_cacheMisses.load(), s_cacheStored.load() );
+		s_drawWaitsTotal.load(), s_drawWaitUsTotal.load() / 1000.0, s_cacheHits.load(), s_cacheMisses.load(), s_cacheStored.load(), s_cacheSaveFailures.load() );
 }
 
 // --- creation ---
@@ -962,8 +939,11 @@ static bool ArchiveSafe( MTLRenderPipelineDescriptor *desc )
 // at every start, and the launcher's start marker then moves the player to OpenGL. So every shard is written
 // with a record beside it (<shard>.sum: size and a 64-bit checksum, made from the bytes Metal serialized), and a
 // shard is handed to Metal only if it matches; otherwise it is deleted, logged, and rebuilt. Temporary files are
-// per process, and the shard and its record are renamed into place under a lock on the directory, so two games
-// on one install cannot interleave them.
+// per process. Every check (and deletion), open and replacement of a shard holds an flock on <dir>/.lock, a file
+// that is never replaced, in every game on the install (lane bms-metal-rv3, item 8): a reader can no longer see a new
+// shard with the old record and delete it. Adding to a shard reads it, adds and serializes outside the lock, then
+// replaces it only if its record is still the one read; if another game replaced it meanwhile, the additions are
+// made again on top of that game's shard, so neither game's pipelines are lost.
 // ------------------------------------------------------------------------------------------------
 struct MtlArchiveSum
 {
@@ -1028,7 +1008,41 @@ static const char *MtlArchiveCheck( const char *path, bool *pNoRecord )
 	return NULL;
 }
 
+// Removes a directory of plain files (the .open-<pid> clones).
+void MtlRemoveTree( const char *dir )
+{
+	if ( DIR *d = opendir( dir ) )
+	{
+		while ( dirent *de = readdir( d ) )
+			if ( de->d_name[0] != '.' || ( de->d_name[1] && ( de->d_name[1] != '.' || de->d_name[2] ) ) )
+				unlink( CFmtStr( "%s/%s", dir, de->d_name ).Get() );
+		closedir( d );
+	}
+	rmdir( dir );
+}
+
+// The archive directory's lock (see above), held for the object's life.
+struct MtlArchiveLock
+{
+	int fd = -1;
+	explicit MtlArchiveLock( const std::string &dir )
+	{
+		fd = open( ( dir + "/.lock" ).c_str(), O_RDWR | O_CREAT, 0644 );
+		if ( fd >= 0 )
+			while ( flock( fd, LOCK_EX ) != 0 && errno == EINTR ) {}
+	}
+	~MtlArchiveLock()
+	{
+		if ( fd >= 0 )
+		{
+			flock( fd, LOCK_UN );
+			close( fd );
+		}
+	}
+};
+
 // The shard's URL for MTLBinaryArchiveDescriptor if the file exists and passes its check, else nil (deleted).
+// Called with the directory locked.
 static NSURL *MtlCheckedArchiveURL( const char *path )
 {
 	if ( access( path, R_OK ) != 0 )
@@ -1049,16 +1063,94 @@ static NSURL *MtlCheckedArchiveURL( const char *path )
 	return [NSURL fileURLWithPath:[NSString stringWithUTF8String:path]];
 }
 
-// Puts a freshly serialized shard (tmpPath) in place at path, with its record.
-static bool MtlInstallArchive( const char *dir, const char *tmpPath, const char *path )
+// The shard's record as it is now (all zeros without one): what a replacement checks has not changed.
+static MtlArchiveSum MtlShardRecord( const char *path )
 {
+	char sumPath[MAX_PATH];
+	V_snprintf( sumPath, sizeof( sumPath ), "%s.sum", path );
+	MtlArchiveSum rec = { 0, 0, 0 };
+	if ( FILE *f = fopen( sumPath, "rb" ) )
+	{
+		if ( fread( &rec, sizeof( rec ), 1, f ) != 1 )
+			memset( &rec, 0, sizeof( rec ) );
+		fclose( f );
+	}
+	return rec;
+}
+
+// The shard at path, checked and opened under the lock (a new empty archive if it is missing or unusable), and the
+// record it was opened with.
+// Whether another running game uses this archive directory (its <dir>/.game-<pid> marker, made at its start, with its
+// process alive). Looked at again every 5 s at most; called with the directory locked.
+static bool MtlOtherGameSharesArchive( CMtlDevice *dev )
+{
+	const double now = Plat_FloatTime();
+	if ( now - dev->m_archiveSharedCheck < 5.0 )
+		return dev->m_archiveShared;
+	dev->m_archiveSharedCheck = now;
+	bool shared = false;
+	if ( DIR *d = opendir( dev->m_archiveDir.c_str() ) )
+	{
+		while ( dirent *de = readdir( d ) )
+		{
+			int pid = 0;
+			if ( sscanf( de->d_name, ".game-%d", &pid ) != 1 || pid <= 0 || pid == (int)getpid() )
+				continue;
+			if ( kill( pid, 0 ) == 0 || errno != ESRCH )
+				shared = true;
+			else
+				unlink( CFmtStr( "%s/%s", dev->m_archiveDir.c_str(), de->d_name ).Get() );		// a game that is gone
+		}
+		closedir( d );
+	}
+	if ( shared != dev->m_archiveShared )
+		MtlLog( "pipeline archive: %s\n", shared ? "another game uses this install's archive; shards are opened through private clones" :
+			"no other game uses this install's archive any more" );
+	dev->m_archiveShared = shared;
+	return shared;
+}
+
+// While another game uses the directory, Metal reads an archive through a private APFS clone of the checked shard
+// (<dir>/.open-<pid>/, removed at Shutdown), not the shared path: with two games on one install, Metal crashed inside
+// its archive load (-[_MTLDevice recordBinaryArchiveUsage:]: the realpath of the archive's URL failed and was not
+// checked) while the other game replaced shards, with this lock held as well as without it (bms-metal-firstload). A
+// game alone opens the shards themselves: a clone is a new file to the page cache, and opening clones made a warm
+// start's archive lookups take about a minute on a USB disk instead of under a second.
+static id<MTLBinaryArchive> MtlOpenShard( CMtlDevice *dev, const char *path, MtlArchiveSum *pRecord )
+{
+	MtlArchiveLock lock( dev->m_archiveDir );
+	MTLBinaryArchiveDescriptor *ad = [MTLBinaryArchiveDescriptor new];
+	ad.url = MtlCheckedArchiveURL( path );
+	if ( ad.url && !dev->m_archivePrivateDir.empty() && MtlOtherGameSharesArchive( dev ) )
+	{
+		char priv[MAX_PATH];
+		V_snprintf( priv, sizeof( priv ), "%s/%s.%u", dev->m_archivePrivateDir.c_str(), V_UnqualifiedFileName( path ), dev->m_archiveOpenSeq++ );
+		if ( copyfile( path, priv, nullptr, COPYFILE_CLONE ) == 0 )
+			ad.url = [NSURL fileURLWithPath:[NSString stringWithUTF8String:priv]];
+		else
+			unlink( priv );		// (then the shared file, as before)
+	}
+	NSError *err = nil;
+	id<MTLBinaryArchive> archive = [dev->m_device newBinaryArchiveWithDescriptor:ad error:&err];
+	if ( !archive && ad.url )
+		MtlLog( "pipeline archive %s unusable (%s); starting a new one\n", path, [[err localizedDescription] UTF8String] );
+	if ( !archive )
+		archive = [dev->m_device newBinaryArchiveWithDescriptor:[MTLBinaryArchiveDescriptor new] error:&err];
+	*pRecord = ad.url ? MtlShardRecord( path ) : MtlArchiveSum{ 0, 0, 0 };
+	return archive;
+}
+
+// Puts a freshly serialized shard (tmpPath) in place at path, with its record, if the shard is still the one read
+// (base). *pChanged: another game replaced it since.
+static bool MtlInstallArchive( const char *dir, const char *tmpPath, const char *path, const MtlArchiveSum &base, bool *pChanged )
+{
+	*pChanged = false;
 	uint64 size, sum;
 	if ( !MtlFileChecksum( tmpPath, &size, &sum ) )
 		return false;
-	char sumPath[MAX_PATH], sumTmp[MAX_PATH], lockPath[MAX_PATH];
+	char sumPath[MAX_PATH], sumTmp[MAX_PATH];
 	V_snprintf( sumPath, sizeof( sumPath ), "%s.sum", path );
 	V_snprintf( sumTmp, sizeof( sumTmp ), "%s.sum.%d.tmp", path, (int)getpid() );
-	V_snprintf( lockPath, sizeof( lockPath ), "%s/.lock", dir );
 	const MtlArchiveSum rec = { kArchiveSumMagic, size, sum };
 	FILE *f = fopen( sumTmp, "wb" );
 	bool ok = f && fwrite( &rec, sizeof( rec ), 1, f ) == 1;
@@ -1069,71 +1161,99 @@ static bool MtlInstallArchive( const char *dir, const char *tmpPath, const char 
 		unlink( sumTmp );
 		return false;
 	}
-	const int lockFd = open( lockPath, O_RDWR | O_CREAT, 0644 );
-	if ( lockFd >= 0 )
-		flock( lockFd, LOCK_EX );
-	ok = rename( tmpPath, path ) == 0 && rename( sumTmp, sumPath ) == 0;
-	if ( lockFd >= 0 )
 	{
-		flock( lockFd, LOCK_UN );
-		close( lockFd );
+		MtlArchiveLock lock( dir );
+		const MtlArchiveSum now = MtlShardRecord( path );
+		if ( memcmp( &now, &base, sizeof( now ) ) != 0 )
+			*pChanged = true;
+		else
+			ok = rename( tmpPath, path ) == 0 && rename( sumTmp, sumPath ) == 0;
 	}
-	if ( !ok )
+	if ( !ok || *pChanged )
 		unlink( sumTmp );
-	return ok;
+	return ok && !*pChanged;
 }
 
-// Adds a pipeline to its archive shard and rewrites the shard file, keeping the result only if it can be
-// written (runs on the archive queue). Some small sets of pipelines make serializeToURL fail ("expecting
-// 'fragment' stage in pipeline no. N", though each one alone serializes): adding one at a time to the last
-// good file means such a pipeline is left out (and compiled at runtime each session) and nothing already
-// saved is lost. Returns the updated archive (also used for lookups from then on), or nil.
-static id<MTLBinaryArchive> ArchiveAdd( CMtlDevice *dev, const MtlPipelineRecipe &r, MTLRenderPipelineDescriptor *desc, const char *what )
+// Adds pipelines to their shard and rewrites the shard file, keeping the result only if it can be written (runs on
+// the archive queue). Returns the updated archive (also used for lookups from then on), or nil: the set would not
+// serialize (*pSerializeFailed) or the file could not be written.
+static id<MTLBinaryArchive> ArchiveRewrite( CMtlDevice *dev, uint index, const CMtlDevice::ArchivePending *items, size_t count, bool *pSerializeFailed )
 {
-	if ( dev->m_archiveDir.empty() )
-		return nil;
-	const uint index = (uint)( MtlKeyHash()( r ) & 255 );
+	*pSerializeFailed = false;
 	char path[MAX_PATH];
 	V_snprintf( path, sizeof( path ), "%s/%02x.metalarchive", dev->m_archiveDir.c_str(), index );
 	NSURL *url = [NSURL fileURLWithPath:[NSString stringWithUTF8String:path]];
-	MTLBinaryArchiveDescriptor *ad = [MTLBinaryArchiveDescriptor new];
-	ad.url = MtlCheckedArchiveURL( path );
-	NSError *e = nil;
-	id<MTLBinaryArchive> archive = [dev->m_device newBinaryArchiveWithDescriptor:ad error:&e];
-	if ( !archive )
-		archive = [dev->m_device newBinaryArchiveWithDescriptor:[MTLBinaryArchiveDescriptor new] error:&e];
-	MTLRenderPipelineDescriptor *d = [desc copy];
-	d.binaryArchives = nil;
-	if ( !archive || ![archive addRenderPipelineFunctionsWithDescriptor:d error:&e] )
-		return nil;
 	NSURL *tmp = [url URLByAppendingPathExtension:[NSString stringWithFormat:@"%d.tmp", (int)getpid()]];
-	if ( ![archive serializeToURL:tmp error:&e] )
+	for ( int attempt = 0; attempt < 4; attempt++ )
 	{
+		MtlArchiveSum base;
+		id<MTLBinaryArchive> archive = MtlOpenShard( dev, path, &base );
+		NSError *e = nil;
+		bool ok = archive != nil;
+		for ( size_t i = 0; ok && i < count; i++ )
+		{
+			MTLRenderPipelineDescriptor *d = [items[i].desc copy];
+			d.binaryArchives = nil;
+			ok = [archive addRenderPipelineFunctionsWithDescriptor:d error:&e];
+		}
+		if ( !ok )
+		{
+			*pSerializeFailed = true;
+			return nil;
+		}
+		if ( ![archive serializeToURL:tmp error:&e] )
+		{
+			unlink( [[tmp path] UTF8String] );
+			*pSerializeFailed = true;
+			if ( count == 1 )
+				MtlLog( "pipeline left out of archive %02x (%s): %s\n", index, items[0].what.c_str(), [[e localizedDescription] UTF8String] );
+			return nil;
+		}
+		bool changed = false;
+		if ( MtlInstallArchive( dev->m_archiveDir.c_str(), [[tmp path] UTF8String], path, base, &changed ) )
+		{
+			CMtlDevice::ArchiveShard &sh = dev->m_shards[index];
+			std::lock_guard<std::mutex> lock( dev->m_shardMutex );
+			sh.opened = true;
+			sh.url = url;
+			sh.archive = archive;
+			return archive;
+		}
 		unlink( [[tmp path] UTF8String] );
-		MtlLog( "pipeline left out of archive %02x (%s): %s\n", index, what, [[e localizedDescription] UTF8String] );
-		return nil;
+		if ( !changed )
+		{
+			MtlLog( "pipeline archive %02x could not be written\n", index );
+			return nil;
+		}
+		MtlLog( "pipeline archive %02x was replaced by another game while this one added to it; adding again on top of it\n", index );
 	}
-	if ( !MtlInstallArchive( dev->m_archiveDir.c_str(), [[tmp path] UTF8String], path ) )
-	{
-		unlink( [[tmp path] UTF8String] );
-		MtlLog( "pipeline archive %02x could not be written\n", index );
+	MtlLog( "pipeline archive %02x kept changing under this game; its %u additions are left for the next session\n", index, (uint)count );
+	return nil;
+}
+
+// Adds a pipeline to its archive shard. Some small sets of pipelines make serializeToURL fail ("expecting 'fragment'
+// stage in pipeline no. N", though each one alone serializes): adding one at a time to the last good file means such
+// a pipeline is left out (and compiled at runtime each session) and nothing already saved is lost.
+static id<MTLBinaryArchive> ArchiveAdd( CMtlDevice *dev, const CMtlDevice::ArchivePending &item )
+{
+	if ( dev->m_archiveDir.empty() )
 		return nil;
-	}
+	const uint index = (uint)( MtlKeyHash()( item.recipe ) & 255 );
+	bool serializeFailed;
+	id<MTLBinaryArchive> archive = ArchiveRewrite( dev, index, &item, 1, &serializeFailed );
 	// -mtl_archive_log: list what each shard holds.
 	static const bool s_bLog = CommandLine()->FindParm( "-mtl_archive_log" ) != 0;
-	if ( s_bLog )
+	if ( archive && s_bLog )
+	{
+		MTLRenderPipelineDescriptor *d = item.desc;
 		MtlLog( "archive %02x add: %s; formats %u/%u/%u/%u depth %u, masks %u/%u/%u/%u, blend %d, samples %u, vertex %s fragment %s\n",
-			index, what,
+			index, item.what.c_str(),
 			(uint)d.colorAttachments[0].pixelFormat, (uint)d.colorAttachments[1].pixelFormat, (uint)d.colorAttachments[2].pixelFormat, (uint)d.colorAttachments[3].pixelFormat,
 			(uint)d.depthAttachmentPixelFormat,
 			(uint)d.colorAttachments[0].writeMask, (uint)d.colorAttachments[1].writeMask, (uint)d.colorAttachments[2].writeMask, (uint)d.colorAttachments[3].writeMask,
 			(int)d.colorAttachments[0].blendingEnabled, (uint)d.rasterSampleCount,
 			[d.vertexFunction.name UTF8String], [d.fragmentFunction.name UTF8String] );
-	CMtlDevice::ArchiveShard &sh = dev->m_shards[index];
-	std::lock_guard<std::mutex> lock( dev->m_shardMutex );
-	sh.opened = true;
-	sh.url = url;
-	sh.archive = archive;
+	}
 	return archive;
 }
 
@@ -1147,32 +1267,12 @@ static void ArchiveAddBatch( CMtlDevice *dev, uint index, const std::vector<CMtl
 		return;
 	if ( items.size() > 1 )
 	{
-		char path[MAX_PATH];
-		V_snprintf( path, sizeof( path ), "%s/%02x.metalarchive", dev->m_archiveDir.c_str(), index );
-		NSURL *url = [NSURL fileURLWithPath:[NSString stringWithUTF8String:path]];
-		MTLBinaryArchiveDescriptor *ad = [MTLBinaryArchiveDescriptor new];
-		ad.url = MtlCheckedArchiveURL( path );
-		NSError *e = nil;
-		id<MTLBinaryArchive> archive = [dev->m_device newBinaryArchiveWithDescriptor:ad error:&e];
-		if ( !archive )
-			archive = [dev->m_device newBinaryArchiveWithDescriptor:[MTLBinaryArchiveDescriptor new] error:&e];
-		bool ok = archive != nil;
-		for ( const CMtlDevice::ArchivePending &it : items )
-			ok = ok && [archive addRenderPipelineFunctionsWithDescriptor:it.desc error:&e];
-		NSURL *tmp = [url URLByAppendingPathExtension:[NSString stringWithFormat:@"%d.tmp", (int)getpid()]];
-		if ( ok && [archive serializeToURL:tmp error:&e] && MtlInstallArchive( dev->m_archiveDir.c_str(), [[tmp path] UTF8String], path ) )
-		{
-			CMtlDevice::ArchiveShard &sh = dev->m_shards[index];
-			std::lock_guard<std::mutex> lock( dev->m_shardMutex );
-			sh.opened = true;
-			sh.url = url;
-			sh.archive = archive;
+		bool serializeFailed;
+		if ( ArchiveRewrite( dev, index, items.data(), items.size(), &serializeFailed ) || !serializeFailed )
 			return;
-		}
-		unlink( [[tmp path] UTF8String] );
 	}
 	for ( const CMtlDevice::ArchivePending &it : items )
-		ArchiveAdd( dev, it.recipe, it.desc, it.what.c_str() );
+		ArchiveAdd( dev, it );
 }
 
 // The recipe of a draw's pipeline: shaders by MSL hash, the vertex layout ToGL would set up, blend and targets.
@@ -1367,18 +1467,52 @@ id<MTLRenderPipelineState> CMtlDevice::NewPipelineFromArchives( MTLRenderPipelin
 	return pso;
 }
 
-// Keeps a pipeline built for a recipe (render thread, background build or pre-build), with the recipe for
-// next time when its shaders can be built at startup. Called with m_pipelineMutex held.
-static void KeepRecipePipeline( CMtlDevice *dev, const MtlPipelineRecipe &recipe, id<MTLRenderPipelineState> pso, bool shipped )
+// ---- recipe claims (see CMtlDevice::PendingBuild) ----
+
+uint64 CMtlDevice::ClaimLocked( const MtlPipelineRecipe &r )
 {
-	if ( !pso || dev->m_recipePipelines.count( recipe ) )
-		return;
-	dev->m_recipePipelines[recipe] = pso;
-	if ( shipped && dev->m_recipeSet.insert( recipe ).second )
+	if ( m_recipePipelines.count( r ) )
+		return 0;
+	auto ins = m_pendingRecipes.emplace( r, PendingBuild() );
+	if ( !ins.second )
+		return 0;
+	ins.first->second.token = ++m_buildTokens;
+	return ins.first->second.token;
+}
+
+bool CMtlDevice::OwnsLocked( const MtlPipelineRecipe &r, uint64 token ) const
+{
+	auto it = m_pendingRecipes.find( r );
+	return it != m_pendingRecipes.end() && it->second.token == token;
+}
+
+void CMtlDevice::ReleaseLocked( const MtlPipelineRecipe &r, uint64 token )
+{
+	auto it = m_pendingRecipes.find( r );
+	if ( it != m_pendingRecipes.end() && it->second.token == token )
 	{
-		dev->m_recipes.push_back( recipe );
-		dev->m_recipesDirty = true;
+		m_pendingRecipes.erase( it );
+		m_pipelineBuilt.notify_all();
 	}
+}
+
+// keepRecipe: the recipe goes into the persisted list (its shaders are in the shipped libraries, so the pre-build can
+// make it at the next start).
+id<MTLRenderPipelineState> CMtlDevice::PublishLocked( const MtlPipelineRecipe &r, id<MTLRenderPipelineState> pso, uint64 token, bool keepRecipe )
+{
+	auto it = m_recipePipelines.find( r );
+	if ( it == m_recipePipelines.end() )
+		it = m_recipePipelines.emplace( r, pso ).first;
+	else if ( !it->second && pso )
+		it->second = pso;
+	if ( pso && keepRecipe && m_recipeSet.insert( r ).second )
+	{
+		m_recipes.push_back( r );
+		m_recipesDirty = true;
+	}
+	ReleaseLocked( r, token );
+	MapNoteLocked( r, it->second != nil );
+	return it->second;
 }
 
 // Adding to the local archive compiles the pipeline again (tens of ms): it runs on the archive queue.
@@ -1412,7 +1546,9 @@ static void QueueArchiveAdd( CMtlDevice *dev, const MtlPipelineRecipe &recipe, M
 	} );
 }
 
-id<MTLRenderPipelineState> CMtlDevice::GetPipeline( const MtlPipelineKey &key, CMtlShader *vs, CMtlShader *ps, IDirect3DVertexDeclaration9 *decl )
+// required >= 0 (DrawRequired's reason): the draw must not be skipped, so a missing pipeline is built here, or a build
+// already in flight waited for, instead of being left to the background (lane bms-metal-rv3, item 3).
+id<MTLRenderPipelineState> CMtlDevice::GetPipeline( const MtlPipelineKey &key, CMtlShader *vs, CMtlShader *ps, IDirect3DVertexDeclaration9 *decl, int required )
 {
 	{
 		std::lock_guard<std::mutex> lock( m_pipelineMutex );
@@ -1420,7 +1556,7 @@ id<MTLRenderPipelineState> CMtlDevice::GetPipeline( const MtlPipelineKey &key, C
 		if ( it != m_pipelines.end() )
 			return it->second;
 	}
-	const bool async = mtl_async_pipelines.GetBool() && m_asyncGroup;
+	const bool async = mtl_async_pipelines.GetBool() && m_asyncGroup && required < 0;
 	// A shader still compiling on the Metal compiler service (not in the shipped libraries): skip the draw
 	// until it is done rather than wait for it.
 	if ( async && ( !MtlShaderCompileDone( vs ) || !MtlShaderCompileDone( ps ) ) )
@@ -1439,26 +1575,66 @@ id<MTLRenderPipelineState> CMtlDevice::GetPipeline( const MtlPipelineKey &key, C
 
 	MtlPipelineRecipe recipe;
 	BuildRecipe( key, vs, ps, decl, &recipe );
+	const bool shippedShaders = vs->m_bShipped && ps->m_bShipped;
+	auto countRequired = [&]( bool waited )
 	{
-		// Built at startup from the persisted list, in the background, or for another draw with the same recipe.
-		std::lock_guard<std::mutex> lock( m_pipelineMutex );
-		// (nil: a background build of it failed; its draws stay skipped, as a failed build here would.)
-		auto it = m_recipePipelines.find( recipe );
-		if ( it != m_recipePipelines.end() )
+		const double ms = ( Plat_FloatTime() - t0 ) * 1000.0;
+		m_statRequired[required]++;
+		m_statRequiredWaits += waited;
+		m_statRequiredMs += ms;
+		s_pipelineBuildUs += (uint64)( ms * 1000.0 );		// the frame's hitch line counts it as pipeline work
+		s_pipelineBuilds++;
+	};
+	uint64 token = 0;
+	{
+		// Built at startup from the persisted list, in the background, or for another draw with the same recipe; else
+		// claim it (or take over the pre-build's claim), wait for a build in flight, or skip the draw.
+		std::unique_lock<std::mutex> lock( m_pipelineMutex );
+		bool waited = false;
+		for ( ;; )
 		{
-			m_pipelines[key] = it->second;
-			return it->second;
-		}
-		if ( async && m_pendingRecipes.count( recipe ) )
-		{
-			m_drawPipelinePending = true;
-			m_statPendingSkips++;
-			return nil;
+			// (nil: a build of it failed; its draws stay skipped, as a failed build here would.)
+			auto it = m_recipePipelines.find( recipe );
+			if ( it != m_recipePipelines.end() )
+			{
+				m_pipelines[key] = it->second;
+				if ( waited )
+					countRequired( true );
+				return it->second;
+			}
+			auto p = m_pendingRecipes.find( recipe );
+			if ( p == m_pendingRecipes.end() )
+			{
+				token = ClaimLocked( recipe );
+				break;
+			}
+			if ( !p->second.submitted )
+			{
+				// The pre-build claimed it and has not handed it to the compiler yet: this draw builds it now.
+				p->second.token = token = ++m_buildTokens;
+				m_statPromoted++;
+				break;
+			}
+			if ( required < 0 || p->second.gaveUp )
+			{
+				m_drawPipelinePending = true;
+				m_statPendingSkips++;
+				return nil;
+			}
+			waited = true;
+			if ( Plat_FloatTime() - t0 > 5.0 )
+			{
+				Warning( "tometal: a pipeline build did not finish in 5 s; its draws are left out until it does\n" );
+				p->second.gaveUp = true;
+				m_drawPipelinePending = true;
+				m_statPendingSkips++;
+				return nil;
+			}
+			m_pipelineBuilt.wait_for( lock, std::chrono::milliseconds( 100 ) );
 		}
 	}
 
 	MTLRenderPipelineDescriptor *desc = DescriptorFromRecipe( recipe, vs->m_fn, FragmentFunction( ps, key.alphaTest != 0 ) );
-	const bool shippedShaders = vs->m_bShipped && ps->m_bShipped;
 	const std::string what = vs->m_name + " " + vs->m_label + " + " + ps->m_name + " " + ps->m_label;
 	NSError *err = nil;
 	bool fromShipped = false;
@@ -1470,7 +1646,14 @@ id<MTLRenderPipelineState> CMtlDevice::GetPipeline( const MtlPipelineKey &key, C
 	{
 		// Build it in the background; the draws that need it are skipped until then.
 		std::lock_guard<std::mutex> lock( m_pipelineMutex );
-		m_pendingRecipes.insert( recipe );
+		auto p = m_pendingRecipes.find( recipe );
+		if ( p == m_pendingRecipes.end() || p->second.token != token )
+		{
+			m_drawPipelinePending = true;		// (cannot happen: only this thread takes claims over)
+			m_statPendingSkips++;
+			return nil;
+		}
+		p->second.submitted = true;
 		m_drawPipelinePending = true;
 		m_statPendingSkips++;
 		m_statAsyncBuilds++;
@@ -1486,13 +1669,10 @@ id<MTLRenderPipelineState> CMtlDevice::GetPipeline( const MtlPipelineKey &key, C
 			if ( !built )
 				Warning( "tometal: pipeline %s failed: %s\n", what.c_str(), e ? [[e localizedDescription] UTF8String] : "?" );
 			{
+				// A failed build stays failed (nil), as on the render thread: its draws are skipped. It never replaces
+				// a pipeline another build published.
 				std::lock_guard<std::mutex> lock2( dev->m_pipelineMutex );
-				dev->m_pendingRecipes.erase( rc );
-				// A failed build stays failed (nil), as on the render thread: its draws are skipped.
-				if ( built )
-					KeepRecipePipeline( dev, rc, built, shippedShaders );
-				else
-					dev->m_recipePipelines[rc] = nil;
+				dev->PublishLocked( rc, built, token, shippedShaders );
 			}
 			if ( ms > mtl_pipeline_log_ms.GetFloat() || mtl_debug.GetInt() )
 				MtlLog( "pipeline (background) %s, %.1f ms until ready\n", what.c_str(), ms );
@@ -1508,19 +1688,25 @@ id<MTLRenderPipelineState> CMtlDevice::GetPipeline( const MtlPipelineKey &key, C
 	const double ms = ( Plat_FloatTime() - t0 ) * 1000.0;
 	if ( !pso )
 		Warning( "tometal: pipeline %s + %s failed: %s\n", vs->m_name.c_str(), ps->m_name.c_str(), err ? [[err localizedDescription] UTF8String] : "no function" );
+	if ( required >= 0 && !fromArchive )
+		countRequired( false );
+	else
+	{
+		s_pipelineBuildUs += (uint64)( ms * 1000.0 );
+		s_pipelineBuilds++;
+	}
 	m_statPipelinesBuilt++;
 	m_statPipelineMs += ms;
 	m_statWorstPipelineMs = MAX( m_statWorstPipelineMs, ms );
-	s_pipelineBuildUs += (uint64)( ms * 1000.0 );
-	s_pipelineBuilds++;
 	if ( ms > mtl_pipeline_log_ms.GetFloat() || mtl_debug.GetInt() )
-		MtlLog( "pipeline %u%s: %s, %.1f ms\n", m_statPipelinesBuilt, fromShipped ? " (shipped archive)" : fromArchive ? " (archive)" : "", what.c_str(), ms );
+		MtlLog( "pipeline %u%s%s: %s, %.1f ms\n", m_statPipelinesBuilt, fromShipped ? " (shipped archive)" : fromArchive ? " (archive)" : "",
+			required >= 0 && !fromArchive ? " (built for a draw that is not skipped)" : "", what.c_str(), ms );
 	if ( pso && !fromArchive )
 		QueueArchiveAdd( this, recipe, desc, what );
 
 	std::lock_guard<std::mutex> lock( m_pipelineMutex );
+	pso = PublishLocked( recipe, pso, token, shippedShaders );
 	m_pipelines[key] = pso;
-	KeepRecipePipeline( this, recipe, pso, shippedShaders );
 	return pso;
 }
 
@@ -1663,6 +1849,25 @@ void CMtlDevice::InitPipelineCache()
 		return;
 	mkdir( dir, 0755 );
 	m_archiveDir = dir;
+	// This game's clones of the shards Metal reads (MtlOpenShard); those of games that are gone are removed.
+	if ( DIR *d = opendir( dir ) )
+	{
+		while ( dirent *de = readdir( d ) )
+		{
+			int pid = 0;
+			if ( sscanf( de->d_name, ".open-%d", &pid ) == 1 && pid > 0 && pid != (int)getpid() && kill( pid, 0 ) != 0 && errno == ESRCH )
+				MtlRemoveTree( CFmtStr( "%s/%s", dir, de->d_name ).Get() );
+		}
+		closedir( d );
+	}
+	m_archivePrivateDir = CFmtStr( "%s/.open-%d", dir, (int)getpid() ).Get();
+	MtlRemoveTree( m_archivePrivateDir.c_str() );
+	if ( mkdir( m_archivePrivateDir.c_str(), 0755 ) != 0 )
+		m_archivePrivateDir.clear();
+	// This game's marker: other games on the install open shards through clones while it runs (MtlOpenShard).
+	m_archiveGameMarker = CFmtStr( "%s/.game-%d", dir, (int)getpid() ).Get();
+	if ( FILE *f = fopen( m_archiveGameMarker.c_str(), "w" ) )
+		fclose( f );
 	// Background QoS: the additions only matter to the next session; they yield CPU and disk to the game.
 	m_archiveQueue = dispatch_queue_create( "tometal.archive", dispatch_queue_attr_make_with_qos_class(
 		dispatch_queue_attr_make_with_autorelease_frequency( DISPATCH_QUEUE_SERIAL, DISPATCH_AUTORELEASE_FREQUENCY_WORK_ITEM ), QOS_CLASS_BACKGROUND, 0 ) );
@@ -1735,7 +1940,7 @@ void CMtlDevice::InitPipelineCache()
 			fclose( f );
 	}
 
-	// On a low-priority queue, at most 16 compiles in flight: a first launch without the shipped archive (or on
+	// On a low-priority queue, at most 12 compiles in flight: a first launch without the shipped archive (or on
 	// a GPU or OS it was not built for) compiles hundreds, in parallel on the Metal compiler service. Each one
 	// is in m_pendingRecipes while it builds, so a draw that needs it waits for it (skipped) instead of
 	// building it again; a pipeline the render thread is waiting for goes first (m_urgentBuilds). The local
@@ -1749,7 +1954,8 @@ void CMtlDevice::InitPipelineCache()
 	m_prebuildGroup = dispatch_group_create();
 	dispatch_group_t group = m_prebuildGroup;
 	dispatch_group_async( group, dispatch_get_global_queue( QOS_CLASS_UTILITY, 0 ), ^{
-		dispatch_semaphore_t slots = dispatch_semaphore_create( 16 );
+		// 12 compiles in flight at most: the compiler service keeps room for the draws' own builds (item 9).
+		dispatch_semaphore_t slots = dispatch_semaphore_create( 12 );
 		auto listFinished = [dev, t0]( bool ok, bool compiled )
 		{
 			std::lock_guard<std::mutex> lock( dev->m_pipelineMutex );
@@ -1786,23 +1992,20 @@ void CMtlDevice::InitPipelineCache()
 					break;
 				}
 			}
-			// A list recipe counts towards the pre-build's total; a map's own (a copy of one further on) towards the map.
-			auto finished = [dev, front, listFinished]( bool ok, bool compiled )
+			// A list recipe counts towards the pre-build's total; a map's own (a copy of one further on) is counted by the
+			// map's accounting (PublishLocked / MapNoteLocked).
+			auto finished = [front, listFinished]( bool ok, bool compiled )
 			{
 				if ( !front )
 					listFinished( ok, compiled );
-				else
-				{
-					std::lock_guard<std::mutex> lock( dev->m_pipelineMutex );
-					dev->MapPrebuildStep( ok && compiled );
-				}
 			};
-			auto haveIt = [dev]( const MtlPipelineRecipe &x )		// already built, or being built for a draw
+			// Claimed before anything else (lane bms-metal-rv3, item 5): already built, or someone else's, is skipped.
+			uint64 token;
 			{
 				std::lock_guard<std::mutex> lock( dev->m_pipelineMutex );
-				return dev->m_recipePipelines.count( x ) || dev->m_pendingRecipes.count( x );
-			};
-			if ( haveIt( r ) )
+				token = dev->ClaimLocked( r );
+			}
+			if ( !token )
 			{
 				finished( true, false );
 				continue;
@@ -1815,18 +2018,17 @@ void CMtlDevice::InitPipelineCache()
 			id<MTLFunction> ffn = flib ? [flib newFunctionWithName:[NSString stringWithFormat:@"togl_%016llx", r.psHash] constantValues:cv error:nil] : nil;
 			if ( !vfn || !ffn )
 			{
-				finished( false, false );
+				// Not buildable ahead (a draw builds it from its own shaders): not a failure of the recipe.
+				{
+					std::lock_guard<std::mutex> lock( dev->m_pipelineMutex );
+					dev->ReleaseLocked( r, token );
+					dev->MapNoteLocked( r, false );
+				}
+				finished( false, false );		// (takes m_pipelineMutex itself)
 				continue;
 			}
 			MTLRenderPipelineDescriptor *desc = DescriptorFromRecipe( r, vfn, ffn );
 			MtlPipelineRecipe rc = r;
-			auto store = [dev, rc]( id<MTLRenderPipelineState> pso )
-			{
-				std::lock_guard<std::mutex> lock( dev->m_pipelineMutex );
-				dev->m_pendingRecipes.erase( rc );
-				if ( pso && !dev->m_recipePipelines.count( rc ) )
-					dev->m_recipePipelines[rc] = pso;
-			};
 			// In the shipped or the local archive: no compiler work.
 			bool shipped = false;
 			const bool archiveSafe = ArchiveSafe( desc );
@@ -1836,36 +2038,51 @@ void CMtlDevice::InitPipelineCache()
 			s_prebuildLookupUs += (uint64)( ( Plat_FloatTime() - tl ) * 1e6 );
 			if ( pso )
 			{
-				store( pso );
+				{
+					std::lock_guard<std::mutex> lock( dev->m_pipelineMutex );
+					dev->PublishLocked( r, pso, token, false );
+				}
 				finished( true, false );
 				continue;
 			}
 			const double tw = Plat_FloatTime();
 			dispatch_semaphore_wait( slots, DISPATCH_TIME_FOREVER );
 			s_prebuildSlotWaitUs += (uint64)( ( Plat_FloatTime() - tw ) * 1e6 );
-			// A draw waits for a pipeline of its own: let the compiler service take that one first.
-			for ( int i = 0; i < 500 && dev->m_urgentBuilds > 0 && !dev->m_stopPrebuild; i++ )
+			// Live misses first (item 9): while a draw's own build is in flight, nothing more of the pre-build goes to the
+			// compiler service (for up to 5 s per recipe, so a stuck build cannot stop the pre-build). The claim stays open
+			// meanwhile, so a draw that needs this recipe takes it over and builds it itself.
+			for ( int i = 0; i < 2500 && dev->m_urgentBuilds > 0 && !dev->m_stopPrebuild; i++ )
 				usleep( 2000 );
+			bool taken = false;
+			{
+				std::lock_guard<std::mutex> lock( dev->m_pipelineMutex );
+				if ( dev->m_stopPrebuild || !dev->OwnsLocked( r, token ) )
+				{
+					taken = true;
+					if ( dev->m_stopPrebuild )
+						dev->ReleaseLocked( r, token );
+				}
+				else
+					dev->m_pendingRecipes[r].submitted = true;
+			}
 			if ( dev->m_stopPrebuild )
 			{
 				dispatch_semaphore_signal( slots );
 				break;
 			}
-			bool taken;
-			{
-				std::lock_guard<std::mutex> lock( dev->m_pipelineMutex );
-				taken = dev->m_recipePipelines.count( r ) || !dev->m_pendingRecipes.insert( r ).second;
-			}
 			if ( taken )
 			{
-				dispatch_semaphore_signal( slots );
+				dispatch_semaphore_signal( slots );		// a draw took it over
 				finished( true, false );
 				continue;
 			}
 			dispatch_group_enter( group );
 			[dev->m_device newRenderPipelineStateWithDescriptor:desc completionHandler:^( id<MTLRenderPipelineState> built, NSError * )
 			{
-				store( built );
+				{
+					std::lock_guard<std::mutex> lock( dev->m_pipelineMutex );
+					dev->PublishLocked( rc, built, token, false );
+				}
 				finished( built != nil, true );
 				if ( built && recipeArchive )
 					QueueArchiveAdd( dev, rc, desc, CFmtStr( "recipe %016llx + %016llx", rc.vsHash, rc.psHash ).Get() );
@@ -1878,31 +2095,58 @@ void CMtlDevice::InitPipelineCache()
 
 std::atomic<uint64> s_prebuildLookupUs{ 0 }, s_prebuildSlotWaitUs{ 0 };	// the pre-build's own time (its log line)
 
-void CMtlDevice::SaveRecipeList()
+// The list is taken, and the dirty flag cleared, under m_pipelineMutex (where the builds add to it); the file is written
+// on its own queue. A write that fails marks the list dirty again, so the next save tries again (lane bms-metal-rv3,
+// item 6). wait: return once it is written (Shutdown).
+void CMtlDevice::SaveRecipeList( bool wait )
 {
-	if ( !m_recipesDirty )
-		return;
-	m_recipesDirty = false;
-	char rpath[MAX_PATH], tmp[MAX_PATH];
+	char rpath[MAX_PATH];
 	if ( !ModWritePath( "mtlpipelines.bin", rpath, sizeof( rpath ) ) )
 		return;
-	V_snprintf( tmp, sizeof( tmp ), "%s.%d.tmp", rpath, (int)getpid() );
-	FILE *f = fopen( tmp, "wb" );
-	if ( !f )
-		return;
-	const uint32 hdr[3] = { kRecipeMagic, kRecipeVersion, (uint32)sizeof( MtlPipelineRecipe ) };
-	bool ok = fwrite( hdr, sizeof( hdr ), 1, f ) == 1;
+	std::vector<MtlPipelineRecipe> list;
 	{
 		std::lock_guard<std::mutex> lock( m_pipelineMutex );
-		ok = ok && fwrite( m_recipes.data(), sizeof( MtlPipelineRecipe ), m_recipes.size(), f ) == m_recipes.size();
+		if ( !m_recipesDirty )
+		{
+			if ( wait && m_recipeSaveQueue )
+				dispatch_sync( m_recipeSaveQueue, ^{} );
+			return;
+		}
+		m_recipesDirty = false;
+		list = m_recipes;
 	}
-	ok = ( fclose( f ) == 0 ) && ok;
-	// A short write (a full disk) must not replace the good list.
-	if ( !ok || rename( tmp, rpath ) != 0 )
+	if ( !m_recipeSaveQueue )
+		m_recipeSaveQueue = dispatch_queue_create( "tometal.recipes", dispatch_queue_attr_make_with_qos_class( DISPATCH_QUEUE_SERIAL, QOS_CLASS_UTILITY, 0 ) );
+	CMtlDevice *dev = this;
+	std::string path = rpath;
+	dispatch_block_t block = ^
 	{
-		unlink( tmp );
-		Warning( "tometal: could not write the pipeline list %s\n", rpath );
-	}
+		char tmp[MAX_PATH];
+		V_snprintf( tmp, sizeof( tmp ), "%s.%d.tmp", path.c_str(), (int)getpid() );
+		FILE *f = fopen( tmp, "wb" );
+		const uint32 hdr[3] = { kRecipeMagic, kRecipeVersion, (uint32)sizeof( MtlPipelineRecipe ) };
+		const bool testFail = MtlTestSaveFails( s_testRecipeSaveFails );
+		bool ok = f && fwrite( hdr, sizeof( hdr ), 1, f ) == 1 &&
+			fwrite( list.data(), sizeof( MtlPipelineRecipe ), testFail ? list.size() / 2 : list.size(), f ) == ( testFail ? list.size() / 2 : list.size() ) && !testFail;
+		if ( f && fclose( f ) != 0 )
+			ok = false;
+		if ( testFail )
+			MtlLog( "test (-mtl_test_savefail): this pipeline list save stops part-way\n" );
+		else if ( ok )
+			MtlLog( "pipeline list saved: %u recipes\n", (uint)list.size() );
+		// A short write (a full disk) must not replace the good list.
+		if ( !ok || rename( tmp, path.c_str() ) != 0 )
+		{
+			unlink( tmp );
+			Warning( "tometal: could not write the pipeline list %s; trying again at the next save\n", path.c_str() );
+			std::lock_guard<std::mutex> lock( dev->m_pipelineMutex );
+			dev->m_recipesDirty = true;
+		}
+	};
+	if ( wait )
+		dispatch_sync( m_recipeSaveQueue, block );
+	else
+		dispatch_async( m_recipeSaveQueue, block );
 }
 
 id<MTLBinaryArchive> CMtlDevice::ArchiveFor( const MtlPipelineRecipe &r )
@@ -1916,19 +2160,13 @@ id<MTLBinaryArchive> CMtlDevice::ArchiveFor( const MtlPipelineRecipe &r )
 		if ( sh.opened )
 			return sh.archive;
 	}
-	// Opened outside the lock (it reads the file), published under it; a racing opener's copy is dropped.
+	// Checked and opened under the directory lock (MtlOpenShard: it reads the file), published under m_shardMutex; a
+	// racing opener's copy is dropped.
 	char path[MAX_PATH];
 	V_snprintf( path, sizeof( path ), "%s/%02x.metalarchive", m_archiveDir.c_str(), index );
 	NSURL *url = [NSURL fileURLWithPath:[NSString stringWithUTF8String:path]];
-	MTLBinaryArchiveDescriptor *ad = [MTLBinaryArchiveDescriptor new];
-	ad.url = MtlCheckedArchiveURL( path );
-	NSError *err = nil;
-	id<MTLBinaryArchive> archive = [m_device newBinaryArchiveWithDescriptor:ad error:&err];
-	if ( !archive && ad.url )
-	{
-		MtlLog( "pipeline archive %s unusable (%s); starting a new one\n", path, [[err localizedDescription] UTF8String] );
-		archive = [m_device newBinaryArchiveWithDescriptor:[MTLBinaryArchiveDescriptor new] error:&err];
-	}
+	MtlArchiveSum record;
+	id<MTLBinaryArchive> archive = MtlOpenShard( this, path, &record );
 	std::lock_guard<std::mutex> lock( m_shardMutex );
 	if ( !sh.opened )
 	{
@@ -1942,13 +2180,13 @@ id<MTLBinaryArchive> CMtlDevice::ArchiveFor( const MtlPipelineRecipe &r )
 // From Present: the recipe list (small). Archive shards are written as pipelines are added (ArchiveAdd).
 void CMtlDevice::SavePipelineCacheAsync()
 {
-	SaveRecipeList();
+	SaveRecipeList( false );
 	MtlShaderCacheSave( false );
 }
 
 void CMtlDevice::SavePipelineCache()
 {
-	SaveRecipeList();
+	SaveRecipeList( true );
 	MtlShaderCacheSave( true );
 	if ( m_archiveQueue )
 		dispatch_sync( m_archiveQueue, ^{} );		// let the queued additions reach their files
@@ -1957,6 +2195,8 @@ void CMtlDevice::SavePipelineCache()
 // A map starts loading (the engine's loading plaque, through shaderapi): while the startup pre-build is still going,
 // the map's recorded recipes that are neither built nor building go to its front, so they are compiled during the
 // loading screen. Once the pre-build is done there is nothing left to do: every map recipe is in its lists.
+// Every named load replaces what the one before put at the front, also when this map has no list (lane bms-metal-rv3,
+// item 9: the old map's remaining recipes stayed ahead of everything else).
 void CMtlDevice::PrebuildMap( const char *map )
 {
 	char name[256];
@@ -1965,40 +2205,67 @@ void CMtlDevice::PrebuildMap( const char *map )
 	V_strlower( name );
 	auto it = m_mapRecipes.find( name );
 	std::lock_guard<std::mutex> lock( m_pipelineMutex );
+	const size_t dropped = m_prebuildFront.size();
+	m_prebuildFront.clear();
+	m_mapWaiting.clear();
+	m_mapGen++;
+	m_mapPrebuildName = name;
+	m_mapTotal = m_mapBuilt = m_mapFailed = 0;
+	m_mapPrebuildT0 = Plat_FloatTime();
 	if ( it == m_mapRecipes.end() || m_prebuildLoopDone )
 	{
-		if ( it != m_mapRecipes.end() || mtl_debug.GetInt() )
-			MtlLog( "map %s: %s\n", name, it == m_mapRecipes.end() ? "no recorded pipeline list" : "pre-build already done" );
+		if ( it != m_mapRecipes.end() || dropped || mtl_debug.GetInt() )
+			MtlLog( "map %s (load %u): %s%s\n", name, m_mapGen, it == m_mapRecipes.end() ? "no recorded pipeline list" : "pre-build already done",
+				dropped ? CFmtStr( "; %u recipes of the map before no longer go first", (uint)dropped ).Get() : "" );
 		return;
 	}
-	m_prebuildFront.clear();
-	uint queued = 0;
+	uint queued = 0, building = 0;
 	for ( const MtlPipelineRecipe &r : it->second )
 	{
-		if ( m_recipePipelines.count( r ) || m_pendingRecipes.count( r ) )
+		if ( m_recipePipelines.count( r ) || !m_mapWaiting.insert( r ).second )
+			continue;		// built (or failed) already, or listed twice
+		if ( m_pendingRecipes.count( r ) )
+		{
+			building++;		// counted when its build ends
 			continue;
+		}
 		m_prebuildFront.push_back( r );
 		queued++;
 	}
-	m_mapPrebuildName = name;
-	m_mapPrebuildLeft = queued;
-	m_mapPrebuildBuilt = 0;
-	m_mapPrebuildT0 = Plat_FloatTime();
-	MtlLog( "map %s: %u recorded pipelines, %u not built yet: pre-built first\n", name, (uint)it->second.size(), queued );
+	m_mapTotal = (uint)m_mapWaiting.size();
+	MtlLog( "map %s (load %u): %u recorded pipelines, %u not built yet (%u being built): pre-built first\n", name, m_mapGen,
+		(uint)it->second.size(), queued, building );
 }
 
-void CMtlDevice::MapPrebuildStep( bool built )
+// r's build ended (built, failed, or the pre-build could not make it): if the loading map needs it, count it. The last
+// one logs how long the map's pipelines took, and says ready only if every one of them was built.
+void CMtlDevice::MapNoteLocked( const MtlPipelineRecipe &r, bool built )
 {
-	m_mapPrebuildBuilt += built;
-	if ( m_mapPrebuildLeft && --m_mapPrebuildLeft == 0 )
-		MtlLog( "map %s: its pipelines ready %.0f ms after its load began (%u compiled)\n", m_mapPrebuildName.c_str(),
-			( Plat_FloatTime() - m_mapPrebuildT0 ) * 1000.0, m_mapPrebuildBuilt );
+	if ( m_mapWaiting.empty() || !m_mapWaiting.erase( r ) )
+		return;
+	( built ? m_mapBuilt : m_mapFailed )++;
+	if ( !m_mapWaiting.empty() )
+		return;
+	const double ms = ( Plat_FloatTime() - m_mapPrebuildT0 ) * 1000.0;
+	if ( !m_mapFailed )
+		MtlLog( "map %s (load %u): its pipelines ready %.0f ms after its load began (%u built)\n", m_mapPrebuildName.c_str(), m_mapGen, ms, m_mapBuilt );
+	else
+		MtlLog( "map %s (load %u): its pipelines' builds done %.0f ms after its load began: %u built, %u failed or left to its draws\n",
+			m_mapPrebuildName.c_str(), m_mapGen, ms, m_mapBuilt, m_mapFailed );
 }
 
 void IDirect3DDevice9::PrebuildMapPipelines( const char *pMapName )
 {
 	if ( m_mtl && pMapName && pMapName[0] )
 		m_mtl->PrebuildMap( pMapName );
+}
+
+// The engine asks from its main thread, before it renders the frame it captures. The frames still queued for the
+// render thread are counted in: the three frames from now are drawn whole (DrawRequired).
+void IDirect3DDevice9::CaptureFrame()
+{
+	if ( m_mtl )
+		m_mtl->m_captureFrames = 3;
 }
 
 id<MTLDepthStencilState> CMtlDevice::GetDepthStencil( const MtlDepthStencilKey &k )

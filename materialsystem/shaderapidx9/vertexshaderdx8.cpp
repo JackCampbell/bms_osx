@@ -603,6 +603,7 @@ public:
 	void						PreloadShaderCache( double flBudgetSeconds ) override;
 	bool						StopBackgroundShaderPreload() override;
 	void						BeginMapLoad( const char *pMapName ) override;
+	void						BeginCaptureFrame() override;
 #else
 #line 605
 #endif
@@ -4175,6 +4176,15 @@ void CShaderManager::BeginMapLoad( const char *pMapName )
 	// Metal: the pipelines recorded on this map are pre-built first, while its loading screen shows.
 	if ( auto *device = Dx9Device() )
 		device->PrebuildMapPipelines( pMapName );
+#endif
+}
+
+void CShaderManager::BeginCaptureFrame()
+{
+#ifdef DX_TO_METAL_ABSTRACTION
+	// Metal: no draw of the captured frame is left out while its pipeline builds.
+	if ( auto *device = Dx9Device() )
+		device->CaptureFrame();
 #endif
 }
 #else

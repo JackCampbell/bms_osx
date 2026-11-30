@@ -853,6 +853,13 @@ HRESULT IDirect3DDevice9::StretchRect( IDirect3DSurface9* pSourceSurface, CONST 
 	const uint srcSlice = ( src->m_rtype == D3DRTYPE_CUBETEXTURE ) ? pSourceSurface->m_face : 0;
 	const uint dstSlice = ( dst->m_rtype == D3DRTYPE_CUBETEXTURE ) ? pDestSurface->m_face : 0;
 
+	if ( src->m_skipFrame == dev->m_presentCount && dst->m_bSysmemOnly )
+	{
+		// A readback (GetRenderTargetData) of a target that had a draw left out this frame for want of a pipeline: the
+		// draws a capture reads are not skipped (DrawRequired), so this should not happen; it is counted and logged.
+		if ( dev->m_statIncompleteReadbacks++ < 5 )
+			MtlLog( "readback of %s, which had a draw left out this frame for want of a pipeline\n", src->m_name[0] ? src->m_name : "a render target" );
+	}
 	dev->BeginCommandBuffer();
 	const bool sameSize = ( sr.right - sr.left ) == ( dr.right - dr.left ) && ( sr.bottom - sr.top ) == ( dr.bottom - dr.top );
 	const bool sameFormat = srcTex.pixelFormat == dst->m_tex.pixelFormat;

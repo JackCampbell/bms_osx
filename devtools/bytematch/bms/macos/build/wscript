@@ -101,6 +101,7 @@ TOMETAL_SOURCES = [
     'mtlresources.mm',
     'mtlshaders.mm',
     'mtlinterop.mm',
+    'mtlxlatcache.cpp',
     'glsltomsl.cpp',
     'd3dx.cpp',
     'mtldebug.cpp',

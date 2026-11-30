@@ -52,6 +52,11 @@ static uint s_logDraw;
 static int s_testGpuFail;		// -mtl_test_gpufail <n>: frame n's command buffer fails on the GPU (simulated)
 static int s_testGpuFailFrom;	// -mtl_test_gpufail_from <n>: every frame's from n on (a GPU that stopped)
 static int s_testStuckPresent;	// -mtl_test_stuckpresent <n>: the present thread's n-th present command buffer never completes
+// -mtl_test_stuckdrain (with -mtl_test_stuckpresent): once that present is committed, the render thread drains the
+// present thread at its next Present, as a Reset or a vsync change would while the present is stuck; the thread's own
+// timeout for a stuck present is 10 s instead of 3, so the drain gives up first.
+static bool s_testStuckDrain;
+static std::atomic<int> s_testStuckCommitted{ 0 };		// 1: the stuck present is committed; 2: the test drain ran
 static bool s_testLateHandler;	// -mtl_test_latehandler: handlers that run after quit began run 200 ms late; report those after the device was deleted
 static std::atomic<int> s_testDeviceDeleted{ 0 }, s_testLateWrites{ 0 }, s_testQuitting{ 0 };
 static void MtlTestLateHandler( const char *what )
@@ -380,6 +385,7 @@ bool CMtlDevice::Init( IDirect3DDevice9 *d3d, const D3DPRESENT_PARAMETERS *pp )
 	s_testGpuFail = CommandLine()->ParmValue( "-mtl_test_gpufail", 0 );
 	s_testGpuFailFrom = CommandLine()->ParmValue( "-mtl_test_gpufail_from", 0 );
 	s_testStuckPresent = CommandLine()->ParmValue( "-mtl_test_stuckpresent", 0 );
+	s_testStuckDrain = CommandLine()->FindParm( "-mtl_test_stuckdrain" ) != 0;
 	s_testLateHandler = CommandLine()->FindParm( "-mtl_test_latehandler" ) != 0;
 	MtlLog( "device %s, layer drawable %.0fx%.0f, backbuffer %ux%u, %u samples\n", [[m_device name] UTF8String],
 		m_layer.drawableSize.width, m_layer.drawableSize.height, pp->BackBufferWidth, pp->BackBufferHeight, pp->MultiSampleType ? pp->MultiSampleType : 1 );
@@ -394,6 +400,14 @@ void CMtlDevice::LogSession()
 	MtlLog( "session: %s; shaders %u from the shipped libraries, %u compiled here; %llu frames left out draws (%llu draws) "
 		"for want of a pipeline, %llu draws skipped while one was built\n", line, m_shadersShipped.load(), m_shadersCompiled.load(),
 		(unsigned long long)m_framesWithSkips, (unsigned long long)m_skippedDrawsTotal, (unsigned long long)( m_statPendingSkipsTotal + m_statPendingSkips ) );
+	uint64 required = 0;
+	for ( uint64 n : m_statRequired )
+		required += n;
+	MtlLog( "session: %llu draws not skipped for want of a pipeline (query %llu, stencil %llu, depth %llu, off-screen target %llu, capture %llu; "
+		"%llu waited for a build in flight), %.1f ms in all; %llu pre-build claims taken over by draws; %llu readbacks of a target with a draw left out\n",
+		(unsigned long long)required, (unsigned long long)m_statRequired[kReqQuery], (unsigned long long)m_statRequired[kReqStencil],
+		(unsigned long long)m_statRequired[kReqDepth], (unsigned long long)m_statRequired[kReqTarget], (unsigned long long)m_statRequired[kReqCapture],
+		(unsigned long long)m_statRequiredWaits, m_statRequiredMs, (unsigned long long)m_statPromoted, (unsigned long long)m_statIncompleteReadbacks );
 }
 
 void CMtlDevice::Shutdown()
@@ -410,6 +424,11 @@ void CMtlDevice::Shutdown()
 	MtlShaderWorkersStop();		// they finish the shader in hand; the queued ones stay untranslated
 	LogSession();
 	SavePipelineCache();
+	MtlShaderCacheShutdown();
+	if ( !m_archivePrivateDir.empty() )
+		MtlRemoveTree( m_archivePrivateDir.c_str() );	// the shard clones Metal read (MtlOpenShard)
+	if ( !m_archiveGameMarker.empty() )
+		unlink( m_archiveGameMarker.c_str() );
 	ReapGraveyard();
 	if ( m_view )
 	{
@@ -1082,6 +1101,24 @@ void CMtlDevice::EnsurePass()
 		m_passTex[i] = colorTex[i];
 	m_passTex[4] = depthTex;
 	m_passHasStencil = stencil;
+	// An off-screen colour target that was not a target in the frame before (a cubemap face, a texture rendered once
+	// or now and then): what is drawn into it now is all it will hold, so no draw into it is skipped (DrawRequired).
+	m_passPersistent = false;
+	{
+		CMtlTex *bb = d->m_pDefaultColorSurface ? d->m_pDefaultColorSurface->m_tex : nullptr;
+		for ( int i = 0; i < 4; i++ )
+		{
+			CMtlTex *t = colorTex[i];
+			if ( !t || t == bb )
+				continue;
+			if ( t->m_rtFrame != m_presentCount )
+			{
+				t->m_rtEveryFrame = t->m_rtFrame != ~0ull && t->m_rtFrame + 1 == m_presentCount;
+				t->m_rtFrame = m_presentCount;
+			}
+			m_passPersistent = m_passPersistent || !t->m_rtEveryFrame;
+		}
+	}
 	m_passWidth = width;
 	m_passHeight = height;
 	m_passSamples = samples;
@@ -1135,6 +1172,35 @@ static void SamplerKeyFromStates( const DWORD *s, bool shadow, MtlSamplerKey *k 
 	k->border = ( s[D3DSAMP_BORDERCOLOR] & 0xFF000000 ) ? ( ( s[D3DSAMP_BORDERCOLOR] & 0x00FFFFFF ) ? 2 : 1 ) : 0;
 }
 
+// Whether a draw must not be skipped while its pipeline is missing (lane bms-metal-rv3, item 3), and why. Skipping a
+// draw is only right for one whose output is redrawn next frame and that nothing else depends on; these are built for
+// (or wait for their build) on the render thread instead:
+// - an occlusion query's draw: a query that counted no samples fades its glow out over the next frames;
+// - a draw that writes stencil, or depth without colour: later draws are masked or depth-tested against it;
+// - a draw into an off-screen target not drawn in the frame before (DrawRequired's m_passPersistent): nothing redraws it;
+// - every draw of a frame the engine captures (a screenshot) or while it builds cubemaps (each face is read back).
+const char *CMtlDevice::DrawRequired( const DWORD *rs, const MtlPipelineKey &key, int *pWhy ) const
+{
+	static const char *const s_names[kReqCount] = { "query", "stencil", "depth", "off-screen target", "capture" };
+	int why = -1;
+	bool color = false;
+	for ( int i = 0; i < 4; i++ )
+		color = color || ( key.colorFormats[i] && key.writeMask[i] );
+	if ( m_activeOcclusion )
+		why = kReqQuery;
+	else if ( m_captureFrames.load( std::memory_order_relaxed ) > 0 || m_buildingCubemaps )
+		why = kReqCapture;
+	else if ( rs[D3DRS_STENCILENABLE] && m_passHasStencil && ( rs[D3DRS_STENCILWRITEMASK] & 0xFF ) &&
+		( rs[D3DRS_STENCILFAIL] > D3DSTENCILOP_KEEP || rs[D3DRS_STENCILZFAIL] > D3DSTENCILOP_KEEP || rs[D3DRS_STENCILPASS] > D3DSTENCILOP_KEEP ) )
+		why = kReqStencil;
+	else if ( !color && rs[D3DRS_ZENABLE] && m_passDepth && rs[D3DRS_ZWRITEENABLE] )
+		why = kReqDepth;
+	else if ( m_passPersistent )
+		why = kReqTarget;
+	*pWhy = why;
+	return why >= 0 ? s_names[why] : nullptr;
+}
+
 void CMtlDevice::FlushDrawState()
 {
 	IDirect3DDevice9 *d = m_d3d;
@@ -1178,7 +1244,9 @@ void CMtlDevice::FlushDrawState()
 		key.alphaTest = ( rs[D3DRS_ALPHATESTENABLE] && rs[D3DRS_ALPHAFUNC] != D3DCMP_ALWAYS ) ? 1 : 0;
 
 		m_drawPipelinePending = false;
-		id<MTLRenderPipelineState> pso = ( vs && ps ) ? GetPipeline( key, vs, ps, d->m_pVertDecl ) : nil;
+		int required = -1;
+		DrawRequired( rs, key, &required );
+		id<MTLRenderPipelineState> pso = ( vs && ps ) ? GetPipeline( key, vs, ps, d->m_pVertDecl, required ) : nil;
 		if ( pso && pso != m_encPipeline )
 		{
 			[m_enc setRenderPipelineState:pso];
@@ -1400,6 +1468,9 @@ bool CMtlDevice::EncodeDraw( MTLPrimitiveType prim, uint vertexStart, uint verte
 	{
 		m_statNoPipeline++;
 		m_frameSkippedDraws++;
+		for ( CMtlTex *t : m_passTex )
+			if ( t )
+				t->m_skipFrame = m_presentCount;
 		return false;
 	}
 	m_statDraws++;
@@ -1700,6 +1771,7 @@ void CMtlDevice::DrainPresentThread()
 		Warning( "tometal: the present thread's last present did not complete in 3 s; going on without it\n" );
 		mb->lostPresents++;
 		mb->reading = -1;		// its slot stays in use until (if ever) it completes
+		mb->replaceQueue = true;	// and nothing more goes onto its queue
 	}
 }
 
@@ -1713,6 +1785,7 @@ void CMtlDevice::PresentThreadMain()
 	for ( ;; )
 	{
 		int slot = -1;
+		uint claimed = 0;		// the generation of the frame taken
 		id<MTLTexture> src = nil;
 		{
 			std::unique_lock<std::mutex> lock( mb->mutex );
@@ -1720,9 +1793,17 @@ void CMtlDevice::PresentThreadMain()
 			{
 				if ( mb->quit )
 					return;
+				if ( mb->replaceQueue )
+				{
+					mb->replaceQueue = false;
+					queue = [m_device newCommandQueue];
+					queue.label = @"tometal present";
+					MtlLog( "present thread: a drain gave up on its last present; presenting on a new queue\n" );
+				}
 				if ( mb->ready >= 0 && mb->reading < 0 )
 					break;
-				if ( mb->reading >= 0 && Plat_FloatTime() - mb->readingSince > 3.0 )
+				// (-mtl_test_stuckdrain waits 10 s here, so that the drain, which starts later, gives up first.)
+				if ( mb->reading >= 0 && Plat_FloatTime() - mb->readingSince > ( s_testStuckDrain ? 10.0 : 3.0 ) )
 				{
 					// Its present command buffer never completed (a GPU fault on that queue): everything behind it
 					// on that queue would wait too. Give it up and present on a new queue.
@@ -1741,6 +1822,7 @@ void CMtlDevice::PresentThreadMain()
 			mb->reading = slot;
 			mb->readingSince = Plat_FloatTime();
 			src = mb->tex[slot];
+			claimed = mb->gen[slot];
 		}
 		bool committed = false;
 		@autoreleasepool
@@ -1750,8 +1832,17 @@ void CMtlDevice::PresentThreadMain()
 			const double t0 = Plat_FloatTime();
 			id<CAMetalDrawable> drawable = [m_layer nextDrawable];
 			m_presentThreadWaitUs.fetch_add( (uint64)( ( Plat_FloatTime() - t0 ) * 1e6 ), std::memory_order_relaxed );
+			// A drain (Reset, a vsync change, quit) while this thread waited for the drawable: the frame is not shown,
+			// and a drain that gave up on this present has asked for a new queue (taken at the next pickup).
+			bool stale;
+			{
+				std::lock_guard<std::mutex> lock( mb->mutex );
+				stale = mb->generation != claimed || mb->reading != slot;
+			}
 			if ( !drawable )
 				m_presentThreadNoDrawable.fetch_add( 1, std::memory_order_relaxed );
+			else if ( stale )
+				m_presentThreadStale.fetch_add( 1, std::memory_order_relaxed );
 			else
 			{
 				// The frame that copied into src has completed, so nothing here waits for the GPU's frame queue;
@@ -1765,6 +1856,7 @@ void CMtlDevice::PresentThreadMain()
 					id<MTLEvent> never = [m_device newEvent];
 					[cmd encodeWaitForEvent:never value:1];
 					MtlLog( "test (-mtl_test_stuckpresent): present %llu never completes\n", (unsigned long long)presents );
+					s_testStuckCommitted = 1;
 				}
 				[cmd addCompletedHandler:^( id<MTLCommandBuffer> cb )
 				{
@@ -1799,6 +1891,13 @@ void CMtlDevice::Present()
 		MtlLog( "---- logging the draws of the next frame\n" );
 	}
 
+	if ( s_testStuckDrain && s_testStuckCommitted == 1 )
+	{
+		s_testStuckCommitted = 2;
+		MtlLog( "test (-mtl_test_stuckdrain): draining the present thread while its present is stuck\n" );
+		DrainPresentThread();
+		MtlLog( "test (-mtl_test_stuckdrain): drain returned\n" );
+	}
 	static ConVarRef mat_vsync( "mat_vsync" );
 	const bool vsync = mat_vsync.IsValid() ? mat_vsync.GetBool() : false;
 	if ( vsync != m_vsync )
@@ -1897,6 +1996,10 @@ void CMtlDevice::Present()
 	Commit( false );
 	if ( ++m_presentCount == 1 )
 		MtlRendererStarted();
+	if ( m_captureFrames.load( std::memory_order_relaxed ) > 0 )
+		m_captureFrames--;
+	static ConVarRef building_cubemaps( "building_cubemaps" );
+	m_buildingCubemaps = building_cubemaps.IsValid() && building_cubemaps.GetBool();
 	// Test harnesses (the parity tool's SDL stand-in) can count presented frames, shown or dropped, as GL's swaps.
 	static void ( *s_frameHook )( void ) = (void ( * )( void ))dlsym( RTLD_DEFAULT, "tometal_frame_hook" );
 	if ( s_frameHook )
