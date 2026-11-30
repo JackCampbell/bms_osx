@@ -893,10 +893,7 @@ void CMtlDevice::ResolveForRead( CMtlTex *tex )
 			}
 		}
 		if ( target )
-		{
-			EndPass();
-			return;
-		}
+			EndPass();		// resolves if the pass drew; a pass that drew nothing leaves a stale resolve for below
 	}
 	if ( !tex->m_resolveStale )
 	{
