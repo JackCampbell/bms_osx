@@ -117,6 +117,35 @@ static void MtlLogDraw( IDirect3DDevice9 *d, uint count )
 			(uint)ss[D3DSAMP_MAXANISOTROPY], (uint)ss[D3DSAMP_MAXMIPLEVEL], lodBias );
 	}
 }
+// Render targets the game renders once and then reuses (lane bms-metal-required): what is drawn into them is all they
+// will hold, so no draw into one is skipped for want of a pipeline. Black Mesa's static shadow map: each light's static
+// casters are rendered into it once (CNewRenderer, bStatic) and its later shadow updates copy from it.
+static ConVar mtl_render_once_targets( "mtl_render_once_targets", "_rt_gbShadowMapStaticRT", FCVAR_NONE,
+	"tometal: render targets (comma-separated names, any case) rendered once and reused: draws into them are built in the frame, never skipped for want of a pipeline" );
+
+static bool MtlRenderOnceTarget( const char *name )
+{
+	if ( !name || !name[0] )
+		return false;
+	const char *list = mtl_render_once_targets.GetString();
+	const size_t n = strlen( name );
+	for ( const char *p = list; *p; )
+	{
+		while ( *p == ',' || *p == ' ' )
+			p++;
+		const char *e = p;
+		while ( *e && *e != ',' && *e != ' ' )
+			e++;
+		if ( e > p && (size_t)( e - p ) == n && !V_strnicmp( p, name, (int)n ) )
+		{
+			MtlLog( "%s is rendered once and reused: draws into it are built in the frame\n", name );
+			return true;
+		}
+		p = e;
+	}
+	return false;
+}
+
 static ConVar mtl_hitch_ms( "mtl_hitch_ms", "50", FCVAR_NONE, "tometal: log frames longer than this (ms) with what the device waited for; 0 = off" );
 
 uint64 MtlTakeShaderWaitUs();
@@ -406,7 +435,7 @@ void CMtlDevice::LogSession()
 	uint64 required = 0;
 	for ( uint64 n : m_statRequired )
 		required += n;
-	MtlLog( "session: %llu draws built for in the frame (stencil %llu, capture %llu, read-back target %llu; %llu waited for a build in flight), "
+	MtlLog( "session: %llu draws built for in the frame (stencil %llu, capture %llu, read-back or render-once target %llu; %llu waited for a build in flight), "
 		"%.1f ms in all; %llu pre-build claims taken over by draws, %llu in flight asked for first; %llu readbacks of a target with a draw left out\n",
 		(unsigned long long)required, (unsigned long long)m_statRequired[kReqStencil], (unsigned long long)m_statRequired[kReqCapture],
 		(unsigned long long)m_statRequired[kReqReadback], (unsigned long long)m_statRequiredWaits, m_statRequiredMs,
@@ -1109,10 +1138,10 @@ void CMtlDevice::EnsurePass()
 		m_passTex[i] = colorTex[i];
 	m_passTex[4] = depthTex;
 	m_passHasStencil = stencil;
-	// What DrawRequired needs to know of the targets (lane bms-metal-required): an off-screen target (water reflection
-	// and refraction, monitors, shadow depth, post-processing) is drawn again on later frames, so a draw into it waits a
-	// little for its pipeline and is then skipped; a target that has been read back keeps what is drawn into it now, so
-	// no draw into it is skipped.
+	// What DrawRequired needs to know of the targets (lane bms-metal-required): an off-screen target (the G-buffer, water
+	// reflection and refraction, monitors, shadow depth, post-processing) is drawn again on later frames, so a draw into
+	// it waits a little for its pipeline and is then skipped; a target that has been read back, or that the game renders
+	// once and reuses, keeps what is drawn into it now, so no draw into it is skipped.
 	{
 		CMtlTex *bb = d->m_pDefaultColorSurface ? d->m_pDefaultColorSurface->m_tex : nullptr;
 		CMtlTex *bbDepth = d->m_pDefaultDepthStencilSurface ? d->m_pDefaultDepthStencilSurface->m_tex : nullptr;
@@ -1124,7 +1153,9 @@ void CMtlDevice::EnsurePass()
 			if ( !t )
 				continue;
 			anyColor = anyColor || i < 4;
-			m_passReadback = m_passReadback || t->m_readBack;
+			if ( t->m_renderOnce < 0 )
+				t->m_renderOnce = MtlRenderOnceTarget( t->m_name ) ? 1 : 0;
+			m_passReadback = m_passReadback || t->m_readBack || t->m_renderOnce > 0;
 			if ( i < 4 && t != bb )
 				m_passOffscreen = true;
 		}
@@ -1221,7 +1252,7 @@ static ConVar mtl_wait_query_ms( "mtl_wait_query_ms", "8", FCVAR_NONE, "tometal:
 
 const char *CMtlDevice::DrawRequired( const DWORD *rs, const MtlPipelineKey &key, int *pWhy, double *pWaitMs )
 {
-	static const char *const s_names[kReqCount] = { "query", "stencil", "depth", "off-screen target", "capture", "read-back target" };
+	static const char *const s_names[kReqCount] = { "query", "stencil", "depth", "off-screen target", "capture", "read-back or render-once target" };
 	int why = -1;
 	double wait = 0;
 	bool color = false;

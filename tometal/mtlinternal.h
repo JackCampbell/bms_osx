@@ -193,6 +193,9 @@ struct CMtlTex
 	// is drawn into such a target is kept, so no draw into it is skipped from then on. And the frame
 	// (CMtlDevice::m_presentCount) in which a draw into it was left out (a readback in that frame logs it).
 	bool					m_readBack = false;
+	// A target the game renders once and then reuses (mtl_render_once_targets, matched by name at its first pass: Black
+	// Mesa's static shadow map, which each light's later shadow updates copy from): no draw into it is skipped either.
+	int8					m_renderOnce = -1;		// -1 not looked at yet
 	uint64					m_skipFrame = ~0ull;
 
 	uint MipWidth( uint mip ) const { return MAX( 1u, m_width >> mip ); }
@@ -581,8 +584,8 @@ struct CMtlDevice
 	std::atomic<int>			m_urgentBuilds{ 0 };		// claims a draw is waiting on (PendingBuild::urgent): the pre-build holds back
 	bool						m_drawPipelinePending = false;	// set by GetPipeline: the draw's pipeline is still being built
 	// What a draw does while its pipeline is missing (DrawRequired, lanes bms-metal-rv3 item 3 and bms-metal-required):
-	// - built in the frame (kMtlWaitBlock): stencil writes, draws into a target that is read back, and every draw of a
-	//   captured frame (the engine's screenshots, building_cubemaps);
+	// - built in the frame (kMtlWaitBlock): stencil writes, draws into a target that is read back or rendered once
+	//   (mtl_render_once_targets), and every draw of a captured frame (the engine's screenshots, building_cubemaps);
 	// - waited for within a per-frame budget, then skipped: occlusion-query draws (mtl_wait_query_ms; a query with a
 	//   skipped draw reports "not available"), depth-only draws and draws into other off-screen targets
 	//   (mtl_wait_offscreen_ms; these targets are drawn again on later frames);
@@ -593,7 +596,7 @@ struct CMtlDevice
 	std::atomic<int>			m_captureFrames{ 0 };		// frames still to be drawn whole (CaptureFrame)
 	bool						m_buildingCubemaps = false;	// the engine's building_cubemaps (read at each Present)
 	bool						m_passOffscreen = false;	// the open pass renders to a target other than the backbuffer
-	bool						m_passReadback = false;		// one of its targets has been read back (CMtlTex::m_readBack)
+	bool						m_passReadback = false;		// one of its targets is read back or rendered once (m_readBack, m_renderOnce)
 	int							m_drawReq = -1;				// the reason DrawRequired gave for the draw's pipeline
 	double						m_frameWaitMs[2] = {};		// this frame's budgeted waits: [0] off-screen and depth, [1] queries
 	// A depth-only draw (or an off-screen draw that writes depth, such as a G-buffer draw) left out this frame: a later
