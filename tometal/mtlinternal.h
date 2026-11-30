@@ -511,6 +511,11 @@ struct CMtlDevice
 	ArchiveShard				m_shards[256];
 	std::mutex					m_shardMutex;
 	std::string					m_archiveDir;
+	std::string					m_archivePrivateDir;		// <m_archiveDir>/.open-<pid>: the clones Metal reads (MtlOpenShard)
+	std::atomic<uint>			m_archiveOpenSeq{ 0 };
+	std::string					m_archiveGameMarker;		// <m_archiveDir>/.game-<pid>, while this game runs
+	bool						m_archiveShared = false;	// another live game has a marker (under the directory lock)
+	double						m_archiveSharedCheck = -1e9;
 	id<MTLBinaryArchive> ArchiveFor( const MtlPipelineRecipe &r );		// opens the recipe's shard; nil without a cache
 	dispatch_queue_t			m_archiveQueue = nullptr;
 	std::atomic<int>			m_archiveAdds{ 0 };
@@ -762,6 +767,7 @@ void MtlReleaseShader( CMtlShader *shader );			// the owner's reference (a queue
 void MtlShaderCacheInit( CMtlDevice *dev );				// the translation cache and workers (InitPipelineCache)
 void MtlShaderCacheSave( bool wait );					// append this session's new translations to the cache file
 void MtlShaderWorkersStop();							// Shutdown: workers finish their shader and exit
+void MtlRemoveTree( const char *dir );						// mtlshaders.mm
 void MtlShaderCacheShutdown();							// Shutdown, after the last save: the cache's work is done, its state cleared
 void MtlShaderTakeStats( uint64 *waitUs, uint *waits, uint *inline_ );	// this frame's draw-path waits for translations
 void MtlShaderStatsLine( char *buf, int len );			// mtl_stats: translations so far

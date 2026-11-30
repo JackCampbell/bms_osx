@@ -425,6 +425,10 @@ void CMtlDevice::Shutdown()
 	LogSession();
 	SavePipelineCache();
 	MtlShaderCacheShutdown();
+	if ( !m_archivePrivateDir.empty() )
+		MtlRemoveTree( m_archivePrivateDir.c_str() );	// the shard clones Metal read (MtlOpenShard)
+	if ( !m_archiveGameMarker.empty() )
+		unlink( m_archiveGameMarker.c_str() );
 	ReapGraveyard();
 	if ( m_view )
 	{

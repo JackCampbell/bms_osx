@@ -24,6 +24,9 @@
 #include <pthread.h>
 #include <sys/sysctl.h>
 #include <errno.h>
+#include <copyfile.h>
+#include <dirent.h>
+#include <signal.h>
 #include <fcntl.h>
 #include <sys/file.h>
 #include <sys/stat.h>
@@ -1005,6 +1008,19 @@ static const char *MtlArchiveCheck( const char *path, bool *pNoRecord )
 	return NULL;
 }
 
+// Removes a directory of plain files (the .open-<pid> clones).
+void MtlRemoveTree( const char *dir )
+{
+	if ( DIR *d = opendir( dir ) )
+	{
+		while ( dirent *de = readdir( d ) )
+			if ( de->d_name[0] != '.' || ( de->d_name[1] && ( de->d_name[1] != '.' || de->d_name[2] ) ) )
+				unlink( CFmtStr( "%s/%s", dir, de->d_name ).Get() );
+		closedir( d );
+	}
+	rmdir( dir );
+}
+
 // The archive directory's lock (see above), held for the object's life.
 struct MtlArchiveLock
 {
@@ -1064,11 +1080,56 @@ static MtlArchiveSum MtlShardRecord( const char *path )
 
 // The shard at path, checked and opened under the lock (a new empty archive if it is missing or unusable), and the
 // record it was opened with.
+// Whether another running game uses this archive directory (its <dir>/.game-<pid> marker, made at its start, with its
+// process alive). Looked at again every 5 s at most; called with the directory locked.
+static bool MtlOtherGameSharesArchive( CMtlDevice *dev )
+{
+	const double now = Plat_FloatTime();
+	if ( now - dev->m_archiveSharedCheck < 5.0 )
+		return dev->m_archiveShared;
+	dev->m_archiveSharedCheck = now;
+	bool shared = false;
+	if ( DIR *d = opendir( dev->m_archiveDir.c_str() ) )
+	{
+		while ( dirent *de = readdir( d ) )
+		{
+			int pid = 0;
+			if ( sscanf( de->d_name, ".game-%d", &pid ) != 1 || pid <= 0 || pid == (int)getpid() )
+				continue;
+			if ( kill( pid, 0 ) == 0 || errno != ESRCH )
+				shared = true;
+			else
+				unlink( CFmtStr( "%s/%s", dev->m_archiveDir.c_str(), de->d_name ).Get() );		// a game that is gone
+		}
+		closedir( d );
+	}
+	if ( shared != dev->m_archiveShared )
+		MtlLog( "pipeline archive: %s\n", shared ? "another game uses this install's archive; shards are opened through private clones" :
+			"no other game uses this install's archive any more" );
+	dev->m_archiveShared = shared;
+	return shared;
+}
+
+// While another game uses the directory, Metal reads an archive through a private APFS clone of the checked shard
+// (<dir>/.open-<pid>/, removed at Shutdown), not the shared path: with two games on one install, Metal crashed inside
+// its archive load (-[_MTLDevice recordBinaryArchiveUsage:]: the realpath of the archive's URL failed and was not
+// checked) while the other game replaced shards, with this lock held as well as without it (bms-metal-firstload). A
+// game alone opens the shards themselves: a clone is a new file to the page cache, and opening clones made a warm
+// start's archive lookups take about a minute on a USB disk instead of under a second.
 static id<MTLBinaryArchive> MtlOpenShard( CMtlDevice *dev, const char *path, MtlArchiveSum *pRecord )
 {
 	MtlArchiveLock lock( dev->m_archiveDir );
 	MTLBinaryArchiveDescriptor *ad = [MTLBinaryArchiveDescriptor new];
 	ad.url = MtlCheckedArchiveURL( path );
+	if ( ad.url && !dev->m_archivePrivateDir.empty() && MtlOtherGameSharesArchive( dev ) )
+	{
+		char priv[MAX_PATH];
+		V_snprintf( priv, sizeof( priv ), "%s/%s.%u", dev->m_archivePrivateDir.c_str(), V_UnqualifiedFileName( path ), dev->m_archiveOpenSeq++ );
+		if ( copyfile( path, priv, nullptr, COPYFILE_CLONE ) == 0 )
+			ad.url = [NSURL fileURLWithPath:[NSString stringWithUTF8String:priv]];
+		else
+			unlink( priv );		// (then the shared file, as before)
+	}
 	NSError *err = nil;
 	id<MTLBinaryArchive> archive = [dev->m_device newBinaryArchiveWithDescriptor:ad error:&err];
 	if ( !archive && ad.url )
@@ -1788,6 +1849,25 @@ void CMtlDevice::InitPipelineCache()
 		return;
 	mkdir( dir, 0755 );
 	m_archiveDir = dir;
+	// This game's clones of the shards Metal reads (MtlOpenShard); those of games that are gone are removed.
+	if ( DIR *d = opendir( dir ) )
+	{
+		while ( dirent *de = readdir( d ) )
+		{
+			int pid = 0;
+			if ( sscanf( de->d_name, ".open-%d", &pid ) == 1 && pid > 0 && pid != (int)getpid() && kill( pid, 0 ) != 0 && errno == ESRCH )
+				MtlRemoveTree( CFmtStr( "%s/%s", dir, de->d_name ).Get() );
+		}
+		closedir( d );
+	}
+	m_archivePrivateDir = CFmtStr( "%s/.open-%d", dir, (int)getpid() ).Get();
+	MtlRemoveTree( m_archivePrivateDir.c_str() );
+	if ( mkdir( m_archivePrivateDir.c_str(), 0755 ) != 0 )
+		m_archivePrivateDir.clear();
+	// This game's marker: other games on the install open shards through clones while it runs (MtlOpenShard).
+	m_archiveGameMarker = CFmtStr( "%s/.game-%d", dir, (int)getpid() ).Get();
+	if ( FILE *f = fopen( m_archiveGameMarker.c_str(), "w" ) )
+		fclose( f );
 	// Background QoS: the additions only matter to the next session; they yield CPU and disk to the game.
 	m_archiveQueue = dispatch_queue_create( "tometal.archive", dispatch_queue_attr_make_with_qos_class(
 		dispatch_queue_attr_make_with_autorelease_frequency( DISPATCH_QUEUE_SERIAL, DISPATCH_AUTORELEASE_FREQUENCY_WORK_ITEM ), QOS_CLASS_BACKGROUND, 0 ) );
