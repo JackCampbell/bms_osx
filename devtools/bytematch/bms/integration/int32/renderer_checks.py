@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Integration 32: choosing the renderer on the staged game, one background game per step.
 
-usage: renderer_checks.py <int32-dir> <user game folder (read)> <step> [...]
+usage: renderer_checks.py <int32-dir> <user bms folder (read)> <step> [...]
 Steps run in order in one private stage, <int32-dir>/s-renderer, cloned from the staged game (identity.source) and
-seeded with the user folder's shader list and settings (ScreenWindowed 1):
+seeded with the user folder's shader list and settings (ScreenWindowed 1; the boot cfg sets a 1920x1200 window):
   ui-view      the Video options page as the game serves it (only a hook that opens it): screenshot
   ui-select    the same page with the test timer of metal/renderer_ui_hook.py: it logs the Renderer
                row, sets Metal through the page's own setValue + flushPendingChanges (Apply)
@@ -133,6 +133,7 @@ def run(root, stage, name, port):
     poll = bms / 'cfg/i32_poll.cfg'
     poll.write_text('i32_poll\n')
     (bms / 'cfg/i32_boot.cfg').write_text('\n'.join([
+        'mat_setvideomode 1920 1200 1 0',   # the player's window size (launch.sh's -w 1280 -h 720 come first)
         'alias int23_hook ""',
         'alias i32_poll "wait 30; exec i32_poll"',
         'alias i32_arrived "alias int23_hook echo; gameui_hide; hideconsole; wait 900; i32_end"',
@@ -244,6 +245,8 @@ def run(root, stage, name, port):
         prebuild=sorted(set(re.findall(r'\[tometal\] (pre-built .*|pipeline recipes: .*)', both))),
         shaders=re.findall(r'\[tometal\] (\d+ shaders created \([^)]*\))', stdout)[-1:],
         gl_renderer=sorted(set(re.findall(r'^.*GL_RENDERER.*$', both, re.M)))[:4],
+        video_modes=sorted(set(re.findall(r'Changing resolutions from .*|IDirect3DDevice9::Reset: .*|'
+                                          r'MSAA: \d+ samples requested, \d+ in use', both))),
         problems=sorted({l for l in re.findall(
             r'.*(?:map load failed(?!: background)|GL_INVALID|GL error 0x[1-9a-f]|Could not link|Invalid shader linkage'
             r'|auto-configuration has been|out-of-date shader cache|Could not save the renderer|failed assertion'
