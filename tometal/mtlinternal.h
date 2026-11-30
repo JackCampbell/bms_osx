@@ -89,6 +89,8 @@ struct MtlEncRef
 };
 static const uint64 kMtlUploadEnc = ~0ull;	// MtlEncRef::id of the upload blit (m_uploadFence)
 static const uint kMtlFencePool = 1024;		// encoder fences, by encoder id modulo this
+static const uint kMtlPreWaitFrames = 300;		// CMtlDevice::m_passPreWaits: frames an unused entry is kept
+static const uint kMtlPreWaitMax = 64;
 
 // The present thread's mailbox (vsync off, mtl_present_thread 1). Present copies the finished backbuffer into a
 // free staging slot inside the frame command buffer. When that command buffer completes, the slot becomes the
@@ -198,6 +200,16 @@ struct CMtlTex
 	// Mesa's static shadow map, which each light's later shadow updates copy from): no draw into it is skipped either.
 	int8					m_renderOnce = -1;		// -1 not looked at yet
 	uint64					m_skipFrame = ~0ull;
+
+	// Lazy MSAA resolve (CMtlDevice::ResolveForRead, mtl_msaa_lazy_resolve): m_resolve is older than the samples (a pass
+	// stored them without resolving); m_resolveSrgb is that pass's attachment view (an sRGB view resolves in linear
+	// space), m_staleKeyPS its first draw's pixel shader; m_resolvedByLearnPS: resolved at a pass's end because that
+	// pass was learned to be followed by a read (CMtlDevice::m_resolveLearn), not read since.
+	bool					m_resolveStale = false;
+	bool					m_resolveSrgb = false;
+	const void				*m_staleKeyPS = nullptr;
+	const void				*m_resolvedByLearnPS = nullptr;
+	bool					m_resolvedByLearn = false;
 
 	uint MipWidth( uint mip ) const { return MAX( 1u, m_width >> mip ); }
 	uint MipHeight( uint mip ) const { return MAX( 1u, m_height >> mip ); }
@@ -456,6 +468,9 @@ struct CMtlDevice
 	dispatch_semaphore_t		m_inflight = nullptr;
 	int							m_maxInflight = 3;
 	uint						m_nDrawsInPass = 0;
+	// -mtl_pass_labels: why the next pass starts, and the open pass's first pixel shader.
+	const char					*m_passStartReason = "other", *m_openPassReason = "other";
+	char						m_passFirstShader[48] = {};
 
 	// render pass targets as bound in the open encoder
 	id<MTLTexture>				m_passColor[4] = { nil, nil, nil, nil };
@@ -681,6 +696,58 @@ struct CMtlDevice
 	uint						m_statFenceWaits = 0;
 	uint						m_statMidPassWaits = 0;		// waits encoded after a draw of the pass (mtl_fence_midpass 0)
 	uint						m_statDepBreaks = 0;		// passes restarted to wait at their start (mtl_fence_midpass 1)
+	// Learned start-of-pass waits (mtl_fence_prewait, with mtl_fence 1). A pass restarted for a dependency
+	// (DrawNeedsNewPass) records the texture it waited for against the pass's first target and the pixel shader of
+	// its first draw; a later pass with the same target and first pixel shader waits for the texture's writer at that
+	// first draw, before anything is drawn, as the restarted pass would have, and is not broken. Black Mesa's light
+	// buffer samples each light's shadow map and the composite samples the light buffer this way, several times a
+	// frame. Waiting earlier only adds ordering (for encoders already encoded or committed, as WaitFor does); a
+	// texture not learned yet still restarts the pass. An entry lapses kMtlPreWaitFrames frames after a pass last
+	// sampled the texture it waited for. The shader is only a key, never dereferenced.
+	struct PassPreWait { CMtlTex *target; const void *ps; CMtlTex *tex; uint64 lastUse; };
+	std::vector<PassPreWait>	m_passPreWaits;
+	const void					*m_passFirstPS = nullptr;	// the open pass's first draw's pixel shader (once it had one)
+	bool						m_passPreWaitDone = false;	// the open pass's learned waits were looked up
+	CMtlTex						*m_passPreWaited[8] = {};	// the open pass's learned waits (refreshed when sampled)
+	bool						m_passPreWaitedEncoded[8] = {};	// ...and whether a fence wait was encoded for it
+	int							m_nPassPreWaited = 0;
+	uint						m_statPreWaits = 0;			// learned waits encoded at a pass's start
+	uint						m_statPreWaitsSampled = 0;	// of those, for a texture the pass then sampled
+	// mtl_stats: attachment bytes the open pass loads, stores and resolves (render area x samples x pixel size, before
+	// the GPU's own compression), added to the second's totals when it ends; passes ended with no draw counted apart.
+	// See m_passBox for the area.
+	// Bytes per pixel of the render area; the area counted is the whole target for a pass that clears by load action,
+	// else the box its draws covered (viewport and scissor): Apple GPUs skip the tiles no draw touches.
+	uint64						m_passLoadBpp = 0, m_passStoreBpp = 0, m_passResolveBpp = 0;
+	bool						m_passClears = false;		// the open pass clears an attachment (load action)
+	int							m_passBox[4] = {};			// x0, y0, x1, y1 its draws covered (x1 <= x0: none)
+	int							m_encScissor[4] = {};		// the encoder's scissor box (FlushDrawState)
+	void AddPassBox( int x0, int y0, int x1, int y1 );
+	uint64						m_statLoadBytes = 0, m_statStoreBytes = 0, m_statResolveBytes = 0;
+	uint64						m_statEmptyPassBytes = 0;	// load + store of passes ended with no draw and no clear
+	uint						m_statEmptyPasses = 0;
+	// mtl_stats: why a pass started after another on the same colour textures: only another view of them (the sRGB
+	// write state), another depth buffer, or the same attachments (a restart or a clear); the targets of the last pass.
+	uint						m_statNewSrgbView = 0, m_statNewDepth = 0, m_statNewSame = 0;
+	CMtlTex						*m_lastPassTex[5] = {};
+	id<MTLTexture>				m_lastPassView[4] = {};
+	// Lazy MSAA resolve (mtl_msaa_lazy_resolve 1): a pass stores multisampled colour without resolving it unless a read
+	// of the resolved texture is known to follow (ResolveForRead before StretchRect, readbacks and Present ends the pass
+	// with the resolve) or was learned to follow a pass of this target and first pixel shader; a read of a stale
+	// resolve first resolves it in a pass of its own (load, store and resolve, nothing drawn) and learns that pass.
+	// macOS's OpenGL resolves only when the game blits; resolving at every pass end cost about 4 ms a frame at 8x.
+	struct ResolveLearn { CMtlTex *tex; const void *ps; uint64 lastUse; };
+	std::vector<ResolveLearn>	m_resolveLearn;
+	uint8						m_passLazyResolveMask = 0;	// the open pass's MSAA colour attachments (store action Unknown)
+	uint8						m_passResolveHint = 0;		// of those, to resolve when it ends
+	bool						m_passSrgb = false;			// the open pass's sRGB write state (its attachment views)
+	uint						m_passResolveSampleBytes[4] = {};
+	uint						m_statResolvesHint = 0, m_statResolvesLearned = 0, m_statResolvesSkipped = 0, m_statResolvesLate = 0;
+	void ResolveForRead( CMtlTex *tex );
+	bool ResolveLearned( CMtlTex *tex, const void *ps, bool refresh );
+	void LearnPreWait( CMtlTex *tex );
+	void PreWaitForPass( const void *ps );	// at the pass's first draw, before it is encoded
+	void ForgetTexture( CMtlTex *tex );		// a texture is destroyed: drop it from m_passPreWaits
 	std::atomic<uint64>			&m_statGpuUs = m_handlerState->gpuUs;
 	uint64						m_statInflightWaitUs = 0;	// mtl_stats: render thread waiting for a free frame
 	id<MTLBuffer>				m_zeroBuffer = nil;
@@ -741,7 +808,11 @@ struct CMtlDevice
 	void Shutdown();
 	void BeginCommandBuffer();
 	void EndPass();
-	void EnsurePass();
+	// bForClear (Clear only): if the bound targets need a new pass, end the open one and note the new pass's targets
+	// and size without opening it (m_enc nil, m_passDeferred), so a whole-target clear can open it with clear load
+	// actions instead of after an empty pass that loads and stores them.
+	void EnsurePass( bool bForClear = false );
+	bool						m_passDeferred = false;
 	void Commit( bool bWait );
 	void Present();
 	void EncodeDrawableBlit( id<MTLCommandBuffer> cmd, bool inFrame, CMtlTex *srcTex, id<MTLTexture> src, id<CAMetalDrawable> drawable, id<MTLRenderPipelineState> pso, id<MTLSamplerState> nearest, id<MTLSamplerState> linear );

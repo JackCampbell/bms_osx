@@ -160,6 +160,8 @@ id<MTLTexture> CMtlTex::ResolveTexture( bool srgb )
 
 CMtlTex::~CMtlTex()
 {
+	if ( m_dev )
+		m_dev->ForgetTexture( this );
 	if ( m_ioSurface )
 		MtlDestroySharedTexture( this );
 	for ( LockState &l : m_locks )
@@ -356,6 +358,7 @@ static void MtlReadback( CMtlDevice *dev, CMtlTex *tex, uint face, uint mip, uin
 {
 	const MtlFormatInfo *f = tex->m_fmt;
 	const uint w = tex->MipWidth( mip ), h = tex->MipHeight( mip );
+	dev->ResolveForRead( tex );
 	id<MTLTexture> src = tex->m_resolve ? tex->m_resolve : tex->m_tex;
 	if ( f->isDepth )
 	{
@@ -849,6 +852,7 @@ HRESULT IDirect3DDevice9::StretchRect( IDirect3DSurface9* pSourceSurface, CONST 
 	const uint dw = dst->MipWidth( pDestSurface->m_mip ), dh = dst->MipHeight( pDestSurface->m_mip );
 	RECT sr = pSourceRect ? *pSourceRect : RECT{ 0, 0, (LONG)sw, (LONG)sh };
 	RECT dr = pDestRect ? *pDestRect : RECT{ 0, 0, (LONG)dw, (LONG)dh };
+	dev->ResolveForRead( src );		// MSAA sources: resolved now if their resolve is stale
 	id<MTLTexture> srcTex = src->m_resolve ? src->m_resolve : src->m_tex;	// MSAA sources: the resolved copy
 	const uint srcSlice = ( src->m_rtype == D3DRTYPE_CUBETEXTURE ) ? pSourceSurface->m_face : 0;
 	const uint dstSlice = ( dst->m_rtype == D3DRTYPE_CUBETEXTURE ) ? pDestSurface->m_face : 0;
