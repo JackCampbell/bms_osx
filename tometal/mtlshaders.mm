@@ -1955,7 +1955,7 @@ void CMtlDevice::InitPipelineCache()
 	// libraries, recorded from test runs): build them now, in the background, from the shipped libraries.
 	if ( m_shippedLibraries.empty() )
 		return;
-	std::vector<MtlPipelineRecipe> prebuild;
+	std::deque<MtlPipelineRecipe> &prebuild = m_prebuildQueue;		// no loop runs yet: no lock needed
 	auto readList = [&]( const char *path, bool own )
 	{
 		FILE *f = fopen( path, "rb" );
@@ -1968,11 +1968,21 @@ void CMtlDevice::InitPipelineCache()
 			MtlPipelineRecipe r;
 			while ( fread( &r, sizeof( r ), 1, f ) == 1 )
 			{
+				const bool msaaCopy = !own && r.samples > 1;
+				if ( msaaCopy )
+				{
+					MtlPipelineRecipe original = r;
+					original.samples = 1;
+					m_msaaOriginals.insert( original );
+				}
 				if ( !m_recipeSet.insert( r ).second )
 					continue;
 				if ( own )
 					m_recipes.push_back( r );
-				prebuild.push_back( r );
+				if ( msaaCopy )
+					m_msaaRecipes[r.samples].push_back( r );
+				else
+					prebuild.push_back( r );
 				n++;
 			}
 		}
@@ -2019,18 +2029,45 @@ void CMtlDevice::InitPipelineCache()
 			fclose( f );
 	}
 
-	// On a low-priority queue, at most 12 compiles in flight: a first launch without the shipped archive (or on
-	// a GPU or OS it was not built for) compiles hundreds, in parallel on the Metal compiler service. Each one
-	// is in m_pendingRecipes while it builds, so a draw that needs it waits for it (skipped) instead of
-	// building it again; a pipeline the render thread is waiting for goes first (m_urgentBuilds). The local
-	// archive gets each compiled pipeline afterwards, on its own serial queue (the next session loads it).
-	if ( prebuild.empty() )
+	std::lock_guard<std::mutex> lock( m_pipelineMutex );
+	m_prebuildPending = (int)m_prebuildQueue.size();
+	StartPrebuildLocked();
+}
+
+// The backbuffer's sample count (device creation, Reset): the shipped recipes of that count go to the pre-build,
+// ahead of the 1x recipes they are copies of (those draw into the backbuffer only without MSAA) and behind the
+// rest, the off-screen targets' recipes, which MSAA draws too.
+void CMtlDevice::SetBackbufferSamples( uint samples )
+{
+	std::lock_guard<std::mutex> lock( m_pipelineMutex );
+	m_backSamples = MAX( 1u, samples );
+	auto it = m_msaaRecipes.find( m_backSamples );
+	if ( it == m_msaaRecipes.end() || m_stopPrebuild )
 		return;
-	const double t0 = Plat_FloatTime();
+	auto split = std::stable_partition( m_prebuildQueue.begin(), m_prebuildQueue.end(),
+		[this]( const MtlPipelineRecipe &r ) { return !m_msaaOriginals.count( r ); } );
+	m_prebuildQueue.insert( split, it->second.begin(), it->second.end() );
+	m_prebuildPending += (int)it->second.size();
+	MtlLog( "pipeline pre-build: %u shipped %ux MSAA recipes queued\n", (uint)it->second.size(), m_backSamples );
+	m_msaaRecipes.erase( it );
+	StartPrebuildLocked();
+}
+
+// On a low-priority queue, at most 12 compiles in flight: a first launch without the shipped archive (or on
+// a GPU or OS it was not built for) compiles hundreds, in parallel on the Metal compiler service. Each one
+// is in m_pendingRecipes while it builds, so a draw that needs it waits for it (skipped) instead of
+// building it again; a pipeline the render thread is waiting for goes first (m_urgentBuilds). The local
+// archive gets each compiled pipeline afterwards, on its own serial queue (the next session loads it).
+void CMtlDevice::StartPrebuildLocked()
+{
+	if ( !m_prebuildLoopDone || ( m_prebuildQueue.empty() && m_prebuildFront.empty() ) )
+		return;
+	m_prebuildT0 = Plat_FloatTime();
+	const double t0 = m_prebuildT0;
 	CMtlDevice *dev = this;
-	m_prebuildPending = (int)prebuild.size();
 	m_prebuildLoopDone = false;
-	m_prebuildGroup = dispatch_group_create();
+	if ( !m_prebuildGroup )
+		m_prebuildGroup = dispatch_group_create();
 	dispatch_group_t group = m_prebuildGroup;
 	dispatch_group_async( group, dispatch_get_global_queue( QOS_CLASS_UTILITY, 0 ), ^{
 		// 12 compiles in flight at most: the compiler service keeps room for the draws' own builds (item 9).
@@ -2046,8 +2083,7 @@ void CMtlDevice::InitPipelineCache()
 					dev->m_prebuildDone, dev->m_prebuildFailed, dev->m_prebuildCompiled, dev->m_statShippedHits.load(),
 					( Plat_FloatTime() - t0 ) * 1000.0, s_prebuildLookupUs / 1000.0, s_prebuildSlotWaitUs / 1000.0 );
 		};
-		// The next recipe: a loading map's first (PrebuildMap), then the lists in order.
-		size_t nextIndex = 0;
+		// The next recipe: a loading map's first (PrebuildMap), then the queued lists in order.
 		for ( ;; )
 		@autoreleasepool		// this block runs for thousands of recipes on one GCD thread
 		{
@@ -2063,8 +2099,11 @@ void CMtlDevice::InitPipelineCache()
 					dev->m_prebuildFront.pop_front();
 					front = true;
 				}
-				else if ( nextIndex < prebuild.size() )
-					r = prebuild[nextIndex++];
+				else if ( !dev->m_prebuildQueue.empty() )
+				{
+					r = dev->m_prebuildQueue.front();
+					dev->m_prebuildQueue.pop_front();
+				}
 				else
 				{
 					dev->m_prebuildLoopDone = true;
@@ -2298,9 +2337,18 @@ void CMtlDevice::PrebuildMap( const char *map )
 				dropped ? CFmtStr( "; %u recipes of the map before no longer go first", (uint)dropped ).Get() : "" );
 		return;
 	}
-	uint queued = 0, building = 0;
-	for ( const MtlPipelineRecipe &r : it->second )
+	uint listed = 0, queued = 0, building = 0;
+	// With MSAA, the 1x recipes that have a copy at its sample count go last: they draw into the backbuffer only
+	// without it.
+	std::vector<MtlPipelineRecipe> ordered = it->second;
+	if ( m_backSamples > 1 )
+		std::stable_partition( ordered.begin(), ordered.end(),
+			[this]( const MtlPipelineRecipe &r ) { return !m_msaaOriginals.count( r ); } );
+	for ( const MtlPipelineRecipe &r : ordered )
 	{
+		if ( r.samples > 1 && r.samples != m_backSamples )
+			continue;		// another MSAA setting's
+		listed++;
 		if ( m_recipePipelines.count( r ) || !m_mapWaiting.insert( r ).second )
 			continue;		// built (or failed) already, or listed twice
 		if ( m_pendingRecipes.count( r ) )
@@ -2312,8 +2360,8 @@ void CMtlDevice::PrebuildMap( const char *map )
 		queued++;
 	}
 	m_mapTotal = (uint)m_mapWaiting.size();
-	MtlLog( "map %s (load %u): %u recorded pipelines, %u not built yet (%u being built): pre-built first\n", name, m_mapGen,
-		(uint)it->second.size(), queued, building );
+	MtlLog( "map %s (load %u): %u recorded pipelines at %ux, %u not built yet (%u being built): pre-built first\n", name, m_mapGen,
+		listed, m_backSamples, queued, building );
 }
 
 // r's build ended (built, failed, or the pre-build could not make it): if the loading map needs it, count it. The last

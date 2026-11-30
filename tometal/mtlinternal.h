@@ -26,6 +26,7 @@
 #include <atomic>
 #include <condition_variable>
 #include <deque>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <thread>
@@ -560,7 +561,17 @@ struct CMtlDevice
 	// pipelines are built during its loading screen rather than skipped (pop-in) in its first seconds.
 	std::unordered_map<std::string, std::vector<MtlPipelineRecipe>>	m_mapRecipes;
 	std::deque<MtlPipelineRecipe>	m_prebuildFront;		// guarded by m_pipelineMutex
+	std::deque<MtlPipelineRecipe>	m_prebuildQueue;		// the recipe lists still to pre-build (m_pipelineMutex)
 	bool						m_prebuildLoopDone = true;	// the pre-build loop has no list left (m_pipelineMutex)
+	double						m_prebuildT0 = 0;			// when the running pre-build loop started (m_pipelineMutex)
+	// MSAA: the shipped lists hold 2x, 4x and 8x copies of the recipes that draw into the backbuffer
+	// (metal/msaa_variants.py). Only the backbuffer's own sample count is pre-built: its copies wait here until a
+	// backbuffer of that count is made (SetBackbufferSamples), and no other count's are built, as nothing draws them.
+	std::map<uint, std::vector<MtlPipelineRecipe>>	m_msaaRecipes;	// shipped, not queued yet, by sample count (m_pipelineMutex)
+	std::unordered_set<MtlPipelineRecipe, MtlKeyHash>	m_msaaOriginals;	// the 1x recipes those are copies of
+	uint						m_backSamples = 1;			// (m_pipelineMutex)
+	void SetBackbufferSamples( uint samples );
+	void StartPrebuildLocked();		// runs the loop over m_prebuildFront and m_prebuildQueue, unless it is running
 	// The loading map's recorded recipes that were not built when its load began (m_pipelineMutex). Each named load
 	// replaces the set (its generation, m_mapGen), so a late completion of another map's recipe only counts if this
 	// map needs that recipe too; the log says ready only if every one of them was built.

@@ -1,0 +1,626 @@
+{
+ "defaults": {
+  "video": {
+   "AutoConfigVersion": "13",
+   "VendorID": "1",
+   "DeviceID": "1",
+   "DXLevel_V1": "95",
+   "ScreenDisplayIndex": "0",
+   "ScreenWindowed": "1",
+   "ScreenWindoNoBorder": "0",
+   "ScreenMSAA": "0",
+   "ScreenMSAAQuality": "0",
+   "MotionBlur": "0",
+   "ShadowDepthTexture": "1",
+   "VRModeAdapter": "-1",
+   "ScreenMonitorGamma": "2.200000",
+   "mat_hidpi": "0",
+   "mat_forceaniso": "8",
+   "mat_picmip": "0",
+   "mat_trilinear": "0",
+   "mat_vsync": "0",
+   "mat_forcehardwaresync": "1",
+   "mat_parallaxmap": "0",
+   "mat_reducefillrate": "0",
+   "r_shadowrendertotexture": "0",
+   "r_rootlod": "0",
+   "r_waterforceexpensive": "1",
+   "r_waterforcereflectentities": "1",
+   "mat_antialias": "0",
+   "mat_aaquality": "0",
+   "mat_specular": "1",
+   "mat_bumpmap": "1",
+   "mat_hdr_level": "2",
+   "mat_colorcorrection": "1"
+  },
+  "convars": {
+   "name": "parity",
+   "con_enable": "1",
+   "engine_no_focus_sleep": "0",
+   "cl_savescreenshotstosteam": "0",
+   "mat_queue_mode": "2",
+   "mat_fxaa_enabled": "1",
+   "mat_software_aa_strength": "0",
+   "closecaption": "0",
+   "volume": "0",
+   "con_timestamp": "1"
+  }
+ },
+ "scenes": [
+  {
+   "name": "vf_aa0",
+   "map": "bm_c1a2b",
+   "covers": "new views, as played, every frame",
+   "freeze": "none",
+   "size": [
+    1920,
+    1200
+   ],
+   "video": {
+    "mat_antialias": "0",
+    "ScreenMSAA": "0",
+    "mat_hidpi": "1"
+   },
+   "convars": {
+    "mat_antialias": "0",
+    "mat_fxaa_enabled": "1"
+   },
+   "steps": [
+    {
+     "do": [
+      "mat_setvideomode 1920 1200 1 0"
+     ],
+     "wait": 300
+    },
+    {
+     "do": [
+      "gameui_hide",
+      "noclip",
+      "ent_fire env_fade Kill",
+      "ai_disable",
+      "give item_suit",
+      "give weapon_mp5",
+      "use weapon_mp5",
+      "cl_drawhud 0"
+     ],
+     "wait": 200
+    },
+    {
+     "do": [
+      "setpos_exact -113 600 292",
+      "setang_exact 20 -150 0"
+     ],
+     "wait": 100
+    },
+    {
+     "do": [
+      "impulse 100"
+     ],
+     "wait": 400
+    },
+    {
+     "do": [
+      "echo FLK_SETTLE"
+     ],
+     "wait": 6000
+    },
+    {
+     "do": [
+      "echo FLK_VIEW0",
+      "setpos_exact -113 600 292",
+      "setang_exact 20 30 0"
+     ],
+     "wait": 1
+    },
+    {
+     "do": [
+      "jpeg"
+     ],
+     "wait": 1
+    },
+    {
+     "do": [
+      "jpeg"
+     ],
+     "wait": 1
+    },
+    {
+     "do": [
+      "jpeg"
+     ],
+     "wait": 1
+    },
+    {
+     "do": [
+      "jpeg"
+     ],
+     "wait": 1
+    },
+    {
+     "do": [
+      "jpeg"
+     ],
+     "wait": 1
+    },
+    {
+     "do": [
+      "jpeg"
+     ],
+     "wait": 1
+    },
+    {
+     "do": [
+      "jpeg"
+     ],
+     "wait": 1
+    },
+    {
+     "do": [
+      "jpeg"
+     ],
+     "wait": 1
+    },
+    {
+     "do": [
+      "jpeg"
+     ],
+     "wait": 1
+    },
+    {
+     "do": [
+      "jpeg"
+     ],
+     "wait": 1
+    },
+    {
+     "do": [
+      "jpeg"
+     ],
+     "wait": 1
+    },
+    {
+     "do": [
+      "jpeg"
+     ],
+     "wait": 1
+    },
+    {
+     "do": [
+      "echo FLK_VIEW0_END"
+     ],
+     "wait": 300
+    },
+    {
+     "do": [
+      "echo FLK_VIEW1",
+      "setpos_exact -113 600 292",
+      "setang_exact 0 120 0"
+     ],
+     "wait": 1
+    },
+    {
+     "do": [
+      "jpeg"
+     ],
+     "wait": 1
+    },
+    {
+     "do": [
+      "jpeg"
+     ],
+     "wait": 1
+    },
+    {
+     "do": [
+      "jpeg"
+     ],
+     "wait": 1
+    },
+    {
+     "do": [
+      "jpeg"
+     ],
+     "wait": 1
+    },
+    {
+     "do": [
+      "jpeg"
+     ],
+     "wait": 1
+    },
+    {
+     "do": [
+      "jpeg"
+     ],
+     "wait": 1
+    },
+    {
+     "do": [
+      "jpeg"
+     ],
+     "wait": 1
+    },
+    {
+     "do": [
+      "jpeg"
+     ],
+     "wait": 1
+    },
+    {
+     "do": [
+      "jpeg"
+     ],
+     "wait": 1
+    },
+    {
+     "do": [
+      "jpeg"
+     ],
+     "wait": 1
+    },
+    {
+     "do": [
+      "jpeg"
+     ],
+     "wait": 1
+    },
+    {
+     "do": [
+      "jpeg"
+     ],
+     "wait": 1
+    },
+    {
+     "do": [
+      "echo FLK_VIEW1_END"
+     ],
+     "wait": 300
+    },
+    {
+     "do": [
+      "echo FLK_VIEW2",
+      "setpos_exact -113 600 292",
+      "setang_exact -10 -60 0"
+     ],
+     "wait": 1
+    },
+    {
+     "do": [
+      "jpeg"
+     ],
+     "wait": 1
+    },
+    {
+     "do": [
+      "jpeg"
+     ],
+     "wait": 1
+    },
+    {
+     "do": [
+      "jpeg"
+     ],
+     "wait": 1
+    },
+    {
+     "do": [
+      "jpeg"
+     ],
+     "wait": 1
+    },
+    {
+     "do": [
+      "jpeg"
+     ],
+     "wait": 1
+    },
+    {
+     "do": [
+      "jpeg"
+     ],
+     "wait": 1
+    },
+    {
+     "do": [
+      "jpeg"
+     ],
+     "wait": 1
+    },
+    {
+     "do": [
+      "jpeg"
+     ],
+     "wait": 1
+    },
+    {
+     "do": [
+      "jpeg"
+     ],
+     "wait": 1
+    },
+    {
+     "do": [
+      "jpeg"
+     ],
+     "wait": 1
+    },
+    {
+     "do": [
+      "jpeg"
+     ],
+     "wait": 1
+    },
+    {
+     "do": [
+      "jpeg"
+     ],
+     "wait": 1
+    },
+    {
+     "do": [
+      "echo FLK_VIEW2_END"
+     ],
+     "wait": 300
+    },
+    {
+     "do": [
+      "echo FLK_VIEW3",
+      "setpos_exact 44 508 292",
+      "setang_exact 0 0 0"
+     ],
+     "wait": 1
+    },
+    {
+     "do": [
+      "jpeg"
+     ],
+     "wait": 1
+    },
+    {
+     "do": [
+      "jpeg"
+     ],
+     "wait": 1
+    },
+    {
+     "do": [
+      "jpeg"
+     ],
+     "wait": 1
+    },
+    {
+     "do": [
+      "jpeg"
+     ],
+     "wait": 1
+    },
+    {
+     "do": [
+      "jpeg"
+     ],
+     "wait": 1
+    },
+    {
+     "do": [
+      "jpeg"
+     ],
+     "wait": 1
+    },
+    {
+     "do": [
+      "jpeg"
+     ],
+     "wait": 1
+    },
+    {
+     "do": [
+      "jpeg"
+     ],
+     "wait": 1
+    },
+    {
+     "do": [
+      "jpeg"
+     ],
+     "wait": 1
+    },
+    {
+     "do": [
+      "jpeg"
+     ],
+     "wait": 1
+    },
+    {
+     "do": [
+      "jpeg"
+     ],
+     "wait": 1
+    },
+    {
+     "do": [
+      "jpeg"
+     ],
+     "wait": 1
+    },
+    {
+     "do": [
+      "echo FLK_VIEW3_END"
+     ],
+     "wait": 300
+    },
+    {
+     "do": [
+      "echo FLK_VIEW4",
+      "setpos_exact 44 508 292",
+      "setang_exact 10 90 0"
+     ],
+     "wait": 1
+    },
+    {
+     "do": [
+      "jpeg"
+     ],
+     "wait": 1
+    },
+    {
+     "do": [
+      "jpeg"
+     ],
+     "wait": 1
+    },
+    {
+     "do": [
+      "jpeg"
+     ],
+     "wait": 1
+    },
+    {
+     "do": [
+      "jpeg"
+     ],
+     "wait": 1
+    },
+    {
+     "do": [
+      "jpeg"
+     ],
+     "wait": 1
+    },
+    {
+     "do": [
+      "jpeg"
+     ],
+     "wait": 1
+    },
+    {
+     "do": [
+      "jpeg"
+     ],
+     "wait": 1
+    },
+    {
+     "do": [
+      "jpeg"
+     ],
+     "wait": 1
+    },
+    {
+     "do": [
+      "jpeg"
+     ],
+     "wait": 1
+    },
+    {
+     "do": [
+      "jpeg"
+     ],
+     "wait": 1
+    },
+    {
+     "do": [
+      "jpeg"
+     ],
+     "wait": 1
+    },
+    {
+     "do": [
+      "jpeg"
+     ],
+     "wait": 1
+    },
+    {
+     "do": [
+      "echo FLK_VIEW4_END"
+     ],
+     "wait": 300
+    },
+    {
+     "do": [
+      "echo FLK_VIEW5",
+      "setpos_exact 44 508 292",
+      "setang_exact 0 -90 0"
+     ],
+     "wait": 1
+    },
+    {
+     "do": [
+      "jpeg"
+     ],
+     "wait": 1
+    },
+    {
+     "do": [
+      "jpeg"
+     ],
+     "wait": 1
+    },
+    {
+     "do": [
+      "jpeg"
+     ],
+     "wait": 1
+    },
+    {
+     "do": [
+      "jpeg"
+     ],
+     "wait": 1
+    },
+    {
+     "do": [
+      "jpeg"
+     ],
+     "wait": 1
+    },
+    {
+     "do": [
+      "jpeg"
+     ],
+     "wait": 1
+    },
+    {
+     "do": [
+      "jpeg"
+     ],
+     "wait": 1
+    },
+    {
+     "do": [
+      "jpeg"
+     ],
+     "wait": 1
+    },
+    {
+     "do": [
+      "jpeg"
+     ],
+     "wait": 1
+    },
+    {
+     "do": [
+      "jpeg"
+     ],
+     "wait": 1
+    },
+    {
+     "do": [
+      "jpeg"
+     ],
+     "wait": 1
+    },
+    {
+     "do": [
+      "jpeg"
+     ],
+     "wait": 1
+    },
+    {
+     "do": [
+      "echo FLK_VIEW5_END"
+     ],
+     "wait": 300
+    }
+   ]
+  }
+ ]
+}

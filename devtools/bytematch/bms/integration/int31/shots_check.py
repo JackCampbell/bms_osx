@@ -5,10 +5,10 @@ usage: shots_check.py <int31-dir> <user bms folder (read)> <run-name> [-- extra 
 A private stage <int31-dir>/s-<run-name> (identity.py: empty Metal cache, no tometal caches) with the user's settings
 (ScreenWindowed 1) and saved renderer choice runs background10 at the parity harness's water_expensive view with
 -mtl_noshippedshaders, expensive water off. Then, each time in the frame that first needs new pipelines:
-  jpeg_first   `r_waterforceexpensive 1` (the water's reflection and refraction views are new) and `jpeg` at once
-  tga_first    `r_waterforcereflectentities 1` and `screenshot` at once
-  mat_first    a view the run has not drawn (turned round) and `jpeg` at once
-each followed by the same capture 120 frames later (jpeg_later, tga_later, mat_later: everything built by then).
+  jpeg_first   expensive water with entity reflections switched on (its views are new, as in lane bms-metal-required's
+               jpeg pair) and `jpeg` at once
+  tga_first    `mat_fullbright 1` (new world shader combos) and `screenshot` (TGA) at once
+each followed by the same capture 120 command passes later (jpeg_later, tga_later: everything built by then).
 A capture that left out a draw differs from its later one in a whole object; animated water and particles differ a
 little in any pair, so the report gives each pair's share of pixels off by more than 24 of 255 and the worst 32x32
 block, and writes a sheet (first | later) to look at. The tometal session line counts the draws built for a capture.
@@ -30,11 +30,10 @@ import seed  # noqa: E402
 
 METAL = HERE.parents[1] / 'macos/metal'
 VIEW = 'setpos_exact -150 -200 -150; setang_exact 15 225 0'
-TURNED = 'setpos_exact -150 -200 -150; setang_exact 5 45 0'
-# (name, command that makes new pipelines needed, capture command)
-STEPS = [('jpeg', 'r_waterforceexpensive 1', 'jpeg mtl_%s 100'),
-         ('tga', 'r_waterforcereflectentities 1', 'screenshot'),
-         ('mat', TURNED, 'jpeg mtl_%s 100')]
+# (name, command that makes new pipelines needed, capture command). Both changes are client settings that apply to the
+# frame the capture is in (a view change goes through the server and lands after it).
+STEPS = [('jpeg', 'r_waterforceexpensive 1; r_waterforcereflectentities 1', 'jpeg mtl_%s 100'),
+         ('tga', 'mat_fullbright 1', 'screenshot')]
 
 
 def compare(out):
@@ -94,8 +93,9 @@ def main():
                 'r_cheapwaterend 20000', 'r_waterforceexpensive 0', 'r_waterforcereflectentities 0', 'wait 120',
                 VIEW, 'wait 300']
     for step, change, capture in STEPS:
-        commands += ['echo SHOTS_%s_FIRST' % step, change, capture.replace('%s', step + '_first'), 'wait 120',
-                     'echo SHOTS_%s_LATER' % step, capture.replace('%s', step + '_later'), 'wait 60']
+        # No "SHOT" in the markers: mtlrun.py splits the command list there.
+        commands += ['echo CAP_%s_FIRST' % step, change, capture.replace('%s', step + '_first'), 'wait 120',
+                     'echo CAP_%s_LATER' % step, capture.replace('%s', step + '_later'), 'wait 60']
     shutil.rmtree(stage / 'bms/screenshots', ignore_errors=True)
     run = subprocess.run(
         [sys.executable, '-I', str(METAL / 'mtlrun.py'), str(stage), str(out), '--map', 'background10', '--frames', '900',
@@ -117,7 +117,7 @@ def main():
         problems=sorted({l for l in re.findall(
             r'.*(?:GL_INVALID|failed assertion|\[tometal\].*(?:fail|error)).*', both, re.I)
             if not identity.zero_failures_only(l) and 'left out of archive' not in l}),
-        steps_run=[s for s, _, _ in STEPS if 'SHOTS_%s_LATER' % s in console],
+        steps_run=[s for s, _, _ in STEPS if 'CAP_%s_LATER' % s in console],
         pairs=compare(out), identifier=probe.test_identifier(stage).decode())
     (out / 'result.json').write_text(json.dumps(result, indent=1))
     print(json.dumps(result, indent=1))

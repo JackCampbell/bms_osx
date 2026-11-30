@@ -2437,6 +2437,115 @@ void CMtlDevice::PresentThreadMain()
 	}
 }
 
+// -mtl_test_record <dir> (tests only): `mtl_test_record <n>` records the next n frames as they were rendered, without
+// waiting for the GPU. A jpeg or screenshot reads the frame back and so drains the frames in flight, which hides any
+// hazard between frames. Here the frame's own command buffer copies the resolved backbuffer into a shared buffer (after
+// everything the frame drew, as the copy that is shown), and a background queue writes a 480x300 PPM of it,
+// <dir>/f<frame>.ppm. With no free buffer the frame is not recorded (counted).
+static ConVar mtl_test_record( "mtl_test_record", "0", FCVAR_HIDDEN, "tometal test (-mtl_test_record <dir>): record the next n frames, as rendered and unsynchronised, as small PPMs" );
+struct MtlRecorder
+{
+	std::mutex mutex;
+	std::vector<id<MTLBuffer>> free;
+	dispatch_queue_t queue = nil;
+	char dir[MAX_PATH];
+	uint width = 0, height = 0;
+	int remaining = 0;
+	std::atomic<int> written{ 0 }, dropped{ 0 };
+};
+static MtlRecorder *s_recorder;
+
+static void MtlTestRecord( CMtlDevice *dev, CMtlTex *bb, id<MTLTexture> src, uint64 frame )
+{
+	static const char *s_dir = CommandLine()->ParmValue( "-mtl_test_record", (const char *)nullptr );
+	if ( !s_dir || !src || src.textureType != MTLTextureType2D || !dev->m_cmd )
+		return;
+	if ( !s_recorder )
+	{
+		s_recorder = new MtlRecorder;
+		V_strncpy( s_recorder->dir, s_dir, sizeof( s_recorder->dir ) );
+		s_recorder->queue = dispatch_queue_create( "tometal.testrecord", DISPATCH_QUEUE_SERIAL );
+	}
+	MtlRecorder *rec = s_recorder;
+	if ( mtl_test_record.GetInt() > 0 )
+	{
+		rec->remaining = mtl_test_record.GetInt();
+		mtl_test_record.SetValue( 0 );
+		MtlLog( "test (-mtl_test_record): recording %d frames from frame %llu into %s\n", rec->remaining, (unsigned long long)frame, rec->dir );
+	}
+	if ( rec->remaining <= 0 )
+		return;
+	const uint w = (uint)src.width, h = (uint)src.height;
+	id<MTLBuffer> buf = nil;
+	{
+		std::lock_guard<std::mutex> lock( rec->mutex );
+		if ( w != rec->width || h != rec->height )
+		{
+			rec->free.clear();
+			rec->width = w; rec->height = h;
+			for ( int i = 0; i < 24; i++ )
+				rec->free.push_back( [dev->m_device newBufferWithLength:(NSUInteger)w * h * 4 options:MTLResourceStorageModeShared] );
+		}
+		if ( !rec->free.empty() )
+		{
+			buf = rec->free.back();
+			rec->free.pop_back();
+		}
+	}
+	const bool last = --rec->remaining == 0;
+	if ( buf )
+	{
+		id<MTLBlitCommandEncoder> blit = dev->FrameBlit();
+		dev->TrackRead( bb );
+		[blit copyFromTexture:src sourceSlice:0 sourceLevel:0 sourceOrigin:MTLOriginMake( 0, 0, 0 ) sourceSize:MTLSizeMake( w, h, 1 )
+			toBuffer:buf destinationOffset:0 destinationBytesPerRow:w * 4 destinationBytesPerImage:(NSUInteger)w * h * 4];
+		dev->EndBlit( blit );
+		const bool bgra = src.pixelFormat == MTLPixelFormatBGRA8Unorm || src.pixelFormat == MTLPixelFormatBGRA8Unorm_sRGB;
+		[dev->m_cmd addCompletedHandler:^( id<MTLCommandBuffer> )
+		{
+			dispatch_async( rec->queue, ^{
+				const uint ow = 480, oh = 300;
+				std::vector<uint8> out( ow * oh * 3 );
+				const uint8 *p = (const uint8 *)buf.contents;
+				for ( uint y = 0; y < oh; y++ )
+					for ( uint x = 0; x < ow; x++ )
+					{
+						// Box average of the source pixels that fall in this output pixel.
+						const uint x0 = x * w / ow, x1 = MAX( x0 + 1, ( x + 1 ) * w / ow ), y0 = y * h / oh, y1 = MAX( y0 + 1, ( y + 1 ) * h / oh );
+						uint s[3] = { 0, 0, 0 }, n = 0;
+						for ( uint yy = y0; yy < y1; yy++ )
+							for ( uint xx = x0; xx < x1; xx++, n++ )
+							{
+								const uint8 *q = p + ( (size_t)yy * w + xx ) * 4;
+								s[0] += bgra ? q[2] : q[0]; s[1] += q[1]; s[2] += bgra ? q[0] : q[2];
+							}
+						for ( int c = 0; c < 3; c++ )
+							out[( y * ow + x ) * 3 + c] = (uint8)( s[c] / n );
+					}
+				char path[MAX_PATH];
+				V_snprintf( path, sizeof( path ), "%s/f%06llu.ppm", rec->dir, (unsigned long long)frame );
+				if ( FILE *f = fopen( path, "wb" ) )
+				{
+					fprintf( f, "P6\n%u %u\n255\n", ow, oh );
+					fwrite( out.data(), 1, out.size(), f );
+					fclose( f );
+					rec->written++;
+				}
+				std::lock_guard<std::mutex> lock( rec->mutex );
+				if ( buf.length == (NSUInteger)rec->width * rec->height * 4 )
+					rec->free.push_back( buf );
+			} );
+		}];
+	}
+	else
+		rec->dropped++;
+	if ( last )		// logged from the writer queue once every recorded frame before it is written
+		[dev->m_cmd addCompletedHandler:^( id<MTLCommandBuffer> )
+		{
+			dispatch_async( rec->queue, ^{ MtlLog( "test (-mtl_test_record): done, %d frames written, %d not recorded (no free buffer)\n", rec->written.load(), rec->dropped.load() ); } );
+		}];
+}
+
 void CMtlDevice::Present()
 {
 	IDirect3DDevice9 *d = m_d3d;
@@ -2556,6 +2665,7 @@ void CMtlDevice::Present()
 				EncodeDrawableBlit( m_cmd, true, bb, src, drawable, m_presentPipeline, m_presentNearest, m_presentLinear );
 		}
 	}
+	MtlTestRecord( this, bb, src, m_presentCount + 1 );
 	TouchTexture( bb );
 	Commit( false );
 	if ( ++m_presentCount == 1 )
@@ -3218,6 +3328,7 @@ HRESULT IDirect3DDevice9::Create( IDirect3DDevice9Params *params )
 	ResetViewportAndScissor( this, pp.BackBufferWidth, pp.BackBufferHeight );
 	m_mtl->m_backbufferWidth = pp.BackBufferWidth;
 	m_mtl->m_backbufferHeight = pp.BackBufferHeight;
+	m_mtl->SetBackbufferSamples( pp.MultiSampleType );
 	if ( CommandLine()->FindParm( "-mtl_test_msaasrgb" ) )
 		MtlTestMsaaSrgb( this );
 	if ( CommandLine()->FindParm( "-mtl_test_vertexinputs" ) )
@@ -3281,6 +3392,7 @@ HRESULT IDirect3DDevice9::Reset( D3DPRESENT_PARAMETERS* pPresentationParameters 
 	ResetViewportAndScissor( this, pp.BackBufferWidth, pp.BackBufferHeight );
 	m_mtl->m_backbufferWidth = pp.BackBufferWidth;
 	m_mtl->m_backbufferHeight = pp.BackBufferHeight;
+	m_mtl->SetBackbufferSamples( pp.MultiSampleType );
 	uint w = pp.BackBufferWidth, h = pp.BackBufferHeight;
 	g_pLauncherMgr->RenderedSize( w, h, true );
 	return S_OK;
