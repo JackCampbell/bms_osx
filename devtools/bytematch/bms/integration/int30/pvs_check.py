@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Integration 30: can a player who presses a level change button be refused for the landmark's PVS?
 
-usage: pvs_check.py <bms_maps_dir.vpk (read)> <map> <landmark> <button model number> <button origin "x y z">
+usage: pvs_check.py <bms_maps_dir.vpk (read)> <map> <landmark> <button model number> <button origin "x y z"> [reach]
 CChangeLevel::ChangeLevelNow refuses ("Player isn't in the landmark's PVS") when the player's bounds touch no leaf
 whose cluster the landmark's cluster sees (a map without trigger_transition volumes). This reads the map's BSP tree
 and visibility lump and runs that test for every standing position from which the button is in +use range: the hull
 (-16 -16 0)-(16 16 72) on a 4-unit grid, eye (origin + 64) within 80 units of the button's box, hull centre in no
-solid leaf. The engine reads the same lumps on every platform.
+solid leaf. A larger reach (grid 8 units) covers where a player could get to in the second between the press and the
+ChangeLevel; it counts every position outside solid, walkable or not. The engine reads the same lumps on every
+platform.
 """
 import lzma
 import struct
@@ -21,10 +23,12 @@ CONTENTS_SOLID = 1
 
 
 def main():
-    if len(sys.argv) != 6:
+    if len(sys.argv) not in (6, 7):
         sys.exit(__doc__)
     archive, mapname, landmark, model = sys.argv[1], sys.argv[2], sys.argv[3], int(sys.argv[4])
     origin = [float(v) for v in sys.argv[5].split()]
+    reach = int(sys.argv[6]) if len(sys.argv) == 7 else 80
+    step = 4 if reach <= 80 else 8
     data = vpk.Archive(archive).read('maps/%s.bsp' % mapname)
 
     def lump(number):
@@ -96,13 +100,13 @@ def main():
     print('button box %s - %s' % ([round(v) for v in low], [round(v) for v in high]))
     total = inside = 0
     outside = []
-    ranges = [range(int(low[k]) - 96, int(high[k]) + 97, 4) for k in (0, 1)]
-    zs = range(int(low[2]) - 64 - 80, int(high[2]) - 64 + 81, 4)
+    ranges = [range(int(low[k]) - reach - 16, int(high[k]) + reach + 17, step) for k in (0, 1)]
+    zs = range(int(low[2]) - 64 - 80, int(high[2]) - 64 + 81, step)
     for x in ranges[0]:
         for y in ranges[1]:
             for z in zs:
                 eye = (x, y, z + 64)
-                if sum(max(low[k] - eye[k], 0, eye[k] - high[k]) ** 2 for k in range(3)) > 80 ** 2:
+                if sum(max(low[k] - eye[k], 0, eye[k] - high[k]) ** 2 for k in range(3)) > reach ** 2:
                     continue
                 if any(leaf_of(p)[0] & CONTENTS_SOLID for p in ((x, y, z + 1), (x, y, z + 36), eye)):
                     continue
@@ -112,7 +116,7 @@ def main():
                     inside += 1
                 else:
                     outside.append((x, y, z))
-    print('positions in +use range outside solid: %d; in the landmark PVS: %d; refused: %d' % (total, inside, len(outside)))
+    print('positions within %d units outside solid: %d; in the landmark PVS: %d; refused: %d' % (reach, total, inside, len(outside)))
     if outside:
         print('refused examples: %s' % outside[:10])
     return 0
