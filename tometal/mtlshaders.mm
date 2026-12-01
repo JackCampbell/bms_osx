@@ -41,8 +41,8 @@ MTLBlendOperation MtlBlendOp( uint8 op );
 
 static ConVar mtl_dump_shaders( "mtl_dump_shaders", "0", FCVAR_NONE, "tometal: write each shader's GLSL and MSL to <stage>/mtlshaders/" );
 static ConVar mtl_pipeline_log_ms( "mtl_pipeline_log_ms", "20", FCVAR_NONE, "tometal: log pipeline builds slower than this many milliseconds" );
-static ConVar mtl_prebuild_siblings( "mtl_prebuild_siblings", "1", FCVAR_NONE, "tometal: also pre-build the siblings of the known pipelines a map's shaders use, along the dynamic combos that follow runtime state (fog, cascaded shadows, light buffer quality, depth to dest alpha, fast path): 0 = off" );
-static ConVar mtl_prebuild_siblings_max( "mtl_prebuild_siblings_max", "6000", FCVAR_NONE, "tometal: at most this many sibling pipelines pre-built per session" );
+static ConVar mtl_prebuild_siblings( "mtl_prebuild_siblings", "1", FCVAR_NONE, "tometal: also pre-build the siblings of the recorded pipelines whose shaders the game made, along the dynamic combos that follow runtime state (fog, cascaded shadows, light buffer quality, depth to dest alpha, fast path): 0 = off" );
+static ConVar mtl_prebuild_siblings_max( "mtl_prebuild_siblings_max", "8000", FCVAR_NONE, "tometal: at most this many sibling pipelines pre-built per session" );
 static ConVar mtl_prebuild_siblings_inflight( "mtl_prebuild_siblings_inflight", "4", FCVAR_NONE, "tometal: sibling pipelines handed to the Metal compiler at once (the recipe lists use up to 12)" );
 #include "mtlsiblingaxes.h"
 static ConVar mtl_async_pipelines("mtl_async_pipelines", "1", FCVAR_NONE, "tometal: a pipeline the render thread does not have yet: 1 = built in the background, the draws that need it skipped until it is ready (no frame waits for the compiler); 0 = built on the render thread, the frame waiting for it" );
@@ -2499,7 +2499,10 @@ void CMtlDevice::StartPrebuildLocked()
 			bool shipped = false;
 			const bool archiveSafe = ArchiveSafe( desc );
 			const double tl = Plat_FloatTime();
-			id<MTLBinaryArchive> recipeArchive = archiveSafe ? dev->ArchiveFor( r ) : nil;
+			// Siblings stay out of the local archive (no lookup, no addition): on a USB disk a lookup costs 12-50 ms, a
+			// compile Apple's own per-app Metal cache already holds well under 1 ms (the user's int35 start compiled 2,536
+			// in 1.1 s), and thousands of additions would rewrite the shards. Their first build per Mac is a real compile.
+			id<MTLBinaryArchive> recipeArchive = archiveSafe && !sibling ? dev->ArchiveFor( r ) : nil;
 			id<MTLRenderPipelineState> pso = dev->NewPipelineFromArchives( desc, recipeArchive, &shipped );
 			s_prebuildLookupUs += (uint64)( ( Plat_FloatTime() - tl ) * 1e6 );
 			if ( pso )
@@ -2782,10 +2785,6 @@ void CMtlDevice::SiblingRegister( const CMtlShader *sh )
 		return;
 	m_sibShaders.emplace( sh->m_hash, s );		// (two combos with the same MSL: the same metadata)
 	m_sibStatics[key].emplace( sh->m_dynamicIndex, sh->m_hash );
-	// mtl_prebuild_siblings 2: also every recipe that uses a shader made (the startup shader preload makes nearly all of
-	// the recorded ones: thousands, built in the background over minutes on a first launch).
-	if ( mtl_prebuild_siblings.GetInt() < 2 )
-		return;
 	m_sibDirty.insert( key );
 	if ( m_sibScanScheduled )
 		return;
@@ -3044,6 +3043,8 @@ void CMtlDevice::SiblingGenerateLocked( const MtlPipelineRecipe &r, std::vector<
 // mtl_prebuild_siblings_max a session, and only at the backbuffer's sample count (or 1x).
 void CMtlDevice::SiblingQueue( std::vector<MtlPipelineRecipe> &list, const char *why )
 {
+	if ( !mtl_prebuild_siblings.GetBool() )
+		return;		// turned off since (a cfg runs after the startup shader preload began)
 	std::lock_guard<std::mutex> lock( m_pipelineMutex );
 	if ( m_stopPrebuild )
 		return;

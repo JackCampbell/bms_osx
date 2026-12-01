@@ -589,11 +589,12 @@ struct CMtlDevice
 	// Siblings (lane bms-r12-prebuild): the recorded lists hold the pipelines a test session met, but a pipeline's dynamic
 	// shader combos also follow runtime state of the view or area (water fog, cascaded shadows, the light buffer's
 	// quality, depth into dest alpha, the fast path: mtlsiblingaxes.h), and 62% of a player's misses were a recorded
-	// recipe with one of those flipped. So when a map's shaders are made (its loading screen), the known recipes that use
-	// them also get their siblings along those axes pre-built, from the shipped libraries, after the lists and at most
-	// mtl_prebuild_siblings_inflight at a time; a recipe a draw had to build gets its siblings too. Only shaders the map
-	// made are used (the material system makes every dynamic combo of a static combo it loads), so the set is bounded by
-	// what the map draws. mtl_prebuild_siblings 0 turns it off.
+	// recipe with one of those flipped. So the recorded recipes whose shaders the game made (the startup shader preload
+	// makes nearly all of them; a map load the rest) also get their siblings along those axes pre-built, from the shipped
+	// libraries, after the lists, at most mtl_prebuild_siblings_inflight at a time and up to mtl_prebuild_siblings_max a
+	// session. A recipe a draw uses for the first time, or a loading map lists, has its siblings put first. Only shaders
+	// the game made are used (the material system makes every dynamic combo of a static combo it loads). Siblings skip the
+	// local archive: Apple's per-app Metal cache makes a repeat build cheap. mtl_prebuild_siblings 0 turns it off.
 	struct SibShader { uint16 file; int32 statik, dyn; uint32 attribMask, fragDataMask; uint8 attribMap[16]; };
 	std::mutex					m_sibMutex;				// the members below up to m_prebuildSiblings
 	std::unordered_map<uint64, SibShader>	m_sibShaders;		// shipped shaders made so far, by MSL hash
