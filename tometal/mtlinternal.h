@@ -533,6 +533,7 @@ struct CMtlDevice
 		id<MTLBinaryArchive>	archive = nil;
 		NSURL					*url = nil;
 		bool					opened = false;
+		std::mutex				openMutex;		// one opener per shard: a second one waits for it and takes its archive
 	};
 	ArchiveShard				m_shards[256];
 	std::mutex					m_shardMutex;
@@ -543,6 +544,9 @@ struct CMtlDevice
 	bool						m_archiveShared = false;	// another live game has a marker (under the directory lock)
 	double						m_archiveSharedCheck = -1e9;
 	id<MTLBinaryArchive> ArchiveFor( const MtlPipelineRecipe &r );		// opens the recipe's shard; nil without a cache
+	id<MTLBinaryArchive> ShardAt( uint index );						// opens shard index; nil without a cache
+	// Opens every shard on a background queue when the archive is set up (lane bms-r12-coldhitch): see ShardAt.
+	dispatch_group_t			m_shardPrefetchGroup = nullptr;
 	dispatch_queue_t			m_archiveQueue = nullptr;
 	std::atomic<int>			m_archiveAdds{ 0 };
 	struct ArchivePending { MtlPipelineRecipe recipe; MTLRenderPipelineDescriptor *desc; std::string what; };
