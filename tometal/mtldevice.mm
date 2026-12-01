@@ -26,6 +26,7 @@ extern "C" void *SDLCALL SDL_Metal_GetLayer( SDL_MetalView view );
 #include "tier1/convar.h"
 #include "tier1/strtools.h"
 #include "tier1/fmtstr.h"
+#include "materialsystem/matqueuetimes_osx.h"
 #include <algorithm>
 
 #include "tier0/memdbgon.h"
@@ -500,7 +501,9 @@ void CMtlDevice::BeginCommandBuffer()
 		return;
 	const double tWait = Plat_FloatTime();
 	dispatch_semaphore_wait( m_inflight, DISPATCH_TIME_FOREVER );
-	m_statInflightWaitUs += (uint64)( ( Plat_FloatTime() - tWait ) * 1e6 );
+	const uint64 inflightUs = (uint64)( ( Plat_FloatTime() - tWait ) * 1e6 );
+	m_statInflightWaitUs += inflightUs;
+	m_hitchInflightUs += inflightUs;
 	m_cmd = [m_queue commandBuffer];
 	m_frameSerial = m_nextSerial++;
 	const uint64 serial = m_frameSerial;
@@ -510,7 +513,14 @@ void CMtlDevice::BeginCommandBuffer()
 	{
 		MtlTestLateHandler( "a frame command buffer's completed" );
 		if ( cb.GPUEndTime > cb.GPUStartTime )
-			hs->gpuUs.fetch_add( (uint64)( ( cb.GPUEndTime - cb.GPUStartTime ) * 1e6 ), std::memory_order_relaxed );
+		{
+			const uint64 us = (uint64)( ( cb.GPUEndTime - cb.GPUStartTime ) * 1e6 );
+			hs->gpuUs.fetch_add( us, std::memory_order_relaxed );
+			hs->hitchGpuUs.fetch_add( us, std::memory_order_relaxed );
+			uint64 most = hs->hitchGpuMaxUs.load( std::memory_order_relaxed );
+			while ( us > most && !hs->hitchGpuMaxUs.compare_exchange_weak( most, us, std::memory_order_relaxed ) )
+				;
+		}
 		uint64 prev = hs->completedSerial.load( std::memory_order_relaxed );
 		while ( prev < serial && !hs->completedSerial.compare_exchange_weak( prev, serial, std::memory_order_release ) )
 			;
@@ -528,8 +538,11 @@ void CMtlDevice::WaitForSerial( uint64 serial )
 		return;
 	if ( serial == m_frameSerial && m_cmd )
 		Commit( false );
+	const double tWait = Plat_FloatTime();
 	while ( CompletedSerial() < serial )
 		usleep( 50 );
+	m_hitchSerialUs += (uint64)( ( Plat_FloatTime() - tWait ) * 1e6 );
+	m_hitchSerialWaits++;
 }
 
 void CMtlDevice::Retire( id obj )
@@ -1275,7 +1288,12 @@ void CMtlDevice::Commit( bool bWait )
 	m_cmd = nil;
 	[cmd commit];
 	if ( bWait )
+	{
+		const double tWait = Plat_FloatTime();
 		[cmd waitUntilCompleted];
+		m_hitchReadbackUs += (uint64)( ( Plat_FloatTime() - tWait ) * 1e6 );
+		m_hitchReadbacks++;
+	}
 	m_frameSerial = 0;
 }
 
@@ -2658,6 +2676,7 @@ static void MtlTestRecord( CMtlDevice *dev, CMtlTex *bb, id<MTLTexture> src, uin
 
 void CMtlDevice::Present()
 {
+	const double tPresentStart = Plat_FloatTime();
 	IDirect3DDevice9 *d = m_d3d;
 	BeginCommandBuffer();
 	// The backbuffer is read (shown): its resolve, if multisampled.
@@ -2693,6 +2712,7 @@ void CMtlDevice::Present()
 	CMtlTex *bb = d->m_pDefaultColorSurface ? d->m_pDefaultColorSurface->m_tex : nullptr;
 	id<MTLTexture> src = bb ? ( bb->m_resolve ? bb->m_resolve : bb->m_tex ) : nil;
 	const bool threaded = !m_vsync && m_presentThread.joinable() && mtl_present_thread.GetBool();
+	double drawableMs = 0;		// nextDrawable on this thread (vsync on, or no present thread), for the hitch line
 	if ( !threaded )
 	{
 		// Presenting here: the present thread must have shown what it holds first, so frames stay in order
@@ -2768,7 +2788,8 @@ void CMtlDevice::Present()
 		{
 			const double tDrawable = Plat_FloatTime();
 			id<CAMetalDrawable> drawable = [m_layer nextDrawable];
-			s_drawableWaitUs += (uint64)( ( Plat_FloatTime() - tDrawable ) * 1e6 );
+			drawableMs = ( Plat_FloatTime() - tDrawable ) * 1000.0;
+			s_drawableWaitUs += (uint64)( drawableMs * 1000.0 );
 			if ( !drawable )
 				m_statNoDrawable++;
 			else
@@ -2806,6 +2827,12 @@ void CMtlDevice::Present()
 	uint64 xlatWaitUs;
 	uint xlatWaits, xlatInline;
 	MtlShaderTakeStats( &xlatWaitUs, &xlatWaits, &xlatInline );
+	// Where the rest of a hitch went (lane bms-r12-playhitch): the render thread waiting for the main thread's frame
+	// (the material system's queue, mat_queue_mode 2) or working on it, the CPU waits counted above, and the GPU time
+	// of the frame command buffers that finished since the last present.
+	extern uint64 g_mtlUISnapshotHitchUs;
+	const uint64 hitchGpuUs = m_handlerState->hitchGpuUs.exchange( 0, std::memory_order_relaxed );
+	const uint64 hitchGpuMaxUs = m_handlerState->hitchGpuMaxUs.exchange( 0, std::memory_order_relaxed );
 	if ( m_lastPresentTime > 0 && mtl_hitch_ms.GetFloat() > 0 )
 	{
 		const double frameMs = ( now - m_lastPresentTime ) * 1000.0;
@@ -2813,11 +2840,29 @@ void CMtlDevice::Present()
 		{
 			m_hitches++;
 			m_worstHitchMs = MAX( m_worstHitchMs, frameMs );
-			MtlLog( "hitch %.1f ms: %u pipeline builds %.1f ms (shader compile waits %.1f ms), %u budgeted pipeline waits %.1f ms, "
+			static MatQueueFrameTimesFn_t s_queueTimes = (MatQueueFrameTimesFn_t)dlsym( RTLD_DEFAULT, "MatQueueFrameTimes_OSX" );
+			const MatQueueFrameTimes_t *q = s_queueTimes ? s_queueTimes() : nullptr;
+			// Queued: this frame's job began after the last present. The render thread then waited for it from the end of
+			// the job before (idle) and has worked on it since (work); single-threaded, the whole interval is the frame.
+			const bool queued = q && q->jobStart > m_lastPresentTime && q->jobPrevEnd > 0 && q->jobPrevEnd <= q->jobStart;
+			const double idleMs = queued ? ( q->jobStart - q->jobPrevEnd ) * 1000.0 : 0.0;
+			// The job before this one went on after its present returned (the rest of the main thread's frame).
+			const double tailMs = queued && m_presentReturnTime > 0 && q->jobPrevEnd > m_presentReturnTime ? ( q->jobPrevEnd - m_presentReturnTime ) * 1000.0 : 0.0;
+			const double workMs = queued ? ( now - q->jobStart ) * 1000.0 : frameMs;
+			MtlLog( "hitch %.1f ms: render thread worked %.1f ms after the last present, %s %.1f ms for the main thread's frame, %.1f ms on it (present %.1f); waits: free frame %.1f, "
+				"drawable %.1f, %u readbacks %.1f, %u query or serial waits %.1f, UI snapshots %.1f, %u archive lookups %.1f; GPU %.1f ms finished since the last present "
+				"(longest command buffer %.1f); %u pipeline builds %.1f ms (shader compile waits %.1f ms), %u budgeted pipeline waits %.1f ms, "
 				"%u shaders created %.1f ms, draws waited for %u translations %.1f ms (%u translated in the draw)\n",
-				frameMs, nBuilds, buildMs, shaderWaitMs, nWaits, waitMs, nCreates, createMs, xlatWaits, xlatWaitUs / 1000.0, xlatInline );
+				frameMs, tailMs, queued ? "waited" : "(not queued) waited", idleMs, workMs, ( now - tPresentStart ) * 1000.0, m_hitchInflightUs / 1000.0,
+				drawableMs, m_hitchReadbacks, m_hitchReadbackUs / 1000.0, m_hitchSerialWaits, m_hitchSerialUs / 1000.0, g_mtlUISnapshotHitchUs / 1000.0,
+				m_hitchLookups, m_hitchLookupUs / 1000.0,
+				hitchGpuUs / 1000.0, hitchGpuMaxUs / 1000.0,
+				nBuilds, buildMs, shaderWaitMs, nWaits, waitMs, nCreates, createMs, xlatWaits, xlatWaitUs / 1000.0, xlatInline );
 		}
 	}
+	m_hitchInflightUs = m_hitchReadbackUs = m_hitchSerialUs = m_hitchLookupUs = 0;
+	m_hitchReadbacks = m_hitchSerialWaits = m_hitchLookups = 0;
+	g_mtlUISnapshotHitchUs = 0;
 	m_lastPresentTime = now;
 
 	// Keep the pipeline list and archive on disk (the game may leave through _exit, skipping Shutdown).
@@ -3727,6 +3772,7 @@ HRESULT IDirect3DDevice9::Present( CONST RECT* pSourceRect, CONST RECT* pDestRec
 	MtlNextFramePool();
 	m_mtl->m_drawsOrClears = 0;
 	m_mtl->m_presents++;
+	m_mtl->m_presentReturnTime = Plat_FloatTime();
 	static const bool bTraceFrames = CommandLine()->FindParm( "-gl_trace_frames" ) != 0;
 	if ( bTraceFrames )
 		printf( "GL_PRESENT %.6f\n", Plat_FloatTime() );

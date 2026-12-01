@@ -173,6 +173,7 @@ void MtlDestroySharedTexture( CMtlTex *tex )
 }
 
 uint64 g_mtlUISnapshotWaitUs, g_mtlUISnapshots;	// mtl_stats: CPU time waiting for UI snapshots
+uint64 g_mtlUISnapshotHitchUs;	// the same since the last present, for the hitch line
 
 id<MTLTexture> MtlSnapshotSharedTexture( CMtlDevice *dev, CMtlTex *tex, bool srgb )
 {
@@ -199,7 +200,9 @@ id<MTLTexture> MtlSnapshotSharedTexture( CMtlDevice *dev, CMtlTex *tex, bool srg
 		const double tWait = Plat_FloatTime();
 		[cb commit];
 		[cb waitUntilCompleted];
-		g_mtlUISnapshotWaitUs += (uint64)( ( Plat_FloatTime() - tWait ) * 1e6 );
+		const uint64 waitUs = (uint64)( ( Plat_FloatTime() - tWait ) * 1e6 );
+		g_mtlUISnapshotWaitUs += waitUs;
+		g_mtlUISnapshotHitchUs += waitUs;
 	}
 	g_mtlUISnapshots++;
 	tex->m_uiSnapshotSerial = dev->m_frameSerial;

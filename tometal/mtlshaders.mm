@@ -1706,9 +1706,12 @@ id<MTLRenderPipelineState> CMtlDevice::GetPipeline( const MtlPipelineKey &key, C
 	const std::string what = vs->m_name + " " + vs->m_label + " + " + ps->m_name + " " + ps->m_label;
 	NSError *err = nil;
 	bool fromShipped = false;
+	const double tLookup = Plat_FloatTime();
 	id<MTLBinaryArchive> keyArchive = ArchiveSafe( desc ) ? ArchiveFor( recipe ) : nil;
 	// Compiled offline or on an earlier run: an archive has it (no compiler work, well under a millisecond).
 	id<MTLRenderPipelineState> pso = NewPipelineFromArchives( desc, keyArchive, &fromShipped );
+	m_hitchLookupUs += (uint64)( ( Plat_FloatTime() - tLookup ) * 1e6 );		// the hitch line (render thread)
+	m_hitchLookups++;
 	const bool fromArchive = pso != nil;
 	if ( !pso && desc.fragmentFunction && async )
 	{

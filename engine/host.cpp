@@ -137,6 +137,17 @@ extern IXboxSystem *g_pXboxSystem;
 extern ConVar cl_cloud_settings;
 extern ConVar cl_logofile;
 
+#ifdef OSX
+// Mac only (lane bms-r12-playhitch): a main-thread frame longer than host_hitch_ms is logged with where its time
+// went (CFrameTimer::MarkFrame), next to tometal's render-thread line (mtl_hitch_ms) under Metal.
+#include <dlfcn.h>
+#include "materialsystem/matqueuetimes_osx.h"
+extern double g_flFrameSleepMs_OSX, g_flFrameStartMs_OSX, g_flConFlushMs_OSX, g_flPumpMs_OSX, g_flMacDrawableMs_OSX;	// sys_engine.cpp
+static ConVar host_hitch_ms( "host_hitch_ms", "50", 0, "Log main-thread frames longer than this (ms) with where the time went; 0 = off" );
+#else
+#line 138
+#endif
+
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
@@ -2340,6 +2351,49 @@ void CFrameTimer::MarkFrame()
 	float fs_exec = (deltas[FRAME_SEGMENT_CMD_EXECUTE])*1000.0;
 
 	ResetDeltas();
+
+#ifdef OSX
+	{
+		// Wall time since the last frame's mark; "other" is what no segment covers (the UI, window events, the
+		// filesystem's async work, the host's own bookkeeping). Commands run inside input and before the ticks.
+		static double s_flLastMark = 0.0;
+		static int s_nLastTicks = 0;
+		const double flNow = Sys_FloatTime();
+		const double flWallMs = s_flLastMark > 0.0 ? ( flNow - s_flLastMark ) * 1000.0 : 0.0;
+		s_flLastMark = flNow;
+		const int nTicks = host_tickcount - s_nLastTicks;
+		s_nLastTicks = host_tickcount;
+		const double flSleepMs = g_flFrameSleepMs_OSX, flFrameStartMs = g_flFrameStartMs_OSX, flConFlushMs = g_flConFlushMs_OSX;
+		const double flPumpMs = g_flPumpMs_OSX, flMacDrawableMs = g_flMacDrawableMs_OSX;
+		g_flFrameSleepMs_OSX = g_flFrameStartMs_OSX = g_flConFlushMs_OSX = g_flPumpMs_OSX = g_flMacDrawableMs_OSX = 0.0;
+		static MatQueueFrameTimesFn_t s_pfnQueueTimes = (MatQueueFrameTimesFn_t)dlsym( RTLD_DEFAULT, "MatQueueFrameTimes_OSX" );
+		MatQueueFrameTimes_t *pQueue = s_pfnQueueTimes ? s_pfnQueueTimes() : NULL;
+		double flRenderWaitMs = 0.0, flLockWaitMs = 0.0;
+		unsigned int nLocks = 0;
+		if ( pQueue )
+		{
+			flRenderWaitMs = pQueue->mainWaitMs;
+			flLockWaitMs = pQueue->lockWaitMs;
+			nLocks = pQueue->locks;
+			pQueue->mainWaitMs = pQueue->lockWaitMs = 0.0;
+			pQueue->locks = 0;
+		}
+		if ( host_hitch_ms.GetFloat() > 0.0f && flWallMs > host_hitch_ms.GetFloat() )
+		{
+			const double flOtherMs = flWallMs - flSleepMs - fs_input - fs_server - fs_client - fs_render - fs_sound - fs_cldll -
+				flFrameStartMs - flConFlushMs - flPumpMs;
+			Msg( "[frame] hitch %.1f ms (main thread): server %.1f (%d ticks), client %.1f, client dll %.1f, render %.1f "
+				"(waiting for the render thread %.1f), sound %.1f, input %.1f (commands %.1f), fps cap or unfocused sleep %.1f, "
+				"window events %.1f (Mac drawable update %.1f), frame start %.1f, console flush %.1f, "
+				"other %.1f; material system locks waited %.1f (%u); render thread's last frame %.1f busy, %.1f waiting for work\n",
+				flWallMs, fs_server, nTicks, fs_client, fs_cldll, fs_render, flRenderWaitMs, fs_sound, fs_input, fs_exec, flSleepMs,
+				flPumpMs, flMacDrawableMs, flFrameStartMs, flConFlushMs,
+				flOtherMs, flLockWaitMs, nLocks, pQueue ? pQueue->lastJobBusyMs : 0.0, pQueue ? pQueue->lastJobIdleMs : 0.0 );
+		}
+	}
+#else
+#line 2312
+#endif
 
 	frameTime = host_frametime;
 	//frameTime /= 1000.0;

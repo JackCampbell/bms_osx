@@ -449,6 +449,8 @@ struct MtlHandlerState
 	std::atomic<uint64>			completedSerial{ 0 };		// newest finished frame command buffer
 	std::atomic<uint64>			uploadCompletedSerial{ 0 };	// frame serial of the newest finished upload command buffer
 	std::atomic<uint64>			gpuUs{ 0 };					// mtl_stats: GPU time of the frame command buffers
+	std::atomic<uint64>			hitchGpuUs{ 0 };			// the hitch line: GPU time of the frame command buffers finished since the last present
+	std::atomic<uint64>			hitchGpuMaxUs{ 0 };			// and the longest of them
 	std::atomic<int>			drawablesInFlight{ 0 };		// drawables presented whose presented handler has not run
 };
 
@@ -755,6 +757,15 @@ struct CMtlDevice
 	void ForgetTexture( CMtlTex *tex );		// a texture is destroyed: drop it from the learned tables and the pass's targets
 	std::atomic<uint64>			&m_statGpuUs = m_handlerState->gpuUs;
 	uint64						m_statInflightWaitUs = 0;	// mtl_stats: render thread waiting for a free frame
+	// The hitch line (mtl_hitch_ms): what the render thread waited for on the CPU since the last present (lane
+	// bms-r12-playhitch). Free frame: a frame command buffer to finish (the GPU is behind); readbacks: a command
+	// buffer committed and waited for (GetRenderTargetData, texture locks of render targets); serials: occlusion
+	// query answers asked for with a flush.
+	uint64						m_hitchInflightUs = 0, m_hitchReadbackUs = 0, m_hitchSerialUs = 0;
+	uint						m_hitchReadbacks = 0, m_hitchSerialWaits = 0;
+	double						m_presentReturnTime = 0;	// IDirect3DDevice9::Present returned (the hitch line: the job's work after it)
+	uint64						m_hitchLookupUs = 0;		// GetPipeline's archive lookups (shard opens included) for new pipelines
+	uint						m_hitchLookups = 0;
 	id<MTLBuffer>				m_zeroBuffer = nil;
 	id<MTLBuffer>				m_defaultAttribBuffer = nil;	// (0,0,0,1): attributes missing from the declaration
 	id<MTLTexture>				m_dummyTex2D = nil, m_dummyTexCube = nil, m_dummyTex3D = nil, m_dummyDepth = nil;
