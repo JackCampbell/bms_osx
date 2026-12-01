@@ -1230,7 +1230,7 @@ HRESULT IDirect3DQuery9::Issue( DWORD dwIssueFlags )
 		{
 			dev->m_activeOcclusionSlot = dev->m_visNext++;
 			q->m_slots.push_back( std::make_pair( dev->m_visBufferGen[dev->m_visIndex], dev->m_activeOcclusionSlot | ( dev->m_visIndex << 16 ) ) );
-			[dev->m_enc setVisibilityResultMode:MTLVisibilityResultModeCounting offset:dev->m_activeOcclusionSlot * 8];
+			dev->SetVisCounting( dev->m_activeOcclusionSlot );
 		}
 		else if ( dev->m_enc )
 			q->m_bOverflow = true;
@@ -1239,8 +1239,7 @@ HRESULT IDirect3DQuery9::Issue( DWORD dwIssueFlags )
 	{
 		if ( dev->m_activeOcclusion == q )
 		{
-			if ( dev->m_enc )
-				[dev->m_enc setVisibilityResultMode:MTLVisibilityResultModeDisabled offset:0];
+			dev->SetVisDisabled();
 			dev->m_activeOcclusion = nullptr;
 			dev->m_activeOcclusionSlot = ~0u;
 		}

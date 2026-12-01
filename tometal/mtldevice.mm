@@ -1251,7 +1251,7 @@ void CMtlDevice::EndPass()
 			m_statEmptyPassBytes += full * ( m_passLoadBpp + m_passStoreBpp );
 		}
 		if ( m_activeOcclusion )
-			[m_enc setVisibilityResultMode:MTLVisibilityResultModeDisabled offset:0];
+			SetVisDisabled();
 		EndEncoder();
 		[m_enc endEncoding];
 		m_enc = nil;
@@ -1597,6 +1597,7 @@ void CMtlDevice::EnsurePass( bool bForClear )
 		m_encSamplers[i] = nil;
 	}
 	m_encFresh = true;
+	m_encVisOffset = ~0u;
 	d->m_nDirty |= kMtlDirtyAll;
 	d->m_nDirtyTextures = ~0u;
 	d->m_nDirtySamplers = ~0u;
@@ -1607,7 +1608,7 @@ void CMtlDevice::EnsurePass( bool bForClear )
 		{
 			m_activeOcclusionSlot = m_visNext++;
 			m_activeOcclusion->m_slots.push_back( std::make_pair( m_visBufferGen[m_visIndex], m_activeOcclusionSlot | ( m_visIndex << 16 ) ) );
-			[m_enc setVisibilityResultMode:MTLVisibilityResultModeCounting offset:m_activeOcclusionSlot * 8];
+			SetVisCounting( m_activeOcclusionSlot );
 		}
 		else
 			m_activeOcclusion->m_bOverflow = true;
@@ -1746,15 +1747,15 @@ void MtlTestQueryVariants( CMtlDevice *m, MTLPrimitiveType prim, id<MTLBuffer> i
 	memset( &k, 0, sizeof( k ) );
 	k.depthEnable = 1;
 	k.depthFunc = D3DCMP_ALWAYS;
-	[m->m_enc setVisibilityResultMode:MTLVisibilityResultModeCounting offset:ps.always * 8];
+	m->SetVisCounting( ps.always );
 	[m->m_enc setDepthStencilState:m->GetDepthStencil( k )];
 	[m->m_enc drawIndexedPrimitives:prim indexCount:count indexType:MTLIndexTypeUInt16 indexBuffer:ib indexBufferOffset:ibOffset instanceCount:1 baseVertex:baseVertex baseInstance:0];
 	[m->m_enc setDepthStencilState:m->m_encDepthStencil];
-	[m->m_enc setVisibilityResultMode:MTLVisibilityResultModeCounting offset:ps.nocull * 8];
+	m->SetVisCounting( ps.nocull );
 	[m->m_enc setCullMode:MTLCullModeNone];
 	[m->m_enc drawIndexedPrimitives:prim indexCount:count indexType:MTLIndexTypeUInt16 indexBuffer:ib indexBufferOffset:ibOffset instanceCount:1 baseVertex:baseVertex baseInstance:0];
 	m->m_d3d->m_nDirty |= kMtlDirtyRaster;
-	[m->m_enc setVisibilityResultMode:MTLVisibilityResultModeCounting offset:m->m_activeOcclusionSlot * 8];
+	m->SetVisCounting( m->m_activeOcclusionSlot );
 	s_probeSlots.push_back( ps );
 }
 void MtlTestLogQueryVariants( CMtlDevice *m, uint id )
@@ -2936,6 +2937,21 @@ void CMtlDevice::NextVisBuffer()
 		m_pendingOcclusion.resize( keep );
 	}
 	m_visBufferGen[m_visIndex]++;
+}
+
+void CMtlDevice::SetVisCounting( uint slot )
+{
+	if ( !m_enc )
+		return;
+	m_encVisOffset = slot * 8;
+	[m_enc setVisibilityResultMode:MTLVisibilityResultModeCounting offset:m_encVisOffset];
+}
+
+void CMtlDevice::SetVisDisabled()
+{
+	// Never at offset 0 (or any slot this encoder did not count into): see m_encVisOffset.
+	if ( m_enc && m_encVisOffset != ~0u )
+		[m_enc setVisibilityResultMode:MTLVisibilityResultModeDisabled offset:m_encVisOffset];
 }
 
 void CMtlDevice::ForgetQuery( CMtlQuery *q )

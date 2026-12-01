@@ -778,6 +778,14 @@ struct CMtlDevice
 	uint						m_visNext = 0;		// next free slot in m_visBuffer[m_visIndex] (kMtlVisSlots per buffer)
 	CMtlQuery					*m_activeOcclusion = nullptr;
 	uint						m_activeOcclusionSlot = ~0u;
+	// Visibility counting on the open encoder (lane bms-r12-proppop). setVisibilityResultMode:Disabled takes an offset, and
+	// Apple GPUs (seen on an M5 Pro) write the pass's count for that offset when the pass ends: "Disabled offset:0" put a 0
+	// over slot 0, the first occlusion query of the frame, whenever a later pass ended a query. The occlusion tracker then
+	// hid whatever owned that slot (a prop or an NPC re-queried every frame stayed hidden). Counting is therefore turned off
+	// at the offset the encoder last counted into, whose count it does not change (int35/vistest/vistest3.m).
+	uint						m_encVisOffset = ~0u;	// byte offset of the encoder's last Counting call; ~0u: none yet
+	void SetVisCounting( uint slot );
+	void SetVisDisabled();
 
 	// present
 	uint						m_backbufferWidth = 0, m_backbufferHeight = 0;
