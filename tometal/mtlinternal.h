@@ -620,6 +620,7 @@ struct CMtlDevice
 	std::atomic<int>			m_sibInFlight{ 0 };		// siblings handed to the compiler
 	void SiblingRegister( const CMtlShader *sh );			// a shipped shader's translation is done (any thread)
 	void SiblingScan();										// on m_sibQueue
+	void SiblingIndexLocked();								// m_sibSources and m_sibByHash from the lists, once (m_sibMutex held)
 	void SiblingUseLocked( const MtlPipelineRecipe &r );	// first use by a draw, or listed for a loading map (m_pipelineMutex held)
 	void SiblingFlushUses();								// Present: the uses collected go to the sibling queue
 	std::vector<MtlPipelineRecipe>	m_sibUsePending;		// (m_pipelineMutex)

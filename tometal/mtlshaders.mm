@@ -2817,6 +2817,32 @@ void CMtlDevice::SiblingRegister( const CMtlShader *sh )
 	} );
 }
 
+// Every recipe known, indexed by shader hash (once): the persisted and shipped lists (m_recipeSet, MSAA copies included)
+// and the map lists. A recipe of them is never queued as a sibling (the lists' own loop builds it).
+void CMtlDevice::SiblingIndexLocked()
+{
+	if ( m_sibIndexed )
+		return;
+	m_sibIndexed = true;
+	std::vector<MtlPipelineRecipe> known;
+	{
+		std::lock_guard<std::mutex> lock2( m_pipelineMutex );
+		known.assign( m_recipeSet.begin(), m_recipeSet.end() );
+	}
+	for ( const auto &m : m_mapRecipes )
+		known.insert( known.end(), m.second.begin(), m.second.end() );
+	for ( const MtlPipelineRecipe &r : known )
+	{
+		if ( !m_sibSourceSet.insert( r ).second )
+			continue;
+		const uint32 idx = (uint32)m_sibSources.size();
+		m_sibSources.push_back( r );
+		m_sibByHash[r.vsHash].push_back( idx );
+		if ( r.psHash != r.vsHash )
+			m_sibByHash[r.psHash].push_back( idx );
+	}
+}
+
 // The recipes that use the static combos registered since the last scan: their siblings, queued.
 void CMtlDevice::SiblingScan()
 {
@@ -2846,28 +2872,7 @@ void CMtlDevice::SiblingScan()
 			return;
 		}
 		m_sibScanScheduled = false;
-		if ( !m_sibIndexed )
-		{
-			// Every recipe known: the persisted and shipped lists (m_recipeSet, MSAA copies included) and the map lists.
-			m_sibIndexed = true;
-			std::vector<MtlPipelineRecipe> known;
-			{
-				std::lock_guard<std::mutex> lock2( m_pipelineMutex );
-				known.assign( m_recipeSet.begin(), m_recipeSet.end() );
-			}
-			for ( const auto &m : m_mapRecipes )
-				known.insert( known.end(), m.second.begin(), m.second.end() );
-			for ( const MtlPipelineRecipe &r : known )
-			{
-				if ( !m_sibSourceSet.insert( r ).second )
-					continue;
-				const uint32 idx = (uint32)m_sibSources.size();
-				m_sibSources.push_back( r );
-				m_sibByHash[r.vsHash].push_back( idx );
-				if ( r.psHash != r.vsHash )
-					m_sibByHash[r.psHash].push_back( idx );
-			}
-		}
+		SiblingIndexLocked();
 		std::unordered_set<uint32> cand;
 		for ( uint64 key : m_sibDirty )
 		{
@@ -2917,8 +2922,9 @@ void CMtlDevice::SiblingFlushUses()
 		const double t0 = Plat_FloatTime();
 		{
 			std::lock_guard<std::mutex> lock2( dev->m_sibMutex );
-			if ( dev->m_sibStopped )
+			if ( dev->m_sibStopped || !dev->m_sibListsReady )
 				return;
+			dev->SiblingIndexLocked();
 			for ( const MtlPipelineRecipe &rc : uses )
 			{
 				if ( dev->m_sibSourceSet.insert( rc ).second )
@@ -3049,8 +3055,8 @@ void CMtlDevice::SiblingGenerateLocked( const MtlPipelineRecipe &r, std::vector<
 					continue;		// other targets written: other write masks
 				s.psHash = h->second;
 			}
-			if ( m_sibQueued.insert( s ).second )
-				out->push_back( s );
+			if ( !m_sibSourceSet.count( s ) && m_sibQueued.insert( s ).second )
+				out->push_back( s );		// (a recipe of the lists, or one drawn already, is no sibling to build)
 		}
 	}
 }
