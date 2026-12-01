@@ -2395,12 +2395,23 @@ void CMtlDevice::SetBackbufferSamples( uint samples )
 // archive gets each compiled pipeline afterwards, on its own serial queue (the next session loads it).
 void CMtlDevice::StartPrebuildLocked()
 {
-	if ( m_stopPrebuild || !m_prebuildLoopDone || ( m_prebuildQueue.empty() && m_prebuildFront.empty() && m_prebuildSiblings.empty() ) )
+	StartPrebuildLoopLocked( false );
+	StartPrebuildLoopLocked( true );
+}
+
+// siblingLoop: the loop over m_prebuildSiblings, which runs beside the lists' (lane bms-r12-prebuild): the lists' pre-build
+// is mostly local archive lookups, which a busy USB disk stretched to 100 s and more, and siblings use no archive.
+void CMtlDevice::StartPrebuildLoopLocked( bool siblingLoop )
+{
+	if ( m_stopPrebuild )
 		return;
-	m_prebuildT0 = Plat_FloatTime();
+	if ( siblingLoop ? ( !m_sibLoopDone || m_prebuildSiblings.empty() ) : ( !m_prebuildLoopDone || ( m_prebuildQueue.empty() && m_prebuildFront.empty() ) ) )
+		return;
+	if ( !siblingLoop )
+		m_prebuildT0 = Plat_FloatTime();
 	const double t0 = m_prebuildT0;
 	CMtlDevice *dev = this;
-	m_prebuildLoopDone = false;
+	( siblingLoop ? m_sibLoopDone : m_prebuildLoopDone ) = false;
 	if ( !m_prebuildGroup )
 		m_prebuildGroup = dispatch_group_create();
 	dispatch_group_t group = m_prebuildGroup;
@@ -2418,7 +2429,7 @@ void CMtlDevice::StartPrebuildLocked()
 					dev->m_prebuildDone, dev->m_prebuildFailed, dev->m_prebuildCompiled, dev->m_statShippedHits.load(),
 					( Plat_FloatTime() - t0 ) * 1000.0, s_prebuildLookupUs / 1000.0, s_prebuildSlotWaitUs / 1000.0 );
 		};
-		// The next recipe: a loading map's first (PrebuildMap), then the queued lists in order, then the siblings.
+		// The next recipe: a loading map's first (PrebuildMap), then the queued lists in order; or (the other loop) a sibling.
 		for ( ;; )
 		@autoreleasepool		// this block runs for thousands of recipes on one GCD thread
 		{
@@ -2428,7 +2439,18 @@ void CMtlDevice::StartPrebuildLocked()
 			bool front = false, sibling = false;
 			{
 				std::lock_guard<std::mutex> lock( dev->m_pipelineMutex );
-				if ( !dev->m_prebuildFront.empty() )
+				if ( siblingLoop )
+				{
+					if ( dev->m_prebuildSiblings.empty() )
+					{
+						dev->m_sibLoopDone = true;
+						break;
+					}
+					r = dev->m_prebuildSiblings.front();
+					dev->m_prebuildSiblings.pop_front();
+					sibling = true;
+				}
+				else if ( !dev->m_prebuildFront.empty() )
 				{
 					r = dev->m_prebuildFront.front();
 					dev->m_prebuildFront.pop_front();
@@ -2438,12 +2460,6 @@ void CMtlDevice::StartPrebuildLocked()
 				{
 					r = dev->m_prebuildQueue.front();
 					dev->m_prebuildQueue.pop_front();
-				}
-				else if ( !dev->m_prebuildSiblings.empty() )
-				{
-					r = dev->m_prebuildSiblings.front();
-					dev->m_prebuildSiblings.pop_front();
-					sibling = true;
 				}
 				else
 				{

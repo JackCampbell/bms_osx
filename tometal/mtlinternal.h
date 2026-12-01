@@ -577,6 +577,8 @@ struct CMtlDevice
 	uint						m_backSamples = 1;			// (m_pipelineMutex)
 	void SetBackbufferSamples( uint samples );
 	void StartPrebuildLocked();		// runs the loop over m_prebuildFront and m_prebuildQueue, unless it is running
+	void StartPrebuildLoopLocked( bool siblingLoop );	// one of them (the lists', or the siblings' beside it)
+	bool						m_sibLoopDone = true;		// the siblings' loop is not running (m_pipelineMutex)
 	// The loading map's recorded recipes that were not built when its load began (m_pipelineMutex). Each named load
 	// replaces the set (its generation, m_mapGen), so a late completion of another map's recipe only counts if this
 	// map needs that recipe too; the log says ready only if every one of them was built.
