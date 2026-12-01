@@ -455,11 +455,12 @@ void CMtlDevice::LogSession()
 		(unsigned long long)required, (unsigned long long)m_statRequired[kReqStencil], (unsigned long long)m_statRequired[kReqCapture],
 		(unsigned long long)m_statRequired[kReqReadback], (unsigned long long)m_statRequiredWaits, m_statRequiredMs,
 		(unsigned long long)m_statPromoted, (unsigned long long)m_statUrgent, (unsigned long long)m_statIncompleteReadbacks );
-	MtlLog( "session: budgeted waits %.1f ms in all; pipeline ready in the wait: query %llu, depth %llu, off-screen target %llu; "
-		"left out after it: query %llu, depth %llu, off-screen target %llu; %llu queries not available, %llu colour draws left out with their depth\n",
+	MtlLog( "session: budgeted waits %.1f ms in all; pipeline ready in the wait: query %llu, depth %llu, off-screen target %llu, scene %llu; "
+		"left out after it: query %llu, depth %llu, off-screen target %llu, scene %llu; %llu queries not available, %llu colour draws left out with their depth\n",
 		m_statBudgetMs, (unsigned long long)m_statBudgetHits[kReqQuery], (unsigned long long)m_statBudgetHits[kReqDepth],
-		(unsigned long long)m_statBudgetHits[kReqTarget], (unsigned long long)m_statBudgetSkips[kReqQuery], (unsigned long long)m_statBudgetSkips[kReqDepth],
-		(unsigned long long)m_statBudgetSkips[kReqTarget], (unsigned long long)m_statQueriesNotAvailable, (unsigned long long)m_statDependentSkips );
+		(unsigned long long)m_statBudgetHits[kReqTarget], (unsigned long long)m_statBudgetHits[kReqScene], (unsigned long long)m_statBudgetSkips[kReqQuery],
+		(unsigned long long)m_statBudgetSkips[kReqDepth], (unsigned long long)m_statBudgetSkips[kReqTarget], (unsigned long long)m_statBudgetSkips[kReqScene],
+		(unsigned long long)m_statQueriesNotAvailable, (unsigned long long)m_statDependentSkips );
 }
 
 void CMtlDevice::Shutdown()
@@ -1564,13 +1565,17 @@ void CMtlDevice::EnsurePass( bool bForClear )
 		CMtlTex *bb = d->m_pDefaultColorSurface ? d->m_pDefaultColorSurface->m_tex : nullptr;
 		CMtlTex *bbDepth = d->m_pDefaultDepthStencilSurface ? d->m_pDefaultDepthStencilSurface->m_tex : nullptr;
 		bool anyColor = false;
-		m_passOffscreen = m_passReadback = false;
+		m_passOffscreen = m_passReadback = m_passScene = false;
 		for ( int i = 0; i < 5; i++ )
 		{
 			CMtlTex *t = i < 4 ? colorTex[i] : depthTex;
 			if ( !t )
 				continue;
 			anyColor = anyColor || i < 4;
+			// The scene's own targets (DrawRequired's kReqScene): the backbuffer, and the deferred renderer's G-buffer
+			// (_rt_gbDepthRT with _rt_gbNormal, and their "2" copies), not its shadow maps or light buffers.
+			if ( i < 4 && ( t == bb || !V_strnicmp( t->m_name, "_rt_gbdepthrt", 13 ) || !V_strnicmp( t->m_name, "_rt_gbnormal", 12 ) ) )
+				m_passScene = true;
 			if ( t->m_renderOnce < 0 )
 				t->m_renderOnce = MtlRenderOnceTarget( t->m_name ) ? 1 : 0;
 			m_passReadback = m_passReadback || t->m_readBack || t->m_renderOnce > 0;
@@ -1706,6 +1711,7 @@ static bool MtlTestSlowPipeline( CMtlDevice *dev, const MtlPipelineKey &key, con
 	return true;
 }
 
+static ConVar mtl_wait_scene_ms( "mtl_wait_scene_ms", "100", FCVAR_NONE, "tometal: the longest a frame waits in all for missing pipelines of opaque depth-writing draws into the backbuffer or the G-buffer (walls, props, characters) before it skips them; a skipped one shows what was drawn before it (the sky) in its place", true, 0, true, 1000 );
 static ConVar mtl_wait_offscreen_ms( "mtl_wait_offscreen_ms", "3", FCVAR_NONE, "tometal: the longest a frame waits in all for missing pipelines of depth-only draws and draws into off-screen targets (water, monitors, shadow depth) before it skips them", true, 0, true, 100 );
 static std::string s_probeLog;		// mtl_test_log_queries: kept in memory, printed by mtl_test_dump_queries
 void MtlProbeLog( const char *fmt, ... )
@@ -1819,7 +1825,7 @@ static ConVar mtl_wait_query_ms( "mtl_wait_query_ms", "8", FCVAR_NONE, "tometal:
 
 const char *CMtlDevice::DrawRequired( const DWORD *rs, const MtlPipelineKey &key, int *pWhy, double *pWaitMs )
 {
-	static const char *const s_names[kReqCount] = { "query", "stencil", "depth", "off-screen target", "capture", "read-back or render-once target" };
+	static const char *const s_names[kReqCount] = { "query", "stencil", "depth", "off-screen target", "capture", "read-back or render-once target", "scene" };
 	int why = -1;
 	double wait = 0;
 	bool color = false;
@@ -1834,6 +1840,8 @@ const char *CMtlDevice::DrawRequired( const DWORD *rs, const MtlPipelineKey &key
 		why = kReqStencil, wait = kMtlWaitBlock;
 	else if ( m_passReadback )
 		why = kReqReadback, wait = kMtlWaitBlock;
+	else if ( color && m_passScene && !rs[D3DRS_ALPHABLENDENABLE] && rs[D3DRS_ZENABLE] && m_passDepth && rs[D3DRS_ZWRITEENABLE] )
+		why = kReqScene, wait = MAX( 0.0, mtl_wait_scene_ms.GetFloat() - m_frameWaitMs[2] );
 	else if ( !color && rs[D3DRS_ZENABLE] && m_passDepth && rs[D3DRS_ZWRITEENABLE] )
 		why = kReqDepth, wait = MAX( 0.0, mtl_wait_offscreen_ms.GetFloat() - m_frameWaitMs[0] );
 	else if ( m_passOffscreen )
@@ -2131,7 +2139,7 @@ bool CMtlDevice::EncodeDraw( MTLPrimitiveType prim, uint vertexStart, uint verte
 		// into the main view's depth buffer before the colour pass): its object's later draws against that depth are
 		// left out too (below).
 		const DWORD *rsk = m_d3d->m_renderStates;
-		if ( ( m_drawReq == kReqDepth || ( m_drawReq == kReqTarget && rsk[D3DRS_ZENABLE] && rsk[D3DRS_ZWRITEENABLE] && m_passDepth ) ) &&
+		if ( ( m_drawReq == kReqDepth || ( ( m_drawReq == kReqTarget || m_drawReq == kReqScene ) && rsk[D3DRS_ZENABLE] && rsk[D3DRS_ZWRITEENABLE] && m_passDepth ) ) &&
 			m_skippedDepthDraws.size() < 256 )
 			m_skippedDepthDraws.push_back( { (__bridge void *)indexBuf, s0.m_vtxBuffer, s0.m_offset, indexOffset, indexCount, baseVertex, (__bridge void *)m_passDepth } );
 	}
@@ -2828,7 +2836,7 @@ void CMtlDevice::Present()
 		MtlRendererStarted();
 	if ( m_captureFrames.load( std::memory_order_relaxed ) > 0 )
 		m_captureFrames--;
-	m_frameWaitMs[0] = m_frameWaitMs[1] = 0;
+	m_frameWaitMs[0] = m_frameWaitMs[1] = m_frameWaitMs[2] = 0;
 	m_skippedDepthDraws.clear();
 	static ConVarRef building_cubemaps( "building_cubemaps" );
 	m_buildingCubemaps = building_cubemaps.IsValid() && building_cubemaps.GetBool();
@@ -3786,7 +3794,7 @@ HRESULT IDirect3DDevice9::Present( CONST RECT* pSourceRect, CONST RECT* pDestRec
 			printf( "GL_SKIPPED %.6f %u\n", Plat_FloatTime(), m_mtl->m_frameSkippedDraws );
 			// Per target: name, why (DrawRequired's reason; none: skipped at once; dependent: left out with its depth),
 			// draws.
-			static const char *const s_why[] = { "query", "stencil", "depth", "offscreen", "capture", "readback", "dependent" };
+			static const char *const s_why[] = { "query", "stencil", "depth", "offscreen", "capture", "readback", "scene", "dependent" };
 			std::string line;
 			for ( const CMtlDevice::FrameSkip &f : m_mtl->m_frameSkips )
 			{
