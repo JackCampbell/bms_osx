@@ -21,12 +21,12 @@ show_all = "--all" in sys.argv
 lines = open(path, errors="replace").read().split("\n")
 FR = re.compile(r"\[frame\] hitch ([\d.]+) ms \(main thread\): server ([\d.]+) \((\d+) ticks\), client ([\d.]+), client dll ([\d.]+), "
                 r"render ([\d.]+) \(waiting for the render thread ([\d.]+)\), sound ([\d.]+), input ([\d.]+) \(commands ([\d.]+)\), "
-                r"fps cap or unfocused sleep ([\d.]+), window events ([\d.]+) \(Mac drawable update ([\d.]+)\), frame start ([\d.]+), console flush ([\d.]+), other (-?[\d.]+); material system locks waited ([\d.]+) \((\d+)\); "
+                r"fps cap or unfocused sleep ([\d.]+), window events ([\d.]+) \(Mac drawable update ([\d.]+)\), frame start ([\d.]+), console flush ([\d.]+), other (-?[\d.]+); material system locks waited ([\d.]+) \((\d+)\); (?:file I/O ([\d.]+) \(\d+ opens [\d.]+, \d+ reads [\d.]+, \d+ KB\); )?"
                 r"render thread's last frame ([\d.]+) busy, ([\d.]+) waiting for work")
 MT = re.compile(r"\[tometal\] hitch ([\d.]+) ms: render thread worked ([\d.]+) ms after the last present, (?:\(not queued\) )?waited ([\d.]+) ms for the main thread's frame, ([\d.]+) ms on it "
                 r"\(present ([\d.]+)\); waits: free frame ([\d.]+), drawable ([\d.]+), (\d+) readbacks ([\d.]+), (\d+) query or serial waits ([\d.]+), "
                 r"UI snapshots ([\d.]+), (\d+) archive lookups ([\d.]+); GPU ([\d.]+) ms finished since the last present \(longest command buffer ([\d.]+)\); (\d+) pipeline builds ([\d.]+)")
-has_markers = any("RT_PLAY" in l for l in lines)
+has_markers = any("RT_PLAY" in l or "RT_IDLE" in l for l in lines)
 phase = "load" if has_markers else "play"
 frames, metal = [], []
 for l in lines:
@@ -34,20 +34,28 @@ for l in lines:
         phase = "after"
     elif "RT_PLAY" in l and "echo" not in l:
         phase = "play"
+    elif "RT_SPAM" in l and "echo" not in l:
+        phase = "spam"
+    elif "RT_IDLE" in l and "echo" not in l:
+        phase = "idle"
+    elif "RT_END" in l and "echo" not in l and phase in ("idle", "spam"):
+        phase = "after"
     elif "RT_MENUEND" in l:
         phase = "after"
     elif "RT_MENU" in l and "echo" not in l:
         phase = "menu"
     m = FR.search(l)
     if m:
-        v = [float(x) for x in m.groups()]
-        wall, server, ticks, client, cldll, render, rwait, sound, inp, cmds, sleep, pump, macdraw, fstart, cflush, other, lockw, locks, rbusy, ridle = v
+        v = [float(x) if x is not None else 0.0 for x in m.groups()]
+        wall, server, ticks, client, cldll, render, rwait, sound, inp, cmds, sleep, pump, macdraw, fstart, cflush, other, lockw, locks, fio, rbusy, ridle = v
         parts = {"server": server, "client": client, "client dll": cldll, "render (own)": render - rwait,
                  "render-thread wait": rwait, "sound": sound, "input": inp, "sleep": sleep, "window events": pump - macdraw,
                  "Mac drawable update": macdraw, "frame start (client)": fstart, "console flush": cflush, "other": other}
         if cmds > 0.5 * wall:
             parts = {"test driver's exec": cmds}
         top = max(parts, key=parts.get)
+        if fio >= 0.5 * wall:
+            top = "file I/O on the main thread"
         frames.append(dict(phase=phase, ms=wall, top=top, parts=parts, line=l.strip(), ticks=int(ticks), lockw=lockw))
     m = MT.search(l)
     if m:
@@ -73,7 +81,7 @@ def bucket(ms):
 
 for name, rows in (("main thread [frame]", frames), ("render thread [tometal]", metal)):
     print(f"== {name}: {len(rows)} hitch lines")
-    for ph in ("load", "play", "menu", "after"):
+    for ph in ("load", "play", "idle", "spam", "menu", "after"):
         sel = [r for r in rows if r["phase"] == ph]
         if not sel:
             continue

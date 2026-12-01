@@ -12,7 +12,10 @@ Settings as the user plays (their int35 config.cfg): 1920x1200 window (invisible
 mat_queue_mode 2, vsync off, engine_no_focus_sleep 0 (a test window never has focus). Sound cannot be on:
 launch.sh always passes -nosound (and the Mac engine's only audio device is an AudioQueue on the real output).
 
-The game runs with -gl_trace_frames (GL_PRESENT per frame on stdout). The hitch lines come from host_hitch_ms
+The game's stdout goes to /dev/null and it runs without -gl_trace_frames: a redirected stdout is flushed at the end of
+each host frame, which on the busy USB disk stalled the main thread (and the render thread's GL_PRESENT printf behind
+it) for up to 0.7 s, a test-only cost. launch.sh's -condebug console.log stays (its flush shows as "console flush").
+The control tick execs a cfg every 20 frames (each exec opens a file on the USB disk). The hitch lines come from host_hitch_ms
 ([frame], main thread, both renderers) and mtl_hitch_ms ([tometal], render thread, Metal), both 50 ms.
 hitches.py summarises console.log into hitches.txt.
 
@@ -43,7 +46,10 @@ secs = 90.0
 if "--secs" in argv:
     secs = float(argv[argv.index("--secs") + 1])
 menu = "--menu" in argv
-pos = [a for i, a in enumerate(argv) if not a.startswith("--") and (i == 0 or argv[i - 1] != "--secs")]
+# --spam N: no movement; 30 s quiet (RT_IDLE), 30 s with N console lines about every 3 frames (RT_SPAM), 30 s quiet:
+# what console output costs the frame (each line also goes to the Qt UI's console).
+spam = int(argv[argv.index("--spam") + 1]) if "--spam" in argv else 0
+pos = [a for i, a in enumerate(argv) if not a.startswith("--") and (i == 0 or argv[i - 1] not in ("--secs", "--spam"))]
 stage, out, save = Path(pos[0]).resolve(), Path(pos[1]).resolve(), pos[2]
 out.mkdir(parents=True, exist_ok=True)
 seed = int(os.environ.get("RT_SEED", "7"))	# the same input sequence for the Metal and GL run of a pair
@@ -74,8 +80,11 @@ ctl.write_text("\n")
 (cfg / "rtwalk.cfg").write_text("\n".join([
     "con_timestamp 1", "engine_no_focus_sleep 0", "mat_vsync 0", "mtl_hitch_ms 50", "host_hitch_ms 50",
     "mat_queue_mode 2", "mat_antialias 8", "mat_setvideomode 1920 1200 1 0",
-    'alias rt_tick "wait 5; exec rtctl; rt_tick"', "alias rt_gate_1 rt_body_1",
+    'alias rt_tick "wait 20; exec rtctl; rt_tick"', "alias rt_gate_1 rt_body_1",
     'alias rt_kick "alias rt_kick; wait 300; rt_tick"',
+    'alias rt_spamline "echo [spam] 0123456789 abcdefghijklmnopqrstuvwxyz ABCDEFGHIJKLMNOPQRSTUVWXYZ 0123456789 abcdefghijklmnop"',
+    'alias rt_spam10 "' + "; ".join(["rt_spamline"] * max(1, spam)) + '"',
+    'alias rt_spamrun "rt_spam10; wait 3; rt_spamloop"',
 ]) + "\n")
 hook = cfg / "skill_manifest.cfg"
 if hook.is_symlink():
@@ -86,13 +95,12 @@ base = "\n".join(l for l in hook.read_text(errors="replace").splitlines() if "rt
 hook.write_text(base.rstrip() + "\necho RT_MAPLOADED\nrt_kick\n")
 log = stage / "bms" / "console.log"
 log.unlink(missing_ok=True)
-stdout_path = out / "stdout.log"
 watch = subprocess.Popen([FRONTWATCH, "1800"], stdout=open(out / "frontmost.txt", "w"), stderr=subprocess.STDOUT)
-cmd = [LAUNCH, str(stage), "-gl_trace_frames"] + extra + ["+exec", "rtwalk", "+load", save]
+cmd = [LAUNCH, str(stage)] + extra + ["+exec", "rtwalk", "+load", save]
 load0 = os.getloadavg()
 others0 = subprocess.run(["pgrep", "-fl", "bms_osx"], capture_output=True, text=True).stdout.strip().splitlines()
 t0 = time.time()
-p = subprocess.Popen(cmd, stdout=open(stdout_path, "w"), stderr=open(out / "stderr.log", "w"), start_new_session=True)
+p = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=open(out / "stderr.log", "w"), start_new_session=True)
 seq = 0
 timeline = []
 
@@ -192,6 +200,19 @@ try:
     if not ok or not god_on():
         note("sv_cheats or god did not take: stopped")
         raise SystemExit
+    if spam:
+        send("echo RT_IDLE")
+        time.sleep(30)
+        send("echo RT_SPAM", "alias rt_spamloop rt_spamrun", "rt_spamloop")
+        time.sleep(30)
+        send("alias rt_spamloop", "echo RT_IDLE")
+        time.sleep(30)
+        send("echo RT_END")
+        send("quit", timeout=30)
+        end = time.time() + 120
+        while p.poll() is None and time.time() < end:
+            time.sleep(1)
+        raise SystemExit
     send("echo RT_PLAY")
     note("play")
     # RT_SAMPLE=<secs>: `sample` the game (1 ms) for that long from the start of play (samples.txt).
@@ -199,8 +220,20 @@ try:
         sampler = subprocess.Popen(["sample", str(p.pid), os.environ["RT_SAMPLE"], "1", "-mayDie", "-file", str(out / "samples.txt")],
                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         note(f"sampling {os.environ['RT_SAMPLE']} s")
+    # RT_XCTRACE=<secs>: Time Profiler (kperf sampling, low overhead) for that long from the start of play (trace.trace;
+    # export with xctrace export, see profile.py).
+    if os.environ.get("RT_XCTRACE"):
+        tracer = subprocess.Popen(["xcrun", "xctrace", "record", "--template", "Time Profiler", "--attach", str(p.pid),
+                                   "--time-limit", os.environ["RT_XCTRACE"] + "s", "--output", str(out / "trace.trace"), "--no-prompt"],
+                                  stdout=open(out / "xctrace.log", "w"), stderr=subprocess.STDOUT)
+        note(f"xctrace {os.environ['RT_XCTRACE']} s")
     play(secs)
     send("echo RT_PLAYEND")
+    if os.environ.get("RT_XCTRACE"):
+        try:
+            tracer.wait(timeout=900)		# saving a long trace on the USB disk takes minutes
+        except subprocess.TimeoutExpired:
+            tracer.terminate()
     if menu:
         note("pause menu")
         send("echo RT_MENU", "gameui_activate")

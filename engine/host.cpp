@@ -142,6 +142,7 @@ extern ConVar cl_logofile;
 // went (CFrameTimer::MarkFrame), next to tometal's render-thread line (mtl_hitch_ms) under Metal.
 #include <dlfcn.h>
 #include "materialsystem/matqueuetimes_osx.h"
+#include "filesystem_io_osx.h"
 extern double g_flFrameSleepMs_OSX, g_flFrameStartMs_OSX, g_flConFlushMs_OSX, g_flPumpMs_OSX, g_flMacDrawableMs_OSX;	// sys_engine.cpp
 static ConVar host_hitch_ms( "host_hitch_ms", "50", 0, "Log main-thread frames longer than this (ms) with where the time went; 0 = off" );
 #else
@@ -2378,6 +2379,13 @@ void CFrameTimer::MarkFrame()
 			pQueue->mainWaitMs = pQueue->lockWaitMs = 0.0;
 			pQueue->locks = 0;
 		}
+		static FileSystemIOFn_OSX_t s_pfnFileIO = (FileSystemIOFn_OSX_t)dlsym( RTLD_DEFAULT, "FileSystemMainThreadIO_OSX" );
+		FileSystemIO_OSX_t io = {};
+		if ( FileSystemIO_OSX_t *pIO = s_pfnFileIO ? s_pfnFileIO() : NULL )
+		{
+			io = *pIO;
+			*pIO = FileSystemIO_OSX_t();
+		}
 		if ( host_hitch_ms.GetFloat() > 0.0f && flWallMs > host_hitch_ms.GetFloat() )
 		{
 			const double flOtherMs = flWallMs - flSleepMs - fs_input - fs_server - fs_client - fs_render - fs_sound - fs_cldll -
@@ -2385,10 +2393,12 @@ void CFrameTimer::MarkFrame()
 			Msg( "[frame] hitch %.1f ms (main thread): server %.1f (%d ticks), client %.1f, client dll %.1f, render %.1f "
 				"(waiting for the render thread %.1f), sound %.1f, input %.1f (commands %.1f), fps cap or unfocused sleep %.1f, "
 				"window events %.1f (Mac drawable update %.1f), frame start %.1f, console flush %.1f, "
-				"other %.1f; material system locks waited %.1f (%u); render thread's last frame %.1f busy, %.1f waiting for work\n",
+				"other %.1f; material system locks waited %.1f (%u); file I/O %.1f (%u opens %.1f, %u reads %.1f, %llu KB); "
+				"render thread's last frame %.1f busy, %.1f waiting for work\n",
 				flWallMs, fs_server, nTicks, fs_client, fs_cldll, fs_render, flRenderWaitMs, fs_sound, fs_input, fs_exec, flSleepMs,
 				flPumpMs, flMacDrawableMs, flFrameStartMs, flConFlushMs,
-				flOtherMs, flLockWaitMs, nLocks, pQueue ? pQueue->lastJobBusyMs : 0.0, pQueue ? pQueue->lastJobIdleMs : 0.0 );
+				flOtherMs, flLockWaitMs, nLocks, io.flOpenMs + io.flReadMs, io.nOpens, io.flOpenMs, io.nReads, io.flReadMs,
+				io.nBytes / 1024, pQueue ? pQueue->lastJobBusyMs : 0.0, pQueue ? pQueue->lastJobIdleMs : 0.0 );
 		}
 	}
 #else
