@@ -1224,6 +1224,7 @@ HRESULT IDirect3DQuery9::Issue( DWORD dwIssueFlags )
 		q->m_bOverflow = false;
 		q->m_bSkippedDraw = false;
 		q->m_result = 0;
+		q->m_logId = MtlTestLogQueryBegin();
 		dev->m_activeOcclusion = q;
 		if ( dev->m_enc && dev->m_visNext < kMtlVisSlots )
 		{
@@ -1277,6 +1278,10 @@ HRESULT IDirect3DQuery9::GetData( void* pData, DWORD dwSize, DWORD dwGetDataFlag
 			// A query whose draw was left out for want of a pipeline (lane bms-metal-required): "not available" makes
 			// the shader API report OCCLUSION_QUERY_RESULT_ERROR, and the material system then forgets this issue and
 			// keeps the query's last count (COcclusionQueryMgr), so a glow holds its brightness rather than fading.
+			if ( q->m_logId )
+				MtlProbeLog( "query %u: not available (threads %d draws %u..%u frames %llu..%llu overflow %d skipped %d)\n", q->m_logId,
+					q->m_startThread == self && q->m_endThread == self, q->m_startDraws, q->m_endDraws,
+					(unsigned long long)q->m_startFrame, (unsigned long long)q->m_endFrame, q->m_bOverflow, q->m_bSkippedDraw );
 			return D3DERR_NOTAVAILABLE;
 		}
 	}
@@ -1290,8 +1295,16 @@ HRESULT IDirect3DQuery9::GetData( void* pData, DWORD dwSize, DWORD dwGetDataFlag
 			dev->WaitForSerial( q->m_issueSerial );
 		}
 		uint64 total = q->m_harvested;
+		if ( q->m_logId )
+			MtlProbeLog( "query %u read: issued in cmd %llu, completed %llu, current cmd %llu, vis buffer %d gen %llu\n", q->m_logId,
+				(unsigned long long)q->m_issueSerial, (unsigned long long)dev->CompletedSerial(), (unsigned long long)dev->m_frameSerial,
+				dev->m_visIndex, (unsigned long long)dev->m_visBufferGen[dev->m_visIndex] );
 		for ( auto &s : q->m_slots )
 		{
+			if ( q->m_logId )
+				MtlProbeLog( "query %u read: slot %u buffer %u gen %llu (now %llu, written by cmd %llu) = %llu\n", q->m_logId, s.second & 0xFFFF, s.second >> 16,
+					(unsigned long long)s.first, (unsigned long long)dev->m_visBufferGen[s.second >> 16], (unsigned long long)dev->m_visBufferSerial[s.second >> 16],
+					(unsigned long long)( (const uint64 *)[dev->m_visBuffer[s.second >> 16] contents] )[s.second & 0xFFFF] );
 			const uint slot = s.second & 0xFFFF, buf = s.second >> 16;
 			if ( s.first != dev->m_visBufferGen[buf] )
 				dev->m_statOcclusionStale++;		// only without mtl_occlusion_harvest: another frame's count
@@ -1300,6 +1313,13 @@ HRESULT IDirect3DQuery9::GetData( void* pData, DWORD dwSize, DWORD dwGetDataFlag
 		dev->ForgetQuery( q );
 		dev->m_statOcclusionReads++;
 		q->m_result = total;
+		if ( q->m_logId )
+		{
+			MtlProbeLog( "query %u: %llu samples (%llu harvested, %zu slots)\n", q->m_logId, (unsigned long long)total,
+				(unsigned long long)q->m_harvested, q->m_slots.size() );
+			MtlTestLogQueryVariants( dev, q->m_logId );
+			q->m_logId = 0;
+		}
 		q->m_bDone = true;
 	}
 	if ( pData )

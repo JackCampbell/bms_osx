@@ -1666,6 +1666,114 @@ static bool MtlTestSkipQuery( uint64 presentCount )
 	return presentCount < s_until;
 }
 static ConVar mtl_wait_offscreen_ms( "mtl_wait_offscreen_ms", "3", FCVAR_NONE, "tometal: the longest a frame waits in all for missing pipelines of depth-only draws and draws into off-screen targets (water, monitors, shadow depth) before it skips them", true, 0, true, 100 );
+static std::string s_probeLog;		// mtl_test_log_queries: kept in memory, printed by mtl_test_dump_queries
+void MtlProbeLog( const char *fmt, ... )
+{
+	char buf[1024];
+	va_list args;
+	va_start( args, fmt );
+	vsnprintf( buf, sizeof( buf ), fmt, args );
+	va_end( args );
+	s_probeLog += buf;
+}
+CON_COMMAND( mtl_test_dump_queries, "tometal test: print what mtl_test_log_queries recorded" )
+{
+	size_t start = 0;
+	while ( start < s_probeLog.size() )
+	{
+		size_t end = s_probeLog.find( '\n', start );
+		if ( end == std::string::npos )
+			end = s_probeLog.size();
+		MtlLog( "%s\n", s_probeLog.substr( start, end - start ).c_str() );
+		start = end + 1;
+	}
+	s_probeLog.clear();
+}
+static ConVar mtl_test_log_queries( "mtl_test_log_queries", "0", FCVAR_HIDDEN, "tometal test: log the draws and the counts of the next this many occlusion queries" );
+static uint s_logQueryId;
+uint MtlTestLogQueryBegin()
+{
+	const int n = mtl_test_log_queries.GetInt();
+	if ( n <= 0 )
+		return 0;
+	mtl_test_log_queries.SetValue( n - 1 );
+	return ++s_logQueryId;
+}
+
+// mtl_test_log_queries: an occlusion query's draw, with the screen box of a 36-index draw taken as the occlusion
+// tracker's unit cube through writez_vs20's cModelViewProj (c4..c7).
+static void MtlLogQueryDraw( IDirect3DDevice9 *d, CMtlDevice *m, uint count, bool skipped )
+{
+	const DWORD *rs = d->m_renderStates;
+	const float (*c)[4] = d->m_vsFloat;
+	float lo[3] = { 1e30f, 1e30f, 1e30f }, hi[3] = { -1e30f, -1e30f, -1e30f }, wmin = 1e30f;
+	for ( int i = 0; i < 8 && count == 36; i++ )
+	{
+		const float v[4] = { ( i & 1 ) ? 1.0f : -1.0f, ( i & 2 ) ? 1.0f : -1.0f, ( i & 4 ) ? 1.0f : -1.0f, 1.0f };
+		float p[4];
+		for ( int r = 0; r < 4; r++ )
+			p[r] = v[0] * c[4 + r][0] + v[1] * c[4 + r][1] + v[2] * c[4 + r][2] + v[3] * c[4 + r][3];
+		wmin = MIN( wmin, p[3] );
+		if ( p[3] <= 0.0f )
+			continue;
+		const float s[3] = { ( p[0] / p[3] * 0.5f + 0.5f ) * d->m_viewport.Width, ( 0.5f - p[1] / p[3] * 0.5f ) * d->m_viewport.Height, p[2] / p[3] };
+		for ( int k = 0; k < 3; k++ )
+			lo[k] = MIN( lo[k], s[k] ), hi[k] = MAX( hi[k], s[k] );
+	}
+	CMtlTex *dt = ( d->m_pDepthStencil ) ? d->m_pDepthStencil->m_tex : nullptr;
+	MtlProbeLog( "query %u draw (%u idx%s): screen x %.0f..%.0f y %.0f..%.0f z %.5f..%.5f wmin %.2f | cull %u clip %u z %u/%u func %u stencil %u write %x | "
+		"pass %ux%u x%u depth %s (surface %s x%u) colour0 %s | viewport %u %u %u %u z %.2f..%.2f scissor %u\n",
+		m->m_activeOcclusion ? m->m_activeOcclusion->m_logId : 0, count, skipped ? " LEFT OUT" : "", lo[0], hi[0], lo[1], hi[1], lo[2], hi[2], wmin,
+		(uint)rs[D3DRS_CULLMODE], (uint)rs[D3DRS_CLIPPLANEENABLE], (uint)rs[D3DRS_ZENABLE], (uint)rs[D3DRS_ZWRITEENABLE], (uint)rs[D3DRS_ZFUNC],
+		(uint)rs[D3DRS_STENCILENABLE], (uint)rs[D3DRS_COLORWRITEENABLE],
+		m->m_passWidth, m->m_passHeight, m->m_passSamples, m->m_passDepth ? "yes" : "NONE", dt ? dt->m_name : "-", dt ? (uint)dt->m_samples : 0u,
+		d->m_pRenderTargets[0] && d->m_pRenderTargets[0]->m_tex ? d->m_pRenderTargets[0]->m_tex->m_name : "-",
+		(uint)d->m_viewport.X, (uint)d->m_viewport.Y, (uint)d->m_viewport.Width, (uint)d->m_viewport.Height, d->m_viewport.MinZ, d->m_viewport.MaxZ,
+		(uint)rs[D3DRS_SCISSORTESTENABLE] );
+}
+
+// mtl_test_log_queries: the same draw again into spare visibility slots, once with the depth test ALWAYS and once
+// with culling off, to tell "nothing rasterized" from "everything failed the depth test".
+struct MtlProbeSlots { uint id, buf; uint64 gen; uint always, nocull; };
+static std::vector<MtlProbeSlots> s_probeSlots;
+void MtlTestQueryVariants( CMtlDevice *m, MTLPrimitiveType prim, id<MTLBuffer> ib, uint ibOffset, uint count, int baseVertex )
+{
+	CMtlQuery *q = m->m_activeOcclusion;
+	if ( !m->m_enc || !m->m_encPipeline || m->m_visNext + 2 > kMtlVisSlots )
+		return;
+	MtlProbeSlots ps = { q->m_logId, (uint)m->m_visIndex, m->m_visBufferGen[m->m_visIndex], m->m_visNext++, m->m_visNext++ };
+	MtlDepthStencilKey k;
+	memset( &k, 0, sizeof( k ) );
+	k.depthEnable = 1;
+	k.depthFunc = D3DCMP_ALWAYS;
+	[m->m_enc setVisibilityResultMode:MTLVisibilityResultModeCounting offset:ps.always * 8];
+	[m->m_enc setDepthStencilState:m->GetDepthStencil( k )];
+	[m->m_enc drawIndexedPrimitives:prim indexCount:count indexType:MTLIndexTypeUInt16 indexBuffer:ib indexBufferOffset:ibOffset instanceCount:1 baseVertex:baseVertex baseInstance:0];
+	[m->m_enc setDepthStencilState:m->m_encDepthStencil];
+	[m->m_enc setVisibilityResultMode:MTLVisibilityResultModeCounting offset:ps.nocull * 8];
+	[m->m_enc setCullMode:MTLCullModeNone];
+	[m->m_enc drawIndexedPrimitives:prim indexCount:count indexType:MTLIndexTypeUInt16 indexBuffer:ib indexBufferOffset:ibOffset instanceCount:1 baseVertex:baseVertex baseInstance:0];
+	m->m_d3d->m_nDirty |= kMtlDirtyRaster;
+	[m->m_enc setVisibilityResultMode:MTLVisibilityResultModeCounting offset:m->m_activeOcclusionSlot * 8];
+	s_probeSlots.push_back( ps );
+}
+void MtlTestLogQueryVariants( CMtlDevice *m, uint id )
+{
+	for ( size_t i = 0; i < s_probeSlots.size(); i++ )
+	{
+		const MtlProbeSlots &ps = s_probeSlots[i];
+		if ( ps.id != id )
+			continue;
+		const uint64 *c = (const uint64 *)[m->m_visBuffer[ps.buf] contents];
+		if ( ps.gen == m->m_visBufferGen[ps.buf] )
+			MtlProbeLog( "query %u variants: depth ALWAYS %llu samples, cull none %llu samples\n", id, (unsigned long long)c[ps.always], (unsigned long long)c[ps.nocull] );
+		else
+			MtlProbeLog( "query %u variants: buffer reused\n", id );
+		s_probeSlots.erase( s_probeSlots.begin() + i );
+		return;
+	}
+}
+
 static ConVar mtl_wait_query_ms( "mtl_wait_query_ms", "8", FCVAR_NONE, "tometal: the longest a frame waits in all for missing pipelines of occlusion-query draws before it skips them (the query then reports \"not available\")", true, 0, true, 100 );
 
 const char *CMtlDevice::DrawRequired( const DWORD *rs, const MtlPipelineKey &key, int *pWhy, double *pWaitMs )
@@ -3824,6 +3932,11 @@ HRESULT IDirect3DDevice9::DrawIndexedPrimitive( D3DPRIMITIVETYPE Type, INT BaseV
 	if ( s_logFrame )
 		MtlLogDraw( this, count );
 	m_mtl->EncodeDraw( prim, 0, 0, ib->m_buf, startIndex * sizeof( uint16 ), MTLIndexTypeUInt16, count, BaseVertexIndex );
+	if ( m_mtl->m_activeOcclusion && m_mtl->m_activeOcclusion->m_logId )
+	{
+		MtlLogQueryDraw( this, m_mtl, count, m_mtl->m_activeOcclusion->m_bSkippedDraw );
+		MtlTestQueryVariants( m_mtl, prim, ib->m_buf, startIndex * sizeof( uint16 ), count, BaseVertexIndex );
+	}
 	return S_OK;
 }
 

@@ -287,6 +287,10 @@ struct CMtlShader
 };
 
 // Queries
+uint MtlTestLogQueryBegin();
+void MtlProbeLog( const char *fmt, ... );
+struct CMtlDevice;
+void MtlTestLogQueryVariants( CMtlDevice *m, uint id );		// mtl_test_log_queries: an id for a query to log, or 0
 static const uint kMtlVisSlots = 4096;		// visibility results per buffer (m_visBuffer: 8 bytes each)
 
 struct CMtlQuery
@@ -303,6 +307,7 @@ struct CMtlQuery
 	// A draw between BEGIN and END was left out for want of a pipeline (lane bms-metal-required): the count would be
 	// short, so the query reports D3DERR_NOTAVAILABLE and the material system keeps the query's last result.
 	bool					m_bSkippedDraw = false;
+	uint					m_logId = 0;			// mtl_test_log_queries: this query's draws and result are logged
 	uint64					m_result = 0;
 	// ToGL's bookkeeping for GetData (IDirect3DQuery9::Issue): an occlusion query whose BEGIN and END saw
 	// no draw or clear, spanned a Present, came from different threads or saw occlusion queries created
