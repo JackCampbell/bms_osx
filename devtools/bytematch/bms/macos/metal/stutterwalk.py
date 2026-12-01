@@ -338,6 +338,10 @@ try:
         time.sleep(menu_secs)
         marker("STUT_END")
         send("quit", timeout=30)
+        # Let it quit (tometal's Shutdown writes the recipe list and the archive): the finally block kills what is left.
+        end = time.time() + 120
+        while p.poll() is None and time.time() < end:
+            time.sleep(1)
         raise SystemExit
     # A load from the menu (the menu's own `ui_leaveserver "load <save>"`, or `disconnect` and `load`) hits a
     # server Host_Error on these saves in test runs (a reliable user message to client 1 while the restore has no

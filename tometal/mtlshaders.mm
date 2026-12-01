@@ -41,7 +41,11 @@ MTLBlendOperation MtlBlendOp( uint8 op );
 
 static ConVar mtl_dump_shaders( "mtl_dump_shaders", "0", FCVAR_NONE, "tometal: write each shader's GLSL and MSL to <stage>/mtlshaders/" );
 static ConVar mtl_pipeline_log_ms( "mtl_pipeline_log_ms", "20", FCVAR_NONE, "tometal: log pipeline builds slower than this many milliseconds" );
-static ConVar mtl_async_pipelines( "mtl_async_pipelines", "1", FCVAR_NONE, "tometal: a pipeline the render thread does not have yet: 1 = built in the background, the draws that need it skipped until it is ready (no frame waits for the compiler); 0 = built on the render thread, the frame waiting for it" );
+static ConVar mtl_prebuild_siblings( "mtl_prebuild_siblings", "1", FCVAR_NONE, "tometal: also pre-build the siblings of the known pipelines a map's shaders use, along the dynamic combos that follow runtime state (fog, cascaded shadows, light buffer quality, depth to dest alpha, fast path): 0 = off" );
+static ConVar mtl_prebuild_siblings_max( "mtl_prebuild_siblings_max", "6000", FCVAR_NONE, "tometal: at most this many sibling pipelines pre-built per session" );
+static ConVar mtl_prebuild_siblings_inflight( "mtl_prebuild_siblings_inflight", "4", FCVAR_NONE, "tometal: sibling pipelines handed to the Metal compiler at once (the recipe lists use up to 12)" );
+#include "mtlsiblingaxes.h"
+static ConVar mtl_async_pipelines("mtl_async_pipelines", "1", FCVAR_NONE, "tometal: a pipeline the render thread does not have yet: 1 = built in the background, the draws that need it skipped until it is ready (no frame waits for the compiler); 0 = built on the render thread, the frame waiting for it" );
 
 
 // ToGL's name-based shader knowledge (dxabstract.cpp), unchanged.
@@ -810,6 +814,7 @@ static void FinishShader( CMtlDevice *dev, CMtlShader *sh, bool fromCache, uint6
 			sh->m_fn = fn;		// pixel shaders are specialised (alpha test) when a pipeline needs them
 			dev->m_shadersShipped++;
 			remember( false );
+			dev->SiblingRegister( sh );
 			return;
 		}
 	}
@@ -1863,6 +1868,12 @@ id<MTLRenderPipelineState> CMtlDevice::GetPipeline( const MtlPipelineKey &key, C
 			if ( it != m_recipePipelines.end() )
 			{
 				m_pipelines[key] = it->second;
+				if ( it->second )
+				{
+					if ( !m_sibBuiltSet.empty() && m_sibBuiltSet.erase( recipe ) )
+						m_sibUsed++;		// a pre-built sibling saved this draw a build
+					SiblingUseLocked( recipe );		// first use this session: its siblings are likely next
+				}
 				if ( waited && block )
 					countRequired( true );
 				budgetEnd( it->second );
@@ -1941,6 +1952,8 @@ id<MTLRenderPipelineState> CMtlDevice::GetPipeline( const MtlPipelineKey &key, C
 				// a pipeline another build published.
 				std::lock_guard<std::mutex> lock2( dev->m_pipelineMutex );
 				dev->PublishLocked( rc, built, token, shippedShaders );
+				if ( built )
+					dev->SiblingUseLocked( rc );
 			}
 			if ( ms > mtl_pipeline_log_ms.GetFloat() || mtl_debug.GetInt() )
 				MtlLog( "pipeline (background) %s, %.1f ms until ready\n", what.c_str(), ms );
@@ -1991,6 +2004,8 @@ id<MTLRenderPipelineState> CMtlDevice::GetPipeline( const MtlPipelineKey &key, C
 	std::lock_guard<std::mutex> lock( m_pipelineMutex );
 	pso = PublishLocked( recipe, pso, token, shippedShaders );
 	m_pipelines[key] = pso;
+	if ( pso )
+		SiblingUseLocked( recipe );
 	return pso;
 }
 
@@ -2060,6 +2075,8 @@ extern std::atomic<uint64> s_prebuildLookupUs, s_prebuildSlotWaitUs;
 
 void CMtlDevice::InitPipelineCache()
 {
+	// The sibling scans read the lists this fills: they wait until it returns.
+	struct ListsReady { CMtlDevice *d; ~ListsReady() { d->m_sibListsReady = true; } } listsReady{ this };
 	// The shader libraries built from recorded shaders, next to libtometal.
 	Dl_info info;
 	if ( dladdr( (const void *)&MtlTakeShaderWaitUs, &info ) && info.dli_fname && !CommandLine()->FindParm( "-mtl_noshippedshaders" ) &&
@@ -2094,6 +2111,12 @@ void CMtlDevice::InitPipelineCache()
 	}
 
 	m_asyncGroup = dispatch_group_create();
+	// The sibling scans run in the pre-build's group (Shutdown waits for it); made before the workers that register shaders.
+	if ( !m_prebuildGroup )
+		m_prebuildGroup = dispatch_group_create();
+	if ( !m_sibQueue && !CommandLine()->FindParm( "-mtl_noprebuild_siblings" ) )
+		m_sibQueue = dispatch_queue_create( "tometal.siblings", dispatch_queue_attr_make_with_qos_class(
+			dispatch_queue_attr_make_with_autorelease_frequency( DISPATCH_QUEUE_SERIAL, DISPATCH_AUTORELEASE_FREQUENCY_WORK_ITEM ), QOS_CLASS_UTILITY, 0 ) );
 
 	// The translation cache and workers (after the shipped libraries, which the workers look shaders up in).
 	MtlShaderCacheInit( this );
@@ -2372,7 +2395,7 @@ void CMtlDevice::SetBackbufferSamples( uint samples )
 // archive gets each compiled pipeline afterwards, on its own serial queue (the next session loads it).
 void CMtlDevice::StartPrebuildLocked()
 {
-	if ( !m_prebuildLoopDone || ( m_prebuildQueue.empty() && m_prebuildFront.empty() ) )
+	if ( m_stopPrebuild || !m_prebuildLoopDone || ( m_prebuildQueue.empty() && m_prebuildFront.empty() && m_prebuildSiblings.empty() ) )
 		return;
 	m_prebuildT0 = Plat_FloatTime();
 	const double t0 = m_prebuildT0;
@@ -2395,14 +2418,14 @@ void CMtlDevice::StartPrebuildLocked()
 					dev->m_prebuildDone, dev->m_prebuildFailed, dev->m_prebuildCompiled, dev->m_statShippedHits.load(),
 					( Plat_FloatTime() - t0 ) * 1000.0, s_prebuildLookupUs / 1000.0, s_prebuildSlotWaitUs / 1000.0 );
 		};
-		// The next recipe: a loading map's first (PrebuildMap), then the queued lists in order.
+		// The next recipe: a loading map's first (PrebuildMap), then the queued lists in order, then the siblings.
 		for ( ;; )
 		@autoreleasepool		// this block runs for thousands of recipes on one GCD thread
 		{
 			if ( dev->m_stopPrebuild )
 				break;
 			MtlPipelineRecipe r;
-			bool front = false;
+			bool front = false, sibling = false;
 			{
 				std::lock_guard<std::mutex> lock( dev->m_pipelineMutex );
 				if ( !dev->m_prebuildFront.empty() )
@@ -2416,6 +2439,12 @@ void CMtlDevice::StartPrebuildLocked()
 					r = dev->m_prebuildQueue.front();
 					dev->m_prebuildQueue.pop_front();
 				}
+				else if ( !dev->m_prebuildSiblings.empty() )
+				{
+					r = dev->m_prebuildSiblings.front();
+					dev->m_prebuildSiblings.pop_front();
+					sibling = true;
+				}
 				else
 				{
 					dev->m_prebuildLoopDone = true;
@@ -2424,9 +2453,16 @@ void CMtlDevice::StartPrebuildLocked()
 			}
 			// A list recipe counts towards the pre-build's total; a map's own (a copy of one further on) is counted by the
 			// map's accounting (PublishLocked / MapNoteLocked).
-			auto finished = [front, listFinished]( bool ok, bool compiled )
+			// A sibling counts towards its own (SiblingDoneLocked).
+			// ours false: built or being built by someone else (a draw), not counted as the sibling pre-build's.
+			auto finished = [dev, front, sibling, listFinished, r]( bool ok, bool compiled, bool buildable = true, bool ours = true )
 			{
-				if ( !front )
+				if ( sibling )
+				{
+					std::lock_guard<std::mutex> lock( dev->m_pipelineMutex );
+					dev->SiblingDoneLocked( ok && ours, compiled, buildable, ours, r );
+				}
+				else if ( !front )
 					listFinished( ok, compiled );
 			};
 			// Claimed before anything else (lane bms-metal-rv3, item 5): already built, or someone else's, is skipped.
@@ -2437,7 +2473,7 @@ void CMtlDevice::StartPrebuildLocked()
 			}
 			if ( !token )
 			{
-				finished( true, false );
+				finished( true, false, true, false );
 				continue;
 			}
 			id<MTLLibrary> vlib = dev->ShippedLibrary( r.vsHash ), flib = dev->ShippedLibrary( r.psHash );
@@ -2454,7 +2490,7 @@ void CMtlDevice::StartPrebuildLocked()
 					dev->ReleaseLocked( r, token );
 					dev->MapNoteLocked( r, false );
 				}
-				finished( false, false );		// (takes m_pipelineMutex itself)
+				finished( false, false, false );		// (takes m_pipelineMutex itself)
 				continue;
 			}
 			MTLRenderPipelineDescriptor *desc = DescriptorFromRecipe( r, vfn, ffn );
@@ -2483,6 +2519,9 @@ void CMtlDevice::StartPrebuildLocked()
 			// meanwhile, so a draw that needs this recipe takes it over and builds it itself.
 			for ( int i = 0; i < 2500 && dev->m_urgentBuilds > 0 && !dev->m_stopPrebuild; i++ )
 				usleep( 2000 );
+			// Siblings: a few at a time, so they leave the compiler service (and the CPU) to the game while it plays.
+			while ( sibling && dev->m_sibInFlight >= MAX( 1, mtl_prebuild_siblings_inflight.GetInt() ) && !dev->m_stopPrebuild )
+				usleep( 2000 );
 			bool taken = false;
 			{
 				std::lock_guard<std::mutex> lock( dev->m_pipelineMutex );
@@ -2503,16 +2542,20 @@ void CMtlDevice::StartPrebuildLocked()
 			if ( taken )
 			{
 				dispatch_semaphore_signal( slots );		// a draw took it over
-				finished( true, false );
+				finished( true, false, true, false );
 				continue;
 			}
 			dispatch_group_enter( group );
+			if ( sibling )
+				dev->m_sibInFlight++;
 			[dev->m_device newRenderPipelineStateWithDescriptor:desc completionHandler:^( id<MTLRenderPipelineState> built, NSError * )
 			{
 				{
 					std::lock_guard<std::mutex> lock( dev->m_pipelineMutex );
 					dev->PublishLocked( rc, built, token, false );
 				}
+				if ( sibling )
+					dev->m_sibInFlight--;
 				finished( built != nil, true );
 				if ( built && recipeArchive )
 					QueueArchiveAdd( dev, rc, desc, CFmtStr( "recipe %016llx + %016llx", rc.vsHash, rc.psHash ).Get() );
@@ -2642,6 +2685,11 @@ void CMtlDevice::PrebuildMap( const char *map )
 	m_mapPrebuildName = name;
 	m_mapTotal = m_mapBuilt = m_mapFailed = 0;
 	m_mapPrebuildT0 = Plat_FloatTime();
+	// The map's recorded pipelines' siblings, during its loading screen (taken to the sibling queue at the next Present).
+	if ( it != m_mapRecipes.end() )
+		for ( const MtlPipelineRecipe &r : it->second )
+			if ( r.samples == 1 || r.samples == m_backSamples )
+				SiblingUseLocked( r );
 	if ( it == m_mapRecipes.end() || m_prebuildLoopDone )
 	{
 		if ( it != m_mapRecipes.end() || dropped || mtl_debug.GetInt() )
@@ -2691,6 +2739,376 @@ void CMtlDevice::MapNoteLocked( const MtlPipelineRecipe &r, bool built )
 	else
 		MtlLog( "map %s (load %u): its pipelines' builds done %.0f ms after its load began: %u built, %u failed or left to its draws\n",
 			m_mapPrebuildName.c_str(), m_mapGen, ms, m_mapBuilt, m_mapFailed );
+}
+
+// ---- siblings (see CMtlDevice::SibShader) ----
+
+// The axis table's entry for a shader name, or -1.
+static int MtlSibFileIndex( const std::string &name )
+{
+	static const std::unordered_map<std::string, int> s_index = []
+	{
+		std::unordered_map<std::string, int> m;
+		for ( int i = 0; i < (int)ARRAYSIZE( s_MtlSibShaderAxes ); i++ )
+			m.emplace( s_MtlSibShaderAxes[i].name, i );
+		return m;
+	}();
+	std::string lower = name;
+	for ( char &c : lower )
+		c = (char)tolower( (unsigned char)c );
+	auto it = s_index.find( lower );
+	return it == s_index.end() ? -1 : it->second;
+}
+
+// Translation workers (FinishShader): a shipped shader of a static combo with sibling axes is now known by hash. The scan
+// runs 300 ms after the first new one, so a material's whole set of dynamic combos is usually in by then.
+void CMtlDevice::SiblingRegister( const CMtlShader *sh )
+{
+	if ( sh->m_staticIndex < 0 || sh->m_dynamicIndex < 0 || !mtl_prebuild_siblings.GetBool() || !m_sibQueue )
+		return;
+	const int file = MtlSibFileIndex( sh->m_name );
+	if ( file < 0 )
+		return;
+	SibShader s;
+	s.file = (uint16)file;
+	s.statik = sh->m_staticIndex;
+	s.dyn = sh->m_dynamicIndex;
+	s.attribMask = sh->m_attribMask;
+	s.fragDataMask = sh->m_fragDataMask;
+	memcpy( s.attribMap, sh->m_attribMap, sizeof( s.attribMap ) );
+	const uint64 key = ( (uint64)file << 32 ) | (uint32)sh->m_staticIndex;
+	std::lock_guard<std::mutex> lock( m_sibMutex );
+	if ( m_sibStopped )
+		return;
+	m_sibShaders.emplace( sh->m_hash, s );		// (two combos with the same MSL: the same metadata)
+	m_sibStatics[key].emplace( sh->m_dynamicIndex, sh->m_hash );
+	// mtl_prebuild_siblings 2: also every recipe that uses a shader made (the startup shader preload makes nearly all of
+	// the recorded ones: thousands, built in the background over minutes on a first launch).
+	if ( mtl_prebuild_siblings.GetInt() < 2 )
+		return;
+	m_sibDirty.insert( key );
+	if ( m_sibScanScheduled )
+		return;
+	m_sibScanScheduled = true;
+	CMtlDevice *dev = this;
+	dispatch_group_t group = m_prebuildGroup;
+	dispatch_group_enter( group );		// (under m_sibMutex: Shutdown sets m_sibStopped under it before it waits for the group)
+	dispatch_after( dispatch_time( DISPATCH_TIME_NOW, 300 * NSEC_PER_MSEC ), m_sibQueue, ^{
+		@autoreleasepool
+		{
+			dev->SiblingScan();
+		}
+		dispatch_group_leave( group );
+	} );
+}
+
+// The recipes that use the static combos registered since the last scan: their siblings, queued.
+void CMtlDevice::SiblingScan()
+{
+	std::vector<MtlPipelineRecipe> out;
+	const double t0 = Plat_FloatTime();
+	uint candidates = 0;
+	{
+		std::lock_guard<std::mutex> lock( m_sibMutex );
+		if ( m_sibStopped || m_stopPrebuild )
+		{
+			m_sibScanScheduled = false;
+			return;
+		}
+		if ( !m_sibListsReady )
+		{
+			// (still scheduled) again in 300 ms
+			CMtlDevice *dev = this;
+			dispatch_group_t group = m_prebuildGroup;
+			dispatch_group_enter( group );
+			dispatch_after( dispatch_time( DISPATCH_TIME_NOW, 300 * NSEC_PER_MSEC ), m_sibQueue, ^{
+				@autoreleasepool
+				{
+					dev->SiblingScan();
+				}
+				dispatch_group_leave( group );
+			} );
+			return;
+		}
+		m_sibScanScheduled = false;
+		if ( !m_sibIndexed )
+		{
+			// Every recipe known: the persisted and shipped lists (m_recipeSet, MSAA copies included) and the map lists.
+			m_sibIndexed = true;
+			std::vector<MtlPipelineRecipe> known;
+			{
+				std::lock_guard<std::mutex> lock2( m_pipelineMutex );
+				known.assign( m_recipeSet.begin(), m_recipeSet.end() );
+			}
+			for ( const auto &m : m_mapRecipes )
+				known.insert( known.end(), m.second.begin(), m.second.end() );
+			for ( const MtlPipelineRecipe &r : known )
+			{
+				if ( !m_sibSourceSet.insert( r ).second )
+					continue;
+				const uint32 idx = (uint32)m_sibSources.size();
+				m_sibSources.push_back( r );
+				m_sibByHash[r.vsHash].push_back( idx );
+				if ( r.psHash != r.vsHash )
+					m_sibByHash[r.psHash].push_back( idx );
+			}
+		}
+		std::unordered_set<uint32> cand;
+		for ( uint64 key : m_sibDirty )
+		{
+			auto st = m_sibStatics.find( key );
+			if ( st == m_sibStatics.end() )
+				continue;
+			for ( const auto &d : st->second )
+			{
+				auto it = m_sibByHash.find( d.second );
+				if ( it != m_sibByHash.end() )
+					cand.insert( it->second.begin(), it->second.end() );
+			}
+		}
+		m_sibDirty.clear();
+		candidates = (uint)cand.size();
+		for ( uint32 idx : cand )
+			SiblingGenerateLocked( m_sibSources[idx], &out );
+	}
+	if ( !out.empty() || mtl_debug.GetInt() )
+		SiblingQueue( out, CFmtStr( "the map's shaders: %u known recipes use them, %.1f ms", candidates, ( Plat_FloatTime() - t0 ) * 1000.0 ).Get() );
+}
+
+// A draw uses r for the first time this session (built ahead or for it): its siblings are likely next, the same surface
+// in fog, in a reflection, in or out of the sun's shadows. Collected under m_pipelineMutex; Present hands them to the
+// sibling queue (SiblingFlushUses), so the drawing thread does nothing more.
+void CMtlDevice::SiblingUseLocked( const MtlPipelineRecipe &r )
+{
+	if ( m_sibQueue && mtl_prebuild_siblings.GetBool() && m_sibUseSeen.insert( r ).second )
+		m_sibUsePending.push_back( r );
+}
+
+void CMtlDevice::SiblingFlushUses()
+{
+	std::vector<MtlPipelineRecipe> uses;
+	{
+		std::lock_guard<std::mutex> lock( m_pipelineMutex );
+		if ( m_sibUsePending.empty() )
+			return;
+		uses.swap( m_sibUsePending );
+	}
+	std::lock_guard<std::mutex> lock( m_sibMutex );
+	if ( m_sibStopped )
+		return;
+	CMtlDevice *dev = this;
+	dispatch_group_async( m_prebuildGroup, m_sibQueue, ^{
+		std::vector<MtlPipelineRecipe> out;
+		const double t0 = Plat_FloatTime();
+		{
+			std::lock_guard<std::mutex> lock2( dev->m_sibMutex );
+			if ( dev->m_sibStopped )
+				return;
+			for ( const MtlPipelineRecipe &rc : uses )
+			{
+				if ( dev->m_sibSourceSet.insert( rc ).second )
+				{
+					const uint32 idx = (uint32)dev->m_sibSources.size();
+					dev->m_sibSources.push_back( rc );
+					dev->m_sibByHash[rc.vsHash].push_back( idx );
+					if ( rc.psHash != rc.vsHash )
+						dev->m_sibByHash[rc.psHash].push_back( idx );
+				}
+				dev->SiblingGenerateLocked( rc, &out );
+			}
+		}
+		if ( !out.empty() || mtl_debug.GetInt() )
+			dev->SiblingQueue( out, CFmtStr( "%u pipelines drawn or listed for the map, %.1f ms", (uint)uses.size(), ( Plat_FloatTime() - t0 ) * 1000.0 ).Get() );
+	} );
+}
+
+// r's siblings: along each axis of mtlsiblingaxes.h in turn, every value of that axis's variables in r's vertex and pixel
+// shaders (the fog axis changes both shaders together), the rest of r kept. A sibling whose shader was not made (or is
+// not shipped) is left out, and so is one whose vertex shader reads other attributes or whose pixel shader writes other
+// targets (unless the vertex shader reads fewer: those attributes are dropped from the layout).
+void CMtlDevice::SiblingGenerateLocked( const MtlPipelineRecipe &r, std::vector<MtlPipelineRecipe> *out )
+{
+	auto vi = m_sibShaders.find( r.vsHash ), pi = m_sibShaders.find( r.psHash );
+	const SibShader *sv = vi != m_sibShaders.end() && vi->second.file < ARRAYSIZE( s_MtlSibShaderAxes ) ? &vi->second : nullptr;
+	const SibShader *sp = pi != m_sibShaders.end() && pi->second.file < ARRAYSIZE( s_MtlSibShaderAxes ) ? &pi->second : nullptr;
+	if ( !sv && !sp )
+		return;
+	const std::unordered_map<int32, uint64> *vsSet = nullptr, *psSet = nullptr;
+	if ( sv )
+	{
+		auto it = m_sibStatics.find( ( (uint64)sv->file << 32 ) | (uint32)sv->statik );
+		vsSet = it != m_sibStatics.end() ? &it->second : nullptr;
+	}
+	if ( sp )
+	{
+		auto it = m_sibStatics.find( ( (uint64)sp->file << 32 ) | (uint32)sp->statik );
+		psSet = it != m_sibStatics.end() ? &it->second : nullptr;
+	}
+	struct Var { bool ps; uint32 mult; uint8 count, cur; };
+	for ( int axis = 0; axis < kMtlSibAxes; axis++ )
+	{
+		Var vars[16];
+		int n = 0;
+		uint total = 1;
+		for ( int side = 0; side < 2; side++ )
+		{
+			const SibShader *s = side ? sp : sv;
+			if ( !s )
+				continue;
+			const MtlSibShaderAxes &a = s_MtlSibShaderAxes[s->file];
+			for ( int i = 0; i < a.n && n < 16; i++ )
+			{
+				if ( a.v[i].axis != axis )
+					continue;
+				vars[n++] = { side == 1, a.v[i].mult, a.v[i].count, (uint8)( ( s->dyn / a.v[i].mult ) % a.v[i].count ) };
+				total *= a.v[i].count;
+			}
+		}
+		if ( !n || total > 64 )
+			continue;
+		for ( uint c = 0; c < total; c++ )
+		{
+			int32 dv = sv ? sv->dyn : 0, dp = sp ? sp->dyn : 0;
+			bool changed = false;
+			uint rest = c;
+			for ( int i = 0; i < n; i++ )
+			{
+				const int digit = (int)( rest % vars[i].count );
+				rest /= vars[i].count;
+				if ( digit == vars[i].cur )
+					continue;
+				changed = true;
+				( vars[i].ps ? dp : dv ) += ( digit - (int)vars[i].cur ) * (int32)vars[i].mult;
+			}
+			if ( !changed )
+				continue;
+			MtlPipelineRecipe s = r;
+			if ( sv && dv != sv->dyn )
+			{
+				if ( !vsSet )
+					continue;
+				auto h = vsSet->find( dv );
+				if ( h == vsSet->end() )
+					continue;
+				const SibShader &nv = m_sibShaders[h->second];
+				if ( ( nv.attribMask & ~sv->attribMask ) != 0 )
+					continue;		// reads an attribute r's layout lacks
+				bool same = true;
+				for ( int a = 0; a < 16; a++ )
+					if ( ( nv.attribMask & ( 1u << a ) ) && nv.attribMap[a] != sv->attribMap[a] )
+						same = false;
+				if ( !same )
+					continue;
+				s.vsHash = h->second;
+				if ( nv.attribMask != sv->attribMask )
+				{
+					// Fewer attributes: BuildRecipe would leave the others out, and the streams nothing reads then.
+					for ( int a = 0; a < 16; a++ )
+						if ( !( nv.attribMask & ( 1u << a ) ) )
+						{
+							s.attrFormat[a] = 0;
+							s.attrOffset[a] = 0;
+							s.attrBuffer[a] = 0;
+						}
+					for ( int b = 0; b < 8; b++ )
+					{
+						bool used = false;
+						for ( int a = 0; a < 16; a++ )
+							used |= s.attrFormat[a] && s.attrBuffer[a] == b;
+						if ( !used )
+						{
+							s.layoutStride[b] = 0;
+							s.layoutStep[b] = 0;
+						}
+					}
+				}
+			}
+			if ( sp && dp != sp->dyn )
+			{
+				if ( !psSet )
+					continue;
+				auto h = psSet->find( dp );
+				if ( h == psSet->end() )
+					continue;
+				if ( m_sibShaders[h->second].fragDataMask != sp->fragDataMask )
+					continue;		// other targets written: other write masks
+				s.psHash = h->second;
+			}
+			if ( m_sibQueued.insert( s ).second )
+				out->push_back( s );
+		}
+	}
+}
+
+// Queues the siblings not built or building, newest first (the map that loads now before an earlier one's), up to
+// mtl_prebuild_siblings_max a session, and only at the backbuffer's sample count (or 1x).
+void CMtlDevice::SiblingQueue( std::vector<MtlPipelineRecipe> &list, const char *why )
+{
+	std::lock_guard<std::mutex> lock( m_pipelineMutex );
+	if ( m_stopPrebuild )
+		return;
+	const uint cap = (uint)MAX( 0, mtl_prebuild_siblings_max.GetInt() );
+	uint added = 0, capped = 0;
+	std::vector<MtlPipelineRecipe> batch;
+	for ( const MtlPipelineRecipe &r : list )
+	{
+		if ( r.samples > 1 && r.samples != m_backSamples )
+			continue;
+		if ( m_recipePipelines.count( r ) || m_pendingRecipes.count( r ) )
+			continue;
+		if ( m_sibTotal >= cap )
+		{
+			capped++;
+			continue;
+		}
+		batch.push_back( r );
+		m_sibTotal++;
+		added++;
+	}
+	if ( added )
+	{
+		if ( m_sibPending == 0 )
+			m_sibT0 = Plat_FloatTime();
+		m_sibPending += added;
+		m_prebuildSiblings.insert( m_prebuildSiblings.begin(), batch.begin(), batch.end() );
+	}
+	if ( added || capped || mtl_debug.GetInt() )
+		MtlLog( "pipeline siblings: %u queued (%s)%s\n", added, why, capped ? CFmtStr( "; %u over mtl_prebuild_siblings_max", capped ).Get() : "" );
+	if ( added )
+		StartPrebuildLocked();
+}
+
+// A sibling's pre-build ended (m_pipelineMutex held). The last one of a batch logs the totals.
+void CMtlDevice::SiblingDoneLocked( bool built, bool compiled, bool buildable, bool ours, const MtlPipelineRecipe &r )
+{
+	if ( !ours )
+		;		// built or building elsewhere
+	else if ( !buildable )
+		m_sibSkipped++;
+	else if ( !built )
+		m_sibFailed++;
+	else
+	{
+		m_sibBuilt++;
+		m_sibCompiled += compiled;
+		m_sibBuiltSet.insert( r );
+	}
+	if ( m_sibPending > 0 && --m_sibPending == 0 )
+		MtlLog( "pipeline siblings: %u built (%u compiled, %u from the archives), %u not buildable ahead, %u failed; %.0f ms after the batch began; "
+			"%u used by draws so far\n", m_sibBuilt, m_sibCompiled, m_sibBuilt - m_sibCompiled, m_sibSkipped, m_sibFailed,
+			( Plat_FloatTime() - m_sibT0 ) * 1000.0, m_sibUsed );
+}
+
+void CMtlDevice::SiblingShutdown()
+{
+	{
+		std::lock_guard<std::mutex> lock( m_sibMutex );
+		m_sibStopped = true;
+	}
+	std::lock_guard<std::mutex> lock( m_pipelineMutex );
+	if ( m_sibTotal )
+		MtlLog( "pipeline siblings this session: %u queued, %u built (%u compiled), %u not buildable ahead, %u failed, %u used by draws\n",
+			m_sibTotal, m_sibBuilt, m_sibCompiled, m_sibSkipped, m_sibFailed, m_sibUsed );
 }
 
 void IDirect3DDevice9::PrebuildMapPipelines( const char *pMapName )

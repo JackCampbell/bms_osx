@@ -586,6 +586,45 @@ struct CMtlDevice
 	double						m_mapPrebuildT0 = 0;
 	void PrebuildMap( const char *map );
 	void MapNoteLocked( const MtlPipelineRecipe &r, bool built );	// r is done (built, failed, or not buildable ahead)
+	// Siblings (lane bms-r12-prebuild): the recorded lists hold the pipelines a test session met, but a pipeline's dynamic
+	// shader combos also follow runtime state of the view or area (water fog, cascaded shadows, the light buffer's
+	// quality, depth into dest alpha, the fast path: mtlsiblingaxes.h), and 62% of a player's misses were a recorded
+	// recipe with one of those flipped. So when a map's shaders are made (its loading screen), the known recipes that use
+	// them also get their siblings along those axes pre-built, from the shipped libraries, after the lists and at most
+	// mtl_prebuild_siblings_inflight at a time; a recipe a draw had to build gets its siblings too. Only shaders the map
+	// made are used (the material system makes every dynamic combo of a static combo it loads), so the set is bounded by
+	// what the map draws. mtl_prebuild_siblings 0 turns it off.
+	struct SibShader { uint16 file; int32 statik, dyn; uint32 attribMask, fragDataMask; uint8 attribMap[16]; };
+	std::mutex					m_sibMutex;				// the members below up to m_prebuildSiblings
+	std::unordered_map<uint64, SibShader>	m_sibShaders;		// shipped shaders made so far, by MSL hash
+	std::unordered_map<uint64, std::unordered_map<int32, uint64>>	m_sibStatics;	// (file << 32 | static) -> dynamic combo -> hash
+	std::unordered_set<uint64>	m_sibDirty;				// static combos registered since the last scan
+	bool						m_sibScanScheduled = false;
+	bool						m_sibStopped = false;	// Shutdown: no more scans
+	std::atomic<bool>			m_sibListsReady{ false };	// InitPipelineCache has read the lists
+	std::vector<MtlPipelineRecipe>	m_sibSources;			// recipes known (lists, map lists, this session's), indexed below
+	std::unordered_map<uint64, std::vector<uint32>>	m_sibByHash;	// shader hash -> m_sibSources indices
+	std::unordered_set<MtlPipelineRecipe, MtlKeyHash>	m_sibSourceSet;
+	bool						m_sibIndexed = false;
+	std::unordered_set<MtlPipelineRecipe, MtlKeyHash>	m_sibQueued;	// siblings generated (each once)
+	dispatch_queue_t			m_sibQueue = nullptr;
+	std::deque<MtlPipelineRecipe>	m_prebuildSiblings;		// guarded by m_pipelineMutex: after the front and the lists
+	uint						m_sibBuilt = 0, m_sibCompiled = 0, m_sibSkipped = 0, m_sibFailed = 0, m_sibTotal = 0;	// (m_pipelineMutex)
+	uint						m_sibUsed = 0;			// siblings a draw then used (m_pipelineMutex)
+	std::unordered_set<MtlPipelineRecipe, MtlKeyHash>	m_sibBuiltSet;	// built siblings not used by a draw yet (m_pipelineMutex)
+	uint						m_sibPending = 0;		// queued or building, not done (m_pipelineMutex)
+	double						m_sibT0 = 0;			// when the pending batch began (m_pipelineMutex)
+	std::atomic<int>			m_sibInFlight{ 0 };		// siblings handed to the compiler
+	void SiblingRegister( const CMtlShader *sh );			// a shipped shader's translation is done (any thread)
+	void SiblingScan();										// on m_sibQueue
+	void SiblingUseLocked( const MtlPipelineRecipe &r );	// first use by a draw, or listed for a loading map (m_pipelineMutex held)
+	void SiblingFlushUses();								// Present: the uses collected go to the sibling queue
+	std::vector<MtlPipelineRecipe>	m_sibUsePending;		// (m_pipelineMutex)
+	std::unordered_set<MtlPipelineRecipe, MtlKeyHash>	m_sibUseSeen;	// (m_pipelineMutex)
+	void SiblingGenerateLocked( const MtlPipelineRecipe &r, std::vector<MtlPipelineRecipe> *out );	// m_sibMutex held
+	void SiblingQueue( std::vector<MtlPipelineRecipe> &list, const char *why );	// takes m_pipelineMutex
+	void SiblingDoneLocked( bool built, bool compiled, bool buildable, bool ours, const MtlPipelineRecipe &r );	// m_pipelineMutex held
+	void SiblingShutdown();									// before the pre-build group is waited for
 	// Pipelines the render thread found missing are built off it (mtl_async_pipelines): the draws that need one
 	// are skipped until it is ready, as GL drivers skip ahead of their own compiles, instead of the render thread
 	// waiting tens to hundreds of ms for the compiler. m_pendingRecipes also holds the pre-build's pipelines in

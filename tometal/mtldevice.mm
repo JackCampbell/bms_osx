@@ -469,6 +469,7 @@ void CMtlDevice::Shutdown()
 	Commit( true );
 	StopPresentThread();
 	// The startup pre-build holds this device in its blocks: stop it and let what is in flight finish.
+	SiblingShutdown();		// no more sibling scans (they run in m_prebuildGroup)
 	m_stopPrebuild = true;
 	if ( m_prebuildGroup )
 		dispatch_group_wait( m_prebuildGroup, DISPATCH_TIME_FOREVER );
@@ -2874,6 +2875,7 @@ void CMtlDevice::Present()
 	}
 	m_lastPresentTime = now;
 
+	SiblingFlushUses();		// the pipelines drawn for the first time: their siblings to the pre-build (lane bms-r12-prebuild)
 	// Keep the pipeline list and archive on disk (the game may leave through _exit, skipping Shutdown).
 	if ( now - m_lastCacheSave > 20.0 )
 	{
