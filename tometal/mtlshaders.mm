@@ -41,7 +41,7 @@ MTLBlendOperation MtlBlendOp( uint8 op );
 
 static ConVar mtl_dump_shaders( "mtl_dump_shaders", "0", FCVAR_NONE, "tometal: write each shader's GLSL and MSL to <stage>/mtlshaders/" );
 static ConVar mtl_pipeline_log_ms( "mtl_pipeline_log_ms", "20", FCVAR_NONE, "tometal: log pipeline builds slower than this many milliseconds" );
-static ConVar mtl_prebuild_siblings( "mtl_prebuild_siblings", "1", FCVAR_NONE, "tometal: also pre-build the siblings of the recorded pipelines whose shaders the game made, along the dynamic combos that follow runtime state (fog, cascaded shadows, light buffer quality, depth to dest alpha, fast path): 0 = off" );
+static ConVar mtl_prebuild_siblings( "mtl_prebuild_siblings", "1", FCVAR_NONE, "tometal: also pre-build the siblings of the recorded pipelines whose shaders the game made, along the dynamic combos that follow runtime state (fog, cascaded shadows, light buffer quality, depth to dest alpha, fast path): 0 = off (what is queued is dropped; -mtl_noprebuild_siblings: off from the start)" );
 static ConVar mtl_prebuild_siblings_max( "mtl_prebuild_siblings_max", "8000", FCVAR_NONE, "tometal: at most this many sibling pipelines pre-built per session" );
 static ConVar mtl_prebuild_siblings_inflight( "mtl_prebuild_siblings_inflight", "4", FCVAR_NONE, "tometal: sibling pipelines handed to the Metal compiler at once (the recipe lists use up to 12)" );
 #include "mtlsiblingaxes.h"
@@ -2441,6 +2441,14 @@ void CMtlDevice::StartPrebuildLoopLocked( bool siblingLoop )
 				std::lock_guard<std::mutex> lock( dev->m_pipelineMutex );
 				if ( siblingLoop )
 				{
+					if ( !mtl_prebuild_siblings.GetBool() && !dev->m_prebuildSiblings.empty() )
+					{
+						// Turned off (a cfg or + command runs after the startup shader preload has queued the first ones).
+						const uint n = (uint)dev->m_prebuildSiblings.size();
+						dev->m_prebuildSiblings.clear();
+						dev->m_sibPending -= MIN( dev->m_sibPending, n );
+						MtlLog( "pipeline siblings: off (mtl_prebuild_siblings 0): %u queued ones dropped\n", n );
+					}
 					if ( dev->m_prebuildSiblings.empty() )
 					{
 						dev->m_sibLoopDone = true;
