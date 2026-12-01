@@ -1308,6 +1308,7 @@ HRESULT IDirect3DQuery9::GetData( void* pData, DWORD dwSize, DWORD dwGetDataFlag
 			if ( s.first != dev->m_visBufferGen[buf] )
 				dev->m_statOcclusionStale++;		// only without mtl_occlusion_harvest: another frame's count
 			total += ( (const uint64 *)[dev->m_visBuffer[buf] contents] )[slot];
+			dev->CountSlot( slot, ( (const uint64 *)[dev->m_visBuffer[buf] contents] )[slot] );
 		}
 		dev->ForgetQuery( q );
 		dev->m_statOcclusionReads++;

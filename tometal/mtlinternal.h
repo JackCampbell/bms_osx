@@ -783,6 +783,8 @@ struct CMtlDevice
 	// over slot 0, the first occlusion query of the frame, whenever a later pass ended a query. The occlusion tracker then
 	// hid whatever owned that slot (a prop or an NPC re-queried every frame stayed hidden). Counting is therefore turned off
 	// at the offset the encoder last counted into, whose count it does not change (int35/vistest/vistest3.m).
+	uint64						m_statSlotCounts[2][2] = {};	// mtl_queries: counts read from [slot 0, other slots][all, zero]
+	void CountSlot( uint slot, uint64 count ) { m_statSlotCounts[slot ? 1 : 0][0]++; if ( !count ) m_statSlotCounts[slot ? 1 : 0][1]++; }
 	uint						m_encVisOffset = ~0u;	// byte offset of the encoder's last Counting call; ~0u: none yet
 	void SetVisCounting( uint slot );
 	void SetVisDisabled();

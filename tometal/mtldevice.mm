@@ -2923,6 +2923,7 @@ void CMtlDevice::NextVisBuffer()
 				if ( ( slot.second >> 16 ) == (uint)m_visIndex && slot.first == gen )
 				{
 					q->m_harvested += counts[slot.second & 0xFFFF];
+					CountSlot( slot.second & 0xFFFF, counts[slot.second & 0xFFFF] );
 					m_statOcclusionHarvested++;
 				}
 				else
@@ -2975,6 +2976,10 @@ CON_COMMAND( mtl_queries, "tometal: occlusion query counts read, taken from a bu
 	if ( CMtlDevice *dev = g_pMtlD3DDevice ? g_pMtlD3DDevice->Mtl() : nullptr )
 		MtlLog( "occlusion queries: %llu read, %llu slot counts taken before their buffer was reused, %llu slots read after it was reused (stale)\n",
 			(unsigned long long)dev->m_statOcclusionReads, (unsigned long long)dev->m_statOcclusionHarvested, (unsigned long long)dev->m_statOcclusionStale );
+	if ( CMtlDevice *dev = g_pMtlD3DDevice ? g_pMtlD3DDevice->Mtl() : nullptr )
+		MtlLog( "occlusion slot counts: slot 0 %llu read, %llu of them 0; other slots %llu read, %llu of them 0\n",
+			(unsigned long long)dev->m_statSlotCounts[0][0], (unsigned long long)dev->m_statSlotCounts[0][1],
+			(unsigned long long)dev->m_statSlotCounts[1][0], (unsigned long long)dev->m_statSlotCounts[1][1] );
 }
 
 // ================================================================================================
