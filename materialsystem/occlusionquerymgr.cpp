@@ -38,8 +38,10 @@ COcclusionQueryMgr::COcclusionQueryMgr()
 #ifdef OSX
 static bool RaceTestEnabled();
 static const int kRaceGrowSize = 4096;
-#endif
 
+#else
+#line 37
+#endif
 OcclusionQueryObjectHandle_t COcclusionQueryMgr::CreateOcclusionQueryObject( )
 {
 	m_Mutex.Lock();
@@ -63,6 +65,8 @@ OcclusionQueryObjectHandle_t COcclusionQueryMgr::CreateOcclusionQueryObject( )
 			}
 		}
 	}
+#else
+#line 40
 #endif
 	int h = m_OcclusionQueryObjects.AddToTail();
 	m_Mutex.Unlock();
@@ -113,8 +117,10 @@ void COcclusionQueryMgr::GetAllObjects( CUtlVector<OcclusionQueryObject_t *> &ob
 	}
 	m_Mutex.Unlock();
 }
-#endif
 
+#else
+#line 54
+#endif
 void COcclusionQueryMgr::OnCreateOcclusionQueryObject( OcclusionQueryObjectHandle_t h )
 {
 #ifdef OSX
@@ -127,10 +133,12 @@ void COcclusionQueryMgr::OnCreateOcclusionQueryObject( OcclusionQueryObjectHandl
 		pObject->m_QueryHandle[i] = g_pShaderAPI->CreateOcclusionQueryObject( );
 	}
 #else
+#line 57
 	for ( int i = 0; i < COUNT_OCCLUSION_QUERY_STACK; i++)
 	{
 		m_OcclusionQueryObjects[OcclusionQueryIndex( h )].m_QueryHandle[i] = g_pShaderAPI->CreateOcclusionQueryObject( );
 	}
+#line 60
 #endif
 }
 
@@ -149,6 +157,7 @@ void COcclusionQueryMgr::FlushQuery( OcclusionQueryObjectHandle_t hOcclusionQuer
 			continue;
 	}
 #else
+#line 68
 	int h = OcclusionQueryIndex( hOcclusionQuery );
 	if ( m_OcclusionQueryObjects[h].m_bHasBeenIssued[nIndex] )
 	{
@@ -157,6 +166,7 @@ void COcclusionQueryMgr::FlushQuery( OcclusionQueryObjectHandle_t hOcclusionQuer
 		while ( OCCLUSION_QUERY_RESULT_PENDING == g_pShaderAPI->OcclusionQuery_GetNumPixelsRendered( hQuery, true ) )
 			continue;
 	}
+#line 75
 #endif
 }
 
@@ -179,6 +189,7 @@ void COcclusionQueryMgr::DestroyOcclusionQueryObject( OcclusionQueryObjectHandle
 		m_Mutex.Unlock();
 	}
 #else
+#line 80
 	int h = OcclusionQueryIndex( hOcclusionQuery );
 	Assert( m_OcclusionQueryObjects.IsValidIndex( h ) );
 	if ( m_OcclusionQueryObjects.IsValidIndex( h ) )
@@ -194,6 +205,7 @@ void COcclusionQueryMgr::DestroyOcclusionQueryObject( OcclusionQueryObjectHandle
 		m_OcclusionQueryObjects.Remove( h );
 		m_Mutex.Unlock();
 	}
+#line 94
 #endif
 }
 
@@ -225,6 +237,7 @@ void COcclusionQueryMgr::AllocOcclusionQueryObjects( void )
 		}
 	}
 #else
+#line 113
 	FOR_EACH_LL( m_OcclusionQueryObjects, iterator )
 	{
 		for ( int i = 0; i < COUNT_OCCLUSION_QUERY_STACK; i++)
@@ -233,6 +246,7 @@ void COcclusionQueryMgr::AllocOcclusionQueryObjects( void )
 			m_OcclusionQueryObjects[iterator].m_bHasBeenIssued[i] = false;		// any in-flight queries are never returning
 		}
 	}
+#line 120
 #endif
 }
 
@@ -254,6 +268,7 @@ void COcclusionQueryMgr::FreeOcclusionQueryObjects( void )
 		}
 	}
 #else
+#line 125
 	FOR_EACH_LL( m_OcclusionQueryObjects, iterator )
 	{
 		for ( int i = 0; i < COUNT_OCCLUSION_QUERY_STACK; i++)
@@ -266,6 +281,7 @@ void COcclusionQueryMgr::FreeOcclusionQueryObjects( void )
 			}
 		}
 	}
+#line 136
 #endif
 }
 
@@ -290,6 +306,7 @@ void COcclusionQueryMgr::ResetOcclusionQueryObject( OcclusionQueryObjectHandle_t
 		pObject->m_nFrameIssued = -1;
 	}
 #else
+#line 145
 	int h = OcclusionQueryIndex( hOcclusionQuery );
 	Assert( m_OcclusionQueryObjects.IsValidIndex( h ) );
 	if ( m_OcclusionQueryObjects.IsValidIndex( h ) )
@@ -303,6 +320,7 @@ void COcclusionQueryMgr::ResetOcclusionQueryObject( OcclusionQueryObjectHandle_t
 		m_OcclusionQueryObjects[h].m_LastResult = -1;
 		m_OcclusionQueryObjects[h].m_nFrameIssued = -1;
 	}
+#line 157
 #endif
 }
 
@@ -349,6 +367,7 @@ void COcclusionQueryMgr::BeginOcclusionQueryDrawing( OcclusionQueryObjectHandle_
 		}
 	}
 #else
+#line 166
 	int h = OcclusionQueryIndex( hOcclusionQuery );
 	Assert( m_OcclusionQueryObjects.IsValidIndex( h ) );
 	if ( m_OcclusionQueryObjects.IsValidIndex( h ) )
@@ -384,6 +403,7 @@ void COcclusionQueryMgr::BeginOcclusionQueryDrawing( OcclusionQueryObjectHandle_
 			g_pShaderAPI->BeginOcclusionQueryDrawing( hQuery );
 		}
 	}
+#line 200
 #endif
 }
 
@@ -409,6 +429,7 @@ void COcclusionQueryMgr::EndOcclusionQueryDrawing( OcclusionQueryObjectHandle_t 
 		}
 	}
 #else
+#line 206
 	int h = OcclusionQueryIndex( hOcclusionQuery );
 	Assert( m_OcclusionQueryObjects.IsValidIndex( h ) );
 	if ( m_OcclusionQueryObjects.IsValidIndex( h ) )
@@ -426,6 +447,7 @@ void COcclusionQueryMgr::EndOcclusionQueryDrawing( OcclusionQueryObjectHandle_t 
 			m_OcclusionQueryObjects[h].m_nCurrentIssue = nCurrent;
 		}
 	}
+#line 222
 #endif
 }
 
@@ -462,6 +484,7 @@ void COcclusionQueryMgr::OcclusionQuery_IssueNumPixelsRenderedQuery( OcclusionQu
 		}
 	}
 #else
+#line 232
 	int h = OcclusionQueryIndex( hOcclusionQuery );
 	Assert( m_OcclusionQueryObjects.IsValidIndex( h ) );
 	if ( m_OcclusionQueryObjects.IsValidIndex( h ) )
@@ -486,6 +509,7 @@ void COcclusionQueryMgr::OcclusionQuery_IssueNumPixelsRenderedQuery( OcclusionQu
 			}
 		}
 	}
+#line 255
 #endif
 }
 
@@ -502,13 +526,15 @@ int COcclusionQueryMgr::OcclusionQuery_GetNumPixelsRendered( OcclusionQueryObjec
 	Assert( pObject );
 	return pObject ? pObject->m_LastResult : OCCLUSION_QUERY_RESULT_PENDING;
 #else
+#line 265
 	int nPixels = m_OcclusionQueryObjects[OcclusionQueryIndex( h )].m_LastResult;
 	return nPixels;
+#line 266
 #endif
 }
-
-
 #ifdef OSX
+
+
 //-----------------------------------------------------------------------------
 // -mat_test_occrace (test hook, lane bms-r12-occrace; off unless the parameter is given).
 //

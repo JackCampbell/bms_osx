@@ -3574,8 +3574,10 @@ void CMaterialSystem::BeginFrame( float frameTime )
 
 #ifdef OSX
 	g_pOcclusionQueryMgr->RaceTestFrame( pRenderContext );		// -mat_test_occrace only
-#endif
 
+#else
+#line 3558
+#endif
 	Assert( !m_bInFrame );
 	m_bInFrame = true;
 }

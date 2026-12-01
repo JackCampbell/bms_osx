@@ -23,6 +23,8 @@
 #include "shaderapi/ishaderapi.h"
 #ifdef OSX
 #include "tier1/utlvector.h"
+#else
+#line 23
 #endif
 
 
@@ -70,8 +72,10 @@ public:
 	// thread; it queues RaceTestReader for the queue thread.
 	void RaceTestFrame( IMatRenderContextInternal *pRenderContext );
 	void RaceTestReader();
-#endif
 
+#else
+#line 64
+#endif
 private:
 	//-----------------------------------------------------------------------------
 	// Occlusion query objects
@@ -105,8 +109,10 @@ private:
 	OcclusionQueryObject_t *FindObject( OcclusionQueryObjectHandle_t hOcclusionQuery );
 	// Every object, collected under m_Mutex.
 	void GetAllObjects( CUtlVector<OcclusionQueryObject_t *> &objects );
-#endif
 
+#else
+#line 92
+#endif
 	// Occlusion query objects
 	CUtlFixedLinkedList<OcclusionQueryObject_t>	m_OcclusionQueryObjects;
 	CThreadFastMutex m_Mutex;
