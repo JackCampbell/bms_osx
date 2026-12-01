@@ -1666,6 +1666,46 @@ static bool MtlTestSkipQuery( uint64 presentCount )
 	}
 	return presentCount < s_until;
 }
+
+// Test (lane bms-r12-skyflash): pipelines whose vertex shader's name contains mtl_test_slow_shader act as if each were
+// built in the background, ready mtl_test_slow_ms after the first draw that wanted it (counted from when the name was
+// set), as a pipeline missing from the archives is (median 34 ms, at most 314 ms in a player's session). Until then the
+// draw is handled as one whose pipeline is still building: waited for within its budget (DrawRequired), then skipped.
+static ConVar mtl_test_slow_shader( "mtl_test_slow_shader", "", FCVAR_HIDDEN, "tometal test: pipelines of vertex shaders whose name contains this are treated as still building for mtl_test_slow_ms after their first draw" );
+static ConVar mtl_test_slow_ms( "mtl_test_slow_ms", "60", FCVAR_HIDDEN, "tometal test: how long mtl_test_slow_shader's pipelines stay missing (ms)" );
+
+// True: the draw's pipeline is to be treated as missing. Waits (sleeps) within the draw's budget first, as GetPipeline
+// would for a build in flight, and charges that wait to the frame like GetPipeline's budgeted waits.
+static bool MtlTestSlowPipeline( CMtlDevice *dev, const MtlPipelineKey &key, const CMtlShader *vs, int required, double waitMs )
+{
+	static std::string s_name;
+	static std::unordered_map<MtlPipelineKey, double, MtlKeyHash> s_first;
+	const char *name = mtl_test_slow_shader.GetString();
+	if ( s_name != name )
+	{
+		s_name = name;
+		s_first.clear();
+		if ( name[0] )
+			MtlLog( "test: pipelines of vertex shaders named *%s* are missing for %.0f ms after their first draw from now\n", name, mtl_test_slow_ms.GetFloat() );
+	}
+	if ( !name[0] || !vs || !strstr( vs->m_name.c_str(), name ) )
+		return false;
+	const double now = Plat_FloatTime();
+	const double readyAt = s_first.emplace( key, now ).first->second + mtl_test_slow_ms.GetFloat() / 1000.0;
+	if ( now >= readyAt )
+		return false;
+	if ( required >= 0 && waitMs != 0 )
+	{
+		const double wait = waitMs < 0 ? readyAt - now : MIN( waitMs / 1000.0, readyAt - now );
+		usleep( (useconds_t)( wait * 1e6 ) );
+		if ( waitMs > 0 )
+			dev->ChargeBudgetWait( required, ( Plat_FloatTime() - now ) * 1000.0 );
+		if ( Plat_FloatTime() >= readyAt )
+			return false;
+	}
+	return true;
+}
+
 static ConVar mtl_wait_offscreen_ms( "mtl_wait_offscreen_ms", "3", FCVAR_NONE, "tometal: the longest a frame waits in all for missing pipelines of depth-only draws and draws into off-screen targets (water, monitors, shadow depth) before it skips them", true, 0, true, 100 );
 static std::string s_probeLog;		// mtl_test_log_queries: kept in memory, printed by mtl_test_dump_queries
 void MtlProbeLog( const char *fmt, ... )
@@ -1855,6 +1895,12 @@ void CMtlDevice::FlushDrawState()
 		{
 			pso = nil;
 			m_drawPipelinePending = true;		// looked at again at the next draw
+		}
+		if ( pso && MtlTestSlowPipeline( this, key, vs, required, waitMs ) )
+		{
+			pso = nil;
+			m_drawPipelinePending = true;		// looked at again at the next draw
+			m_statPendingSkips++;
 		}
 		if ( pso && pso != m_encPipeline )
 		{

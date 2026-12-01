@@ -1598,8 +1598,7 @@ id<MTLRenderPipelineState> CMtlDevice::GetPipeline( const MtlPipelineKey &key, C
 		if ( !budgeted )
 			return;
 		const double ms = blockedUs / 1000.0;
-		m_frameWaitMs[required == kReqQuery ? 1 : 0] += ms;
-		m_statBudgetMs += ms;
+		ChargeBudgetWait( required, ms );
 		( pso ? m_statBudgetHits : m_statBudgetSkips )[required]++;
 		s_pipelineWaitUs += (uint64)blockedUs;
 		s_pipelineWaits += blockedUs > 0;

@@ -630,6 +630,8 @@ struct CMtlDevice
 	bool						m_passReadback = false;		// one of its targets is read back or rendered once (m_readBack, m_renderOnce)
 	int							m_drawReq = -1;				// the reason DrawRequired gave for the draw's pipeline
 	double						m_frameWaitMs[2] = {};		// this frame's budgeted waits: [0] off-screen and depth, [1] queries
+	static int BudgetSlot( int required ) { return required == kReqQuery ? 1 : 0; }	// m_frameWaitMs index of a reason
+	void ChargeBudgetWait( int required, double ms ) { m_frameWaitMs[BudgetSlot( required )] += ms; m_statBudgetMs += ms; }
 	// A depth-only draw (or an off-screen draw that writes depth, such as a G-buffer draw) left out this frame: a later
 	// draw of the same geometry against the same depth buffer that tests depth without writing it (or with D3DCMP_EQUAL)
 	// would draw unmasked, so it is left out too (cleared at Present).
