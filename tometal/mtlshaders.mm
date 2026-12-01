@@ -1175,6 +1175,139 @@ static bool MtlInstallArchive( const char *dir, const char *tmpPath, const char 
 	return ok && !*pChanged;
 }
 
+// -mtl_archive_diag (lane bms-r12-archive): when a pipeline will not serialize with its shard, try it alone and in a
+// pair with each pipeline this session put in that shard, each in a fresh archive, and log the descriptors of the
+// sets that fail. Archive queue only.
+static bool s_archiveDiag = false;
+static std::vector<CMtlDevice::ArchivePending> s_diagShard[256];	// this session's additions that serialized, per shard
+
+static std::string DiagDescribe( MTLRenderPipelineDescriptor *d )
+{
+	std::string s = CFmtStr( "vs %s fs %s samples %u a2c %d raster %d depth %u stencil %u;",
+		[d.vertexFunction.name UTF8String], d.fragmentFunction ? [d.fragmentFunction.name UTF8String] : "(none)", (uint)d.rasterSampleCount,
+		(int)d.alphaToCoverageEnabled, (int)d.rasterizationEnabled, (uint)d.depthAttachmentPixelFormat, (uint)d.stencilAttachmentPixelFormat ).Get();
+	for ( int i = 0; i < 4; i++ )
+	{
+		MTLRenderPipelineColorAttachmentDescriptor *ca = d.colorAttachments[i];
+		if ( ca.pixelFormat == MTLPixelFormatInvalid )
+			continue;
+		s += CFmtStr( " c%d fmt %u mask %u blend %d %u/%u/%u %u/%u/%u;", i, (uint)ca.pixelFormat, (uint)ca.writeMask, (int)ca.blendingEnabled,
+			(uint)ca.sourceRGBBlendFactor, (uint)ca.destinationRGBBlendFactor, (uint)ca.rgbBlendOperation,
+			(uint)ca.sourceAlphaBlendFactor, (uint)ca.destinationAlphaBlendFactor, (uint)ca.alphaBlendOperation ).Get();
+	}
+	MTLVertexDescriptor *vd = d.vertexDescriptor;
+	s += " attrs";
+	for ( int a = 0; a < 16; a++ )
+		if ( vd.attributes[a].format != MTLVertexFormatInvalid )
+			s += CFmtStr( " %d:%u@%u/b%u", a, (uint)vd.attributes[a].format, (uint)vd.attributes[a].offset, (uint)vd.attributes[a].bufferIndex ).Get();
+	s += "; layouts";
+	for ( int b = 0; b < 31; b++ )
+		if ( vd.layouts[b].stride )
+			s += CFmtStr( " b%d:%u/%u", b, (uint)vd.layouts[b].stride, (uint)vd.layouts[b].stepFunction ).Get();
+	return s;
+}
+
+// Whether the set serializes in a fresh archive (in order).
+static bool DiagSerializes( CMtlDevice *dev, const std::vector<const CMtlDevice::ArchivePending *> &set, std::string *pErr )
+{
+	NSError *e = nil;
+	id<MTLBinaryArchive> a = [dev->m_device newBinaryArchiveWithDescriptor:[MTLBinaryArchiveDescriptor new] error:&e];
+	bool ok = a != nil;
+	for ( size_t i = 0; ok && i < set.size(); i++ )
+	{
+		MTLRenderPipelineDescriptor *d = [set[i]->desc copy];
+		d.binaryArchives = nil;
+		ok = [a addRenderPipelineFunctionsWithDescriptor:d error:&e];
+	}
+	if ( ok )
+	{
+		NSURL *url = [NSURL fileURLWithPath:[NSString stringWithUTF8String:CFmtStr( "%s/.diag-%d.tmp", dev->m_archiveDir.c_str(), (int)getpid() ).Get()]];
+		ok = [a serializeToURL:url error:&e];
+		unlink( [[url path] UTF8String] );
+	}
+	if ( !ok && pErr )
+	{
+		const char *msg = e ? [[e localizedDescription] UTF8String] : "?";
+		const char *p = strstr( msg, "expecting" );
+		*pErr = p ? p : msg;
+	}
+	return ok;
+}
+
+static void DiagSerializeFailure( CMtlDevice *dev, uint index, const CMtlDevice::ArchivePending &item )
+{
+	const std::vector<CMtlDevice::ArchivePending> &prev = s_diagShard[index];
+	std::string err;
+	const bool alone = DiagSerializes( dev, { &item }, &err );
+	MtlLog( "archive diag %02x: new pipeline %s; alone %s%s; shard holds %u from this session\n", index, item.what.c_str(),
+		alone ? "serializes" : "FAILS: ", alone ? "" : err.c_str(), (uint)prev.size() );
+	MtlLog( "archive diag %02x:   new: %s\n", index, DiagDescribe( item.desc ).c_str() );
+	std::vector<const CMtlDevice::ArchivePending *> all;
+	for ( const auto &p : prev )
+		all.push_back( &p );
+	all.push_back( &item );
+	const bool allOk = DiagSerializes( dev, all, &err );
+	MtlLog( "archive diag %02x: fresh archive of the session's %u + new: %s%s\n", index, (uint)prev.size(), allOk ? "serializes" : "FAILS: ", allOk ? "" : err.c_str() );
+	all.pop_back();
+	// Through a file: the session's set written, read back, then (a) written again as is, (b) written with the new one.
+	const std::string file = CFmtStr( "%s/.diag-%d.file", dev->m_archiveDir.c_str(), (int)getpid() ).Get();
+	NSURL *fileUrl = [NSURL fileURLWithPath:[NSString stringWithUTF8String:file.c_str()]];
+	auto reloaded = [&]( const std::vector<const CMtlDevice::ArchivePending *> &set, const CMtlDevice::ArchivePending *add, std::string *pErr ) -> int
+	{
+		NSError *e = nil;
+		id<MTLBinaryArchive> a = [dev->m_device newBinaryArchiveWithDescriptor:[MTLBinaryArchiveDescriptor new] error:&e];
+		for ( const CMtlDevice::ArchivePending *p : set )
+		{
+			MTLRenderPipelineDescriptor *d = [p->desc copy];
+			d.binaryArchives = nil;
+			if ( ![a addRenderPipelineFunctionsWithDescriptor:d error:&e] )
+				return -1;
+		}
+		unlink( file.c_str() );
+		if ( ![a serializeToURL:fileUrl error:&e] )
+			return -2;
+		MTLBinaryArchiveDescriptor *ad = [MTLBinaryArchiveDescriptor new];
+		ad.url = fileUrl;
+		id<MTLBinaryArchive> b = [dev->m_device newBinaryArchiveWithDescriptor:ad error:&e];
+		if ( !b )
+			return -3;
+		if ( add )
+		{
+			MTLRenderPipelineDescriptor *d = [add->desc copy];
+			d.binaryArchives = nil;
+			if ( ![b addRenderPipelineFunctionsWithDescriptor:d error:&e] )
+				return -4;
+		}
+		NSURL *again = [NSURL fileURLWithPath:[NSString stringWithUTF8String:( file + ".2" ).c_str()]];
+		const bool ok = [b serializeToURL:again error:&e];
+		unlink( ( file + ".2" ).c_str() );
+		unlink( file.c_str() );
+		if ( !ok && pErr )
+		{
+			const char *msg = e ? [[e localizedDescription] UTF8String] : "?";
+			const char *p = strstr( msg, "expecting" );
+			*pErr = p ? p : msg;
+		}
+		return ok ? 1 : 0;
+	};
+	std::string e1, e2;
+	const int asIs = reloaded( all, nullptr, &e1 );
+	const int withNew = reloaded( all, &item, &e2 );
+	MtlLog( "archive diag %02x: session's %u written and read back: re-written as is %d %s; with the new one %d %s\n", index, (uint)all.size(),
+		asIs, asIs == 1 ? "" : e1.c_str(), withNew, withNew == 1 ? "" : e2.c_str() );
+	if ( withNew == 1 )
+		return;
+	// Which single pipeline, written and read back, makes adding the new one fail.
+	for ( size_t i = 0; i < prev.size(); i++ )
+	{
+		std::string e3;
+		const int one = reloaded( { &prev[i] }, &item, &e3 );
+		MtlLog( "archive diag %02x:   #%u %s read back + new: %d %s\n", index, (uint)i, prev[i].what.c_str(), one, one == 1 ? "" : e3.c_str() );
+		if ( one != 1 )
+			MtlLog( "archive diag %02x:     #%u: %s\n", index, (uint)i, DiagDescribe( prev[i].desc ).c_str() );
+	}
+}
+
 // Adds pipelines to their shard and rewrites the shard file, keeping the result only if it can be written (runs on
 // the archive queue). Returns the updated archive (also used for lookups from then on), or nil: the set would not
 // serialize (*pSerializeFailed) or the file could not be written.
@@ -1207,12 +1340,18 @@ static id<MTLBinaryArchive> ArchiveRewrite( CMtlDevice *dev, uint index, const C
 			unlink( [[tmp path] UTF8String] );
 			*pSerializeFailed = true;
 			if ( count == 1 )
+			{
 				MtlLog( "pipeline left out of archive %02x (%s): %s\n", index, items[0].what.c_str(), [[e localizedDescription] UTF8String] );
+				if ( s_archiveDiag )
+					DiagSerializeFailure( dev, index, items[0] );
+			}
 			return nil;
 		}
 		bool changed = false;
 		if ( MtlInstallArchive( dev->m_archiveDir.c_str(), [[tmp path] UTF8String], path, base, &changed ) )
 		{
+			if ( s_archiveDiag )
+				s_diagShard[index].insert( s_diagShard[index].end(), items, items + count );
 			CMtlDevice::ArchiveShard &sh = dev->m_shards[index];
 			std::lock_guard<std::mutex> lock( dev->m_shardMutex );
 			sh.opened = true;
@@ -1927,6 +2066,7 @@ void CMtlDevice::InitPipelineCache()
 		return;
 	mkdir( dir, 0755 );
 	m_archiveDir = dir;
+	s_archiveDiag = CommandLine()->FindParm( "-mtl_archive_diag" ) != 0;
 	// This game's clones of the shards Metal reads (MtlOpenShard); those of games that are gone are removed.
 	if ( DIR *d = opendir( dir ) )
 	{
