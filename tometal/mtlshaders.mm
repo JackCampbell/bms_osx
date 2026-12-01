@@ -2492,6 +2492,71 @@ void CMtlDevice::StartPrebuildLoopLocked( bool siblingLoop )
 				finished( true, false, true, false );
 				continue;
 			}
+			if ( sibling )
+			{
+				// Siblings: no archive, and every step asynchronous, so up to mtl_prebuild_siblings_inflight of them specialise
+				// their pixel function (a compile of its own, tens of ms) and build at once; the lists' loop does the
+				// specialisation on its own thread, one at a time, which held siblings to ~55 ms each.
+				while ( ( dev->m_urgentBuilds > 0 || dev->m_sibInFlight >= MAX( 1, mtl_prebuild_siblings_inflight.GetInt() ) ) && !dev->m_stopPrebuild )
+					usleep( 2000 );
+				id<MTLLibrary> svlib = dev->ShippedLibrary( r.vsHash ), sflib = dev->ShippedLibrary( r.psHash );
+				bool gone = false;
+				{
+					std::lock_guard<std::mutex> lock( dev->m_pipelineMutex );
+					if ( dev->m_stopPrebuild || !dev->OwnsLocked( r, token ) || !svlib || !sflib )
+					{
+						gone = true;
+						dev->ReleaseLocked( r, token );
+					}
+					else
+						dev->m_pendingRecipes[r].submitted = true;
+				}
+				if ( dev->m_stopPrebuild )
+					break;
+				if ( gone )
+				{
+					finished( false, false, svlib && sflib, !( svlib && sflib ) );
+					continue;
+				}
+				id<MTLFunction> svfn = [svlib newFunctionWithName:[NSString stringWithFormat:@"togl_%016llx", r.vsHash]];
+				MTLFunctionConstantValues *scv = [MTLFunctionConstantValues new];
+				bool sat = r.alphaTest != 0;
+				[scv setConstantValue:&sat type:MTLDataTypeBool atIndex:0];
+				MtlPipelineRecipe rc = r;
+				dev->m_sibInFlight++;
+				dispatch_group_enter( group );
+				[sflib newFunctionWithName:[NSString stringWithFormat:@"togl_%016llx", r.psHash] constantValues:scv
+					completionHandler:^( id<MTLFunction> sffn, NSError * )
+				{
+					auto done = [dev, rc, token, finished, group]( id<MTLRenderPipelineState> built, bool buildable )
+					{
+						{
+							std::lock_guard<std::mutex> lock( dev->m_pipelineMutex );
+							if ( buildable )
+								dev->PublishLocked( rc, built, token, false );
+							else
+							{
+								dev->ReleaseLocked( rc, token );
+								dev->MapNoteLocked( rc, false );
+							}
+						}
+						dev->m_sibInFlight--;
+						finished( built != nil, buildable, buildable );
+						dispatch_group_leave( group );
+					};
+					if ( !svfn || !sffn || dev->m_stopPrebuild )
+					{
+						done( nil, false );
+						return;
+					}
+					MTLRenderPipelineDescriptor *sdesc = DescriptorFromRecipe( rc, svfn, sffn );
+					[dev->m_device newRenderPipelineStateWithDescriptor:sdesc completionHandler:^( id<MTLRenderPipelineState> built, NSError * )
+					{
+						done( built, true );
+					}];
+				}];
+				continue;
+			}
 			id<MTLLibrary> vlib = dev->ShippedLibrary( r.vsHash ), flib = dev->ShippedLibrary( r.psHash );
 			MTLFunctionConstantValues *cv = [MTLFunctionConstantValues new];
 			bool at = r.alphaTest != 0;
