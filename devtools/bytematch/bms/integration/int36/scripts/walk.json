@@ -1,0 +1,12 @@
+[
+ {"cmd": "echo SMOKE_WALK; getpos; cl_yawspeed 300; +forward", "settle": 300},
+ {"cmd": "-forward; +right", "settle": 90},
+ {"cmd": "-right; +forward; +jump", "settle": 10},
+ {"cmd": "-jump", "settle": 300},
+ {"cmd": "-forward; +left", "settle": 180},
+ {"cmd": "-left; +forward", "settle": 300},
+ {"cmd": "-forward; +back; +right", "settle": 200},
+ {"cmd": "-back; -right; getpos; jpeg", "settle": 30},
+ {"cmd": "echo SMOKE_WAIT_ARCHIVE", "settle": 1500},
+ {"cmd": "echo SMOKE_WALK_END", "settle": 10}
+]
