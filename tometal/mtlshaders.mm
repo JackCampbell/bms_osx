@@ -2157,6 +2157,29 @@ void CMtlDevice::InitPipelineCache()
 		dispatch_queue_attr_make_with_autorelease_frequency( DISPATCH_QUEUE_SERIAL, DISPATCH_AUTORELEASE_FREQUENCY_WORK_ITEM ), QOS_CLASS_BACKGROUND, 0 ) );
 	dispatch_async( m_archiveQueue, ^{ MtlSweepGpuArchiver(); } );
 
+	// Every shard, opened now in the background (ShardAt), so that neither the pre-build nor a draw in the first minutes of
+	// play has to open one: before, the pre-build opened them one by one as its recipes came up (taking a minute or
+	// more on a busy USB disk) and a draw that reached an unopened shard opened it inside its frame.
+	// -mtl_noshardprefetch (tests) leaves them to be opened on first use, as before.
+	if ( !CommandLine()->FindParm( "-mtl_noshardprefetch" ) )
+	{
+		CMtlDevice *dev = this;
+		const double ts = Plat_FloatTime();
+		m_shardPrefetchGroup = dispatch_group_create();
+		dispatch_group_async( m_shardPrefetchGroup, dispatch_get_global_queue( QOS_CLASS_UTILITY, 0 ), ^{
+			uint present = 0, i = 0;
+			for ( ; i < 256 && !dev->m_stopPrebuild; i++ )
+			@autoreleasepool
+			{
+				char shard[MAX_PATH];
+				V_snprintf( shard, sizeof( shard ), "%s/%02x.metalarchive", dev->m_archiveDir.c_str(), i );
+				present += access( shard, R_OK ) == 0;
+				dev->ShardAt( i );
+			}
+			MtlLog( "pipeline archive: %u shards opened ahead (%u had a file) in %.0f ms\n", i, present, ( Plat_FloatTime() - ts ) * 1000.0 );
+		} );
+	}
+
 	// The recipes of pipelines used before (this install's list, and the list shipped next to the shader
 	// libraries, recorded from test runs): build them now, in the background, from the shipped libraries.
 	if ( m_shippedLibraries.empty() )
@@ -2583,17 +2606,33 @@ id<MTLBinaryArchive> CMtlDevice::ArchiveFor( const MtlPipelineRecipe &r )
 {
 	if ( m_archiveDir.empty() )
 		return nil;
-	const uint index = (uint)( MtlKeyHash()( r ) & 255 );
-	ArchiveShard &sh = m_shards[index];
+	return ShardAt( (uint)( MtlKeyHash()( r ) & 255 ) );
+}
+
+// A shard is opened once, by whoever needs it first: the draw that needs one of its pipelines, the startup pre-build,
+// or the opener started with the archive (below, where m_archiveDir is set up). Opening one takes the directory lock, reads the
+// whole file for its check and hands it to Metal, which on a cold USB disk took 0.3-1.5 s inside a frame when a draw
+// in play was the first to need its shard (lane bms-r12-coldhitch). The per-shard mutex makes a second caller wait
+// for the open in progress instead of opening the shard again behind the directory lock.
+id<MTLBinaryArchive> CMtlDevice::ShardAt( uint index )
+{
+	if ( m_archiveDir.empty() )
+		return nil;
+	ArchiveShard &sh = m_shards[index & 255];
 	{
 		std::lock_guard<std::mutex> lock( m_shardMutex );
 		if ( sh.opened )
 			return sh.archive;
 	}
-	// Checked and opened under the directory lock (MtlOpenShard: it reads the file), published under m_shardMutex; a
-	// racing opener's copy is dropped.
+	std::lock_guard<std::mutex> opening( sh.openMutex );
+	{
+		std::lock_guard<std::mutex> lock( m_shardMutex );
+		if ( sh.opened )
+			return sh.archive;		// opened while this caller waited
+	}
+	// Checked and opened under the directory lock (MtlOpenShard: it reads the file), published under m_shardMutex.
 	char path[MAX_PATH];
-	V_snprintf( path, sizeof( path ), "%s/%02x.metalarchive", m_archiveDir.c_str(), index );
+	V_snprintf( path, sizeof( path ), "%s/%02x.metalarchive", m_archiveDir.c_str(), index & 255 );
 	NSURL *url = [NSURL fileURLWithPath:[NSString stringWithUTF8String:path]];
 	MtlArchiveSum record;
 	id<MTLBinaryArchive> archive = MtlOpenShard( this, path, &record );

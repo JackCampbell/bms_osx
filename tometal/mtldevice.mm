@@ -472,6 +472,8 @@ void CMtlDevice::Shutdown()
 	m_stopPrebuild = true;
 	if ( m_prebuildGroup )
 		dispatch_group_wait( m_prebuildGroup, DISPATCH_TIME_FOREVER );
+	if ( m_shardPrefetchGroup )
+		dispatch_group_wait( m_shardPrefetchGroup, DISPATCH_TIME_FOREVER );		// the shard opener (it stops at m_stopPrebuild)
 	if ( m_asyncGroup )
 		dispatch_group_wait( m_asyncGroup, DISPATCH_TIME_FOREVER );		// background pipeline builds (they write into the device)
 	MtlShaderWorkersStop();		// they finish the shader in hand; the queued ones stay untranslated
