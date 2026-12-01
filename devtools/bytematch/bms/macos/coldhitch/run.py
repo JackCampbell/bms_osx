@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """One cold- or warm-cache map run for lane bms-r12-coldhitch: stutterwalk.py's map mode plus an I/O poll.
 
-usage: run.py <stage> <out> <map|ROUTE> [--gl|--metal] [--bshift] [--walk SECS=40] [--sample SECS] [-- extra game args]
+usage: run.py <stage> <out> <map|ROUTE> [--gl|--metal] [--bshift] [--walk SECS=40] [--sample SECS] [--watchdog] [-- extra game args]
 
 - ROUTE: stutterwalk.py's own route (the user's autosave on bm_c2a1a, walks from its spawn points, the level
   change, a walk on bm_c2a1b). Otherwise `+map <map>` with cheats, a walk from the spawn point (forward, turns, jumps), quit
@@ -76,7 +76,8 @@ poll = subprocess.Popen([sys.executable, "-I", str(HERE / "iopoll.py"), str(pid)
 
 
 def sampler():
-    log = stage / gamedir / "console.log"
+    # With STUT_LOGPIPE=1 console.log is a pipe (the driver's); read its copy.
+    log = stage / gamedir / ("console.drained.log" if os.environ.get("STUT_LOGPIPE") == "1" else "console.log")
     while driver.poll() is None:
         try:
             if "Redownloading all lightmaps" in log.read_text(errors="replace"):
@@ -89,8 +90,70 @@ def sampler():
     subprocess.run(["sample", str(pid), sample_secs, "1", "-mayDie", "-file", str(out / "sample.txt")], capture_output=True)
 
 
+def watchdog():
+    """--watchdog: once play has started, a stall of the game loop (no GL_PRESENT line for 0.7 s in stdout.log, which
+    the engine flushes after every host frame) starts a 2 s `sample` of the game while it is still stuck, into
+    stalls/stall-<n>.txt (at most 6). stalls/index.tsv: wall time, engine clock of the last frame before it."""
+    path, seen, last_wall, last_engine, n, pos, buf = out / "stdout.log", False, None, None, 0, 0, ""
+    (out / "stalls").mkdir(exist_ok=True)
+    index = open(out / "stalls" / "index.tsv", "w")
+    while driver.poll() is None and n < 6:
+        try:
+            with open(path, errors="replace") as f:
+                f.seek(pos)
+                chunk = f.read()
+                pos = f.tell()
+        except OSError:
+            chunk = ""
+        buf += chunk
+        lines = buf.split("\n")
+        buf = lines.pop()
+        for l in lines:
+            if not seen and "Redownloading all lightmaps" in l:
+                seen = True
+            if l.startswith("GL_PRESENT "):
+                last_wall, last_engine = time.time(), l.split()[1]
+        if seen and last_wall and time.time() - last_wall > 0.7:
+            n += 1
+            index.write(f"{time.time():.3f}\t{last_engine}\tstall-{n}.txt\n")
+            index.flush()
+            subprocess.run(["sample", str(pid), "2", "1", "-mayDie", "-file", str(out / "stalls" / f"stall-{n}.txt")],
+                           capture_output=True)
+            last_wall = None		# the next frame re-arms it
+        time.sleep(0.1)
+
+
+def iostat():
+    """--watchdog: the USB disk's own transfers once a second (passive: iostat reads counters, not the disk)."""
+    info = subprocess.run(["diskutil", "info", "/Volumes/Expansion"], capture_output=True, text=True).stdout
+    whole = next((l.split(":")[1].strip() for l in info.splitlines() if "Part of Whole" in l), None)
+    if not whole:
+        return
+    # An APFS container (synthesized disk) has no I/O counters of its own: use its physical store's whole disk.
+    store = subprocess.run(["diskutil", "info", whole], capture_output=True, text=True).stdout
+    phys = next((l.split(":")[1].strip() for l in store.splitlines() if "APFS Physical Store" in l), None)
+    if phys:
+        whole = phys.rstrip("0123456789").rstrip("s") if "s" in phys[4:] else phys
+    # Under `script` (a pty): iostat block-buffers its output into a pipe.
+    p = subprocess.Popen(["script", "-q", "/dev/null", "iostat", "-d", "-w", "1", whole], stdout=subprocess.PIPE,
+                         stdin=subprocess.DEVNULL, text=True)
+    with open(out / "iostat.tsv", "w") as f:
+        f.write(f"# {whole}: wall, KB/t, tps, MB/s\n")
+        for l in p.stdout:
+            if driver.poll() is not None:
+                break
+            parts = l.split()
+            if len(parts) == 3 and parts[0].replace(".", "").isdigit():
+                f.write(f"{time.time():.1f}\t" + "\t".join(parts) + "\n")
+                f.flush()
+    p.kill()
+
+
 if pid and sample_secs:
     threading.Thread(target=sampler, daemon=True).start()
+if pid and "--watchdog" in sys.argv:
+    threading.Thread(target=watchdog, daemon=True).start()
+    threading.Thread(target=iostat, daemon=True).start()
 driver.wait()
 if poll:
     poll.wait(timeout=30)
