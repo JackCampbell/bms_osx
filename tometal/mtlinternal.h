@@ -927,6 +927,7 @@ void MtlTestPipelineKey( CMtlDevice *dev, IDirect3DDevice9 *d3d );	// -mtl_test_
 
 // Logging
 void MtlLog( const char *fmt, ... ) __attribute__( ( format( printf, 1, 2 ) ) );
+void MtlLogQuiet( const char *fmt, ... ) __attribute__( ( format( printf, 1, 2 ) ) );	// stdout only unless mtl_log_console / mtl_debug
 extern ConVar mtl_debug;
 
 #endif // TOMETAL_MTLINTERNAL_H

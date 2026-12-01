@@ -180,6 +180,42 @@ void MtlLog( const char *fmt, ... )
 	Msg( "[tometal] %s", buf );
 }
 
+// Routine background lines (lane bms-r12-playhitch): pipelines built in the background, pipelines left out of the archive,
+// the pipeline list saved. They come in bursts while new things come into view, and every line of the game's console
+// also goes to the Qt UI's console, which the main thread then waits for (BlackMesaUIInstance::polishSyncAndRender):
+// about 22 console lines a second raised the main thread's window-event time per frame from 74 to 197 ms (median).
+// So by default they go to stdout only (the terminal, and test logs), not to the game's console.
+static ConVar mtl_log_console( "mtl_log_console", "0", FCVAR_NONE,
+	"tometal: 1 = routine background lines (pipelines built in the background, left out of the archive, list saved) also go to the game's console; 0 = stdout only" );
+std::atomic<uint64> g_mtlQuietLines{ 0 };
+
+void MtlLogQuiet( const char *fmt, ... )
+{
+	char buf[2048];
+	va_list args;
+	va_start( args, fmt );
+	V_vsnprintf( buf, sizeof( buf ), fmt, args );
+	va_end( args );
+	if ( mtl_log_console.GetBool() || mtl_debug.GetInt() )
+	{
+		Msg( "[tometal] %s", buf );
+		return;
+	}
+	// One line (Metal's error descriptions end with a newline of their own).
+	int len = V_strlen( buf );
+	while ( len > 0 && ( buf[len - 1] == '\n' || buf[len - 1] == '\r' || buf[len - 1] == ' ' ) )
+		buf[--len] = 0;
+	g_mtlQuietLines.fetch_add( 1, std::memory_order_relaxed );
+	static const bool s_bTerminal = isatty( fileno( stdout ) ) != 0;
+	flockfile( stdout );
+	fputs( "[tometal] ", stdout );
+	fputs( buf, stdout );
+	fputc( '\n', stdout );
+	if ( s_bTerminal )
+		fflush( stdout );		// a redirected stdout is flushed with the engine's console output at the end of each frame
+	funlockfile( stdout );
+}
+
 // ------------------------------------------------------------------------------------------------
 // D3D9 -> Metal enum tables
 // ------------------------------------------------------------------------------------------------
@@ -445,6 +481,7 @@ void CMtlDevice::LogSession()
 {
 	char line[512];
 	MtlShaderStatsLine( line, sizeof( line ) );
+	MtlLog( "session: %llu routine background lines went to stdout only (mtl_log_console 0)\n", (unsigned long long)g_mtlQuietLines.load() );
 	MtlLog( "session: %s; shaders %u from the shipped libraries, %u compiled here; %llu frames left out draws (%llu draws) "
 		"for want of a pipeline, %llu draws skipped while one was built\n", line, m_shadersShipped.load(), m_shadersCompiled.load(),
 		(unsigned long long)m_framesWithSkips, (unsigned long long)m_skippedDrawsTotal, (unsigned long long)( m_statPendingSkipsTotal + m_statPendingSkips ) );

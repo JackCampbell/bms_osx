@@ -1207,7 +1207,7 @@ static id<MTLBinaryArchive> ArchiveRewrite( CMtlDevice *dev, uint index, const C
 			unlink( [[tmp path] UTF8String] );
 			*pSerializeFailed = true;
 			if ( count == 1 )
-				MtlLog( "pipeline left out of archive %02x (%s): %s\n", index, items[0].what.c_str(), [[e localizedDescription] UTF8String] );
+				MtlLogQuiet( "pipeline left out of archive %02x (%s): %s\n", index, items[0].what.c_str(), [[e localizedDescription] UTF8String] );
 			return nil;
 		}
 		bool changed = false;
@@ -1741,7 +1741,7 @@ id<MTLRenderPipelineState> CMtlDevice::GetPipeline( const MtlPipelineKey &key, C
 				dev->PublishLocked( rc, built, token, shippedShaders );
 			}
 			if ( ms > mtl_pipeline_log_ms.GetFloat() || mtl_debug.GetInt() )
-				MtlLog( "pipeline (background) %s, %.1f ms until ready\n", what.c_str(), ms );
+				MtlLogQuiet( "pipeline (background) %s, %.1f ms until ready\n", what.c_str(), ms );
 			if ( built )
 				QueueArchiveAdd( dev, rc, desc, what );
 			dispatch_group_leave( group );
@@ -2254,7 +2254,7 @@ void CMtlDevice::SaveRecipeList( bool wait )
 		if ( testFail )
 			MtlLog( "test (-mtl_test_savefail): this pipeline list save stops part-way\n" );
 		else if ( ok )
-			MtlLog( "pipeline list saved: %u recipes\n", (uint)list.size() );
+			MtlLogQuiet( "pipeline list saved: %u recipes\n", (uint)list.size() );
 		// A short write (a full disk) must not replace the good list.
 		if ( !ok || rename( tmp, path.c_str() ) != 0 )
 		{
