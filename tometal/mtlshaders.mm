@@ -1175,137 +1175,188 @@ static bool MtlInstallArchive( const char *dir, const char *tmpPath, const char 
 	return ok && !*pChanged;
 }
 
-// -mtl_archive_diag (lane bms-r12-archive): when a pipeline will not serialize with its shard, try it alone and in a
-// pair with each pipeline this session put in that shard, each in a fresh archive, and log the descriptors of the
-// sets that fail. Archive queue only.
-static bool s_archiveDiag = false;
-static std::vector<CMtlDevice::ArchivePending> s_diagShard[256];	// this session's additions that serialized, per shard
+// Metal cannot always save again an archive that was saved or read back (lane bms-r12-archive). Once an archive has been
+// serialized, or opened from its file, adding a pipeline whose vertex function a pipeline in it also uses makes the next
+// serializeToURL fail with "expecting 'fragment' stage in pipeline no. N" (or "missing 'vertex' stage") for about a
+// third of such pairs (macOS 26.5, M5 Pro; -mtl_archive_selftest: 9 of 30 pairs from the recipe list), and that archive
+// then no longer finds the pipelines it held. With a different vertex function, or in a new archive saved once, it
+// never fails. Every addition opens the shard from its file, so 26% of a first session's additions failed (the user's
+// int35 session: 96 "left out of archive"); those pipelines were never saved and were built again every session.
+// So when an addition will not serialize, the shard is made again as a new archive, saved once (RebuildShard): what
+// the file holds (every known recipe of the shard, looked up in a clean read of the file), this session's additions
+// to the shard, and the new pipelines. Archive queue only.
+static std::vector<CMtlDevice::ArchivePending> s_shardSession[256];	// this session's additions that were written
 
-static std::string DiagDescribe( MTLRenderPipelineDescriptor *d )
+static MTLRenderPipelineDescriptor *DescriptorFromRecipe( const MtlPipelineRecipe &r, id<MTLFunction> vfn, id<MTLFunction> ffn );
+static void ArchiveSelftest( CMtlDevice *dev );
+
+// serializeToURL stages its work in <user cache dir>/<bundle id>/com.apple.gpuarchiver/gpuarchiver-<random>/ (AIR, GPU
+// binaries, descriptors: about 0.5 MB) and leaves it there, whether it succeeds or fails: a player's cache had 3,131 of
+// them, 1.8 GB, after three days (lane bms-r12-archive). Each save removes the one it made: the directory's entries
+// before and after the call, under an flock every game with this bundle id takes for its saves (the directory is
+// shared by every install). MtlSweepGpuArchiver removes those older than 10 minutes that games left before this.
+static std::string MtlGpuArchiverDir()
 {
-	std::string s = CFmtStr( "vs %s fs %s samples %u a2c %d raster %d depth %u stencil %u;",
-		[d.vertexFunction.name UTF8String], d.fragmentFunction ? [d.fragmentFunction.name UTF8String] : "(none)", (uint)d.rasterSampleCount,
-		(int)d.alphaToCoverageEnabled, (int)d.rasterizationEnabled, (uint)d.depthAttachmentPixelFormat, (uint)d.stencilAttachmentPixelFormat ).Get();
-	for ( int i = 0; i < 4; i++ )
+	static std::string s_dir = []
 	{
-		MTLRenderPipelineColorAttachmentDescriptor *ca = d.colorAttachments[i];
-		if ( ca.pixelFormat == MTLPixelFormatInvalid )
-			continue;
-		s += CFmtStr( " c%d fmt %u mask %u blend %d %u/%u/%u %u/%u/%u;", i, (uint)ca.pixelFormat, (uint)ca.writeMask, (int)ca.blendingEnabled,
-			(uint)ca.sourceRGBBlendFactor, (uint)ca.destinationRGBBlendFactor, (uint)ca.rgbBlendOperation,
-			(uint)ca.sourceAlphaBlendFactor, (uint)ca.destinationAlphaBlendFactor, (uint)ca.alphaBlendOperation ).Get();
-	}
-	MTLVertexDescriptor *vd = d.vertexDescriptor;
-	s += " attrs";
-	for ( int a = 0; a < 16; a++ )
-		if ( vd.attributes[a].format != MTLVertexFormatInvalid )
-			s += CFmtStr( " %d:%u@%u/b%u", a, (uint)vd.attributes[a].format, (uint)vd.attributes[a].offset, (uint)vd.attributes[a].bufferIndex ).Get();
-	s += "; layouts";
-	for ( int b = 0; b < 31; b++ )
-		if ( vd.layouts[b].stride )
-			s += CFmtStr( " b%d:%u/%u", b, (uint)vd.layouts[b].stride, (uint)vd.layouts[b].stepFunction ).Get();
-	return s;
+		char cache[MAX_PATH];
+		NSString *bundle = [[NSBundle mainBundle] bundleIdentifier];
+		if ( !bundle || !confstr( _CS_DARWIN_USER_CACHE_DIR, cache, sizeof( cache ) ) )
+			return std::string();
+		return std::string( cache ) + "/" + [bundle UTF8String] + "/com.apple.gpuarchiver";
+	}();
+	return s_dir;
 }
 
-// Whether the set serializes in a fresh archive (in order).
-static bool DiagSerializes( CMtlDevice *dev, const std::vector<const CMtlDevice::ArchivePending *> &set, std::string *pErr )
+static void MtlGpuArchiverList( const std::string &dir, std::unordered_set<std::string> *out )
 {
-	NSError *e = nil;
-	id<MTLBinaryArchive> a = [dev->m_device newBinaryArchiveWithDescriptor:[MTLBinaryArchiveDescriptor new] error:&e];
-	bool ok = a != nil;
-	for ( size_t i = 0; ok && i < set.size(); i++ )
+	if ( DIR *d = opendir( dir.c_str() ) )
 	{
-		MTLRenderPipelineDescriptor *d = [set[i]->desc copy];
-		d.binaryArchives = nil;
-		ok = [a addRenderPipelineFunctionsWithDescriptor:d error:&e];
+		while ( dirent *de = readdir( d ) )
+			if ( !strncmp( de->d_name, "gpuarchiver-", 12 ) )
+				out->insert( de->d_name );
+		closedir( d );
 	}
-	if ( ok )
+}
+
+struct MtlGpuArchiverLock
+{
+	int fd = -1;
+	MtlGpuArchiverLock()
 	{
-		NSURL *url = [NSURL fileURLWithPath:[NSString stringWithUTF8String:CFmtStr( "%s/.diag-%d.tmp", dev->m_archiveDir.c_str(), (int)getpid() ).Get()]];
-		ok = [a serializeToURL:url error:&e];
-		unlink( [[url path] UTF8String] );
+		const std::string dir = MtlGpuArchiverDir();
+		if ( dir.empty() )
+			return;
+		fd = open( ( dir + ".tometal-lock" ).c_str(), O_RDWR | O_CREAT, 0644 );
+		if ( fd >= 0 )
+			while ( flock( fd, LOCK_EX ) != 0 && errno == EINTR ) {}
 	}
-	if ( !ok && pErr )
+	~MtlGpuArchiverLock()
 	{
-		const char *msg = e ? [[e localizedDescription] UTF8String] : "?";
-		const char *p = strstr( msg, "expecting" );
-		*pErr = p ? p : msg;
+		if ( fd >= 0 )
+		{
+			flock( fd, LOCK_UN );
+			close( fd );
+		}
+	}
+};
+
+// serializeToURL, then the removal of the staging directory it left.
+static bool MtlSerializeArchive( id<MTLBinaryArchive> archive, NSURL *url, NSError **pErr )
+{
+	const std::string dir = MtlGpuArchiverDir();
+	MtlGpuArchiverLock lock;
+	std::unordered_set<std::string> before, after;
+	if ( lock.fd >= 0 )
+		MtlGpuArchiverList( dir, &before );
+	const bool ok = [archive serializeToURL:url error:pErr];
+	if ( lock.fd >= 0 )
+	{
+		MtlGpuArchiverList( dir, &after );
+		for ( const std::string &name : after )
+			if ( !before.count( name ) )
+				[[NSFileManager defaultManager] removeItemAtPath:[NSString stringWithUTF8String:( dir + "/" + name ).c_str()] error:nil];
 	}
 	return ok;
 }
 
-static void DiagSerializeFailure( CMtlDevice *dev, uint index, const CMtlDevice::ArchivePending &item )
+// At start: staging directories older than 10 minutes (left by earlier sessions; a save takes well under a second).
+static void MtlSweepGpuArchiver()
 {
-	const std::vector<CMtlDevice::ArchivePending> &prev = s_diagShard[index];
-	std::string err;
-	const bool alone = DiagSerializes( dev, { &item }, &err );
-	MtlLog( "archive diag %02x: new pipeline %s; alone %s%s; shard holds %u from this session\n", index, item.what.c_str(),
-		alone ? "serializes" : "FAILS: ", alone ? "" : err.c_str(), (uint)prev.size() );
-	MtlLog( "archive diag %02x:   new: %s\n", index, DiagDescribe( item.desc ).c_str() );
-	std::vector<const CMtlDevice::ArchivePending *> all;
-	for ( const auto &p : prev )
-		all.push_back( &p );
-	all.push_back( &item );
-	const bool allOk = DiagSerializes( dev, all, &err );
-	MtlLog( "archive diag %02x: fresh archive of the session's %u + new: %s%s\n", index, (uint)prev.size(), allOk ? "serializes" : "FAILS: ", allOk ? "" : err.c_str() );
-	all.pop_back();
-	// Through a file: the session's set written, read back, then (a) written again as is, (b) written with the new one.
-	const std::string file = CFmtStr( "%s/.diag-%d.file", dev->m_archiveDir.c_str(), (int)getpid() ).Get();
-	NSURL *fileUrl = [NSURL fileURLWithPath:[NSString stringWithUTF8String:file.c_str()]];
-	auto reloaded = [&]( const std::vector<const CMtlDevice::ArchivePending *> &set, const CMtlDevice::ArchivePending *add, std::string *pErr ) -> int
-	{
-		NSError *e = nil;
-		id<MTLBinaryArchive> a = [dev->m_device newBinaryArchiveWithDescriptor:[MTLBinaryArchiveDescriptor new] error:&e];
-		for ( const CMtlDevice::ArchivePending *p : set )
-		{
-			MTLRenderPipelineDescriptor *d = [p->desc copy];
-			d.binaryArchives = nil;
-			if ( ![a addRenderPipelineFunctionsWithDescriptor:d error:&e] )
-				return -1;
-		}
-		unlink( file.c_str() );
-		if ( ![a serializeToURL:fileUrl error:&e] )
-			return -2;
-		MTLBinaryArchiveDescriptor *ad = [MTLBinaryArchiveDescriptor new];
-		ad.url = fileUrl;
-		id<MTLBinaryArchive> b = [dev->m_device newBinaryArchiveWithDescriptor:ad error:&e];
-		if ( !b )
-			return -3;
-		if ( add )
-		{
-			MTLRenderPipelineDescriptor *d = [add->desc copy];
-			d.binaryArchives = nil;
-			if ( ![b addRenderPipelineFunctionsWithDescriptor:d error:&e] )
-				return -4;
-		}
-		NSURL *again = [NSURL fileURLWithPath:[NSString stringWithUTF8String:( file + ".2" ).c_str()]];
-		const bool ok = [b serializeToURL:again error:&e];
-		unlink( ( file + ".2" ).c_str() );
-		unlink( file.c_str() );
-		if ( !ok && pErr )
-		{
-			const char *msg = e ? [[e localizedDescription] UTF8String] : "?";
-			const char *p = strstr( msg, "expecting" );
-			*pErr = p ? p : msg;
-		}
-		return ok ? 1 : 0;
-	};
-	std::string e1, e2;
-	const int asIs = reloaded( all, nullptr, &e1 );
-	const int withNew = reloaded( all, &item, &e2 );
-	MtlLog( "archive diag %02x: session's %u written and read back: re-written as is %d %s; with the new one %d %s\n", index, (uint)all.size(),
-		asIs, asIs == 1 ? "" : e1.c_str(), withNew, withNew == 1 ? "" : e2.c_str() );
-	if ( withNew == 1 )
+	const std::string dir = MtlGpuArchiverDir();
+	MtlGpuArchiverLock lock;
+	if ( lock.fd < 0 )
 		return;
-	// Which single pipeline, written and read back, makes adding the new one fail.
-	for ( size_t i = 0; i < prev.size(); i++ )
+	std::unordered_set<std::string> names;
+	MtlGpuArchiverList( dir, &names );
+	const time_t now = time( nullptr );
+	uint removed = 0;
+	for ( const std::string &name : names )
 	{
-		std::string e3;
-		const int one = reloaded( { &prev[i] }, &item, &e3 );
-		MtlLog( "archive diag %02x:   #%u %s read back + new: %d %s\n", index, (uint)i, prev[i].what.c_str(), one, one == 1 ? "" : e3.c_str() );
-		if ( one != 1 )
-			MtlLog( "archive diag %02x:     #%u: %s\n", index, (uint)i, DiagDescribe( prev[i].desc ).c_str() );
+		struct stat st;
+		const std::string path = dir + "/" + name;
+		if ( stat( path.c_str(), &st ) == 0 && S_ISDIR( st.st_mode ) && now - st.st_mtime > 600 &&
+			[[NSFileManager defaultManager] removeItemAtPath:[NSString stringWithUTF8String:path.c_str()] error:nil] )
+			removed++;
 	}
+	if ( removed )
+		MtlLog( "removed %u staging directories pipeline archive saves left in %s\n", removed, dir.c_str() );
+}
+
+static bool ArchiveAddDesc( id<MTLBinaryArchive> archive, MTLRenderPipelineDescriptor *desc, NSError **pErr )
+{
+	MTLRenderPipelineDescriptor *d = [desc copy];
+	d.binaryArchives = nil;
+	return [archive addRenderPipelineFunctionsWithDescriptor:d error:pErr];
+}
+
+// A new archive of the shard: items, this session's additions to it, and what the file (read back as loaded) holds of
+// the shard's known recipes whose shaders are in the shipped libraries. A pipeline of the file that cannot be made
+// again (its shaders compiled on this Mac in an earlier session) drops out, and is added again when it is next built.
+// *pKept: pipelines taken over from the file and the session.
+static id<MTLBinaryArchive> RebuildShard( CMtlDevice *dev, uint index, id<MTLBinaryArchive> loaded, const CMtlDevice::ArchivePending *items, size_t count, uint *pKept )
+{
+	*pKept = 0;
+	NSError *e = nil;
+	id<MTLBinaryArchive> fresh = [dev->m_device newBinaryArchiveWithDescriptor:[MTLBinaryArchiveDescriptor new] error:&e];
+	if ( !fresh )
+		return nil;
+	std::unordered_set<MtlPipelineRecipe, MtlKeyHash> done;
+	for ( size_t i = 0; i < count; i++ )
+		if ( done.insert( items[i].recipe ).second && !ArchiveAddDesc( fresh, items[i].desc, &e ) )
+			return nil;
+	for ( const CMtlDevice::ArchivePending &it : s_shardSession[index] )
+	{
+		if ( !done.insert( it.recipe ).second )
+			continue;
+		if ( !ArchiveAddDesc( fresh, it.desc, &e ) )
+			return nil;
+		( *pKept )++;
+	}
+	std::vector<MtlPipelineRecipe> known;
+	{
+		std::lock_guard<std::mutex> lock( dev->m_pipelineMutex );
+		auto consider = [&]( const MtlPipelineRecipe &r )
+		{
+			if ( ( MtlKeyHash()( r ) & 255 ) == index && !done.count( r ) )
+				known.push_back( r );
+		};
+		for ( const MtlPipelineRecipe &r : dev->m_recipeSet )
+			consider( r );
+		for ( const auto &it : dev->m_recipePipelines )
+			consider( it.first );
+		for ( const auto &it : dev->m_mapRecipes )
+			for ( const MtlPipelineRecipe &r : it.second )
+				consider( r );
+	}
+	for ( const MtlPipelineRecipe &r : known )
+	{
+		if ( !done.insert( r ).second )
+			continue;
+		id<MTLLibrary> vlib = dev->ShippedLibrary( r.vsHash ), flib = dev->ShippedLibrary( r.psHash );
+		if ( !vlib || !flib )
+			continue;
+		MTLFunctionConstantValues *cv = [MTLFunctionConstantValues new];
+		bool at = r.alphaTest != 0;
+		[cv setConstantValue:&at type:MTLDataTypeBool atIndex:0];
+		id<MTLFunction> vfn = [vlib newFunctionWithName:[NSString stringWithFormat:@"togl_%016llx", r.vsHash]];
+		id<MTLFunction> ffn = [flib newFunctionWithName:[NSString stringWithFormat:@"togl_%016llx", r.psHash] constantValues:cv error:nil];
+		if ( !vfn || !ffn )
+			continue;
+		MTLRenderPipelineDescriptor *desc = DescriptorFromRecipe( r, vfn, ffn );
+		if ( !ArchiveSafe( desc ) )
+			continue;
+		// In the file: a lookup that may not compile.
+		desc.binaryArchives = @[ loaded ];
+		id<MTLRenderPipelineState> pso = [dev->m_device newRenderPipelineStateWithDescriptor:desc options:MTLPipelineOptionFailOnBinaryArchiveMiss reflection:nil error:nil];
+		desc.binaryArchives = nil;
+		if ( !pso )
+			continue;
+		if ( !ArchiveAddDesc( fresh, desc, &e ) )
+			return nil;
+		( *pKept )++;
+	}
+	return fresh;
 }
 
 // Adds pipelines to their shard and rewrites the shard file, keeping the result only if it can be written (runs on
@@ -1325,33 +1376,50 @@ static id<MTLBinaryArchive> ArchiveRewrite( CMtlDevice *dev, uint index, const C
 		NSError *e = nil;
 		bool ok = archive != nil;
 		for ( size_t i = 0; ok && i < count; i++ )
-		{
-			MTLRenderPipelineDescriptor *d = [items[i].desc copy];
-			d.binaryArchives = nil;
-			ok = [archive addRenderPipelineFunctionsWithDescriptor:d error:&e];
-		}
+			ok = ArchiveAddDesc( archive, items[i].desc, &e );
 		if ( !ok )
 		{
 			*pSerializeFailed = true;
 			return nil;
 		}
-		if ( ![archive serializeToURL:tmp error:&e] )
+		bool serialized = MtlSerializeArchive( archive, tmp, &e );
+		if ( !serialized && base.magic )
+		{
+			// Read from the file: made again as a new archive (see above), from a clean read of the same file (the
+			// failed one no longer finds what it held).
+			unlink( [[tmp path] UTF8String] );
+			MtlArchiveSum again;
+			id<MTLBinaryArchive> clean = MtlOpenShard( dev, path, &again );
+			if ( memcmp( &again, &base, sizeof( base ) ) != 0 )
+			{
+				MtlLog( "pipeline archive %02x was replaced by another game while this one added to it; adding again on top of it\n", index );
+				continue;
+			}
+			uint kept = 0;
+			const double t0 = Plat_FloatTime();
+			id<MTLBinaryArchive> fresh = RebuildShard( dev, index, clean, items, count, &kept );
+			NSError *e2 = nil;
+			serialized = fresh && MtlSerializeArchive( fresh, tmp, &e2 );
+			MtlLog( "pipeline archive %02x rebuilt (Metal would not save it again with %u more): %u pipelines kept, %u added, %.0f ms%s\n",
+				index, (uint)count, kept, (uint)count, ( Plat_FloatTime() - t0 ) * 1000.0,
+				serialized ? "" : CFmtStr( "; that failed too (%s)", e2 ? [[e2 localizedDescription] UTF8String] : "an addition failed" ).Get() );
+			if ( serialized )
+				archive = fresh;
+			else if ( e2 )
+				e = e2;
+		}
+		if ( !serialized )
 		{
 			unlink( [[tmp path] UTF8String] );
 			*pSerializeFailed = true;
 			if ( count == 1 )
-			{
 				MtlLog( "pipeline left out of archive %02x (%s): %s\n", index, items[0].what.c_str(), [[e localizedDescription] UTF8String] );
-				if ( s_archiveDiag )
-					DiagSerializeFailure( dev, index, items[0] );
-			}
 			return nil;
 		}
 		bool changed = false;
 		if ( MtlInstallArchive( dev->m_archiveDir.c_str(), [[tmp path] UTF8String], path, base, &changed ) )
 		{
-			if ( s_archiveDiag )
-				s_diagShard[index].insert( s_diagShard[index].end(), items, items + count );
+			s_shardSession[index].insert( s_shardSession[index].end(), items, items + count );
 			CMtlDevice::ArchiveShard &sh = dev->m_shards[index];
 			std::lock_guard<std::mutex> lock( dev->m_shardMutex );
 			sh.opened = true;
@@ -1371,9 +1439,8 @@ static id<MTLBinaryArchive> ArchiveRewrite( CMtlDevice *dev, uint index, const C
 	return nil;
 }
 
-// Adds a pipeline to its archive shard. Some small sets of pipelines make serializeToURL fail ("expecting 'fragment'
-// stage in pipeline no. N", though each one alone serializes): adding one at a time to the last good file means such
-// a pipeline is left out (and compiled at runtime each session) and nothing already saved is lost.
+// Adds a pipeline to its archive shard (one at a time after a set that would not serialize: a pipeline that still
+// will not is left out, and compiled at runtime each session, and nothing already saved is lost).
 static id<MTLBinaryArchive> ArchiveAdd( CMtlDevice *dev, const CMtlDevice::ArchivePending &item )
 {
 	if ( dev->m_archiveDir.empty() )
@@ -2066,7 +2133,6 @@ void CMtlDevice::InitPipelineCache()
 		return;
 	mkdir( dir, 0755 );
 	m_archiveDir = dir;
-	s_archiveDiag = CommandLine()->FindParm( "-mtl_archive_diag" ) != 0;
 	// This game's clones of the shards Metal reads (MtlOpenShard); those of games that are gone are removed.
 	if ( DIR *d = opendir( dir ) )
 	{
@@ -2089,6 +2155,7 @@ void CMtlDevice::InitPipelineCache()
 	// Background QoS: the additions only matter to the next session; they yield CPU and disk to the game.
 	m_archiveQueue = dispatch_queue_create( "tometal.archive", dispatch_queue_attr_make_with_qos_class(
 		dispatch_queue_attr_make_with_autorelease_frequency( DISPATCH_QUEUE_SERIAL, DISPATCH_AUTORELEASE_FREQUENCY_WORK_ITEM ), QOS_CLASS_BACKGROUND, 0 ) );
+	dispatch_async( m_archiveQueue, ^{ MtlSweepGpuArchiver(); } );
 
 	// The recipes of pipelines used before (this install's list, and the list shipped next to the shader
 	// libraries, recorded from test runs): build them now, in the background, from the shipped libraries.
@@ -2168,9 +2235,115 @@ void CMtlDevice::InitPipelineCache()
 			fclose( f );
 	}
 
+	if ( m_archiveQueue && CommandLine()->FindParm( "-mtl_archive_selftest" ) )
+	{
+		CMtlDevice *dev = this;
+		dispatch_async( m_archiveQueue, ^{ ArchiveSelftest( dev ); } );
+	}
 	std::lock_guard<std::mutex> lock( m_pipelineMutex );
 	m_prebuildPending = (int)m_prebuildQueue.size();
 	StartPrebuildLocked();
+}
+
+// -mtl_archive_selftest (lane bms-r12-archive): which archive operations Metal can save again, on real pairs of the
+// recipe list's pipelines that share a vertex function (A, B, C) and a control (D, another vertex function). Results
+// are logged per group and in all; then the game goes on as usual.
+static MTLRenderPipelineDescriptor *SelftestDesc( CMtlDevice *dev, const MtlPipelineRecipe &r )
+{
+	id<MTLLibrary> vlib = dev->ShippedLibrary( r.vsHash ), flib = dev->ShippedLibrary( r.psHash );
+	if ( !vlib || !flib )
+		return nil;
+	MTLFunctionConstantValues *cv = [MTLFunctionConstantValues new];
+	bool at = r.alphaTest != 0;
+	[cv setConstantValue:&at type:MTLDataTypeBool atIndex:0];
+	id<MTLFunction> vfn = [vlib newFunctionWithName:[NSString stringWithFormat:@"togl_%016llx", r.vsHash]];
+	id<MTLFunction> ffn = [flib newFunctionWithName:[NSString stringWithFormat:@"togl_%016llx", r.psHash] constantValues:cv error:nil];
+	if ( !vfn || !ffn )
+		return nil;
+	MTLRenderPipelineDescriptor *d = DescriptorFromRecipe( r, vfn, ffn );
+	return ArchiveSafe( d ) ? d : nil;
+}
+
+static void ArchiveSelftest( CMtlDevice *dev )
+{
+	std::map<uint64, std::vector<MtlPipelineRecipe>> byVs;
+	{
+		std::lock_guard<std::mutex> lock( dev->m_pipelineMutex );
+		for ( const MtlPipelineRecipe &r : dev->m_recipeSet )
+			byVs[r.vsHash].push_back( r );
+	}
+	const std::string dir = CFmtStr( "%s/.selftest-%d", dev->m_archiveDir.c_str(), (int)getpid() ).Get();
+	mkdir( dir.c_str(), 0755 );
+	auto url = [&]( const char *name ) { return [NSURL fileURLWithPath:[NSString stringWithUTF8String:( dir + "/" + name ).c_str()]]; };
+	auto fresh = [&]() { return [dev->m_device newBinaryArchiveWithDescriptor:[MTLBinaryArchiveDescriptor new] error:nil]; };
+	auto loadf = [&]( const char *name ) { MTLBinaryArchiveDescriptor *ad = [MTLBinaryArchiveDescriptor new]; ad.url = url( name ); return [dev->m_device newBinaryArchiveWithDescriptor:ad error:nil]; };
+	auto add = [&]( id<MTLBinaryArchive> a, MTLRenderPipelineDescriptor *d ) { NSError *e = nil; return ArchiveAddDesc( a, d, &e ); };
+	auto ser = [&]( id<MTLBinaryArchive> a, const char *name ) { NSError *e = nil; unlink( ( dir + "/" + name ).c_str() ); return MtlSerializeArchive( a, url( name ), &e ); };
+	auto hit = [&]( id<MTLBinaryArchive> a, MTLRenderPipelineDescriptor *d )
+	{
+		MTLRenderPipelineDescriptor *c = [d copy];
+		c.binaryArchives = @[ a ];
+		return [dev->m_device newRenderPipelineStateWithDescriptor:c options:MTLPipelineOptionFailOnBinaryArchiveMiss reflection:nil error:nil] != nil;
+	};
+	const char *names[] = { "T1 fresh{A,B}", "T2 fresh{A} saved, +B saved again", "T3 read back{A} +B", "T4 read back{A}: A hits",
+		"T5 read back{A} +B failed: A hits", "T6 fresh{A} +B saved +C saved again", "T7 read back{A} +D (other vs)",
+		"T8 fresh{A} saved +D saved again", "T9 two reads of {A}, +B on the 2nd", "T10 read back{A,B}, nothing added, saved", "T11 read back{A}: +A again saved" };
+	const int kTests = 11;
+	int ok[kTests] = {}, ran[kTests] = {};
+	MTLRenderPipelineDescriptor *control = nil;
+	int groups = 0;
+	for ( auto &g : byVs )
+	{
+		if ( groups >= 30 )
+			break;
+		std::vector<MTLRenderPipelineDescriptor *> ds;
+		for ( const MtlPipelineRecipe &r : g.second )
+			if ( MTLRenderPipelineDescriptor *d = SelftestDesc( dev, r ) )
+			{
+				ds.push_back( d );
+				if ( ds.size() == 3 )
+					break;
+			}
+		if ( ds.size() < 3 )
+		{
+			if ( ds.size() && !control )
+				control = ds[0];
+			continue;
+		}
+		if ( !control )
+			continue;
+		MTLRenderPipelineDescriptor *A = ds[0], *B = ds[1], *C = ds[2], *D = control;
+		control = A;		// the next group's control: another vertex function
+		groups++;
+		int r[kTests];
+		{ id<MTLBinaryArchive> a = fresh(); r[0] = add( a, A ) && add( a, B ) && ser( a, "t1" ); }
+		{ id<MTLBinaryArchive> a = fresh(); r[1] = add( a, A ) && ser( a, "t2a" ) && add( a, B ) && ser( a, "t2b" ); }
+		{ id<MTLBinaryArchive> a = fresh(); add( a, A ); ser( a, "f1" ); }
+		{ id<MTLBinaryArchive> b = loadf( "f1" ); r[2] = b && add( b, B ) && ser( b, "t3" ); }
+		{ id<MTLBinaryArchive> b = loadf( "f1" ); r[3] = b && hit( b, A ); }
+		{ id<MTLBinaryArchive> b = loadf( "f1" ); bool s3 = b && add( b, B ) && ser( b, "t5" ); r[4] = s3 ? -1 : ( b && hit( b, A ) ); }
+		{ id<MTLBinaryArchive> a = fresh(); r[5] = add( a, A ) && add( a, B ) && ser( a, "t6a" ) && add( a, C ) && ser( a, "t6b" ); }
+		{ id<MTLBinaryArchive> b = loadf( "f1" ); r[6] = b && add( b, D ) && ser( b, "t7" ); }
+		{ id<MTLBinaryArchive> a = fresh(); r[7] = add( a, A ) && ser( a, "t8a" ) && add( a, D ) && ser( a, "t8b" ); }
+		{ id<MTLBinaryArchive> b1 = loadf( "f1" ), b2 = loadf( "f1" ); r[8] = b1 && b2 && add( b2, B ) && ser( b2, "t9" ); }
+		{ id<MTLBinaryArchive> a = fresh(); add( a, A ); add( a, B ); ser( a, "f2" ); id<MTLBinaryArchive> b = loadf( "f2" ); r[9] = b && ser( b, "t10" ); }
+		{ id<MTLBinaryArchive> b = loadf( "f1" ); r[10] = b && add( b, A ) && ser( b, "t11" ); }
+		std::string line;
+		for ( int i = 0; i < kTests; i++ )
+		{
+			if ( r[i] >= 0 )
+			{
+				ran[i]++;
+				ok[i] += r[i] ? 1 : 0;
+			}
+			line += CFmtStr( " T%d:%s", i + 1, r[i] < 0 ? "-" : r[i] ? "ok" : "FAIL" ).Get();
+		}
+		MtlLog( "archive selftest vs %016llx:%s\n", g.first, line.c_str() );
+	}
+	for ( int i = 0; i < kTests; i++ )
+		MtlLog( "archive selftest %s: %d of %d ok\n", names[i], ok[i], ran[i] );
+	MtlRemoveTree( dir.c_str() );
+	MtlLog( "archive selftest done (%d groups)\n", groups );
 }
 
 // The backbuffer's sample count (device creation, Reset): the shipped recipes of that count go to the pre-build,
