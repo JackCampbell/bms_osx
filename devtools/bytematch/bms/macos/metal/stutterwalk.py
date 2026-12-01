@@ -44,6 +44,11 @@ HERE = Path(__file__).resolve().parent
 # bm_c2a1a: the spawn points and landmarks (entity lump), walked from in turn.
 ROUTE = [(888, -960, 32), (-1292.69, -37.47, 97), (-682, 846, 33), (-590, 424, 33), (-816, 216, 97),
          (-1280, 560, -191), (-1408, 768, -191), (2342, -2030, 88), (768, 800, 80)]
+# STUT_ROUTE="x y z;x y z;...": the spots walked from on the save's map instead of bm_c2a1a's ("" for none), and
+# STUT_NOTRANSITION=1: no level change and second walk (lane bms-r12-archive: a walk on another map from a save).
+if "STUT_ROUTE" in os.environ:
+    ROUTE = [tuple(float(v) for v in spot.split()) for spot in os.environ["STUT_ROUTE"].split(";") if spot.strip()]
+NO_TRANSITION = os.environ.get("STUT_NOTRANSITION") == "1"
 SEGMENT = float(os.environ.get("STUT_SEGMENT", "15"))
 WALK2 = float(os.environ.get("STUT_WALK2", "30"))
 SAVE = os.environ.get("STUT_SAVE", "autosave")	# the user's newest save (bm_c2a1a)
@@ -379,6 +384,15 @@ try:
     for x, y, z in ROUTE:
         send(f"setpos_exact {x} {y} {z}")
         walk(SEGMENT)
+    if NO_TRANSITION:
+        marker("STUT_END")
+        note("quit")
+        time.sleep(ENDWAIT)
+        send("mtl_mem", "quit", timeout=30)
+        end = time.time() + 120
+        while p.poll() is None and time.time() < end:
+            time.sleep(1)
+        raise SystemExit
     note("transition")
     # The trigger fires only from the landmark's PVS, and one refused ChangeLevel latches it until the map is loaded
     # again (retail code, CChangeLevel::ChangeLevelNow): be there before firing it once.

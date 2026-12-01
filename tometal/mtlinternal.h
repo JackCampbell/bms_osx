@@ -619,17 +619,22 @@ struct CMtlDevice
 	//   (mtl_render_once_targets), and every draw of a captured frame (the engine's screenshots, building_cubemaps);
 	// - waited for within a per-frame budget, then skipped: occlusion-query draws (mtl_wait_query_ms; a query with a
 	//   skipped draw reports "not available"), depth-only draws and draws into other off-screen targets
-	//   (mtl_wait_offscreen_ms; these targets are drawn again on later frames);
-	// - skipped at once (no reason): the rest, as before.
-	enum { kReqQuery, kReqStencil, kReqDepth, kReqTarget, kReqCapture, kReqReadback, kReqCount };
+	//   (mtl_wait_offscreen_ms; these targets are drawn again on later frames), and opaque depth-writing colour draws
+	//   into the backbuffer or the G-buffer, the walls, props and characters of the scene (mtl_wait_scene_ms, lane
+	//   bms-r12-skyflash: one left out shows the sky drawn before it, or black, where a wall should be);
+	// - skipped at once (no reason): the rest (blended and other draws), as before.
+	enum { kReqQuery, kReqStencil, kReqDepth, kReqTarget, kReqCapture, kReqReadback, kReqScene, kReqCount };
 	static constexpr double kMtlWaitBlock = -1.0;
 	const char *DrawRequired( const DWORD *rs, const MtlPipelineKey &key, int *pWhy, double *pWaitMs );
 	std::atomic<int>			m_captureFrames{ 0 };		// frames still to be drawn whole (CaptureFrame)
 	bool						m_buildingCubemaps = false;	// the engine's building_cubemaps (read at each Present)
 	bool						m_passOffscreen = false;	// the open pass renders to a target other than the backbuffer
 	bool						m_passReadback = false;		// one of its targets is read back or rendered once (m_readBack, m_renderOnce)
+	bool						m_passScene = false;		// it draws the scene: into the backbuffer or the G-buffer (_rt_gbDepthRT, _rt_gbNormal)
 	int							m_drawReq = -1;				// the reason DrawRequired gave for the draw's pipeline
-	double						m_frameWaitMs[2] = {};		// this frame's budgeted waits: [0] off-screen and depth, [1] queries
+	double						m_frameWaitMs[3] = {};		// this frame's budgeted waits: [0] off-screen and depth, [1] queries, [2] scene
+	static int BudgetSlot( int required ) { return required == kReqQuery ? 1 : required == kReqScene ? 2 : 0; }	// m_frameWaitMs index of a reason
+	void ChargeBudgetWait( int required, double ms ) { m_frameWaitMs[BudgetSlot( required )] += ms; m_statBudgetMs += ms; }
 	// A depth-only draw (or an off-screen draw that writes depth, such as a G-buffer draw) left out this frame: a later
 	// draw of the same geometry against the same depth buffer that tests depth without writing it (or with D3DCMP_EQUAL)
 	// would draw unmasked, so it is left out too (cleared at Present).

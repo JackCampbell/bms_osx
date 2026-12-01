@@ -455,11 +455,12 @@ void CMtlDevice::LogSession()
 		(unsigned long long)required, (unsigned long long)m_statRequired[kReqStencil], (unsigned long long)m_statRequired[kReqCapture],
 		(unsigned long long)m_statRequired[kReqReadback], (unsigned long long)m_statRequiredWaits, m_statRequiredMs,
 		(unsigned long long)m_statPromoted, (unsigned long long)m_statUrgent, (unsigned long long)m_statIncompleteReadbacks );
-	MtlLog( "session: budgeted waits %.1f ms in all; pipeline ready in the wait: query %llu, depth %llu, off-screen target %llu; "
-		"left out after it: query %llu, depth %llu, off-screen target %llu; %llu queries not available, %llu colour draws left out with their depth\n",
+	MtlLog( "session: budgeted waits %.1f ms in all; pipeline ready in the wait: query %llu, depth %llu, off-screen target %llu, scene %llu; "
+		"left out after it: query %llu, depth %llu, off-screen target %llu, scene %llu; %llu queries not available, %llu colour draws left out with their depth\n",
 		m_statBudgetMs, (unsigned long long)m_statBudgetHits[kReqQuery], (unsigned long long)m_statBudgetHits[kReqDepth],
-		(unsigned long long)m_statBudgetHits[kReqTarget], (unsigned long long)m_statBudgetSkips[kReqQuery], (unsigned long long)m_statBudgetSkips[kReqDepth],
-		(unsigned long long)m_statBudgetSkips[kReqTarget], (unsigned long long)m_statQueriesNotAvailable, (unsigned long long)m_statDependentSkips );
+		(unsigned long long)m_statBudgetHits[kReqTarget], (unsigned long long)m_statBudgetHits[kReqScene], (unsigned long long)m_statBudgetSkips[kReqQuery],
+		(unsigned long long)m_statBudgetSkips[kReqDepth], (unsigned long long)m_statBudgetSkips[kReqTarget], (unsigned long long)m_statBudgetSkips[kReqScene],
+		(unsigned long long)m_statQueriesNotAvailable, (unsigned long long)m_statDependentSkips );
 }
 
 void CMtlDevice::Shutdown()
@@ -1564,13 +1565,17 @@ void CMtlDevice::EnsurePass( bool bForClear )
 		CMtlTex *bb = d->m_pDefaultColorSurface ? d->m_pDefaultColorSurface->m_tex : nullptr;
 		CMtlTex *bbDepth = d->m_pDefaultDepthStencilSurface ? d->m_pDefaultDepthStencilSurface->m_tex : nullptr;
 		bool anyColor = false;
-		m_passOffscreen = m_passReadback = false;
+		m_passOffscreen = m_passReadback = m_passScene = false;
 		for ( int i = 0; i < 5; i++ )
 		{
 			CMtlTex *t = i < 4 ? colorTex[i] : depthTex;
 			if ( !t )
 				continue;
 			anyColor = anyColor || i < 4;
+			// The scene's own targets (DrawRequired's kReqScene): the backbuffer, and the deferred renderer's G-buffer
+			// (_rt_gbDepthRT with _rt_gbNormal, and their "2" copies), not its shadow maps or light buffers.
+			if ( i < 4 && ( t == bb || !V_strnicmp( t->m_name, "_rt_gbdepthrt", 13 ) || !V_strnicmp( t->m_name, "_rt_gbnormal", 12 ) ) )
+				m_passScene = true;
 			if ( t->m_renderOnce < 0 )
 				t->m_renderOnce = MtlRenderOnceTarget( t->m_name ) ? 1 : 0;
 			m_passReadback = m_passReadback || t->m_readBack || t->m_renderOnce > 0;
@@ -1666,6 +1671,47 @@ static bool MtlTestSkipQuery( uint64 presentCount )
 	}
 	return presentCount < s_until;
 }
+
+// Test (lane bms-r12-skyflash): pipelines whose vertex shader's name contains mtl_test_slow_shader act as if each were
+// built in the background, ready mtl_test_slow_ms after the first draw that wanted it (counted from when the name was
+// set), as a pipeline missing from the archives is (median 34 ms, at most 314 ms in a player's session). Until then the
+// draw is handled as one whose pipeline is still building: waited for within its budget (DrawRequired), then skipped.
+static ConVar mtl_test_slow_shader( "mtl_test_slow_shader", "", FCVAR_HIDDEN, "tometal test: pipelines of vertex shaders whose name contains this are treated as still building for mtl_test_slow_ms after their first draw" );
+static ConVar mtl_test_slow_ms( "mtl_test_slow_ms", "60", FCVAR_HIDDEN, "tometal test: how long mtl_test_slow_shader's pipelines stay missing (ms)" );
+
+// True: the draw's pipeline is to be treated as missing. Waits (sleeps) within the draw's budget first, as GetPipeline
+// would for a build in flight, and charges that wait to the frame like GetPipeline's budgeted waits.
+static bool MtlTestSlowPipeline( CMtlDevice *dev, const MtlPipelineKey &key, const CMtlShader *vs, int required, double waitMs )
+{
+	static std::string s_name;
+	static std::unordered_map<MtlPipelineKey, double, MtlKeyHash> s_first;
+	const char *name = mtl_test_slow_shader.GetString();
+	if ( s_name != name )
+	{
+		s_name = name;
+		s_first.clear();
+		if ( name[0] )
+			MtlLog( "test: pipelines of vertex shaders named *%s* are missing for %.0f ms after their first draw from now\n", name, mtl_test_slow_ms.GetFloat() );
+	}
+	if ( !name[0] || !vs || !strstr( vs->m_name.c_str(), name ) )
+		return false;
+	const double now = Plat_FloatTime();
+	const double readyAt = s_first.emplace( key, now ).first->second + mtl_test_slow_ms.GetFloat() / 1000.0;
+	if ( now >= readyAt )
+		return false;
+	if ( required >= 0 && waitMs != 0 )
+	{
+		const double wait = waitMs < 0 ? readyAt - now : MIN( waitMs / 1000.0, readyAt - now );
+		usleep( (useconds_t)( wait * 1e6 ) );
+		if ( waitMs > 0 )
+			dev->ChargeBudgetWait( required, ( Plat_FloatTime() - now ) * 1000.0 );
+		if ( Plat_FloatTime() >= readyAt )
+			return false;
+	}
+	return true;
+}
+
+static ConVar mtl_wait_scene_ms( "mtl_wait_scene_ms", "100", FCVAR_NONE, "tometal: the longest a frame waits in all for missing pipelines of opaque depth-writing draws into the backbuffer or the G-buffer (walls, props, characters) before it skips them; a skipped one shows what was drawn before it (the sky) in its place", true, 0, true, 1000 );
 static ConVar mtl_wait_offscreen_ms( "mtl_wait_offscreen_ms", "3", FCVAR_NONE, "tometal: the longest a frame waits in all for missing pipelines of depth-only draws and draws into off-screen targets (water, monitors, shadow depth) before it skips them", true, 0, true, 100 );
 static std::string s_probeLog;		// mtl_test_log_queries: kept in memory, printed by mtl_test_dump_queries
 void MtlProbeLog( const char *fmt, ... )
@@ -1779,7 +1825,7 @@ static ConVar mtl_wait_query_ms( "mtl_wait_query_ms", "8", FCVAR_NONE, "tometal:
 
 const char *CMtlDevice::DrawRequired( const DWORD *rs, const MtlPipelineKey &key, int *pWhy, double *pWaitMs )
 {
-	static const char *const s_names[kReqCount] = { "query", "stencil", "depth", "off-screen target", "capture", "read-back or render-once target" };
+	static const char *const s_names[kReqCount] = { "query", "stencil", "depth", "off-screen target", "capture", "read-back or render-once target", "scene" };
 	int why = -1;
 	double wait = 0;
 	bool color = false;
@@ -1794,6 +1840,8 @@ const char *CMtlDevice::DrawRequired( const DWORD *rs, const MtlPipelineKey &key
 		why = kReqStencil, wait = kMtlWaitBlock;
 	else if ( m_passReadback )
 		why = kReqReadback, wait = kMtlWaitBlock;
+	else if ( color && m_passScene && !rs[D3DRS_ALPHABLENDENABLE] && rs[D3DRS_ZENABLE] && m_passDepth && rs[D3DRS_ZWRITEENABLE] )
+		why = kReqScene, wait = MAX( 0.0, mtl_wait_scene_ms.GetFloat() - m_frameWaitMs[2] );
 	else if ( !color && rs[D3DRS_ZENABLE] && m_passDepth && rs[D3DRS_ZWRITEENABLE] )
 		why = kReqDepth, wait = MAX( 0.0, mtl_wait_offscreen_ms.GetFloat() - m_frameWaitMs[0] );
 	else if ( m_passOffscreen )
@@ -1855,6 +1903,12 @@ void CMtlDevice::FlushDrawState()
 		{
 			pso = nil;
 			m_drawPipelinePending = true;		// looked at again at the next draw
+		}
+		if ( pso && MtlTestSlowPipeline( this, key, vs, required, waitMs ) )
+		{
+			pso = nil;
+			m_drawPipelinePending = true;		// looked at again at the next draw
+			m_statPendingSkips++;
 		}
 		if ( pso && pso != m_encPipeline )
 		{
@@ -2085,7 +2139,7 @@ bool CMtlDevice::EncodeDraw( MTLPrimitiveType prim, uint vertexStart, uint verte
 		// into the main view's depth buffer before the colour pass): its object's later draws against that depth are
 		// left out too (below).
 		const DWORD *rsk = m_d3d->m_renderStates;
-		if ( ( m_drawReq == kReqDepth || ( m_drawReq == kReqTarget && rsk[D3DRS_ZENABLE] && rsk[D3DRS_ZWRITEENABLE] && m_passDepth ) ) &&
+		if ( ( m_drawReq == kReqDepth || ( ( m_drawReq == kReqTarget || m_drawReq == kReqScene ) && rsk[D3DRS_ZENABLE] && rsk[D3DRS_ZWRITEENABLE] && m_passDepth ) ) &&
 			m_skippedDepthDraws.size() < 256 )
 			m_skippedDepthDraws.push_back( { (__bridge void *)indexBuf, s0.m_vtxBuffer, s0.m_offset, indexOffset, indexCount, baseVertex, (__bridge void *)m_passDepth } );
 	}
@@ -2782,7 +2836,7 @@ void CMtlDevice::Present()
 		MtlRendererStarted();
 	if ( m_captureFrames.load( std::memory_order_relaxed ) > 0 )
 		m_captureFrames--;
-	m_frameWaitMs[0] = m_frameWaitMs[1] = 0;
+	m_frameWaitMs[0] = m_frameWaitMs[1] = m_frameWaitMs[2] = 0;
 	m_skippedDepthDraws.clear();
 	static ConVarRef building_cubemaps( "building_cubemaps" );
 	m_buildingCubemaps = building_cubemaps.IsValid() && building_cubemaps.GetBool();
@@ -3740,7 +3794,7 @@ HRESULT IDirect3DDevice9::Present( CONST RECT* pSourceRect, CONST RECT* pDestRec
 			printf( "GL_SKIPPED %.6f %u\n", Plat_FloatTime(), m_mtl->m_frameSkippedDraws );
 			// Per target: name, why (DrawRequired's reason; none: skipped at once; dependent: left out with its depth),
 			// draws.
-			static const char *const s_why[] = { "query", "stencil", "depth", "offscreen", "capture", "readback", "dependent" };
+			static const char *const s_why[] = { "query", "stencil", "depth", "offscreen", "capture", "readback", "scene", "dependent" };
 			std::string line;
 			for ( const CMtlDevice::FrameSkip &f : m_mtl->m_frameSkips )
 			{
