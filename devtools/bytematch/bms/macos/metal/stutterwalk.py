@@ -121,10 +121,13 @@ ctlcfg = cfg / "stutctl.cfg"
 ctlcfg.write_text("\n")
 vsync = os.environ.get("STUT_VSYNC", "1")
 videomode = os.environ.get("STUT_VIDEOMODE", "")
+# STUT_TICK: frames between two reads of cfg/stutctl.cfg (default 5). Each read opens a file on the stage's disk from
+# the main thread; on a busy USB disk one can take 200-350 ms (lane bms-r12-coldhitch), so hitch runs use more.
+TICK = int(os.environ.get("STUT_TICK", "5"))
 (cfg / "stutwalk.cfg").write_text("\n".join([
     # engine_no_focus_sleep: a test window never has focus; at its default (50) the engine sleeps every frame.
     "con_timestamp 1", "engine_no_focus_sleep 0", "mat_vsync " + vsync, "mtl_hitch_ms 50", "mtl_pipeline_log_ms 20", "mtl_stats 1",
-    'alias stut_tick "wait 5; exec stutctl; stut_tick"', "alias stut_gate_1 stut_body_1",
+    f'alias stut_tick "wait {TICK}; exec stutctl; stut_tick"', "alias stut_gate_1 stut_body_1",
     'alias stut_hb "wait 300; echo STUT_HEARTBEAT; stut_hb"', 'alias stut_doload "load ' + SAVE + '"',
     'alias stut_kick "alias stut_kick; wait 300; stut_tick; stut_hb"',
 ] + (["mat_setvideomode %s 1 0" % videomode] if videomode else []) + (["stut_tick"] if MENU_ONLY else [])) + "\n")
@@ -158,6 +161,33 @@ base = "\n".join(l for l in hook.read_text(errors="replace").splitlines() if "st
 hook.write_text(base.rstrip() + "\necho STUT_MAPLOADED\nstut_kick\n")
 log = stage / GAMEDIR / "console.log"
 log.unlink(missing_ok=True)
+# STUT_LOGPIPE=1 (lane bms-r12-coldhitch): the game's console.log (-condebug) and stdout go into pipes that threads here
+# copy to the files. The engine flushes both after every host frame on macOS; written straight to files on a busy USB
+# disk, a flush can block for hundreds of milliseconds and the test itself makes the hitches it measures. A player's
+# game writes neither file (no -condebug; stdout is a terminal or nothing).
+LOGPIPE = os.environ.get("STUT_LOGPIPE") == "1"
+drains = []
+if LOGPIPE:
+    import threading
+    drained = stage / GAMEDIR / "console.drained.log"
+    drained.unlink(missing_ok=True)
+    os.mkfifo(log)
+
+    def drain(src, dst):
+        # Copy as data comes; the writes to dst are this thread's, never the game's.
+        with open(dst, "ab", buffering=0) as w:
+            while True:
+                chunk = os.read(src, 1 << 16)
+                if not chunk:
+                    break
+                w.write(chunk)
+        os.close(src)
+
+    def drain_fifo():
+        fd = os.open(log, os.O_RDONLY)	# blocks until the game opens it
+        drain(fd, drained)
+    drains.append(threading.Thread(target=drain_fifo, daemon=True))
+    drains[-1].start()
 stdout_path = out / "stdout.log"
 watch = subprocess.Popen([FRONTWATCH, "1800"], stdout=open(out / "frontmost.txt", "w"), stderr=subprocess.STDOUT)
 cmd = [LAUNCH, str(stage), "-gl_trace_frames"] + extra + ["+exec", "stutwalk"] + (
@@ -167,7 +197,14 @@ t0 = time.time()
 env = dict(os.environ)
 if GAMEDIR != "bms":
     env["BMS_GAME"] = str(stage / GAMEDIR)
-p = subprocess.Popen(cmd, stdout=open(stdout_path, "w"), stderr=open(out / "stderr.log", "w"), start_new_session=True, env=env)
+if LOGPIPE:
+    rd, wr = os.pipe()
+    p = subprocess.Popen(cmd, stdout=wr, stderr=open(out / "stderr.log", "w"), start_new_session=True, env=env)
+    os.close(wr)
+    drains.append(threading.Thread(target=drain, args=(rd, stdout_path), daemon=True))
+    drains[-1].start()
+else:
+    p = subprocess.Popen(cmd, stdout=open(stdout_path, "w"), stderr=open(out / "stderr.log", "w"), start_new_session=True, env=env)
 seq = 0
 
 # STUT_SAMPLE=1: a 1 s `sample` of the game every STUT_SAMPLE_EVERY seconds (default 5) into samples/, named by
@@ -189,7 +226,7 @@ if os.environ.get("STUT_SAMPLE") == "1":
 def text():
     # console.log (-condebug) is written line by line; the game's stdout to a file is block-buffered.
     try:
-        return log.read_text(errors="replace")
+        return (drained if LOGPIPE else log).read_text(errors="replace")
     except OSError:
         return ""
 
@@ -422,7 +459,14 @@ finally:
     (cfg / "stutwalk.cfg").unlink(missing_ok=True)
     shutil.rmtree(stage / GAMEDIR / "custom" / "stuttest", ignore_errors=True)
     if log.exists():
-        log.replace(out / "console.log")
+        if LOGPIPE:
+            for t in drains:
+                t.join(timeout=30)
+            log.unlink(missing_ok=True)
+            if drained.exists():
+                drained.replace(out / "console.log")
+        else:
+            log.replace(out / "console.log")
     shards = len(list(arch.glob("*.metalarchive"))) if arch.exists() else 0
     notes.append(f"tometal archive shards after: {shards}")
     notes.append(f"load at start {load0[0]:.1f} {load0[1]:.1f} {load0[2]:.1f}; at end {os.getloadavg()[0]:.1f}; "
