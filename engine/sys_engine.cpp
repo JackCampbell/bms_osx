@@ -52,6 +52,14 @@ int Sys_InitGame( CreateInterfaceFn appSystemFactory,
 
 // Sleep time when not focus. Set to 0 to not sleep even if app doesn't have focus.
 ConVar engine_no_focus_sleep( "engine_no_focus_sleep", "50", FCVAR_ARCHIVE );
+#ifdef OSX
+// For host.cpp's host_hitch_ms line: CEngine::Frame's unfocused sleep and fps_max wait, the client's FRAME_START and
+// the console output flush after the host frame; the window message pump and the Mac drawable update (sys_dll2.cpp).
+double g_flFrameSleepMs_OSX = 0.0, g_flFrameStartMs_OSX = 0.0, g_flConFlushMs_OSX = 0.0;
+double g_flPumpMs_OSX = 0.0, g_flMacDrawableMs_OSX = 0.0;
+#else
+#line 54
+#endif
 
 // sleep time when not focus
 #define NOT_FOCUS_SLEEP	50				
@@ -289,6 +297,11 @@ bool CEngine::FilterTime( float dt )
 //-----------------------------------------------------------------------------
 void CEngine::Frame( void )
 {
+#ifdef OSX
+	const double flSleepStart = Sys_FloatTime();
+#else
+#line 291
+#endif
 	// yield the CPU for a little while when paused, minimized, or not the focus
 	// FIXME:  Move this to main windows message pump?
 	if ( IsPC() && !game->IsActiveApp() && !sv.IsDedicated() && engine_no_focus_sleep.GetInt() > 0 )
@@ -390,6 +403,11 @@ void CEngine::Frame( void )
 #endif
 		}
 	}
+#ifdef OSX
+	g_flFrameSleepMs_OSX += ( Sys_FloatTime() - flSleepStart ) * 1000.0;
+#else
+#line 392
+#endif
 
 	if ( ShouldSerializeAsync() )
 	{
@@ -415,12 +433,22 @@ void CEngine::Frame( void )
 	// Reset swallowed time...
 	m_flFilteredTime = 0.0f;
 
+#ifdef OSX
+	const double flFrameStartStart = Sys_FloatTime();
+#else
+#line 417
+#endif
 #ifndef SWDS
 	if ( !sv.IsDedicated() )
 	{
 		ClientDLL_FrameStageNotify( FRAME_START );
 		ETWRenderFrameMark( false );
 	}
+#endif
+#ifdef OSX
+	g_flFrameStartMs_OSX += ( Sys_FloatTime() - flFrameStartStart ) * 1000.0;
+#else
+#line 424
 #endif
 
 #ifdef VPROF_ENABLED
@@ -452,7 +480,17 @@ void CEngine::Frame( void )
 #endif
 		HostState_Frame( m_flFrameTime );
 #ifdef OSX
+		const double flFlushStart = Sys_FloatTime();
+#else
+#line 453
+#endif
+#ifdef OSX
 		Con_SetConsoleOutputBatching( false );
+#endif
+#ifdef OSX
+		g_flConFlushMs_OSX += ( Sys_FloatTime() - flFlushStart ) * 1000.0;
+#else
+#line 456
 #endif
 		break;
 	}

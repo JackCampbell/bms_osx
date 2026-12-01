@@ -1400,7 +1400,9 @@ static id<MTLBinaryArchive> ArchiveRewrite( CMtlDevice *dev, uint index, const C
 			id<MTLBinaryArchive> fresh = RebuildShard( dev, index, clean, items, count, &kept );
 			NSError *e2 = nil;
 			serialized = fresh && MtlSerializeArchive( fresh, tmp, &e2 );
-			MtlLog( "pipeline archive %02x rebuilt (Metal would not save it again with %u more): %u pipelines kept, %u added, %.0f ms%s\n",
+			// Routine (about 84 in a cold session, in bursts as new things come into view): stdout only, like the other
+			// archive lines (MtlLogQuiet, lane bms-r12-playhitch).
+			MtlLogQuiet( "pipeline archive %02x rebuilt (Metal would not save it again with %u more): %u pipelines kept, %u added, %.0f ms%s\n",
 				index, (uint)count, kept, (uint)count, ( Plat_FloatTime() - t0 ) * 1000.0,
 				serialized ? "" : CFmtStr( "; that failed too (%s)", e2 ? [[e2 localizedDescription] UTF8String] : "an addition failed" ).Get() );
 			if ( serialized )
@@ -1413,7 +1415,7 @@ static id<MTLBinaryArchive> ArchiveRewrite( CMtlDevice *dev, uint index, const C
 			unlink( [[tmp path] UTF8String] );
 			*pSerializeFailed = true;
 			if ( count == 1 )
-				MtlLog( "pipeline left out of archive %02x (%s): %s\n", index, items[0].what.c_str(), [[e localizedDescription] UTF8String] );
+				MtlLogQuiet( "pipeline left out of archive %02x (%s): %s\n", index, items[0].what.c_str(), [[e localizedDescription] UTF8String] );
 			return nil;
 		}
 		bool changed = false;
@@ -1621,6 +1623,13 @@ static std::atomic<uint64> s_pipelineBuildUs{ 0 };
 static std::atomic<uint> s_pipelineBuilds{ 0 };
 static std::atomic<uint64> s_pipelineWaitUs{ 0 };		// budgeted waits (DrawRequired) in the frame
 static std::atomic<uint> s_pipelineWaits{ 0 };
+
+// The mtl_test_slow_shader hook's waits (mtldevice.mm) stand for budgeted waits: counted in the same hitch-line field.
+void MtlCountPipelineWait( uint64 us )
+{
+	s_pipelineWaitUs += us;
+	s_pipelineWaits += us > 0;
+}
 
 uint64 MtlTakePipelineWaitUs( uint *pCount )
 {
@@ -1911,9 +1920,12 @@ id<MTLRenderPipelineState> CMtlDevice::GetPipeline( const MtlPipelineKey &key, C
 	const std::string what = vs->m_name + " " + vs->m_label + " + " + ps->m_name + " " + ps->m_label;
 	NSError *err = nil;
 	bool fromShipped = false;
+	const double tLookup = Plat_FloatTime();
 	id<MTLBinaryArchive> keyArchive = ArchiveSafe( desc ) ? ArchiveFor( recipe ) : nil;
 	// Compiled offline or on an earlier run: an archive has it (no compiler work, well under a millisecond).
 	id<MTLRenderPipelineState> pso = NewPipelineFromArchives( desc, keyArchive, &fromShipped );
+	m_hitchLookupUs += (uint64)( ( Plat_FloatTime() - tLookup ) * 1e6 );		// the hitch line (render thread)
+	m_hitchLookups++;
 	const bool fromArchive = pso != nil;
 	if ( !pso && desc.fragmentFunction && async )
 	{
@@ -1943,7 +1955,7 @@ id<MTLRenderPipelineState> CMtlDevice::GetPipeline( const MtlPipelineKey &key, C
 				dev->PublishLocked( rc, built, token, shippedShaders );
 			}
 			if ( ms > mtl_pipeline_log_ms.GetFloat() || mtl_debug.GetInt() )
-				MtlLog( "pipeline (background) %s, %.1f ms until ready\n", what.c_str(), ms );
+				MtlLogQuiet( "pipeline (background) %s, %.1f ms until ready\n", what.c_str(), ms );
 			if ( built )
 				QueueArchiveAdd( dev, rc, desc, what );
 			dispatch_group_leave( group );
@@ -2586,7 +2598,7 @@ void CMtlDevice::SaveRecipeList( bool wait )
 		if ( testFail )
 			MtlLog( "test (-mtl_test_savefail): this pipeline list save stops part-way\n" );
 		else if ( ok )
-			MtlLog( "pipeline list saved: %u recipes\n", (uint)list.size() );
+			MtlLogQuiet( "pipeline list saved: %u recipes\n", (uint)list.size() );
 		// A short write (a full disk) must not replace the good list.
 		if ( !ok || rename( tmp, path.c_str() ) != 0 )
 		{

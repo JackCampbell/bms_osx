@@ -35,6 +35,18 @@
 #undef WaitForSingleObject
 #endif
 
+#ifdef OSX
+// Mac only (lane bms-r12-playhitch): the main thread's file opens and reads, for the engine's host_hitch_ms line.
+#include "filesystem_io_osx.h"
+static FileSystemIO_OSX_t s_MainThreadIO;
+DLL_EXPORT FileSystemIO_OSX_t *FileSystemMainThreadIO_OSX()
+{
+	return &s_MainThreadIO;
+}
+#else
+#line 36
+#endif
+
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
@@ -418,6 +430,11 @@ FILE *CFileSystem_Stdio::FS_fopen( const char *filenameT, const char *options, u
 
 	char filename[ MAX_PATH ];
 
+#ifdef OSX
+	const double flOpenStart = ThreadInMainThread() ? Plat_FloatTime() : 0.0;
+#else
+#line 420
+#endif
 	CBaseFileSystem::FixUpPath ( filenameT, filename, sizeof( filename ) );
 
 #ifdef _WIN32
@@ -432,6 +449,15 @@ FILE *CFileSystem_Stdio::FS_fopen( const char *filenameT, const char *options, u
 #endif
 
 	pFile = CStdioFile::FS_fopen( filename, options, size );
+#ifdef OSX
+	if ( flOpenStart > 0.0 )
+	{
+		s_MainThreadIO.flOpenMs += ( Plat_FloatTime() - flOpenStart ) * 1000.0;
+		s_MainThreadIO.nOpens++;
+	}
+#else
+#line 434
+#endif
 
 	return (FILE *)pFile;
 }
@@ -496,7 +522,22 @@ size_t CFileSystem_Stdio::FS_fread( void *dest, size_t destSize, size_t size, FI
 	}
 
 	CStdFilesystemFile *pFile = ((CStdFilesystemFile *)fp);
+#ifdef OSX
+	const double flReadStart = ThreadInMainThread() ? Plat_FloatTime() : 0.0;
+#else
+#line 498
+#endif
 	size_t nBytesRead = pFile->FS_fread( dest, destSize, size);
+#ifdef OSX
+	if ( flReadStart > 0.0 )
+	{
+		s_MainThreadIO.flReadMs += ( Plat_FloatTime() - flReadStart ) * 1000.0;
+		s_MainThreadIO.nReads++;
+		s_MainThreadIO.nBytes += nBytesRead;
+	}
+#else
+#line 499
+#endif
 
 	Trace_FRead( nBytesRead, fp );
 
