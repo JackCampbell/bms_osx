@@ -22,7 +22,9 @@ if [ "${BMS_STEAMSTUB:-auto}" = 1 ] || { [ "${BMS_STEAMSTUB:-auto}" = auto ] && 
   echo "[launch.sh] Steam client not running: using offline libsteam_api stub" >&2
 fi
 export DYLD_FRAMEWORK_PATH="$qt/lib"
-export DYLD_INSERT_LIBRARIES=/Volumes/Expansion/mac-ports/blackmesa-work/playtest/nofocus/libnofocus.dylib
+# BMS_EXTRA_INSERT_LIBRARIES adds test-only libraries after libnofocus (e.g. clipboard/libprivpb.dylib, which sends the
+# game's clipboard to a private pasteboard).
+export DYLD_INSERT_LIBRARIES=/Volumes/Expansion/mac-ports/blackmesa-work/playtest/nofocus/libnofocus.dylib${BMS_EXTRA_INSERT_LIBRARIES:+:$BMS_EXTRA_INSERT_LIBRARIES}
 export QT_QPA_PLATFORM_PLUGIN_PATH="$qt/plugins/platforms" QT_PLUGIN_PATH="$qt/plugins" QML2_IMPORT_PATH="$qt/qml"
 export QT_MAC_DISABLE_FOREGROUND_APPLICATION_TRANSFORM=1
 export SDL_MAC_BACKGROUND_APP=1 SDL_WINDOW_ACTIVATE_WHEN_RAISED=0 SDL_WINDOW_ACTIVATE_WHEN_SHOWN=0
