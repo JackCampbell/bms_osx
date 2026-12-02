@@ -117,8 +117,19 @@ void initializeSourceEngineKeyCodesMapping()
 	s_sourceEngineKeyCodesMapping[BlackMesaUIEngineClient::KEY_RALT] = Qt::Key_Alt;
 	s_sourceEngineKeyCodesMapping[BlackMesaUIEngineClient::KEY_LCONTROL] = Qt::Key_Control;
 	s_sourceEngineKeyCodesMapping[BlackMesaUIEngineClient::KEY_RCONTROL] = Qt::Key_Control;
+#ifdef Q_OS_MAC
+	// Qt on macOS reads the Command key as Qt::Key_Control / Qt::ControlModifier: its standard shortcuts
+	// (QKeySequence::Copy, Paste, Cut, SelectAll, Undo, ...) are ControlModifier there, so Command must arrive
+	// that way or Cmd+C / Cmd+V do nothing in the QML console and text fields. The Control key stays
+	// Key_Control as on Linux, so Ctrl+C / Ctrl+V keep working too.
+	s_sourceEngineKeyCodesMapping[BlackMesaUIEngineClient::KEY_LWIN] = Qt::Key_Control;
+	s_sourceEngineKeyCodesMapping[BlackMesaUIEngineClient::KEY_RWIN] = Qt::Key_Control;
+#else
+#line 120
 	s_sourceEngineKeyCodesMapping[BlackMesaUIEngineClient::KEY_LWIN] = Qt::Key_Meta;
 	s_sourceEngineKeyCodesMapping[BlackMesaUIEngineClient::KEY_RWIN] = Qt::Key_Meta;
+#endif
+#line 122
 	s_sourceEngineKeyCodesMapping[BlackMesaUIEngineClient::KEY_APP] = Qt::Key_Menu;
 	s_sourceEngineKeyCodesMapping[BlackMesaUIEngineClient::KEY_UP] = Qt::Key_Up;
 	s_sourceEngineKeyCodesMapping[BlackMesaUIEngineClient::KEY_LEFT] = Qt::Key_Left;
