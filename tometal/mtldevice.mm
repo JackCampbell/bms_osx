@@ -164,6 +164,31 @@ static bool MtlRenderOnceTarget( const char *name )
 
 static ConVar mtl_hitch_ms( "mtl_hitch_ms", "50", FCVAR_NONE, "tometal: log frames longer than this (ms) with what the device waited for; 0 = off" );
 
+// Test recorder (lane bms-r13-zeropop): present-to-present times of every frame while mtl_test_frametimes is 1.
+// mtl_test_frametimes_dump <file> <label> appends "<label> <ms> <ms> ..." to <file> and clears the list; without a
+// label it only clears it. For mean and worst-1% comparisons of settings toggled in one session.
+static ConVar mtl_test_frametimes( "mtl_test_frametimes", "0", FCVAR_HIDDEN, "tometal test: record every frame's present-to-present time" );
+static std::mutex s_frameTimesMutex;
+static CUtlVector<float> s_frameTimes;
+
+CON_COMMAND_F( mtl_test_frametimes_dump, "tometal test: append the recorded frame times to <file> as <label>, then clear them", FCVAR_HIDDEN )
+{
+	std::lock_guard<std::mutex> lock( s_frameTimesMutex );
+	if ( args.ArgC() > 2 )
+	{
+		if ( FILE *fp = fopen( args[1], "a" ) )
+		{
+			fprintf( fp, "%s", args[2] );
+			FOR_EACH_VEC( s_frameTimes, i )
+				fprintf( fp, " %.3f", s_frameTimes[i] );
+			fprintf( fp, "\n" );
+			fclose( fp );
+			Msg( "mtl_test_frametimes_dump: %d frames as %s\n", s_frameTimes.Count(), args[2] );
+		}
+	}
+	s_frameTimes.RemoveAll();
+}
+
 uint64 MtlTakeShaderWaitUs();
 uint64 MtlTakePipelineBuildUs( uint *pCount );
 uint64 MtlTakePipelineWaitUs( uint *pCount );
@@ -2969,6 +2994,12 @@ void CMtlDevice::Present()
 	extern uint64 g_mtlUISnapshotHitchUs;
 	const uint64 hitchGpuUs = m_handlerState->hitchGpuUs.exchange( 0, std::memory_order_relaxed );
 	const uint64 hitchGpuMaxUs = m_handlerState->hitchGpuMaxUs.exchange( 0, std::memory_order_relaxed );
+	if ( m_lastPresentTime > 0 && mtl_test_frametimes.GetBool() )
+	{
+		std::lock_guard<std::mutex> lock( s_frameTimesMutex );
+		if ( s_frameTimes.Count() < 1000000 )
+			s_frameTimes.AddToTail( (float)( ( now - m_lastPresentTime ) * 1000.0 ) );
+	}
 	if ( m_lastPresentTime > 0 && mtl_hitch_ms.GetFloat() > 0 )
 	{
 		const double frameMs = ( now - m_lastPresentTime ) * 1000.0;

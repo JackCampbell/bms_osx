@@ -182,7 +182,7 @@ def main():
                   renderer=sorted(set(re.findall(r'^.*(?:Renderer: |game window: |\[tometal\] device).*$', text, re.M)))[:4],
                   cvars=re.findall(r'^"(?:mat_queue_mode|mat_antialias|r_occlusion_tracker_enabled)" = .*$', text, re.M),
                   getpos=re.findall(r'^setpos .*$', text, re.M)[:6])
-    for trace in stage.glob('occtrace*.txt'):
+    for trace in list(stage.glob('occtrace*.txt')) + list(stage.glob('frametimes*.txt')):
         shutil.move(str(trace), str(out / trace.name))
     (out / 'result.json').write_text(json.dumps(result, indent=1))
     print(json.dumps(result, indent=1))

@@ -1,10 +1,11 @@
 #!/bin/bash
 # Lane bms-r13-occlusion: build dir = APFS clone of int36/darwin-arm64, configured from the lane worktree.
-# usage: build_step.sh [clone]   (TARGETS=client,libtometal by default). Detached; rc in $L/build.done
+# usage: [LANE=<lane>] build_step.sh [clone]   (TARGETS=client,libtometal by default). Detached; rc in $L/build.done
 B=/Volumes/Expansion/mac-ports/blackmesa-work
-L=$B/bms-r13-occlusion
-cd $B/worktrees/bms-r13-occlusion || exit 1
-export TMPDIR=$L/tmp PYTHONDONTWRITEBYTECODE=1 WAFLOCK=.lock-waf-r13occ
+LANE=${LANE:-bms-r13-occlusion}
+L=$B/$LANE
+cd $B/worktrees/$LANE || exit 1
+export TMPDIR=$L/tmp PYTHONDONTWRITEBYTECODE=1 WAFLOCK=.lock-waf-$LANE
 rm -f $L/build.done
 echo "start $(date) load $(sysctl -n vm.loadavg) head $(git rev-parse --short HEAD)"
 if [ "$1" = clone ]; then
