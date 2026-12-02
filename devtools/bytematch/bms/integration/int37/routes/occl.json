@@ -1,0 +1,6 @@
+[
+ {"name": "save", "settle": 200, "shots": 1},
+ {"name": "behind", "pos": [-64, -1157, 368.03], "ang": [1.4, 4.65, 0], "settle": 200, "shots": 0},
+ {"name": "out-early", "pos": [-64, -1037, 368.03], "ang": [1.4, 4.65, 0], "settle": 8, "shots": 1},
+ {"name": "out", "settle": 60, "shots": 1}
+]
