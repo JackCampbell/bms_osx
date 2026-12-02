@@ -1,0 +1,9 @@
+[
+ {"name": "base", "settle": 200, "shots": 1},
+ {"name": "nostatic", "cmd": "r_drawstaticprops 0", "settle": 30, "shots": 1},
+ {"name": "nodetail", "cmd": "r_drawstaticprops 1; r_drawdetailprops 0", "settle": 30, "shots": 1},
+ {"name": "noents", "cmd": "r_drawdetailprops 1; r_drawentities 0", "settle": 30, "shots": 1},
+ {"name": "lod0", "cmd": "r_drawentities 1; r_lod 0", "settle": 30, "shots": 1},
+ {"name": "lod2", "cmd": "r_lod 2", "settle": 30, "shots": 1},
+ {"name": "fullbright", "cmd": "r_lod -1; mat_fullbright 1", "settle": 30, "shots": 1}
+]
