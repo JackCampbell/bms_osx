@@ -449,12 +449,17 @@ int CSystem::GetClipboardText(int offset, char *buf, int bufLen)
 	if ( err != noErr )
 		return 0;
 	pchOutData = (char *)CFDataGetBytePtr(outData );
-	int copyLen = MIN( CFDataGetLength( outData ), bufLen ) ;
+	// Terminated, like the SDL path's Q_strncpy: the wchar_t overload converts this buffer as a C string, and
+	// without the terminator a paste picked up whatever followed the text in the buffer.
+	int copyLen = bufLen > 0 ? MIN( CFDataGetLength( outData ), bufLen - 1 ) : 0;
 	if ( pchOutData )
 		memcpy( buf, pchOutData, copyLen );
+	if ( bufLen > 0 )
+		buf[copyLen] = 0;
 	CFRelease( outData );
 	return copyLen;
 #elif defined( USE_SDL )
+#line 458
 	if( SDL_HasClipboardText() )
 	{
 		char *text = SDL_GetClipboardText();
