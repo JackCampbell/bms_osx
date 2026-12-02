@@ -1364,6 +1364,7 @@ void DrawGBProp_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 			// alpha-tested props under water were tested on depth: solid cards (cattails at bm_c2a5a, lane bms-r13-blackgrass).
 			float vFogParams[4] = { fPixelFogType, fWriteDepthToAlpha, fWriteWaterFogToDestAlpha, fVertexAlpha };
 #else
+#line 1361
 			float vFogParams[4] = { fVertexAlpha, fPixelFogType, fWriteDepthToAlpha, fWriteWaterFogToDestAlpha };
 #endif
 #line 1362
