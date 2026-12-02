@@ -45,7 +45,18 @@ CLIENTEFFECT_MATERIAL( "engine/occlusionproxy" )
 CLIENTEFFECT_MATERIAL( "engine/occlusionproxy_countdraw" )
 CLIENTEFFECT_REGISTER_END()
 
+#ifdef OSX
+// Off by default on the Mac (lane bms-r13-zeropop). The tracker hides a model after its proxy box has been blocked
+// from view for a while and shows it again only when a later GPU query, issued at least one frame earlier, counts
+// pixels for it: a model stepped out to, or turned towards, stays missing for 2-4 frames. On Apple GPUs turning it
+// off cost no frame rate in the lane's measurements (back-to-back on/off pairs at the user's settings: tracker off
+// 0-7% faster, worst frames no worse), so nothing pops in. 1 still turns it on.
+ConVar r_occlusion_tracker_enabled( "r_occlusion_tracker_enabled", "0", FCVAR_ARCHIVE );
+#else
+#line 43
 ConVar r_occlusion_tracker_enabled( "r_occlusion_tracker_enabled", "1", FCVAR_ARCHIVE );
+#line 43
+#endif
 
 unsigned int HashFNV1a( const void *pData, unsigned int nLength );
 
