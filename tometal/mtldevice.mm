@@ -164,6 +164,31 @@ static bool MtlRenderOnceTarget( const char *name )
 
 static ConVar mtl_hitch_ms( "mtl_hitch_ms", "50", FCVAR_NONE, "tometal: log frames longer than this (ms) with what the device waited for; 0 = off" );
 
+// Test recorder (lane bms-r13-zeropop): present-to-present times of every frame while mtl_test_frametimes is 1.
+// mtl_test_frametimes_dump <file> <label> appends "<label> <ms> <ms> ..." to <file> and clears the list; without a
+// label it only clears it. For mean and worst-1% comparisons of settings toggled in one session.
+static ConVar mtl_test_frametimes( "mtl_test_frametimes", "0", FCVAR_HIDDEN, "tometal test: record every frame's present-to-present time" );
+static std::mutex s_frameTimesMutex;
+static CUtlVector<float> s_frameTimes;
+
+CON_COMMAND_F( mtl_test_frametimes_dump, "tometal test: append the recorded frame times to <file> as <label>, then clear them", FCVAR_HIDDEN )
+{
+	std::lock_guard<std::mutex> lock( s_frameTimesMutex );
+	if ( args.ArgC() > 2 )
+	{
+		if ( FILE *fp = fopen( args[1], "a" ) )
+		{
+			fprintf( fp, "%s", args[2] );
+			FOR_EACH_VEC( s_frameTimes, i )
+				fprintf( fp, " %.3f", s_frameTimes[i] );
+			fprintf( fp, "\n" );
+			fclose( fp );
+			Msg( "mtl_test_frametimes_dump: %d frames as %s\n", s_frameTimes.Count(), args[2] );
+		}
+	}
+	s_frameTimes.RemoveAll();
+}
+
 uint64 MtlTakeShaderWaitUs();
 uint64 MtlTakePipelineBuildUs( uint *pCount );
 uint64 MtlTakePipelineWaitUs( uint *pCount );
@@ -383,6 +408,8 @@ bool CMtlDevice::Init( IDirect3DDevice9 *d3d, const D3DPRESENT_PARAMETERS *pp )
 	m_queue = [m_device newCommandQueueWithMaxCommandBufferCount:64];
 	m_uploadQueue = [m_device newCommandQueue];
 	m_queue.label = @"tometal";
+	// -mtl_test_inflight <1..3> (test only, lane bms-r13-occlusion): fewer frame command buffers in flight.
+	m_maxInflight = MAX( 1, MIN( 3, CommandLine()->ParmValue( "-mtl_test_inflight", 3 ) ) );
 	m_inflight = dispatch_semaphore_create( m_maxInflight );
 
 	NSError *err = nil;
@@ -506,6 +533,12 @@ void CMtlDevice::Shutdown()
 {
 	EndPass();
 	Commit( true );
+	if ( m_cmdSlotHandedOn )
+	{
+		// A split frame never continued: give its slot back, so the semaphore is released at its starting count.
+		m_cmdSlotHandedOn = false;
+		dispatch_semaphore_signal( m_inflight );
+	}
 	StopPresentThread();
 	// The startup pre-build holds this device in its blocks: stop it and let what is in flight finish.
 	m_stopPrebuild = true;
@@ -540,15 +573,22 @@ void CMtlDevice::BeginCommandBuffer()
 {
 	if ( m_cmd )
 		return;
-	const double tWait = Plat_FloatTime();
-	dispatch_semaphore_wait( m_inflight, DISPATCH_TIME_FOREVER );
-	const uint64 inflightUs = (uint64)( ( Plat_FloatTime() - tWait ) * 1e6 );
-	m_statInflightWaitUs += inflightUs;
-	m_hitchInflightUs += inflightUs;
+	if ( m_cmdSlotHandedOn )
+		m_cmdSlotHandedOn = false;		// the rest of a frame split by CommitForOcclusion: its slot is still held
+	else
+	{
+		const double tWait = Plat_FloatTime();
+		dispatch_semaphore_wait( m_inflight, DISPATCH_TIME_FOREVER );
+		const uint64 inflightUs = (uint64)( ( Plat_FloatTime() - tWait ) * 1e6 );
+		m_statInflightWaitUs += inflightUs;
+		m_hitchInflightUs += inflightUs;
+	}
 	m_cmd = [m_queue commandBuffer];
 	m_frameSerial = m_nextSerial++;
 	const uint64 serial = m_frameSerial;
 	dispatch_semaphore_t sem = m_inflight;
+	std::shared_ptr<std::atomic<bool>> signals = std::make_shared<std::atomic<bool>>( true );
+	m_cmdSignals = signals;
 	std::shared_ptr<MtlHandlerState> hs = m_handlerState;		// never the device: the handler may outlive it
 	[m_cmd addCompletedHandler:^( id<MTLCommandBuffer> cb )
 	{
@@ -567,7 +607,8 @@ void CMtlDevice::BeginCommandBuffer()
 			;
 		if ( cb.status == MTLCommandBufferStatusError )
 			Warning( "tometal: command buffer %llu failed: %s\n", serial, [[cb.error localizedDescription] UTF8String] );
-		dispatch_semaphore_signal( sem );
+		if ( signals->load( std::memory_order_acquire ) )
+			dispatch_semaphore_signal( sem );
 	}];
 	ReapGraveyard();
 	PurgeDeadShaderPipelines();
@@ -1314,8 +1355,28 @@ void CMtlDevice::EndPass()
 	m_nDrawsInPass = 0;
 }
 
+static ConVar mtl_occlusion_commit( "mtl_occlusion_commit", "1", FCVAR_NONE,
+	"tometal: 1 = after a render pass that ended occlusion queries, the frame's command buffer is committed (at the next pass start), so the "
+	"counts are ready about a frame sooner (as with GL, whose driver submits work during the frame); 0 = queries run "
+	"when the frame is committed at Present" );
+
+// The split, at the start of the render pass after the one that ended the queries (EnsurePass; never inside a pass
+// end, whose callers may go on encoding into m_cmd): commit what the frame has encoded so far without giving back
+// its frames-in-flight slot; the next BeginCommandBuffer continues the frame in a new command buffer that holds it.
+void CMtlDevice::CommitForOcclusion()
+{
+	m_splitAfterPass = false;
+	if ( !m_cmd || !mtl_occlusion_commit.GetBool() )
+		return;
+	m_cmdSignals->store( false, std::memory_order_release );
+	Commit( false );
+	m_cmdSlotHandedOn = true;
+	m_statOcclusionSplits++;
+}
+
 void CMtlDevice::Commit( bool bWait )
 {
+	m_splitAfterPass = false;
 	EndPass();
 	EndUploadBlit();
 	if ( m_uploadCmd )
@@ -1379,6 +1440,9 @@ void CMtlDevice::AddPassBox( int x0, int y0, int x1, int y1 )
 void CMtlDevice::EnsurePass( bool bForClear )
 {
 	IDirect3DDevice9 *d = m_d3d;
+	// The pass that ended occlusion queries is over: commit it before the next one starts (mtl_occlusion_commit).
+	if ( m_splitAfterPass && !m_enc )
+		CommitForOcclusion();
 	BeginCommandBuffer();
 	m_passDeferred = false;
 
@@ -2930,6 +2994,12 @@ void CMtlDevice::Present()
 	extern uint64 g_mtlUISnapshotHitchUs;
 	const uint64 hitchGpuUs = m_handlerState->hitchGpuUs.exchange( 0, std::memory_order_relaxed );
 	const uint64 hitchGpuMaxUs = m_handlerState->hitchGpuMaxUs.exchange( 0, std::memory_order_relaxed );
+	if ( m_lastPresentTime > 0 && mtl_test_frametimes.GetBool() )
+	{
+		std::lock_guard<std::mutex> lock( s_frameTimesMutex );
+		if ( s_frameTimes.Count() < 1000000 )
+			s_frameTimes.AddToTail( (float)( ( now - m_lastPresentTime ) * 1000.0 ) );
+	}
 	if ( m_lastPresentTime > 0 && mtl_hitch_ms.GetFloat() > 0 )
 	{
 		const double frameMs = ( now - m_lastPresentTime ) * 1000.0;
@@ -3116,8 +3186,10 @@ void CMtlDevice::ForgetQuery( CMtlQuery *q )
 CON_COMMAND( mtl_queries, "tometal: occlusion query counts read, taken from a buffer before its reuse, and read after it (stale)" )
 {
 	if ( CMtlDevice *dev = g_pMtlD3DDevice ? g_pMtlD3DDevice->Mtl() : nullptr )
-		MtlLog( "occlusion queries: %llu read, %llu slot counts taken before their buffer was reused, %llu slots read after it was reused (stale)\n",
-			(unsigned long long)dev->m_statOcclusionReads, (unsigned long long)dev->m_statOcclusionHarvested, (unsigned long long)dev->m_statOcclusionStale );
+		MtlLog( "occlusion queries: %llu read, %llu slot counts taken before their buffer was reused, %llu slots read after it was reused (stale); "
+			"%llu command buffers committed early for them (mtl_occlusion_commit)\n",
+			(unsigned long long)dev->m_statOcclusionReads, (unsigned long long)dev->m_statOcclusionHarvested, (unsigned long long)dev->m_statOcclusionStale,
+			(unsigned long long)dev->m_statOcclusionSplits );
 	if ( CMtlDevice *dev = g_pMtlD3DDevice ? g_pMtlD3DDevice->Mtl() : nullptr )
 		MtlLog( "occlusion slot counts: slot 0 %llu read, %llu of them 0; other slots %llu read, %llu of them 0\n",
 			(unsigned long long)dev->m_statSlotCounts[0][0], (unsigned long long)dev->m_statSlotCounts[0][1],

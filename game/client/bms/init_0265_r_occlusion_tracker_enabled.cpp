@@ -13,6 +13,11 @@
 #include "mathlib/vmatrix.h"
 #include "tier1/utlhashtable.h"
 #include "vstdlib/random.h"
+#ifdef OSX
+#include "view.h"
+#else
+#line 15
+#endif
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -40,7 +45,18 @@ CLIENTEFFECT_MATERIAL( "engine/occlusionproxy" )
 CLIENTEFFECT_MATERIAL( "engine/occlusionproxy_countdraw" )
 CLIENTEFFECT_REGISTER_END()
 
+#ifdef OSX
+// Off by default on the Mac (lane bms-r13-zeropop). The tracker hides a model after its proxy box has been blocked
+// from view for a while and shows it again only when a later GPU query, issued at least one frame earlier, counts
+// pixels for it: a model stepped out to, or turned towards, stays missing for 2-4 frames. On Apple GPUs turning it
+// off cost no frame rate in the lane's measurements (back-to-back on/off pairs at the user's settings: tracker off
+// 0-7% faster, worst frames no worse), so nothing pops in. 1 still turns it on.
+ConVar r_occlusion_tracker_enabled( "r_occlusion_tracker_enabled", "0", FCVAR_ARCHIVE );
+#else
+#line 43
 ConVar r_occlusion_tracker_enabled( "r_occlusion_tracker_enabled", "1", FCVAR_ARCHIVE );
+#line 43
+#endif
 
 unsigned int HashFNV1a( const void *pData, unsigned int nLength );
 
@@ -143,6 +159,90 @@ private:
 };
 
 static COcclusionTracker g_OcclusionTracker;
+
+#ifdef OSX
+//-----------------------------------------------------------------------------
+// Test trace (lane bms-r13-occlusion, macOS only, off by default): one record per IsBoxVisible call that reaches a
+// tracker entry, kept in memory and written out by r_occlusion_tracker_trace_dump <file>. Changes nothing the
+// tracker decides.
+//-----------------------------------------------------------------------------
+static ConVar r_occlusion_tracker_trace( "r_occlusion_tracker_trace", "0", FCVAR_HIDDEN, "Record occlusion tracker reads (test only)" );
+
+struct OcclusionTraceRecord_t
+{
+	int		m_nFrame;
+	float	m_flTime;
+	short	m_nViewType;
+	short	m_nType;
+	int		m_nViewId;
+	int		m_nId;
+	float	m_vecCenter[3];
+	float	m_flRadius;
+	float	m_vecEye[3];
+	int		m_nIssued;
+	int		m_nPixels;
+	unsigned char m_nRead;		// 0 no read this call, 1 read a result, 2 read "no result yet"
+	unsigned char m_nHidden;
+	bool	m_bVisible;
+};
+
+static CUtlVector< OcclusionTraceRecord_t > s_OcclusionTrace;
+static const int kOcclusionTraceMax = 3000000;
+
+static inline bool OcclusionTrace_Enabled()
+{
+	return r_occlusion_tracker_trace.GetBool() && s_OcclusionTrace.Count() < kOcclusionTraceMax;
+}
+
+static void OcclusionTrace_Add( const OcclusionKey_t &key, const Vector &vecCenter, float flRadius, int nRead, int nIssued,
+	int nPixels, int nHidden, bool bVisible )
+{
+	OcclusionTraceRecord_t &r = s_OcclusionTrace[ s_OcclusionTrace.AddToTail() ];
+	r.m_nFrame = gpGlobals->framecount;
+	r.m_flTime = (float)( Plat_FloatTime() * 1000.0 );
+	r.m_nViewType = key.m_nViewType;
+	r.m_nType = key.m_nType;
+	r.m_nViewId = key.m_nViewId;
+	r.m_nId = key.m_nId;
+	r.m_vecCenter[0] = vecCenter.x;
+	r.m_vecCenter[1] = vecCenter.y;
+	r.m_vecCenter[2] = vecCenter.z;
+	r.m_flRadius = flRadius;
+	const Vector &vecEye = MainViewOrigin();
+	r.m_vecEye[0] = vecEye.x;
+	r.m_vecEye[1] = vecEye.y;
+	r.m_vecEye[2] = vecEye.z;
+	r.m_nIssued = nIssued;
+	r.m_nPixels = nPixels;
+	r.m_nRead = (unsigned char)nRead;
+	r.m_nHidden = (unsigned char)nHidden;
+	r.m_bVisible = bVisible;
+}
+
+CON_COMMAND_F( r_occlusion_tracker_trace_dump, "Write the occlusion tracker trace to a file and clear it (test only)", FCVAR_HIDDEN )
+{
+	const char *pszFile = args.ArgC() > 1 ? args[1] : "occlusion_trace.txt";
+	FILE *fp = fopen( pszFile, "w" );
+	if ( !fp )
+	{
+		Warning( "r_occlusion_tracker_trace_dump: can't write %s\n", pszFile );
+		return;
+	}
+	fprintf( fp, "frame ms viewtype viewid type id cx cy cz radius read issued pixels hidden visible ex ey ez\n" );
+	FOR_EACH_VEC( s_OcclusionTrace, i )
+	{
+		const OcclusionTraceRecord_t &r = s_OcclusionTrace[i];
+		fprintf( fp, "%d %.3f %d %d %d %d %.1f %.1f %.1f %.1f %d %d %d %d %d %.1f %.1f %.1f\n", r.m_nFrame, r.m_flTime, r.m_nViewType, r.m_nViewId,
+			r.m_nType, r.m_nId, r.m_vecCenter[0], r.m_vecCenter[1], r.m_vecCenter[2], r.m_flRadius, r.m_nRead, r.m_nIssued,
+			r.m_nPixels, r.m_nHidden, r.m_bVisible ? 1 : 0, r.m_vecEye[0], r.m_vecEye[1], r.m_vecEye[2] );
+	}
+	fclose( fp );
+	Msg( "r_occlusion_tracker_trace_dump: %d records to %s\n", s_OcclusionTrace.Count(), pszFile );
+	s_OcclusionTrace.Purge();
+}
+#else
+#line 145
+#endif
 
 bool COcclusionTracker::Connect( CreateInterfaceFn factory )
 {
@@ -569,8 +669,25 @@ bool COcclusionTracker::IsBoxVisible( short nType, int nId, const Vector &mins, 
 	key.m_nId = nId;
 
 	OcclusionEntry_t *pEntry = GetEntry( key );
+#ifdef OSX
+	// Same guard as UpdateQuery: does this call read a result?
+	const bool bTraceReads = pEntry->m_hQuery != INVALID_OCCLUSION_QUERY_OBJECT_HANDLE && pEntry->m_nIssuedFrame >= 0 &&
+		pEntry->m_nIssuedFrame < gpGlobals->framecount && pEntry->m_nResultFrame < pEntry->m_nIssuedFrame;
+	const int nTraceIssued = pEntry->m_nIssuedFrame;
+#else
+#line 571
+#endif
 	UpdateQuery( pEntry );
 	bool bVisible = IsVisible( pEntry );
+#ifdef OSX
+	if ( OcclusionTrace_Enabled() )
+	{
+		OcclusionTrace_Add( key, vecCenter, flRadius, bTraceReads ? ( pEntry->m_nResultFrame == gpGlobals->framecount ? 1 : 2 ) : 0,
+			nTraceIssued, pEntry->m_nPixels, pEntry->m_nHiddenFrames, bVisible );
+	}
+#else
+#line 573
+#endif
 
 	int nFPS = RoundFloatToInt( 1.0f / Max( 1.0f / 16384.0f, gpGlobals->frametime ) );
 	bool bQueriedRecently = ( pEntry->m_nPixels > 0 && pEntry->m_nIssuedFrame >= gpGlobals->framecount - m_Random.RandomInt( 5, Max( 30, nFPS / 2 ) ) );

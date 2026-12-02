@@ -474,6 +474,14 @@ struct CMtlDevice
 	std::atomic<uint64>			&m_completedSerial = m_handlerState->completedSerial;
 	dispatch_semaphore_t		m_inflight = nullptr;
 	int							m_maxInflight = 3;
+	// Occlusion split (mtl_occlusion_commit): after a pass that ended occlusion queries, the open command buffer is
+	// committed when the next pass starts, so the GPU runs the queries now rather than after Present. The committed part hands its frames-in-flight
+	// slot on to the rest of the frame (m_cmdSlotHandedOn): only the frame's last command buffer gives the slot back.
+	std::shared_ptr<std::atomic<bool>>	m_cmdSignals;		// m_cmd's completed handler gives the slot back
+	bool						m_cmdSlotHandedOn = false;	// the next BeginCommandBuffer takes no slot
+	bool						m_splitAfterPass = false;	// an occlusion query ended in the open pass
+	uint64						m_statOcclusionSplits = 0;
+	void CommitForOcclusion();
 	uint						m_nDrawsInPass = 0;
 	// -mtl_pass_labels: why the next pass starts, and the open pass's first pixel shader.
 	const char					*m_passStartReason = "other", *m_openPassReason = "other";

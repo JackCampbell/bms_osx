@@ -1253,6 +1253,8 @@ HRESULT IDirect3DQuery9::Issue( DWORD dwIssueFlags )
 			q->m_bPending = true;
 			dev->m_pendingOcclusion.push_back( q );
 		}
+		if ( !q->m_slots.empty() )
+			dev->m_splitAfterPass = true;		// commit when this pass ends (mtl_occlusion_commit)
 	}
 	return S_OK;
 }
