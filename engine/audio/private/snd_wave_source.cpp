@@ -971,6 +971,11 @@ public:
 
 	virtual void			ParseChunk( IterateRIFF &walk, int chunkName );
 	void					ParseDataChunk( IterateRIFF &walk );
+#ifdef OSX
+	bool					WouldBlock_OSX( int samplePosition, int sampleCount );
+#else
+#line 973
+#endif
 
 protected:								   
 
@@ -1118,6 +1123,55 @@ int CAudioSourceMemWave::GetOutputData( void **pData, int samplePosition, int sa
 }
 
 
+#ifdef OSX
+//-----------------------------------------------------------------------------
+// Mac only (lane bms-r13-soundhitch). A PCM memory wave with a .cache prefix starts mixing from that prefix while
+// its whole data loads in the background (CacheLoad). Once the mixer reads past the prefix, GetDataPointer waits
+// for that read with AsyncFinish on the main thread; from the USB disk, behind other async reads, that took
+// 50-1000 ms (an explosion's debris sounds, the sounds of a first gunfight). Would GetOutputData( samplePosition,
+// sampleCount ) wait like that? Only while the load is in progress: a missing or failed load still takes the old
+// path (no wait, the sound ends).
+//-----------------------------------------------------------------------------
+bool CAudioSourceMemWave::WouldBlock_OSX( int samplePosition, int sampleCount )
+{
+	if ( m_format != WAVE_FORMAT_PCM || m_nCachedDataSize <= 0 || IsAsyncLoad() )
+		return false;
+	const int nEnd = ( ConvertLoopedPosition( samplePosition ) + sampleCount ) * m_sampleSize;
+	if ( nEnd < m_nCachedDataSize )
+		return false;
+	// One line when a wait starts and one when it ends (the mixer asks again every sound update until the data is in).
+	static CAudioSourceMemWave *s_pLastWaiting;
+	static double s_flWaitStart;
+	if ( GetCacheStatus() != AUDIO_LOADING )
+	{
+		if ( s_pLastWaiting == this )
+		{
+			Msg( "[sound] %s: data in after %.0f ms, playing on\n", m_pSfx ? m_pSfx->getname() : "?",
+				( Plat_FloatTime() - s_flWaitStart ) * 1000.0 );
+			s_pLastWaiting = NULL;
+		}
+		return false;
+	}
+	if ( s_pLastWaiting != this )
+	{
+		s_pLastWaiting = this;
+		s_flWaitStart = Plat_FloatTime();
+		Msg( "[sound] %s: past its %d-byte cached prefix while its data loads: paused, not waiting\n",
+			m_pSfx ? m_pSfx->getname() : "?", m_nCachedDataSize );
+	}
+	return true;
+}
+
+bool AudioSource_WouldBlock_OSX( CAudioSource &source, int samplePosition, int sampleCount )
+{
+	if ( source.GetType() != CAudioSource::AUDIO_SOURCE_WAV || source.IsStreaming() )
+		return false;
+	return static_cast< CAudioSourceMemWave & >( source ).WouldBlock_OSX( samplePosition, sampleCount );
+}
+
+#else
+#line 1120
+#endif
 // Hardcoded macros to test for zero crossing
 #define ZERO_X_8(b)		((b)<2 && (b)>-2)
 #define ZERO_X_16(b)	((b)<512 && (b)>-512)

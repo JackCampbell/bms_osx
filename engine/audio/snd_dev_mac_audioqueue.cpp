@@ -10,6 +10,7 @@
 #include <AudioToolbox/AudioFormat.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <mach/mach_time.h>
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -24,6 +25,31 @@ extern void S_SpatializeChannel( int volume[6], int master_vol, const Vector *ps
 
 // Test-only mix dump. Off unless BMS_AUDIO_CAPTURE is set. BMS_AUDIO_MUTE=1
 // zeros the AudioQueue gain so the mix still runs but nothing hits the speakers.
+// The capture keeps the mix in memory and writes the file when the device closes: writing it from PaintEnd
+// stalled the main thread's sound update on a busy disk (lane bms-r13-soundhitch).
+
+// Lane bms-r13-soundhitch: the queue holds only 16 buffers (93 ms) ahead of the device. A main-thread frame longer
+// than that lets it run dry. PaintEnd used to answer that with AudioQueueStop( immediate ) and AudioQueueStart on
+// the main thread: synchronous calls into the audio server that wait for the device's IO cycle and, when the game
+// is the device's only client, for the output to stop and start again. Those calls took hundreds of ms, the frame
+// that made them starved the queue again, and explosions (long frames) turned into chains of second-long hitches.
+// A dry output queue keeps running and plays the next buffers as they arrive, so the queue is now only started
+// when it isn't running (first start, unpause, or a stop by the system). Left alone, though, its timeline keeps
+// going while it is dry and it then catches up by discarding about as much of the following audio as the gap
+// lasted (the start of the explosion that caused the long frame). So the first buffer after a dry spell is
+// scheduled by host time, 5 ms ahead, and the buffers after it follow on: nothing is dropped, and nothing waits
+// for the audio server. snd_aq_restart_on_starve 1 restores the old behaviour for comparison.
+static ConVar snd_aq_restart_on_starve( "snd_aq_restart_on_starve", "0", 0,
+	"Mac AudioQueue: 1 = stop and restart the queue when it ran dry (the old behaviour; blocks the main thread)" );
+static ConVar snd_hitch_ms( "snd_hitch_ms", "20", 0,
+	"Mac AudioQueue: log a sound update (listener update to the end of PaintEnd) longer than this (ms), and every "
+	"update that found the queue run dry; 0 = off" );
+
+// Where one sound update's time went (UpdateListener -> PaintBegin -> PaintEnd), for the [sound] hitch line.
+static double s_flListenerTime, s_flPaintBeginTime, s_flSpatialMs, s_flMixMs;
+static int s_nStarved, s_nRestarts, s_nStarts;
+static double s_flFirstStartTime;
+static double s_flMaxStopMs, s_flMaxStartMs;
 static void CaptureWriteU16( FILE *f, uint16 v )
 {
 	fwrite( &v, 1, 2, f );
@@ -130,7 +156,10 @@ private:
 
 	FILE		*m_pCaptureFile;
 	unsigned int	m_nCaptureBytes;
+	char		*m_pCaptureMem;
+	unsigned int	m_nCaptureCap;
 	void		CloseCaptureFile( void );
+	void		CaptureAppend( const void *pData, unsigned int nBytes );
 };
 
 CAudioDeviceAudioQueue *wave = NULL;
@@ -179,6 +208,8 @@ bool CAudioDeviceAudioQueue::Init( void )
 	m_bRunning = false;
 	m_pCaptureFile = NULL;
 	m_nCaptureBytes = 0;
+	m_pCaptureMem = NULL;
+	m_nCaptureCap = 0;
 
 	m_Queue = NULL;
 	
@@ -236,11 +267,35 @@ void CAudioDeviceAudioQueue::CloseCaptureFile( void )
 {
 	if ( !m_pCaptureFile )
 		return;
-	fflush( m_pCaptureFile );
 	fseek( m_pCaptureFile, 0, SEEK_SET );
 	CaptureWriteWavHeader( m_pCaptureFile, m_nCaptureBytes );
+	if ( m_nCaptureBytes )
+		fwrite( m_pCaptureMem, 1, m_nCaptureBytes, m_pCaptureFile );
 	fclose( m_pCaptureFile );
 	m_pCaptureFile = NULL;
+	free( m_pCaptureMem );
+	m_pCaptureMem = NULL;
+	m_nCaptureCap = 0;
+}
+
+void CAudioDeviceAudioQueue::CaptureAppend( const void *pData, unsigned int nBytes )
+{
+	if ( m_nCaptureBytes + nBytes > m_nCaptureCap )
+	{
+		const unsigned int nMax = 1024u * 1024u * 1024u;	// about 100 minutes of 44.1 kHz stereo
+		if ( m_nCaptureBytes + nBytes > nMax )
+			return;
+		unsigned int nCap = m_nCaptureCap ? m_nCaptureCap * 2 : 16u * 1024u * 1024u;
+		if ( nCap > nMax )
+			nCap = nMax;
+		char *pMem = (char *)realloc( m_pCaptureMem, nCap );
+		if ( !pMem )
+			return;
+		m_pCaptureMem = pMem;
+		m_nCaptureCap = nCap;
+	}
+	memcpy( m_pCaptureMem + m_nCaptureBytes, pData, nBytes );
+	m_nCaptureBytes += nBytes;
 }
 
 //-----------------------------------------------------------------------------
@@ -291,6 +346,10 @@ void CAudioDeviceAudioQueue::OpenWaveOut( void )
 		{
 			Warning( "AudioQueue mix capture failed to open %s\n", capturePath );
 		}
+	}
+	else if ( bMute )
+	{
+		Msg( "AudioQueue output muted (BMS_AUDIO_MUTE)\n" );
 	}
 		
     for ( int i = 0; i < NUM_BUFFERS_SOURCES; ++i) 
@@ -343,6 +402,15 @@ void CAudioDeviceAudioQueue::CloseWaveOut( void )
 { 
 	if ( ValidWaveOut() )
 	{
+		if ( s_nStarved || s_nRestarts )
+		{
+			// Played no faster than real time (pauses and dry spells make it slower): no audio was discarded.
+			const double flSecs = s_flFirstStartTime > 0.0 ? Plat_FloatTime() - s_flFirstStartTime : 0.0;
+			Msg( "[sound] AudioQueue ran dry %d times; restarted %d times (longest stop %.1f ms, start %.1f ms); started %d times; "
+				"%d buffers played in %.1f s (%.1f s of audio)\n",
+				s_nStarved, s_nRestarts, s_flMaxStopMs, s_flMaxStartMs, s_nStarts, m_buffersCompleted, flSecs,
+				m_buffersCompleted * (double)BUFFER_SIZE / ( 4.0 * SOUND_DMA_SPEED ) );
+		}
 		AudioQueueStop(m_Queue, true);
 		m_bRunning = false;
 		
@@ -390,6 +458,10 @@ int CAudioDeviceAudioQueue::PaintBegin( float mixAheadTime, int soundtime, int p
 		endtime -= (endtime - paintedtime) & 0x3;
 	}
 
+	// S_Update_Guts mixes between here and PaintEnd; S_Update spatialized the channels since UpdateListener.
+	s_flPaintBeginTime = Plat_FloatTime();
+	s_flSpatialMs = s_flListenerTime > 0.0 ? ( s_flPaintBeginTime - s_flListenerTime ) * 1000.0 : 0.0;
+
 	return endtime;
 }
 
@@ -400,19 +472,35 @@ int CAudioDeviceAudioQueue::PaintBegin( float mixAheadTime, int soundtime, int p
 void CAudioDeviceAudioQueue::PaintEnd( void )
 {
 	int	cblocks = 4 << 1; 
+	const double flStart = Plat_FloatTime();
+	const double flMixMs = s_flPaintBeginTime > 0.0 ? ( flStart - s_flPaintBeginTime ) * 1000.0 : 0.0;
+	const int nInFlight = m_buffersSent - m_buffersCompleted;
+	double flStopMs = 0.0, flStartMs = 0.0;
+	bool bStarved = false, bRestarted = false;
 
 	if ( m_bRunning && m_buffersSent == m_buffersCompleted )
 	{
 		// We are running the audio queue but have become starved of buffers.
-		// Stop the audio queue so we force a restart of it.
-		AudioQueueStop( m_Queue, true );
-		m_bRunning = false;
+		bStarved = true;
+		s_nStarved++;
+		if ( snd_aq_restart_on_starve.GetBool() )
+		{
+			// Stop the audio queue so we force a restart of it.
+			AudioQueueStop( m_Queue, true );
+			m_bRunning = false;
+			bRestarted = true;
+			s_nRestarts++;
+			flStopMs = ( Plat_FloatTime() - flStart ) * 1000.0;
+		}
+		// Otherwise keep it running: the buffers queued below play as soon as they arrive.
 	}
 
 	//
 	// submit a few new sound blocks
 	//
 	// 44K sound support
+	const double flEnqueueStart = Plat_FloatTime();
+	int nEnqueued = 0;
 	while (((m_buffersSent - m_buffersCompleted) >> SAMPLE_16BIT_SHIFT) < cblocks)
 	{	
 		int iBuf = m_buffersSent&BUFF_MASK; 
@@ -422,30 +510,66 @@ void CAudioDeviceAudioQueue::PaintEnd( void )
 
 		if ( m_pCaptureFile )
 		{
-			fwrite( m_Buffers[iBuf]->mAudioData, 1, BUFFER_SIZE, m_pCaptureFile );
-			m_nCaptureBytes += BUFFER_SIZE;
-			if ( ( m_buffersSent & 63 ) == 0 )
-				fflush( m_pCaptureFile );
+			CaptureAppend( m_Buffers[iBuf]->mAudioData, BUFFER_SIZE );
 		}
 		
 		// Queue the buffer for playback.
-		OSStatus err = AudioQueueEnqueueBuffer( m_Queue, m_Buffers[iBuf], 0, NULL);
+		OSStatus err;
+		if ( bStarved && !bRestarted && nEnqueued == 0 )
+		{
+			// The queue ran dry: restart its timeline at now + 5 ms instead of letting it catch up (see the top).
+			static mach_timebase_info_data_t s_timebase;
+			if ( !s_timebase.denom )
+				mach_timebase_info( &s_timebase );
+			AudioTimeStamp startAt;
+			memset( &startAt, 0, sizeof( startAt ) );
+			startAt.mFlags = kAudioTimeStampHostTimeValid;
+			startAt.mHostTime = mach_absolute_time() + (uint64)( 5000000.0 * s_timebase.denom / s_timebase.numer );
+			err = AudioQueueEnqueueBufferWithParameters( m_Queue, m_Buffers[iBuf], 0, NULL, 0, 0, 0, NULL, &startAt, NULL );
+		}
+		else
+		{
+			err = AudioQueueEnqueueBuffer( m_Queue, m_Buffers[iBuf], 0, NULL);
+		}
 		if ( err != noErr) 
 		{
 			DevMsg( "Failed to AudioQueueEnqueueBuffer output %d\n", (int)err );
 		}
 		
 		m_buffersSent++;
+		nEnqueued++;
 	}
+	const double flEnqueueMs = ( Plat_FloatTime() - flEnqueueStart ) * 1000.0;
 
 	
 	if ( !m_bRunning )
 	{
 		DevMsg( "Restarting sound playback\n" );
 		m_bRunning = true;
+		const double flStartStart = Plat_FloatTime();
 		AudioQueueStart( m_Queue, NULL);
+		flStartMs = ( Plat_FloatTime() - flStartStart ) * 1000.0;
+		if ( s_flFirstStartTime == 0.0 )
+			s_flFirstStartTime = flStartStart;
+		s_nStarts++;
 	}
 
+	if ( flStopMs > s_flMaxStopMs )
+		s_flMaxStopMs = flStopMs;
+	if ( flStartMs > s_flMaxStartMs )
+		s_flMaxStartMs = flStartMs;
+	const double flEnd = Plat_FloatTime();
+	const double flFrom = s_flListenerTime > 0.0 ? s_flListenerTime : ( s_flPaintBeginTime > 0.0 ? s_flPaintBeginTime : flStart );
+	const double flTotalMs = ( flEnd - flFrom ) * 1000.0;
+	if ( snd_hitch_ms.GetFloat() > 0.0f && ( flTotalMs > snd_hitch_ms.GetFloat() || bStarved ) )
+	{
+		Msg( "[sound] hitch %.1f ms (listener update to the end of PaintEnd): spatialize %.1f, mix %.1f, device %.1f "
+			"(stop %.1f, %d buffers queued %.1f, start %.1f); %d buffers were in flight%s%s\n",
+			flTotalMs, s_flListenerTime > 0.0 ? s_flSpatialMs : 0.0, flMixMs, ( flEnd - flStart ) * 1000.0,
+			flStopMs, nEnqueued, flEnqueueMs, flStartMs, nInFlight, bStarved ? ", the queue had run dry" : "",
+			bRestarted ? " (stopped and restarted)" : "" );
+	}
+	s_flListenerTime = s_flPaintBeginTime = 0.0;
 }
 
 int CAudioDeviceAudioQueue::GetOutputPosition( void )
@@ -517,6 +641,8 @@ void CAudioDeviceAudioQueue::ClearBuffer( void )
 
 void CAudioDeviceAudioQueue::UpdateListener( const Vector& position, const Vector& forward, const Vector& right, const Vector& up )
 {
+	// S_Update calls this with the sound mutex held, before it spatializes the channels.
+	s_flListenerTime = Plat_FloatTime();
 }
 
 
