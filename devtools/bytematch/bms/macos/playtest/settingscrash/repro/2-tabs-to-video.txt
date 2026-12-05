@@ -1,0 +1,9 @@
+tap D
+wait 150
+dump
+tap D
+wait 150
+dump
+tap D
+wait 150
+dump
