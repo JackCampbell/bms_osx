@@ -408,7 +408,7 @@ struct MtlVSState
 	int		vi[16][4];
 	int		vb[16];
 	uint32	clipMask;
-	uint32	pad[3];
+	float	zfix[3];		// precise depth: A, B, tolerance (MtlPreciseDepthParams); A = 0 leaves z as the shader wrote it
 };
 
 struct MtlPSState
@@ -510,6 +510,7 @@ struct CMtlDevice
 	// encoder dynamic state cache (reset when a pass begins)
 	id<MTLRenderPipelineState>	m_encPipeline = nil;
 	id<MTLDepthStencilState>	m_encDepthStencil = nil;
+	float						m_vsZFix[3] = { 0.0f, 0.0f, 0.0f };	// precise-depth parameters last sent in MtlVSState
 	id<MTLTexture>				m_encTextures[GLM_SAMPLER_COUNT];
 	id<MTLSamplerState>			m_encSamplers[GLM_SAMPLER_COUNT];
 	bool						m_encFresh = true;

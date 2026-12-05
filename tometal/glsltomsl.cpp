@@ -29,7 +29,7 @@ struct togl_VSState
 	int4	vi[16];
 	int		vb[16];
 	uint	clipMask;
-	uint	pad[3];
+	float	zfix[3];
 };
 
 struct togl_PSState
@@ -577,6 +577,16 @@ bool GLSLToMSL( const std::string &glsl, bool vertex, std::string *msl, std::str
 		o += "\t{\n";
 		o += body;
 		o += "\t}\n";
+		// Precise depth (mtldevice.mm, MtlPreciseDepthParams): clip z and w come from two fp32 dot products of the
+		// world position (coordinates up to ~16k) with cViewProj's z and w rows, and their rounding errors (~1e-3)
+		// are independent, so z/w carries ~20-60 depth-buffer steps of noise per vertex at a few hundred units.
+		// Surfaces closer than that z-fight per triangle (the bm_c2a5c cylinder store's OXYGEN label, 0.05 units
+		// off its door). For the standard perspective z = A * w + B; a z the shader wrote within rounding noise of
+		// that is recomputed from w, so z/w = A + B / w is exact to well under a step. Any other z (another
+		// projection, screen-space quads, oblique or orthographic views: A = 0 there) is left as it was.
+		o += "\tif ( togl_state.zfix[0] != 0.0 )\n\t{\n"
+			"\t\tconst float togl_z = fma( togl_state.zfix[0], gl_Position.w, togl_state.zfix[1] );\n"
+			"\t\tif ( abs( togl_z - gl_Position.z ) <= togl_state.zfix[2] )\n\t\t\tgl_Position.z = togl_z;\n\t}\n";
 		o += "\ttogl_VSOut togl_out;\n\ttogl_out.gl_Position = gl_Position;\n";
 		for ( const Varying &v : varyings )
 			o += "\ttogl_out." + v.name + " = " + v.name + ";\n";
