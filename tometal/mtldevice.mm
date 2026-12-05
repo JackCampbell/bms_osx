@@ -32,6 +32,35 @@ extern "C" void *SDLCALL SDL_Metal_GetLayer( SDL_MetalView view );
 #include "tier0/memdbgon.h"
 
 ConVar mtl_debug( "mtl_debug", "0", FCVAR_NONE, "tometal: 1 logs pipeline builds and pass breaks" );
+static ConVar mtl_precise_depth( "mtl_precise_depth", "1", FCVAR_NONE, "tometal: 1 recomputes a vertex's clip z from its w for the standard perspective projection (cViewProj), so the depth of near-coplanar surfaces far from the map origin does not carry fp32 rounding noise (z-fighting labels and decals); 0 leaves z as the shader wrote it" );
+
+// Precise depth: A, B and a tolerance for the vertex-shader epilogue in glsltomsl.cpp, from cViewProj (c8..c11, one
+// row per register: c10 = z, c11 = w). For a D3D perspective projection the z row is A times the w row plus B in
+// the constant column (A = f / ( f - n ), B = -n * A); then z = A * w + B exactly, and the shader's own z differs
+// from that only by rounding. Anything else (an orthographic w row, an oblique near plane, the feature off) gives
+// A = 0: z stays as written. The tolerance covers the rounding of world coordinates up to ~32k (a few 1e-3 in clip
+// space) and stays far below any deliberate difference between projections (a viewmodel's near plane moves B by
+// several units).
+static void MtlPreciseDepthParams( const float (*c)[4], float out[3] )
+{
+	out[0] = out[1] = out[2] = 0.0f;
+	if ( !mtl_precise_depth.GetBool() )
+		return;
+	const double z[3] = { c[10][0], c[10][1], c[10][2] }, w[3] = { c[11][0], c[11][1], c[11][2] };
+	const double ww = w[0] * w[0] + w[1] * w[1] + w[2] * w[2];
+	if ( !( ww > 1e-12 ) )
+		return;
+	const double a = ( z[0] * w[0] + z[1] * w[1] + z[2] * w[2] ) / ww;
+	double r = 0.0;
+	for ( int i = 0; i < 3; i++ )
+		r += ( z[i] - a * w[i] ) * ( z[i] - a * w[i] );
+	const double b = c[10][3] - a * c[11][3];
+	if ( !( a > 0.5 && a < 2.0 ) || !( b < 0.0 ) || r > 1e-10 * ww )
+		return;
+	out[0] = (float)a;
+	out[1] = (float)b;
+	out[2] = (float)( 0.002 + 1e-6 * ( fabs( c[10][3] ) + fabs( c[11][3] ) ) );
+}
 static ConVar mtl_stats( "mtl_stats", "0", FCVAR_NONE, "tometal: print per-second frame statistics" );
 static ConVar mtl_present_queue( "mtl_present_queue", "1", FCVAR_NONE, "tometal: with vsync off and mtl_present_thread 0, frames waiting to be displayed before a new frame is dropped instead of shown", true, 1, true, 2 );
 static ConVar mtl_present_thread( "mtl_present_thread", "1", FCVAR_NONE, "tometal: with vsync off, 1 presents from a separate thread (the render thread never waits for a drawable; a frame is dropped while that thread is busy), 0 presents on the render thread", true, 0, true, 1 );
@@ -2154,6 +2183,16 @@ void CMtlDevice::FlushDrawState()
 		const uint n = MAX( 1u, MIN( (uint)kMtlFloat4Limit, vs->m_highWater ) );
 		[m_enc setVertexBytes:d->m_vsFloat length:n * 16 atIndex:kMtlBufVSConst];
 	}
+	if ( d->m_nDirty & kMtlDirtyVSConst )
+	{
+		float zfix[3];
+		MtlPreciseDepthParams( d->m_vsFloat, zfix );
+		if ( memcmp( zfix, m_vsZFix, sizeof( zfix ) ) )
+		{
+			memcpy( m_vsZFix, zfix, sizeof( zfix ) );
+			d->m_nDirty |= kMtlDirtyMiscConst;
+		}
+	}
 	if ( ps && ( d->m_nDirty & kMtlDirtyPSConst ) )
 	{
 		const uint n = MAX( 1u, MIN( (uint)kMtlFloat4Limit, ps->m_highWater ) );
@@ -2172,6 +2211,7 @@ void CMtlDevice::FlushDrawState()
 		vst.vcscreen[3] = h;
 		memcpy( vst.clip, d->m_clipPlanes, sizeof( vst.clip ) );
 		vst.clipMask = rs[D3DRS_CLIPPLANEENABLE] & 3;
+		memcpy( vst.zfix, m_vsZFix, sizeof( vst.zfix ) );
 		memcpy( vst.vi, d->m_vsInt, sizeof( vst.vi ) );
 		memcpy( vst.vb, d->m_vsBool, sizeof( vst.vb ) );
 		[m_enc setVertexBytes:&vst length:sizeof( vst ) atIndex:kMtlBufVSState];
