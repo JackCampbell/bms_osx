@@ -1012,6 +1012,21 @@ FSAsyncStatus_t CBaseFileSystem::AsyncAppendFile(const char *pAppendToFileName, 
 CThreadMutex g_AsyncFinishMutex;
 void CBaseFileSystem::AsyncFinishAll( int iToPriority )
 {
+#if defined( OSX )
+	// lane bms-r13-savehitch: a main-thread wait here is logged (Mac only)
+	struct FinishTimer_OSX
+	{
+		const char *pszWhat;
+		double flStart;
+		~FinishTimer_OSX()
+		{
+			const double flMs = flStart > 0.0 ? ( Plat_FloatTime() - flStart ) * 1000.0 : 0.0;
+			if ( flMs > 20.0 )
+				Msg( "[fs] %s held the main thread %.1f ms\n", pszWhat, flMs );
+		}
+	} finishTimer_OSX = { "AsyncFinishAll", ThreadInMainThread() ? Plat_FloatTime() : 0.0 };
+#endif
+#line 1015
 	if ( m_pThreadPool)
 	{
 		AUTO_LOCK( g_AsyncFinishMutex );
@@ -1032,6 +1047,21 @@ static bool AsyncWriteJobFilter( CJob *pJob )
 
 void CBaseFileSystem::AsyncFinishAllWrites()
 {
+#if defined( OSX )
+	// lane bms-r13-savehitch: a main-thread wait here is logged (Mac only)
+	struct FinishTimer_OSX
+	{
+		const char *pszWhat;
+		double flStart;
+		~FinishTimer_OSX()
+		{
+			const double flMs = flStart > 0.0 ? ( Plat_FloatTime() - flStart ) * 1000.0 : 0.0;
+			if ( flMs > 20.0 )
+				Msg( "[fs] %s held the main thread %.1f ms\n", pszWhat, flMs );
+		}
+	} finishTimer_OSX = { "AsyncFinishAllWrites", ThreadInMainThread() ? Plat_FloatTime() : 0.0 };
+#endif
+#line 1035
 	if ( m_pThreadPool && g_nAsyncWriteJobs )
 	{
 		AUTO_LOCK( g_AsyncFinishMutex );

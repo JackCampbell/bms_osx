@@ -456,8 +456,12 @@ FILE *CFileSystem_Stdio::FS_fopen( const char *filenameT, const char *options, u
 		VPKTrace_OSX( 'O', "%p\t%s\t%.3f", (void *)pFile, filename, ( Plat_FloatTime() - flOpenStart ) * 1000.0 );
 	if ( flOpenStart > 0.0 && ThreadInMainThread() )
 	{
-		s_MainThreadIO.flOpenMs += ( Plat_FloatTime() - flOpenStart ) * 1000.0;
+		const double flOpenMs = ( Plat_FloatTime() - flOpenStart ) * 1000.0;
+		s_MainThreadIO.flOpenMs += flOpenMs;
 		s_MainThreadIO.nOpens++;
+		// lane bms-r13-savehitch: name the file of a slow main-thread open
+		if ( flOpenMs > 100.0 )
+			Msg( "[fs] main-thread open of %s (%s) took %.1f ms\n", filename, options, flOpenMs );
 	}
 #else
 #line 434
