@@ -139,6 +139,21 @@ static bool HaveExactMap( const char *pszMapName )
 
 void FinishAsyncSave()
 {
+#if defined( OSX )
+	// lane bms-r13-savehitch: how long the main thread waits here for the save thread (Mac log only)
+	const double flStart_OSX = ThreadInMainThread() ? Plat_FloatTime() : 0.0;
+	struct FinishTimer_OSX
+	{
+		double flStart;
+		~FinishTimer_OSX()
+		{
+			const double flMs = flStart > 0.0 ? ( Plat_FloatTime() - flStart ) * 1000.0 : 0.0;
+			if ( flMs > 20.0 )
+				Msg( "[save] FinishAsyncSave held the main thread %.1f ms\n", flMs );
+		}
+	} finishTimer_OSX = { flStart_OSX };
+#endif
+#line 140
 	LOCAL_THREAD_LOCK();
 	SaveMsg( "FinishAsyncSave() (%d/%d)\n", ThreadInMainThread(), ThreadGetCurrentId() );
 	if ( g_AsyncSaveCallQueue.Count() )
@@ -663,6 +678,10 @@ int CSaveRestore::SaveGameSlot( const char *pSaveName, const char *pSaveComment,
 
 	SaveMsg( "Start save... (%d/%d)\n", ThreadInMainThread(), ThreadGetCurrentId() );
 	VPROF_BUDGET( "SaveGameSlot", "Save" );
+#if defined( OSX )
+	const double flSaveStart_OSX = Plat_FloatTime();
+#endif
+#line 664
 	char			hlPath[256], name[256], *pTokenData;
 	int				tag, i, tokenSize;
 	CSaveRestoreData	*pSaveData;
@@ -672,14 +691,32 @@ int CSaveRestore::SaveGameSlot( const char *pSaveName, const char *pSaveComment,
 	Cbuf_AddText( "mem_dump\n" );
 #endif
 
+#if defined( OSX )
+	// Mac (lane bms-r13-savehitch): earlier writes (the last save's screenshot, say) are finished by the save thread, queued
+	// first below, not here: here the main thread did them itself, or waited for the save thread doing them.
+	if ( !save_async.GetBool() )
+		g_pSaveRestoreFileSystem->AsyncFinishAllWrites();
+#else
+#line 673
 	g_pSaveRestoreFileSystem->AsyncFinishAllWrites();
+#endif
+#line 674
 
 	S_ExtraUpdate();
 	FinishAsyncSave();
+#if defined( OSX )
+	const double flSaveWaited_OSX = Plat_FloatTime();
+#endif
+#line 677
 	SaveResetMemory();
 	S_ExtraUpdate();
 
 	g_AsyncSaveCallQueue.DisableQueue( !save_async.GetBool() );
+#if defined( OSX )
+	if ( save_async.GetBool() )
+		g_AsyncSaveCallQueue.QueueCall( g_pSaveRestoreFileSystem, &ISaveRestoreFileSystem::AsyncFinishAllWrites );
+#endif
+#line 681
 
 	// Figure out the name for this save game
 	CalcSaveGameName( pSaveName, name, sizeof( name ) );
@@ -737,6 +774,10 @@ int CSaveRestore::SaveGameSlot( const char *pSaveName, const char *pSaveComment,
 		m_szSaveGameName[ 0 ] = 0;
 		return 0;	
 	}
+#if defined( OSX )
+	const double flSaveState_OSX = Plat_FloatTime();
+#endif
+#line 738
 	S_ExtraUpdate();
 
 	//---------------------------------
@@ -858,6 +899,14 @@ int CSaveRestore::SaveGameSlot( const char *pSaveName, const char *pSaveComment,
 	S_ExtraUpdate();
 
 	DispatchAsyncSave();
+#if defined( OSX )
+	// lane bms-r13-savehitch: a save that holds the main thread over 20 ms is logged with its parts (Mac log only)
+	if ( ( Plat_FloatTime() - flSaveStart_OSX ) * 1000.0 > 20.0 )
+		Msg( "[save] %s: main thread %.1f ms (waited for earlier writes %.1f, level state %.1f, header %.1f)\n", pSaveName,
+			 ( Plat_FloatTime() - flSaveStart_OSX ) * 1000.0, ( flSaveWaited_OSX - flSaveStart_OSX ) * 1000.0,
+			 ( flSaveState_OSX - flSaveWaited_OSX ) * 1000.0, ( Plat_FloatTime() - flSaveState_OSX ) * 1000.0 );
+#endif
+#line 859
 
 	m_szSaveGameName[ 0 ] = 0;
 	return 1;
@@ -2946,6 +2995,40 @@ static void SaveGame( const CCommand &args )
 // Purpose: 
 // Output : void Host_Savegame_f
 //-----------------------------------------------------------------------------
+#if defined( OSX )
+// Mac (lane bms-r13-savehitch): a save that starts while the save thread is still writing the last one held the main
+// thread until that write was done: AsyncFinishAllWrites waited for g_AsyncFinishMutex, which the save thread holds while
+// it writes, then FinishAsyncSave spun on the save thread's lock. With 11 MB saves on a busy USB disk that was 4.8-16.4 s
+// of frozen game. Such a save command (autosave, autosavedangerous, save) now waits a frame at a time instead, the game
+// running on, and saves once the last save is written; after 30 s it saves anyway, as before.
+static double g_flSaveWaitStart_OSX = 0.0;
+
+static bool DeferSaveWhileWriting_OSX( const CCommand &args )
+{
+	if ( !g_bSaveInProgress || !save_async.GetBool() || !ThreadInMainThread() )
+	{
+		if ( g_flSaveWaitStart_OSX > 0.0 )
+			Msg( "[save] %s: the last save is written; saving after %.0f ms\n", args[ 0 ], ( Plat_FloatTime() - g_flSaveWaitStart_OSX ) * 1000.0 );
+		g_flSaveWaitStart_OSX = 0.0;
+		return false;
+	}
+	const double flNow = Plat_FloatTime();
+	if ( g_flSaveWaitStart_OSX <= 0.0 )
+	{
+		g_flSaveWaitStart_OSX = flNow;
+		Msg( "[save] %s: the last save is still being written; this one waits for it, a frame at a time\n", args[ 0 ] );
+	}
+	else if ( flNow - g_flSaveWaitStart_OSX > 30.0 )
+	{
+		Msg( "[save] %s: the last save is still being written after 30 s; saving now\n", args[ 0 ] );
+		g_flSaveWaitStart_OSX = 0.0;
+		return false;
+	}
+	g_SaveRestore.AddDeferredCommand( args.GetCommandString() );
+	return true;
+}
+#endif
+#line 2939
 CON_COMMAND_F( save, "Saves current game.", FCVAR_DONTRECORD )
 {
 	// Can we save at this point?
@@ -2970,6 +3053,11 @@ CON_COMMAND_F( save, "Saves current game.", FCVAR_DONTRECORD )
 		return;
 	}
 
+#if defined( OSX )
+	if ( DeferSaveWhileWriting_OSX( args ) )
+		return;
+#endif
+#line 2963
 	g_SaveRestore.SetIsXSave( false );
 	SaveGame( args );
 }
@@ -3107,6 +3195,11 @@ CON_COMMAND( autosave, "Autosave" )
 	// Can we save at this point?
 	if ( !saverestore->IsValidSave() || !sv_autosave.GetBool() )
 		return;
+#if defined( OSX )
+	if ( DeferSaveWhileWriting_OSX( args ) )
+		return;
+#endif
+#line 3100
 
 	bool bConsole = save_console.GetBool();
 	char const *pchSaving = IsX360() ? "GAMESAVING_360" : "GAMESAVING";
@@ -3140,6 +3233,11 @@ CON_COMMAND( autosavedangerous, "AutoSaveDangerous" )
 	// Don't even bother if we've got an invalid save
 	if ( saverestore->StorageDeviceValid() == false )
 		return;
+#if defined( OSX )
+	if ( DeferSaveWhileWriting_OSX( args ) )
+		return;
+#endif
+#line 3133
 
 	//Don't print out "SAVED" unless we're running on an Xbox (in which case it prints "CHECKPOINT").
 	bool bConsole = save_console.GetBool();
@@ -3167,6 +3265,15 @@ CON_COMMAND( autosavedangerous, "AutoSaveDangerous" )
 //-----------------------------------------------------------------------------
 CON_COMMAND( autosavedangerousissafe, "" )
 {
+#if defined( OSX )
+	// a waiting autosavedangerous is committed after it is saved, not before (it waits in the same deferred-command list)
+	if ( g_flSaveWaitStart_OSX > 0.0 )
+	{
+		g_SaveRestore.AddDeferredCommand( args.GetCommandString() );
+		return;
+	}
+#endif
+#line 3160
 	saverestore->AutoSaveDangerousIsSafe();	
 }
 
