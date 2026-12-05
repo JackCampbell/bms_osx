@@ -597,11 +597,23 @@ int CAudioMixerWave::MixDataToDevice( IAudioDevice *pDevice, channel_t *pChannel
 // NOTE:	DO NOT MODIFY THIS ROUTINE (KELLYB)
 
 //-----------------------------------------------------------------------------
+#ifdef OSX
+extern bool AudioSource_WouldBlock_OSX( CAudioSource &source, int samplePosition, int sampleCount );	// snd_wave_source.cpp
+#else
+#line 599
+#endif
 int CAudioMixerWave::MixDataToDevice_( IAudioDevice *pDevice, channel_t *pChannel, int sampleCount, int outputRate, int outputOffset, bool bSkipAllMixing )
 {
 	// shouldn't be playing this if finished, but return if we are
 	if ( m_finished )
 		return 0;
+#ifdef OSX
+	// Mac (lane bms-r13-soundhitch): the next samples are past the sound's cached prefix and its data is still
+	// loading. Pause this channel until the data is in instead of waiting for the read on the main thread.
+	bool bWaitingForData_OSX = false;
+#else
+#line 604
+#endif
 
 	tmZone( TELEMETRY_LEVEL0, TMZF_NONE, "%s", __FUNCTION__ );
 
@@ -697,6 +709,15 @@ int CAudioMixerWave::MixDataToDevice_( IAudioDevice *pDevice, channel_t *pChanne
 			// compute number of new samples to load at 'rate' so we can 
 			// output 'sampleCount' samples, from m_fsample_index to fsample_index_end (inclusive)
 			int sample_load_request = GetSampleLoadRequest( rate, sampleCountOut, bInterpolated_pitch );
+#ifdef OSX
+			if ( AudioSource_WouldBlock_OSX( m_pData->Source(), m_sample_max_loaded, sample_load_request ) )
+			{
+				bWaitingForData_OSX = true;
+				break;
+			}
+#else
+#line 699
+#endif
 
 			// return pointer to a new copy buffer (g_temppaintbuffer) loaded with sample_load_request samples +
 			// first sample(s), which are always the last sample(s) from the previous load.
@@ -761,6 +782,12 @@ int CAudioMixerWave::MixDataToDevice_( IAudioDevice *pDevice, channel_t *pChanne
 	}
 
 	// Did we run out of samples? if so, mark finished
+#ifdef OSX
+	if ( bWaitingForData_OSX )
+		sampleCount = 0;
+#else
+#line 763
+#endif
 	if ( sampleCount > 0 )
 	{
 		m_finished = true;
