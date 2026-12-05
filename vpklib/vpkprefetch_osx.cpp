@@ -12,9 +12,11 @@
 //   models its .phy's break sections name, and its materials. VMTs in the BSP's pakfile (the cubemap patches of
 //   world materials) are read from there; what they include is looked up in the VPKs.
 // It turns them into the 1 MiB archive lines the engine's read cache will ask for, drops the lines already in the
-// macOS file cache (mincore), sorts the rest by archive and offset and reads them with a few threads (pread into a
-// scratch buffer), so the file cache holds them when the main thread asks. Nothing the engine loads changes: the
-// engine still reads, checks and uses the same bytes in the same order; it only finds them in memory.
+// macOS file cache (mincore) and reads the rest with a few threads (pread into a scratch buffer, runs of up to 8 MiB
+// sorted by archive and offset), in the order the load needs them: the BSP, the materials' lines, then each round
+// of models' lines (the MDLs are parsed from the file cache afterwards, not read one seek at a time), then the rest.
+// The file cache then holds them when the main thread asks. Nothing the engine loads changes: the engine still
+// reads, checks and uses the same bytes in the same order; it only finds them in memory.
 //
 // BMS_PREFETCH=0 turns it off; BMS_PREFETCH_THREADS (default 3) sets the reader threads.
 //
@@ -294,6 +296,7 @@ private:
 	void Models( std::vector<std::string> names );
 	void ParseBSP( const Located_t &bsp );
 	void ParsePak( const Located_t &pak );
+	void ReadWanted();
 
 	// nThreads threads run Work( i ) for i in [0, n)
 	struct Pool_t
@@ -325,6 +328,9 @@ private:
 	std::map<std::string, Located_t> m_PakVMTs;		// the BSP pakfile's stored (uncompressed) VMTs
 	std::set<int> m_TriedWhole;
 	int m_nFiles = 0;
+	std::set<std::pair<int, int64> > m_DoneLines;	// (archive, line) already checked and, if needed, read
+	int64 m_nWantedBytes = 0, m_nReadBytes = 0, m_nBspBytes = 0, m_nBudget = 0;
+	int m_nReads = 0;
 };
 
 int CPrefetch::ArchiveIndex( const char *pPath )
@@ -521,20 +527,14 @@ void CPrefetch::Models( std::vector<std::string> names )
 				loc.m_nSize = 4 << 20;
 			items.push_back( std::make_pair( loc, false ) );
 		}
-		std::sort( items.begin(), items.end(), []( const std::pair<Located_t, bool> &a, const std::pair<Located_t, bool> &b ) {
-			return a.first.m_nArchive != b.first.m_nArchive ? a.first.m_nArchive < b.first.m_nArchive : a.first.m_nOffset < b.first.m_nOffset; } );
-		std::vector<Located_t> sorted( items.size() );
+		// The round's lines (each MDL sits next to its companions, all wanted anyway) in long sorted reads, then the
+		// MDL and PHY bytes from the file cache: hundreds of scattered small reads would each cost a seek.
+		ReadWanted();
+		if ( Stale() )
+			return;
+		std::vector<std::string> data( items.size() );
 		for ( size_t i = 0; i < items.size(); ++i )
-			sorted[i] = items[i].first;
-		std::vector<std::string> data( sorted.size() );
-		Pool_t pool;
-		pool.m_pThis = this;
-		pool.m_nKind = 1;
-		pool.m_pRuns = NULL;
-		pool.m_pLocs = &sorted;
-		pool.m_pData = &data;
-		pool.m_nCount = sorted.size();
-		RunPool( pool, m_nThreads );
+			ReadBytes( items[i].first, data[i] );
 		names.clear();
 		for ( size_t i = 0; i < data.size(); ++i )
 		{
@@ -905,21 +905,43 @@ int64 PrefetchBudget()
 	return std::min( (int64)2 << 30, nMem / 8 );
 }
 
-void CPrefetch::Run( const std::string &bspArchive, int64 nOffset, int64 nSize )
+// The wanted lines not handled yet: merged into runs, without the resident lines, within the budget, read sorted.
+void CPrefetch::ReadWanted()
 {
-	const double flStart = Plat_FloatTime();
-	const char *pThreads = getenv( "BMS_PREFETCH_THREADS" );
-	if ( pThreads && atoi( pThreads ) > 0 )
-		m_nThreads = std::min( 16, atoi( pThreads ) );
-	Located_t bsp = { ArchiveIndex( bspArchive.c_str() ), nOffset, nSize };
-
-	// 1. The BSP, which the load reads first.
-	Run_t whole = { bsp.m_nArchive, bsp.m_nOffset & ~( k_nLine - 1 ), 0 };
-	whole.m_nSize = ( ( bsp.m_nOffset + bsp.m_nSize + k_nLine - 1 ) & ~( k_nLine - 1 ) ) - whole.m_nOffset;
+	std::sort( m_Wanted.begin(), m_Wanted.end() );
+	std::vector<Run_t> runs;
+	for ( size_t i = 0; i < m_Wanted.size(); ++i )
+	{
+		const Run_t &r = m_Wanted[i];
+		for ( int64 o = r.m_nOffset; o < r.m_nOffset + r.m_nSize; o += k_nLine )
+		{
+			if ( !m_DoneLines.insert( std::make_pair( r.m_nArchive, o / k_nLine ) ).second )
+				continue;
+			m_nWantedBytes += k_nLine;
+			if ( !runs.empty() && runs.back().m_nArchive == r.m_nArchive && runs.back().m_nOffset + runs.back().m_nSize == o &&
+				runs.back().m_nSize < k_nMaxRun )
+				runs.back().m_nSize += k_nLine;
+			else
+			{
+				Run_t n = { r.m_nArchive, o, k_nLine };
+				runs.push_back( n );
+			}
+		}
+	}
+	m_Wanted.clear();
 	std::vector<Run_t> todo;
-	const int fdBsp = Fd( bsp.m_nArchive );
-	if ( fdBsp >= 0 )
-		NonResident( fdBsp, whole, todo );
+	for ( size_t i = 0; i < runs.size(); ++i )
+	{
+		const int fd = Fd( runs[i].m_nArchive );
+		if ( fd >= 0 )
+			NonResident( fd, runs[i], todo );
+	}
+	size_t nKeep = 0;
+	while ( nKeep < todo.size() && m_nReadBytes + todo[nKeep].m_nSize <= m_nBudget )
+		m_nReadBytes += todo[nKeep++].m_nSize;
+	todo.resize( nKeep );
+	if ( todo.empty() )
+		return;
 	Pool_t pool;
 	pool.m_pThis = this;
 	pool.m_nKind = 0;
@@ -928,60 +950,47 @@ void CPrefetch::Run( const std::string &bspArchive, int64 nOffset, int64 nSize )
 	pool.m_pData = NULL;
 	pool.m_nCount = todo.size();
 	RunPool( pool, m_nThreads );
-	const int64 nBspBytes = pool.m_nBytes;
-	int nReads = pool.m_nReads;
+	m_nReads += pool.m_nReads;
+}
+
+void CPrefetch::Run( const std::string &bspArchive, int64 nOffset, int64 nSize )
+{
+	const double flStart = Plat_FloatTime();
+	const char *pThreads = getenv( "BMS_PREFETCH_THREADS" );
+	if ( pThreads && atoi( pThreads ) > 0 )
+		m_nThreads = std::min( 16, atoi( pThreads ) );
+	m_nBudget = PrefetchBudget();
+	Located_t bsp = { ArchiveIndex( bspArchive.c_str() ), nOffset, nSize };
+
+	// In the order the load needs them: 1. the BSP, which the load reads first.
+	Want( bsp );
+	ReadWanted();
+	m_nBspBytes = m_nReadBytes;
 	const double flBsp = Plat_FloatTime();
 	if ( Stale() )
 		return;
 
-	// 2. What the map names, and what those files name.
+	// 2. The materials the map names (the world's first) and their textures.
 	ParseBSP( bsp );
 	for ( size_t i = 0; i < m_Materials.size() && !Stale(); ++i )
 		Material( m_Materials[i] );
-	Models( m_Models );
-	const double flList = Plat_FloatTime();
-	if ( Stale() )
-		return;
+	ReadWanted();
+	const double flMaterials = Plat_FloatTime();
 
-	// 3. Their lines, merged and sorted, without the resident ones, within the budget.
-	std::sort( m_Wanted.begin(), m_Wanted.end() );
-	std::vector<Run_t> merged;
-	for ( size_t i = 0; i < m_Wanted.size(); ++i )
-	{
-		const Run_t &r = m_Wanted[i];
-		if ( !merged.empty() && merged.back().m_nArchive == r.m_nArchive && r.m_nOffset <= merged.back().m_nOffset + merged.back().m_nSize )
-		{
-			Run_t &m = merged.back();
-			m.m_nSize = std::max( m.m_nOffset + m.m_nSize, r.m_nOffset + r.m_nSize ) - m.m_nOffset;
-		}
-		else
-			merged.push_back( r );
-	}
-	int64 nWantedBytes = 0;
-	todo.clear();
-	for ( size_t i = 0; i < merged.size(); ++i )
-	{
-		nWantedBytes += merged[i].m_nSize;
-		const int fd = Fd( merged[i].m_nArchive );
-		if ( fd >= 0 )
-			NonResident( fd, merged[i], todo );
-	}
-	const int64 nBudget = PrefetchBudget();
-	int64 nTodo = 0;
-	size_t nKeep = 0;
-	while ( nKeep < todo.size() && nTodo + todo[nKeep].m_nSize <= nBudget )
-		nTodo += todo[nKeep++].m_nSize;
-	todo.resize( nKeep );
-	pool.m_nCount = todo.size();
-	RunPool( pool, m_nThreads );
+	// 3. The models, round by round (static props, entities, then their include and gib models), with their
+	//    materials; 4. whatever is left.
+	if ( !Stale() )
+		Models( m_Models );
+	if ( !Stale() )
+		ReadWanted();
 	const double flEnd = Plat_FloatTime();
 
 	char szLine[512];
 	V_snprintf( szLine, sizeof( szLine ), "[prefetch] %s%s: %d materials, %d models, %d files, %.0f MB of lines in %d archives; "
-		"read %.0f MB not cached (BSP %.0f MB) in %d reads by %d threads; BSP %.1f s, list %.1f s, rest %.1f s\n",
+		"read %.0f MB not cached (BSP %.0f MB) in %d reads by %d threads; BSP %.1f s, materials %.1f s, models and rest %.1f s\n",
 		m_Map.c_str(), Stale() ? " (stopped: another map)" : "", (int)m_DoneMaterials.size(), (int)m_DoneModels.size(),
-		m_nFiles, nWantedBytes / 1e6, (int)m_Archives.size(), ( nBspBytes + pool.m_nBytes ) / 1e6, nBspBytes / 1e6,
-		nReads + pool.m_nReads, m_nThreads, flBsp - flStart, flList - flBsp, flEnd - flList );
+		m_nFiles, m_nWantedBytes / 1e6, (int)m_Archives.size(), m_nReadBytes / 1e6, m_nBspBytes / 1e6,
+		m_nReads, m_nThreads, flBsp - flStart, flMaterials - flBsp, flEnd - flMaterials );
 	Msg( "%s", szLine );
 	if ( VPKTraceOn_OSX() )
 		VPKTrace_OSX( 'Q', "%s", szLine );

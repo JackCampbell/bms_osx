@@ -17,10 +17,5 @@ run() {  # name client prefetch [run.py flags...]
 }
 rm -f "$B/runs/$P.done"
 run c1-base "$CB" 0 --cold &&
-run c2-pf "$CA" 1 --cold &&
-run w1-pf "$CA" 1 &&
-run w2-base "$CB" 0 &&
-run c3-base "$CB" 0 --cold &&
-run c4-pf "$CA" 1 --cold &&
-run c5-pf-gl "$CA" 1 --cold -- -gl
+run c2-pf "$CA" 1 --cold
 echo "done rc $?" > "$B/runs/$P.done"

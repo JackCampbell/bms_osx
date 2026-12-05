@@ -13,7 +13,7 @@ stand-in, app 480). Steps, each driven by a cfg the game polls (cfg/ltctl.cfg) o
   4. --after seconds of play, a jpeg, quit.
 Each step execs a marker cfg (lt_t0_<n> before the command, lt_t1_<n> from the map-load hook, lt_t2_<n> ten frames
 later), so with --trace (BMS_IO_TRACE, vpklib/vpkprefetch_osx.cpp) the trace's opens time each load to the ms.
---cold: refuse while the user's game (int39/mac-game) runs; evict the stage's content clones (evict.py) first.
+--cold: refuse while the user's game (any intNN/mac-game) runs; evict the stage's content clones (evict.py) first.
 Settings: host_hitch_ms 40 ([frame] hitch lines), con_timestamp 1, mat_vsync 0, engine_no_focus_sleep 0.
 stdout goes to /dev/null (bms-r12-playhitch: its flushes stall on the USB disk). Writes <out>/run.txt.
 """
@@ -29,7 +29,7 @@ HERE = Path(__file__).resolve().parent
 LANE = Path('/Volumes/Expansion/mac-ports/blackmesa-work/bms-r13-loadtime')
 LAUNCH = '/Volumes/Expansion/mac-ports/blackmesa-work/playtest/nofocus/launch.sh'
 FRONTWATCH = '/Volumes/Expansion/mac-ports/blackmesa-work/playtest/nofocus/frontwatch'
-USER_GAME = 'int39/mac-game/game/bms_osx'
+USER_GAME = 'mac-game/game/bms_osx'  # the user's game from any integration folder (int39, int40, ...)
 BLOCK_TIMEOUT = 400.0  # menu frames can take seconds each while Metal pipelines load on a busy machine
 LOAD_TIMEOUT = 400.0
 
