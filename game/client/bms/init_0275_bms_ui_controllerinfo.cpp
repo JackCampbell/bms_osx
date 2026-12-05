@@ -1484,6 +1484,43 @@ void ProxyUIEngineClient::GetAvailableMultiplayerModels( int *pCount, ProxyUIMul
 		memcpy( pModels, models.Base(), models.Count() * sizeof( ProxyUIMultiplayerModel ) );
 }
 
+#if defined( OSX )
+// lane bms-r13-loadtime: the UI asks for the save list twice per menu open (the count, then the entries), and each call
+// read every save's header: with 96 saves, 192 opens and 576 reads, 6.5 s of seeks when the USB disk had dropped them from
+// the file cache. An entry is reused while its file's name, time and size are unchanged.
+static CThreadFastMutex s_SaveEntriesMutex_OSX;
+static CUtlVector< ProxyUISaveEntry > s_SaveEntries_OSX;
+static bool ListSaveEntriesCached_OSX( const char *pFileName, unsigned int nTime, unsigned int nSize, ProxyUISaveEntry *pOut )
+{
+	AUTO_LOCK( s_SaveEntriesMutex_OSX );
+	FOR_EACH_VEC( s_SaveEntries_OSX, i )
+	{
+		const ProxyUISaveEntry &entry = s_SaveEntries_OSX[i];
+		if ( !V_strcmp( entry.fileName, pFileName ) )
+		{
+			if ( entry.dateCreated != nTime || entry.fileSize != nSize )
+				return false;
+			*pOut = entry;
+			return true;
+		}
+	}
+	return false;
+}
+static void ListSaveEntriesRemember_OSX( const ProxyUISaveEntry &save )
+{
+	AUTO_LOCK( s_SaveEntriesMutex_OSX );
+	FOR_EACH_VEC( s_SaveEntries_OSX, i )
+	{
+		if ( !V_strcmp( s_SaveEntries_OSX[i].fileName, save.fileName ) )
+		{
+			s_SaveEntries_OSX[i] = save;
+			return;
+		}
+	}
+	s_SaveEntries_OSX.AddToTail( save );
+}
+#endif
+#line 1487
 void ProxyUIEngineClient::ListSaveEntries( int *pCount, ProxyUISaveEntry *pEntries )
 {
 	if ( !pCount )
@@ -1501,6 +1538,18 @@ void ProxyUIEngineClient::ListSaveEntries( int *pCount, ProxyUISaveEntry *pEntri
 
 		char szFileName[MAX_PATH];
 		V_snprintf( szFileName, sizeof( szFileName ), "save/%s", pFileName );
+#if defined( OSX )
+		{
+			ProxyUISaveEntry cached_OSX;
+			if ( ListSaveEntriesCached_OSX( pFileName, (unsigned int)pFileSystem->GetFileTime( szFileName, "MOD" ),
+										   pFileSystem->Size( szFileName, "MOD" ), &cached_OSX ) )
+			{
+				saves.AddToTail( cached_OSX );
+				continue;
+			}
+		}
+#endif
+#line 1504
 		FileHandle_t hFile = pFileSystem->Open( szFileName, "rb", "MOD" );
 		if ( !hFile )
 			continue;
@@ -1575,6 +1624,10 @@ void ProxyUIEngineClient::ListSaveEntries( int *pCount, ProxyUISaveEntry *pEntri
 					}
 				}
 				saves.AddToTail( save );
+#if defined( OSX )
+				ListSaveEntriesRemember_OSX( save );
+#endif
+#line 1578
 			}
 		}
 		pFileSystem->Close( hFile );

@@ -167,7 +167,8 @@
       "../common/crypto.cpp",
       "../common/simplebitstring.cpp",
       "packedstore.cpp"
-    ]
+    ],
+    "darwin_additions": ["vpkprefetch_osx.cpp"]
   },
   "tier2": {
     "dir": "tier2",
@@ -819,7 +820,8 @@
       "../common/crypto.cpp",
       "../common/simplebitstring.cpp",
       "packedstore.cpp"
-    ]
+    ],
+    "darwin_additions": ["vpkprefetch_osx.cpp"]
   },
   "shaderlib": {
     "dir": "materialsystem/shaderlib",

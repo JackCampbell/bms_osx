@@ -36,6 +36,9 @@ typedef uint16 PackFileIndex_t;
 #ifdef PLATFORM_64BITS
 static const PackFileIndex_t packedfileindex_end = PACKFILEINDEX_END;
 #endif
+#ifdef OSX
+#include "vpklib/vpkprefetch_osx.h"
+#endif
 #line 36
 
 
@@ -441,6 +444,10 @@ CPackedStore::CPackedStore( char const *pFileBasename, char *pszFName, IBaseFile
 		Q_FixSlashes( m_pszFullPathName );
 	}
 	BuildHashTables();
+#ifdef OSX
+	VPKPrefetchRegisterStore_OSX( this );	// lane bms-r13-loadtime: the level-load prefetch looks files up in every store
+#endif
+#line 430
 }
 
 
@@ -478,7 +485,7 @@ void CPackedStore::GetDataFileName( char *pchFileNameOut, int cchFileNameOut, in
 CPackedStore::~CPackedStore( void )
 {
 #if defined( OSX ) && defined( PLATFORM_64BITS )
-	m_PackedStoreReadCache.ReleaseBuffers();
+	m_PackedStoreReadCache.ReleaseBuffers(); VPKPrefetchUnregisterStore_OSX( this );
 #endif
 
 	for( int i = 0; i < ARRAYSIZE( m_pExtensionData ) ; i++ )
@@ -635,6 +642,11 @@ CPackedStoreFileHandle CPackedStore::OpenFile( char const *pFileName )
 #line 607
   		ret.m_pHeaderData = pHeader;
 		ret.m_pOwner = this;
+#ifdef OSX
+		// lane bms-r13-loadtime: BMS_IO_TRACE, and the level-load prefetch when this is a map's BSP
+		VPKPrefetchOnOpen_OSX( this, pFileName, ret.m_nFileNumber, ret.m_nFileOffset, ret.m_nFileSize );
+#endif
+#line 609
 	}
 	else
 	{
@@ -935,12 +947,12 @@ bool CPackedStoreReadCache::ReadCacheLine( FileHandleTracker_t &fHandle, CachedV
 	ReadFile( fHandle.m_hFileHandle, cachedVPKRead.m_pubBuffer, k_cubCacheBufferSize, (LPDWORD) &cachedVPKRead.m_cubBuffer, NULL );
 	SetFilePointer ( fHandle.m_hFileHandle, fHandle.m_nCurOfs, NULL,  FILE_BEGIN); 
 #elif defined( OSX ) && defined( PLATFORM_64BITS )
-	// This handle belongs to the archive. Keep its cursor at the end of
-	// the read so adjacent cache fills can continue without seeking.
+	// This handle belongs to the archive. Keep its cursor at the end of the read so adjacent cache fills continue without seeking.
+	const double flStart_OSX = VPKTraceOn_OSX() ? Plat_FloatTime() : 0.0; // lane bms-r13-loadtime: BMS_IO_TRACE
 	if ( cachedVPKRead.m_nFileFraction != fHandle.m_nCurOfs )
 		m_pFileSystem->Seek( fHandle.m_hFileHandle, cachedVPKRead.m_nFileFraction, FILESYSTEM_SEEK_HEAD );
 	cachedVPKRead.m_cubBuffer = m_pFileSystem->Read( cachedVPKRead.m_pubBuffer, k_cubCacheBufferSize, fHandle.m_hFileHandle );
-	fHandle.m_nCurOfs = cachedVPKRead.m_nFileFraction + cachedVPKRead.m_cubBuffer;
+	fHandle.m_nCurOfs = cachedVPKRead.m_nFileFraction + cachedVPKRead.m_cubBuffer; VPKTraceLine_OSX( m_pPackedStore->BaseName(), cachedVPKRead.m_nPackFileNumber, cachedVPKRead.m_nFileFraction, cachedVPKRead.m_cubBuffer, flStart_OSX );
 #else
 	m_pFileSystem->Seek( fHandle.m_hFileHandle, cachedVPKRead.m_nFileFraction, FILESYSTEM_SEEK_HEAD );
 	cachedVPKRead.m_cubBuffer = m_pFileSystem->Read( cachedVPKRead.m_pubBuffer, k_cubCacheBufferSize, fHandle.m_hFileHandle );
