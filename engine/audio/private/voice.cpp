@@ -170,8 +170,8 @@ bool				g_bUsingSteamVoice = false;
 
 #ifdef WIN32
 extern IVoiceRecord* CreateVoiceRecord_DSound(int nSamplesPerSec);
-#elif defined( OSX )
-extern IVoiceRecord* CreateVoiceRecord_AudioQueue(int sampleRate);
+
+
 #endif
 
 #ifdef POSIX
@@ -553,17 +553,11 @@ bool Voice_Init( const char *pCodecName )
 	if(!VoiceSE_Init())
 		return false;
 
-	// Get the voice input device.
-#ifdef OSX
-	g_pVoiceRecord = CreateVoiceRecord_AudioQueue( Voice_SamplesPerSec() );
-	if ( !g_pVoiceRecord )
-	{
-		// Fall back to OpenAL
-		g_pVoiceRecord = CreateVoiceRecord_OpenAL( Voice_SamplesPerSec() );
-	}
-#elif defined( WIN32 )
+	// Get the voice input device. The Mac, like Linux, has none: voice goes through Steam.
+#ifdef WIN32
 	g_pVoiceRecord = CreateVoiceRecord_DSound( Voice_SamplesPerSec() );
 #else
+#line 567
 	g_pVoiceRecord = NULL;
 #endif
 

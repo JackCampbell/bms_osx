@@ -1706,7 +1706,7 @@
     "packages": ["ZLIB", "OPENSSL", "STEAM", "SDL", "CURL", "ICONV"],
     "frameworks": ["Carbon", "AppKit", "OpenAL", "CoreAudio", "AudioToolbox", "AudioUnit", "SystemConfiguration", "CoreFoundation", "IOKit", "CoreVideo"],
     "flags": ["-fvisibility=hidden"],
-    "darwin_additions": ["audio/private/snd_dev_openal.cpp", "audio/private/snd_dev_mac_audioqueue.cpp", "audio/private/voice_record_mac_audioqueue.cpp", "mac_game_ui.mm"],
+    "darwin_additions": ["audio/private/snd_dev_openal.cpp", "audio/private/snd_dev_mac_audioqueue.cpp", "mac_game_ui.mm"],
     "sources": [
       "../common/language.cpp",
       "../common/netmessages.cpp",
