@@ -1,6 +1,6 @@
 #!/bin/bash
 # Integration 43: int43/darwin-arm64 is an APFS clone of int42's build; configure it from the bms-int-43 worktree and
-# build only materialsystem (bms-r13-waterpixel; no tometal or shader change, so the shipped Metal libraries
+# build only materialsystem and engine (bms-r13-waterpixel, bms-r13-loadcrash; no tometal or shader change, so the shipped Metal libraries
 # are int42's, carried over by the clone).
 # usage: build_step.sh [clone]   Detached; rc in int43/build.done
 B=/Volumes/Expansion/mac-ports/blackmesa-work
