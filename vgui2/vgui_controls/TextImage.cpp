@@ -564,11 +564,11 @@ void TextImage::GetTextSize(int &wide, int &tall)
 		}
 		
 	}
-#ifdef OSX
-	wide += 2;
-	if ( textLen < 3 )
-		wide += 3;
-#endif
+
+	// No Mac padding: the Mac measures VGUI text with Linux's FreeType fonts.
+
+
+
 	if (wide < maxWide)
 	{ 
 		// maxWide only gets set if a newline is in the label
