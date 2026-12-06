@@ -597,7 +597,7 @@ void CHardwareConfig::ForceCapsToDXLevel( HardwareCaps_t *pCaps, int nDxLevel, c
 		pCaps->m_SupportsShaderModel_3_0 = false;
 		if ( IsOpenGL() )
 		{
-			if ( IsOSX() )
+			if ( IsOSX() && !IsPlatform64Bits() )
 			{
 				pCaps->m_bSupportsStaticControlFlow = CommandLine()->CheckParm( "-glslcontrolflow" ) != NULL;
 			}

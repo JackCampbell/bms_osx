@@ -122,7 +122,7 @@ BEGIN_VS_SHADER( Sprite_DX9,
 		pShaderShadow->EnableSRGBRead( SHADER_SAMPLER0, bSRGB );
 
 		// Only enabling this on OSX() - it causes GL mode's light glow sprites to be much darker vs. D3D9 under Linux/Win GL.
-		bool bSRGBOutputAdapter = ( IsOSX() && !g_pHardwareConfig->FakeSRGBWrite() ) && !bSRGB;
+		bool bSRGBOutputAdapter = ( IsOSX() && !IsPlatform64Bits() && !g_pHardwareConfig->FakeSRGBWrite() ) && !bSRGB;
 
 		unsigned int flags = VERTEX_POSITION;
 		if( shaderFlags & SHADER_USE_VERTEX_COLOR )
@@ -158,7 +158,7 @@ BEGIN_VS_SHADER( Sprite_DX9,
 		}
 
 		// OSX always has to sRGB write (don't do this on Linux/Win GL - it causes glow sprites to be way too dark)
-		s_pShaderShadow->EnableSRGBWrite( bSRGB || ( IsOSX() && !g_pHardwareConfig->FakeSRGBWrite() ) );
+		s_pShaderShadow->EnableSRGBWrite( bSRGB || ( IsOSX() && !IsPlatform64Bits() && !g_pHardwareConfig->FakeSRGBWrite() ) );
 	}
 
 	void SetSpriteCommonDynamicState( unsigned int shaderFlags )

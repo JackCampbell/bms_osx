@@ -46,7 +46,7 @@ ConVar mat_debugalttab( "mat_debugalttab", "0", FCVAR_CHEAT );
 ConVar mat_forcemanagedtextureintohardware( "mat_forcemanagedtextureintohardware", "1", FCVAR_HIDDEN | FCVAR_ALLOWED_IN_COMPETITIVE );
 
 ConVar mat_supportflashlight( "mat_supportflashlight", "-1", FCVAR_HIDDEN, "0 - do not support flashlight (don't load flashlight shader combos), 1 - flashlight is supported" );
-#ifdef OSX
+#if defined( OSX ) && !defined( PLATFORM_64BITS )
 #define CV_FRAME_SWAP_WORKAROUND_DEFAULT "1"
 #else
 #define CV_FRAME_SWAP_WORKAROUND_DEFAULT "0"
