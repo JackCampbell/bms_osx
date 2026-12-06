@@ -1,10 +1,10 @@
 #!/bin/bash
-# Integration 44: int44/darwin-arm64 is an APFS clone of int43's build; configure it from the bms-int-43 worktree and
-# build everything (bms-r13-osxaudit-core changes tier1, so every module relinks; bms-r13-osxaudit-render adds 144 shaders, so tometal_shipped rebuilds the Metal libraries
-# are int43's, carried over by the clone).
+# Integration 44: int44/darwin-arm64 is an APFS clone of int43's build; configure it from the bms-int-44 worktree and
+# build everything: bms-r13-osxaudit-core changes tier1, so every module relinks; bms-r13-osxaudit-render adds 144
+# shaders to the shipped corpus, so tometal_shipped rebuilds the Metal libraries.
 # usage: build_step.sh [clone]   Detached; rc in int44/build.done
 B=/Volumes/Expansion/mac-ports/blackmesa-work
-cd $B/worktrees/bms-int-43 || exit 1
+cd $B/worktrees/bms-int-44 || exit 1
 export TMPDIR=$B/int44/tmp PYTHONDONTWRITEBYTECODE=1 WAFLOCK=.lock-waf-int44
 rm -f $B/int44/build.done
 echo "start $(date) load $(sysctl -n vm.loadavg) head $(git rev-parse --short HEAD)"

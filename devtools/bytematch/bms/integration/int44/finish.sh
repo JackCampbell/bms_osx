@@ -1,6 +1,6 @@
 #!/bin/bash
 # int44: wait for the build, stage, quick checks, then copy the user's data once their game is closed, rename to mac-game.
-B=/Volumes/Expansion/mac-ports/blackmesa-work; R=$B/worktrees/bms-int-43; D=$R/devtools/bytematch/bms/integration/int44
+B=/Volumes/Expansion/mac-ports/blackmesa-work; R=$B/worktrees/bms-int-44; D=$R/devtools/bytematch/bms/integration/int44
 until [ -f $B/int44/build.done ]; do sleep 15; done
 cat $B/int44/build.done; grep -q "^build 0" $B/int44/build.done || exit 1
 cd $R && bash $D/stage_step.sh > $B/int44/stage-arm64.log 2>&1; cat $B/int44/stage.done
