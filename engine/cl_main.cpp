@@ -2572,6 +2572,94 @@ bool CL_ShouldLoadBackgroundLevel( const CCommand &args )
 
 #define DEFAULT_BACKGROUND_NAME	"background01"
 
+#ifdef OSX
+#include "tier1/utldict.h"
+
+// The menu asks for the background chapter on every disconnect and menu paint. Reading the header of every save took
+// 16 s per call with ~230 saves on a USB disk. Sort the saves by file time and read headers newest first only until
+// one is valid, which is the save the full scan picks; each header's map is kept by file name and time.
+struct BackgroundSaveHeader_t
+{
+	unsigned int iTimestamp;
+	bool bReadOk;
+	char szMapName[32];
+};
+
+static CUtlDict<BackgroundSaveHeader_t, int> s_BackgroundSaveHeaders;
+
+int CL_GetBackgroundLevelIndex( int nNumChapters )
+{
+	int nChapter = 1;
+	CUtlVector<SaveGameDescription_t> saveGames;
+
+	FileFindHandle_t handle;
+	const char *pFileName = g_pFileSystem->FindFirst( "save/*.sav", &handle );
+	if ( !pFileName )
+		return nChapter;
+
+	while ( pFileName )
+	{
+		SaveGameDescription_t save;
+		Q_snprintf( save.szFileName, sizeof( save.szFileName ), "save/%s", pFileName );
+		if ( g_pFileSystem->FileExists( save.szFileName, "MOD" ) )
+		{
+			save.iTimestamp = g_pFileSystem->GetFileTime( save.szFileName );
+			saveGames.AddToTail( save );
+		}
+		pFileName = g_pFileSystem->FindNext( handle );
+	}
+	g_pFileSystem->FindClose( handle );
+
+	if ( !saveGames.Count() )
+		return nChapter;
+
+	qsort( saveGames.Base(), saveGames.Count(), sizeof( SaveGameDescription_t ), &SaveGameSortFunc );
+
+	const char *pszNewestMap = NULL;
+	for ( int i = 0; i < saveGames.Count() && !pszNewestMap; i++ )
+	{
+		const SaveGameDescription_t &save = saveGames[i];
+		int idx = s_BackgroundSaveHeaders.Find( save.szFileName );
+		if ( idx == s_BackgroundSaveHeaders.InvalidIndex() || s_BackgroundSaveHeaders[idx].iTimestamp != save.iTimestamp )
+		{
+			FileHandle_t fh = g_pFileSystem->Open( save.szFileName, "rb", "MOD" );
+			if ( !fh )
+				continue;
+
+			BackgroundSaveHeader_t header;
+			char szComment[80];
+			header.iTimestamp = save.iTimestamp;
+			header.bReadOk = SaveReadNameAndComment( fh, header.szMapName, sizeof( header.szMapName ), szComment, sizeof( szComment ) ) != 0;
+			g_pFileSystem->Close( fh );
+
+			if ( idx == s_BackgroundSaveHeaders.InvalidIndex() )
+				idx = s_BackgroundSaveHeaders.Insert( save.szFileName );
+			s_BackgroundSaveHeaders[idx] = header;
+		}
+
+		if ( s_BackgroundSaveHeaders[idx].bReadOk )
+			pszNewestMap = s_BackgroundSaveHeaders[idx].szMapName;
+	}
+
+	if ( pszNewestMap )
+	{
+		KeyValues *pManifest = new KeyValues( "chapter_manifest.txt" );
+		pManifest->LoadFromFile( g_pFileSystem, "scripts/chapter_manifest.txt", "MOD" );
+		for ( KeyValues *pKey = pManifest->GetFirstSubKey(); pKey; pKey = pKey->GetNextKey() )
+		{
+			if ( strstr( pszNewestMap, pKey->GetName() ) )
+			{
+				nChapter = pKey->GetInt();
+				break;
+			}
+		}
+		pManifest->deleteThis();
+	}
+
+	return nChapter;
+}
+#else
+#line 2412
 int CL_GetBackgroundLevelIndex( int nNumChapters )
 {
 	int nChapter = 1;
@@ -2647,6 +2735,7 @@ int CL_GetBackgroundLevelIndex( int nNumChapters )
 
 	return nChapter;
 }
+#endif
 #line 2434
 
 //-----------------------------------------------------------------------------
