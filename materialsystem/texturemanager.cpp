@@ -1518,11 +1518,11 @@ void CTextureManager::Init( int nFlags )
 
 		int nTextureFlags = TEXTUREFLAGS_ENVMAP | TEXTUREFLAGS_NOMIP | TEXTUREFLAGS_NOLOD | TEXTUREFLAGS_SINGLECOPY | TEXTUREFLAGS_CLAMPS | TEXTUREFLAGS_CLAMPT | TEXTUREFLAGS_CLAMPU;
 
-#ifdef OSX
-		// JasonM - ridiculous hack around R500 lameness...we never use this texture on OSX anyways (right?)
-		// Now assuming this was an OSX specific workaround.
-		nTextureFlags |= TEXTUREFLAGS_POINTSAMPLE;
-#endif
+		// Filtered on every platform (no TEXTUREFLAGS_POINTSAMPLE): Black Mesa's $forcecheap water
+		// normalizes its eye vector with this cubemap, and point-sampled 32x32 faces break that water's
+		// envmap reflection into ~60 px blocks at 1920 wide. Apple GPUs filter RGBA16F.
+		// (Five comment lines keep the Linux object's line numbers.)
+		//
 
 		// Create a normalization cubemap
 		m_pSignedNormalizationCubemap = CreateProceduralTexture( "normalizesigned", TEXTURE_GROUP_CUBE_MAP,
