@@ -37,9 +37,9 @@ bool MacSDLWindowIsVisible( SDL_Window *pWindow, bool bFullscreen );
 #define GLMPRINTF(args)
 #endif
 
-#ifdef OSX
-ConVar osx_rawinput_set_one_time( "osx_rawinput_set_one_time", "0", FCVAR_ARCHIVE|FCVAR_HIDDEN, "");
-#endif
+
+
+
 
 ConVar gl_blit_halfx( "gl_blit_halfx", "0" );
 ConVar gl_blit_halfy( "gl_blit_halfy", "0" );
@@ -1354,15 +1354,7 @@ void CSDLMgr::OnFrameRendered()
 		ConVarRef rawinput( "m_rawinput" );
 
 		
-#ifdef OSX
-		// We default raw input to on on Mac and set it one time for all users since
-		// it didn't used to be the default.
-		if ( !osx_rawinput_set_one_time.GetBool() )
-		{
-			osx_rawinput_set_one_time.SetValue( 1 );
-			rawinput.SetValue( 1 );
-		}
-#endif
+#line 1366
 
 		m_bRawInput = !m_bCursorVisible && rawinput.IsValid() && rawinput.GetBool();
 #if defined( OSX ) && defined( PLATFORM_64BITS )
