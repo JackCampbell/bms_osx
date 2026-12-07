@@ -11,3 +11,4 @@ while pgrep -f "^/Volumes/.*/mac-game/game/bms_osx" >/dev/null; do echo "user ga
 python3 devtools/bytematch/bms/integration/int33/copy_userdata.py $B/int44/staging-game/game $B/int43/mac-game/game > $B/int44/evidence/userdata-copy.log 2>&1; echo "copy rc $?"; grep -E "^bms:|mismatch" $B/int44/evidence/userdata-copy.log
 pgrep -f "^/Volumes/.*/mac-game/game/bms_osx" >/dev/null && { echo "game started during copy; not renaming"; exit 1; }
 mv $B/int44/staging-game $B/int44/mac-game && echo "int44 ready $(date +%H:%M)"
+python3 devtools/bytematch/bms/macos/install/install.py $B/int44/mac-game/game && echo "int44 installed in the Steam library $(date +%H:%M)"
