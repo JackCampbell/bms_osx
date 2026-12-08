@@ -1,192 +1,193 @@
 #!/usr/bin/env python3
-"""Install a staged macOS Black Mesa build into a Steam library folder, with a Black Mesa.app to launch it.
+"""Install a staged macOS Black Mesa build over Steam's own Black Mesa install, the way HL2's `waf install` goes over
+common/Half-Life 2: Steam owns the depot files, we add ours next to them, and Steam's Play runs bms_mac.sh.
 
-usage: install.py <staged game dir> [--dest DIR] [--steam-shortcut]
+usage: install.py <staged game dir> [--dest DIR] [--dry-run]
 
   <staged game dir>  a stage's game folder, such as intNN/mac-game/game
-  --dest DIR         the install folder (default: /Volumes/Expansion/SteamLibrary/steamapps/common/Black Mesa)
-  --steam-shortcut   add or update the "Black Mesa" non-Steam game in Steam's library; Steam must be quit first,
-                     because Steam rewrites shortcuts.vdf when it exits
+  --dest DIR         the Steam install folder (default: /Volumes/Expansion/SteamLibrary/steamapps/common/Black Mesa)
+  --dry-run          print what would change, change nothing
 
-Black Mesa has no macOS depot, so Steam cannot launch the real Black Mesa entry on a Mac. Instead the build goes
-into the library like a retail install (bms_osx, bin, bms, bshift, ... in DIR), and Steam launches it as a
-non-Steam game through DIR/Black Mesa.app. The game still runs as app 362890 (steam_appid.txt), so Steam shows
-it as Black Mesa and its saves and achievements work.
-
-Updating keeps the player's data: the new build is cloned next to DIR, the saves and settings from DIR and the
-stage are merged into it (copy_userdata.py, the newest file wins), then it replaces DIR. The build it replaced is
-kept as "DIR.previous" for one rollback. Each launch writes its console output to
-crash-analysis/play-MMDD-HHMM.log in the work folder (or ~/Library/Logs/Black Mesa when that folder is missing).
-Nothing runs while a Black Mesa game is running.
+Rules:
+  - Depot files are never written: a stage entry whose path is in any Linux depot manifest (362891, 362892, 362895,
+    any build in the depot store) is skipped, so Steam's updates and verifies leave our files alone and ours never
+    replace Steam's. Stage files at a depot path with different content are listed (today only the stage's bms.sh,
+    which bms_mac.sh replaces).
+  - Our files (bms_osx, bin/*.dylib, Qt, ...) are cloned in; the list of what we installed is kept in
+    DIR/.bms_mac_files, and files a newer stage no longer has are removed.
+  - Saves and settings stay: copy_userdata.py merges the stage's into DIR, the newest file of each name winning.
+  - bms_mac.sh (Steam's macOS launch entry, see appinfo.py) and play_blueshift.sh are written; steam_appid.txt is
+    not installed, Steam passes the app ID.
+Steam must already have installed the game there (steam_real.py does the first install). Nothing runs while a Black
+Mesa game is running.
 """
 import argparse
+import ctypes
 import os
-import plistlib
 import shutil
-import struct
 import subprocess
 import sys
-import time
-import zlib
 from pathlib import Path
 
+HERE = Path(__file__).resolve().parent
 DEFAULT_DEST = Path('/Volumes/Expansion/SteamLibrary/steamapps/common/Black Mesa')
-WORK = Path('/Volumes/Expansion/mac-ports/blackmesa-work')
-COPY_USERDATA = Path(__file__).resolve().parents[2] / 'integration/int33/copy_userdata.py'
-STEAM = Path.home() / 'Library/Application Support/Steam'
-APP_NAME = 'Black Mesa'
-CARRY_DIRS = ('bms/custom', 'bshift/custom', 'bms/downloads')
-
-LAUNCHER = r'''#!/bin/bash
-# Black Mesa.app: runs the game in this install folder and keeps its console output.
-GAME="$(cd "$(dirname "$0")/../../.." && pwd)"
-LOGS="%(work)s/crash-analysis"
-[ -d "$LOGS" ] || LOGS="$HOME/Library/Logs/Black Mesa"
-mkdir -p "$LOGS"
-exec "$GAME/bms.sh" -game bms "$@" > "$LOGS/play-$(date +%%m%%d-%%H%%M).log" 2>&1
+DEPOT_STORE = Path('/Volumes/Expansion/mac-ports/blackmesa-depot')
+COPY_USERDATA = HERE.parents[1] / 'integration/int33/copy_userdata.py'
+LINUX_DEPOTS = ('362891', '362892', '362895')
+RECORD = '.bms_mac_files'
+NOT_INSTALLED = {'steam_appid.txt', 'play_blueshift.sh', 'bms_mac.sh'}
+USERDATA_FILES = {'cfg/config.cfg', 'cfg/videoconfig_mac.cfg', 'cfg/renderer_mac.cfg', 'glshaders.cfg',
+                  'gamestate.txt'}
+PLAY_BLUESHIFT = '''#!/bin/bash
+# Black Mesa: Blue Shift from this folder (Steam's Play starts Black Mesa; Blue Shift is also in its Mods menu).
+exec "$(cd "${0%/*}" && pwd)/bms_mac.sh" -game bshift "$@"
 '''
 
-
-def game_running():
-    out = subprocess.run(['ps', '-axo', 'pid=,command='], capture_output=True, text=True).stdout
-    return [l.strip() for l in out.splitlines()
-            if len(l.split()) > 1 and os.path.basename(l.split()[1]) in ('bms_osx', 'srcds_osx')
-            and '-nobreakpad' not in l]
-
-
-def steam_running():
-    return subprocess.run(['pgrep', '-x', 'steam_osx'], capture_output=True).returncode == 0
+_libc = ctypes.CDLL('libc.dylib', use_errno=True)
 
 
 def clone(src, dst):
-    subprocess.run(['cp', '-c', '-R', str(src), str(dst)], check=True)
+    """APFS clone of a file (a copy when the volumes differ), replacing dst."""
+    tmp = dst.with_name(dst.name + '.bms-install')
+    if os.path.lexists(tmp):
+        tmp.unlink()
+    if _libc.clonefile(os.fsencode(src), os.fsencode(tmp), 0) != 0:
+        shutil.copy2(src, tmp)
+    os.replace(tmp, dst)
 
 
-def write_launcher(dest):
-    app = dest / (APP_NAME + '.app')
-    if app.exists():
-        shutil.rmtree(app)
-    (app / 'Contents/MacOS').mkdir(parents=True)
-    exe = app / 'Contents/MacOS/blackmesa'
-    exe.write_text(LAUNCHER % {'work': WORK})
-    exe.chmod(0o755)
-    with open(app / 'Contents/Info.plist', 'wb') as f:
-        plistlib.dump({'CFBundleName': APP_NAME, 'CFBundleDisplayName': APP_NAME,
-                       'CFBundleIdentifier': 'org.sourceport.blackmesa.launcher',
-                       'CFBundleExecutable': 'blackmesa', 'CFBundlePackageType': 'APPL',
-                       'CFBundleShortVersionString': '1.0', 'LSMinimumSystemVersion': '11.0',
-                       'LSArchitecturePriority': ['arm64']}, f)
-    return app
+def game_running():
+    """The player's Black Mesa games (test games run with -nobreakpad and do not count)."""
+    running = []
+    out = subprocess.run(['ps', '-axo', 'pid=,comm='], capture_output=True, text=True).stdout
+    for pid, _, exe in (line.strip().partition(' ') for line in out.splitlines()):
+        if os.path.basename(exe.strip()) in ('bms_osx', 'srcds_osx'):
+            command = subprocess.run(['ps', '-o', 'command=', '-p', pid], capture_output=True, text=True).stdout
+            if '-nobreakpad' not in command:
+                running.append('%s %s' % (pid, command.strip()))
+    return running
 
 
-def install(stage, dest):
+def store_manifests():
+    """(depot, gid, manifest, build folder) for every Linux-depot manifest in the depot store."""
+    for manifest in sorted(DEPOT_STORE.glob('depots/*/*/.DepotDownloader/*.manifest')):
+        depot, _, gid = manifest.stem.partition('_')
+        if depot in LINUX_DEPOTS:
+            yield depot, gid, manifest, manifest.parent.parent
+
+
+def depot_paths():
+    """{relative path: set of SHA-1s} over every Linux depot manifest in the store."""
+    from steamfiles import manifest_files
+    paths, seen = {}, set()
+    for depot, gid, manifest, _ in store_manifests():
+        if (depot, gid) in seen:
+            continue
+        seen.add((depot, gid))
+        for rel, (_, sha) in manifest_files(manifest).items():
+            paths.setdefault(rel, set()).add(sha)
+    return paths
+
+
+def is_userdata(rel):
+    mod, _, rest = rel.partition('/')
+    return mod in ('bms', 'bshift') and (rest.startswith('save/') or rest in USERDATA_FILES)
+
+
+def stage_entries(stage):
+    """Files and symlinks (symlinked folders included, not followed) of a stage, relative paths."""
+    for folder, dirs, files in os.walk(stage):
+        for name in list(dirs):
+            if os.path.islink(os.path.join(folder, name)):
+                dirs.remove(name)
+                files.append(name)
+        for name in files:
+            yield os.path.relpath(os.path.join(folder, name), stage)
+
+
+def plan(stage, dest):
+    from steamfiles import sha1_file
+    depot = depot_paths()
+    store = os.path.realpath(DEPOT_STORE) + '/'
+    ours, depot_named, differs = {}, 0, []
+    for rel in stage_entries(stage):
+        src = stage / rel
+        if rel in NOT_INSTALLED or is_userdata(rel):
+            continue
+        if os.path.islink(src) and os.path.realpath(src).startswith(store):
+            depot_named += 1
+            continue
+        if rel in depot:
+            depot_named += 1
+            if not os.path.islink(src) and sha1_file(src) not in depot[rel]:
+                differs.append(rel)
+            continue
+        ours[rel] = src
+    record = dest / RECORD
+    old = set(record.read_text().splitlines()) if record.exists() else set()
+    stale = sorted(r for r in old - set(ours) if r not in depot and not is_userdata(r) and os.path.lexists(dest / r))
+    changed = [r for r in ours if not same(ours[r], dest / r)]
+    return ours, changed, stale, depot_named, differs
+
+
+def same(src, dst):
+    if os.path.islink(src):
+        return os.path.islink(dst) and os.readlink(src) == os.readlink(dst)
+    if os.path.islink(dst) or not dst.is_file():
+        return False
+    a, b = src.stat(), dst.stat()
+    return a.st_size == b.st_size and int(a.st_mtime) == int(b.st_mtime)
+
+
+def install(stage, dest, dry_run=False):
     if not (stage / 'bms/gameinfo.txt').exists() or not (stage / 'bms_osx').exists():
         sys.exit('%s is not a staged game folder' % stage)
-    new = dest.with_name(dest.name + '.new')
-    previous = dest.with_name(dest.name + '.previous')
-    if new.exists():
-        shutil.rmtree(new)
-    clone(stage, new)
-    if dest.exists():
-        subprocess.run([sys.executable, str(COPY_USERDATA), str(new), str(dest), str(stage)], check=True)
-        for rel in CARRY_DIRS:
-            if (dest / rel).is_dir() and not (new / rel).exists():
-                clone(dest / rel, new / rel)
-        if previous.exists():
-            shutil.rmtree(previous)
-        dest.rename(previous)
-    new.rename(dest)
-    return write_launcher(dest)
-
-
-def vdf_read(data, i=0):
-    """Binary VDF map starting at data[i]: returns (list of (key, value), next index)."""
-    items = []
-    while True:
-        kind = data[i]
-        i += 1
-        if kind == 8:
-            return items, i
-        end = data.index(b'\0', i)
-        key = data[i:end].decode('utf-8', 'surrogateescape')
-        i = end + 1
-        if kind == 0:
-            value, i = vdf_read(data, i)
-        elif kind == 1:
-            end = data.index(b'\0', i)
-            value = data[i:end].decode('utf-8', 'surrogateescape')
-            i = end + 1
-        elif kind == 2:
-            value = struct.unpack_from('<I', data, i)[0]
-            i += 4
+    if not (dest / 'bms/gameinfo.txt').exists():
+        sys.exit('%s is not a Black Mesa install: let Steam install it first (steam_real.py)' % dest)
+    ours, changed, stale, depot_named, differs = plan(stage, dest)
+    print('%s -> %s' % (stage, dest))
+    print('  our files: %d, %d new or changed; %d stale to remove; %d depot paths left to Steam'
+          % (len(ours), len(changed), len(stale), depot_named))
+    for rel in differs:
+        print('  not installed, a depot file with other content: %s' % rel)
+    if dry_run:
+        for rel in stale:
+            print('  would remove %s' % rel)
+        return
+    for rel in changed:
+        src, dst = ours[rel], dest / rel
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        if os.path.isdir(dst) and not os.path.islink(dst):
+            shutil.rmtree(dst)
+        if os.path.islink(src):
+            if os.path.lexists(dst):
+                dst.unlink()
+            os.symlink(os.readlink(src), dst)
         else:
-            sys.exit('shortcuts.vdf: unknown field type %d' % kind)
-        items.append((kind, key, value))
-
-
-def vdf_write(items):
-    out = b''
-    for kind, key, value in items:
-        out += bytes([kind]) + key.encode('utf-8', 'surrogateescape') + b'\0'
-        if kind == 0:
-            out += vdf_write(value)
-        elif kind == 1:
-            out += value.encode('utf-8', 'surrogateescape') + b'\0'
-        else:
-            out += struct.pack('<I', value)
-    return out + b'\x08'
-
-
-def steam_shortcut(dest, app):
-    if steam_running():
-        sys.exit('Steam is running: quit Steam (Steam > Quit Steam), then run this again with --steam-shortcut')
-    exe = '"%s"' % app
-    start = str(dest) + '/'
-    appid = zlib.crc32((exe + APP_NAME).encode()) | 0x80000000
-    entry = [(2, 'appid', appid), (1, 'AppName', APP_NAME), (1, 'Exe', exe), (1, 'StartDir', start),
-             (1, 'icon', ''), (1, 'ShortcutPath', ''), (1, 'LaunchOptions', ''), (2, 'IsHidden', 0),
-             (2, 'AllowDesktopConfig', 1), (2, 'AllowOverlay', 1), (2, 'OpenVR', 0), (2, 'Devkit', 0),
-             (1, 'DevkitGameID', ''), (2, 'DevkitOverrideAppID', 0), (2, 'LastPlayTime', 0),
-             (1, 'FlatpakAppID', ''), (0, 'tags', [])]
-    users = [u for u in (STEAM / 'userdata').iterdir() if u.name.isdigit() and u.name != '0']
-    if not users:
-        sys.exit('no Steam user folder in %s' % (STEAM / 'userdata'))
-    for user in users:
-        path = user / 'config/shortcuts.vdf'
-        if path.exists():
-            data = path.read_bytes()
-            root, _ = vdf_read(data, 0)
-            shutil.copy2(path, path.with_name('shortcuts.vdf.bak-%s' % time.strftime('%Y%m%d-%H%M%S')))
-        else:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            root = [(0, 'shortcuts', [])]
-        shortcuts = root[0][2]
-        kept = [s for s in shortcuts if dict((k, v) for _, k, v in s[2]).get('AppName') != APP_NAME]
-        old = [s for s in shortcuts if s not in kept]
-        if old:  # keep play time and the user's launch options
-            fields = dict((k, v) for _, k, v in old[0][2])
-            entry = [(t, k, fields.get(k, v) if k in ('LastPlayTime', 'LaunchOptions') else v) for t, k, v in entry]
-        kept.append((0, '', entry))
-        root[0] = (0, 'shortcuts', [(0, str(n), s[2]) for n, s in enumerate(kept)])
-        path.write_bytes(vdf_write(root))
-        print('Steam shortcut "%s" written to %s' % (APP_NAME, path))
+            clone(src, dst)
+    for rel in stale:
+        (dest / rel).unlink()
+    for name, text in (('bms_mac.sh', (HERE / 'bms_mac.sh').read_text()), ('play_blueshift.sh', PLAY_BLUESHIFT)):
+        if name == 'play_blueshift.sh' and not (dest / 'bshift/gameinfo.txt').exists():
+            continue
+        (dest / name).write_text(text)
+        (dest / name).chmod(0o755)
+    (dest / RECORD).write_text(''.join(r + '\n' for r in sorted(ours)))
+    subprocess.run([sys.executable, str(COPY_USERDATA), str(dest), str(stage)], check=True)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('stage', type=Path)
     parser.add_argument('--dest', type=Path, default=DEFAULT_DEST)
-    parser.add_argument('--steam-shortcut', action='store_true')
+    parser.add_argument('--dry-run', action='store_true')
     args = parser.parse_args()
     running = game_running()
     if running:
         sys.exit('Black Mesa is running, nothing installed:\n' + '\n'.join(running))
-    app = install(args.stage.resolve(), args.dest)
-    print('installed %s -> %s' % (args.stage, args.dest))
-    print('launcher: %s' % app)
-    if args.steam_shortcut:
-        steam_shortcut(args.dest, app)
+    install(args.stage.resolve(), args.dest, args.dry_run)
 
 
+sys.path.insert(0, str(HERE))
 if __name__ == '__main__':
     main()
