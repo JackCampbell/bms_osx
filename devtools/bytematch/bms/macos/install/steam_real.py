@@ -51,7 +51,7 @@ STEAM_APP = Path('/Applications/Steam.app')
 LIBRARY_FOLDERS = STEAM / 'steamapps/libraryfolders.vdf'
 LEFTOVERS = ('Black Mesa.app', 'steam_appid.txt')
 AGENT = Path.home() / 'Library/LaunchAgents/org.sourceport.bms-steamreal.plist'
-AGENT_TOOLS = WORK / 'steam-real-agent'
+AGENT_TOOLS = appinfo.AGENT_HOME / 'tools'
 # EAppState bits that mean Steam is working on an app's files
 BUSY = 256 | 1024 | 131072 | 262144 | 524288 | 1048576 | 2097152 | 4194304
 SMALL = 64 << 20
@@ -110,8 +110,12 @@ def libraries():
 def busy_apps():
     out = []
     for lib in libraries():
-        for acf in (lib / 'steamapps').glob('appmanifest_*.acf'):
-            text = acf.read_text(errors='replace')
+        try:
+            acfs = [(acf, acf.read_text(errors='replace')) for acf in (lib / 'steamapps').glob('appmanifest_*.acf')]
+        except OSError as e:
+            log('cannot read %s (%s); not checked for downloads' % (lib, e))
+            continue
+        for acf, text in acfs:
             flags = re.search(r'"StateFlags"\s+"(\d+)"', text)
             if flags and int(flags.group(1)) & BUSY:
                 out.append('%s (StateFlags %s)' % (acf.name, flags.group(1)))
@@ -405,7 +409,7 @@ def repatch(args):
     if not preflight(strict=False):
         sys.exit(1)
     was_running = steam_running()
-    last = WORK / 'steam-backups/last-repatch'
+    last = appinfo.AGENT_HOME / 'last-repatch'
     if was_running and not paths.dry:
         if last.exists() and time.time() - last.stat().st_mtime < 1200:
             sys.exit('Steam was restarted for a repatch less than 20 minutes ago; not again yet')
@@ -448,8 +452,8 @@ def agent(args):
         plistlib.dump({'Label': AGENT.stem, 'ProgramArguments': [sys.executable,
                                                                  str(AGENT_TOOLS / 'steam_real.py'), 'repatch'],
                        'WatchPaths': [str(APPINFO)], 'StartInterval': 1800, 'RunAtLoad': True,
-                       'StandardOutPath': str(WORK / 'steam-backups/agent.log'),
-                       'StandardErrorPath': str(WORK / 'steam-backups/agent.log')}, f)
+                       'StandardOutPath': str(appinfo.AGENT_HOME / 'agent.log'),
+                       'StandardErrorPath': str(appinfo.AGENT_HOME / 'agent.log')}, f)
     subprocess.run(['launchctl', 'bootout', 'gui/%d' % os.getuid(), str(AGENT)], capture_output=True)
     subprocess.run(['launchctl', 'bootstrap', 'gui/%d' % os.getuid(), str(AGENT)], check=True)
     print('agent on: %s runs %s repatch' % (AGENT, AGENT_TOOLS / 'steam_real.py'))

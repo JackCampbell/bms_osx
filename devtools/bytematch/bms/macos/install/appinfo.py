@@ -37,7 +37,9 @@ ARGUMENTS = '-game bms -steam'
 DESCRIPTION = 'Black Mesa'
 SHARED_LINUX_DEPOT = '362892'
 MAC_PLACEHOLDER_DEPOT = '362893'
-BACKUPS = Path('/Volumes/Expansion/mac-ports/blackmesa-work/steam-backups')
+# on the internal disk: the agent runs from launchd, which may not open files on external volumes
+AGENT_HOME = Path.home() / 'Library/Application Support/bms-steamreal'
+BACKUPS = AGENT_HOME / 'appinfo-backups'
 
 
 def launch_entry():
@@ -114,6 +116,8 @@ def write_steam_file(path, data):
     BACKUPS.mkdir(parents=True, exist_ok=True)
     backup = BACKUPS / ('appinfo.vdf.%s' % time.strftime('%Y%m%d-%H%M%S'))
     shutil.copy2(path, backup)
+    for old in sorted(BACKUPS.glob('appinfo.vdf.*'))[:-5]:
+        old.unlink()
     tmp = path.with_name(path.name + '.patching')
     tmp.write_bytes(data)
     shutil.copymode(path, tmp)
