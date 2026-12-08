@@ -9,9 +9,10 @@ usage: steam_real.py setup   [--stage DIR] [--dry-run DIR]
 setup    once: quit Steam; turn the install folder into a Steam install (the Linux depots' files as real APFS
          clones from the depot store instead of links, Black Mesa.app and steam_appid.txt gone, saves and settings
          kept); install the stage over it (install.py); patch Steam's app info (appinfo.py); add
-         appmanifest_362890.acf (an install in progress) and the library entry; move the Workshop items (Blue Shift)
-         next to the game; start Steam in the background, which finds the files, verifies them and downloads only
-         what is missing; if Steam refreshed 362890's app info meanwhile, quit, patch and start it again.
+         appmanifest_362890.acf (installed on the public build, the folder already holds the depots' files) and the
+         library entry; move the Workshop items (Blue Shift) next to the game; start Steam in the background. Never
+         ask Steam to verify (steam://validate): it refreshes the app info from Valve and drops the patch. The
+         few small files the depot store lacks stay missing; the macOS build does not use them.
 repatch  when Steam has replaced the patched app info (Valve changes 362890 about daily): quit Steam, patch, start
          it again in the background. Nothing happens when the patch is in place.
 status   the patch, the install state and the Steam processes; changes nothing.
@@ -48,7 +49,6 @@ DEPOT_STORE = Path('/Volumes/Expansion/mac-ports/blackmesa-depot')
 LINUX_DEPOTS = ('362891', '362892', '362895')
 STEAM_APP = Path('/Applications/Steam.app')
 LIBRARY_FOLDERS = STEAM / 'steamapps/libraryfolders.vdf'
-LOGS = STEAM / 'logs'
 LEFTOVERS = ('Black Mesa.app', 'steam_appid.txt')
 AGENT = Path.home() / 'Library/LaunchAgents/org.sourceport.bms-steamreal.plist'
 AGENT_TOOLS = WORK / 'steam-real-agent'
@@ -168,31 +168,6 @@ def start_steam(paths):
     return started
 
 
-def log_lines(name, since):
-    """Lines of a Steam log written after `since` (epoch seconds)."""
-    path = LOGS / name
-    if not path.exists():
-        return []
-    out = []
-    for line in path.read_text(errors='replace').splitlines():
-        m = re.match(r'\[(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)\]', line)
-        if m and time.mktime(time.strptime(m.group(1), '%Y-%m-%d %H:%M:%S')) >= int(since):
-            out.append(line)
-    return out
-
-
-def change_number(path):
-    return struct.unpack_from('<I', AppInfo.load(path).app(APPID)['header'], 36)[0]
-
-
-def refreshed_since(since, change):
-    """Steam logged a newer app info for 362890 than `change` since `since` (it then replaced the patched one)."""
-    return any(int(n) > change for line in log_lines('appinfo_log.txt', since)
-               for n in re.findall(r'\b%d=(\d+)' % APPID, line))
-
-
-# ---- the install folder -------------------------------------------------------------------------------------------
-
 def public_manifests(tree):
     """{depot: (gid, store manifest or None, store build folders holding that manifest)} for the Linux depots'
     public build."""
@@ -281,26 +256,33 @@ def steam_id64():
 
 
 def write_appmanifest(paths, tree, size):
+    """A fully installed manifest on the public build: the folder already holds the depots' files (seed), so Steam
+    has nothing to download. An "update required" manifest (StateFlags 1026) makes Steam preallocate and download
+    the whole game (15.9 GB) instead of using the files, and steam://validate refreshes the app info from Valve,
+    which drops the patch."""
     acf = paths.steamapps / ('appmanifest_%d.acf' % APPID)
     if acf.exists():
         log('%s exists, left as it is' % acf)
         return
-    build = find(tree, 'appinfo', 'depots', 'branches', 'public', 'buildid')
+    build = find(tree, 'appinfo', 'depots', 'branches', 'public', 'buildid')[2]
+    depots = {d: (gid, sum(s for s, _ in manifest_files(man).values()))
+              for d, (gid, man, _) in public_manifests(tree).items()}
+    total = sum(s for _, s in depots.values())
+    now = int(time.time())
     state = [[STRING, k, str(v)] for k, v in (
         ('appid', APPID), ('Universe', 1), ('name', find(tree, 'appinfo', 'common', 'name')[2]),
-        # 1026 = Update Required + Update Started: Steam resumes the "update" at start, checks the files that are
-        # already there and downloads only what is missing or different
-        ('StateFlags', 1026), ('installdir', find(tree, 'appinfo', 'config', 'installdir')[2]),
-        # LastPlayed now: Steam delays updates of games not played lately by days (ScheduledAutoUpdate)
-        ('LastUpdated', int(time.time())), ('LastPlayed', int(time.time())), ('SizeOnDisk', 0), ('StagingSize', 0),
-        ('buildid', 0), ('LastOwner', steam_id64()), ('UpdateResult', 0),
+        ('StateFlags', 4), ('installdir', find(tree, 'appinfo', 'config', 'installdir')[2]),
+        ('LastUpdated', now), ('LastPlayed', now), ('SizeOnDisk', total), ('StagingSize', 0),
+        ('buildid', build), ('LastOwner', steam_id64()), ('DownloadType', 1), ('UpdateResult', 0),
         ('BytesToDownload', 0), ('BytesDownloaded', 0), ('BytesToStage', 0), ('BytesStaged', 0),
-        ('TargetBuildID', build[2] if build else 0), ('AutoUpdateBehavior', 0),
+        ('TargetBuildID', build), ('AutoUpdateBehavior', 0),
         ('AllowOtherDownloadsWhileRunning', 0), ('ScheduledAutoUpdate', 0))]
-    state += [[MAP, 'InstalledDepots', []], [MAP, 'UserConfig', [[STRING, 'language', 'english']]],
+    state += [[MAP, 'InstalledDepots', [[MAP, d, [[STRING, 'manifest', gid], [STRING, 'size', str(sz)]]]
+                                        for d, (gid, sz) in depots.items()]],
+              [MAP, 'UserConfig', [[STRING, 'language', 'english']]],
               [MAP, 'MountedConfig', [[STRING, 'language', 'english']]]]
     acf.write_text(text_vdf([[MAP, 'AppState', state]]))
-    log('wrote %s (StateFlags 1026, target build %s, %d bytes expected)' % (acf, build[2] if build else '?', size))
+    log('wrote %s (installed, build %s, %d bytes)' % (acf, build, total))
 
 
 def add_library_entry(paths, size):
@@ -373,44 +355,6 @@ def patch_appinfo(paths):
     return info.app(APPID)['tree']
 
 
-def wait_installed(paths, started, change, timeout):
-    """Follow Steam until 362890 is fully installed on its target build; repatch and restart when Steam replaces
-    the app info (change number `change` when patched) meanwhile."""
-    acf = paths.steamapps / ('appmanifest_%d.acf' % APPID)
-    deadline, nudged, restarts, seen = time.time() + timeout, False, 0, 0
-    while time.time() < deadline:
-        time.sleep(15)
-        lines = [l for l in log_lines('content_log.txt', started) if 'AppID %d' % APPID in l]
-        for line in lines[seen:]:
-            log('steam: ' + line)
-            if 'update canceled' in line:
-                sys.exit('Steam stopped the install; see %s' % (LOGS / 'content_log.txt'))
-        seen = len(lines)
-        text = acf.read_text(errors='replace') if acf.exists() else ''
-        flags = re.search(r'"StateFlags"\s+"(\d+)"', text)
-        build = re.search(r'"buildid"\s+"(\d+)"', text)
-        target = re.search(r'"TargetBuildID"\s+"(\d+)"', text)
-        if flags and flags.group(1) == '4' and build and build.group(1) != '0' and \
-                (not target or target.group(1) in ('0', build.group(1))):
-            log('Black Mesa is installed (build %s)' % build.group(1))
-            return
-        if refreshed_since(started, change):
-            if restarts == 3:
-                sys.exit('Steam keeps replacing the app info; run "steam_real.py repatch" later')
-            restarts += 1
-            log('Steam refreshed the app info of %d: quit, patch, start again' % APPID)
-            quit_steam(paths)
-            patch_appinfo(paths)
-            change = change_number(paths.appinfo)
-            started = start_steam(paths)
-            seen = 0
-        elif not lines and not nudged and time.time() - started > 300:
-            nudged = True
-            log('no install activity after 5 minutes: asking Steam to verify (steam://validate/%d)' % APPID)
-            subprocess.run(['open', '-g', 'steam://validate/%d' % APPID], capture_output=True)
-    sys.exit('the install did not finish within %d minutes; Steam is left running' % (timeout // 60))
-
-
 def newest_stage():
     stages = sorted(WORK.glob('int*/mac-game/game'), key=lambda p: int(re.sub(r'\D', '', p.parts[-3]) or 0))
     if not stages:
@@ -449,9 +393,7 @@ def setup(args):
     if paths.dry:
         log('dry run done in %s; Steam was not touched%s' % (paths.dry, ' (it is running)' if was_running else ''))
         return
-    change = change_number(paths.appinfo)
-    started = start_steam(paths)
-    wait_installed(paths, started, change, args.timeout)
+    start_steam(paths)
     log('done: press Play on Black Mesa in Steam')
 
 
@@ -519,7 +461,6 @@ def main():
     p = sub.add_parser('setup')
     p.add_argument('--stage', type=Path)
     p.add_argument('--dry-run', type=Path)
-    p.add_argument('--timeout', type=int, default=4 * 3600)
     p.set_defaults(run=setup)
     p = sub.add_parser('repatch')
     p.add_argument('--dry-run', type=Path)
