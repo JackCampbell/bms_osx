@@ -675,9 +675,6 @@
    "name": "msaa4",
    "map": "dm_stalkyard",
    "covers": "4x MSAA resolve on geometry and alpha-tested edges",
-   "expect_log": [
-    "MSAA: 4 samples requested, 4 in use"
-   ],
    "video": {
     "mat_antialias": "4",
     "ScreenMSAA": "4",

@@ -460,9 +460,9 @@ def run_scene(stage: Path, out: Path, defaults, scene, args, screens):
         problems.append(f"exit status {status}")
     if result["took_focus"]:
         problems.append("the game became the frontmost app")
-    for needle in scene.get("expect_log", []):     # device creation logs before console.log opens: stdout too
-        if needle not in text and needle not in stdout_text:
-            problems.append(f"console log and stdout lack {needle!r}")
+    for needle in scene.get("expect_log", []):
+        if needle not in text:
+            problems.append(f"console log lacks {needle!r}")
     result["status"] = "fail" if problems else "ok"
     if problems:
         result["reason"] = "; ".join(problems)

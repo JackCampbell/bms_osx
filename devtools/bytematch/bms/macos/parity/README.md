@@ -94,9 +94,7 @@ Launches add `-random_invariant`. `wait N` counts command-buffer ticks, about tw
 
 Scene options: `video` and `convars` override the defaults; `args` adds launch arguments; `cfg` writes extra cfg files
 (for commands that need quotes); `freeze` is `pause` (default), `clock` or `none`; `converge` is the wait after
-freezing; `retina` moves the invisible window to a 2x display and expects a doubled image; `expect_log` lists lines the console log
-or stdout must contain (`msaa4` checks that the device really has 4 samples, which also needs a build that allows
-MSAA: retail caps `mat_antialias` at 0); `qml_patches` installs
+freezing; `retina` moves the invisible window to a 2x display and expects a doubled image; `qml_patches` installs
 loose-file edits of the stage's own QML under `bms/custom` (the loading screen scene holds the screen up after the
 load and stops its spinner).
 

@@ -678,15 +678,6 @@ void CNewPostProcess::DrawXog( NewXogParams_t *pParams, const bool *pFlags, bool
 	CMatRenderContextPtr pRenderContext( materials );
 	pRenderContext->SetXogState( *(GPU_XogState_t *)pParams );
 	ITexture *pDepthTexture = pFlags[0] ? g_NewRenderer.m_GBufDepth : g_NewRenderer.m_GBufDepth2;
-#ifdef OSX
-	// macOS MSAA (retail caps it at 0): the fog draws into the current target with the G-buffer's single-sampled
-	// depth. A multisampled backbuffer can't be paired with it (GL: incomplete framebuffer, the fog is dropped;
-	// Metal: the pass loses its depth, the volumes cover everything). The backbuffer's own depth holds the same
-	// scene depth (the G-buffer pass draws the same geometry and view-model range), so use that there.
-	if ( !pRenderContext->GetRenderTarget() && g_pMaterialSystemHardwareConfig->IsAAEnabled() )
-		pDepthTexture = NULL;
-#endif
-#line 681
 
 	switch ( pParams->m_nType )
 	{

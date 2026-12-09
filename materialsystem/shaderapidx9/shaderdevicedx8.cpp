@@ -2001,38 +2001,6 @@ void CShaderDeviceDx8::SetPresentParameters( void* hWnd, int nAdapter, const Sha
 			hr = D3D()->CheckDeviceMultiSampleType( nAdapter, DX8_DEVTYPE, 
 				m_PresentParameters.BackBufferFormat, m_PresentParameters.Windowed, 
 				multiSampleType, &nQualityLevel );
-#ifdef OSX
-			// macOS: one rule for every request, from Video options (2x/4x/8x), the console (any count, such as 6) or a
-			// config saved under the other renderer: the largest of 8, 4 and 2 that is no more than the request and
-			// that this renderer can do, or none. So GL (which could do 6) and Metal use the same counts, and the
-			// count in use is always one the Video options row lists.
-			static const int s_nMacSampleCounts[] = { 8, 4, 2 };
-			hr = E_FAIL;
-			for ( int i = 0; FAILED( hr ) && i < (int)ARRAYSIZE( s_nMacSampleCounts ); i++ )
-			{
-				if ( s_nMacSampleCounts[i] > info.m_nAASamples )
-					continue;
-				multiSampleType = ComputeMultisampleType( s_nMacSampleCounts[i] );
-				hr = D3D()->CheckDeviceMultiSampleType( nAdapter, DX8_DEVTYPE,
-					m_PresentParameters.BackBufferFormat, m_PresentParameters.Windowed,
-					multiSampleType, &nQualityLevel );
-			}
-			if ( FAILED( hr ) )
-			{
-				multiSampleType = D3DMULTISAMPLE_NONE;
-				hr = S_OK;
-			}
-			Msg( "MSAA: %d samples requested, %d in use\n", info.m_nAASamples, (int)multiSampleType );
-			// The Video options row shows mat_antialias: it holds the count in use, so the row never shows a count that
-			// is not in effect (or none, for a count it does not list). Saving the video config then keeps that count.
-			ConVarRef mat_antialias( "mat_antialias" );
-			if ( (int)multiSampleType != info.m_nAASamples && mat_antialias.IsValid() && mat_antialias.GetInt() != (int)multiSampleType )
-			{
-				Msg( "MSAA: mat_antialias set to %d, the count in use\n", (int)multiSampleType );
-				mat_antialias.SetValue( (int)multiSampleType );
-			}
-#endif
-#line 1863
 
 			nQualityLevel = 0;
 		}
