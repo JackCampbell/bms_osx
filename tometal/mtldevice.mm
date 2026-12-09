@@ -3057,6 +3057,10 @@ void CMtlDevice::Present()
 			// The job before this one went on after its present returned (the rest of the main thread's frame).
 			const double tailMs = queued && m_presentReturnTime > 0 && q->jobPrevEnd > m_presentReturnTime ? ( q->jobPrevEnd - m_presentReturnTime ) * 1000.0 : 0.0;
 			const double workMs = queued ? ( now - q->jobStart ) * 1000.0 : frameMs;
+			// The engine's gate: focused game only, one hitch per host_hitch_interval (see HostHitchLogAllowed_OSX).
+			typedef bool ( *HitchLogAllowedFn_t )( int );
+			static HitchLogAllowedFn_t s_hitchAllowed = (HitchLogAllowedFn_t)dlsym( RTLD_DEFAULT, "HostHitchLogAllowed_OSX" );
+			if ( !s_hitchAllowed || s_hitchAllowed( 1 ) )
 			MtlLog( "hitch %.1f ms: render thread worked %.1f ms after the last present, %s %.1f ms for the main thread's frame, %.1f ms on it (present %.1f); waits: free frame %.1f, "
 				"drawable %.1f, %u readbacks %.1f, %u query or serial waits %.1f, UI snapshots %.1f, %u archive lookups %.1f; GPU %.1f ms finished since the last present "
 				"(longest command buffer %.1f); %u pipeline builds %.1f ms (shader compile waits %.1f ms), %u budgeted pipeline waits %.1f ms, "

@@ -145,6 +145,36 @@ extern ConVar cl_logofile;
 #include "filesystem_io_osx.h"
 extern double g_flFrameSleepMs_OSX, g_flFrameStartMs_OSX, g_flConFlushMs_OSX, g_flPumpMs_OSX, g_flMacDrawableMs_OSX;	// sys_engine.cpp
 static ConVar host_hitch_ms( "host_hitch_ms", "50", 0, "Log main-thread frames longer than this (ms) with where the time went; 0 = off" );
+static ConVar host_hitch_interval( "host_hitch_interval", "2", 0, "Log at most one hitch (the main thread's line and tometal's) per this many seconds" );
+
+// Hitch lines go out only while the game window has focus (an unfocused game sleeps between frames, so every frame
+// would count), and at most one hitch per host_hitch_interval. A hitch is the main thread's line and tometal's
+// render-thread line: whichever comes first opens the hitch, and the other kind may follow within a quarter second.
+// tometal looks this up with dlsym and calls it from the render thread.
+#include <mutex>
+#include "igame.h"
+DLL_EXPORT bool HostHitchLogAllowed_OSX( int nKind )
+{
+	if ( !game || !game->IsActiveApp() )
+		return false;
+	static std::mutex s_mutex;
+	static double s_flOpened = -1e9;
+	static int s_nKinds = 0;
+	std::lock_guard<std::mutex> lock( s_mutex );
+	const double flNow = Plat_FloatTime();
+	if ( flNow - s_flOpened >= host_hitch_interval.GetFloat() )
+	{
+		s_flOpened = flNow;
+		s_nKinds = 1 << nKind;
+		return true;
+	}
+	if ( flNow - s_flOpened < 0.25 && !( s_nKinds & ( 1 << nKind ) ) )
+	{
+		s_nKinds |= 1 << nKind;
+		return true;
+	}
+	return false;
+}
 #else
 #line 138
 #endif
@@ -2386,7 +2416,7 @@ void CFrameTimer::MarkFrame()
 			io = *pIO;
 			*pIO = FileSystemIO_OSX_t();
 		}
-		if ( host_hitch_ms.GetFloat() > 0.0f && flWallMs > host_hitch_ms.GetFloat() )
+		if ( host_hitch_ms.GetFloat() > 0.0f && flWallMs > host_hitch_ms.GetFloat() && HostHitchLogAllowed_OSX( 0 ) )
 		{
 			const double flOtherMs = flWallMs - flSleepMs - fs_input - fs_server - fs_client - fs_render - fs_sound - fs_cldll -
 				flFrameStartMs - flConFlushMs - flPumpMs;
