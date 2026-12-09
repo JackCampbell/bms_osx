@@ -3,7 +3,7 @@
 # int44 + bms-r13-steamreal (hitch lines gated: focused only, one per 2 s; MSAA removed, mat_antialias capped at 0).
 # usage: build_step.sh [clone]   Detached; rc in int45/build.done
 B=/Volumes/Expansion/mac-ports/blackmesa-work
-cd $B/worktrees/bms-int-44 || exit 1
+cd $B/worktrees/bms-int-45 || exit 1
 export TMPDIR=$B/int45/tmp PYTHONDONTWRITEBYTECODE=1 WAFLOCK=.lock-waf-int45
 rm -f $B/int45/build.done
 echo "start $(date) load $(sysctl -n vm.loadavg) head $(git rev-parse --short HEAD)"

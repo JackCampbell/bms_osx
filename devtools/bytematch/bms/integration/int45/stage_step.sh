@@ -4,7 +4,7 @@
 # usage: stage_step.sh [<folder name under int45>, default staging-game] 
 B=/Volumes/Expansion/mac-ports/blackmesa-work
 S=$B/int45/${1:-staging-game}
-R=$B/worktrees/bms-int-44
+R=$B/worktrees/bms-int-45
 export TMPDIR=$B/int45/tmp PYTHONDONTWRITEBYTECODE=1
 rm -f $B/int45/stage.done
 echo "stage start $(date) load $(sysctl -n vm.loadavg) head $(git -C $R rev-parse --short HEAD)"
