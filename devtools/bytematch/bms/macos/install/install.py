@@ -9,8 +9,8 @@ usage: install.py <staged game dir> [--dest DIR] [--dry-run]
   --dry-run          print what would change, change nothing
 
 Rules:
-  - Depot files are never written: a stage entry whose path is in any Linux depot manifest (362891, 362892, 362895,
-    any build in the depot store) is skipped, so Steam's updates and verifies leave our files alone and ours never
+  - Depot files are never written: a stage entry whose path is in any depot manifest (362891, 362892, 362894,
+    362895, any build in the depot store) is skipped, so Steam's updates and verifies leave our files alone and ours never
     replace Steam's. Stage files at a depot path with different content are listed (today only the stage's bms.sh,
     which bms_mac.sh replaces).
   - Our files (bms_osx, bin/*.dylib, Qt, ...) are cloned in; the list of what we installed is kept in
@@ -33,7 +33,7 @@ HERE = Path(__file__).resolve().parent
 DEFAULT_DEST = Path('/Volumes/Expansion/SteamLibrary/steamapps/common/Black Mesa')
 DEPOT_STORE = Path('/Volumes/Expansion/mac-ports/blackmesa-depot')
 COPY_USERDATA = HERE.parents[1] / 'integration/int33/copy_userdata.py'
-LINUX_DEPOTS = ('362891', '362892', '362895')
+DEPOTS = ('362891', '362892', '362894', '362895')  # content, Linux, Windows, language
 RECORD = '.bms_mac_files'
 NOT_INSTALLED = {'steam_appid.txt', 'play_blueshift.sh', 'bms_mac.sh'}
 USERDATA_FILES = {'cfg/config.cfg', 'cfg/videoconfig_mac.cfg', 'cfg/renderer_mac.cfg', 'glshaders.cfg',
@@ -69,15 +69,15 @@ def game_running():
 
 
 def store_manifests():
-    """(depot, gid, manifest, build folder) for every Linux-depot manifest in the depot store."""
+    """(depot, gid, manifest, build folder) for every Black Mesa depot manifest in the depot store."""
     for manifest in sorted(DEPOT_STORE.glob('depots/*/*/.DepotDownloader/*.manifest')):
         depot, _, gid = manifest.stem.partition('_')
-        if depot in LINUX_DEPOTS:
+        if depot in DEPOTS:
             yield depot, gid, manifest, manifest.parent.parent
 
 
 def depot_paths():
-    """{relative path: set of SHA-1s} over every Linux depot manifest in the store."""
+    """{relative path: set of SHA-1s} over every depot manifest in the store."""
     from steamfiles import manifest_files
     paths, seen = {}, set()
     for depot, gid, manifest, _ in store_manifests():
