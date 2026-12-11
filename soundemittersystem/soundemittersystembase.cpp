@@ -6,12 +6,17 @@
 
 
 #include <KeyValues.h>
+#ifdef _MSC_VER
+#include "utlbuffer.h"
+#endif
 #include "filesystem.h"
 #include "utldict.h"
 #include "interval.h"
 #include "engine/IEngineSound.h"
 #include "soundemittersystembase.h"
+#ifndef _MSC_VER
 #include "utlbuffer.h"
+#endif
 #include "soundchars.h"
 #include "vstdlib/random.h"
 #include "checksum_crc.h"

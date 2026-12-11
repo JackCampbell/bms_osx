@@ -30,8 +30,13 @@
 #include "utlvector.h"
 #include "utlqueue.h"
 #include "UtlSortVector.h"
+#ifdef _MSC_VER
+#include "tier1/exprevaluator.h"
+#include "convar.h"
+#else
 #include "convar.h"
 #include "tier1/exprevaluator.h"
+#endif
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include <tier0/memdbgon.h>
