@@ -6,6 +6,14 @@
 
 /// FIXME: As soon as all references to mathlib.c are gone, include it in here
 
+#if defined( BMS_WIN_LEGACY_TOOLS )
+// Older tool builds declared the vector dispatch pointers before math_pfns.h.
+class Vector;
+extern float (__fastcall *pfVectorNormalize)( Vector& v );
+extern void (__fastcall *pfVectorNormalizeFast)( Vector& v );
+extern float (*pfInvRSquared)( const float *v );
+#endif
+
 #if defined( _MSC_VER ) && defined( _M_IX86 )
 // Include the inline trigonometry helpers before the profiling headers on Win32.
 #include "mathlib/mathlib.h"
