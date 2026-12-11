@@ -16,6 +16,9 @@
 #define _wtoi64(arg) wcstoll(arg, NULL, 10)
 #endif
 
+#ifdef _MSC_VER
+#include "utlbuffer.h"
+#endif
 #include <KeyValues.h>
 #include "filesystem.h"
 #include <vstdlib/IKeyValuesSystem.h>
@@ -25,7 +28,9 @@
 #include <stdlib.h>
 #include "tier0/dbg.h"
 #include "tier0/mem.h"
+#ifndef _MSC_VER
 #include "utlbuffer.h"
+#endif
 #include "utlhash.h"
 #include "utlvector.h"
 #include "utlqueue.h"
