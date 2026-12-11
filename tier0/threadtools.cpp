@@ -1269,6 +1269,10 @@ bool ThreadInterlockedAssignIf( long volatile *pDest, long value, long comperand
 
 //-----------------------------------------------------------------------------
 
+#ifdef _MSC_VER
+// Keep the Win32 assertion line numbers from before the Darwin atomics port.
+#line 1248
+#endif
 #if defined(_WIN32) && defined(THREAD_PROFILER)
 void ThreadNotifySyncNoop(void *p) {}
 

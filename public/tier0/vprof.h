@@ -687,6 +687,10 @@ DBG_INTERFACE CVProfile g_VProfCurrentProfile;
 //-----------------------------------------------------------------------------
 
 DBG_INTERFACE bool g_VProfSignalSpike;
+#if defined(_MSC_VER) && defined(TIER0_DLL_EXPORT)
+// MSVC orders the profiler counters by their first declaration.
+extern int g_TotalFrames;
+#endif
 
 class CVProfSpikeDetector
 {
