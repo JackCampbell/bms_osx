@@ -22,15 +22,20 @@
 #include "inputsystem/iinputsystem.h"
 #include "tier0/icommandline.h"
 #include "p4lib/ip4.h"
+#ifdef _WIN32
+#include "interfaces/interfaces.h"
+#endif
 
 //-----------------------------------------------------------------------------
 // Global systems
 //-----------------------------------------------------------------------------
 IHammer *g_pHammer;
-IMaterialSystem *g_pMaterialSystem;
 IFileSystem *g_pFileSystem;
+#ifndef _WIN32
+IMaterialSystem *g_pMaterialSystem;
 IDataCache *g_pDataCache;
 IInputSystem *g_pInputSystem;
+#endif
 
 //-----------------------------------------------------------------------------
 // The application object

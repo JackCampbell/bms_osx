@@ -58,14 +58,22 @@ def ensure_release_link(proj_dir):
 
 
 def tool_launcher_flags(projdir, args, log):
-    output_names = {r"/out:release\vvis.exe", r"/out:release\vtex.exe"}
-    selected = output_names.intersection(arg.lower() for arg in args)
-    if not selected:
+    output = next((a.rsplit("\\", 1)[-1].lower() for a in args if a.upper().startswith("/OUT:")), "")
+    if not output.endswith(".exe"):
         return []
+    stem = output[:-4]
+    if stem in B.OLDER_TOOLS:
+        return ["/MANIFEST:EMBED", "/LARGEADDRESSAWARE:NO"]
 
     # The SDK's manifest tool rewrites namespace declarations. Compile the
     # manifest as an explicit resource to preserve the retail serialization.
     manifest = Path(HERE, "tool_launchers.manifest").read_text(encoding="utf-8")
+    if stem in {"hammer", "bms"}:
+        common_controls = (
+            '<dependency><dependentAssembly><assemblyIdentity type="win32" '
+            'name="Microsoft.Windows.Common-Controls" version="6.0.0.0" processorArchitecture="*" '
+            'publicKeyToken="6595b64144ccf1df" language="*"/></dependentAssembly></dependency>')
+        manifest = manifest.replace("<trustInfo", common_controls + "<trustInfo")
     declaration, assembly = manifest.split("\n", 1)
     assembly = re.sub(r">\s+<", "><", assembly.strip())
     assembly = re.sub(r"<([\w:]+)([^<>]*?)/>", r"<\1\2></\1>", assembly)
@@ -81,10 +89,11 @@ def tool_launcher_flags(projdir, args, log):
         raise RuntimeError(f"Resource compilation for {projdir} failed with code {rc}. See {log}")
 
     flags = ["/MANIFEST:NO", resource]
-    if r"/out:release\vvis.exe" in selected:
+    flags.append("/LARGEADDRESSAWARE")
+    if stem in {"vvis", "vrad", "hammer", "vbsp", "mdl2legacy", "fixenvmapmasks"}:
         flags.append("/STACK:8388608,8388608")
-    else:
-        flags.append("/LARGEADDRESSAWARE")
+    if stem in {"bms", "shadercompile"}:
+        flags.append("/FIXED:NO")
     return flags
 
 

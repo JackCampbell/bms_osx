@@ -25,7 +25,13 @@ WINE_BIN = os.path.join(T, "wine-stable-11.0_1/Wine Stable.app/Contents/Resource
 PREFIX = os.environ.get("BMS_WINEPREFIX", "/Volumes/Expansion/mac-ports/blackmesa-work/windows/prefix")
 JENKINS = "C:\\Jenkins\\workspace\\bms_win32\\src"
 JENKINS_LINK = os.path.join(PREFIX, "drive_c/Jenkins/workspace/bms_win32/src")
-PDB_DIRECTORIES = {"filesystem_stdio": "Release_Stdio", "stdshader_dbg": "Release_dbg"}
+PDB_DIRECTORIES = {
+    "filesystem_stdio": "Release_Stdio", "vtex_dll": "Release_dll",
+    "server": "Release_bms", "client": "Release_bms",
+    **{"stdshader_" + version: "Release_" + version for version in ("dbg", "dx6", "dx7", "dx8", "dx9")},
+}
+OLDER_TOOLS = {"elementviewer", "glview", "height2normal", "height2ssbump", "mksheet",
+               "motionmapper", "normal2ssbump", "pfm2tgas", "mysql_wrapper"}
 
 # Defines every Jenkins module has that the VPCs only set for $SOURCESDK: retail has no RAD
 # Telemetry (no g_Telemetry export from tier0, no imports of it).
@@ -51,7 +57,8 @@ PREBUILT_PROJECTS = {"lib/common/havana_constraints.lib": "havana_constraints", 
                      "lib/common/hk_math.lib": "hk_math", "lib/common/ivp_compactbuilder.lib": "ivp_compactbuilder",
                      "lib/common/ivp_physics.lib": "ivp_physics", "lib/public/nvtristrip.lib": "nvtristriplib",
                      "lib/common/mxtoolkitwin32.lib": "mxtoolkitwin32", "lib/public/dme_controls.lib": "dme_controls",
-                     "lib/public/sfmobjects.lib": "sfmobjects", "lib/public/fgdlib.lib": "fgdlib"}
+                     "lib/public/sfmobjects.lib": "sfmobjects", "lib/public/fgdlib.lib": "fgdlib",
+                     "lib/public/toolutils.lib": "tools/toolutils/toolutils.vpc"}
 # Import libraries of third-party DLLs, made from the retail DLL's export table.
 DEPOT = "/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362894/26713286"
 THIRDPARTY_IMPLIBS = {"steam_api": "bin/steam_api.dll", "lib/public/SDL2.lib": "bin/SDL2.dll",
@@ -92,7 +99,14 @@ def winpath(rel):
 def pdb_altpath(module):
     output = module["output"]
     directory = PDB_DIRECTORIES.get(output, "Release")
-    return "/PDBALTPATH:" + winpath(f"{module['project_dir']}/{directory}/{output}.pdb")
+    project = module["project_dir"]
+    if output == "vaudio_vorbis":
+        project = "engine/voice_codecs/vorbis"
+    path = f"{project}/{directory}/{output}.pdb".replace("/", "\\")
+    root = JENKINS
+    if output in OLDER_TOOLS or output in {"stdshader_dx6", "stdshader_dx7", "stdshader_dx8"}:
+        root = r"D:\blackmesa\src"
+    return "/PDBALTPATH:" + root + "\\" + path
 
 
 def env():
@@ -100,6 +114,8 @@ def env():
     e.update(WINEPREFIX=PREFIX, WINEDEBUG="-all", MVK_CONFIG_LOG_LEVEL="0",
              WINEDLLOVERRIDES="msvcr120,msvcp120=n;msxml6=n,b;mscoree,mshtml=;winemenubuilder.exe=d")
     vs = "Z:" + VS.replace("/", "\\")
+    # Link invokes the SDK resource compiler for /MANIFEST:EMBED.
+    e["WINEPATH"] = vs + r"\sdk71a\Bin"
     e["INCLUDE"] = "%s\\VC\\include;%s\\sdk71a\\Include;%s" % (vs, vs, "Z:" + COMPAT_INCLUDE.replace("/", "\\"))
     e["LIB"] = "%s\\VC\\lib;%s\\sdk71a\\Lib" % (vs, vs)
     for k in ("CL", "_CL_", "LINK", "_LINK_"):
@@ -388,7 +404,7 @@ class Builder:
         args = ["/NOLOGO"] + m["link"] + ["/OUT:Release\\" + outname, "/PDB:Release\\%s.pdb" % m["output"],
                                           "/IMPLIB:Release\\%s.lib" % m["output"], "/MAP:Release\\%s.map" % m["output"],
                                           "/ERRORREPORT:NONE"]
-        if m["output"] in PDB_DIRECTORIES:
+        if m["output"] in PDB_DIRECTORIES or m["output"] in OLDER_TOOLS:
             args.append(pdb_altpath(m))
         if m["type"] == "dll":
             args.append("/DLL")

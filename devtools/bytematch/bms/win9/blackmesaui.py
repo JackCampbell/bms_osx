@@ -93,6 +93,8 @@ def build(builder, jobs):
         libs.append(lib)
     run("link", ["/NOLOGO", "/DLL", "/DEBUG", "/INCREMENTAL:NO", "/OPT:REF", "/OPT:NOICF",
                  "/MACHINE:X86", r"/OUT:Release\BlackMesaUI.dll", r"/PDB:Release\BlackMesaUI.pdb",
+                 "/PDBALTPATH:" + builder.winpath(
+                     "ui/project/BlackMesaUI-Build-MSVC2013-x86-Release/release/BlackMesaUI.pdb"),
                  r"/MAP:Release\BlackMesaUI.map"] + ["Release\\" + o for o in objects] + libs
         + ["kernel32.lib", "user32.lib"])
     print(f"Linked BlackMesaUI.dll from {len(objects)} objects")
