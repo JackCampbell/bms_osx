@@ -9,7 +9,9 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(PROJECT.parent / 'devtools/bytematch/bms/ui'))
 import gameui2_mak
 
-gameui2_mak.FILES += [
+# The allocator functions precede GameConsole in .text, and vgui_controls
+# supplies the first project initializer in .init_array.
+gameui2_mak.FILES[:0] = [
     '../public/tier0/memoverride.cpp',
     '../public/vgui_controls/vgui_controls.cpp',
 ]

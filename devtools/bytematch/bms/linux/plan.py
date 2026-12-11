@@ -9,7 +9,7 @@ the modules. One line per project, tab separated:
 
     projdir  makefile  conftype  config  output  objsuffix  extraflags
 
-config is "srv" for <proj>_linux32_srv.mak / *_srv_* makefiles, "nopic" for the three
+config is "srv" for <proj>_linux32_srv.mak / *_srv_* makefiles, "nopic" for the four
 TEXTREL modules and their private archive copies, otherwise "client". For archives,
 output is the in-container path the module makefiles' LIBFILES expect (GAMEOUTPUTFILE
 override; jpeglib.a is installed as libjpeg.a); for dll/exe projects it is the makefile's own
@@ -24,7 +24,7 @@ import argparse, collections, json, os, re, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 # Archives a module expects under a name the project does not produce.
 ALIASES = {'libjpeg.a': 'jpeglib.a'}
-NONPIC = {'bugreporter_filequeue', 'bugreporter_public', 'serverplugin_empty'}
+NONPIC = {'bugreporter_filequeue', 'bugreporter_public', 'serverplugin_empty', 'video_services'}
 
 
 def read_modules(path, want_all=False):

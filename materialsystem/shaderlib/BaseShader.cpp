@@ -630,6 +630,14 @@ void CBaseShader::SetColorState( int colorVar, bool setAlpha )
 }
 
 
+#if defined( LINUX ) && defined( __i386__ )
+// The i386 shader libraries retain this entry after removal of EnableConstantColor.
+void CBaseShader::SetModulationShadowState( int tintVar )
+{
+}
+#endif
+
+#line 633
 void CBaseShader::SetModulationDynamicState( int tintVar )
 {
 	if (tintVar != -1)

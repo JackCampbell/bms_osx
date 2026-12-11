@@ -8,15 +8,26 @@ $(SO_File): $(filter %.a,$(LIBFILES))
 endif
 endif
 
-# Retail's __DATE__/__TIME__ literals (bms-headers-r2 session 9).
-BMS_RETAIL_DATE = -Wno-builtin-macro-redefined '-D__DATE__="Nov 16 2026"'
+# GCC 4.8 predates SOURCE_DATE_EPOCH. Use the source timestamp for the
+# engine and client build strings, and for Qt's embedded shader mtimes.
+ifneq ($(SOURCE_DATE_EPOCH),)
+ifneq ($(filter engine_linux32.mak engine_linux32_srv.mak,$(BMS_MAK)),)
+BMS_CLOCK_OBJECT := $(OBJ_DIR)/sys_dll2.o
+else ifeq ($(BMS_MAK),client_linux32_bms.mak)
+BMS_CLOCK_OBJECT := $(OBJ_DIR)/init_0292_bms_show_build_info.o
+endif
+ifdef BMS_CLOCK_OBJECT
+BMS_DATE := $(shell LC_ALL=C date -u -d "@$$SOURCE_DATE_EPOCH" '+%b %e %Y')
+BMS_TIME := $(shell LC_ALL=C date -u -d "@$$SOURCE_DATE_EPOCH" '+%T')
+$(BMS_CLOCK_OBJECT): override GCC_ExtraCompilerFlags += -Wno-builtin-macro-redefined '-D__DATE__="$(BMS_DATE)"' '-D__TIME__="$(BMS_TIME)"'
+$(BMS_CLOCK_OBJECT): $(OBJ_DIR)/.source-date-epoch
+else ifeq ($(BMS_MAK),BlackMesaUI_linux32.mak)
+$(OBJ_DIR)/qrc_BlackMesaUI.cpp: $(OBJ_DIR)/.source-date-epoch
+endif
+endif
 
-ifeq ($(BMS_MAK),engine_linux32.mak)
-$(OBJ_DIR)/sys_dll2.o: override GCC_ExtraCompilerFlags += $(BMS_RETAIL_DATE) '-D__TIME__="20:40:29"'
-endif
-ifeq ($(BMS_MAK),engine_linux32_srv.mak)
-$(OBJ_DIR)/sys_dll2.o: override GCC_ExtraCompilerFlags += $(BMS_RETAIL_DATE) '-D__TIME__="20:53:57"'
-endif
-ifeq ($(BMS_MAK),client_linux32_bms.mak)
-$(OBJ_DIR)/init_0292_bms_show_build_info.o: override GCC_ExtraCompilerFlags += $(BMS_RETAIL_DATE) '-D__TIME__="20:39:44"'
+# Only bsppack pulls the codec wrapper from this archive. It calls libc
+# malloc/free directly and has no opportunistic compressor.
+ifeq ($(BMS_MAK),lzma_linux32.mak)
+$(OBJ_DIR)/lzma.o: override GCC_ExtraCompilerFlags += -DBMS_LINUX_LZMA
 endif

@@ -648,6 +648,34 @@ ConVar::ConVar( const char *pName, const char *pDefaultValue, int flags /* = 0 *
 	Create( pName, pDefaultValue, flags );
 }
 
+#ifdef BMS_LINUX_LEGACY_TOOLS
+// The non-PIC archive predates the constructor reorder in the game library.
+ConVar::ConVar( const char *pName, const char *pDefaultValue, int flags, const char *pHelpString )
+{
+	Create( pName, pDefaultValue, flags, pHelpString );
+}
+
+ConVar::ConVar( const char *pName, const char *pDefaultValue, int flags, const char *pHelpString, bool bMin, float fMin, bool bMax, float fMax )
+{
+	Create( pName, pDefaultValue, flags, pHelpString, bMin, fMin, bMax, fMax );
+}
+
+ConVar::ConVar( const char *pName, const char *pDefaultValue, int flags, const char *pHelpString, FnChangeCallback_t callback )
+{
+	Create( pName, pDefaultValue, flags, pHelpString, false, 0.0, false, 0.0, false, 0.0, false, 0.0, callback );
+}
+
+ConVar::ConVar( const char *pName, const char *pDefaultValue, int flags, const char *pHelpString, bool bMin, float fMin, bool bMax, float fMax, FnChangeCallback_t callback )
+{
+	Create( pName, pDefaultValue, flags, pHelpString, bMin, fMin, bMax, fMax, false, 0.0, false, 0.0, callback );
+}
+
+ConVar::ConVar( const char *pName, const char *pDefaultValue, int flags, const char *pHelpString, bool bMin, float fMin, bool bMax, float fMax, bool bCompMin, float fCompMin, bool bCompMax, float fCompMax, FnChangeCallback_t callback )
+{
+	Create( pName, pDefaultValue, flags, pHelpString, bMin, fMin, bMax, fMax, bCompMin, fCompMin, bCompMax, fCompMax, callback );
+}
+#else
+#line 651
 ConVar::ConVar( const char *pName, const char *pDefaultValue, int flags, const char *pHelpString, bool bMin, float fMin, bool bMax, float fMax, bool bCompMin, float fCompMin, bool bCompMax, float fCompMax, FnChangeCallback_t callback )
 {
 	Create( pName, pDefaultValue, flags, pHelpString, bMin, fMin, bMax, fMax, bCompMin, fCompMin, bCompMax, fCompMax, callback );
@@ -676,7 +704,9 @@ ConVar::ConVar( const char *pName, const char *pDefaultValue, int flags, const c
 {
 	Create( pName, pDefaultValue, flags, pHelpString, bMin, fMin, bMax, fMax );
 }
+#endif
 
+#line 680
 ConVar::~ConVar( void )
 {
 	if ( m_Value.m_pszString )
@@ -1109,7 +1139,13 @@ void ConVar::InternalSetIntValue( int nValue )
 //-----------------------------------------------------------------------------
 void ConVar::InternalSetValue( const char *value )
 {
+#ifdef BMS_LINUX_LEGACY_TOOLS
+	if ( __builtin_expect( ShouldQueueMaterialThreadSet( this ), 0 ) )
+#else
+#line 1089
 	if ( ShouldQueueMaterialThreadSet( this ) )
+#endif
+#line 1090
 	{
 		g_pCVar->QueueMaterialThreadSetValue( this, value );
 		return;
