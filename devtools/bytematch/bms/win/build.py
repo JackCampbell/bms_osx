@@ -387,12 +387,17 @@ class Builder:
         if lz:
             libs = lz + [x for x in libs if x not in lz]
         # These projects resolve interface globals before the tier1 members.
-        if m["output"] in {"splitskybox", "captioncompiler", "mdllib", "inputsystem",
-                           "soundsystem", "sourcevr", "vtex_dll"}:
+        if m["output"] in {"splitskybox", "mdllib", "inputsystem", "vtex_dll"}:
             archives = {lib.rsplit("\\", 1)[-1].lower(): lib for lib in libs}
             if "interfaces.lib" in archives and "tier1.lib" in archives:
                 libs.remove(archives["interfaces.lib"])
                 libs.insert(libs.index(archives["tier1.lib"]), archives["interfaces.lib"])
+        # MSBuild appends the sorted project references after the explicit
+        # linker inputs. Keep the original ordering for other project versions.
+        project_refs = []
+        if m["output"] in {"captioncompiler", "mysql_wrapper", "soundsystem", "sourcevr"}:
+            project_refs = sorted(libs, key=lambda path: path.rsplit("\\", 1)[-1].lower())
+            libs = []
         prebuilt = [l["prebuilt"] for l in m["libs"] if l.get("prebuilt")]
         for d in deps:   # a static library's own $Lib prebuilts and $File .libs go to whoever links it
             if d["type"] == "lib":
@@ -445,7 +450,7 @@ class Builder:
         # MSBuild places MASM outputs before the C and C++ objects.
         assembly = {Path(s["path"]).stem.lower() for s in m["sources"] if s["lang"] == "asm"}
         objs.sort(key=lambda obj: Path(obj.replace("\\", "/")).stem.lower() not in assembly)
-        args += objs + res + libs + syslibs
+        args += objs + res + libs + syslibs + project_refs
         rc, dt = run_in(proj, "link", args, log)
         wineserver_kill()  # link /DEBUG leaves mspdbsrv running
         print("  link %s rc=%d %.0fs" % (outname, rc, dt))
