@@ -52,7 +52,10 @@ void Sys_Error (char *error, ...);
 
 const Vector vec3_origin(0,0,0);
 const QAngle vec3_angle(0,0,0);
+#ifndef BMS_LINUX_LEGACY_TOOLS
 const AngularImpulse vec3_angularimpulse(0,0,0);
+#endif
+#line 56
 const Vector vec3_invalid( FLT_MAX, FLT_MAX, FLT_MAX );
 const int nanmask = 255<<23;
 

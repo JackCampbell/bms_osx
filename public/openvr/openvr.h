@@ -570,6 +570,9 @@ public:
 	* depends on what the user has set in the chaperone calibration tool and previous calls to ResetSeatedZeroPose. */
 	virtual HmdMatrix34_t GetSeatedZeroPoseToStandingAbsoluteTrackingPose() = 0;
 
+	// The i386 Linux SourceVR client uses the layout with property methods
+	// immediately after tracking. IsTrackedDeviceConnected is slot 15 there.
+#if !( defined( SOURCEVR_DLL ) && defined( LINUX ) && defined( __i386__ ) )
 	// ------------------------------------
 	// RenderModel methods
 	// ------------------------------------
@@ -591,6 +594,7 @@ public:
 
 	/** Frees a previously returned render model */
 	virtual void FreeRenderModel( RenderModel_t *pRenderModel ) = 0;
+#endif
 
 	// ------------------------------------
 	// Property methods

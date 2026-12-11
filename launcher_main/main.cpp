@@ -415,6 +415,31 @@ int APIENTRY WinMain( HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdL
 
 #include <fcntl.h>
 
+#if defined( __i386__ )
+#include <fpu_control.h>
+#include <xmmintrin.h>
+
+// The Linux launcher sets x87 double precision and resets SSE before main.
+static void __attribute__((constructor)) InitDefaultFPUState()
+{
+	fpu_control_t control;
+	_FPU_GETCW( control );
+	unsigned int mxcsr = _mm_getcsr();
+	printf( "%s: Old FPU Control Word - 0x%04X!\n", __func__, control );
+	printf( "%s: Old MXCSR - 0x%08X!\n", __func__, mxcsr );
+
+	control = ( _FPU_DEFAULT & ~_FPU_EXTENDED ) | _FPU_DOUBLE;
+	_FPU_SETCW( control );
+	_mm_setcsr( _MM_MASK_MASK );
+
+	_FPU_GETCW( control );
+	mxcsr = _mm_getcsr();
+	printf( "%s: New FPU Control Word - 0x%04X!\n", __func__, control );
+	printf( "%s: New MXCSR - 0x%08X!\n", __func__, mxcsr );
+	printf( "%s: Done!\n", __func__ );
+}
+#endif
+
 static bool IsDebuggerPresent( int time )
 {
 	// Need to get around the __wrap_open() stuff. Just find the open symbol

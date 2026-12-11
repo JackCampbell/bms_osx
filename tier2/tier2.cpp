@@ -16,8 +16,15 @@
 //-----------------------------------------------------------------------------
 // Used by the resource system for fast resource frame counter
 //-----------------------------------------------------------------------------
+#if defined( LINUX ) && defined( __i386__ )
+// GCC 4.8 emits these globals in reverse order. The retail frame counter
+// immediately precedes the five precacher pointers in .bss.
+CBaseResourcePrecacher *CBaseResourcePrecacher::sm_pFirst[PRECACHE_SYSTEM_COUNT] = { 0 };
+uint32 g_nResourceFrameCount;
+#else
 uint32 g_nResourceFrameCount;
 CBaseResourcePrecacher *CBaseResourcePrecacher::sm_pFirst[PRECACHE_SYSTEM_COUNT] = { 0 };
+#endif
 static bool s_bPrecachesRegistered;
 
 

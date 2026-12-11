@@ -9,7 +9,8 @@ the modules. One line per project, tab separated:
 
     projdir  makefile  conftype  config  output  objsuffix  extraflags
 
-config is "srv" for <proj>_linux32_srv.mak / *_srv_* makefiles, else "client". For archives,
+config is "srv" for <proj>_linux32_srv.mak / *_srv_* makefiles, "nopic" for the three
+TEXTREL modules and their private archive copies, otherwise "client". For archives,
 output is the in-container path the module makefiles' LIBFILES expect (GAMEOUTPUTFILE
 override; jpeglib.a is installed as libjpeg.a); for dll/exe projects it is the makefile's own
 GAMEOUTPUTFILE/OUTPUTFILE (relative path). extraflags is the project's own
@@ -23,6 +24,7 @@ import argparse, collections, json, os, re, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 # Archives a module expects under a name the project does not produce.
 ALIASES = {'libjpeg.a': 'jpeglib.a'}
+NONPIC = {'bugreporter_filequeue', 'bugreporter_public', 'serverplugin_empty'}
 
 
 def read_modules(path, want_all=False):
@@ -134,6 +136,7 @@ class Tree:
 
     def plan(self, sel):
         order, seen, missing = [], set(), set()
+        nonpic = set()
 
         def visit(p, stack=()):
             key = (p['projdir'], p['makefile'])
@@ -151,6 +154,9 @@ class Tree:
             if p is None:
                 sys.exit('%s: %s/%s not generated; run gen_makefiles.sh' % (m['id'], m['projdir'], m['makefile']))
             visit(p)
+            if m['id'] in NONPIC:
+                nonpic.add(p['makefile'])
+                nonpic.update(lib['makefile'] for lib in self.deps(p)[0])
         order.sort(key=lambda p: 0 if p['conftype'] == 'lib' else 1 if p['importlib'] else 2)
         rev = {v: k for k, v in ALIASES.items()}
         rows = []
@@ -160,9 +166,14 @@ class Tree:
                 out = '/workspace/src/' + self.libpath.get(alias(b, rev), 'lib/public/linux32/' + b)
             else:
                 out = p['gameoutput'] or p['output']
-            rows.append(dict(projdir=p['projdir'], makefile=p['makefile'], conftype=p['conftype'],
-                             config=p['config'], output=out, extraflags=p['extraflags'],
-                             objsuffix=p['objsuffix']))
+            row = dict(projdir=p['projdir'], makefile=p['makefile'], conftype=p['conftype'],
+                       config=p['config'], output=out, extraflags=p['extraflags'], objsuffix=p['objsuffix'])
+            if p['makefile'] in nonpic:
+                if p['conftype'] == 'lib':
+                    rows.append(row)
+                    row = dict(row, output=os.path.splitext(out)[0] + '_nopic.a', objsuffix='_nopic')
+                row['config'] = 'nopic'
+            rows.append(row)
         return rows, sorted(missing)
 
 

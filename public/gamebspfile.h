@@ -210,6 +210,11 @@ struct StaticPropLumpV6_t
 	//	int				m_Lighting;			// index into the GAMELUMP_STATIC_PROP_LIGHTING lump
 };
 
+#if defined( BSPPACK_EXPORTS ) && defined( LINUX ) && defined( __i386__ )
+// Black Mesa stores the flags and lightmap dimensions at the end of V7.
+#define BMS_BSPPACK_V7_LIGHTMAP
+#endif
+
 struct StaticPropLumpV7_t
 {
 	DECLARE_BYTESWAP_DATADESC();
@@ -219,7 +224,9 @@ struct StaticPropLumpV7_t
 	unsigned short	m_FirstLeaf;
 	unsigned short	m_LeafCount;
 	unsigned char	m_Solid;
+#ifndef BMS_BSPPACK_V7_LIGHTMAP
 	unsigned char	m_Flags;
+#endif
 	int				m_Skin;
 	float			m_FadeMinDist;
 	float			m_FadeMaxDist;
@@ -227,7 +234,13 @@ struct StaticPropLumpV7_t
 	float			m_flForcedFadeScale;
 	unsigned short	m_nMinDXLevel;
 	unsigned short	m_nMaxDXLevel;
+#ifdef BMS_BSPPACK_V7_LIGHTMAP
+	unsigned int	m_Flags;
+	unsigned short	m_nLightmapResolutionX;
+	unsigned short	m_nLightmapResolutionY;
+#else
 	color32			m_DiffuseModulation;	// per instance color and alpha modulation
+#endif
 };
 
 struct StaticPropLumpV10_t

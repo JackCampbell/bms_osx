@@ -14,6 +14,7 @@ $Macro OUTBINDIR	"$SRCDIR\..\game"
 $Macro OUTBINNAME	"default"
 $Macro OUTBINNAME       "hl2_osx" [$OSXALL]
 $Macro OUTBINNAME       "hl2_linux" [$LINUXALL]
+$Macro OUTBINNAME       "bms_linux" [$LINUX32]
 
 $Include "$SRCDIR\vpc_scripts\source_exe_base.vpc"
 

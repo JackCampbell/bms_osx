@@ -14,13 +14,15 @@
 # precompiled headers honoured by the leak VPC's makefiles (gen_makefiles.sh); archives rebuilt
 # from scratch in $File order; no -ffunction-sections (retail keeps COMDAT/inline functions
 # after the TU's own functions in .text).
+# The two bug reporters and serverplugin_empty use VPC's own i386 flags instead
+# of ARCH and EXTRA. Their static libraries use separate *_nopic.a archives.
 #
 # Objects: <projdir>/obj_<variant>/ (client makefiles) and <projdir>/obj_<variant>_srv/ (_srv).
 # Per-variant output dir $OUT/<variant>/ (git-ignored):
 #   lib/    static archives and import libs (mounted at /workspace/src/lib; stand-ins copied in)
 #   game/   linked modules as Valve's makefiles install them: bin/*.so (stripped: -x -S client,
 #           -S _srv), bin/*.so.dbg (gendbg.sh), hl2mp/bin/{server,server_srv,client}.so,
-#           srcds_linux, hl2_linux; unstripped links stay in <projdir>/obj_<variant>*/
+#           srcds_linux, bms_linux; unstripped links stay in <projdir>/obj_<variant>*/
 #   logs/   one make log per project (full compile lines), summary.tsv, plan.tsv
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)

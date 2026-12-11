@@ -9,8 +9,8 @@ devtools/bytematch/bms/reports/linux.md (plus $OUT/<variant>/report.json).
 With ids (lane mode): only those modules (and no static-library rows); prints the rows and
 writes nothing but the per-module result JSON in $OUT/<variant>/res/.
 
-Names: *_srv modules use their own .symtab; stripped modules use the symbol survey's map
-(symbols/out/26713286/<map>.lnx.retail.map, see modules.tsv). Modules with neither are only
+Names: *_srv modules use their own .symtab. Stripped modules use project maps in ../maps or
+the symbol survey in symbols/out/26713286/ (see modules.tsv). Modules with neither are only
 build- and layout-checked. Each static library is matched once, inside the first module that
 links it (srv modules first, so tier1 is measured in engine_srv as in the pilot).
 
@@ -50,6 +50,10 @@ def names_for(m):
     if m['makefile'].endswith('_srv.mak') or '_srv_' in m['makefile']:
         return retail, [], '.symtab'
     if m['map'] not in ('', '-'):
+        # Project-local maps for stripped modules the external survey skipped.
+        local = os.path.normpath(os.path.join(HERE, '..', 'maps', m['map'] + '.lnx.map'))
+        if os.path.isfile(local):
+            return retail, [local] + extra_maps(m['map']), 'map'
         for ext in ('.lnx.map' + os.environ.get('BMS_MAP_TAG', '.r3g'), '.lnx.map.r3f', '.lnx.map.r3e', '.lnx.map.r3d', '.lnx.map.r3c', '.lnx.map.r3b', '.lnx.map.r3', '.lnx.map', '.lnx.retail.map'):   # .lnx.map carries confidence; .r3* = round 3 (+ corrections); BMS_MAP_TAG=.r3f/.r3e/.r3d/.r3c/.r3b for comparable numbers
             mp = os.path.join(MAPS, m['map'] + ext)
             if os.path.exists(mp):
@@ -75,7 +79,8 @@ def build_status(src, var, p, logdir):
     want = {os.path.splitext(os.path.basename(s))[0] + '.o' for s in p['sources']}
     od = objdir(src, p, var)
     have = {f for f in os.listdir(od)} if os.path.isdir(od) else set()
-    log = os.path.join(logdir, '%s__%s.log' % (p['projdir'].replace('/', '_'), p['makefile'][:-4]))
+    suffix = '_nopic' if p['objsuffix'] == '_nopic' else ''
+    log = os.path.join(logdir, '%s__%s%s.log' % (p['projdir'].replace('/', '_'), p['makefile'][:-4], suffix))
     failed = set()
     if os.path.exists(log):
         for line in open(log, errors='replace'):
@@ -104,6 +109,8 @@ def summarize(path, retail_named):
     rows = json.load(open(path))
     s = counts(rows)
     s['retail_named'] = retail_named
+    # C1/C2 and D1/D2 aliases often share one body. Count it once on both sides.
+    s['retail_paired'] = len({r['retail'] for r in rows if r['retail']})
     s['high'] = counts([r for r in rows if r.get('conf') is not None and r['conf'] >= HIGH])
     return s
 
@@ -124,9 +131,9 @@ def counts(rows):
 
 
 def retail_named_count(retail, maps):
-    """Distinct named retail functions (address, size) available for pairing."""
+    """Distinct named retail entry addresses available for pairing."""
     R = fnmatch_named.load_retail(retail, maps)
-    return len({v for lst in R['names'].values() for v in lst})
+    return len({addr for lst in R['names'].values() for addr, _ in lst})
 
 
 def pct(a, b):
@@ -138,7 +145,7 @@ def fmt_row(label, s, extra='', coverage=True):
         label, extra, s['named'], s['exact'], pct(s['exact'], s['named']), pct(s['exact_bytes'], s['bytes']),
         s['tus_full'], s['tus_named'])
     if coverage:
-        row += ' %s |' % ('%.1f' % pct(s['named'], s['retail_named']) if s.get('retail_named') else '-')
+        row += ' %s |' % ('%.1f' % pct(s['retail_paired'], s['retail_named']) if s.get('retail_named') else '-')
         h = s.get('high')
         row += (' %d | %.1f | %.1f |' % (h['named'], pct(h['exact'], h['named']), pct(h['exact_bytes'], h['bytes']))
                 if extra == 'map' and h else ' - | - | - |')
@@ -189,7 +196,8 @@ def main():
     if not lane:
         for m in hosts:
             nm = names_for(m)
-            if not nm:
+            if not nm or m['id'] in plan.NONPIC:
+                # The static-library table measures the regular PIC copies once.
                 continue
             for lp in T.deps(T.project(m))[0]:
                 k = (lp['projdir'], lp['makefile'])
@@ -205,6 +213,9 @@ def main():
             for lp in T.deps(T.project(m))[0]:
                 k = 'lib:%s/%s' % (lp['projdir'], lp['makefile'])
                 status.setdefault(k, build_status(src, var, lp, os.path.join(V, 'logs')))
+                if m['id'] in plan.NONPIC:
+                    private = dict(lp, objsuffix='_nopic')
+                    status[k + ' (non-PIC)'] = build_status(src, var, private, os.path.join(V, 'logs'))
 
     results = {}
     if not a.no_match:
@@ -340,9 +351,10 @@ def write_md(var, src, sel, T, status, results, layouts, smoke=()):
     L.append('')
     L.append('## Function match by module')
     L.append('')
-    L.append('Own objects only (static libraries are in the next table). "Coverage" is the share of the retail '
-             'module\'s named functions that have a same-named compiled function. `map` rows pair names from '
-             'the symbol survey (`symbols/out/26713286/<module>.lnx.map`); the high-conf columns restrict them to '
+    L.append('Own objects only (static libraries are in the next table). "Coverage" counts distinct paired retail '
+             'addresses among named bodies, including only mapped functions for stripped builds. '
+             '`map` rows use the survey or the project maps in `devtools/bytematch/bms/maps/`. '
+             'The high-conf columns restrict them to '
              'names with confidence >= %.1f (the survey\'s high tier; lower tiers are heuristic hints). '
              'Exact: relocation-masked bytes equal, every call/data target the same symbol and offset, and every '
              'string literal and constant the same (`fnmatch_named.py` defaults%s).' % (

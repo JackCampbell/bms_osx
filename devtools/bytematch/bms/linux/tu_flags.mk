@@ -1,6 +1,13 @@
 # Per-TU compiler flags, read after the project makefile by build_in_image.sh (BMS_MAK = makefile name).
 # GCC_ExtraCompilerFlags is set on the make command line, so the target-specific appends need `override`.
 
+ifeq ($(BMS_NONPIC),1)
+ifneq ($(SO_File),)
+LIBFILES := $(patsubst %.a,%_nopic.a,$(LIBFILES))
+$(SO_File): $(filter %.a,$(LIBFILES))
+endif
+endif
+
 # Retail's __DATE__/__TIME__ literals (bms-headers-r2 session 9).
 BMS_RETAIL_DATE = -Wno-builtin-macro-redefined '-D__DATE__="Nov 16 2026"'
 

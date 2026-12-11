@@ -3131,7 +3131,7 @@ KeyValues * KeyValues::FromString( char const *szName, char const *szStringVal, 
 		szStringVal = "";
 
 	KeyValues *kv = new KeyValues( szName );
-#ifdef _MSC_VER
+#if defined( _MSC_VER ) || defined( BMS_LINUX_LEGACY_TOOLS )
 	if ( !kv )
 		return NULL;
 #endif

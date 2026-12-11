@@ -40,7 +40,7 @@ one it doesn't. With a full retail .symtab, an object that defines strong functi
 and whose static initializer retail lacks, is an archive member retail's link didn't pull (e.g. choreoobjects'
 sceneimage.o); its file-static functions aren't matched either.
 
-Literal check (on by default; --no-check-literals only for diagnostics): every GOTOFF field into one of
+Literal check (on by default; --no-check-literals only for diagnostics): every GOTOFF or absolute field into one of
 the object's mergeable string/constant sections (.LC labels: string literals, float and SSE constants)
 must address the same bytes in retail (a string up to its NUL, a constant over its entry size).
 With both checks a function is exact only if code, targets and literals all agree.
@@ -169,6 +169,7 @@ def retail_targets(e, names, conf):
     got = gp['sh_addr'] if gp is not None else None
     dynsym = e.get_section_by_name('.dynsym')
     slot = {}                                  # GOT slot address -> symbol name, or ('addr', value)
+    dynamic = {}                               # non-PIC imports relocated in .text by ld.so
     data = {}
     alloc = []
     for s in e.iter_sections():
@@ -181,6 +182,8 @@ def retail_targets(e, names, conf):
             continue
         for r in s.iter_relocations():
             typ, off = r['r_info_type'], r['r_offset']
+            if typ in (R_386_32, R_386_PC32) and r['r_info_sym']:
+                dynamic[off] = (typ, dynsym.get_symbol(r['r_info_sym']).name)
             if typ in (R_386_GLOB_DAT, R_386_32, 7) and r['r_info_sym']:      # 7 = JUMP_SLOT
                 slot[off] = dynsym.get_symbol(r['r_info_sym']).name
             elif typ == R_386_RELATIVE:
@@ -201,7 +204,7 @@ def retail_targets(e, names, conf):
     for raw_name, lst in names.items():
         fnorm[norm(raw_name)].extend(v for v in lst if v not in fnorm[norm(raw_name)])
     return dict(at=at, raw=raw, defs=defs, from_elf=from_elf, objs=objs, starts=[o[0] for o in objs], got=got,
-                slot=slot, plt=plt, full=full, conf=conf, sizes=sizes, ours={}, min_conf=0.9,
+                slot=slot, dynamic=dynamic, plt=plt, full=full, conf=conf, sizes=sizes, ours={}, min_conf=0.9,
                 fnorm=fnorm, alloc=alloc, literals=False)
 
 
@@ -310,7 +313,7 @@ def _end_pointers(code, start, offsets):
 
 def obj_functions(path, refs=False):
     """STT_FUNCs with relocation-masked code. refs=True adds the masked fields the target check
-    resolves: (offset, width, kind, symbol, offset into symbol), kind 'branch', 'gotoff' or 'got'."""
+    resolves: (offset, width, kind, symbol, offset into symbol), kind 'branch', 'gotoff', 'abs' or 'got'."""
     with open(path, 'rb') as f:
         e = ELFFile(f)
         secs = {}
@@ -356,10 +359,10 @@ def obj_functions(path, refs=False):
                     if refs and off - start + 4 <= size:
                         addend = struct.unpack_from('<i', data, off)[0]
                         s = syms[si]
-                        if typ == R_386_GOTOFF and s['st_shndx'] in lits:
+                        if typ in (R_386_GOTOFF, R_386_32) and s['st_shndx'] in lits:
                             c = _literal(lits[s['st_shndx']], s['st_value'] + addend)
                             if c is not None:
-                                consts.append((off - start, c))
+                                consts.append((off - start, c, typ))
                             continue
                         fields.append(_ref(s, typ, addend, off - start, bysec, ends))
             if ends:
@@ -415,20 +418,21 @@ def _lit_text(b, is_str):
 
 
 def literal_misses(R, fn, rb):
-    """GOTOFF fields into string/constant pools whose retail bytes differ from ours: (offset, 'literal',
+    """Fields into string/constant pools whose retail bytes differ from ours: (offset, 'literal',
     ours, retail, 'bytes'), strings quoted, constants as float/double values. A `literal - k` field passes
     when the literal k bytes on agrees (see _literal)."""
     T = R['T']
     bad = []
-    if T['got'] is None:
-        return bad
 
     def at(va, n):
         sec = next(((a, d) for a, d in T['alloc'] if a <= va < a + len(d)), None)
         return (sec, sec[1][va - sec[0]:va - sec[0] + n]) if sec else (None, None)
 
-    for k, (c, is_str, alt) in fn['literals']:
-        va = (T['got'] + struct.unpack_from('<i', rb, k)[0]) & 0xffffffff
+    for k, (c, is_str, alt), typ in fn['literals']:
+        if typ == R_386_GOTOFF and T['got'] is None:
+            continue
+        base = T['got'] if typ == R_386_GOTOFF else 0
+        va = (base + struct.unpack_from('<i', rb, k)[0]) & 0xffffffff
         sec, r = at(va, len(c))
         o = va - sec[0] if sec else 0
         if r != c and not any(at(va + j, len(s))[1] == s for j, s in alt):
@@ -444,7 +448,7 @@ def _ref(sym, typ, addend, k, bysec, ends=None):
     (obj_functions keeps it only for end-pointer uses), and when nothing starts there it is the field's
     only name."""
     kind = {R_386_PC32: 'branch', R_386_PLT32: 'branch', R_386_GOTOFF: 'gotoff',
-            R_386_GOT32: 'got', R_386_GOT32X: 'got'}.get(typ)
+            R_386_32: 'abs', R_386_GOT32: 'got', R_386_GOT32X: 'got'}.get(typ)
     if kind is None:
         return None
     sect = sym['st_info']['type'] == 'STT_SECTION'
@@ -477,6 +481,15 @@ def target_misses(R, fn, addr, rb):
     for k, w, kind, name, inner in fn['refs']:
         ours = norm(name)
         mine = T['defs'].get(ours, set())
+        # An unresolved import holds a REL addend, not a linked address.
+        # PC-relative calls use -4 because the displacement precedes the next instruction.
+        if w == 4 and addr + k in T['dynamic']:
+            typ, symbol = T['dynamic'][addr + k]
+            offset = struct.unpack_from('<i', rb, k)[0] + (4 if typ == R_386_PC32 else 0)
+            expected = 'branch' if typ == R_386_PC32 else 'abs'
+            if kind != expected or norm(symbol) != ours or inner != offset:
+                bad.append((k, kind, f'{name}+{inner:#x}', f'{symbol}+{offset:#x}', 'dynamic'))
+            continue
         if kind == 'branch':
             va = (addr + k + w + struct.unpack_from('<i' if w == 4 else '<b', rb, k)[0]) & 0xffffffff
             if inner:
@@ -495,12 +508,12 @@ def target_misses(R, fn, addr, rb):
             else:
                 unk.append((kind, 'retail target unnamed'))
             continue
-        if T['got'] is None:
+        if kind != 'abs' and T['got'] is None:
             unk.append((kind, 'no GOT'))
             continue
         field = struct.unpack_from('<i', rb, k)[0]
-        if kind == 'gotoff':
-            va = (T['got'] + field) & 0xffffffff
+        if kind in ('gotoff', 'abs'):
+            va = ((T['got'] if kind == 'gotoff' else 0) + field) & 0xffffffff
             base = (va - inner) & 0xffffffff
             if ours in T['at'].get(base, ()) or base in mine:
                 continue
