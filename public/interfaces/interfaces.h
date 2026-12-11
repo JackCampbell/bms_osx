@@ -187,7 +187,9 @@ DECLARE_TIER2_INTERFACE( IFileSystem, g_pFullFileSystem );
 DECLARE_TIER2_INTERFACE( IMaterialSystem, materials );
 DECLARE_TIER2_INTERFACE( IMaterialSystem, g_pMaterialSystem );
 DECLARE_TIER2_INTERFACE( IInputSystem, g_pInputSystem );
+#ifndef _MSC_VER
 DECLARE_TIER2_INTERFACE( INetworkSystem, g_pNetworkSystem );
+#endif
 DECLARE_TIER2_INTERFACE( IMaterialSystemHardwareConfig, g_pMaterialSystemHardwareConfig );
 DECLARE_TIER2_INTERFACE( IDebugTextureInfo, g_pMaterialSystemDebugTextureInfo );
 DECLARE_TIER2_INTERFACE( IVBAllocTracker, g_VBAllocTracker );
@@ -208,6 +210,9 @@ DECLARE_TIER2_INTERFACE( ISoundSystem, g_pSoundSystem );
 DECLARE_TIER3_INTERFACE( IStudioRender, g_pStudioRender );
 DECLARE_TIER3_INTERFACE( IStudioRender, studiorender );
 DECLARE_TIER3_INTERFACE( IMatSystemSurface, g_pMatSystemSurface );
+#ifdef _MSC_VER
+DECLARE_TIER3_INTERFACE( IVTex, g_pVTex );
+#endif
 DECLARE_TIER3_INTERFACE( vgui::ISurface, g_pVGuiSurface );
 DECLARE_TIER3_INTERFACE( vgui::IInput, g_pVGuiInput );
 DECLARE_TIER3_INTERFACE( vgui::IVGui, g_pVGui );
@@ -221,7 +226,11 @@ DECLARE_TIER3_INTERFACE( IVideoServices, g_pVideo );
 DECLARE_TIER3_INTERFACE( IDmeMakefileUtils, g_pDmeMakefileUtils );
 DECLARE_TIER3_INTERFACE( IPhysicsCollision, g_pPhysicsCollision );
 DECLARE_TIER3_INTERFACE( ISoundEmitterSystemBase, g_pSoundEmitterSystem );
+#ifdef _MSC_VER
+DECLARE_TIER2_INTERFACE( INetworkSystem, g_pNetworkSystem );
+#else
 DECLARE_TIER3_INTERFACE( IVTex, g_pVTex );
+#endif
 
 
 //-----------------------------------------------------------------------------
