@@ -711,7 +711,9 @@ public:
 	virtual int  MaxViewports() const;
 	virtual void OverrideStreamOffsetSupport( bool bOverrideEnabled, bool bEnableSupport ) {}
 	virtual int  GetShadowFilterMode() const;
+#ifndef _MSC_VER
 	virtual int  GetShadowFilterMode( bool bForceLowQuality, bool bPS30 ) const;
+#endif
 	int  StencilBufferBits() const;
 	int	 GetFrameBufferColorDepth() const;
 	int  GetSamplerCount() const;
@@ -1313,6 +1315,11 @@ public:
 	virtual bool PlatformRequiresNonNullPixelShaders() const { return true; }
 
 private:
+#ifdef _MSC_VER
+	// This override is called through IMaterialSystemHardwareConfig. MSVC orders
+	// its private decorated name before the public zero-argument overload.
+	virtual int  GetShadowFilterMode( bool bForceLowQuality, bool bPS30 ) const;
+#endif
 	enum
 	{
 		TRANSLUCENT = 0x1,
