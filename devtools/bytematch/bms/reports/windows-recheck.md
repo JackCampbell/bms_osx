@@ -1,6 +1,6 @@
 # Win32 rebuild of the skipped modules
 
-I compared 39 linked x86 images against depot 362894, build 26713286. The build used MSVC 18.00.40629, SDK 7.1A and a headless Wine prefix. I ran the compiler and linker only. I did not run the game, exercise graphics or audio, or test the tools at runtime.
+I compared 40 linked x86 images against depot 362894, build 26713286. The build used MSVC 18.00.40629, SDK 7.1A and a headless Wine prefix. I ran the compiler and linker only. I did not run the game, exercise graphics or audio, or test the tools at runtime.
 
 ## Results
 
@@ -12,6 +12,7 @@ The matcher searches the retail image for each rebuilt function after masking ad
 | BlackMesaUI | No Win32 build | 405/457 | 69,433/93,623 | 74.1623% | 50 |
 | vaudio_vorbis | No Win32 build | 40/43 | 1,854/3,090 | 60.0000% | 35 |
 | soundsystem | Missing mss32.lib | 282/305 | 29,197/29,355 | 99.4618% | No map |
+| dmxedit | Missing Lua library | 7,281/8,233 | 1,175,717/1,213,159 | 96.9137% | No map |
 | hlfaceposer | 87/94 sources compiled | 5,764/6,144 | 1,125,532/1,143,612 | 98.4190% | No map |
 | dedicated | 99.9830%, one compile failure | 4,118/4,119 | 575,090/575,188 | 99.9830% | 4,055 |
 | elementviewer | 94.4712%, incomplete sfmobjects | 11,277/12,767 | 1,763,944/1,867,176 | 94.4712% | No map |
@@ -47,7 +48,10 @@ ln -sfn "$PWD" "$D/prefix/drive_c/Jenkins/workspace/bms_win32/src"
 python3 -m unittest discover -s "$B/win" -p test_win.py -v
 main=(gameui2 vaudio_vorbis dedicated gameui blackmesaui)
 sdk=($(PYTHONPATH="$B/win9" python3 -c 'import check_rebuild as c; print(*c.SDK)'))
-tools=("${sdk[@]}" elementviewer filesystem_stdio soundsystem hlfaceposer)
+# Skip the next two commands if lib/common/lua.lib already exists.
+curl -fsSL https://www.lua.org/ftp/lua-5.1.1.tar.gz -o "$D/lua.tar.gz"
+python3 "$B/win9/build_lua.py" "$D/lua.tar.gz"
+tools=("${sdk[@]}" elementviewer filesystem_stdio soundsystem hlfaceposer dmxedit)
 python3 -u "$B/win9/build9.py" --no-ftol3 "${main[@]}" | tee "$D/main.log"
 python3 -u "$B/win9/measure9.py" "${main[@]}"
 python3 -u "$B/win9/build9.py" --no-ftol3 --r1 --reuse-deps "${tools[@]}" | tee "$D/tools.log"
@@ -58,13 +62,13 @@ python3 "$B/win9/check_rebuild.py" --int9 "$W/int9-out/FD/measure"
 
 The commands omit the legacy ftol3 extraction and use no forced links. The checker reads the JSON measurements, checks the output paths and resolves imports while the Release links are in place.
 
-## Four blocked tools
+## Lua and the three remaining blocked tools
 
-The Express toolchain lacks MFC. Each StdAfx.cpp fails with C1083 for afxwin.h. The six dmxedit C++ sources compile, but the linker reports LNK1181 for lib/common/lua.lib. A Win32 Lua 5.1 archive is missing. Comparing the objects alone found 317/648 functions and 49,715/57,032 bytes. The table excludes this partial result.
+The version in common/lua.h matches Lua 5.1.1. The helper checks the [official archive checksum](https://www.lua.org/ftp/) and compiles the 29 library units as C++ for the linkage used in dmxedit. The C build left 31 unresolved symbols. The C++ build linked without forced symbols.
+
+The Express toolchain lacks MFC. Each StdAfx.cpp fails with C1083 for afxwin.h.
 
 ```bash
 python3 "$B/win9/build9.py" --r1 --no-ftol3 --no-deps --files StdAfx.cpp hammer_dll filesystemopendialog qc_eyes
-python3 "$B/win9/build9.py" --r1 --no-ftol3 --reuse-deps dmxedit
-grep -E 'C1083|LNK1181' {hammer,utils/FileSystemOpenDialog,utils/qc_eyes,utils/dmxedit}/Release/_build.log
-python3 "$B/win/winmatch.py" /Volumes/Expansion/mac-ports/blackmesa-depot/depots/362894/26713286/bin/dmxedit.exe utils/dmxedit/Release/*.obj
+grep C1083 {hammer,utils/FileSystemOpenDialog,utils/qc_eyes}/Release/_build.log
 ```

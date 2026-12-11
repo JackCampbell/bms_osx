@@ -12,7 +12,7 @@ vpk vvis_dll bsppack mdllib bspzip unicode studiomdl vbspinfo splitskybox motion
 vrad_launcher pfm2tgas dmxconvert glview vaudio_speex shadercompile_dll texturecompile_dll
 shadercompile_launcher video_services sourcevr hlmv mysql_wrapper""".split()
 NEW_DLLS = ["GameUI2", "blackmesaui", "vaudio_vorbis"]
-OTHER = ["dedicated", "gameui", "elementviewer", "filesystem_stdio", "soundsystem", "hlfaceposer"]
+OTHER = ["dedicated", "gameui", "elementviewer", "filesystem_stdio", "soundsystem", "hlfaceposer", "dmxedit"]
 
 
 def exports(path):
