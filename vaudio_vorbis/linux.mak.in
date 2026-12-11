@@ -22,10 +22,12 @@ all: $(GAMEOUTPUTFILE)
 $(GAMEOUTPUTFILE): $(OBJ_DIR)/vaudio_vorbis.so
 	mkdir -p "$(@D)"
 	cp "$<" "$@"
+	../devtools/gendbg.sh "$@"
+	strip -x -S "$@"
 
 $(OBJ_DIR)/vaudio_vorbis.so: $(OBJS) $(filter %.a,$(LIBFILES)) $(XIPH_LIBS) $(VERSION_SCRIPT)
-	$(CXX) -m32 -static-libgcc -shared -Wl,-z,defs -o "$@" $(OBJS) -L../lib/public/linux32 $(LIBFILES) \
-	    -Wl,--start-group $(XIPH_LIBS) -Wl,--end-group -lm -ldl -l:ld-linux.so.2 \
+	$(CC) -m32 -static-libgcc -shared -Wl,-z,defs -o "$@" $(OBJS) -L../lib/public/linux32 $(LIBFILES) \
+	    -Wl,--start-group $(XIPH_LIBS) -Wl,--end-group -lm -ldl -lstdc++ -l:ld-linux.so.2 \
 	    -Wl,--version-script=$(VERSION_SCRIPT)
 
 $(OBJ_DIR)/VorbisStream.o: VorbisStream.cpp $(BMS_MAK)

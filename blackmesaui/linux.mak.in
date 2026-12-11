@@ -20,8 +20,11 @@ CPPFILES= \
 BMS_UI_INPUTS ?= /standins/syslib/bms-ui
 QT_SDK ?= $(BMS_UI_INPUTS)/qt
 QT_LIB ?= $(BMS_UI_INPUTS)/qt-lib
+QT_RPATH ?= /workspace/src/ui/thirdparty/qt-5.9.x-linux-x86-g++-32/lib
 QT_RCC ?= $(BMS_UI_INPUTS)/rcc
-UI_RESOURCES ?= $(BMS_UI_INPUTS)/resources
+# Qt 5.9 records each shader's mtime. Stage source copies so the checkout's
+# timestamp and the retail resource table have no effect on this build.
+BLIT_SOURCES := win32/blit.qrc win32/blit.vert win32/blit.frag
 QT_BASE := $(QT_SDK)/qtbase-opensource-src-5.9.9
 QT_DECLARATIVE := $(QT_SDK)/qtdeclarative-opensource-src-5.9.9
 QT_SVG := $(QT_SDK)/qtsvg-opensource-src-5.9.9
@@ -37,16 +40,17 @@ QT_FLAGS := -m32 -pipe -O2 -std=gnu++11 -Wall -W -fPIC
 QT_LINK := -L$(QT_LIB) -lQt5Quick -lQt5Svg -lQt5Gui -lQt5Qml -lQt5Network -lQt5Core -lGL
 
 OBJS := $(addprefix $(OBJ_DIR)/,$(CPPFILES:.cpp=.o))
-.SECONDARY:
+.PRECIOUS: $(OBJ_DIR)/moc_%.cpp
 
 all: $(GAMEOUTPUTFILE)
 
 $(GAMEOUTPUTFILE): $(OBJ_DIR)/BlackMesaUI.so
 	mkdir -p "$(@D)"
-	cp "$<" "$@"
+	objcopy --only-keep-debug "$<" "$@.debug"
+	objcopy --strip-debug --add-gnu-debuglink="$@.debug" "$<" "$@"
 
 $(OBJ_DIR)/BlackMesaUI.so: $(OBJS)
-	$(CXX) -m32 -shared -Wl,-z,defs -Wl,-rpath,'$$ORIGIN/thirdparty/qt-5.9.x-linux-x86-g++-32/lib' \
+	$(CXX) -m32 -shared -Wl,-z,defs -Wl,-rpath,'$(QT_RPATH)' \
 	    -Wl,-rpath-link,$(QT_LIB) -o "$@" $(OBJS) $(QT_LINK)
 
 $(OBJ_DIR)/%.o: %.cpp $(BMS_MAK)
@@ -60,8 +64,10 @@ $(OBJ_DIR)/moc_%.cpp: %.h $(QT_MOC)
 	mkdir -p "$(@D)"
 	$(QT_MOC) $(QT_DEFINES) $(QT_INCLUDES) -f"$<" "$<" -o "$@"
 
-$(OBJ_DIR)/qrc_BlackMesaUI.cpp: $(UI_RESOURCES)/BlackMesaUI.qrc $(wildcard $(UI_RESOURCES)/GLSL/*.glsl) $(QT_RCC)
-	mkdir -p "$(@D)"
-	$(QT_RCC) -name BlackMesaUI "$<" -o "$@"
+$(OBJ_DIR)/qrc_BlackMesaUI.cpp: $(BLIT_SOURCES) $(QT_RCC) $(BMS_MAK)
+	mkdir -p "$(@D)/blit"
+	cp $(BLIT_SOURCES) "$(@D)/blit/"
+	if test -n "$(SOURCE_DATE_EPOCH)"; then touch -d "@$(SOURCE_DATE_EPOCH)" "$(@D)/blit/"*; fi
+	$(QT_RCC) -name BlackMesaUI "$(@D)/blit/blit.qrc" -o "$@"
 
 -include $(OBJS:.o=.d)
