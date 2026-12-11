@@ -437,6 +437,12 @@ void CPhysCollideVirtualMesh::Release()
 
 CPhysCollideVirtualMesh::~CPhysCollideVirtualMesh()
 {
+#ifdef PLATFORM_64BITS
+	// The engine frees terrain through DestroyCollide, which skips DestroyVirtualMesh. A frame lock still queued for
+	// this mesh would otherwise be released by the next VirtualMeshPSI on whatever mesh is allocated here next (the next
+	// level's terrain), leaving that mesh one lock short and letting the LRU free ledges that mindists still use.
+	FlushFrameLocks();
+#endif
 	CVPhysicsVirtualMeshWriter::DestroyPackedHull(m_pHull);
 	g_MeshManager.DestroyResource( m_hMemory );
 }
