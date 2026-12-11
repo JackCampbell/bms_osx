@@ -539,6 +539,7 @@ class Builder2(B.Builder):
             if tier1 is not None:
                 early = {
                     "launcher": ("appframework.lib", "interfaces.lib"),
+                    "vstdlib": ("interfaces.lib", "tier0.lib"),
                     "stdshader_dbg": ("mathlib.lib", "shaderlib.lib"),
                 }.get(output, ("interfaces.lib",))
                 for name in early:

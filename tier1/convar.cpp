@@ -845,9 +845,15 @@ bool ConVar::InternalSetVectorFromString( const char *value )
 
 		if ( IsFlagSet( FCVAR_VECTOR_ANGLES ) )
 		{
+#ifdef _MSC_VER
+			vecValue[0] = sin( DEG2RAD( vecValue[0] * 0.5f ) );
+			vecValue[1] = sin( DEG2RAD( vecValue[1] * 0.5f ) );
+			vecValue[2] = sin( DEG2RAD( vecValue[2] * 0.5f ) );
+#else
 			vecValue[0] = sin( DEG2RAD( vecValue[0] ) * 0.5f );
 			vecValue[1] = sin( DEG2RAD( vecValue[1] ) * 0.5f );
 			vecValue[2] = sin( DEG2RAD( vecValue[2] ) * 0.5f );
+#endif
 		}
 
 		m_Value.m_vecValue[0] = XorFloat( vecValue[0], this );
