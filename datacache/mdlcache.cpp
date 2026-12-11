@@ -2096,6 +2096,10 @@ bool CMDLCache::ReadMDLFile( MDLHandle_t handle, const char *pMDLFileName, CUtlB
 	pStudioHdr->virtualModel = (void*)(uintp)handle;
 #endif
 
+#ifdef _MSC_VER
+// Preserve the line numbers used by AUTO_LOCK before the two OSX branches above.
+#line 2101
+#endif
 	// Make sure all dependent files are valid
 	if ( !VerifyHeaders( pStudioHdr ) )
 	{

@@ -6,9 +6,15 @@
 //=============================================================================
 
 #include "scenefilecache/ISceneFileCache.h"
+#ifdef _MSC_VER
+// MSVC resolves tier1 members in declaration order. Declare CUtlBuffer before CRC32.
+#include "tier1/utlbuffer.h"
+#endif
 #include "filesystem.h"
 #include "tier1/utldict.h"
+#ifndef _MSC_VER
 #include "tier1/utlbuffer.h"
+#endif
 #include "tier1/lzmaDecoder.h"
 #include "scenefilecache/SceneImageFile.h"
 #include "choreoscene.h"
