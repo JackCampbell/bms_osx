@@ -43,9 +43,13 @@ PROJECT_DEFINES = {"bitmap": ["NO_X360_XDK"]}
 PROJECT_CL_REPLACE = {}
 # Per file: extra cl switches (measurement aids only).
 FILE_CL = {}
-# Sources the VPCs list for Windows that retail doesn't contain: retail inputsystem.dll imports
-# neither SDL2 nor XInput and has no Novint strings (requests/win-r1-inputsystem-vpc.md).
-SKIP_SOURCES = set()
+# The Release-only links below omit the empty debug marker translation unit.
+# Adding it changes the C++ object counts in both Rich and VC_FEATURE.
+NO_DEBUG_MARKER = {
+    "inputsystem", "materialsystem", "mdllib", "mysql_wrapper", "shadercompile_dll",
+    "soundsystem", "sourcevr", "stdshader_dx9", "studiorender", "texturecompile_dll",
+    "commedit", "pet", "vmt", "unicode", "vtex_dll", "vvis_dll",
+}
 # Windows-only fixes to other lanes' files, waiting in their request patches: applied for the
 # duration of a build.py run and reverted afterwards.
 OVERLAYS = []
@@ -253,8 +257,6 @@ class Builder:
             if s.get("missing"):
                 print("  missing source %s" % s["path"])
                 continue
-            if s["path"] in SKIP_SOURCES:
-                continue
             if want and os.path.basename(s["path"]) not in want and s["path"] not in want:
                 continue
             if s["lang"] in ("c++", "c"):
@@ -325,6 +327,8 @@ class Builder:
             return self.built[name]
         m = M.module(name)
         self.built[name] = m
+        if m["output"] in NO_DEBUG_MARKER:
+            m["sources"] = [s for s in m["sources"] if s["path"] != "common/debug_dll_check.cpp"]
         for i, l in enumerate(m["libs"]):
             if l.get("prebuilt") in PREBUILT_PROJECTS:
                 m["libs"][i] = {"project": PREBUILT_PROJECTS[l["prebuilt"]], "path": l["prebuilt"]}
@@ -356,7 +360,7 @@ class Builder:
         objs = []
         seen = set()
         for s in m["sources"]:
-            if s["lang"] in ("c++", "c", "asm") and not s.get("missing") and s["path"] not in SKIP_SOURCES:
+            if s["lang"] in ("c++", "c", "asm") and not s.get("missing"):
                 o = os.path.splitext(os.path.basename(s["path"]))[0] + ".obj"
                 if o.lower() in seen:
                     print("  warning: object name clash %s" % o)
