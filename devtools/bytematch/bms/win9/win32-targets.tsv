@@ -6,10 +6,10 @@ survey	bin/bsppack.dll	utils_bsppack	-
 survey	bin/bspzip.exe	utils_bspzip	-
 survey	bin/captioncompiler.exe	utils_captioncompiler	-
 survey	bin/datacache.dll	datacache	-
-survey	bin/datamodel.dll	-	VS2003 DLL project (current VPC builds a static library)
+survey	bin/datamodel.dll	datamodel_win32	-
 survey	bin/dedicated.dll	dedicated	-
 survey	bin/demoinfo.exe	utils_demoinfo	-
-survey	bin/dmserializers.dll	-	VS2003 DLL project (current VPC builds a static library)
+survey	bin/dmserializers.dll	-	Legacy datamodel client ABI (80 unresolved symbols, including private CDmAttribute methods)
 survey	bin/dmxconvert.exe	utils_dmxconvert	-
 survey	bin/dmxedit.exe	utils_dmxedit	-
 survey	bin/elementviewer.exe	utils_elementviewer	-
