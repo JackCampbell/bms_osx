@@ -86,7 +86,6 @@ using namespace vgui;
 IPhysicsSurfaceProps *physprop;
 IPhysicsCollision *physcollision;
 IStudioDataCache *g_pStudioDataCache;
-vgui::ILocalize *g_pLocalize = NULL;
 ISoundEmitterSystemBase *soundemitter = NULL;
 CreateInterfaceFn g_Factory;
 IFileSystem *g_pFileSystem = NULL;

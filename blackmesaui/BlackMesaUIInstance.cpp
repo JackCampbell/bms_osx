@@ -38,7 +38,7 @@
 #include <QCursor>
 #include <QPixmapCache>
 #include "cocoa_gl_context.h"
-#else
+#elif !defined( Q_OS_WIN )
 #include <QtPlatformHeaders/QGLXNativeContext>
 #include <GL/glx.h>
 #endif
@@ -395,7 +395,10 @@ struct SharedTextureLayout_t
 void BlackMesaUIInstance::setShareableTextureHandle( ShareableTextureHandle_t handle, int width, int height )
 {
 	QMutexLocker lock( m_pRenderer->mutex() );
-#ifdef __LP64__
+#ifdef Q_OS_WIN
+	// D3D supplies the share handle itself, not a pointer to a GL texture description.
+	m_pRenderer->setExternalTexture( handle, width, height );
+#elif defined( __LP64__ )
 	m_pRenderer->setExternalTexture( handle ? reinterpret_cast<const SharedTextureLayout_t *>( handle )->texName : 0, width, height );
 #else
 	m_pRenderer->setExternalTexture( reinterpret_cast<const GLuint *>( handle )[4], width, height );
@@ -518,6 +521,8 @@ void BlackMesaUIInstance::startInstance()
 	void *pSavedCGL = BlackMesaUI_CurrentCGL();
 	QObject *pRootObject = m_pQmlComponent->create();
 	BlackMesaUI_MakeCurrentCGL( pSavedCGL );
+#elif defined( Q_OS_WIN )
+	QObject *pRootObject = m_pQmlComponent->create();
 #else
 	Display *pDisplay = glXGetCurrentDisplay();
 	GLXDrawable drawable = glXGetCurrentDrawable();
@@ -600,7 +605,11 @@ bool BlackMesaUIInstance::constructInstance( int argc, const char **argv )
 		// The engine owns the AppKit delegate and menus. Qt renders QML offscreen.
 		QCoreApplication::setAttribute( Qt::AA_PluginApplication );
 #endif
+#ifdef Q_OS_WIN
+		QCoreApplication::setAttribute( Qt::AA_UseOpenGLES );
+#else
 		QCoreApplication::setAttribute( Qt::AA_UseDesktopOpenGL );
+#endif
 		s_guiApplicationReference = new QGuiApplication( argc, const_cast<char **>( argv ) );
 		QQuickWindow::setDefaultAlphaBuffer( true );
 	}
@@ -611,7 +620,7 @@ bool BlackMesaUIInstance::constructInstance( int argc, const char **argv )
 	m_pEngineContext->setNativeHandle( BlackMesaUI_CocoaHandleFromCurrentCGL() );
 	m_pEngineContext->create();
 	BlackMesaUI_MakeCurrentCGL( pSavedCGL );
-#else
+#elif !defined( Q_OS_WIN )
 	Display *pDisplay = glXGetCurrentDisplay();
 	GLXDrawable drawable = glXGetCurrentDrawable();
 	GLXContext context = glXGetCurrentContext();
@@ -632,9 +641,13 @@ bool BlackMesaUIInstance::constructInstance( int argc, const char **argv )
 	format.setSamples( 0 );
 	format.setSwapBehavior( QSurfaceFormat::DoubleBuffer );
 	format.setSwapInterval( 0 );
+#ifdef Q_OS_WIN
+	format.setRenderableType( QSurfaceFormat::OpenGLES );
+#else
 	format.setRenderableType( QSurfaceFormat::OpenGL );
 	format.setMajorVersion( 2 );
 	format.setMinorVersion( 1 );
+#endif
 
 	m_pContext = new QOpenGLContext;
 	m_pContext->setFormat( format );

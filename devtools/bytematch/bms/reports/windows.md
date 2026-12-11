@@ -1,5 +1,7 @@
 # Windows match report: integration 12 (`bms-int-12`)
 
+See the [Win32 recheck](windows-recheck.md) for the later builds of the skipped modules and updated measurements.
+
 Retail: Black Mesa build 26713286 (depot 362894). Toolchain, maps (`.w2e`) and metric are integration 9's (below). Report only: round 5 prepares the port, so there is no Windows matching work.
 
 ## Bottom line

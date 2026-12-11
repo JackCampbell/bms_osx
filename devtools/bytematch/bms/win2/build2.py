@@ -61,6 +61,7 @@ ALIASES = {
     "client": "game/client/client_bms.vpc",
     "client_bms": "game/client/client_bms.vpc",
     "gameui2": "gameui2/GameUI2.vpc",
+    "vaudio_vorbis": "vaudio_vorbis/vaudio_vorbis.vpc",
     "bms": "launcher_main",
     "vpk": "utils/vpk/vpk.vpc",
     "bspzip": "utils/bspzip/bspzip.vpc",
@@ -152,6 +153,8 @@ STANDIN2_MAP = {
     "lib/public/libz.lib": "libz",
     "libz.lib": "libz",
     "steam_api.lib": "steam_api",
+    "libogg.lib": "libogg",
+    "libvorbis.lib": "libvorbis",
     "lib/common/libcurl.lib": "sdk_common_libcurl",
     "libprotobuf.lib": "sdk_public_libprotobuf",
     "lib/public/ATI_Compress_MT_VC10.lib": "ati",
@@ -198,33 +201,35 @@ def ensure_ftol3():
     return os.path.join(STANDIN2_DIR, "ftol3.obj")
 
 
-def ensure_steam_api_lib():
-    out_rel = os.path.join(STANDIN2_DIR, "steam_api.lib")
+def ensure_import_lib(stem):
+    out_rel = os.path.join(STANDIN2_DIR, stem + ".lib")
     out_abs = os.path.join(REPO, out_rel)
     if os.path.exists(out_abs):
         return out_rel
     d = os.path.join(REPO, STANDIN2_DIR)
     os.makedirs(d, exist_ok=True)
-    pe = pefile.PE(os.path.join(DEPOT, "bin/steam_api.dll"), fast_load=True)
+    pe = pefile.PE(os.path.join(DEPOT, "bin", stem + ".dll"), fast_load=True)
     pe.parse_data_directories(directories=[pefile.DIRECTORY_ENTRY["IMAGE_DIRECTORY_ENTRY_EXPORT"]])
-    def_path = os.path.join(d, "steam_api.def")
+    def_path = os.path.join(d, stem + ".def")
     with open(def_path, "w") as f:
-        f.write("LIBRARY steam_api.dll\nEXPORTS\n")
+        f.write(f"LIBRARY {stem}.dll\nEXPORTS\n")
         for sym in pe.DIRECTORY_ENTRY_EXPORT.symbols:
             if sym.name:
                 f.write("    %s\n" % sym.name.decode())
     proj = os.path.dirname(STANDIN2_DIR)
     log = os.path.join(d, "_build.log")
-    rc, _ = B.run_in(proj, "lib", ["/nologo", "/MACHINE:X86", "/DEF:Release\\steam_api.def", "/OUT:Release\\steam_api.lib"], log)
+    rc, _ = B.run_in(proj, "lib", ["/nologo", "/MACHINE:X86", f"/DEF:Release\\{stem}.def", f"/OUT:Release\\{stem}.lib"], log)
     if rc or not os.path.exists(out_abs):
-        raise RuntimeError("failed to generate steam_api.lib (rc=%d)" % rc)
-    print("  stand-in %s (from retail steam_api.dll exports)" % out_rel)
+        raise RuntimeError(f"failed to generate {stem}.lib (rc={rc})")
+    print(f"  import library {out_rel} (from {stem}.dll exports)")
     return out_rel
 
 
 def ensure_standin2(kind, prebuilt):
-    if kind == "steam_api":
-        return ensure_steam_api_lib()
+    if kind in ("steam_api", "libogg", "libvorbis"):
+        return ensure_import_lib(kind)
+    if kind in ("ati", "nvtc"):
+        return B.bitmap_library(STANDIN2_DIR, kind, prebuilt)
     if kind == "empty":
         return None
     if kind == "sdk_common_libcurl":
@@ -280,23 +285,6 @@ def ensure_standin2(kind, prebuilt):
                 objs.append("Release\\" + o)
         rc, _ = B.run_in(proj, "lib", ["/nologo", "/OUT:Release\\" + os.path.basename(prebuilt)] + objs, log)
         print("  stand-in %s rc=%d (%d objs)" % (out_rel, rc, len(objs)))
-        return out_rel
-    if kind == "ati":
-        objs = []
-        for f in sorted(os.listdir(B.ATI_OBJS)):
-            if f.startswith("VS2010\\") and f.endswith(".obj"):
-                o = "ati_" + f.split("\\")[-1]
-                shutil.copyfile(os.path.join(B.ATI_OBJS, f), os.path.join(d, o))
-                objs.append("Release\\" + o)
-        rc, _ = B.run_in(proj, "lib", ["/nologo", "/OUT:Release\\" + os.path.basename(prebuilt)] + objs, log)
-        print("  stand-in %s rc=%d" % (out_rel, rc))
-        return out_rel
-    if kind == "nvtc":
-        src = B.relto(proj, "devtools/bytematch/bms/win/nvtc_stub.cpp")
-        B.run_in(proj, "cl", ["/nologo", "/c", "/O2", "/MT", "/GS", "/Z7", "/I" + B.relto(proj, "public"),
-                              "/FoRelease\\nvtc_stub.obj", src], log)
-        rc, _ = B.run_in(proj, "lib", ["/nologo", "/OUT:Release\\" + os.path.basename(prebuilt), "Release\\nvtc_stub.obj"], log)
-        print("  stand-in %s rc=%d" % (out_rel, rc))
         return out_rel
     raise KeyError(kind)
 

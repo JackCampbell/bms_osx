@@ -24,6 +24,9 @@ RETAIL = {
     "launcher": ("bin/launcher.dll", "launcher"),
     "vgui2": ("bin/vgui2.dll", "vgui2"),
     "vguimatsurface": ("bin/vguimatsurface.dll", "vguimatsurface"),
+    "blackmesaui": ("bin/BlackMesaUI.dll", "BlackMesaUI"),
+    "GameUI2": ("bin/GameUI2.dll", "GameUI2"),
+    "vaudio_vorbis": ("bin/vaudio_vorbis.dll", "vaudio_vorbis"),
     "gameui": ("bin/GameUI.dll", "GameUI"),
     "serverbrowser": ("bin/ServerBrowser.dll", "ServerBrowser"),
     "engine": ("bin/engine.dll", "engine"),
@@ -67,6 +70,8 @@ RETAIL = {
 
 
 def find_map(map_stem):
+    if map_stem == "vaudio_vorbis":
+        return os.path.join(M.REPO, "vaudio_vorbis", "retail.win.map"), "local"
     for ext, tag in ((".win.map.w2e", ".w2e"), (".win.map.w2d", ".w2d"), (".win.map.w2c", ".w2c"), (".win.map.w2b", ".w2b"), (".win.map.w2", ".w2"), (".win.map", ".win")):
         p = os.path.join(MAPS, map_stem + ext)
         if os.path.exists(p):
@@ -77,7 +82,11 @@ def find_map(map_stem):
 def measure_one(name, out_dir, tu=False, labels=False):
     key = B2.resolve_module_name(name)
     mod_stem = os.path.splitext(os.path.basename(key))[0] if key.endswith(".vpc") else key
-    m = M.module(key)
+    if key.lower() == "blackmesaui":
+        mod_stem = "blackmesaui"
+        m = dict(output="BlackMesaUI", project_dir=mod_stem, type="dll")
+    else:
+        m = M.module(key)
     outname = B2.OUTPUT_OVERRIDE.get(mod_stem, m["output"])
     ext = ".exe" if m["type"] == "exe" else ".dll"
     ours = os.path.join(M.REPO, m["project_dir"], "Release", outname + ext)

@@ -38,6 +38,10 @@ extern char g_appTitle[];
 
 ControlPanel *g_pControlPanel = 0;
 
+// Shared with HLMV studio_render.cpp when the camera follows a bone.
+Vector g_vOrbitOrigin;
+QAngle g_vOrbitAngles;
+
 //-----------------------------------------------------------------------------
 // Purpose: A simple subclass so we can paint the window background
 //-----------------------------------------------------------------------------

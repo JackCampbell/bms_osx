@@ -33,7 +33,6 @@
 #include "tier2/p4helpers.h"
 
 
-extern vgui::ILocalize *g_pLocalize;
 
 StudioModel *FindAssociatedModel( CChoreoScene *scene, CChoreoActor *a );
 

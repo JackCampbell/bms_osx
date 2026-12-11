@@ -296,7 +296,8 @@ class Module:
 
 
 def vgc_projects():
-    text = open(os.path.join(REPO, "vpc_scripts", "projects.vgc"), encoding="utf-8-sig", errors="replace").read()
+    with open(os.path.join(REPO, "vpc_scripts", "projects.vgc"), encoding="utf-8-sig", errors="replace") as f:
+        text = f.read()
     return dict((m.group(1).lower(), m.group(2).replace("\\", "/"))
                 for m in re.finditer(r'\$Project\s+"([^"]+)"\s*\{\s*"([^"]+)"', text))
 
