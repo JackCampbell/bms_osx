@@ -47,9 +47,10 @@ mkdir -p "$V/lib" "$V/game" "$V/logs"
 python3 "$HERE/plan.py" --src "$SRC" "$@" > "$V/plan.tsv"
 [ -d "$STANDINS/lib" ] && cp -R "$STANDINS/lib/." "$V/lib/"
 . "$HERE/standin_mounts.sh"
-if grep -q '^blackmesaui[[:space:]]' "$V/plan.tsv"; then
-  epoch=${SOURCE_DATE_EPOCH:-$(git -C "$SRC" log -1 --format=%ct -- 'blackmesaui/win32/blit.*')}
-  [[ "$epoch" =~ ^[0-9]+$ ]] || { echo "set SOURCE_DATE_EPOCH for the Qt shaders" >&2; exit 1; }
+if grep -Eq '^(blackmesaui|engine|game/client)[[:space:]]' "$V/plan.tsv"; then
+  epoch=${SOURCE_DATE_EPOCH:-$(git -C "$SRC" log -1 --format=%ct -- 'blackmesaui/win32/blit.*' \
+    engine/sys_dll2.cpp game/client/bms/init_0292_bms_show_build_info.cpp)}
+  [[ "$epoch" =~ ^[0-9]+$ ]] || { echo "set SOURCE_DATE_EPOCH for the build timestamps" >&2; exit 1; }
   MOUNTS+=(-e SOURCE_DATE_EPOCH="$epoch")
 fi
 if [ -n "${BMS_UI_INPUTS:-}" ]; then

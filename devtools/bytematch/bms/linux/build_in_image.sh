@@ -34,6 +34,13 @@ while IFS=$'\t' read -r projdir mak conftype config output objsuffix own; do
   fi
   if [ "$TARGET" = objs ]; then mk="-f /tmp/objs.mak MAKEFILE_ARG=$mak objs"; else mk="-f $mak -f /tu_flags.mk all"; fi
   cd "/workspace/src/$projdir" || continue
+  case "$mak" in
+    engine_linux32*.mak|client_linux32_bms.mak|BlackMesaUI_linux32.mak)
+      stamp="$objdir/.source-date-epoch"
+      if [ -n "${SOURCE_DATE_EPOCH:-}" ] && [ "$(cat "$stamp" 2>/dev/null)" != "$SOURCE_DATE_EPOCH" ]; then
+        mkdir -p "$objdir" && echo "$SOURCE_DATE_EPOCH" > "$stamp" || exit 1
+      fi ;;
+  esac
   start=$(date +%s)
   # The project's own GCC_ExtraCompilerFlags (e.g. vstdlib's -U_FORTIFY_SOURCE) come first.
   # shellcheck disable=SC2086
