@@ -506,11 +506,12 @@ class Builder2(B.Builder):
                 seen_libs.add(k)
                 libs.append(B.relto(proj, rel))
 
+        output = m["output"].lower()
         project_refs = []
         for kind, val in lib_entries:
             if kind == "dep":
                 path = val.get("_lib") or val.get("_implib")
-                if m["output"].lower() == "launcher":
+                if output in {"launcher", "stdshader_dbg"}:
                     project_refs.append(B.relto(proj, path))
                 else:
                     add_lib(path)
@@ -536,16 +537,14 @@ class Builder2(B.Builder):
 
         # Match the archive order used by the retail links. Most of these
         # modules put ConnectInterfaces before the tier1 code.
-        output = m["output"].lower()
         if output in {"datacache", "scenefilecache", "serverbrowser",
-                      "shaderapiempty", "soundemittersystem", "stdshader_dbg", "vgui2", "vstdlib"}:
+                      "shaderapiempty", "soundemittersystem", "vgui2", "vstdlib"}:
             archives = {lib.rsplit("\\", 1)[-1].lower(): lib for lib in libs}
             tier1 = archives.get("tier1.lib")
             if tier1 is not None:
                 early = {
                     "shaderapiempty": ("interfaces.lib", "tier0.lib"),
                     "vstdlib": ("interfaces.lib", "tier0.lib"),
-                    "stdshader_dbg": ("mathlib.lib", "shaderlib.lib"),
                 }.get(output, ("interfaces.lib",))
                 for name in early:
                     if (archive := archives.get(name)) is not None:
@@ -621,16 +620,18 @@ class Builder2(B.Builder):
         for s in EXTRA_SYS_LIBS.get(mod_stem.lower(), []):
             if s.lower() not in {x.lower() for x in sys_libs}:
                 sys_libs.append(s)
-        late_libs = []
-        if output == "stdshader_dbg" and (interfaces := archives.get("interfaces.lib")):
-            # Retail places the interfaces code after the static CRT.
-            libs.remove(interfaces)
-            late_libs = ["libcmt.lib", interfaces]
+        args += objs + res
         if project_refs:
-            # The launcher links system libraries, explicit inputs, then project references.
-            libs, sys_libs = sys_libs, libs
-            late_libs = sorted(project_refs, key=lambda path: path.rsplit("\\", 1)[-1].lower())
-        args += objs + res + libs + sys_libs + late_libs
+            # These MSBuild links place system and explicit inputs before project references.
+            args += sys_libs + libs
+            archives = {path.rsplit("\\", 1)[-1].lower(): path for path in project_refs}
+            late_libs = []
+            if output == "stdshader_dbg":
+                # Resolve the CRT and its import thunks before ConnectInterfaces.
+                late_libs = ["libcmt.lib", "kernel32.lib", archives.pop("interfaces.lib")]
+            args += [archives[name] for name in sorted(archives)] + late_libs
+        else:
+            args += libs + sys_libs
         rc, dt = B.run_in(proj, "link", args, log)
         B.wineserver_kill()
         if use_tmp_pdb:

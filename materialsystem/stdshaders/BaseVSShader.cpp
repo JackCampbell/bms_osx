@@ -7,6 +7,9 @@
 //===========================================================================//
 #if !defined(_STATIC_LINKED) || defined(STDSHADER_DX8_DLL_EXPORT) || defined(STDSHADER_DX9_DLL_EXPORT)
 
+#if defined( _MSC_VER ) && defined( _M_IX86 ) && defined( STDSHADER_DBG_DLL_EXPORT )
+#include "tier1/utlbuffer.h"
+#endif
 #include "BaseVSShader.h"
 #include "mathlib/vmatrix.h"
 #include "mathlib/bumpvects.h"
