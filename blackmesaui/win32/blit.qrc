@@ -1,0 +1,6 @@
+<RCC>
+    <qresource prefix="/GLSL">
+        <file alias="BlitFrameBufferVertexShader.glsl">blit.vert</file>
+        <file alias="BlitFrameBufferFragmentShader.glsl">blit.frag</file>
+    </qresource>
+</RCC>

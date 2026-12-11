@@ -5,7 +5,12 @@
 // $NoKeywords: $
 //===========================================================================//
 
+#ifdef WIN32
+#include "winlite.h"
+#undef CreateWindow
+#else
 #include <sys/time.h>
+#endif
 #include <sys/types.h>
 #include <sys/stat.h>
 #include <stdio.h>
@@ -587,6 +592,18 @@ bool CGameUI::FindPlatformDirectory(char *platformDir, int bufferSize)
 	if ( platformDir[0] == '\0' )
 	{
 		// we're not under steam, so setup using path relative to game
+#ifdef WIN32
+		if ( GetModuleFileName( GetModuleHandle( NULL ), platformDir, bufferSize ) )
+		{
+			char *lastSlash = strrchr( platformDir, '\\' );
+			if ( lastSlash )
+			{
+				*lastSlash = 0;
+				Q_strncat( platformDir, "\\platform\\", bufferSize, COPY_ALL_CHARACTERS );
+				return true;
+			}
+		}
+#else
 		if ( getcwd( platformDir, bufferSize ) )
 		{
 			V_AppendSlash( platformDir, bufferSize );
@@ -594,6 +611,7 @@ bool CGameUI::FindPlatformDirectory(char *platformDir, int bufferSize)
 			V_AppendSlash( platformDir, bufferSize );
 			return true;
 		}
+#endif
 
 		Error( "Unable to determine platform directory\n" );
 		return false;
@@ -758,9 +776,15 @@ void CGameUI::PlayGameStartupSound()
 	// did we find any?
 	if ( fileNames.Count() > 0 )
 	{
+#ifdef WIN32
+		SYSTEMTIME tm;
+		GetSystemTime( &tm );
+		int index = tm.wMilliseconds % fileNames.Count();
+#else
 		struct timeval tm;
 		gettimeofday( &tm, NULL );
 		int index = tm.tv_usec/1000 % fileNames.Count();
+#endif
 
 		if ( fileNames.IsValidIndex( index ) && fileNames[index] )
 		{

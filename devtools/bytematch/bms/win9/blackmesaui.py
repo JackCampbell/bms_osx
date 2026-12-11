@@ -1,0 +1,98 @@
+"""Build the non-VPC BlackMesaUI project with the Qt 5.9.9 headers and Win32 ANGLE DLLs."""
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+
+import pefile
+
+WORK = Path("/Volumes/Expansion/mac-ports/blackmesa-work")
+QT = Path(os.environ.get("BMS_QT_HEADERS", WORK / "ui-r2/qt-5.9.9"))
+MOC_DIR = Path(os.environ.get("BMS_QT_MOC_DIR", WORK / "bms-r5-ui-modules/objs/blackmesaui_obj_qt"))
+RCC = os.environ.get("BMS_QT_RCC", "/opt/homebrew/opt/qt@5/bin/rcc")
+LLVM = Path(os.environ.get("LLVM_BIN", "/opt/homebrew/opt/llvm/bin"))
+MODULES = ("Core", "Gui", "Network", "Quick", "Qml", "Svg")
+MOC_CLASSES = ("BlackMesaUIEngineClient", "BlackMesaUIInstance", "BlackMesaUIRenderer",
+               "BlackMesaUINetworkAccessManager")
+
+
+def includes():
+    base = QT / "qtbase-opensource-src-5.9.9"
+    decl = QT / "qtdeclarative-opensource-src-5.9.9/include"
+    svg = QT / "qtsvg-opensource-src-5.9.9/include"
+    return [QT / "ui-r2-include", base / "mkspecs/win32-msvc", base / "include",
+            base / "include/QtCore", base / "include/QtGui", base / "include/QtNetwork",
+            base / "include/QtGui/5.9.9/QtGui", base / "src/3rdparty/angle/include",
+            decl, decl / "QtQml", decl / "QtQuick", svg, svg / "QtSvg"]
+
+
+def import_defs(dll, imports):
+    # Qt5Gui exports more than pefile's default 8192 names. Include virtual
+    # functions referenced directly by vtables as well as dllimport symbols.
+    lines = ["LIBRARY " + dll.name, "EXPORTS"]
+    with pefile.PE(str(dll), fast_load=True, max_symbol_exports=65536) as pe:
+        pe.parse_data_directories(directories=[pefile.DIRECTORY_ENTRY["IMAGE_DIRECTORY_ENTRY_EXPORT"]])
+        for sym in pe.DIRECTORY_ENTRY_EXPORT.symbols:
+            if not sym.name:
+                continue
+            name = sym.name.decode()
+            if dll.stem == "libEGL":
+                # ANGLE exports undecorated names. MSVC expects stdcall
+                # suffixes on x86. The game imports these functions by ordinal.
+                for imp in imports:
+                    if imp.startswith("_" + name + "@"):
+                        lines.append(f"    {imp[1:]} @{sym.ordinal} NONAME")
+            elif name in imports:
+                lines.append("    " + name)
+    return "\n".join(lines) + "\n"
+
+
+def build(builder, jobs):
+    project = "blackmesaui"
+    src = Path(builder.REPO, project)
+    out = src / "Release"
+    log = out / "_build.log"
+    log.write_text("")
+
+    def run(tool, args):
+        rc, _ = builder.run_in(project, tool, args, str(log))
+        if rc:
+            raise RuntimeError(f"{tool} failed with {rc}. See {log}")
+
+    sources = sorted(p.name for p in src.glob("*.cpp"))
+    for name in MOC_CLASSES:
+        moc = out / f"moc_{name}.cpp"
+        if os.environ.get("BMS_QT_MOC"):
+            subprocess.run([os.environ["BMS_QT_MOC"], "-D_WIN32", "-f" + name + ".h",
+                            src / (name + ".h"), "-o", moc], check=True)
+        else:
+            # These project-generated C++ sources contain the same Q_OBJECT
+            # declarations on both platforms. Always recompile them with cl.
+            shutil.copyfile(MOC_DIR / moc.name, moc)
+        sources.append("Release\\" + moc.name)
+    subprocess.run([RCC, "--format-version", "1", "-name", "BlackMesaUI",
+                    src / "win32/blit.qrc", "-o", out / "qrc_BlackMesaUI.cpp"], check=True)
+    sources.append(r"Release\qrc_BlackMesaUI.cpp")
+    flags = ["/nologo", "/c", "/O2", "/MD", "/GS", "/GR", "/EHsc", "/Z7", "/Gy", "/Gw",
+             "/Zc:inline", "/Zc:wchar_t", "/Zc:forScope", f"/MP{jobs}", "/DWIN32", "/D_WINDOWS",
+             "/DNDEBUG", "/DQT_NO_DEBUG", "/DQT_OPENGL_DYNAMIC", "/DUNICODE", "/D_UNICODE",
+             "/DNOMINMAX", "/I.", "/FoRelease\\"]
+    flags += [f"/DQT_{m.upper()}_LIB" for m in MODULES]
+    flags += ["/IZ:" + str(p).replace("/", "\\") for p in includes()]
+    run("cl", flags + sources)
+    objects = [Path(s.replace("\\", "/")).stem + ".obj" for s in sources]
+    nm = subprocess.check_output([LLVM / "llvm-nm", "-u", *(out / o for o in objects)], text=True)
+    imports = set(re.findall(r" U (?:__imp_)?(\S+)", nm))
+    libs = []
+    qtbin = Path(builder.DEPOT, "bin/thirdparty/qt-5.9.x-windows-x86-msvc2013-angle/bin")
+    for stem in ["Qt5" + m for m in MODULES] + ["libEGL"]:
+        (out / (stem + ".def")).write_text(import_defs(qtbin / (stem + ".dll"), imports))
+        lib = "Release\\" + stem + ".lib"
+        run("lib", ["/NOLOGO", "/MACHINE:X86", f"/DEF:Release\\{stem}.def", "/OUT:" + lib])
+        libs.append(lib)
+    run("link", ["/NOLOGO", "/DLL", "/DEBUG", "/INCREMENTAL:NO", "/OPT:REF", "/OPT:NOICF",
+                 "/MACHINE:X86", r"/OUT:Release\BlackMesaUI.dll", r"/PDB:Release\BlackMesaUI.pdb",
+                 r"/MAP:Release\BlackMesaUI.map"] + ["Release\\" + o for o in objects] + libs
+        + ["kernel32.lib", "user32.lib"])
+    print(f"Linked BlackMesaUI.dll from {len(objects)} objects")

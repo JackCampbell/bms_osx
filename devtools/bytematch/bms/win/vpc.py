@@ -271,6 +271,9 @@ class Project:
             if rng and head in TOOL_BLOCKS:
                 if self.cond(cond):
                     self._tool(lines, rng[0], rng[1] + 1, head, target)
+            elif head == "excludedfrombuild" and target is not None and self.cond(cond):
+                # File configurations can set this directly, outside a tool block.
+                self._tool(lines, i, i + 1, "general", target)
             i = nxt
 
     def _tool(self, lines, i, end, block, target):

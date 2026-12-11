@@ -15,7 +15,6 @@
 
 using namespace vgui;
 
-extern vgui::ILocalize *g_pLocalize;
 
 static CCloseCaptionLookupParams g_Params;
 

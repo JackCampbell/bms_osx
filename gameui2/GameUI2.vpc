@@ -1,10 +1,7 @@
 //-----------------------------------------------------------------------------
 //	GAMEUI2.VPC
 //
-//	Project Script for Crowbar's GameUI2 (bin/GameUI2.so, interface GameUI011).
-//	Skeleton: the class headers in this directory are generated from the retail
-//	module (devtools/bytematch/bms/ui/gameui2_skeleton.py); retail keeps no source
-//	file names, so the .cpp split below is a proposal by class.
+//	GameUI2 (GameUI011)
 //-----------------------------------------------------------------------------
 
 $macro SRCDIR		".."
@@ -16,7 +13,7 @@ $Configuration
 {
 	$Compiler
 	{
-		$AdditionalIncludeDirectories	"$BASE;.\;$SRCDIR\vgui2\include;$SRCDIR\vgui2\controls;$SRCDIR\common\GameUI"
+		$AdditionalIncludeDirectories	"$BASE;.\;$SRCDIR\gameui;$SRCDIR\vgui2\include;$SRCDIR\vgui2\controls;$SRCDIR\common\GameUI"
 		$PreprocessorDefinitions		"$BASE;GAMEUI_EXPORTS;VERSION_SAFE_STEAM_API_INTERFACES"
 	}
 }
@@ -32,14 +29,15 @@ $Project "GameUI2"
 		$File	"RunGameEngine.cpp"					// CRunGameEngine : IRunGameEngine
 		$File	"VGuiSystemModuleLoader.cpp"		// CVGuiSystemModuleLoader : IVGuiModuleLoader
 
+		$File	"Sys_Utils.cpp"
+
 		// Crowbar UI
+		$File	"MainMenuMusic.cpp"
 		$File	"GameUIRootPanel.cpp"				// CGameUIRootPanel : vgui::EditablePanel
 		$File	"GameUIMainMenu.cpp"				// CGameUIMainMenu, MainMenuSlot
 		$File	"GameUIBasePanel.cpp"				// CGameUIBasePanel : vgui::Frame, IBasePanelFactory, SBasePanelFactory<>
 		$File	"GameUIOptionsPanel.cpp"			// CGameUIOptionsPanel : CGameUIBasePanel
 		$File	"GameUIConfirmationPanel.cpp"		// CGameUIConfirmationPanel : CGameUIBasePanel, IConfirmationCallback
-		$File	"BlurPanel.cpp"						// CBlurPanel : vgui::Panel
-		$File	"TextureHandler.cpp"				// CTextureHandler
 		$File	"HybridButton.cpp"					// HybridButton : vgui::Button (CS:GO BaseModUI), HybridButtonListener
 
 		$File	"$SRCDIR\public\vgui_controls\vgui_controls.cpp"
@@ -75,6 +73,8 @@ $Project "GameUI2"
 
 	$Folder	"Link Libraries"
 	{
+		$Lib	matsys_controls
+		$Lib	dmxloader
 		$Lib	mathlib
 		$Lib	tier2
 		$Lib	tier3

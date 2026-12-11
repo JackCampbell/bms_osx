@@ -64,7 +64,6 @@
 
 using namespace vgui;
 
-extern vgui::ILocalize *g_pLocalize;
 
 // 10x magnification
 #define MAX_TIME_ZOOM 1000

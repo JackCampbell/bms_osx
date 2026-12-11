@@ -1,0 +1,19 @@
+// Win32 uses the two codec DLLs supplied with Black Mesa.
+$Macro SRCDIR ".."
+$Macro OUTBINDIR "$SRCDIR\..\game\bin"
+$Include "$SRCDIR\vpc_scripts\source_dll_base.vpc"
+
+$Project "vaudio_vorbis"
+{
+	$Folder "Source Files"
+	{
+		$File "VorbisStream.cpp"
+		$File "$SRCDIR\public\tier0\memoverride.cpp"
+	}
+
+	$Folder "Link Libraries"
+	{
+		$ImpLibExternal libogg
+		$ImpLibExternal libvorbis
+	}
+}

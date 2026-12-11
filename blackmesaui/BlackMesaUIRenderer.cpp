@@ -20,6 +20,13 @@
 #include <QQuickWindow>
 #include <QQuickRenderControl>
 #include <math.h>
+#ifdef Q_OS_WIN
+#include <QGuiApplication>
+#include <qpa/qplatformnativeinterface.h>
+#include <EGL/egl.h>
+#include <EGL/eglext.h>
+#include <intrin.h>
+#endif
 
 static const QEvent::Type INITIALIZE = QEvent::Type( QEvent::User + 1 );
 static const QEvent::Type RENDER = QEvent::Type( QEvent::User + 2 );
@@ -104,6 +111,9 @@ void BlackMesaUIRenderer::cleanup()
 		m_externalFramebuffer = 0;
 	}
 
+#ifdef Q_OS_WIN
+	releaseSharedSurface();
+#endif
 	m_context->doneCurrent();
 	m_context->moveToThread( QCoreApplication::instance()->thread() );
 
@@ -139,7 +149,13 @@ bool BlackMesaUIRenderer::ensureInternalFramebufferObject()
 	f->glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT );
 	f->glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST );
 	f->glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST );
-	f->glTexImage2D( GL_TEXTURE_2D, 0, GL_RGBA8, uiRoundUpPowerOfTwo( m_width ), uiRoundUpPowerOfTwo( m_height ), 0, GL_RGBA, GL_UNSIGNED_BYTE, 0 );
+#ifdef Q_OS_WIN
+	// ANGLE uses the GLES 2.0 unsized internal format.
+	const GLint format = GL_RGBA;
+#else
+	const GLint format = GL_RGBA8;
+#endif
+	f->glTexImage2D( GL_TEXTURE_2D, 0, format, uiRoundUpPowerOfTwo( m_width ), uiRoundUpPowerOfTwo( m_height ), 0, GL_RGBA, GL_UNSIGNED_BYTE, 0 );
 	f->glBindTexture( GL_TEXTURE_2D, 0 );
 
 	f->glBindRenderbuffer( GL_RENDERBUFFER, m_internalRenderbuffer );
@@ -160,6 +176,24 @@ bool BlackMesaUIRenderer::ensureInternalFramebufferObject()
 	return false;
 }
 
+#ifdef Q_OS_WIN
+void BlackMesaUIRenderer::releaseSharedSurface()
+{
+	if ( m_eglSurface )
+	{
+		eglReleaseTexImage( m_eglDisplay, m_eglSurface, EGL_BACK_BUFFER );
+		eglDestroySurface( m_eglDisplay, m_eglSurface );
+		m_eglSurface = nullptr;
+	}
+	if ( m_sharedTexture )
+	{
+		m_context->functions()->glDeleteTextures( 1, &m_sharedTexture );
+		m_sharedTexture = 0;
+	}
+	m_lastExternalTexture = 0;
+}
+#endif
+
 bool BlackMesaUIRenderer::ensureExternalFramebufferObject()
 {
 	QOpenGLFunctions *f = m_context->functions();
@@ -177,6 +211,40 @@ bool BlackMesaUIRenderer::ensureExternalFramebufferObject()
 		m_externalFramebuffer = 0;
 	}
 
+#ifdef Q_OS_WIN
+	releaseSharedSurface();
+	if ( !m_externalTexture )
+		return false;
+	QPlatformNativeInterface *native = QGuiApplication::platformNativeInterface();
+	if ( !native )
+		return false;
+	m_eglDisplay = native->nativeResourceForContext( "eglDisplay", m_context );
+	EGLConfig config = native->nativeResourceForContext( "eglConfig", m_context );
+	if ( !config || !m_eglDisplay )
+		return false;
+	const EGLint attributes[] = {
+		EGL_WIDTH, uiRoundUpPowerOfTwo( m_width ), EGL_HEIGHT, uiRoundUpPowerOfTwo( m_height ),
+		EGL_TEXTURE_FORMAT, EGL_TEXTURE_RGBA, EGL_TEXTURE_TARGET, EGL_TEXTURE_2D, EGL_NONE
+	};
+	m_eglSurface = eglCreatePbufferFromClientBuffer( m_eglDisplay, EGL_D3D_TEXTURE_2D_SHARE_HANDLE_ANGLE,
+		reinterpret_cast<EGLClientBuffer>( m_externalTexture ), config, attributes );
+	if ( !m_eglSurface )
+	{
+		qWarning() << "Cannot import shared texture" << eglGetError() << eglQueryString( m_eglDisplay, EGL_VENDOR );
+		return false;
+	}
+	f->glGenTextures( 1, &m_sharedTexture );
+	f->glBindTexture( GL_TEXTURE_2D, m_sharedTexture );
+	if ( !eglBindTexImage( m_eglDisplay, m_eglSurface, EGL_BACK_BUFFER ) )
+	{
+		releaseSharedSurface();
+		return false;
+	}
+	f->glBindTexture( GL_TEXTURE_2D, 0 );
+	const GLuint texture = m_sharedTexture;
+#else
+	const GLuint texture = m_externalTexture;
+#endif
 	f->glGenRenderbuffers( 1, &m_externalRenderbuffer );
 	f->glGenFramebuffers( 1, &m_externalFramebuffer );
 
@@ -185,7 +253,7 @@ bool BlackMesaUIRenderer::ensureExternalFramebufferObject()
 	f->glBindRenderbuffer( GL_RENDERBUFFER, 0 );
 
 	f->glBindFramebuffer( GL_FRAMEBUFFER, m_externalFramebuffer );
-	f->glFramebufferTexture2D( GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, m_externalTexture, 0 );
+	f->glFramebufferTexture2D( GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, 0 );
 	f->glFramebufferRenderbuffer( GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, m_externalRenderbuffer );
 	f->glFramebufferRenderbuffer( GL_FRAMEBUFFER, GL_STENCIL_ATTACHMENT, GL_RENDERBUFFER, m_externalRenderbuffer );
 	f->glBindFramebuffer( GL_FRAMEBUFFER, 0 );
@@ -246,6 +314,13 @@ void BlackMesaUIRenderer::render( QMutexLocker *lock )
 		if ( m_pEngineClient->CompareExchangeShareableTextureLock( SHAREABLE_TEXTURE_LOCK_UI, 0 ) == 0 )
 		{
 			ensureExternalFramebufferObject();
+#ifdef Q_OS_WIN
+			if ( !m_externalFramebuffer )
+			{
+				m_pEngineClient->CompareExchangeShareableTextureLock( 0, SHAREABLE_TEXTURE_LOCK_UI );
+				break;
+			}
+#endif
 
 			QVector2D uvRegion( (int)ceil( (float)m_width / (float)uiRoundUpPowerOfTwo( m_width ) * 256.0 ) / 256.0f,
 				(int)ceil( (float)m_height / (float)uiRoundUpPowerOfTwo( m_height ) * 256.0 ) / 256.0f );
@@ -281,11 +356,18 @@ void BlackMesaUIRenderer::render( QMutexLocker *lock )
 		do
 		{
 			elapsed = QDateTime::currentMSecsSinceEpoch() - startTime;
+#ifdef _MSC_VER
+			unsigned long bit;
+			_BitScanReverse( &bit, 0x10000 - qMin( spinCount, 0xffffu ) );
+			unsigned int yieldInterval = ( 1u << bit ) >> 1;
+			_mm_pause();
+#else
 			unsigned int yieldInterval = ( 1u << ( 31 - __builtin_clz( 0x10000 - qMin( spinCount, 0xffffu ) ) ) ) >> 1;
 #if defined( __i386__ ) || defined( __x86_64__ )
 			__builtin_ia32_pause();
 #elif defined( __aarch64__ )
 			__asm__ __volatile__( "yield" );
+#endif
 #endif
 			if ( !yieldInterval )
 				yieldInterval = 1;

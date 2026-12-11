@@ -44,8 +44,7 @@ OVERLAYS = []
 COMPAT_INCLUDE = os.path.join(HERE, "compat-include")  # appended to INCLUDE (system headers we lack)
 # Libraries the VPCs name that the retail build doesn't link (Telemetry is disabled).
 SKIP_LIBS = {"thirdparty/telemetry/lib/telemetry32.link"}
-# Third-party static libraries we never rebuild: left out, and the link runs with /FORCE:UNRESOLVED.
-UNRESOLVED_LIBS = {"lib/public/2013/release/cryptlib.lib"}
+CRYPTLIB = "lib/public/2013/release/cryptlib.lib"
 # Valve prebuilt libraries that have a VPC project in this tree: built from source instead.
 PREBUILT_PROJECTS = {"lib/common/havana_constraints.lib": "havana_constraints", "lib/common/hk_base.lib": "hk_base",
                      "lib/common/hk_math.lib": "hk_math", "lib/common/ivp_compactbuilder.lib": "ivp_compactbuilder",
@@ -64,12 +63,9 @@ NOISE = (b"Wine cannot find the FreeType", b"use TrueType fonts please install",
          b"http://www.freetype.org")
 
 
-# Stand-ins for Valve prebuilt libraries the tree lacks, built into <stand-in dir>:
-#  ATI_Compress: the SDK 2013 MP bitmap.lib VS2010 objects (retail links these as-is), extracted
-#  by the Windows survey; nvtc: NVIDIA's S3TC encoder (third-party, not available) as the HL2
-#  lane's stub that encodes nothing.
+# The survey unpacked both vendor libraries from SDK 2013 MP bitmap.lib.
 STANDIN_DIR = "devtools/bytematch/bms/win/Release"   # git-ignored (Release/)
-ATI_OBJS = "/Volumes/Expansion/mac-ports/blackmesa-work/windows/bitmaplib"
+BITMAP_OBJS = os.environ.get("BMS_BITMAP_OBJS", "/Volumes/Expansion/mac-ports/blackmesa-work/windows/bitmaplib")
 STANDINS = {"lib/public/ATI_Compress_MT_VC10.lib": "ati", "lib/public/nvtc.lib": "nvtc"}
 
 
@@ -121,11 +117,19 @@ def run_in(projdir, toolname, args, log):
     t0 = time.time()
     with open(log, "ab") as lf:
         lf.write(("\n### %s %s\n" % (toolname, " ".join(args))).encode())
-        # A file, not a pipe: mspdbsrv (spawned by /Zi compiles and /DEBUG links) inherits the
-        # handle and outlives the tool, so reading a pipe to EOF would hang.
+        tool_env = env()
+        # Only search the SDK after this tree's own public headers.
+        if toolname == "cl" and projdir in ("sfmobjects", "utils/hlfaceposer"):
+            sdk = os.environ.get("BMS_SDK2013_PUBLIC", "/Volumes/Storage/sco/source-sdk-2013/src/public")
+            tool_env["INCLUDE"] += ";Z:" + sdk.replace("/", "\\")
+        if toolname == "cl" and projdir == "vaudio_vorbis":
+            xiph = os.environ.get("BMS_XIPH_INCLUDE",
+                                  "/Volumes/Expansion/mac-ports/blackmesa-work/bms-r5-ui-modules/xiph/install/include")
+            tool_env["INCLUDE"] += ";Z:" + xiph.replace("/", "\\")
+        # mspdbsrv inherits the handle and outlives the tool, so reading a pipe to EOF would hang.
         with tempfile.TemporaryFile() as tf:
             rc = subprocess.call([os.path.join(WINE_BIN, "wine"), "cmd", "/c", winpath(os.path.relpath(bat, REPO))],
-                                 env=env(), stdout=tf, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
+                                 env=tool_env, stdout=tf, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
             tf.seek(0)
             lf.write(b"".join(l for l in tf.read().splitlines(True) if not l.startswith(NOISE)))
     os.unlink(rsp)
@@ -142,35 +146,40 @@ def relto(projdir, rel):
     return os.path.relpath(os.path.join(REPO, rel), os.path.join(REPO, projdir)).replace("/", "\\")
 
 
+def bitmap_library(directory, kind, prebuilt):
+    # A new filename prevents incremental builds from picking up the old stub.
+    filename = "sdk_s3tc.lib" if kind == "nvtc" else os.path.basename(prebuilt)
+    out = os.path.join(directory, filename)
+    dest = os.path.join(REPO, directory)
+    if os.path.isfile(os.path.join(dest, filename)):
+        return out
+    os.makedirs(dest, exist_ok=True)
+    prefix = {"ati": "VS2010\\", "nvtc": ".\\S3TC___Win32_Release\\"}[kind]
+    objects = []
+    for member in sorted(os.listdir(BITMAP_OBJS)):
+        if member.startswith(prefix) and member.endswith(".obj"):
+            name = kind + "_" + member.rsplit("\\", 1)[-1]
+            shutil.copyfile(os.path.join(BITMAP_OBJS, member), os.path.join(dest, name))
+            objects.append("Release\\" + name)
+    if not objects:
+        raise FileNotFoundError(f"No {kind} objects from SDK bitmap.lib in {BITMAP_OBJS}")
+    log = os.path.join(dest, "_build.log")
+    rc, _ = run_in(os.path.dirname(directory), "lib", ["/nologo", "/OUT:Release\\" + filename] + objects, log)
+    if rc:
+        raise RuntimeError(f"Cannot archive {filename}, see {log}")
+    return out
+
+
 class Builder:
     def __init__(self, a):
         self.a = a
         self.built = {}
 
+    def crypto_libraries(self):
+        return [CRYPTLIB]
+
     def standin(self, prebuilt):
-        """Repo-relative path of the stand-in library for PREBUILT (built once)."""
-        kind = STANDINS[prebuilt]
-        out = os.path.join(STANDIN_DIR, os.path.basename(prebuilt))
-        if os.path.exists(os.path.join(REPO, out)):
-            return out
-        d = os.path.join(REPO, STANDIN_DIR)
-        os.makedirs(d, exist_ok=True)
-        log = os.path.join(d, "_build.log")
-        proj = os.path.dirname(STANDIN_DIR)
-        if kind == "ati":
-            objs = []
-            for f in sorted(os.listdir(ATI_OBJS)):
-                if f.startswith("VS2010\\") and f.endswith(".obj"):
-                    o = "ati_" + f.split("\\")[-1]
-                    shutil.copyfile(os.path.join(ATI_OBJS, f), os.path.join(d, o))
-                    objs.append("Release\\" + o)
-            run_in(proj, "lib", ["/nologo", "/OUT:Release\\" + os.path.basename(prebuilt)] + objs, log)
-        else:
-            run_in(proj, "cl", ["/nologo", "/c", "/O2", "/MT", "/GS", "/Z7", "/I" + relto(proj, "public"),
-                                "/FoRelease\\nvtc_stub.obj", "nvtc_stub.cpp"], log)
-            run_in(proj, "lib", ["/nologo", "/OUT:Release\\" + os.path.basename(prebuilt), "Release\\nvtc_stub.obj"], log)
-        print("  stand-in %s rc=%s" % (out, os.path.exists(os.path.join(REPO, out))))
-        return out
+        return bitmap_library(STANDIN_DIR, STANDINS[prebuilt], prebuilt)
 
     def thirdparty_implib(self, key):
         """Repo-relative import library for a third-party DLL, from the retail DLL's exports."""
@@ -342,12 +351,11 @@ class Builder:
                     p = f["path"]
                     if os.path.exists(os.path.join(REPO, p)):
                         libs.append(relto(proj, p))
-        force = False
         for pb in prebuilt:
             if pb in SKIP_LIBS:
                 continue
-            if pb in UNRESOLVED_LIBS:
-                force = True
+            if pb == CRYPTLIB:
+                libs.extend(relto(proj, path) for path in self.crypto_libraries())
                 continue
             libs.append(relto(proj, self.standin(pb) if pb in STANDINS else pb))
         libs += [relto(proj, self.thirdparty_implib(l["thirdparty"])) for l in m["libs"] if l.get("thirdparty")]
@@ -368,8 +376,6 @@ class Builder:
             args.append(pdb_altpath(m))
         if m["type"] == "dll":
             args.append("/DLL")
-        if force:
-            args.append("/FORCE:UNRESOLVED")
         if m.get("def_file"):
             args.append("/DEF:" + relto(proj, m["def_file"]))
         args += [relto(proj, o) for o in m["link_objects"] if o not in SKIP_LINK_OBJECTS]

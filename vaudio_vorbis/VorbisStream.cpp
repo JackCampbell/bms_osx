@@ -46,18 +46,18 @@ CVorbisStream::CVorbisStream()
 
 CVorbisStream::~CVorbisStream()
 {
-	if ( m_phase > 2 )
+	if ( m_phase >= 3 )
 	{
 		vorbis_block_clear( &m_block );
 		vorbis_dsp_clear( &m_dsp );
 	}
-	if ( m_phase > 1 )
+	if ( m_phase >= 2 )
 	{
 		ogg_stream_clear( &m_stream );
 		vorbis_comment_clear( &m_comment );
 		vorbis_info_clear( &m_info );
 	}
-	if ( m_phase > 0 )
+	if ( m_phase >= 1 )
 		ogg_sync_clear( &m_sync );
 }
 
@@ -187,7 +187,7 @@ int CVorbisStream::Decode( void *buffer, unsigned int bufferSize )
 			{
 				const unsigned int bytesLeft = bufferSize - written;
 				const int maxFrames = bytesLeft / frameBytes;
-				samples = std::min( samples, std::min( ReadSize / m_info.channels, maxFrames ) );
+				samples = (std::min)( samples, (std::min)( ReadSize / m_info.channels, maxFrames ) );
 				for ( int frame = 0; frame < samples; ++frame )
 				{
 					for ( int channel = 0; channel < m_info.channels; ++channel )
@@ -195,7 +195,7 @@ int CVorbisStream::Decode( void *buffer, unsigned int bufferSize )
 						const float scaled = pcm[channel][frame] * 32767.0f + 0.5f;
 						int value = static_cast<int>( scaled );
 						value -= value > scaled;
-						const int16_t sample = std::max( -32768, std::min( value, 32767 ) );
+						const int16_t sample = (std::max)( -32768, (std::min)( value, 32767 ) );
 						memcpy( output + written, &sample, sizeof( sample ) );
 						written += sizeof( sample );
 					}
@@ -223,10 +223,12 @@ public:
 	IAudioStream *CreateMP3StreamDecoder( IAudioStreamEvent *event ) override
 	{
 		CVorbisStream *stream = new CVorbisStream;
-		if ( stream->Init( event ) )
-			return stream;
-		delete stream;
-		return NULL;
+		if ( !stream->Init( event ) )
+		{
+			delete stream;
+			return NULL;
+		}
+		return stream;
 	}
 
 	void DestroyMP3StreamDecoder( IAudioStream *stream ) override { delete stream; }

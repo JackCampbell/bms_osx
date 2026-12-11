@@ -270,6 +270,15 @@ def pe_fields(img, start, size):
                 if fo not in covered:
                     fields.append((fo, n, "rel", tgt))
                     covered.update(range(fo, fo + n))
+        # MSVC puts switch targets and a byte index table after the code.
+        # The relocations already describe every absolute target. Decoding the
+        # table as x86 can invent branches and mask non-relocated index bytes.
+        if (img.relocs and insn.id == capstone.x86.X86_INS_JMP and insn.disp_size == 4
+                and insn.address + insn.disp_offset in img.relocs):
+            table = insn.disp & 0xffffffff
+            if (insn.address < table <= end - 4 and table in img.relocs
+                    and start <= img.u32(table) < table):
+                jtab = min(jtab, table - start)
         if not img.relocs:
             # Reloc-less EXEs (/FIXED / /DYNAMICBASE:NO) have no .reloc table; mask 32-bit in-image VAs.
             if insn.disp_size == 4 and insn.disp_offset:
@@ -384,7 +393,7 @@ def _own_module(path):
     p = path.lower().replace("/", "\\")
     if p.startswith(("f:\\", "import:", "* ")) or p.endswith((".dll", ".exp")):
         return False
-    if re.split(r"\\", p)[-1].startswith(("ati_", "nvtc_stub")):   # build.py's prebuilt stand-ins
+    if re.split(r"\\", p)[-1].startswith(("ati_", "nvtc_")):   # SDK bitmap.lib members
         return False
     return "bms_win32\\src\\" in p or not re.match(r"^[a-z]:\\", p)
 

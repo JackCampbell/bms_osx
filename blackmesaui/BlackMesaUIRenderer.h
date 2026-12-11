@@ -68,6 +68,12 @@ private:
 	GLuint m_internalFramebuffer = 0;
 	GLuint m_externalFramebuffer = 0;
 	QSharedPointer<QOpenGLShaderProgram> m_blitProgram;
+#ifdef Q_OS_WIN
+	void releaseSharedSurface();
+	void *m_eglDisplay = nullptr;
+	void *m_eglSurface = nullptr;
+	GLuint m_sharedTexture = 0;
+#endif
 	GLuint m_lastExternalTexture = 0;
 	int m_internalWidth = 0;
 	int m_internalHeight = 0;

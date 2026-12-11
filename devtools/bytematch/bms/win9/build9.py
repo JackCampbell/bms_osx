@@ -37,7 +37,7 @@ import build as B
 import build2 as B2
 
 REPO = M.REPO
-B2.STANDIN2_DIR = "devtools/bytematch/bms/win9/Release"
+B.STANDIN_DIR = B2.STANDIN2_DIR = "devtools/bytematch/bms/win9/Release"
 OVERLAYS = []
 
 
@@ -129,6 +129,12 @@ class Builder9(Mixin, B2.Builder2):
 
 
 class Builder9R1(Mixin, B.Builder):
+    def crypto_libraries(self):
+        # Use the same cached Crypto++ library and channel ABI adapter as
+        # Builder2. Older tool builds forced the link with unresolved calls.
+        return [B2.ensure_standin2("tp_cryptlib", B.CRYPTLIB),
+                B2.ensure_standin2("cryptopp_compat", "cryptopp_compat.lib")]
+
     def build(self, name, dep=False):
         ensure_release_link("devtools/bytematch/bms/win9")
         return super().build(name, dep=dep)
@@ -168,7 +174,12 @@ def main():
     try:
         b = (Builder9R1 if a.r1 else Builder9)(a)
         for n in a.modules:
-            b.build(n)
+            if n.lower() == "blackmesaui":
+                import blackmesaui
+                ensure_release_link("blackmesaui")
+                blackmesaui.build(B, a.jobs)
+            else:
+                b.build(n)
     finally:
         B.wineserver_kill()
 

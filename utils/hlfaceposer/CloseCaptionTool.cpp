@@ -12,7 +12,6 @@
 #include "choreowidgetdrawhelper.h"
 #include <vgui/ILocalize.h>
 
-extern vgui::ILocalize *g_pLocalize;
 
 using namespace vgui;
 
