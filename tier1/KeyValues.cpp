@@ -59,6 +59,12 @@ static char s_pTokenBuf[KEYVALUES_TOKEN_SIZE];
 
 #define INTERNALWRITE( pData, len ) InternalWrite( filesystem, f, pBuf, pData, len )
 
+// Scout's PIC saver shares the Win32 color buffer scope. With that scope,
+// GCC 4.8 needs the later IsEmpty definition and the FromString null check
+// to reproduce the inline calls in SaveToFile.
+#if defined( LINUX ) && defined( __i386__ ) && defined( __PIC__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8
+#define BMS_LINUX_PIC_KEYVALUES
+#endif
 
 // a simple class to keep track of a stack of valid parsed symbols
 const int MAX_ERROR_STACK = 64;
@@ -755,7 +761,7 @@ bool KeyValues::LoadFromFile( IBaseFileSystem *filesystem, const char *resourceN
 //-----------------------------------------------------------------------------
 // Purpose: Check if a keyName has no value assigned to it.
 //-----------------------------------------------------------------------------
-#ifndef BMS_LINUX_LEGACY_TOOLS
+#if !defined( BMS_LINUX_LEGACY_TOOLS ) && !defined( BMS_LINUX_PIC_KEYVALUES )
 #line 744
 bool KeyValues::IsEmpty(const char *keyName)
 {
@@ -998,7 +1004,7 @@ void KeyValues::SaveKeyToFile( KeyValues *dat, IBaseFileSystem *filesystem, File
 				break;
 			}
 		case TYPE_COLOR:
-#ifndef _MSC_VER
+#if !defined( _MSC_VER ) && !defined( BMS_LINUX_PIC_KEYVALUES )
 			{
 #endif
 				WriteIndents(filesystem, f, pBuf, indentLevel + 1);
@@ -1012,7 +1018,7 @@ void KeyValues::SaveKeyToFile( KeyValues *dat, IBaseFileSystem *filesystem, File
 				INTERNALWRITE(buf, Q_strlen(buf));
 				INTERNALWRITE("\"\n", 2);
 				break;
-#ifndef _MSC_VER
+#if !defined( _MSC_VER ) && !defined( BMS_LINUX_PIC_KEYVALUES )
 			}
 #endif
 #line 977
@@ -2053,7 +2059,7 @@ KeyValues *KeyValues::MakeCopy( bool copySiblings ) const
 	return rootDest;
 }
 
-#ifdef BMS_LINUX_LEGACY_TOOLS
+#if defined( BMS_LINUX_LEGACY_TOOLS ) || defined( BMS_LINUX_PIC_KEYVALUES )
 bool KeyValues::IsEmpty(const char *keyName)
 {
 	KeyValues *dat = FindKey(keyName, false);
@@ -3165,7 +3171,7 @@ KeyValues * KeyValues::FromString( char const *szName, char const *szStringVal, 
 		szStringVal = "";
 
 	KeyValues *kv = new KeyValues( szName );
-#if defined( _MSC_VER ) || defined( BMS_LINUX_LEGACY_TOOLS )
+#if defined( _MSC_VER ) || defined( BMS_LINUX_LEGACY_TOOLS ) || defined( BMS_LINUX_PIC_KEYVALUES )
 	if ( !kv )
 		return NULL;
 #endif
