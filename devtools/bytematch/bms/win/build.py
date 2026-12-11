@@ -26,6 +26,7 @@ PREFIX = os.environ.get("BMS_WINEPREFIX", "/Volumes/Expansion/mac-ports/blackmes
 JENKINS = "C:\\Jenkins\\workspace\\bms_win32\\src"
 JENKINS_LINK = os.path.join(PREFIX, "drive_c/Jenkins/workspace/bms_win32/src")
 PDB_DIRECTORIES = {
+    "AdminServer": "Release", "video_services": "Release_video_services", "vaudio_speex": "Retail",
     "filesystem_stdio": "Release_Stdio", "vtex_dll": "Release_dll",
     "server": "Release_bms", "client": "Release_bms",
     **{"stdshader_" + version: "Release_" + version for version in ("dbg", "dx6", "dx7", "dx8", "dx9")},
@@ -102,10 +103,16 @@ def pdb_altpath(module):
     project = module["project_dir"]
     if output == "vaudio_vorbis":
         project = "engine/voice_codecs/vorbis"
+    elif output == "AdminServer":
+        project = "tracker/AdminServer"
     path = f"{project}/{directory}/{output}.pdb".replace("/", "\\")
     root = JENKINS
     if output in OLDER_TOOLS or output in {"stdshader_dx6", "stdshader_dx7", "stdshader_dx8"}:
         root = r"D:\blackmesa\src"
+    elif output == "video_services":
+        root = r"S:\blackmesa\src"
+    elif output == "vaudio_speex":
+        root = r"c:\buildslave\rel_hl2_win32\build\src"
     return "/PDBALTPATH:" + root + "\\" + path
 
 
@@ -404,6 +411,8 @@ class Builder:
         args = ["/NOLOGO"] + m["link"] + ["/OUT:Release\\" + outname, "/PDB:Release\\%s.pdb" % m["output"],
                                           "/IMPLIB:Release\\%s.lib" % m["output"], "/MAP:Release\\%s.map" % m["output"],
                                           "/ERRORREPORT:NONE"]
+        if m["output"] == "vaudio_speex":
+            args = ["/DYNAMICBASE" if a == "/DYNAMICBASE:NO" else a for a in args]
         if m["output"] in PDB_DIRECTORIES or m["output"] in OLDER_TOOLS:
             args.append(pdb_altpath(m))
         if m["type"] == "dll":
