@@ -275,7 +275,11 @@ public:
 		Flags=0;
 	}
 
+#if defined( _MSC_VER ) && defined( _M_IX86 ) && _MSC_VER >= 1800
+	virtual ~RayTracingEnvironment() = default;
+#else
 	virtual ~RayTracingEnvironment() {}
+#endif
 
 
 	// call AddTriangle to set up the world
