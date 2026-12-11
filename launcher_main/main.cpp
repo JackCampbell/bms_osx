@@ -120,7 +120,19 @@ struct BMS_PROCESS_POWER_THROTTLING_STATE
 static wchar_t g_szDllSearchPaths[32767];
 static bool g_bDisableNewDllDirectoryFunctions = false;
 
-static bool UseNewDllDirectoryFunctions()
+static bool IsRunningUnderProton()
+{
+	wchar_t szBuf[32767] = { 0 };
+	SetLastError( 0 );
+	GetEnvironmentVariableW( L"STEAM_COMPAT_PROTON", szBuf, 32767 );
+	bool bExists = ( GetLastError() != ERROR_ENVVAR_NOT_FOUND );
+	SetLastError( 0 );
+	if ( !bExists )
+		return false;
+	return wcstol( szBuf, NULL, 10 ) != 0;
+}
+
+static bool CanUseNewDllDirectoryFunctions()
 {
 	static AddDllDirectory_t pAddDllDirectory = (AddDllDirectory_t)GetProcAddress( GetModuleHandleW( L"kernel32.dll" ), "AddDllDirectory" );
 	static SetDefaultDllDirectories_t pSetDefaultDllDirectories = (SetDefaultDllDirectories_t)GetProcAddress( GetModuleHandleW( L"kernel32.dll" ), "SetDefaultDllDirectories" );
@@ -130,7 +142,7 @@ static bool UseNewDllDirectoryFunctions()
 static void AddDllDir( const wchar_t *pDir )
 {
 	static AddDllDirectory_t pAddDllDirectory = (AddDllDirectory_t)GetProcAddress( GetModuleHandleW( L"kernel32.dll" ), "AddDllDirectory" );
-	if ( UseNewDllDirectoryFunctions() )
+	if ( CanUseNewDllDirectoryFunctions() )
 	{
 		pAddDllDirectory( pDir );
 	}
@@ -144,34 +156,10 @@ static void AddDllDir( const wchar_t *pDir )
 	}
 }
 
-static bool IsRunningUnderProton()
-{
-	wchar_t szBuf[32767] = { 0 };
-	SetLastError( 0 );
-	GetEnvironmentVariableW( L"STEAM_COMPAT_PROTON", szBuf, 32767 );
-	bool bExists = ( GetLastError() != ERROR_ENVVAR_NOT_FOUND );
-	SetLastError( 0 );
-	if ( !bExists )
-		return false;
-	return wcstol( szBuf, NULL, 10 ) != 0;
-}
-
-static void DisplayLauncherLoadError( DWORD dwError )
-{
-	wchar_t *pMsg = (wchar_t *)LocalAlloc( LPTR, 0x40000 );
-	FormatMessageW( FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, NULL, dwError,
-		MAKELANGID( LANG_NEUTRAL, SUBLANG_DEFAULT ), pMsg, 0x20000, NULL );
-	wchar_t *pBuf = (wchar_t *)LocalAlloc( LPTR, 0x40000 );
-	swprintf_s( pBuf, 0x20000, L"Failed to load the Launcher DLL:\n\n%ls", pMsg );
-	MessageBoxW( NULL, pBuf, L"Launcher Error", MB_OK | MB_ICONERROR );
-	LocalFree( pBuf );
-	LocalFree( pMsg );
-}
-
-static void CommitDllDirectories()
+static void SetDllSearchPaths()
 {
 	static SetDefaultDllDirectories_t pSetDefaultDllDirectories = (SetDefaultDllDirectories_t)GetProcAddress( GetModuleHandleW( L"kernel32.dll" ), "SetDefaultDllDirectories" );
-	if ( UseNewDllDirectoryFunctions() )
+	if ( CanUseNewDllDirectoryFunctions() )
 	{
 		pSetDefaultDllDirectories( LOAD_LIBRARY_SEARCH_USER_DIRS | LOAD_LIBRARY_SEARCH_SYSTEM32 );
 	}
@@ -188,6 +176,18 @@ static void CommitDllDirectories()
 		}
 		SetEnvironmentVariableW( L"PATH", szNewPath );
 	}
+}
+
+static void ReportLauncherLoadError( DWORD dwError )
+{
+	wchar_t *pMsg = (wchar_t *)LocalAlloc( LPTR, 0x40000 );
+	FormatMessageW( FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, NULL, dwError,
+		MAKELANGID( LANG_NEUTRAL, SUBLANG_DEFAULT ), pMsg, 0x20000, NULL );
+	wchar_t *pBuf = (wchar_t *)LocalAlloc( LPTR, 0x40000 );
+	swprintf_s( pBuf, 0x20000, L"Failed to load the Launcher DLL:\n\n%ls", pMsg );
+	MessageBoxW( NULL, pBuf, L"Launcher Error", MB_OK | MB_ICONERROR );
+	LocalFree( pBuf );
+	LocalFree( pMsg );
 }
 
 int APIENTRY WinMain( HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nCmdShow )
@@ -255,6 +255,9 @@ int APIENTRY WinMain( HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdL
 	bool bLoadLocalDXVK = bUseDXVK && !bIsProton;
 	bool bAngleUseD3D9 = bForceUID3D9 || bUseDXVK;
 
+	const wchar_t *const pDxvkDir = L"bin\\thirdparty\\dxvk-windows-x86";
+	const wchar_t *const pQtDir = L"bin\\thirdparty\\qt-5.9.x-windows-x86-msvc2013-angle";
+
 	wchar_t szTemp[MAX_PATH];
 	wchar_t szCanon[MAX_PATH];
 
@@ -262,7 +265,7 @@ int APIENTRY WinMain( HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdL
 	{
 		if ( !bHasDXVKConfig )
 		{
-			swprintf_s( szTemp, MAX_PATH, L"%ls\\%ls\\dxvk.conf", szBaseDir, L"bin\\thirdparty\\dxvk-windows-x86" );
+			swprintf_s( szTemp, MAX_PATH, L"%ls\\%ls\\dxvk.conf", szBaseDir, pDxvkDir );
 			pPathCanonicalizeW( szCanon, szTemp );
 			SetEnvironmentVariableW( L"DXVK_CONFIG_FILE", szCanon );
 		}
@@ -293,7 +296,7 @@ int APIENTRY WinMain( HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdL
 			SetLastError( 0 );
 		}
 
-		if ( UseNewDllDirectoryFunctions() )
+		if ( CanUseNewDllDirectoryFunctions() )
 		{
 			LoadLibraryW( L"d3d11.dll" );
 			SetLastError( 0 );
@@ -303,13 +306,13 @@ int APIENTRY WinMain( HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdL
 			SetLastError( 0 );
 		}
 
-		swprintf_s( szTemp, MAX_PATH, L"%ls\\%ls", szBaseDir, L"bin\\thirdparty\\dxvk-windows-x86" );
+		swprintf_s( szTemp, MAX_PATH, L"%ls\\%ls", szBaseDir, pDxvkDir );
 		pPathCanonicalizeW( szCanon, szTemp );
 		AddDllDir( szCanon );
 
-		if ( !UseNewDllDirectoryFunctions() )
+		if ( !CanUseNewDllDirectoryFunctions() )
 		{
-			swprintf_s( szTemp, MAX_PATH, L"%ls\\%ls\\d3d9.dll", szBaseDir, L"bin\\thirdparty\\dxvk-windows-x86" );
+			swprintf_s( szTemp, MAX_PATH, L"%ls\\%ls\\d3d9.dll", szBaseDir, pDxvkDir );
 			pPathCanonicalizeW( szCanon, szTemp );
 			LoadLibraryW( szCanon );
 		}
@@ -317,23 +320,23 @@ int APIENTRY WinMain( HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdL
 
 	if ( !bDisableQt )
 	{
-		swprintf_s( szTemp, MAX_PATH, L"%ls\\%ls\\bin", szBaseDir, L"bin\\thirdparty\\qt-5.9.x-windows-x86-msvc2013-angle" );
+		swprintf_s( szTemp, MAX_PATH, L"%ls\\%ls\\bin", szBaseDir, pQtDir );
 		pPathCanonicalizeW( szCanon, szTemp );
 		AddDllDir( szCanon );
 
-		if ( !UseNewDllDirectoryFunctions() )
+		if ( !CanUseNewDllDirectoryFunctions() )
 		{
 			SetDllDirectoryW( szCanon );
 		}
 
 		wchar_t szEnvBuf[32767];
-		swprintf_s( szEnvBuf, 32767, L"%ls\\%ls\\plugins\\platforms", szBaseDir, L"bin\\thirdparty\\qt-5.9.x-windows-x86-msvc2013-angle" );
+		swprintf_s( szEnvBuf, 32767, L"%ls\\%ls\\plugins\\platforms", szBaseDir, pQtDir );
 		SetEnvironmentVariableW( L"QT_QPA_PLATFORM_PLUGIN_PATH", szEnvBuf );
 
-		swprintf_s( szEnvBuf, 32767, L"%ls\\%ls\\plugins", szBaseDir, L"bin\\thirdparty\\qt-5.9.x-windows-x86-msvc2013-angle" );
+		swprintf_s( szEnvBuf, 32767, L"%ls\\%ls\\plugins", szBaseDir, pQtDir );
 		SetEnvironmentVariableW( L"QT_PLUGIN_PATH", szEnvBuf );
 
-		swprintf_s( szEnvBuf, 32767, L"%ls\\%ls\\qml", szBaseDir, L"bin\\thirdparty\\qt-5.9.x-windows-x86-msvc2013-angle" );
+		swprintf_s( szEnvBuf, 32767, L"%ls\\%ls\\qml", szBaseDir, pQtDir );
 		SetEnvironmentVariableW( L"QML2_IMPORT_PATH", szEnvBuf );
 
 		SetEnvironmentVariableW( L"QT_OPENGL", L"angle" );
@@ -348,19 +351,19 @@ int APIENTRY WinMain( HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdL
 	pPathCanonicalizeW( szCanon, szBaseDir );
 	AddDllDir( szCanon );
 
-	CommitDllDirectories();
+	SetDllSearchPaths();
 
 	if ( !bDisableQt )
 	{
-		swprintf_s( szTemp, MAX_PATH, L"%ls\\%ls\\bin\\libEGL.dll", szBaseDir, L"bin\\thirdparty\\qt-5.9.x-windows-x86-msvc2013-angle" );
+		swprintf_s( szTemp, MAX_PATH, L"%ls\\%ls\\bin\\libEGL.dll", szBaseDir, pQtDir );
 		pPathCanonicalizeW( szCanon, szTemp );
 		LoadLibraryW( szCanon );
 
-		swprintf_s( szTemp, MAX_PATH, L"%ls\\%ls\\bin\\libGLESv2.dll", szBaseDir, L"bin\\thirdparty\\qt-5.9.x-windows-x86-msvc2013-angle" );
+		swprintf_s( szTemp, MAX_PATH, L"%ls\\%ls\\bin\\libGLESv2.dll", szBaseDir, pQtDir );
 		pPathCanonicalizeW( szCanon, szTemp );
 		LoadLibraryW( szCanon );
 
-		swprintf_s( szTemp, MAX_PATH, L"%ls\\%ls\\bin\\D3Dcompiler_47.dll", szBaseDir, L"bin\\thirdparty\\qt-5.9.x-windows-x86-msvc2013-angle" );
+		swprintf_s( szTemp, MAX_PATH, L"%ls\\%ls\\bin\\D3Dcompiler_47.dll", szBaseDir, pQtDir );
 		pPathCanonicalizeW( szCanon, szTemp );
 		LoadLibraryW( szCanon );
 	}
@@ -391,7 +394,7 @@ int APIENTRY WinMain( HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdL
 	SetLastError( 0 );
 	if ( !hLauncher )
 	{
-		DisplayLauncherLoadError( dwErr );
+		ReportLauncherLoadError( dwErr );
 		return 2;
 	}
 
@@ -401,7 +404,7 @@ int APIENTRY WinMain( HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdL
 	SetLastError( 0 );
 	if ( !main )
 	{
-		DisplayLauncherLoadError( dwErr );
+		ReportLauncherLoadError( dwErr );
 		return 2;
 	}
 
