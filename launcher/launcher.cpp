@@ -10,6 +10,9 @@
 #include <windows.h>
 #include "shlwapi.h" // registry stuff
 #include <direct.h>
+#if defined( _MSC_VER ) && defined( _M_IX86 )
+#include "tier1/utlbuffer.h"
+#endif
 #elif defined ( LINUX ) || defined( OSX )
 	#define O_EXLOCK 0
 	#include <sys/types.h>
@@ -90,6 +93,7 @@ int MessageBox( HWND hWnd, const char *message, const char *header, unsigned uTy
 #include "tier0/memdbgon.h"
 
 #define DEFAULT_HL2_GAMEDIR	"hl2"
+#define LAUNCHER_GAME_DIR	"bms"
 
 #if defined( USE_SDL )
 extern void* CreateSDLMgr();
@@ -910,7 +914,7 @@ bool GrabSourceMutex()
 	if ( IsPC() )
 	{
 		// don't allow more than one instance to run
-		g_hMutex = ::CreateMutex(NULL, FALSE, TEXT("hl2_singleton_mutex"));
+		g_hMutex = ::CreateMutex(NULL, FALSE, TEXT(LAUNCHER_GAME_DIR) TEXT("_singleton_mutex"));
 
 		unsigned int waitResult = ::WaitForSingleObject(g_hMutex, 0);
 
@@ -1237,7 +1241,7 @@ DLL_EXPORT int LauncherMain( int argc, char **argv )
 
 	if ( !CommandLine()->CheckParm( "-game" ) )
 	{
-		CommandLine()->AppendParm( "-game", "bms" );
+		CommandLine()->AppendParm( "-game", LAUNCHER_GAME_DIR );
 	}
 
 	// No -dxlevel or +mat_hdr_level allowed on POSIX

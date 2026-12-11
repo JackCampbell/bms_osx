@@ -506,9 +506,14 @@ class Builder2(B.Builder):
                 seen_libs.add(k)
                 libs.append(B.relto(proj, rel))
 
+        project_refs = []
         for kind, val in lib_entries:
             if kind == "dep":
-                add_lib(val.get("_lib") or val.get("_implib"))
+                path = val.get("_lib") or val.get("_implib")
+                if m["output"].lower() == "launcher":
+                    project_refs.append(B.relto(proj, path))
+                else:
+                    add_lib(path)
             else:
                 pb = val
                 if pb in B.SKIP_LIBS:
@@ -532,13 +537,12 @@ class Builder2(B.Builder):
         # Match the archive order used by the retail links. Most of these
         # modules put ConnectInterfaces before the tier1 code.
         output = m["output"].lower()
-        if output in {"datacache", "launcher", "scenefilecache", "serverbrowser",
+        if output in {"datacache", "scenefilecache", "serverbrowser",
                       "shaderapiempty", "soundemittersystem", "stdshader_dbg", "vgui2", "vstdlib"}:
             archives = {lib.rsplit("\\", 1)[-1].lower(): lib for lib in libs}
             tier1 = archives.get("tier1.lib")
             if tier1 is not None:
                 early = {
-                    "launcher": ("appframework.lib", "interfaces.lib"),
                     "shaderapiempty": ("interfaces.lib", "tier0.lib"),
                     "vstdlib": ("interfaces.lib", "tier0.lib"),
                     "stdshader_dbg": ("mathlib.lib", "shaderlib.lib"),
@@ -622,6 +626,10 @@ class Builder2(B.Builder):
             # Retail places the interfaces code after the static CRT.
             libs.remove(interfaces)
             late_libs = ["libcmt.lib", interfaces]
+        if project_refs:
+            # The launcher links system libraries, explicit inputs, then project references.
+            libs, sys_libs = sys_libs, libs
+            late_libs = sorted(project_refs, key=lambda path: path.rsplit("\\", 1)[-1].lower())
         args += objs + res + libs + sys_libs + late_libs
         rc, dt = B.run_in(proj, "link", args, log)
         B.wineserver_kill()
