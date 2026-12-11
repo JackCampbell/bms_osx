@@ -393,7 +393,7 @@ class Builder:
         libs += [relto(proj, self.thirdparty_implib(l["thirdparty"])) for l in m["libs"] if l.get("thirdparty")]
         for f in m["file_libs"]:
             p = f["path"]
-            if not os.path.exists(os.path.join(REPO, p)) and p.startswith("dx9sdk/lib/") and os.path.exists(os.path.join(REPO, "dx9sdk/lib/x86", os.path.basename(p))):
+            if not os.path.exists(os.path.join(REPO, p)) and p.lower().startswith("dx9sdk/lib/") and os.path.exists(os.path.join(REPO, "dx9sdk/lib/x86", os.path.basename(p))):
                 p = "dx9sdk/lib/x86/" + os.path.basename(p)
             libs.append(relto(proj, p))
         res = ["Release\\" + os.path.splitext(os.path.basename(s["path"]))[0] + ".res"

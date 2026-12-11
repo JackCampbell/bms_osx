@@ -67,6 +67,10 @@ public:
 	virtual IPVSNotify*			GetPVSNotifyInterface() { return NULL; }
 	virtual void				GetRenderBoundsWorldspace( Vector& absMins, Vector& absMaxs );
 	virtual void				GetColorModulation( float* color );
+#ifdef _WIN32
+	virtual float GetColorModulationAlpha() { return 1.0f; }
+	virtual IMaterialVar **GetMaterialVarsToColorModulatate( unsigned int &nCount ) { nCount = 0; return NULL; }
+#endif
 //	virtual void				GetRenderBounds( Vector& mins, Vector& maxs );
 	virtual bool				ShouldReceiveProjectedTextures( int flags ) { return false; }
 	virtual bool				GetShadowCastDistance( float *pDist, ShadowType_t shadowType ) const { return false; }

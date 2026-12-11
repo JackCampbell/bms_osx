@@ -43,6 +43,7 @@ $Project "Vmt"
 
 	$Folder	"Link Libraries"
 	{
+		$Lib bitmap	[$WIN32]
 		$Lib datamodel
 		$Lib dmxloader
 		$Lib dme_controls

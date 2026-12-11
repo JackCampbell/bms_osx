@@ -47,6 +47,7 @@ $Project "Pet"
 
 	$Folder	"Link Libraries"
 	{
+		$Lib bitmap	[$WIN32]
 		$Lib datamodel
 		$Lib dme_controls
 		$Lib dmserializers
