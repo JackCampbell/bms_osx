@@ -128,7 +128,12 @@ struct StripGroupHeader_t
 			return pVertex( i )->origMeshVertID;
 		return pOriginalVertex( i )->origMeshVertID;
 	};
+#if defined( _MSC_VER ) && defined( _M_IX86 )
+	inline Vertex_t GetVertex( int i ) const { return Vertex( i ); }
+	inline Vertex_t Vertex( int i ) const
+#else
 	inline Vertex_t GetVertex( int i ) const
+#endif
 	{
 		if ( flags & STRIPGROUP_USES_INT_VERTEX_ID )
 		{

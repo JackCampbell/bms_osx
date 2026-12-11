@@ -46,7 +46,11 @@ static const int s_nSteamPadDeadZoneTable[] =
 };
 
 // Menu actions of the action manifest and the keys they press
+#if defined( _MSC_VER ) && defined( _M_IX86 )
+static CInputSystem::DigitalAction_t s_DigitalMenuActions[] =
+#else
 static const CInputSystem::DigitalAction_t s_DigitalMenuActions[] =
+#endif
 {
 	{ "menu_up", STEAMCONTROLLER_DPAD_UP },
 	{ "menu_down", STEAMCONTROLLER_DPAD_DOWN },

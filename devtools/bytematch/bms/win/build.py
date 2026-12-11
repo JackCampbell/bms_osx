@@ -36,7 +36,9 @@ OLDER_TOOLS = {"elementviewer", "glview", "height2normal", "height2ssbump", "mks
 
 BITMAP_TOOLS = {"height2normal", "height2ssbump", "normal2ssbump", "mksheet", "pfm2tgas",
                 "vtf2tga", "vtex_dll", "studiorender"}
-SORTED_REFERENCES = BITMAP_TOOLS | OLDER_TOOLS | {"captioncompiler", "soundsystem", "sourcevr"}
+SORTED_REFERENCES = BITMAP_TOOLS | OLDER_TOOLS | {
+    "captioncompiler", "dmxconvert", "soundsystem", "sourcevr", "unicode", "vbspinfo",
+}
 
 # Defines every Jenkins module has that the VPCs only set for $SOURCESDK: retail has no RAD
 # Telemetry (no g_Telemetry export from tier0, no imports of it).
