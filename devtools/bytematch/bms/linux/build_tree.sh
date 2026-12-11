@@ -17,7 +17,7 @@
 # precompiled headers honoured by the leak VPC's makefiles (gen_makefiles.sh); archives rebuilt
 # from scratch in $File order; no -ffunction-sections (retail keeps COMDAT/inline functions
 # after the TU's own functions in .text).
-# The two bug reporters and serverplugin_empty use VPC's own i386 flags instead
+# The two bug reporters, serverplugin_empty and video_services use VPC's own i386 flags instead
 # of ARCH and EXTRA. Their static libraries use separate *_nopic.a archives.
 #
 # Objects: <projdir>/obj_<variant>/ (client makefiles) and <projdir>/obj_<variant>_srv/ (_srv).
