@@ -745,6 +745,8 @@ bool KeyValues::LoadFromFile( IBaseFileSystem *filesystem, const char *resourceN
 //-----------------------------------------------------------------------------
 // Purpose: Check if a keyName has no value assigned to it.
 //-----------------------------------------------------------------------------
+#ifndef BMS_LINUX_LEGACY_TOOLS
+#line 744
 bool KeyValues::IsEmpty(const char *keyName)
 {
 	KeyValues *dat = FindKey(keyName, false);
@@ -756,6 +758,7 @@ bool KeyValues::IsEmpty(const char *keyName)
 
 	return false;
 }
+#endif
 
 #line 745
 //-----------------------------------------------------------------------------
@@ -893,7 +896,14 @@ void KeyValues::SaveKeyToFile( KeyValues *dat, IBaseFileSystem *filesystem, File
 		{
 		case TYPE_STRING:
 			{
+#ifdef BMS_LINUX_LEGACY_TOOLS
+				// The non-PIC saver falls through to the empty-string check.
+				if ( dat->m_sValue && ( __builtin_expect( bAllowEmptyString, 0 ) || *dat->m_sValue ) )
+#else
+#line 880
 				if ( dat->m_sValue && ( bAllowEmptyString || *(dat->m_sValue) ) )
+#endif
+#line 881
 				{
 					WriteIndents(filesystem, f, pBuf, indentLevel + 1);
 					INTERNALWRITE("\"", 1);
@@ -2032,6 +2042,20 @@ KeyValues *KeyValues::MakeCopy( bool copySiblings ) const
 
 	return rootDest;
 }
+
+#ifdef BMS_LINUX_LEGACY_TOOLS
+bool KeyValues::IsEmpty(const char *keyName)
+{
+	KeyValues *dat = FindKey(keyName, false);
+	if (!dat)
+		return true;
+
+	if (dat->m_iDataType == TYPE_NONE && dat->m_pSub == NULL)
+		return true;
+
+	return false;
+}
+#endif
 
 #line 2035
 //-----------------------------------------------------------------------------
