@@ -1,5 +1,7 @@
 # Linux i386 modules previously checked only for layout
 
+See the [raw hash comparison](linux-raw.md) for the subsequent 50-file run and the remaining differences by filename.
+
 The nine modules gained 257 exact function matches and lost none against Black Mesa build 26713286, depot 362892. The same strict matcher and maps measured both builds. Exact functions rose from 1,676 of 1,913 (87.61%) to 1,933 of 1,934 (99.95%). Exact bytes rose from 601,577 of 682,892 (88.09%) to 645,197 of 658,750 (97.94%). The compiler emits different functions and sizes under the recovered flags. The number of translation units where every named function matched rose from 37 of 48 to 47 of 48.
 
 The November [whole-tree report](linux.md) had function results for 40 of 49 modules. The Linux driver now has name sources for all 49. This run rebuilt the nine omitted modules and their dependencies, 295 objects across 25 projects. It leaves the historical dedicated-server and static-library total unchanged. The stale prebuilt video_services remains outside the 49.

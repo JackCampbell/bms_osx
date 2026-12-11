@@ -2,7 +2,8 @@
 # Build, link, gendbg and strip Black Mesa Linux modules like retail, in the scout image.
 #
 # usage: build_tree.sh <variant> [id ...]     (ids from modules.tsv; default: every in-scope module)
-#   e.g. build_tree.sh r3                     whole tree
+#   e.g. build_tree.sh r3                     49 current modules
+#        build_tree.sh full --all             include the legacy video module
 #        build_tree.sh r3 engine_srv          one module plus its static/import libraries
 # Env: JOBS (make -j, default 4; keep <= 6), TARGET (all = compile+link+gendbg+strip, default;
 #      objs = compile only), ARCH / EXTRA (recipe r3 defaults, as build_batch.sh), STD (C++
@@ -11,6 +12,7 @@
 #
 # Optional SDK mounts for the full tree: BMS_UI_INPUTS (rcc and xiph/install),
 # BMS_QT_SDK (Qt 5.9.9 headers and moc), BMS_QT_LIB (32-bit shared libraries).
+# SOURCE_DATE_EPOCH overrides the source commit time for build strings and Qt resources.
 #
 # Build flow (recipe r3 plus the tier lane's findings): -std=gnu++11 (strict c++11 disables the
 # stpcpy builtin retail uses); each project's own GCC_ExtraCompilerFlags kept ahead of EXTRA;
@@ -24,7 +26,7 @@
 # Per-variant output dir $OUT/<variant>/ (git-ignored):
 #   lib/    static archives and import libs (mounted at /workspace/src/lib; stand-ins copied in)
 #   game/   linked modules as Valve's makefiles install them: bin/*.so (stripped: -x -S client,
-#           -S _srv), bin/*.so.dbg (gendbg.sh), hl2mp/bin/{server,server_srv,client}.so,
+#           -S _srv), bin/*.so.dbg (gendbg.sh), bms/bin/{server,server_srv,client}.so,
 #           srcds_linux, bms_linux; unstripped links stay in <projdir>/obj_<variant>*/
 #   logs/   one make log per project (full compile lines), summary.tsv, plan.tsv
 set -euo pipefail

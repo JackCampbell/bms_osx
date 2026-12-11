@@ -52,5 +52,5 @@ server_srv	bms/bin/server_srv.so	game/server	server_linux32_srv_bms.mak	-	in	gam
 client	bms/bin/client.so	game/client	client_linux32_bms.mak	client	in	client_bms.vpc (GAME=bms gen_makefiles.sh)
 video_services	bin/video_services.so	video	video_services_linux32.mak	-	out	stale prebuilt (all GCC 4.8.1 steamrt2), never relinked
 GameUI2	bin/GameUI2.so	gameui2	GameUI2_linux32.mak	GameUI2	in
-BlackMesaUI	bin/BlackMesaUI.so	blackmesaui	BlackMesaUI_linux32.mak	BlackMesaUI	in	Qt 5.9 SDK and retail resource inputs required
+BlackMesaUI	bin/BlackMesaUI.so	blackmesaui	BlackMesaUI_linux32.mak	BlackMesaUI	in	Qt 5.9 SDK, rcc and Qt libraries required
 vaudio_vorbis	bin/vaudio_vorbis.so	vaudio_vorbis	vaudio_vorbis_linux32.mak	symtab	in	Xiph static SDK required
