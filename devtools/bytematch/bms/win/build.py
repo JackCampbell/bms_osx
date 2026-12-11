@@ -382,6 +382,13 @@ class Builder:
         lz = [x for x in libs if os.path.basename(x.replace("\\", "/")).lower() == "lzma.lib"]
         if lz:
             libs = lz + [x for x in libs if x not in lz]
+        # These projects resolve interface globals before the tier1 members.
+        if m["output"] in {"splitskybox", "captioncompiler", "mdllib", "inputsystem",
+                           "soundsystem", "sourcevr", "vtex_dll"}:
+            archives = {lib.rsplit("\\", 1)[-1].lower(): lib for lib in libs}
+            if "interfaces.lib" in archives and "tier1.lib" in archives:
+                libs.remove(archives["interfaces.lib"])
+                libs.insert(libs.index(archives["tier1.lib"]), archives["interfaces.lib"])
         prebuilt = [l["prebuilt"] for l in m["libs"] if l.get("prebuilt")]
         for d in deps:   # a static library's own $Lib prebuilts and $File .libs go to whoever links it
             if d["type"] == "lib":
