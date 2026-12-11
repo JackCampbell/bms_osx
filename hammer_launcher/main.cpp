@@ -30,9 +30,11 @@
 // Global systems
 //-----------------------------------------------------------------------------
 IHammer *g_pHammer;
-IFileSystem *g_pFileSystem;
 #ifndef _WIN32
 IMaterialSystem *g_pMaterialSystem;
+#endif
+IFileSystem *g_pFileSystem;
+#ifndef _WIN32
 IDataCache *g_pDataCache;
 IInputSystem *g_pInputSystem;
 #endif
