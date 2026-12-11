@@ -13,7 +13,7 @@ LIBFILES = \
 
 BMS_UI_INPUTS ?= /standins/syslib/bms-ui
 XIPH ?= $(BMS_UI_INPUTS)/xiph/install
-OBJS := $(OBJ_DIR)/VorbisStream.o $(OBJ_DIR)/memoverride.o
+OBJS := $(OBJ_DIR)/memoverride.o $(OBJ_DIR)/VorbisStream.o
 XIPH_LIBS := $(XIPH)/lib/libogg.a $(XIPH)/lib/libvorbis.a
 VERSION_SCRIPT := ../devtools/version_script.linux.txt
 
@@ -26,7 +26,7 @@ $(GAMEOUTPUTFILE): $(OBJ_DIR)/vaudio_vorbis.so
 	strip -x -S "$@"
 
 $(OBJ_DIR)/vaudio_vorbis.so: $(OBJS) $(filter %.a,$(LIBFILES)) $(XIPH_LIBS) $(VERSION_SCRIPT)
-	$(CC) -m32 -static-libgcc -shared -Wl,-z,defs -o "$@" $(OBJS) -L../lib/public/linux32 $(LIBFILES) \
+	$(CC) -m32 -ffast-math -static-libgcc -shared -Wl,-z,defs -o "$@" $(OBJS) -L../lib/public/linux32 $(LIBFILES) \
 	    -Wl,--start-group $(XIPH_LIBS) -Wl,--end-group -lm -ldl -lstdc++ -l:ld-linux.so.2 \
 	    -Wl,--version-script=$(VERSION_SCRIPT)
 
@@ -35,7 +35,7 @@ $(OBJ_DIR)/memoverride.o: ../public/tier0/memoverride.cpp $(BMS_MAK)
 
 $(OBJS):
 	mkdir -p "$(@D)"
-	$(CXX) $(ARCH_FLAGS) $(BASE_CXXFLAGS) $(GCC_ExtraCompilerFlags) -O2 -fno-omit-frame-pointer \
+	$(CXX) $(ARCH_FLAGS) $(BASE_CXXFLAGS) $(GCC_ExtraCompilerFlags) -gdwarf-4 -g2 -O2 -fno-omit-frame-pointer \
 	    -fvisibility=hidden -DNDEBUG -DPOSIX -DLINUX -D_LINUX -DGNUC -DCOMPILER_GCC \
 	    -I../public -I$(XIPH)/include -MMD -MP -c "$<" -o "$@"
 
