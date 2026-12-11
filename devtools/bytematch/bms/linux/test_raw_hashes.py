@@ -32,7 +32,9 @@ class RawHashTests(unittest.TestCase):
         self.assertEqual(compare(self.a, self.b)[:3], ('exact', digest, digest))
         for data in (b'xbc', b'abd', b'abc\0', b'ab'):
             self.b.write_bytes(data)
-            self.assertEqual(compare(self.a, self.b)[0], 'different')
+            row = compare(self.a, self.b)
+            self.assertEqual(row[0], 'different')
+            self.assertEqual(row[5], 1)
             self.assertEqual(self.a.read_bytes(), b'abc')
             self.assertEqual(self.b.read_bytes(), data)
 

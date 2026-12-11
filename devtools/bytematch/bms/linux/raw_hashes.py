@@ -19,24 +19,32 @@ def sections(data):
             for s in elf.iter_sections() if s.name}
 
 
+def differing_bytes(a, b):
+    """Count unequal bytes at the same offset, including bytes past the shorter file."""
+    return sum(x != y for x, y in zip(a, b)) + abs(len(a) - len(b))
+
+
 def compare(built, retail):
     """Only the whole-file digests determine identity. Sections explain failures."""
     files = [p.read_bytes() if p.is_file() else None for p in (built, retail)]
     a, b = [hashlib.sha256(data).hexdigest() if data is not None else '-' for data in files]
     if '-' in (a, b):
         missing = [name for name, digest in [('build', a), ('retail', b)] if digest == '-']
-        return 'missing', a, b, '-', ','.join(missing)
+        return 'missing', a, b, '-', ','.join(missing), '-', '-'
     if built.samefile(retail):
-        return 'invalid', a, b, '-', 'same file'
+        return 'invalid', a, b, '-', 'same file', '-', '-'
     if a == b:
-        return 'exact', a, b, 0, ''
+        return 'exact', a, b, 0, '', 0, 0
+    raw_diff = differing_bytes(*files)
     try:
         x, y = map(sections, files)
     except ELFError:
-        return 'different', a, b, '-', 'invalid ELF'
+        return 'different', a, b, '-', 'invalid ELF', raw_diff, '-'
     changed = sorted(name for name in x.keys() | y.keys() if x.get(name) != y.get(name))
     delta = x.get('.text', (0,))[0] - y.get('.text', (0,))[0]
-    return 'different', a, b, delta, ','.join(changed) or 'headers or padding'
+    text_diff = differing_bytes(*(s.get('.text', (0, b''))[1] or b'' for s in (x, y)))
+    return ('different', a, b, delta, ','.join(changed) or 'headers or padding',
+            raw_diff, text_diff)
 
 
 def main():
@@ -48,7 +56,7 @@ def main():
     modules = read_modules(Path(__file__).with_name('modules.tsv'), want_all=args.all)
     writer = csv.writer(sys.stdout, delimiter='\t', lineterminator='\n')
     writer.writerow(['file', 'status', 'built_sha256', 'retail_sha256', 'text_size_delta',
-                     'different_section_contents_or_error'])
+                     'different_section_contents_or_error', 'file_diff_bytes', 'text_diff_bytes'])
     exact = 0
     for m in modules:
         name = m['retail']
