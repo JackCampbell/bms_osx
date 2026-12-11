@@ -46,7 +46,8 @@ else
 print(*(x for x in c.SDK if x not in ("vrad_launcher", "shadercompile_launcher")))'))
         build_projects tools --r1 --reuse-deps stdshader_dx9 vphysics materialsystem studiorender \
             shaderapidx9 inputsystem captioncompiler AdminServer commedit pet vmt "${sdk[@]}" \
-            elementviewer filesystem_stdio soundsystem hlfaceposer dmxedit
+            elementviewer filesystem_stdio soundsystem hlfaceposer dmxedit \
+            utils/demoinfo/demoinfo.vpc utils/sqlwrapper/sqlwrapper.vpc
         # Probe the MFC precompiled headers before compiling the full projects.
         mfc=(hammer_dll filesystemopendialog qc_eyes)
         python3 -u "$B/win9/build9.py" --r1 --no-deps --files StdAfx.cpp "${mfc[@]}" \

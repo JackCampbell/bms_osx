@@ -8,7 +8,7 @@ survey	bin/captioncompiler.exe	utils_captioncompiler	-
 survey	bin/datacache.dll	datacache	-
 survey	bin/datamodel.dll	-	VS2003 DLL project (current VPC builds a static library)
 survey	bin/dedicated.dll	dedicated	-
-survey	bin/demoinfo.exe	-	VS2003 project and toolset
+survey	bin/demoinfo.exe	utils_demoinfo	-
 survey	bin/dmserializers.dll	-	VS2003 DLL project (current VPC builds a static library)
 survey	bin/dmxconvert.exe	utils_dmxconvert	-
 survey	bin/dmxedit.exe	utils_dmxedit	-
@@ -52,7 +52,7 @@ survey	bin/soundemittersystem.dll	soundemittersystem	-
 survey	bin/soundsystem.dll	soundsystem	-
 survey	bin/sourcevr.dll	sourcevr	-
 survey	bin/splitskybox.exe	utils_splitskybox	-
-other	bin/sqlwrapper.dll	-	VS2003 project and toolset
+other	bin/sqlwrapper.dll	utils_sqlwrapper	-
 survey	bin/stdshader_dbg.dll	materialsystem_stdshaders	-
 survey	bin/stdshader_dx6.dll	materialsystem_stdshaders	-
 survey	bin/stdshader_dx7.dll	materialsystem_stdshaders	-

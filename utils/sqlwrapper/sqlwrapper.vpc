@@ -1,0 +1,23 @@
+// Win32 recheck of the VS 2003 sqlwrapper project with the current SDK.
+$Macro SRCDIR "..\.."
+$Macro OUTBINDIR "$SRCDIR\..\game\bin"
+$Include "$SRCDIR\vpc_scripts\source_dll_base.vpc"
+
+$Configuration
+{
+    $Compiler
+    {
+        $AdditionalIncludeDirectories "$BASE,..\vmpi_private\mysql\include"
+    }
+    $Linker
+    {
+        $AdditionalDependencies "$BASE mswsock.lib winmm.lib ws2_32.lib"
+    }
+}
+
+$Project "sqlwrapper"
+{
+    $File "sqlhelpers.cpp"
+    $File "sqlwrapper.cpp"
+    $File "..\vmpi_private\mysql\lib\opt\libmySQL.lib"
+}
