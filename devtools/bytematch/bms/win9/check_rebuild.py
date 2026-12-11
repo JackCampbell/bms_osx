@@ -63,7 +63,10 @@ def main():
             raise ValueError(f"Check build and depot paths for {name}")
         log = binary.with_name("_build.log").read_text(errors="replace")
         links = [line.lower() for line in log.splitlines() if line.startswith("### link ")]
-        if not links or any(flag in links[-1] for flag in ("/force", "ftol3.obj", "nvtc_stub")):
+        # Only the old standalone ftol3.obj came from a game DLL. The builder
+        # now extracts crt_ftol3.obj from the installed MSVC runtime library.
+        if (not links or any(flag in links[-1] for flag in ("/force", "nvtc_stub"))
+                or any(Path(arg.replace("\\", "/")).name == "ftol3.obj" for arg in links[-1].split())):
             raise ValueError(f"Check link command for {name}")
         if name in NEW_DLLS:
             check_imports(result)

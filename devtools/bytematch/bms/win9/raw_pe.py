@@ -87,11 +87,31 @@ def scan(depots, out, legacy_out):
             yield compare(row, depots / depot / "26713286" / path, build)
 
 
+def unlisted(depots, rows, stream):
+    """Account for vendor DLLs and any other files outside the project manifest."""
+    known = {row["filename"] for row in rows}
+    writer = csv.writer(stream, delimiter="\t", lineterminator="\n")
+    writer.writerow(["depot", "filename", "machine", "retail_sha256"])
+    for depot in ("362894", "362891"):
+        root = depots / depot / "26713286"
+        folder = root / "platform" if depot == "362891" else root
+        for path in sorted(folder.rglob("*")):
+            if path.suffix.lower() not in {".dll", ".exe"} or not path.is_file():
+                continue
+            rel = str(path.relative_to(root))
+            if rel in known:
+                continue
+            data = path.read_bytes()
+            with pefile.PE(data=data, fast_load=True) as pe:
+                writer.writerow([depot, rel, hex(pe.FILE_HEADER.Machine), hashlib.sha256(data).hexdigest()])
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--depots", type=Path, default=Path("/Volumes/Expansion/mac-ports/blackmesa-depot/depots"))
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--legacy-out", type=Path, required=True)
+    p.add_argument("--unlisted", type=Path, help="also inventory redistributables outside the comparison")
     args = p.parse_args()
     writer = csv.DictWriter(sys.stdout, fieldnames=FIELDS, delimiter="\t", lineterminator="\n")
     writer.writeheader()
@@ -99,6 +119,9 @@ def main():
     for row in scan(args.depots, args.out, args.legacy_out):
         writer.writerow(row)
         rows.append(row)
+    if args.unlisted:
+        with args.unlisted.open("w") as stream:
+            unlisted(args.depots, rows, stream)
     for group in ["survey", "other", "platform", "all"]:
         subset = [r for r in rows if group == "all" or r["group"] == group]
         exact = sum(r["status"] == "exact" for r in subset)
