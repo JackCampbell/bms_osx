@@ -1,0 +1,111 @@
+#!/usr/bin/env python3
+"""Compare every inventoried Win32 file with depot build 26713286. Exit 1 on any gap."""
+import argparse
+import csv
+import hashlib
+from pathlib import Path
+import sys
+
+import pefile
+
+TARGETS = Path(__file__).with_name("win32-targets.tsv")
+LEGACY = {"stdshader_dx6.dll", "stdshader_dx7.dll", "stdshader_dx8.dll"}
+FIELDS = ("group", "filename", "status", "retail_sha256", "build_sha256", "retail_size",
+          "build_size", "different_bytes", "text_differences", "rdata_differences",
+          "retail_certificate_bytes",
+          "differences_or_missing_input")
+
+
+def difference(a, b):
+    if a == b:
+        return 0
+    return abs(len(a) - len(b)) + sum(x != y for x, y in zip(a, b))
+
+
+def describe(data):
+    with pefile.PE(data=data, fast_load=True) as pe:
+        pe.parse_data_directories(directories=[pefile.DIRECTORY_ENTRY["IMAGE_DIRECTORY_ENTRY_DEBUG"]])
+        cv = next((d.entry for d in getattr(pe, "DIRECTORY_ENTRY_DEBUG", [])
+                   if d.struct.Type == 2 and getattr(d, "entry", None)), None)
+        records = {
+            "COFF time": pe.FILE_HEADER.TimeDateStamp,
+            "Rich inputs": (pe.parse_rich_header() or {}).get("values"),
+            "PDB ID": tuple(getattr(cv, f"Signature_Data{i}", None) for i in range(1, 7)),
+            "PE flags": (pe.FILE_HEADER.Characteristics, pe.OPTIONAL_HEADER.DllCharacteristics),
+            "stack": (pe.OPTIONAL_HEADER.SizeOfStackReserve, pe.OPTIONAL_HEADER.SizeOfStackCommit),
+            "linker": (pe.OPTIONAL_HEADER.MajorLinkerVersion, pe.OPTIONAL_HEADER.MinorLinkerVersion),
+            "PDB age": getattr(cv, "Age", None),
+            "PDB path": getattr(cv, "PdbFileName", None),
+            "checksum": pe.OPTIONAL_HEADER.CheckSum,
+            "certificate table": pe.OPTIONAL_HEADER.DATA_DIRECTORY[4].Size,
+        }
+        sections = {s.Name.rstrip(b"\0").decode("ascii", "replace"): s.get_data() for s in pe.sections}
+        return records, sections
+
+
+def compare(row, retail, build):
+    ref = retail.read_bytes()
+    refhash = hashlib.sha256(ref).hexdigest()
+    before, sections = describe(ref)
+    result = dict(group=row["group"], filename=row["filename"], retail_sha256=refhash,
+                  retail_size=len(ref), retail_certificate_bytes=before["certificate table"])
+    if not build.is_file():
+        reason = row["missing_input"]
+        return dict(result, status="missing", differences_or_missing_input=(
+            reason if reason != "-" else "No linked image in the build directory"))
+    if retail.samefile(build):
+        raise ValueError(f"Build resolves to the retail file: {build}")
+    data = build.read_bytes()
+    digest = hashlib.sha256(data).hexdigest()
+    result.update(build_sha256=digest, build_size=len(data), different_bytes=difference(ref, data))
+    try:
+        after, rebuilt = describe(data)
+    except pefile.PEFormatError as exc:
+        return dict(result, status="invalid", differences_or_missing_input=str(exc))
+    issues = [k for k in before if before[k] != after[k]]
+    for name in sorted(sections.keys() | rebuilt.keys()):
+        if sections.get(name) != rebuilt.get(name):
+            issues.append(name)
+    return dict(result, status="exact" if digest == refhash else "different",
+                rdata_differences=difference(sections.get(".rdata", b""), rebuilt.get(".rdata", b"")),
+                text_differences=difference(sections.get(".text", b""), rebuilt.get(".text", b"")),
+                differences_or_missing_input=", ".join(issues) or ("other PE bytes" if data != ref else ""))
+
+
+def scan(depots, out, legacy_out):
+    seen = set()
+    with TARGETS.open() as f:
+        for row in csv.DictReader(f, delimiter="\t"):
+            path = Path(row["filename"])
+            if path in seen:
+                raise ValueError(f"Duplicate inventory entry: {path}")
+            seen.add(path)
+            depot = "362891" if row["group"] == "platform" else "362894"
+            root = legacy_out if path.name in LEGACY else out
+            build = (root / path if row["project"] == "-" else
+                     root / "Release" / row["project"] / path.name)
+            yield compare(row, depots / depot / "26713286" / path, build)
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--depots", type=Path, default=Path("/Volumes/Expansion/mac-ports/blackmesa-depot/depots"))
+    p.add_argument("--out", type=Path, required=True)
+    p.add_argument("--legacy-out", type=Path, required=True)
+    args = p.parse_args()
+    writer = csv.DictWriter(sys.stdout, fieldnames=FIELDS, delimiter="\t", lineterminator="\n")
+    writer.writeheader()
+    rows = []
+    for row in scan(args.depots, args.out, args.legacy_out):
+        writer.writerow(row)
+        rows.append(row)
+    for group in ["survey", "other", "platform", "all"]:
+        subset = [r for r in rows if group == "all" or r["group"] == group]
+        exact = sum(r["status"] == "exact" for r in subset)
+        linked = sum(r["status"] in {"exact", "different"} for r in subset)
+        print(f"{group} {exact}/{len(subset)} exact, {linked} linked", file=sys.stderr)
+    return int(not rows or any(r["status"] != "exact" for r in rows))
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,99 @@
+group	filename	project	missing_input
+survey	bin/AdminServer.dll	Tracker_AdminServer	-
+survey	bin/blackmesa_publish.exe	-	No project in the source tree
+survey	bin/BlackMesaUI.dll	blackmesaui	-
+survey	bin/bsppack.dll	utils_bsppack	-
+survey	bin/bspzip.exe	utils_bspzip	-
+survey	bin/captioncompiler.exe	utils_captioncompiler	-
+survey	bin/datacache.dll	datacache	-
+survey	bin/datamodel.dll	-	VS2003 DLL project (current VPC builds a static library)
+survey	bin/dedicated.dll	dedicated	-
+survey	bin/demoinfo.exe	-	VS2003 project and toolset
+survey	bin/dmserializers.dll	-	VS2003 DLL project (current VPC builds a static library)
+survey	bin/dmxconvert.exe	utils_dmxconvert	-
+survey	bin/dmxedit.exe	utils_dmxedit	-
+survey	bin/elementviewer.exe	utils_elementviewer	-
+survey	bin/engine.dll	engine	-
+survey	bin/filesystem_stdio.dll	filesystem	-
+survey	bin/FileSystemOpenDialog.dll	utils_FileSystemOpenDialog	MFC afxwin.h (C1083)
+survey	bin/fixenvmapmasks.exe	-	No project in the source tree
+survey	bin/GameUI.dll	gameui	-
+survey	bin/GameUI2.dll	gameui2	-
+survey	bin/glview.exe	utils_glview	-
+survey	bin/hammer.exe	hammer_launcher	-
+survey	bin/hammer_dll.dll	hammer	MFC afxwin.h (C1083)
+survey	bin/haptics.dll	-	Valve VS2010 project and toolset
+survey	bin/height2normal.exe	utils_height2normal	-
+survey	bin/height2ssbump.exe	utils_height2ssbump	-
+survey	bin/hlfaceposer.exe	utils_hlfaceposer	-
+survey	bin/hlmv.exe	utils_hlmv	-
+survey	bin/inputsystem.dll	inputsystem	-
+survey	bin/launcher.dll	launcher	-
+survey	bin/materialsystem.dll	materialsystem	-
+survey	bin/mdl2legacy.exe	-	No project in the source tree
+survey	bin/mdllib.dll	mdllib	-
+other	bin/mesa_ui_previewer.dll	-	No project in the source tree
+other	bin/mesa_ui_previewer.exe	-	No project in the source tree
+survey	bin/mksheet.exe	utils_mksheet	-
+survey	bin/motionmapper.exe	utils_motionmapper	-
+survey	bin/mysql_wrapper.dll	utils_vmpi_private_mysql_wrapper	-
+survey	bin/normal2ssbump.exe	utils_normal2ssbump	-
+other	bin/parsifal.dll	-	Valve VS2010 project and toolset
+survey	bin/pfm2tgas.exe	utils_pfm2tgas	-
+survey	bin/QC_Eyes.exe	utils_qc_eyes	MFC afxwin.h (C1083)
+survey	bin/replay.dll	replay	-
+survey	bin/scenefilecache.dll	scenefilecache	-
+survey	bin/ServerBrowser.dll	serverbrowser	-
+survey	bin/shaderapidx9.dll	materialsystem_shaderapidx9	-
+survey	bin/shaderapiempty.dll	materialsystem_shaderapiempty	-
+survey	bin/shadercompile.exe	utils_shadercompile_launcher	-
+survey	bin/shadercompile_dll.dll	utils_shadercompile	-
+survey	bin/soundemittersystem.dll	soundemittersystem	-
+survey	bin/soundsystem.dll	soundsystem	-
+survey	bin/sourcevr.dll	sourcevr	-
+survey	bin/splitskybox.exe	utils_splitskybox	-
+other	bin/sqlwrapper.dll	-	VS2003 project and toolset
+survey	bin/stdshader_dbg.dll	materialsystem_stdshaders	-
+survey	bin/stdshader_dx6.dll	materialsystem_stdshaders	-
+survey	bin/stdshader_dx7.dll	materialsystem_stdshaders	-
+survey	bin/stdshader_dx8.dll	materialsystem_stdshaders	-
+survey	bin/stdshader_dx9.dll	materialsystem_stdshaders	-
+survey	bin/studiomdl.exe	utils_studiomdl	-
+survey	bin/studiorender.dll	studiorender	-
+survey	bin/texturecompile_dll.dll	utils_texturecompile	-
+survey	bin/tier0.dll	tier0	-
+survey	bin/tools/commedit.dll	tools_commedit	-
+survey	bin/tools/pet.dll	tools_pet	-
+survey	bin/tools/vmt.dll	tools_vmt	-
+survey	bin/unicode.dll	unicode	-
+survey	bin/unitlib.dll	unitlib	-
+other	bin/vaudio_speex.dll	engine_voice_codecs_speex	-
+survey	bin/vaudio_vorbis.dll	vaudio_vorbis	-
+survey	bin/vbsp.exe	utils_vbsp	-
+survey	bin/vbspinfo.exe	utils_vbspinfo	-
+survey	bin/vgui2.dll	vgui2_src	-
+survey	bin/vguimatsurface.dll	vguimatsurface	-
+other	bin/video_quicktime.dll	video	QuickTime QTMLClient.lib (LNK1181)
+survey	bin/video_services.dll	video	-
+survey	bin/vphysics.dll	vphysics	-
+survey	bin/vpk.exe	utils_vpk	-
+survey	bin/vrad.exe	utils_vrad_launcher	-
+survey	bin/vrad_dll.dll	utils_vrad	-
+survey	bin/vstdlib.dll	vstdlib	-
+survey	bin/vtex.dll	-	VS2003 project and toolset
+survey	bin/vtex.exe	utils_vtex	-
+survey	bin/vtex_dll.dll	utils_vtex	-
+survey	bin/vtf2tga.exe	utils_vtf2tga	-
+survey	bin/vvis.exe	utils_vvis_launcher	-
+survey	bin/vvis_dll.dll	utils_vvis	-
+survey	bms.exe	launcher_main	-
+survey	bms/bin/client.dll	game_client	-
+survey	bms/bin/server.dll	game_server	-
+platform	platform/AddOns/checkers/Checkers.dll	-	Valve VS6 platform project and toolset
+platform	platform/AddOns/chess/Chess.dll	-	Valve VS6 platform project and toolset
+platform	platform/AddOns/go/Go.dll	-	Valve VS6 platform project and toolset
+platform	platform/AddOns/hearts/Hearts.dll	-	Valve VS6 platform project and toolset
+platform	platform/AddOns/spades/Spades.dll	-	Valve VS6 platform project and toolset
+platform	platform/Friends/TrackerNET.dll	-	Valve VS6 platform project and toolset
+platform	platform/Friends/TrackerUI.dll	-	Valve VS6 platform project and toolset
+platform	platform/servers/ServerBrowser.dll	-	Valve VS6 platform project and toolset
