@@ -1587,7 +1587,15 @@ int CNPC_Gonarch::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 
 			nDamageTaken = 0;
 		}
+#if defined( OSX )
+		// After OnGonarchDeathPhase3, bm_c4a2c's death_relay (queued, so it runs later in the tick) gives her god mode
+		// and starts script_burnout, whose end breaks her and the lair floor. Another hit in the same tick killed her
+		// first: a ragdoll, no script, the floor never opened. Hold her at 100 as in phases 1 and 4.
+		else if ( m_tGSState == GONARCHSTATE_PHASE1_MAPA || m_tGSState == GONARCHSTATE_FINAL_ARENA || m_tGSState == GONARCHSTATE_FINAL_ARENA_3 )
+#else
 		else if ( m_tGSState == GONARCHSTATE_PHASE1_MAPA || m_tGSState == GONARCHSTATE_FINAL_ARENA )
+#endif
+#line 1591
 		{
 			m_iHealth = 100;
 			nDamageTaken = 0;
