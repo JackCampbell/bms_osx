@@ -11,7 +11,8 @@ usage: build.py [-j 4] [--files a.cpp,b.cpp] [--no-link] [--clean] MODULE...
 Static libraries a DLL names in $Lib are built first (same run) when they're in LIB_PROJECTS;
 tier0/vstdlib import libraries come from our own tier0/vstdlib links.
 """
-import argparse, fcntl, json, os, re, shutil, subprocess, sys, tempfile, time
+import argparse, fcntl, functools, json, os, re, shutil, subprocess, sys, tempfile, time
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -55,8 +56,23 @@ PREBUILT_PROJECTS = {"lib/common/havana_constraints.lib": "havana_constraints", 
 DEPOT = "/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362894/26713286"
 THIRDPARTY_IMPLIBS = {"steam_api": "bin/steam_api.dll", "lib/public/SDL2.lib": "bin/SDL2.dll",
                       "openvr_api.lib": "bin/openvr_api.dll"}
-# Valve-private objects we don't have (ftol3.obj: MASM 12.00.21210, rebuilt from retail later).
-SKIP_LINK_OBJECTS = {"lib/public/ftol3.obj"}
+
+
+@functools.lru_cache(maxsize=None)
+def crt_ftol3(directory):
+    """Use the unmodified x86 CRT member, including its actual MASM build ID."""
+    archive = os.path.join(VS, "VC", "lib", "libcmt.lib")
+    ar = shutil.which("llvm-ar") or "/opt/homebrew/opt/llvm/bin/llvm-ar"
+    members = subprocess.check_output([ar, "t", archive], text=True).splitlines()
+    member, = [m for m in members if m.replace("\\", "/").split("/")[-1].lower() == "ftol3.obj"]
+    data = subprocess.check_output([ar, "p", archive, member])
+    if not data.startswith(b"\x4c\x01"):
+        raise ValueError(f"Expected an i386 COFF object in {archive} ({member})")
+    # Never reuse ftol3.obj from an earlier retail-derived build.
+    path = Path(directory, "crt_ftol3.obj")
+    (REPO / path).parent.mkdir(parents=True, exist_ok=True)
+    (REPO / path).write_bytes(data)
+    return str(path)
 
 
 NOISE = (b"Wine cannot find the FreeType", b"use TrueType fonts please install", b"or equal to 2.0.5",
@@ -378,13 +394,21 @@ class Builder:
             args.append("/DLL")
         if m.get("def_file"):
             args.append("/DEF:" + relto(proj, m["def_file"]))
-        args += [relto(proj, o) for o in m["link_objects"] if o not in SKIP_LINK_OBJECTS]
+        for obj in m["link_objects"]:
+            if obj == "lib/public/ftol3.obj":
+                if getattr(self.a, "no_ftol3", False):
+                    continue
+                obj = crt_ftol3(STANDIN_DIR)
+            args.append(relto(proj, obj))
         syslibs = list(m["system_libs"])
         for d in deps:
             if d["type"] == "lib":
                 for sl in d.get("system_libs", ()):
                     if sl not in syslibs:
                         syslibs.append(sl)
+        # MSBuild places MASM outputs before the C and C++ objects.
+        assembly = {Path(s["path"]).stem.lower() for s in m["sources"] if s["lang"] == "asm"}
+        objs.sort(key=lambda obj: Path(obj.replace("\\", "/")).stem.lower() not in assembly)
         args += objs + res + libs + syslibs
         rc, dt = run_in(proj, "link", args, log)
         wineserver_kill()  # link /DEBUG leaves mspdbsrv running

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""bms-win-r2 Windows builder: uses prefix-win2, /MP2 max, real ftol3.obj, and win-r2 stand-ins.
+"""bms-win-r2 Windows builder: uses prefix-win2, /MP2 max, CRT ftol3.obj, and win-r2 stand-ins.
 
 Wraps devtools/bytematch/bms/win/{manifest,build}.py without modifying them (no merge conflicts
 with bms-win-r1). Outputs go to <project>/Release/ in this worktree; stand-ins and ftol3.obj go
@@ -22,7 +22,6 @@ WIN2_PREFIX = os.environ.setdefault(
 
 import manifest as M
 import build as B
-import mk_ftol3
 
 REPO = M.REPO
 DEPOT = "/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362894/26713286"
@@ -192,13 +191,6 @@ SKIP_SOURCES = {
 
 def resolve_module_name(name):
     return ALIASES.get(name.lower(), name)
-
-
-def ensure_ftol3():
-    out = os.path.join(REPO, STANDIN2_DIR, "ftol3.obj")
-    if not os.path.exists(out):
-        mk_ftol3.build_coff(mk_ftol3.DEFAULT_RETAIL, out)
-    return os.path.join(STANDIN2_DIR, "ftol3.obj")
 
 
 def ensure_import_lib(stem):
@@ -608,12 +600,12 @@ class Builder2(B.Builder):
         if self.a.force_unresolved:
             args.append("/FORCE:UNRESOLVED")
 
-        # Link objects (including our rebuilt ftol3.obj!)
+        # Link objects (including the CRT conversion helpers)
         for o in m["link_objects"]:
             if o == "lib/public/ftol3.obj":
                 if self.use_ftol3:
-                    args.append(B.relto(proj, ensure_ftol3()))
-            elif o not in B.SKIP_LINK_OBJECTS and os.path.exists(os.path.join(REPO, o)):
+                    args.append(B.relto(proj, B.crt_ftol3(STANDIN2_DIR)))
+            elif os.path.exists(os.path.join(REPO, o)):
                 args.append(B.relto(proj, o))
 
         have_basenames = {os.path.basename(x.replace("\\", "/")).lower() for x in libs}
