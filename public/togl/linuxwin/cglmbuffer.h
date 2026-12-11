@@ -62,7 +62,12 @@ struct GLMBuffLockParams
 };
 
 #define GL_STATIC_BUFFER_SIZE	( 2048 * 1024 )
+#if defined( __linux__ ) && defined( __i386__ )
+// The i386 pool spans 16 MiB. Lock still selects slots at a 2 MiB stride.
+#define GL_MAX_STATIC_BUFFERS	8
+#else
 #define GL_MAX_STATIC_BUFFERS	2
+#endif
 
 extern void glBufferSubDataMaxSize( GLenum target, GLintptr offset, GLsizeiptr size, const GLvoid *data, uint nMaxSizePerCall = 128 * 1024 );
 

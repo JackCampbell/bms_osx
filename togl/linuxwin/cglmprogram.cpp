@@ -53,7 +53,9 @@
 static CLZSS s_ShaderTextLZSS;
 
 // linked program binaries read from and written to the shader cache
+#if !defined( __linux__ ) || !defined( __i386__ )
 static unsigned char s_ProgramBinary[ 2 * 1024 * 1024 ];
+#endif
 
 ConVar	gl_use_glsl_text_compression( "gl_use_glsl_text_compression", "1", FCVAR_RELOAD_MATERIALS | FCVAR_RELOAD_TEXTURES | FCVAR_MATERIAL_SYSTEM_THREAD );
 ConVar	gl_shaderpair_cacherows_lg2( "gl_paircache_rows_lg2", "10");		// 10 is minimum
@@ -1152,6 +1154,9 @@ bool CGLMShaderPair::SetProgramPair( CGLMProgram *vp, CGLMProgram *fp )
 		( CommandLine()->FindParm( "-gldisablebinarycache" ) == 0 );
 #else
 	static bool bUseBinaryCache = (CommandLine()->FindParm( "-gldisablebinarycache" ) == 0);
+#if defined( __linux__ ) && defined( __i386__ )
+	static unsigned char s_ProgramBinary[ 2 * 1024 * 1024 ];
+#endif
 #endif
 	// If using "-gl_time_shader_compiles", keeps track of total cycle count spent on shader compiles.
 	CFastTimer shaderCompileTimer;
