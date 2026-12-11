@@ -1,6 +1,6 @@
 # Black Mesa 26713286, bsppack.so. Zero-based .text FDE order in retail and the unstripped Scout link.
 # Only definitions from this project. Complete/base aliases share an FDE.
-# FDEs 453 through 455 use SwapBSPFile calls at 0x249fe, 0x24f85 and 0x25d4c. Two unpaired templates omitted.
+# FDEs 451 through 455 use SwapBSPFile calls at 0x24780, 0x248be, 0x249fe, 0x24f85 and 0x25d4c.
 0x00004c70	_GLOBAL__sub_I_filesystem_helpers.cpp	59	0.95	order+masked	FDE 0 filesystem_helpers.o
 0x00004cb0	_GLOBAL__sub_I_filesystem_init.cpp	59	0.95	order+masked	FDE 1 filesystem_init.o
 0x00004cf0	_GLOBAL__sub_I_lumpfiles.cpp	123	0.95	order+masked	FDE 2 lumpfiles.o
@@ -479,6 +479,8 @@
 0x0002c1e0	_Z16CopyLumpInternalI11dprimvert_tEiiPT_i	339	0.95	order+masked	FDE 448 bsplib.o
 0x0002c340	_Z16CopyLumpInternalItEiiiPT_i	556	0.95	order+masked	FDE 449 bsplib.o
 0x0002c570	_Z16CopyLumpInternalIiEiiiPT_i	506	0.95	order+masked	FDE 450 bsplib.o
+0x0002c770	_Z16CopyLumpInternalI7dedge_tEiiPT_i	326	0.95	order+masked	FDE 451 bsplib.o SwapBSPFile lump 12
+0x0002c8c0	_Z16CopyLumpInternalI8dbrush_tEiiPT_i	339	0.95	order+masked	FDE 452 bsplib.o SwapBSPFile lump 18
 0x0002ca20	_Z16CopyLumpInternalI12dbrushside_tEiiPT_i	326	0.95	order+masked	FDE 453 bsplib.o SwapBSPFile call
 0x0002cb70	_Z16CopyLumpInternalI16dleafwaterdata_tEiiPT_i	339	0.95	order+masked	FDE 454 bsplib.o SwapBSPFile call
 0x0002ccd0	_Z16CopyLumpInternalIfEiiiPT_i	506	0.95	order+masked	FDE 455 bsplib.o SwapBSPFile call
