@@ -20,3 +20,9 @@ endif
 ifeq ($(BMS_MAK),client_linux32_bms.mak)
 $(OBJ_DIR)/init_0292_bms_show_build_info.o: override GCC_ExtraCompilerFlags += $(BMS_RETAIL_DATE) '-D__TIME__="20:39:44"'
 endif
+
+# Only bsppack pulls the codec wrapper from this archive. It calls libc
+# malloc/free directly and has no opportunistic compressor.
+ifeq ($(BMS_MAK),lzma_linux32.mak)
+$(OBJ_DIR)/lzma.o: override GCC_ExtraCompilerFlags += -DBMS_LINUX_LZMA
+endif

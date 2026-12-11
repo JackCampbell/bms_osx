@@ -9,7 +9,7 @@
 //========================================================================//
 
 #include <stdlib.h>
-#ifndef _WIN32
+#if !defined( _WIN32 ) && !defined( BMS_LINUX_LZMA )
 #include "tier0/memdbgon.h"
 #endif
 #include "../../public/tier1/lzmaDecoder.h"
@@ -234,6 +234,7 @@ unsigned char *LZMA_Compress( unsigned char *pInput,
 	return pOutputBuffer;
 }
 
+#ifndef BMS_LINUX_LZMA
 //-----------------------------------------------------------------------------
 // Above, but returns null if compression would not yield a size improvement
 //-----------------------------------------------------------------------------
@@ -251,7 +252,9 @@ unsigned char *LZMA_OpportunisticCompress( unsigned char *pInput,
 
 	return pRet;
 }
+#endif
 
+#line 255
 //-----------------------------------------------------------------------------
 //	Decoding glue. Returns TRUE if succesful.
 //-----------------------------------------------------------------------------
