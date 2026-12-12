@@ -28,6 +28,7 @@
 #include "c_te_legacytempents.h"
 #include "c_rope.h"
 #include "engine/ishadowmgr.h"
+#include "engine/IEngineMixer.h"
 #include "engine/IStaticPropMgr.h"
 #include "hud_basechat.h"
 #include "hud_crosshair.h"
@@ -198,7 +199,7 @@ IFileSystem *filesystem = NULL;
 IShadowMgr *shadowmgr = NULL;
 IStaticPropMgrClient *staticpropmgr = NULL;
 IEngineSound *enginesound = NULL;
-class IEngineMixerClient *enginemixer = NULL;
+IEngineMixerClient *enginemixer = NULL;
 IUniformRandomStream *random = NULL;
 static CGaussianRandomStream s_GaussianRandomStream;
 CGaussianRandomStream *randomgaussian = &s_GaussianRandomStream;
@@ -961,7 +962,7 @@ int CHLClient::Init( CreateInterfaceFn appSystemFactory, CGlobalVarsBase *pGloba
 		return false;
 	if ( (enginesound = (IEngineSound *)appSystemFactory(IENGINESOUND_CLIENT_INTERFACE_VERSION, NULL)) == NULL )
 		return false;
-	if ( (enginemixer = (IEngineMixerClient *)appSystemFactory( "IEngineMixerClient001", NULL )) == NULL )
+	if ( (enginemixer = (IEngineMixerClient *)appSystemFactory( ENGINEMIXER_CLIENT_INTERFACE_VERSION, NULL )) == NULL )
 		return false;
 	if ( (filesystem = (IFileSystem *)appSystemFactory(FILESYSTEM_INTERFACE_VERSION, NULL)) == NULL )
 		return false;
