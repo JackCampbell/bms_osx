@@ -1,5 +1,27 @@
 # Win32 whole-file comparison for build 26713286
 
+## Win32 Vorbis at `5ba1edb29`
+
+Two clean builds reduced the code differences by 58 bytes against `3663f556d`. The first `ogg_sync_pageout` call in Decode now matches at RVA `0x1a49`. The 21 bytes from `0x1a3e` through `0x1a52` match, including argument setup and the result test. The branches around that sequence still differ. The decoder checks the output size before consuming input and keeps the per-block limit. It discards pending PCM when skipping to another page.
+
+| Build | Decode | Init and ReadMore | Other code | Whole file | .rdata | .data | .reloc |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Control at `3663f556d` | 673 | 482 | 0 | 11,869 | 29 | 0 | 5 |
+| Clean link | 631 | 466 | 0 | 11,811 | 29 | 0 | 5 |
+| Repeat | 631 | 466 | 0 | 11,810 | 28 | 0 | 5 |
+
+The MSVC x86 build keeps one copy of ReadMore. It checks the event pointer alongside the Ogg buffer before calling the source. A null event now reaches Ogg sync initialization and cleanup. The header loop waits for a complete page before requesting the next packet. Both builds match all 84 import slots, the five PCM targets and their values, and all relocation sites outside Decode. Their `.text`, `.data` and `.reloc` sections are identical to each other. The differences between their `.rdata` sections are debug and export timestamps and the PDB GUID. The complete ledgers are unchanged.
+
+Run the [scoped build](#reproduction) and the [audio check](#decoded-audio) below for each clean link. The probe returns 1 for the remaining whole-file differences. Both DLLs matched retail on 711 nonempty calls each and reassembled the first packet with 129-byte requests. The [extended check](../win9/check_vorbis.cpp) also rejects a null event and invalid initial read results of -1, 0, 1 and 4,097 bytes. A one-byte output request returns zero and leaves the guard intact.
+
+The new seek check uses two instances of the rebuilt decoder. One consumes the first packet and the other consumes only its first 128 bytes. After seeking to the second audio page, both instances returned identical PCM, positions and guards on the next call. They returned 1,152 mono bytes at granule 38,592 and 2,304 stereo bytes at granule 23,232. Retail only runs the pre-decode seek comparison. All 36 win9 unit tests passed. Clang preprocessing with includes left unexpanded matched `3663f556d` for Win64, Darwin and Linux. I did not rebuild those targets or run the game.
+
+| Build | SHA-256 |
+|---|---|
+| Control | `813607edead76451fe19810dc42d457c690cb17c4b158bb419339d6e9688cda8` |
+| Clean link | `64cff15874322bffc2f9103f3e4d65870a1679f344dacac28a5c7b52e75fae55` |
+| Repeat | `34ed9867bda9438678396f00beea048633cc88523d203f5263628a043c5e28e9` |
+
 ## Win32 Vorbis and Video Services at `e8e58108f`
 
 Two clean scoped builds of `vaudio_vorbis.dll` reduced the code differences from 48,927 bytes to 1,155. All 5,120 bytes of writable data match. The DLL still differs in 11,869 bytes, including 10,344 bytes in the retail certificate table. Both complete ledgers and the four-file BSP and datacache comparison remain unchanged.
