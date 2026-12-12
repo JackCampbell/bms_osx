@@ -159,56 +159,68 @@ bool BlackMesaUIRenderer::ensureInternalFramebufferObject()
 {
 	QOpenGLFunctions *f = m_context->functions();
 
+#if defined( _WIN32 ) && defined( _M_IX86 )
+	bool unchanged = true;
+	if ( m_width != m_internalWidth || m_height != m_internalHeight )
+	{
+#else
 	if ( m_width == m_internalWidth && m_height == m_internalHeight )
 		return true;
-
-	if ( m_internalFramebuffer )
-	{
-		f->glBindFramebuffer( GL_FRAMEBUFFER, 0 );
-		f->glBindRenderbuffer( GL_RENDERBUFFER, 0 );
-		f->glBindTexture( GL_TEXTURE_2D, 0 );
-		f->glDeleteTextures( 1, &m_internalTexture );
-		f->glDeleteRenderbuffers( 1, &m_internalRenderbuffer );
-		f->glDeleteFramebuffers( 1, &m_internalFramebuffer );
-		m_internalTexture = 0;
-		m_internalRenderbuffer = 0;
-		m_internalFramebuffer = 0;
-	}
-
-	f->glGenTextures( 1, &m_internalTexture );
-	f->glGenRenderbuffers( 1, &m_internalRenderbuffer );
-	f->glGenFramebuffers( 1, &m_internalFramebuffer );
-
-	f->glBindTexture( GL_TEXTURE_2D, m_internalTexture );
-	f->glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT );
-	f->glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT );
-	f->glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST );
-	f->glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST );
-#ifdef Q_OS_WIN
-	// ANGLE uses the GLES 2.0 unsized internal format.
-	const GLint format = GL_RGBA;
-#else
-	const GLint format = GL_RGBA8;
 #endif
-	f->glTexImage2D( GL_TEXTURE_2D, 0, format, uiRoundUpPowerOfTwo( m_width ), uiRoundUpPowerOfTwo( m_height ), 0, GL_RGBA, GL_UNSIGNED_BYTE, 0 );
-	f->glBindTexture( GL_TEXTURE_2D, 0 );
 
-	f->glBindRenderbuffer( GL_RENDERBUFFER, m_internalRenderbuffer );
-	f->glRenderbufferStorage( GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, uiRoundUpPowerOfTwo( m_width ), uiRoundUpPowerOfTwo( m_height ) );
-	f->glBindRenderbuffer( GL_RENDERBUFFER, 0 );
+		if ( m_internalFramebuffer )
+		{
+			f->glBindFramebuffer( GL_FRAMEBUFFER, 0 );
+			f->glBindRenderbuffer( GL_RENDERBUFFER, 0 );
+			f->glBindTexture( GL_TEXTURE_2D, 0 );
+			f->glDeleteTextures( 1, &m_internalTexture );
+			f->glDeleteRenderbuffers( 1, &m_internalRenderbuffer );
+			f->glDeleteFramebuffers( 1, &m_internalFramebuffer );
+			m_internalTexture = 0;
+			m_internalRenderbuffer = 0;
+			m_internalFramebuffer = 0;
+		}
 
-	f->glBindFramebuffer( GL_FRAMEBUFFER, m_internalFramebuffer );
-	f->glFramebufferTexture2D( GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, m_internalTexture, 0 );
-	f->glFramebufferRenderbuffer( GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, m_internalRenderbuffer );
-	f->glFramebufferRenderbuffer( GL_FRAMEBUFFER, GL_STENCIL_ATTACHMENT, GL_RENDERBUFFER, m_internalRenderbuffer );
-	f->glClear( GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT );
-	f->glBindFramebuffer( GL_FRAMEBUFFER, 0 );
+		f->glGenTextures( 1, &m_internalTexture );
+		f->glGenRenderbuffers( 1, &m_internalRenderbuffer );
+		f->glGenFramebuffers( 1, &m_internalFramebuffer );
 
-	m_quickWindow->setRenderTarget( m_internalFramebuffer, QSize( uiRoundUpPowerOfTwo( m_width ), uiRoundUpPowerOfTwo( m_height ) ) );
+		f->glBindTexture( GL_TEXTURE_2D, m_internalTexture );
+		f->glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT );
+		f->glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT );
+		f->glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST );
+		f->glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST );
+#ifdef Q_OS_WIN
+		// ANGLE uses the GLES 2.0 unsized internal format.
+		const GLint format = GL_RGBA;
+#else
+		const GLint format = GL_RGBA8;
+#endif
+		f->glTexImage2D( GL_TEXTURE_2D, 0, format, uiRoundUpPowerOfTwo( m_width ), uiRoundUpPowerOfTwo( m_height ), 0, GL_RGBA, GL_UNSIGNED_BYTE, 0 );
+		f->glBindTexture( GL_TEXTURE_2D, 0 );
 
-	m_internalWidth = m_width;
-	m_internalHeight = m_height;
+		f->glBindRenderbuffer( GL_RENDERBUFFER, m_internalRenderbuffer );
+		f->glRenderbufferStorage( GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, uiRoundUpPowerOfTwo( m_width ), uiRoundUpPowerOfTwo( m_height ) );
+		f->glBindRenderbuffer( GL_RENDERBUFFER, 0 );
+
+		f->glBindFramebuffer( GL_FRAMEBUFFER, m_internalFramebuffer );
+		f->glFramebufferTexture2D( GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, m_internalTexture, 0 );
+		f->glFramebufferRenderbuffer( GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, m_internalRenderbuffer );
+		f->glFramebufferRenderbuffer( GL_FRAMEBUFFER, GL_STENCIL_ATTACHMENT, GL_RENDERBUFFER, m_internalRenderbuffer );
+		f->glClear( GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT );
+		f->glBindFramebuffer( GL_FRAMEBUFFER, 0 );
+
+		m_quickWindow->setRenderTarget( m_internalFramebuffer, QSize( uiRoundUpPowerOfTwo( m_width ), uiRoundUpPowerOfTwo( m_height ) ) );
+
+		m_internalWidth = m_width;
+		m_internalHeight = m_height;
+#if defined( _WIN32 ) && defined( _M_IX86 )
+		unchanged = false;
+	}
+	return unchanged;
+#else
 	return false;
+#endif
 }
 
 #if defined( Q_OS_WIN ) && defined( _WIN64 )

@@ -346,10 +346,17 @@ void BlackMesaUIInstance::onKeyCodePressed( int code )
 		m_pKeyRepeatTimer->start();
 	}
 
+#if defined( _WIN32 ) && defined( _M_IX86 )
+	if ( code < BlackMesaUIEngineClient::JOYSTICK_FIRST )
+		emit m_pPublicEngineClient->navigationSourceChanged( 0 );
+	else
+		emit m_pPublicEngineClient->navigationSourceChanged( 1 );
+#else
 	if ( code >= BlackMesaUIEngineClient::JOYSTICK_FIRST )
 		emit m_pPublicEngineClient->navigationSourceChanged( 1 );
 	else
 		emit m_pPublicEngineClient->navigationSourceChanged( 0 );
+#endif
 	m_pPublicEngineClient->updateInputProperties();
 
 	QKeyEvent *pKeyEvent = new QKeyEvent( QEvent::KeyPress, key, m_keyboardModifiers );
@@ -364,7 +371,11 @@ void BlackMesaUIInstance::onKeyCodeReleased( int code )
 	int key = translateSourceEngineKeyCode( code );
 	Qt::KeyboardModifier modifier = translateQtKeyToKeyboardModifier( key );
 	m_keyboardModifiers &= ~modifier;
+#if defined( _WIN32 ) && defined( _M_IX86 )
+	if ( !modifier && m_nRepeatKey == key )
+#else
 	if ( !modifier && key == m_nRepeatKey )
+#endif
 	{
 		m_nRepeatKey = Qt::Key_unknown;
 		m_pKeyRepeatTimer->stop();
@@ -507,8 +518,13 @@ void BlackMesaUIInstance::polishSyncAndRender()
 
 void BlackMesaUIInstance::updateWindowGeometry()
 {
+#if defined( _WIN32 ) && defined( _M_IX86 )
+	m_pRootItem->setSize( QSizeF( m_pRenderer->m_width, m_pRenderer->m_height ) );
+	m_pQuickWindow->setGeometry( 0, 0, uiRoundUpPowerOfTwo( m_pRenderer->m_width ), uiRoundUpPowerOfTwo( m_pRenderer->m_height ) );
+#else
 	m_pRootItem->setSize( QSizeF( m_pRenderer->width(), m_pRenderer->height() ) );
 	m_pQuickWindow->setGeometry( 0, 0, uiRoundUpPowerOfTwo( m_pRenderer->width() ), uiRoundUpPowerOfTwo( m_pRenderer->height() ) );
+#endif
 }
 
 #ifdef __LP64__
@@ -526,7 +542,11 @@ struct SharedTextureLayout_t
 void BlackMesaUIInstance::setShareableTextureHandle( ShareableTextureHandle_t handle, int width, int height )
 {
 	QMutexLocker lock( m_pRenderer->mutex() );
-#ifdef Q_OS_WIN
+#if defined( _WIN32 ) && defined( _M_IX86 )
+	m_pRenderer->m_externalTexture = handle;
+	m_pRenderer->m_width = width;
+	m_pRenderer->m_height = height;
+#elif defined( Q_OS_WIN )
 	// D3D supplies the share handle itself, not a pointer to a GL texture description.
 	m_pRenderer->setExternalTexture( handle, width, height );
 #elif defined( Q_OS_MAC ) && defined( __LP64__ )
@@ -548,7 +568,11 @@ void BlackMesaUIInstance::createQmlEngine()
 	if ( !m_pQmlEngine->incubationController() )
 		m_pQmlEngine->setIncubationController( m_pQuickWindow->incubationController() );
 
+#if defined( _WIN32 ) && defined( _M_IX86 )
+	m_pImageProvider = new BlackMesaQuickImageProvider( QQmlImageProviderBase::Image, QQmlImageProviderBase::Flags() );
+#else
 	m_pImageProvider = new BlackMesaQuickImageProvider( QQmlImageProviderBase::Image );
+#endif
 	m_pImageProvider->setParentInstance( this );
 	m_pQmlEngine->addImageProvider( "game", m_pImageProvider );
 }
@@ -819,10 +843,10 @@ bool BlackMesaUIInstance::constructInstance( int argc, const char **argv )
 
 #if defined( _WIN32 ) && defined( _M_IX86 )
 	m_pRenderer = new BlackMesaUIRenderer();
-	m_pRenderer->setContext( m_pContext );
-	m_pRenderer->setSurface( m_pOffscreenSurface );
-	m_pRenderer->setQuickWindow( m_pQuickWindow );
-	m_pRenderer->setRenderControl( m_pRenderControl );
+	m_pRenderer->m_context = m_pContext;
+	m_pRenderer->m_surface = m_pOffscreenSurface;
+	m_pRenderer->m_quickWindow = m_pQuickWindow;
+	m_pRenderer->m_renderControl = m_pRenderControl;
 #else
 	BlackMesaUIRenderer *pRenderer = new BlackMesaUIRenderer();
 	m_pRenderer = pRenderer;

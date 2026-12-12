@@ -48,6 +48,10 @@ public:
 	void aboutToQuit();
 
 private:
+#if defined( _WIN32 ) && defined( _M_IX86 )
+	// The Win32 instance sets up the renderer and writes its texture fields under the renderer mutex.
+	friend class BlackMesaUIInstance;
+#endif
 	bool event( QEvent *e ) Q_DECL_OVERRIDE;
 	void initialize();
 	void cleanup();
