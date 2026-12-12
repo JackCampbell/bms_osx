@@ -5,6 +5,10 @@
 // $NoKeywords: $
 //=============================================================================
 
+#if defined( _MSC_VER ) && defined( _M_IX86 )
+// The Win32 link resolves CUtlBuffer before CUtlSymbol in tier1.
+#include "tier1/utlbuffer.h"
+#endif
 #include "MapCycleEditDialog.h"
 
 #include <vgui/KeyCode.h>
@@ -14,7 +18,9 @@
 #include <vgui_controls/ListPanel.h>
 
 #include "RemoteServer.h"
+#if !defined( _MSC_VER ) || !defined( _M_IX86 )
 #include "tier1/utlbuffer.h"
+#endif
 
 using namespace vgui;
 

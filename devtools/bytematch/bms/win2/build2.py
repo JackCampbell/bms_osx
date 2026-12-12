@@ -8,6 +8,9 @@ to devtools/bytematch/bms/win2/Release/ (git-ignored).
 usage: build2.py [-j 2] [--files a.cpp,b.cpp] [--no-link] [--deps-existing] [--clean] MODULE...
 """
 import argparse, fcntl, os, re, shutil, subprocess, sys, pefile
+import hashlib
+from pathlib import Path
+import tarfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 WIN_DIR = os.path.abspath(os.path.join(HERE, "..", "win"))
@@ -217,6 +220,37 @@ def ensure_import_lib(stem):
     return out_rel
 
 
+def replay_png(project):
+    """Build libpng with precise division. /fp:fast pools a reciprocal with strtools.obj."""
+    root = "libpng-1.5.2"
+    archive = Path(os.environ.get("BMS_WIN_LIBPNG", Path(B.T, "work", "thirdparty", root + ".tar.gz")))
+    output = Path(project, "Release", "libpng")
+    folder = Path(REPO, output)
+    folder.mkdir(parents=True, exist_ok=True)
+    units = "png pngerror pngget pngmem pngpread pngread pngrio pngrtran pngrutil pngset pngtrans pngwio pngwrite pngwtran pngwutil".split()
+    headers = "png.h pngconf.h pngdebug.h pnginfo.h pngpriv.h pngstruct.h scripts/pnglibconf.h.prebuilt".split()
+    with archive.open("rb") as stream:
+        if hashlib.sha256(stream.read()).hexdigest() != "1ed281810348dbb61d02465c0dff854c17b826f5c5d76cce32bc0e6adca02156":
+            raise ValueError(f"Expected the libpng 1.5.2 source archive at {archive}")
+        stream.seek(0)
+        with tarfile.open(fileobj=stream, mode="r:gz") as source:
+            for name in headers + [unit + ".c" for unit in units]:
+                dest = "pnglibconf.h" if name.endswith(".prebuilt") else name
+                (folder / dest).write_bytes(source.extractfile(root + "/" + name).read())
+
+    prefix = "Release\\libpng\\"
+    flags = ["/nologo", "/c", "/O2", "/MT", "/Gy", "/GS-", "/arch:SSE", "/fp:precise",
+             "/Gd", "/Z7", "/W0", "/DWIN32", "/D_WINDOWS", "/DNDEBUG", "/D_LIB", "/D_MBCS",
+             "/D_USING_V110_SDK71_", "/TC", "/MP2", "/I" + B.relto(project, "public/zlib"),
+             "/Fo" + prefix]
+    log = folder.parent / "_build.log"
+    for tool, args, suffix in [("cl", flags, ".c"), ("lib", ["/nologo", "/OUT:" + prefix + "libpng.lib"], ".obj")]:
+        rc, _ = B.run_in(project, tool, args + [prefix + unit + suffix for unit in units], log)
+        if rc:
+            raise RuntimeError(f"Replay libpng {tool} failed with code {rc}. See {log}")
+    return str(output / "libpng.lib")
+
+
 def ensure_standin2(kind, prebuilt):
     if kind in ("steam_api", "libogg", "libvorbis"):
         return ensure_import_lib(kind)
@@ -279,6 +313,39 @@ def ensure_standin2(kind, prebuilt):
         print("  stand-in %s rc=%d (%d objs)" % (out_rel, rc, len(objs)))
         return out_rel
     raise KeyError(kind)
+
+
+def game_link_sources(game, sources):
+    """Recover the Win32 project folders lost in the flat Linux BMS manifests."""
+    sdk = M.Module(game, f"game/{game}/{game}_hl2.vpc")
+    folders = {sdk.p.rel(f["path"]).lower(): f["folder"].lower() for f in sdk.p.files}
+
+    def folder(path):
+        name = Path(path).stem
+        if game == "server" and ("/navui/" in path or name in {
+                "bms_nav_ui", "vgui_controls", "vgui_gamedll_int"}):
+            return "/source files/ui"
+        if "/bms/" in path:
+            return "/source files/bms"
+        if "/nextbot/" in path:
+            return "/source files/bms/nextbot"
+        if name.startswith("nav_"):
+            return "/source files/navigation mesh"
+        if path in folders:
+            return folders[path]
+        if "/hl2/" in path or "/episodic/" in path:
+            return "/source files/hl2 dll"
+        if name.startswith(("te_", "c_te_")):
+            return "/source files/temporary entities"
+        return "/source files"
+
+    # Like Module.generator_order, visit a folder's files before its children.
+    # Only the BMS inputs participate, including the Windows-only additions.
+    def key(source):
+        path = source["path"].lower()
+        return folder(path), os.path.basename(path)
+
+    return sorted(sources, key=key)
 
 
 class Builder2(B.Builder):
@@ -472,7 +539,10 @@ class Builder2(B.Builder):
         objs = []
         asm_objs = []
         seen = set()
-        for s in m["sources"]:
+        sources = m["sources"]
+        if mod_stem in ("client_bms", "server_bms"):
+            sources = game_link_sources(m["output"], sources)
+        for s in sources:
             if s["lang"] in ("c++", "c", "asm") and not s.get("missing") and s["path"] not in SKIP_SOURCES:
                 o = os.path.splitext(os.path.basename(s["path"]))[0] + ".obj"
                 if o.lower() in seen:
@@ -507,11 +577,21 @@ class Builder2(B.Builder):
                 libs.append(B.relto(proj, rel))
 
         output = m["output"].lower()
+        sorted_archives = output in {"client", "engine", "gameui", "replay"}
+        bundled_bitmap = sorted_archives or output == "vguimatsurface"
+        sorted_references = bundled_bitmap or output in {
+            "dedicated", "gameui2", "launcher", "server", "serverbrowser", "stdshader_dbg", "vgui2",
+        }
         project_refs = []
         for kind, val in lib_entries:
             if kind == "dep":
                 path = val.get("_lib") or val.get("_implib")
-                if output in {"launcher", "serverbrowser", "stdshader_dbg", "vgui2"}:
+                if bundled_bitmap and val["output"] == "bitmap":
+                    path = self.sdk_bitmap(val)
+                if output == "vguimatsurface" and val["output"] == "vgui_surfacelib":
+                    # The surface implementation precedes the sorted project references.
+                    add_lib(path)
+                elif sorted_references:
                     project_refs.append(B.relto(proj, path))
                 else:
                     add_lib(path)
@@ -519,7 +599,9 @@ class Builder2(B.Builder):
                 pb = val
                 if pb in B.SKIP_LIBS:
                     continue
-                if pb in STANDIN2_MAP:
+                if output == "replay" and STANDIN2_MAP.get(pb) == "tp_libpng":
+                    add_lib(replay_png(proj))
+                elif pb in STANDIN2_MAP:
                     add_lib(ensure_standin2(STANDIN2_MAP[pb], pb))
                     if STANDIN2_MAP[pb] == "tp_cryptlib":
                         add_lib(ensure_standin2("cryptopp_compat", "cryptopp_compat.lib"))
@@ -557,10 +639,17 @@ class Builder2(B.Builder):
                     pb = l.get("prebuilt") or l.get("external")
                     if not pb or pb in B.SKIP_LIBS:
                         continue
+                    if bundled_bitmap and d["output"] == "bitmap" and pb in B.STANDINS:
+                        continue
                     if pb in STANDIN2_MAP:
                         add_lib(ensure_standin2(STANDIN2_MAP[pb], pb))
                     elif os.path.exists(os.path.join(REPO, pb)):
                         add_lib(pb)
+
+        if sorted_archives:
+            # Sort built dependencies and codecs together. DirectX files stay explicit.
+            project_refs.extend(libs)
+            libs = []
 
         for f in m["file_libs"]:
             p = f["path"]
@@ -608,8 +697,8 @@ class Builder2(B.Builder):
             elif os.path.exists(os.path.join(REPO, o)):
                 args.append(B.relto(proj, o))
 
-        have_basenames = {os.path.basename(x.replace("\\", "/")).lower() for x in libs}
-        if "sdk_s3tc.lib" in have_basenames:
+        have_basenames = {os.path.basename(x.replace("\\", "/")).lower() for x in libs + project_refs}
+        if have_basenames & {"sdk_s3tc.lib", "bitmap_sdk.lib"}:
             have_basenames.add("nvtc.lib")
         sys_libs = [s for s in m["system_libs"] if s.lower() not in have_basenames]
         for s in EXTRA_SYS_LIBS.get(mod_stem.lower(), []):

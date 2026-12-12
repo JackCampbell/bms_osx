@@ -87,7 +87,7 @@ class TextEntry : public Panel
 	DECLARE_CLASS_SIMPLE( TextEntry, Panel );
 
 public:
-#if defined( LINUX )
+#if defined( LINUX ) || ( defined( _MSC_VER ) && defined( _M_IX86 ) )
 	void GetSizerMinimumSize( int &wide, int &tall ) override;
 #endif
 #line 90
@@ -319,7 +319,12 @@ private:
 public:
 	virtual void GetTextRange( wchar_t *buf, int from, int numchars );	// copy a portion of the text to the buffer and add zero-termination
 	virtual void GetTextRange( char *buf, int from, int numchars );	// copy a portion of the text to the buffer and add zero-termination
+#if defined( _MSC_VER ) && defined( _M_IX86 )
+	virtual bool HasDataChanged() { return _dataChanged; }
+	bool IsDataChanged() { return HasDataChanged(); }
+#else
 	virtual bool IsDataChanged() { return _dataChanged; }
+#endif
 
 private:
 

@@ -70,7 +70,12 @@ public:
 	// sets this single item as the only selected item
 	virtual void SetSingleSelectedItem(int itemID);
 
+#if defined( _MSC_VER ) && defined( _M_IX86 )
+	virtual void SetSingleSelectMode(bool bSingleSelectionMode);
+	void SetSingleSelectionMode(bool enabled) { SetSingleSelectMode(enabled); }
+#else
 	virtual void SetSingleSelectionMode(bool bSingleSelectionMode);
+#endif
 	virtual bool IsSingleSelectionMode();
 
 protected:

@@ -2,6 +2,10 @@
 //
 //=======================================================================================//
 
+#if defined( _MSC_VER ) && defined( _M_IX86 )
+// Keep the engine and client context globals together in the Win32 object.
+#include "tier1/utlbuffer.h"
+#endif
 #include "replaysystem.h"
 #include "tier2/tier2.h"
 #include "iserver.h"

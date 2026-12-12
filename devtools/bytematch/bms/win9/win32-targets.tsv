@@ -9,7 +9,7 @@ survey	bin/datacache.dll	datacache	-
 survey	bin/datamodel.dll	datamodel_win32	-
 survey	bin/dedicated.dll	dedicated	-
 survey	bin/demoinfo.exe	utils_demoinfo	-
-survey	bin/dmserializers.dll	-	Legacy datamodel client ABI (80 unresolved symbols, including private CDmAttribute methods)
+survey	bin/dmserializers.dll	dmserializers_win32	-
 survey	bin/dmxconvert.exe	utils_dmxconvert	-
 survey	bin/dmxedit.exe	utils_dmxedit	-
 survey	bin/elementviewer.exe	utils_elementviewer	-

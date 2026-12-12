@@ -922,7 +922,11 @@ int ListViewPanel::GetItemsPerColumn()
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
+#if defined( _MSC_VER ) && defined( _M_IX86 )
+void ListViewPanel::SetSingleSelectMode(bool bSingleSelectionMode)
+#else
 void ListViewPanel::SetSingleSelectionMode(bool bSingleSelectionMode)
+#endif
 {
 	m_bSingleSelectionMode = bSingleSelectionMode;
 }

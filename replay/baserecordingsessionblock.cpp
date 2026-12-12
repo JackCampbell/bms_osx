@@ -2,6 +2,10 @@
 //
 //=======================================================================================//
 
+#if defined( _MSC_VER ) && defined( _M_IX86 )
+// Emit the hash separator before the block vtable on Win32.
+#include "tier1/utlbuffer.h"
+#endif
 #include "baserecordingsessionblock.h"
 #include "replay/replayutils.h"
 #include "replay/ireplaycontext.h"
@@ -9,7 +13,9 @@
 #include "replay/shared_defs.h"
 #include "KeyValues.h"
 #include "qlimits.h"
+#if !defined( _MSC_VER ) || !defined( _M_IX86 )
 #include "utlbuffer.h"
+#endif
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"

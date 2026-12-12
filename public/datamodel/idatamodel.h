@@ -527,7 +527,11 @@ public:
 //-----------------------------------------------------------------------------
 // Main interface accessor
 //-----------------------------------------------------------------------------
+#if defined( DM_SERIALIZERS_DLL ) && defined( _MSC_VER ) && defined( _M_IX86 )
+extern __declspec(dllimport) IDataModel *g_pDataModel;
+#else
 extern IDataModel *g_pDataModel;
+#endif
 
 
 //-----------------------------------------------------------------------------

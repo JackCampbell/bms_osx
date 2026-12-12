@@ -9,6 +9,10 @@
 #if defined( _WIN32 ) && !defined( _X360 )
 #include <windows.h>		// for WideCharToMultiByte and MultiByteToWideChar
 #include <cmath>
+#if defined( _MSC_VER ) && defined( _M_IX86 )
+// Declare the wide formatting routines before scanf in the x86 CRT.
+#include <wchar.h>
+#endif
 #elif defined(POSIX)
 #include <wchar.h> // wcslen()
 #define _alloca alloca

@@ -21,10 +21,17 @@ ILauncherMgr *g_pLauncherMgr = NULL;
 #include "tier1/strtools.h"
 #include "tier0/icommandline.h"
 #include "tier0/dbg.h"
+#if defined( _MSC_VER ) && defined( _M_IX86 )
+// The Win32 link resolves the factory and buffer before CUtlSymbol.
+#include "tier1/interface.h"
+#include "tier1/utlbuffer.h"
+#endif
 #include "filesystem.h"
 #include <vgui/VGUI.h>
 #include <Color.h>
+#if !defined( _MSC_VER ) || !defined( _M_IX86 )
 #include "utlbuffer.h"
+#endif
 #include "utlvector.h"
 #include "Clip2D.h"
 #include <vgui_controls/Panel.h>

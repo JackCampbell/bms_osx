@@ -153,7 +153,14 @@ class Builder9R1(Mixin, B.Builder):
 
     def build(self, name, dep=False):
         ensure_release_link("devtools/bytematch/bms/win9")
-        return super().build(name, dep=dep)
+        module = super().build(name, dep=dep)
+        if module["project_dir"] == "utils/vmpi":
+            # VMPI still includes its 1.1.3 headers, but the four tool DLLs
+            # resolve deflate and inflate from the SDK's 1.2.5 archive.
+            for entry in module["file_libs"]:
+                if entry["path"].lower() == "utils/vmpi/zlib.lib":
+                    entry["path"] = B2.ensure_standin2("libz", "lib/public/libz.lib")
+        return module
 
 
 def main():

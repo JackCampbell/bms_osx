@@ -1,6 +1,7 @@
 """Build driver tests without Wine or the vendor SDK."""
 from contextlib import redirect_stdout
 from io import StringIO
+import os
 from pathlib import Path
 import tempfile
 from types import SimpleNamespace
@@ -8,6 +9,39 @@ import unittest
 from unittest.mock import patch
 
 import build9
+
+
+class GameLinkOrderTest(unittest.TestCase):
+    def test_flat_bms_sources_follow_windows_folders(self):
+        for game in ("client", "server"):
+            with self.subTest(game=game):
+                key = game + "_bms"
+                module = build9.M.module(build9.B2.resolve_module_name(key))
+                sources = module["sources"] + build9.B2.EXTRA_SOURCES[key]
+                ordered = build9.B2.game_link_sources(game, sources)
+                self.assertCountEqual(map(id, sources), map(id, ordered))
+                names = [Path(s["path"]).stem.lower() for s in ordered]
+                examples = (["gamedll_replay", "world", "bms_client", "nextbot", "nav_area",
+                             "te_smoke", "navui", "toolframework_server"] if game == "server" else
+                            ["mp3player", "replaycamera", "achievementmgr", "c_world",
+                             "bms_shareddefs", "baseviewport", "c_te_smoke", "toolframework_client"])
+                indices = [names.index(name) for name in examples]
+                self.assertEqual(indices, sorted(indices))
+
+
+class SerializerProjectTest(unittest.TestCase):
+    def test_importers_use_the_companion_dll(self):
+        library = build9.M.module("dmserializers")
+        client = build9.M.module("dmserializers/win32/dmserializers.vpc")
+        model = build9.M.module("datamodel/win32/datamodel.vpc")
+        importers = {s["path"] for s in library["sources"] if s["path"].startswith("dmserializers/")}
+        self.assertTrue(importers)
+        self.assertLessEqual(importers, {s["path"] for s in client["sources"]})
+        self.assertIn("DM_SERIALIZERS_DLL", client["defines"])
+        self.assertNotIn("DM_SERIALIZERS_DLL", library["defines"])
+        self.assertNotIn("datamodel", [lib.get("project") for lib in client["libs"]])
+        self.assertIn("datamodel/win32/Release/datamodel.lib", [f["path"] for f in client["file_libs"]])
+        self.assertEqual(model["def_file"], "datamodel/win32/serializers.def")
 
 
 class DependencyTest(unittest.TestCase):
@@ -44,6 +78,39 @@ class DependencyTest(unittest.TestCase):
         run.assert_not_called()
         self.assertEqual(Path(result["_lib"]), archive)
         self.assertNotIn("missing object", output.getvalue())
+
+    def test_vmpi_resolves_the_sdk_compression_archive(self):
+        builder = build9.Builder9R1(self.args)
+        builder.built["vmpi"] = dict(project_dir="utils/vmpi", file_libs=[
+            {"path": "utils/vmpi/ZLib.lib"}, {"path": "other.lib"}])
+        with patch.object(build9.B2, "ensure_standin2", return_value="Release/libz.lib") as archive:
+            module = builder.build("vmpi", dep=True)
+            builder.build("vmpi", dep=True)
+        archive.assert_called_once_with("libz", "lib/public/libz.lib")
+        self.assertEqual([f["path"] for f in module["file_libs"]], ["Release/libz.lib", "other.lib"])
+
+    def test_replay_rejects_unverified_png_sources(self):
+        archive = self.release / "libpng-1.5.2.tar.gz"
+        archive.write_bytes(b"wrong archive")
+        with patch.dict(os.environ, BMS_WIN_LIBPNG=str(archive)), patch.object(build9.B, "run_in") as run:
+            with self.assertRaisesRegex(ValueError, "libpng 1.5.2"):
+                build9.B2.replay_png(str(self.release.parent))
+        run.assert_not_called()
+
+    def test_surface_links_nvtc_from_bitmap_archive(self):
+        self.args.no_compile = True
+        self.args.no_link = self.args.force_unresolved = False
+        self.module.update(type="dll", output="vguimatsurface", sources=[], link=[], link_objects=[],
+                           file_libs=[], system_libs=["nvtc.lib"], libs=[dict(project="bitmap")])
+        builder = build9.Builder9(self.args)
+        builder.built["bitmap"] = dict(type="lib", output="bitmap", libs=[], _lib="bitmap.lib")
+        with redirect_stdout(StringIO()), patch.object(build9.B2, "resolve_module_name", side_effect=lambda x: x), \
+                patch.object(builder, "sdk_bitmap", return_value="bitmap/Release/bitmap_sdk.lib"), \
+                patch.object(build9.B, "wineserver_kill"), patch.object(build9.B, "run_in", return_value=(0, 0)) as run:
+            builder.build("fixture")
+        args = run.call_args.args[2]
+        self.assertTrue(any(arg.endswith(r"\bitmap_sdk.lib") for arg in args))
+        self.assertNotIn("nvtc.lib", args)
 
     def test_compile_only_probe(self):
         self.args.files = "fixture.cpp"

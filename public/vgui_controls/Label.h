@@ -29,7 +29,7 @@ class Label : public Panel
 	DECLARE_CLASS_SIMPLE( Label, Panel );
 
 public:
-#if defined( LINUX )
+#if defined( LINUX ) || ( defined( _MSC_VER ) && defined( _M_IX86 ) )
 	void GetSizerMinimumSize( int &wide, int &tall ) override;
 #endif
 #line 32

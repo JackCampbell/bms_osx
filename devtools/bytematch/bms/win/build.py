@@ -34,9 +34,10 @@ PDB_DIRECTORIES = {
 OLDER_TOOLS = {"elementviewer", "glview", "height2normal", "height2ssbump", "mksheet",
                "motionmapper", "normal2ssbump", "pfm2tgas", "mysql_wrapper"}
 
-BITMAP_TOOLS = {"height2normal", "height2ssbump", "normal2ssbump", "mksheet", "pfm2tgas",
+BITMAP_TOOLS = {"height2normal", "height2ssbump", "materialsystem", "normal2ssbump", "mksheet", "pfm2tgas",
                 "vtf2tga", "vtex_dll", "studiorender"}
 SORTED_REFERENCES = BITMAP_TOOLS | OLDER_TOOLS | {
+    "AdminServer", "bsppack", "bspzip", "commedit", "pet", "studiomdl", "vmt",
     "captioncompiler", "dmxconvert", "inputsystem", "soundsystem", "sourcevr", "unicode", "vbspinfo",
 }
 
@@ -488,6 +489,12 @@ class Builder:
                 for sl in d.get("system_libs", ()):
                     if sl not in syslibs:
                         syslibs.append(sl)
+        if m["output"] == "dmxconvert":
+            # The UUID functions in tier1 are the first users of the RPC library.
+            rpc = next(lib for lib in syslibs if lib.lower() == "rpcrt4.lib")
+            syslibs.remove(rpc)
+            tier1 = next(i for i, lib in enumerate(project_refs) if lib.lower().endswith(r"\tier1.lib"))
+            project_refs.insert(tier1 + 1, rpc)
         # MSBuild places MASM outputs before the C and C++ objects.
         assembly = {Path(s["path"]).stem.lower() for s in m["sources"] if s["lang"] == "asm"}
         objs.sort(key=lambda obj: Path(obj.replace("\\", "/")).stem.lower() not in assembly)

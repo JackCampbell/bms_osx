@@ -19,7 +19,11 @@
 //-----------------------------------------------------------------------------
 // element framework implementation
 //-----------------------------------------------------------------------------
+#if defined( _MSC_VER ) && defined( _M_IX86 )
+class CDmElementFramework : public CBaseAppSystem< IDmElementFramework >
+#else
 class CDmElementFramework : public IDmElementFramework
+#endif
 {
 public:
 	CDmElementFramework();
@@ -31,9 +35,11 @@ public:
 	virtual void *QueryInterface( const char *pInterfaceName );
 	virtual InitReturnVal_t Init();
 	virtual void Shutdown();
+#if !defined( _MSC_VER ) || !defined( _M_IX86 )
 	virtual const AppSystemInfo_t *GetDependencies() { return NULL; }
 	virtual AppSystemTier_t GetTier() { return APP_SYSTEM_TIER_OTHER; }
 	virtual void Reconnect( CreateInterfaceFn factory, const char *pInterfaceName ) {}
+#endif
 
 	// Methods of IDmElementFramework
 	virtual DmPhase_t GetPhase();

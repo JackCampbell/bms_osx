@@ -4263,7 +4263,7 @@ int TextEntry::GetTextLength() const
 {
 	return m_TextStream.Count();
 }
-#if defined( LINUX )
+#if defined( LINUX ) || ( defined( _MSC_VER ) && defined( _M_IX86 ) )
 void TextEntry::GetSizerMinimumSize( int &wide, int &tall )
 {
 	tall = 5;

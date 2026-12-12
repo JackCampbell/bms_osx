@@ -10,6 +10,8 @@
 // Resolve the factory and byte-swap buffer before cmdlib brings in CUtlString.
 #include "tier1/interface.h"
 #include "tier1/utlbuffer.h"
+// Declare the material types before the BSP globals on MSVC x86.
+#include "materialsystem/imaterial.h"
 #endif
 #include "cmdlib.h"
 #include "mathlib/mathlib.h"
@@ -20,7 +22,9 @@
 #include "bsptreedata.h"
 #include "cmodel.h"
 #include "gamebspfile.h"
+#if !defined( _MSC_VER ) || !defined( _M_IX86 )
 #include "materialsystem/imaterial.h"
+#endif
 #include "materialsystem/hardwareverts.h"
 #include "utlbuffer.h"
 #include "utlrbtree.h"
@@ -182,8 +186,13 @@ BEGIN_BYTESWAP_DATADESC( CDispTri )
 END_BYTESWAP_DATADESC()
 
 BEGIN_BYTESWAP_DATADESC( CDispMultiBlend )
+#if defined( _MSC_VER ) && defined( _M_IX86 )
+	DEFINE_FIELD( m_vMultiBlend, FIELD_VECTOR4D ),
+	DEFINE_FIELD( m_vAlphaBlend, FIELD_VECTOR4D ),
+#else
 	DEFINE_FIELD( m_vMultiBlend, FIELD_QUATERNION ),
 	DEFINE_FIELD( m_vAlphaBlend, FIELD_QUATERNION ),
+#endif
 END_BYTESWAP_DATADESC()
 
 BEGIN_BYTESWAP_DATADESC( CFaceMacroTextureInfo )
@@ -299,6 +308,9 @@ BEGIN_BYTESWAP_DATADESC( dworldlight_t )
 	DEFINE_FIELD( origin, FIELD_VECTOR ),
 	DEFINE_FIELD( intensity, FIELD_VECTOR ),
 	DEFINE_FIELD( normal, FIELD_VECTOR ),
+#if defined( _MSC_VER ) && defined( _M_IX86 )
+	DEFINE_FIELD( shadow_cast_offset, FIELD_VECTOR ),
+#endif
 	DEFINE_FIELD( cluster, FIELD_INTEGER ),
 	DEFINE_FIELD( type, FIELD_INTEGER ),	// enumeration
 	DEFINE_FIELD( style, FIELD_INTEGER ),
@@ -312,7 +324,9 @@ BEGIN_BYTESWAP_DATADESC( dworldlight_t )
 	DEFINE_FIELD( flags, FIELD_INTEGER ),
 	DEFINE_FIELD( texinfo, FIELD_INTEGER ),
 	DEFINE_FIELD( owner, FIELD_INTEGER ),
+#if !defined( _MSC_VER ) || !defined( _M_IX86 )
 	DEFINE_FIELD( shadow_cast_offset, FIELD_VECTOR ),
+#endif
 END_BYTESWAP_DATADESC()
 
 BEGIN_BYTESWAP_DATADESC( dleafwaterdata_t )

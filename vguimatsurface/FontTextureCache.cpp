@@ -16,6 +16,10 @@
 #else
 #error
 #endif
+#if defined( _MSC_VER ) && defined( _M_IX86 )
+// Resolve KeyValues before the console command definitions in tier1.
+#include "tier1/KeyValues.h"
+#endif
 #include "FontTextureCache.h"
 #include "MatSystemSurface.h"
 #include <vgui_surfacelib/BitmapFont.h>
@@ -25,7 +29,9 @@
 #include "vtf/vtf.h"
 #include "materialsystem/imaterialvar.h"
 #include "materialsystem/itexture.h"
+#if !defined( _MSC_VER ) || !defined( _M_IX86 )
 #include "tier1/KeyValues.h"
+#endif
 #include "tier1/utlbuffer.h"
 #include "pixelwriter.h"
 #include "tier0/icommandline.h"

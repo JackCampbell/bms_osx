@@ -307,7 +307,11 @@ private:
 	DmFileId_t			m_fileId;
 
 	// Stores the type symbol
+#if defined( DM_SERIALIZERS_DLL ) && defined( _MSC_VER ) && defined( _M_IX86 )
+	static __declspec(dllimport) CUtlSymbol m_classType;
+#else
 	static CUtlSymbol	m_classType;
+#endif
 
 	// Factories can access our constructors
 	template <class T> friend class CDmElementFactory;

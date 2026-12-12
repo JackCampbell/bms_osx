@@ -52,7 +52,10 @@ print(*(x for x in c.SDK if x not in ("vrad_launcher", "shadercompile_launcher")
             build_projects tools --r1 --reuse-deps mathlib_fixed_function stdshader_dx9 vphysics materialsystem studiorender \
                 shaderapidx9 inputsystem captioncompiler AdminServer commedit pet vmt "${sdk[@]}" \
                 elementviewer filesystem_stdio soundsystem hlfaceposer dmxedit \
-                utils/demoinfo/demoinfo.vpc utils/sqlwrapper/sqlwrapper.vpc datamodel/win32/datamodel.vpc
+                utils/demoinfo/demoinfo.vpc utils/sqlwrapper/sqlwrapper.vpc \
+                datamodel/win32/datamodel.vpc dmserializers/win32/dmserializers.vpc
+            PYTHONPATH="$B/win9" python3 -c 'import os, check_rebuild as c
+c.check_serializer_imports(c.Path(os.environ["BMS_INT9_OUT"]))'
             # Probe the MFC precompiled headers before compiling the full projects.
             mfc=(hammer_dll filesystemopendialog qc_eyes)
             python3 -u "$B/win9/build9.py" --r1 --no-deps --files StdAfx.cpp "${mfc[@]}" \
