@@ -69,6 +69,18 @@ class RawTest(unittest.TestCase):
             self.build.write_bytes(changed)
             self.assertEqual(self.compare()["section_status"], "different")
 
+    def test_compiler_feature_counts_are_section_differences(self):
+        data = image()
+        data[376:384] = b".rdata\0\0"
+        struct.pack_into("<II", data, 152 + 96 + 6 * 8, 4160, 28)
+        # IMAGE_DEBUG_TYPE_VC_FEATURE records compiler and security option counts.
+        struct.pack_into("<IIII", data, 576 + 12, 12, 20, 4224, 640)
+        self.retail.write_bytes(data)
+        data[580] ^= 1
+        data[640] ^= 1
+        self.build.write_bytes(data)
+        self.assertEqual(self.compare()["section_status"], "different")
+
     def test_missing_invalid_and_same_file(self):
         result = self.compare()
         self.assertEqual(result["status"], "missing")

@@ -1,6 +1,7 @@
 """Build driver tests without Wine or the vendor SDK."""
 from contextlib import redirect_stdout
 from io import StringIO
+import os
 from pathlib import Path
 import tempfile
 from types import SimpleNamespace
@@ -44,6 +45,14 @@ class DependencyTest(unittest.TestCase):
         run.assert_not_called()
         self.assertEqual(Path(result["_lib"]), archive)
         self.assertNotIn("missing object", output.getvalue())
+
+    def test_replay_rejects_unverified_png_sources(self):
+        archive = self.release / "libpng-1.5.2.tar.gz"
+        archive.write_bytes(b"wrong archive")
+        with patch.dict(os.environ, BMS_WIN_LIBPNG=str(archive)), patch.object(build9.B, "run_in") as run:
+            with self.assertRaisesRegex(ValueError, "libpng 1.5.2"):
+                build9.B2.replay_png(str(self.release.parent))
+        run.assert_not_called()
 
     def test_compile_only_probe(self):
         self.args.files = "fixture.cpp"
