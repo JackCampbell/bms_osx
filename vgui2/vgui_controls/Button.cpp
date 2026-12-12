@@ -1087,7 +1087,7 @@ void Button::DrawFocusBorder(int tx0, int ty0, int tx1, int ty1)
 	DrawDashedLine(tx1-1, ty0, tx1, ty1, 1, 1);		// right
 }
 
-#if defined( LINUX )
+#if defined( LINUX ) || ( defined( _MSC_VER ) && defined( _M_IX86 ) )
 void Button::GetSizerMinimumSize( int &wide, int &tall )
 {
 	GetContentSize( wide, tall );

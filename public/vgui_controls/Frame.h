@@ -32,7 +32,7 @@ class Frame : public EditablePanel
 	DECLARE_CLASS_SIMPLE( Frame, EditablePanel );
 
 public:
-#if defined( LINUX )
+#if defined( LINUX ) || ( defined( _MSC_VER ) && defined( _M_IX86 ) )
 	void GetSizerClientArea( int &x, int &y, int &wide, int &tall ) override;
 #endif
 #line 35
