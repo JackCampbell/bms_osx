@@ -173,6 +173,10 @@ ConVar net_maxroutable
 	);
 
 netadr_t	net_local_adr;
+#ifdef BMS_WIN32
+// VC12 emits these zero-initialized globals in reverse order.
+static int net_error = 0;
+#endif
 double		net_time = 0.0f;	// current time, updated each frame
 
 static	CUtlVector<netsocket_t> net_sockets;	// the 4 sockets, Server, Client, HLTV, Matchmaking
@@ -184,7 +188,9 @@ static	bool net_nodns = false;	// Disable DNS request to avoid long timeouts
 static  bool net_notcp = true;	// Disable TCP support
 static	bool net_nohltv = false; // disable HLTV support
 static	bool net_dedicated = false;	// true is dedicated system
+#ifndef BMS_WIN32
 static	int  net_error = 0;			// global error code updated with NET_GetLastError()
+#endif
 
 
 static CUtlVectorMT< CUtlVector< CNetChan* > >			s_NetChannels;

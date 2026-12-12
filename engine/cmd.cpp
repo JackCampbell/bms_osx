@@ -86,8 +86,10 @@ static FileAssociationInfo g_FileAssociations[] =
 };
 
 
+#ifndef BMS_WIN32
 int g_iFilterCommandsByServerCanExecute = 0;		// If this is nonzero, then they want us to only run commands marked with FCVAR_SERVER_CAN_EXECUTE.
 int g_iFilterCommandsByClientCmdCanExecute = 0;		// If this is nonzero, then they want us to only run commands marked with FCVAR_CLIENTCMD_CAN_EXECUTE.
+#endif
 
 // This is a list of cvars that are in the client DLL that we want FCVAR_CLIENTCMD_CAN_EXECUTE set on.
 // In order to avoid patching the client DLL, we setup this list. Whenever the client DLL has gone out with the
@@ -106,6 +108,11 @@ void Cmd_AddClientCmdCanExecuteVar( const char *pName )
 // special commands in the command buffer.
 //=============================================================================
 
+#ifdef BMS_WIN32
+// VC12 puts the filters before cmd_source when they follow the dictionary.
+int g_iFilterCommandsByServerCanExecute = 0;
+int g_iFilterCommandsByClientCmdCanExecute = 0;
+#endif
 static CUtlVector<int> g_ExecutionMarkers;
 static CUniformRandomStream g_ExecutionMarkerStream;
 static bool g_bExecutionMarkerStreamInitialized = false;

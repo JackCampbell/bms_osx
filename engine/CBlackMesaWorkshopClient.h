@@ -20,7 +20,11 @@ public:
 
 	virtual bool Initialize();
 	virtual bool Shutdown();
+#ifdef BMS_WIN32
+	virtual void Update();
+#else
 	virtual void RunFrame();
+#endif
 
 	virtual void OnFileSubscribed( RemoteStoragePublishedFileSubscribed_t *pParam );
 	virtual void OnFileUnsubscribed( RemoteStoragePublishedFileUnsubscribed_t *pParam );

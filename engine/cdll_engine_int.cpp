@@ -571,17 +571,31 @@ public:
 	virtual bool	MapHasLightMapAlphaData( void );
 	virtual void	SolidMoved( IClientEntity *pSolidEnt, ICollideable *pSolidCollide, const Vector *pPrevAbsOrigin, bool accurateBboxTriggerChecks );
 	virtual void	TriggerMoved( IClientEntity *pTriggerEnt, bool accurateBboxTriggerChecks );
+#ifdef BMS_WIN32
+	virtual CSteam3Client &GetSteam3Client();
+	virtual void M_Unknown152( unsigned, unsigned, unsigned ) {}
+	virtual void UpdateLights();
+#else
 	virtual bool	IsConnectedToVACSecureServer();
 	virtual void	Unknown152() {}
 	virtual void	DecayLights();
+#endif
 	virtual bool	DoesLevelContainWater() const { return host_state.worldbrush->numleafwaterdata != 0; }
 	virtual bool	IsTransitioningToLoad();
 	virtual void	GetStartupImage( char *pOutBuffer, int nOutBufferSize );
+#ifdef BMS_WIN32
+	virtual void	GetBackgroundImage( char *pOutBuffer, int nOutBufferSize );
+#else
 	virtual void	GetMainMenuBackgroundImage( char *pOutBuffer, int nOutBufferSize );
+#endif
 	virtual const char *GetSaveDirName() { return saverestore->GetSaveDir(); }
 	virtual bool	IsSecureServerAllowed();
 	virtual IWorkshop *GetWorkshop() { return g_pWorkshop; }
+#ifdef BMS_WIN32
+	virtual bool	NoWindowBorder() { return videomode->NoWindowBorder(); }
+#else
 	virtual bool	IsWindowedBorderlessMode() { return videomode->NoWindowBorder(); }
+#endif
 	virtual const char *GetBaseDirectory() { return com_basedir; }
 
 	virtual float	GetPausedExpireTime( void ) OVERRIDE;
@@ -2158,12 +2172,21 @@ void CEngineClient::TriggerMoved( IClientEntity *pTriggerEnt, bool accurateBboxT
 	CL_TriggerMoved( pTriggerEnt, accurateBboxTriggerChecks );
 }
 
+#ifdef BMS_WIN32
+CSteam3Client &CEngineClient::GetSteam3Client()
+{
+	return Steam3Client();
+}
+
+void CEngineClient::UpdateLights()
+#else
 bool CEngineClient::IsConnectedToVACSecureServer()
 {
 	return Steam3Client().BGSSecure();
 }
 
 void CEngineClient::DecayLights()
+#endif
 {
 	CL_UpdateDAndELights( false );
 }
@@ -2178,7 +2201,11 @@ void CEngineClient::GetStartupImage( char *pOutBuffer, int nOutBufferSize )
 	CL_GetStartupImage( pOutBuffer, nOutBufferSize );
 }
 
+#ifdef BMS_WIN32
+void CEngineClient::GetBackgroundImage( char *pOutBuffer, int nOutBufferSize )
+#else
 void CEngineClient::GetMainMenuBackgroundImage( char *pOutBuffer, int nOutBufferSize )
+#endif
 {
 	CL_GetMainMenuBackgroundImage( pOutBuffer, nOutBufferSize );
 }

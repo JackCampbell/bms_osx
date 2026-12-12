@@ -48,7 +48,11 @@ public:
 
 	virtual bool Initialize();
 	virtual bool Shutdown() = 0;
+#ifdef BMS_WIN32
+	virtual void Update() = 0;
+#else
 	virtual void RunFrame() = 0;
+#endif
 
 	virtual void OnQuerySusbcribedAddons( SteamUGCQueryCompleted_t *pResult, bool bIOFailure );
 

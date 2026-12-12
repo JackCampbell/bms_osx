@@ -19,10 +19,17 @@ public:
 	CEngineMixerChannel( channel_t *pChannel );
 	virtual ~CEngineMixerChannel();
 
+#ifdef BMS_WIN32
+	virtual int GetPosition();
+	virtual int GetSampleCount();
+	virtual float GetDuration();
+	virtual int GetSampleRate();
+#else
 	virtual int GetSamplePosition();
 	virtual int GetSampleRate();
 	virtual float GetPlaybackRate();
 	virtual int GetSampleCount();
+#endif
 	virtual bool IsValid();
 
 private:
@@ -38,7 +45,11 @@ CEngineMixerChannel::~CEngineMixerChannel()
 {
 }
 
+#ifdef BMS_WIN32
+int CEngineMixerChannel::GetPosition()
+#else
 int CEngineMixerChannel::GetSamplePosition()
+#endif
 {
 	return m_pChannel->pMixer->GetSamplePosition();
 }
@@ -48,7 +59,11 @@ int CEngineMixerChannel::GetSampleRate()
 	return m_pChannel->sfx->pSource->SampleRate();
 }
 
+#ifdef BMS_WIN32
+float CEngineMixerChannel::GetDuration()
+#else
 float CEngineMixerChannel::GetPlaybackRate()
+#endif
 {
 	return AudioSource_GetSoundDuration( m_pChannel->sfx );
 }
@@ -70,8 +85,13 @@ public:
 	virtual ~CEngineMixerClient();
 
 	virtual IEngineMixerChannel *GetChannel( int nChannel );
+#ifdef BMS_WIN32
+	virtual IEngineMixerChannel *GetChannelByName( const char *pszSound, int nStartChannel );
+	virtual void FreeChannel( IEngineMixerChannel *pChannel );
+#else
 	virtual IEngineMixerChannel *FindChannel( const char *pszSound, int nStartChannel );
 	virtual void ReleaseChannel( IEngineMixerChannel *pChannel );
+#endif
 };
 
 static CEngineMixerClient g_EngineMixerClient;
@@ -98,18 +118,30 @@ IEngineMixerChannel *CEngineMixerClient::GetChannel( int nChannel )
 	return new CEngineMixerChannel( &channels[nChannel] );
 }
 
+#ifdef BMS_WIN32
+IEngineMixerChannel *CEngineMixerClient::GetChannelByName( const char *pszSound, int nStartChannel )
+#else
 IEngineMixerChannel *CEngineMixerClient::FindChannel( const char *pszSound, int nStartChannel )
+#endif
 {
 	char szSound[MAX_PATH];
 	V_strncpy( szSound, pszSound, sizeof( szSound ) );
+#ifdef BMS_WIN32
+	V_FixSlashes( szSound );
+#else
 	V_FixSlashes( szSound, '/' );
+#endif
 
 	CChannelList list;
 	g_ActiveChannels.GetActiveChannels( list );
 	for ( int i = 0; i < list.Count(); ++i )
 	{
 		channel_t *pChannel = list.GetChannel( i );
+#ifdef BMS_WIN32
+		if ( !pChannel || !pChannel->sfx )
+#else
 		if ( !pChannel->sfx )
+#endif
 			continue;
 		if ( Q_strcmp( pChannel->sfx->getname(), szSound ) != 0 )
 			continue;
@@ -122,7 +154,11 @@ IEngineMixerChannel *CEngineMixerClient::FindChannel( const char *pszSound, int 
 	return NULL;
 }
 
+#ifdef BMS_WIN32
+void CEngineMixerClient::FreeChannel( IEngineMixerChannel *pChannel )
+#else
 void CEngineMixerClient::ReleaseChannel( IEngineMixerChannel *pChannel )
+#endif
 {
 	if ( pChannel )
 	{
