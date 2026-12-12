@@ -541,7 +541,11 @@ class Builder2(B.Builder):
                 libs.append(B.relto(proj, rel))
 
         output = m["output"].lower()
-        bundled_bitmap = output in {"replay", "vguimatsurface"}
+        sorted_archives = output in {"client", "engine", "gameui", "replay"}
+        bundled_bitmap = sorted_archives or output == "vguimatsurface"
+        sorted_references = bundled_bitmap or output in {
+            "dedicated", "gameui2", "launcher", "server", "serverbrowser", "stdshader_dbg", "vgui2",
+        }
         project_refs = []
         for kind, val in lib_entries:
             if kind == "dep":
@@ -551,7 +555,7 @@ class Builder2(B.Builder):
                 if output == "vguimatsurface" and val["output"] == "vgui_surfacelib":
                     # The surface implementation precedes the sorted project references.
                     add_lib(path)
-                elif bundled_bitmap or output in {"launcher", "serverbrowser", "stdshader_dbg", "vgui2"}:
+                elif sorted_references:
                     project_refs.append(B.relto(proj, path))
                 else:
                     add_lib(path)
@@ -605,6 +609,11 @@ class Builder2(B.Builder):
                         add_lib(ensure_standin2(STANDIN2_MAP[pb], pb))
                     elif os.path.exists(os.path.join(REPO, pb)):
                         add_lib(pb)
+
+        if sorted_archives:
+            # Sort built dependencies and codecs together. DirectX files stay explicit.
+            project_refs.extend(libs)
+            libs = []
 
         for f in m["file_libs"]:
             p = f["path"]
@@ -660,10 +669,6 @@ class Builder2(B.Builder):
             if s.lower() not in {x.lower() for x in sys_libs}:
                 sys_libs.append(s)
         args += objs + res
-        if output == "replay":
-            # Replay resolves curl, PNG and zlib in the same order as the project archives.
-            project_refs.extend(libs)
-            libs = []
         if project_refs:
             # These MSBuild links place system and explicit inputs before project references.
             args += sys_libs + libs
