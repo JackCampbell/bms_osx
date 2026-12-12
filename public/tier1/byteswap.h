@@ -12,6 +12,15 @@
 
 #include "datamap.h"	// Needed for typedescription_t.  Note datamap.h is tier1 as well.
 
+#ifdef BMS_VBSPINFO_MAPS
+// BSP types overload this in bsplib.cpp so the compiler can use the
+// record address directly. Other types still own their map.
+template<typename T> inline datamap_t *GetByteswapMap( T * )
+{
+	return &T::m_DataMap;
+}
+#endif
+
 class CByteswap
 {
 public:
@@ -36,7 +45,11 @@ public:
 	{
 		for ( unsigned int i = 0; i < objectCount; ++i, ++pOutputBuffer )
 		{
+#ifdef BMS_VBSPINFO_MAPS
+			SwapFieldsToTargetEndian( (void*)pOutputBuffer, pBaseData, GetByteswapMap( (T *)0 ) );
+#else
 			SwapFieldsToTargetEndian( (void*)pOutputBuffer, pBaseData, &T::m_DataMap );
+#endif
 			pBaseData = (byte*)pBaseData + sizeof(T);
 		}
 	}

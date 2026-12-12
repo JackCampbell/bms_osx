@@ -45,14 +45,17 @@
 
 // Data descriptions for byte swapping - only needed
 // for structures that are written to file for use by the game.
-#if defined( _MSC_VER ) && defined( _M_IX86 ) && defined( BMS_WIN_VBSPINFO )
+#ifdef BMS_VBSPINFO_MAPS
 #include "bsplib_names.inl"
+#else
+#define DEFINE_BSP_EMBEDDED( name, type ) DEFINE_EMBEDDED( name )
+#define DEFINE_BSP_ARRAY( name, type, count ) DEFINE_EMBEDDED_ARRAY( name, count )
 #endif
 
 BEGIN_BYTESWAP_DATADESC( dheader_t )
 	DEFINE_FIELD( ident, FIELD_INTEGER ),
 	DEFINE_FIELD( version, FIELD_INTEGER ),
-	DEFINE_EMBEDDED_ARRAY( lumps, HEADER_LUMPS ),
+	DEFINE_BSP_ARRAY( lumps, lump_t, HEADER_LUMPS ),
 	DEFINE_FIELD( mapRevision, FIELD_INTEGER ),
 END_BYTESWAP_DATADESC()
 
@@ -84,7 +87,7 @@ BEGIN_BYTESWAP_DATADESC( dleaf_version_0_t )
 	DEFINE_FIELD( firstleafbrush, FIELD_SHORT ),
 	DEFINE_FIELD( numleafbrushes, FIELD_SHORT ),
 	DEFINE_FIELD( leafWaterDataID, FIELD_SHORT ),
-	DEFINE_EMBEDDED( m_AmbientLighting ),
+	DEFINE_BSP_EMBEDDED( m_AmbientLighting, CompressedLightCube ),
 END_BYTESWAP_DATADESC()
 
 BEGIN_BYTESWAP_DATADESC( dleaf_t )
@@ -110,7 +113,7 @@ BEGIN_BYTESWAP_DATADESC( dleafambientindex_t )
 END_BYTESWAP_DATADESC()
 
 BEGIN_BYTESWAP_DATADESC( dleafambientlighting_t )	// array of 6 ColorRGBExp32 (3 bytes and 1 char)
-	DEFINE_EMBEDDED( cube ),
+	DEFINE_BSP_EMBEDDED( cube, CompressedLightCube ),
 	DEFINE_FIELD( x, FIELD_CHARACTER ),
 	DEFINE_FIELD( y, FIELD_CHARACTER ),
 	DEFINE_FIELD( z, FIELD_CHARACTER ),
@@ -158,13 +161,13 @@ BEGIN_BYTESWAP_DATADESC( ddispinfo_t )
 	DEFINE_FIELD( m_iMapFace, FIELD_SHORT ),
 	DEFINE_FIELD( m_iLightmapAlphaStart, FIELD_INTEGER ),
 	DEFINE_FIELD( m_iLightmapSamplePositionStart, FIELD_INTEGER ),
-	DEFINE_EMBEDDED_ARRAY( m_EdgeNeighbors, 4 ),
-	DEFINE_EMBEDDED_ARRAY( m_CornerNeighbors, 4 ),
+	DEFINE_BSP_ARRAY( m_EdgeNeighbors, CDispNeighbor, 4 ),
+	DEFINE_BSP_ARRAY( m_CornerNeighbors, CDispCornerNeighbors, 4 ),
 	DEFINE_ARRAY( m_AllowedVerts, FIELD_INTEGER, ddispinfo_t::ALLOWEDVERTS_SIZE ),	// unsigned long
 END_BYTESWAP_DATADESC()
 
 BEGIN_BYTESWAP_DATADESC( CDispNeighbor )
-	DEFINE_EMBEDDED_ARRAY( m_SubNeighbors, 2 ),
+	DEFINE_BSP_ARRAY( m_SubNeighbors, CDispSubNeighbor, 2 ),
 END_BYTESWAP_DATADESC()
 
 BEGIN_BYTESWAP_DATADESC( CDispCornerNeighbors )
@@ -639,9 +642,27 @@ bool g_bHDR = false;
 static bool g_bSwapOnLoad = false;
 static bool g_bSwapOnWrite = false;
 
+#ifdef BMS_VBSPINFO_MAPS
+// Keep the inspector's conversion callbacks with the open file and header.
+struct BSPFileState_t
+{
+	VTFConvertFunc_t convert;
+	VHVFixupFunc_t fixup;
+	CompressFunc_t compress;
+	dheader_t *header;
+	FileHandle_t file;
+} g_BSPFile;
+
+#define g_pVTFConvertFunc g_BSPFile.convert
+#define g_pVHVFixupFunc g_BSPFile.fixup
+#define g_pCompressFunc g_BSPFile.compress
+#define g_pBSPHeader g_BSPFile.header
+#define g_hBSPFile g_BSPFile.file
+#else
 VTFConvertFunc_t	g_pVTFConvertFunc;
 VHVFixupFunc_t		g_pVHVFixupFunc;
 CompressFunc_t		g_pCompressFunc;
+#endif
 
 CUtlVector< CUtlString >	g_StaticPropNames;
 CUtlVector< int >			g_StaticPropInstances;
@@ -659,7 +680,11 @@ dvis_t		*dvis = (dvis_t *)dvisdata;
 
 CUtlVector<byte> dlightdataHDR;
 CUtlVector<byte> dlightdataLDR;
+#ifdef BMS_VBSPINFO_MAPS
+CUtlVector<byte> *&pdlightdata = s_BSPReader.lightData;
+#else
 CUtlVector<byte> *pdlightdata = &dlightdataLDR;
+#endif
 
 CUtlVector<char> dentdata;
 
@@ -759,8 +784,13 @@ dworldlight_t dworldlightsLDR[MAX_MAP_WORLDLIGHTS];
 int			numworldlightsHDR;
 dworldlight_t dworldlightsHDR[MAX_MAP_WORLDLIGHTS];
 
+#ifdef BMS_VBSPINFO_MAPS
+int *&pNumworldlights = s_BSPReader.lightCount;
+dworldlight_t *&dworldlights = s_BSPReader.lights;
+#else
 int			*pNumworldlights = &numworldlightsLDR;
 dworldlight_t *dworldlights = dworldlightsLDR;
+#endif
 
 int			numleafwaterdata = 0;
 dleafwaterdata_t dleafwaterdata[MAX_MAP_LEAFWATERDATA]; 
@@ -799,8 +829,10 @@ template <class T> static void WriteData( int fieldType, T *pData, int count = 1
 template< class T > static void AddLump( int lumpnum, T *pData, int count, int version = 0 );
 template< class T > static void AddLump( int lumpnum, CUtlVector<T> &data, int version = 0 );
 
+#ifndef BMS_VBSPINFO_MAPS
 dheader_t		*g_pBSPHeader;
 FileHandle_t	g_hBSPFile;
+#endif
 
 struct Lump_t
 {
@@ -1607,7 +1639,7 @@ void DecompressVis (byte *in, byte *decompressed)
 //-----------------------------------------------------------------------------
 struct swapcollideheader_t
 {
-	DECLARE_BYTESWAP_DATADESC();
+	DECLARE_BSP_BYTESWAP_DATADESC();
 	int		size;
 	int		vphysicsID;
 	short	version;
@@ -1616,7 +1648,7 @@ struct swapcollideheader_t
 
 struct swapcompactsurfaceheader_t : swapcollideheader_t
 {
-	DECLARE_BYTESWAP_DATADESC();
+	DECLARE_BSP_BYTESWAP_DATADESC();
 	int		surfaceSize;
 	Vector	dragAxisAreas;
 	int		axisMapSize;
@@ -1624,7 +1656,7 @@ struct swapcompactsurfaceheader_t : swapcollideheader_t
 
 struct swapmoppsurfaceheader_t : swapcollideheader_t
 {
-	DECLARE_BYTESWAP_DATADESC();
+	DECLARE_BSP_BYTESWAP_DATADESC();
 	int moppSize;
 };
 
@@ -3977,6 +4009,12 @@ static bool CRC_MapFile(CRC32_t *crcvalue, const char *pszFileName)
 
 void SetHDRMode( bool bHDR )
 {
+#ifdef BMS_VBSPINFO_MAPS
+	// Write the active pointers directly, without loading global references.
+	CUtlVector<byte> *&pdlightdata = s_BSPReader.lightData;
+	int *&pNumworldlights = s_BSPReader.lightCount;
+	dworldlight_t *&dworldlights = s_BSPReader.lights;
+#endif
 	g_bHDR = bHDR;
 	if ( bHDR )
 	{

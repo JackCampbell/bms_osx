@@ -375,7 +375,7 @@ enum
 
 struct lump_t
 {
-	DECLARE_BYTESWAP_DATADESC();
+	DECLARE_BSP_BYTESWAP_DATADESC();
 	int		fileofs, filelen;
 	int		version;		// default to zero
 	// this field was char fourCC[4] previously, but was unused, favoring the LUMP IDs above instead. It has been
@@ -386,7 +386,7 @@ struct lump_t
 
 struct dheader_t
 {
-	DECLARE_BYTESWAP_DATADESC();
+	DECLARE_BSP_BYTESWAP_DATADESC();
 	int			ident;
 	int			version;
 	lump_t		lumps[HEADER_LUMPS];
@@ -406,7 +406,7 @@ struct dheader_t
 
 struct dflagslump_t
 {
-	DECLARE_BYTESWAP_DATADESC();
+	DECLARE_BSP_BYTESWAP_DATADESC();
 	uint32 m_LevelFlags;						// LVLFLAGS_xxx
 };
 
@@ -421,7 +421,7 @@ struct lumpfileheader_t
 
 struct dgamelumpheader_t
 {
-	DECLARE_BYTESWAP_DATADESC();
+	DECLARE_BSP_BYTESWAP_DATADESC();
 	int lumpCount;
 
 	// dgamelump_t follow this
@@ -437,7 +437,7 @@ typedef int GameLumpId_t;
 
 struct dgamelump_t
 {
-	DECLARE_BYTESWAP_DATADESC();
+	DECLARE_BSP_BYTESWAP_DATADESC();
 	GameLumpId_t	id;
 	unsigned short	flags;
 	unsigned short	version;
@@ -449,7 +449,7 @@ extern int g_MapRevision;
 
 struct dmodel_t
 {
-	DECLARE_BYTESWAP_DATADESC();
+	DECLARE_BSP_BYTESWAP_DATADESC();
 	Vector		mins, maxs;
 	Vector		origin;					// for sounds or lights
 	int			headnode;
@@ -458,7 +458,7 @@ struct dmodel_t
 
 struct dphysmodel_t
 {
-	DECLARE_BYTESWAP_DATADESC()
+	DECLARE_BSP_BYTESWAP_DATADESC()
 	int			modelIndex;
 	int			dataSize;
 	int			keydataSize;
@@ -468,21 +468,21 @@ struct dphysmodel_t
 // contains the binary blob for each displacement surface's virtual hull
 struct dphysdisp_t
 {
-	DECLARE_BYTESWAP_DATADESC()
+	DECLARE_BSP_BYTESWAP_DATADESC()
 	unsigned short numDisplacements;
 	//unsigned short dataSize[numDisplacements];
 };
 
 struct dvertex_t
 {
-	DECLARE_BYTESWAP_DATADESC();
+	DECLARE_BSP_BYTESWAP_DATADESC();
 	Vector	point;
 };
 
 // planes (x&~1) and (x&~1)+1 are always opposites
 struct dplane_t
 {
-	DECLARE_BYTESWAP_DATADESC();
+	DECLARE_BSP_BYTESWAP_DATADESC();
 	Vector	normal;
 	float	dist;
 	int		type;		// PLANE_X - PLANE_ANYZ ?remove? trivial to regenerate
@@ -494,7 +494,7 @@ struct dplane_t
 
 struct dnode_t
 {
-	DECLARE_BYTESWAP_DATADESC();
+	DECLARE_BSP_BYTESWAP_DATADESC();
 	int			planenum;
 	int			children[2];	// negative numbers are -(leafs+1), not nodes
 	short		mins[3];		// for frustom culling
@@ -507,7 +507,7 @@ struct dnode_t
 
 typedef struct texinfo_s
 {
-	DECLARE_BYTESWAP_DATADESC();
+	DECLARE_BSP_BYTESWAP_DATADESC();
 	float		textureVecsTexelsPerWorldUnits[2][4];			// [s/t][xyz offset]
 	float		lightmapVecsLuxelsPerWorldUnits[2][4];			// [s/t][xyz offset] - length is in units of texels/area
 	int			flags;				// miptex flags + overrides
@@ -518,7 +518,7 @@ typedef struct texinfo_s
 
 struct dtexdata_t
 {
-	DECLARE_BYTESWAP_DATADESC();
+	DECLARE_BSP_BYTESWAP_DATADESC();
 	Vector		reflectivity;
 	int			nameStringTableID;				// index into g_StringTable for the texture name
 	int			width, height;					// source image
@@ -537,7 +537,7 @@ enum
 
 struct doccluderdata_t
 {
-	DECLARE_BYTESWAP_DATADESC();
+	DECLARE_BSP_BYTESWAP_DATADESC();
 	int			flags;
 	int			firstpoly;				// index into doccluderpolys
 	int			polycount;
@@ -557,7 +557,7 @@ struct doccluderdataV1_t
 
 struct doccluderpolydata_t
 {
-	DECLARE_BYTESWAP_DATADESC();
+	DECLARE_BSP_BYTESWAP_DATADESC();
 	int			firstvertexindex;		// index into doccludervertindices
 	int			vertexcount;
 	int			planenum;
@@ -568,7 +568,7 @@ struct doccluderpolydata_t
 struct CDispSubNeighbor
 {
 public:
-	DECLARE_BYTESWAP_DATADESC();
+	DECLARE_BSP_BYTESWAP_DATADESC();
 	unsigned short		GetNeighborIndex() const		{ return m_iNeighbor; }
 	NeighborSpan		GetSpan() const					{ return (NeighborSpan)m_Span; }
 	NeighborSpan		GetNeighborSpan() const			{ return (NeighborSpan)m_NeighborSpan; }
@@ -594,7 +594,7 @@ public:
 class CDispNeighbor
 {
 public:
-	DECLARE_BYTESWAP_DATADESC();
+	DECLARE_BSP_BYTESWAP_DATADESC();
 	void				SetInvalid()	{ m_SubNeighbors[0].SetInvalid(); m_SubNeighbors[1].SetInvalid(); }
 	
 	// Returns false if there isn't anything touching this edge.
@@ -611,7 +611,7 @@ public:
 class CDispCornerNeighbors
 {
 public:
-	DECLARE_BYTESWAP_DATADESC();
+	DECLARE_BSP_BYTESWAP_DATADESC();
 	void			SetInvalid()	{ m_nNeighbors = 0; }
 
 
@@ -624,7 +624,7 @@ public:
 class CDispVert
 {
 public:
-	DECLARE_BYTESWAP_DATADESC();
+	DECLARE_BSP_BYTESWAP_DATADESC();
 	Vector		m_vVector;		// Vector field defining displacement volume.
 	float		m_flDist;		// Displacement distances.
 	float		m_flAlpha;		// "per vertex" alpha values.
@@ -640,7 +640,7 @@ public:
 class CDispTri
 {
 public:
-	DECLARE_BYTESWAP_DATADESC();
+	DECLARE_BSP_BYTESWAP_DATADESC();
 	unsigned short m_uiTags;		// Displacement triangle tags.
 };
 
@@ -652,7 +652,7 @@ public:
 class CDispMultiBlend
 {
 public:
-	DECLARE_BYTESWAP_DATADESC();
+	DECLARE_BSP_BYTESWAP_DATADESC();
 	Vector4D	m_vMultiBlend;
 	Vector4D	m_vAlphaBlend;
 	Vector		m_vMultiBlendColors[ MAX_MULTIBLEND_CHANNELS ];
@@ -661,7 +661,7 @@ public:
 class ddispinfo_t
 {
 public:
-	DECLARE_BYTESWAP_DATADESC();
+	DECLARE_BSP_BYTESWAP_DATADESC();
 	int			NumVerts() const		{ return NUM_DISP_POWER_VERTS(power); }
 	int			NumTris() const			{ return NUM_DISP_POWER_TRIS(power); }
 
@@ -703,7 +703,7 @@ static_assert( sizeof(ddispinfo_t) == 176, "BSP displacement records are 176 byt
 // counterclockwise use of the edge in a face
 struct dedge_t
 {
-	DECLARE_BYTESWAP_DATADESC();
+	DECLARE_BSP_BYTESWAP_DATADESC();
 	unsigned short	v[2];		// vertex numbers
 };
 
@@ -717,7 +717,7 @@ enum dprimitive_type
 
 struct dprimitive_t
 {
-	DECLARE_BYTESWAP_DATADESC();
+	DECLARE_BSP_BYTESWAP_DATADESC();
 	unsigned char type;
 	unsigned short	firstIndex;
 	unsigned short	indexCount;
@@ -727,13 +727,13 @@ struct dprimitive_t
 
 struct dprimvert_t
 {
-	DECLARE_BYTESWAP_DATADESC();
+	DECLARE_BSP_BYTESWAP_DATADESC();
 	Vector		pos;
 };
 
 struct dface_t
 {
-	DECLARE_BYTESWAP_DATADESC();
+	DECLARE_BSP_BYTESWAP_DATADESC();
 	unsigned short	planenum;
 	byte		side;	// faces opposite to the node's plane direction
 	byte		onNode; // 1 of on node, 0 if in leaf
@@ -812,7 +812,7 @@ inline void dface_t::SetDynamicShadowsEnabled( bool bEnabled )
 
 struct dfaceid_t
 {
-	DECLARE_BYTESWAP_DATADESC();
+	DECLARE_BSP_BYTESWAP_DATADESC();
 	unsigned short	hammerfaceid;
 };
 
@@ -828,7 +828,7 @@ struct dfaceid_t
 #pragma warning( disable:4201 )	// C4201: nonstandard extension used: nameless struct/union
 struct dleaf_version_0_t
 {
-	DECLARE_BYTESWAP_DATADESC();
+	DECLARE_BSP_BYTESWAP_DATADESC();
 	int				contents;			// OR of all brushes (not needed?)
 
 	short			cluster;
@@ -855,7 +855,7 @@ struct dleaf_version_0_t
 // version 1
 struct dleaf_t
 {
-	DECLARE_BYTESWAP_DATADESC();
+	DECLARE_BSP_BYTESWAP_DATADESC();
 	int				contents;			// OR of all brushes (not needed?)
 
 	short			cluster;
@@ -889,7 +889,7 @@ struct dleaf_t
 // and a sampling position encoded as a 0.8 fraction (mins=0,maxs=255) of the leaf's bounding box
 struct dleafambientlighting_t
 {
-	DECLARE_BYTESWAP_DATADESC();
+	DECLARE_BSP_BYTESWAP_DATADESC();
 	CompressedLightCube	cube;
 	byte x;		// fixed point fraction of leaf bounds
 	byte y;		// fixed point fraction of leaf bounds
@@ -899,7 +899,7 @@ struct dleafambientlighting_t
 
 struct dleafambientindex_t
 {
-	DECLARE_BYTESWAP_DATADESC();
+	DECLARE_BSP_BYTESWAP_DATADESC();
 
 	unsigned short ambientSampleCount;
 	unsigned short firstAmbientSample;
@@ -907,7 +907,7 @@ struct dleafambientindex_t
 
 struct dbrushside_t
 {
-	DECLARE_BYTESWAP_DATADESC();
+	DECLARE_BSP_BYTESWAP_DATADESC();
 	unsigned short	planenum;		// facing out of the leaf
 	short			texinfo;
 	short			dispinfo;		// displacement info (BSPVERSION 7)
@@ -916,7 +916,7 @@ struct dbrushside_t
 
 struct dbrush_t
 {
-	DECLARE_BYTESWAP_DATADESC();
+	DECLARE_BSP_BYTESWAP_DATADESC();
 	int			firstside;
 	int			numsides;
 	int			contents;
@@ -942,7 +942,7 @@ struct dvis_t
 // hearable even if the vis info says that it should be
 struct dareaportal_t
 {
-	DECLARE_BYTESWAP_DATADESC();
+	DECLARE_BSP_BYTESWAP_DATADESC();
 	unsigned short	m_PortalKey;		// Entities have a key called portalnumber (and in vbsp a variable
 									// called areaportalnum) which is used
 									// to bind them to the area portals by comparing with this value.
@@ -958,14 +958,14 @@ struct dareaportal_t
 
 struct darea_t
 {
-	DECLARE_BYTESWAP_DATADESC();
+	DECLARE_BSP_BYTESWAP_DATADESC();
 	int		numareaportals;
 	int		firstareaportal;
 };
 
 struct dleafwaterdata_t
 {
-	DECLARE_BYTESWAP_DATADESC();
+	DECLARE_BSP_BYTESWAP_DATADESC();
 	float	surfaceZ;
 	float	minZ;
 	short	surfaceTexInfoID;
@@ -974,7 +974,7 @@ struct dleafwaterdata_t
 class CFaceMacroTextureInfo
 {
 public:
-	DECLARE_BYTESWAP_DATADESC();
+	DECLARE_BSP_BYTESWAP_DATADESC();
 	// This looks up into g_TexDataStringTable, which looks up into g_TexDataStringData.
 	// 0xFFFF if the face has no macro texture.
 	unsigned short m_MacroTextureNameID;	
@@ -1002,7 +1002,7 @@ enum emittype_t
 // Version 0 of the worldlight lump (before shadow_cast_offset)
 struct dworldlight_version0_t
 {
-	DECLARE_BYTESWAP_DATADESC();
+	DECLARE_BSP_BYTESWAP_DATADESC();
 	Vector		origin;
 	Vector		intensity;
 	Vector		normal;			// for surfaces and spotlights
@@ -1025,7 +1025,7 @@ struct dworldlight_version0_t
 
 struct dworldlight_t
 {
-	DECLARE_BYTESWAP_DATADESC();
+	DECLARE_BSP_BYTESWAP_DATADESC();
 	Vector		origin;
 	Vector		intensity;
 	Vector		normal;			// for surfaces and spotlights
@@ -1049,7 +1049,7 @@ struct dworldlight_t
 
 struct dcubemapsample_t
 {
-	DECLARE_BYTESWAP_DATADESC();
+	DECLARE_BSP_BYTESWAP_DATADESC();
 	int			origin[3];			// position of light snapped to the nearest integer
 									// the filename for the vtf file is derived from the position
 	unsigned char size;				// 0 - default
@@ -1064,7 +1064,7 @@ struct dcubemapsample_t
 
 struct doverlay_t
 {
-	DECLARE_BYTESWAP_DATADESC();
+	DECLARE_BSP_BYTESWAP_DATADESC();
 	int			nId;
 	short		nTexInfo;
 
@@ -1113,7 +1113,7 @@ inline unsigned short doverlay_t::GetRenderOrder() const
 
 struct doverlayfade_t
 {
-	DECLARE_BYTESWAP_DATADESC();
+	DECLARE_BSP_BYTESWAP_DATADESC();
 
 	float flFadeDistMinSq;
 	float flFadeDistMaxSq;
@@ -1126,7 +1126,7 @@ struct doverlayfade_t
 #define WATEROVERLAY_RENDER_ORDER_MASK			0xC000	// top 2 bits set
 struct dwateroverlay_t
 {
-	DECLARE_BYTESWAP_DATADESC();
+	DECLARE_BSP_BYTESWAP_DATADESC();
 	int				nId;
 	short			nTexInfo;
 

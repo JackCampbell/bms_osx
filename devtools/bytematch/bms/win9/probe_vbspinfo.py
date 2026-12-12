@@ -13,12 +13,12 @@ import probe_studiorender as probe
 
 def map_targets(image, base):
     """Read the 60 BSP records and three interleaved reader pointers in build 26713286."""
-    maps, names, pointers = {}, {}, []
+    maps, names, pointers = {}, {}, {}
     offset = 0x41008
     while offset < 0x415b4:
         addr = unpack_from("<I", image, offset + 8)[0] - base
         if not 0x31464 <= addr < 0x31854:
-            pointers.append(unpack_from("<I", image, offset)[0] - base)
+            pointers[offset] = unpack_from("<I", image, offset)[0] - base
             offset += 4
             continue
         name = image[addr:image.index(b"\0", addr, 0x31854)].decode("ascii")
@@ -53,7 +53,10 @@ def check_maps(path):
     data = references(sections[b".data"], maps, 4)
     if Counter(literals.values()) != Counter(names.keys()) or len(code) != 294 or len(data) != 6:
         raise ValueError("Unexpected BSP reference counts")
-    return names, pointers, code, literals, data
+    reader = references(sections[b".text"], pointers)
+    if Counter(reader.values()) != Counter({addr: 2 for addr in pointers.values()}):
+        raise ValueError("Unexpected BSP reader pointer operands")
+    return names, maps, pointers, code, literals, data, reader
 
 
 def main():
@@ -61,7 +64,7 @@ def main():
 
     scratch = Path(tempfile.mkdtemp(prefix="vbspinfo-win32-")).resolve()
     print("Private output", scratch, flush=True)
-    projects = {"interfaces": ("interfaces.cpp",), "tier1": ("convar.cpp",), "mathlib": ("mathlib_base.cpp",)}
+    projects = {"interfaces": ("interfaces.cpp",), "tier1": ("convar.cpp", "KeyValues.cpp"), "mathlib": ("mathlib_base.cpp",)}
     src = probe.prepare(scratch, projects, ("tier0", "tier2", "vstdlib"), studio_math=False)
     utils = src / "utils"
     (utils / "vbspinfo/Release").mkdir(parents=True)
@@ -86,7 +89,8 @@ def main():
     exact = probe.compare("utils_vbspinfo", path)
     if check_maps(Path(probe.build.DEPOT) / "bin/vbspinfo.exe") != check_maps(path):
         raise ValueError("BSP names, reader pointers or map references differ")
-    print("Verified 60 BSP names, 294 map operands, 60 name operands and six embedded pointers")
+    print("Verified 60 BSP map and name addresses, 294 map operands, 60 name operands,"
+          " six embedded pointers and six accesses to three reader pointers")
     return int(not exact)
 
 
