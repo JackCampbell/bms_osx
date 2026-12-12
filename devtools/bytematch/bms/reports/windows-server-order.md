@@ -126,3 +126,59 @@ This paired 44,807 references in `.data` and 12 in `.rdata` across 2,817 contrib
 | [CVoiceGameMgr::ClientCommand](../../../../game/shared/voice_gamemgr.cpp) | 0x108abe90 | 0x108abd60 | −4 for mask word i−1 |
 
 The control and final import tables agree slot for slot. Comparing the DLL name and imported name or ordinal at each address against retail gives 14 matches out of 176. All imported names and multiplicities agree. The 162 misplaced slots comprise 76 in tier0, 74 in KERNEL32, six in vstdlib, four in USER32 and two in RPCRT4. These differences predate the object move. Neither the data checks nor the import comparison change the retail score.
+
+## Server imports and early code at 799eec28a
+
+The [Win32 builder](../win2/build2.py) now places all 176 imports at their retail addresses. Nine recompiled objects and two changes in object order remove 459,194 raw code differences and 340,333 whole-file differences against a fresh control. These counts use depot 362894, build 26713286. No retail files went into the build.
+
+| Scoped link | Import slots matching retail | File differences | .text | .rdata | .data | .reloc |
+|---|---:|---:|---:|---:|---:|---:|
+| Reproduced control | 14 | 8,452,601 | 5,746,485 | 1,638,094 | 203,152 | 854,159 |
+| RPC in a private tier1 archive | 170 | 8,452,489 | 5,746,475 | 1,637,992 | 203,152 | 854,159 |
+| Also rebuild eight startup and session objects | 170 | 8,430,025 | 5,623,904 | 1,488,397 | 202,092 | 853,435 |
+| Also rebuild ai_baseactor and group the NPC objects | 174 | 8,099,379 | 5,287,718 | 1,484,127 | 202,614 | 842,628 |
+| Also group the NextBot interfaces | 176 | 8,112,232 | 5,287,287 | 1,486,641 | 202,336 | 849,751 |
+| Same order with the original PCH and 796 project inputs | 176 | 8,112,268 | 5,287,291 | 1,486,641 | 202,328 | 849,751 |
+
+The middle three trials also linked the current PCH creator beside the retained one. The final row uses only the original creator. The order change for the last two slots removes 431 code differences and adds 12,853 whole-file differences on identical inputs. I kept it because both the import order and the first uses of those imports agree with retail. The final .text and .rdata virtual sizes each exceed retail by 160 bytes. Both cross a 512-byte file alignment boundary. Section RVAs still agree, but .rdata starts 512 bytes late on disk and .data and .reloc start 1,024 bytes late. The .data virtual size grew by 32 bytes.
+
+### Library order and imports
+
+As in the [engine link](windows-engine-order.md), the VC12 librarian combines tier1.lib and Rpcrt4.lib for this DLL only. The explicit RPC input stays in place. The private archive supplies both server RPC imports. This alone fixed 156 slots without losing any of the original 14. All 3,225 changed code bytes belong to 3,126 HIGHLOW operands that still address the same imports. The 5,452 startup entries, code symbol addresses and all 112 literal map intervals stayed fixed.
+
+The last six slots belong to tier0. In retail the first code references to ConColorMsg, DevLog and the CThreadMutex constructor are at 0x103020a6, 0x10328b5c and 0x103adb1d. The corresponding objects are NextBotInterface, item_ammo_canister and gamesystem_tacticalawareness. The control reads them in the opposite order. Grouping the two assault objects, NPC debug system, tactical awareness and throw prop goal before npc_hecu_marine restores four slots. Putting the six NextBot interface objects after BotAIVision restores the last two. This recovers the relative order of those references. The objects themselves still start at different addresses from retail. All 653 client inputs keep their former order.
+
+I checked the DLL and imported name or ordinal at every address. The control and final server each have 3,687 code references to imports, with identical counts by import. Retail has one fewer reference each to RandomInt and RandomFloat. Only 295 final references match at the same instruction offset, up from ten. Four earlier same-offset matches moved.
+
+### Startup and actor code
+
+The server-only define `BMS_WIN32_SERVER` selects these source changes. The .text$di length grows from 0x325c5 to 0x32665. The following code starts at 0x10033670. The changes below account for the 160-byte increase after alignment.
+
+| Change | Aligned bytes |
+|---|---:|
+| Register the existing parallax cubemap rebuild command on Win32 | +48 |
+| Register root and task factories separately in three behavior tree hosts | +96 |
+| Inline the character system constructor and initialize the workshop flag before the map comparator | +112 |
+| Clear the player handle explicitly, moving the animation event constructor out of the initializer | -80 |
+| Pass a null default to one ConVar, which SetDefault converts to an empty string | -16 |
+
+The retail [session constructor](../../../../game/shared/sessionmanager.cpp) loops over a single key. It selects ModelData for index zero and INVALID otherwise. VC12 emits 139 bytes for this version, up from 101. The extra 32 aligned bytes put the achievement handler at 0x10033bb0. In [ai_baseactor](../../../../game/server/ai_baseactor.cpp), the inline UTIL_Approach wrapper, the return-value VectorLerp overload and the order of velocity addition recover the 4,700-byte MaintainLookTargets at 0x100516f0. Double literals for the head turn rates and the same wrapper recover the 1,641-byte UpdateHeadControl at 0x10054d60.
+
+In [0x10033a50, 0x100aaad0), raw differences fell from 469,876 to 14,621. Of 1,910 rebuilt project procedures starting there, 854 match literally and 1,055 more match at their own length with address fields masked on each side. A 325-byte lambda at 0x1005b490 still differs.
+
+The final startup table has 5,456 entries, the same count as retail. I resolved each pointer through its local map. Excluding the 18 entries in the reordered objects, the three combined registrations replaced by six and the new command leaves 5,431 entries in identical order. The 100 entries starting at .rdata offset 0x4e78 now agree with retail in both pointer values and masked bodies. Overall, 1,059 startup pointers agree by position, up from 544. The number of literal intervals between consecutive distinct .text map starts rose from 112 to 956. Checking the original intervals at their original addresses finds 81 losses. Exact HIGHLOW sites and values rose from 272 to 13,024, with 29 losses.
+
+### Target checks
+
+The control and final PDBs have 38,404 and 38,408 project procedures. I paired 38,392 by name and length, using map names and object ownership to resolve duplicates. All 63,962 changed direct branch fields in these procedures lead to corresponding targets. HIGHLOW positions agree. Of the absolute references, 125,201 resolve through paired symbols, 3,011 retain a local offset and 33,352 unmapped references keep their value. No other procedure bytes changed.
+
+The remaining 21,549 references pair 17,193 addresses one to one. The contribution check above verified 21,519 in .data and 25 in .rdata across 1,595 contributions. Four indexed operands have the same negative offsets described above. The fifth is the loop limit in [SeedRandSIMD](../../../../mathlib/randsse.cpp). Its displacement from s_SIMDRandContexts is 0x7370 in both links, the initial offset 0x370 plus 32 steps of 0x380. This checks locations and surrounding bytes. It does not validate every stored pointer.
+
+I checked the 16 new or resized procedures separately at their corresponding retail starts. All 7,104 bytes match outside address fields. The session constructor and both actor methods keep the same ordered direct targets as the control. The 111 direct references across the 16 procedures give 55 distinct destination pairs. At 54 pairs the retail span matches the rebuilt callee at its PDB length after masking. The three calls to memmove need a separate check. Linear decoding marks an extra branch in retail at offset 0x26d inside a table. The 1,604-byte spans have identical HIGHLOW positions and agree everywhere outside those fields. These checks support the pairings without assigning new score credit.
+
+### Repeat the scoped build
+
+1. Follow the private procedure above at `799eec28a`. Use the same integration 12 FA inputs, ftol3, VC12 flags and library order. Run each Windows job separately through `/tmp/bms-build-slot.4TT41yoz/run-win`. The control reproduces the raw .text SHA-256 `4a88015a3f3f8ce476b0c405acded98e10e7d55f675c5a5c27fb837dc894d6d8`.
+2. Run LIB from game/server with `/nologo /OUT:Release\tier1.lib ..\..\tier1\Release\tier1.lib Rpcrt4.lib`. Substitute the private tier1 archive at its original position. Use the current game_link_sources order. Keep the previous session and HL2 group placements.
+3. Recompile sessionmanager, mapentities, charactersystem, bms_player_shared, npc_hecu_marine, npc_xen_grunt, npc_xontroller, npc_vehicle_abrams and ai_baseactor with the logged server Release flags, /Z7, /DBMS_WIN32_SERVER and no /MP. For the final scoped link I used a private copy of the old server_bms.pch with its matching long casts in public/tier1/refcount.h from `d6c9bb421^`. That PCH predates ThreadInterlockedLong_t. In a second private compile I used the current headers and a fresh PCH from stdafx.cpp. All 2,952 COFF function records in the nine objects agree by name, raw bytes and relocation records. A compile without the PCH also emitted a shared array helper early in sessionmanager. That changed the order and cost code matches.
+4. Relink with the original stdafx.obj and the nine objects built with its PCH. My final raw .text SHA-256 was `1394eefea605f1bb2197a5c6d8dfb157945887affad018c2c2cabb51a0ca2fd3`. Compare with raw_pe.difference and extract procedures and contributions as above. Read startup pointers in .rdata from 0x2dc through the last DWORD before 0x581c. The 63 win9 and six win tests passed. No full build, game launch, map edit, score change or ledger update took place.

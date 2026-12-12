@@ -31,13 +31,21 @@ void PropBoneMergeRemoveAll( CBaseAnimating *pParent );
 class CAI_CharacterSystem : public CAutoGameSystem, public IEntityListener
 {
 public:
+#ifdef BMS_WIN32_SERVER
+	__forceinline
+#endif
 	CAI_CharacterSystem() : CAutoGameSystem( "CAI_CharacterSystem" ), m_pCharacterManifest( NULL )
 	{
-		// keep line numbers aligned with retail DevMsg __LINE__s
+#ifdef BMS_WIN32_SERVER
+		m_bHasWorkshopAddons = false;
+		SetDefLessFunc( m_TemplateCharacters );
+#else
 		SetDefLessFunc( m_TemplateCharacters );
 		m_bHasWorkshopAddons = false;
+#endif
 	}
 
+#line 41
 	void LoadCharacterManifest()
 	{
 		if ( m_pCharacterManifest )

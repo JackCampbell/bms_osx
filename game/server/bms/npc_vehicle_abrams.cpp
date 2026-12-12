@@ -41,7 +41,11 @@ ConVar sk_abrams_miniturret_turn_speed( "sk_abrams_miniturret_turn_speed", "0", 
 ConVar sk_abrams_miniturret_burst_shots( "sk_abrams_miniturret_burst_shots", "0", 0 );
 ConVar sk_abrams_miniturret_burst_interval( "sk_abrams_miniturret_burst_interval", "0", 0 );
 ConVar sk_abrams_miniturret_rest_interval( "sk_abrams_miniturret_rest_interval", "0", 0 );
+#ifdef BMS_WIN32_SERVER
+ConVar sk_abrams_miniturret_damage( "sk_abrams_miniturret_damage", NULL, 0 );
+#else
 ConVar sk_abrams_miniturret_damage( "sk_abrams_miniturret_damage", "", 0 );
+#endif
 ConVar sk_abrams_health_stages( "sk_abrams_health_stages", "0", 0 );
 ConVar sk_abrams_body_ground_speed( "sk_abrams_body_ground_speed", "0", 0 );
 ConVar sk_abrams_body_turn_speed( "sk_abrams_body_turn_speed", "0", 0 );

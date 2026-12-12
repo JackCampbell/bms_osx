@@ -182,7 +182,7 @@ EXTRA_PROJ_DEFINES = {
     "gameui": ["NO_X360_XDK"],
     "vguimatsurface": ["NO_X360_XDK"],
     "client_bms": ["NO_X360_XDK", "BMS_WIN32"],
-    "server_bms": ["NO_X360_XDK", "SERVER_USES_VGUI"] if _HAS_SERVER_VGUI else ["NO_X360_XDK"],
+    "server_bms": ["NO_X360_XDK", "BMS_WIN32_SERVER"] + (["SERVER_USES_VGUI"] if _HAS_SERVER_VGUI else []),
     "dedicated": ["NO_X360_XDK"],
     "replay": ["NO_X360_XDK"],
     "bsppack": ["NO_X360_XDK"],
@@ -350,6 +350,13 @@ SERVER_HL2_ORDER = (
     "npc_bullseye", "npc_crow", "proto_sniper",
 )
 
+# Retail first uses ConColorMsg in NextBot, DevLog in the item code and
+# CThreadMutex in tactical awareness. Keep the related objects together.
+SERVER_NPC_ORDER = (
+    "ai_behavior_assault_marine", "ai_behavior_assault_shared", "bms_debug_npcs",
+    "gamesystem_tacticalawareness", "ai_goal_throw_prop", "npc_hecu_marine",
+)
+
 
 def game_link_sources(game, sources):
     """Recover the Win32 project folders lost in the flat Linux BMS manifests."""
@@ -387,6 +394,12 @@ def game_link_sources(game, sources):
         filename = os.path.basename(path)
         if filename in hl2_order:
             return "/source files/hl2 dll", hl2_order[filename], filename
+        if game == "server":
+            stem = Path(filename).stem
+            if stem in SERVER_NPC_ORDER:
+                return "/source files/bms", len(hl2_order), "npc_hecu_marine.cpp", SERVER_NPC_ORDER.index(stem)
+            if "/nextbot/" in path and stem.startswith("nextbot") and stem.endswith("interface"):
+                return "/source files/bms", len(hl2_order), "botaivision.cpp", filename
         return folder(path), len(hl2_order), filename
 
     return sorted(sources, key=key)
@@ -643,7 +656,7 @@ class Builder2(B.Builder):
                 path = val.get("_lib") or val.get("_implib")
                 if bundled_bitmap and val["output"] == "bitmap":
                     path = self.sdk_bitmap(val)
-                if output == "engine" and val["output"] == "tier1":
+                if output in ("engine", "server") and val["output"] == "tier1":
                     # tier1.vpc includes the RPC import library in the archive.
                     # Resolve uniqueid.obj's imports on the first pass, keeping
                     # the original tier1.lib for the other DLLs.

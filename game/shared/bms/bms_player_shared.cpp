@@ -70,6 +70,9 @@ public:
 	{
 		m_iEvent = 0;
 		m_nData = 0;
+#ifdef BMS_WIN32_SERVER
+		m_hPlayer = NULL;
+#endif
 	}
 
 	CNetworkHandle( CBasePlayer, m_hPlayer );
