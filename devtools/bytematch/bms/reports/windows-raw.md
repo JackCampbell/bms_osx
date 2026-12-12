@@ -1,5 +1,13 @@
 # Win32 whole-file comparison for build 26713286
 
+## Scoped StudioRender link at `b6f1eac97`
+
+Keeping the tangent sign integral on MSVC x86 reduced the differing code bytes in studiorender.dll from 112,034 to 110,060. The [partial results](windows-raw-partial.tsv) record 189,623 whole-file differences, down from 191,572 in the earlier project archive build. The relocation count fell from 5,822 differing bytes to 4,774. The counts rose from 763 to 771 in `.rdata` and from 41 to 42 in `.data`.
+
+Only five bytes differ across the 2,640-byte aligned span of the compressed `R_AddVertexToMesh`. They belong to four relative calls. I compared the targets at both sets of addresses. The bodies of `V_strnicmp`, `V_strncpy`, `V_FixupPathName` and `__security_check_cookie` match. The uncompressed routine starts at the retail address but leaves the next function 96 bytes early.
+
+I recompiled studiorendercontext.cpp, relinked with the existing project objects and verified all eight hashes in the partial results with `shasum -a 256`. All 25 tests passed again. The Win64, Darwin and Scout guard checks passed after accounting for the local variable rename in the tangent helper.
+
 ## Scoped VGUI links at `0a26516d9`
 
 All three DLLs now match the retail `.text` and `.reloc` sections. None matches the whole-file SHA-256. The [partial results](windows-raw-partial.tsv) record the six digests separately from the last complete ledger.
