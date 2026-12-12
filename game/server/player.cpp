@@ -9158,6 +9158,9 @@ void CBasePlayer::AdjustDrownDmg( int nAmount )
 class CUserMessageThrottleMgr
 {
 public:
+#ifdef BMS_SCOUT_GAME_SERVER
+	CUserMessageThrottleMgr();
+#endif
 	void Start( const char **ppszMessages, int nMessageCount );
 	void Finish();
 	bool ShouldThrottle( CBasePlayer *pPlayer, const char *pszMessage );
@@ -9165,6 +9168,10 @@ public:
 private:
 	CUtlDict< CBitVec< ABSOLUTE_PLAYER_LIMIT >, int > m_Throttle;
 };
+
+#ifdef BMS_SCOUT_GAME_SERVER
+CUserMessageThrottleMgr::CUserMessageThrottleMgr() = default;
+#endif
 
 static CUserMessageThrottleMgr g_ThrottleMgr;
 
