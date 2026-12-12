@@ -315,6 +315,24 @@ def ensure_standin2(kind, prebuilt):
     raise KeyError(kind)
 
 
+def engine_link_sources(sources):
+    """Keep VPC order except for the client session and Workshop objects."""
+    workshop = {"engine/cblackmesaworkshopbase.cpp", "engine/cblackmesaworkshopclient.cpp"}
+    ordered, tail = [], []
+    for source in sources:
+        if source["path"].lower() in workshop:
+            tail.append(source)
+        else:
+            ordered.append(source)
+    # The session manager follows cdll_engine_int and precedes the demo player.
+    session = next((s for s in ordered if s["path"] == "engine/cl_sessionmanager.cpp"), None)
+    demo = next((s for s in ordered if s["path"] == "engine/cl_demo.cpp"), None)
+    if session and demo:
+        ordered.remove(session)
+        ordered.insert(ordered.index(demo), session)
+    return ordered + tail
+
+
 def game_link_sources(game, sources):
     """Recover the Win32 project folders lost in the flat Linux BMS manifests."""
     sdk = M.Module(game, f"game/{game}/{game}_hl2.vpc")
@@ -546,6 +564,8 @@ class Builder2(B.Builder):
         sources = m["sources"]
         if mod_stem in ("client_bms", "server_bms"):
             sources = game_link_sources(m["output"], sources)
+        elif mod_stem == "engine":
+            sources = engine_link_sources(sources)
         for s in sources:
             if s["lang"] in ("c++", "c", "asm") and not s.get("missing") and s["path"] not in SKIP_SOURCES:
                 o = os.path.splitext(os.path.basename(s["path"]))[0] + ".obj"

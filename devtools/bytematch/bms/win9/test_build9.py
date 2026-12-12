@@ -11,6 +11,19 @@ from unittest.mock import patch
 import build9
 
 
+class EngineLinkOrderTest(unittest.TestCase):
+    def test_session_before_demo_and_workshop_last(self):
+        sources = build9.M.module("engine")["sources"]
+        original = list(sources)
+        ordered = build9.B2.engine_link_sources(sources)
+        self.assertEqual(sources, original)
+        self.assertCountEqual(map(id, ordered), map(id, sources))
+        names = [Path(s["path"]).stem.lower() for s in ordered if s["lang"] == "c++"]
+        start = names.index("cdll_engine_int")
+        self.assertEqual(names[start:start + 3], ["cdll_engine_int", "cl_sessionmanager", "cl_demo"])
+        self.assertEqual(names[-3:], ["vgui_vprofpanel", "cblackmesaworkshopbase", "cblackmesaworkshopclient"])
+
+
 class GameLinkOrderTest(unittest.TestCase):
     def test_flat_bms_sources_follow_windows_folders(self):
         for game in ("client", "server"):

@@ -1314,10 +1314,15 @@ int VoiceTweak_StartVoiceTweakMode()
 		return 0;
 	}
 
+#if defined( _MSC_VER ) && defined( _M_IX86 )
+	// Voice_ForceInit already checks the mixer and voice_enable.
+	Voice_ForceInit();
+#else
 	if ( !g_pMixerControls && voice_enable.GetBool() )
 	{
 		Voice_ForceInit();
 	}
+#endif
 
 	if( !g_pMixerControls )
 		return 0;
