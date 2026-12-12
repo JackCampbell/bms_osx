@@ -200,7 +200,7 @@ def main():
             if n.lower() == "blackmesaui":
                 import blackmesaui
                 ensure_release_link("blackmesaui")
-                blackmesaui.build(B, a.jobs)
+                blackmesaui.build(B)
             else:
                 b.build(n)
     finally:

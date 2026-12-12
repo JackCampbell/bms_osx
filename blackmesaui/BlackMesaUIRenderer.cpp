@@ -76,6 +76,28 @@ void BlackMesaUIRenderer::initialize()
 	m_renderControl->initialize( m_context );
 }
 
+#if defined( Q_OS_WIN ) && !defined( _WIN64 )
+Q_ALWAYS_INLINE void BlackMesaUIRenderer::releaseExternalFramebuffer( QOpenGLFunctions *f )
+{
+	if ( m_externalFramebuffer )
+	{
+		f->glBindFramebuffer( GL_FRAMEBUFFER, 0 );
+		f->glBindRenderbuffer( GL_RENDERBUFFER, 0 );
+		f->glBindTexture( GL_TEXTURE_2D, m_sharedTexture );
+		eglReleaseTexImage( m_eglDisplay, m_eglSurface, EGL_BACK_BUFFER );
+		f->glBindTexture( GL_TEXTURE_2D, 0 );
+		f->glDeleteTextures( 1, &m_sharedTexture );
+		eglDestroySurface( m_eglDisplay, m_eglSurface );
+		f->glDeleteRenderbuffers( 1, &m_externalRenderbuffer );
+		f->glDeleteFramebuffers( 1, &m_externalFramebuffer );
+		m_eglSurface = nullptr;
+		m_sharedTexture = 0;
+		m_externalRenderbuffer = 0;
+		m_externalFramebuffer = 0;
+	}
+}
+#endif
+
 void BlackMesaUIRenderer::cleanup()
 {
 	if ( !m_context->makeCurrent( m_surface ) )
@@ -101,6 +123,9 @@ void BlackMesaUIRenderer::cleanup()
 		m_internalFramebuffer = 0;
 	}
 
+#if defined( Q_OS_WIN ) && !defined( _WIN64 )
+	releaseExternalFramebuffer( f );
+#else
 	if ( m_externalFramebuffer )
 	{
 		f->glBindFramebuffer( GL_FRAMEBUFFER, 0 );
@@ -110,8 +135,9 @@ void BlackMesaUIRenderer::cleanup()
 		m_externalRenderbuffer = 0;
 		m_externalFramebuffer = 0;
 	}
+#endif
 
-#ifdef Q_OS_WIN
+#if defined( Q_OS_WIN ) && defined( _WIN64 )
 	releaseSharedSurface();
 #endif
 	m_context->doneCurrent();
@@ -176,7 +202,7 @@ bool BlackMesaUIRenderer::ensureInternalFramebufferObject()
 	return false;
 }
 
-#ifdef Q_OS_WIN
+#if defined( Q_OS_WIN ) && defined( _WIN64 )
 void BlackMesaUIRenderer::releaseSharedSurface()
 {
 	if ( m_eglSurface )
@@ -201,6 +227,9 @@ bool BlackMesaUIRenderer::ensureExternalFramebufferObject()
 	if ( m_externalTexture == m_lastExternalTexture )
 		return true;
 
+#if defined( Q_OS_WIN ) && !defined( _WIN64 )
+	releaseExternalFramebuffer( f );
+#else
 	if ( m_externalFramebuffer )
 	{
 		f->glBindFramebuffer( GL_FRAMEBUFFER, 0 );
@@ -210,8 +239,10 @@ bool BlackMesaUIRenderer::ensureExternalFramebufferObject()
 		m_externalRenderbuffer = 0;
 		m_externalFramebuffer = 0;
 	}
+#endif
 
 #ifdef Q_OS_WIN
+#ifdef _WIN64
 	releaseSharedSurface();
 	if ( !m_externalTexture )
 		return false;
@@ -220,33 +251,82 @@ bool BlackMesaUIRenderer::ensureExternalFramebufferObject()
 		return false;
 	m_eglDisplay = native->nativeResourceForContext( "eglDisplay", m_context );
 	EGLConfig config = native->nativeResourceForContext( "eglConfig", m_context );
+#else
+	// A failed import must not suppress the next attempt with the same handle.
+	m_lastExternalTexture = 0;
+	if ( !m_externalTexture )
+		return false;
+	EGLConfig config = m_eglConfig;
+#endif
 	if ( !config || !m_eglDisplay )
 		return false;
+#ifndef _WIN64
+	qDebug() << qPrintable( QString( "EGL vendor %1" ).arg( eglQueryString( m_eglDisplay, EGL_VENDOR ) ) );
+	qDebug() << qPrintable( QString( "EGL version %1" ).arg( eglQueryString( m_eglDisplay, EGL_VERSION ) ) );
+	qDebug() << qPrintable( QString( "EGL extensions %1" ).arg( eglQueryString( m_eglDisplay, EGL_EXTENSIONS ) ) );
+	qDebug() << qPrintable( QString( "Shared texture handle 0x%1, size %2 x %3" )
+		.arg( m_externalTexture, 0, 16 ).arg( m_width ).arg( m_height ) );
+#endif
 	const EGLint attributes[] = {
 		EGL_WIDTH, uiRoundUpPowerOfTwo( m_width ), EGL_HEIGHT, uiRoundUpPowerOfTwo( m_height ),
 		EGL_TEXTURE_FORMAT, EGL_TEXTURE_RGBA, EGL_TEXTURE_TARGET, EGL_TEXTURE_2D, EGL_NONE
 	};
 	m_eglSurface = eglCreatePbufferFromClientBuffer( m_eglDisplay, EGL_D3D_TEXTURE_2D_SHARE_HANDLE_ANGLE,
 		reinterpret_cast<EGLClientBuffer>( m_externalTexture ), config, attributes );
+#ifndef _WIN64
+	const EGLint error = eglGetError();
+	qDebug() << qPrintable( QString( "EGL status 0x%1 for surface 0x%2" )
+		.arg( error, 0, 16 ).arg( reinterpret_cast<quintptr>( m_eglSurface ), 0, 16 ) );
+#endif
 	if ( !m_eglSurface )
 	{
+#ifdef _WIN64
 		qWarning() << "Cannot import shared texture" << eglGetError() << eglQueryString( m_eglDisplay, EGL_VENDOR );
+#else
+		qWarning() << "Cannot import shared texture" << error << eglQueryString( m_eglDisplay, EGL_VENDOR );
+#endif
 		return false;
 	}
 	f->glGenTextures( 1, &m_sharedTexture );
+#ifdef _WIN64
 	f->glBindTexture( GL_TEXTURE_2D, m_sharedTexture );
 	if ( !eglBindTexImage( m_eglDisplay, m_eglSurface, EGL_BACK_BUFFER ) )
 	{
 		releaseSharedSurface();
 		return false;
 	}
+#else
+	f->glGenFramebuffers( 1, &m_externalFramebuffer );
+	bool bound = false;
+	if ( m_sharedTexture && m_externalFramebuffer )
+	{
+		f->glBindTexture( GL_TEXTURE_2D, m_sharedTexture );
+		f->glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT );
+		f->glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT );
+		f->glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST );
+		f->glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST );
+		bound = eglBindTexImage( m_eglDisplay, m_eglSurface, EGL_BACK_BUFFER ) == EGL_TRUE;
+	}
+	if ( !bound )
+	{
+		f->glDeleteTextures( 1, &m_sharedTexture );
+		f->glDeleteFramebuffers( 1, &m_externalFramebuffer );
+		eglDestroySurface( m_eglDisplay, m_eglSurface );
+		m_sharedTexture = 0;
+		m_externalFramebuffer = 0;
+		m_eglSurface = nullptr;
+		return false;
+	}
+#endif
 	f->glBindTexture( GL_TEXTURE_2D, 0 );
 	const GLuint texture = m_sharedTexture;
 #else
 	const GLuint texture = m_externalTexture;
 #endif
 	f->glGenRenderbuffers( 1, &m_externalRenderbuffer );
+#if !defined( Q_OS_WIN ) || defined( _WIN64 )
 	f->glGenFramebuffers( 1, &m_externalFramebuffer );
+#endif
 
 	f->glBindRenderbuffer( GL_RENDERBUFFER, m_externalRenderbuffer );
 	f->glRenderbufferStorage( GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, uiRoundUpPowerOfTwo( m_width ), uiRoundUpPowerOfTwo( m_height ) );
@@ -296,6 +376,17 @@ void BlackMesaUIRenderer::render( QMutexLocker *lock )
 		m_bNeedsBlitProgram = false;
 	}
 
+#if defined( Q_OS_WIN ) && !defined( _WIN64 )
+	if ( !m_eglConfig || !m_eglDisplay )
+	{
+		QPlatformNativeInterface *native = QGuiApplication::platformNativeInterface();
+		if ( native )
+		{
+			m_eglDisplay = native->nativeResourceForContext( "eglDisplay", m_context );
+			m_eglConfig = native->nativeResourceForContext( "eglConfig", m_context );
+		}
+	}
+#endif
 	ensureInternalFramebufferObject();
 
 	m_renderControl->sync();
