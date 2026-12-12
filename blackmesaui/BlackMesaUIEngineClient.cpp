@@ -4,6 +4,16 @@
 //
 //===========================================================================//
 
+#if defined( _WIN32 ) && defined( _M_IX86 )
+// MSVC emits Qt imports in declaration order. Include these before the project headers.
+#include <QObject>
+#include <QVariant>
+#include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#endif
+
 #include "BlackMesaUIEngineClient.h"
 #include "IProxyUIEngineClient.h"
 
@@ -361,12 +371,21 @@ QString BlackMesaUIEngineClient::readAllText( const QString &fileName, const QSt
 	if ( !hFile )
 		return QString();
 
+#if defined( _WIN32 ) && defined( _M_IX86 )
+	const unsigned int size = m_pEngineClient->SizeFile( hFile );
+	QByteArray fileData( size, 0 );
+#else
 	QByteArray fileData( m_pEngineClient->SizeFile( hFile ), 0 );
+#endif
 	m_pEngineClient->ReadFile( fileData.data(), fileData.size(), hFile );
 	m_pEngineClient->CloseFile( hFile );
 
+#if defined( _WIN32 ) && defined( _M_IX86 )
+	return QTextCodec::codecForUtfText( fileData, QTextCodec::codecForName( "UTF-8" ) )->toUnicode( fileData );
+#else
 	QTextCodec *pDefaultCodec = QTextCodec::codecForName( "UTF-8" );
 	return QTextCodec::codecForUtfText( fileData, pDefaultCodec )->toUnicode( fileData );
+#endif
 }
 
 void BlackMesaUIEngineClient::updateInitializationProperties()
@@ -427,6 +446,10 @@ void BlackMesaUIEngineClient::updateComplexProperties()
 
 QString BlackMesaUIEngineClient::workshopPreviewSource( unsigned long long publishedFileId )
 {
+#if defined( _WIN32 ) && defined( _M_IX86 )
+	const QStringList entries = listDirectoryEntries( QString( "addons/preview/previewfile_%1.*" ).arg( publishedFileId ), "MOD" );
+	return entries.isEmpty() ? QString() : "image://game/" + entries.first();
+#else
 	QStringList entries = listDirectoryEntries( QString( "addons/preview/previewfile_%1.*" ).arg( publishedFileId ), "MOD" );
 	if ( entries.isEmpty() )
 		return QString();
@@ -434,6 +457,7 @@ QString BlackMesaUIEngineClient::workshopPreviewSource( unsigned long long publi
 	QString source = QString::fromUtf8( "image://game/" );
 	source.append( entries.at( 0 ) );
 	return source;
+#endif
 }
 
 BlackMesaUIEngineClient::~BlackMesaUIEngineClient()
@@ -470,17 +494,23 @@ BlackMesaUIEngineClient::BlackMesaUIEngineClient( IProxyUIEngineClient *pEngineC
 	connect( m_pConsoleTimer, &QTimer::timeout, this, &BlackMesaUIEngineClient::spewConsoleMessages );
 	m_pConsoleTimer->start();
 
-	connect( this, &BlackMesaUIEngineClient::shouldUpdateProgressBarChanged, this, [this]( const bool &value )
+	// In Qt 5.9 the three-argument overload uses the sender as context and connects directly.
+#if defined( _WIN32 ) && defined( _M_IX86 )
+#define CONNECT_PROPERTY( signal, handler ) connect( this, &BlackMesaUIEngineClient::signal, handler )
+#else
+#define CONNECT_PROPERTY( signal, handler ) connect( this, &BlackMesaUIEngineClient::signal, this, handler, Qt::DirectConnection )
+#endif
+	CONNECT_PROPERTY( shouldUpdateProgressBarChanged, [this]( const bool &value )
 	{
 		m_pEngineClient->SetShouldUpdateProgressBar( value );
-	}, Qt::DirectConnection );
+	} );
 
-	connect( this, &BlackMesaUIEngineClient::rootPanelVisibilityChanged, this, [this]( const bool &value )
+	CONNECT_PROPERTY( rootPanelVisibilityChanged, [this]( const bool &value )
 	{
 		m_pEngineClient->SetRootPanelVisibility( value );
-	}, Qt::DirectConnection );
+	} );
 
-	connect( this, &BlackMesaUIEngineClient::currentSceneNameChanged, this, [this]( const QString &sceneName )
+	CONNECT_PROPERTY( currentSceneNameChanged, [this]( const QString &sceneName )
 	{
 		QString scenePath = QString( "ui/themes/%1/main.qml" ).arg( sceneName );
 		void *hFile = m_pEngineClient->OpenFile( scenePath.toLatin1().constData(), "rb", "GAME" );
@@ -493,7 +523,8 @@ BlackMesaUIEngineClient::BlackMesaUIEngineClient( IProxyUIEngineClient *pEngineC
 		{
 			setCurrentScenePath( "vfs:///ui/themes/default/main.qml" );
 		}
-	}, Qt::DirectConnection );
+	} );
+#undef CONNECT_PROPERTY
 
 	m_pSimplePropertiesTimer = new QTimer();
 	m_pSimplePropertiesTimer->setSingleShot( false );

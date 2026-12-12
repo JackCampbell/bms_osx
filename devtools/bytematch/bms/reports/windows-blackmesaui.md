@@ -1,5 +1,112 @@
 # BlackMesaUI on Win32, build 26713286
 
+The rebuilt DLL matches all 521 import slots and all 470 Qt lookup hints in depot 362894. It has 61 strict function matches, up from 56 at `e8302789f`. The files still differ. These results cover BlackMesaUI alone and leave the full ledgers unchanged.
+
+## Qt imports and code generation
+
+| Link | Whole file | .text | .rdata | .data | .reloc | Moved imports |
+|---|---:|---:|---:|---:|---:|---:|
+| Prior clean link at `e8302789f` | 162,285 | 92,605 | 46,919 | 774 | 9,647 | 225 |
+| Full Qt import libraries | 162,552 | 92,869 | 46,904 | 774 | 9,644 | 225 |
+| Header order and inline EGL logging | 173,475 | 104,949 | 47,103 | 723 | 9,404 | 0 |
+| Shared EGL logging helper | 149,633 | 80,529 | 46,408 | 722 | 8,726 | 0 |
+| Original renderer setup in constructInstance | 149,639 | 80,525 | 46,423 | 722 | 8,704 | 0 |
+| Clean build with file and preview changes | 148,673 | 79,551 | 46,420 | 722 | 8,636 | 0 |
+| Repeat link | 148,671 | 79,551 | 46,418 | 722 | 8,636 | 0 |
+
+Counts are differing bytes, except the final column. The [builder](../win9/blackmesaui.py) gives LIB the complete named exports of the six depot Qt DLLs. It marks data exports by section and keeps the six x86 ANGLE stdcall imports by ordinal. LIB assigns each hint from the sorted export names. The old lists omitted unused names and changed every Qt hint. Qt5Gui alone has 8,777 named exports. The ten kernel32 hints still differ.
+
+The import address table starts at RVA `0x1d000` and spans 2,124 bytes in both files. All slots identify the same DLL and symbol or ordinal. The table still differs in 960 bytes because the RVAs of the hint/name records changed. The [probe](../win9/probe_blackmesaui.py) checks slots, Qt hints, CreateInterface at RVA `0x1710` and all 511 non-kernel32 imports against the depot. The raw comparison still counts every byte.
+
+The object order stayed the same. Comparing `llvm-nm -p -u` output with the imports showed runs of symbols from the same Qt headers. For example, the renderer declared QQuickWindow before QQuickRenderControl. Reversing those declarations puts initialize, invalidate, render and sync before setRenderTarget. The Win32 x86 include blocks now establish the Qt declarations before project headers pull them in indirectly. The renderer formats the EGL error number with QString, which leaves the first use of the QDebug integer overload in the instance object. Sharing the vendor, version and extension logging code keeps the three messages and avoids three copies of the formatter. The handle checks, allocation checks for both GL names, EGL import and bind checks, and cleanup paths are unchanged.
+
+The [matcher](../win/winmatch.py) found 411 of 445 functions and 74,946 of 95,178 bytes. The five new strict matches are onKeyTyped, BlackMesaEngineSingletonTypeProvider, the engine client constructor, readAllText and workshopPreviewSource. The constructor uses Qt 5.9's three-argument functor overload, which passes the sender as context and selects DirectConnection. File loading still reads the same number of bytes and detects the encoding with UTF-8 as fallback. Workshop previews still use the first matching file and return an empty string when there are no matches.
+
+All 403 previous matches remain by name, including the 56 strict matches. The older control retains 388 names and all 17 folded aliases by address and size. The clean and repeat links agree byte for byte in .text, .data and .reloc. Code virtual size is `0x1b86a` against retail's `0x1b91a`. The retail certificate table accounts for 10,344 bytes.
+
+The renderer and instance setup, campaign and workshop lists, and image loading still differ. One survey name appears misplaced. Retail RVA `0x38a0`, labeled as the instance constructor, calls the QWaitCondition and QMutex constructors like the renderer constructor. The instance constructor at `0x37d0` initializes the secondary vtable and QString. I left the survey and matcher unchanged.
+
+## Verification
+
+All 50 tests passed. The clean build log contains 12 single-source compilations, seven librarian invocations and two links. The only warnings were the SDK's C4005 redefinitions of `__useHeader` and `__on_failure`. For each of the four edited C++ files, I compared preprocessed tokens against `e8302789f` under Win64, Darwin, 32-bit Scout and Win32 ARM defines. I kept include names in order as markers and omitted the system header contents. All 16 comparisons agreed. I did not build those platforms or run the game or GUI. Runtime behavior still needs verification.
+
+| Link | SHA-256 |
+|---|---|
+| Clean DLL | `e5bcc15e2d2b1b0a289880e0f857e28d54b6c850355c83a29d49d72aebed4054` |
+| Repeat DLL | `59a97b7584e4f4bd9a865a34e8cdd149d6af607032ee85ea3dde853d9503e96f` |
+| Both raw .text sections | `78fd557eaebf3d9d0f1d4e3896c1579d7c79eaa64b4a1fb4686d185fcf957c68` |
+
+## Reproduction
+
+Use VS2013 Update 5, SDK 7.1A, the null-graphics Wine template, Qt 5.9.9 headers and moc sources, Qt 5 rcc, LLVM and the local survey map. Run in Bash from the repository root. The [probe](../win9/probe_blackmesaui.py) snapshots sources during prepare. Run each compiler, librarian and linker invocation in its own slot. The relink step reuses the seven libraries. It exits 1 while the raw DLL differs, so check the diagnostics and depot resolution before accepting either result.
+
+```bash
+slot=/tmp/bms-build-slot.4TT41yoz/run-win
+B=devtools/bytematch/bms
+D=$(mktemp -d /tmp/bms-qt.XXXXXXXX)
+P="$B/win9/probe_blackmesaui.py"
+for step in prepare {0..11} libEGL Qt5Quick Qt5Svg Qt5Gui Qt5Qml Qt5Network Qt5Core; do
+  "$slot" env TMPDIR="$D" python3 -B -u "$P" "$D" "$step" || exit 1
+done
+R=/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362894/26713286/bin/BlackMesaUI.dll
+M=/Volumes/Storage/sco/bms-survey/symbols/out/26713286/BlackMesaUI.win.map.w2e
+O="$D/src/blackmesaui/Release/BlackMesaUI"
+for name in first repeat; do
+  "$slot" env TMPDIR="$D" python3 -B -u "$P" "$D" relink >"$D/$name.log" 2>&1
+  status=$?
+  "$slot" cat "$D/$name.log"
+  test "$status" = 1 && "$slot" grep -q 'resolves 511 depot imports' "$D/$name.log" || exit 1
+  for ext in dll map pdb; do
+    "$slot" cp "$O.$ext" "$D/$name.$ext" || exit 1
+  done
+  "$slot" python3 -B "$B/win/winmatch.py" "$R" "$D/$name.dll" --map "$M" --json "$D/$name.json" || exit 1
+done
+for suite in win win9; do
+  "$slot" python3 -B -m unittest discover -s "$B/$suite" -p 'test_*.py' || exit 1
+done
+```
+
+To check prior matches and folded aliases, set `A` to the saved results with `base.json` for the control and `final.json` for the link at `e8302789f`. This check uses the new map and PDB function sizes for aliases. It does not change the matcher's totals.
+
+```bash
+"$slot" env PYTHONPATH="$B/win9:$B/win" python3 -B - "$D" "$A" <<'PY'
+import json, re, sys
+from pathlib import Path
+import raw_pe
+
+d, a = map(Path, sys.argv[1:])
+def functions(path):
+    return [f for f in json.loads(path.read_text())["functions"] if f["found"]]
+
+for name in ("first", "repeat"):
+    sections = raw_pe.describe((d / (name + ".dll")).read_bytes())[1]
+    if name == "first":
+        first = sections
+    assert all(first[k] == sections[k] for k in (".text", ".data", ".reloc"))
+    matches = functions(d / (name + ".json"))
+    by_name = {f["name"]: f for f in matches}
+    by_va = {f["va"]: f for f in matches}
+    symbols = {m[1]: int(m[2], 16) for m in re.finditer(
+        r" 0001:\w+ +([^ ]+) +(\w+) f ", (d / (name + ".map")).read_text())}
+    for source, count, folded, strict in (("base", 405, 17, 50), ("final", 403, 0, 56)):
+        prior = functions(a / (source + ".json"))
+        aliases = exact = 0
+        for f in prior:
+            matched = by_name.get(f["name"])
+            if matched is None:
+                matched = by_va[symbols[f["name"]]]
+                assert f["size"] == matched["size"]
+                aliases += 1
+            if f["status"] == "exact":
+                assert matched["status"] == "exact"
+                exact += 1
+        assert (len(prior), aliases, exact) == (count, folded, strict)
+        print(name, source, len(prior), aliases, exact)
+PY
+```
+
+## Earlier measurements at `e8302789f`
+
 A clean build reduced raw code differences by 16,245 bytes against the control at `4649fa491`. The DLL still differs from depot 362894. This comparison covers one DLL and leaves the complete ledgers unchanged.
 
 | Link | Whole file | .text | .rdata | .data | .reloc |
@@ -12,7 +119,7 @@ A clean build reduced raw code differences by 16,245 bytes against the control a
 
 The first four rows use the same 12 objects. The control reproduced the ledger's code and read-only differences. Its PDB ID and build time differ from the earlier run. The two final links agree byte for byte with each other in code, writable data and relocations.
 
-## What changed
+### What changed
 
 The [builder](../win9/blackmesaui.py) follows the order of the project functions in the survey map, then links the resource object and four moc objects. Qt resource registration and cleanup both use format 2. Folding the duplicate standard library destructors placed CreateInterface at RVA `0x1710`. The Qt and ANGLE import libraries precede the CRT, which brings in kernel32. The DLL order matches retail. Retail and the rebuild import the same 521 DLL and symbol pairs, including six EGL ordinals. Of those, 225 occupy different slots, split between Qt5Core (134), Qt5Gui (69) and Qt5Quick (22). All 511 non-kernel32 imports resolved against the depot.
 
@@ -22,7 +129,7 @@ The [matcher](../win/winmatch.py) found 72,802 of 95,380 rebuilt function bytes,
 
 The external framebuffer setup, rendering, instance construction, image loading and several engine client methods still differ. Retail's code virtual size is `0x1b91a`. The rebuild's is `0x1b90a`. The generated resource data, import locations, build metadata and retail's 10,344-byte certificate table also affect the raw comparison.
 
-## SHA-256
+### SHA-256
 
 | Image | Whole file | Raw .text |
 |---|---|---|
@@ -30,28 +137,3 @@ The external framebuffer setup, rendering, instance construction, image loading 
 | Control | `4bb6f6e0736d8f6ffef8526cd752f6876eec89d91c79a80fc48f3c2d7854fb2d` | `c32535b9f85653108d2ca920dbc4f3d11e640112f6bb3a0ac2a095a174c90f45` |
 | Incremental | `27908a73622f9300b9de0368b3cf161bc4f4fbbf7828d36ecdd80dd68a9e469b` | `170df995d8785a419a89b146a98088ee2325fef856887c2c6edd6c3f5b949750` |
 | Clean | `51002b3fe8638eaa4af688931f26f2277d7989b4abd1cf1e985b1248eec5401e` | `170df995d8785a419a89b146a98088ee2325fef856887c2c6edd6c3f5b949750` |
-
-## Reproduction
-
-Use the cached VS2013 Update 5, SDK 7.1A, null-graphics Wine template, Qt 5.9.9 headers and moc sources, Qt 5 rcc, LLVM and the local survey map. Run in Bash from the repository root. The [probe](../win9/probe_blackmesaui.py) snapshots the sources at prepare time. Each invocation releases the shared slot before the next step. The link and check commands return 1 while the raw files differ. Check for the import verification output to distinguish this from a build failure.
-
-```bash
-slot=/tmp/bms-build-slot.4TT41yoz/run-win
-B=devtools/bytematch/bms
-D=$(mktemp -d /tmp/bms-qt.XXXXXXXX)
-P="$B/win9/probe_blackmesaui.py"
-for step in prepare {0..11}; do
-  "$slot" env TMPDIR="$D" python3 -B -u "$P" "$D" "$step" || exit 1
-done
-"$slot" env TMPDIR="$D" python3 -B -u "$P" "$D" link
-R=/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362894/26713286/bin/BlackMesaUI.dll
-M=/Volumes/Storage/sco/bms-survey/symbols/out/26713286/BlackMesaUI.win.map.w2e
-O="$D/src/blackmesaui/Release/BlackMesaUI.dll"
-"$slot" python3 -B "$B/win/winmatch.py" "$R" "$O" --map "$M" --json "$D/ui.json"
-"$slot" shasum -a 256 "$R" "$O"
-for suite in win win9; do
-  "$slot" python3 -B -m unittest discover -s "$B/$suite" -p 'test_*.py'
-done
-```
-
-All 46 tests passed. I compared preprocessed tokens in the six changed C++ files against `4649fa491` with unrelated includes and line directives omitted. They matched for Win64, Darwin and 32-bit Scout. I did not rebuild those platforms, Speex or the rest of the inventory. The game and GUI were not run, so ANGLE rendering, Qt activation and diagnostic output still need runtime verification.
