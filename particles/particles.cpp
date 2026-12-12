@@ -26,11 +26,12 @@
 #include "studio.h"
 #include "particles_internal.h"
 
+#ifdef BMS_SCOUT_PARTICLES
+#include "particle_attribute_copy.inc"
+#endif
+
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
-
-
-
 
 // rename table from the great rename 
 static const char *s_RemapOperatorNameTable[]={
@@ -824,9 +825,20 @@ void *CParticleCollection::operator new( size_t nSize )
 	return MemAlloc_AllocAligned( nSize, 16 );
 }
 
+#ifdef BMS_SCOUT_PARTICLES
+// Inline both debug allocators early so GCC 4.8 keeps the same Purge calls
+// in the particle system definition destructor.
+inline __attribute__((always_inline)) void *MemAlloc_AllocAlignedFileLine( size_t, size_t, const char *, int );
+inline __attribute__((always_inline)) void *MemAlloc_AllocAligned( size_t, size_t, const char *, int );
+#endif
+
 void* CParticleCollection::operator new( size_t nSize, int nBlockUse, const char *pFileName, int nLine )
 {
+#ifdef BMS_SCOUT_PARTICLES
+	return MemAlloc_AllocAlignedFileLine( nSize, 16, pFileName, nLine );
+#else
 	return MemAlloc_AllocAligned( nSize, 16, pFileName, nLine );
+#endif
 }
 
 void CParticleCollection::operator delete(void *pData)
@@ -2657,32 +2669,9 @@ void CParticleCollection::SetDormant( bool bDormant )
 }
 
 
-void CParticleAttributeAddressTable::CopyParticleAttributes( int nSrcIndex, int nDestIndex ) const
-{
-	for( int p = 0; p < ARRAYSIZE( m_pAttributes ); p++ )
-	{
-		switch( m_nFloatStrides[p] )
-		{
-			case 4:										// move a float
-				m_pAttributes[p][nDestIndex] = m_pAttributes[p][nSrcIndex];
-				break;
-
-			case 12:										// move a vec3
-			{
-				// sse weirdness
-				int oldidxsse = 12 * ( nDestIndex >> 2 );
-				int oldofs = oldidxsse + ( nDestIndex & 3 );
-				int lastidxsse = 12 * ( nSrcIndex >> 2 );
-				int lastofs = lastidxsse + ( nSrcIndex & 3 );
-				
-				m_pAttributes[p][oldofs] = m_pAttributes[p][lastofs];
-				m_pAttributes[p][4 + oldofs] = m_pAttributes[p][4 + lastofs];
-				m_pAttributes[p][8 + oldofs] = m_pAttributes[p][8 + lastofs];
-				break;
-			}
-		}
-	}
-}
+#ifndef BMS_SCOUT_PARTICLES
+#include "particle_attribute_copy.inc"
+#endif
 
 void CParticleCollection::MoveParticle( int nInitialIndex, int nNewIndex )
 {

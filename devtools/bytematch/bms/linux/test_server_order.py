@@ -79,6 +79,17 @@ show:
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(result.stdout.split(), objects + extra)
 
+    def test_only_pic_particles_uses_scout_order_and_allocator(self):
+        objects = ['obj/particles.o', 'obj/particle_sort.o']
+        for project, nonpic, extra in [('particles_linux32.mak', 0, ' -DBMS_SCOUT_PARTICLES'),
+                                       ('particles_linux32.mak', 1, ''),
+                                       ('particles_linux32_srv.mak', 0, '')]:
+            with self.subTest(project=project, nonpic=nonpic):
+                result = self.expand(objects, project, nonpic, targets=objects)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stdout.splitlines(),
+                                 ['obj/particles.o -fPIC' + extra, 'obj/particle_sort.o -fPIC'])
+
     def test_flags_stay_on_their_own_objects(self):
         cases = [
             (GAME, self.project, {
