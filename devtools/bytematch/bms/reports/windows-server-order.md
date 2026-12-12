@@ -108,3 +108,21 @@ The control and final PDBs contain the same 38,404 project procedures totaling 5
 Use the private link procedure above with `/tmp/bms-build-slot.4TT41yoz/run-win` separately for each job. Keep the session manager in its corrected position throughout. Call `object_order(original, False)` with the builder at `c674ba081` for the control. For the intermediate trial remove `Func_Monitor.obj` and insert it immediately before `func_tank.obj`. For the final link use the current builder with the same arguments. The [order test](../win9/test_build9.py) checks both neighbors and all 16 objects. The client retains its prior order for all 653 inputs.
 
 The raw .text SHA-256 was `8f79eaa776319481bb85699233428141df6f4a8326a1afa80acef0be9f38e1ee` for the control and `4a88015a3f3f8ce476b0c405acded98e10e7d55f675c5a5c27fb837dc894d6d8` for both the private trial and the builder link. Compare each section with `raw_pe.difference` and read the startup pointers as little-endian DWORDs in .rdata [0x2dc, 0x580c). Use `llvm-pdbutil dump --symbols` for procedure lengths and `winmatch.pe_fields` on each image independently. All 63 win9 and six win tests passed. No full build, game run, score or ledger update took place.
+
+### Data references after reordering
+
+I rechecked the 44,823 moved references against the two local PDBs. This compares the control and final links. Retail has no matching PDB in this test.
+
+1. Run `llvm-pdbutil dump --modules --section-contribs` on both PDBs. Resolve each module number to its object path and add the image base and section RVA to each contribution offset. Group contributions by object and section.
+2. For each reference, require the same offset in a contribution of the same size, data CRC, relocation CRC and flags. Pair by ordinal when the two complete contribution sequences agree. Otherwise require a unique occurrence of the descriptor in each group.
+3. Compare each pair of contributions in memory, including zero-filled storage. Require identical HIGHLOW positions and compare all bytes outside those four-byte fields. This establishes the location and surrounding bytes. It leaves pointers stored inside the contributions unchecked.
+
+This paired 44,807 references in `.data` and 12 in `.rdata` across 2,817 contributions. Four indexed operands encode a displacement just before the start of their contribution. Each function also references the base directly. The instruction bytes outside address fields and the offsets relative to those bases agree in both links.
+
+| Function | Control base | Final base | Displacement from base |
+|---|---|---|---|
+| [GetBspFilename](../../../../game/server/nav_file.cpp) | 0x11101ac0 | 0x11101ae0 | −3 and −1 for the final three filename characters |
+| [GetDebugOverlayLine](../../../../game/server/ndebugoverlay.cpp) | 0x10874000 | 0x10873ed0 | −4 for the previous array element |
+| [CVoiceGameMgr::ClientCommand](../../../../game/shared/voice_gamemgr.cpp) | 0x108abe90 | 0x108abd60 | −4 for mask word i−1 |
+
+The control and final import tables agree slot for slot. Comparing the DLL name and imported name or ordinal at each address against retail gives 14 matches out of 176. All imported names and multiplicities agree. The 162 misplaced slots comprise 76 in tier0, 74 in KERNEL32, six in vstdlib, four in USER32 and two in RPCRT4. These differences predate the object move. Neither the data checks nor the import comparison change the retail score.
