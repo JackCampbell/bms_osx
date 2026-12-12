@@ -89,7 +89,12 @@ public:
 
 //-----------------------------------------------------------------------------
 //-----------------------------------------------------------------------------
+// VC12 omits the base vtable stores in both CBlackMesaDirector destructors.
+#ifdef BMS_WIN32_SERVER
+class NO_VTABLE IDirector
+#else
 abstract_class IDirector
+#endif
 {
 public:
 	// Where GenerateSpawnLocation searches from (names unknown)

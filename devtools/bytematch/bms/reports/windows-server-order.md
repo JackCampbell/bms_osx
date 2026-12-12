@@ -350,3 +350,73 @@ No literal intervals or exact HIGHLOW fields were lost in [0x101ddd40, 0x102a5f9
 2. Recompile buttons, client, gameinterface, newlights, vgui_gamedll_int, bms/BotAI, bms/BotAIVision and bms/env_tram_screen with the retained PCH and its matching refcount.h. Keep the server Release flags including /Z7, /DBMS_WIN32_SERVER and /DSERVER_USES_VGUI. Use /cgthreads1 without /MP. Compile public/dt_send.cpp without /Yu or /Fp. Relink with the control arguments and /CGTHREADS:1. The final raw .text SHA-256 is `884c5051f449e359804cfe62156291a27dfc632d90608e58f0be9eeb3ceedee7`.
 3. Separately check the nine objects with current headers and a fresh stdafx PCH for the eight users. All 1,964 COFF function records agreed by decorated name, raw code and relocation records. Selecting the original branches with BMS_WIN32_SERVER undefined recovers the original source in all nine files.
 4. Compare with raw_pe.difference, the map interval and startup checks above, and PDB lengths from llvm-pdbutil. All 63 win9 and six win tests passed. I did not run a full build or launch the game. I left the ledgers and scores unchanged.
+
+## Win32 server BMS folders at 71652c257
+
+The scoped link removes 73,371 code differences and 167,748 file differences. It retains all 796 project objects. The [builder](../win2/build2.py) changes only the 345 positions between world.obj and npc_playercompanion.obj. All 653 client inputs keep their previous order.
+
+| Link | File differences | .text | .rdata | .data | .reloc |
+|---|---:|---:|---:|---:|---:|
+| Reproduced control | 6,169,001 | 3,676,172 | 1,477,855 | 202,007 | 802,256 |
+| First BMS order with the relationship function moved | 6,333,555 | 3,778,315 | 1,423,662 | 201,596 | 768,773 |
+| Split the shared helpers and motor, keep the director group after the co-op rules | 6,051,918 | 3,601,674 | 1,412,423 | 200,424 | 826,686 |
+| Director group after entity_player_base with three source corrections | 6,001,253 | 3,602,801 | 1,402,499 | 201,278 | 783,965 |
+
+The first trial shifted the later aligned code by 16 bytes. Its .rdata exceeded the raw size boundary by two bytes. The final link preserves the retail RVAs, raw offsets and raw sizes of all four sections. Virtual sizes differ from retail by −208 bytes in .text, +96 in .rdata, −32 in .data and +32 in .reloc. The final link costs 1,127 code matches relative to the intermediate link. It restores the director's retail neighbors and removes another 50,665 file differences.
+
+### Evidence for the order
+
+The [server project](../../../../game/server/server_bms.vpc) already compiles four empty translation units. The Win32 server now compiles BlackMesa_Relationship_Init in bm_ai_depositions, RegisterUserMessages in bms_usermessages, the trace and bone merge helpers in bms_shared_utils and CAI_MotorTracks in ai_motor_track. The other builds include the same definitions from their original translation units. This lets the animation code stay with the player, the ID lookups stay before the achievements, and the rotor wash code follow the assault behaviors.
+
+| Procedure | Rebuilt start | Retail start |
+|---|---|---|
+| BlackMesa_Relationship_Init | 0x102ccf20 | 0x102ccf30 |
+| CBlackMesaEventLog deleting destructor | 0x102ce7e0 | 0x102ce7f0 |
+| GetAmmoDef | 0x102ce830 | 0x102ce840 |
+| ClientActive | 0x102ceb60 | 0x102ceb70 |
+| AmmoIDToAmmoName | 0x102d08e0 | 0x102d08f0 |
+| RegisterUserMessages | 0x102d0d10 | 0x102d0d20 |
+| CAI_MotorTracks constructor | 0x103cbae0 | 0x103cbe50 |
+| CBlackMesaPlayerAnimState constructor | 0x10481550 | 0x104814d0 |
+
+Of 242 project procedures in [0x102ccf20, 0x102d3640), 238 match 16 bytes later in retail after masking. The four misses are Init methods for EthicallyQuestionable, PhdPacifism, PostMortem and ProfilicPopper. The 6,326-byte relationship function still makes 460 calls to 0x100fc330.
+
+Two consecutive 93-byte CCopyableUtlVector destructors have identical masked code. The survey pairs the S_VM_BodygroupOverride version with 0x102cf090. I followed each vtable's complete object locator to the RTTI type name. The rebuilt and retail pairs for SBodygroupOverride are 0x102cf080 and 0x102cf090. For S_VM_BodygroupOverride they are 0x102cf0e0 and 0x102cf0f0. I kept the survey as recorded for the aggregate counts.
+
+For the wider comparison I used [0x102ccf20, 0x10494e70) for both rebuilt images and the retail destinations. I kept unique integration 12 exact candidates by lowercase object basename, uname and size, with the four moved groups indexed under their former owners. I required one control procedure for each key. All 8,387 final spans totaling 1,422,320 bytes agree with the recorded retail bodies after masking. In the control none of these pairs started within 2,048 bytes of retail. In the final link 8,307 do, totaling 1,416,687 bytes. Only 11 of the 8,387 start at the retail address. The group order remains an inference, especially for inputs without distinct procedure evidence. The [order test](../win9/test_build9.py) covers the boundaries and exceptions.
+
+### Compiler and source checks
+
+I tested both settings of VC12's optimize "y" pragma around CTriggerLook::Activate itself and reset optimization after the method. The Release command already uses /Oy-. Both probes emitted the original 158 bytes and identical relocation records. Retail saves EBP, establishes the frame and reserves a DWORD with push ecx. It also restores ESP and EBP before returning. The first 157 rebuilt bytes still match at retail offset four after masking. I kept the trigger unchanged.
+
+Linking director before bm_mp_coop_gamerules selects the deleting destructor from director.obj. In the first trial the destructor wrote the base vtable after destroying the scenario. Retail omits that store. [IDirector](../../../../game/server/bms/coop/idirector.h) now uses NO_VTABLE on the Win32 server. VC12 emits the 27-byte destructor and 55-byte deleting destructor at 0x1030e910 and 0x1030ea10. They match retail at 0x1030ecf0 and 0x1030edf0. The standalone 34-byte IDirector deleting destructor drops out of the link.
+
+The [entity factory](../../../../game/shared/bms/bms_basedetenator.cpp) tests the unsigned ID against the last valid value. This still rejects negative IDs. VC12 shares the early return with the invalid classname checks. The 405-byte overload at 0x1037a160 matches 0x1037a4b0. In [CBabyCrab::MaxYawSpeed](../../../../game/server/bms/npc_baby_headcrab.cpp) the explicit idle, range attack and turn cases return 120, as does the default. The walk and run cases still return 150. The 95-byte function at 0x103e3570 matches the retail switch at 0x103e38b0.
+
+All four resized bodies and BlackMesa_Relationship_Init agree after masking. Their 473 direct fields give 13 distinct target pairs, all matching at the rebuilt callee length. Five absolute fields point to corresponding offsets in the switch and two keep their numeric values. The remaining four reference the director vtable and g_pDirector. Independently paired procedures agree on both destinations. Both vtables identify CBlackMesaDirector in RTTI.
+
+### Gains and regressions
+
+| Fixed-position match | Control | Final | Lost | Gained |
+|---|---:|---:|---:|---:|
+| Literal map intervals | 5,072 | 5,086 | 2 | 16 |
+| HIGHLOW positions and values | 29,285 | 30,014 | 2 | 731 |
+| Code references to imports | 1,487 | 1,488 | 0 | 1 |
+| Import slots | 176 | 176 | 0 | 0 |
+| Startup pointers | 1,059 | 2,847 | 4 | 1,792 |
+
+Across .text, 126,059 bytes start matching and 52,688 stop matching. The initializer region [0x10001000, 0x10033a50) accounts for 52,632 fewer differences. The reordered region accounts for 20,498 fewer. All five previously aligned ranges keep every literal interval and exact HIGHLOW field. Raw differences in the first two ranges increase by 641 and 773. The button and PostInit ranges improve by four and 15. The range starting at 0x104b1800 loses 55 raw matches.
+
+The two lost literal intervals retain all their bytes at new locations. OnPostureChanged moves from 0x102fb7e0 to 0x102e2ba0 (48 bytes). The game rules proxy's YouForgotToImplementOrDeclareServerClass moves from 0x103127d0 to 0x1035f9c0 (16 bytes). The HIGHLOW field at 0x100192f6 moves to 0x1001a366 with its value unchanged. The field at 0x105b4bb1 stays in place and still points to mp_waitingforplayers_time, which moved 64 bytes earlier.
+
+All 5,456 startup entries retain their names and owners as a multiset. Of the 1,792 new pointer matches, 1,787 also match at the initializer's masked PDB length. The other five are at zero-based slots 2171, 2828, 2893, 3023 and 3288. Three of the four lost pointer matches at slots 2204, 2208 and 2211 had different masked bodies in the control. Those bm_params_weapons entries now match by pointer and masked body at slots 4610, 4614 and 4617. At 2236 the old pointer agreed but its call led to DataMapInit for CItem_SuitCharger. The retail callee at 0x10315df0 matches CEnv_GibShooter instead. The suit charger initializer is now at 2244 and its callee matches the retail suit charger at 0x103127e0.
+
+I compared 38,400 unchanged project procedures by name and length, using decorated map names and owners to separate duplicates. All 34,667 changed direct branches resolve to corresponding symbols. No differences remain outside the branch and HIGHLOW fields. For absolute targets, 125,309 agree by symbol or import, 3,017 by local offset and 22,247 by unchanged value. The other 32,671 fields form 27,007 one-to-one address pairs. Of these fields, 32,028 retain offsets from both adjacent unique symbols, 546 from the preceding symbol only, and 80 point to unique symbols when qualified by owner. The remaining 17 refer to nine same-named s_pUnpack variables. I checked those against the names and field offsets of the referencing parameter and particle initializers in both PDBs. The interior address checks do not establish the contents of the data.
+
+### Reproduction and remaining offsets
+
+Use the preceding private 796-object procedure with the retained tier1 archive, original stdafx.obj and matching PCH. Run each job separately under the run-win wrapper with one compiler or linker. The control reproduced raw .text SHA-256 `884c5051f449e359804cfe62156291a27dfc632d90608e58f0be9eeb3ceedee7`. Recompile ai_motor_track, ai_rotorwash, director, director_scene_elimination, bm_mp_coop_gamerules, npc_baby_headcrab, bm_playeranimstate, bm_ai_depositions, bms_shareddefs, bms_shared_utils, bms_usermessages and bms_basedetenator. Apply game_link_sources and link with the retained arguments. The final raw .text SHA-256 is `eb94302601e4743b54cd2c67c8afb1cfa7e36be491a155efe98492a5554fa507`.
+
+A separate compile with current headers and a fresh PCH matched all 1,225 COFF functions by name, raw code and relocations. With BMS_WIN32_SERVER undefined, expanding the moved definitions recovered the original source statements. All 63 win9 and six win tests passed. I did not run a full build or launch the game. The surveys, ledgers and scores are unchanged.
+
+The 932 trigger pairs remain 16 bytes early. Retail places the 688 aligned bytes of logic_achievement at 0x102d3650. The rebuild still places them at 0x101c1090. Moving that object alone would disturb the aligned code before world. The 474 pairs starting at 0x10494e70 remain 96 bytes late. Around NPC_Fire the distance to the following method is 960 bytes in the rebuild and 1,088 in retail. Five subsequent methods start 32 bytes early before two one-byte virtual methods occupy separate aligned slots. All 569 pairs starting at 0x104b1800 remain aligned. All three groups still match at their paired starts after masking.

@@ -2475,6 +2475,13 @@ float CBabyCrab::MaxYawSpeed( void )
 {
 	switch ( GetActivity() )
 	{
+#ifdef BMS_WIN32_SERVER
+	case ACT_IDLE:
+	case ACT_RANGE_ATTACK1:
+	case ACT_TURN_LEFT:
+	case ACT_TURN_RIGHT:
+		return 120;
+#endif
 	case ACT_RUN:
 	case ACT_WALK:
 		return 150;

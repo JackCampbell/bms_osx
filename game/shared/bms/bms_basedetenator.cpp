@@ -505,7 +505,11 @@ CBlackMesaBaseDetonator *CBlackMesaBaseDetonator::Create( BMDetenatorID iID, con
 
 CBlackMesaBaseDetonator *CBlackMesaBaseDetonator::Create( BMDetenatorID iID, const Vector &vecTarget, float flSpeed, CBaseCombatCharacter *pOwner, CBaseAnimating *pLauncher )
 {
+#ifdef BMS_WIN32_SERVER
+	if ( static_cast< unsigned int >( iID ) > DETENATOR_MAX - 1 )
+#else
 	if ( iID < 0 || iID >= DETENATOR_MAX )
+#endif
 		return NULL;
 
 	const char *pszClassname = DetenatorIDToClassname( iID );

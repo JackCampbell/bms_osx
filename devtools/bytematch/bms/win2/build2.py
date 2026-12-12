@@ -350,12 +350,52 @@ SERVER_HL2_ORDER = (
     "npc_bullseye", "npc_crow", "proto_sniper",
 )
 
-# Retail first uses ConColorMsg in NextBot, DevLog in the item code and
-# CThreadMutex in tactical awareness. Keep the related objects together.
-SERVER_NPC_ORDER = (
-    "ai_behavior_assault_marine", "ai_behavior_assault_shared", "bms_debug_npcs",
-    "gamesystem_tacticalawareness", "ai_goal_throw_prop", "npc_hecu_marine",
+# The BMS VPC lists sources by directory. The Win32 server instead groups
+# them by feature after world.cpp. A trailing * keeps the rest of a family
+# in filename order. Explicit names take precedence over family matches.
+# See reports/windows-server-order.md for the procedure and startup evidence.
+SERVER_BMS_ORDER = (
+    "bm_ai_depositions", "bm_damage", "bm_eventlog", "bms_ammodef", "bms_client",
+    "bms_game_instance_data", "bms_gamevars_shared", "bms_hitgroup_special",
+    "bms_shareddefs", "bms_usermessages", "bms_achievements",
+    "attackcomponent_*", "gamesystem_attackprocessor", "behaviortreenode_*",
+    "bms_bot_temp", "ai_bot_*", "botai*", "groundbotai*",
+    "nextbot", "nextbotgroundlocomotion", "nextbotmanager", "simple_bot",
+    "nextbotbodyinterface", "nextbotcomponentinterface", "nextbotintentioninterface",
+    "nextbotinterface", "nextbotlocomotioninterface", "nextbotvisioninterface",
+    "func_nav_prerequisite", "nextbotchasepath", "nextbotpath*", "nextbotplayer*",
+    "bot_zombie", "entity_player_base", "director*",
+    "animated_follower", "camera_death", "bm_healthcharger", "bm_suitcharger", "bm_basecharger",
+    "env_*", "filter_*", "func_*", "entity_mp_gamerules", "entity_roundstart", "entity_roundwin",
+    "mp_round_time", "info_*", "item_*", "item_basepickup", "logic_*", "misc_*",
+    "point_weaponstrip", "prop_*", "lensflare", "bm_ambient_generic", "te_bullet", "te_tau_beam",
+    "bms_tracerbullet", "bms_triggers", "trigger_*", "music_track",
+    "bms_gamemovement", "bms_movedata", "bms_playermove", "hl_gamemovement",
+    "bm_mp_*", "bm_sp_gamerules", "bms_dm_entityfilter", "bms_grstatebase",
+    "bms_intermissionstate", "bms_roundstate", "bms_warmupstate",
+    "achievementsystem", "autoaimsystem", "bms_auto_map_loader", "bms_gib_manager_*",
+    "bms_mp_statistics", "bms_ragdoll_manager", "chapterunlocksystem", "charactersystem",
+    "cratespewmanager", "entityinfosystem", "gravityresetter", "inboundtramhack",
+    "physicscachesystem", "squadmanagersystem", "grenade_*", "bms_basedetenator",
+    "bms_basegrenade", "bms_baseprojectile", "bm_heatmap", "bm_killstreak_announcer",
+    "bm_nav_*", "ai_base*", "ai_behavior_*", "ai_behavior_assault_marine",
+    "ai_behavior_assault_shared", "ai_rotorwash", "bms_debug_npcs", "gamesystem_tacticalawareness",
+    "ai_goal_throw_prop", "npc_hecu_marine", "npc_gman", "npc_human_*", "npc_apache",
+    "npc_osprey", "npc_sentry_*", "npc_vehicle_*", "npc_xenturret", "ai_motor_track", "npc_*",
+    "bm_params_*", "bms_pickup_controller", "playercollector", "bms_player", "bms_player_shared",
+    "bm_playeranimstate", "bms_shared_utils", "dopplereffecthelper", "dynamiclighthelper",
+    "particleemitterhelper", "targetmotionevent", "bm_voicemanager", "te_blackmesa_shot",
+    "weapon_*", "bms_weapon_*", "weapon_gluon", "weapon_gluon_shared", "bms_viewmodel",
 )
+
+
+def server_bms_order(stem):
+    if stem in SERVER_BMS_ORDER:
+        return SERVER_BMS_ORDER.index(stem)
+    for index, name in enumerate(SERVER_BMS_ORDER):
+        if name.endswith("*") and stem.startswith(name[:-1]):
+            return index
+    return len(SERVER_BMS_ORDER)
 
 
 def game_link_sources(game, sources):
@@ -396,14 +436,10 @@ def game_link_sources(game, sources):
             return "/source files/hl2 dll", hl2_order[filename], filename
         if game == "server":
             stem = Path(filename).stem
-            if stem in SERVER_NPC_ORDER:
-                return "/source files/bms", len(hl2_order), "npc_hecu_marine.cpp", SERVER_NPC_ORDER.index(stem)
-            # GroundBot supplies the shared locomotion RTTI before the NextBot interfaces.
-            if stem in {"groundbotai", "groundbotailocomotion"} or (
-                    "/nextbot/" in path and stem.startswith("nextbot") and stem.endswith("interface")):
-                return "/source files/bms", len(hl2_order), "botaivision.cpp", filename
             if stem == "bms_nav_ui":
                 return "/source files/ui", len(hl2_order), ""
+            if "/bms/" in path or "/nextbot/" in path:
+                return "/source files/bms", server_bms_order(stem), filename
         return folder(path), len(hl2_order), filename
 
     return sorted(sources, key=key)
