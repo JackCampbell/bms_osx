@@ -1,4 +1,5 @@
 """Relink Win32 datacache with a fresh studio byte-swap object and cached dependencies."""
+from collections import Counter
 from pathlib import Path
 import sys
 import tempfile
@@ -18,6 +19,18 @@ def map_fields(image, start):
     if len(record) != 24:
         raise ValueError(f"Truncated datamap at {start:#x}")
     return record[:8] + record[12:]
+
+
+def check_references(classes, refs, literals, embedded):
+    """Check the initializer operands for each class in build 26713286."""
+    expected = Counter((name, offset) for name in classes for offset in (0, 0, 4, 12))
+    if refs != expected:
+        raise ValueError("Unexpected map operands by class and field")
+    if literals != Counter(classes):
+        raise ValueError("Expected one name operand per class")
+    if embedded != Counter((name, 0) for name in (
+            "mstudio_modelvertexdata_t", "mstudio_meshvertexdata_t", "mstudioboneweight_t")):
+        raise ValueError("Unexpected embedded maps")
 
 
 def check_maps(retail, rebuilt):
@@ -57,22 +70,26 @@ def check_maps(retail, rebuilt):
     for name, contents in fields.items():
         if contents != other_fields[name]:
             raise ValueError(f"Different datamap contents for {name}")
-    refs = literals = embedded = 0
+    refs, literals, embedded = Counter(), Counter(), Counter()
     for site, addr in left.items():
         target = right[site]
         if addr in maps:
             if maps[addr] != other_maps.get(target):
                 raise ValueError(f"Different map or field at {site:#x}")
             if 0x1000 <= site < 0x2a000:
-                refs += 1
+                refs[maps[addr]] += 1
             else:
-                embedded += 1
+                embedded[maps[addr]] += 1
         elif 0x1000 <= site < 0x2a000 and addr in names:
             if addr != target:
                 raise ValueError(f"Different name at {site:#x}")
-            literals += 1
+            literals[names[addr]] += 1
+    check_references(names.values(), refs, literals, embedded)
+    refs, literals, embedded = (sum(c.values()) for c in (refs, literals, embedded))
     if (refs, literals, embedded) != (276, 69, 3):
         raise ValueError(f"Unexpected map reference counts {(refs, literals, embedded)}")
+    matched = sum(maps[i] == other_maps[i] for i in range(first, first + count * stride, stride))
+    print(f"{matched} of {count} writable maps at their retail addresses")
     print(f"Verified {refs} map operands, {literals} name operands and {embedded} embedded map pointers")
 
 

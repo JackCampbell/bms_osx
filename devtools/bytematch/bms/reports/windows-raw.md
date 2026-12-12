@@ -1,5 +1,37 @@
 # Win32 whole-file comparison for build 26713286
 
+## Win32 datacache at `4f5a9984c`
+
+Two scoped links matched all 164,864 bytes of `.text`, 41,984 bytes of `.data` and 12,800 bytes of `.reloc`. The 29 differing bytes in `.rdata` are debug and export metadata. Both DLLs still differ from retail in the PE headers and lack its 10,344-byte certificate table. The full and partial ledgers are unchanged.
+
+| datacache link | Whole-file differences | .text | .rdata | .data | .reloc |
+|---|---:|---:|---:|---:|---:|
+| Grouped class names at `ea791e17d` | 11,372 | 519 | 29 | 136 | 0 |
+| Grouped writable maps, first link | 10,716 | 0 | 29 | 0 | 0 |
+| Grouped writable maps, second link | 10,717 | 0 | 29 | 0 | 0 |
+
+With `/Gw`, MSVC emitted the 69 class statics in separate COFF sections. LINK kept their order. Moving the definitions into retail order at the end of the source file left every map in its old position. Putting those definitions in one data section also preserved the compiler's order within that section.
+
+The Win32 datacache build now groups the writable records independently of the names. Each of the 69 classes refers to its own record. The initializers use those records directly because loading through the class references kept 69 extra pointers in the DLL. Only the studio byte-swap declarations in this build use references. No other datacache object in the scoped link referenced an `m_DataMap` symbol.
+
+The [probe](../win9/probe_datacache.py) found all 69 records and class names at their retail addresses. It checks all 20 bytes outside the relocated name in each 24-byte record. It also checks the class and field at each of the 276 code operands. Each class has two references to offset zero, one to offset four, one to offset twelve and one to its name. The three embedded pointers target the model vertex data, mesh vertex data and bone weights maps.
+
+Run the probe twice from the repository root with the int12 cache and null graphics prefix described below. It returns 1 because the whole-file comparison still differs.
+
+```sh
+/tmp/bms-build-slot.4TT41yoz/run-win python3 -B -u devtools/bytematch/bms/win9/probe_datacache.py
+```
+
+| DLL | SHA-256 |
+|---|---|
+| Retail | `5bafda36329490986d8a2eaad70b62c6ab97709c4c3d677d1627a4df35e31114` |
+| First link | `5c9c2a07e2f149285894b8b96cd3c887e072115e9e99e499386a4a01100a03da` |
+| Second link | `1199ffb101ebbf701d7d04749e326316de9d8a9aa587477de119a213ddb89acb` |
+
+All 44 tests passed across win, win9 and linux. I compared preprocessed tokens for the five edited C++ files against `ea791e17d` with unrelated includes omitted. They matched under Win64, Darwin, Scout and Win32 without `MDLCACHE_DLL_EXPORT`. I did not rebuild those targets.
+
+Four StudioRender object trials changed the size of the mesh routine. Subtracting two indices in a separate conditional extended the mesh routine by 16 bytes. Caching the second strip limit shortened it by 16. Reusing the vertex format flag shortened it by 32, and reading the normal by reference shortened it by 48. Splitting the tangent tests produced identical code. I kept the existing StudioRender source.
+
 ## Scoped Win32 links after `5a2d4b774`
 
 StudioRender has 225 fewer differing code bytes and datacache has 136 fewer. InputSystem still has 118. These links used private copies of cached int12 dependencies and the retail files for build 26713286. The full and partial ledgers are unchanged.
