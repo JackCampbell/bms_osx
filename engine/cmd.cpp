@@ -13,6 +13,9 @@
 #include <windows.h>
 #endif
 
+#ifdef BMS_WIN32
+extern int cmd_clientslot;
+#endif
 #include "quakedef.h"						 
 #include "zone.h"
 #include "tier0/vcrmode.h"
@@ -579,7 +582,11 @@ Cmd_Exec_f
 ===============
 */
 
+#ifdef BMS_WIN32
+#include "cmd_validpath.inl"
+#else
 bool COM_IsValidPath__allowAbsolute( const char *pszFilename );
+#endif
 #line 567
 void Cmd_Exec_f( const CCommand &args )
 {
@@ -843,24 +850,9 @@ CON_COMMAND( cmd, "Forward command to server." )
 
 CON_COMMAND_AUTOCOMPLETEFILE( exec, Cmd_Exec_f, "Execute script file.", "cfg", cfg );
 
-bool COM_IsValidPath__allowAbsolute( const char *pszFilename )
-{
-	if ( !pszFilename )
-	{
-		return false;
-	}
-
-	if ( Q_strlen( pszFilename ) <= 0    ||
-		Q_strstr( pszFilename, "\\\\" ) ||	// to protect network paths
-		Q_strstr( pszFilename, ".." ) ||   // to protect relative paths
-		Q_strstr( pszFilename, "\n" ) ||   // CFileSystem_Stdio::FS_fopen doesn't allow this
-		Q_strstr( pszFilename, "\r" ) )    // CFileSystem_Stdio::FS_fopen doesn't allow this
-	{
-		return false;
-	}
-
-	return true;
-}
+#ifndef BMS_WIN32
+#include "cmd_validpath.inl"
+#endif
 #line 818
 
 void Cmd_Init( void )

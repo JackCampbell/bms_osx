@@ -25,6 +25,9 @@
 extern const MaterialSystem_Config_t *g_pMaterialSystemConfig;
 extern IMaterial *g_materialEmpty;
 extern int g_nMapLoadCount;
+extern class IEngineSpatialQuery *g_pToolBSPTree;
+extern bool scr_disabled_for_loading;
+extern bool scr_initialized;
 #endif
 #include "gl_model.h"
 #include "r_local.h"

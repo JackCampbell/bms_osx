@@ -40,6 +40,8 @@ extern ConVar *sv_noclipduringpause;
 extern bool g_bTextMode;
 extern bool g_bInErrorExit;
 extern CSysModule *g_GameDLL;
+static FileFindHandle_t g_hfind = FILESYSTEM_INVALID_FIND_HANDLE;
+extern bool g_bUpdateMinidumpComment;
 #endif
 #include "sys_dll.h"
 #include "ivideomode.h"
@@ -123,7 +125,9 @@ bool g_bTextMode = false;
 // Set to true when we exit from an error.
 bool g_bInErrorExit = false;
 
+#ifndef BMS_WIN32
 static FileFindHandle_t	g_hfind = FILESYSTEM_INVALID_FIND_HANDLE;
+#endif
 
 // The extension DLL directory--one entry per loaded DLL
 CSysModule *g_GameDLL = NULL;
