@@ -13,8 +13,12 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-
-
+#ifdef BMS_WIN32_SERVER
+const char *CAI_TauntBehavior::GetName()
+{
+	return "Taunt";
+}
+#endif
 
 //-----------------------------------------------------------------------------
 bool CAI_TauntBehavior::FValidateHintType( CAI_Hint *pHint )

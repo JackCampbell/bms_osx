@@ -2,6 +2,9 @@
 
 #include "cbase.h"
 #include "props.h"
+#ifdef BMS_WIN32_SERVER
+#include "soundent.h"
+#endif
 #include "ai_behavior.h"
 #include "ai_baseflyer.h"
 #include "ai_squadslot.h"
@@ -889,7 +892,15 @@ bool CNPC_AlienController::MovementCost( int moveType, const Vector &vecStart, c
 
 bool CNPC_AlienController::OverrideMove( float flInterval )
 {
+#ifdef BMS_WIN32_SERVER
+	if ( !BaseClass::OverrideMove( flInterval ) )
+	{
+		CSoundEnt::InsertSound( SOUND_DANGER, GetAbsOrigin(), 128, flInterval, this );
+		return false;
+	}
+#else
 	BaseClass::OverrideMove( flInterval );
+#endif
 
 	if ( GetSquad() && GetEnemy() )
 	{
@@ -1014,6 +1025,17 @@ bool CNPC_AlienController::ShouldAvoidPosition( const Vector &vecPos )
 	vecTarget.z = 0;
 	vecOrigin.z = 0;
 
+#ifdef BMS_WIN32_SERVER
+	if ( ( vecGoal - vecTarget ).Length() < sk_controller_enemy_avoidance_distance.GetFloat() )
+	{
+		DevMsg( 3, "Failed with distance: %f\n", ( vecGoal - vecTarget ).Length() );
+		return true;
+	}
+
+	if ( ( vecOrigin - vecGoal ).Length() > ( vecOrigin - vecTarget ).Length() )
+		return true;
+	return false;
+#else
 	float flDist = ( vecGoal - vecTarget ).Length();
 	if ( flDist < sk_controller_enemy_avoidance_distance.GetFloat() )
 	{
@@ -1022,6 +1044,7 @@ bool CNPC_AlienController::ShouldAvoidPosition( const Vector &vecPos )
 	}
 
 	return ( vecOrigin - vecGoal ).Length() > ( vecOrigin - vecTarget ).Length();
+#endif
 }
 
 void CNPC_AlienController::UpdateMovementGesture( Activity activity, float flWeight )

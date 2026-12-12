@@ -52,6 +52,11 @@ enum
 	SQUAD_SLOT_EAT = LAST_SHARED_SQUADSLOT,
 };
 
+#ifdef BMS_WIN32_SERVER
+// VC12 orders this helper between SpeakMapmakerInterruptConcept and SquadSlotName.
+#define FireSpit Spit
+#endif
+
 class CNPC_Bullsquid : public CAI_BehaviorHost<CAI_BlendedNPC>
 {
 public:
@@ -290,6 +295,10 @@ void CNPC_Bullsquid::FireSpit( const char *pszModel, const Vector &vecVelocity )
 	CBlackMesaBaseDetonator::Create( (BMDetenatorID)7, vecSrc, angAngles, vecVelocity, angImpulse, this );
 	GetShotRegulator()->OnFiredWeapon();
 }
+
+#ifdef BMS_WIN32_SERVER
+#undef FireSpit
+#endif
 
 int CNPC_Bullsquid::OnTakeDamage_Alive( CTakeDamageInfo const& a0 )
 {

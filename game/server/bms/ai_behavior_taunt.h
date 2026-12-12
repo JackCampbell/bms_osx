@@ -17,7 +17,11 @@ class CAI_TauntBehavior : public CAI_SimpleBehavior
 	DECLARE_CLASS( CAI_TauntBehavior, CAI_SimpleBehavior );
 
 public:
+#ifdef BMS_WIN32_SERVER
+	virtual const char *GetName();
+#else
 	virtual const char *GetName() { return "Taunt"; }
+#endif
 
 	virtual bool FValidateHintType( CAI_Hint *pHint );
 	virtual bool IsInterruptable( void );

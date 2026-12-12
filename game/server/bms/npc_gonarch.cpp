@@ -505,6 +505,11 @@ struct PhysicsObjectCriteria_t
 	float	flNearRadius;						// If we won't hit the player with the object, but get this close, throw anyway
 };
 
+#ifdef BMS_WIN32_SERVER
+// VC12 places the timer check between CanBecomeRagdoll and CanMoveToPoint.
+#define CanAttack CanDoAttack
+#endif
+
 struct GON_ATK_STATE_t
 {
 	void Reset()
@@ -7361,7 +7366,11 @@ void CNPC_Gonarch::ChargeLookAhead( void )
 	trace_t	tr;
 	Vector vecForward;
 	GetVectors( &vecForward, NULL, NULL );
+#ifdef BMS_WIN32_SERVER
+	Vector vecTestPos = ( vecForward * m_flGroundSpeed * 0.75 ) + GetAbsOrigin();
+#else
 	Vector vecTestPos = GetAbsOrigin() + ( vecForward * m_flGroundSpeed * 0.75 );
+#endif
 	Vector testHullMins = GetHullMins();
 	Vector testHullMaxs = GetHullMaxs();
 	testHullMins.z += StepHeight();
@@ -7739,6 +7748,10 @@ void CNPC_Gonarch::UpdatePhysicsTarget( bool bPreferObjectsAlongTargetVector, fl
 		m_flPhysicsCheckTime = gpGlobals->curtime + 1.0f;
 	}
 }
+
+#ifdef BMS_WIN32_SERVER
+#undef CanAttack
+#endif
 
 bool CNPC_Gonarch::CanMoveToPoint( Vector vecUnused, float flDist, Vector &vecResult )
 {
