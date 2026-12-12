@@ -676,6 +676,9 @@ inline CVertexBuilder::CVertexBuilder( IVertexBuffer *pVertexBuffer, VertexForma
 #endif
 }
 
+#ifdef BMS_SCOUT_SHADERAPI
+__attribute__((always_inline))
+#endif
 inline CVertexBuilder::~CVertexBuilder()
 {
 	if ( m_pVertexBuffer && m_pVertexBuffer->IsDynamic() )
@@ -2525,6 +2528,9 @@ inline CIndexBuilder::CIndexBuilder( IIndexBuffer *pIndexBuffer, MaterialIndexFo
 #endif
 }
 
+#ifdef BMS_SCOUT_SHADERAPI
+__attribute__((always_inline))
+#endif
 inline CIndexBuilder::~CIndexBuilder()
 {
 	if ( m_pIndexBuffer && m_pIndexBuffer->IsDynamic() )
@@ -3031,6 +3037,11 @@ class CMeshBuilder : public MeshDesc_t
 {
 public:
 	CMeshBuilder();
+#ifdef BMS_SCOUT_SHADERAPI
+	__attribute__((always_inline))
+#endif
+// Keep the existing __LINE__ diagnostic below unchanged for other builds.
+#line 3034
 	~CMeshBuilder() { Assert(!m_pMesh); }		// if this fires you did a Begin() without an End()
 
 	operator CIndexBuilder&() { return m_IndexBuilder; }

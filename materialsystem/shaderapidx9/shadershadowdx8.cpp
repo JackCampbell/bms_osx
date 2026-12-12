@@ -728,6 +728,14 @@ void CShaderShadowDX8::VertexShaderVertexFormat( unsigned int nFlags,
 }
 
 
+#if defined( __linux__ ) && defined( __i386__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8
+#define BMS_SCOUT_EARLY_LIGHTMAP
+float CShaderShadowDX8::GetLightMapScaleFactor( void ) const
+{
+	return g_pHardwareConfig->GetLightMapScaleFactor();
+}
+#endif
+
 //-----------------------------------------------------------------------------
 // Compute the vertex format from vertex descriptor flags
 //-----------------------------------------------------------------------------
@@ -1008,10 +1016,12 @@ void CShaderShadowDX8::ComputeAggregateShadowState( )
 	}
 }
 
+#ifndef BMS_SCOUT_EARLY_LIGHTMAP
 float CShaderShadowDX8::GetLightMapScaleFactor( void ) const
 {
 	return g_pHardwareConfig->GetLightMapScaleFactor();
 }
+#endif
 
 void CShaderShadowDX8::FogMode( ShaderFogMode_t fogMode )
 {
