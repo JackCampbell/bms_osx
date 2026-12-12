@@ -522,8 +522,10 @@ public:
 	DELEGATE_TO_OBJECT_1V(					SyncMatrix, MaterialMatrixMode_t, GetRenderContextInternal() );
 	DELEGATE_TO_OBJECT_0( bool,				OnFlushBufferedPrimitives, GetRenderContextInternal() );
 	void									OnThreadEvent( uint32 threadEvent );
+#if !( defined( __linux__ ) && defined( __i386__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8 )
 	DELEGATE_TO_OBJECT_0C( bool,			IsCSMDeferred, GetRenderContextInternal() );
 	DELEGATE_TO_OBJECT_0C( CSMQualityMode_t, GetCSMQualityMode, GetRenderContextInternal() );
+#endif
 	ShaderAPITextureHandle_t				GetShaderAPITextureBindHandle( ITexture *pTexture, int nFrame, int nTextureChannel ); // JasonM ????
 
 
@@ -568,6 +570,10 @@ public:
 	DELEGATE_TO_OBJECT_0( MaterialHeightClipMode_t, GetHeightClipMode, GetRenderContextInternal() );
 	DELEGATE_TO_OBJECT_0C( bool,			InFlashlightMode, GetRenderContextInternal() );
 	DELEGATE_TO_OBJECT_0C( bool,			IsCascadedShadowMapping, GetRenderContextInternal() );
+#if defined( __linux__ ) && defined( __i386__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8
+	DELEGATE_TO_OBJECT_0C( bool,			IsCSMDeferred, GetRenderContextInternal() );
+	DELEGATE_TO_OBJECT_0C( CSMQualityMode_t, GetCSMQualityMode, GetRenderContextInternal() );
+#endif
 
 	// IShaderUtil
 	DELEGATE_TO_OBJECT_2V(					BindStandardTexture, Sampler_t, StandardTextureId_t, &m_HardwareRenderContext );

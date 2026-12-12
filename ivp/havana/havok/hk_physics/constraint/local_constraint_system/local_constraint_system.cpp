@@ -43,15 +43,11 @@ hk_Local_Constraint_System::~hk_Local_Constraint_System()
 	}
 }
 
-void hk_Local_Constraint_System::get_constraints_in_system(hk_Array<hk_Constraint*>& constraints_out)
-{
-	for (hk_Array<hk_Constraint*>::iterator i = m_constraints.start();
-		m_constraints.is_valid(i);
-		i = m_constraints.next(i))
-	{
-		constraints_out.add_element(m_constraints.get_element(i));
-	}
-}
+#ifdef BMS_SCOUT_IVP_ORDER
+#include "local_constraint_system_write_to_blueprint.inl"
+#else
+#include "local_constraint_system_get_constraints_in_system.inl"
+#endif
 
 //@@CB
 void hk_Local_Constraint_System::entity_deletion_event(hk_Entity* entity)
@@ -169,23 +165,17 @@ void hk_Local_Constraint_System::deactivate_silently()
 	}
 }
 
-void hk_Local_Constraint_System::write_to_blueprint(hk_Local_Constraint_System_BP* bpOut)
-{
-	bpOut->m_damp = 1.0f;
-	bpOut->m_tau = 1.0f;
-	bpOut->m_n_iterations = m_n_iterations - 2;
-	bpOut->m_active = m_is_active;
-	bpOut->m_minErrorTicks = m_minErrorTicks;
-	bpOut->m_errorTolerance = m_errorTolerance;
-}
+#ifdef BMS_SCOUT_IVP_ORDER
+#include "local_constraint_system_get_effected_entities.inl"
+#else
+#include "local_constraint_system_write_to_blueprint.inl"
+#endif
 
-void hk_Local_Constraint_System::report_square_error(float errSq)
-{
-	if ( errSq > m_errorTolerance * m_errorTolerance )
-	{
-		m_errorThisTick = true;
-	}
-}
+#ifdef BMS_SCOUT_IVP_ORDER
+#include "local_constraint_system_get_constraints_in_system.inl"
+#else
+#include "local_constraint_system_report_square_error.inl"
+#endif
 
 void hk_Local_Constraint_System::solve_penetration(IVP_Real_Object* pivp0, IVP_Real_Object* pivp1)
 {
@@ -235,15 +225,11 @@ void hk_Local_Constraint_System::sort_constraints()
 	}
 }
 
-void hk_Local_Constraint_System::get_effected_entities(hk_Array<hk_Entity*>& ent_out)
-{
-	for (hk_Array<hk_Entity*>::iterator i = m_bodies.start();
-		m_bodies.is_valid(i);
-		i = m_bodies.next(i))
-	{
-		ent_out.add_element(m_bodies.get_element(i));
-	}
-}
+#ifdef BMS_SCOUT_IVP_ORDER
+#include "local_constraint_system_report_square_error.inl"
+#else
+#include "local_constraint_system_get_effected_entities.inl"
+#endif
 
 //virtual hk_real get_minimum_simulation_frequency(hk_Array<hk_Entity> *);
 
@@ -302,9 +288,14 @@ void hk_Local_Constraint_System::apply_effector_PSI(hk_PSI_Info& pi, hk_Array<hk
 		IVP_DOUBLE speed_change = (grav * 2.0f) * d_time;
 		IVP_FLOAT mass = 0;
 
+#ifdef BMS_SCOUT_IVP_ORDER
+		// Decrement before the test so GCC keeps one loop condition.
+		for (int i = m_bodies.length(); --i >= 0;)
+#else
 		for (hk_Array<hk_Rigid_Body*>::iterator i = m_bodies.start();
 			m_bodies.is_valid(i);
 			i = m_bodies.next(i))
+#endif
 		{
 			hk_Rigid_Body *body = m_bodies.get_element(i);
 			if ( body )

@@ -57,3 +57,9 @@ BMS_POST_SHADERS := bms_flare bms_flare_modulate bms_flare_threshold bms_postpro
 $(addprefix $(OBJ_DIR)/,$(addsuffix .o,$(BMS_POST_SHADERS))): override GCC_ExtraCompilerFlags += -DBMS_SCOUT_EARLY_SHADER_ACCESSORS
 $(OBJ_DIR)/gblight.o $(OBJ_DIR)/gbxog.o: override GCC_ExtraCompilerFlags += -DBMS_SCOUT_EARLY_SHADER_NAME
 endif
+
+# Keep the vertex builder and render context cleanup calls in the texture upload path.
+ifneq ($(filter materialsystem_linux32.mak materialsystem_linux32_srv.mak,$(BMS_MAK)),)
+$(OBJ_DIR)/texturemanager.o: override GCC_ExtraCompilerFlags += --param max-inline-insns-auto=35
+$(OBJ_DIR)/texturemanager.o: /tu_flags.mk
+endif

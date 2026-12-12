@@ -1685,10 +1685,9 @@ bool CShaderSystem::CanUseEditorMaterials() const
 	return MaterialSystem()->CanUseEditorMaterials();
 }
 
-void CShaderSystem::AddShaderComboInformation( const ShaderComboSemantics_t *pSemantics )
-{
-	g_pShaderAPI->AddShaderComboInformation( pSemantics );
-}
+#if !( defined( __linux__ ) && defined( __i386__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8 )
+#include "shadersystem_combo_information.inl"
+#endif
 
 
 //-----------------------------------------------------------------------------
@@ -1929,6 +1928,10 @@ void CShaderSystem::BindTexture( Sampler_t sampler1, ITexture *pTexture, int nFr
 	}
 }
 
+
+#if defined( __linux__ ) && defined( __i386__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8
+#include "shadersystem_combo_information.inl"
+#endif
 
 void CShaderSystem::BindTexture( Sampler_t sampler1, Sampler_t sampler2, ITexture *pTexture, int nFrame /* = 0 */ )
 {

@@ -150,10 +150,9 @@ void IVP_Real_Object::recompile_material_changed() {
     this->get_core()->values_changed_recalc_redundants();
 }
 
-void IVP_Real_Object::force_grow_friction_system() {
-    get_all_near_mindists();
-    physical_core->grow_friction_system();
-}
+#ifndef BMS_SCOUT_IVP_ORDER
+#include "ivp_force_grow_friction_system.inl"
+#endif
 
 void IVP_Real_Object::enable_collision_detection(IVP_BOOL enable){
     if (enable){
@@ -592,6 +591,10 @@ void IVP_Real_Object::revive_nearest_objects_grow_fs() {
   }
 }
 
+#ifdef BMS_SCOUT_IVP_ORDER
+#include "ivp_force_grow_friction_system.inl"
+#endif
+
 void IVP_Real_Object::unlink_contact_points(IVP_BOOL silent) {
     // then delete static friction datas @@@OS, loop only once + flag 
     int debug_once=0;
@@ -625,6 +628,10 @@ void IVP_Real_Object::unlink_contact_points(IVP_BOOL silent) {
 	}
     }
 }
+
+#ifdef BMS_SCOUT_IVP_ORDER
+#include "ivp_unlink_contact_points_for_object.inl"
+#endif
 
 #line 705
 void IVP_Real_Object::clear_internal_references() {
@@ -878,28 +885,9 @@ void IVP_Real_Object::init_object_core(IVP_Environment *i_environment, const IVP
     core->calc_next_PSI_matrix_zero_speed( &es );
 }
 
-void IVP_Real_Object::unlink_contact_points_for_object( IVP_Real_Object *other_object ){
-    // then delete static friction datas @@@OS, loop only once + flag 
-    IVP_Synapse_Friction *fr_synapse = get_first_friction_synapse();
-    if( !fr_synapse ) return;
-
-    do {
-        IVP_Contact_Point *fr_mindist=fr_synapse->get_contact_point();
-        IVP_Friction_System *fr_sys=fr_mindist->l_friction_system;
-
-        fr_synapse = fr_synapse->get_next();
-
-        if( fr_mindist->get_synapse(0)->l_obj == other_object ||
-            fr_mindist->get_synapse(1)->l_obj == other_object )
-            fr_sys->delete_friction_distance(fr_mindist);
-
-        if( !fr_sys->friction_dist_number )
-        {
-            P_DELETE(fr_sys);
-            return;
-        }
-    } while ( fr_synapse != NULL );
-}
+#ifndef BMS_SCOUT_IVP_ORDER
+#include "ivp_unlink_contact_points_for_object.inl"
+#endif
 
 
 int IVP_Real_Object::get_collision_check_reference_count(){ // see IVP_Universe_Manager for details

@@ -5,6 +5,11 @@
 #ifndef WIN32
 #pragma implementation "ivp_mindist.hxx"
 #pragma implementation "ivp_mindist_intern.hxx"
+#pragma implementation "ivp_mindist_base.hxx"
+#if defined( __linux__ ) && defined( __i386__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8
+// Define the base before the delegator so GCC emits the RTTI in that order.
+#define BMS_SCOUT_MINDIST_BASE_FIRST
+#endif
 #endif
 #include <ivp_physics.hxx>
 #include <ivp_performancecounter.hxx>

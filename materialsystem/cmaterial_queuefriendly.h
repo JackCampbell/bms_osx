@@ -67,8 +67,13 @@ public:
 	virtual void			DeleteIfUnreferenced();	
 	virtual void			RecomputeStateSnapshots();
 	virtual bool			IsTranslucent();
+#if defined( __linux__ ) && defined( __i386__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8
+	virtual void			IncrementTranslucencyCount();
+	virtual void			DecrementTranslucencyCount();
+#else
 	virtual void			IncrementTranslucencyCount() { m_pRealTimeVersion->IncrementTranslucencyCount(); }
 	virtual void			DecrementTranslucencyCount() { m_pRealTimeVersion->DecrementTranslucencyCount(); }
+#endif
 	virtual bool			NeedsPowerOfTwoFrameBufferTexture( bool bCheckSpecificToThisFrame = true );
 	virtual bool			NeedsFullFrameBufferTexture( bool bCheckSpecificToThisFrame = true );
 	virtual void			AlphaModulate( float alpha );

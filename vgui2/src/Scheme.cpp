@@ -1178,6 +1178,23 @@ static FORCEINLINE int ProportionalRound( double flValue )
 	return u.i[0];
 }
 #else
+#if defined( __linux__ ) && defined( __i386__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8
+#define BMS_SCOUT_SCHEME
+// Select the factor first. Scout inlines this switch in ReloadFontGlyphs.
+static inline double GetProportionalScale( int nProportionalMode, int rootTall )
+{
+	double flTall = rootTall;
+	double scale = 0.0;
+	switch ( (unsigned)nProportionalMode )
+	{
+	case 0:
+		scale = 0.00208333333; break;
+	case 1:
+		scale = 0.00092592592; break;
+	}
+	return flTall * scale;
+}
+#else
 static inline double GetProportionalScale( int nProportionalMode, int rootTall )
 {
 	double flTall = rootTall;
@@ -1191,6 +1208,7 @@ static inline double GetProportionalScale( int nProportionalMode, int rootTall )
 	}
 	return scale;
 }
+#endif
 
 static inline int ProportionalRound( double flValue )
 {
@@ -1249,7 +1267,7 @@ int CSchemeManager::GetProportionalNormalizedValue( int nProportionalMode, int s
 
 // gets the proportional coordinates for doing screen-size independant panel layouts
 // use these for font, image and panel size scaling (they all use the pixel height of the display for scaling)
-#ifndef _MSC_VER
+#if !defined( _MSC_VER ) && !defined( BMS_SCOUT_SCHEME )
 inline
 #endif
 int CSchemeManager::GetProportionalScaledValueEx( int nProportionalMode, CScheme *pScheme, int normalizedValue )
@@ -1265,7 +1283,7 @@ int CSchemeManager::GetProportionalScaledValueEx( int nProportionalMode, CScheme
 	return GetProportionalScaledValue_( nProportionalMode, w, h, normalizedValue );
 }
 
-#ifndef _MSC_VER
+#if !defined( _MSC_VER ) && !defined( BMS_SCOUT_SCHEME )
 inline
 #endif
 int CSchemeManager::GetProportionalNormalizedValueEx( int nProportionalMode, CScheme *pScheme, int scaledValue )

@@ -748,8 +748,10 @@ void IVP_Car_System_Real_Wheels::event_object_deleted( IVP_Event_Object *pEvent 
 	delete this;
 }
 
+#ifndef BMS_SCOUT_IVP_ORDER
 void IVP_Car_System::event_object_deleted(IVP_Event_Object *){
 }
+#endif
 
 
 IVP_FLOAT IVP_Car_System::calc_ackerman_angle(IVP_FLOAT alpha, IVP_FLOAT dx, IVP_FLOAT dz){

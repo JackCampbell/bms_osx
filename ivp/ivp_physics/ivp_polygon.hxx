@@ -16,7 +16,11 @@
 
 #include "ivp_core.hxx"
 
+// IVP_Polygon derives from IVP_Real_Object. Pulling in the Havok hierarchy
+// here changes GCC 4.8's inlining and the order of unrelated destructors.
+#ifndef BMS_SCOUT_IVP_ORDER
 #include <hk_physics/physics.h>
+#endif
 
 /********************************************************************************
  *	Name:	   	IVP_Polygon    	

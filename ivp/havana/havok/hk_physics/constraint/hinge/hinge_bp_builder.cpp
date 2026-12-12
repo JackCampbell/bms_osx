@@ -16,6 +16,10 @@ void hk_Hinge_BP_Builder::set_axis_ws( hk_Rigid_Body *a, hk_Rigid_Body *b, const
 	m_hinge_bp.m_axis_os[ 1 ].m_direction.set_rotated_inv_dir( b->get_cached_transform(), n_axis );
 }
 
+#ifdef BMS_SCOUT_IVP_ORDER
+#include "hinge_bp_builder_set_axis_perp_os.inl"
+#endif
+
 void hk_Hinge_BP_Builder::set_angular_motor(hk_real angular_velocity, hk_real max_torque)
 {
 	m_hinge_bp.m_limit.set_motor( angular_velocity, max_torque );
@@ -36,9 +40,6 @@ void hk_Hinge_BP_Builder::set_tau( hk_real tau)
 	m_hinge_bp.m_tau = tau;
 }
 
-void hk_Hinge_BP_Builder::set_axis_perp_os(int body, const hk_Vector3& axis_os)
-{
-	hk_Vector3 n_axis = axis_os;
-	n_axis.normalize();
-	m_hinge_bp.m_axis_perp_os[body] = n_axis;
-}
+#ifndef BMS_SCOUT_IVP_ORDER
+#include "hinge_bp_builder_set_axis_perp_os.inl"
+#endif

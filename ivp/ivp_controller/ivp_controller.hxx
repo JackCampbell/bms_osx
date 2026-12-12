@@ -143,7 +143,11 @@ class IVP_Controller_Dependent: public IVP_Controller {
 };
 
 
-class IVP_Standard_Gravity_Controller : public IVP_Controller_Independent {
+class IVP_Standard_Gravity_Controller : public IVP_Controller_Independent
+#if defined( __linux__ ) && defined( __i386__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8
+    , public CAlignedNewDelete<16>
+#endif
+{
 public:
 #if defined( BMS_SCOUT_IVP_IMPL ) && defined( __linux__ ) && defined( __i386__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8
     inline __attribute__((gnu_inline))
@@ -152,7 +156,15 @@ public:
 #if defined( BMS_SCOUT_IVP_IMPL ) && defined( __linux__ ) && defined( __i386__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8
     inline __attribute__((gnu_inline))
 #endif
-    void operator delete( void *pMem ) { MemAlloc_FreeAligned( pMem ); }
+    void operator delete( void *pMem )
+    {
+#ifdef BMS_SCOUT_CONTROLLER_IMPL
+        // Use the aligned base in the unit that emits the deleting destructor.
+        CAlignedNewDelete<16>::operator delete( pMem );
+#else
+        MemAlloc_FreeAligned( pMem );
+#endif
+    }
     IVP_U_Float_Point grav_vec;
 
     void set_standard_gravity(IVP_U_Point *new_gravity);

@@ -253,6 +253,18 @@ bool CMaterial_QueueFriendly::IsTranslucent()
 	return m_pRealTimeVersion->IsTranslucentInternal( GetMaterialVarFlag( MATERIAL_VAR_IGNORE_ALPHA_MODULATION ) ? 1.0f : m_fAlphaModulationOnQueueCompletion );
 }
 
+#if defined( __linux__ ) && defined( __i386__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8
+void CMaterial_QueueFriendly::IncrementTranslucencyCount()
+{
+	m_pRealTimeVersion->IncrementTranslucencyCount();
+}
+
+void CMaterial_QueueFriendly::DecrementTranslucencyCount()
+{
+	m_pRealTimeVersion->DecrementTranslucencyCount();
+}
+#endif
+
 bool CMaterial_QueueFriendly::NeedsPowerOfTwoFrameBufferTexture( bool bCheckSpecificToThisFrame )
 {
 	//bCheckSpecificToThisFrame scares me a bit.

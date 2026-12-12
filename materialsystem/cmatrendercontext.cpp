@@ -1321,18 +1321,9 @@ void CMatRenderContext::MultMatrix( const VMatrix& matrix )
 	}
 }
 
-void CMatRenderContext::MultMatrix( const matrix3x4_t& matrix )
-{
-	CMatRenderContextBase::MultMatrix( VMatrix( matrix ) );
-	ForceSync();
-	if ( ShouldValidateMatrices() )
-	{
-		VMatrix transposeMatrix;
-		MatrixTranspose( VMatrix(matrix), transposeMatrix );
-		g_pShaderAPI->MultMatrix( transposeMatrix.Base() );
-		TestMatrixSync( m_MatrixMode );
-	}
-}
+#if !( defined( __linux__ ) && defined( __i386__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8 )
+#include "cmatrendercontext_mult_matrix.inl"
+#endif
 
 void CMatRenderContext::MultMatrixLocal( const VMatrix& matrix )
 {
@@ -1359,6 +1350,10 @@ void CMatRenderContext::MultMatrixLocal( const matrix3x4_t& matrix )
 		TestMatrixSync( m_MatrixMode );
 	}
 }
+
+#if defined( __linux__ ) && defined( __i386__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8
+#include "cmatrendercontext_mult_matrix.inl"
+#endif
 
 void CMatRenderContext::LoadIdentity()
 {
