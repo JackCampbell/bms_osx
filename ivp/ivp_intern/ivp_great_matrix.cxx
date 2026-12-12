@@ -14,6 +14,11 @@
 #include <ivp_debug_manager.hxx>
 #include <ivu_memory.hxx>
 
+#if defined( __linux__ ) && defined( __i386__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8 && IVP_VECFPU_SIZE == 1
+// With one double per block the alignment adjustment is always (address & 7) >> 3.
+#define BMS_SCOUT_SCALAR_ROWS
+#endif
+
 #define IVP_UNILATERAL_SOLVER_MAX_STEP 250
 #define IVP_STATIC_FRICTION_TEST_EPS 0.00001f //is a percentage value
 #define COMPLEX_EPS 10E-6f
@@ -163,7 +168,9 @@ inline void IVP_VecFPU::fpu_multiply_row(IVP_DOUBLE *target_adress,IVP_DOUBLE fa
 	intp adress,result_adress;
 	adress=(intp)target_adress;
 	result_adress=adress & IVP_VECFPU_MEM_MASK;
+#ifndef BMS_SCOUT_SCALAR_ROWS
 	size+=(adress-result_adress)>>IVP_VECFPU_MEMSHIFT;
+#endif
 	target_adress=(IVP_DOUBLE *)result_adress;
     }
 	IVP_IF_WILLAMETTE_OPT(IVP_Environment_Manager::get_environment_manager()->ivp_willamette_optimization) {
@@ -210,7 +217,9 @@ inline void IVP_VecFPU::fpu_exchange_rows(IVP_DOUBLE *target_adress1,IVP_DOUBLE 
 	intp adress,result_adress;
 	adress=(intp)target_adress1;
 	result_adress=adress & IVP_VECFPU_MEM_MASK;
+#ifndef BMS_SCOUT_SCALAR_ROWS
 	size+=(adress-result_adress)>>IVP_VECFPU_MEMSHIFT;
+#endif
 	target_adress1=(IVP_DOUBLE *)result_adress;
 	adress=(intp)target_adress2;
 	adress=adress & IVP_VECFPU_MEM_MASK;
@@ -291,7 +300,9 @@ inline void IVP_VecFPU::fpu_set_row_to_zero(IVP_DOUBLE *target_adress,int size,I
         intp adress,result_adress;
 	adress=(intp)target_adress;
 	result_adress=adress & IVP_VECFPU_MEM_MASK;
+#ifndef BMS_SCOUT_SCALAR_ROWS
 	size+=(adress-result_adress)>>IVP_VECFPU_MEMSHIFT;
+#endif
 	target_adress=(IVP_DOUBLE *)result_adress;
     }
 	IVP_IF_WILLAMETTE_OPT(IVP_Environment_Manager::get_environment_manager()->ivp_willamette_optimization) {

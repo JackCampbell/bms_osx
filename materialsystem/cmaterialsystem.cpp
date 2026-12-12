@@ -4351,11 +4351,23 @@ bool CMaterialSystem::SupportsFetch4( void )
 	return g_pShaderAPI->SupportsFetch4();
 }
 
+#if defined( __linux__ ) && defined( __i386__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8
+#define BMS_SCOUT_MATERIAL_ORDER
+#endif
+
 // Vendor-dependent shadow depth texture format
 ImageFormat CMaterialSystem::GetShadowDepthTextureFormat( void )
 {
 	return g_pShaderAPI->GetShadowDepthTextureFormat();
 }
+
+#ifdef BMS_SCOUT_MATERIAL_ORDER
+// Vendor-dependent slim texture format
+ImageFormat CMaterialSystem::GetNullTextureFormat( void )
+{
+	return g_pShaderAPI->GetNullTextureFormat();
+}
+#endif
 
 ImageFormat CMaterialSystem::GetCSMDepthTextureFormat_Low( void )
 {
@@ -4422,11 +4434,13 @@ ImageFormat CMaterialSystem::GetGbuffer_Diff_RGB16( void )
 	return g_pShaderAPI->GetGbuffer_Diff_RGB16();
 }
 
+#ifndef BMS_SCOUT_MATERIAL_ORDER
 // Vendor-dependent slim texture format
 ImageFormat CMaterialSystem::GetNullTextureFormat( void )
 {
 	return g_pShaderAPI->GetNullTextureFormat();
 }
+#endif
 
 void CMaterialSystem::SetShadowDepthBiasFactors( float fShadowSlopeScaleDepthBias, float fShadowDepthBias ) 
 {
@@ -4744,75 +4758,9 @@ static inline uint64 ParallaxCubemapVolumeKey( const Vector &vecOrigin )
 	return ( (uint64)x << 32 ) | ( (uint64)y << 16 ) | z;
 }
 
-void CMaterialSystem::LoadParallaxCubemapVolumes( const char *pFileName )
-{
-	IFileSystem *pFileSystem = g_pFullFileSystem;
-
-	m_ParallaxCubemapVolumes.Purge();
-
-	if ( !pFileName )
-		return;
-
-	FileHandle_t hFile = pFileSystem->Open( pFileName, "rb" );
-	if ( !hFile )
-		return;
-
-	unsigned int nId;
-	pFileSystem->Read( &nId, sizeof( nId ), hFile );
-	if ( nId != MAKEID( 'P', 'C', 'V', '0' ) )
-	{
-		pFileSystem->Close( hFile );
-		return;
-	}
-
-	unsigned int nCount;
-	pFileSystem->Read( &nCount, sizeof( nCount ), hFile );
-	for ( unsigned int i = 0; i < nCount; ++i )
-	{
-		uint64 nKey;
-		parallaxCubemapVolumeData_s data;
-		pFileSystem->Read( &nKey, sizeof( nKey ), hFile );
-		pFileSystem->Read( &data, sizeof( data ), hFile );
-		m_ParallaxCubemapVolumes.InsertOrReplace( nKey, data );
-	}
-
-	pFileSystem->Close( hFile );
-}
-
-void CMaterialSystem::SaveParallaxCubemapVolumes( const char *pFileName )
-{
-	IFileSystem *pFileSystem = g_pFullFileSystem;
-
-	if ( !pFileName )
-		return;
-
-	FileHandle_t hFile = pFileSystem->Open( pFileName, "wb" );
-	if ( !hFile )
-		return;
-
-	unsigned int nId = MAKEID( 'P', 'C', 'V', '0' );
-	pFileSystem->Write( &nId, sizeof( nId ), hFile );
-
-	unsigned int nCount = m_ParallaxCubemapVolumes.Count();
-	pFileSystem->Write( &nCount, sizeof( nCount ), hFile );
-	for ( unsigned int i = 0; i < nCount; ++i )
-	{
-		uint64 nKey = m_ParallaxCubemapVolumes.Key( i );
-		pFileSystem->Write( &nKey, sizeof( nKey ), hFile );
-		pFileSystem->Write( &m_ParallaxCubemapVolumes[i], sizeof( parallaxCubemapVolumeData_s ), hFile );
-	}
-
-	pFileSystem->Close( hFile );
-}
-
-void CMaterialSystem::UpdateParallaxCubemapVolume( const Vector &vecOrigin, const Vector &vecMins, const Vector &vecMaxs )
-{
-	uint64 nKey = ParallaxCubemapVolumeKey( vecOrigin );
-	parallaxCubemapVolumeData_s data;
-	data.m_vecMins = vecMins;
-	data.m_vecMaxs = vecMaxs;
-	m_ParallaxCubemapVolumes.InsertOrReplace( nKey, data );
-}
+#ifndef BMS_SCOUT_MATERIAL_ORDER
+#include "parallaxcubemapvolumes.inl"
+#endif
 
 void CMaterialSystem::LookupParallaxCubemapVolume( const Vector &vecOrigin, Vector &vecMins, Vector &vecMaxs )
 {
@@ -4920,10 +4868,12 @@ void CMaterialSystem::FinishRenderTargetAllocation( void )
 	}
 }
 
+#ifndef BMS_SCOUT_MATERIAL_ORDER
 void CMaterialSystem::ReEnableRenderTargetAllocation_IRealizeIfICallThisAllTexturesWillBeUnloadedAndLoadTimeWillSufferHorribly( void )
 {
 	m_bDisableRenderTargetAllocationForever = false;
 }
+#endif
 
 void CMaterialSystem::SetRenderTargetFrameBufferSizeOverrides( int nWidth, int nHeight )
 {
@@ -4944,6 +4894,13 @@ void CMaterialSystem::GetRenderTargetFrameBufferDimensions( int & nWidth, int & 
 		GetBackBufferDimensions( nWidth, nHeight );
 	}
 }
+
+#ifdef BMS_SCOUT_MATERIAL_ORDER
+void CMaterialSystem::ReEnableRenderTargetAllocation_IRealizeIfICallThisAllTexturesWillBeUnloadedAndLoadTimeWillSufferHorribly( void )
+{
+	m_bDisableRenderTargetAllocationForever = false;
+}
+#endif
 
 
 //-----------------------------------------------------------------------------------------------------
@@ -5763,6 +5720,10 @@ void CMaterialSystem::ReloadTextures( const CCommand &args )
 {
 	ReloadTextures();
 }
+
+#ifdef BMS_SCOUT_MATERIAL_ORDER
+#include "parallaxcubemapvolumes.inl"
+#endif
 
 CON_COMMAND( mat_hdr_enabled, "Report if HDR is enabled for debugging" )
 {

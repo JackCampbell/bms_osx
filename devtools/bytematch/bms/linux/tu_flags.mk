@@ -32,6 +32,19 @@ ifeq ($(BMS_MAK),lzma_linux32.mak)
 $(OBJ_DIR)/lzma.o: override GCC_ExtraCompilerFlags += -DBMS_LINUX_LZMA
 endif
 
+# Scout archives the local constraint system before the individual constraints.
+ifneq ($(filter havana_constraints_linux32.mak havana_constraints_linux32_srv.mak,$(BMS_MAK)),)
+BMS_LOCAL_CONSTRAINT := $(filter %/local_constraint_system.o,$(OBJS))
+OBJS := $(BMS_LOCAL_CONSTRAINT) $(filter-out $(BMS_LOCAL_CONSTRAINT),$(OBJS))
+$(LIB_File): /tu_flags.mk
+endif
+
+# Only the pragma implementation units need to suppress out-of-line copies.
+ifneq ($(filter ivp_physics_linux32.mak ivp_physics_linux32_srv.mak,$(BMS_MAK)),)
+BMS_IVP_IMPL := ivp_actuator.o ivp_physic_private.o ivu_linear.o
+$(addprefix $(OBJ_DIR)/,$(BMS_IVP_IMPL)): override GCC_ExtraCompilerFlags += -DBMS_SCOUT_IVP_IMPL
+endif
+
 # Inline CrossProduct and simplexvert_t assignment in the tetrahedron solver.
 ifneq ($(filter vphysics_linux32.mak vphysics_linux32_srv.mak,$(BMS_MAK)),)
 $(OBJ_DIR)/trace.o: override GCC_ExtraCompilerFlags += --param inline-unit-growth=31
@@ -42,4 +55,5 @@ endif
 ifeq ($(BMS_MAK),stdshader_dx9_linux32.mak)
 BMS_POST_SHADERS := bms_flare bms_flare_modulate bms_flare_threshold bms_postprocess bms_scanlines
 $(addprefix $(OBJ_DIR)/,$(addsuffix .o,$(BMS_POST_SHADERS))): override GCC_ExtraCompilerFlags += -DBMS_SCOUT_EARLY_SHADER_ACCESSORS
+$(OBJ_DIR)/gblight.o $(OBJ_DIR)/gbxog.o: override GCC_ExtraCompilerFlags += -DBMS_SCOUT_EARLY_SHADER_NAME
 endif

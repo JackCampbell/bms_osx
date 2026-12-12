@@ -145,7 +145,13 @@ class IVP_Controller_Dependent: public IVP_Controller {
 
 class IVP_Standard_Gravity_Controller : public IVP_Controller_Independent {
 public:
+#if defined( BMS_SCOUT_IVP_IMPL ) && defined( __linux__ ) && defined( __i386__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8
+    inline __attribute__((gnu_inline))
+#endif
     void *operator new( size_t size ) { return MemAlloc_AllocAligned( size, 16 ); }
+#if defined( BMS_SCOUT_IVP_IMPL ) && defined( __linux__ ) && defined( __i386__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8
+    inline __attribute__((gnu_inline))
+#endif
     void operator delete( void *pMem ) { MemAlloc_FreeAligned( pMem ); }
     IVP_U_Float_Point grav_vec;
 
