@@ -204,8 +204,13 @@ bool CGameRules::IsSpawnPointValid( CBaseEntity *pSpot, CBasePlayer *pPlayer, bo
 	bool bValid = pSpot->IsTriggered( pPlayer );
 	if ( bValid )
 	{
+#ifdef BMS_WIN32_SERVER
+		Vector vecMins = pSpot->GetAbsOrigin() + pPlayer->GetCollideable()->OBBMins() * 1.25f;
+		Vector vecMaxs = pSpot->GetAbsOrigin() + pPlayer->GetCollideable()->OBBMaxs() * 1.25f;
+#else
 		Vector vecMins = pPlayer->GetCollideable()->OBBMins() * 1.25f + pSpot->GetAbsOrigin();
 		Vector vecMaxs = pPlayer->GetCollideable()->OBBMaxs() * 1.25f + pSpot->GetAbsOrigin();
+#endif
 
 		if ( bCheckPVS )
 		{

@@ -1348,7 +1348,14 @@ void CGameMovement::DecayPunchAngle( void )
 		{
 			damping = 0;
 		}
+#ifdef BMS_WIN32_SERVER
+		player->m_Local.m_vecPunchAngleVel.Init(
+			player->m_Local.m_vecPunchAngleVel->x * damping,
+			player->m_Local.m_vecPunchAngleVel->y * damping,
+			player->m_Local.m_vecPunchAngleVel->z * damping );
+#else
 		player->m_Local.m_vecPunchAngleVel *= damping;
+#endif
 		 
 		// torsional spring
 		// UNDONE: Per-axis spring constant?
@@ -3171,7 +3178,11 @@ bool CGameMovement::LadderMove( void )
 	}
 
 	player->SetMoveType( MOVETYPE_LADDER );
+#ifdef BMS_WIN32_SERVER
+	player->ResetMoveCollide();
+#else
 	player->SetMoveCollide( MOVECOLLIDE_DEFAULT );
+#endif
 
 	player->m_vecLadderNormal = pm.plane.normal;
 
@@ -3209,7 +3220,11 @@ bool CGameMovement::LadderMove( void )
 	if ( mv->m_nButtons & IN_JUMP )
 	{
 		player->SetMoveType( MOVETYPE_WALK );
+#ifdef BMS_WIN32_SERVER
+		player->ResetMoveCollide();
+#else
 		player->SetMoveCollide( MOVECOLLIDE_DEFAULT );
+#endif
 
 		VectorScale( pm.plane.normal, 270, mv->m_vecVelocity );
 	}

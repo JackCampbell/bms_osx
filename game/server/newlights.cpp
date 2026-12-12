@@ -861,7 +861,11 @@ void CNewLightPoint::InputSetIntensityForLight( inputdata_t &inputdata )
 
 void CNewLightPoint::InputSetColor( inputdata_t &inputdata )
 {
+#ifdef BMS_WIN32_SERVER
+	m_tColor.Set( inputdata.value.Color32() );
+#else
 	m_tColor = inputdata.value.Color32();
+#endif
 }
 
 void CNewLightPoint::OnNewLightSelectedFromPicker()
@@ -1237,7 +1241,11 @@ void CNewLightSpot::SetUpBBoxCone()
 	if ( !nr_light_spot_mesh_volumesize_large.GetBool() )
 	{
 		float flHalfAngle = DEG2RAD( phi * 0.5f );
+#ifdef BMS_WIN32_SERVER
+		if ( !( flHalfAngle > DEG2RAD( 88.0f ) && flHalfAngle < DEG2RAD( 92.0f ) ) )
+#else
 		if ( flHalfAngle <= DEG2RAD( 88.0f ) || flHalfAngle >= DEG2RAD( 92.0f ) )
+#endif
 		{
 			float flAng = flHalfAngle + DEG2RAD( 1.0f );
 			flRadius = fabsf( sinf( flAng ) ) * ( flRange / ( fabsf( cosf( flAng ) ) + FLT_MIN ) ) + 1.0f;
@@ -1249,6 +1257,16 @@ void CNewLightSpot::SetUpBBoxCone()
 	Vector vecMaxs = vecPos;
 
 	Vector vecForward;
+#ifdef BMS_WIN32_SERVER
+	QAngle angles = GetAbsAngles();
+	if ( !m_bReverseDir )
+		angles.x *= -1.0f;
+	angles.z = 0.0f;
+	AngleVectors( QAngle( angles ), &vecForward );
+	VectorNormalize( vecForward );
+	Vector vecDir = vecForward.Normalized();
+	Vector vecRight = CrossProduct( Vector( 0, 0, 1 ), vecDir );
+#else
 	const QAngle &absAng = GetAbsAngles();
 	float flPitch = absAng.x;
 	float flYaw = absAng.y;
@@ -1260,12 +1278,25 @@ void CNewLightSpot::SetUpBBoxCone()
 	Vector vecDir = vecForward;
 	vecDir.NormalizeInPlace();
 	Vector vecRight( -vecDir.y, vecDir.x, 0.0f );
+#endif
 	vecRight.NormalizeInPlace();
 	vecRight.NormalizeInPlace();
 	Vector vecUp = CrossProduct( vecDir, vecRight );
 
 	Vector vecEnd = vecPos + vecDir * flRange;
 	AddPointToBounds( vecPos + vecEnd, vecMins, vecMaxs );
+#ifdef BMS_WIN32_SERVER
+	vecRight = vecRight * flRadius;
+	vecUp = vecUp * flRadius;
+	AddPointToBounds( vecPos + vecRight + vecUp, vecMins, vecMaxs );
+	AddPointToBounds( vecPos + vecRight - vecUp, vecMins, vecMaxs );
+	AddPointToBounds( vecPos - vecRight + vecUp, vecMins, vecMaxs );
+	AddPointToBounds( vecPos - vecRight - vecUp, vecMins, vecMaxs );
+	AddPointToBounds( vecEnd + vecRight + vecUp, vecMins, vecMaxs );
+	AddPointToBounds( vecEnd + vecRight - vecUp, vecMins, vecMaxs );
+	AddPointToBounds( vecEnd - vecRight + vecUp, vecMins, vecMaxs );
+	AddPointToBounds( vecEnd - vecRight - vecUp, vecMins, vecMaxs );
+#else
 	AddPointToBounds( vecPos + vecRight * flRadius + vecUp * flRadius, vecMins, vecMaxs );
 	AddPointToBounds( vecPos + vecRight * flRadius - vecUp * flRadius, vecMins, vecMaxs );
 	AddPointToBounds( vecPos - vecRight * flRadius + vecUp * flRadius, vecMins, vecMaxs );
@@ -1274,6 +1305,7 @@ void CNewLightSpot::SetUpBBoxCone()
 	AddPointToBounds( vecEnd + vecRight * flRadius - vecUp * flRadius, vecMins, vecMaxs );
 	AddPointToBounds( vecEnd - vecRight * flRadius + vecUp * flRadius, vecMins, vecMaxs );
 	AddPointToBounds( vecEnd - vecRight * flRadius - vecUp * flRadius, vecMins, vecMaxs );
+#endif
 	SetCollisionBounds( vecMins, vecMaxs );
 }
 
@@ -1341,7 +1373,11 @@ void CNewLightSpot::InputSetIntensityForLight( inputdata_t &inputdata )
 
 void CNewLightSpot::InputSetColor( inputdata_t &inputdata )
 {
+#ifdef BMS_WIN32_SERVER
+	m_tColor.Set( inputdata.value.Color32() );
+#else
 	m_tColor = inputdata.value.Color32();
+#endif
 }
 
 void CNewLightSpot::OnNewLightSelectedFromPicker()

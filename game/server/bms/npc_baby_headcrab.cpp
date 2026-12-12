@@ -2988,6 +2988,9 @@ int CBabyCrab::TranslateSchedule( int scheduleType )
 
 int CBabyCrab::SelectSchedule( void )
 {
+#ifdef BMS_WIN32_SERVER
+	return BaseClass::SelectSchedule();
+#else
 	if ( m_bCrawlFromCanister )
 	{
 		m_bCrawlFromCanister = false;
@@ -3112,6 +3115,7 @@ int CBabyCrab::SelectSchedule( void )
 	}
 
 	return nSchedule;
+#endif
 }
 
 

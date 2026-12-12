@@ -466,6 +466,9 @@ public:
 	MoveCollide_t			GetMoveCollide() const;
 	void					SetMoveType( MoveType_t val, MoveCollide_t moveCollide = MOVECOLLIDE_DEFAULT );
 	void					SetMoveCollide( MoveCollide_t val );
+#ifdef BMS_WIN32_SERVER
+	FORCEINLINE void ResetMoveCollide() { m_MoveCollide = MOVECOLLIDE_DEFAULT; }
+#endif
 
 	// Returns the entity-to-world transform
 	matrix3x4_t				&EntityToWorldTransform();
