@@ -586,6 +586,9 @@ BEGIN_BEHAVIORTREEHOST_DATADESC( CNPC_XenGrunt_BehaviorTreeTask )
 END_DATADESC()
 
 // Save files identify the root and task nodes by these factory names.
+#ifdef BMS_WIN32_SERVER
+INSTALL_BEHAVIORTREEHOST_FACTORIES( CNPC_XenGrunt_BehaviorTree );
+#else
 static struct CNPC_XenGrunt_BehaviorTreeFactoryInstaller
 {
 	CNPC_XenGrunt_BehaviorTreeFactoryInstaller()
@@ -594,6 +597,7 @@ static struct CNPC_XenGrunt_BehaviorTreeFactoryInstaller
 		BehaviorTreeNodeSafePointerSaveRestoreOperations()->InstallFactory( &CNPC_XenGrunt_BehaviorTreeTask::CBehaviorTreeNodeNPCTaskCreate, "CNPC_XenGrunt_BehaviorTreeTask" );
 	}
 } s_CNPC_XenGruntBehaviorTreeFactoryInstaller;
+#endif
 
 #line 570
 LINK_ENTITY_TO_CLASS( npc_xen_grunt, CNPC_XenGrunt );

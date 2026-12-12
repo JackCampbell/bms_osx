@@ -956,6 +956,13 @@ CAI_BehaviorTreeHost<BASE_NPC>::CAI_BehaviorTreeHost()
 //		DEFINE_BEHAVIORTREEROOT_FIELDS()
 //	END_DATADESC()
 //-----------------------------------------------------------------------------
+#ifdef BMS_WIN32_SERVER
+// Win32 registers the root and task in consecutive startup entries.
+#define INSTALL_BEHAVIORTREEHOST_FACTORIES( prefix ) \
+	static CBehaviorTreeNodeFactoryInstaller g_##prefix##RootFactoryInstaller( &prefix##Root::CBehaviorTreeNodeNPCRootCreate, #prefix "Root" ); \
+	static CBehaviorTreeNodeFactoryInstaller g_##prefix##TaskFactoryInstaller( &prefix##Task::CBehaviorTreeNodeNPCTaskCreate, #prefix "Task" )
+#endif
+
 #define DEFINE_BEHAVIORTREEROOT_FIELDS() \
 	DEFINE_FIELD( m_pOuter, FIELD_CLASSPTR ),
 

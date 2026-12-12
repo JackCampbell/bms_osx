@@ -30,7 +30,7 @@
 ConVar building_parallaxcubemapvolumes( "building_parallaxcubemapvolumes", "0", FCVAR_GAMEDLL | FCVAR_HIDDEN );
 #endif
 
-#if defined( PARALLAX_CUBEMAP_VOLUME_TOOLS ) && !defined( _MSC_VER )
+#if defined( PARALLAX_CUBEMAP_VOLUME_TOOLS ) && ( !defined( _MSC_VER ) || defined( BMS_WIN32_SERVER ) )
 CON_COMMAND( buildparallaxcubemapvolumes, "Rebuild parallax cubemap volumes." )
 {
 	CBasePlayer *pPlayer = UTIL_GetLocalPlayer();

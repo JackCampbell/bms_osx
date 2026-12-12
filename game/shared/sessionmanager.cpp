@@ -19,12 +19,34 @@ CSessionManagerHandler::~CSessionManagerHandler()
 	m_pClientSession[0] = NULL;
 }
 
+#ifdef BMS_WIN32_SERVER
+enum SessionKey
+{
+	SESSION_MODEL_DATA,
+	SESSION_KEY_COUNT
+};
+
+static const char *SessionKeyName( SessionKey key )
+{
+	switch ( key )
+	{
+	case SESSION_MODEL_DATA: return "ModelData";
+	default: return "INVALID";
+	}
+}
+#endif
+
 CSessionManagerHandler::CSessionManagerHandler()
 {
 	for ( int i = 0; i < MAX_PLAYERS + 1; i++ )
 	{
 		m_pClientSession[i] = new KeyValues( "ClientSession" );
+#ifdef BMS_WIN32_SERVER
+		for ( int j = 0; j < SESSION_KEY_COUNT; ++j )
+			m_pClientSession[i]->AddSubKey( new KeyValues( SessionKeyName( (SessionKey)j ) ) );
+#else
 		m_pClientSession[i]->AddSubKey( new KeyValues( "ModelData" ) );
+#endif
 	}
 }
 

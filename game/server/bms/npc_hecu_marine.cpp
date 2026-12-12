@@ -796,6 +796,9 @@ BEGIN_BEHAVIORTREEHOST_DATADESC( CNPC_HazardousEnvironmentCombatUnit_BehaviorTre
 	DEFINE_BEHAVIORTREETASK_FIELDS()
 END_DATADESC()
 
+#ifdef BMS_WIN32_SERVER
+INSTALL_BEHAVIORTREEHOST_FACTORIES( CNPC_HazardousEnvironmentCombatUnit_BehaviorTree );
+#else
 static struct CBehaviorTreeNodeHECUFactoryInstaller
 {
 	CBehaviorTreeNodeHECUFactoryInstaller()
@@ -804,6 +807,7 @@ static struct CBehaviorTreeNodeHECUFactoryInstaller
 		BehaviorTreeNodeSafePointerSaveRestoreOperations()->InstallFactory( &CNPC_HazardousEnvironmentCombatUnit_BehaviorTreeTask::CBehaviorTreeNodeNPCTaskCreate, "CNPC_HazardousEnvironmentCombatUnit_BehaviorTreeTask" );
 	}
 } g_CNPC_HazardousEnvironmentCombatUnit_BehaviorTreeFactoryInstaller;
+#endif
 
 LINK_ENTITY_TO_CLASS( npc_hecu_marine, CNPC_HazardousEnvironmentCombatUnit );	// sizeof 4292
 

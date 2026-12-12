@@ -55,6 +55,19 @@ class GameLinkOrderTest(unittest.TestCase):
                 if game == "server":
                     cpp = [Path(s["path"]).stem.lower() for s in ordered if s["lang"] == "c++"]
                     self.assertEqual(cpp[:3], ["gamedll_replay", "sessionmanager", "achievement_saverestore"])
+                    start = cpp.index("botaivision")
+                    self.assertEqual(cpp[start:start + 7], [
+                        "botaivision", "nextbotbodyinterface", "nextbotcomponentinterface",
+                        "nextbotintentioninterface", "nextbotinterface", "nextbotlocomotioninterface",
+                        "nextbotvisioninterface",
+                    ])
+                    start = cpp.index("ai_behavior_assault_marine")
+                    self.assertEqual(cpp[start:start + 6], [
+                        "ai_behavior_assault_marine", "ai_behavior_assault_shared", "bms_debug_npcs",
+                        "gamesystem_tacticalawareness", "ai_goal_throw_prop", "npc_hecu_marine",
+                    ])
+                    self.assertLess(cpp.index("nextbotinterface"), cpp.index("item_ammo_canister"))
+                    self.assertLess(cpp.index("item_ammo_canister"), cpp.index("gamesystem_tacticalawareness"))
                     start = cpp.index("simple_bot")
                     self.assertEqual(cpp[start:cpp.index("nav_area") + 1], [
                         "simple_bot", "npc_playercompanion", "ai_behavior_actbusy", "ai_behavior_functank",
@@ -110,6 +123,7 @@ class DependencyTest(unittest.TestCase):
                 builder.compile(target, self.module)
                 flags = run.call_args.args[2]
                 self.assertEqual("/DBMS_WIN32" in flags, target in ("engine", "client_bms"))
+                self.assertEqual("/DBMS_WIN32_SERVER" in flags, target == "server_bms")
 
     def test_only_engine_uses_private_archives(self):
         self.args.no_deps = True
@@ -218,12 +232,12 @@ class DependencyTest(unittest.TestCase):
                 middle = ["dmxloader.lib", "dxguid.lib"] if output == "engine" else ["dxguid.lib", "dmxloader.lib"]
                 self.assertEqual(libs, ["dsound.lib", *middle, "interfaces.lib"])
 
-    def test_engine_archives_rpc_with_tier1_without_changing_client(self):
+    def test_engine_and_server_archive_rpc_with_tier1_without_changing_client(self):
         self.args.no_compile = True
         self.args.no_link = self.args.force_unresolved = False
         self.module.update(type="dll", sources=[], link=[], link_objects=[], system_libs=["Rpcrt4.lib"],
                            file_libs=[], libs=[dict(project="tier1")])
-        for output in ("engine", "client"):
+        for output in ("engine", "server", "client"):
             self.module["output"] = output
             builder = build9.Builder9(self.args)
             builder.built["tier1"] = dict(type="lib", output="tier1", libs=[], _lib="tier1/Release/tier1.lib")
@@ -234,7 +248,7 @@ class DependencyTest(unittest.TestCase):
                 builder.build(output)
                 link = run.call_args.args[2]
                 self.assertIn("Rpcrt4.lib", link)
-                if output == "engine":
+                if output in ("engine", "server"):
                     self.assertEqual([call.args[1] for call in run.call_args_list], ["lib", "link"])
                     self.assertEqual(run.call_args_list[0].args[2],
                                      ["/nologo", r"/OUT:Release\tier1.lib", original, "Rpcrt4.lib"])

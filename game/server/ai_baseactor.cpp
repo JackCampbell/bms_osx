@@ -1002,9 +1002,15 @@ void CAI_BaseActor::UpdateHeadControl( const Vector &vHeadTarget, float flHeadIn
 	float s0 = 1.0 - flHeadInfluence + GetHeadDebounce() * flHeadInfluence;
 	float s1 = (1.0 - s0);
 	// limit velocity of head turns
+#ifdef BMS_WIN32_SERVER
+	m_goalHeadCorrection.x = UTIL_Approach( m_goalHeadCorrection.x * s0 + vTargetAngles.x * s1, m_goalHeadCorrection.x, flInterval * 100.0 );
+	m_goalHeadCorrection.y = UTIL_Approach( m_goalHeadCorrection.y * s0 + vTargetAngles.y * s1, m_goalHeadCorrection.y, flInterval * 300.0 );
+	m_goalHeadCorrection.z = UTIL_Approach( m_goalHeadCorrection.z * s0 + vTargetAngles.z * s1, m_goalHeadCorrection.z, flInterval * 100.0 );
+#else
 	m_goalHeadCorrection.x = Approach( m_goalHeadCorrection.x * s0 + vTargetAngles.x * s1, m_goalHeadCorrection.x, flInterval * 100.0f );
 	m_goalHeadCorrection.y = Approach( m_goalHeadCorrection.y * s0 + vTargetAngles.y * s1, m_goalHeadCorrection.y, flInterval * 300.0f );
 	m_goalHeadCorrection.z = Approach( m_goalHeadCorrection.z * s0 + vTargetAngles.z * s1, m_goalHeadCorrection.z, flInterval * 100.0f );
+#endif
 
 	/*
 	if ( (m_debugOverlays & OVERLAY_NPC_SELECTED_BIT) )
@@ -1431,11 +1437,19 @@ void CAI_BaseActor::MaintainLookTargets( float flInterval )
 	}
 
 	// decay body/spine yaw
+#ifdef BMS_WIN32_SERVER
+	m_goalSpineYaw = UTIL_Approach( 0.0f, m_goalSpineYaw, flInterval * 40.0f );
+	m_goalBodyYaw = UTIL_Approach( 0.0f, m_goalBodyYaw, flInterval * 40.0f );
+	m_goalHeadCorrection.x = UTIL_Approach( 0.0f, m_goalHeadCorrection.x, flInterval * 40.0f );
+	m_goalHeadCorrection.y = UTIL_Approach( 0.0f, m_goalHeadCorrection.y, flInterval * 120.0f );
+	m_goalHeadCorrection.z = UTIL_Approach( 0.0f, m_goalHeadCorrection.z, flInterval * 40.0f );
+#else
 	m_goalSpineYaw = Approach( 0.0f, m_goalSpineYaw, flInterval * 40.0f );
 	m_goalBodyYaw = Approach( 0.0f, m_goalBodyYaw, flInterval * 40.0f );
 	m_goalHeadCorrection.x = Approach( 0.0f, m_goalHeadCorrection.x, flInterval * 40.0f );
 	m_goalHeadCorrection.y = Approach( 0.0f, m_goalHeadCorrection.y, flInterval * 120.0f );
 	m_goalHeadCorrection.z = Approach( 0.0f, m_goalHeadCorrection.z, flInterval * 40.0f );
+#endif
 #line 1437
 
 	// ARRGGHHH, this needs to be moved!!!!
@@ -1593,7 +1607,11 @@ void CAI_BaseActor::MaintainLookTargets( float flInterval )
 	else
 	{
 		// no target, decay all head control direction
+#ifdef BMS_WIN32_SERVER
+		m_goalHeadDirection = VectorLerp( m_goalHeadDirection, vHead, flInterval );
+#else
 		VectorLerp( m_goalHeadDirection, vHead, flInterval, m_goalHeadDirection );
+#endif
 
 		m_goalHeadInfluence = MAX( m_goalHeadInfluence - flInterval * 2.0f, 0.0f );
 
@@ -1670,7 +1688,11 @@ void CAI_BaseActor::MaintainLookTargets( float flInterval )
 		CBaseEntity *ground = m_hLookTarget->GetGroundEntity();
 		if ( ground && ground->GetMoveType() == MOVETYPE_PUSH)
 		{
+#ifdef BMS_WIN32_SERVER
+			absVel = ground->GetAbsVelocity() + absVel;
+#else
 			absVel = absVel + ground->GetAbsVelocity();
+#endif
 		}
 
 #ifdef HL2_EPISODIC

@@ -208,6 +208,9 @@ BEGIN_BEHAVIORTREEHOST_DATADESC( CNPC_Xontroller_BehaviorTreeTask )
 END_DATADESC()
 
 // Save files identify the root and task nodes by these factory names.
+#ifdef BMS_WIN32_SERVER
+INSTALL_BEHAVIORTREEHOST_FACTORIES( CNPC_Xontroller_BehaviorTree );
+#else
 static struct CNPC_Xontroller_BehaviorTreeFactoryInstaller
 {
 	CNPC_Xontroller_BehaviorTreeFactoryInstaller()
@@ -216,6 +219,7 @@ static struct CNPC_Xontroller_BehaviorTreeFactoryInstaller
 		BehaviorTreeNodeSafePointerSaveRestoreOperations()->InstallFactory( &CNPC_Xontroller_BehaviorTreeTask::CBehaviorTreeNodeNPCTaskCreate, "CNPC_Xontroller_BehaviorTreeTask" );
 	}
 } s_CNPC_XontrollerBehaviorTreeFactoryInstaller;
+#endif
 
 #line 162
 LINK_ENTITY_TO_CLASS( npc_xontroller, CNPC_Xontroller );
