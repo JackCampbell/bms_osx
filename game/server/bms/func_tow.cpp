@@ -97,6 +97,11 @@ private:
 	CHandle< CEnvLaserDot > m_hLaserDot;
 };
 
+#ifdef BMS_WIN32_SERVER
+// VC12 emits the allocation and PostConstructor call in the factory helper.
+template __declspec(noinline) CFuncTOW *_CreateEntityTemplate( CFuncTOW *, const char * );
+#endif
+
 LINK_ENTITY_TO_CLASS( func_tow, CFuncTOW );
 
 BEGIN_DATADESC( CFuncTOW )
@@ -201,16 +206,14 @@ void CFuncTOW::Think()
 void CFuncTOW::UpdateOnRemove()
 {
 #ifdef BMS_WIN32_SERVER
-	if ( CEnvLaserDot *pDot = m_hLaserDot )
-	{
-		UTIL_Remove( pDot );
+	CFuncTOW::OnStopControlled();
 #else
 	if ( m_hLaserDot )
 	{
 		UTIL_Remove( m_hLaserDot );
-#endif
 		m_hLaserDot = NULL;
 	}
+#endif
 
 	BaseClass::UpdateOnRemove();
 }

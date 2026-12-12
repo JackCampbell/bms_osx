@@ -1036,3 +1036,72 @@ All four lost intervals retained their bytes 96 bytes earlier. Both lost HIGHLOW
 Compared with the isolated ladder link, the combined build has all 39,035 PDB procedures at the same addresses with unchanged names, owners and lengths. All 6,543 changed code bytes fall inside relocation fields. The suffix table at `0x1080c76c` contains a null pointer and the address of `_multiplayer`. The virtual sizes of .text, .rdata and .data now match retail. The .reloc section is 16 bytes larger.
 
 The combined raw .text SHA-256 is `cef43e026d1da938c26561dfa9190a1a273caa49b16f31ff84317ac5556e9de1`. This was an incremental link with the same precompiled header and libraries. I did not run the game.
+
+## Win32 server item and AI offsets at 13479a137
+
+All 266 item and entity pairs that ran 32 bytes late and all 152 AI pairs that ran 176 bytes late now match at their retail addresses after masking. The same link aligns another 123 pairs in the pickup and prop code and 57 in the AI code. The 598 newly aligned pairs cover 76,011 bytes. No previously aligned unique pair dropped out.
+
+| Measure | Combined control | Private link |
+|---|---:|---:|
+| Raw .text differences | 1,215,658 | 1,138,868 |
+| File differences | 3,021,714 | 2,925,698 |
+| Literal map intervals | 14,924 | 15,226 |
+| Exact HIGHLOW fields in .text | 63,020 | 63,519 |
+| Matching import references | 3,048 | 3,096 |
+
+The raw .text SHA-256 is `12a95a0ccf5476561828cef8f093c3fd4188a77b42f9f89a33d1f0a5e66628f0`. All section RVAs, raw sizes and file offsets match retail. The .text, .rdata and .data virtual sizes still match. The .reloc virtual size fell by eight bytes to 933,940, eight above retail.
+
+### Where the offsets change
+
+The [factory](../../../../game/server/bms/func_tow.cpp) now calls the existing _CreateEntityTemplate specialization at 0x10323800. The helper and its retail counterpart call the same allocator and constructor. Keeping it out of line adds 32 aligned bytes. UpdateOnRemove makes a qualified call to OnStopControlled for the same cleanup before calling its base. This saves 64 aligned bytes. The Win32 implementation of OnStopControlled removes the dot and clears its handle.
+
+[Touch](../../../../game/server/bms/item_tow_missile.cpp) leaves the loop after the first accepted input. Both paths now destroy the local vector at the same point. Only the unhandled path calls the base method. VC12 emits one copy of the cleanup code and saves another 48 aligned bytes. The 258-byte body starts at the retail address 0x1032b840. Retail calls the vector destructor on one path and inlines it on the other.
+
+[MarionettistThink](../../../../game/server/bms/misc_marionettist.cpp) handles an invalid key separately from a stale handle and normalizes a copy of the difference vector. Both failure paths still remove the entry and continue. The body grows from 1,594 to 1,673 bytes. Its 13 direct transfers reach the same addresses in the same order as retail, including the three calls to Unlink. The offset returns to zero before RotateLeft at 0x103330b0.
+
+VC12 now emits nine [base class methods](../../../../game/server/bms/ai_basesentry.h) with the first derived class in npc_sentry_ceiling.obj. This moves 144 aligned bytes past the AI group. Eight methods now start 16 bytes late and ShootSound starts 64 bytes early. Eight bodies have the same literal bytes as their survey counterparts. GetMotorSpeed loads 1250.0f in both images.
+
+The [fear behavior](../../../../game/server/bms/ai_behavior_fear.h) inherits two empty virtual methods. This removes another 32 aligned bytes. The vtable slots at 0x106c9620 and 0x106c9644 point to CAI_BehaviorBase::EndScheduleSelection at 0x100828e0 and Precache at 0x10085d50. The corresponding retail slots 72 bytes later use those same addresses. Precache remains public. The Taunt getter now matches after masking at 0x103a7940.
+
+[ComputeLinearVelocity](../../../../game/server/bms/npc_alien_controller.cpp) negates a normalized copy of the push vector. The body grows from 866 to 909 bytes and keeps its direct destinations. This restores the remaining 32 aligned bytes before the earlier NPC matches. Both uses of Vector::Normalized call VectorNormalize on a copy.
+
+### Reference checks
+
+The first column gives the first and last procedure starts in the combined control. Each row counts only unique survey pairs with the indicated displacement. The target body check allows a matching callee at another address.
+
+| Control range | Bytes late | Masked at retail address | Literal | Direct transfers | Same address | Matching target body |
+|---|---:|---:|---:|---:|---:|---:|
+| 0x10325530 through 0x1032b750 | 32 | 266/266 | 149 | 458 | 457 | 456 |
+| 0x1032b9a0 through 0x103319f0 | 80 | 123/123 | 61 | 303 | 296 | 285 |
+| 0x103a5e60 through 0x103adb20 | 176 | 152/152 | 50 | 523 | 522 | 521 |
+| 0x103adc30 through 0x103af610 | 176 | 57/57 | 32 | 66 | 63 | 66 |
+
+The first row has two differing target bodies, RemoveFlag and EquipLongJump. Only EquipLongJump also differs in address. The third row has two differing bodies at retail addresses, RemoveFlag and PhysicsPush. Its one displaced call reaches a matching SetStartAttachment. In the second row, 15 of the 18 differing bodies are calls to GetWeaponInfo. The others reach GetBoneMergePosition, InitRagdoll and Insert.
+
+All 5,456 startup pointers and masked bodies match. All 4,169 masked exit bodies match and their 4,248 direct transfers reach matching bodies. All 176 imports match. The counts of the 3,687 references by import are unchanged. The link gains 48 matching import sites and loses none.
+
+The previous pair lists retain all 932 trigger, 151 bot, 434 locomotion, 106 director, 720 NPC, 93 Xort, 181 subsequent NPC, 121 player, 15 animation, 554 companion and 569 navigation matches. All three ladder methods remain at their retail addresses. The link keeps the null pointer and the address of `_multiplayer` at 0x1080c76c.
+
+### Losses and remaining differences
+
+In .text, 83,259 bytes start matching and 6,469 stop matching. The link gains 303 literal intervals and loses one. GetItemID moves from 0x1032cf70 to 0x1032cf20 with all 16 bytes intact. The link gains 500 exact HIGHLOW fields and loses one. The TranslateSchedule operand at 0x103b8345 moves to 0x103b8295 and still points to 0x1061d02c. All 34 procedures that lost a masked match at their old addresses retain their masked bodies. None had a unique survey match at its old address.
+
+Across 38,398 same-name, same-size project procedures, all 4,966 changed direct transfer fields still reach the corresponding symbols. The comparison found no unexplained instruction changes. Of the five resized methods, Create and UpdateOnRemove match after masking at their respective retail counterparts, 0x10323950 and 0x10324250. They still start 16 and 96 bytes early. The factory helper, Touch, MarionettistThink and ComputeLinearVelocity still differ after masking.
+
+Outside .text, moving the 1250.0f constant from 0x106c6c0c to 0x106de558 shifts 773 relocation sites four bytes earlier and 647 four bytes later. I compared all 272,818 fields in order. Of the 2,307 changed values, 2,269 still reach the corresponding PDB procedures and 36 still reach the corresponding map symbols. The other two are the inherited fear methods.
+
+The vtable slots at 0x106e313c and 0x106e3c04 lose exact values for BackBridge_OnCalcBaseMove. The preceding slots gain exact values for BackBridge_GetFlinchActivity. Neither pair of values identifies matching retail bodies. In .data the low bytes of the DisableCanisterDrops and InputRemoveRoundTime pointers stop matching. Both still name the same procedures.
+
+### Reproduction
+
+I relinked the combined control and reproduced its raw .text SHA-256 `cef43e026d1da938c26561dfa9190a1a273caa49b16f31ff84317ac5556e9de1`. I kept the corrected bm_params_manager.obj, all 796 object positions, ftol3.obj, the libraries, stdafx.obj and server_bms.pch. The PCH creator and all 758 consumers use signature `0x1bff2443`.
+
+Recompile these nine sources in game/server/bms with the integration 12 FA Release flags, /Yucbase.h, /DBMS_WIN32_SERVER, /DSERVER_USES_VGUI, /Z7 and /cgthreads1 without /MP.
+
+* func_tow.cpp, item_tow_missile.cpp and misc_marionettist.cpp
+* ai_basesentry.cpp, npc_sentry_ceiling.cpp and npc_sentry_ground.cpp
+* ai_behavior_fear.cpp, npc_human_scientist.cpp and npc_alien_controller.cpp
+
+Run each Windows command separately through run-win. Link with /CGTHREADS:1. Read the 39,034 procedures with llvm-pdbutil dump --symbols. Pair the control with the existing survey by unique object basename, name and size. Compare the new name and size at the retail address and check the body with winmatch.pe_fields. Check map intervals, HIGHLOW fields and imports separately.
+
+Recompiling the same nine sources from 13479a137 reproduced all 2,546 normalized COFF functions and relocation records. Disabling BMS_WIN32_SERVER left the original code in all eight changed source and header files. All 64 win9 tests and six win tests passed. I ran no full build or game and changed no survey, score, map or ledger.

@@ -1005,8 +1005,12 @@ void CNPC_AlienController::ComputeLinearVelocity( const float &flInterval )
 				vecPush.z = 0.0f;
 		}
 
+#ifdef BMS_WIN32_SERVER
+		Vector vecDir = -vecPush.Normalized();
+#else
 		VectorNormalize( vecPush );
 		Vector vecDir = -vecPush;
+#endif
 		Vector vecReflect = ( tr.plane.normal * 2.0f ) * ( -DotProduct( vecDir, tr.plane.normal ) ) + vecDir;
 		vecVelocity += vecReflect * clamp( vecVelocity.Length(), 100.0f, 400.0f );
 	}

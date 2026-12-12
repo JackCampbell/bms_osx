@@ -35,6 +35,7 @@ CAI_FearBehavior::CAI_FearBehavior()
 	m_SafePlaceMoveMonitor.ClearMark();
 }
 
+#ifndef BMS_WIN32_SERVER
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
@@ -42,6 +43,7 @@ void CAI_FearBehavior::Precache( void )
 {
 
 }
+#endif
 
 //-----------------------------------------------------------------------------
 // Purpose: 
@@ -332,6 +334,7 @@ void CAI_FearBehavior::BeginScheduleSelection()
 	m_flTimePlayerLastVisible = gpGlobals->curtime;
 }
 
+#ifndef BMS_WIN32_SERVER
 //-----------------------------------------------------------------------------
 //-----------------------------------------------------------------------------
 void CAI_FearBehavior::EndScheduleSelection()
@@ -340,6 +343,7 @@ void CAI_FearBehavior::EndScheduleSelection()
 	// Just because we ran other AI for a while doesn't mean we aren't still in a safe place.
 	//ReleaseAllHints();
 }
+#endif
 
 
 
