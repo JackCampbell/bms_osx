@@ -6,6 +6,9 @@
  
 #include "tier0/vprof.h"
 #include "server.h"
+#ifdef BMS_WIN32
+#include "host.h"
+#endif
 #include "host_cmd.h"
 #include "keys.h"
 #include "screen.h"
@@ -18,7 +21,9 @@
 #include "checksum_engine.h"
 #include "const.h"
 #include "sv_main.h"
+#ifndef BMS_WIN32
 #include "host.h"
+#endif
 #include "demo.h"
 #include "cdll_int.h"
 #include "networkstringtableserver.h"

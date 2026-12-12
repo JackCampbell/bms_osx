@@ -34,6 +34,11 @@
 //-----------------------------------------------------------------------------
 // Singleton CCvarUtilities
 //-----------------------------------------------------------------------------
+#ifdef BMS_WIN32
+// VC12 lays out the flag table before the singleton pointer.
+struct ConVarFlags_t;
+namespace { extern ConVarFlags_t g_ConVarFlags[]; }
+#endif
 static CCvarUtilities g_CvarUtilities;
 CCvarUtilities *cv = &g_CvarUtilities;
 
@@ -660,7 +665,13 @@ struct ConVarFlags_t
 
 #define CONVARFLAG( x, y )	{ FCVAR_##x, #x, #y }
 
+#ifdef BMS_WIN32
+namespace
+{
+ConVarFlags_t g_ConVarFlags[] =
+#else
 static ConVarFlags_t g_ConVarFlags[]=
+#endif
 {
 	//	CONVARFLAG( UNREGISTERED, "u" ),
 	CONVARFLAG( ARCHIVE, "a" ),
@@ -680,6 +691,9 @@ static ConVarFlags_t g_ConVarFlags[]=
 	CONVARFLAG( CLIENTCMD_CAN_EXECUTE, "clientcmd_can_execute" ),
 	CONVARFLAG( CLIENTDLL, "cl" ),
 };
+#ifdef BMS_WIN32
+}
+#endif
 
 static void PrintListHeader( FileHandle_t& f )
 {

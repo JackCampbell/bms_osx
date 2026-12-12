@@ -17,10 +17,18 @@ abstract_class IEngineMixerChannel
 public:
 	virtual ~IEngineMixerChannel() {}
 
+#ifdef BMS_WIN32
+	// The client scales position / sample count by the duration in seconds.
+	virtual int GetPosition() = 0;
+	virtual int GetSampleCount() = 0;
+	virtual float GetDuration() = 0;
+	virtual int GetSampleRate() = 0;
+#else
 	virtual int GetSamplePosition() = 0;
 	virtual int GetSampleRate() = 0;
 	virtual float GetPlaybackRate() = 0;
 	virtual int GetSampleCount() = 0;
+#endif
 	virtual bool IsValid() = 0;
 };
 
@@ -30,8 +38,13 @@ public:
 	virtual ~IEngineMixerClient() {}
 
 	virtual IEngineMixerChannel *GetChannel( int nChannel ) = 0;
+#ifdef BMS_WIN32
+	virtual IEngineMixerChannel *GetChannelByName( const char *pszSound, int nStartChannel ) = 0;
+	virtual void FreeChannel( IEngineMixerChannel *pChannel ) = 0;
+#else
 	virtual IEngineMixerChannel *FindChannel( const char *pszSound, int nStartChannel ) = 0;
 	virtual void ReleaseChannel( IEngineMixerChannel *pChannel ) = 0;
+#endif
 };
 
 #define ENGINEMIXER_CLIENT_INTERFACE_VERSION "IEngineMixerClient001"

@@ -89,6 +89,7 @@ portable_samplepair_t *g_curpaintbuffer = NULL;
 portable_samplepair_t *g_currearpaintbuffer = NULL;	
 portable_samplepair_t *g_curcenterpaintbuffer = NULL;
 
+#ifndef BMS_WIN32
 bool g_bdirectionalfx;
 bool g_bDspOff;
 float g_dsp_volume;
@@ -101,6 +102,7 @@ unsigned g_snd_samplecount = 0;
 unsigned g_snd_frametime = 0;
 unsigned g_snd_frametime_total = 0;
 int	g_snd_profile_type = 0;		// type 1 dsp, type 2 mixer, type 3 load sound, type 4 all sound
+#endif
 
 #define FILTERTYPE_NONE		0
 #define FILTERTYPE_LINEAR	1
@@ -118,6 +120,22 @@ portable_samplepair_t linearfilter5[1] = {{0,0}};
 portable_samplepair_t linearfilter6[1] = {{0,0}};
 portable_samplepair_t linearfilter7[1] = {{0,0}};
 portable_samplepair_t linearfilter8[1] = {{0,0}};
+
+#ifdef BMS_WIN32
+// Group the DSP globals with the scale table for VC12.
+bool g_bdirectionalfx;
+bool g_bDspOff;
+float g_dsp_volume;
+
+// dsp performance timing
+unsigned g_snd_call_time_debug = 0;
+unsigned g_snd_time_debug = 0;
+unsigned g_snd_count_debug = 0;
+unsigned g_snd_samplecount = 0;
+unsigned g_snd_frametime = 0;
+unsigned g_snd_frametime_total = 0;
+int	g_snd_profile_type = 0;		// type 1 dsp, type 2 mixer, type 3 load sound, type 4 all sound
+#endif
 
 int		snd_scaletable[SND_SCALE_LEVELS][256];	// 32k*4 = 128K
 

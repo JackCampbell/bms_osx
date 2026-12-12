@@ -360,6 +360,9 @@ static ConCommand snd_restart( "snd_restart", Snd_Restart_f, "Restart sound syst
 void Shader_Shutdown( void );
 void R_Shutdown( void );
 
+#ifdef BMS_WIN32
+float g_fFramesPerSecond = 0.0f;
+#endif
 bool g_bAbortServerSet = false;
 
 #ifdef _WIN32
@@ -2034,7 +2037,9 @@ void Host_AccumulateTime( float dt )
 
 #define FPS_AVG_FRAC 0.9f
 
+#ifndef BMS_WIN32
 float g_fFramesPerSecond = 0.0f;
+#endif
 
 /*
 ==================
@@ -3708,7 +3713,11 @@ void _Host_RunFrame (float time)
 		//-------------------
 		// time
 		//-------------------
+#ifdef BMS_WIN32
+		if ( g_pWorkshop ) g_pWorkshop->Update();
+#else
 		if ( g_pWorkshop ) g_pWorkshop->RunFrame();
+#endif
 		Host_Speeds();
 
 		Host_UpdateMapList();

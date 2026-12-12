@@ -63,6 +63,9 @@ class IClientEntity;
 class ICollideable;
 class IClientNetworkable;
 class IWorkshop;
+#ifdef BMS_WIN32
+class CSteam3Client;
+#endif
 
 //-----------------------------------------------------------------------------
 // Purpose: This data structure is filled in by the engine when the client .dll requests information about
@@ -590,19 +593,41 @@ public:
 	// UnknownNNN are slots whose purpose is not recovered yet (NNN = vtable slot).
 	virtual void SolidMoved( IClientEntity *pSolidEnt, ICollideable *pSolidCollide, const Vector *pPrevAbsOrigin, bool accurateBboxTriggerChecks ) = 0;
 	virtual void TriggerMoved( IClientEntity *pTriggerEnt, bool accurateBboxTriggerChecks ) = 0;
+#ifdef BMS_WIN32
+	// VC12 sorts these bodies by name. Keep the VEngineClient015 slots in place.
+	virtual CSteam3Client &GetSteam3Client() = 0;
+	// The empty Win32 slot pops 12 bytes. Its parameter types are unknown.
+	virtual void M_Unknown152( unsigned, unsigned, unsigned ) = 0;
+	virtual void UpdateLights() = 0;
+#else
 	virtual bool IsConnectedToVACSecureServer() = 0;	// [Steam3Client()]
 	virtual void Unknown152() = 0;						// empty
 	virtual void DecayLights() = 0;						// [CL_DecayLights]
+#endif
 	// Is there water anywhere in the level?
 	virtual bool	DoesLevelContainWater() const = 0;
 	virtual bool IsTransitioningToLoad() = 0;			// [HostState_IsTransitioningToLoad]
 	virtual void GetStartupImage( char *pOutBuffer, int nOutBufferSize ) = 0;			// "console/startup%s" + widescreen suffix
+#ifdef BMS_WIN32
+	virtual void GetBackgroundImage( char *pOutBuffer, int nOutBufferSize ) = 0;
+#else
 	virtual void GetMainMenuBackgroundImage( char *pOutBuffer, int nOutBufferSize ) = 0;	// "console/%s%s" from CL_GetBackgroundLevelName
+#endif
 	virtual const char *	GetSaveDirName() = 0; // get a pointer to the path where saves should go (with a trailing slash already added)
 	virtual bool IsSecureServerAllowed() = 0;			// [Host_IsSecureServerAllowed]
 	virtual IWorkshop *GetWorkshop() = 0;			// CBlackMesaWorkshopBase; same object as IVEngineServer::GetWorkshop
+#ifdef BMS_WIN32
+	virtual bool NoWindowBorder() = 0;
+#else
 	virtual bool IsWindowedBorderlessMode() = 0;
+#endif
 	virtual const char *GetBaseDirectory() = 0;			// com_basedir
+#ifdef BMS_WIN32
+	// Keep the existing call sites without adding virtual slots.
+	void DecayLights() { UpdateLights(); }
+	void GetMainMenuBackgroundImage( char *buffer, int size ) { GetBackgroundImage( buffer, size ); }
+	bool IsWindowedBorderlessMode() { return NoWindowBorder(); }
+#endif
 };
 
 

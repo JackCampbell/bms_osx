@@ -19,7 +19,7 @@
 #include "tier0/memdbgon.h"
 
 #ifdef BMS_WIN32
-// VC12 emits the comparator first and the preview download last.
+// VC12 emits the comparator first and the empty Update after the preview download.
 #define SortPublishedFileIds ComparePublishedFileIds
 #define DownloadPreviewImage StartPreviewDownload
 #define OnPreviewImageDownloaded ProcessPreviewImage
@@ -35,7 +35,11 @@ static int SortPublishedFileIds( const PublishedFileId_t *pLeft, const Published
 	return 0;
 }
 
+#ifdef BMS_WIN32
+void CBlackMesaWorkshopClient::Update()
+#else
 void CBlackMesaWorkshopClient::RunFrame()
+#endif
 {
 }
 

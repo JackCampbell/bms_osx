@@ -123,7 +123,12 @@ void Voice_Spatialize( channel_t *channel );
 
 channel_t   channels[MAX_CHANNELS];
 
+#ifdef BMS_WIN32
+// Start with the dynamic channels, as in S_StopAllSounds.
+int total_channels = MAX_DYNAMIC_CHANNELS;
+#else
 int	total_channels;
+#endif
 CActiveChannels g_ActiveChannels;
 static int nShowDynamicChannelMax = 0;
 static int nShowStaticChannelMax = 0;

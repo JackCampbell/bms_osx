@@ -127,3 +127,27 @@ Use the previous refresh link as the baseline. Keep its libraries, including the
 4. Run the JPEG, voice and session checks above. For the rendering counts, group map entries by function address in the half-open range. Resolve each body by owner and symbol in its COFF object, including aliases at the same address. Compare the unmodified linked bytes to retail at that address first. Then clear only the object's relocation fields on both sides and require the linked body to agree with the compiled body before counting a match.
 
 All 59 win9 tests passed. With includes stripped, the preprocessed tokens in all 11 changed C++ files and headers agree with the parent under Scout, Darwin and ordinary VC12 x86 defines. This check did not build or run those platforms.
+
+## Win32 engine with consistent precompiled headers
+
+I compared the scoped link from `2524cbc85` with depot 362894 build 26713286 and kept its libraries and link order. Rebuilding the three precompiled headers and their consumers eliminated all 78 LNK4206 warnings. With /Z7 and /DEBUG still enabled, the PDB grew from 30,740,480 to 35,663,872 bytes on the first rebuild.
+
+| Scoped engine link | Whole-file differences | Raw .text differences | Differences in [0x101054f0, 0x1011a780) | Previously literal map entries lost |
+|---|---:|---:|---:|---:|
+| Retained link | 304,607 | 29,186 | 501 | 0 |
+| Consistent headers, unchanged source | 300,617 | 24,880 | 374 | 1,490 |
+| Client method order, mixer globals and net_time | 291,910 | 16,393 | 314 | 26 |
+| Command, host and audio globals | 284,388 | 13,382 | 240 | 0 |
+| Cvar table, mixer methods and Workshop order | 279,562 | 11,036 | 235 | 0 |
+
+Recompiling `shadowmgr` with its project header moved later zero-initialized data eight bytes earlier. A control link without that header reduced the 1,490 losses to 16. The final build keeps the header. Declaring `net_error` before `net_time` changes VC12's alignment of the double and restores downstream addresses. The command filters, host flags and mixer variables account for other misplaced references. Seven retail references to the channel count point to an initial value of 64. Eleven references to the Steam voice flag point to true. The Win32 initializers now agree. The variables still start 4 and 20 bytes early respectively.
+
+All 163 `CEngineClient` table entries match at 0x10329b18. Counting from one, slot 151 jumps to `Steam3Client` and slot 152 returns with 12 bytes of stack cleanup. The three unsigned arguments are placeholders. The DLL establishes the stack size and function order but leaves the parameter types and original names unknown. The mixer lookup checks for a null channel and uses the Windows path separator. Both mixer tables match at 0x10320dd8 and 0x10320df4. The channel slots return position, sample count, duration and sample rate in that order. Moving the empty Workshop update after the preview download restores the first socket thunk at 0x102477b2. All 13 Workshop table pointers match at 0x10333f20. The Workshop range [0x10246d60, 0x10247840) fell from 369 differences to 31.
+
+The final link keeps all 13,361 literal map entries and all 44,840 exact HIGHLOW fields from the retained link. It has 16,217 literal entries, measured to the next distinct function address. All 177 JPEG functions match literally. All five voice and eight session functions match at their original addresses outside COFF relocations, with 12 and 13 raw differences respectively. The rendering range has 239 of 241 matching bodies outside relocations. Of 11,036 raw .text differences, 10,186 lie in shared HIGHLOW fields. References into [0x109f0000, 0x10a10000) alone account for 2,428 differing bytes with targets eight bytes late.
+
+The earlier increase from seven to nine differences in `__cenvarg` comes from the pooled "=" string in VGUI's `Panel.obj`. At 0x103c07f8 the engine puts "9" and "R" before "=". Retail puts them after "RequestFocus". Both layouts meet at the Panel table at 0x103c089c. Before the tier1 reorder this pool started eight bytes early, so the pointer at 0x103159f6 happened to match. This remains the only previously exact HIGHLOW field lost against the older VGUI refresh. The CRT and VGUI archive are unchanged.
+
+To repeat the link, use the preceding response file and integration 12 FC Release flags with /DBMS_WIN32. In a private engine Release directory rebuild the audio, client and render header creators and all 85 consumers, including `cl_texturelistpanel` and `shadowmgr`. Recompile `CBlackMesaWorkshopBase`, `CBlackMesaWorkshopClient`, `startupscreen`, `vengineserver_impl`, `EngineMixerClient`, `cmd`, `cvar`, `host`, `host_cmd`, `net_ws` and `sys_getmodes`. Replace these 99 objects in place. Keep the server header group together. Run the preceding byte checks and compare HIGHLOW values at the intersection of the two .text relocation sets.
+
+The final raw .text SHA-256 was `85a8fde1cd1f84b43fa60e4e62a02f83f1271b61a9bc1a52f507c5585af27d94`. All 59 win9 tests passed. With includes stripped, the changed sources preprocess to the same tokens as the parent under Linux, Darwin and ordinary VC12 x86 defines. Other platforms were not built. The full ledgers are unchanged.
