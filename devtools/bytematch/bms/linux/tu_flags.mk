@@ -65,13 +65,26 @@ $(OBJ_DIR)/nav_file.o: override GCC_ExtraCompilerFlags += -DBMS_SCOUT_NAV_FILE
 $(OBJ_DIR)/nav_generate.o: override GCC_ExtraCompilerFlags += \
     --param inline-unit-growth=28 --param large-unit-insns=13312 \
     --param max-inline-insns-single=225 -DBMS_SCOUT_NAV_GENERATE
-# Keep the CallQueued fragment out of line in FlushQueuedOperations.
+# Inline the queue drains only in FrameUpdate. Keep the shared fragment for
+# FlushQueuedOperations, PhysOnCleanupDeleteList and PostSimulationFrame.
+# Limit the block order and loop induction changes to the two inlined drains
+# and event loops in FrameUpdate.
 $(OBJ_DIR)/physics.o: override GCC_ExtraCompilerFlags += \
-    --param inline-unit-growth=28 --param large-unit-insns=13435 -DBMS_SCOUT_PHYSICS
-# Keep RotMove calls in CFuncTrackChange and SetDirForward in CFuncTrackTrain::Use.
-$(OBJ_DIR)/trains.o: override GCC_ExtraCompilerFlags += --param large-unit-insns=9938
+    --param inline-unit-growth=28 --param large-unit-insns=13435 \
+    --param max-inline-insns-single=190 \
+    -fdisable-tree-profile_estimate=_ZN15CCollisionEvent11FrameUpdateEv \
+    -fdisable-tree-ivopts=_ZN15CCollisionEvent11FrameUpdateEv \
+    -DBMS_SCOUT_PHYSICS
+# Leave the second reciprocal square root out of line in HandleInteractionStick.
+$(OBJ_DIR)/props.o: override GCC_ExtraCompilerFlags += \
+    --param inline-unit-growth=29 --param large-unit-insns=23365
+# Keep NetworkStateChanged out of line in Wait and inline GenerateName once
+# in each of the CFuncTrackTrain and CFuncPlat data maps.
+$(OBJ_DIR)/trains.o: override GCC_ExtraCompilerFlags += \
+    --param inline-unit-growth=28 --param large-unit-insns=9855
 $(OBJ_DIR)/ai_behavior_actbusy.o $(OBJ_DIR)/func_tank.o $(OBJ_DIR)/nav_area.o \
-    $(OBJ_DIR)/nav_file.o $(OBJ_DIR)/nav_generate.o $(OBJ_DIR)/physics.o $(OBJ_DIR)/trains.o: /tu_flags.mk
+    $(OBJ_DIR)/nav_file.o $(OBJ_DIR)/nav_generate.o $(OBJ_DIR)/physics.o \
+    $(OBJ_DIR)/props.o $(OBJ_DIR)/trains.o: /tu_flags.mk
 
 BMS_SERVER_NAMES := $(patsubst achievementmgr.o,achievementmgr.o achievements_hlx.o,$(BMS_SERVER_NAMES))
 BMS_SERVER_NAMES := $(patsubst voice_gamemgr.o,voice_gamemgr.o weapon_parse.o,$(BMS_SERVER_NAMES))

@@ -688,7 +688,12 @@ bool CCollisionEvent::ShouldFreezeObject( IPhysicsObject *pObject )
 		Vector contactPos;
 		Vector force;
 		// find the contact with the moveable object applying the most contact force
+#ifdef BMS_SCOUT_PHYSICS
+		if ( !FindMaxContact( pObject, pObject->GetMass() * 10, &pOtherObject, &contactPos, &force ) )
+			return true;
+#else
 		if ( FindMaxContact( pObject, pObject->GetMass() * 10, &pOtherObject, &contactPos, &force ) )
+#endif
 		{
 			CBaseEntity *pOther = static_cast<CBaseEntity *>(pOtherObject->GetGameData());
 			// this object can take damage, crush it
@@ -866,6 +871,9 @@ void CCollisionEvent::GetListOfPenetratingEntities( CBaseEntity *pSearch, CUtlVe
 	}
 }
 
+#ifdef BMS_SCOUT_PHYSICS
+__attribute__((noinline))
+#endif
 void CCollisionEvent::UpdatePenetrateEvents( void )
 {
 	for ( int i = m_penetrateEvents.Count()-1; i >= 0; --i )
@@ -1365,11 +1373,6 @@ CON_COMMAND_F(surfaceprop, "Reports the surface properties at the cursor", FCVAR
 	}
 }
 
-#ifdef BMS_SCOUT_PHYSICS
-// Let the Scout assembler relax the jump over the penetration loop independently
-// of the size of FlushQueuedOperations.
-__attribute__((section(".text.physics_debug")))
-#endif
 static void OutputVPhysicsDebugInfo( CBaseEntity *pEntity )
 {
 	if ( pEntity )
@@ -2065,6 +2068,11 @@ void CCollisionEvent::FlushQueuedOperations()
 	}
 }
 
+#ifdef BMS_SCOUT_PHYSICS
+// Inline both queue drains here, including the one in FlushQueuedOperations.
+// Keep the three larger event handlers as calls in the flattened frame.
+__attribute__((flatten))
+#endif
 void CCollisionEvent::FrameUpdate( void )
 {
 	UpdateFrictionSounds();
@@ -2152,6 +2160,9 @@ void CCollisionEvent::DispatchEndTouch( CBaseEntity *pEntity0, CBaseEntity *pEnt
 	pEntity1->PhysicsNotifyOtherOfUntouch( pEntity1, pEntity0 );
 }
 
+#ifdef BMS_SCOUT_PHYSICS
+__attribute__((noinline))
+#endif
 void CCollisionEvent::UpdateTouchEvents( void )
 {
 	int i;
@@ -2190,6 +2201,9 @@ void CCollisionEvent::UpdateTouchEvents( void )
 	m_bBufferTouchEvents = bOldTouchEvents;
 }
 
+#ifdef BMS_SCOUT_PHYSICS
+__attribute__((noinline))
+#endif
 void CCollisionEvent::UpdateDamageEvents( void )
 {
 	for ( int i = 0; i < m_damageEvents.Count(); i++ )

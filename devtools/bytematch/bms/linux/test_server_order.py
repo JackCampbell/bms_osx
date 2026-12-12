@@ -19,10 +19,15 @@ SERVER_OBJECT_FLAGS = {
     'obj/nav_file.o': '-DBMS_SCOUT_NAV_FILE',
     'obj/nav_generate.o': ('--param inline-unit-growth=28 --param large-unit-insns=13312 '
                            '--param max-inline-insns-single=225 -DBMS_SCOUT_NAV_GENERATE'),
-    'obj/physics.o': '--param inline-unit-growth=28 --param large-unit-insns=13435 -DBMS_SCOUT_PHYSICS',
+    'obj/physics.o': ('--param inline-unit-growth=28 --param large-unit-insns=13435 '
+                      '--param max-inline-insns-single=190 '
+                      '-fdisable-tree-profile_estimate=_ZN15CCollisionEvent11FrameUpdateEv '
+                      '-fdisable-tree-ivopts=_ZN15CCollisionEvent11FrameUpdateEv '
+                      '-DBMS_SCOUT_PHYSICS'),
     'obj/physics_main_shared.o': '--param inline-unit-growth=29 --param large-unit-insns=12526',
+    'obj/props.o': '--param inline-unit-growth=29 --param large-unit-insns=23365',
     'obj/proto_sniper.o': '--param large-unit-insns=9887',
-    'obj/trains.o': '--param large-unit-insns=9938',
+    'obj/trains.o': '--param inline-unit-growth=28 --param large-unit-insns=9855',
 }
 
 
