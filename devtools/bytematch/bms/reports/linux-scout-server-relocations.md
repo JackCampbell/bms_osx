@@ -76,3 +76,15 @@ Use the [vehicle link procedure](linux-scout-server-vehicle.md#reproduction) for
 3. Count type 8 relocations in `.rel.dyn` by source and target section. Resolve each string through the target section's file offset. To check the suffix array, add the signed displacement at `LoadParamsInstance + 0x27c` to the address of `.got.plt` in each library. Check the first word for zero and the second for a relative relocation to `_multiplayer`.
 
 All 28 Linux tests passed. Each substantial command used the shared slot with one compiler or linker at a time. Docker ran with `--cpus=0.65`. I ran no full build or game and left the surveys and full ledgers unchanged.
+
+## Shared multiplayer settings
+
+Both Windows retail DLLs use the same suffixes as Scout. In build 26713286, the retail server's `CParamsManager::LoadParamsInstance` at `0x1046e100` indexes the two pointers at `0x1080c7ac`. The retail client's function at `0x1025a370` indexes `0x1055e534`. Both arrays contain a null pointer and a pointer to `_multiplayer`. The Scout client indexes the same pair at `0xb31f20`. Its displacement operand is at `0x2b33fc`.
+
+The [shared loader](../../../../game/shared/bms/bm_params_manager.cpp) now uses that pair on every platform. The former labels still appear in console output. I checked the 16 gameplay DMX files in depot 362891 again. Nine distinct attribute names account for the 32 multiplayer overrides. None of the keys end in the old suffixes. The Mac arm64 client and server both compiled the updated file. I used the server project's compile flags from `bm_nav_area.cpp` because the compile database listed the shared file only once, under the client.
+
+The private Win32 server link used the [bot and locomotion build](windows-server-order.md#win32-server-bot-and-locomotion-order-at-7e04ef92f) with only `bm_params_manager.obj` recompiled. Both links locate the array at `0x1080c76c`. The new array contains the retail values. All 5,456 startup pointers remain exact. The 39,035 procedure records kept the same names, owners, addresses and lengths.
+
+The Win32 `.rdata` section grew 16 bytes to match the retail virtual size of 1,965,410 bytes. At fixed offsets the updated DLL differs from retail in 1,479,300 code bytes and 3,302,118 file bytes. The previous build differed in 1,476,342 and 3,214,298 respectively. The new code SHA-256 is `8d7af675b9645f61f1339fb3b9a74fa9bfb4cca2fe8db08c45838ad5c34ccb40`. The comparison uses cached dependencies. I did not link a new Windows client or run a multiplayer session.
+
+The two Win32 links have identical code outside relocation fields. All 6,543 changed code bytes lie in 6,119 HIGHLOW operands. Of those, 6,111 targets moved forward 16 bytes, six moved back 12 and two moved forward 120. I kept the correct key selection despite the increase in raw differences.
