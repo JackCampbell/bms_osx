@@ -11,6 +11,16 @@ Two clean links of `bin/vaudio_speex.dll` match all 109,056 raw code bytes, 17,4
 | Clean link with SDK tier0 from Git | 5,017 | 0 | 29 | 0 | 0 |
 | Clean link with the same archive supplied by path | 5,016 | 0 | 28 | 0 | 0 |
 
+### Retail bytes after the last section
+
+The 4,800 trailing bytes in retail Speex contain a `WIN_CERTIFICATE` record. Its length is 4,800, its revision is `0x0200` and its type is 2. OpenSSL parsed the PKCS#7 payload and listed a Valve certificate and two Symantec timestamp certificates. The PE security directory has a zero offset and size, which explains the zero in the ledger's `retail_certificate_bytes` field. The whole-file comparison includes all 4,800 bytes. This check identifies the record without verifying a signature.
+
+Retail `parsifal.dll` and `video_quicktime.dll` also have 4,800-byte records beyond their last sections. The record in `haptics.dll` spans 7,592 bytes. All three have empty security directories. To inspect the Speex record, set `RETAIL` to the original Win32 DLL from build 26713286.
+
+```sh
+tail -c 4800 "$RETAIL" | tail -c +9 | openssl pkcs7 -inform DER -print_certs -noout
+```
+
 ### How MSVC folded Release
 
 The control put one 11-byte `delete this` method in each codec object. Reversing the objects also reversed the surrounding functions and left 3,714 code differences. Putting both objects in a library and extracting the frame wrapper first reproduced the 910 differences. Moving the empty Release build's `debug_dll_check.obj` before `pointeroverride.obj` moved the shared method to the right address but changed which allocator bodies LINK kept. That link differed in 1,071 code bytes.
