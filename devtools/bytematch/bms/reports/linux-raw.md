@@ -1,5 +1,50 @@
 # Linux raw hashes for Black Mesa 26713286
 
+## Scout StudioRender at `da0db7c5b`
+
+The [two focused StudioRender links](linux-scout-studio.tsv) now have the retail `.text` size of 847,624 bytes. Both keep all 174 previously exact linked ranges and gain 336. Of the 1,839 ranges wholly inside `.text`, the 510 matches cover 98,521 bytes. The server still matches 934 of 935 named object functions, with no wrong targets or literals.
+
+| Library | Previous differing code bytes | New differing code bytes | Previous differing file bytes | New differing file bytes |
+|---|---:|---:|---:|---:|
+| `studiorender.so` | 297,733 | 12,374 | 401,556 | 16,038 |
+| `studiorender_srv.so` | 296,536 | 13,066 | 459,451 | 172,833 |
+
+The retail server combines the normal and tangent rebuild flags at `0x87f16`, tests the normal flag, then checks the combined flag at `0x88266`. Doing this in the Scout branch shrank `R_StudioBuildMeshGroup` from 8,475 to 8,463 bytes. The next function now starts at its retail address. Separating the tangent clear loop as well gave 8,468 bytes. Rechecking both flags before rebuilding gave 8,495. I discarded those two variants.
+
+The mesh builder still exceeds the retail size by 11 bytes. Its exception table accounts for the entire 11-byte excess in `.gcc_except_table`. The server has 133 exception table pointers in both links. Only the span for `0x875d0` differs in length. Its 81 bytes start with `ff ff 01 4d` and describe 13 call-site ranges. Retail uses 70 bytes starting with `ff ff 01 42` for 11 ranges. Retail groups the second `V_strnicmp` with the warning calls and emits the first warning block later. The build splits both comparisons from their warning calls. In both libraries `.got.plt` remains at `0xf3ff4` against `0xf2ff4` in retail.
+
+I rebuilt `studiorendercontext.cpp` once per variant with Scout 0.20221019.0 and reused private copies of the other 11 objects for each. I linked against the retained read-only archives. The previous binaries have the SHA-256 digests in `linux-raw.tsv`. I checked the new rows with `raw_hashes.compare`, `verify_ledger.check_pair` and `shasum -a 256`. Both debug companions passed their ID and CRC checks. The Win32, macOS and Linux x86-64 preprocessing checks preserved the previous tokens.
+
+## Scout shader API at `937c72008`
+
+The default build puts `Color3ubv` and `FogMode` in the order that restores four virtual addresses. The second build adds `-DBMS_SCOUT_EMPTY_SELECTION_STACK` to `shaderapidx8.cpp` only. Both preserve every previously exact linked code range and virtual method body. Neither matches the whole retail library. The full ledgers still record **0 of 50** whole-file matches.
+
+| Shader API check | [Previous](linux-scout-shader.tsv) | [Default](linux-scout-fog.tsv) | [Selection stack](linux-scout-selection.tsv) |
+|---|---:|---:|---:|
+| Differing file bytes | 30,351 | 30,034 | 14,280 |
+| Differing `.text` bytes | 18,520 | 18,276 | 11,837 |
+| Exact linked ranges out of 2,975 | 1,279 | 1,281 | 2,898 |
+| Bytes in exact ranges | 106,428 | 106,451 | 721,605 |
+| Changed virtual addresses out of 1,613 | 63 | 59 | 69 |
+| Exact virtual bodies at their respective addresses | 1,056 | 1,056 | 1,582 |
+| Exact virtual bodies at the retail address | 1,017 | 1,019 | 1,540 |
+
+Every virtual slot has the retail length. The default keeps every previously correct address. The selection stack build moves `PopMatrix`, `MultMatrix`, `MultMatrixLocal`, `Translate`, `ScaleXY` and their five thunks away from the retail addresses. This is why the change remains opt-in. The selection stack build retains all 1,281 default matches in `.text`, including the two new ones.
+
+### Constructor cleanup and the GOT
+
+The empty selection stack allocates on its first push. A template wrapper with a C++03 `throw()` default constructor lets GCC 4.8 emit the retail cleanup sequence. With a non-template wrapper the constructor reached the right size but two destructor calls still had different displacements. The template version matches all 3,452 constructor bytes at `0x47260`, all 45 bytes of its exception table at `0xf3880` including `ff 9b 29 01 26`, and the three 108-byte destructors at `0x49150`, `0x491c0` and `0x49230`. The default constructor remains 3,449 bytes with the `ff ff 01 26` header.
+
+In `shaderapidx8.o`, `.gcc_except_table` grows from 352 to 357 bytes and its alignment rises from one to four. The linker adds two more bytes before this input section and one later in the table. The linked table grows from 4,550 to the retail 4,558 bytes. Only 113 bytes differ, all within offsets 28 through 148. Both builds have 243 unwind records with exception tables.
+
+The table ends at `0xf44ee` instead of `0xf44e6`. The linker moves the writable load segment from `0xf53ac` to `0xf6394` and both GOT sections move up one page. The addresses and contents of `.got` at `0xfaf28` and `.got.plt` at `0xfaff4` now match retail. I used the same linker options for both builds.
+
+### Verification
+
+I rebuilt only `shaderapidx8.cpp` with Scout 0.20221019.0 amd64, GCC 4.8.4 and the i386 assembler. I used private copies of the other 17 objects and read-only focus archives. I linked, generated debug companions and stripped in Scout i386. The default and opt-in libraries are under `obj_bms/probe/game/bin` and `obj_bms/probe/selection/game/bin` respectively in the measurement checkout.
+
+I checked both rows with `raw_hashes.compare`, `verify_ledger.check_pair` and `shasum -a 256`. Both debug companions passed the ID and CRC checks. The test suites in `linux`, `win`, `win9` and `macos/install` passed 16, 3, 21 and 10 tests respectively. Clang preprocessing with and without the option preserved the Win32, macOS and Linux x86-64 tokens from `9769f9e1b` after expanding the local inline files and leaving existing includes as names. I did not build those platforms or run the game.
+
 ## Scout shader API at `15c4319d6`
 
 The [incremental shader link](linux-scout-shader.tsv) differs from build 26713286. The [previous shader link](linux-scout-focus.tsv) had 29,000 differing code bytes and 44,573 whole-file differences. The new link has 18,520 differing code bytes and 30,351 whole-file differences. The code sections have equal lengths. The full ledgers still record **0 of 50** whole-file matches.
