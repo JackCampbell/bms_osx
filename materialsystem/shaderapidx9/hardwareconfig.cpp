@@ -1508,6 +1508,10 @@ bool CHardwareConfig::SupportsBilinearPCFSampling() const
 	if ( IsOpenGL() && IsOSX() )
 		return true;
 	if ( ( m_Caps.m_VendorID == VENDORID_NVIDIA ) || ( m_Caps.m_VendorID == VENDORID_INTEL ) )
+#elif defined( __linux__ ) && defined( __i386__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8
+	// Keep this query after HasFastVertexTextures in Scout's inlining order.
+	const HardwareCaps_t &caps = Caps();
+	if ( ( caps.m_VendorID == VENDORID_NVIDIA ) || ( caps.m_VendorID == VENDORID_INTEL ) )
 #else
 	if ( ( m_Caps.m_VendorID == VENDORID_NVIDIA ) || ( m_Caps.m_VendorID == VENDORID_INTEL ) )
 #endif
