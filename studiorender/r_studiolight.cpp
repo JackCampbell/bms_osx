@@ -180,8 +180,21 @@ void R_WorldLightDelta( const LightDesc_t *wl, const Vector& org, Vector& delta 
 
 //#define NO_AMBIENT_CUBE 1
 
+#if defined( _MSC_VER ) && defined( _M_IX86 )
+// Keep the three Win32 dispatch pointers together, independently of the
+// compiler's ordering of the individual tables and their constructors.
+#define STUDIO_LIGHT_TABLE(RETURN_TYPE, NAME, ARGS, COUNT) \
+	TEMPLATE_FUNCTION_TABLE_BASE( RETURN_TYPE, NAME, ARGS, COUNT, friend struct StudioLightTables; ) \
+	template<const int nArgument> \
+	RETURN_TYPE FASTCALL __Function_##NAME<nArgument>::Run ARGS
+#define LIGHT_FUNCTIONS( NAME ) StudioLightTables::s_Tables.NAME
+#else
+#define STUDIO_LIGHT_TABLE TEMPLATE_FUNCTION_TABLE
+#define LIGHT_FUNCTIONS( NAME ) NAME::functions
+#endif
+
 // TODO: cone clipping calc's wont work for boxlight since the player asks for a single point.  Not sure what the volume is.
-TEMPLATE_FUNCTION_TABLE( void, R_LightEffectsWorldFunctionTable, ( const LightDesc_t* pLightDesc, const lightpos_t *light, const Vector& normal, Vector &dest ), 256 )
+STUDIO_LIGHT_TABLE( void, R_LightEffectsWorldFunctionTable, ( const LightDesc_t* pLightDesc, const lightpos_t *light, const Vector& normal, Vector &dest ), 256 )
 {
 	enum  
 	{ 
@@ -248,7 +261,7 @@ TEMPLATE_FUNCTION_TABLE( void, R_LightEffectsWorldFunctionTable, ( const LightDe
 	}
 }
 
-TEMPLATE_FUNCTION_TABLE( void, R_LightEffectsWorldFunctionTableConstDirectional, ( const LightDesc_t* pLightDesc, const lightpos_t *light, const Vector& normal, Vector &dest, float flDirectionalConstant ), 256 )
+STUDIO_LIGHT_TABLE( void, R_LightEffectsWorldFunctionTableConstDirectional, ( const LightDesc_t* pLightDesc, const lightpos_t *light, const Vector& normal, Vector &dest, float flDirectionalConstant ), 256 )
 {
 	enum  
 	{ 
@@ -359,7 +372,7 @@ inline int R_LightEffectsWorldIndex(const LightDesc_t* pLightDesc, int nNumLight
 */
 // TODO: move cone calcs to position
 // TODO: cone clipping calc's wont work for boxlight since the player asks for a single point.  Not sure what the volume is.
-TEMPLATE_FUNCTION_TABLE( float, R_WorldLightDistanceFalloffFunctionTable, ( const LightDesc_t *wl, const Vector& delta ), 8)
+STUDIO_LIGHT_TABLE( float, R_WorldLightDistanceFalloffFunctionTable, ( const LightDesc_t *wl, const Vector& delta ), 8)
 {
 	Assert( nArgument != 0 );
 
@@ -393,6 +406,23 @@ TEMPLATE_FUNCTION_TABLE( float, R_WorldLightDistanceFalloffFunctionTable, ( cons
 	return 1.0f / fTotal;
 }
 
+#if defined( _MSC_VER ) && defined( _M_IX86 )
+struct StudioLightTables
+{
+	static StudioLightTables s_Tables;
+	const __Type_R_LightEffectsWorldFunctionTable *R_LightEffectsWorldFunctionTable;
+	const __Type_R_LightEffectsWorldFunctionTableConstDirectional *R_LightEffectsWorldFunctionTableConstDirectional;
+	const __Type_R_WorldLightDistanceFalloffFunctionTable *R_WorldLightDistanceFalloffFunctionTable;
+};
+
+StudioLightTables StudioLightTables::s_Tables =
+{
+	(const __Type_R_LightEffectsWorldFunctionTable *)&::R_LightEffectsWorldFunctionTable::m,
+	(const __Type_R_LightEffectsWorldFunctionTableConstDirectional *)&::R_LightEffectsWorldFunctionTableConstDirectional::m,
+	(const __Type_R_WorldLightDistanceFalloffFunctionTable *)&::R_WorldLightDistanceFalloffFunctionTable::m
+};
+#endif
+
 //-----------------------------------------------------------------------------
 // Calculate the falloff from the world lights 
 //-----------------------------------------------------------------------------
@@ -403,7 +433,7 @@ float FASTCALL R_WorldLightDistanceFalloff( const LightDesc_t *wl, const Vector&
 
 	// calculate falloff
 	int flags = wl->m_Flags & (LIGHTTYPE_OPTIMIZATIONFLAGS_HAS_ATTENUATION0|LIGHTTYPE_OPTIMIZATIONFLAGS_HAS_ATTENUATION1|LIGHTTYPE_OPTIMIZATIONFLAGS_HAS_ATTENUATION2);
-	return R_WorldLightDistanceFalloffFunctionTable::functions[flags](wl, delta);
+	return LIGHT_FUNCTIONS( R_WorldLightDistanceFalloffFunctionTable )[flags](wl, delta);
 }
 
 #if defined( _WIN32 ) && !defined( _X360 )
@@ -468,7 +498,7 @@ void CStudioRender::R_InitLightEffectsWorld3()
 {
 	// set the function pointer
 	int index = R_LightEffectsWorldIndex( m_pRC->m_LocalLights, m_pRC->m_NumLocalLights );
-	R_LightEffectsWorld3 = R_LightEffectsWorldFunctionTable::functions[index];
+	R_LightEffectsWorld3 = LIGHT_FUNCTIONS( R_LightEffectsWorldFunctionTable )[index];
 }
 
 
@@ -511,7 +541,7 @@ void CStudioRenderContext::ComputeLighting( const Vector* pAmbient, int lightCou
 	// Calculate color given lightpos_t lightpos, a normal, and the ambient
 	// color from the ambient cube calculated in ComputeLightingCommon
 	int index = ComputeLightingCommon( pAmbient, lightCount, pLights, pt, normal, m_pLightPos, lighting );
-	R_LightEffectsWorldFunctionTable::functions[index]( pLights, m_pLightPos, normal, lighting );
+	LIGHT_FUNCTIONS( R_LightEffectsWorldFunctionTable )[index]( pLights, m_pLightPos, normal, lighting );
 }
 
 
@@ -538,5 +568,5 @@ void CStudioRenderContext::ComputeLightingConstDirectional( const Vector* pAmbie
 	// Calculate color given lightpos_t lightpos, a normal, and the ambient
 	// color from the ambient cube calculated in ComputeLightingCommon
 	int index = ComputeLightingCommon( pAmbient, lightCount, pLights, pt, normal, m_pLightPos, lighting );
-	R_LightEffectsWorldFunctionTableConstDirectional::functions[index]( pLights, m_pLightPos, normal, lighting, flDirectionalAmount );
+	LIGHT_FUNCTIONS( R_LightEffectsWorldFunctionTableConstDirectional )[index]( pLights, m_pLightPos, normal, lighting, flDirectionalAmount );
 }
