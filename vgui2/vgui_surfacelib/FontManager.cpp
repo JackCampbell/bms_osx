@@ -568,7 +568,7 @@ struct FallbackFont_t
 };
 
 #ifdef WIN32
-const char *g_szValidAsianFonts[] = { "Marlett", NULL };
+const char *g_szValidAsianFonts[] = { "Marlett", "Noto Naskh Arabic", NULL };
 // list of how fonts fallback
 FallbackFont_t g_FallbackFonts[] =
 {

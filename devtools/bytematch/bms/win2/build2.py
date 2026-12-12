@@ -511,7 +511,7 @@ class Builder2(B.Builder):
         for kind, val in lib_entries:
             if kind == "dep":
                 path = val.get("_lib") or val.get("_implib")
-                if output in {"launcher", "stdshader_dbg"}:
+                if output in {"launcher", "serverbrowser", "stdshader_dbg", "vgui2"}:
                     project_refs.append(B.relto(proj, path))
                 else:
                     add_lib(path)
@@ -537,8 +537,7 @@ class Builder2(B.Builder):
 
         # Match the archive order used by the retail links. Most of these
         # modules put ConnectInterfaces before the tier1 code.
-        if output in {"datacache", "scenefilecache", "serverbrowser",
-                      "shaderapiempty", "soundemittersystem", "vgui2", "vstdlib"}:
+        if output in {"datacache", "scenefilecache", "shaderapiempty", "soundemittersystem", "vstdlib"}:
             archives = {lib.rsplit("\\", 1)[-1].lower(): lib for lib in libs}
             tier1 = archives.get("tier1.lib")
             if tier1 is not None:
@@ -550,10 +549,6 @@ class Builder2(B.Builder):
                     if (archive := archives.get(name)) is not None:
                         libs.remove(archive)
                         libs.insert(libs.index(tier1), archive)
-            if output == "vgui2" and "vgui_surfacelib.lib" in archives and "tier3.lib" in archives:
-                surface = archives["vgui_surfacelib.lib"]
-                libs.remove(surface)
-                libs.insert(libs.index(archives["tier3.lib"]) + 1, surface)
 
         # Static libraries' own prebuilts
         for d in deps:
