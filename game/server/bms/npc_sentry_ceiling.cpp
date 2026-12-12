@@ -27,7 +27,7 @@ ConVar sk_sentry_ceiling_motorspeed( "sk_sentry_ceiling_motorspeed", "0", 0 );
 ConVar sk_sentry_ceiling_scan_pitch( "sk_sentry_ceiling_scan_pitch", "22.5", 0 );
 
 ConVar sk_sentry_light_enable( "sk_sentry_light_enable", "1", FCVAR_CHEAT, " " );
-#ifdef BMS_SCOUT_SENTRY_CEILING
+#if defined( BMS_SCOUT_SENTRY_CEILING ) || defined( BMS_WIN32_SERVER )
 ConVar sk_sentry_light_color( "sk_sentry_light_color", "196 24 0 255", FCVAR_CHEAT, "" );
 #else
 ConVar sk_sentry_light_color( "sk_sentry_light_color", "196 24 0 255", FCVAR_CHEAT );
@@ -91,8 +91,8 @@ private:
 		DECLARE_ACTIVITY( ACT_SENTRY_DIE ) \
 	AI_END_CUSTOM_NPC()
 
-// The Scout server constructs the AI ID spaces before the data map and factory.
-#ifdef BMS_SCOUT_SENTRY_CEILING
+// Both servers construct the AI ID spaces before the data map and factory.
+#if defined( BMS_SCOUT_SENTRY_CEILING ) || defined( BMS_WIN32_SERVER )
 SENTRY_CEILING_AI()
 #endif
 
@@ -106,7 +106,7 @@ END_DATADESC()
 
 LINK_ENTITY_TO_CLASS( npc_sentry_ceiling, CNPC_Sentry_Ceiling );
 
-#ifndef BMS_SCOUT_SENTRY_CEILING
+#if !defined( BMS_SCOUT_SENTRY_CEILING ) && !defined( BMS_WIN32_SERVER )
 SENTRY_CEILING_AI()
 #endif
 

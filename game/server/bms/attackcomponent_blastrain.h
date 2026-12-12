@@ -51,7 +51,11 @@ public:
 	};
 
 	CBlastRainSingleAttackController() { m_StateCurrent = STATE_INIT; }
+#ifdef BMS_WIN32_SERVER
+	virtual ~CBlastRainSingleAttackController() = default;
+#else
 	virtual ~CBlastRainSingleAttackController() {}
+#endif
 
 	void ConfigureSingleAttackController( CBaseCombatCharacter *pParent, const Vector &vecOrigin, float flDelay, float flChargeTime, float flDamage, float flRadius, bool bPhase3 );
 	void OnRestore();
