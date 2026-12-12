@@ -320,10 +320,16 @@ CDummyTexture g_DummyTexture;
 // ---------------------------------------------------------------------------------------- //
 static VMatrix g_DummyMatrix( 1,0,0,0,   0,1,0,0,   0,0,1,0,   0,0,0,1 );
 
+#if defined( __linux__ ) && defined( __i386__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8
+#define BMS_SCOUT_MATERIAL_STUB
+#endif
+
 class CDummyMaterialVar : public IMaterialVar
 {
 public:
+#ifndef BMS_SCOUT_MATERIAL_STUB
 	virtual bool			GetLocalParallaxCubemapVolume( Vector &origin, Vector &mins, Vector &maxs ) const { return false; }
+#endif
 	virtual char const *	GetName( void ) const { return "DummyMaterialVar"; }
 	virtual MaterialVarSym_t	GetNameAsSymbol() const { return 0; }
 
@@ -371,6 +377,9 @@ public:
 	}
 
 	// revisit: is this a good interface for textures?
+#ifdef BMS_SCOUT_MATERIAL_STUB
+	virtual bool			GetLocalParallaxCubemapVolume( Vector &origin, Vector &mins, Vector &maxs ) const { return false; }
+#endif
 	virtual ITexture *		GetTextureValue( void )
 	{
 		return &g_DummyTexture;
@@ -540,8 +549,13 @@ public:
 	virtual CSMQualityMode_t GetCSMQuality() const { return CSMQUALITY_VERY_LOW; }
 	virtual bool SupportsBilinearPCFSampling() const { return true; }
 	virtual CSMShaderMode_t GetCSMShaderMode( CSMQualityMode_t nQualityLevel ) const { return CSMSHADERMODE_LOW_OR_VERY_LOW; }
-	virtual bool GetCSMAccurateBlending( void ) const { return true; }
+#ifdef BMS_SCOUT_MATERIAL_STUB
 	virtual void SetCSMAccurateBlending( bool bEnable ) {}
+#endif
+	virtual bool GetCSMAccurateBlending( void ) const { return true; }
+#ifndef BMS_SCOUT_MATERIAL_STUB
+	virtual void SetCSMAccurateBlending( bool bEnable ) {}
+#endif
 	virtual bool PlatformRequiresNonNullPixelShaders() const { return true; }
 };
 CDummyHardwareConfig g_DummyHardwareConfig;
@@ -1948,6 +1962,10 @@ public:
 	{
 	}
 
+#ifdef BMS_SCOUT_MATERIAL_STUB
+	virtual void FinishRenderTargetAllocation( void ) {}
+	virtual void ReEnableRenderTargetAllocation_IRealizeIfICallThisAllTexturesWillBeUnloadedAndLoadTimeWillSufferHorribly( void ) {}
+#endif
 	ITexture *CreateNamedRenderTargetTextureEx2( 
 		const char *pRTName,				// Pass in NULL here for an unnamed render target.
 		int w, 
@@ -2235,7 +2253,9 @@ public:
 			pVecUp->Init( 0, 0, 1 );
 		}
 	}
+#ifndef BMS_SCOUT_MATERIAL_STUB
 	virtual ImageFormat GetHighPrecisionShadowDepthTextureFormat() { return IMAGE_FORMAT_UNKNOWN; }
+#endif
 
 	virtual void BeginUpdateLightmaps() {}
 	virtual void EndUpdateLightmaps() {}
@@ -2244,6 +2264,9 @@ public:
 	virtual void				Unlock( MaterialLock_t ) {}
 
 	virtual ImageFormat GetShadowDepthTextureFormat() { return IMAGE_FORMAT_UNKNOWN; }
+#ifdef BMS_SCOUT_MATERIAL_STUB
+	virtual ImageFormat GetHighPrecisionShadowDepthTextureFormat() { return IMAGE_FORMAT_UNKNOWN; }
+#endif
 	virtual ImageFormat GetCSMDepthTextureFormat_Low() { return IMAGE_FORMAT_UNKNOWN; }
 	virtual ImageFormat GetCSMDepthTextureFormat_High() { return IMAGE_FORMAT_UNKNOWN; }
 	virtual ImageFormat GetDefShadow_DepthTextureFormat_Low() { return IMAGE_FORMAT_UNKNOWN; }
@@ -2401,8 +2424,10 @@ public:
 	virtual void ReloadFilesInList( IFileList *pFilesToReload )
 	{
 	}
+#ifndef BMS_SCOUT_MATERIAL_STUB
 	virtual void FinishRenderTargetAllocation( void ) {}
 	virtual void ReEnableRenderTargetAllocation_IRealizeIfICallThisAllTexturesWillBeUnloadedAndLoadTimeWillSufferHorribly( void ) {}
+#endif
 
 	virtual void				PrintfVA( char *fmt, va_list vargs ) {}
 	virtual void				Printf( const char *fmt, ... ) {}

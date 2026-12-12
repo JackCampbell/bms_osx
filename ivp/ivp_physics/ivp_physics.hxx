@@ -11,6 +11,12 @@
 #ifndef _IVP_PHYSICS_INCLUDED
 #define _IVP_PHYSICS_INCLUDED
 
+#if defined( __linux__ ) && defined( __i386__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8
+// These translation units share method bodies but emit them in different
+// orders on Scout and the other SDK targets.
+#define BMS_SCOUT_IVP_ORDER
+#endif
+
 #ifndef WIN32
 #	pragma interface
 #endif

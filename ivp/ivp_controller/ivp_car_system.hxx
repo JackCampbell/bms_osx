@@ -193,7 +193,11 @@ public:
 	virtual void GetCarSystemDebugData( IVP_CarSystemDebugData_t &carSystemDebugData ) = 0;
 
     // handle events
+#ifdef BMS_SCOUT_IVP_ORDER
+    void event_object_deleted(IVP_Event_Object*) {}
+#else
     void event_object_deleted(IVP_Event_Object* pEvent);
+#endif
 };
 
 

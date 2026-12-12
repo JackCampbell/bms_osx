@@ -386,8 +386,13 @@ public:
 
     const IVP_U_Point *get_gravity(){ return &gravity; };		// current gravity vector, default (0,9.83f,0);
     void set_gravity(IVP_U_Point *gravity);				// sets gravity vector (can be changed at any time)
-	class IVP_Standard_Gravity_Controller *get_gravity_controller( void ) { return standard_gravity_controller; }
+#ifdef BMS_SCOUT_IVP_ORDER
 	float get_gravity_length() const { return gravity_scalar; }
+#endif
+	class IVP_Standard_Gravity_Controller *get_gravity_controller( void ) { return standard_gravity_controller; }
+#ifndef BMS_SCOUT_IVP_ORDER
+	float get_gravity_length() const { return gravity_scalar; }
+#endif
     /////////// global listening (private listening: see IVP_Real_Object)
     void add_listener_object_global(IVP_Listener_Object *); // adds a callback which listens to events of all objects
     void install_listener_object_global(IVP_Listener_Object *); // adds a callback which listens to events of all objects if its not in the list already

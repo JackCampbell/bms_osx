@@ -1,15 +1,16 @@
 # Linux raw hashes for Black Mesa 26713286
 
-**0 of 50 installed files match retail.** Twenty-three files differ only in the GNU build ID and debug-link checksum. The other 27 still differ in code or data. The check includes the 49 default modules and `bin/video_services.so`. [The TSV](linux-raw.tsv) gives both SHA-256 digests for each file, the changed sections and byte counts. A matching digest of two independent files is the only passing result. The checker reads the entire file, including ELF headers, padding, the GNU build ID and debug link. It rejects missing files and comparisons of the same inode.
+**0 of 50 installed files match retail.** Twenty-six files differ only in the GNU build ID and debug-link checksum. The other 24 still differ in code or data. The check includes the 49 default modules and `bin/video_services.so`. [The TSV](linux-raw.tsv) gives both SHA-256 digests for each file, the changed sections and byte counts. A matching digest of two independent files is the only passing result. The checker reads the entire file, including ELF headers, padding, the GNU build ID and debug link. It rejects missing files and comparisons of the same inode.
 
 This run started from the merged Windows and Linux sources with fresh private object directories. The 101 Scout projects built 4,330 objects with no failed compilations or missing outputs. The 50 installed files all have valid links to their own debug companions. The default check and the check with video included agree on the 49 shared files. An independent `shasum -a 256 -c` pass verified all 100 digests.
 
-## 23 files differ only in two fields
+## 26 files differ only in two fields
 
-I compared every file offset outside the 20-byte GNU build ID descriptor and the four-byte debug-link CRC. The following files have identical lengths, headers, section contents outside those two fields, debug filenames and padding. All 20 files from `56c2da7eb` remain here. The three additions are in the first row.
+I compared every file offset outside the 20-byte GNU build ID descriptor and the four-byte debug-link CRC. The following files have identical lengths, headers, section contents outside those two fields, debug filenames and padding. All 23 files from `70218d39a` remain here. The three additions are in the first row.
 
 | Differing bytes | Files |
 |---:|---|
+| 24 | `bin/vphysics.so`, `bin/vphysics_srv.so`, `bin/vgui2.so` |
 | 24 | `bin/ServerBrowser.so`, `bin/inputsystem.so`, `bin/vguimatsurface.so` |
 | 24 | `bin/launcher.so` |
 | 24 | `bin/libtier0.so`, `bin/libtier0_srv.so`, `bin/libvstdlib.so`, `bin/libvstdlib_srv.so`, `bin/shaderapiempty.so` |
@@ -21,7 +22,39 @@ The linker computes its ID before stripping. The debug-link checksum covers the 
 
 In earlier tests, two independent Scout i386 builds of `srcds_linux` gave `d6021c106de37f450993871dc15ab7498104f7d35477cd9f1a17c3212ba3f89e`. Retail is `9bf1d9ba290c2307e3febcd68270663b3e4e19e680c586e7372aead695a5d5ae`. The TSV records the current fresh build. Using the earlier `dedicated_main/main.cpp` from `2669e1044` changed the native ID and CRC again with identical code. Earlier trials covered DWARF 2, debug levels 0, 1 and 3, GNU C++98 and C++0x, strict C++11, and two changes to optimization flags. None recovered the retail digest. The native sidecar contains compilation units for both `main.cpp` and GCC's `crtfastmath.c`.
 
-## The other 27 files
+## Code and merge checks
+
+The [code ledger](linux-text.tsv) gives SHA-256 digests of each complete linked `.text` section, including relocation results and alignment bytes. The digests agree on the same 26 files listed above. The whole-file verdict remains **0 of 50**.
+
+I built `a27c13ffa` before editing the Linux sources. Compared with the ledger at `70218d39a`, all 50 files kept their code-size deltas, counts of differing code bytes and lists of differing sections. The two-field check still found 23 files. I found no code regression attributable to the Windows merge. The old ledger has no separate code digests, so those counts cannot prove byte equality between builds. Six whole-file counts changed by one byte each. The counts rose for `engine_srv.so`, `materialsystem_srv.so` and `vaudio_vorbis.so`. They fell for `vphysics.so`, `stdshader_dx9.so` and `bms/bin/server.so`. The total stayed at 83,545,860.
+
+| File | Differing code bytes at `a27c13ffa` | Differing code bytes now | Differing whole-file bytes now |
+|---|---:|---:|---:|
+| `bin/vphysics.so` | 230,463 | 0 | 24 |
+| `bin/vphysics_srv.so` | 227,285 | 0 | 24 |
+| `bin/vgui2.so` | 257,673 | 0 | 24 |
+| `bin/materialsystem.so` | 591,851 | 74,833 | 92,144 |
+| `bin/materialsystem_srv.so` | 591,403 | 72,913 | 91,200 |
+
+Across all outputs, differing code bytes fell from 53,487,465 to 51,736,536. Whole-file differences fell from 83,545,860 to 79,788,356. The other 45 files retained the same code digests as the clean merge build.
+
+### Physics
+
+On Linux i386 with GCC 4.8, the Havana local system, hinge and ragdoll methods now appear in retail order. A pre-decrement loop visits the same body indices in reverse order and restores the 1,632-byte `apply_effector_PSI`. The polygon class already derives from `IVP_Real_Object`. Omitting its obsolete Havok include restored the 22,998-byte `qh_initflags` and the order of several IVP destructors. The gravity controller now includes the aligned base in its type information. The implementation unit uses that base's deallocator.
+
+I moved the contact, core and event definitions to the positions used by the Scout compiler and adjusted the listener and minimum-distance class order. The car callback was the last difference in the unwind tables. Defining it in the class recovered the order of four records. Both libraries now match all 5,201 unwind ranges. The server object check below found 4,741 of 4,741 named functions exact, covering 1,294,118 bytes. It reported zero incorrect targets, undecided fields or incorrect literals. The stripped client has no named counterparts in that check. Both installed files pass the independent byte comparison outside the two metadata fields.
+
+### VGUI and materials
+
+The Scout scheme helper selects the scale factor with an unsigned switch before multiplying by the height. `ReloadFontGlyphs` now measures 3,080 bytes. Keeping both scheme-pointer overloads out of line restored the missing 188-byte and 174-byte routines. All 1,387 unwind ranges agree. With the optional survey map for this stripped file, the object check reports 658 of 667 named functions exact, two swapped overload names and seven target discrepancies. The raw comparison includes every linked target byte.
+
+In both material libraries the queued translucency counters now follow `IsTranslucent`. The deferred and quality queries follow `IsCascadedShadowMapping`. I reordered the matrix, texture reference count, shader combo and dummy material methods. Of 85 texture manager trials, setting `--param max-inline-insns-auto=35` on `texturemanager.o` recovered the 2,199-byte `ForceTextureIntoHardware` in place of the 2,217-byte version. Both libraries now have the retail code size. Their exception tables are five bytes shorter than retail.
+
+The server material object check found 4,400 of 4,404 named functions exact, with no target or literal failures. `FindMaterialEx` differs by one byte in length. `ExpandPatchFile` has the right length but different branches. `FogMaxDensity` measures 310 bytes against 194 and `SetCurrentMaterialInternal` measures 184 against 302. Moving the queued effects declarations and placing the density setter before `FogEnd` recovered all 902 named functions in the queued object. That header change also grew `ReloadFilesInList` from 547 to 615 bytes and raised the linked server code difference to 916,788 bytes. I rejected it. All 17 alternative placements tested in the material system object kept the unwanted growth.
+
+The studio renderer retained 934 of 935 named functions. The shader trial changed the integer-parameter checks and compiler inlining options without recovering the 1,368-byte shadow draw function. I kept the existing shader and mesh code.
+
+## The other 24 files
 
 The delta is the built `.text` size minus retail, in bytes. Where both variants share the same finding, the row lists both. The table identifies a concrete difference to investigate in each file. A change in one archive can shift thousands of addresses. The TSV counts unequal bytes at equal offsets, including any trailing bytes in the longer file. It compares `.text` separately at section-relative offsets.
 
@@ -29,12 +62,10 @@ The delta is the built `.text` size minus retail, in bytes. Where both variants 
 |---|---:|---|
 | `bin/bsppack.so` | +16 | The BSP swapper and LZMA encoder differ. See the compiler trials below. |
 | `bin/datacache.so`, `bin/datacache_srv.so` | +32 | Studio byte swapping emits `ProcessMDLFields` before `ByteswapVVD`. Their lengths and the size of `ByteswapIKRules` differ. |
-| `bin/materialsystem.so`, `bin/materialsystem_srv.so` | +16 | The client emits 1,706 bytes for `FindMaterialEx` against 1,705. The server emits 1,710 against 1,709. Server `ForceTextureIntoHardware` is 2,217 bytes against 2,199. Queued render methods also differ. |
+| `bin/materialsystem.so`, `bin/materialsystem_srv.so` | 0 | The client emits 1,706 bytes for `FindMaterialEx` against 1,705. The server emits 1,710 against 1,709. Queued render methods and linker-selected template copies still differ in order. |
 | `bin/studiorender.so`, `bin/studiorender_srv.so` | +16 | `R_StudioBuildMeshGroup` is 8,475 bytes against 8,452. |
-| `bin/vphysics.so`, `bin/vphysics_srv.so` | 0 | Both have 5,201 unwind ranges and the same total code size as retail. The Havana constraint methods still differ in order. Server `apply_effector_PSI` measures 1,650 bytes against 1,632. The client emits 22,965 bytes for `qh_initflags` against 22,998. |
 | `bin/shaderapidx9.so` | +432 | The shader shadow startup code and hardware configuration methods differ in order. |
 | `bin/stdshader_dx9.so` | -32 | The mapped shader methods now occur in retail order within the objects checked. The shadow buffer draw method measures 1,363 bytes against 1,368, and `DrawGB4Way` measures 16,360 against 16,386. |
-| `bin/vgui2.so` | -400 | Two fewer unwind ranges. The scheme manager methods differ in order and `ReloadFontGlyphs` is 3,044 bytes against 3,080. |
 | `bin/GameUI.so` | +843,776 | 13,804 unwind ranges against 9,142. The available GameUI source set differs from the shipped BaseModUI implementation. |
 | `bin/GameUI2.so` | -272 | After restoring public object order, retail still has an extra 123-byte vector initializer and four more bytes in `.init_array`. Its source file is unknown. |
 | `bin/BlackMesaUI.so` | -1,360 | Qt-generated code differs. The checkout's blit shaders and source timestamps also produce a different resource table. |
@@ -47,11 +78,11 @@ The delta is the built `.text` size minus retail, in bytes. Where both variants 
 | `bms/bin/client.so` | +17,504 | The build has 418 more unwind ranges. The first PLT range is 8,192 bytes against 8,288. The build string uses the source epoch. |
 | `bms/bin/server.so`, `bms/bin/server_srv.so` | +4,720 and +5,552 | Both have 31 more unwind ranges. Near the start of each image the 91-byte `CRandSimTimer::Set` clone occupies a different position from retail's 209-byte range at the same index. |
 
-## Changes since the merge at `d02dbcdf1`
+## Earlier changes through `70218d39a`
 
 The reference ledger comes from `56c2da7eb`. The merge added a Hammer launcher change outside the Linux plan. These counts compare bytes at equal offsets in each file's `.text` section. The last column counts all differences in the new file, including metadata.
 
-| File | Previous code | Current code | Current whole file |
+| File | Code at `56c2da7eb` | Code at `70218d39a` | Whole file at `70218d39a` |
 |---|---:|---:|---:|
 | `bin/materialsystem.so` | 601,691 | 591,851 | 616,482 |
 | `bin/materialsystem_srv.so` | 601,201 | 591,403 | 1,272,037 |
@@ -79,7 +110,7 @@ Across the 50 files, differing code bytes went from 54,413,988 to 53,487,465. Wh
 
 The increases occurred between `7a334cf65` and `56c2da7eb`. I rebuilt the two versions of the PIC KeyValues source with the same Scout flags and headers for each configuration. Comparing functions by name and masking relocations isolated two changed bodies. `SaveKeyToFile` grew from 3,080 to 3,096 bytes. `SaveToFile` grew from 4,804 to 4,836. The table gives the retail addresses in that order. The three numeric columns count unequal bytes at equal offsets in `.text`.
 
-| File | `7a334cf65` | `56c2da7eb` | Current | Retail saver addresses |
+| File | `7a334cf65` | `56c2da7eb` | `70218d39a` | Retail saver addresses |
 |---|---:|---:|---:|---|
 | `bin/filesystem_stdio.so` | 1,336,262 | 1,336,268 | 1,336,268 | `0x78640` and `0x7f5f0` |
 | `bin/engine.so` | 6,909,955 | 6,911,745 | 6,911,745 | `0x56fea0` and `0x576e50` |
@@ -127,7 +158,7 @@ Use Bash in a fresh checkout with the Scout images, VPC, i386 assembler, Python 
 L=devtools/bytematch/bms/linux
 W=/Volumes/Expansion/mac-ports/blackmesa-work
 R=/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286
-export OUT="$PWD/obj_bms/push" CPUS=6 JOBS=6 CNAME=bms-afcaf3b5
+export OUT="$PWD/obj_bms/linux27" CPUS=6 JOBS=6 CNAME=bms-a7e33f9d
 mkdir -p "$OUT"
 df -h .
 export BMS_UI_INPUTS="$W/int23/inputs" BMS_QT_SDK="$W/ui-r2/qt-5.9.9"
@@ -146,6 +177,7 @@ awk -F '\t' -v g="$G/" -v r="$R/" 'NR>1 {print $3"  "g$1;print $4"  "r$1}' "$OUT
 shasum -a 256 -c "$OUT/checksums" > "$OUT/sha-check.log"
 python3 "$L/fnmatch_named.py" "$R/bin/vphysics_srv.so" vphysics/obj_fresh_srv ivp/ivp_physics/obj_fresh_srv ivp/ivp_compact_builder/obj_fresh_srv ivp/havana/obj_fresh_srv
 python3 "$L/fnmatch_named.py" "$R/bin/materialsystem_srv.so" materialsystem/obj_fresh_srv
+python3 "$L/fnmatch_named.py" "$R/bin/studiorender_srv.so" studiorender/obj_fresh_srv
 ```
 
 Both raw checks exited 1. The checker also returns 1 for a missing file or a comparison with the same inode. All 50 rows here have status `different`. Both Python test suites passed three tests each. The VPC log reported a missing `../bugreporter/trktool.h` and one failed generation step. All 101 makefiles in the plan were available and both full build steps succeeded.
@@ -182,26 +214,37 @@ for row in DictReader(open(sys.argv[1]), delimiter='\t'):
 PY
 ```
 
-The installed files and companions are in `/Users/yashsingh/.t3/worktrees/source-engine/t3-afcaf3b5-85d0db327ef1c4a1/obj_bms/push/fresh/game`.
-
-The final 24-project physics build has its own `fresh/logs/summary.tsv` and `impl-compile-logs/summary.tsv`. It covered 644 objects. The original 101-project summaries are in `last-compile-logs/summary.tsv` and `full-link-logs/summary.tsv` under the private run directory. The private run directory `obj_bms/push` holds the compile logs, `raw.tsv`, `default.tsv`, `debug-links.tsv`, `sha-check.log` and `metadata.tsv`. The latter lists each candidate's build ID and CRC offsets and the number of changed bytes. The final incremental commands used `FASTAS=1 TARGET=objs "$L/build_tree.sh" fresh vphysics vphysics_srv` and `"$L/build_tree.sh" fresh vphysics vphysics_srv`.
-
-The following commands use the retained trial objects and local analysis scripts in this worktree. Only the first block is needed for a fresh build and raw comparison.
+To reproduce the code ledger separately, hash the unmodified section bytes of both files.
 
 ```bash
-export L R G
-python3 "$OUT/verifymeta.py" > "$OUT/metadata.tsv"
-python3 "$OUT/compare.py"
-python3 "$OUT/regression.py" > "$OUT/regression.tsv"
-python3 "$OUT/finalregression.py" > "$OUT/regression-final.tsv"
-cmp "$OUT/regression.tsv" "$OUT/regression-final.tsv"
-python3 "$OUT/ded.py"
-python3 "$OUT/orddiff.py" vphysics_srv materialsystem_srv
-python3 "$OUT/shorder.py"
-python3 "$OUT/unwind.py"
-python3 "$OUT/postextras.py"
+python3 - "$OUT/raw.tsv" "$G" "$R" > "$OUT/text.tsv" <<'PY'
+from csv import DictReader
+from hashlib import sha256
+from pathlib import Path
+import sys
+from elftools.elf.elffile import ELFFile
+
+def text_digest(path):
+    with path.open('rb') as stream:
+        section = ELFFile(stream).get_section_by_name('.text')
+        assert section and section['sh_size']
+        return sha256(section.data()).hexdigest()
+
+print('file', 'built_text_sha256', 'retail_text_sha256', sep='\t')
+for row in DictReader(open(sys.argv[1]), delimiter='\t'):
+    paths = [Path(root) / row['file'] for root in sys.argv[2:]]
+    assert len(paths) == 2 and not paths[0].samefile(paths[1])
+    print(row['file'], *map(text_digest, paths), sep='\t')
+PY
+cmp "$OUT/text.tsv" "$L/../reports/linux-text.tsv"
 ```
 
-The compile used the Scout amd64 front end and i386 assembler. The final link used the Scout i386 image. Independent project groups compiled concurrently in the same private variant. I rebuilt affected objects and dependencies after source changes and reran the full 101-project plan after the matrix edit. I then rebuilt both physics targets and their dependencies after the compact ledge and inline edits. All 48 other file digests stayed the same across the incremental physics builds. I reran both hash checks, the debug-link check, the field comparison and the independent SHA-256 verification on the final installation. No object cache from an older checkout was used. Omitting the FASTAS step uses i386 GCC throughout and can change the DWARF paths and the resulting build ID and CRC. I ran no game, macOS or Windows runtime tests in this pass.
+The installed files and companions are in `/Users/yashsingh/.t3/worktrees/source-engine/t3-a7e33f9d-eb55c09b59a2b195/obj_bms/linux27/fresh/game`. The run directory contains `merge.tsv`, `merge-text.tsv`, `merge-meta.tsv`, `raw.tsv`, `text.tsv`, `default.tsv`, `debug-links.tsv`, `sha-check.log` and `metadata.tsv`.
+
+The initial build logs are in `compile-logs` and `link-logs`. The full 101-project summaries are in `final-compile-logs/summary.tsv` and `pre-texture/full-link-logs/summary.tsv`. After the last material changes, I rebuilt `materialsystem`, `materialsystem_srv` and their dependencies. The 20 projects covered 338 objects. The summaries are in `material-compile-logs/summary.tsv` and `fresh/logs/summary.tsv`. All 48 other files retained their whole-file digests. I repeated both raw checks, the debug link and metadata checks, the section digests and the independent SHA-256 verification on the final build.
+
+The compile used the Scout amd64 front end and i386 assembler. The link used the Scout i386 image. The initial compile started with empty object directories. I reran the full plan before the last material edits.
+
+I checked the conditional source branches of the 26 edited files with Clang's preprocessor. I expanded the new local includes and left existing dependencies as include names. With Windows macros, all 26 kept the same source tokens. With macOS or Linux x86-64 macros, only the paired interface and implementation pragmas for the split `ivp_mindist_base.hxx` header differed. This check did not compile those targets. No game, macOS or Windows runtime tests ran.
 
 The build derives `SOURCE_DATE_EPOCH` from the last commit affecting the blit shader sources or either build-string source, unless explicitly supplied. This run used 1797029960. Qt reads the checkout's blit sources. The packaged Qt shared libraries are read-only link dependencies. No retail build ID, CRC, timestamp or extracted shader was substituted in the recorded outputs.

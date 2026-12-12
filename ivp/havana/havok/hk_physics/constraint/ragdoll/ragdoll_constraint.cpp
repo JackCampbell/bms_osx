@@ -141,6 +141,11 @@ void hk_Ragdoll_Constraint::write_to_blueprint( hk_Ragdoll_Constraint_BP *bp )
 }
 
 
+#ifdef BMS_SCOUT_IVP_ORDER
+#include "ragdoll_constraint_update_transforms.inl"
+#include "ragdoll_constraint_update_friction.inl"
+#endif
+
 hk_Ragdoll_Constraint::hk_Ragdoll_Constraint(
 		hk_Environment *env,
 		const hk_Ragdoll_Constraint_BP *bp,
@@ -356,23 +361,7 @@ void hk_Ragdoll_Constraint::apply_effector_PSI(
 
 // HAVOK DO NOT EDIT
 
-void hk_Ragdoll_Constraint::update_friction(hk_real max_angular_impulse)
-{
-	for (int i = 0; i < 3; i++)
-	{
-		m_limits[i].set_friction(max_angular_impulse);
-		m_inputLimits[i].set_friction(max_angular_impulse);
-	}
-}
-
-void hk_Ragdoll_Constraint::update_transforms(const hk_Transform& os_ks_0, const hk_Transform& os_ks_1)
-{
-	m_transform_os_ks[0].get_column(0) = os_ks_0.get_column(m_axisMap[0]);
-	m_transform_os_ks[1].get_column(0) = os_ks_1.get_column(m_axisMap[0]);
-
-	m_transform_os_ks[0].get_column(1) = os_ks_0.get_column(m_axisMap[2]);
-	m_transform_os_ks[1].get_column(1) = os_ks_1.get_column(m_axisMap[2]);
-
-	m_transform_os_ks[0].get_column(2) = os_ks_0.get_column(m_axisMap[1]);
-	m_transform_os_ks[1].get_column(2) = os_ks_1.get_column(m_axisMap[1]);
-}
+#ifndef BMS_SCOUT_IVP_ORDER
+#include "ragdoll_constraint_update_friction.inl"
+#include "ragdoll_constraint_update_transforms.inl"
+#endif

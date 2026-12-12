@@ -499,6 +499,10 @@ void IVP_Contact_Point::recalc_friction_s_vals(){
 	}
 }
 
+#ifdef BMS_SCOUT_IVP_ORDER
+#include "ivp_recompute_friction.inl"
+#endif
+
 void IVP_Contact_Point::get_contact_normal(IVP_U_Float_Point *normal_out)
 {
     normal_out->k[0] = last_contact_normal_ws_x;
@@ -506,6 +510,10 @@ void IVP_Contact_Point::get_contact_normal(IVP_U_Float_Point *normal_out)
     normal_out->k[2] = last_contact_point_ws.hesse_val;
 }
 
+
+#ifdef BMS_SCOUT_IVP_ORDER
+#include "ivp_set_contact_normal.inl"
+#endif
 
 IVP_Contact_Point *IVP_Friction_Manager::get_associated_contact_point(IVP_Mindist *mindist) {
     // does a contact_point with same objs and position_status already exist? 
@@ -569,9 +577,6 @@ IVP_Contact_Point *IVP_Friction_Manager::generate_contact_point(IVP_Mindist *min
     return friction;
 }
 
-void IVP_Contact_Point::set_contact_normal( const IVP_U_Float_Point &normal )
-{
-	last_contact_normal_ws_x = normal.k[0];
-	last_contact_normal_ws_y = normal.k[1];
-	last_contact_point_ws.hesse_val = normal.k[2];
-}
+#ifndef BMS_SCOUT_IVP_ORDER
+#include "ivp_set_contact_normal.inl"
+#endif

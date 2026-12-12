@@ -453,6 +453,10 @@ void IVP_Environment::set_current_time(IVP_Time time){
     current_time = time;
 }
 
+#ifdef BMS_SCOUT_IVP_ORDER
+#include "ivp_force_psi_on_next_simulation.inl"
+#endif
+
 IVP_Draw_Vector_Debug::IVP_Draw_Vector_Debug(){
     P_MEM_CLEAR(this);
 }
@@ -505,10 +509,9 @@ void IVP_Environment::delete_draw_vector_debug(){
 
 }
 
-void IVP_Environment::force_psi_on_next_simulation( void )
-{
-	time_manager->update_event( time_manager->psi_event, current_time ); //move the psi event to happen NOW
-}
+#ifndef BMS_SCOUT_IVP_ORDER
+#include "ivp_force_psi_on_next_simulation.inl"
+#endif
 
 IVP_Polygon *IVP_Environment::create_polygon(IVP_SurfaceManager *vic, const IVP_Template_Real_Object *templ,
 					     IVP_U_Quat const *rotation, const IVP_U_Point *position)

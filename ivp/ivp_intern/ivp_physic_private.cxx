@@ -6,11 +6,23 @@
 #	pragma implementation "ivp_listener_collision.hxx"
 #	pragma implementation "ivp_controller.hxx"
 #endif
-#include <ivp_physics.hxx>
-
-
+#if defined( __linux__ ) && defined( __i386__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8
+#define BMS_SCOUT_CONTROLLER_IMPL
+// Define the listener types before the controller hierarchy on Scout.
+#include <stdio.h>
+#include <math.h>
+#include <string.h>
+#include <ivu_types.hxx>
+#include <ivu_vector.hxx>
+#include <ivu_linear.hxx>
 #include <ivp_listener_object.hxx>
 #include <ivp_listener_collision.hxx>
+#include <ivp_physics.hxx>
+#else
+#include <ivp_physics.hxx>
+#include <ivp_listener_object.hxx>
+#include <ivp_listener_collision.hxx>
+#endif
 #include <ivp_physic_private.hxx>
 #include <ivp_i_object_vhash.hxx>
 #include <ivp_i_collision_vhash.hxx>
@@ -49,20 +61,9 @@ IVP_Cluster_Manager::IVP_Cluster_Manager(IVP_Environment *env)
     this->collision_callback_hash = new IVP_Collision_Callback_Table_Hash(16);
 }
 
-void IVP_Cluster_Manager::fire_event_object_deleted(IVP_Event_Object *event_obj)
-{
-    IVP_Object_Callback_Table *obj_table;
-    IVP_Real_Object *ro = event_obj->real_object;
-    obj_table = this->obj_callback_hash->find_table(ro);
-    if ( obj_table != NULL ) {
-	int i;
-	for (i=obj_table->listeners.len()-1; i>=0; i--) {
-	    IVP_Listener_Object *lis = obj_table->listeners.element_at(i);
-	    lis->event_object_deleted(event_obj);
-	    if (i>0 && !obj_callback_hash->find_table(ro)) break;	// object deleted
-	}
-    }
-}
+#ifndef BMS_SCOUT_IVP_ORDER
+#include "ivp_event_object_deleted.inl"
+#endif
 
 void IVP_Cluster_Manager::fire_event_object_frozen(IVP_Event_Object *event_obj)
 {
@@ -109,21 +110,12 @@ void IVP_Cluster_Manager::fire_event_object_revived(IVP_Event_Object *event_obj)
     }
 }
 
-void IVP_Cluster_Manager::fire_event_pre_collision(IVP_Real_Object *real_object, IVP_Event_Collision *event_obj)
-{
-    IVP_Collision_Callback_Table *obj_table;
-    obj_table = this->collision_callback_hash->find_table(real_object);
-    if ( obj_table != NULL ) {
-	int i;
-	for (i=obj_table->listeners.len()-1; i>=0; i--) {
-	    IVP_Listener_Collision *lis = obj_table->listeners.element_at(i);
-	    if (!(lis->get_enabled_callbacks() & IVP_LISTENER_COLLISION_CALLBACK_PRE_COLLISION)) continue;
-
-	    lis->event_pre_collision(event_obj);
-	    if (i>0 && !collision_callback_hash->find_table(real_object)) break;	// object deleted
-	}
-    }
-}
+#ifdef BMS_SCOUT_IVP_ORDER
+#include "ivp_event_object_deleted.inl"
+#include "ivp_event_friction_deleted.inl"
+#else
+#include "ivp_event_pre_collision.inl"
+#endif
 
 void IVP_Cluster_Manager::fire_event_post_collision(IVP_Real_Object *real_object, IVP_Event_Collision *event_obj)
 {
@@ -157,6 +149,10 @@ void IVP_Cluster_Manager::fire_event_collision_object_deleted(IVP_Real_Object *r
     }
 }
 
+#ifdef BMS_SCOUT_IVP_ORDER
+#include "ivp_event_pre_collision.inl"
+#endif
+
 void IVP_Cluster_Manager::fire_event_friction_created(IVP_Real_Object *real_object, IVP_Event_Friction *event_friction)
 {
     IVP_Collision_Callback_Table *obj_table;
@@ -172,20 +168,9 @@ void IVP_Cluster_Manager::fire_event_friction_created(IVP_Real_Object *real_obje
     }
 }
 
-void IVP_Cluster_Manager::fire_event_friction_deleted(IVP_Real_Object *real_object, IVP_Event_Friction *event_friction)
-{
-    IVP_Collision_Callback_Table *obj_table;
-    obj_table = this->collision_callback_hash->find_table(real_object);
-    if ( obj_table != NULL ) {
-	int i;
-	for (i=obj_table->listeners.len()-1; i>=0; i--) {
-	    IVP_Listener_Collision *lis = obj_table->listeners.element_at(i);
-	    if (!(lis->get_enabled_callbacks() & IVP_LISTENER_COLLISION_CALLBACK_FRICTION)) continue;
-	    lis->event_friction_deleted(event_friction);
-	    if (i>0 && !collision_callback_hash->find_table(real_object)) break;	// object deleted
-	}
-    }
-}
+#ifndef BMS_SCOUT_IVP_ORDER
+#include "ivp_event_friction_deleted.inl"
+#endif
 
 
 

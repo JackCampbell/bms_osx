@@ -2682,6 +2682,10 @@ void CTexture::DecrementReferenceCount( void )
 	}
 }
 
+#if defined( __linux__ ) && defined( __i386__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8
+#include "ctexture_reference_count.inl"
+#endif
+
 void *CTexture::GetShareableHandle()
 {
 	ShaderAPITextureHandle_t h = m_pTextureHandles[0];
@@ -2700,10 +2704,9 @@ uint32 CTexture::LoadShareableTextureLock()
 	return g_pShaderAPI->LoadShareableTextureLock( h );
 }
 
-int CTexture::GetReferenceCount( )
-{
-	return m_nRefCount;
-}
+#if !( defined( __linux__ ) && defined( __i386__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8 )
+#include "ctexture_reference_count.inl"
+#endif
 
 
 //-----------------------------------------------------------------------------
