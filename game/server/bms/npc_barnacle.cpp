@@ -1223,16 +1223,30 @@ void CNPC_Barnacle::LiftPrey( void )
 	}
 }
 
-//-----------------------------------------------------------------------------
-// Purpose: Attach a serverside ragdoll prop for the specified entity to our tongue
-//-----------------------------------------------------------------------------
+#ifdef BMS_SCOUT_GAME_SERVER
+// Scout has a separate global list beside the bone names. Barnacle methods
+// use CNPC_Barnacle::m_szGibNames, which has its own storage.
+const char *m_szGibNames[NUM_BARNACLE_GIBS] =
+{
+	"models/gibs/hgibs.mdl",
+	"models/gibs/hgibs_scapula.mdl",
+	"models/gibs/hgibs_rib.mdl",
+	"models/gibs/hgibs_spine.mdl"
+};
+
+const char *m_sbzBoneList[] =
+#else
 static const char *m_sbzBoneList[] =
+#endif
 {
 	"ValveBiped.Bip01_Head1",
 	"ValveBiped.head",
 	"HEAD",
 };
 
+//-----------------------------------------------------------------------------
+// Purpose: Attach a serverside ragdoll prop for the specified entity to our tongue
+//-----------------------------------------------------------------------------
 inline CRagdollProp *CNPC_Barnacle::AttachRagdollToTongue( CBaseAnimating *pAnimating )
 {
 	// Find his head bone
