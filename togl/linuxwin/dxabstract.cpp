@@ -3830,6 +3830,24 @@ static uint32 CentroidMaskFromName( const char *pName )
 	{
 		return (0x01 << 3); // iterator 3
 	}
+#if defined( __linux__ ) && defined( __i386__ )
+	else if ( V_stristr( pName, "gbbrush_linux_vs" ) || V_stristr( pName, "gbbrush_linux_ps" ) )
+	{
+		return (0x01 << 2) | (0x01 << 3);
+	}
+	else if ( V_stristr( pName, "gbbrush_vs" ) || V_stristr( pName, "gbbrush_ps" ) )
+	{
+		return (0x01 << 2) | (0x01 << 3);
+	}
+	else if ( V_stristr( pName, "lightmappedcleaned_vs" ) || V_stristr( pName, "lightmappedcleaned_ps" ) )
+	{
+		return (0x01 << 2) | (0x01 << 3);
+	}
+	else if ( V_stristr( pName, "lightmappedgeneric_vs" ) || V_stristr( pName, "lightmappedgeneric_ps" ) )
+	{
+		return (0x01 << 2) | (0x01 << 3); // iterators 2 and 3
+	}
+#else
 	else if ( V_stristr( pName, "gbbrush_linux_vs" ) || V_stristr( pName, "gbbrush_linux_ps" ) ||
 		V_stristr( pName, "gbbrush_vs" ) || V_stristr( pName, "gbbrush_ps" ) ||
 		V_stristr( pName, "lightmappedcleaned_vs" ) || V_stristr( pName, "lightmappedcleaned_ps" ) ||
@@ -3837,6 +3855,7 @@ static uint32 CentroidMaskFromName( const char *pName )
 	{
 		return (0x01 << 2) | (0x01 << 3); // iterators 2 and 3
 	}
+#endif
 	else if ( V_stristr( pName, "lightmappedreflective_vs" ) || V_stristr( pName, "lightmappedreflective_ps" ) )
 	{
 		return (0x01 << 6) | (0x01 << 7); // iterators 6 and 7
@@ -3853,12 +3872,22 @@ static uint32 CentroidMaskFromName( const char *pName )
 	{
 		return 0xC0;
 	}
+#if defined( __linux__ ) && defined( __i386__ )
+	else if ( V_stristr( pName, "worldvertexalpha_vs" ) || V_stristr( pName, "worldvertexalpha_ps" ) )
+	{
+		return (0x01 << 1);
+	}
+	else if ( V_stristr( pName, "worldvertextransition_vs" ) || V_stristr( pName, "worldvertextransition_ps" ) )
+	{
+		return (0x01 << 1); // iterator 1
+	}
+#else
 	else if ( V_stristr( pName, "worldvertexalpha_vs" ) || V_stristr( pName, "worldvertexalpha_ps" ) ||
 		V_stristr( pName, "worldvertextransition_vs" ) || V_stristr( pName, "worldvertextransition_ps" ) )
 	{
 		return (0x01 << 1); // iterator 1
 	}
-
+#endif
 	// This shader doesn't have any centroid iterators
 	return 0;
 }

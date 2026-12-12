@@ -1145,7 +1145,14 @@ void AnimationController::CancelAnimationsForPanel( Panel *pWithinParent )
 void AnimationController::CancelAnimation( Panel *panel, const char *variable )
 {
 	UtlSymId_t var = g_ScriptSymbols.AddString( variable );
+#if defined( __linux__ ) && defined( __i386__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8
+	if ( m_ActiveAnimations.Count() <= 0 )
+		return;
+	int i = 0;
+	do
+#else
 	for ( int i = 0; i < m_ActiveAnimations.Count(); i++ )
+#endif
 	{
 		if ( m_ActiveAnimations[i].panel == panel && m_ActiveAnimations[i].variable == var && m_ActiveAnimations[i].seqName != UTL_INVAL_SYMBOL )
 		{
@@ -1153,6 +1160,9 @@ void AnimationController::CancelAnimation( Panel *panel, const char *variable )
 			break;
 		}
 	}
+#if defined( __linux__ ) && defined( __i386__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8
+	while ( ++i < m_ActiveAnimations.Count() );
+#endif
 }
 
 //-----------------------------------------------------------------------------

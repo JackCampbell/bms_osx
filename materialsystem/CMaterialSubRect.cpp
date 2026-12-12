@@ -129,9 +129,14 @@ public:
 	bool				GetMaterialVarFlag( MaterialVarFlags_t flag ) const		{ return m_pMaterialPage->GetMaterialVarFlag( flag ); }
 
 	bool				IsTranslucent()									{ return m_pMaterialPage->IsTranslucent(); }
+#if defined( __linux__ ) && defined( __i386__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8
+	bool				IsTranslucentInternal( float fAlphaModulation ) const { return m_pMaterialPage->IsTranslucentInternal( fAlphaModulation ); }
+#endif
 	void				IncrementTranslucencyCount()					{ m_pMaterialPage->IncrementTranslucencyCount(); }
 	void				DecrementTranslucencyCount()					{ m_pMaterialPage->DecrementTranslucencyCount(); }
+#if !( defined( __linux__ ) && defined( __i386__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8 )
 	bool				IsTranslucentInternal( float fAlphaModulation ) const { return m_pMaterialPage->IsTranslucentInternal( fAlphaModulation ); }
+#endif
 	bool				IsAlphaTested()									{ return m_pMaterialPage->IsAlphaTested(); }
 	bool				IsVertexLit()									{ return m_pMaterialPage->IsVertexLit(); }
 

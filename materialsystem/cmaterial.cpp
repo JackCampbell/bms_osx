@@ -100,8 +100,13 @@ public:
 	bool	GetMaterialVarFlag( MaterialVarFlags_t flag ) const;
 
 	bool	IsTranslucent();
+#if defined( __linux__ ) && defined( __i386__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8
+	void	IncrementTranslucencyCount();
+	void	DecrementTranslucencyCount();
+#else
 	void	IncrementTranslucencyCount() {}
 	void	DecrementTranslucencyCount() {}
+#endif
 	bool	IsTranslucentInternal( float fAlphaModulation ) const; //need to centralize the logic without relying on the *current* alpha modulation being that which is stored in m_pShaderParams[ALPHA].
 	bool	IsAlphaTested();
 	bool	IsVertexLit();
@@ -2919,6 +2924,11 @@ bool CMaterial::IsTranslucent()
 	return false;
 }
 
+
+#if defined( __linux__ ) && defined( __i386__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8
+void CMaterial::IncrementTranslucencyCount() {}
+void CMaterial::DecrementTranslucencyCount() {}
+#endif
 
 bool CMaterial::IsTranslucentInternal( float fAlphaModulation ) const
 {

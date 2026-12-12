@@ -205,17 +205,28 @@ inline bool CShader_IsFlag2Set( IMaterialVar **params, MaterialVarFlags2_t _flag
 	// Resolved: add the "::" so compiler knows that reference is to the enum, not to the name of the object being made.
 	
 	
+// The Scout post-processing shaders declare the parameter accessors before
+// their fallback and draw methods. Other shaders declare them at SHADER_INIT.
+#ifdef BMS_SCOUT_EARLY_SHADER_ACCESSORS
+#define SHADER_EARLY_ACCESSORS SHADER_PARAM_ACCESSORS
+#define SHADER_INIT SHADER_INIT_INSTANCE
+#else
+#define SHADER_EARLY_ACCESSORS
+#define SHADER_INIT SHADER_PARAM_ACCESSORS SHADER_INIT_INSTANCE
+#endif
+
 #define END_SHADER_PARAMS \
 	class CShader : public CBaseClass\
 	{\
-	public:
-			
+	public: \
+	SHADER_EARLY_ACCESSORS
+
 #define END_SHADER }; \
 	static CShader s_ShaderInstance;\
 } // namespace
 
 
-#define SHADER_INIT						\
+#define SHADER_PARAM_ACCESSORS \
 	char const* GetName() const			\
 	{									\
 		return s_Name;					\
@@ -282,7 +293,9 @@ inline bool CShader_IsFlag2Set( IMaterialVar **params, MaterialVarFlags2_t _flag
 		}														\
 		else													\
 			return s_ShaderParams[param - nBaseClassParamCount]->GetFlags(); \
-	}\
+	}
+
+#define SHADER_INIT_INSTANCE \
 	void OnInitShaderInstance( IMaterialVar **params, IShaderInit *pShaderInit, const char *pMaterialName )
 
 #define SHADER_DRAW \

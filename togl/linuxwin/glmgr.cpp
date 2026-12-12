@@ -3422,8 +3422,13 @@ ConVar gl_can_query_fast("gl_can_query_fast", "0");
 
 static uint gPersistentBufferSize[kGLMNumBufferTypes] = 
 {
+#if defined( __linux__ ) && defined( __i386__ )
+	16 * 1024 * 1024,	// kGLMVertexBuffer
+	2 * 1024 * 1024,	// kGLMIndexBuffer
+#else
 	2 * 1024 * 1024,	// kGLMVertexBuffer
 	1 * 1024 * 1024,	// kGLMIndexBuffer
+#endif
 	0,					// kGLMUniformBuffer
 	0,					// kGLMPixelBuffer
 };
@@ -6442,6 +6447,9 @@ D3DFORMAT g_drawTexFormatsGLMT[] =		// -1 terminated
 	D3DFMT_DXT3,
 	D3DFMT_DXT5,
 	D3DFMT_A32B32G32R32F,
+#if defined( __linux__ ) && defined( __i386__ )
+	D3DFMT_A16B16G16R16F,
+#endif
 	D3DFMT_A16B16G16R16,
 
 	(D3DFORMAT)-1

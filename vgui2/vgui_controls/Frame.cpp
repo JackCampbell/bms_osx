@@ -1196,6 +1196,31 @@ void Frame::OnFrameFocusChanged(bool bHasFocus)
 	}
 
 	// set our background color
+#if defined( __linux__ ) && defined( __i386__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8
+	// Separate focus paths let Scout fold the fade checks into each title branch.
+	if ( !m_bDisableFadeEffect && bHasFocus )
+	{
+		if ( m_flFocusTransitionEffectTime && !m_bDisableFadeEffect )
+		{
+			GetAnimationController()->RunAnimationCommand(this, "BgColor", m_InFocusBgColor, 0.0f, m_flTransitionEffectTime, AnimationController::INTERPOLATOR_LINEAR);
+		}
+		else
+		{
+			SetBgColor(m_InFocusBgColor);
+		}
+	}
+	if ( !bHasFocus && !m_bDisableFadeEffect )
+	{
+		if ( m_flFocusTransitionEffectTime && !m_bDisableFadeEffect )
+		{
+			GetAnimationController()->RunAnimationCommand(this, "BgColor", m_OutOfFocusBgColor, 0.0f, m_flTransitionEffectTime, AnimationController::INTERPOLATOR_LINEAR);
+		}
+		else
+		{
+			SetBgColor(m_OutOfFocusBgColor);
+		}
+	}
+#else
 	if ( !m_bDisableFadeEffect )
 	{
 		if ( bHasFocus )
@@ -1221,6 +1246,7 @@ void Frame::OnFrameFocusChanged(bool bHasFocus)
 			}
 		}
 	}
+#endif
 
 	// Stop flashing when we get focus
 	if (bHasFocus && _flashWindow)

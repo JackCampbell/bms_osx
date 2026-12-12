@@ -46,7 +46,11 @@ static const int s_nSteamPadDeadZoneTable[] =
 };
 
 // Menu actions of the action manifest and the keys they press
+#ifdef BMS_SCOUT_INPUT
+static CInputSystem::DigitalAction_t s_DigitalMenuActions[] =
+#else
 static const CInputSystem::DigitalAction_t s_DigitalMenuActions[] =
+#endif
 {
 	{ "menu_up", STEAMCONTROLLER_DPAD_UP },
 	{ "menu_down", STEAMCONTROLLER_DPAD_DOWN },
@@ -167,6 +171,9 @@ static const wchar_t* g_MapSteamControllerOriginToDescription[] = {
 	L"GYRO",				// k_EControllerActionOrigin_Gyro_Roll
 };
 
+#ifdef BMS_SCOUT_INPUT
+static
+#endif
 ConVar sc_dbg_actions( "sc_dbg_actions", "0", 0 );
 
 static void steam_input_show_bindings( const CCommand &args )
@@ -365,7 +372,11 @@ void CInputSystem::PollSteamInput()
 					m_nLastInputSource = INPUT_SOURCE_CONTROLLER;
 
 					if ( ( data.eMode == k_EInputSourceMode_JoystickMove || data.eMode == k_EInputSourceMode_JoystickMouse || data.eMode == k_EInputSourceMode_JoystickCamera ) &&
+#ifdef BMS_SCOUT_INPUT
+						 data.y * data.y + data.x * data.x > 0.25f )
+#else
 						 data.x * data.x + data.y * data.y > 0.25f )
+#endif
 					{
 						m_hLastActiveController = m_ControllerHandles[j];
 					}
@@ -573,10 +584,14 @@ EInputActionOrigin CInputSystem::GetSteamControllerActionOrigin( const char* act
 	return k_EInputActionOrigin_None;
 }
 
-// Gets the action origin (i.e. which physical input) maps to the given virtual button for the given action set
+// Scout GCC otherwise merges the two return paths before it can emit
+// a conditional move for the first origin.
+#ifdef BMS_SCOUT_INPUT
+__attribute__((optimize("no-tree-copy-prop")))
+#endif
 EInputActionOrigin CInputSystem::GetSteamControllerActionOrigin( const char* action, ControllerActionSetHandle_t action_set_handle )
 {
-#ifdef _WIN32
+#if defined( _WIN32 ) || defined( BMS_SCOUT_INPUT )
 	if ( m_pSteamInput && action_set_handle && m_nNumControllers )
 	{
 		unsigned short nIndex = m_DigitalActionMap.Find( action );
@@ -585,10 +600,14 @@ EInputActionOrigin CInputSystem::GetSteamControllerActionOrigin( const char* act
 			InputDigitalActionHandle_t hAction = m_DigitalActions[ m_DigitalActionMap[nIndex] ].m_Handle;
 			EInputActionOrigin origins[STEAM_INPUT_MAX_ORIGINS];
 			int nOrigins = m_pSteamInput->GetDigitalActionOrigins( GetSteamControllerHandle( GetLastActiveController() ), action_set_handle, hAction, origins );
+#ifdef BMS_SCOUT_INPUT
+			return ( nOrigins > 0 ) ? origins[0] : k_EInputActionOrigin_None;
+#else
 			if ( nOrigins > 0 )
 			{
 				return origins[0];
 			}
+#endif
 		}
 	}
 
@@ -775,6 +794,9 @@ const char *CInputSystem::GetSteamInputActionIcon( EInputActionOrigin origin )
 	return m_pSteamInput->GetGlyphPNGForActionOrigin( origin, k_ESteamInputGlyphSize_Medium, 0 );
 }
 
+#ifdef BMS_SCOUT_INPUT
+__attribute__((optimize("no-tree-copy-prop")))
+#endif
 EInputActionOrigin CInputSystem::GetSteamInputActionOrigin( int nController, const char *pszActionName, bool bAnalog )
 {
 	if ( !m_pSteamInput )
@@ -867,50 +889,10 @@ InputActionSetHandle_t CInputSystem::GetCurrentActionSetForController( int nCont
 	return m_pSteamInput->GetCurrentActionSet( hController );
 }
 
-int CInputSystem::RegisterAnalogAction( const char *pszActionName )
-{
-	if ( !m_pSteamInput )
-	{
-		DWarning( "InputSystem", 1, "[INPUT]: RegisterAnalogAction failed. Steam Input not available!\n" );
-		return -1;
-	}
-
-	if ( !pszActionName )
-	{
-		DWarning( "InputSystem", 1, "[INPUT]: Attempted to register an invalid analog action!\n" );
-		return -1;
-	}
-
-	int nIndex = m_AnalogActionMap.Find( pszActionName );
-	if ( nIndex != m_AnalogActionMap.InvalidIndex() )
-	{
-		DWarning( "InputSystem", 1, "[INPUT]: Analog action %s already registered.\n", pszActionName );
-		return nIndex;
-	}
-
-	InputAnalogActionHandle_t hAction = m_pSteamInput->GetAnalogActionHandle( pszActionName );
-	if ( !hAction )
-	{
-		DWarning( "InputSystem", 1, "[INPUT]: Action '%s' not a valid analog action!\n", pszActionName );
-		return -1;
-	}
-
-	int nAction = m_nAnalogActionCount;
-	if ( nAction >= STEAM_INPUT_MAX_ANALOG_ACTIONS )
-	{
-		DWarning( "InputSystem", 1, "[INPUT]: Analog action limit exceeded. Action '%s' not registered.\n", pszActionName );
-		return -1;
-	}
-
-	AnalogAction_t &action = m_AnalogActions[nAction];
-	memset( &action, 0, sizeof( action ) );
-	action.m_pszName = pszActionName;
-	action.m_Handle = hAction;
-	m_AnalogActionMap.Insert( pszActionName, nAction );
-	m_nAnalogActionCount++;
-	DMsg( "InputSystem", 1, "[STEAM INPUT] Analog Action '%s' successfully registered.\n", pszActionName );
-	return nAction;
-}
+// GCC 4.8 emits the two registration methods in reverse definition order.
+#ifndef BMS_SCOUT_INPUT
+#include "steamcontroller_analog.inl"
+#endif
 
 int CInputSystem::RegisterDigitalAction( const char *pszActionName )
 {
@@ -956,3 +938,7 @@ int CInputSystem::RegisterDigitalAction( const char *pszActionName )
 	DMsg( "InputSystem", 1, "[STEAM INPUT] Digital Action %s successfully registered.\n", pszActionName );
 	return nAction;
 }
+
+#ifdef BMS_SCOUT_INPUT
+#include "steamcontroller_analog.inl"
+#endif

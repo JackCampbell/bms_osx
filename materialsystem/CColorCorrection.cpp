@@ -321,6 +321,9 @@ void CColorCorrectionSystem::ResetLookup( )
 //-----------------------------------------------------------------------------
 //  Marks a lookup as exclusive
 //-----------------------------------------------------------------------------
+#if defined( __linux__ ) && defined( __i386__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8
+#define BMS_SCOUT_LATE_SET_EXCLUSIVE
+#else
 void CColorCorrectionSystem::SetExclusive( ColorCorrectionHandle_t handle, bool bExclusive )
 {
 	ColorCorrectionLookup_t *lookup = FindLookup( handle );
@@ -329,6 +332,7 @@ void CColorCorrectionSystem::SetExclusive( ColorCorrectionHandle_t handle, bool 
 		lookup->m_bExclusive = bExclusive;
 	}
 }
+#endif
 
 //-----------------------------------------------------------------------------
 //  ColorCorrectionLookup_t sorting function
@@ -342,6 +346,14 @@ int _cdecl CompareLookups( const CCLPtr *lookup_a, const CCLPtr *lookup_b )
 		return -1;
 	return 0;
 }
+
+#ifdef BMS_SCOUT_LATE_SET_EXCLUSIVE
+void CColorCorrectionSystem::SetExclusive( ColorCorrectionHandle_t handle, bool bExclusive )
+{
+	if ( ColorCorrectionLookup_t *lookup = FindLookup( handle ) )
+		lookup->m_bExclusive = bExclusive;
+}
+#endif
 
 //-----------------------------------------------------------------------------
 //  Sort ColorCorrectionLookup_t vector based on decreasing weight
