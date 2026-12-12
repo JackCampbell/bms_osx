@@ -2378,7 +2378,11 @@ public:
 	virtual CAudioSourceCachedInfo *GetInfo( int audiosourcetype, bool soundisprecached, CSfxTable *sfx );
 	virtual void RebuildCacheEntry( int audiosourcetype, bool soundisprecached, CSfxTable *sfx );
 	virtual void ForceRecheckDiskInfo();
+#ifdef BMS_WIN32
+	virtual void BuildSearchPathCaches();
+#else
 	virtual void UpdateSearchPaths();
+#endif
 
 private:
 	SearchPathCache *LookUpCacheEntry( const char *szCleanedFilename, int audiosourcetype, bool soundisprecached, CSfxTable *sfx );
@@ -2430,11 +2434,19 @@ bool CAudioSourceCache::Init( unsigned int memSize )
 	}
 
 	m_bInitialized = true;
+#ifdef BMS_WIN32
+	BuildSearchPathCaches();
+#else
 	UpdateSearchPaths();
+#endif
 	return true;
 }
 
+#ifdef BMS_WIN32
+void CAudioSourceCache::BuildSearchPathCaches()
+#else
 void CAudioSourceCache::UpdateSearchPaths()
+#endif
 {
 	if ( !m_bInitialized )
 		return;

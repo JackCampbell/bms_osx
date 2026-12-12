@@ -18,6 +18,14 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
+#ifdef BMS_WIN32
+// VC12 emits the comparator first and the preview download last.
+#define SortPublishedFileIds ComparePublishedFileIds
+#define DownloadPreviewImage StartPreviewDownload
+#define OnPreviewImageDownloaded ProcessPreviewImage
+#define MountAddon MountWorkshopAddon
+#endif
+
 static int SortPublishedFileIds( const PublishedFileId_t *pLeft, const PublishedFileId_t *pRight )
 {
 	if ( *pLeft < *pRight )

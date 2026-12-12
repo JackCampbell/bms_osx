@@ -312,7 +312,11 @@ public:
 	virtual void RebuildCacheEntry( int audiosourcetype, bool soundisprecached, CSfxTable *sfx ) = 0;
 
 	// Creates caches for search paths added since Init (mounted workshop addons).
+#ifdef BMS_WIN32
+	virtual void BuildSearchPathCaches() = 0;
+#else
 	virtual void UpdateSearchPaths() = 0;
+#endif
 };
 
 extern IAudioSourceCache *audiosourcecache;

@@ -1731,7 +1731,13 @@ void CModelRender::StudioSetupLighting( const DrawModelState_t &state, const Vec
 					float fBoostFactor =  min( (fDirectLight * r_ambientfraction.GetFloat()) / maxCubeLuminance, 5.f ); // boost no more than a certain factor
 					for( int i = 0; i < 6; i++ )
 					{
+#ifdef BMS_WIN32
+						Vector boosted;
+						VectorScale( pState->r_boxcolor[i], fBoostFactor, boosted );
+						vFinalAmbientCube[i] = boosted;
+#else
 						vFinalAmbientCube[i] = pState->r_boxcolor[i] * fBoostFactor;
+#endif
 					}
 					g_pStudioRender->SetAmbientLightColors( vFinalAmbientCube );		// Boost
 				}
@@ -3836,6 +3842,9 @@ void CModelRender::StaticPropColorMeshCallback( void *pContext, const void *pDat
 	byte *pOriginalData = NULL;
 	static ConVarRef r_bakedvertexlit_streams( "r_bakedvertexlit_streams" );
 	int numLightingComponents = r_bakedvertexlit_streams.GetInt();
+#ifdef BMS_WIN32
+	int nCSMNonZero = 0;
+#endif
 
 	if ( asyncStatus != FSASYNC_OK )
 	{
@@ -3878,8 +3887,10 @@ void CModelRender::StaticPropColorMeshCallback( void *pContext, const void *pDat
 		}
 	}
 
+#ifndef BMS_WIN32
 	int nCSMNonZero;
 	nCSMNonZero = 0;
+#endif
 
 	int meshID;
 	for ( meshID = startMesh; meshID<pVhvHdr->m_nMeshes; meshID++ )
@@ -3936,10 +3947,17 @@ void CModelRender::StaticPropColorMeshCallback( void *pContext, const void *pDat
 					int nAvg = 0;
 					for ( int c = 0; c < numLightingComponents; c++ )
 					{
+#ifdef BMS_WIN32
+						nAvg += pIn[3];
+						pIn += 4;
+#else
 						nAvg += pIn[( c << 2 ) + 3];
+#endif
 					}
 					nCSMNonZero += nAvg / numLightingComponents;
+#ifndef BMS_WIN32
 					pIn += numLightingComponents << 2;
+#endif
 				}
 			}
 			else
@@ -3954,10 +3972,14 @@ void CModelRender::StaticPropColorMeshCallback( void *pContext, const void *pDat
 		{
 			for ( int i = 0; i < numVertexes; i++ )
 			{
+#ifdef BMS_WIN32
+				nCSMNonZero += ( *(unsigned int *)( pIn + i * 16 + 12 ) != 0x80000000 );
+#else
 				if ( *(unsigned int *)( pIn + i * 16 + 12 ) != 0x80000000 )
 				{
 					nCSMNonZero++;
 				}
+#endif
 			}
 		}
 

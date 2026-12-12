@@ -30,10 +30,18 @@ public:
 	virtual CSteamID GetSteamID();
 
 private:
+#ifdef BMS_WIN32
+	void StartPreviewDownload( UGCHandle_t hPreview );
+	void ProcessPreviewImage( RemoteStorageDownloadUGCResult_t *pResult, bool bIOFailure );
+	bool MountWorkshopAddon( uint32 nItemState, const char *pszFolder, PublishedFileId_t nPublishedFileId );
+#else
 	void DownloadPreviewImage( UGCHandle_t hPreview );
 	void OnPreviewImageDownloaded( RemoteStorageDownloadUGCResult_t *pResult, bool bIOFailure );
+#endif
 	void OnDownloadPreviewResult( RemoteStorageDownloadUGCResult_t *pResult, bool bIOFailure );
+#ifndef BMS_WIN32
 	bool MountAddon( uint32 nItemState, const char *pszFolder, PublishedFileId_t nPublishedFileId );
+#endif
 	void MountSubscribedAddons();
 
 	CUtlVector< PublishedFileId_t > m_MountedAddons;

@@ -34,6 +34,19 @@ struct StartupScreenLine_t
 	int m_nWide;
 };
 
+#ifdef BMS_WIN32
+// VC12 orders these file-local helpers by name. Retail groups the layout
+// calculations before the render passes, then checks loose files before Draw.
+#define GetLayerAnchor ComputeLayerAnchor
+#define GetLayerColor ComputeLayerColor
+#define MeasureTextWidth GetTextWidth
+#define DrawImageLayer RenderImageLayer
+#define DrawStartupScreenLayers RenderLayers
+#define DrawRectLayer RenderRectLayer
+#define DrawTextLayer RenderTextLayer
+#define StartupScreen_HasLooseFiles StartupScreen_CheckLooseFiles
+#endif
+
 //-----------------------------------------------------------------------------
 // Purpose: Anchor factors (0.0, 0.5, 1.0) from layer anchor string
 //-----------------------------------------------------------------------------

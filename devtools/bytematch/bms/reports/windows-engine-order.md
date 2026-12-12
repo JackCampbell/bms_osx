@@ -93,3 +93,37 @@ To repeat the scoped link, use the integration 12 FC Release flags with /Z7 and 
 * Add `/DBMS_WIN32` to the engine flags. Recompile `voice`, `cl_main`, `r_efx`, `shadowmgr`, `lightcache`, `startupscreen` and `CBlackMesaWorkshopClient`. I used the cached audio and client precompiled headers for voice and cl_main. I omitted /Yu and /Fp for shadowmgr so it reads the changed fixed-memory template.
 * For the VGUI refresh, also compile `cl_texturelistpanel` without /Yu or /Fp. Recreate a private `vgui_controls.lib` in the logged member order. Use the original library flags and replace only `TextEntry`, `Button`, `Frame`, `Label`, `ComboBox`, `FileOpenDialog`, `TreeView` and `BuildModeDialog` with fresh objects.
 * Keep the previous session object. Run the checks above with the new voice object and require `va == target` for every voice callback. For a clean build, recreate the precompiled headers with the project flags. The Win32 builder now defines `BMS_WIN32` for the engine and client together.
+
+## Win32 brush rendering and engine helper order
+
+Starting at `4b456377e`, I relinked the retained engine against depot 362894 build 26713286. These are scoped links. The full ledgers are unchanged.
+
+| Scoped link | Whole-file differences | Raw .text differences | Differences in [0x101054f0, 0x1011a780) |
+|---|---:|---:|---:|
+| Retained engine | 536,032 | 158,518 | 82,030 |
+| Rendering, wave cache and tier1 order | 319,406 | 43,279 | 501 |
+| Plus mixer, startup and reliable temp entity order | 308,419 | 32,889 | 501 |
+| Plus save reader and Workshop client order | 304,607 | 29,186 | 501 |
+
+The final .text has the retail virtual size of 3,265,402 bytes and raw size of 3,265,536 bytes. Its raw SHA-256 is `7e3d90b3f4cb6ecd3fdce26b8e49b1d6198ce65d837f92d6a7568ef13c9e3538`.
+
+Initializing the surface index before mesh construction and testing the four depth modes together makes VC12 keep zero in EBX through material setup. The 1,956-byte `DrawOpaqueBrushModel` now ends in the correct alignment slot. Scaling the ambient color into a temporary vector shortens `StudioSetupLighting` to 4,665 bytes at 0x10119540. The next routine still starts at 0x1011a780. Both bodies match outside COFF relocation fields, with 14 and 11 raw differences respectively.
+
+The helper names under `BMS_WIN32` control VC12's function order. The retail texture and normal builder starts at 0x10104780 and the texture-only builder at 0x101048a0. The depth fill with normals follows the ordinary depth fill. Reading the normal index after writing the position restores the inner loop. All 180 linked functions checked in `gl_rsurf.obj` match in place outside relocations.
+
+Of 241 distinct function starts in the rendering range, 130 match literally and 239 match outside COFF relocation fields. Of the 501 differing bytes, 437 are in those fields. The remaining 60 bytes in `DrawStaticPropArrayFast` and four in `StaticPropColorMeshCallback` differ in instruction scheduling and loop addressing. The callback now advances through the color components and adds the fourth component's comparison result directly to the count.
+
+Requesting the existing `_CreateInterface` export before the engine objects makes LINK extract `interface.obj` before `strtools.obj` from tier1. This reduces raw differences in [0x10270d90, 0x10273260) from 9,271 to 21. The wave cache method keeps its virtual slot. It starts at 0x1008b2a0, putting 103 following functions back at retail addresses. All 146 linked wave source functions match outside relocations. The helper names reflect inferred order and behavior. The retail DLL does not establish their original spelling.
+
+All 12,001 previously literal map entries checked still match at the same address through the next distinct function start. One already differing interval regressed. The CRT `__cenvarg` interval has nine raw differences, up from seven. The reference at 0x103159f6 points to the same "=" string at 0x103c0800 instead of 0x103c07f8. The four VGUI sizing methods and the three shadow cache methods remain literal. All 177 JPEG bodies still match literally in place. The five voice and eight session addresses and matches are unchanged, with 17 and 15 raw differences respectively.
+
+### Repeat the scoped check
+
+Use the previous refresh link as the baseline. Keep its libraries, including the refreshed VGUI archive, and retain its voice and session objects. Use the integration 12 FC Release engine flags with /Z7 and /DBMS_WIN32 in a private Jenkins tree. Keep the project-relative Release output paths for precompiled headers and objects.
+
+1. Recreate the audio, render and client precompiled headers. Replace their three objects in the response file.
+2. Recompile `snd_wave_source`, `snd_dma`, `gl_rsurf`, `l_studio` and `cl_main` with their project headers. Also recompile `CBlackMesaWorkshopBase`, `CBlackMesaWorkshopClient`, `startupscreen` and `vengineserver_impl` with their logged flags.
+3. Replace those nine objects in place and add `/INCLUDE:_CreateInterface` before the first object. The scoped link issued 78 LNK4206 warnings because retained objects still reference earlier precompiled debug types. The resulting PDB omits debug information for those objects.
+4. Run the JPEG, voice and session checks above. For the rendering counts, group map entries by function address in the half-open range. Resolve each body by owner and symbol in its COFF object, including aliases at the same address. Compare the unmodified linked bytes to retail at that address first. Then clear only the object's relocation fields on both sides and require the linked body to agree with the compiled body before counting a match.
+
+All 59 win9 tests passed. With includes stripped, the preprocessed tokens in all 11 changed C++ files and headers agree with the parent under Scout, Darwin and ordinary VC12 x86 defines. This check did not build or run those platforms.

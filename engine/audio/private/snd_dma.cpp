@@ -1525,7 +1525,11 @@ channel_t *SND_PickStaticChannel(int soundsource, CSfxTable *pSfx)
 
 bool S_IsMusic( channel_t *pChannel );
 
+#ifdef BMS_WIN32
+channel_t *S_IsSongPlaying( const char *pSongName )
+#else
 channel_t *S_FindChannelForSong( const char *pSongName )
+#endif
 {
 	CChannelList list;
 	g_ActiveChannels.GetActiveChannels( list );
@@ -1659,7 +1663,11 @@ void S_RestartSong( const musicsave_t *song )
 	CSfxTable *pSound = S_PrecacheSound( song->songname );
 	if ( pSound )
 	{
+#ifdef BMS_WIN32
+		channel_t *pChannel = S_IsSongPlaying( song->songname );
+#else
 		channel_t *pChannel = S_FindChannelForSong( song->songname );
+#endif
 		if ( !pChannel )
 		{
 		StartSoundParams_t params;

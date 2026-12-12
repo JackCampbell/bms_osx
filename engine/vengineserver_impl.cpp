@@ -1817,7 +1817,11 @@ static CUtlMemoryPool s_PVSInfoAllocator( 128, 128 * 64, CUtlMemoryPool::GROW_SL
 //			*pST - 
 //			classID - 
 //-----------------------------------------------------------------------------
+#ifdef BMS_WIN32
+static void WriteReliableTempEntity( float delay, int classID, const void *pData, int nBits, IClient *pClient, bf_write *pBuffer = NULL )
+#else
 static void SendReliableTempEntity( float delay, int classID, const void *pData, int nBits, IClient *pClient, bf_write *pBuffer = NULL )
+#endif
 {
 	SVC_TempEntities eventMsg;
 	eventMsg.SetReliable( true );
@@ -1898,7 +1902,11 @@ void CVEngineServer::PlaybackTempEntity( IRecipientFilter& filter, float delay, 
 			if ( ( cl->IsFakeClient() && !cl->IsHLTV() ) || !cl->IsActive() )
 				continue;
 
+#ifdef BMS_WIN32
+			WriteReliableTempEntity( delay, classID, data, buffer.GetNumBitsWritten(), cl, NULL );
+#else
 			SendReliableTempEntity( delay, classID, data, buffer.GetNumBitsWritten(), cl, NULL );
+#endif
 		}
 
 		return;

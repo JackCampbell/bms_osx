@@ -140,6 +140,24 @@ class DependencyTest(unittest.TestCase):
                 build9.B2.replay_png(str(self.release.parent))
         run.assert_not_called()
 
+    def test_only_engine_requests_create_interface_before_objects(self):
+        self.args.no_compile = True
+        self.args.no_link = self.args.force_unresolved = False
+        self.module.update(type="dll", link=[], link_objects=[], file_libs=[], system_libs=[])
+        (self.release / "fixture.obj").touch()
+        for name in ("engine", "fixture"):
+            self.module["output"] = name
+            with self.subTest(name=name), redirect_stdout(StringIO()), \
+                    patch.object(build9.B2, "resolve_module_name", return_value=name), \
+                    patch.object(build9.B, "wineserver_kill"), patch.object(build9.B, "run_in", return_value=(0, 0)) as run:
+                build9.Builder9(self.args).build(name)
+                args = run.call_args.args[2]
+                flag = "/INCLUDE:_CreateInterface"
+                if name == "engine":
+                    self.assertLess(args.index(flag), args.index(r"Release\fixture.obj"))
+                else:
+                    self.assertNotIn(flag, args)
+
     def test_surface_links_nvtc_from_bitmap_archive(self):
         self.args.no_compile = True
         self.args.no_link = self.args.force_unresolved = False
