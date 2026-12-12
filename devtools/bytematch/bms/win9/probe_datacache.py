@@ -12,6 +12,14 @@ sys.path.insert(0, str(probe.HERE.parent / "win2"))
 import build2
 
 
+def map_fields(image, start):
+    """Compare the 24-byte record by class, checking the relocated name separately."""
+    record = image[start:start + 24]
+    if len(record) != 24:
+        raise ValueError(f"Truncated datamap at {start:#x}")
+    return record[:8] + record[12:]
+
+
 def check_maps(retail, rebuilt):
     """Check the map, field and class name at each relocated address in build 26713286."""
     first, count, stride = 0x36070, 69, 24
@@ -26,22 +34,29 @@ def check_maps(retail, rebuilt):
             targets = {i: int.from_bytes(image[i:i + 4], "little") - base for i in sites}
             names = {}
             maps = {}
+            fields = {}
             for i in range(first, first + count * stride, stride):
-                addr = targets[i + 8]
+                addr = targets.get(i + 8)
+                if addr is None:
+                    raise ValueError(f"Missing name relocation at map {i:#x}")
                 if not 0x2b6c8 <= addr < 0x2bc54:
                     raise ValueError(f"Unexpected name address at map {i:#x}")
                 name = image[addr:image.index(b"\0", addr)].decode("ascii")
                 if not name or name in names.values():
                     raise ValueError(f"Missing or repeated map name at {i:#x}")
                 names[addr] = name
+                fields[name] = map_fields(image, i)
                 for offset in range(0, stride, 4):
                     maps[i + offset] = (name, offset)
-            return targets, names, maps
+            return targets, names, maps, fields
 
-    left, names, maps = load(retail)
-    right, other_names, other_maps = load(rebuilt)
+    left, names, maps, fields = load(retail)
+    right, other_names, other_maps, other_fields = load(rebuilt)
     if left.keys() != right.keys() or names != other_names:
         raise ValueError("Relocation sites or class names differ")
+    for name, contents in fields.items():
+        if contents != other_fields[name]:
+            raise ValueError(f"Different datamap contents for {name}")
     refs = literals = embedded = 0
     for site, addr in left.items():
         target = right[site]

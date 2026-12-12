@@ -16,6 +16,8 @@ The first Win32 validation loop in `R_StudioBuildMeshGroup` computes the exclusi
 
 Win32 datacache now stores the 69 studio class names in one structure. Both the byte-swap map and its generated name holder use the same string. The class names match at every retail address and all remaining read-only data differences are debug and export fields. The compiler still orders the 69 writable maps differently. That leaves 519 differing bytes in 276 code operands and adds six differences in `.data`. I checked the class and field at both ends of every map operand, all 69 code references to names and three embedded map pointers. A linker order file put the maps in sequence but moved them ahead of unrelated data. I discarded that trial. Two links of each changed DLL produced identical `.text`, `.data` and `.reloc` bytes.
 
+I rechecked the datacache control and changed link by class. Of the 136 differing writable bytes, 130 are in class name pointers and six are in embedded map pointers. The control had 125 and five respectively. All 69 records match across the other 20 bytes of each record. The probe now checks those bytes by class and rejects missing name relocations.
+
 In InputSystem, loading the thread declarations before the Windows headers left the import table unchanged. Moving tier0 after tier1 disturbed USER32. Explicitly placing libcmt, oldnames and kernel32 after the project libraries left the same two KERNEL32 rotations. LINK reported LNK4065 when asked to order the import pointers. I kept the original inputs. I verified all 230 relocated code references to 96 imports by DLL and function. All 14 USER32 slots match. The remaining 118 differences refer to 53 KERNEL32 slots.
 
 ### Repeat the scoped probes
