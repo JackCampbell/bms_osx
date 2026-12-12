@@ -52,31 +52,39 @@ def game_ui(game):
     raise ValueError(f'Missing BlackMesaUI.dll or BlackMesaUI.so under {game}/bin. Verify the game files.')
 
 
-def build(game, cache, jobs, steam):
-    ui = game_ui(game)
+def build(game, cache, jobs, steam, *, server=False):
     cache.mkdir(parents=True, exist_ok=True)
-    extract_resources.stage_retail(ui, cache / 'ui')
+    if server:
+        if not (game / 'bms/gameinfo.txt').is_file() or not (game / 'bms/maps/dm_crossfire.bsp').is_file():
+            raise ValueError(f'Expected a Black Mesa Dedicated Server installation at {game}.')
+        options = ['--bms-dedicated']
+    else:
+        extract_resources.stage_retail(game_ui(game), cache / 'ui')
+        subprocess.run(['xcrun', 'metal', '--version'], check=True)
+        options = [f'--bms-ui-resources={cache / "ui"}']
     api = steam or steam_api(cache)
-    out = cache / 'build'
+    out = cache / ('server-build' if server else 'build')
     # Metal runs inside one Waf job. Keep its own compile and link pools serial.
     env = dict(os.environ, WAFLOCK='.lock-waf-bms-macos', PYTHONDONTWRITEBYTECODE='1',
                BMS_METAL_JOBS='1')
-    subprocess.run(['xcrun', 'metal', '--version'], check=True)
     subprocess.run([sys.executable, 'waf', 'configure', '--bms-arch=arm64', f'--out={out}',
-                    f'--bms-ui-resources={cache / "ui"}', f'--bms-steam-api={api}'],
+                    *options, f'--bms-steam-api={api}'],
                    cwd=ROOT, env=env, check=True)
     subprocess.run([sys.executable, 'waf', 'build', f'-j{jobs}'], cwd=ROOT, env=env, check=True)
     with tempfile.TemporaryDirectory(dir=cache) as temp:
         runtime = Path(temp)
-        stage.stage_runtime(out, runtime, Path('/opt/homebrew/opt/qt@5'))
-        stage.install(runtime, game, runtime_only=True)
-    print(f'Installed. Launch with Steam Play or run "{game}/bms_mac.sh".')
+        stage.stage_runtime(out, runtime, Path('/opt/homebrew/opt/qt@5'), server=server)
+        stage.install(runtime, game, runtime_only=True, server=server)
+    script = 'srcds_mac.sh' if server else 'bms_mac.sh'
+    print(f'Installed. Launch with Steam Play or run "{game}/{script}".')
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('game', type=Path, nargs='?', help='Black Mesa folder (default: main Steam library)')
-    parser.add_argument('--notproton', action='store_true', help='only register the Steam Play tool, then exit')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--notproton', action='store_true', help='register the Steam Play tool for both apps')
+    mode.add_argument('--server', action='store_true', help='install the separate Black Mesa Dedicated Server')
     parser.add_argument('-j', type=int, default=2, help='parallel compile jobs')
     parser.add_argument('--steam-api', type=Path, help='use a local arm64 libsteam_api.dylib')
     args = parser.parse_args()
@@ -89,9 +97,11 @@ def main():
         return
     if args.j < 1:
         parser.error('Provide at least one compile job.')
-    game = args.game or STEAM / 'steamapps/common/Black Mesa'
+    folder = 'Black Mesa Dedicated Server' if args.server else 'Black Mesa'
+    game = args.game or STEAM / 'steamapps/common' / folder
     try:
-        build(game.expanduser().resolve(), CACHE, args.j, args.steam_api.resolve() if args.steam_api else None)
+        build(game.expanduser().resolve(), CACHE, args.j, args.steam_api.resolve() if args.steam_api else None,
+              server=args.server)
     except (OSError, ValueError, subprocess.CalledProcessError) as exc:
         parser.exit(1, f'{exc}\n')
 

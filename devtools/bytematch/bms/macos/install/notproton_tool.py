@@ -15,7 +15,8 @@ uninstall  remove the tool (and the mapping, Steam quit and started again)
 Steam for Mac has Linux Steam's compatibility-tool support, switched off; NotProton switches it on. With this tool
 chosen for Black Mesa, Steam installs the Windows release (the shared content and language depots plus 227 MB of
 Windows binaries we never use) and Play on Black Mesa's own entry runs the tool: run <verb> <bms.exe> <args>. The
-tool starts our bms_mac.sh from the install folder with Steam's arguments, minus the Windows-only ones. Anything else
+tool starts our bms_mac.sh from the install folder with Steam's arguments, minus the Windows-only ones.
+Black Mesa Dedicated Server (346680) runs srcds_mac.sh from its own install folder. Anything else
 Steam runs through it (DirectX and VC++ installers) exits 0 at once. Achievements, Workshop, Cloud (gameinstall
 /bms/save), playtime and the overlay go through the real entry, and Valve's app info stays untouched: no appinfo.vdf
 patch, no agent, no restarts. This is how DOOM Eternal Recomp's NightSight Recomp tool works.
@@ -33,6 +34,7 @@ sys.path.insert(0, str(HERE))
 from steamfiles import STEAM, steam_running  # noqa: E402
 
 APPID = '362890'
+SERVER_APPID = '346680'
 TOOL_ID = 'blackmesa_native'
 DISPLAY = 'Black Mesa (native macOS)'
 TOOLS = STEAM / 'compatibilitytools.d'
@@ -76,25 +78,28 @@ case $verb in
 esac
 exe=${1-}
 [ $# -gt 0 ] && shift
-echo "$(date '+%%F %%T') app ${SteamAppId-?} $verb $exe $*" >> "$log"
+# Server launch arguments may contain passwords. Log only the executable.
+echo "$(date '+%%F %%T') app ${SteamAppId-?} $verb $exe" >> "$log"
 
 # Redistributable installers and helpers are not the game.
 case $(basename "$exe" | tr '[:upper:]' '[:lower:]') in
-  bms.exe) ;;
+  bms.exe) app=%(appid)s; launcher=bms_mac.sh; install_args= ;;
+  srcds.exe) app=%(server_appid)s; launcher=srcds_mac.sh; install_args=" --server" ;;
   *) echo "  not the game, skipped" >> "$log"; exit 0 ;;
 esac
-if [ "${SteamAppId-%(appid)s}" != %(appid)s ]; then
-  echo "  app $SteamAppId is not Black Mesa" >> "$log"
+if [ "${SteamAppId-$app}" != "$app" ]; then
+  echo "  app $SteamAppId does not match $exe" >> "$log"
   exit 1
 fi
 
 game=${STEAM_COMPAT_INSTALL_PATH:-$(dirname "$exe")}
-if [ ! -x "$game/bms_mac.sh" ]; then
-  echo "  $game/bms_mac.sh missing: run install-macos.py" >> "$log"
+if [ ! -x "$game/$launcher" ]; then
+  echo "  $game/$launcher missing. Run install-macos.py$install_args" >> "$log"
   exit 1
 fi
 
 # The Windows launch entries' D3D and DXVK switches mean nothing here.
+has_game=false
 n=$#
 while [ $n -gt 0 ]; do
   a=$1
@@ -102,13 +107,18 @@ while [ $n -gt 0 ]; do
   n=$((n - 1))
   case $a in
     -disabledxvk|-forceuid3d9) ;;
+    -game) has_game=true; set -- "$@" "$a" ;;
     *) set -- "$@" "$a" ;;
   esac
 done
-echo "  bms_mac.sh $*" >> "$log"
+# Older Mac launchers rely on the tool to select the base game.
+if [ "$has_game" = false ]; then
+  set -- -game bms "$@"
+fi
+echo "  $launcher" >> "$log"
 cd "$game" || exit 1
-exec "$game/bms_mac.sh" "$@"
-''' % {'id': TOOL_ID, 'appid': APPID}
+exec "./$launcher" "$@"
+''' % {'id': TOOL_ID, 'appid': APPID, 'server_appid': SERVER_APPID}
 
 
 def install(tools):

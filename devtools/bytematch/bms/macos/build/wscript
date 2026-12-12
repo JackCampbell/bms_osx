@@ -136,12 +136,15 @@ def metal_projects(projects):
 
 def build(bld):
     bld.jobs = min(bld.jobs, 4)
-    # Register Qt's moc and rcc tasks without switching the non-Qt TUs to qxx.
-    extensions = TaskGen.task_gen.mappings.copy()
-    bld.load('qt5')
-    TaskGen.task_gen.mappings.update(extensions)
+    if not bld.env.BMS_DEDICATED:
+        # Register Qt's moc and rcc tasks without switching the non-Qt TUs to qxx.
+        extensions = TaskGen.task_gen.mappings.copy()
+        bld.load('qt5')
+        TaskGen.task_gen.mappings.update(extensions)
     projects = json.loads(bld.path.find_resource('projects.json').read())
-    if bld.env.BMS_ARCH == 'arm64':
+    if bld.env.BMS_DEDICATED:
+        projects = {name: spec for name, spec in projects.items() if spec['dedicated']}
+    elif bld.env.BMS_ARCH == 'arm64':
         projects.update(metal_projects(projects))
         metal_dir = bld.srcnode.find_dir('devtools/bytematch/bms/macos/metal')
         if not bld.env.BMS_METAL_CORPUS and not bld.env.BMS_METAL_RECIPES:

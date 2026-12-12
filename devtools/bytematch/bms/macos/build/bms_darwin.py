@@ -14,6 +14,7 @@ QT_FRAMEWORKS = ('QtQuick', 'QtSvg', 'QtQml', 'QtNetwork', 'QtGui', 'QtCore')
 def options(opt):
     opt.add_option('--bms-arch', choices=('arm64', 'x86_64'),
                    help='configure the Black Mesa Darwin build')
+    opt.add_option('--bms-dedicated', action='store_true', help='build only the native dedicated server')
     opt.add_option('--bms-brew-opt', help='Homebrew opt directory for the target architecture')
     opt.add_option('--bms-steam-api', default=str(STEAMWORKS_DYLIB),
                    help='native Steamworks or Steam bridge dylib')
@@ -78,7 +79,8 @@ def configure(conf):
                 ('/usr/local/opt' if arch == 'x86_64' and
                  all((Path('/usr/local/opt') / name).is_dir() for name in FORMULAE)
                  else '/opt/homebrew/opt'))
-    for formula in FORMULAE:
+    conf.env.BMS_DEDICATED = conf.options.bms_dedicated
+    for formula in (('sdl2', 'curl') if conf.env.BMS_DEDICATED else FORMULAE):
         if not (brew / formula).is_dir():
             conf.fatal(f'{formula} is missing under {brew}')
 
@@ -98,25 +100,26 @@ def configure(conf):
         conf.env[f'LIB_{key}'] = [library]
     conf.env.INCLUDES_SDL += [str(brew / 'sdl2' / 'include')]
 
-    qt = brew / 'qt@5'
-    conf.env.FRAMEWORKPATH_QT5 = [str(qt / 'lib')]
-    conf.env.FRAMEWORK_QT5 = list(QT_FRAMEWORKS)
-    conf.env.CXXFLAGS_QT5 = ['-F' + str(qt / 'lib')]
-    conf.env.INCLUDES_QT5 = [str(qt / 'include')] + [
-        str(qt / 'lib' / (name + '.framework') / 'Headers') for name in QT_FRAMEWORKS
-    ]
-    for tool in ('moc', 'rcc'):
-        conf.find_program(tool, path_list=[str(qt / 'bin')], var='QT_' + tool.upper())
-    version = ''.join(conf.cmd_and_log(conf.env.QT_MOC + ['-v'], output=0))
-    if '5.15.' not in version:
-        conf.fatal(f'BlackMesaUI requires Qt 5.15, found {version.strip()}')
-    conf.env.MOC_ST = '-o'
-    conf.env.MOCCPPPATH_ST = '-I%s'
-    conf.env.MOCDEFINES_ST = '-D%s'
-    conf.env.BMS_QT = str(qt)
-    conf.env.BMS_RESOURCES = str(Path(conf.options.bms_ui_resources).resolve())
-    if not Path(conf.env.BMS_RESOURCES, 'BlackMesaUI.qrc').is_file():
-        conf.fatal('BlackMesaUI.qrc missing. Set --bms-ui-resources to the extracted resources.')
+    if not conf.env.BMS_DEDICATED:
+        qt = brew / 'qt@5'
+        conf.env.FRAMEWORKPATH_QT5 = [str(qt / 'lib')]
+        conf.env.FRAMEWORK_QT5 = list(QT_FRAMEWORKS)
+        conf.env.CXXFLAGS_QT5 = ['-F' + str(qt / 'lib')]
+        conf.env.INCLUDES_QT5 = [str(qt / 'include')] + [
+            str(qt / 'lib' / (name + '.framework') / 'Headers') for name in QT_FRAMEWORKS
+        ]
+        for tool in ('moc', 'rcc'):
+            conf.find_program(tool, path_list=[str(qt / 'bin')], var='QT_' + tool.upper())
+        version = ''.join(conf.cmd_and_log(conf.env.QT_MOC + ['-v'], output=0))
+        if '5.15.' not in version:
+            conf.fatal(f'BlackMesaUI requires Qt 5.15, found {version.strip()}')
+        conf.env.MOC_ST = '-o'
+        conf.env.MOCCPPPATH_ST = '-I%s'
+        conf.env.MOCDEFINES_ST = '-D%s'
+        conf.env.BMS_QT = str(qt)
+        conf.env.BMS_RESOURCES = str(Path(conf.options.bms_ui_resources).resolve())
+        if not Path(conf.env.BMS_RESOURCES, 'BlackMesaUI.qrc').is_file():
+            conf.fatal('BlackMesaUI.qrc missing. Set --bms-ui-resources to the extracted resources.')
 
     conf.env.LIB_ZLIB = ['z']
     conf.env.LIB_EDIT = ['edit']

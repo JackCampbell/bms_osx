@@ -320,9 +320,15 @@ bool CTextConsoleUnix::Init()
 	}
 	else
 	{
+#ifdef OSX
+		// Steam launches the server without a terminal. The Mac launcher
+		// redirects stdout to the server log.
+		m_tty = stdout;
+#else
 		m_tty = fopen( "/dev/null", "w+" );
 		if ( !m_tty )
 			m_tty = stdout;
+#endif
 	}
 
 	m_bConDebug = CommandLine()->FindParm( "-condebug" ) != 0;
@@ -365,6 +371,10 @@ void CTextConsoleUnix::Print( char * pszMsg )
 		}
 
 		fwrite( pszMsg, 1, nChars, m_tty );
+#ifdef OSX
+		if ( m_tty == stdout )
+			fflush( m_tty );
+#endif
 	}
 }
 

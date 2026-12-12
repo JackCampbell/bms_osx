@@ -14,6 +14,17 @@ its SHA-256 before extracting the Mac library. If the destination already contai
 An Apple Silicon process requires a compatible arm64 Mac library. The installer leaves
 Windows and Linux Steam files and their settings in place.
 
+## Host a dedicated server
+
+The normal game includes the multiplayer client, server browser and listen server. To run a separate server without opening the game, use Steam's **Black Mesa Dedicated Server** tool.
+
+1. Run `python3.11 install-macos.py --notproton` and restart Steam through NotProton. This updates the launcher for both apps.
+2. In the Steam Library, show **Tools**, select **Black Mesa Dedicated Server**, and force **Black Mesa (native macOS)** under **Properties > Compatibility**. Install the tool.
+3. Run `python3.11 install-macos.py --server`. For another Steam library, append the full path to its `Black Mesa Dedicated Server` folder in quotes.
+4. Launch the tool in Steam. It starts a LAN match on `dm_crossfire` without a window. The latest `server-*.log` in `~/Library/Logs/Black Mesa/` shows the address and port. Use Steam's **Stop** button to close it.
+
+Set the tool's Steam launch options to `+map dm_bounce -port 27030` to change the map and port. Use the normal game's launch options to join, for example `+connect 127.0.0.1:27030` on the same Mac. Remove the connection option to return to the menu.
+
 ## Troubleshooting
 
 The launcher writes logs to `~/Library/Logs/Black Mesa/`. To try a window, add

@@ -129,10 +129,14 @@ def stage_binaries(binaries, target, qt, arch, steam_api=None):
     vendor_into_game(target, qt)
 
 
-def stage_runtime(build, target, qt):
+def stage_runtime(build, target, qt, *, server=False):
     """Package only Mac files. Both Windows and Linux content installs can use them."""
-    binaries = game_binaries(build)
     mac = Path(__file__).resolve().parent.parent
+    if server:
+        stage_binaries(build / 'game', target, None, 'arm64')
+        copy_retail_script(mac / 'install/srcds_mac.sh', target / 'srcds_mac.sh')
+        return
+    binaries = game_binaries(build)
     stage_binaries(binaries, target, qt.resolve(strict=True), 'arm64')
     shutil.copy2(MAC_SHADER_CACHE, target / 'bms' / MAC_SHADER_CACHE.name)
     copy_retail_script(mac / 'install/bms_mac.sh', target / 'bms_mac.sh')
@@ -185,9 +189,11 @@ def stage(args):
         ))
 
 
-def install(staged, destination, unchecked_metal=False, *, runtime_only=False):
-    source = game_binaries(staged.resolve(strict=True)).resolve()
-    check_metal(source / 'bin', unchecked_metal)
+def install(staged, destination, unchecked_metal=False, *, runtime_only=False, server=False):
+    source = staged.resolve(strict=True)
+    if not server:
+        source = game_binaries(source).resolve()
+        check_metal(source / 'bin', unchecked_metal)
     game = destination.resolve(strict=True)
     if source == game or source in game.parents or game in source.parents:
         raise ValueError('The stage and install folder must be separate')
@@ -196,22 +202,27 @@ def install(staged, destination, unchecked_metal=False, *, runtime_only=False):
         raise ValueError(f'Expected an existing Black Mesa installation at {game}')
 
     qt = Path('bin/thirdparty/qt5')
-    files = [Path(name) for name in (
-        'bms_osx', 'srcds_osx', 'qt.conf', 'fonts.conf',
-        f'bms/{MAC_SHADER_CACHE.name}')]
-    if runtime_only:
-        files.append(Path('bms_mac.sh'))
+    if server:
+        files = [Path('srcds_osx'), Path('srcds_mac.sh')]
+        required = ['bin/dedicated_srv.dylib', 'bin/engine_srv.dylib', 'bms/bin/server_srv.dylib']
     else:
-        files.append(Path('bms.sh'))
-    for path in [*files, Path('bin/launcher.dylib'), Path('bms/bin/client.dylib')]:
+        files = [Path(name) for name in (
+            'bms_osx', 'srcds_osx', 'qt.conf', 'fonts.conf', f'bms/{MAC_SHADER_CACHE.name}',
+            'bms_mac.sh' if runtime_only else 'bms.sh')]
+        required = ['bin/launcher.dylib', 'bms/bin/client.dylib', 'bms/bin/server.dylib',
+                    'bin/ServerBrowser.dylib']
+    for path in [*files, *required]:
         if not (source / path).is_file():
             raise ValueError(f'Missing staged file: {source / path}')
-    if not runtime_only:
+    if not server and not runtime_only:
         patch_bms_sh(source / 'bms.sh')
-    if not (source / qt).is_dir():
+    if not server and not (source / qt).is_dir():
         raise ValueError(f'Missing staged Qt runtime: {source / qt}')
 
-    for path in (game, game / 'bms', game / 'bms/bin', game / 'bin', game / qt.parent, game / qt):
+    directories = [game, game / 'bms', game / 'bms/bin', game / 'bin']
+    if not server:
+        directories.extend([game / qt.parent, game / qt])
+    for path in directories:
         if path.is_symlink() or (path.exists() and
                                  (not path.is_dir() or not os.access(path, os.W_OK | os.X_OK))):
             raise ValueError(f'Expected a writable, non-symlink directory at {path}')
@@ -226,16 +237,18 @@ def install(staged, destination, unchecked_metal=False, *, runtime_only=False):
     # Metal (-metal or the Renderer option): shipped shader libraries, pipeline list. BlackMesaUI adds the Video
     # options' Renderer row to the retail page as it loads it; earlier stages installed a frozen copy of that page
     # with the row, which would hide Steam's updates to it: remove that copy (only ours: it names the row's cvar).
-    files.extend(path.relative_to(source) for path in (source / 'bin').glob('tometal_*') if path.is_file())
-    old_override = game / 'bms/custom/zz_macport/ui/themes/default/routeview-video.qml'
-    if old_override.is_file() and not old_override.is_symlink() and 'mat_renderer_mac' in old_override.read_text(errors='replace'):
-        old_override.unlink()
+    if not server:
+        files.append(qt)
+        files.extend(path.relative_to(source) for path in (source / 'bin').glob('tometal_*') if path.is_file())
+        old_override = game / 'bms/custom/zz_macport/ui/themes/default/routeview-video.qml'
+        if old_override.is_file() and not old_override.is_symlink() and 'mat_renderer_mac' in old_override.read_text(errors='replace'):
+            old_override.unlink()
     # Merge the Qt tree and preserve its relative framework links. Replace files
     # by rename so a read-only launcher or a hard link can be overlaid safely.
     subprocess.run(['rsync', '-rlptRI', '--no-implied-dirs', '--safe-links',
-                    *map(str, files), str(qt), f'{game}/'], cwd=source, check=True)
+                    *map(str, files), f'{game}/'], cwd=source, check=True)
     # Never copy a test stage's app ID or overwrite the player's configuration.
-    if not runtime_only and not os.path.lexists(game / 'steam_appid.txt'):
+    if not server and not runtime_only and not os.path.lexists(game / 'steam_appid.txt'):
         (game / 'steam_appid.txt').write_text('362890\n')
     print(game)
 

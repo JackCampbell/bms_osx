@@ -758,8 +758,12 @@ bool CServerGameDLL::DLLInit( CreateInterfaceFn appSystemFactory,
 		return false;
 
 #ifndef _X360
+#if !defined( OSX ) || !defined( DEDICATED )
+	// A Mac dedicated server has no local player. Opening a second client
+	// session for the server tool can block before the first map starts.
 	SteamAPI_InitSafe();
 	s_SteamAPIContext.Init();
+#endif
 	s_SteamGameServerAPIContext.Init();
 #endif
 

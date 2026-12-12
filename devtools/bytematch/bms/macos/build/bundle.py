@@ -342,7 +342,8 @@ def place_external(external, dest_fw, dest_libs, already):
 
 def vendor_into_game(game, qt_src):
     """Copy Qt and non-system dylibs into a Valve-style game root, then rewrite and sign."""
-    vendor_qt(game / 'bin/thirdparty/qt5', qt_src)
+    if qt_src is not None:
+        vendor_qt(game / 'bin/thirdparty/qt5', qt_src)
     external = collect_external(list(iter_macho(game)))
     already = {p.name for p in iter_macho(game)}
     already.update(p.name for p in (game / 'bin/thirdparty/qt5/lib').glob('*.framework'))
@@ -379,10 +380,11 @@ def vendor_into_game(game, qt_src):
     missing = unresolved_dylibs(game)
     if missing:
         raise ValueError('Dependencies missing from the stage:\n' + '\n'.join(missing))
-    write_qt_conf(game / 'qt.conf', 'bin/thirdparty/qt5')
-    fonts = Path(__file__).with_name('fonts.conf')
-    if fonts.is_file():
-        shutil.copy2(fonts, game / 'fonts.conf')
+    if qt_src is not None:
+        write_qt_conf(game / 'qt.conf', 'bin/thirdparty/qt5')
+        fonts = Path(__file__).with_name('fonts.conf')
+        if fonts.is_file():
+            shutil.copy2(fonts, game / 'fonts.conf')
     adhoc_sign_tree(game)
 
 

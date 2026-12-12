@@ -70,6 +70,61 @@ with open('result', 'w') as output:
                                      '-disabledxvk', '-forceuid3d9', '-windowed'),
                          [str(self.game / 'bin'), '362890', '-game', 'bms', '-windowed'])
 
+    def test_multiplayer_invite(self):
+        tool['install'](self.home / 'tools')
+        run = self.home / 'tools/blackmesa_native/run'
+        self.env.update(SteamAppId='362890', STEAM_COMPAT_INSTALL_PATH=str(self.game))
+        args = ['-steam', '+password', 'test password', '+connect', '127.0.0.1:27030']
+        self.assertEqual(self.launch(run, 'waitforexitandrun', self.game / 'bms.exe',
+                                     '-disabledxvk', *args)[2:], ['-game', 'bms', *args])
+        log = (self.home / 'Library/Logs/blackmesa_native.log').read_text()
+        self.assertNotIn('test password', log)
+
+    def test_legacy_launcher_gets_one_game(self):
+        tool['install'](self.home / 'tools')
+        run = self.home / 'tools/blackmesa_native/run'
+        self.launcher.write_text('#!/bin/sh\nprintf "%s\\n" "$@" > result\n')
+        cmd = [run, 'run', self.game / 'bms.exe', '-steam']
+        self.assertEqual(self.launch(*cmd), ['-game', 'bms', '-steam'])
+        self.assertEqual(self.launch(*cmd, '-game', 'bshift'), ['-steam', '-game', 'bshift'])
+
+    def test_dedicated_steam_play(self):
+        tool['install'](self.home / 'tools')
+        run = self.home / 'tools/blackmesa_native/run'
+        self.env.update(SteamAppId='346680', STEAM_COMPAT_INSTALL_PATH=str(self.game))
+        shutil.copy(HERE / 'srcds_mac.sh', self.game)
+        (self.game / 'bms_osx').rename(self.game / 'srcds_osx')
+        cmd = [run, 'waitforexitandrun', self.game / 'srcds.exe', '-steam', '-game', 'bms']
+        prefix = [str(self.game / 'bin'), '346680', '-console', '-game', 'bms', '-steam']
+        self.assertEqual(self.launch(*cmd), prefix + ['+sv_lan', '1', '+map', 'dm_crossfire'])
+        self.assertEqual(self.launch(*cmd, '+map', 'dm_bounce', '-port', '27030', '+sv_lan', '0'),
+                         prefix + ['-port', '27030', '+sv_lan', '0', '+map', 'dm_bounce'])
+        self.output.unlink()
+        for app, exe in [('362890', 'srcds.exe'), ('346680', 'bms.exe'), ('440', 'srcds.exe')]:
+            self.env['SteamAppId'] = app
+            with self.assertRaises(subprocess.CalledProcessError):
+                self.launch(run, 'run', exe)
+        self.assertFalse(self.output.exists())
+
+    def test_dedicated_install_without_client(self):
+        for directory in ('bms/cfg', 'hl2', 'platform', 'bin'):
+            (self.game / directory).mkdir(parents=True)
+        originals = ['bms/gameinfo.txt', 'bms/cfg/server.cfg', 'steam_appid.txt', 'srcds.exe',
+                     'bin/libsteam_api.dylib']
+        for name in originals:
+            (self.game / name).write_text('original')
+        runtime = self.home / 'server'
+        for name in ('srcds_osx', 'srcds_mac.sh', 'bin/dedicated_srv.dylib', 'bin/engine_srv.dylib',
+                     'bin/libsteam_api.dylib', 'bms/bin/server_srv.dylib'):
+            path = runtime / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(name)
+        installer['stage'].install(runtime, self.game, server=True)
+        for name in originals:
+            self.assertEqual((self.game / name).read_text(), 'original')
+        self.assertTrue((self.game / 'bms/bin/server_srv.dylib').is_file())
+        self.assertFalse((self.game / 'bin/thirdparty').exists())
+
     @unittest.skipUnless(sys.platform == 'darwin', 'developer installer uses macOS clonefile')
     def test_developer_upgrade_keeps_local_steam_files(self):
         stage = self.home / 'old-stage'
@@ -100,7 +155,8 @@ with open('result', 'w') as output:
         (runtime / 'bin/offline').mkdir()
         (runtime / 'bin/offline/libsteam_api.dylib').touch()
         for name in ('bms_osx', 'srcds_osx', 'fonts.conf', 'qt.conf', 'bms_mac.sh', 'bms/glbaseshaders_osx.cfg',
-                     'bin/launcher.dylib', 'bms/bin/client.dylib', 'bin/libsteam_api.dylib'):
+                     'bin/launcher.dylib', 'bms/bin/client.dylib', 'bin/libsteam_api.dylib',
+                     'bin/ServerBrowser.dylib', 'bms/bin/server.dylib'):
             path = runtime / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(name)
