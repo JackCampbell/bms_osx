@@ -8,6 +8,26 @@ $(SO_File): $(filter %.a,$(LIBFILES))
 endif
 endif
 
+# VPC sorts CPPFILES by path. Restore the game server's project order at
+# link time, including the allocator from source_dll_base after public/.
+ifeq ($(BMS_MAK),server_linux32_bms.mak)
+ifneq ($(BMS_NONPIC),1)
+BMS_SERVER_FILES := $(shell awk '$$1 == "$$File" {gsub(/"/, "", $$2); print $$2}' server_bms.vpc)
+BMS_SERVER_NAMES := $(notdir $(subst \,/,$(BMS_SERVER_FILES)))
+BMS_SERVER_OBJS := $(addprefix $(OBJ_DIR)/,\
+    $(patsubst studio.o,studio.o memoverride.o,$(BMS_SERVER_NAMES:.cpp=.o)))
+ifneq ($(sort $(OBJS)),$(sort $(BMS_SERVER_OBJS)))
+$(error server_bms.vpc and $(BMS_MAK) disagree on server objects)
+endif
+BMS_SERVER_COUNT := $(words $(sort $(OBJS)))
+ifneq ($(words $(OBJS)) $(words $(BMS_SERVER_OBJS)),$(BMS_SERVER_COUNT) $(BMS_SERVER_COUNT))
+$(error duplicate server object in server_bms.vpc or $(BMS_MAK))
+endif
+OBJS := $(BMS_SERVER_OBJS)
+$(SO_File): server_bms.vpc /tu_flags.mk
+endif
+endif
+
 # GCC 4.8 predates SOURCE_DATE_EPOCH. Use the source timestamp for the
 # engine and client build strings, and for Qt's embedded shader mtimes.
 ifneq ($(SOURCE_DATE_EPOCH),)
