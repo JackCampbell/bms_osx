@@ -65,7 +65,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("corpus", type=Path)
     ap.add_argument("out", type=Path, help="directory for tometal_shaders.<x>.metallib")
-    ap.add_argument("-j", type=int, default=4)
+    ap.add_argument("-j", type=int, default=os.environ.get("BMS_METAL_JOBS", "4"))
     ap.add_argument("--cache", type=Path)
     ap.add_argument("--min-macos", default="11.0", help="deployment target of the libraries (the game's)")
     a = ap.parse_args()
@@ -103,7 +103,7 @@ def main():
             os.replace(tmp, out)
 
         # Two links at a time: each takes about a gigabyte.
-        with concurrent.futures.ThreadPoolExecutor(2) as ex:
+        with concurrent.futures.ThreadPoolExecutor(min(a.j, 2)) as ex:
             list(ex.map(link, sorted(shards.items())))
         print(f"{a.out}: {len(airs)} functions in {len(shards)} libraries ({len(problems)} skipped) from {len(files)} recorded shaders")
     finally:

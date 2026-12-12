@@ -20,7 +20,7 @@ Steam runs through it (DirectX and VC++ installers) exits 0 at once. Achievement
 /bms/save), playtime and the overlay go through the real entry, and Valve's app info stays untouched: no appinfo.vdf
 patch, no agent, no restarts. This is how DOOM Eternal Recomp's NightSight Recomp tool works.
 
-install.py puts our build in the install folder as before; it never writes Steam's depot files (Linux or Windows).
+install-macos.py puts our build in the install folder as before; it never writes Steam's depot files (Linux or Windows).
 """
 import argparse
 import re
@@ -90,7 +90,7 @@ fi
 
 game=${STEAM_COMPAT_INSTALL_PATH:-$(dirname "$exe")}
 if [ ! -x "$game/bms_mac.sh" ]; then
-  echo "  $game/bms_mac.sh missing: install the macOS build (install.py)" >> "$log"
+  echo "  $game/bms_mac.sh missing: run install-macos.py" >> "$log"
   exit 1
 fi
 

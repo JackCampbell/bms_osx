@@ -1,42 +1,29 @@
 # Black Mesa on Apple Silicon
 
-## Play
+## Install and launch
 
-You need an Apple Silicon Mac, Steam, and an owned copy of Black Mesa. The engine targets macOS 11.0. The tested stage's SDL3 and FreeType libraries require macOS 26.0. The port was tested on 26.5.2. [Black Mesa on Steam](https://store.steampowered.com/app/362890/Black_Mesa/)
+Follow the [player instructions](../../../../README.md) for NotProton or standalone play.
+The installer reads the two menu shaders from the owned Windows or Linux download. It adds
+Mac binaries and a launcher alongside the game. It leaves the depot launcher, saves and
+settings in place. Run the installer again after a Steam repair if any Mac files go missing.
 
-Install Black Mesa with Steam on Linux or SteamOS using the native Linux build and English game audio. On Steam Deck, turn off forced Proton compatibility for this install. In Steam, use **Properties → Installed Files → Browse** and copy the Black Mesa folder to a writable location on the Mac. The folder should contain `bms/gameinfo.txt`, `hl2/`, `platform/`, and the `bms_sound_vo_english_*.vpk` files in `bms/`.
+For a local Steamworks redistributable, pass `--steam-api /path/to/libsteam_api.dylib` to
+`install-macos.py`. Otherwise it downloads the pinned steamworks-sys 0.9.0 archive and checks
+its SHA-256 before extracting the Mac library. The offline emulator lives in `bin/offline`.
+Only `bms_mac.sh --offline` selects it. Offline and Steam launches share the game folder's
+local saves. Use separate game folders if you want to keep those saves apart.
 
-To fetch the tested files directly from Steam, give DepotDownloader app ID `362890` and each depot and manifest ID below. Combine the downloaded files at the game root. Keep every VPK chunk alongside its `_dir.vpk`. [DepotDownloader usage](https://github.com/SteamRE/DepotDownloader#usage)
+## Troubleshooting
 
-| Files | Depot | Manifest |
-| --- | --- | --- |
-| Shared content | `362891` | `7803529702937516345` |
-| Linux binaries and launcher | `362892` | `5378912461829869153` |
-| English voices | `362895` | `5909980735403050706` |
-
-With `game` set to that writable game folder and `stage` set to the `game/` folder produced by `stage.py` below, install the Mac files. The `rsync` calls merge the binary directories and copy files that the stage links to outside them.
-
-```bash
-cp -fp "$stage/"{bms_osx,srcds_osx,bms.sh,qt.conf,fonts.conf,steam_appid.txt} "$game/"
-rsync -a --copy-unsafe-links "$stage/bin/" "$game/bin/"
-rsync -a --copy-unsafe-links "$stage/bms/bin/" "$game/bms/bin/"
-cp -fp "$stage/bms/glbaseshaders_osx.cfg" "$game/bms/"
-```
-
-With Steam running, launch in a window. `bms.sh` restarts the game on exit 42. `stage.py` adds `FONTCONFIG_FILE` and `SSL_CERT_FILE` to the Darwin branch of the copied `bms.sh` (only when unset), so nothing else is needed.
-
-```sh
-cd "$game"
-./bms.sh -game bms -windowed -condebug
-```
-
-The port uses legacy OpenGL and can stall in large outdoor scenes. Fullscreen, display switching and physical Steam Input still need hands-on checks. VR requires a native OpenVR library. `Black Mesa.app` is an optional build output whose runtime path still needs verification.
+The launcher writes logs to `~/Library/Logs/Black Mesa/`. To try a window, add
+`-windowed -w 1280 -h 720` to the launch command. Use `-metal` to test Metal.
+VR needs a native OpenVR library. The optional app bundle is experimental.
 
 Report bugs to the maintainer of your port build. Include the commit or build ID, Mac model and macOS version, map or save, exact steps, and relevant lines from `bms/console.log`. For a crash, include the `.ips` report from `~/Library/Logs/DiagnosticReports/`. Remove account identifiers and personal paths from attachments.
 
-## Build and stage
+## Manual Linux depot build for developers
 
-Use Xcode or its command-line tools, native arm64 Homebrew, and Python 3.9 or later with `pyelftools` for resource extraction. The tested build used Apple Clang 21.0.0, SDK 26.5 and Python 3.11.3. Install these Homebrew packages. The versions are the ones used for verification.
+Use Xcode with the Metal toolchain, native arm64 Homebrew, and Python 3.9 or later with `pyelftools` for resource extraction. The tested build used Apple Clang 21.0.0, SDK 26.5 and Python 3.11.3. Install these Homebrew packages. The versions are the ones used for verification.
 
 | Formula | Version |
 | --- | --- |

@@ -103,6 +103,47 @@ def check_metal(binaries, unchecked):
                          '(or pass --unchecked-metal for an experiment)')
 
 
+def stage_binaries(binaries, target, qt, arch, steam_api=None):
+    for source in binaries.rglob('*'):
+        relative = source.relative_to(binaries)
+        if 'thirdparty' in relative.parts:
+            continue
+        if source.is_file() and (source.suffix in ('.metallib', '.metalarchive') or source.name in ('tometal_pipelines.bin', 'tometal_maprecipes.bin', 'tometal_shipped.json')):
+            # tometal's prebuilt shaders and pipeline list (-metal), see build/wscript.
+            dest = target / relative
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(source, dest)
+            continue
+        if not source.is_file() or (source.suffix != '.dylib' and source.name not in ('bms_osx', 'srcds_osx')):
+            continue
+        verify_macho(source, arch)
+        dest = target / relative
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source, dest)
+    steam = target / 'bin/libsteam_api.dylib'
+    if steam_api or not steam.is_file():
+        steam_source = steam_api or STEAMWORKS_DYLIB
+        verify_macho(steam_source, arch)
+        shutil.copy2(steam_source, steam)
+        subprocess.run(['install_name_tool', '-id', '@rpath/libsteam_api.dylib', str(steam)], check=True)
+    vendor_into_game(target, qt)
+
+
+def stage_runtime(build, target, qt):
+    """Package only Mac files. Both Windows and Linux content installs can use them."""
+    binaries = game_binaries(build)
+    mac = Path(__file__).resolve().parent.parent
+    stage_binaries(binaries, target, qt.resolve(strict=True), 'arm64')
+    shutil.copy2(MAC_SHADER_CACHE, target / 'bms' / MAC_SHADER_CACHE.name)
+    copy_retail_script(mac / 'install/bms_mac.sh', target / 'bms_mac.sh')
+    emulator = target / 'bin/offline/libsteam_api.dylib'
+    emulator.parent.mkdir()
+    subprocess.run(['xcrun', 'clang++', '-arch', 'arm64', '-std=c++17', '-dynamiclib',
+                    '-DBMS_STANDALONE', '-install_name', '@rpath/libsteam_api.dylib',
+                    mac / 'playtest/steamstub/steamstub.cpp', '-o', emulator], check=True)
+    subprocess.run(['codesign', '--force', '--sign', '-', emulator], check=True)
+
+
 def stage(args):
     build = args.build.resolve(strict=True)
     out = args.out.resolve()
@@ -135,29 +176,7 @@ def stage(args):
         retail_bin = args.retail_bin / 'bin'
         if retail_bin.is_dir():
             content_links(retail_bin.resolve(), target / 'bin')
-        for source in binaries.rglob('*'):
-            relative = source.relative_to(binaries)
-            if 'thirdparty' in relative.parts:
-                continue
-            if source.is_file() and (source.suffix in ('.metallib', '.metalarchive') or source.name in ('tometal_pipelines.bin', 'tometal_maprecipes.bin', 'tometal_shipped.json')):
-                # tometal's prebuilt shaders and pipeline list (-metal), see build/wscript.
-                dest = target / relative
-                dest.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(source, dest)
-                continue
-            if not source.is_file() or (source.suffix != '.dylib' and source.name not in ('bms_osx', 'srcds_osx')):
-                continue
-            verify_macho(source, args.arch)
-            dest = target / relative
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(source, dest)
-        steam = target / 'bin/libsteam_api.dylib'
-        if args.steam_api or not steam.is_file():
-            steam_source = args.steam_api or STEAMWORKS_DYLIB
-            verify_macho(steam_source, args.arch)
-            shutil.copy2(steam_source, steam)
-            subprocess.run(['install_name_tool', '-id', '@rpath/libsteam_api.dylib', str(steam)], check=True)
-        vendor_into_game(target, args.qt)
+        stage_binaries(binaries, target, args.qt, args.arch, args.steam_api)
         copy_retail_script(retail_sh, target / 'bms.sh')
         patch_bms_sh(target / 'bms.sh')
         (target / 'steam_appid.txt').write_text('362890\n')
@@ -172,7 +191,7 @@ def stage(args):
         ))
 
 
-def install(staged, destination, unchecked_metal=False):
+def install(staged, destination, unchecked_metal=False, *, runtime_only=False):
     source = game_binaries(staged.resolve(strict=True)).resolve()
     check_metal(source / 'bin', unchecked_metal)
     game = destination.resolve(strict=True)
@@ -184,16 +203,21 @@ def install(staged, destination, unchecked_metal=False):
 
     qt = Path('bin/thirdparty/qt5')
     files = [Path(name) for name in (
-        'bms_osx', 'srcds_osx', 'bms.sh', 'qt.conf', 'fonts.conf',
+        'bms_osx', 'srcds_osx', 'qt.conf', 'fonts.conf',
         f'bms/{MAC_SHADER_CACHE.name}')]
+    if runtime_only:
+        files.extend([Path('bms_mac.sh'), Path('bin/offline/libsteam_api.dylib')])
+    else:
+        files.append(Path('bms.sh'))
     for path in [*files, Path('bin/launcher.dylib'), Path('bms/bin/client.dylib')]:
         if not (source / path).is_file():
             raise ValueError(f'Missing staged file: {source / path}')
-    patch_bms_sh(source / 'bms.sh')     # a stage made before bms.sh set its own environment
+    if not runtime_only:
+        patch_bms_sh(source / 'bms.sh')
     if not (source / qt).is_dir():
         raise ValueError(f'Missing staged Qt runtime: {source / qt}')
 
-    for path in (game, game / 'bms', game / 'bms/bin', game / 'bin', game / qt.parent, game / qt):
+    for path in (game, game / 'bms', game / 'bms/bin', game / 'bin', game / 'bin/offline', game / qt.parent, game / qt):
         if path.is_symlink() or (path.exists() and
                                  (not path.is_dir() or not os.access(path, os.W_OK | os.X_OK))):
             raise ValueError(f'Expected a writable, non-symlink directory at {path}')
@@ -212,7 +236,8 @@ def install(staged, destination, unchecked_metal=False):
     subprocess.run(['rsync', '-rlptRI', '--no-implied-dirs', '--safe-links',
                     *map(str, files), str(qt), f'{game}/'], cwd=source, check=True)
     # A stage used for background tests carries app 480 here; always install the real app ID.
-    (game / 'steam_appid.txt').write_text('362890\n')
+    if not runtime_only:
+        (game / 'steam_appid.txt').write_text('362890\n')
     print(game)
 
 

@@ -1,16 +1,51 @@
 #!/usr/bin/env python3
-"""Stage the embedded GLSL resources from the owned retail BlackMesaUI.so."""
+"""Stage the embedded GLSL resources from the owned retail BlackMesaUI.dll or BlackMesaUI.so."""
 
 import argparse
+import hashlib
 from pathlib import Path
 import struct
 import xml.etree.ElementTree as ET
 import zlib
 
-from elftools.elf.elffile import ELFFile
+# Both retail libraries embed the same uncompressed, length-prefixed Qt resources.
+# The Windows build has no symbol table. Check each payload before writing it.
+BLIT_SHADERS = {
+    'Fragment': (609, 'bcf5a0ee04cb830cf799754a57d6a74b851e99dbd848445099228cf1ef2b7b23'),
+    'Vertex': (198, '0300ebbf6a6f3b3f564c5b169cc64b68d25308df58d2ddd8f3a480c88a4812f6'),
+}
+
+
+def retail_shaders(binary):
+    data = binary.read_bytes()
+    shaders = {}
+    for kind, (size, digest) in BLIT_SHADERS.items():
+        marker = struct.pack('>I', size)
+        pos = data.find(marker)
+        while pos != -1:
+            payload = data[pos + 4:pos + 4 + size]
+            if hashlib.sha256(payload).hexdigest() == digest:
+                shaders[f'GLSL/BlitFrameBuffer{kind}Shader.glsl'] = payload
+                break
+            pos = data.find(marker, pos + 1)
+        else:
+            raise ValueError(f'{binary}: missing or changed {kind} shader. Verify the game files in Steam.')
+    return shaders
+
+
+def stage_retail(binary, output):
+    root = ET.Element('RCC')
+    group = ET.SubElement(root, 'qresource', prefix='/')
+    for name, payload in retail_shaders(binary).items():
+        path = output / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(payload)
+        ET.SubElement(group, 'file').text = name
+    ET.ElementTree(root).write(output / 'BlackMesaUI.qrc', encoding='utf-8')
 
 
 def resource_arrays(binary):
+    from elftools.elf.elffile import ELFFile
     with binary.open('rb') as stream:
         elf = ELFFile(stream)
         symtab = elf.get_section_by_name('.symtab')
@@ -25,6 +60,8 @@ def resource_arrays(binary):
 
 
 def stage(binary, output):
+    if binary.suffix.lower() == '.dll':
+        return stage_retail(binary, output)
     tree, names, contents = resource_arrays(binary)
     document = ET.Element('RCC')
     resource = ET.SubElement(document, 'qresource', prefix='/')
