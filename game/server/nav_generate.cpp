@@ -646,12 +646,25 @@ void CNavMesh::MarkJumpAreas( void )
 		area->ComputeNormal( &otherNormal, true );
 
 		float lowestNormalZ = MIN( normal.z, otherNormal.z );
+#ifdef BMS_WIN32_SERVER
+		float slopeLimit = nav_slope_limit.GetFloat();
+		if ( lowestNormalZ < slopeLimit )
+#else
 		if (lowestNormalZ < nav_slope_limit.GetFloat())
+#endif
 		{
 			// The area is a jump area, and we don't merge jump areas together
 			area->SetAttributes( area->GetAttributes() | NAV_MESH_JUMP | NAV_MESH_NO_MERGE );
+#ifdef BMS_WIN32_SERVER
+			continue;
+#endif
 		}
+#ifdef BMS_WIN32_SERVER
+		slopeLimit = nav_slope_limit.GetFloat();
+		if ( lowestNormalZ < slopeLimit + nav_slope_tolerance.GetFloat() )
+#else
 		else if ( lowestNormalZ < nav_slope_limit.GetFloat() + nav_slope_tolerance.GetFloat() )
+#endif
 		{
 			Vector testPos = area->GetCenter();
 			testPos.z += HalfHumanHeight;

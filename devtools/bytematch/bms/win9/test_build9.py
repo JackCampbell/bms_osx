@@ -43,6 +43,19 @@ class EngineLinkOrderTest(unittest.TestCase):
 
 
 class GameLinkOrderTest(unittest.TestCase):
+    def test_only_server_panel_glue_uses_declaration_order(self):
+        args = SimpleNamespace(no_ftol3=False, files="nav_file.cpp,nav_generate.cpp,vgui_gamedll_int.cpp",
+                               skip_existing=False, zi=False, chunk=1, jobs=1)
+        module = build9.M.module(build9.B2.resolve_module_name("server_bms"))
+        module["sources"] = module["sources"] + build9.B2.EXTRA_SOURCES["server_bms"]
+        with tempfile.TemporaryDirectory() as out, patch.object(build9.B2.Builder2, "outdir", return_value=out), \
+                patch.object(build9.B, "run_in", return_value=(0, 0)) as run, redirect_stdout(StringIO()):
+            build9.B2.Builder2(args).compile("server_bms", module)
+        commands = [call.args[2] for call in run.call_args_list]
+        self.assertEqual({cmd[-1]: [flag for flag in cmd if flag.startswith("/Gy")] for cmd in commands}, {
+            "nav_file.cpp": ["/Gy"], "nav_generate.cpp": ["/Gy"], "vgui_gamedll_int.cpp": ["/Gy-"],
+        })
+
     def test_flat_bms_sources_follow_windows_folders(self):
         for game in ("client", "server"):
             with self.subTest(game=game):
@@ -73,7 +86,10 @@ class GameLinkOrderTest(unittest.TestCase):
                         "nextbotplayerlocomotion", "bot_zombie",
                     ])
                     start = cpp.index("usermessages")
-                    self.assertEqual(cpp[start:start + 3], ["usermessages", "bms_nav_ui", "attributetool"])
+                    self.assertEqual(cpp[start:cpp.index("entity_tools_server") + 1], [
+                        "usermessages", "vgui_gamedll_int", "bms_nav_ui", "attributetool",
+                        "meshtool", "navmenu", "navui", "selectiontool", "vgui_controls", "entity_tools_server",
+                    ])
                     start = cpp.index("ai_behavior_assault_marine")
                     self.assertEqual(cpp[start:start + 7], [
                         "ai_behavior_assault_marine", "ai_behavior_assault_shared", "ai_rotorwash",

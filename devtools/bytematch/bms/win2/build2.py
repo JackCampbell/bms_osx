@@ -436,6 +436,8 @@ def game_link_sources(game, sources):
             return "/source files/hl2 dll", hl2_order[filename], filename
         if game == "server":
             stem = Path(filename).stem
+            if stem == "vgui_gamedll_int":
+                return "/source files/ui", 0, filename
             if stem == "bms_nav_ui":
                 return "/source files/ui", len(hl2_order), ""
             if "/bms/" in path or "/nextbot/" in path:
@@ -478,7 +480,8 @@ class Builder2(B.Builder):
                 if pch == "use":
                     hdr = s.get("pch_header") or m.get("pch_header")
                     if hdr:
-                        txt = open(os.path.join(REPO, s["path"]), errors="replace").read(8192)
+                        with open(os.path.join(REPO, s["path"]), errors="replace") as source:
+                            txt = source.read(8192)
                         if not re.search(r'#\s*include\s*["<]' + re.escape(hdr) + r'[">]', txt, re.I):
                             pch = None
                 if self.a.skip_existing and os.path.exists(obj_abs):
@@ -489,6 +492,9 @@ class Builder2(B.Builder):
                     if os.path.exists(os.path.join(REPO, proj, pf)):
                         continue
                 cl = s.get("cl", m["cl"]) + B.FILE_CL.get(s["path"], [])
+                if name == "server_bms" and s["path"] == "game/server/vgui_gamedll_int.cpp":
+                    # VC12 keeps the four panel functions in declaration order without COMDAT sorting.
+                    cl = ["/Gy-" if flag == "/Gy" else flag for flag in cl]
                 if not self.a.zi:
                     cl = ["/Z7" if x == "/Zi" else x for x in cl]
                 defs = s.get("defines", m["defines"]) + B.EXTRA_DEFINES + B.PROJECT_DEFINES.get(name, []) + extra_defs
