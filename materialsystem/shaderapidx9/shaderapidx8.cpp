@@ -6977,7 +6977,13 @@ static FORCEINLINE void ShareableTextureLockBackoff( uint32 &nSpin )
 {
 	uint32 nPeriod = std::max( 1u, ( 1u << ( 31 ^ __builtin_clz( 0x10000 - std::min( 0xffffu, nSpin ) ) ) ) >> 1 );
 	ThreadPause();
+#ifdef BMS_SCOUT_SHADERAPI
+	// The first spin always yields. This hint lets GCC 4.8 inline DiscardVertexBuffers
+	// into FlushHardware before it processes ReleaseInternalShareableTextureLocks.
+	if ( __builtin_expect( nSpin % nPeriod == 0, 1 ) )
+#else
 	if ( nSpin % nPeriod == 0 )
+#endif
 		ThreadSleep( 0 );
 	++nSpin;
 }
@@ -10439,10 +10445,9 @@ void CShaderAPIDx8::PopMatrix()
 	}
 }
 
-// Splitting the shared handle getter changes the order GCC 4.8
-// chooses when inlining UpdateMatrixTransform.
+// GCC 4.8 inlines UpdateMatrixTransform in a different order after the backoff change.
 #ifdef BMS_SCOUT_SHADERAPI
-#include "shaderapidx8_multmatrix.inl"
+#include "shaderapidx8_multmatrixlocal.inl"
 #endif
 
 void CShaderAPIDx8::LoadIdentity( )
@@ -10554,18 +10559,18 @@ void CShaderAPIDx8::SetFlexWeights( int nFirstWeight, int nCount, const MorphWei
 	ADD_COMMIT_FUNC( COMMIT_PER_DRAW, COMMIT_VERTEX_SHADER, CommitFlexWeights );
 }
 
-#ifndef BMS_SCOUT_SHADERAPI
-#include "shaderapidx8_multmatrix.inl"
-#endif
-
-void CShaderAPIDx8::MultMatrixLocal( float *m )
+void CShaderAPIDx8::MultMatrix( float *m )
 {
 	if (MatrixIsChanging())
 	{
-		m_pMatrixStack[m_CurrStack]->MultMatrixLocal( (D3DXMATRIX*)m );
+		m_pMatrixStack[m_CurrStack]->MultMatrix( (D3DXMATRIX*)m );
 		UpdateMatrixTransform();
 	}
 }
+
+#ifndef BMS_SCOUT_SHADERAPI
+#include "shaderapidx8_multmatrixlocal.inl"
+#endif
 
 #ifdef BMS_SCOUT_SHADERAPI
 #include "shaderapidx8_ortho.inl"
@@ -12747,15 +12752,9 @@ void CShaderAPIDx8::SelectionBuffer( unsigned int* pBuffer, int size )
 	m_pCurrSelectionRecord = pBuffer;
 }
 
-void CShaderAPIDx8::ClearSelectionNames( )
-{
-	LOCK_SHADERAPI();
-	if (m_InSelectionMode)
-	{
-		WriteHitRecord();
-	}
-	m_SelectionNames.Clear();
-}
+#ifndef BMS_SCOUT_SHADERAPI
+#include "shaderapidx8_clearselectionnames.inl"
+#endif
 
 void CShaderAPIDx8::LoadSelectionName( int name )
 {
@@ -12787,6 +12786,11 @@ void CShaderAPIDx8::PopSelectionName()
 		m_SelectionNames.Pop();
 	}
 }
+
+#ifdef BMS_SCOUT_SHADERAPI
+// Keep the two WriteHitRecord callers in retail order.
+#include "shaderapidx8_clearselectionnames.inl"
+#endif
 
 void CShaderAPIDx8::WriteHitRecord( )
 {
