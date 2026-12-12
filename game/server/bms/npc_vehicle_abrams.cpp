@@ -179,7 +179,9 @@ BEGIN_DATADESC( CNPC_Abrams )
 	DEFINE_KEYFIELD( m_bEnableMiniguns, FIELD_BOOLEAN, "enableminiguns" ),
 END_DATADESC()
 
+#ifndef BMS_WIN32_SERVER
 LINK_ENTITY_TO_CLASS( npc_abrams, CNPC_Abrams );
+#endif
 
 AI_BEGIN_CUSTOM_NPC( npc_abrams, CNPC_Abrams )
 
@@ -224,6 +226,10 @@ AI_BEGIN_CUSTOM_NPC( npc_abrams, CNPC_Abrams )
 	)
 
 AI_END_CUSTOM_NPC()
+
+#ifdef BMS_WIN32_SERVER
+LINK_ENTITY_TO_CLASS( npc_abrams, CNPC_Abrams );
+#endif
 
 //-----------------------------------------------------------------------------
 float CNPC_Abrams::GetIdealSpeed() const

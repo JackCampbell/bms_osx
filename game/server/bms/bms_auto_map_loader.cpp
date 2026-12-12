@@ -82,12 +82,22 @@ void CGameSystemAutoMapLoader::FrameUpdatePostEntityThink( void )
 	}
 }
 
+#ifdef BMS_WIN32_SERVER
+CGameSystemAutoMapLoader::CGameSystemAutoMapLoader( const char *pszName ) : CAutoGameSystemPerFrame()
+{
+	m_bActive = false;
+	m_MapList.RemoveAll();
+	m_iCurrentMap = 0;
+	m_flNextMapTime = 0.0f;
+}
+#else
 CGameSystemAutoMapLoader::CGameSystemAutoMapLoader( const char *pszName ) : CAutoGameSystemPerFrame(),
 	m_bActive( false ),
 	m_iCurrentMap( 0 ),
 	m_flNextMapTime( 0.0f )
 {
 }
+#endif
 
 void CGameSystemAutoMapLoader::StopAutoMapLoading( void )
 {

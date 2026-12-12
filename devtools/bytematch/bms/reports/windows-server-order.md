@@ -719,3 +719,83 @@ A separate fresh PCH compile reproduced the bytes and relocations of all 1,904 f
 The PDB lists 690 procedures from 0x10164360 through 0x1017fc10. All 690 moved forward 112 bytes and match after masking. Of those, 411 match literally. The 678 above count only procedures with one retail survey candidate for the object basename, undecorated name and size.
 
 The retained link has 758 objects with CodeView LF_PRECOMP signature `0x1bff2443`, including NavUI.obj. The original stdafx.obj defines that signature in LF_ENDPRECOMP. The fresh stdafx.obj defines `0x410b8973`. Replacing only the creator and seven objects leaves the other consumers tied to the original signature. Keep the original creator with the retained objects for this comparison. To verify a fresh PCH link, rebuild all its consumers with that PCH. The two compiles agree on code and relocation records for the 1,904 common functions. The fresh link remains unverified.
+
+## Win32 server registration and trigger order at 69d96b1ee
+
+All 5,456 startup pointers now match retail. All 5,456 corresponding procedures match at their PDB lengths after masking address fields. The 932 survey procedures after CTriggerLook::Activate start at their retail addresses and match after masking. The private link has 175,706 fewer differing code bytes.
+
+| Measure | 69d96b1ee | Scoped link |
+|---|---:|---:|
+| Raw .text differences | 2,106,558 | 1,930,852 |
+| File differences | 3,995,551 | 3,829,595 |
+| Literal map intervals | 11,857 | 12,944 |
+| Exact HIGHLOW fields | 54,702 | 56,556 |
+| Matching import references | 2,339 | 2,441 |
+| Matching startup pointers | 5,441 | 5,456 |
+
+The raw .text SHA-256 is `05807059f1dc90df62b5ab3cfd5a87a14c528b7b69d82dacc6aa3c2faea0335a`. All four section RVAs, raw sizes and file offsets match retail. The virtual sizes of .text and .data remain 6,039,544 and 9,996,360 bytes. The virtual sizes of .rdata and .reloc exceed retail by 128 and 96 bytes.
+
+### Static registration order
+
+[Osprey](../../../../game/server/bms/npc_osprey.cpp) and [LAV](../../../../game/server/bms/npc_vehicle_lav.cpp) already had the retail order in source at 69d96b1ee. Recompiling both replaced older objects. The [ceiling sentry](../../../../game/server/bms/npc_sentry_ceiling.cpp) now uses the Scout placement for its AI definitions on Win32. [Abrams](../../../../game/server/bms/npc_vehicle_abrams.cpp) now links its factory after the AI definitions on Win32. Its data map stays first.
+
+The table lists the zero-based slots and initializer addresses in startup order. The last two columns give the addresses of the class schedule and squad slot objects. Those columns list the rebuild first and retail second.
+
+| NPC | Slots | Initializers in order | Class schedule | Squad slot |
+|---|---|---|---|---|
+| Osprey | 3279 through 3283 | 0x1001d790, 0x1001d7c0, 0x1001d7e0, 0x1001d7d0, 0x1001d7f0 | 0x110d2960 / 0x110d2938 | 0x110d29ac / 0x110d2984 |
+| Ceiling sentry | 3294 through 3297 | 0x1001d840, 0x1001d870, 0x1001d880, 0x1001d890 | 0x110d2ed0 / 0x110d2eb0 | 0x110d2f1c / 0x110d2efc |
+| Abrams | 3324 through 3326 | 0x1001dbb0, 0x1001dbe0, 0x1001dc10 | 0x110d38d0 / 0x110d38a8 | 0x110d391c / 0x110d38f4 |
+| LAV | 3337 through 3339 | 0x1001def0, 0x1001df20, 0x1001df50 | 0x110d3d40 / 0x110d3d20 | 0x110d3d8c / 0x110d3d6c |
+
+Each row starts with the schedule and squad initializers and ends with the factory. Each schedule initializer calls CAI_LocalIdSpace::CAI_LocalIdSpace at 0x100abb60 on the schedule, task and condition members at offsets 4, 28 and 52. The squad initializer calls it once. The [class definition](../../../../game/server/ai_namespaces.h) accounts for the four-byte name pointer before the first member.
+
+I identified the NPCs through RTTI in each image. In all four primary vtables, slot 600 points to GetClassScheduleIdSpace and slot 538 points to SquadSlotName. Their operands identify the objects above independently of startup order. The eight methods match after masking. Each factory object also points to the vtable for the corresponding CEntityFactory specialization.
+
+The two intervening Osprey calls initialize CNPC_Osprey and CGruntList in that order, despite their descending addresses. The sentry has one intervening data map. The Abrams and LAV map initializers stay at slots 3323 and 3336. I checked the embedded class names and compared each DataMapInit body at the PDB length after masking.
+
+| Map | Rebuilt call target | Retail call target |
+|---|---|---|
+| CNPC_Osprey | 0x103bf730 | 0x103bf680 |
+| CGruntList | 0x103bf6a0 | 0x103bf5f0 |
+| CNPC_Sentry_Ceiling | 0x103c31e0 | 0x103c3130 |
+| CNPC_Abrams | 0x103c6410 | 0x103c6440 |
+| CNPC_Lav | 0x103c8e50 | 0x103c8e70 |
+
+All four factory initializers pass the retail entity names. The registration-only link recovered all 15 pointers without changing the code difference count. In that link EntityFactoryDictionary was still at 0x102b3000. The trigger change moves it to retail 0x102b3010.
+
+Two other slots had matching pointers but different bodies. At slot 2755 the [map loader](../../../../game/server/bms/bms_auto_map_loader.cpp) now clears the active flag, empties the map list and initializes the index and time in the constructor body. VC12 emits the retail store order at 0x10018140. At slot 3288 the ceiling sentry passes an explicit empty help string for sk_sentry_light_color, as Scout does. The [ConVar implementation](../../../../tier1/convar.cpp) also stores an empty string when the caller omits it. The initializer at 0x1001d940 calls the retail overload at 0x10530030.
+
+### Trigger through Blast Rain
+
+[Activate](../../../../game/server/triggers.cpp) constructs a handle for the lookup result or an invalid handle for a missing entity. It stores that handle and tests it before issuing the same warning. VC12 now emits the retail stack frame and a 165-byte method at 0x102a5f90. Retail writes the handle directly into the member. The local method uses the stack temporary and different registers for the lookup, so it still differs after masking.
+
+The next 940 PDB procedures move forward 16 bytes. Of these, 938 match after masking. Only CTriggerCamera::Enable at 0x102a81c0 and CVoteController::VoteControllerThink at 0x102c8710 differ. The 932 unique survey pairs account for 148,738 bytes and 525 literal matches. All 2,337 direct transfers in these pairs reach the retail address. The bodies at those destinations match after masking for 2,329 transfers. Four call CTriggerCamera::Enable, three call CBasePlayer::ShowCrosshair and one calls CBaseEntity::RemoveFlag.
+
+Another 270 procedures move forward 16 bytes starting with BlackMesa_Relationship_Init at 0x102ccf30. Of these, 207 match literally and 266 match after masking. The four exceptions are the achievement Init methods for EthicallyQuestionable, PhdPacifism, PostMortem and ProfilicPopper. All 1,022 direct transfers in the 266 matching procedures reach matching bodies, including 1,010 at identical addresses.
+
+The [Blast Rain controller](../../../../game/server/bms/attackcomponent_blastrain.h) keeps its virtual destructor. Defaulting it in the class lets VC12 omit the vtable store in the scalar deleting destructor. The body shrinks from 34 to 28 bytes and matches retail at 0x102d3ef0 after masking. The next procedure stays at 0x102d3f10. The two changes leave the rest of the procedure starts in place.
+
+All eight address fields in Activate have the retail offsets. The direct calls to CBaseTrigger::Activate, CGlobalEntityList::FindEntityByName and CBaseEntity::GetDebugName reach matching bodies at the same addresses. The destructor calls operator delete at 0x101cdf90 in both images.
+
+### Gains and losses
+
+In .text, 175,762 bytes start matching and 56 stop matching. The .reloc section accounts for 10,566 more differing bytes. Across the file, 165,956 fewer bytes differ. The link gains 1,089 literal map intervals and loses two. Both methods retain the same bytes 16 bytes later. CPropVehicleDriveable::GetDataDescMap moves from 0x102bb950 to 0x102bb960 and CVoteControllerSystem::LevelInitPreEntity moves from 0x102c6490 to 0x102c64a0. Of 20 formerly literal procedures that move, 19 still match literally at the new address. GetDataDescMap still returns 0x107ed9dc. Its operand moves from 0x102bb951 to 0x102bb961, the sole loss against 1,855 new exact HIGHLOW fields.
+
+The 176 IAT entries match retail. All 3,687 import references retain their counts by name or ordinal. The link gains 102 matching references and loses none. All startup names and owners survive, with only the 15 slot changes above. All 4,169 exit procedures match after masking and all 4,248 direct transfers in them reach matching bodies.
+
+Of 38,409 project procedures, three changed length and the map loader initializer changed store order. I checked those four separately. In the other 38,405 procedures, all 6,139 changed direct transfer fields still point to the corresponding symbols. Twenty changed absolute fields point inside objects. Eight retain their offsets within the Osprey and sentry schedule objects. Twelve retain offsets 4 and 12 within six trigger data maps. No other instruction bytes changed in those procedures.
+
+The earlier aligned groups lose no masked procedure, literal interval, exact HIGHLOW field or matching import reference. All 690 wind procedures still match after masking, with 423 literal matches. The 4,216 procedures before Activate in [0x101ddd40, 0x102a5f90) retain the same 13 masked mismatches. All 1,921 navigation, 130 panel, 2,363 VGUI and 633 CRT procedures still match after masking. Their literal counts are 1,105, 36, 1,260 and 317.
+
+### Reproduction
+
+Start with a private copy of the retained 69d96b1ee inputs for the link with raw .text SHA-256 `d655b59eba08fb99ae09593e4c12893175857b971b1362d2d66d35e6fbc4fc96`. Use the seven verified wind and movement objects, the original archives, server_bms.pch and stdafx.obj. The creator and all 758 PCH consumers use CodeView signature `0x1bff2443`.
+
+Use the integration 12 FA Release server flags, /DBMS_WIN32_SERVER, /DSERVER_USES_VGUI, /Z7, /Yucbase.h and /cgthreads1 without /MP. Recompile triggers.cpp and the following bms sources in game/server.
+
+* npc_osprey.cpp, npc_sentry_ceiling.cpp, npc_vehicle_abrams.cpp and npc_vehicle_lav.cpp
+* bms_auto_map_loader.cpp and attackcomponent_blastrain.cpp
+* npc_nihilanth.cpp, npc_nihilanth_pylon.cpp, npc_nihi_Ballz.cpp, npc_nihi_Shield.cpp, npc_nihi_animbeam.cpp and npc_nihi_teles.cpp
+
+Link the retained 796 project inputs in the same order with /CGTHREADS:1. Run each Windows command separately through run-win. Read the 39,039 PDB procedures with llvm-pdbutil dump --symbols. Compare the adjacent map intervals and HIGHLOW fields, then read the startup DWORDs at .rdata offsets [0x2dc, 0x581c). Use winmatch.pe_fields at each PDB length for the masked comparisons. All 64 win9 tests and six win tests passed. I ran no full build or game and changed no survey, score or ledger.
