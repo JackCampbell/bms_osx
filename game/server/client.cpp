@@ -416,8 +416,12 @@ CON_COMMAND_F( cast_ray, "Tests collision detection", FCVAR_CHEAT )
 CON_COMMAND_F( test_eye_contents, "Tests eye contents", FCVAR_CHEAT )
 {
 	CBasePlayer *pPlayer = UTIL_GetCommandClient();
+#ifdef BMS_WIN32_SERVER
+	DevMsg( 1, "Point Contents: %X\n", UTIL_PointContents( pPlayer->EyePosition() ) );
+#else
 	Vector vecEye = pPlayer->EyePosition();
 	DevMsg( 1, "Point Contents: %X\n", enginetrace->GetPointContents( vecEye ) );
+#endif
 #line 414
 }
 

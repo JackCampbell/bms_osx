@@ -411,7 +411,12 @@ void CBaseButton::Spawn( )
 	// Subtract 2 from size because the engine expands bboxes by 1 in all directions making the size too big
 	Vector vecButtonOBB = CollisionProp()->OBBSize();
 	vecButtonOBB -= Vector( 2, 2, 2 );
+#ifdef BMS_WIN32_SERVER
+	const float flTravel = DotProductAbs( m_vecMoveDir, vecButtonOBB ) - m_flLip;
+	m_vecPosition2 = m_vecMoveDir * flTravel + m_vecPosition1;
+#else
 	m_vecPosition2	= m_vecPosition1 + (m_vecMoveDir * (DotProductAbs( m_vecMoveDir, vecButtonOBB ) - m_flLip));
+#endif
 
 	// Is this a non-moving button?
 	if ( ((m_vecPosition2 - m_vecPosition1).Length() < 1) || HasSpawnFlags(SF_BUTTON_DONTMOVE) )

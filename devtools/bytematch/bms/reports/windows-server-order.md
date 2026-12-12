@@ -274,3 +274,79 @@ I compared the final link at `f7ef3ff55` with the integration 12 survey and the 
 To reproduce, index the integration 12 `server_bms.json` rows with status `exact` by lowercase object basename, `uname` and size. In ascending PDB address order, keep procedures with one survey candidate and an absolute displacement below 2,048 bytes. Group consecutive retained pairs by signed offset. Unpaired functions may lie between the listed starts. For each candidate compare the two images at the PDB length with `winmatch.pe_fields` and `winmatch.compare`.
 
 All 4,080 pairs agree after masking address fields, covering 778,767 bytes. This check leaves the actual target addresses unverified and adds no strict matches. The 932-procedure group follows CTriggerLook::Activate. The earlier 620-procedure group begins in buttons.obj after the last aligned pair at 0x101439b0.
+
+## Win32 server buttons, tram screen and bot code at cd8afb162
+
+The scoped link removes 267,175 differing code bytes and 238,711 differences across the file. The nine source files use `BMS_WIN32_SERVER`. The link keeps the order of all 796 project objects. All four sections keep their retail RVAs, raw offsets and raw sizes. The final virtual sizes differ from retail by −208 bytes in .text, +144 in .rdata, +64 in .data and +84 in .reloc.
+
+| Link | File differences | .text | .rdata | .data | .reloc |
+|---|---:|---:|---:|---:|---:|
+| Reproduced control | 6,407,712 | 3,943,347 | 1,477,988 | 202,039 | 773,627 |
+| Button, array, light, tram and PostInit changes | 6,313,351 | 3,827,522 | 1,477,812 | 202,004 | 795,302 |
+| Also change the two bot methods | 6,169,034 | 3,676,203 | 1,477,855 | 202,007 | 802,258 |
+| Also use UTIL_PointContents and a local panel result | 6,169,001 | 3,676,172 | 1,477,855 | 202,007 | 802,256 |
+
+### How the offsets change
+
+In [CBaseButton::Spawn](../../../../game/server/buttons.cpp) the Win32 server computes the travel distance first and adds the initial position to the scaled direction. VC12 emits 1,060 bytes instead of 1,054. The next method starts at 0x10144100, 16 bytes later. Two more edits correct instruction selection in the same range. [test_eye_contents](../../../../game/server/client.cpp) passes the returned eye position straight to UTIL_PointContents. [InternalSendPropArray](../../../../public/dt_send.cpp) sets the priority before the length proxy.
+
+[CTramScreen](../../../../game/server/bms/env_tram_screen.cpp) calls CHandle::Get explicitly at five sites. In the control, three call operator-> and two use the conversion to `CBaseAnimating *`. Both helpers have the same 39-byte body. Only the tram calls operator-> out of line, so the link drops its 48-byte slot in fourwheelvehiclephysics. It retains the conversion there and emits Get in env_tram_screen, at 0x10364e20. The five calls now share one target as they do in retail at 0x1031cf10.
+
+After the button and the removal of operator->, the code is 32 bytes earlier than the control. [CServerGameDLL::PostInit](../../../../game/server/gameinterface.cpp) recovers those 32 bytes. After PostInitAllSystems the listen server queries PANEL_GAMEDLL if enginevgui is available. Retail has the same dedicated-server check and tail branch to the [panel query](../../../../game/server/vgui_gamedll_int.cpp). The query adds a separate 32-byte slot later in the VGUI code. In [SetLightColor](../../../../game/server/newlights.cpp) the four channel setters replace an out-of-line Init call. The new 225-byte method occupies exactly the space of the two old methods together after alignment.
+
+[IsAttentionFocusedOn](../../../../game/server/bms/BotAI.cpp) checks for both entities before comparing their indices. [GetMinRecognizeTime](../../../../game/server/bms/BotAIVision.cpp) includes difficulty zero in its switch. This keeps its one-second result and gives VC12 the four-entry table seen in retail. Each method adds 16 aligned bytes. Together with the 48-byte Get helper they move the former 0x104b17b0 group to 0x104b1800.
+
+### Fixed addresses and targets
+
+| Half-open VA range | Control differences | Final differences | Literal procedures | More matching after masking | Other procedures |
+|---|---:|---:|---:|---:|---:|
+| [0x10033a50, 0x100aaad0) | 9,687 | 9,197 | 1,057 | 852 | 1 |
+| [0x100aaad0, 0x1012fb90) | 11,777 | 10,799 | 1,280 | 1,343 | 9 |
+| [0x10143cd0, 0x10162720) | 118,053 | 5,458 | 264 | 368 | 0 |
+| [0x101ddd40, 0x102a5f90) | 52,295 | 50,332 | 1,787 | 2,416 | 13 |
+| [0x104b1800, 0x104da5b0) | 160,526 | 4,409 | 190 | 384 | 3 |
+
+The counts include all project procedures starting in each range, at their rebuilt PDB lengths. The last three misses are CFuncTank::Spawn, StartControl and StopControl. The 620 and 569 survey pairs from the previous table now start at their retail addresses. All 1,189 still match with address fields masked.
+
+| Fixed-position match | Control | Final | Lost | Gained |
+|---|---:|---:|---:|---:|
+| Literal map intervals | 4,420 | 5,072 | 30 | 682 |
+| HIGHLOW positions and values | 26,010 | 29,285 | 25 | 3,300 |
+| Code references to imports | 1,289 | 1,487 | 1 | 199 |
+| Import slots | 176 | 176 | 0 | 0 |
+| Startup pointers | 1,059 | 1,059 | 0 | 0 |
+
+All 30 lost intervals, totaling 896 bytes, retain their bytes at the unique new address for their first symbol and object. Twenty-six moved 16 bytes later and four moved 80 bytes later. All 25 lost HIGHLOW fields, including the import reference, retain their values at the same procedure offsets. The 5,456 startup entries keep their names, owners and pointer values. The .reloc difference count increases by 28,629. Across .text, 356,501 bytes start matching and 89,326 stop matching.
+
+I checked 38,395 unchanged project procedures by name and length, using map names and owners to resolve duplicates. All 49,636 changed direct branch fields lead to corresponding targets. The HIGHLOW fields keep their offsets. Of their destinations, 125,269 agree by paired symbol or import, 3,011 by local offset and 54,918 by unchanged numeric value. No other bytes changed in those procedures.
+
+All ten changed or newly linked bodies match retail after masking. They include the two same-length edits in InternalSendPropArray and the tram method. The 46 direct branch fields lead to 32 distinct pairs of destinations, each of which matches at the callee's PDB length after masking. Of 52 absolute fields, 21 retain the retail value, six point to matching strings, four to matching RTTI names and five to corresponding local offsets in the difficulty switch. The other 16 refer to seven globals. For each global, every reference I found in independently paired integration 12 procedures supports the same retail destination. This checks the addresses used by the instructions. It leaves data contents outside those comparisons unchecked.
+
+The other three survey groups also move. The 678 procedures now starting at 0x101642f0 are 112 bytes early, down from 128. The 807 starting at 0x104e6210 are 48 bytes early, down from 128. The 474 starting at 0x10494e70 move farther from retail, from 16 to 96 bytes late.
+
+### The remaining trigger offset
+
+CTriggerLook::Activate still starts at 0x102a5f90. After masking the eight address fields, the first 157 bytes of its body match retail offsets 4 through 160 inclusive. Both end with the same return instruction. The four extra prologue bytes and three extra epilogue bytes in retail account for the 158 versus 165 byte lengths. Changes to handle assignment, lookup, null checks and warning arguments did not reproduce that frame. I left the trigger source unchanged.
+
+The 932 survey procedures from 0x102a6030 through 0x102ccf00 still match 16 bytes later in retail. The three-byte CWorld::YouForgotToImplementOrDeclareServerClass follows at 0x102ccf10. The next group starts with the CAchievementSystem deleting destructor in the rebuild at 0x102ccf20. At the expected retail address of 0x102ccf30 the next body instead matches BlackMesa_Relationship_Init at 0x1031b0c0 in bm_playeranimstate. All 6,326 bytes match there after masking, and all 460 calls go to 0x100fc330 on both sides. The adjacent animation methods in that object pair near 0x10481500 in retail. Moving the whole object would separate them from their retail neighbors.
+
+### Checks on the three survey groups
+
+I paired direct branch targets and absolute targets separately within each group. Each set maps one to one in both directions. The third column counts distinct destinations with matching masked spans at the rebuilt callee length. The absolute column counts distinct address pairs, including data addresses whose contents I did not compare.
+
+| Survey group | Direct targets | Masked callee matches | Absolute targets |
+|---|---:|---:|---:|
+| 620 procedures | 395 | 392 | 2,702 |
+| 569 procedures | 548 | 543 | 1,128 |
+| 932 procedures | 648 | 644 | 2,014 |
+
+In the two newly aligned groups, the remaining direct targets either have identical numeric addresses or lead to memcpy and memmove. For those two CRT functions, winmatch decodes an extra relative field on one side at offset 1,013 or 621. Both 1,604-byte spans agree outside their 50 HIGHLOW fields, which occur at identical offsets. In each function 47 point to matching offsets inside the function. In the trigger group four calls to CTriggerCamera::Enable and two absolute fields pointing to VoteControllerThink still lead to displaced bodies with different masked bytes.
+
+No literal intervals or exact HIGHLOW fields were lost in [0x101ddd40, 0x102a5f90). The single lost fixed-position import reference is to DevWarning at 0x10169e7d in the control. The counts by imported name or ordinal agree between the two builds for all 3,687 references. Both builds still have one more RandomInt and one more RandomFloat reference than retail.
+
+### Reproduction
+
+1. Use the scoped 796-object link above with the original stdafx.obj, the private RPC library and the ten updated inputs. Use separate private copies of the source tree, Release inputs and Wine prefix. Run every job separately through the run-win wrapper with one compiler or linker at a time. The control reproduced raw .text SHA-256 `24f684ebf2d08fff5003b82ae19a126cd3d7b237a03104e86f25674e88727e42`.
+2. Recompile buttons, client, gameinterface, newlights, vgui_gamedll_int, bms/BotAI, bms/BotAIVision and bms/env_tram_screen with the retained PCH and its matching refcount.h. Keep the server Release flags including /Z7, /DBMS_WIN32_SERVER and /DSERVER_USES_VGUI. Use /cgthreads1 without /MP. Compile public/dt_send.cpp without /Yu or /Fp. Relink with the control arguments and /CGTHREADS:1. The final raw .text SHA-256 is `884c5051f449e359804cfe62156291a27dfc632d90608e58f0be9eeb3ceedee7`.
+3. Separately check the nine objects with current headers and a fresh stdafx PCH for the eight users. All 1,964 COFF function records agreed by decorated name, raw code and relocation records. Selecting the original branches with BMS_WIN32_SERVER undefined recovers the original source in all nine files.
+4. Compare with raw_pe.difference, the map interval and startup checks above, and PDB lengths from llvm-pdbutil. All 63 win9 and six win tests passed. I did not run a full build or launch the game. I left the ledgers and scores unchanged.

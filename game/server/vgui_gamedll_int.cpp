@@ -29,7 +29,12 @@ void ShowGameDLLPanel( vgui::Panel *pPanel )
 
 bool CanShowGameDLLPanel( void )
 {
+#ifdef BMS_WIN32_SERVER
+	const bool bCanShow = enginevgui->GetPanel( PANEL_GAMEDLL ) != NULL;
+	return bCanShow;
+#else
 	return enginevgui->GetPanel( PANEL_GAMEDLL ) != NULL;
+#endif
 }
 
 void VGui_Shutdown( void )

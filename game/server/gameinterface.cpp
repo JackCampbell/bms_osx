@@ -964,6 +964,11 @@ bool CServerGameDLL::DLLInit( CreateInterfaceFn appSystemFactory,
 void CServerGameDLL::PostInit()
 {
 	IGameSystem::PostInitAllSystems();
+#if defined( BMS_WIN32_SERVER ) && defined( SERVER_USES_VGUI )
+	// The listen server queries PANEL_GAMEDLL after the game systems finish PostInit.
+	if ( !engine->IsDedicatedServer() && enginevgui )
+		CanShowGameDLLPanel();
+#endif
 }
 
 void CServerGameDLL::DLLShutdown( void )

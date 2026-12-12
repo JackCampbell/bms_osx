@@ -21,6 +21,9 @@ float CBotAIVision::GetMinRecognizeTime( void ) const
 
 	switch ( me->GetDifficulty() )
 	{
+#ifdef BMS_WIN32_SERVER
+	case 0:	return 1.0f;
+#endif
 	case 1:	return 0.5f;
 	case 2:	return 0.3f;
 	case 3:	return 0.2f;
