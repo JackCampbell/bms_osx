@@ -652,8 +652,8 @@ class Builder2(B.Builder):
             elif os.path.exists(os.path.join(REPO, o)):
                 args.append(B.relto(proj, o))
 
-        have_basenames = {os.path.basename(x.replace("\\", "/")).lower() for x in libs}
-        if "sdk_s3tc.lib" in have_basenames:
+        have_basenames = {os.path.basename(x.replace("\\", "/")).lower() for x in libs + project_refs}
+        if have_basenames & {"sdk_s3tc.lib", "bitmap_sdk.lib"}:
             have_basenames.add("nvtc.lib")
         sys_libs = [s for s in m["system_libs"] if s.lower() not in have_basenames]
         for s in EXTRA_SYS_LIBS.get(mod_stem.lower(), []):
