@@ -26,11 +26,6 @@ mat_fullbright 1 doesn't work properly on alpha materials in testroom_standards
 #define DISABLE_PROTECTED_THINGS
 #if defined( __linux__ ) && defined( __i386__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8
 #define BMS_SCOUT_SHADERAPI
-#if defined( BMS_SCOUT_EMPTY_SELECTION_STACK )
-#define BMS_SCOUT_SELECTION_STACK
-#else
-#define BMS_SCOUT_LEGACY_ORDER
-#endif
 #endif
 #include "shaderapidx8.h"
 #include "shaderapidx8_global.h"
@@ -637,7 +632,7 @@ struct Deformation_t
 };
 
 
-#ifdef BMS_SCOUT_SELECTION_STACK
+#ifdef BMS_SCOUT_SHADERAPI
 // The empty stack allocates on its first push. GCC 4.8 uses the C++03
 // exception specification here when it builds the shader API cleanup table.
 template <typename T>
@@ -1846,7 +1841,7 @@ private:
 	bool	m_bBuffer2FramesAhead;
 
 	// Selection name stack
-#ifdef BMS_SCOUT_SELECTION_STACK
+#ifdef BMS_SCOUT_SHADERAPI
 	CSelectionStack< int > m_SelectionNames;
 #else
 	CUtlStack< int >	m_SelectionNames;
@@ -2717,13 +2712,8 @@ void CShaderAPIDx8::CreateMatrixStacks()
 		SetRenderState( renderState, g_pHardwareConfig->Caps().value ); \
 	}
 
-#ifdef BMS_SCOUT_LEGACY_ORDER
-DEFINE_ALPHA_TO_COVERAGE( DisableAlphaToCoverage(), m_AlphaToCoverageDisableValue )
-DEFINE_ALPHA_TO_COVERAGE( EnableAlphaToCoverage( void ), m_AlphaToCoverageEnableValue )
-#else
 DEFINE_ALPHA_TO_COVERAGE( EnableAlphaToCoverage( void ), m_AlphaToCoverageEnableValue )
 DEFINE_ALPHA_TO_COVERAGE( DisableAlphaToCoverage(), m_AlphaToCoverageDisableValue )
-#endif
 #undef DEFINE_ALPHA_TO_COVERAGE
 
 //-----------------------------------------------------------------------------
@@ -5344,11 +5334,16 @@ void CShaderAPIDx8::Color3ub( unsigned char r, unsigned char g, unsigned char b 
 	}
 }
 
-#ifdef BMS_SCOUT_SHADERAPI
-#include "shaderapidx8_fogmode.inl"
-#else
-#include "shaderapidx8_color3ubv.inl"
-#endif
+void CShaderAPIDx8::Color3ubv( unsigned char const* pColor )
+{
+	Assert( pColor );
+	unsigned int color = D3DCOLOR_ARGB( 255, pColor[0], pColor[1], pColor[2] );
+	if (color != m_DynamicState.m_ConstantColor)
+	{
+		m_DynamicState.m_ConstantColor = color;
+		SetSupportedRenderState( D3DRS_TEXTUREFACTOR, color );
+	}
+}
 
 void CShaderAPIDx8::Color4ub( unsigned char r, unsigned char g, unsigned char b, unsigned char a )
 {
@@ -6242,11 +6237,61 @@ bool CShaderAPIDx8::ShouldUsePixelFogForMode( MaterialFogMode_t fogMode )
 //-----------------------------------------------------------------------------
 // Fog methods...
 //-----------------------------------------------------------------------------
-#ifdef BMS_SCOUT_SHADERAPI
-#include "shaderapidx8_color3ubv.inl"
-#else
-#include "shaderapidx8_fogmode.inl"
+void CShaderAPIDx8::FogMode( MaterialFogMode_t fogMode )
+{
+	bool bFogEnable;
+
+	if ( IsX360() )
+	{
+		// FF fog not applicable on 360
+		return;
+	}
+
+	m_DynamicState.m_SceneFog = fogMode;
+	switch( fogMode )
+	{
+	default:
+		Assert( 0 );
+		// fall through
+
+	case MATERIAL_FOG_NONE:
+		bFogEnable = false;
+		break;
+
+	case MATERIAL_FOG_LINEAR:
+		// use vertex fog to achieve linear range fog
+		bFogEnable = true;
+		break;
+
+	case MATERIAL_FOG_LINEAR_BELOW_FOG_Z:
+		// use pixel fog on 9.0 and greater for height fog
+		bFogEnable = g_pHardwareConfig->Caps().m_nDXSupportLevel < 90;
+		break;
+	}
+
+	if( ShouldUsePixelFogForMode( fogMode ) )
+	{
+		bFogEnable = false; //disable FF fog when doing fog in the pixel shader
+	}
+
+#if 0
+	// HACK - do this to disable fog always
+	bFogEnable = false;
+	m_DynamicState.m_SceneFog = MATERIAL_FOG_NONE;
 #endif
+
+	// These two are always set to this, so don't bother setting them.
+	// We are always using vertex fog.
+//	SetRenderState( D3DRS_FOGTABLEMODE, D3DFOG_NONE );
+//	SetRenderState( D3DRS_RANGEFOGENABLE, false );
+
+	// Set fog enable if it's different than before.
+	if ( bFogEnable != m_DynamicState.m_FogEnable )
+	{
+		SetSupportedRenderState( D3DRS_FOGENABLE, bFogEnable );
+		m_DynamicState.m_FogEnable = bFogEnable;
+	}
+}
 
 
 void CShaderAPIDx8::FogStart( float fStart )
@@ -10380,10 +10425,19 @@ void CShaderAPIDx8::PushMatrix()
 	m_pMatrixStack[m_CurrStack]->Push();
 }
 
-#ifdef BMS_SCOUT_SELECTION_STACK
-#include "shaderapidx8_multmatrix.inl"
-#else
-#include "shaderapidx8_popmatrix.inl"
+void CShaderAPIDx8::PopMatrix()
+{
+	if (MatrixIsChanging())
+	{
+		m_pMatrixStack[m_CurrStack]->Pop();
+		UpdateMatrixTransform();
+	}
+}
+
+// GCC 4.8 splits these methods and reorders them when it inlines
+// UpdateMatrixTransform. Keep the Scout order with the selection stack.
+#ifdef BMS_SCOUT_SHADERAPI
+#include "shaderapidx8_multmatrixlocal.inl"
 #endif
 
 void CShaderAPIDx8::LoadIdentity( )
@@ -10495,22 +10549,20 @@ void CShaderAPIDx8::SetFlexWeights( int nFirstWeight, int nCount, const MorphWei
 	ADD_COMMIT_FUNC( COMMIT_PER_DRAW, COMMIT_VERTEX_SHADER, CommitFlexWeights );
 }
 
-#ifdef BMS_SCOUT_SELECTION_STACK
-#include "shaderapidx8_popmatrix.inl"
-#else
-#include "shaderapidx8_multmatrix.inl"
-#endif
-
-void CShaderAPIDx8::MultMatrixLocal( float *m )
+void CShaderAPIDx8::MultMatrix( float *m )
 {
 	if (MatrixIsChanging())
 	{
-		m_pMatrixStack[m_CurrStack]->MultMatrixLocal( (D3DXMATRIX*)m );
+		m_pMatrixStack[m_CurrStack]->MultMatrix( (D3DXMATRIX*)m );
 		UpdateMatrixTransform();
 	}
 }
 
-#ifndef BMS_SCOUT_LEGACY_ORDER
+#ifdef BMS_SCOUT_SHADERAPI
+#include "shaderapidx8_ortho.inl"
+#include "shaderapidx8_scale.inl"
+#else
+#include "shaderapidx8_multmatrixlocal.inl"
 #include "shaderapidx8_rotate.inl"
 #endif
 
@@ -10523,14 +10575,9 @@ void CShaderAPIDx8::Translate( float x, float y, float z )
 	}
 }
 
-void CShaderAPIDx8::Scale( float x, float y, float z )
-{
-	if (MatrixIsChanging())
-	{
-		m_pMatrixStack[m_CurrStack]->ScaleLocal( x, y, z );
-		UpdateMatrixTransform();
-	}
-}
+#ifndef BMS_SCOUT_SHADERAPI
+#include "shaderapidx8_scale.inl"
+#endif
 
 void CShaderAPIDx8::ScaleXY( float x, float y )
 {
@@ -10541,46 +10588,10 @@ void CShaderAPIDx8::ScaleXY( float x, float y )
 	}
 }
 
-void CShaderAPIDx8::Ortho( double left, double top, double right, double bottom, double zNear, double zFar )
-{
-	if (MatrixIsChanging())
-	{
-		D3DXMATRIX matrix;
-
-		// FIXME: This is being used incorrectly! Should read:
-		// D3DXMatrixOrthoOffCenterRH( &matrix, left, right, bottom, top, zNear, zFar );
-		// Which is certainly why we need these extra -1 scales in y. Bleah
-
-		// NOTE: The camera can be imagined as the following diagram:
-		//		/z
-		//	   /
-		//	  /____ x	Z is going into the screen
-		//	  |
-		//	  |
-		//	  |y
-		//
-		// (0,0,z) represents the upper-left corner of the screen.
-		// Our projection transform needs to transform from this space to a LH coordinate
-		// system that looks thusly:
-		// 
-		//	y|  /z
-		//	 | /
-		//	 |/____ x	Z is going into the screen
-		//
-		// Where x,y lies between -1 and 1, and z lies from 0 to 1
-		// This is because the viewport transformation from projection space to pixels
-		// introduces a -1 scale in the y coordinates
-//		D3DXMatrixOrthoOffCenterLH( &matrix, left, right, bottom, top, zNear, zFar );
-
-		D3DXMatrixOrthoOffCenterRH( &matrix, left, right, top, bottom, zNear, zFar );
-		m_pMatrixStack[m_CurrStack]->MultMatrixLocal(&matrix);
-		Assert( m_CurrStack == MATERIAL_PROJECTION );
-		UpdateMatrixTransform();
-	}
-}
-
-#ifdef BMS_SCOUT_LEGACY_ORDER
+#ifdef BMS_SCOUT_SHADERAPI
 #include "shaderapidx8_rotate.inl"
+#else
+#include "shaderapidx8_ortho.inl"
 #endif
 
 void CShaderAPIDx8::PerspectiveX( double fovx, double aspect, double zNear, double zFar )
@@ -12719,9 +12730,15 @@ void CShaderAPIDx8::SelectionBuffer( unsigned int* pBuffer, int size )
 	m_pCurrSelectionRecord = pBuffer;
 }
 
-#ifndef BMS_SCOUT_LEGACY_ORDER
-#include "shaderapidx8_clearselection.inl"
-#endif
+void CShaderAPIDx8::ClearSelectionNames( )
+{
+	LOCK_SHADERAPI();
+	if (m_InSelectionMode)
+	{
+		WriteHitRecord();
+	}
+	m_SelectionNames.Clear();
+}
 
 void CShaderAPIDx8::LoadSelectionName( int name )
 {
@@ -12753,10 +12770,6 @@ void CShaderAPIDx8::PopSelectionName()
 		m_SelectionNames.Pop();
 	}
 }
-
-#ifdef BMS_SCOUT_LEGACY_ORDER
-#include "shaderapidx8_clearselection.inl"
-#endif
 
 void CShaderAPIDx8::WriteHitRecord( )
 {
@@ -13600,14 +13613,14 @@ void CShaderAPIDx8::SetStencilEnable( bool onoff )
 		SetRenderState( state, arg, true ); \
 	}
 
-#ifdef BMS_SCOUT_LEGACY_ORDER
-DEFINE_STENCIL_SETTER( SetStencilCompareFunction, StencilComparisonFunction_t, cmpfn, D3DRS_STENCILFUNC )
-DEFINE_STENCIL_SETTER( SetStencilTestMask, uint32, msk, D3DRS_STENCILMASK )
+#ifdef BMS_SCOUT_SHADERAPI
 DEFINE_STENCIL_SETTER( SetStencilFailOperation, StencilOperation_t, op, D3DRS_STENCILFAIL )
+DEFINE_STENCIL_SETTER( SetStencilCompareFunction, StencilComparisonFunction_t, cmpfn, D3DRS_STENCILFUNC )
+DEFINE_STENCIL_SETTER( SetStencilZFailOperation, StencilOperation_t, op, D3DRS_STENCILZFAIL )
+DEFINE_STENCIL_SETTER( SetStencilTestMask, uint32, msk, D3DRS_STENCILMASK )
 DEFINE_STENCIL_SETTER( SetStencilReferenceValue, int, ref, D3DRS_STENCILREF )
 DEFINE_STENCIL_SETTER( SetStencilPassOperation, StencilOperation_t, op, D3DRS_STENCILPASS )
 DEFINE_STENCIL_SETTER( SetStencilWriteMask, uint32, msk, D3DRS_STENCILWRITEMASK )
-DEFINE_STENCIL_SETTER( SetStencilZFailOperation, StencilOperation_t, op, D3DRS_STENCILZFAIL )
 #else
 DEFINE_STENCIL_SETTER( SetStencilFailOperation, StencilOperation_t, op, D3DRS_STENCILFAIL )
 DEFINE_STENCIL_SETTER( SetStencilZFailOperation, StencilOperation_t, op, D3DRS_STENCILZFAIL )
