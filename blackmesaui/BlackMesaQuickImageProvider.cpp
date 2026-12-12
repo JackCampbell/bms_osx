@@ -46,10 +46,19 @@ static bool ReadGameFile( IProxyUIEngineClient *pEngineClient, const QString &fi
 
 QPixmap BlackMesaQuickImageProvider::requestPixmap( const QString &id, QSize *size, const QSize &requestedSize )
 {
+#if defined( Q_OS_WIN ) && !defined( _WIN64 )
+	if ( !m_pParentInstance )
+		return QPixmap();
+	if ( !m_pParentInstance->engineUIClient() )
+		return QPixmap();
+
+	return QPixmap::fromImage( requestImage( id, size, requestedSize ) );
+#else
 	if ( m_pParentInstance && m_pParentInstance->engineUIClient() )
 		return QPixmap::fromImage( requestImage( id, size, requestedSize ) );
 
 	return QPixmap();
+#endif
 }
 
 BlackMesaQuickImageProvider::~BlackMesaQuickImageProvider()

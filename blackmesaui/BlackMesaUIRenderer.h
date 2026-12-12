@@ -8,6 +8,9 @@
 #include <qopengl.h>
 
 class QOpenGLContext;
+#if defined( Q_OS_WIN ) && !defined( _WIN64 )
+class QOpenGLFunctions;
+#endif
 class QOffscreenSurface;
 class QQuickWindow;
 class QQuickRenderControl;
@@ -58,21 +61,38 @@ private:
 	QOffscreenSurface *m_surface = nullptr;
 	QQuickWindow *m_quickWindow = nullptr;
 	QQuickRenderControl *m_renderControl = nullptr;
+#if defined( Q_OS_WIN ) && !defined( _WIN64 )
+	// D3D share handle. ANGLE allocates the GL texture name separately.
+	GLuint m_externalTexture = 0;
+#endif
 	int m_width = 0;
 	int m_height = 0;
 	IProxyUIEngineClient *m_pEngineClient = nullptr;
 	GLuint m_internalTexture = 0;
+#if defined( Q_OS_WIN ) && !defined( _WIN64 )
+	GLuint m_sharedTexture = 0;
+#else
 	GLuint m_externalTexture = 0;
+#endif
 	GLuint m_internalRenderbuffer = 0;
 	GLuint m_externalRenderbuffer = 0;
 	GLuint m_internalFramebuffer = 0;
 	GLuint m_externalFramebuffer = 0;
 	QSharedPointer<QOpenGLShaderProgram> m_blitProgram;
 #ifdef Q_OS_WIN
+#ifdef _WIN64
 	void releaseSharedSurface();
+#else
+	void releaseExternalFramebuffer( QOpenGLFunctions *f );
+#endif
 	void *m_eglDisplay = nullptr;
+#ifdef _WIN64
 	void *m_eglSurface = nullptr;
 	GLuint m_sharedTexture = 0;
+#else
+	void *m_eglConfig = nullptr;
+	void *m_eglSurface = nullptr;
+#endif
 #endif
 	GLuint m_lastExternalTexture = 0;
 	int m_internalWidth = 0;

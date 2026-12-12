@@ -12,9 +12,14 @@ QT = Path(os.environ.get("BMS_QT_HEADERS", WORK / "ui-r2/qt-5.9.9"))
 MOC_DIR = Path(os.environ.get("BMS_QT_MOC_DIR", WORK / "bms-r5-ui-modules/objs/blackmesaui_obj_qt"))
 RCC = os.environ.get("BMS_QT_RCC", "/opt/homebrew/opt/qt@5/bin/rcc")
 LLVM = Path(os.environ.get("LLVM_BIN", "/opt/homebrew/opt/llvm/bin"))
-MODULES = ("Core", "Gui", "Network", "Quick", "Qml", "Svg")
-MOC_CLASSES = ("BlackMesaUIEngineClient", "BlackMesaUIInstance", "BlackMesaUIRenderer",
-               "BlackMesaUINetworkAccessManager")
+# qmake links the project objects first, then the resource and moc objects.
+# The first definition of a shared inline function can determine its placement.
+SOURCES = ("BlackMesaUI", "BlackMesaUIRenderer", "BlackMesaUIInstance",
+           "BlackMesaEngineKeyCodes", "BlackMesaUINetworkAccessManager",
+           "BlackMesaUIEngineClient", "BlackMesaQuickImageProvider")
+MOC_CLASSES = ("BlackMesaUIRenderer", "BlackMesaUIInstance",
+               "BlackMesaUINetworkAccessManager", "BlackMesaUIEngineClient")
+MODULES = ("Quick", "Svg", "Gui", "Qml", "Network", "Core")
 
 
 def includes():
@@ -48,19 +53,15 @@ def import_defs(dll, imports):
     return "\n".join(lines) + "\n"
 
 
-def build(builder, jobs):
-    project = "blackmesaui"
-    src = Path(builder.REPO, project)
+def sources():
+    return ([name + ".cpp" for name in SOURCES] + [r"Release\qrc_BlackMesaUI.cpp"]
+            + [f"Release\\moc_{name}.cpp" for name in MOC_CLASSES])
+
+
+def generate(src):
     out = src / "Release"
-    log = out / "_build.log"
-    log.write_text("")
-
-    def run(tool, args):
-        rc, _ = builder.run_in(project, tool, args, str(log))
-        if rc:
-            raise RuntimeError(f"{tool} failed with {rc}. See {log}")
-
-    sources = sorted(p.name for p in src.glob("*.cpp"))
+    subprocess.run([RCC, "--format-version", "2", "-name", "BlackMesaUI",
+                    src / "win32/blit.qrc", "-o", out / "qrc_BlackMesaUI.cpp"], check=True)
     for name in MOC_CLASSES:
         moc = out / f"moc_{name}.cpp"
         if os.environ.get("BMS_QT_MOC"):
@@ -70,31 +71,51 @@ def build(builder, jobs):
             # These project-generated C++ sources contain the same Q_OBJECT
             # declarations on both platforms. Always recompile them with cl.
             shutil.copyfile(MOC_DIR / moc.name, moc)
-        sources.append("Release\\" + moc.name)
-    subprocess.run([RCC, "--format-version", "1", "-name", "BlackMesaUI",
-                    src / "win32/blit.qrc", "-o", out / "qrc_BlackMesaUI.cpp"], check=True)
-    sources.append(r"Release\qrc_BlackMesaUI.cpp")
+
+
+def compile_flags():
     flags = ["/nologo", "/c", "/O2", "/MD", "/GS", "/GR", "/EHsc", "/Z7", "/Gy", "/Gw",
-             "/Zc:inline", "/Zc:wchar_t", "/Zc:forScope", f"/MP{jobs}", "/DWIN32", "/D_WINDOWS",
+             "/Zc:inline", "/Zc:wchar_t", "/Zc:forScope", "/cgthreads1", "/DWIN32", "/D_WINDOWS",
              "/DNDEBUG", "/DQT_NO_DEBUG", "/DQT_OPENGL_DYNAMIC", "/DUNICODE", "/D_UNICODE",
              "/DNOMINMAX", "/I.", "/FoRelease\\"]
     flags += [f"/DQT_{m.upper()}_LIB" for m in MODULES]
     flags += ["/IZ:" + str(p).replace("/", "\\") for p in includes()]
-    run("cl", flags + sources)
-    objects = [Path(s.replace("\\", "/")).stem + ".obj" for s in sources]
+    return flags
+
+
+def run(builder, tool, args):
+    log = Path(builder.REPO, "blackmesaui/Release/_build.log")
+    rc, _ = builder.run_in("blackmesaui", tool, args, str(log))
+    if rc:
+        raise RuntimeError(f"{tool} failed with {rc}. See {log}")
+
+
+def link(builder):
+    out = Path(builder.REPO, "blackmesaui/Release")
+    objects = [Path(s.replace("\\", "/")).stem + ".obj" for s in sources()]
     nm = subprocess.check_output([LLVM / "llvm-nm", "-u", *(out / o for o in objects)], text=True)
     imports = set(re.findall(r" U (?:__imp_)?(\S+)", nm))
     libs = []
     qtbin = Path(builder.DEPOT, "bin/thirdparty/qt-5.9.x-windows-x86-msvc2013-angle/bin")
-    for stem in ["Qt5" + m for m in MODULES] + ["libEGL"]:
+    for stem in ["libEGL"] + ["Qt5" + m for m in MODULES]:
         (out / (stem + ".def")).write_text(import_defs(qtbin / (stem + ".dll"), imports))
         lib = "Release\\" + stem + ".lib"
-        run("lib", ["/NOLOGO", "/MACHINE:X86", f"/DEF:Release\\{stem}.def", "/OUT:" + lib])
+        run(builder, "lib", ["/NOLOGO", "/MACHINE:X86", f"/DEF:Release\\{stem}.def", "/OUT:" + lib])
         libs.append(lib)
-    run("link", ["/NOLOGO", "/DLL", "/DEBUG", "/INCREMENTAL:NO", "/OPT:REF", "/OPT:NOICF",
-                 "/MACHINE:X86", r"/OUT:Release\BlackMesaUI.dll", r"/PDB:Release\BlackMesaUI.pdb",
-                 "/PDBALTPATH:" + builder.winpath(
-                     "ui/project/BlackMesaUI-Build-MSVC2013-x86-Release/release/BlackMesaUI.pdb"),
-                 r"/MAP:Release\BlackMesaUI.map"] + ["Release\\" + o for o in objects] + libs
-        + ["kernel32.lib", "user32.lib"])
+    # Let the CRT pull in kernel32 after its own imports.
+    run(builder, "link", [
+        "/NOLOGO", "/DLL", "/DEBUG", "/INCREMENTAL:NO", "/OPT:REF", "/OPT:ICF", "/CGTHREADS:1",
+        "/MACHINE:X86", r"/OUT:Release\BlackMesaUI.dll", r"/PDB:Release\BlackMesaUI.pdb",
+        "/PDBALTPATH:" + builder.winpath(
+            "ui/project/BlackMesaUI-Build-MSVC2013-x86-Release/release/BlackMesaUI.pdb"),
+        r"/MAP:Release\BlackMesaUI.map"] + ["Release\\" + o for o in objects] + libs)
     print(f"Linked BlackMesaUI.dll from {len(objects)} objects")
+
+
+def build(builder):
+    src = Path(builder.REPO, "blackmesaui")
+    (src / "Release/_build.log").write_text("")
+    generate(src)
+    for source in sources():
+        run(builder, "cl", compile_flags() + [source])
+    link(builder)

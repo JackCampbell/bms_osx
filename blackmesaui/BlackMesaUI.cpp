@@ -11,6 +11,9 @@
 #include <QThread>
 #include <QColor>
 #include <stdio.h>
+#if defined( Q_OS_WIN ) && !defined( _WIN64 )
+#include <qt_windows.h>
+#endif
 
 void uiMessageHandler( QtMsgType type, const QMessageLogContext &context, const QString &message )
 {
@@ -40,11 +43,22 @@ void uiMessageHandler( QtMsgType type, const QMessageLogContext &context, const 
 		.arg( typeName )
 		.arg( reinterpret_cast<quintptr>( threadId ) )
 		.arg( message )
+#if defined( Q_OS_WIN ) && !defined( _WIN64 )
+		.arg( context.file )
+		.arg( context.line )
+		.arg( context.function );
+#else
 		.arg( QString( context.file ) )
 		.arg( context.line )
 		.arg( QString( context.function ) );
+#endif
 
+#if defined( Q_OS_WIN ) && !defined( _WIN64 )
+	OutputDebugStringA( formattedMessage.toLatin1().constData() );
+	printf( "[BlackMesaUI]: %s", formattedMessage.toLatin1().constData() );
+#else
 	printf( "[BlackMesaUI]: %s", formattedMessage.toLocal8Bit().constData() );
+#endif
 
 	BlackMesaUIInstance *pInstance = BlackMesaUIInstance::lastCreatedInstance();
 	if ( pInstance )
@@ -57,7 +71,11 @@ void uiMessageHandler( QtMsgType type, const QMessageLogContext &context, const 
 
 int uiRoundUpPowerOfTwo( int value )
 {
+#if defined( Q_OS_WIN ) && !defined( _WIN64 )
+	value = ( value < 0 ? 0 : value ) - 1;
+#else
 	value = qMax( value, 0 ) - 1;
+#endif
 	value |= value >> 1;
 	value |= value >> 2;
 	value |= value >> 4;

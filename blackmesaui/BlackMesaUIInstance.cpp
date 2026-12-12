@@ -14,6 +14,9 @@
 #include "IProxyUIEngineClient.h"
 
 #include <QGuiApplication>
+#if defined( Q_OS_WIN ) && !defined( _WIN64 )
+#include <QtPlatformHeaders/QWindowsWindowFunctions>
+#endif
 #include <QThread>
 #include <QTimer>
 #include <QElapsedTimer>
@@ -716,6 +719,9 @@ bool BlackMesaUIInstance::constructInstance( int argc, const char **argv )
 		QCoreApplication::setAttribute( Qt::AA_UseDesktopOpenGL );
 #endif
 		s_guiApplicationReference = new QGuiApplication( argc, const_cast<char **>( argv ) );
+#if defined( Q_OS_WIN ) && !defined( _WIN64 )
+		QWindowsWindowFunctions::setWindowActivationBehavior( QWindowsWindowFunctions::AlwaysActivateWindow );
+#endif
 		QQuickWindow::setDefaultAlphaBuffer( true );
 	}
 

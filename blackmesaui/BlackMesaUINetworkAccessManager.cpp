@@ -71,6 +71,10 @@ BlackMesaUINetworkReply::BlackMesaUINetworkReply( const QNetworkRequest &request
 		setError( QNetworkReply::ContentNotFoundError, QString( "VFS, Error Opening %1" ).arg( path ) );
 		QMetaObject::invokeMethod( this, "error", Qt::QueuedConnection, Q_ARG( QNetworkReply::NetworkError, QNetworkReply::ContentNotFoundError ) );
 		qDebug() << errorString().toUtf8().constData();
+#if defined( Q_OS_WIN ) && !defined( _WIN64 )
+		doFinished();
+		return;
+#endif
 	}
 	else
 	{
@@ -231,14 +235,27 @@ qint64 BlackMesaUINetworkReply::bytesAvailable() const
 		return m_videoOptions.bytesAvailable() + QIODevice::bytesAvailable();
 #endif
 	IProxyUIEngineClient *pEngineClient = m_pInstance->engineUIClient();
+#if defined( Q_OS_WIN ) && !defined( _WIN64 )
+	if ( !m_hFile )
+		return QIODevice::bytesAvailable();
+
+	return ( m_nSize - pEngineClient->TellFile( m_hFile ) ) + QIODevice::bytesAvailable();
+#else
 	if ( m_hFile )
 		return ( m_nSize - pEngineClient->TellFile( m_hFile ) ) + QIODevice::bytesAvailable();
 
 	return QIODevice::bytesAvailable();
+#endif
 }
 
 QNetworkReply *BlackMesaUINetworkAccessManager::createRequest( Operation op, const QNetworkRequest &request, QIODevice *outgoingData )
 {
+#if defined( Q_OS_WIN ) && !defined( _WIN64 )
+	if ( request.url().scheme() != "vfs" )
+		return QNetworkAccessManager::createRequest( op, request, outgoingData );
+
+	return new BlackMesaUINetworkReply( request, m_pInstance );
+#else
 #ifdef Q_OS_MAC
 	if ( request.url().scheme() == "vfs" || request.url().scheme() == "bmsfile" )
 #else
@@ -247,4 +264,5 @@ QNetworkReply *BlackMesaUINetworkAccessManager::createRequest( Operation op, con
 		return new BlackMesaUINetworkReply( request, m_pInstance );
 
 	return QNetworkAccessManager::createRequest( op, request, outgoingData );
+#endif
 }
