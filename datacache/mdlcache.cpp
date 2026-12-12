@@ -139,6 +139,13 @@ struct studiodata_t
 
 	void				*m_pUserData;
 
+#if defined( BMS_SCOUT_MDL_TIERS ) && defined( DEDICATED ) && defined( __linux__ ) && defined( __i386__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8
+#define BMS_SCOUT_MDL_LOAD_FLAGS
+	// GCC 4.8 scalarizes these queries before splitting NotifyFileUnloaded.
+	bool IsStudioMeshLoaded() const { return ( m_nFlags & STUDIODATA_FLAGS_STUDIOMESH_LOADED ) != 0; }
+	bool IsVCollideLoaded() const { return ( m_nFlags & STUDIODATA_FLAGS_VCOLLISION_LOADED ) != 0; }
+#endif
+
 	DECLARE_FIXEDSIZE_ALLOCATOR_MT( studiodata_t );
 };
 
@@ -2534,11 +2541,19 @@ bool CMDLCache::IsDataLoaded( MDLHandle_t handle, MDLCacheDataType_t type )
 	case MDLCACHE_STUDIOHDR:
 		return GetCacheSection( MDLCACHE_STUDIOHDR )->IsPresent( pData->m_MDLCache );
 
+#ifdef BMS_SCOUT_MDL_LOAD_FLAGS
+	case MDLCACHE_STUDIOHWDATA:
+		return pData->IsStudioMeshLoaded();
+
+	case MDLCACHE_VCOLLIDE:
+		return pData->IsVCollideLoaded();
+#else
 	case MDLCACHE_STUDIOHWDATA:
 		return ( pData->m_nFlags & STUDIODATA_FLAGS_STUDIOMESH_LOADED ) != 0;
 
 	case MDLCACHE_VCOLLIDE:
 		return ( pData->m_nFlags & STUDIODATA_FLAGS_VCOLLISION_LOADED ) != 0;
+#endif
 
 	case MDLCACHE_ANIMBLOCK:
 		{
