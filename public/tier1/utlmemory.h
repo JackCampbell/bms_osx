@@ -211,8 +211,13 @@ public:
 	CUtlMemoryFixed( T* pMemory, int numElements )			{ Assert( 0 ); 										}
 
 	// Can we use this index?
+#if defined( BMS_WIN32 ) && defined( ENGINE_DLL )
+	// The Win32 engine checks the signed index before the fixed capacity.
+	bool IsIdxValid( int i ) const							{ return i >= 0 && (size_t)i < SIZE; }
+#else
 	// Use unsigned math to improve performance
 	bool IsIdxValid( int i ) const							{ return (size_t)i < SIZE; }
+#endif
 
 	// Specify the invalid ('null') index that we'll only return on failure
 	static const int INVALID_INDEX = -1; // For use with COMPILE_TIME_ASSERT

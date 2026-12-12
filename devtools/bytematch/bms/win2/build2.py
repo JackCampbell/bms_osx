@@ -172,10 +172,10 @@ STANDIN2_MAP = {
 EXTRA_PROJ_DEFINES = {
     "bitmap": ["NO_X360_XDK"],
     "vtf": ["NO_X360_XDK"],
-    "engine": ["NO_X360_XDK"],
+    "engine": ["NO_X360_XDK", "BMS_WIN32"],
     "gameui": ["NO_X360_XDK"],
     "vguimatsurface": ["NO_X360_XDK"],
-    "client_bms": ["NO_X360_XDK"],
+    "client_bms": ["NO_X360_XDK", "BMS_WIN32"],
     "server_bms": ["NO_X360_XDK", "SERVER_USES_VGUI"] if _HAS_SERVER_VGUI else ["NO_X360_XDK"],
     "dedicated": ["NO_X360_XDK"],
     "replay": ["NO_X360_XDK"],

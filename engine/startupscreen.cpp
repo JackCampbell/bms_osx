@@ -149,6 +149,20 @@ static int WrapText( vgui::HFont hFont, const wchar_t *pszText, int nWrap, Start
 //-----------------------------------------------------------------------------
 // Purpose: Is the file a loose file in the game directory?
 //-----------------------------------------------------------------------------
+#ifdef BMS_WIN32
+static FORCEINLINE bool IsPathInGameDirectory( char *szFullPath )
+{
+	char szGameDir[MAX_PATH];
+	V_strncpy( szGameDir, com_gamedir, sizeof( szGameDir ) );
+	V_FixSlashes( szGameDir );
+	V_StripTrailingSlash( szGameDir );
+	V_FixSlashes( szFullPath );
+
+	int nLen = V_strlen( szGameDir );
+	return nLen > 0 && !V_strnicmp( szFullPath, szGameDir, nLen ) && ( szFullPath[nLen] == '\\' || szFullPath[nLen] == '/' );
+}
+#endif
+
 static bool IsFileInGameDirectory( const char *pszFile )
 {
 #ifdef _MSC_VER
@@ -160,6 +174,9 @@ static bool IsFileInGameDirectory( const char *pszFile )
 	if ( !g_pFullFileSystem->RelativePathToFullPath( pszFile, "GAME", szFullPath, sizeof( szFullPath ) ) )
 		return false;
 
+#ifdef BMS_WIN32
+	return IsPathInGameDirectory( szFullPath );
+#else
 	char szGameDir[MAX_PATH];
 	V_strncpy( szGameDir, com_gamedir, sizeof( szGameDir ) );
 	V_FixSlashes( szGameDir );
@@ -168,6 +185,7 @@ static bool IsFileInGameDirectory( const char *pszFile )
 
 	int nLen = V_strlen( szGameDir );
 	return nLen > 0 && !V_strnicmp( szFullPath, szGameDir, nLen ) && ( szFullPath[nLen] == '\\' || szFullPath[nLen] == '/' );
+#endif
 }
 
 //-----------------------------------------------------------------------------
@@ -287,8 +305,14 @@ static void DrawTextLayer( KeyValues *pLayer, vgui::HFont hFont, int nScreenWide
 		nMaxWide = Max( nMaxWide, lines[i].m_nWide );
 	}
 
+#ifdef BMS_WIN32
+	const int nTall = nFontTall + RoundFloatToInt( ( nLines - 1 ) * flLineHeight );
+	int x, y;
+	GetLayerPosition( pLayer, nScreenWide, nScreenTall, flScale, nMaxWide, nTall, &x, &y );
+#else
 	int x, y;
 	GetLayerPosition( pLayer, nScreenWide, nScreenTall, flScale, nMaxWide, nFontTall + RoundFloatToInt( ( nLines - 1 ) * flLineHeight ), &x, &y );
+#endif
 
 	const char *pszAlign = pLayer->GetString( "align", "left" );
 	float flAlign = !V_stricmp( pszAlign, "center" ) ? 0.5f : ( !V_stricmp( pszAlign, "right" ) ? 1.0f : 0.0f );
@@ -385,7 +409,15 @@ static bool StartupScreen_HasLooseFiles( KeyValues *pKV )
 		char szTexture[MAX_PATH];
 		V_snprintf( szTexture, sizeof( szTexture ), "materials/%s.vtf", pLayer->GetString( "image", "" ) );
 
-#ifdef _MSC_VER
+#if defined( BMS_WIN32 )
+		char szFullPath[MAX_PATH];
+		if ( g_pFullFileSystem->FileExists( szMaterial, "GAME" ) &&
+			g_pFullFileSystem->RelativePathToFullPath( szMaterial, "GAME", szFullPath, sizeof( szFullPath ) ) &&
+			IsPathInGameDirectory( szFullPath ) )
+			return false;
+		if ( IsFileInGameDirectory( szTexture ) )
+			return false;
+#elif defined( _MSC_VER )
 		if ( IsFileInGameDirectory( szMaterial ) )
 			return false;
 		if ( IsFileInGameDirectory( szTexture ) )
@@ -396,7 +428,11 @@ static bool StartupScreen_HasLooseFiles( KeyValues *pKV )
 #endif
 	}
 
-#ifdef _MSC_VER
+#if defined( BMS_WIN32 )
+	return IsFileInGameDirectory( "materials/console/startup.vtf" ) ||
+		IsFileInGameDirectory( "materials/console/startup_widescreen.vtf" ) ||
+		IsFileInGameDirectory( "materials/console/startup_widescreen_16_10.vtf" );
+#elif defined( _MSC_VER )
 	if ( IsFileInGameDirectory( "materials/console/startup.vtf" ) )
 		return true;
 	if ( IsFileInGameDirectory( "materials/console/startup_widescreen.vtf" ) )
