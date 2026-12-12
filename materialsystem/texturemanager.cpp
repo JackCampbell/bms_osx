@@ -2952,6 +2952,12 @@ void CTextureManager::UpdatePostAsync()
 	CleanupPossiblyUnreferencedTextures();
 }
 
+#if defined( __linux__ ) && defined( __i386__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8
+// Instantiate the scratch queue push with the async loader before GCC emits
+// the two texture queue wrappers at the end of the translation unit.
+template void CTSQueue< IVTFTexture * >::PushItem( IVTFTexture * const & );
+#endif
+
 void CTextureManager::ReleaseAsyncScratchVTF( IVTFTexture *pScratchVTF )
 {
 	Assert( m_pAsyncLoader != NULL && pScratchVTF != NULL );
