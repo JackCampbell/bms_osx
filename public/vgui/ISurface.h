@@ -178,9 +178,23 @@ public:
 	virtual int CreateNewTextureID( bool procedural = false, bool bShareable = false ) = 0;
 
 	// textures created shareable: ITexture shareable handle and lock of the texture behind an id
+#if defined( _MSC_VER ) && defined( _M_IX86 )
+	virtual void *GetShareableTextureHandle( int id ) = 0;
+	virtual uint32 CompareExchangeShareableTextureLock( int id, uint32 nExpected, uint32 nDesired ) = 0;
+	virtual uint32 LoadShareableTextureLock( int id ) = 0;
+
+	// Keep callers using the cross-platform names on the same three virtual slots.
+	void *GetTextureShareableHandle( int id ) { return GetShareableTextureHandle( id ); }
+	uint32 CompareExchangeTextureShareableLock( int id, uint32 nExpected, uint32 nDesired )
+	{
+		return CompareExchangeShareableTextureLock( id, nExpected, nDesired );
+	}
+	uint32 LoadTextureShareableLock( int id ) { return LoadShareableTextureLock( id ); }
+#else
 	virtual void *GetTextureShareableHandle( int id ) = 0;
 	virtual uint32 CompareExchangeTextureShareableLock( int id, uint32 nExpected, uint32 nDesired ) = 0;
 	virtual uint32 LoadTextureShareableLock( int id ) = 0;
+#endif
 
 	virtual void GetScreenSize(int &wide, int &tall) = 0;
 	virtual void SetAsTopMost(VPANEL panel, bool state) = 0;

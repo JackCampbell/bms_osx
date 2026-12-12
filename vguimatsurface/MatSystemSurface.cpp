@@ -1489,17 +1489,29 @@ bool CMatSystemSurface::DeleteTextureByID(int id)
 	return false;
 }
 
+#if defined( _MSC_VER ) && defined( _M_IX86 )
+void *CMatSystemSurface::GetShareableTextureHandle( int id )
+#else
 void *CMatSystemSurface::GetTextureShareableHandle( int id )
+#endif
 {
 	return (void *)TextureDictionary()->GetShareableHandle( id );
 }
 
+#if defined( _MSC_VER ) && defined( _M_IX86 )
+uint32 CMatSystemSurface::CompareExchangeShareableTextureLock( int id, uint32 nExpected, uint32 nDesired )
+#else
 uint32 CMatSystemSurface::CompareExchangeTextureShareableLock( int id, uint32 nExpected, uint32 nDesired )
+#endif
 {
 	return TextureDictionary()->CompareExchangeShareableTextureLock( id, nExpected, nDesired );
 }
 
+#if defined( _MSC_VER ) && defined( _M_IX86 )
+uint32 CMatSystemSurface::LoadShareableTextureLock( int id )
+#else
 uint32 CMatSystemSurface::LoadTextureShareableLock( int id )
+#endif
 {
 	return TextureDictionary()->LoadShareableTextureLock( id );
 }
