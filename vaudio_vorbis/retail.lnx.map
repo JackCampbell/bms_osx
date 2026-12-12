@@ -1,5 +1,6 @@
 # Linux build 26713286. Virtual slots from .data.rel.ro, then paired constructor,
 # header reader, and factory addresses from the decoder's disassembly.
+# Sizes follow the retail .eh_frame ranges, including the final jump in CreateInterfaceInternal.
 # Allocation operators come from the factory calls and the tier0 allocator slots.
 0x6200 _Znwj 46
 0x6230 _ZnwjiPKci 61
@@ -16,12 +17,12 @@
 0x6a60 _ZN13CVorbisStreamD0Ev 175
 0x6b10 _ZN13CVorbisStreamC1Ev 71
 0x6b10 _ZN13CVorbisStreamC2Ev 71
-0x6b60 _ZN13CVorbisStream4InitEP17IAudioStreamEvent 939
+0x6b60 _ZN13CVorbisStream4InitEP17IAudioStreamEvent 683
 0x6e50 _ZN7CVAudioD1Ev 27
 0x6e50 _ZN7CVAudioD2Ev 27
 0x6e70 _ZN7CVAudio23DestroyMP3StreamDecoderEP12IAudioStream 23
 0x6ef0 _ZN7CVAudioD0Ev 43
 0x6f20 _ZN7CVAudio22CreateMP3StreamDecoderEP17IAudioStreamEvent 738
-0x7210 _Z23CreateInterfaceInternalPKcPi 125
+0x7210 _Z23CreateInterfaceInternalPKcPi 126
 0x7320 _ZN12InterfaceRegC1EPFPvvEPKc 45
 0x7320 _ZN12InterfaceRegC2EPFPvvEPKc 45

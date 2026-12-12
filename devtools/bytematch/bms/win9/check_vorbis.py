@@ -7,7 +7,6 @@ import tempfile
 
 import numpy as np
 import soundfile as sf
-import probe_studiorender as probe
 
 
 def fixture(path, channels):
@@ -34,6 +33,8 @@ def fixture(path, channels):
 
 
 def main():
+    import probe_studiorender as probe
+
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("candidate", type=Path)
     args = parser.parse_args()
