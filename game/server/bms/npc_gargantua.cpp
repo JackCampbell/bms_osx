@@ -48,6 +48,11 @@ enum
 	SCHED_GARGANTUA_PATROL,
 };
 
+#ifdef BMS_WIN32_SERVER
+// The Win32 flame helper follows CanFlinch and precedes Classify.
+#define SetFlameLife ChangeFlameLife
+#endif
+
 class CNPC_Gargantua : public CAI_BaseActor
 {
 public:
@@ -499,6 +504,10 @@ void CNPC_Gargantua::SetFlameLife( CBaseEntity *pFlame, float flLife )
 }
 #endif
 
+#ifdef BMS_WIN32_SERVER
+#undef SetFlameLife
+#endif
+
 void CNPC_Gargantua::MeleeAttack( bool bRight )
 {
 	Vector vecOrigin;
@@ -507,12 +516,21 @@ void CNPC_Gargantua::MeleeAttack( bool bRight )
 		Vector vecForward, vecRight, vecUp;
 		AngleVectors( GetLocalAngles(), &vecForward, &vecRight, &vecUp );
 
+#ifdef BMS_WIN32_SERVER
+		vecRight *= bRight ? -250 : 250;
+		vecForward *= 600.0f;
+		vecUp *= 200.0f;
+
+		static Vector vMins( GetHullMins().x, GetHullMins().y, GetHullMins().x );
+		static Vector vMaxs( GetHullMaxs().x, GetHullMaxs().y, GetHullMaxs().x );
+#else
 		vecRight *= bRight ? -250.0f : 250.0f;
 		vecForward *= 600.0f;
 		vecUp *= 200.0f;
 
 		static Vector vMins( NAI_Hull::Mins( GetHullType() ).x, NAI_Hull::Mins( GetHullType() ).y, NAI_Hull::Mins( GetHullType() ).x );
 		static Vector vMaxs( NAI_Hull::Maxs( GetHullType() ).x, NAI_Hull::Maxs( GetHullType() ).y, NAI_Hull::Maxs( GetHullType() ).x );
+#endif
 
 		CBaseEntity *pHurt = CheckTraceHullAttack( 150, vMins, vMaxs, sk_gargantua_melee_dmg.GetFloat(), DMG_CLUB );
 		if ( pHurt && pHurt->m_takedamage == DAMAGE_YES )
@@ -542,8 +560,12 @@ void CNPC_Gargantua::MeleeAttack( bool bRight )
 					CBreakableProp *pProp = dynamic_cast<CBreakableProp *>( pHurt );
 					if ( pProp )
 					{
+#ifdef BMS_WIN32_SERVER
+						pProp->Break( this, CTakeDamageInfo( this, this, sk_gargantua_melee_dmg.GetFloat(), DMG_CLUB ) );
+#else
 						CTakeDamageInfo info( this, this, sk_gargantua_melee_dmg.GetFloat(), DMG_CLUB );
 						pProp->Break( this, info );
+#endif
 					}
 					else
 					{

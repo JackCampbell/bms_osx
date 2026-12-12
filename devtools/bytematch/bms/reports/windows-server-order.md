@@ -799,3 +799,69 @@ Use the integration 12 FA Release server flags, /DBMS_WIN32_SERVER, /DSERVER_USE
 * npc_nihilanth.cpp, npc_nihilanth_pylon.cpp, npc_nihi_Ballz.cpp, npc_nihi_Shield.cpp, npc_nihi_animbeam.cpp and npc_nihi_teles.cpp
 
 Link the retained 796 project inputs in the same order with /CGTHREADS:1. Run each Windows command separately through run-win. Read the 39,039 PDB procedures with llvm-pdbutil dump --symbols. Compare the adjacent map intervals and HIGHLOW fields, then read the startup DWORDs at .rdata offsets [0x2dc, 0x581c). Use winmatch.pe_fields at each PDB length for the masked comparisons. All 64 win9 tests and six win tests passed. I ran no full build or game and changed no survey, score or ledger.
+
+## Win32 server NPC behavior order at 7da64b39a
+
+All 536 unique survey pairs from CAI_ForceLeapBehavior::GetSchedulingErrorName through CAI_BehaviorHost<CAI_BlendedNPC>::FValidateHintType now start at their retail addresses. All 85 pairs from ForceSelectedGo through SpeakMapmakerInterruptConcept also match after masking. Across [0x103d3130, 0x103fd4b0), 720 unique pairs cover 153,393 bytes. All 720 match after masking and 298 match literally.
+
+| Measure | 7da64b39a | Private link |
+|---|---:|---:|
+| Raw .text differences | 1,930,852 | 1,773,899 |
+| File differences | 3,829,595 | 3,665,107 |
+| Literal map intervals | 12,944 | 13,265 |
+| Exact HIGHLOW fields | 56,556 | 57,738 |
+| Matching import references | 2,441 | 2,479 |
+
+The raw .text SHA-256 is `e182d731a59e15aff559d682675084a68ad78bd87f277636c8ef31fe4cc8c2d1`. The four sections retain their retail RVAs, file offsets and raw sizes. The .text and .data virtual sizes still match retail at 6,039,544 and 9,996,360 bytes. The .rdata and .reloc virtual sizes exceed retail by 112 and 76 bytes.
+
+### Where the 96 bytes came from
+
+I first rebuilt Alien Controller, Alien Grunt, Bullsquid and Gargantua from unchanged source. All 2,246 normalized COFF functions matched the retained objects. The link order stayed fixed.
+
+* [Taunt](../../../../game/server/bms/ai_behavior_taunt.cpp) now defines GetName out of line on Win32. Retail places this six-byte getter at 0x103a7940 between GatherConditions and GetNearestHintNode. The same vtable slot returned "Taunt" through 0x103f7670 in the old Gargantua object. The new getter at 0x103a79f0 still runs 176 bytes late, but its 16-byte allocation now belongs to the right object.
+* [Alien Controller](../../../../game/server/bms/npc_alien_controller.cpp) now checks the return from the base OverrideMove. Retail branches to a SOUND_DANGER call at the end of the method on failure. The rebuild places that branch first. Both call CSoundEnt::InsertSound at 0x10287650 with radius 128 and the movement interval. The [base implementation](../../../../game/server/bms/ai_baseaviator.h) always returns true. The live path keeps the two obstacle checks. The method grows from 468 to 535 bytes, adding 64 bytes after alignment.
+* ShouldAvoidPosition repeats the distance expression for DevMsg and returns explicitly on the second comparison. Its 417 bytes at 0x103d10b0 match retail at 0x103d10e0 after masking. The old body used 407 bytes. The extra 16 bytes bring the total shift to 96.
+
+### Method order and compensation
+
+The following names for three local helpers reproduce VC12's sort order. They are inferred from the bodies and callers. The source retains the previous names outside BMS_WIN32_SERVER.
+
+| Helper | Old start | New and retail start | PDB bytes |
+|---|---|---|---:|
+| [Bullsquid](../../../../game/server/bms/npc_bullsquid.cpp) FireSpit as Spit | 0x103f41b0 | 0x103f6800 | 373 |
+| [Gargantua](../../../../game/server/bms/npc_gargantua.cpp) SetFlameLife as ChangeFlameLife | 0x103f9270 | 0x103f72a0 | 88 |
+| [Gonarch](../../../../game/server/bms/npc_gonarch.cpp) CanAttack as CanDoAttack | 0x103fcb80 | 0x103fcbc0 | 43 |
+
+All three match after masking. The behavior host methods kept their relative order. Moving the 384-byte Spit allocation past SpeakMapmakerInterruptConcept puts ForceSelectedGo at 0x103f4210 and SquadSlotName at 0x103f6980. All 24 direct transfers in Bullsquid's HandleAnimEvent reach the retail addresses, including Spit. Inside Spit, eight transfers reach the same addresses and the ninth reaches the matching Create body at 0x1037a340 versus retail 0x1037a410.
+
+ChangeFlameLife now follows CanFlinch. Both calls in Gargantua's HandleAnimEvent reach 0x103f72a0. All 45 direct destinations agree with retail. Moving GetName out of Gargantua removes 16 bytes here. MeleeAttack selects an integer scale before conversion, uses the equivalent hull accessors and passes the damage object directly to Break. It shrinks from 1,211 to 1,181 bytes, saving 32 aligned bytes. Its static initialization instructions still differ. All 19 direct destinations agree.
+
+Gonarch's timer check now follows CanBecomeRagdoll, which retains its literal match at 0x103fcbb0. ChargeLookAhead adds the forward displacement to the origin with the operands reversed. VC12 uses 476 bytes instead of 514. The eight direct destinations and the referenced constants agree, though the body still differs from retail. This removes the last 48 aligned bytes. ChargeSteer stays at 0x103fd690.
+
+### Procedure and reference checks
+
+Of all 746 PDB procedures in the wider range, 737 match after masking and 304 match literally. The nine exceptions are Alien Grunt's RangeAttack and Spawn, Alien Grunt Melee's RunTask, Barnacle's PullEnemyTorwardsMouth, Bullsquid's HandleAnimEvent, InnateWeaponLOSCondition and Spawn, Gargantua's MeleeAttack and Gonarch's ChargeDamage.
+
+The first 536 pairs cover 122,861 bytes and include 198 literal matches. Of 2,492 direct transfers, 2,455 reach identical addresses and 2,474 reach matching bodies. The 18 unmatched bodies account for six transfers to RemoveFlag, four each to CalculateMeleeDamageForce and PullEnemyTorwardsMouth, two to CalculateExplosiveDamageForce and one each to RangeAttack and CreateWeaponTracedBoneMergeEntity. Only the last of these has different destinations, 0x104836d0 versus retail 0x10483690. The next 85 pairs cover 5,755 bytes and include 63 literal matches. All 115 transfers reach matching bodies at identical addresses.
+
+I checked the four resized methods separately. In the remaining 38,405 project procedures, all 6,191 changed direct transfer fields still reach the corresponding symbols. Ten changed absolute fields required a second check. Six point inside the same direction strings in CNavArea::Dump, three reference the corresponding local parser capability tables and one points 48 bytes into g_SIMD_ComponentMask. Their offsets and target bytes agree. No other instruction changes remained in those procedures.
+
+### Losses and retained matches
+
+In .text, 163,355 bytes start matching and 6,402 stop matching. The link gains 323 literal intervals and loses two. The identical 32-byte intervals for the Eli and Human Scientist factory Destroy methods move from 0x103b94f0 and 0x103b9510 to 0x103b9500 and 0x103b9520. Their survey destinations are 0x103b94b0 and 0x103b94d0. All 35 procedures that lose a masked match at an old address retain the same masked body after moving. None had a unique survey match at its old address.
+
+The link gains 1,185 exact HIGHLOW fields and loses three. The table tracks the original instructions to their new sites.
+
+| Old site | New site | Referent |
+|---|---|---|
+| 0x103aedff | 0x103aee0f | CAI_HazardousEnvironmentCombatUnitBase data map at 0x107ffbac |
+| 0x103e1c31 | 0x103e1c91 | ACT_HEADCRAB_CRAWL_FROM_CANISTER_LEFT moves from 0x106ed744 to 0x106ed74c |
+| 0x103e855e | 0x103e85be | Offset 1,552 in the Barnacle data description at target 0x10803730 |
+
+All 176 IAT entries agree with retail. The 3,687 references retain their counts by import and gain 38 matching sites without a loss. All 5,456 startup pointers and masked initializer bodies match. All 4,169 exit bodies and the targets of all 4,248 direct transfers in them match after masking. The 932 trigger pairs retain 525 literal matches and 932 masked matches. All 2,337 direct destinations there agree with retail. The earlier aligned groups lose no masked procedure, literal map interval, exact HIGHLOW field or matching import reference.
+
+### Reproduction
+
+Copy the retained 7da64b39a inputs for raw .text SHA-256 `05807059f1dc90df62b5ab3cfd5a87a14c528b7b69d82dacc6aa3c2faea0335a` into a private directory. Keep the original libraries, server_bms.pch and stdafx.obj. The creator and 758 consumers share signature `0x1bff2443`. With the integration 12 FA Release flags, /DBMS_WIN32_SERVER, /DSERVER_USES_VGUI, /Z7, /Yucbase.h and /cgthreads1, compile ai_behavior_taunt.cpp, npc_alien_controller.cpp, npc_bullsquid.cpp, npc_gargantua.cpp and npc_gonarch.cpp in game/server/bms. Omit /MP. Link the same 796 inputs with /CGTHREADS:1.
+
+Compare the 39,039 procedures from llvm-pdbutil dump --symbols with winmatch.pe_fields at their PDB lengths. Pair the retained survey by unique object basename, procedure name and size. Check adjacent map intervals and HIGHLOW fields independently. The guarded link reproduced the trial's .text, .data, .reloc and PDB procedure list. All 64 win9 and six win tests passed. I checked that omitting the Win32 branches leaves the previous source outside blank lines. I ran no full build or game and changed no survey, score or ledger.
