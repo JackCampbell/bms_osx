@@ -21,6 +21,7 @@ $Configuration
 		$AdditionalIncludeDirectories	"$BASE;..\"
 		$AdditionalIncludeDirectories	"$BASE;$SRCDIR\thirdparty\SDL2" [$SDL]
 		$PreprocessorDefinitions		"$BASE;SHADERAPIDX9;SHADER_DLL_EXPORT;PROTECTED_THINGS_ENABLE;strncpy=use_Q_strncpy_instead;_snprintf=use_Q_snprintf_instead"
+		$PreprocessorDefinitions		"$BASE;BMS_LINUX_DRIVER_INFO" [$LINUX32]
 		$PreprocessorDefinitions		"$BASE;USE_ACTUAL_DX" [($WIN32||$X360) && !$GL]
 		$PreprocessorDefinitions		"$BASE;GL_GLEXT_PROTOTYPES;DX_TO_GL_ABSTRACTION" [$GL]
 //		$AdditionalOptions		"/FC"
@@ -65,6 +66,7 @@ $Project "shaderapidx9"
 		$File	"shaderdevicebase.cpp"
 		$File	"shaderapibase.cpp"
 		$File	"shaderdevicedx8.cpp"
+		$File	"shaderdevicedx8_linux.cpp"					[$LINUX32]
 		$File	"shadershadowdx8.cpp"
 		$File	"texturedx8.cpp"
 		$File	"TransitionTable.cpp"

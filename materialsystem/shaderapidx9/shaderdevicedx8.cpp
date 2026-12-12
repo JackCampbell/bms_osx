@@ -2108,6 +2108,7 @@ char *CShaderDeviceDx8::GetDisplayDeviceName()
 //-----------------------------------------------------------------------------
 // Use this to spew information about the 3D layer 
 //-----------------------------------------------------------------------------
+#ifndef BMS_LINUX_DRIVER_INFO
 void CShaderDeviceDx8::SpewDriverInfo() const
 {
 #if defined(OSX)
@@ -2723,8 +2724,9 @@ void CShaderDeviceDx8::SpewDriverInfo() const
 	Warning( "DiffRGB16 : %s \n", diffRGB16 == IMAGE_FORMAT_RGBA16161616F ? "OK" : ImageLoader::GetName( diffRGB16 ) );
 	Warning( "\n ************ *************************************** ************* \n" );
 #endif
-#line 2127
 }
+#endif
+#line 2128
 
 
 //-----------------------------------------------------------------------------
