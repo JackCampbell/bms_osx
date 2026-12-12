@@ -4874,7 +4874,11 @@ bool CNPC_Nihilanth::TelePropGetNodesForCurrentAttack( Vector vecTarget, float f
 	{
 		Vector vecToNode = m_TelePropData.listNodes[i] - vecOrigin;
 		float flDist = vecToNode.Length();
+#ifdef BMS_WIN32_SERVER
+		vecToNode = vecToNode.Normalized();
+#else
 		vecToNode.NormalizeInPlace();
+#endif
 
 		if ( bCheckFOV )
 		{
@@ -4915,7 +4919,11 @@ bool CNPC_Nihilanth::TelePropGetNodesForCurrentAttackOnFace( Vector vecTarget, f
 	{
 		Vector vecToNode = m_TelePropData.listNodesOnFace[i] - vecOrigin;
 		float flDist = vecToNode.Length();
+#ifdef BMS_WIN32_SERVER
+		vecToNode = vecToNode.Normalized();
+#else
 		vecToNode.NormalizeInPlace();
+#endif
 
 		if ( bCheckFOV )
 		{
@@ -5533,7 +5541,11 @@ void CNPC_Nihilanth::LaunchMortars( void )
 				UTIL_PredictedPosition( GetEnemy(), sk_nihi_mortar_spawn_pos_prediction.GetFloat(), &vecPredicted );
 				config.m_vecOrigin = vecPredicted;
 				vecDir = config.m_vecOrigin - GetAbsOrigin();
+#ifdef BMS_WIN32_SERVER
+				VectorNormalize( vecDir );
+#else
 				vecDir = vecDir.Normalized();
+#endif
 			}
 				break;
 
@@ -5553,7 +5565,11 @@ void CNPC_Nihilanth::LaunchMortars( void )
 				UTIL_PredictedPosition( GetEnemy(), sk_nihi_mortar_spawn_pos_prediction.GetFloat(), &vecPredicted );
 				vecDir = vecPredicted;
 				vecDir -= GetAbsOrigin();
+#ifdef BMS_WIN32_SERVER
+				VectorNormalize( vecDir );
+#else
 				vecDir = vecDir.Normalized();
+#endif
 				float flPushDist = sk_nihi_mortar_spawn_pos_push_dist.GetFloat();
 				config.m_vecOrigin = GetAbsOrigin() + vecDir * sk_nihi_mortar_spawn_pos_push_dist.GetFloat();
 			}

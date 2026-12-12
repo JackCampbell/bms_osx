@@ -836,8 +836,12 @@ void CNPC_XenGrunt::GatherAvoidanceConditions( const Vector &vecThreatDir )
 
 	Vector vecThreatFlat( vecThreatDir.x, vecThreatDir.y, 0 );
 	vecThreatFlat.NormalizeInPlace();
+#ifdef BMS_WIN32_SERVER
+	Vector vecForwardFlat = Vector( vecForward.x, vecForward.y, 0 ).Normalized();
+#else
 	Vector vecForwardFlat( vecForward.x, vecForward.y, 0 );
 	vecForwardFlat.NormalizeInPlace();
+#endif
 
 	if ( abs( DotProduct( vecThreatFlat, vecForwardFlat ) ) < 0.5f )
 		return;

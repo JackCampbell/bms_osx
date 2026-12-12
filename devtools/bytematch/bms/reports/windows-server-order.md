@@ -1175,3 +1175,88 @@ Keep the 796 object positions, ftol3.obj, libraries, corrected bm_params_manager
 Run each Windows command separately through run-win. Link with /CGTHREADS:1. Read the 39,033 procedures with llvm-pdbutil dump --symbols. Pair the control with unique exact survey rows by object basename, name and size. Verify the new name, size and masked body at each retail address with winmatch.pe_fields. Check the direct targets, literal map intervals, relocations and imports separately.
 
 With BMS_WIN32_SERVER disabled, the client and server branches retain the original source statements in all seven files. All 64 win9 tests and six win tests passed. I ran no full build or game and changed no survey, score, map or ledger.
+
+## Win32 server navigation and Xen offsets at 2dd4975d9
+
+The incremental link puts 543 more unique survey pairs at their retail addresses. It retains all 22,454 previous pairs, including the 752 from the preceding pass. The 52 Gonarch, 36 Nihilanth, 64 Xen grunt and 107 navigation pairs all match after masking.
+
+| Measure | 2dd4975d9 | New link |
+|---|---:|---:|
+| Raw .text differences | 1,027,711 | 882,885 |
+| File differences | 2,727,685 | 2,648,504 |
+| Literal map intervals | 15,682 | 15,995 |
+| Exact .text HIGHLOW fields | 64,430 | 65,389 |
+| Exact import reference sites | 3,192 | 3,299 |
+| Unique masked pairs at retail addresses | 22,454 | 22,997 |
+
+The raw .text SHA-256 is `5e58f600b59d384fdf7f0c384c4349ba653e2614d1601b119fb20e95bf5fbed4`. All four sections match retail in RVA, file offset, raw size and virtual size. The .reloc virtual size grew by 16 bytes to 933,932. The DMX suffix table at 0x1080c76c still holds zero followed by the address of `_multiplayer`.
+
+### Where the offsets change
+
+[SuppressSound](../../../../game/shared/bms/bm_killstreak_announcer.cpp) returns the result of the announcement range check as soon as the time limit applies. VC12 emits a single unsigned comparison for each range and saves 16 aligned bytes. In [bm_nav_area](../../../../game/server/bms/bm_nav_area.cpp), the local attribute clearer sorts after the toggler as CGameAttributeUnsetter. The two ForAllSelectedAreas instantiations start at 0x1037db60 and 0x1037dc20. [ToggleFollow](../../../../game/server/bms/ai_basecolleague.cpp) shares the stop-following response after the same short-circuit speech checks. It adds 16 bytes and Use retains its address.
+
+The [behavior tree loader](../../../../game/server/bms/ai_behaviortreehost.h) now sorts after LoadMainBehaviorTreeScript as LoadTreeFromFile. VC12 moves 112 aligned bytes in each of the HECU, Xen grunt and Xontroller objects. The factory names and the strings in the saved trees stay the same.
+
+[Gonarch](../../../../game/server/bms/npc_gonarch.cpp) computes the full forward displacement before adding the origin. ChargeLookAhead adds 32 aligned bytes. GatherConditions normalizes the cliff offset in place and the horizontal distance vector on a copy. It adds 96 more bytes. The [beam](../../../../game/server/bms/npc_nihi_animbeam.cpp) requests just the forward vector from AngleVectors. The right and up vectors had no readers. MyThink saves 384 aligned bytes.
+
+[Nihilanth](../../../../game/server/bms/npc_nihilanth.cpp) normalizes both predicted directions in place in LaunchMortars. Both searches for teleport destinations normalize a copy of the displacement after measuring its length. These methods add 208, 48 and 64 aligned bytes. [GatherAvoidanceConditions](../../../../game/server/bms/npc_xen_grunt.cpp) normalizes a copy of the horizontal forward vector and adds the last 48 bytes before the Xen grunt loader.
+
+[Xentacle](../../../../game/server/bms/npc_xentacle.cpp) tests the combined combat and player sound mask once. IsSoundType returns true when any supplied bit matches. UpdateIdealPosition normalizes and scales the local displacement in place. These two methods save 16 aligned bytes in total. [Xontroller](../../../../game/server/bms/npc_xontroller.cpp) adds the angular impulse to a copy of the local angular velocity. The visibility check uses the normalized direction directly in the forward trace and offsets the local end point for the return trace. The avoidance notification normalizes the difference in place.
+
+The first Xontroller link left 55 previously aligned procedures 32 bytes early. In the final link ExecuteAvoidanceInDirection adds 16 aligned bytes, the visibility check saves 80 and NotifyAboutTelekinesisObject saves 32. This restores all 55 addresses and the original position of GatherConditions.
+
+### Retail addresses and direct targets
+
+The offset is the control address minus the retail address. The 543 procedures span 123,260 bytes. Of their 2,514 direct transfers, 2,423 use the retail destination address and 2,487 reach a matching masked body.
+
+| Control range | Offset in bytes | Masked at retail address | Literal | Direct transfers | Same address | Matching target body |
+|---|---:|---:|---:|---:|---:|---:|
+| 0x1037dbe0 | +128 | 1 | 0 | 3 | 3 | 3 |
+| 0x1037dca0 through 0x103825a0 | +16 | 107 | 58 | 268 | 267 | 268 |
+| 0x103af620 through 0x103af8b0 | +112 | 14 | 8 | 14 | 13 | 14 |
+| 0x103fd690 through 0x103fef30 | -32 | 12 | 4 | 90 | 90 | 90 |
+| 0x104003c0 through 0x104056f0 | -128 | 52 | 19 | 588 | 565 | 583 |
+| 0x10407e50 through 0x1040b7a0 | -128 | 17 | 9 | 166 | 159 | 166 |
+| 0x1042a340 | +256 | 1 | 0 | 2 | 2 | 2 |
+| 0x1042d2a0 through 0x10430d60 | +256 | 36 | 16 | 404 | 372 | 387 |
+| 0x1043f150 through 0x10445f70 | -64 | 150 | 63 | 448 | 437 | 448 |
+| 0x10446030 through 0x10446260 | +48 | 13 | 8 | 12 | 12 | 12 |
+| 0x10447770 through 0x1044db00 | -112 | 64 | 24 | 220 | 218 | 215 |
+| 0x1044e0e0 through 0x10454040 | -96 | 63 | 37 | 279 | 268 | 279 |
+| 0x104541a0 through 0x10454430 | +16 | 11 | 6 | 16 | 14 | 16 |
+| 0x10457080 through 0x104572c0 | -32 | 2 | 0 | 4 | 3 | 4 |
+
+Five transfers in the first Gonarch group reach differing bodies in LaunchBallSpit, LaunchBallSpitWave, LaunchMortar, ChargeDamage and CalculateExplosiveDamageForce. The five survey pairs between LoadedSchedules and OnRestore remain 16 bytes late.
+
+The Nihilanth group has 11 calls to LaunchEnergyBall and two to CPropNihilanthShield::MahThink with differing bodies. LaunchMortars, LaunchSummon, SetupStateData and OnPhaseEnd account for one each. RemoveExpiredTimes matches after masking at 0x104372f0 against retail 0x1043f0e0.
+
+The Xen grunt group has two calls to LocalNavigatorCheckForObstacles and one each to RemoveFlag, SetChildNode and GatherAvoidanceConditions with differing bodies. The Xen grunt and Xontroller LoadTreeFromFile helpers match after masking at 0x10447770 and 0x10457030. Both still call SetChildNode at 0x102d9450 where retail calls 0x102d9420.
+
+LoadMainBehaviorTreeScript matches at 0x104476f0 and 0x10456fb0 for the same two hosts. The HECU loader and helper remain 96 bytes early at 0x103b06b0 and 0x103b0730. SuppressSound matches at 0x1037dad0. The other 13 resized procedures still differ.
+
+All 5,456 startup pointers and masked bodies match. All 4,169 exit bodies match after masking. Their 4,248 direct transfers reach matching bodies, 4,242 at the same address. All 176 imports match, and the 3,687 references retain their counts by import. The item, pickup and AI groups retain all 266, 123, 152 and 57 matches. All three ladder methods still match.
+
+### Losses and target checks
+
+In .text, 153,151 bytes start matching and 8,325 stop matching. The link adds 313 literal map intervals without losing any. Twenty-one procedures lose a masked match at their old address. All retain their masked bodies at the new address. None had a unique survey match at the old address.
+
+The link gains 976 exact .text HIGHLOW fields and loses 17. Ten fields in CalculateRandomPointsInSphereFractal16 and CalculateRandomPointsInSphereFractal3 move forward 128 bytes. Four string references in the CNihiBallz vector data operations move back 256 bytes. The Nihilanth pylon data description reference moves forward 64 bytes. In GatherAvoidanceConditions, RandomFloat and the 0.5 constant move from 0x10446702 and 0x10446708 to 0x104466ff and 0x10446705. All 17 still point to the same values. Import references gain 113 matching sites and lose six, five fractal calls and the grunt RandomFloat call. Each procedure retains its import sequence.
+
+Across 38,389 project procedures of unchanged length, all 5,898 changed direct transfer fields reach the corresponding symbols. The audit found no unexplained instruction or absolute operand changes. In the resized methods, three calls to Vector::Normalized become inline normalizations and one inline normalization becomes a call. Both vector forms use VectorNormalize. In Xentacle StartTask the sound branches share one EvaluateNoisePosition call. VC12 inlines one handle lookup and one GetAbsOrigin call, with a direct call to CalcAbsolutePosition.
+
+All 272,818 HIGHLOW sites outside .text remain in place. Of 942 changed values, 927 reach the corresponding PDB procedures and 15 reach the corresponding map symbols. Four vtable pointers lose an exact match. They still select OnTakeDamage_Alive at slot 0x106f7478, OnEditCreateNotify at 0x10740e98, SaveCustomData at 0x10744c50 and LoadCustomData at 0x10744c54.
+
+The .rdata section gains 33 matching bytes and loses 65. The .data difference count stays at 186,557. The .reloc section gains 3,776 matching bytes and loses 69,389. Its 65,613 additional differences account for most of the gap between the .text improvement of 144,826 bytes and the file improvement of 79,181.
+
+### Reproduction
+
+Start with the 2dd4975d9 incremental link. Keep the same 796 object positions, corrected bm_params_manager.obj, ftol3.obj, libraries, stdafx.obj and server_bms.pch. The PCH creator and all 758 consumers use signature 0x1bff2443.
+
+Use the integration 12 FA Release compiler flags with /DBMS_WIN32_SERVER, /DSERVER_USES_VGUI, /Yucbase.h, /Z7 and /cgthreads1 without /MP. Run each Windows command through run-win in a private Wine prefix. Recompile the following sources.
+
+* In game/shared/bms compile bm_killstreak_announcer.cpp.
+* In game/server/bms compile bm_nav_area.cpp, ai_basecolleague.cpp, npc_hecu_marine.cpp, npc_gonarch.cpp, npc_nihi_animbeam.cpp, npc_nihilanth.cpp, npc_xen_grunt.cpp, npc_xentacle.cpp and npc_xontroller.cpp.
+
+Link with /CGTHREADS:1. Extract the 39,033 procedures with llvm-pdbutil dump --symbols. Join each control procedure to a unique exact survey row by object basename, name and length. Check the new procedure at the reported retail address with winmatch.pe_fields. Compare all direct transfers, map intervals, HIGHLOW fields and imports separately. The survey counts exclude the renamed methods.
+
+Disabling BMS_WIN32_SERVER preserves the original client and server statements in all ten changed files. All 64 win9 tests and six win tests passed. I ran no full build or game and changed no surveys, maps, scores or ledgers.

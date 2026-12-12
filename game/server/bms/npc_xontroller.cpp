@@ -794,7 +794,13 @@ bool CNPC_Xontroller::CanTakeOwnershipOverSelectedPawn( CNPC_Xort *pPawn ) const
 //-----------------------------------------------------------------------------
 bool CNPC_Xontroller::IsMassCenterOfPhysicsObjectVisibleAtOffset( const CBaseEntity *pViewer, const CBaseEntity *pObject, Vector vecOffset ) const
 {
+#ifdef BMS_WIN32_SERVER
+	if ( !pViewer )
+		return false;
+	if ( !pObject )
+#else
 	if ( !pViewer || !pObject )
+#endif
 		return false;
 
 	IPhysicsObject *pPhysics = pObject->VPhysicsGetObject();
@@ -807,6 +813,18 @@ bool CNPC_Xontroller::IsMassCenterOfPhysicsObjectVisibleAtOffset( const CBaseEnt
 	pPhysics->LocalToWorld( &vecMassCenter, pPhysics->GetMassCenterLocalSpace() );
 
 	Vector vecDir = vecMassCenter - vecEye;
+#ifdef BMS_WIN32_SERVER
+	trace_t tr;
+	UTIL_TraceLine( vecEye, vecEye + vecDir.Normalized() * 65536.0f, MASK_VISIBLE_AND_NPCS, pViewer, COLLISION_GROUP_NONE, &tr );
+	if ( tr.m_pEnt == pObject )
+	{
+		tr.endpos += vecOffset;
+		trace_t trBack;
+		UTIL_TraceLine( tr.endpos, tr.startpos, MASK_VISIBLE_AND_NPCS, pObject, COLLISION_GROUP_NONE, &trBack );
+		return trBack.m_pEnt == pViewer;
+	}
+	return false;
+#else
 	VectorNormalize( vecDir );
 
 	trace_t tr;
@@ -817,6 +835,7 @@ bool CNPC_Xontroller::IsMassCenterOfPhysicsObjectVisibleAtOffset( const CBaseEnt
 	trace_t trBack;
 	UTIL_TraceLine( tr.endpos + vecOffset, tr.startpos, MASK_VISIBLE_AND_NPCS, pObject, COLLISION_GROUP_NONE, &trBack );
 	return trBack.m_pEnt == pViewer;
+#endif
 }
 
 //-----------------------------------------------------------------------------
@@ -1042,7 +1061,12 @@ void CNPC_Xontroller::ExecuteAvoidanceInDirection( const Vector &vecDirection )
 	vecDir *= ( GetMaxSpeed() * 1.5f );
 	ApplyAbsVelocityImpulse( vecDir );
 
+#ifdef BMS_WIN32_SERVER
+	QAngle angVelocity = GetLocalAngularVelocity();
+	angVelocity += QAngle( vecDir.y, vecDir.z, vecDir.x );
+#else
 	QAngle angVelocity = GetLocalAngularVelocity() + QAngle( vecDir.y, vecDir.z, vecDir.x );
+#endif
 	Vector2D vecPitchLimit = GetThetaPitchLimit();
 	Vector2D vecRollLimit = GetThetaRollLimit();
 	angVelocity.x = Clamp( angVelocity.x, vecPitchLimit.x, vecPitchLimit.y );
@@ -1151,7 +1175,12 @@ void CNPC_Xontroller::NotifyAboutTelekinesisObject( const CBaseEntity *pObject, 
 	AngleVectors( angObject, NULL, &vecRight, &vecUp );
 
 	Vector vecSide = ( vecRight * RandomFloat( -1.0f, 1.0f ) + vecUp * RandomFloat( -1.0f, 1.0f ) ).Normalized();
+#ifdef BMS_WIN32_SERVER
+	Vector vecAway = vecToMe - vecObjectDir;
+	VectorNormalize( vecAway );
+#else
 	Vector vecAway = ( vecToMe - vecObjectDir ).Normalized();
+#endif
 
 	ExecuteAvoidanceInDirection( RandomFloat( 0.0f, 1.0f ) < 0.5f ? vecAway : vecSide );
 }

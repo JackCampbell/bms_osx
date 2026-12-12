@@ -373,6 +373,9 @@ static unsigned int NameToGameAttribute( const char *name )
 
 
 //--------------------------------------------------------------------------------------------------------
+#ifdef BMS_WIN32_SERVER
+#define CGameAttributeClearer CGameAttributeUnsetter
+#endif
 class CGameAttributeClearer
 {
 public:
@@ -422,6 +425,9 @@ static ConCommand NavEditClearGameAttribute( "nav_clear_game_attribute", EditCle
 
 
 //--------------------------------------------------------------------------------------------------------
+#ifdef BMS_WIN32_SERVER
+#undef CGameAttributeClearer
+#endif
 class CGameAttributeToggler
 {
 public:

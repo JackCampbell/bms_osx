@@ -288,13 +288,21 @@ bool CBlackMesaKillStreaks::SuppressSound( StreakSounds sound )
 	// Near the end of a round only the time, game and placement announcements play
 	if ( BlackMesaMPGameRules()->GetTimeRemainingForCurrentState() < 10.0f )
 	{
+#ifdef BMS_WIN32_SERVER
+		return sound >= STREAK_TIME_15MINUTES && sound <= STREAK_PLACEMENT_THIRD ? false : true;
+#else
 		if ( sound < STREAK_TIME_15MINUTES || sound > STREAK_PLACEMENT_THIRD )
 			return true;
+#endif
 	}
 	else if ( BlackMesaMPGameRules()->GetTimeRemainingForCurrentState() < 20.0f )
 	{
+#ifdef BMS_WIN32_SERVER
+		return sound >= STREAK_TIME_15MINUTES && sound <= STREAK_TEAM_LOSTLEAD ? false : true;
+#else
 		if ( sound < STREAK_TIME_15MINUTES || sound > STREAK_TEAM_LOSTLEAD )
 			return true;
+#endif
 	}
 
 	return false;

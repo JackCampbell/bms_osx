@@ -288,12 +288,18 @@ void CNihiAnimeBeam::MyThink( void )
 			m_fDamageLength = m_fDamageLength + sk_nihi_ff_damagebeam_speed.GetFloat() * 0.01f;
 			m_fRadiusMdlZ = m_fDamageLength * 0.01f;
 
+#ifdef BMS_WIN32_SERVER
+			Vector vecForward;
+			AngleVectors( GetAbsAngles(), &vecForward, NULL, NULL );
+			VectorNormalize( vecForward );
+#else
 			QAngle angles = GetAbsAngles();
 			Vector vecForward, vecUp, vecRight;
 			AngleVectors( angles, &vecForward, &vecRight, &vecUp );
 			VectorNormalize( vecForward );
 			VectorNormalize( vecRight );
 			VectorNormalize( vecUp );
+#endif
 
 			Vector vecOrigin = GetAbsOrigin();
 			Vector vecEnd = vecOrigin + vecForward * m_fDamageLength;
