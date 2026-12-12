@@ -157,14 +157,23 @@ public:
 		}
 
 		matrix3x4_t	panelToWorld;
+#ifdef BMS_WIN32_SERVER
+		// Use the same CHandle::Get helper for both attachments and the ownership calls.
+		m_hTrainProp.Get()->GetAttachment( nLLAttachmentIndex, panelToWorld );
+#else
 		m_hTrainProp->GetAttachment( nLLAttachmentIndex, panelToWorld );
+#endif
 
 		matrix3x4_t	worldToPanel;
 		MatrixInvert( panelToWorld, worldToPanel );
 
 		// Now get the upper right position + transform into panel space
 		Vector ur;
+#ifdef BMS_WIN32_SERVER
+		m_hTrainProp.Get()->GetAttachment( nURAttachmentIndex, panelToWorld );
+#else
 		m_hTrainProp->GetAttachment( nURAttachmentIndex, panelToWorld );
+#endif
 		MatrixGetColumn( panelToWorld, 3, ur );
 
 		Vector urlocal;
@@ -176,14 +185,23 @@ public:
 		SetOverlayMaterial( "engine/writez" );
 		SetPanelName( "tram_control_screen" );
 
+#ifdef BMS_WIN32_SERVER
+		FollowEntity( m_hTrainProp.Get() );
+		SetOwnerEntity( m_hTrainProp.Get() );
+#else
 		FollowEntity( m_hTrainProp );
 		SetOwnerEntity( m_hTrainProp );
+#endif
 		SetAttachmentIndex( nLLAttachmentIndex );
 
 		OnControlChangeState( !m_pFuncTrain.Get()->HasSpawnFlags( SF_TRACKTRAIN_NOCONTROL ) );
 
 		m_pFuncTrain.Get()->m_hTramScreenListener = this;
+#ifdef BMS_WIN32_SERVER
+		m_hTrainProp.Get()->SetCollisionGroup( COLLISION_GROUP_PASSABLE_DOOR );
+#else
 		m_hTrainProp->SetCollisionGroup( COLLISION_GROUP_PASSABLE_DOOR );
+#endif
 	}
 
 private:

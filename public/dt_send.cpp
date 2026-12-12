@@ -824,8 +824,13 @@ SendProp InternalSendPropArray(
 	ret.SetProxyFn( SendProxy_Empty );
 	ret.m_pArrayProp = NULL;	// This gets set in SendTable_InitTable. It always points at the property that precedes
 								// this one in the datatable's list.
+#ifdef BMS_WIN32_SERVER
+	ret.SetPriority( priority );
+	ret.SetArrayLengthProxy( arrayLengthFn );
+#else
 	ret.SetArrayLengthProxy( arrayLengthFn );
 	ret.SetPriority( priority );
+#endif
 		
 	return ret;
 }

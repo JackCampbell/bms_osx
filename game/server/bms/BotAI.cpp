@@ -343,7 +343,17 @@ bool CBotAI::IsAttentionFocused( void ) const
 
 bool CBotAI::IsAttentionFocusedOn( CBaseEntity *pEntity ) const
 {
+#ifdef BMS_WIN32_SERVER
+	if ( IsAttentionFocused() && pEntity )
+	{
+		// Keeping the comparison in a bool makes VC12 emit SETE at both exits.
+		const bool bFocused = m_hAttentionFocus->entindex() == pEntity->entindex();
+		return bFocused;
+	}
+	return false;
+#else
 	return m_hAttentionFocus.Get() && pEntity && m_hAttentionFocus->entindex() == pEntity->entindex();
+#endif
 }
 
 const CKnownEntity *CBotAI::SelectCloserThreat( const CKnownEntity *threat1, const CKnownEntity *threat2 ) const

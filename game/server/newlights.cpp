@@ -819,7 +819,14 @@ void CNewLightPoint::ChangeSettingsLight( CNewLightsSettings *pSettings )
 
 void CNewLightPoint::SetLightColor( unsigned char r, unsigned char g, unsigned char b, unsigned char a )
 {
+#ifdef BMS_WIN32_SERVER
+	m_tColor.SetR( r );
+	m_tColor.SetG( g );
+	m_tColor.SetB( b );
+	m_tColor.SetA( a );
+#else
 	m_tColor.Init( r, g, b, a );
+#endif
 }
 
 void CNewLightPoint::InputToggle( inputdata_t &inputdata )
