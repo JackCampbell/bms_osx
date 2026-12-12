@@ -100,6 +100,7 @@ class GameLinkOrderTest(unittest.TestCase):
                     self.assertLess(cpp.index("item_ammo_canister"), cpp.index("gamesystem_tacticalawareness"))
                     for left, right in [
                         ("item_weapon", "item_basepickup"), ("npc_xenturret", "ai_motor_track"),
+                        ("bm_killstreak_announcer", "characterfile"), ("characterfile", "bm_nav_area"),
                         ("ai_motor_track", "npc_alien_controller"), ("bms_player_shared", "bm_playeranimstate"),
                         ("bm_playeranimstate", "bms_shared_utils"), ("bms_weapon_parser", "weapon_gluon"),
                     ]:
