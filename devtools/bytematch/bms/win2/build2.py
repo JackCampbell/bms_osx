@@ -168,9 +168,13 @@ STANDIN2_MAP = {
     "lib/common/binkw32.lib": "empty",
 }
 
-# The engine uses StudioRender's math globals and its own interface order.
+# The engine and server share StudioRender's math globals. Only the engine
+# changes the interface order.
 # Keep separate archive directories even when a build reuses dependencies.
-ENGINE_ARCHIVES = {"mathlib": "mathlib_studio", "interfaces": "interfaces_engine"}
+ARCHIVE_OVERRIDES = {
+    "engine": {"mathlib": "mathlib_studio", "interfaces": "interfaces_engine"},
+    "server_bms": {"mathlib": "mathlib_studio"},
+}
 
 # Extra per-project defines needed on Windows
 EXTRA_PROJ_DEFINES = {
@@ -436,7 +440,9 @@ def game_link_sources(game, sources):
             return "/source files/hl2 dll", hl2_order[filename], filename
         if game == "server":
             stem = Path(filename).stem
-            if stem == "vgui_gamedll_int":
+            # Resolve the build factories before the game panels pull individual
+            # controls out of vgui_controls.lib.
+            if stem in {"vgui_controls", "vgui_gamedll_int"}:
                 return "/source files/ui", 0, filename
             if stem == "bms_nav_ui":
                 return "/source files/ui", len(hl2_order), ""
@@ -565,7 +571,7 @@ class Builder2(B.Builder):
         key = resolve_module_name(name)
         if key in self.built:
             return self.built[key]
-        if key in ENGINE_ARCHIVES.values():
+        if any(key in overrides.values() for overrides in ARCHIVE_OVERRIDES.values()):
             project, variant = key.rsplit("_", 1)
             m = M.module(project)
             m["project_dir"] = os.path.join(m["project_dir"], variant)
@@ -575,9 +581,10 @@ class Builder2(B.Builder):
         mod_stem = os.path.splitext(os.path.basename(key))[0] if key.endswith(".vpc") else key
         if mod_stem in OUTPUT_OVERRIDE:
             m["output"] = OUTPUT_OVERRIDE[mod_stem]
-        if mod_stem == "engine":
-            m["libs"] = [dict(lib, project=ENGINE_ARCHIVES[lib["project"]])
-                         if lib.get("project") in ENGINE_ARCHIVES else lib for lib in m["libs"]]
+        overrides = ARCHIVE_OVERRIDES.get(mod_stem)
+        if overrides:
+            m["libs"] = [dict(lib, project=overrides[lib["project"]])
+                         if lib.get("project") in overrides else lib for lib in m["libs"]]
         have_srcs = {s["path"].lower() for s in m["sources"]}
         for es in EXTRA_SOURCES.get(mod_stem.lower(), []):
             if es["path"].lower() not in have_srcs:

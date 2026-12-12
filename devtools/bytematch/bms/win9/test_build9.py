@@ -87,8 +87,8 @@ class GameLinkOrderTest(unittest.TestCase):
                     ])
                     start = cpp.index("usermessages")
                     self.assertEqual(cpp[start:cpp.index("entity_tools_server") + 1], [
-                        "usermessages", "vgui_gamedll_int", "bms_nav_ui", "attributetool",
-                        "meshtool", "navmenu", "navui", "selectiontool", "vgui_controls", "entity_tools_server",
+                        "usermessages", "vgui_controls", "vgui_gamedll_int", "bms_nav_ui", "attributetool",
+                        "meshtool", "navmenu", "navui", "selectiontool", "entity_tools_server",
                     ])
                     start = cpp.index("ai_behavior_assault_marine")
                     self.assertEqual(cpp[start:start + 7], [
@@ -161,15 +161,16 @@ class DependencyTest(unittest.TestCase):
                 self.assertEqual("/DBMS_WIN32" in flags, target in ("engine", "client_bms"))
                 self.assertEqual("/DBMS_WIN32_SERVER" in flags, target == "server_bms")
 
-    def test_only_engine_uses_private_archives(self):
+    def test_engine_and_game_archive_choices(self):
         self.args.no_deps = True
         self.args.files = "fixture.cpp"
-        for target in ("engine", "client_bms"):
+        for target, expected in (("engine", ["mathlib_studio", "interfaces_engine"]),
+                                 ("server_bms", ["mathlib_studio", "interfaces"]),
+                                 ("client_bms", ["mathlib", "interfaces"])):
             self.module["libs"] = [{"project": "mathlib"}, {"project": "interfaces"}]
             with patch.object(build9.B2, "resolve_module_name", return_value=target), \
                     patch.object(build9.B, "run_in", return_value=(0, 0)), redirect_stdout(StringIO()):
                 module = build9.Builder9(self.args).build(target)
-            expected = ["mathlib_studio", "interfaces_engine"] if target == "engine" else ["mathlib", "interfaces"]
             self.assertEqual([lib["project"] for lib in module["libs"]], expected)
 
     def test_studio_math_archive_is_private(self):
