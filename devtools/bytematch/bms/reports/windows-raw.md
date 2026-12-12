@@ -1,6 +1,6 @@
 # Win32 whole-file comparison for build 26713286
 
-## Win32 Vorbis and Video Services at `915275d5d`
+## Win32 Vorbis and Video Services at `e8e58108f`
 
 Two clean scoped builds of `vaudio_vorbis.dll` reduced the code differences from 48,927 bytes to 1,155. All 5,120 bytes of writable data match. The DLL still differs in 11,869 bytes, including 10,344 bytes in the retail certificate table. Both complete ledgers and the four-file BSP and datacache comparison remain unchanged.
 
@@ -23,6 +23,18 @@ The math change raised the VC feature count from 165 to the retail 169. Removing
 | All other code | 0 |
 
 The five relocation differences come from moved loads in Decode. The targets and their 32-bit contents match in order at RVAs `0xe314`, `0xe310`, `0xe30c`, `0xe304` and `0xe308`. All other HIGHLOW sites match. The remaining 29 read-only differences are in the debug and export fields.
+
+### Decoded audio
+
+The [audio check](../win9/check_vorbis.py) loads retail and rebuilt DLLs through VAudio002 in a private headless Wine prefix. It generates four seconds each of 44.1 kHz mono and stereo audio with NumPy and SoundFile. Run it with the DLL path printed by the Vorbis build probe.
+
+```sh
+/tmp/bms-build-slot.4TT41yoz/run-win python3.11 -B devtools/bytematch/bms/win9/check_vorbis.py "$OUT/vaudio_vorbis.dll"
+```
+
+Both builds matched retail on 711 nonempty calls each across eight runs through EOF. The check compares output format, return values, reported positions, PCM bytes and a 16-byte guard. It covers 4,096-byte buffers with input reads capped at 257 bytes, 8,193-byte and 16,384-byte buffers, and 8,192-byte buffers after a forward seek to the second audio page before decoding.
+
+Small buffers have a deliberate difference. On a separate 12-second tone, retail returned 1,152 mono bytes and 2,304 stereo bytes for a 513-byte request with extra backing space. The rebuild returned 512 bytes in both cases. The repeatable test gives retail 4,096 bytes and the rebuild 129 bytes per call. The rebuild reproduced the first 256 mono bytes and 512 stereo bytes across multiple calls without changing the guard. This check does not cover midstream seeks with pending samples or the game mixer.
 
 ### Video Services dependency check
 
