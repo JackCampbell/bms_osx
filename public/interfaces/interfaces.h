@@ -222,7 +222,9 @@ DECLARE_TIER3_INTERFACE( vgui::ISystem, g_pVGuiSystem );
 DECLARE_TIER3_INTERFACE( IDataCache, g_pDataCache );	// FIXME: Should IDataCache be in tier2?
 DECLARE_TIER3_INTERFACE( IMDLCache, g_pMDLCache );
 DECLARE_TIER3_INTERFACE( IMDLCache, mdlcache );
+#ifndef BMS_WIN32
 DECLARE_TIER3_INTERFACE( IVideoServices, g_pVideo );
+#endif
 DECLARE_TIER3_INTERFACE( IDmeMakefileUtils, g_pDmeMakefileUtils );
 DECLARE_TIER3_INTERFACE( IPhysicsCollision, g_pPhysicsCollision );
 DECLARE_TIER3_INTERFACE( ISoundEmitterSystemBase, g_pSoundEmitterSystem );
@@ -230,6 +232,9 @@ DECLARE_TIER3_INTERFACE( ISoundEmitterSystemBase, g_pSoundEmitterSystem );
 DECLARE_TIER2_INTERFACE( INetworkSystem, g_pNetworkSystem );
 #else
 DECLARE_TIER3_INTERFACE( IVTex, g_pVTex );
+#endif
+#ifdef BMS_WIN32
+DECLARE_TIER3_INTERFACE( IVideoServices, g_pVideo );
 #endif
 
 

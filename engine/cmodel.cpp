@@ -984,8 +984,14 @@ bool IntersectRayWithBoxBrush( TraceInfo_t *pTraceInfo, const cbrush_t *pBrush, 
 		faceId = MaskedAssign( faceMask, faceId_xy, faceRot );
 		fltx4 lastInTmp = SplatXSIMD( max_xyz );
 
+#ifdef BMS_WIN32
+		// Keep the epsilon-expanded interval local to this pass.
+		fltx4 firstOut = MinSIMD(firstOutTmp, Four_Ones);
+		fltx4 lastIn = MaxSIMD(lastInTmp, Four_Zeros);
+#else
 		firstOut = MinSIMD(firstOutTmp, Four_Ones);
 		lastIn = MaxSIMD(lastInTmp, Four_Zeros);
+#endif
 		separation = CmpGtSIMD(lastIn, firstOut);
 		Assert(IsAllZeros(separation));
 		if ( IsAllZeros(separation) )

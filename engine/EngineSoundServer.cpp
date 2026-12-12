@@ -9,6 +9,9 @@
 #include "tier0/dbg.h"
 #include "quakedef.h"
 #include "vox.h"
+#ifdef BMS_WIN32
+#include "inetmessage.h"
+#endif
 #include "server.h"
 #include "sv_main.h"
 #include "edict.h"

@@ -300,6 +300,9 @@ const CPrecacheUserData* CL_GetPrecacheUserData( INetworkStringTable *table, int
 // Purpose: setup the demo flag, split from CL_IsHL2Demo so CL_IsHL2Demo can be inline
 //-----------------------------------------------------------------------------
 static bool s_bIsHL2Demo = false;
+#ifdef BMS_WIN32
+static bool s_bIsPortalDemo = false;
+#endif
 void CL_InitHL2DemoFlag()
 {
 #if defined(_X360)
@@ -339,7 +342,9 @@ bool CL_IsHL2Demo()
 	return s_bIsHL2Demo;
 }
 
+#ifndef BMS_WIN32
 static bool s_bIsPortalDemo = false;
+#endif
 void CL_InitPortalDemoFlag()
 {
 #if defined(_X360)

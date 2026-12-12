@@ -25,6 +25,9 @@
 extern const MaterialSystem_Config_t *g_pMaterialSystemConfig;
 extern IMaterial *g_materialEmpty;
 extern int g_nMapLoadCount;
+class IWorldRenderList;
+class IBrushSurface;
+class ISpatialQuery;
 extern class IEngineSpatialQuery *g_pToolBSPTree;
 extern bool scr_disabled_for_loading;
 extern bool scr_initialized;
