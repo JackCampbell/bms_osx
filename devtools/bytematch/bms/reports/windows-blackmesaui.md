@@ -1,5 +1,59 @@
 # BlackMesaUI on Win32, build 26713286
 
+## Renderer and QML setup after `3cc875720`
+
+Both scoped links have 46,305 differing bytes against retail, down by 478. The original survey and [winmatch](../win/winmatch.py) report 70 strict matches and 439 of 445 functions found, up from 67 and 432. They account for 89,462 of 95,313 rebuilt function bytes. The full ledgers are unchanged.
+
+| Trial | Whole file | .text | .rdata | .data | .reloc |
+|---|---:|---:|---:|---:|---:|
+| Prior link | 46,783 | 18,869 | 12,040 | 678 | 4,561 |
+| Pass both EGL strings as QString references | 174,697 | 103,366 | 34,986 | 681 | 9,651 |
+| Internal framebuffer and key handlers | 46,780 | 18,865 | 12,041 | 678 | 4,561 |
+| Separate EGL warning helpers and shared debug output | 167,864 | 100,998 | 45,381 | 711 | 10,139 |
+| Internal framebuffer, key handlers and direct renderer field access | 46,568 | 18,700 | 11,996 | 678 | 4,559 |
+| Add explicit empty image provider flags, both final links | 46,305 | 18,437 | 11,996 | 678 | 4,559 |
+
+All counts above compare raw bytes at the original offsets. The EGL trials were independent experiments. Passing both strings as QString references put the internal framebuffer function at retail RVA `0x2740` but pushed render to `0x2bd0`. The separate warnings gave .text$x the retail length of `0x2b7c`, but .text$x started 16 bytes late and .rdata grew by 80 bytes. Neither change is in the final links.
+
+### New matches
+
+* On Win32 x86 the instance writes the renderer fields directly during setup and updates the texture handle and dimensions under the same mutex. It reads both dimensions directly for window geometry. This reproduces MSVC's register choices and reloads. The 1,392-byte constructInstance at `0x4100` and the 101-byte updateWindowGeometry at `0x6fb0` are strict matches with 21 and zero raw differences respectively. The 140-byte setShareableTextureHandle matches by masked search at `0x6970`.
+* Passing an empty QQmlImageProviderBase::Flags instead of relying on the default zero argument lets MSVC push zero directly. The 279-byte createQmlEngine at `0x47b0` is the third new strict match. Four bytes still differ.
+* Testing keyboard codes below JOYSTICK_FIRST first and comparing the saved repeat key to the released key yields unique masked matches at `0x5050` and `0x5170`. The signal values and repeat behavior are unchanged.
+* A single return for the unchanged-size and resize paths gives ensureInternalFramebufferObject a unique 637-byte masked match at retail `0x2740`. The rebuild still places it at `0x25d0`. The renderer range `[0x1aa0, 0x3140)` still has 4,264 raw differences. The external framebuffer checks, failure cleanup, context retry and texture lock release are unchanged.
+
+### Exception handlers
+
+I followed each function's pushed handler address to the MSVC function information and unwind map, then checked the cleanup instructions against the rebuilt link map. In createQmlEngine the two allocation cleanups and the QString destructor now all use `[ebp - 0x10]`, as in retail. The handler's frame offsets changed from `-0x10, -0x14` to retail's `-0xc, -0x10`. Both handlers load the function information at `0x250f4`.
+
+| Owner | Retail handler RVA | Rebuilt handler RVA | Retail states | Rebuilt states |
+|---|---:|---:|---:|---:|
+| ensureExternalFramebufferObject | 0x19e48 | 0x19dd9 | 26 | 16 |
+| render | 0x19ee8 | 0x19ec8 | 6 | 6 |
+| requestCleanup and requestRender | 0x19f1b | 0x1a6ab | 1 | 1 |
+| requestInitialization | 0x19f4b | 0x19efb | 1 | 1 |
+| Renderer constructor | 0x1a01c | 0x19fbc | 4 | 4 |
+| constructInstance | 0x1a16e | 0x1a0de | 12 | 12 |
+| createQmlEngine | 0x1a1ef | 0x1a15f | 3 | 3 |
+
+Retail emits three groups of five cleanups for the EGL vendor, version and extension messages. Each group has three QStrings, a QByteArray and a QDebug. The rebuild shares a five-state logEglString helper and has extra error paths. The event allocation cleanups also fold differently. The rebuild places the handler shared by requestCleanup and requestRender with requestUpdate. Retail places it before the requestInitialization handler.
+
+In `[0x19cf0, 0x1c83c)`, .text$x has 9,958 differing bytes, up five. The five additional differences occur after RVA `0x1b000`. Another 210 bytes differ through the end of raw code. For diagnosis only, comparing the 170 bytes of .text$yd at `0x1c840` with retail at `0x1c870` leaves five differences. The code virtual size is still `0x1b8ea`, 48 bytes short of retail.
+
+### Verification
+
+Follow [Reproduction](#reproduction) with a fresh private null-graphics prefix. After prepare, reuse the twelve project objects and seven import libraries from the prior Release directory. Recompile steps `1`, `2` and `8` separately for the renderer, instance and renderer moc. Run relink and the original survey twice. Both links agree byte for byte in .text, .data and .reloc. Seven .rdata bytes differ between the two.
+
+Both links preserve all 432 previous hits by name, size and masked search address where reported, and all 67 prior strict matches. I also checked the 405, 403, 411 and 419 earlier hits using the lambda and folded alias checks below, including all 17 original folded aliases. The instance and renderer constructors still match at `0x37d0` and `0x38a0`. All 2,124 IAT bytes, 521 import slots and 470 Qt hints agree with retail. Both links export CreateInterface at `0x1710` and resolve all 511 depot imports.
+
+All 50 Python tests passed. For the three changed C++ files, preprocessed tokens and ordered include names agree with `3cc875720` under Win64, Darwin, 32-bit Scout and Win32 ARM defines. I did not build those platforms or run the game or GUI.
+
+| Image | SHA-256 |
+|---|---|
+| First DLL | `68df98cdf7e2936abd6f78b9cb0f4c34a6a0ae3dcb10dc00e51c1050bbe85d95` |
+| Repeat DLL | `24f2bfdcff6dae826b48ecbd90216046fe148c910b7d0592a41ab5bc736a6539` |
+| Both raw .text sections | `84412a9292956d4f35c575479187a5360a4a786ae25a4460c756cac7241f9c0b` |
+
 ## Engine client and Qt resources after `4598c4c87`
 
 Both focused links have 46,783 differing bytes against retail, down from 141,262. The unchanged [matcher](../win/winmatch.py) found 432 of 445 functions and 86,388 of 95,320 bytes. Strict matches rose from 65 to 67. The DLL still differs from retail. The complete ledgers are unchanged.
