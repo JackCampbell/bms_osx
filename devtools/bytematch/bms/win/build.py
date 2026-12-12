@@ -163,8 +163,34 @@ def q(a):
     return '"%s"' % a if (" " in a or "\t" in a) and not a.startswith('"') else a
 
 
+def jpeg_compiler(projdir, toolname, args, tool_env):
+    """Use the VC10 SP1 x86 compiler only for the engine's JPEG archive."""
+    if toolname != "cl" or projdir != "utils/jpeglib":
+        return tool(toolname), args
+    default = Path(T, "jpeg-vc10-sp1")
+    root = os.environ.get("BMS_JPEG_VC10", str(default) if default.is_dir() else "")
+    if not root:
+        return tool(toolname), args
+
+    vc = Path(root).expanduser().resolve()
+    for name in ("bin/cl.exe", "bin/c1.dll", "bin/c2.dll", "include/stdio.h"):
+        if not (vc / name).is_file():
+            raise FileNotFoundError(vc / name)
+    # /Zo, /Gw and /Zc:inline postdate VC10. Keep debug records in the
+    # objects so the two compilers never share a compiler PDB.
+    unsupported = {"/zo", "/gw", "/zc:inline", "/cgthreads1"}
+    flags = [a for a in args if a.lower() not in unsupported and not a.lower().startswith("/fd")]
+    flags = ["/Z7" if a.lower() == "/zi" else a for a in flags]
+    path = "Z:" + str(vc).replace("/", "\\")
+    tool_env["INCLUDE"] = path + r"\include;" + tool_env["INCLUDE"].split(";", 1)[1]
+    tool_env["WINEDLLOVERRIDES"] += ";msvcr100,msvcp100=n"
+    return path + r"\bin\cl.exe", flags
+
+
 def run_in(projdir, toolname, args, log):
     """Run TOOL with ARGS (a response file) from C:\\jenkins\\...\\PROJDIR, output appended to LOG."""
+    tool_env = env()
+    executable, args = jpeg_compiler(projdir, toolname, args, tool_env)
     fd, rsp = tempfile.mkstemp(suffix=".rsp", prefix="winr1-", dir=os.path.join(REPO, projdir, "Release"))
     with os.fdopen(fd, "w") as f:
         f.write("\n".join(q(a) for a in args) + "\n")
@@ -174,11 +200,12 @@ def run_in(projdir, toolname, args, log):
     argline = "@" + winpath(rel_rsp) if toolname in ("cl", "link", "lib") else " ".join(q(a) for a in args)
     with open(bat, "w") as f:
         f.write("@echo off\r\ncd /d %s\r\n\"%s\" %s\r\nexit /b %%ERRORLEVEL%%\r\n" % (
-            winpath(projdir), tool(toolname), argline))
+            winpath(projdir), executable, argline))
     t0 = time.time()
     with open(log, "ab") as lf:
+        if executable != tool(toolname):
+            lf.write(("\nJPEG compiler " + executable + "\n").encode())
         lf.write(("\n### %s %s\n" % (toolname, " ".join(args))).encode())
-        tool_env = env()
         # Only search the SDK after this tree's own public headers.
         if toolname == "cl" and projdir in ("sfmobjects", "utils/hlfaceposer"):
             sdk = os.environ.get("BMS_SDK2013_PUBLIC", "/Volumes/Storage/sco/source-sdk-2013/src/public")

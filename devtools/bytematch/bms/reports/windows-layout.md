@@ -1,5 +1,28 @@
 # Why the Win32 function scores and raw DLL differences diverge
 
+## Follow-up on the engine JPEG library
+
+Compiling the 23 JPEG objects used by the Win32 engine with VC10 SP1 puts the JPEG code at its retail address. All 177 linked functions match at the corresponding offsets after excluding COFF relocation fields. Of 77,255 function bytes, 203 still differ. 109 functions match literally. The comparison uses the object's relocation records to check the rebuilt and retail bytes independently. It does not establish the identity of every address target.
+
+| Scoped engine link | Whole-file differences | Raw code differences | Code size relative to retail |
+|---|---:|---:|---:|
+| VC12 JPEG | 4,057,076 | 2,996,499 | +21,632 |
+| VC10 SP1 JPEG | 3,444,201 | 2,618,604 | -160 |
+
+These links used the same integration 12 engine objects, SDK bitmap encoders combined with bitmap.lib, the CRT ftol3 object, system and DirectX libraries first, and sorted project archives. The VC12 control used the cached JPEG archive. I rebuilt its 23 linked members from source with the JPEG project's Release flags, embedded debug data and VC10 headers. The other archive members remained unchanged. Both links used the VC12 librarian and linker. The raw code hashes were `d39999f89e26cfb90c265f325434f1af215798cab577f520df4c0ac275a340fa` and `27c9956a56669fd62622023e2286687c465ffbf8e4dbebb432e5304b78750661`. With the older integration 12 library order the same compiler change put JPEG 216,816 bytes early and increased raw code differences by 2,221. Neither experiment updates the complete ledger or the historical function scores.
+
+To enable this compiler for a fresh build, download [Microsoft's Windows SDK 7.1 compiler update](https://www.microsoft.com/en-us/download/details.aspx?id=4422). Run the setup script once with 7z and msiextract available. It checks the package digest and stages only the compiler files and headers in the local toolchain cache. An empty `BMS_JPEG_VC10` selects the VC12 control. Use separate clean output directories for each compiler because cached objects retain the old compiler's output.
+
+```sh
+B=devtools/bytematch/bms
+bash "$B/win/setup_jpeg_vc10.sh" "$HOME/Downloads/VC-Compiler-KB2519277.exe"
+# After building engine with build9.py, set OUT to the Release tree's parent.
+python3.11 -B "$B/win9/probe_jpeg.py" "$OUT/Release/engine/engine.dll" \
+    "$DEPOT/bin/engine.dll" "$OUT/Release/utils_jpeglib"
+```
+
+## Historical comparison
+
 On the retained integration 12 links, 11,144,229 of 13,112,217 differing code bytes (85.0%) lie inside rebuilt functions that [winmatch](../win/winmatch.py) found in retail. Almost all of those functions moved. Comparing the same bodies at their recorded retail addresses leaves 1,286,391 differing bytes. All fall in relocation fields or apparent branch displacements. Even the stricter named subset goes from 10,126,150 differences to 1,091,667.
 
 The largest shared problem is placement and ordering of code. Server has the clearest evidence of reordering. Of its 4,669,415 strict bytes, at most 2,714,155 fit in retail order without overlapping. Changing the starting address or padding alone cannot reconcile these pairings.

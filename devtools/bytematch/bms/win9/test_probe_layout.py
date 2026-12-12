@@ -8,6 +8,7 @@ from unittest.mock import patch
 import capstone
 
 import probe_layout as layout
+import probe_jpeg
 from test_raw_pe import image
 
 
@@ -20,6 +21,19 @@ def text(data, relocs=()):
 
 
 class LayoutTest(unittest.TestCase):
+    def test_jpeg_compares_every_byte_outside_coff_relocations(self):
+        rows = [(0x401002, "_error_exit", "jerror.obj")]
+        code = {("jerror.obj", "_error_exit"): (b"a" + bytes(4) + b"z", [(1, 4, "abs", "p")])}
+        built = text(b"xxa1234z")
+        result = probe_jpeg.compare_functions(built, text(b"a5678z"), rows, code, 0x401000)
+        self.assertEqual((result["matched"], result["raw_differences"], result["shift"]), (1, 4, 2))
+        result = probe_jpeg.compare_functions(built, text(b"a5678x"), rows, code, 0x401000)
+        self.assertEqual((result["matched"], result["non_relocation_differences"]), (0, 1))
+        with self.assertRaisesRegex(ValueError, "Object and linked body"):
+            probe_jpeg.compare_functions(text(b"xxa1234x"), built, rows, code, 0x401000)
+        with self.assertRaisesRegex(ValueError, "overlapping"):
+            probe_jpeg.compare_functions(built, built, rows * 2, code, 0x401002)
+
     def test_text_relocations(self):
         data = image()
         struct.pack_into("<II", data, 152 + 96 + 5 * 8, 0x1100, 12)

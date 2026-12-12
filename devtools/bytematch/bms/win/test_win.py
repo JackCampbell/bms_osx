@@ -1,9 +1,52 @@
 """Win32 VPC and relocation regression tests. Run from the checkout with unittest discover."""
+import os
+from pathlib import Path
 import struct
+import tempfile
 import unittest
+from unittest.mock import patch
 
+import build
 import manifest
 import winmatch
+
+
+class JpegCompilerTest(unittest.TestCase):
+    def test_only_jpeg_compiles_use_vc10(self):
+        with patch.dict(os.environ, {"BMS_JPEG_VC10": "/missing"}):
+            for project, name in (("engine", "cl"), ("utils/jpeglib", "lib"),
+                                  ("utils/jpeglib", "link")):
+                env = build.env()
+                before = env.copy()
+                args = ["/Zo", "/Gw", "/Zc:inline"]
+                self.assertEqual(build.jpeg_compiler(project, name, args, env),
+                                 (build.tool(name), args))
+                self.assertEqual(env, before)
+            with self.assertRaises(FileNotFoundError):
+                build.jpeg_compiler("utils/jpeglib", "cl", [], build.env())
+
+    def test_vc10_uses_matching_headers_and_embedded_debug_info(self):
+        with tempfile.TemporaryDirectory() as directory, patch.dict(
+                os.environ, {"BMS_JPEG_VC10": directory}):
+            vc = Path(directory).resolve()
+            for file in ("bin/cl.exe", "bin/c1.dll", "bin/c2.dll", "include/stdio.h"):
+                (vc / file).parent.mkdir(exist_ok=True)
+                (vc / file).touch()
+            args = ["/TC", "/Zi", "/Fdtest.pdb", "/Zo", "/Gw", "/Zc:inline",
+                    "/cgthreads1", "/Gy", "/Oy-", "jfdctint.c"]
+            env = build.env()
+            other_headers = env["INCLUDE"].split(";")[1:]
+            exe, flags = build.jpeg_compiler("utils/jpeglib", "cl", args, env)
+            prefix = "Z:" + str(vc).replace("/", "\\")
+            self.assertEqual(exe, prefix + r"\bin\cl.exe")
+            self.assertEqual(env["INCLUDE"].split(";"), [prefix + r"\include", *other_headers])
+            self.assertEqual(flags, ["/TC", "/Z7", "/Gy", "/Oy-", "jfdctint.c"])
+
+    def test_unconfigured_build_is_unchanged(self):
+        with patch.dict(os.environ, {"BMS_JPEG_VC10": ""}):
+            args = ["/Zo", "jfdctint.c"]
+            self.assertEqual(build.jpeg_compiler("utils/jpeglib", "cl", args, build.env()),
+                             (build.tool("cl"), args))
 
 
 class ProjectTest(unittest.TestCase):
