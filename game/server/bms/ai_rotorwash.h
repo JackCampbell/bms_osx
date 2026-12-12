@@ -52,7 +52,7 @@ private:
 	float						m_flPushForceMax;			// +0x2c
 };
 
-// Movement gesture activities, shared by the tracked vehicles (hidden globals defined in ai_rotorwash.cpp)
+// Movement gesture activities shared by the tracked vehicles.
 extern int ACT_GESTURE_RIGHT_FORWARD;
 extern int ACT_GESTURE_LEFT_FORWARD;
 extern int ACT_GESTURE_RIGHT_BACKWARD;

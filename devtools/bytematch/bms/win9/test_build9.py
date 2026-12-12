@@ -55,25 +55,42 @@ class GameLinkOrderTest(unittest.TestCase):
                 if game == "server":
                     cpp = [Path(s["path"]).stem.lower() for s in ordered if s["lang"] == "c++"]
                     self.assertEqual(cpp[:3], ["gamedll_replay", "sessionmanager", "achievement_saverestore"])
+                    start = cpp.index("world")
+                    self.assertEqual(cpp[start:cpp.index("attackcomponent_base") + 1], [
+                        "world", "bm_ai_depositions", "bm_damage", "bm_eventlog", "bms_ammodef",
+                        "bms_client", "bms_game_instance_data", "bms_gamevars_shared",
+                        "bms_hitgroup_special", "bms_shareddefs", "bms_usermessages",
+                        "bms_achievements", "attackcomponent_base",
+                    ])
                     start = cpp.index("botaivision")
-                    self.assertEqual(cpp[start:start + 9], [
+                    self.assertEqual(cpp[start:cpp.index("bot_zombie") + 1], [
                         "botaivision", "groundbotai", "groundbotailocomotion",
+                        "nextbot", "nextbotgroundlocomotion", "nextbotmanager", "simple_bot",
                         "nextbotbodyinterface", "nextbotcomponentinterface",
                         "nextbotintentioninterface", "nextbotinterface", "nextbotlocomotioninterface",
-                        "nextbotvisioninterface",
+                        "nextbotvisioninterface", "func_nav_prerequisite", "nextbotchasepath",
+                        "nextbotpath", "nextbotpathfollow", "nextbotplayer", "nextbotplayerbody",
+                        "nextbotplayerlocomotion", "bot_zombie",
                     ])
                     start = cpp.index("usermessages")
                     self.assertEqual(cpp[start:start + 3], ["usermessages", "bms_nav_ui", "attributetool"])
                     start = cpp.index("ai_behavior_assault_marine")
-                    self.assertEqual(cpp[start:start + 6], [
-                        "ai_behavior_assault_marine", "ai_behavior_assault_shared", "bms_debug_npcs",
+                    self.assertEqual(cpp[start:start + 7], [
+                        "ai_behavior_assault_marine", "ai_behavior_assault_shared", "ai_rotorwash",
+                        "bms_debug_npcs",
                         "gamesystem_tacticalawareness", "ai_goal_throw_prop", "npc_hecu_marine",
                     ])
                     self.assertLess(cpp.index("nextbotinterface"), cpp.index("item_ammo_canister"))
                     self.assertLess(cpp.index("item_ammo_canister"), cpp.index("gamesystem_tacticalawareness"))
-                    start = cpp.index("simple_bot")
+                    for left, right in [
+                        ("item_weapon", "item_basepickup"), ("npc_xenturret", "ai_motor_track"),
+                        ("ai_motor_track", "npc_alien_controller"), ("bms_player_shared", "bm_playeranimstate"),
+                        ("bm_playeranimstate", "bms_shared_utils"), ("bms_weapon_parser", "weapon_gluon"),
+                    ]:
+                        self.assertEqual(cpp[cpp.index(left) + 1], right)
+                    start = cpp.index("bms_viewmodel")
                     self.assertEqual(cpp[start:cpp.index("nav_area") + 1], [
-                        "simple_bot", "npc_playercompanion", "ai_behavior_actbusy", "ai_behavior_functank",
+                        "bms_viewmodel", "npc_playercompanion", "ai_behavior_actbusy", "ai_behavior_functank",
                         "ai_behavior_holster", "ai_behavior_operator", "ai_allymanager", "env_speaker",
                         "env_starfield", "rotorwash", "func_monitor", "func_tank", "script_intro",
                         "script_intro_shared", "npc_bullseye", "npc_crow", "proto_sniper", "nav_area",
