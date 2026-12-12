@@ -347,6 +347,12 @@ public:
 	void SetGBLightBufferQualityLevel( int nLevel ) {}
 	void SetGBNormalCompressMode( int nMode ) {}
 	void SetGBufferState( const GPU_GBufferState_t &state ) {}
+#if defined( __linux__ ) && defined( __i386__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8
+	void SetXogState( const GPU_XogState_t &state ) {}
+	void SetXogGradientTex( ITexture *pTexture ) {}
+	void SetNihiShieldState( const GPU_NIHI_SHIELD_DATA_t &state ) {}
+	void SetNextGenBloomState( const GPU_NEXTGEN_BLOOM_t &state ) {}
+#endif
 	void SetGBufferTexDepth( ITexture *pTexture ) {}
 	void SetGBufferTexNormal( ITexture *pTexture ) {}
 	void SetGBufferTexData( ITexture *pTexture ) {}
@@ -367,10 +373,12 @@ public:
 	void SetGodRayBackBuffer( ITexture *pTexture ) {}
 	void SetGodRayBlur( ITexture *pTexture ) {}
 	void SetGodRayMask( ITexture *pTexture ) {}
+#if !( defined( __linux__ ) && defined( __i386__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8 )
 	void SetXogState( const GPU_XogState_t &state ) {}
 	void SetXogGradientTex( ITexture *pTexture ) {}
 	void SetNihiShieldState( const GPU_NIHI_SHIELD_DATA_t &state ) {}
 	void SetNextGenBloomState( const GPU_NEXTGEN_BLOOM_t &state ) {}
+#endif
 
 	void SetScissorRect( const int nLeft, const int nTop, const int nRight, const int nBottom, const bool bEnableScissor  )
 	{

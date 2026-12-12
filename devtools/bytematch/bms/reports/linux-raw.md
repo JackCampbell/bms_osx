@@ -1,5 +1,19 @@
 # Linux raw hashes for Black Mesa 26713286
 
+## Partial Scout run on December 11, 2026
+
+The [seven focused links](linux-scout-partial.tsv) produced **zero whole-file matches**. The clean build stopped at the user's request after 95 of 101 projects and 2,864 objects with no compilation failures in those projects. No complete link or 50-file regression check ran. The previous full ledgers below remain unchanged. These seven results use private comparison builds with existing dependency archives. The ledger records the whole-file and linked code hashes for each pair.
+
+- A clean GCC 4.8.1 video build compiled 71 objects in five projects using private tier1 and interface sources. Only the 20-byte build ID and four-byte debug-link CRC differ. Use `VIDEO481=1` with `build_tree.sh <variant> video_services` after building the normal libraries for that variant.
+- Static curl 7.39.0 recovered every code byte in `replay_srv.so`. Six bytes outside the two identity fields still differ in the read-only relocation data and symbol table.
+- The material libraries have 408 client and 1,933 server code bytes left to match. All 4,404 named server functions passed the object checks before the final queue ordering change. The shader API code is 176 bytes short, including a missing 123-byte initializer.
+- The datacache inline limit brought the server object check from 720 to 723 of 724 named functions. The code-size difference went from 32 bytes over to 64 under. Both installed files have fewer differing bytes.
+- The static OpenSSL 1.0.1j and TLS-enabled curl archives built. The client engine link remains unverified and requires `BMS_ENGINE_HTTP=1`. The first Crypto++ rebuild differed from the cached objects only in debug information. The rebuild with a stable compilation directory was interrupted.
+
+All nine regression tests passed. The partial run used no replacement IDs, checksums or binary patches.
+
+## Previous complete run
+
 **0 of 50 installed files match retail.** Twenty-six files differ only in the GNU build ID and debug-link checksum. The other 24 still differ in code or data. The check includes the 49 default modules and `bin/video_services.so`. [The TSV](linux-raw.tsv) gives both SHA-256 digests for each file, the changed sections and byte counts. A matching digest of two independent files is the only passing result. The checker reads the entire file, including ELF headers, padding, the GNU build ID and debug link. It rejects missing files and comparisons of the same inode.
 
 This run started from the merged Windows and Linux sources with fresh private object directories. The 101 Scout projects built 4,330 objects with no failed compilations or missing outputs. The 50 installed files all have valid links to their own debug companions. The default check and the check with video included agree on the 49 shared files. An independent `shasum -a 256 -c` pass verified all 100 digests.

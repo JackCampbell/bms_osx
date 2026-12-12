@@ -73,8 +73,13 @@ public:
 	virtual void *							QueryInterface( const char *pInterfaceName );
 	virtual InitReturnVal_t					Init();
 	virtual void							Shutdown();
+#if defined( __linux__ ) && defined( __i386__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8
+	virtual const AppSystemInfo_t *			GetDependencies() { return NULL; }
+	virtual AppSystemTier_t					GetTier() { return APP_SYSTEM_TIER2; }
+#else
 	virtual const AppSystemInfo_t *			GetDependencies() { return BaseClass::GetDependencies(); }
 	virtual AppSystemTier_t					GetTier() { return BaseClass::GetTier(); }
+#endif
 	virtual void							Reconnect( CreateInterfaceFn factory, const char *pInterfaceName ) { BaseClass::Reconnect( factory, pInterfaceName ); }
 
 	CreateInterfaceFn						Init( const char* pShaderDLL,

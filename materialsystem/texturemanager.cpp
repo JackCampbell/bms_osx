@@ -1742,19 +1742,9 @@ void CTextureManager::SetColorCorrectionTexture( int i, ITextureInternal *pTextu
 }
 
 
-//-----------------------------------------------------------------------------
-// Releases all textures (cause we've lost video memory)
-//-----------------------------------------------------------------------------
-void CTextureManager::ReleaseTextures( void )
-{
-	g_pShaderAPI->SetFullScreenTextureHandle( INVALID_SHADERAPI_TEXTURE_HANDLE );
-
-	for ( int i = m_TextureList.First(); i != m_TextureList.InvalidIndex(); i = m_TextureList.Next( i ) )
-	{
-		// Release the texture...
-		m_TextureList[i]->ReleaseMemory();
-	}
-}
+#if !( defined( __linux__ ) && defined( __i386__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8 )
+#include "texturemanager_release.inl"
+#endif
 
 
 //-----------------------------------------------------------------------------
@@ -1869,6 +1859,10 @@ void CTextureManager::ReloadTextures()
 		m_TextureList[i]->Download();
 	}
 }
+
+#if defined( __linux__ ) && defined( __i386__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8
+#include "texturemanager_release.inl"
+#endif
 
 static void ForceTextureIntoHardware( ITexture *pTexture, IMaterial *pMaterial, IMaterialVar *pBaseTextureVar )
 {
@@ -2279,6 +2273,10 @@ ITextureInternal *CTextureManager::CreateRenderTargetTexture(
 	return pTexture;
 }
 
+#if defined( __linux__ ) && defined( __i386__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8
+#include "texturemanager_reload_files.inl"
+#endif
+
 void CTextureManager::ResetTextureFilteringState( )
 {
 	for ( int i = m_TextureList.First(); i != m_TextureList.InvalidIndex(); i = m_TextureList.Next( i ) )
@@ -2391,18 +2389,9 @@ void CTextureManager::RemoveTexture( ITextureInternal *pTexture )
 	}
 }
 
-void CTextureManager::ReloadFilesInList( IFileList *pFilesToReload )
-{
-	if ( !IsPC() )
-		return;
-
-	for ( int i=m_TextureList.First(); i != m_TextureList.InvalidIndex(); i=m_TextureList.Next( i ) )
-	{
-		ITextureInternal *pTex = m_TextureList[i];
-
-		pTex->ReloadFilesInList( pFilesToReload );
-	}
-}
+#if !( defined( __linux__ ) && defined( __i386__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8 )
+#include "texturemanager_reload_files.inl"
+#endif
 
 void CTextureManager::ReleaseTempRenderTargetBits( void )
 {
@@ -2962,6 +2951,12 @@ void CTextureManager::UpdatePostAsync()
 	// Finally, flush any immediate release textures marked for cleanup that are still unreferenced.
 	CleanupPossiblyUnreferencedTextures();
 }
+
+#if defined( __linux__ ) && defined( __i386__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8
+// Instantiate the scratch queue push with the async loader before GCC emits
+// the two texture queue wrappers at the end of the translation unit.
+template void CTSQueue< IVTFTexture * >::PushItem( IVTFTexture * const & );
+#endif
 
 void CTextureManager::ReleaseAsyncScratchVTF( IVTFTexture *pScratchVTF )
 {

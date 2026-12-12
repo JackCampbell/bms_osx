@@ -36,7 +36,7 @@ $Configuration
 		$SystemLibraries			"iconv;z" [$OSXALL]		
 
 		$SystemLibraries			"rt;"	[$LINUXALL]
-		$SystemLibraries			"$BASE;curl-gnutls"	[$LINUXALL]
+		$SystemLibraries			"$BASE;curl-gnutls"	[$LINUXALL&&!$LINUX32]
 
 		$AdditionalDependencies		"$BASE ws2_32.lib" [$WINDOWS]
 	}
@@ -212,6 +212,8 @@ $Project "replay"
 		$Lib   "libz" [$WIN32]
 
 		$Libexternal	libz [$LINUXALL]
+		// Retail links curl 7.39.0 statically, after zlib (standins.sh).
+		$Libexternal	"$LIBCOMMON/libcurl" [$LINUX32]
 	}
 	
 }

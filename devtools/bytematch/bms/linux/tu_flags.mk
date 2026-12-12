@@ -63,3 +63,20 @@ ifneq ($(filter materialsystem_linux32.mak materialsystem_linux32_srv.mak,$(BMS_
 $(OBJ_DIR)/texturemanager.o: override GCC_ExtraCompilerFlags += --param max-inline-insns-auto=35
 $(OBJ_DIR)/texturemanager.o: /tu_flags.mk
 endif
+
+# Match the VVD, IK and MDL file swappers in both Scout datacache variants.
+ifneq ($(filter datacache_linux32.mak datacache_linux32_srv.mak,$(BMS_MAK)),)
+$(OBJ_DIR)/studiobyteswap.o: override GCC_ExtraCompilerFlags += --param max-inline-insns-single=200
+$(OBJ_DIR)/studiobyteswap.o: /tu_flags.mk
+endif
+
+# The i386 client engine embeds TLS-enabled curl. Keep this private to the
+# comparison build. The dedicated engine and game use different link inputs.
+ifeq ($(BMS_MAK):$(BMS_ENGINE_HTTP),engine_linux32.mak:1)
+BMS_HTTP_DIR := ../lib/common/linux32/http
+SystemLibraries := $(filter-out -lcurl-gnutls,$(SystemLibraries))
+BMS_CURL := $(BMS_HTTP_DIR)/libcurlssl.a $(BMS_HTTP_DIR)/libssl.a
+LIBFILES := $(subst ../lib/public/linux32/libz.a,$(BMS_CURL) ../lib/public/linux32/libz.a,$(LIBFILES))
+LIBFILES := $(patsubst %/libcrypto.a,$(BMS_HTTP_DIR)/libcrypto.a,$(LIBFILES))
+$(SO_File): $(filter $(BMS_HTTP_DIR)/%,$(LIBFILES))
+endif
