@@ -156,6 +156,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('variant')
     ap.add_argument('ids', nargs='*')
+    ap.add_argument('--game-only', action='store_true',
+                    help='measure the playable modules only, without static archive jobs')
     ap.add_argument('--src', default=os.path.abspath(os.path.join(HERE, '../../../..')))
     ap.add_argument('--jobs', type=int, default=int(os.environ.get('JOBS', 4)))
     ap.add_argument('--no-match', action='store_true', help='build status and layout only')
@@ -166,6 +168,10 @@ def main():
                          'all = one run with every one swapped in, each = also one run per module '
                          '(env SMOKE=1|each; SMOKE_MODULES restricts the ids)')
     a = ap.parse_args()
+    if a.game_only:
+        if a.ids:
+            ap.error('--game-only cannot be combined with explicit module IDs')
+        a.ids = plan.GAME_MODULES
     var, src = a.variant, a.src
     V = os.path.join(os.environ.get('OUT', os.path.join(src, 'obj_bms')), var)
     resdir = os.path.join(V, 'res')

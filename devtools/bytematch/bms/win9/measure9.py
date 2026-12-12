@@ -2,6 +2,7 @@
 """bms-int-9 Windows measurement: win2/measure2.py's measure_one (`.w2e` maps) for every module, JSON per module.
 
 usage: measure9.py [--r1] [--out DIR] [--tu] MODULE...
+       measure9.py --game-only --out DIR
   default  win-r2/r3/r5 modules (win2 RETAIL table: Core-16, tools): <project>/Release/<output>.{dll,exe}
   --r1     win-r1/r4 modules measured exactly like win/measure.py (retail table + RETAIL_FROM; static libs too)
 Output dir: $BMS_INT9_OUT/measure (default windows/int9-out/measure).
@@ -52,16 +53,26 @@ def measure_r1(name, out):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("modules", nargs="+")
+    ap.add_argument("modules", nargs="*")
+    ap.add_argument("--game-only", action="store_true", help="use the playable Win32 build plan")
     ap.add_argument("--r1", action="store_true")
     ap.add_argument("--out", default=os.path.join(OUT, "measure"))
     ap.add_argument("--tu", action="store_true")
     a = ap.parse_args()
+    if a.game_only:
+        if a.modules or a.r1:
+            ap.error("--game-only selects the projects and builders automatically")
+        sys.path.insert(0, os.path.dirname(HERE))
+        from game_functions import windows_projects
+        a.modules = windows_projects()
+    elif not a.modules:
+        ap.error("supply module names or --game-only")
     os.makedirs(a.out, exist_ok=True)
     print("| module | map | our fns (B) | found (% B) | named | exact / strict (% B) | retail non-CRT covered (% B) |")
     print("|---|---|---|---|---|---|---|")
     for n in a.modules:
-        stem, s, tag = measure_r1(n, a.out) if a.r1 else M2.measure_one(n, a.out, tu=a.tu)
+        r1 = a.r1 or (a.game_only and n in M1.RETAIL and n not in M2.RETAIL)
+        stem, s, tag = measure_r1(n, a.out) if r1 else M2.measure_one(n, a.out, tu=a.tu)
         print(row(stem, s, tag) if s else "| %s | - | %s | | | | |" % (stem, tag), flush=True)
 
 

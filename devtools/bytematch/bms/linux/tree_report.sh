@@ -5,6 +5,7 @@
 # usage: tree_report.sh <variant> [id ...]
 #   tree_report.sh r3                 whole tree -> devtools/bytematch/bms/reports/linux.md
 #   tree_report.sh r3 engine_srv      lane mode: one module (incremental make), rows printed only
+#   tree_report.sh r3 --game-only     playable game modules, per-module JSON in $OUT/r3/res
 # Env: JOBS (make -j and parallel matcher runs, default 4), NO_BUILD=1 (report on existing objects),
 #      SMOKE=1|each (headless dedicated-server run with the linked _srv modules, see report.py),
 #      FNMATCH_FLAGS (diagnostics only: e.g. "--no-check-literals --no-check-targets"; the default
