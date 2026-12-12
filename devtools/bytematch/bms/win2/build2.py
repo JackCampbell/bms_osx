@@ -382,7 +382,7 @@ SERVER_BMS_ORDER = (
     "cratespewmanager", "entityinfosystem", "gravityresetter", "inboundtramhack",
     "physicscachesystem", "squadmanagersystem", "grenade_*", "bms_basedetenator",
     "bms_basegrenade", "bms_baseprojectile", "bm_heatmap", "bm_killstreak_announcer",
-    "bm_nav_*", "ai_base*", "ai_behavior_*", "ai_behavior_assault_marine",
+    "characterfile", "bm_nav_*", "ai_base*", "ai_behavior_*", "ai_behavior_assault_marine",
     "ai_behavior_assault_shared", "ai_rotorwash", "bms_debug_npcs", "gamesystem_tacticalawareness",
     "ai_goal_throw_prop", "npc_hecu_marine", "npc_gman", "npc_human_*", "npc_apache",
     "npc_osprey", "npc_sentry_*", "npc_vehicle_*", "npc_xenturret", "ai_motor_track", "npc_*",
@@ -446,7 +446,8 @@ def game_link_sources(game, sources):
                 return "/source files/ui", 0, filename
             if stem == "bms_nav_ui":
                 return "/source files/ui", len(hl2_order), ""
-            if "/bms/" in path or "/nextbot/" in path:
+            # The public character sliders register between the announcer and BM nav.
+            if "/bms/" in path or "/nextbot/" in path or path == "public/characterfile.cpp":
                 return "/source files/bms", server_bms_order(stem), filename
         return folder(path), len(hl2_order), filename
 

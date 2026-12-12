@@ -19,7 +19,9 @@ public:
 	{
 		m_bSquadsInitialized = false;
 	}
+#ifndef BMS_WIN32_SERVER
 	virtual ~CSquadManagerSystem();
+#endif
 
 	virtual void LevelShutdownPostEntity();
 	virtual void FrameUpdatePostEntityThink();
@@ -35,9 +37,11 @@ void CSquadManagerSystem::LevelShutdownPostEntity()
 	m_bSquadsInitialized = false;
 }
 
+#ifndef BMS_WIN32_SERVER
 CSquadManagerSystem::~CSquadManagerSystem()
 {
 }
+#endif
 
 void CSquadManagerSystem::FrameUpdatePostEntityThink()
 {

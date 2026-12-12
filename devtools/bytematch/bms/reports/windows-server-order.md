@@ -574,3 +574,66 @@ Recompile bms_nav_ui, AttributeTool, MeshTool, NavMenu and SelectionTool with /D
 `AnimatingImagePanel`, `AnimationController`, `BitmapImagePanel`, `CheckButton`, `CircularProgressBar`, `CvarToggleCheckButton`, `Divider`, `EditablePanel`, `ExpandButton`, `GraphPanel`, `ImagePanel`, `ListPanel`, `ListViewItem`, `ListViewPanel`, `Menu`, `MenuBar`, `MenuButton`, `MenuItem`, `MessageBox`, `Panel`, `PanelListPanel`, `ProgressBar`, `RadioButton`, `RichText`, `ScalableImagePanel`, `ScrollBar`, `ScrollBarSlider`, `Slider`, `ToggleButton`, `TreeViewListControl` and `URLLabel`.
 
 Use game_link_sources for the 796 project inputs. The separate studio directory reproduced the trial's raw .text hash, 39,038 PDB procedure records and 102,982 map entries. The two trials differed in 22 .rdata bytes. Each Windows command ran separately through run-win. VC12 reported C4189 in RichText and LNK4221 for newbitbuf.obj. All 64 win9 and six win tests passed. I ran no full build or game. The surveys, scores and ledgers are unchanged.
+
+## Win32 server exit handlers at 5d04cd5bd
+
+The five destructor changes close the 32-byte virtual .text gap. The scoped link with the original object order has 2,749,397 raw code differences and 5,153,379 file differences. Its raw .text SHA-256 is `84a0e451df6b8cd898a94a2802df476c46da60188f0d104a6763acf243b5598b`. It keeps all 5,456 startup entries in place, including the 2,913 retail pointer matches.
+
+VC12 writes the derived vtable in both the scalar deleting destructor and the exit handler when the class declares an empty destructor. The Win32 server now declares one in [CModelSoundsCacheSaver](../../../../game/server/baseentity.cpp), [CBlackMesaNPCDebugSystem](../../../../game/server/bms/bms_debug_npcs.cpp) and [CBlackMesaGibManager](../../../../game/server/bms/bms_gib_manager_server.h). [CSquadManagerSystem](../../../../game/server/bms/squadmanagersystem.cpp) and the [behavior tree save/restore operations](../../../../game/server/bms/behaviortreenode_saverestoreoperations.h) now use implicit destructors there. The other builds retain their original declarations and definitions.
+
+| Class | Local scalar VA | Retail scalar VA | Exit VA in both images | Exit length change |
+|---|---|---|---|---|
+| Model sounds cache saver | 0x1010caf0 | 0x1010caf0 | 0x105b1dc0 | 10 to 20 |
+| Behavior tree save/restore operations | None | None | 0x105b7a50 | 30 to 20 |
+| Gib manager | 0x103643e0 | 0x10364630 | 0x105b9d00 | 10 to 20 |
+| Squad manager | 0x1036b440 | 0x1036b6b0 | 0x105b9fd0 | 20 to 10 |
+| NPC debug system | 0x103ad570 | 0x103ad7b0 | 0x105bb1b0 | 10 to 20 |
+
+The table uses the final object order below. The four scalar bodies occupy the same 48-byte slots at both 33 and 39 bytes. The cache saver and NPC debug system each add one 16-byte slot at exit. The gib and squad changes cancel. The behavior tree handler still takes two slots.
+
+I followed the complete object locators to the four RTTI class names and read each scalar address at vtable offset 0x34. Both cache saver vtables start at 0x105fa1b0. The global initializer at 0x100050c0 registers 0x105b1dc0 and writes the same vtable to the object that the handler destroys. The other three initializers are at 0x100181e0, 0x100189f0 and 0x1001bfb0. The behavior tree accessor at 0x102d9be0 matches retail at 0x102d9ef0 and registers 0x105b7a50 in both. All nine resized procedures match at their PDB lengths after masking. All 14 direct calls and jumps reach matching callee bodies.
+
+### CharacterFile and the startup table
+
+The [server link order](../win2/build2.py) now places [CharacterFile](../../../../public/CharacterFile.cpp) after bm_killstreak_announcer and before bm_nav_area. The move alone removes 65,401 raw code differences and 160,372 file differences with the same five rebuilt objects. The combined gain over 5d04cd5bd is 77,432 code bytes and 172,004 file bytes. All four section RVAs, raw sizes and raw offsets match retail. Virtual sizes differ by 0 in .text, +96 in .rdata, −64 in .data and +112 in .reloc.
+
+| Scoped link | File differences | Raw .text differences | Literal map intervals | Exact HIGHLOW fields | Startup pointer matches |
+|---|---:|---:|---:|---:|---:|
+| Control | 5,165,011 | 2,761,428 | 8,084 | 34,637 | 2,913 |
+| Cache saver | 5,164,154 | 2,760,117 | 8,088 | 34,773 | 2,913 |
+| Also NPC debug system | 5,157,560 | 2,749,402 | 8,105 | 36,494 | 2,913 |
+| All five, original order | 5,153,379 | 2,749,397 | 8,105 | 36,494 | 2,913 |
+| All five, CharacterFile moved | 4,993,007 | 2,683,996 | 8,183 | 38,617 | 4,451 |
+
+Only 86 of the 116 similar procedures after the cache saver come before client.obj. The first command initializer at 0x10005ef0 registers 0x105b2520 for buddha_command. Its handler jumps to 0x10530400. The old CharacterFile handlers jump to 0x10530410. All 30 client handlers precede the 13-element send property cleanup at 0x105b2700. In both images ServerClassInit for DT_CollisionProperty at 0x1014abc0 registers that cleanup through the operand at 0x1014ae40. Its 681-byte body matches after masking.
+
+The 36 CharacterFile initializers now start at 0x1001aaa0 and their handlers at 0x105bab10. All 36 pointers at zero-based slots 2995 through 3030 match retail. For each initializer I checked the name, help and default strings, direct destinations and registered handler. Each handler receives the object that its own initializer constructed. The linker now takes the pooled string `mp_scientist_hev` from bm_mp_teamplay_gamerules.obj. No PDB procedure changed owner.
+
+All 5,456 initializer names and owners survive. Removing the 36 CharacterFile entries leaves 5,420 in identical order. The move changes 2,540 slots by identity and 2,527 by pointer value. Of 1,542 new pointer matches, 1,513 also match at the masked PDB length. Four old pointer values stop matching. The old bodies at slots 1097, 1119 and 1606 already differed from retail after masking. Slot 1598 called DataMapInit for CPhysBoxMultiplayer at 0x1024cbd0. Retail calls ServerClassInit for DT_RopeKeyframe at 0x10263160. The local 785-byte rope routine matches retail there after masking.
+
+### Exit order and losses
+
+| Local PDB starts | Procedures | Retail placement | Direct fields reaching matching bodies |
+|---|---:|---|---:|
+| [0x105b0630, 0x105b4350) | 758 | Same | 788 |
+| 0x105b4350 | 1 | 0x105b78f0 | 1 |
+| [0x105b4360, 0x105b7900) | 728 | 16 bytes earlier | 743 |
+| [0x105b7900, 0x105c3800) | 2,682 | Same | 2,716 |
+
+All 4,169 procedures match at those placements after masking. The last range includes all 112 starts in [0x105c2780, 0x105c3320). The absolute fields give one-to-one address pairs within each row. This check alone cannot distinguish all the owners. For example, at 0x105b4350 both bodies jump to the name holder destructor. The registration in the local DataMapInit at 0x101c1090 names CLogicAchievement. Its retail counterpart at 0x102d3650 registers 0x105b78f0. Retail registers 0x105b4350 for CLogicMeasureMovement. I left logic_achievement.obj in place because moving its 688 code bytes alone would displace the aligned ranges before world.
+
+Across raw .text, 81,575 bytes start matching and 4,143 stop matching. The link gains 101 literal intervals and loses two. Both losses were coincidences. The old handler at 0x105b4bf0 belonged to mp_mapcycle_empty_timeout_seconds. Retail registers that address for le_gr_distfactor. The former now starts at 0x105b49c0, still 16 bytes after its retail address. At 0x105bae10 the old registration named CTargetHelicopterCrash. Retail and the new link both register CAI_BaseHelicopter there and CTargetHelicopterCrash at 0x105bae20.
+
+The link gains 3,986 exact HIGHLOW fields and loses six. Four operands retain their values in the same named handlers, 16 bytes later for 0x105badf1, 0x105bae11 and 0x105bb061 and 32 bytes later for 0x105c1041. The field at 0x105b4bf1 moves with the map cycle handler and its object moves down 4,328 bytes. The field at 0x1000831b belonged to the CPhysicsShake initializer, now at 0x10007c50. Retail initializes CFogController at the old location.
+
+All five earlier aligned groups retain every literal procedure, literal interval, exact HIGHLOW field and matching import reference. The 1,921 navigation and 130 panel procedures still match at their retail starts after masking, with 906 and 25 literal matches. All 2,363 VGUI and 633 CRT procedures still match in place after masking, with 1,086 and 285 literal matches. All 176 import slots and 1,968 matching import references survive.
+
+For the other 38,399 project procedures with unchanged name and size, all 7,527 changed direct fields lead to corresponding symbols. Of 11,228 changed absolute fields without a unique named target, 11,221 keep their offsets from both adjacent symbols and seven from the preceding symbol. I found no changed bytes outside direct and absolute fields in these procedures.
+
+### Reproduction and remaining wind gap
+
+Start with the preceding scoped link at 5d04cd5bd, raw .text SHA-256 `2c67387dcea1016e478a5f5cc01269750f740de7723d9e00bf93496ae0637213`. In a private copy, retain the PCH, stdafx object, archives and integration 12 FA Release flags. Compile baseentity.cpp and the four files under game/server/bms named behaviortreenode_saverestoreoperations.cpp, bms_debug_npcs.cpp, bms_gib_manager_server.cpp and squadmanagersystem.cpp. Use /DBMS_WIN32_SERVER, /DSERVER_USES_VGUI, /Z7 and /cgthreads1 without /MP. Run each compiler and linker invocation separately through run-win.
+
+Link with /CGTHREADS:1 and the 796 inputs from game_link_sources. CharacterFile moves from zero-based position 93 to 572. The 653 client inputs retain their order. Recompiling all five together and linking through the builder reproduced the trial's raw .text SHA-256 `dc6e14f1d42ad78a34276899943a0bbd7871a76481d771af3ca01b942cd6e641`, all 39,038 PDB procedure records and all 102,982 map entries. The two links differed in 22 .rdata bytes. Compare with raw_pe.difference, use llvm-pdbutil dump --symbols for lengths and winmatch.pe_fields on each image, and read the startup DWORDs in .rdata [0x2dc, 0x581c). All 64 win9 and six win tests passed.
+
+A separate object probe in [effects.cpp](../../../../game/server/effects.cpp) wrapped m_EnvWindShared in a noncopyable embedded network variable that forwards both NetworkStateChanged overloads to CEnvWind. Its 99-byte factory matches retail at 0x10162720 after masking and uses 16 more aligned bytes. The 41-byte and 45-byte callbacks match 0x10164300 and 0x10164330. They account for the other 96 bytes before CBubbling::Precache. I kept this probe out of the link because those 112 bytes would shift the already aligned code at 0x101ddd40 and later. No full build, game launch, survey, score or ledger change took place.

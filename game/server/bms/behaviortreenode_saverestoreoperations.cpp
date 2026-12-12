@@ -10,10 +10,12 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
+#ifndef BMS_WIN32_SERVER
 //-----------------------------------------------------------------------------
 CBehaviorTreeNodeSafePointerSaveRestoreOperations::~CBehaviorTreeNodeSafePointerSaveRestoreOperations()
 {
 }
+#endif
 
 //-----------------------------------------------------------------------------
 void CBehaviorTreeNodeSafePointerSaveRestoreOperations::Save( const SaveRestoreFieldInfo_t &fieldInfo, ISave *pSave )
