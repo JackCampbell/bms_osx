@@ -781,6 +781,19 @@ void CAI_ScriptedSequence::ScriptThink( void )
 	}
 	else
 	{
+#if defined( OSX ) && defined( PLATFORM_64BITS )
+		// Older bm_c4a2c saves can have a pending death sequence but no Gonarch
+		// after a second lethal hit. Finish it once so the map opens the floor.
+		if ( !m_bWaitForBeginSequence && NameMatches( "script_burnout" ) &&
+			 FStrEq( STRING( gpGlobals->mapname ), "bm_c4a2c" ) && FStrEq( STRING( m_iszEntity ), "gonarch_hurt" ) &&
+			 !gEntList.FindEntityByName( NULL, m_iszEntity ) && gEntList.FindEntityByName( NULL, "exitbrush" ) )
+		{
+			StopThink();
+			ScriptEntityCancel( this, true );
+			return;
+		}
+#endif
+#line 784
 		CancelScript( );
 		DevMsg( 2,  "scripted_sequence %d:\"%s\" can't find NPC \"%s\"\n", entindex(), GetDebugName(), STRING( m_iszEntity ) );
 		// FIXME: just trying again is bad.  This should fire an output instead.
