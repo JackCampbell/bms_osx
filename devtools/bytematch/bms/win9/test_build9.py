@@ -54,6 +54,21 @@ class DependencyTest(unittest.TestCase):
                 build9.B2.replay_png(str(self.release.parent))
         run.assert_not_called()
 
+    def test_surface_links_nvtc_from_bitmap_archive(self):
+        self.args.no_compile = True
+        self.args.no_link = self.args.force_unresolved = False
+        self.module.update(type="dll", output="vguimatsurface", sources=[], link=[], link_objects=[],
+                           file_libs=[], system_libs=["nvtc.lib"], libs=[dict(project="bitmap")])
+        builder = build9.Builder9(self.args)
+        builder.built["bitmap"] = dict(type="lib", output="bitmap", libs=[], _lib="bitmap.lib")
+        with redirect_stdout(StringIO()), patch.object(build9.B2, "resolve_module_name", side_effect=lambda x: x), \
+                patch.object(builder, "sdk_bitmap", return_value="bitmap/Release/bitmap_sdk.lib"), \
+                patch.object(build9.B, "wineserver_kill"), patch.object(build9.B, "run_in", return_value=(0, 0)) as run:
+            builder.build("fixture")
+        args = run.call_args.args[2]
+        self.assertTrue(any(arg.endswith(r"\bitmap_sdk.lib") for arg in args))
+        self.assertNotIn("nvtc.lib", args)
+
     def test_compile_only_probe(self):
         self.args.files = "fixture.cpp"
         with redirect_stdout(StringIO()) as output, patch.object(build9.B, "run_in", return_value=(2, 0)):
