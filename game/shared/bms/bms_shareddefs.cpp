@@ -429,6 +429,14 @@ static const tokenset_t< unsigned int > s_damageClassNames[] =
 	{ "REMOVENORAGDOLL",		(1 << 23) },
 	{ "PLASMA",					DMG_PLASMA },
 	{ NULL,						DMG_AIRBOAT },
+#ifdef BMS_SCOUT_GAME_SERVER
+	// Scout retains the high bits after the null name. Both lookups stop at AIRBOAT.
+	{ "DISSOLVE",				DMG_DISSOLVE },
+	{ "BLAST_SURFACE",			DMG_BLAST_SURFACE },
+	{ "DIRECT",					DMG_DIRECT },
+	{ "BUCKSHOT",				DMG_BUCKSHOT },
+	{ "SNIPER",					DMG_SNIPER },
+#endif
 };
 
 const char *DamageIDToClassname( unsigned int iDamageID )

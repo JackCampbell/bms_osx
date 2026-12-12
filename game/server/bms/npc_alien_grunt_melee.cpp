@@ -202,6 +202,9 @@ class CNPC_AlienGrunt_Melee : public CAI_BaseActor
 {
 public:
 	static const char *AGRUNT_UNARMORED_MDL;
+#ifdef BMS_SCOUT_GAME_SERVER
+	static const char *MUZZLE_ATTACHMENT_NAME;
+#endif
 	static const char *LEFT_CLAW_ATTACHMENT_NAME;
 	static const char *RIGHT_CLAW_ATTACHMENT_NAME;
 
@@ -303,8 +306,14 @@ private:
 };
 
 const char *CNPC_AlienGrunt_Melee::AGRUNT_UNARMORED_MDL = "models/xenians/agrunt_unarmored.mdl";
+#ifdef BMS_SCOUT_GAME_SERVER
+const char *CNPC_AlienGrunt_Melee::MUZZLE_ATTACHMENT_NAME = "muzzle";
+const char *CNPC_AlienGrunt_Melee::RIGHT_CLAW_ATTACHMENT_NAME = "rightclaw";
+const char *CNPC_AlienGrunt_Melee::LEFT_CLAW_ATTACHMENT_NAME = "leftclaw";
+#else
 const char *CNPC_AlienGrunt_Melee::LEFT_CLAW_ATTACHMENT_NAME = "leftclaw";
 const char *CNPC_AlienGrunt_Melee::RIGHT_CLAW_ATTACHMENT_NAME = "rightclaw";
+#endif
 
 void CNPC_AlienGrunt_Melee::Spawn()
 {

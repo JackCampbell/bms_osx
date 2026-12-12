@@ -28,8 +28,14 @@ public:
 
 static const char *s_suffix[] =
 {
+#ifdef BMS_SCOUT_GAME_SERVER
+	// DMX uses the base attribute unless a multiplayer override exists.
+	NULL,
+	"_multiplayer",
+#else
 	"SinglePlayer",
 	"MultiPlayer",
+#endif
 };
 
 class CParamsManager : public CAutoGameSystem, public IParamsManager
