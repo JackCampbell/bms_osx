@@ -713,3 +713,9 @@ Use a private copy of the d904d6791 link with raw .text SHA-256 `dc6e14f1d42ad78
 Link the 796 project inputs in game_link_sources order with /CGTHREADS:1. The builder and the private trial produced the same raw .text hash. Read the 39,039 procedure records with llvm-pdbutil dump --symbols. Compare each image with winmatch.pe_fields, the adjacent map starts and the startup DWORDs in .rdata [0x2dc, 0x581c). Run each Windows command separately through run-win.
 
 A separate fresh PCH compile reproduced the bytes and relocations of all 1,904 functions common to the seven objects. The standalone movement compile also emitted _hypot. Trying to link fresh stdafx.obj with the retained objects failed with LNK2011 because NavUI.obj references the original PCH. The verified link uses the original pair. All 64 win9 tests and six win tests passed. I ran no full build or game and changed no survey, score or ledger.
+
+### Rechecking the scoped link
+
+The PDB lists 690 procedures from 0x10164360 through 0x1017fc10. All 690 moved forward 112 bytes and match after masking. Of those, 411 match literally. The 678 above count only procedures with one retail survey candidate for the object basename, undecorated name and size.
+
+The retained link has 758 objects with CodeView LF_PRECOMP signature `0x1bff2443`, including NavUI.obj. The original stdafx.obj defines that signature in LF_ENDPRECOMP. The fresh stdafx.obj defines `0x410b8973`. Replacing only the creator and seven objects leaves the other consumers tied to the original signature. Keep the original creator with the retained objects for this comparison. To verify a fresh PCH link, rebuild all its consumers with that PCH. The two compiles agree on code and relocation records for the 1,904 common functions. The fresh link remains unverified.
