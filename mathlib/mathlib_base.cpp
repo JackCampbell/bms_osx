@@ -14,8 +14,8 @@ extern void (__fastcall *pfVectorNormalizeFast)( Vector& v );
 extern float (*pfInvRSquared)( const float *v );
 #endif
 
-#if defined( _MSC_VER ) && defined( _M_IX86 )
-// Include the inline trigonometry helpers before the profiling headers on Win32.
+#if defined( _MSC_VER ) && defined( _M_IX86 ) && !defined( BMS_WIN_FIXED_FUNCTION )
+// The DX6 through DX8 shader projects saw cosf before the inline SinCos helper.
 #include "mathlib/mathlib.h"
 #endif
 

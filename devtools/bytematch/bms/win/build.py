@@ -350,10 +350,11 @@ class Builder:
     def build(self, name, dep=False):
         if name in self.built:
             return self.built[name]
-        if name == "mathlib_legacy":
+        if name in {"mathlib_legacy", "mathlib_fixed_function"}:
             m = M.module("mathlib")
-            m["project_dir"] = "mathlib/legacy"
-            m["defines"].append("BMS_WIN_LEGACY_TOOLS")
+            m["project_dir"] = "mathlib/" + name[len("mathlib_"):]
+            m["defines"].append("BMS_WIN_LEGACY_TOOLS" if name == "mathlib_legacy"
+                                else "BMS_WIN_FIXED_FUNCTION")
             os.makedirs(os.path.join(REPO, m["project_dir"]), exist_ok=True)
         else:
             m = M.module(name)

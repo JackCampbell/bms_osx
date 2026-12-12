@@ -49,7 +49,7 @@ run_build() {
                 vaudio_vorbis engine server_bms client_bms blackmesaui
             sdk=($(PYTHONPATH="$B/win9" python3 -c 'import check_rebuild as c
 print(*(x for x in c.SDK if x not in ("vrad_launcher", "shadercompile_launcher")))'))
-            build_projects tools --r1 --reuse-deps stdshader_dx9 vphysics materialsystem studiorender \
+            build_projects tools --r1 --reuse-deps mathlib_fixed_function stdshader_dx9 vphysics materialsystem studiorender \
                 shaderapidx9 inputsystem captioncompiler AdminServer commedit pet vmt "${sdk[@]}" \
                 elementviewer filesystem_stdio soundsystem hlfaceposer dmxedit \
                 utils/demoinfo/demoinfo.vpc utils/sqlwrapper/sqlwrapper.vpc datamodel/win32/datamodel.vpc
@@ -71,10 +71,12 @@ print(*(x for x in c.SDK if x not in ("vrad_launcher", "shadercompile_launcher")
         tar -xf - -C "$D/legacy"
     git archive "$revision" vpc_scripts "$B/win" "$B/win2" "$B/win9" tier0 vstdlib interfaces mathlib dx9sdk |
         tar -xf - -C "$D/legacy"
-    for lib in tier0 tier1 vstdlib interfaces mathlib; do
+    for lib in tier0 tier1 vstdlib interfaces; do
         mkdir "$BMS_INT9_OUT/Release/$lib"
         cp "$out/Release/$lib/$lib.lib" "$BMS_INT9_OUT/Release/$lib/"
     done
+    mkdir "$BMS_INT9_OUT/Release/mathlib"
+    cp "$out/Release/mathlib_fixed_function/mathlib.lib" "$BMS_INT9_OUT/Release/mathlib/"
     prepare_prefix legacy
     (
         cd "$D/legacy"
