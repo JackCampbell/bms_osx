@@ -34,7 +34,7 @@ private:
 	static const int ReadSize = 4096;
 	bool ReadMore( int offset );
 #ifdef VORBIS_SCOUT_I386
-	bool InitFromFirstPage();
+	bool InitFromFirstPage( ogg_stream_state &firstPageStream );
 #endif
 
 	IAudioStreamEvent *m_event;
@@ -83,6 +83,8 @@ void CVorbisStream::SetPosition( unsigned int position ) { m_position = position
 #ifdef VORBIS_MSVC_X86
 // Share the checked read between header parsing and the decode loop.
 __declspec(noinline)
+#elif defined( VORBIS_SCOUT_I386 )
+inline
 #endif
 bool CVorbisStream::ReadMore( int offset )
 {
@@ -99,34 +101,31 @@ bool CVorbisStream::ReadMore( int offset )
 
 bool CVorbisStream::Init( IAudioStreamEvent *event )
 {
-#ifndef VORBIS_MSVC_X86
+#if !defined( VORBIS_MSVC_X86 ) && !defined( VORBIS_SCOUT_I386 )
 	if ( !event )
 		return false;
 #endif
 	m_event = event;
 	ogg_sync_init( &m_sync );
 	m_phase = 1;
+#ifdef VORBIS_SCOUT_I386
+	if ( !m_event )
+		return false;
+#endif
 	if ( !ReadMore( 0 ) || ogg_sync_pageout( &m_sync, &m_page ) != 1 )
 		return false;
 
-#ifdef VORBIS_SCOUT_I386
-	// GCC 4.8 can inline the checked first read into the factory and share
-	// the rest of the header parser with the out-of-line Init.
-	return InitFromFirstPage();
-}
-
-bool CVorbisStream::InitFromFirstPage()
-{
-#endif
 	if ( ogg_stream_init( &m_stream, ogg_page_serialno( &m_page ) ) != 0 )
 		return false;
 	vorbis_info_init( &m_info );
 	vorbis_comment_init( &m_comment );
 	m_phase = 2;
-#ifdef VORBIS_MSVC_X86
+#if defined( VORBIS_MSVC_X86 ) || defined( VORBIS_SCOUT_I386 )
 	if ( ogg_stream_pagein( &m_stream, &m_page ) < 0 )
 		return false;
+#endif
 
+#ifdef VORBIS_MSVC_X86
 	int headers = 0;
 	while ( headers < 3 )
 	{
@@ -154,8 +153,19 @@ bool CVorbisStream::InitFromFirstPage()
 		}
 	}
 #else
+#ifdef VORBIS_SCOUT_I386
+	// GCC 4.8 inlines through page submission. Pass the stream it just
+	// initialized to the shared parser for the identification packet.
+	return InitFromFirstPage( m_stream );
+}
+
+bool CVorbisStream::InitFromFirstPage( ogg_stream_state &firstPageStream )
+{
+	if ( ogg_stream_packetout( &firstPageStream, &m_packet ) != 1 ||
+#else
 	if ( ogg_stream_pagein( &m_stream, &m_page ) < 0 ||
 	     ogg_stream_packetout( &m_stream, &m_packet ) != 1 ||
+#endif
 	     vorbis_synthesis_headerin( &m_info, &m_comment, &m_packet ) < 0 )
 		return false;
 
@@ -195,6 +205,9 @@ bool CVorbisStream::InitFromFirstPage()
 
 int CVorbisStream::Decode( void *buffer, unsigned int bufferSize )
 {
+#ifdef VORBIS_SCOUT_I386
+	const int blockFrames = ReadSize / m_info.channels;
+#endif
 	const unsigned int frameBytes = m_info.channels * sizeof( int16_t );
 #ifdef VORBIS_MSVC_X86
 	char *output = static_cast<char *>( buffer );
@@ -278,7 +291,11 @@ int CVorbisStream::Decode( void *buffer, unsigned int bufferSize )
 #else
 				const unsigned int bytesLeft = bufferSize - written;
 				const int maxFrames = bytesLeft / frameBytes;
+#ifdef VORBIS_SCOUT_I386
+				samples = (std::min)( samples, (std::min)( blockFrames, maxFrames ) );
+#else
 				samples = (std::min)( samples, (std::min)( ReadSize / m_info.channels, maxFrames ) );
+#endif
 #endif
 				for ( int frame = 0; frame < samples; ++frame )
 				{
