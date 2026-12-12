@@ -64,6 +64,19 @@ $(OBJ_DIR)/texturemanager.o: override GCC_ExtraCompilerFlags += --param max-inli
 $(OBJ_DIR)/texturemanager.o: /tu_flags.mk
 endif
 
+# GCC 4.8 inlines the binary block cleanup and insertion in the DMX element
+# methods. Keep the string insertion and the binary array reader's GetType
+# call out of line. Only the shared PIC archive uses these limits.
+ifeq ($(BMS_MAK),dmxloader_linux32.mak)
+ifneq ($(BMS_NONPIC),1)
+$(OBJ_DIR)/dmxattribute.o: override GCC_ExtraCompilerFlags += \
+    --param large-function-insns=215 --param large-function-growth=125 \
+    --param max-inline-insns-single=150 --param max-inline-insns-auto=36 \
+    --param large-unit-insns=10060
+$(OBJ_DIR)/dmxattribute.o: /tu_flags.mk
+endif
+endif
+
 # Match the VVD, IK and MDL file swappers in both Scout datacache variants.
 ifneq ($(filter datacache_linux32.mak datacache_linux32_srv.mak,$(BMS_MAK)),)
 $(OBJ_DIR)/studiobyteswap.o: override GCC_ExtraCompilerFlags += --param max-inline-insns-single=200 -DBMS_SCOUT_MDL_COUNTS
