@@ -45,6 +45,10 @@
 
 // Data descriptions for byte swapping - only needed
 // for structures that are written to file for use by the game.
+#if defined( _MSC_VER ) && defined( _M_IX86 ) && defined( BMS_WIN_VBSPINFO )
+#include "bsplib_names.inl"
+#endif
+
 BEGIN_BYTESWAP_DATADESC( dheader_t )
 	DEFINE_FIELD( ident, FIELD_INTEGER ),
 	DEFINE_FIELD( version, FIELD_INTEGER ),

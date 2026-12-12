@@ -99,6 +99,14 @@ extern	Vector			g_vertnormals[MAX_MAP_VERTNORMALS];
 extern	int			    numnodes;
 extern	dnode_t		    dnodes[MAX_MAP_NODES];
 
+#if defined( _MSC_VER ) && defined( _M_IX86 ) && defined( BMS_WIN_VBSPINFO )
+// The Win32 BSP inspector declares the reader state before the texture data.
+extern int numworldlightsLDR;
+extern int numworldlightsHDR;
+extern dheader_t *g_pBSPHeader;
+extern struct Lump_t g_Lumps;
+#endif
+
 extern  CUtlVector<texinfo_t> texinfo;
 
 extern	int			    numtexdata;

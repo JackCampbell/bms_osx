@@ -22,14 +22,14 @@ STUDIO = ("r_studiodraw.cpp", "studiorendercontext.cpp")
 INPUT = ("inputsystem.cpp", "inputsystem_win32.cpp", "key_translation.cpp", "steamcontroller.cpp")
 
 
-def prepare(scratch, projects, libraries):
+def prepare(scratch, projects, libraries, *, studio_math=True):
     src = scratch / "src"
     src.mkdir()
     for directory in ("public", "common", "thirdparty", "dx9sdk"):
         (src / directory).symlink_to(ROOT / directory)
     for project, files in projects.items():
         dest = src / project
-        out = (dest / "studio" if project == "mathlib" else dest) / "Release"
+        out = (dest / "studio" if project == "mathlib" and studio_math else dest) / "Release"
         out.mkdir(parents=True)
         for pattern in ("*.h", "*.inl", *files):
             for header in (ROOT / project).glob(pattern):
@@ -75,9 +75,14 @@ class Probe(build.Builder):
         return module["_lib"]
 
     def build(self, name, dep=False):
-        directory, library = ("mathlib/studio", "mathlib") if name == "mathlib_studio" else (name, name)
-        if dep and not (Path(build.REPO) / directory / "Release" / (library + ".lib")).is_file():
-            raise FileNotFoundError(f"Refusing to rebuild missing dependency {name}")
+        if dep:
+            if name == "mathlib_studio":
+                directory, library = "mathlib/studio", "mathlib"
+            else:
+                module = build.M.module(name)
+                directory, library = module["project_dir"], module["output"]
+            if not (Path(build.REPO) / directory / "Release" / (library + ".lib")).is_file():
+                raise FileNotFoundError(f"Refusing to rebuild missing dependency {name}")
         return super().build(name, dep)
 
 
@@ -136,7 +141,7 @@ def compare(project, path):
         raise ValueError(f"Retail digest differs from the build 26713286 ledger for {project}")
     print(path, result)
     ref, actual = (raw_pe.describe(p.read_bytes())[1] for p in (retail, path))
-    for key in (".data", ".reloc"):
+    for key in (".data", ".rsrc" if project == "utils_vbspinfo" else ".reloc"):
         print(key, raw_pe.difference(ref[key], actual[key]))
     if project == "inputsystem":
         report_imports(retail, path)
