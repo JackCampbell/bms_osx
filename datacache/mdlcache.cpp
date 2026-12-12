@@ -362,8 +362,13 @@ public:
 	virtual void *QueryInterface( const char *pInterfaceName );
 	virtual InitReturnVal_t Init();
 	virtual void Shutdown();
+#ifdef BMS_SCOUT_MDL_TIERS
+	virtual const AppSystemInfo_t* GetDependencies() { return NULL; }
+	virtual AppSystemTier_t GetTier() { return APP_SYSTEM_TIER3; }
+#else
 	virtual const AppSystemInfo_t* GetDependencies() { return BaseClass::GetDependencies(); }
 	virtual AppSystemTier_t GetTier() { return BaseClass::GetTier(); }
+#endif
 	virtual void Reconnect( CreateInterfaceFn factory, const char *pInterfaceName ) { BaseClass::Reconnect( factory, pInterfaceName ); }
 
 	// Inherited from IStudioDataCache

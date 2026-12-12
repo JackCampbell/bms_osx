@@ -66,8 +66,9 @@ endif
 
 # Match the VVD, IK and MDL file swappers in both Scout datacache variants.
 ifneq ($(filter datacache_linux32.mak datacache_linux32_srv.mak,$(BMS_MAK)),)
-$(OBJ_DIR)/studiobyteswap.o: override GCC_ExtraCompilerFlags += --param max-inline-insns-single=200
-$(OBJ_DIR)/studiobyteswap.o: /tu_flags.mk
+$(OBJ_DIR)/studiobyteswap.o: override GCC_ExtraCompilerFlags += --param max-inline-insns-single=200 -DBMS_SCOUT_MDL_COUNTS
+$(OBJ_DIR)/mdlcache.o: override GCC_ExtraCompilerFlags += -DBMS_SCOUT_MDL_TIERS
+$(OBJ_DIR)/studiobyteswap.o $(OBJ_DIR)/mdlcache.o: /tu_flags.mk
 endif
 
 # The i386 client engine embeds TLS-enabled curl. Keep this private to the

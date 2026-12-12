@@ -166,6 +166,23 @@ T SrcNative( T *idx )
 	return ret;
 }
 
+#ifdef BMS_SCOUT_MDL_COUNTS
+// Give GCC 4.8 a separate inlining decision for these loop bounds.
+// The callback may change the field, so read it again on each iteration.
+template< class T >
+inline T SrcNativeCount( T *idx )
+{
+	T ret = *idx;
+	if ( !g_bNativeSrc )
+	{
+		g_Swap.SwapBuffer( &ret, idx );
+	}
+	return ret;
+}
+#else
+#define SrcNativeCount SrcNative
+#endif
+
 template< class T >
 T DestNative( T *idx )
 {
@@ -2370,7 +2387,7 @@ void ProcessMDLFields( void *pDataBase, datadescProcessFunc_t pfnProcessFunc  )
 
 	pData = (byte*)pHdr + SrcNative( &pHdr->flexcontrolleruiindex );
 	mstudioflexcontrollerui_t *pFlexControllerRemap = (mstudioflexcontrollerui_t*)pData;
-	for ( int i = 0; i < SrcNative( &pHdr->numflexcontrollerui ); ++i, ++pFlexControllerRemap )
+	for ( int i = 0; i < SrcNativeCount( &pHdr->numflexcontrollerui ); ++i, ++pFlexControllerRemap )
 	{
 		ProcessFields( pFlexControllerRemap, &mstudioflexcontrollerui_t::m_DataMap, pfnProcessFunc );
 	}
@@ -2379,7 +2396,7 @@ void ProcessMDLFields( void *pDataBase, datadescProcessFunc_t pfnProcessFunc  )
 
 	pData = (byte*)pHdr + SrcNative( &pHdr->flexruleindex );
 	mstudioflexrule_t *pFlexRule = (mstudioflexrule_t*)pData;
-	for ( int i = 0; i < SrcNative( &pHdr->numflexrules ); ++i, ++pFlexRule )
+	for ( int i = 0; i < SrcNativeCount( &pHdr->numflexrules ); ++i, ++pFlexRule )
 	{
 		ProcessFields( pFlexRule, &mstudioflexrule_t::m_DataMap, pfnProcessFunc );
 	}
@@ -2406,7 +2423,7 @@ void ProcessMDLFields( void *pDataBase, datadescProcessFunc_t pfnProcessFunc  )
 
 	pData = (byte*)pHdr + SrcNative( &pHdr->includemodelindex );
 	mstudiomodelgroup_t *pMdl = (mstudiomodelgroup_t*)pData;
-	for ( int i = 0; i < SrcNative( &pHdr->numincludemodels ); ++i, ++pMdl )
+	for ( int i = 0; i < SrcNativeCount( &pHdr->numincludemodels ); ++i, ++pMdl )
 	{
 		ProcessFields( pMdl, &mstudiomodelgroup_t::m_DataMap, pfnProcessFunc );
 	}
@@ -2453,6 +2470,10 @@ void ProcessMDLFields( void *pDataBase, datadescProcessFunc_t pfnProcessFunc  )
 	}
 }
 
+
+#ifndef BMS_SCOUT_MDL_COUNTS
+#undef SrcNativeCount
+#endif
 
 #pragma warning( pop ) // local variable is initialized but not referenced
 
