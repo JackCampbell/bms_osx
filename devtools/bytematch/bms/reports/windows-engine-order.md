@@ -365,3 +365,37 @@ The raw data comparison still counts the build strings, feature counters and com
 4. Check the channel, mixer client, engine client, Workshop, game, engine VGUI and list view tables at their previous addresses. Their 6, 4, 163, 13, 19, 46 and 237 entries match. The 528 bytes at 0x101d1bf0, eight session bodies, 177 JPEG bodies, five voice callbacks, 212 DSP and 85 mixer bodies remain literal. In [0x101054f0, 0x1011a780), 240 of 241 distinct rendering bodies match and the other has 60 differences.
 
 The link emitted no LNK4206. All 63 win9 tests passed, including the private dependency and clean archive directory checks. The changed translation units and headers retained the parent tokens and include order under Scout, Darwin and ordinary VC12 x86 defines after expanding the local inline files and treating other includes as references. No full project build, other-platform build or game run was performed. The full ledgers are unchanged.
+
+## Win32 decal traversal and ambient cube inputs
+
+Starting at `97b97689c`, the scoped VC12 engine link reduced the raw .text difference against depot 362894 build 26713286 from 95 bytes to 53. The section has 3,265,402 virtual bytes and 3,265,536 raw bytes. Its SHA-256 is `50ec5e621e45bcdda21b427dcffb951b637d13804e90b6357766d372f7c46aef`.
+
+| Scoped link | Whole-file differences | Raw .text differences | Literal map intervals |
+|---|---:|---:|---:|
+| Rebuilt baseline | 10,924 | 95 | 19,208 |
+| Skip displacements with no decals | 10,905 | 76 | 19,209 |
+| Bind both ambient cube inputs by reference | 10,882 | 53 | 19,209 |
+
+### Instruction order
+
+`DispInfo_ClearDecalFlags` now checks `m_FirstDecal` before declaring the traversal handle, as the adjacent batch loop does. A guard after the handle initialization left 19 differences. The earlier guard lets VC12 assign EAX to the displacement index, ECX to the decal and EDX to the sentinel and scaled offset. All 128 bytes at 0x100f11e0 match.
+
+In `DrawStaticPropArrayFast`, binding the instance color and then the cached color to separate const references fixed 23 bytes. VC12 now loads the destination into EDX at 0x10115e99, where retail does. The first cube vector still differs in 37 bytes. VC12 loads cached X first and adds the instance X component, then loads instance Y and Z and adds the cached components. Retail starts with cached Y and Z and adds X last. The stores at 0x10115e9f and the rest of the function match. Swapping the operands after binding both references tied this result. Binding the cached color first increased the function size by 16 bytes.
+
+`Mod_LoadVertNormals` still differs in 16 bytes at 0x1012a010. Retail advances the normal pointer in ECX and rounds components using EAX as the index. Inline helpers, separate loop guards, explicit curl components and equivalent length and normalization calls did not recover those registers. The checkout keeps the original function.
+
+### Compiler trials
+
+Disabling /Zo, compiling without a PCH under /Z7 or /Zi, and disabling /Gw and /Zc:inline together all retained the original three function bodies. The last combination emitted additional functions. /arch:SSE2 changed 12, 37 and 34 existing function bodies in `disp_interface`, `modelloader` and `l_studio` respectively. That probe used the SSE PCH and VC12 warned about the changed `_M_IX86_FP` definition. The final build uses the original options.
+
+Recompiling the two VGUI sources with bare filenames, dot-relative paths or absolute Jenkins paths produced the same anonymous namespace suffixes. Removing /FC or replacing /Z7 with /Zi also retained `c378ce29` in Frame and `6bfc7e13` in ScrollBar. Retail uses `f188b5d9` and `69555f38`. The link keeps the previous VGUI archive and counts all 19 differing .data bytes.
+
+### Reproduce the scoped result
+
+1. Start with a private copy of the preceding `pass2.rsp`. Keep the retained render PCH, VC12 integration 12 FC Release flags, /Z7, /DBMS_WIN32 and /DEBUG. Rebuilding the three original translation units at `97b97689c` reproduced the previous raw .text SHA-256 of `8096296ad8b5363f545c8cfc3e7c6e2ccdc0b5da812b7122bf0669fe7f7dee2a`.
+2. Compile the edited `disp_interface.cpp` and `l_studio.cpp` into a fresh directory. Substitute only those two object paths in the 339-line link response. The two objects contain 138 and 361 COFF functions respectively. Only the two target bodies changed. Their sizes remain 117 and 6,711 bytes and their COFF relocation records agree with the originals.
+3. Compare the linked image with the one built using all three recompiled objects. Both produced the same raw .text, .data, .rsrc and .reloc. The two files differed by 24 bytes. The linker timestamps account for eight and the CodeView GUID for 16. The second unsigned DLL has SHA-256 `7177d11659a97d8b8fc58b48c969d8185cf2a458f4ac945ccff75101da0e489a`. The whole-file comparison with retail includes all metadata and the 10,344-byte retail certificate.
+
+All 19,212 map entries kept their addresses. All 19,208 prior literal intervals and every previously matching .text byte survived. The new code differs from the baseline at 78 byte positions. Of these, 42 now match retail and 36 still differ. The rendering range retains 240 of 241 literal bodies. All 65,285 HIGHLOW locations and values, 432 import slots, 4,576 import references and 5,889 targets in [0x10310000, 0x10320000) match retail. The channel, mixer client, engine client, Workshop, game, engine VGUI and list view tables retain their 6, 4, 163, 13, 19, 46 and 237 matching entries. All five section layouts agree.
+
+All 63 win9 tests passed. The two sources retained the parent tokens and include order under Scout, Darwin and ordinary VC12 x86 defines with local inline files expanded and other includes treated as references. The compile retained C4389 in `l_studio`. The link emitted no LNK4206. No client, other platform or full project build ran. The client mixer, full ledgers and retained inputs are unchanged.

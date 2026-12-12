@@ -795,6 +795,10 @@ void DispInfo_ClearDecalFlags( CDispInfo **pVisibleDisps, int nVisibleDisps )
 	for ( int iDisp = 0; iDisp < nVisibleDisps; ++iDisp )
 	{
 		CDispInfo *pDisp = pVisibleDisps[iDisp];
+#if defined( BMS_WIN32 )
+		if ( pDisp->m_FirstDecal == DISP_DECAL_HANDLE_INVALID )
+			continue;
+#endif
 		DispDecalHandle_t hDecal = pDisp->m_FirstDecal;
 		while ( hDecal != DISP_DECAL_HANDLE_INVALID )
 		{
