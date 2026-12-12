@@ -713,6 +713,11 @@ class Builder2(B.Builder):
         if self.a.force_unresolved:
             args.append("/FORCE:UNRESOLVED")
 
+        if mod_stem == "engine":
+            # Resolve the engine export before the first string reference.
+            # VC12 then extracts interface.obj before strtools.obj from tier1.
+            args.append("/INCLUDE:_CreateInterface")
+
         # Link objects (including the CRT conversion helpers)
         for o in m["link_objects"]:
             if o == "lib/public/ftol3.obj":

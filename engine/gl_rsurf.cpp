@@ -836,6 +836,13 @@ void Shader_AddSurfaceDynamicTextureOnly( CMeshBuilder &meshBuilder, SurfaceHand
 	}
 }
 
+#ifdef BMS_WIN32
+// VC12 sorts these helpers by name. The normal pass precedes texture-only,
+// and the full G-buffer pass follows both.
+#define BuildMSurfaceVertexArraysTextureOnlyNormal BuildMSurfaceVertexArraysTextureAndNormal
+#define Shader_AddSurfaceDynamicTextureOnlyNormal Shader_AddSurfaceDynamicTextureAndNormal
+#define Shader_AddSurfaceDynamicGBuffer Shader_AddSurfaceDynamicWithGBuffer
+#endif
 void BuildMSurfaceVertexArraysTextureOnlyNormal( worldbrushdata_t *pBrushData, SurfaceHandle_t surfID, CMeshBuilder &builder )
 {
 	int vertCount = MSurf_VertCount(surfID);
@@ -977,6 +984,12 @@ void Shader_DrawDynamicChain( IMatRenderContext *pRenderContext, const CMSurface
 		MSL_FOREACH_SURFACE_IN_GROUP_END()
 	}
 }
+
+#ifdef BMS_WIN32
+#undef BuildMSurfaceVertexArraysTextureOnlyNormal
+#undef Shader_AddSurfaceDynamicTextureOnlyNormal
+#undef Shader_AddSurfaceDynamicGBuffer
+#endif
 
 void Shader_DrawChainsDynamic( IMatRenderContext *pRenderContext, const CMSurfaceSortList &sortList, int nSortGroup, ERenderDepthMode DepthMode )
 {
@@ -2197,11 +2210,20 @@ static void Shader_WorldShadowDepthFill( IMatRenderContext *pRenderContext, CWor
 
 
 #ifdef _MSC_VER
+#ifdef BMS_WIN32
+// Keep the two depth-fill helpers together in the VC12 object.
+#define Shader_WorldGBufferFillSurfChain Shader_WorldZFillSurfChainWithNormals
+#endif
 static void Shader_WorldGBufferFillSurfChain( const CMSurfaceSortList &sortList, const surfacesortgroup_t &group, CMeshBuilder &meshBuilder, int &nStartVertIn, unsigned int includeFlags )
 {
+#ifdef BMS_WIN32
+	int nStartVert = nStartVertIn;
+#endif
 	mvertex_t *pWorldVerts = host_state.worldbrush->vertexes;
 	Vector *pWorldNormals = host_state.worldbrush->vertnormals;
+#ifndef BMS_WIN32
 	int nStartVert = nStartVertIn;
+#endif
 
 	MSL_FOREACH_SURFACE_IN_GROUP_BEGIN(sortList, group, nSurfID)
 	{
@@ -2228,8 +2250,13 @@ static void Shader_WorldGBufferFillSurfChain( const CMSurfaceSortList &sortList,
 				for ( int i = 0; i < MSurf_VertCount(nSurfID); i++ )
 				{
 					int vertIndex = host_state.worldbrush->vertindices[firstVert + i];
+#ifdef BMS_WIN32
+					meshBuilder.Position3fv( pWorldVerts[vertIndex].position.Base() );
+					int normalIndex = host_state.worldbrush->vertnormalindices[firstNormal + i];
+#else
 					int normalIndex = host_state.worldbrush->vertnormalindices[firstNormal + i];
 					meshBuilder.Position3fv( pWorldVerts[vertIndex].position.Base() );
+#endif
 					meshBuilder.Normal3fv( pWorldNormals[normalIndex].Base() );
 					meshBuilder.AdvanceVertex();
 				}
@@ -2541,6 +2568,9 @@ static void Shader_WorldGBufferFill( IMatRenderContext *pRenderContext, CWorldRe
 		Shader_DrawDynamicChain( pRenderContext, sortList, *alphatestedGroups[i], DEPTH_MODE_GBUFFER_FAST );
 	}
 }
+#ifdef BMS_WIN32
+#undef Shader_WorldGBufferFillSurfChain
+#endif
 #line 2210
 
 
@@ -4849,6 +4879,10 @@ void CBrushBatchRender::DrawOpaqueBrushModel( IMatRenderContext *pRenderContext,
 		skipLight = true;
 	}
 
+#ifdef BMS_WIN32
+	bool bDepthOverride = DepthMode == DEPTH_MODE_SHADOW || DepthMode == DEPTH_MODE_SSA0 ||
+		DepthMode == DEPTH_MODE_GBUFFER_FAST || DepthMode == DEPTH_MODE_GBUFFER_FAST2;
+#else
 	bool bDepthOverride = false;
 	if ( DepthMode == DEPTH_MODE_SHADOW || DepthMode == DEPTH_MODE_SSA0 )
 	{
@@ -4862,6 +4896,7 @@ void CBrushBatchRender::DrawOpaqueBrushModel( IMatRenderContext *pRenderContext,
 	{
 		bDepthOverride = true;
 	}
+#endif
 	if ( !skipLight )
 	{
 		skipLight = ( DepthMode != DEPTH_MODE_NORMAL );
@@ -4877,6 +4912,10 @@ void CBrushBatchRender::DrawOpaqueBrushModel( IMatRenderContext *pRenderContext,
 		{
 			brushrenderbatch_t &batch = pRender->pBatches[mesh.firstBatch + j];
 
+#ifdef BMS_WIN32
+			// VC12 keeps the zero surface index in a register across material setup.
+			int k = 0;
+#endif
 			CMeshBuilder meshBuilder;
 			IMaterial *pMaterial = NULL;
 
@@ -4958,7 +4997,11 @@ void CBrushBatchRender::DrawOpaqueBrushModel( IMatRenderContext *pRenderContext,
 			meshBuilder.Begin( pBuildMesh, MATERIAL_TRIANGLES, 0, batch.indexCount );
 #endif
 
+#ifdef BMS_WIN32
+			for ( ; k < batch.surfaceCount; k++ )
+#else
 			for ( int k = 0; k < batch.surfaceCount; k++ )
+#endif
 			{
 				brushrendersurface_t &surface = pRender->pSurfaces[batch.firstSurface + k];
 				SurfaceHandle_t surfID = firstSurfID + surface.surfaceIndex;

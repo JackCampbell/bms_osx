@@ -2325,7 +2325,11 @@ static int SaveGameSortFunc( const void *lhs, const void *rhs )
 	return 0;
 }
 
+#ifdef BMS_WIN32
+int ReadSaveNameAndComment( FileHandle_t f, OUT_Z_CAP(nameSize) char *name, int nameSize, OUT_Z_CAP(commentSize) char *comment, int commentSize )
+#else
 int SaveReadNameAndComment( FileHandle_t f, OUT_Z_CAP(nameSize) char *name, int nameSize, OUT_Z_CAP(commentSize) char *comment, int commentSize )
+#endif
 {
 	int i, tag, size, tokenSize, tokenCount;
 	char *pSaveData, *pFieldName, **pTokenList;
@@ -2698,7 +2702,11 @@ int CL_GetBackgroundLevelIndex( int nNumChapters )
 
 			char szMapName[32];
 			char szComment[80];
+#ifdef BMS_WIN32
+			int readok = ReadSaveNameAndComment( fh, szMapName, sizeof( szMapName ), szComment, sizeof( szComment ) );
+#else
 			int readok = SaveReadNameAndComment( fh, szMapName, sizeof( szMapName ), szComment, sizeof( szComment ) );
+#endif
 			g_pFileSystem->Close( fh );
 			if ( !readok )
 			{

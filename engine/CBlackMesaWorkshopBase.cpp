@@ -224,7 +224,11 @@ void CBlackMesaWorkshopBase::OnQuerySusbcribedAddons( SteamUGCQueryCompleted_t *
 	{
 		if ( audiosourcecache )
 		{
+#ifdef BMS_WIN32
+			audiosourcecache->BuildSearchPathCaches();
+#else
 			audiosourcecache->UpdateSearchPaths();
+#endif
 		}
 
 		if ( g_pWorkshopImporter )
