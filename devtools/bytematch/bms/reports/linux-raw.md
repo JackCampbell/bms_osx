@@ -27,6 +27,8 @@ The IPA dump gave the render context, functor and IRefCounted calls to `DoReleas
 
 Four of 4,058 local virtual method slots still differ, each by one byte. Four symbol values differ by one byte each. The deleting destructors of `CThreadAcquire` and `CThreadRelease` start at `0x39b20` and `0x39b90`, respectively. Retail reverses them and their seven-byte thunks at `0x39b80` and `0x39bf0`. The 24 object files contain only one definition of each deleting destructor. The two sections already have this order in `cmaterialsystem.o` before linking. Giving the release class default ELF visibility kept that order. An explicit acquire destructor reversed the deleting pair but also reversed the previously correct non-deleting pair. Neither trial is in the build.
 
+The two 90-byte deleting destructors call the same four addresses in order, `0x1a86b`, `0x13930`, `0x13770` and `0x1ab30`. They compute the same GOT base, since `0x39b2a + 0x1444ca` and `0x39b9a + 0x14445a` both equal `0x17dff4`. The other instructions agree after resolving relative calls. The seven-byte thunks match by name. The raw comparison still counts all eight pointer and symbol differences.
+
 ### Verification
 
 I rebuilt `cmaterialsystem.cpp` and `studiobyteswap.cpp` for both variants and `mdlcache.cpp` for the client. I used Scout 0.20221019.0 amd64 with the i386 assembler, private copies of the remaining objects and precompiled headers, and read-only focus archives. I linked, generated companions and stripped in Scout i386. The outputs are under `obj_bms/orders/game/bin` in the measurement checkout.
