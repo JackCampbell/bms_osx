@@ -1,5 +1,59 @@
 # Linux raw hashes for Black Mesa 26713286
 
+## Scout server libraries at `d5be50514`
+
+The [three incremental links](linux-scout-server.tsv) match retail at every offset outside the GNU build ID and the debug-link CRC. None matches the whole-file SHA-256. The [ordering run](linux-scout-ordering.tsv) and the [partial run](linux-scout-partial.tsv) supply the previous counts. The full ledgers remain unchanged.
+
+| File in bin | Previous differing bytes | Current differing bytes | Build ID | Debug CRC | Named functions matched | Local virtual slots matched |
+|---|---:|---:|---:|---:|---:|---:|
+| datacache_srv.so | 25 | 24 | 20 | 4 | 725/725 | 450/450 |
+| materialsystem_srv.so | 32 | 24 | 20 | 4 | 4,404/4,404 | 4,058/4,058 |
+| replay_srv.so | 30 | 23 | 19 | 4 | 1,282/1,282 | 1,538/1,538 |
+
+One replay build ID byte happens to match. The three files have zero differing code bytes, and their code hashes agree with the earlier retail measurements.
+
+### Datacache
+
+GCC 4.8.4 shares a counter between scalar replacements and split functions. Moving `NotifyFileUnloaded` after `IsDataLoaded` produced `.part.113` and displaced both the original function and the split body. Instead, `IsDataLoaded` now calls two inline queries on `studiodata_t` for the mesh and collision flags. The function splitting dump shows `IsStudioMeshLoaded.isra.19` and `IsVCollideLoaded.isra.20` before GCC splits `NotifyFileUnloaded`. Its 173-byte body at `0x2bc00` now has the retail suffix `.part.114`. The extra named match accounts for the increase from 724 to 725.
+
+### Material system
+
+GCC gave each pair of calls to the base job destructor the same inlining cost. Inlining the command-line option check early put the deleting destructors in retail order but changed which of two loops in `ReloadFilesInList` inlined `NextInorder`. The call left out of line moved from offset `0x82` to `0x17f`. The function grew from 547 to 615 bytes.
+
+Inlining the cubemap key calculation early preserved the loops. Using `clamp` directly left two different code bytes in `LookupParallaxCubemapVolume`. GCC exchanged the operands of the index bounds comparison and emitted `jge` instead of `jle`. The signed integer coordinate helper keeps the original comparison. GCC considers six calls to it across lookup and update. The inlining dump now shows release before acquire for both destructor pairs. The deleting destructors start at `0x39b20` and `0x39b90`, with thunks at `0x39b80` and `0x39bf0`. Instantiating `Release` for IRefCounted, CFunctor and IMatRenderContextInternal in that order preserves all three previous addresses. Naming the index validity result keeps `CSWTCH.2034`.
+
+### Replay
+
+The local publisher now declares its destructor in the class. GCC inlines the local `SimulateDelay` call before ranking the queue cleanup calls. The FTP and local non-deleting destructors now start at `0x30e10` and `0x30e80`. The deleting pair, the selection branch in `SV_PublishFile` and the two ten-byte job thunks still match. GCC warns that `SimulateDelay` might not be inlinable because the definition has `always_inline` without the C++ `inline` specifier. The separate FTP translation unit still needs its external definition. Forcing early inlining of `GetJobForPhase` or `PrintErrors` instead changed code in `Think`.
+
+### Verification
+
+I started at `9f1f093b2` and used private copies of the ordering run's datacache and material server objects and material precompiled header, plus the replay server objects from the focused run. I used the existing focus archives read-only, including static curl 7.39.0. I rebuilt only `mdlcache.cpp`, `cmaterialsystem.cpp` and `sv_filepublish.cpp` with the Scout 0.20221019.0 amd64 SDK and i386 assembler. I kept the Linux32 server makefile flags, including `-DBMS_SCOUT_MDL_TIERS` for the model cache. For compiler evidence I added `-fdump-tree-fnsplit` to the model cache compile and `-fdump-ipa-inline` to the material and replay compiles, with details enabled for replay. I linked, generated debug companions and stripped with `strip -S` in Scout i386. The installed files are in `obj_bms/server/game/bin` in the measurement checkout.
+
+For each pair I ran `raw_hashes.compare`, `verify_ledger.check_pair` and `shasum -a 256`. All three companions passed `debug_links.check`. The named checks reported no wrong targets, undecided target fields or wrong literals. All local virtual slot addresses and unwind sizes agreed. All 16 Linux unit tests passed. A Clang preprocessing check against the starting commit expanded local inline files and retained other include names. Tokens matched on Win32, macOS, Linux x86-64, the Scout client and Linux i386 with GCC 13 macros. I did not build other platforms or run the game.
+
+To recheck one installed pair, set `G` and `R` to the built and retail game roots. Set `P` to `datacache`, `materialsystem` or `replay`. Use the corresponding server objects and leave the debug companion beside the installed library. Set `slot` to the shared build slot launcher and run each check separately.
+
+```bash
+L=devtools/bytematch/bms/linux
+"$slot" python3 "$L/fnmatch_named.py" "$R/bin/${P}_srv.so" "$P/obj_focus_srv"
+"$slot" python3 "$L/vtable_order.py" "$G/bin/${P}_srv.so" "$R/bin/${P}_srv.so"
+"$slot" env PYTHONPATH="$L" python3 - "$G" "$R" "$P" "$L/../reports/linux-scout-server.tsv" <<'PY'
+import csv, sys
+from pathlib import Path
+import debug_links, raw_hashes, verify_ledger
+
+game, retail, project, ledger = sys.argv[1:]
+name = f"bin/{project}_srv.so"
+with open(ledger) as stream:
+    row = next(r for r in csv.DictReader(stream, delimiter="\t") if r["file"] == name)
+built, reference = Path(game, name), Path(retail, name)
+assert list(map(str, raw_hashes.compare(built, reference))) == list(row.values())[1:8]
+assert verify_ledger.check_pair(row, built, reference) == list(row.values())[8:10]
+assert debug_links.check(built)[0] == "verified"
+PY
+```
+
 ## Scout datacache and material order at `aa3a9158c`
 
 All four [incremental links](linux-scout-ordering.tsv) match their retail `.text` sections. Each build differs in all 20 bytes of the GNU build ID and all four bytes of the debug-link checksum. Neither client has any other difference. No whole-file SHA-256 matches. The full ledgers are unchanged.
