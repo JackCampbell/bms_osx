@@ -44,11 +44,18 @@ $(OBJ_DIR)/physics_main_shared.o: override GCC_ExtraCompilerFlags += \
 $(OBJ_DIR)/activitylist.o $(OBJ_DIR)/basecombatweapon_shared.o \
     $(OBJ_DIR)/ai_activity.o $(OBJ_DIR)/physics_main_shared.o: /tu_flags.mk
 
+# The game server defines the conveyor proxy just before the send table.
+$(OBJ_DIR)/func_movelinear.o: override GCC_ExtraCompilerFlags += -DBMS_SCOUT_MOVELINEAR
+# Keep the handle setter and the last LaserOff call out of line in RunTask.
+$(OBJ_DIR)/proto_sniper.o: override GCC_ExtraCompilerFlags += --param large-unit-insns=9887
+$(OBJ_DIR)/func_movelinear.o $(OBJ_DIR)/proto_sniper.o: /tu_flags.mk
+
 # Inline FindActBusyHintNode in SelectScheduleWhileNotBusy.
 $(OBJ_DIR)/ai_behavior_actbusy.o: override GCC_ExtraCompilerFlags += --param large-unit-insns=15218
-# Keep the base Precache call without changing CMortarShell::Create.
+# Use IsPlayerManned in ShouldTransmit. Keep the base Precache call
+# without changing CMortarShell::Create.
 $(OBJ_DIR)/func_tank.o: override GCC_ExtraCompilerFlags += \
-    --param inline-unit-growth=28 --param large-unit-insns=14496
+    --param inline-unit-growth=28 --param large-unit-insns=14496 -DBMS_SCOUT_FUNC_TANK
 # Inline GetZ in SpliceEdit and SplitEdit without changing ShouldHitEntity.
 $(OBJ_DIR)/nav_area.o: override GCC_ExtraCompilerFlags += --param large-unit-insns=19397
 # Keep the MarkStairAreas call in CreateNavAreasFromNodes.
