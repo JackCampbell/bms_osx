@@ -155,6 +155,15 @@ $(OBJ_DIR)/texturemanager.o: override GCC_ExtraCompilerFlags += --param max-inli
 $(OBJ_DIR)/texturemanager.o: /tu_flags.mk
 endif
 
+# The Scout game server and client share the PIC particle archive.
+# Emit CopyParticleAttributes first and use the file/line allocator for collections.
+ifeq ($(BMS_MAK),particles_linux32.mak)
+ifneq ($(BMS_NONPIC),1)
+$(OBJ_DIR)/particles.o: override GCC_ExtraCompilerFlags += -DBMS_SCOUT_PARTICLES
+$(OBJ_DIR)/particles.o: /tu_flags.mk
+endif
+endif
+
 # GCC 4.8 inlines the binary block cleanup and insertion in the DMX element
 # methods. Keep the string insertion and the binary array reader's GetType
 # call out of line. Only the shared PIC archive uses these limits.
