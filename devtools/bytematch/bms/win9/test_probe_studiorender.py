@@ -23,6 +23,7 @@ class ProbeTest(unittest.TestCase):
 
     def test_serial_options(self):
         for tool, args, flag in (("cl", ["/c", "unit.cpp"], "/cgthreads1"),
+                                 ("cl", ["/TP", "LzmaEnc.c"], "/cgthreads1"),
                                  ("link", ["unit.obj"], "/CGTHREADS:1")):
             invoke = Mock(return_value=(0, 1))
             probe.serial_run("studiorender", tool, args, "log", invoke)
@@ -30,7 +31,8 @@ class ProbeTest(unittest.TestCase):
 
     def test_reject_parallel_or_multiple_sources(self):
         invoke = Mock()
-        for args in (["/MP", "one.cpp"], ["/mp2", "one.cpp"], ["one.cpp", "two.cpp"], []):
+        for args in (["/MP", "one.cpp"], ["/mp2", "one.cpp"], ["one.cpp", "two.cpp"],
+                     ["one.cpp", "two.c"], ["one.c", "two.c"], []):
             with self.assertRaises(ValueError):
                 probe.serial_run("studiorender", "cl", args, "log", invoke)
         invoke.assert_not_called()

@@ -71,7 +71,7 @@ extern	dvis_t		    *dvis;
 
 extern	CUtlVector<byte> dlightdataHDR;
 extern	CUtlVector<byte> dlightdataLDR;
-#ifdef BMS_VBSPINFO_MAPS
+#ifdef BMS_WIN_BSP_MAPS
 extern CUtlVector<byte> *&pdlightdata;
 #else
 extern	CUtlVector<byte> *pdlightdata;
@@ -103,8 +103,8 @@ extern	Vector			g_vertnormals[MAX_MAP_VERTNORMALS];
 extern	int			    numnodes;
 extern	dnode_t		    dnodes[MAX_MAP_NODES];
 
-#if defined( _MSC_VER ) && defined( _M_IX86 ) && defined( BMS_WIN_VBSPINFO )
-// The Win32 BSP inspector declares the reader state before the texture data.
+#ifdef BMS_WIN_BSP_MAPS
+// These Win32 BSP tools declare the reader state before the texture data.
 extern int numworldlightsLDR;
 extern int numworldlightsHDR;
 extern struct BSPFileState_t g_BSPFile;
@@ -168,7 +168,7 @@ extern	dbrush_t	    dbrushes[MAX_MAP_BRUSHES];
 extern	int			    numbrushsides;
 extern	dbrushside_t	dbrushsides[MAX_MAP_BRUSHSIDES];
 
-#ifdef BMS_VBSPINFO_MAPS
+#ifdef BMS_WIN_BSP_MAPS
 extern int *&pNumworldlights;
 extern dworldlight_t *&dworldlights;
 #else

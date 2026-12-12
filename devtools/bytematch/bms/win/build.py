@@ -50,7 +50,11 @@ SORTED_REFERENCES = BITMAP_TOOLS | OLDER_TOOLS | {
 # Telemetry (no g_Telemetry export from tier0, no imports of it).
 EXTRA_DEFINES = ["RAD_TELEMETRY_DISABLED"]
 # Per project: Valve's tree had the Xbox 360 XDK's win32 headers (bitmap/ImageByteSwap.cpp); we don't.
-PROJECT_DEFINES = {"bitmap": ["NO_X360_XDK"], "vbspinfo": ["BMS_WIN_VBSPINFO"]}
+PROJECT_DEFINES = {
+    "bitmap": ["NO_X360_XDK"],
+    "vbspinfo": ["BMS_WIN_VBSPINFO"],
+    "bspzip": ["BMS_WIN_BSP_PACK"],
+}
 # Per project: compiler flag replacements where retail VPCs differ from the leak.
 PROJECT_CL_REPLACE = {}
 # Per file: extra cl switches (measurement aids only).

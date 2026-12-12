@@ -58,8 +58,8 @@ def prepare(scratch, projects, libraries, *, studio_math=True):
 
 def serial_run(project, tool, args, log, invoke=build.run_in):
     if tool == "cl":
-        if any(a.lower().startswith("/mp") for a in args) or sum(a.endswith(".cpp") for a in args) != 1:
-            raise ValueError("Expected one C++ source and no parallel compiler option")
+        if any(a.lower().startswith("/mp") for a in args) or sum(a.lower().endswith((".c", ".cpp")) for a in args) != 1:
+            raise ValueError("Expected one C or C++ source and no parallel compiler option")
         args = ["/cgthreads1", *args]
     elif tool == "link":
         args = ["/CGTHREADS:1", *args]
@@ -141,7 +141,7 @@ def compare(project, path):
         raise ValueError(f"Retail digest differs from the build 26713286 ledger for {project}")
     print(path, result)
     ref, actual = (raw_pe.describe(p.read_bytes())[1] for p in (retail, path))
-    for key in (".data", ".rsrc" if project == "utils_vbspinfo" else ".reloc"):
+    for key in (".data", ".rsrc" if project in {"utils_vbspinfo", "utils_bspzip"} else ".reloc"):
         print(key, raw_pe.difference(ref[key], actual[key]))
     if project == "inputsystem":
         report_imports(retail, path)

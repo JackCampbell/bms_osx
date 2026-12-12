@@ -1,5 +1,34 @@
 # Win32 whole-file comparison for build 26713286
 
+## Win32 BSPZip
+
+The scoped `bspzip.exe` link matches every byte of `.text`, `.data` and `.rsrc`. The file still differs in 359 bytes. The 33 differences in `.rdata` include the banner's build date and debug and export fields. Both ledgers retain their previous results.
+
+| Scoped build | Whole file | .text | .rdata | .data | .rsrc |
+|---|---:|---:|---:|---:|---:|
+| Control at `34e31e094` with cached LZMA | 164,001 | 153,751 | 9,336 | 588 | 0 |
+| Control with current LZMA encoder | 11,688 | 1,640 | 9,166 | 556 | 0 |
+| Current encoder and grouped BSP reader | 359 | 0 | 33 | 0 | 0 |
+
+The int12 FC archive predates the x86 change to `GetOptimum` in `925a2f153`. Recompiling `LzmaEnc.c` moved `GetOptimumFast` and the code after it back 16 bytes. The inspector does not link the encoder.
+
+The retail name block starts at RVA `0x3c484` and the writable maps at `0x4d008`. Both have the same relative order as the inspector. The [probe](../win9/probe_vbspinfo.py) compares all 60 records, 299 map operands, 60 name operands, six embedded pointers and six accesses to three lighting pointers at the original addresses.
+
+Run from the repository root. The probe checks the retail SHA-256 against the complete ledger and returns 1 for the whole-file difference.
+
+```sh
+/tmp/bms-build-slot.4TT41yoz/run-win python3 -B -u devtools/bytematch/bms/win9/probe_vbspinfo.py bspzip
+```
+
+The probe refreshes the inspector's four dependency sources and the LZMA encoder. It compiles the tool's main source, BSP reader, cmdlib, filesystem helpers, filesystem initialization, filesystem tools and ZIP utilities individually. The remaining tool objects come from int10 FD. The other dependency inputs come from int12 FD and the four retained LZMA objects from int12 FC.
+
+| File | SHA-256 |
+|---|---|
+| Retail | `71620344df616c002607fac33dd398e2b3a77501f3f7aaa944286a48a7fd19da` |
+| Control with current encoder | `b9445834660b1f7427b595e6b8459884355361498e83905149559f0a6d38f393` |
+| Recompiled reader | `605cf0895d1840e53e8dcd71894cd7b4b15f13275bef9f8d76f4285e206a7f16` |
+| Repeat probe in an empty directory | `b767d779afe72b409e908bf472b127f2741c62efc117a40266c5e3b25c61b203` |
+
 ## Win32 BSP inspector maps and reader state
 
 The scoped build of `vbspinfo.exe` matches all 194,048 bytes of `.text`, 30,720 bytes of `.data` and 2,048 bytes of `.rsrc`. The comparison still finds 363 differences in the 293,376-byte file. Both ledgers retain their earlier results.
