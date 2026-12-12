@@ -1,5 +1,44 @@
 # Linux raw hashes for Black Mesa 26713286
 
+## Scout shader API and StudioRender at `7eba27ac6`
+
+The [shader API](linux-scout-readback.tsv) gained 66 exact linked ranges. Both [StudioRender builds](linux-scout-validation.tsv) gained 1,328 each. Each link kept every previously exact range, correct virtual address and exact virtual body. All three files still differ from build 26713286. The full ledgers remain unchanged at 0 of 50 whole-file matches.
+
+| Library | Exact linked ranges | Bytes in exact ranges | Differing `.text` bytes | Differing file bytes |
+|---|---:|---:|---:|---:|
+| [Shader API baseline](linux-scout-matrix.tsv) | 2,903 / 2,975 | 724,030 | 10,695 | 12,961 |
+| Shader API | 2,969 / 2,975 | 737,513 | 1,304 | 1,411 |
+| [StudioRender baseline](linux-scout-studio.tsv) | 510 / 1,839 | 98,521 | 12,374 | 16,038 |
+| StudioRender | 1,838 / 1,839 | 825,234 | 2,833 | 4,272 |
+| [StudioRender server baseline](linux-scout-studio.tsv) | 510 / 1,839 | 98,521 | 13,066 | 172,833 |
+| StudioRender server | 1,838 / 1,839 | 825,234 | 2,834 | 4,289 |
+
+### Shader API
+
+The number of displaced virtual slots fell from 59 to 4. Of 1,613 slots, 1,609 now have exact bodies at their respective addresses, up from 1,587. The number with both the right address and the right body rose from 1,550 to 1,607. All lengths agree. Both GOT sections, the 3,452-byte constructor at `0x47260` and the entire 4,558-byte exception table match, including all 243 spans.
+
+- In `2a383826d`, taking a reference from `Caps()` for the vendor checks put `HasFastVertexTextures` at `0x186b0` and `SupportsBilinearPCFSampling` at `0x18740`. The six convar specializations and their caller also match. Calling `Caps()` separately for each vendor yielded only 215 of the required 224 bytes for the PCF query.
+- In `7ac142042`, the getter passes the invalid zero handle through as a null pointer. GCC 4.8's function splitting dump showed that returning a literal null made the nonzero branch too frequent to split. The new version keeps the relaxed atomic load and puts the 23-byte getter at `0x30320` and its 10-byte thunk at `0x30340`. Together they restore 45 slot addresses, including the methods previously displaced by 48 bytes.
+- Swapping the two `ReadPixels` definitions left the emitted order unchanged. Favoring a successful surface lookup in the integer overload put it at `0x43af0`, before the rectangle overload at `0x43fc0`. I used GCC's IPA inline dump to check the matrix order, then verified the links. `Ortho` at `0x3f7b0`, `Rotate` at `0x3fa40`, both readback thunks and the rectangle overload now match.
+
+The 1,304 remaining code differences fall into six ranges. `ReleaseInternalShareableTextureLocks` and its thunk still precede `FlushHardware` and its thunk. These four ranges account for 453 bytes at `0x31430` through `0x31619`. Removing the inline specifier from the backoff helper moved the release method too far, to `0x32560` instead of `0x314a0`. The 1,207-byte integer readback differs in 848 bytes. The last three differences are register operands in the swap at `0x46da9` in `DeleteTexture`.
+
+### StudioRender
+
+Both libraries now match all 264 virtual addresses and bodies. Previously all addresses and 129 bodies matched. Favoring the tangent clear path and grouping the second model-name comparison with the tangent warning brought `R_StudioBuildMeshGroup` to 8,452 bytes. The server's first comparison moved from `0x885ce` to the retail address `0x888ce`. Its exception table span shrank from 81 to 75 bytes, enough to move `.got.plt` from `0xf3ff4` to `0xf2ff4`. Both GOT sections now match.
+
+The retail server uses the unmangled names of the five validation convars. The previous build used file-local names with the `_ZL` prefix. Restoring that linkage within the library removed the 64-byte excess in `.bss` and raised the server result from 1,718 to 1,838 exact ranges. The named object check still matches 934 of 935 functions with no wrong targets or literals.
+
+Only the mesh builder differs among the linked ranges, at `0x875c0` in the client and `0x875d0` in the server. It accounts for 2,831 and 2,832 differing code bytes respectively. The other two bytes in each library lie outside the unwind ranges. They reference `.jcr` at `0xf1858` instead of `0xf1854`. Of 133 exception spans only the mesh builder differs. The server still puts the normal warning between the tangent calculation and the second lock. Retail groups the calculation and lock in one range and emits the normal warning later. Marking the first warning unlikely produced the retail 70-byte span but shortened the function to 8,450 bytes and raised the server code differences to 3,409. I discarded that trial.
+
+### Verification
+
+I rebuilt only `hardwareconfig.cpp`, `shaderapidx8.cpp` and the two variants of `studiorendercontext.cpp` with Scout 0.20221019.0 amd64, GCC 4.8.4 and the i386 assembler. I reused private copies of the other objects, mounted the Linux 28 focus archives read-only and ran the original Scout i386 link, debug and strip commands. The measurement checkout retains the commands under `obj_bms/probe` and the libraries and companions in `obj_bms/probe/game/bin`.
+
+I checked the new and previous rows with `raw_hashes.compare` and `verify_ledger.check_pair`, verified the debug links and independently checked the new file digests with `shasum -a 256`. For each library I checked that the three sets of matches from the previous link were subsets of the new sets, as in the matrix check below. The range keys are the address and length of each unwind range wholly inside `.text`. The slot keys are the table name and byte offset. I compared bodies at the two addresses recorded in each slot.
+
+The Linux, win, win9 and macOS installer suites passed 16, 3, 33 and 10 tests. Clang preprocessing against `9a5fbe45f` preserved the Win32, macOS and Linux x86-64 tokens after expanding the local shader and validation inline files and retaining other includes by name. I did not build those platforms or run the game.
+
 ## Scout shader API at `397ee2960`
 
 The [new default](linux-scout-matrix.tsv) uses the empty selection stack on Linux i386 with GCC 4.8. It restores all ten virtual addresses that blocked the earlier trial. It keeps every exact linked range, correct virtual address and matching virtual body from **both** earlier links. The library still differs from build 26713286. The full ledgers remain unchanged at **0 of 50** whole-file matches.
