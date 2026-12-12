@@ -230,6 +230,45 @@ def bitmap_library(directory, kind, prebuilt):
     return out
 
 
+def speex_module():
+    # The HL2 buildslave built this DLL with $RETAIL, including COMDAT folding.
+    project = "engine/voice_codecs/speex"
+    module = M.Module("vaudio_speex", project + "/vaudio_speex.vpc", M.VPC.WIN32_RETAIL).manifest()
+    # Speex only needs the legacy string helpers from tier1. The newer
+    # archive pulls in CUtlBuffer's static conversion tables via strtools.
+    module["libs"] = [lib for lib in module["libs"] if lib.get("project") != "tier1"]
+    module["defines"].append("BMS_WIN_SPEEX")
+    return module
+
+
+def speex_runtime(module, compile_sources):
+    """Keep the SDK runtime objects private to the Win32 Speex link."""
+    project = module["project_dir"]
+    out = Path(REPO, project, "Release")
+    sdk = Path(os.environ.get("BMS_SDK2013_PUBLIC", "/Volumes/Storage/sco/source-sdk-2013/src/public")).parent
+    for source in module["sources"]:
+        if source["path"] in ("tier1/interface.cpp", "public/tier0/memoverride.cpp"):
+            dest = out / Path(source["path"]).name
+            if compile_sources:
+                shutil.copyfile(sdk / source["path"], dest)
+            source["path"] = str(dest.relative_to(REPO))
+
+    if compile_sources:
+        strings = M.Module("tier1", "tier1/tier1.vpc", M.VPC.WIN32_RETAIL).manifest()
+        log = out / "_build.log"
+        flags = ["/nologo", "/c", *strings["cl"], "/FoRelease\\"]
+        flags += ["/D" + d for d in strings["defines"] + EXTRA_DEFINES]
+        flags += ["/IZ:" + str(sdk / inc).replace("/", "\\") for inc in strings["includes"]]
+        flags.append("Z:" + str(sdk / "tier1/strtools.cpp").replace("/", "\\"))
+        rc, _ = run_in(project, "cl", flags, log)
+        if rc:
+            raise RuntimeError(f"Cannot compile SDK strtools.cpp, see {log}")
+        rc, _ = run_in(project, "lib", ["/nologo", r"/OUT:Release\tier1.lib", r"Release\strtools.obj"], log)
+        if rc:
+            raise RuntimeError(f"Cannot archive SDK strtools.obj, see {log}")
+    module["file_libs"].append({"path": project + "/Release/tier1.lib"})
+
+
 class Builder:
     def __init__(self, a):
         self.a = a
@@ -361,7 +400,9 @@ class Builder:
     def build(self, name, dep=False):
         if name in self.built:
             return self.built[name]
-        if name in MATHLIB_VARIANTS:
+        if name == "vaudio_speex":
+            m = speex_module()
+        elif name in MATHLIB_VARIANTS:
             m = M.module("mathlib")
             m["project_dir"] = "mathlib/" + name[len("mathlib_"):]
             m["defines"].append(MATHLIB_VARIANTS[name])
@@ -398,6 +439,8 @@ class Builder:
         if self.a.clean and os.path.isdir(os.path.join(REPO, out)):
             shutil.rmtree(os.path.join(REPO, out))
         os.makedirs(os.path.join(REPO, out), exist_ok=True)
+        if name == "vaudio_speex":
+            speex_runtime(m, not self.a.no_compile)
         failed = [] if (self.a.no_compile or (dep and self.a.deps_existing)) else self.compile(name, m)
         if failed:
             print("  FAILED: %s" % " ".join(failed))
@@ -481,8 +524,6 @@ class Builder:
         args = ["/NOLOGO"] + m["link"] + ["/OUT:Release\\" + outname, "/PDB:Release\\%s.pdb" % m["output"],
                                           "/IMPLIB:Release\\%s.lib" % m["output"], "/MAP:Release\\%s.map" % m["output"],
                                           "/ERRORREPORT:NONE"]
-        if m["output"] == "vaudio_speex":
-            args = ["/DYNAMICBASE" if a == "/DYNAMICBASE:NO" else a for a in args]
         if m["output"] in PDB_DIRECTORIES or m["output"] in OLDER_TOOLS:
             args.append(pdb_altpath(m))
         if m["type"] == "dll":

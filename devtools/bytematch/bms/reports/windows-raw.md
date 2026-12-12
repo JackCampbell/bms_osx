@@ -1,5 +1,47 @@
 # Win32 whole-file comparison for build 26713286
 
+## Win32 Speex at `0e19429ad`
+
+Two clean builds of `bin/vaudio_speex.dll` reduced the raw code differences from 63,826 bytes to 910. All 17,408 bytes of writable data match. The DLL still differs from build 26713286. The complete ledgers remain unchanged.
+
+| Build | Whole file | .text | .rdata | .data | .reloc |
+|---|---:|---:|---:|---:|---:|
+| Control at `0c6ae84da` | 125,199 | 63,826 | 31,307 | 14,761 | 5,142 |
+| Clean link | 6,137 | 910 | 41 | 0 | 15 |
+| Repeat | 6,138 | 910 | 42 | 0 | 15 |
+
+The control linked the bundled Win32 Release Speex archive, six project objects and the int12 FD dependencies. Its first 45,664 bytes of code already placed the Speex functions at retail addresses. The current tier1 string helpers brought in two CUtlBuffer conversion initializers. Those initializers shifted the code that followed by 144 bytes.
+
+The [Win32 builder](../win/build.py) now evaluates the VPC with `$RETAIL` for Speex and its private string archive. This selects `/GS-`, `/OPT:ICF` and `/DYNAMICBASE`. The SDK 2013 prebuilt tier1 archive left 21,877 different code bytes with libspeex first and 42,450 with tier1 first. Compiling the SDK's strtools.cpp with its own headers and linking that archive after libspeex reduced the count to 2,106. The final build also compiles SDK interface.cpp and memoverride.cpp against this checkout's headers. It keeps the local no-argument Plat_IsInDebugSession declaration. Only the Win32 x86 Speex build indexes the supplied packet directly in [Decompress](../../../../engine/voice_codecs/frame_encoder/voice_codec_frame.cpp). The narrowband decoder reads every byte of a full packet.
+
+The linker folded the two identical Release methods at RVA `0xcdc0`. Retail chose `0xd160`. This shifts the intervening functions by 16 bytes. The [probe](../win9/probe_runtime.py) counts every raw difference before checking the correspondence. It verifies every code byte by function, including 21 direct call targets, all 2,851 relocations and their targets, all 59 import slots and CreateInterface at `0xc720`. The remaining read-only differences include vtable pointers, three tier0 import hints and build metadata. Retail has 4,800 trailing bytes beyond its last section and a zero certificate directory size.
+
+### Reproducing the Speex comparison
+
+Use the existing VS2013 Update 5 toolchain, int12 FD tier0, interfaces and vstdlib archives, and SDK 2013 source tree. Set `BMS_SDK2013_PUBLIC` to the SDK's public directory if it differs from `/Volumes/Storage/sco/source-sdk-2013/src/public`. Run each command separately from the checkout. Set `OUT` to the Release directory printed by the probe. The probe exits with status 1 for a whole-file difference. Each invocation uses a private null-graphics Wine prefix.
+
+```sh
+/tmp/bms-build-slot.4TT41yoz/run-win mkdir -p "$PWD/.scratch"
+/tmp/bms-build-slot.4TT41yoz/run-win env TMPDIR="$PWD/.scratch" python3 -B -u devtools/bytematch/bms/win9/probe_runtime.py vaudio_speex
+/tmp/bms-build-slot.4TT41yoz/run-win env TMPDIR="$PWD/.scratch" python3 -B -u devtools/bytematch/bms/win9/check_speex.py "$OUT/vaudio_speex.dll"
+```
+
+The [audio check](../win9/check_speex.cpp) compared both clean builds against retail through IVoiceCodec. Each build matched 80 frames across the five quality settings, totaling 1,712 encoded bytes and 12,800 decoded samples. The test covers silence, a generated waveform with seeded noise, split input, multiple frames per call, a short final frame, reset and output guards. A 319-byte buffer stayed untouched. Both DLLs warned that the decoder did not recognize request 4, SPEEX_SET_QUALITY. The encoder accepts it.
+
+| Input or output | SHA-256 |
+|---|---|
+| Retail DLL | `d465b9d361c2112cd453847dfcda75fea64907a650c878c32b57b360fccac92c` |
+| Control DLL | `cfcc54eea2ac75fa98ee9ae598d0abc94959337e0cc3220f7a183cb9244fdace` |
+| Clean DLL | `f5cd58656b2ad3c3ff9275de0ec4f291b27010f4ede8dc931d8595d11cd26635` |
+| Repeat DLL | `5a9fdd9109889cdabddab322b11cef980636fb5fe9f48fac753aeff0509f9f09` |
+| Both rebuilt .text sections | `2109df7ae148d188ac09bb4b9905351e9b2e913d0b35539a23b551590b8512c6` |
+| Win32 Release libspeex.lib | `dcaee618add666664d51f40d6089f5c83d667a000c9bfd511f434ac739f58d89` |
+| SDK tier1/interface.cpp | `01bb3129b86fa26709e10d85a74b6617dc1f66245ff69c779162822079405e81` |
+| SDK tier1/strtools.cpp | `6afdf4c0ba4b1c9d36dc56fe5580723393281d6ac1eed869b84e147b63d0d2aa` |
+| SDK public/tier0/memoverride.cpp | `311257226614b5bd721ff509f47813a308b30f1e3f576b857b569d7e1cc97d20` |
+
+The Win32 and win9 suites passed all 41 tests. A fresh Vorbis probe retained 631 Decode differences, 466 Init and ReadMore differences and zero differences elsewhere in code. All 84 import slots passed.
+
 ## Win32 Vorbis at `5ba1edb29`
 
 Two clean builds reduced the code differences by 58 bytes against `3663f556d`. The first `ogg_sync_pageout` call in Decode now matches at RVA `0x1a49`. The 21 bytes from `0x1a3e` through `0x1a52` match, including argument setup and the result test. The branches around that sequence still differ. The decoder checks the output size before consuming input and keeps the per-block limit. It discards pending PCM when skipping to another page.

@@ -81,9 +81,9 @@ def dedupe(seq):
 
 
 class Module:
-    def __init__(self, name, vpc_rel):
+    def __init__(self, name, vpc_rel, conditions=CONDS):
         self.name, self.vpc_rel = name, vpc_rel
-        self.p = VPC.Project(REPO, os.path.join(REPO, vpc_rel), CONDS).parse()
+        self.p = VPC.Project(REPO, os.path.join(REPO, vpc_rel), conditions).parse()
         self.projdir = os.path.dirname(os.path.join(REPO, vpc_rel))
 
     def tree_rel(self, win):
