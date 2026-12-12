@@ -846,6 +846,10 @@ bool CHardwareConfig::SupportsVertexShaders_2_0() const
 	return m_Caps.m_SupportsVertexShaders_2_0;
 }
 
+#if defined( __linux__ ) && defined( __i386__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8
+#include "hardwareconfig_shadow_bias.inl"
+#endif
+
 bool CHardwareConfig::SupportsStaticControlFlow() const
 {
 	return m_Caps.m_bSupportsStaticControlFlow;
@@ -865,6 +869,13 @@ bool CHardwareConfig::SupportsShaderModel_3_0() const
 #define NVIDIA_PCF_POISSON	0
 #define ATI_NOPCF			1
 #define ATI_NO_PCF_FETCH4	2
+
+#if defined( __linux__ ) && defined( __i386__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8
+int CHardwareConfig::GetShadowFilterMode( bool bForceLowQualityShadows, bool bPS30 ) const
+{
+	return 0;
+}
+#endif
 
 int CHardwareConfig::GetShadowFilterMode() const
 {
@@ -1036,10 +1047,12 @@ bool CHardwareConfig::SupportsNonPow2Textures() const
 	return m_Caps.m_SupportsNonPow2Textures;
 }
 
+#if !( defined( __linux__ ) && defined( __i386__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8 )
 int  CHardwareConfig::GetTextureStageCount() const
 {
 	return m_Caps.m_NumTextureStages;
 }
+#endif
 
 int	 CHardwareConfig::NumVertexShaderConstants() const
 {
@@ -1354,28 +1367,16 @@ bool CHardwareConfig::SupportsMipmapping() const
 	return m_Caps.m_SupportsMipmapping;
 }
 
+#if !( defined( __linux__ ) && defined( __i386__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8 )
 bool CHardwareConfig::ActuallySupportsPixelShaders_2_b() const
 {
 	return m_ActualCaps.m_SupportsPixelShaders_2_b;
 }
+#endif
 
-extern ConVar mat_slopescaledepthbias_shadowmap;
-extern ConVar mat_depthbias_shadowmap;
-
-int CHardwareConfig::GetShadowFilterMode( bool bForceLowQualityShadows, bool bPS30 ) const
-{
-	return 0;
-}
-
-float CHardwareConfig::GetShadowDepthBias() const
-{
-	return mat_depthbias_shadowmap.GetFloat();
-}
-
-float CHardwareConfig::GetShadowSlopeScaleDepthBias() const
-{
-	return mat_slopescaledepthbias_shadowmap.GetFloat();
-}
+#if !( defined( __linux__ ) && defined( __i386__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8 )
+#include "hardwareconfig_shadow_bias.inl"
+#endif
 
 bool CHardwareConfig::SupportsShadowDepthTextures( void ) const
 {
@@ -1478,6 +1479,13 @@ float CHardwareConfig::GetLightMapScaleFactor( void ) const
 	}
 }
 
+#if defined( __linux__ ) && defined( __i386__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8
+bool CHardwareConfig::ActuallySupportsPixelShaders_2_b() const
+{
+	return m_ActualCaps.m_SupportsPixelShaders_2_b;
+}
+#endif
+
 bool CHardwareConfig::SupportsCascadedShadowMapping() const
 {
 	return m_Caps.m_bSupportsCascadedShadowMapping;
@@ -1534,6 +1542,7 @@ CSMShaderMode_t CHardwareConfig::GetCSMShaderMode( CSMQualityMode_t nQualityLeve
 	return CSMSHADERMODE_LOW_OR_VERY_LOW;
 }
 
+#if !( defined( __linux__ ) && defined( __i386__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8 )
 bool CHardwareConfig::GetCSMAccurateBlending( void ) const
 {
 	return true;
@@ -1547,3 +1556,4 @@ bool CHardwareConfig::PlatformRequiresNonNullPixelShaders() const
 {
 	return true;
 }
+#endif

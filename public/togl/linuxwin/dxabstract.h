@@ -841,6 +841,9 @@ FORCEINLINE HRESULT TOGLMETHODCALLTYPE IDirect3DDevice9::SetTexture(DWORD Stage,
 #endif
 }
 
+#if defined( BMS_SCOUT_SHADERAPI ) && defined( __linux__ ) && defined( __i386__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8
+__attribute__((noinline))
+#endif
 inline GLenum D3DCompareFuncToGL( DWORD function )
 {
 	switch ( function )
@@ -908,6 +911,9 @@ FORCEINLINE GLenum D3DBlendFactorToGL( DWORD equation )
 }
 
 
+#if defined( BMS_SCOUT_SHADERAPI ) && defined( __linux__ ) && defined( __i386__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8
+__attribute__((noinline))
+#endif
 FORCEINLINE GLenum D3DStencilOpToGL( DWORD operation )
 {
 	switch( operation )

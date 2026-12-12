@@ -218,7 +218,11 @@ public:
 	virtual bool SupportsCubeMaps() const;
 	virtual bool SupportsMipmappedCubemaps() const;
 	virtual bool SupportsNonPow2Textures() const;
+#if defined( __linux__ ) && defined( __i386__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8
+	int  GetTextureStageCount() const { return m_Caps.m_NumTextureStages; }
+#else
 	int  GetTextureStageCount() const;
+#endif
 	virtual int	 NumVertexShaderConstants() const;
 	virtual int	 NumBooleanVertexShaderConstants() const;
 	virtual int	 NumIntegerVertexShaderConstants() const;
@@ -294,9 +298,15 @@ public:
 	virtual CSMQualityMode_t GetCSMQuality() const;
 	virtual bool SupportsBilinearPCFSampling() const;
 	virtual CSMShaderMode_t GetCSMShaderMode( CSMQualityMode_t nQualityLevel ) const;
+#if defined( __linux__ ) && defined( __i386__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8
+	virtual void SetCSMAccurateBlending( bool bEnable ) {}
+	virtual bool GetCSMAccurateBlending( void ) const { return true; }
+	virtual bool PlatformRequiresNonNullPixelShaders() const { return true; }
+#else
 	virtual bool GetCSMAccurateBlending( void ) const;
 	virtual void SetCSMAccurateBlending( bool bEnable );
 	virtual bool PlatformRequiresNonNullPixelShaders() const;
+#endif
 
 	const char *GetHWSpecificShaderDLLName() const;
 	int GetActualSamplerCount() const;
