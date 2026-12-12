@@ -6,6 +6,14 @@
 
 /// FIXME: As soon as all references to mathlib.c are gone, include it in here
 
+#if defined( _MSC_VER ) && defined( _M_IX86 ) && defined( NDEBUG )
+#include "tier0/dbgflag.h"
+// Win32 Release declares this flag before mathlib.h declares vec3_origin.
+#if !defined( DBGFLAG_ASSERT ) && !defined( _PREFAST_ )
+static bool s_bMathlibInitialized = false;
+#endif
+#endif
+
 #if defined( BMS_WIN_LEGACY_TOOLS )
 // Older tool builds declared the vector dispatch pointers before math_pfns.h.
 class Vector;
@@ -56,9 +64,7 @@ enum MatrixAxisType_t
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-#if defined( _MSC_VER ) && defined( _M_IX86 ) && defined( NDEBUG ) && !defined( DBGFLAG_ASSERT )
-static bool s_bMathlibInitialized = false;
-#else
+#if !defined( _MSC_VER ) || !defined( _M_IX86 ) || !defined( NDEBUG ) || defined( DBGFLAG_ASSERT )
 bool s_bMathlibInitialized = false;
 #endif
 
