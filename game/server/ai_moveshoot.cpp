@@ -173,6 +173,7 @@ void CAI_MoveAndShootOverlay::UpdateMoveShootActivity( bool bMoveAimAtEnemy )
 
 //-------------------------------------
 
+#ifndef BMS_WIN32_SERVER
 static FORCEINLINE bool CanShootSuppressionPoint( CAI_MoveAndShootOverlay *pOverlay, CAI_BaseNPC *pOuter, const Vector &vecSuppressionPoint )
 {
 	if ( !vecSuppressionPoint.IsValid() )
@@ -198,6 +199,7 @@ static FORCEINLINE bool CanShootSuppressionPoint( CAI_MoveAndShootOverlay *pOver
 	}
 	return ( condition == COND_CAN_RANGE_ATTACK1 );
 }
+#endif
 
 void CAI_MoveAndShootOverlay::RunShootWhileMove()
 {
@@ -266,7 +268,35 @@ void CAI_MoveAndShootOverlay::RunShootWhileMove()
 	if ( !bIsReloading && HasAvailableRangeAttack() )
 	{
 		// time to fire?
+#ifdef BMS_WIN32_SERVER
+		// Keep this in the caller so VC12 emits a separate Vector::NormalizeInPlace.
+		bool bCanShoot = pOuter->HasCondition( COND_CAN_RANGE_ATTACK1, false );
+		if ( !bCanShoot && vecSuppressionPoint.IsValid() )
+		{
+			Vector vecEyePos = pOuter->EyePosition();
+			Vector vecForward;
+			AngleVectors( pOuter->EyeAngles(), &vecForward, NULL, NULL );
+			Vector vecToTarget = vecSuppressionPoint - vecEyePos;
+			float flDist = vecToTarget.NormalizeInPlace();
+			float flDot = DotProduct( vecForward, vecToTarget );
+
+			CBaseCombatWeapon *pWeapon = pOuter->GetActiveWeapon();
+			bool bWeaponIsReady = ( pWeapon && !pOuter->IsWeaponStateChanging() );
+			int condition = COND_NONE;
+			if ( ( GetOuter()->CapabilitiesGet() & bits_CAP_WEAPON_RANGE_ATTACK1 ) && bWeaponIsReady )
+			{
+				condition = pWeapon->WeaponRangeAttack1Condition( flDot, flDist );
+			}
+			else if ( GetOuter()->CapabilitiesGet() & bits_CAP_INNATE_RANGE_ATTACK1 )
+			{
+				condition = pOuter->RangeAttack1Conditions( flDot, flDist );
+			}
+			bCanShoot = ( condition == COND_CAN_RANGE_ATTACK1 );
+		}
+		if ( bCanShoot )
+#else
 		if ( pOuter->HasCondition( COND_CAN_RANGE_ATTACK1, false ) || CanShootSuppressionPoint( this, pOuter, vecSuppressionPoint ) )
+#endif
 		{
 			if ( pOuter->GetShotRegulator()->IsInRestInterval() )
 			{

@@ -190,3 +190,70 @@ I checked the 81 control intervals whose bytes stopped matching at their origina
 All 29 previously exact HIGHLOW fields that lost their fixed-offset match remain at the same offsets within procedures paired by name, object path and size. In 26 cases the target addresses share a map symbol between builds. Two entity list references keep their numeric destinations. The last reference in CNavMesh::UpdateGeneration moved from 0x110fed14 to 0x110fed2c. It passes the contribution check above. These checks explain why the control lost matches at fixed positions. They do not restore those matches to the retail count.
 
 The final scoped link keeps the six NextBot interfaces together. With otherwise identical inputs this recovers the last two import slots, four startup pointer values and 431 code bytes at the cost of 12,853 additional file differences. Replacing the extra PCH creator with the original one alone accounts for the final four additional code differences and 36 additional file differences.
+
+## Win32 server physics, player tables and section alignment at e69936594
+
+The scoped link reduces the number of differing bytes by 1,343,944 in .text and 1,704,556 across the file. It puts all four sections at their retail RVAs and file offsets with their retail raw sizes. The end offset of .reloc is 9,520,640 in both files. The depot file also has a 10,344-byte certificate table. The control reproduced the previous raw .text SHA-256, all 176 import slots, 5,287,291 differing code bytes and 8,112,268 differing file bytes.
+
+| Link | File differences | .text | .rdata | .data | .reloc |
+|---|---:|---:|---:|---:|---:|
+| Reproduced control | 8,112,268 | 5,287,291 | 1,486,641 | 202,328 | 849,751 |
+| Source changes and nav UI order | 6,561,293 | 3,943,231 | 1,479,017 | 202,226 | 774,733 |
+| Also put GroundBot after BotAIVision | 6,407,712 | 3,943,347 | 1,477,988 | 202,039 | 773,627 |
+
+The final step adds 116 differing code bytes and removes 153,581 differences across the file. The [server order](../win2/build2.py) puts GroundBotAI and GroundBotAILocomotion before the NextBot interfaces. The retained survey places BotAIVision code at 0x102ed2a0, GroundBotAILocomotion at 0x102ee2a0 and NextBotInterface at 0x10301d40. Retail also places the Black Mesa nav panel constructor at 0x10509e80 and its strings before AttributeTool. The link now reads bms_nav_ui before AttributeTool. The constructor still starts 304 bytes early.
+
+The GroundBot change retains all 9,402 .rdata RTTI names and moves four NextBotTraversableTraceFilter symbols from NextBotLocomotionInterface to GroundBotAILocomotion. The `.rdata$r` group shrinks by eight bytes. The aligned export group starts 16 bytes earlier. That takes .rdata from 0x1dfe02 to 0x1dfdf2, below the 0x1dfe00 file boundary. The control exceeded the retail virtual sizes of .text and .rdata by 160 bytes each. The final virtual sizes differ from retail by −320 in .text, +144 in .rdata, +64 in .data and +28 in .reloc.
+
+### Where the code matches
+
+| Half-open VA range | Control differences | Final differences | Literal procedures | More matching after masking | Other procedures |
+|---|---:|---:|---:|---:|---:|
+| [0x10033a50, 0x100aaad0) | 14,621 | 9,687 | 1,042 | 867 | 1 |
+| [0x100aaad0, 0x1012fb90) | 521,093 | 11,777 | 1,249 | 1,374 | 9 |
+| [0x101ddd40, 0x102a5f90) | 787,597 | 52,295 | 1,694 | 2,509 | 13 |
+
+These are project procedures starting in each range. The comparison uses their PDB lengths and masks address fields on both sides. The same lambda at 0x1005b490 remains the only miss in the first range. At 0x102a5f90 the retail CTriggerLook::Activate has a stack frame and takes 165 bytes. The local method takes 158. The next procedure starts 16 bytes early.
+
+The changes under `BMS_WIN32_SERVER` reduce aligned code by 480 bytes.
+
+| Change | Aligned bytes |
+|---|---:|
+| Call Vector::NormalizeInPlace in [RunShootWhileMove](../../../../game/server/ai_moveshoot.cpp) and evaluate the fallback there | −112 |
+| Check distance separately in [SelectQuestionFriend](../../../../game/server/ai_playerally.cpp) | −16 |
+| Reload [response systems](../../../../game/server/AI_ResponseSystem.cpp) when the Workshop subscription list changes between empty and nonempty | +112 |
+| Set the three networked velocity components separately in [SetAbsVelocity](../../../../game/server/baseentity.cpp) | −48 |
+| Reuse the entity clamps in [VPhysicsUpdate](../../../../game/shared/baseentity_shared.cpp) and compare the clamped origin first | −352 |
+| Inherit the combat character's tracer method in [CBasePlayer](../../../../game/server/player.h) | −64 |
+
+Two shared functions also move. Vector::NormalizeInPlace moves from ai_scriptconditions to 0x100aaad0 in ai_moveshoot. The vector destructor for Workshop details moves from SoundEmitterSystem to 0x100cb8e0 in AI_ResponseSystem. The entity change removes two local copies of the clamps, worth 336 aligned bytes. The remaining 16 come from VPhysicsUpdate.
+
+### Exact sets and target checks
+
+| Fixed-position match | Control | Final | Lost | Gained |
+|---|---:|---:|---:|---:|
+| Literal map intervals | 956 | 4,420 | 10 | 3,474 |
+| HIGHLOW positions and values | 13,024 | 26,010 | 27 | 13,013 |
+| Code references to imports | 295 | 1,289 | 2 | 996 |
+| Import slots | 176 | 176 | 0 | 0 |
+| Startup pointers | 1,059 | 1,059 | 0 | 0 |
+
+All ten lost intervals, 192 bytes in total, match at their unique new addresses by first symbol and object. Nine moved 384 bytes earlier, in effects, filters, gamerules and GameStats. The 16-byte interval in te_muzzleflash moved 480 bytes earlier. The original actor range lost no intervals or exact HIGHLOW fields. Each lost HIGHLOW still occurs at the same relative offset in its paired procedure. Of those 27, 26 keep the numeric target and one points to the corresponding moved symbol. Both lost import references still point to the same slots. The 3,687 import references have identical counts by DLL and imported name or ordinal.
+
+The 5,456 startup entries retain the same symbols and objects. Moving ten GroundBotAILocomotion registrations changes 352 positions by name and 343 pointer values. Removing those ten entries leaves the other 5,446 in identical order. The first 491 positions and all 508 starting at index 4,839 still agree with retail. Moving the remaining NextBot files as well in a separate trial without the nav UI move cost six exact startup pointers and recovered five. I left those files in place.
+
+I paired 38,399 procedures between the control and final PDBs by name and length, resolving duplicates by map symbol and object. All 59,597 changed direct branch fields lead to corresponding destinations. HIGHLOW offsets agree in each pair. Of the absolute references, 125,280 agree by symbol, 3,011 by local offset and 35,332 unpaired references retain their values. No other bytes in the pairs changed.
+
+The remaining 19,584 references point to 14,847 addresses with one-to-one destinations. The contribution check above accounts for 19,381 across 1,402 contributions. For the other 203 I read the COFF relocation symbol and signed addend at the instruction offset in both objects. Subtracting the addend from each linked address gives the same symbol and owner in both maps. These checks establish the location of each reference. They leave pointers inside the data unchecked.
+
+The six new or resized procedures and the two relocated helpers match retail outside address fields. The 61 direct branch fields in those eight bodies lead to 51 distinct destination pairs. All 51 retail spans match the corresponding callee at its PDB length after masking. In particular, the new Workshop calls reach the vector destructor and ReloadAllResponseSystems. I also located the player vtables through RTTI. At offset 0x1e0, CBasePlayer, CBlackMesaPlayer and CBlackMesaBot now all point to CBaseCombatCharacter::MakeTracer at 0x10100480, as in retail. The control points to CBasePlayer::MakeTracer at 0x1012d860. CAI_BaseNPC retains its own override.
+
+I compared the absolute operands of those eight procedures with the control as well. The separate NormalizeInPlace helper now supplies the three floating-point operands that RunShootWhileMove used inline. The response check adds a reference to `engine`. The other operands agree by shared map name or unchanged address.
+
+### Repeat this link
+
+1. Reproduce the 796-object link above at `e69936594` with the private RPC archive, the nine updates and only the original stdafx.obj. Use a private clone of the source tree, Release inputs and prefix. Run each compiler, linker and analysis job separately through the same run-win wrapper.
+2. With the retained PCH and its matching refcount.h, recompile ai_moveshoot, ai_playerally, AI_ResponseSystem, baseentity and baseentity_shared. Use the same Release flags, /Z7 and /DBMS_WIN32_SERVER. Keep /MP off.
+3. The old PCH includes the old player.h. Recompile baseplayer_shared, basemultiplayerplayer, player, bms_bot_temp and bms_player_shared without /Yu and /Fp. The last four objects reference the player override, including a reference in basemultiplayerplayer that the original linked map does not show. For player.cpp alone I marked the inline definition of CVProfile::IsEnabled in the private vprof.h `__declspec(noinline)`, then restored the header. Otherwise the standalone compile inlines the profiler check in PhysicsSimulate and loses two import references. The checked-in header needs no change.
+4. Verify the ten objects separately using the current headers and a fresh stdafx PCH. The normal /Yu build produces 3,435 function records. All match the scoped inputs by decorated name, raw code and COFF relocations. The standalone compiles also emit copies of _hypot, _fabsf and the array constructor helper. None wins a new code slot. VC12 rejects linking fresh /Yu objects without their matching creator with LNK2011. The scoped link keeps just the original creator.
+5. Apply the current game_link_sources order. Compare with raw_pe.difference, then read the map, PDB procedures, section contributions and startup pointers as above. The final raw .text SHA-256 is `24f684ebf2d08fff5003b82ae19a126cd3d7b237a03104e86f25674e88727e42`. The 653 client inputs retain their order. All 63 win9 and six win tests passed. I did not run a full build, launch the game, edit the ledgers or assign score credit.

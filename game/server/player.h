@@ -299,7 +299,9 @@ public:
 	virtual void			Duck( void );
 
 	const char				*GetTracerType( void );
+#ifndef BMS_WIN32_SERVER
 	void					MakeTracer( const Vector &vecTracerSrc, const trace_t &tr, int iTracerType );
+#endif
 	void					DoImpactEffect( trace_t &tr, float flDamage, int nDamageType );
 
 #if !defined( NO_ENTITY_PREDICTION )

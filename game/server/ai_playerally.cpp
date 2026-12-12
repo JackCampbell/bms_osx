@@ -825,7 +825,14 @@ bool CAI_PlayerAlly::SelectQuestionFriend( CBaseEntity *pFriend, AISpeechSelecti
 	if ( !pFriend->IsNPC() )
 		return false;
 
+#ifdef BMS_WIN32_SERVER
+	if ( !ShouldSpeakRandom( TLK_QUESTION, 2 ) || static_cast<CAI_BaseNPC *>( pFriend )->HasMemory( bits_MEMORY_PROVOKED ) || !FVisible( pFriend ) || !FInViewCone( pFriend ) )
+		return false;
+
+	if ( pFriend->GetAbsOrigin().DistToSqr( GetAbsOrigin() ) > Square( sv_npc_friend_talk_maxdist.GetFloat() ) )
+#else
 	if ( !ShouldSpeakRandom( TLK_QUESTION, 2 ) || static_cast<CAI_BaseNPC *>( pFriend )->HasMemory( bits_MEMORY_PROVOKED ) || !FVisible( pFriend ) || !FInViewCone( pFriend ) || pFriend->GetAbsOrigin().DistToSqr( GetAbsOrigin() ) > Square( sv_npc_friend_talk_maxdist.GetFloat() ) )
+#endif
 		return false;
 
 	// Tell the response rules who we're trying to question

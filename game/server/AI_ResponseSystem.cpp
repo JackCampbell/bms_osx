@@ -23,6 +23,17 @@
 #include "fmtstr.h"
 #include "multiplay_gamerules.h"
 
+#ifdef BMS_WIN32_SERVER
+#include "steam/isteamugc.h"
+
+// Match the engine interface returned by IVEngineServer::GetWorkshop().
+class IWorkshop
+{
+public:
+	virtual void GetSubscribedAddons( CUtlVector< SteamUGCDetails_t > &addons ) = 0;
+};
+#endif
+
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
@@ -2866,7 +2877,7 @@ class CDefaultResponseSystem : public CResponseSystem, public CAutoGameSystem
 	typedef CAutoGameSystem BaseClass;
 
 public:
-	CDefaultResponseSystem() : CAutoGameSystem( "CDefaultResponseSystem" ), m_bUnused( false )
+	CDefaultResponseSystem() : CAutoGameSystem( "CDefaultResponseSystem" ), m_bHasWorkshopAddons( false )
 	{
 	}
 
@@ -2903,6 +2914,27 @@ public:
 
 	IResponseSystem *PrecacheCustomResponseSystem( const char *scriptfile )
 	{
+#ifdef BMS_WIN32_SERVER
+		bool bHasWorkshopAddons = false;
+		if ( engine )
+		{
+			IWorkshop *pWorkshop = engine->GetWorkshop();
+			CUtlVector< SteamUGCDetails_t > addons;
+			if ( pWorkshop )
+			{
+				pWorkshop->GetSubscribedAddons( addons );
+				if ( addons.Count() > 0 )
+					bHasWorkshopAddons = true;
+			}
+		}
+
+		if ( m_bHasWorkshopAddons != bHasWorkshopAddons )
+		{
+			m_bHasWorkshopAddons = bHasWorkshopAddons;
+			ReloadAllResponseSystems();
+		}
+#endif
+
 		CInstancedResponseSystem *sys = ( CInstancedResponseSystem * )FindResponseSystem( scriptfile );
 		if ( !sys )
 		{
@@ -2978,7 +3010,7 @@ private:
 		m_InstancedSystems.RemoveAll();
 	}
 
-	bool m_bUnused;
+	bool m_bHasWorkshopAddons;
 #line 2981
 	CUtlDict< CInstancedResponseSystem *, int > m_InstancedSystems;
 };
