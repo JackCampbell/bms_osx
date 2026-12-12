@@ -1,6 +1,6 @@
 # Win32 whole-file comparison for build 26713286
 
-## Win32 BSP inspector at `85d6a8f66`
+## Win32 BSP inspector at `fa75dbb90`
 
 A clean scoped build of `vbspinfo.exe` cut the number of differing bytes from 7,714 to 1,159. The control used the current default math archive. The 4,911 code differences in the full ledger predate the intervening BSP changes. Neither ledger has changed.
 
@@ -31,7 +31,7 @@ All 50 tests passed across win, win9 and linux. With the new inline file expande
 
 The StudioRender recheck retained 3,791 differing code bytes in the mesh routine and none in either earlier matched span. InputSystem retained 118 code differences across 53 KERNEL32 slots. A verbose link traced `QueryPerformanceCounter` to the CRT's gs_support object and `DeleteCriticalSection` to ioinit, mlock and closeall. The linker loaded the latter import just before the former. The rebuilt Rich record for product 1, build 0 counts 125 inputs against 126 in retail. The record does not identify the missing input. Recompiling the current launcher main source with retained assembly and resources reproduced the nine code differences in seven KERNEL32 slots in `bms.exe`. All nine operands still resolve to the same functions. I kept both import layouts unchanged.
 
-## Fresh Win32 datacache build at `e61b8679b`
+## Fresh Win32 datacache build with the probe at `85d6a8f66`
 
 The [datacache probe](../win9/probe_datacache.py) rebuilt all nine Release objects in an empty directory. The VPC lists ten sources. Builder2 omits the debug marker and assembles `pointeroverride.asm` separately. The C++ inputs were `datacache.cpp`, `mdlcache.cpp`, `memoverride.cpp`, `precachesystem.cpp`, `resourceaccesscontrol.cpp`, `studio.cpp`, `studio_virtualmodel.cpp` and `studiobyteswap.cpp`. The probe copied only the tier0, tier1, tier2, tier3, interfaces and vstdlib archives from the earlier probe. It extracted the usual ftol3 member from the compiler's CRT.
 
