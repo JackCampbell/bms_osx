@@ -58,13 +58,20 @@ $(OBJ_DIR)/func_tank.o: override GCC_ExtraCompilerFlags += \
     --param inline-unit-growth=28 --param large-unit-insns=14496 -DBMS_SCOUT_FUNC_TANK
 # Inline GetZ in SpliceEdit and SplitEdit without changing ShouldHitEntity.
 $(OBJ_DIR)/nav_area.o: override GCC_ExtraCompilerFlags += --param large-unit-insns=19397
-# Keep the MarkStairAreas call in CreateNavAreasFromNodes.
+# Treat a short dump filename as the error path in CNavMesh::Dump.
+$(OBJ_DIR)/nav_file.o: override GCC_ExtraCompilerFlags += -DBMS_SCOUT_NAV_FILE
+# Inline both hull traces in IsStairs and the first and third CheckObstacles
+# calls in TestArea. Keep the MarkStairAreas call in CreateNavAreasFromNodes.
 $(OBJ_DIR)/nav_generate.o: override GCC_ExtraCompilerFlags += \
-    --param inline-unit-growth=28 --param large-unit-insns=13256
+    --param inline-unit-growth=28 --param large-unit-insns=13312 \
+    --param max-inline-insns-single=225 -DBMS_SCOUT_NAV_GENERATE
+# Keep the CallQueued fragment out of line in FlushQueuedOperations.
+$(OBJ_DIR)/physics.o: override GCC_ExtraCompilerFlags += \
+    --param inline-unit-growth=28 --param large-unit-insns=13435 -DBMS_SCOUT_PHYSICS
 # Keep RotMove calls in CFuncTrackChange and SetDirForward in CFuncTrackTrain::Use.
 $(OBJ_DIR)/trains.o: override GCC_ExtraCompilerFlags += --param large-unit-insns=9938
 $(OBJ_DIR)/ai_behavior_actbusy.o $(OBJ_DIR)/func_tank.o $(OBJ_DIR)/nav_area.o \
-    $(OBJ_DIR)/nav_generate.o $(OBJ_DIR)/trains.o: /tu_flags.mk
+    $(OBJ_DIR)/nav_file.o $(OBJ_DIR)/nav_generate.o $(OBJ_DIR)/physics.o $(OBJ_DIR)/trains.o: /tu_flags.mk
 
 BMS_SERVER_NAMES := $(patsubst achievementmgr.o,achievementmgr.o achievements_hlx.o,$(BMS_SERVER_NAMES))
 BMS_SERVER_NAMES := $(patsubst voice_gamemgr.o,voice_gamemgr.o weapon_parse.o,$(BMS_SERVER_NAMES))

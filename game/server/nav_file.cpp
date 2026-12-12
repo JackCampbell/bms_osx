@@ -1350,7 +1350,12 @@ bool CNavMesh::Dump( void ) const
 
 	char dumpFilename[ MAX_PATH ];
 	int len = V_strlen( filename );
+#ifdef BMS_SCOUT_NAV_FILE
+	// GetFilename normally supplies a path with a map name and a .nav suffix.
+	if ( __builtin_expect( len < 5, 0 ) )
+#else
 	if ( len < 5 )
+#endif
 	{
 		Warning( "Nav file name too short." );
 		return false;

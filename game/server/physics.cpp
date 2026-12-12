@@ -1365,6 +1365,11 @@ CON_COMMAND_F(surfaceprop, "Reports the surface properties at the cursor", FCVAR
 	}
 }
 
+#ifdef BMS_SCOUT_PHYSICS
+// Let the Scout assembler relax the jump over the penetration loop independently
+// of the size of FlushQueuedOperations.
+__attribute__((section(".text.physics_debug")))
+#endif
 static void OutputVPhysicsDebugInfo( CBaseEntity *pEntity )
 {
 	if ( pEntity )
