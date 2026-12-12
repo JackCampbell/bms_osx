@@ -73,7 +73,7 @@ class GameLinkOrderTest(unittest.TestCase):
                         "world", "bm_ai_depositions", "bm_damage", "bm_eventlog", "bms_ammodef",
                         "bms_client", "bms_game_instance_data", "bms_gamevars_shared",
                         "bms_hitgroup_special", "bms_shareddefs", "bms_usermessages",
-                        "bms_achievements", "attackcomponent_base",
+                        "bms_achievements", "logic_achievement", "attackcomponent_base",
                     ])
                     start = cpp.index("botaivision")
                     self.assertEqual(cpp[start:cpp.index("bot_zombie") + 1], [

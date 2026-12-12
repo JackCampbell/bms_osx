@@ -361,7 +361,7 @@ SERVER_HL2_ORDER = (
 SERVER_BMS_ORDER = (
     "bm_ai_depositions", "bm_damage", "bm_eventlog", "bms_ammodef", "bms_client",
     "bms_game_instance_data", "bms_gamevars_shared", "bms_hitgroup_special",
-    "bms_shareddefs", "bms_usermessages", "bms_achievements",
+    "bms_shareddefs", "bms_usermessages", "bms_achievements", "logic_achievement",
     "attackcomponent_*", "gamesystem_attackprocessor", "behaviortreenode_*",
     "bms_bot_temp", "ai_bot_*", "botai*", "groundbotai*",
     "nextbot", "nextbotgroundlocomotion", "nextbotmanager", "simple_bot",
@@ -446,8 +446,10 @@ def game_link_sources(game, sources):
                 return "/source files/ui", 0, filename
             if stem == "bms_nav_ui":
                 return "/source files/ui", len(hl2_order), ""
-            # The public character sliders register between the announcer and BM nav.
-            if "/bms/" in path or "/nextbot/" in path or path == "public/characterfile.cpp":
+            # The server groups the achievement entity with the BMS achievements
+            # and the public character sliders with the announcer and BM nav.
+            if "/bms/" in path or "/nextbot/" in path or path in {
+                    "game/server/logic_achievement.cpp", "public/characterfile.cpp"}:
                 return "/source files/bms", server_bms_order(stem), filename
         return folder(path), len(hl2_order), filename
 

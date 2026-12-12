@@ -73,7 +73,11 @@ public:
 //-----------------------------------------------------------------------------
 // A scenario (survival) is a sequence of scenes
 //-----------------------------------------------------------------------------
+#ifdef BMS_WIN32_SERVER
+class NO_VTABLE IDirectorScenario
+#else
 abstract_class IDirectorScenario
+#endif
 {
 public:
 	virtual ~IDirectorScenario() {}

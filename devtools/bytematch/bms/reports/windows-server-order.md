@@ -637,3 +637,79 @@ Start with the preceding scoped link at 5d04cd5bd, raw .text SHA-256 `2c67387dce
 Link with /CGTHREADS:1 and the 796 inputs from game_link_sources. CharacterFile moves from zero-based position 93 to 572. The 653 client inputs retain their order. Recompiling all five together and linking through the builder reproduced the trial's raw .text SHA-256 `dc6e14f1d42ad78a34276899943a0bbd7871a76481d771af3ca01b942cd6e641`, all 39,038 PDB procedure records and all 102,982 map entries. The two links differed in 22 .rdata bytes. Compare with raw_pe.difference, use llvm-pdbutil dump --symbols for lengths and winmatch.pe_fields on each image, and read the startup DWORDs in .rdata [0x2dc, 0x581c). All 64 win9 and six win tests passed.
 
 A separate object probe in [effects.cpp](../../../../game/server/effects.cpp) wrapped m_EnvWindShared in a noncopyable embedded network variable that forwards both NetworkStateChanged overloads to CEnvWind. Its 99-byte factory matches retail at 0x10162720 after masking and uses 16 more aligned bytes. The 41-byte and 45-byte callbacks match 0x10164300 and 0x10164330. They account for the other 96 bytes before CBubbling::Precache. I kept this probe out of the link because those 112 bytes would shift the already aligned code at 0x101ddd40 and later. No full build, game launch, survey, score or ledger change took place.
+
+## Win32 server wind and achievement order at d904d6791
+
+The private link recovers all 678 uniquely paired starts that were 112 bytes early. They span 0x10164360 through 0x1017fc10 and cover 106,031 procedure bytes. All 678 match retail after masking at their PDB lengths and 400 match literally. Of 1,817 direct calls and jumps, 1,745 have identical destinations and 1,815 reach matching bodies. Both exceptions still call CBaseEntity::Restore at 0x101184a0.
+
+| Measure | d904d6791 | Scoped link |
+|---|---:|---:|
+| Raw .text differences | 2,683,996 | 2,106,558 |
+| File differences | 4,993,007 | 3,995,551 |
+| Literal map intervals | 8,183 | 11,857 |
+| Exact HIGHLOW fields | 38,617 | 54,702 |
+| Matching import references | 1,968 | 2,339 |
+| Matching startup pointers | 4,451 | 5,441 |
+
+The raw .text SHA-256 is `d655b59eba08fb99ae09593e4c12893175857b971b1362d2d66d35e6fbc4fc96`. All four section RVAs, raw offsets and raw sizes match retail. Virtual sizes match in .text at 6,039,544 bytes and .data at 9,996,360 bytes. The .rdata and .reloc sections exceed retail by 128 and 88 virtual bytes.
+
+### Where the offsets cancel
+
+The table tracks the change in the next aligned start relative to d904d6791. The [server order](../win2/build2.py) moves logic_achievement.obj from zero-based position 209 to 368, between bms_achievements and attackcomponent_base. The 688 bytes it vacates cover exactly the missing wind, movement, spawn and light code before 0x101ddd40.
+
+| Change in link order | Aligned bytes | Cumulative shift |
+|---|---:|---:|
+| Wind factory and both callbacks | +112 | +112 |
+| DecayPunchAngle | +16 | +128 |
+| LadderMove | +96 | +224 |
+| IsSpawnPointValid | +80 | +304 |
+| Remove logic_achievement at 0x101c1090 | −688 | −384 |
+| Both InputSetColor methods | +160 | −224 |
+| SetUpBBoxCone | +224 | 0 |
+| Insert logic_achievement at 0x102d3640 | +688 | +688 |
+| Omit the IDirectorScenario scalar deleting destructor | −48 | +640 |
+| CAI_RotorWash::DidPush | +96 | +736 |
+| CBabyCrab::SelectSchedule calls its base | −736 | 0 |
+
+The [wind wrapper](../../../../game/server/effects.cpp) forwards both change notifications without copying the embedded event queues. The 99-byte factory and the 41-byte and 45-byte callbacks match at 0x10162720, 0x10164300 and 0x10164330 after masking. Both factory vtable operands match literally. The callbacks reach CBaseEdict::StateChanged and GetChangeAccessor at their retail addresses. Four shared RTTI symbols move from env_wind_shared.obj to effects.obj.
+
+[Movement](../../../../game/shared/gamemovement.cpp) initializes the damped punch velocity with the same three component products. LadderMove inlines the default collision assignment on ladder entry and jump. Its 2,300 bytes match after masking, including the positions of all 16 direct transfers. Each reaches the retail address and a matching body. The [spawn check](../../../../game/shared/gamerules.cpp) adds the origin to the same scaled bounding box corners. VC12 now evaluates the box first. The PVS and occupancy checks retain all ten direct destinations. Retail has an extra cookie check.
+
+The two [light color inputs](../../../../game/server/newlights.cpp) call Set on the network color. Both 108-byte bodies match after masking and call CBaseEdict::StateChanged. The cone calculation zeros roll, normalizes the forward direction twice and crosses world up with that direction. It scales the two transverse vectors once for the same nine bounds checks. The half-angle test keeps the 88 and 92 degree endpoints. An unordered angle now takes the radius calculation branch as in retail.
+
+[IDirectorScenario](../../../../game/server/bms/coop/idirector.h) uses the same NO_VTABLE declaration as IDirector. The abstract class has an empty destructor. Omitting its standalone vtable keeps .rdata within the retail raw size. The 149-byte survival destructor matches retail at 0x1030fd80 after masking. [Rotor wash](../../../../game/server/bms/ai_rotorwash.cpp) calls VectorNormalize directly on the horizontal direction. The [baby headcrab](../../../../game/server/bms/npc_baby_headcrab.cpp) delegates the duplicate schedule selection to its base. The five-byte jump and the 751-byte base method match retail at 0x103e58a0 and 0x103e58b0 after masking.
+
+Four resized bodies occupy the retail number of aligned slots but still differ after masking. Local and retail lengths are 999 and 995 for DecayPunchAngle, 685 and 681 for IsSpawnPointValid, 1,890 and 1,896 for SetUpBBoxCone, and 948 and 953 for DidPush. The trigger region still runs 16 bytes early. DataMapInit for CLogicAchievement matches at retail 0x102d3650 and registers 0x105b78f0 in both images.
+
+### Startup and preservation checks
+
+All 5,456 initializer names and owners survive. The two logic_achievement entries move from slots 1006 and 1007 to 2051 and 2052. The other 5,454 retain their order. All 990 new pointer matches also match at their masked PDB lengths. No previous match drops out. The 15 remaining pointer differences occupy zero-based slots 3279 through 3283, 3294 through 3297, 3324 through 3326 and 3337 through 3339. All 4,169 exit procedures in [0x105b0630, 0x105c3800) now match in place after masking. All 4,248 direct transfers reach matching bodies.
+
+The 4,216 starts in [0x101ddd40, 0x102a5f90) retain their identities and the same 13 masked mismatches. All 1,921 navigation, 130 panel, 2,363 VGUI and 633 CRT procedures still match at their retail starts after masking. Their literal procedure counts rise to 1,093, 35, 1,260 and 317. No prior literal procedure, literal map interval, exact HIGHLOW field or matching import reference drops out of these groups.
+
+### Losses and targets
+
+Across raw .text, 613,057 bytes start matching and 35,619 stop matching. The link gains 3,703 literal map intervals and loses 29. Eight retain identical bytes at their new starts. CEnvSplash::GetDataDescMap moves forward 16 bytes, CBaseNPCMaker::ChildPreSpawn moves back 384, and the CRoundStart factory Destroy method and five ragdoll manager methods move forward 640. Twenty exit handlers move back 16 bytes and their objects move forward 40. The remaining interval at 0x104885b0 still returns the same named server class, whose address moves forward 72 bytes.
+
+The link gains 16,134 exact HIGHLOW fields and loses 49. The shifts below follow each operand in its named procedure.
+
+| Formerly matching fields | Count | Field shift | Target shift |
+|---|---:|---:|---:|
+| Exit handlers | 23 | −16 | +40 |
+| Initializers | 18 | −48 | +40 |
+| Ragdoll manager | 4 | +640 | 0 |
+| npc_xentacle and npc_xentree at 0x100292b6 and 0x10029326 | 2 | 0 | −24 |
+| CEnvSplash at 0x10163391 | 1 | +16 | 0 |
+| GetServerClass at 0x104885b1 | 1 | 0 | +72 |
+
+For all 23 handlers I checked the registration, initializer strings and object operand in both the new link and retail. Each handler receives the object its initializer constructed. All 176 IAT entries match and all 3,687 references retain their import counts by name. The only lost matching import reference calls Msg through the same slot at 0x103686b6 instead of 0x10368436.
+
+For 38,397 project procedures with unchanged names and lengths, all 28,910 changed direct fields lead to corresponding symbols. Of 33,034 changed absolute fields without unique named targets, 32,995 retain their offsets from both adjacent symbols, 38 from the preceding symbol and one from the following symbol. The address pairs are one-to-one. No other bytes changed in those procedures.
+
+### Reproduction
+
+Use a private copy of the d904d6791 link with raw .text SHA-256 `dc6e14f1d42ad78a34276899943a0bbd7871a76481d771af3ca01b942cd6e641`. Retain its archives, server PCH and stdafx.obj. Use integration 12 FA Release flags with /DBMS_WIN32_SERVER, /DSERVER_USES_VGUI, /Z7 and /cgthreads1 without /MP. Compile shared/gamemovement.cpp without /Yu or /Fp so VC12 reads the updated baseentity.h. Compile server/effects.cpp, server/newlights.cpp, server/bms/ai_rotorwash.cpp, server/bms/coop/director_scenario_survival.cpp, server/bms/npc_baby_headcrab.cpp and shared/gamerules.cpp with the retained PCH. All source changes use BMS_WIN32_SERVER.
+
+Link the 796 project inputs in game_link_sources order with /CGTHREADS:1. The builder and the private trial produced the same raw .text hash. Read the 39,039 procedure records with llvm-pdbutil dump --symbols. Compare each image with winmatch.pe_fields, the adjacent map starts and the startup DWORDs in .rdata [0x2dc, 0x581c). Run each Windows command separately through run-win.
+
+A separate fresh PCH compile reproduced the bytes and relocations of all 1,904 functions common to the seven objects. The standalone movement compile also emitted _hypot. Trying to link fresh stdafx.obj with the retained objects failed with LNK2011 because NavUI.obj references the original PCH. The verified link uses the original pair. All 64 win9 tests and six win tests passed. I ran no full build or game and changed no survey, score or ledger.

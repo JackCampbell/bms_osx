@@ -109,7 +109,11 @@ bool CAI_RotorWash::DidPush( washentity_t *pWash, const Vector &vecWashOrigin )
 
 	Vector vecToSpot = ( pEntity->BodyTarget( vecWashOrigin ) - vecWashOrigin );
 	vecToSpot.z = 0;
+#ifdef BMS_WIN32_SERVER
+	float flDist = VectorNormalize( vecToSpot );
+#else
 	float flDist = vecToSpot.NormalizeInPlace();
+#endif
 	if ( flDist > m_flRadius )
 		return false;
 
