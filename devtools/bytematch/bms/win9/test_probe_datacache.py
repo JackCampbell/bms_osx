@@ -1,7 +1,46 @@
 from collections import Counter
+from pathlib import Path
+import tempfile
 import unittest
+from unittest.mock import patch
 
-from probe_datacache import check_references, map_fields
+from probe_datacache import check_references, map_fields, prepare_fresh, probe
+
+
+class FreshBuildTest(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        self.src = self.root / "src"
+        self.release = self.src / "datacache/Release"
+        self.release.mkdir(parents=True)
+        self.deps = self.root / "deps"
+
+    def test_release_sources_and_dependency_archives(self):
+        archives = []
+        for library in ("tier0", "tier1", "tier2", "tier3", "interfaces", "vstdlib"):
+            archive = Path(library, "Release", library + ".lib")
+            archives.append(archive)
+            (self.deps / archive).parent.mkdir(parents=True)
+            (self.deps / archive).write_text(library)
+        with patch.object(probe, "prepare", return_value=self.src) as prepare:
+            src, files = prepare_fresh(self.root, self.deps)
+        self.assertCountEqual(files, ("datacache.cpp", "mdlcache.cpp", "memoverride.cpp",
+                                      "pointeroverride.asm", "precachesystem.cpp", "resourceaccesscontrol.cpp",
+                                      "studio.cpp", "studio_virtualmodel.cpp", "studiobyteswap.cpp"))
+        prepare.assert_called_once_with(self.root, {"datacache": files}, ())
+        for archive in archives:
+            self.assertEqual((src / archive).read_text(), archive.stem)
+
+    def test_reject_cached_datacache_object(self):
+        (self.release / "mdlcache.obj").touch()
+        with patch.object(probe, "prepare", return_value=self.src), self.assertRaisesRegex(ValueError, "empty"):
+            prepare_fresh(self.root, self.deps)
+
+    def test_missing_archive_stops_before_build(self):
+        with patch.object(probe, "prepare", return_value=self.src), self.assertRaises(FileNotFoundError):
+            prepare_fresh(self.root, self.deps)
 
 
 class MapFieldsTest(unittest.TestCase):

@@ -1,5 +1,50 @@
 # Win32 whole-file comparison for build 26713286
 
+## Win32 BSP inspector at `85d6a8f66`
+
+A clean scoped build of `vbspinfo.exe` cut the number of differing bytes from 7,714 to 1,159. The control used the current default math archive. The 4,911 code differences in the full ledger predate the intervening BSP changes. Neither ledger has changed.
+
+| Scoped link | Whole file | .text | .rdata | .data | .rsrc |
+|---|---:|---:|---:|---:|---:|
+| Control | 7,714 | 1,348 | 5,533 | 503 | 0 |
+| New names and reader declarations | 1,159 | 625 | 39 | 165 | 0 |
+| Fresh compile of all 12 project sources | 1,159 | 625 | 39 | 165 | 0 |
+
+The Win32 builder defines `BMS_WIN_VBSPINFO` only for the inspector. Its BSP reader declares the world light counts, header and lump storage before the texture globals. This moved the header pointer from RVA `0xcb57b4` to `0x545798`, 12 bytes before its retail position. The reader also gives each byte-swap class one name array in the order used by the tool. The compiler puts the empty string immediately after the last name at RVA `0x31853`. This restores the field strings and the constants that follow them. The writable maps still differ in order. The remaining read-only differences include build dates and debug and export fields.
+
+The [inspector probe](../win9/probe_vbspinfo.py) checks the retail digest and compares the full files. It separately checks all 60 class names and addresses, the rest of each 24-byte record and the three reader pointers interleaved with the records. This executable has no base relocation directory. A scan of absolute addresses in the code found the same class and field at 294 sites and the same name at 60 sites. All six aligned embedded map pointers in the data descriptors matched by class. The two changed links had identical code, writable data and resources.
+
+The probe uses the int12 FD cache and the FC LZMA archive. It refreshes `interfaces.cpp`, `convar.cpp` and the default `mathlib_base.cpp` before compiling the eleven C++ files and assembling the pointer overrides. Run from the repository root. Exit 1 reports the outstanding whole-file difference.
+
+```sh
+/tmp/bms-build-slot.4TT41yoz/run-win python3 -B -u devtools/bytematch/bms/win9/probe_vbspinfo.py
+```
+
+| File | SHA-256 |
+|---|---|
+| Retail | `3de52b2fc22948741d8aa54001ab29fc5ce5cbd97d8a2cb91b085053d35882c9` |
+| Control | `dd85b7825c5066d477801ef89ae3ac206adf3d0ff23ed9be820c8ec091d602a8` |
+| First changed link | `7f0f385d37c598e7424abf2f4a61a77d10774cfd5ce837cdc539ed33eef4ab3c` |
+| Fresh build | `bcee97c6bb23b3e47ee0a12fa0701484d8ab739712a40d1e2dbe211d2ed8858b` |
+
+All 50 tests passed across win, win9 and linux. With the new inline file expanded and unrelated includes omitted, the two BSP files produced the same 27,875 tokens as the control under Darwin, Scout, Win64 and other Win32 project definitions. I did not rebuild those targets.
+
+The StudioRender recheck retained 3,791 differing code bytes in the mesh routine and none in either earlier matched span. InputSystem retained 118 code differences across 53 KERNEL32 slots. A verbose link traced `QueryPerformanceCounter` to the CRT's gs_support object and `DeleteCriticalSection` to ioinit, mlock and closeall. The linker loaded the latter import just before the former. The rebuilt Rich record for product 1, build 0 counts 125 inputs against 126 in retail. The record does not identify the missing input. Recompiling the current launcher main source with retained assembly and resources reproduced the nine code differences in seven KERNEL32 slots in `bms.exe`. All nine operands still resolve to the same functions. I kept both import layouts unchanged.
+
+## Fresh Win32 datacache build at `e61b8679b`
+
+The [datacache probe](../win9/probe_datacache.py) rebuilt all nine Release objects in an empty directory. The VPC lists ten sources. Builder2 omits the debug marker and assembles `pointeroverride.asm` separately. The C++ inputs were `datacache.cpp`, `mdlcache.cpp`, `memoverride.cpp`, `precachesystem.cpp`, `resourceaccesscontrol.cpp`, `studio.cpp`, `studio_virtualmodel.cpp` and `studiobyteswap.cpp`. The probe copied only the tier0, tier1, tier2, tier3, interfaces and vstdlib archives from the earlier probe. It extracted the usual ftol3 member from the compiler's CRT.
+
+All 164,864 bytes of `.text`, 41,984 bytes of `.data` and 12,800 bytes of `.reloc` matched retail. All 69 class names and writable records matched at their original addresses. The checks passed for the other 20 bytes of each record, 276 class and field operands, 69 name operands and three embedded pointers. The rebuilt SHA-256 was `88fc27e364e3b43c48bc6842a15fdeeed7f79d6f527cba3913876ee6491a811a`. The whole files differed in 10,716 bytes, including 28 debug and export bytes in `.rdata` and the 10,344-byte retail certificate table.
+
+Run the default probe below once to produce the archives, or reuse its private output directory. Set `previous` to that directory. Both modes return 1 while the whole files differ.
+
+```sh
+/tmp/bms-build-slot.4TT41yoz/run-win python3 -B -u devtools/bytematch/bms/win9/probe_datacache.py --fresh "$previous/src"
+```
+
+All 47 tests passed across win, win9 and linux. The token checks against `ea791e17d` passed again for Darwin, Scout, Win64 and Win32 outside datacache. These checks omit unrelated includes. I did not rebuild the other platforms or change either ledger.
+
 ## Win32 datacache at `4f5a9984c`
 
 Two scoped links matched all 164,864 bytes of `.text`, 41,984 bytes of `.data` and 12,800 bytes of `.reloc`. The 29 differing bytes in `.rdata` are debug and export metadata. Both DLLs still differ from retail in the PE headers and lack its 10,344-byte certificate table. The full and partial ledgers are unchanged.
