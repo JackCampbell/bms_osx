@@ -72,6 +72,9 @@ public:
 
 	Vector			GetDamageForce() const;
 	void			SetDamageForce( const Vector &damageForce );
+#ifdef BMS_SCOUT_GAME_SERVER
+	void			ClearDamageForce();
+#endif
 	void			ScaleDamageForce( float flScaleAmount );
 	float			GetDamageForForceCalc() const;
 	void			SetDamageForForceCalc( const float flScaleAmount );
@@ -324,6 +327,14 @@ inline void CTakeDamageInfo::SetDamageForce( const Vector &damageForce )
 		vecForce = vec3_origin;
 	}
 	m_vecDamageForce = vecForce;
+}
+#endif
+
+#ifdef BMS_SCOUT_GAME_SERVER
+// Scout clamps vec3_origin directly in InputImpact and HurtEntity.
+inline void CTakeDamageInfo::ClearDamageForce()
+{
+	m_vecDamageForce = ClampVectorLength( vec3_origin, 65536.0f );
 }
 #endif
 

@@ -1220,7 +1220,11 @@ void CPhysImpact::InputImpact( inputdata_t &inputdata )
 			info.SetAttacker( this);
 			info.SetInflictor( this );
 			info.SetDamage( 0 );
+#ifdef BMS_SCOUT_GAME_SERVER
+			info.ClearDamageForce();
+#else
 			info.SetDamageForce( vec3_origin );
+#endif
 			info.SetDamageType( DMG_GENERIC );
 
 			pEnt->DispatchTraceAttack( info, dir, &trace );

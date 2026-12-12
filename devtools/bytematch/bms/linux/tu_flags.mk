@@ -16,6 +16,11 @@ BMS_SERVER_FILES := $(shell awk '$$1 == "$$File" {gsub(/"/, "", $$2); print $$2}
 BMS_SERVER_NAMES := $(notdir $(subst \,/,$(BMS_SERVER_FILES)))
 BMS_SERVER_NAMES := $(patsubst studio.o,studio.o memoverride.o,$(BMS_SERVER_NAMES:.cpp=.o))
 
+# Keep the declarations in scripted.h and takedamageinfo.h consistent
+# across translation units, including the shared game sources.
+DEFINES += -DBMS_SCOUT_GAME_SERVER
+$(OBJ_DIR)/physics_prop_ragdoll.o $(OBJ_DIR)/physobj.o $(OBJ_DIR)/scripted.o $(OBJ_DIR)/triggers.o: /tu_flags.mk
+
 # Both shared files still initialize cbase.h globals in the Scout server.
 # GAME_DLL excludes the client parser. Exclude HL2 achievements in this TU only.
 BMS_SERVER_SHARED := $(addprefix $(OBJ_DIR)/,achievements_hlx.o weapon_parse.o)
@@ -75,16 +80,22 @@ $(OBJ_DIR)/physics.o: override GCC_ExtraCompilerFlags += \
     -fdisable-tree-profile_estimate=_ZN15CCollisionEvent11FrameUpdateEv \
     -fdisable-tree-ivopts=_ZN15CCollisionEvent11FrameUpdateEv \
     -DBMS_SCOUT_PHYSICS
-# Leave the second reciprocal square root out of line in HandleInteractionStick.
+# Inline CopyFadeFrom in BreakModelCreateSingle but leave the second
+# reciprocal square root out of line in HandleInteractionStick.
 $(OBJ_DIR)/props.o: override GCC_ExtraCompilerFlags += \
-    --param inline-unit-growth=29 --param large-unit-insns=23365
+    --param inline-unit-growth=29 --param large-unit-insns=23382
 # Keep NetworkStateChanged out of line in Wait and inline GenerateName once
 # in each of the CFuncTrackTrain and CFuncPlat data maps.
 $(OBJ_DIR)/trains.o: override GCC_ExtraCompilerFlags += \
     --param inline-unit-growth=28 --param large-unit-insns=9855
+# Keep the last hull trace and both AllocTempVector calls out of line in
+# GetPassengerExitPoint. Leave one PlaySound call in the CheckCrash fragment.
+$(OBJ_DIR)/vehicle_baseserver.o: override GCC_ExtraCompilerFlags += \
+    --param large-function-insns=350 --param large-function-growth=100 \
+    --param inline-unit-growth=28 --param large-unit-insns=10046
 $(OBJ_DIR)/ai_behavior_actbusy.o $(OBJ_DIR)/func_tank.o $(OBJ_DIR)/nav_area.o \
     $(OBJ_DIR)/nav_file.o $(OBJ_DIR)/nav_generate.o $(OBJ_DIR)/physics.o \
-    $(OBJ_DIR)/props.o $(OBJ_DIR)/trains.o: /tu_flags.mk
+    $(OBJ_DIR)/props.o $(OBJ_DIR)/trains.o $(OBJ_DIR)/vehicle_baseserver.o: /tu_flags.mk
 
 BMS_SERVER_NAMES := $(patsubst achievementmgr.o,achievementmgr.o achievements_hlx.o,$(BMS_SERVER_NAMES))
 BMS_SERVER_NAMES := $(patsubst voice_gamemgr.o,voice_gamemgr.o weapon_parse.o,$(BMS_SERVER_NAMES))

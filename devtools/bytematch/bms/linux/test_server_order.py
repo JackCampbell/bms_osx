@@ -25,9 +25,11 @@ SERVER_OBJECT_FLAGS = {
                       '-fdisable-tree-ivopts=_ZN15CCollisionEvent11FrameUpdateEv '
                       '-DBMS_SCOUT_PHYSICS'),
     'obj/physics_main_shared.o': '--param inline-unit-growth=29 --param large-unit-insns=12526',
-    'obj/props.o': '--param inline-unit-growth=29 --param large-unit-insns=23365',
+    'obj/props.o': '--param inline-unit-growth=29 --param large-unit-insns=23382',
     'obj/proto_sniper.o': '--param large-unit-insns=9887',
     'obj/trains.o': '--param inline-unit-growth=28 --param large-unit-insns=9855',
+    'obj/vehicle_baseserver.o': ('--param large-function-insns=350 --param large-function-growth=100 '
+                                 '--param inline-unit-growth=28 --param large-unit-insns=10046'),
 }
 
 
@@ -52,6 +54,8 @@ $(OBJS):
 include {HERE}/tu_flags.mk
 show:
 \t@echo $(OBJS)
+show-defines:
+\t@echo $(DEFINES)
 """
         cwd = HERE.parents[3] / 'tier1' if project.startswith('tier1_') else SERVER
         return subprocess.run(['make', '-f', '-', 'GCC_ExtraCompilerFlags=-fPIC', *(targets or ['show'])],
@@ -70,6 +74,17 @@ show:
                         self.project + ['obj/achievements_hlx.o'], self.project + ['obj/weapon_parse.o']):
             result = self.expand(objects)
             self.assertNotEqual(result.returncode, 0)
+
+    def test_game_server_declarations(self):
+        for project, nonpic, expected in [
+                (GAME, 0, '-DBMS_SCOUT_GAME_SERVER'),
+                (GAME, 1, ''),
+                ('server_linux32_srv_bms.mak', 0, ''),
+                ('client_linux32_bms.mak', 0, '')]:
+            with self.subTest(project=project, nonpic=nonpic):
+                result = self.expand(self.project, project, nonpic, targets=['show-defines'])
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stdout.strip(), expected)
 
     def test_other_builds_keep_their_order_and_inlining(self):
         objects = ['obj/z.o', 'obj/a.o', *SERVER_OBJECT_FLAGS]

@@ -5962,6 +5962,9 @@ void CPhysicsPropRespawnable::Materialize( void )
 //-----------------------------------------------------------------------------
 // Purpose: Hide the prop and respawn it at its original spot after the respawn time
 //-----------------------------------------------------------------------------
+#ifdef BMS_SCOUT_GAME_SERVER
+inline
+#endif
 void CPhysicsPropRespawnable::InputRespawn( inputdata_t &inputdata )
 {
 	PhysCleanupFrictionSounds( this );

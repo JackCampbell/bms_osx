@@ -249,6 +249,15 @@ void CAI_ScriptedSequence::UpdateOnRemove(void)
 	BaseClass::UpdateOnRemove();
 }
 
+#ifdef BMS_SCOUT_GAME_SERVER
+// Scout also emits the constructor here, before StartThink.
+CAI_ScriptedSequence::CAI_ScriptedSequence()
+{
+	m_flPostYaw = -1.0f;
+	m_bNoBlendedMovement = false;
+}
+#endif
+
 //-----------------------------------------------------------------------------
 void CAI_ScriptedSequence::StartThink()
 {
