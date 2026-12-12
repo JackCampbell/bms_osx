@@ -6,9 +6,9 @@
 
 /// FIXME: As soon as all references to mathlib.c are gone, include it in here
 
-#if defined( _MSC_VER ) && defined( _M_IX86 ) && defined( NDEBUG )
+#if defined( BMS_WIN_STUDIO_MATH ) && defined( _MSC_VER ) && defined( _M_IX86 ) && defined( NDEBUG )
 #include "tier0/dbgflag.h"
-// Win32 Release declares this flag before mathlib.h declares vec3_origin.
+// StudioRender places this flag before vec3_origin. The SDK tools keep it below.
 #if !defined( DBGFLAG_ASSERT ) && !defined( _PREFAST_ )
 static bool s_bMathlibInitialized = false;
 #endif
@@ -64,7 +64,11 @@ enum MatrixAxisType_t
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-#if !defined( _MSC_VER ) || !defined( _M_IX86 ) || !defined( NDEBUG ) || defined( DBGFLAG_ASSERT )
+#if defined( _MSC_VER ) && defined( _M_IX86 ) && defined( NDEBUG ) && !defined( DBGFLAG_ASSERT )
+#ifndef BMS_WIN_STUDIO_MATH
+static bool s_bMathlibInitialized = false;
+#endif
+#else
 bool s_bMathlibInitialized = false;
 #endif
 

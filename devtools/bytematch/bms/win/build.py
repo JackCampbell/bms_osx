@@ -31,6 +31,11 @@ PDB_DIRECTORIES = {
     "server": "Release_bms", "client": "Release_bms",
     **{"stdshader_" + version: "Release_" + version for version in ("dbg", "dx6", "dx7", "dx8", "dx9")},
 }
+MATHLIB_VARIANTS = {
+    "mathlib_legacy": "BMS_WIN_LEGACY_TOOLS",
+    "mathlib_fixed_function": "BMS_WIN_FIXED_FUNCTION",
+    "mathlib_studio": "BMS_WIN_STUDIO_MATH",
+}
 OLDER_TOOLS = {"elementviewer", "glview", "height2normal", "height2ssbump", "mksheet",
                "motionmapper", "normal2ssbump", "pfm2tgas", "mysql_wrapper"}
 
@@ -351,11 +356,10 @@ class Builder:
     def build(self, name, dep=False):
         if name in self.built:
             return self.built[name]
-        if name in {"mathlib_legacy", "mathlib_fixed_function"}:
+        if name in MATHLIB_VARIANTS:
             m = M.module("mathlib")
             m["project_dir"] = "mathlib/" + name[len("mathlib_"):]
-            m["defines"].append("BMS_WIN_LEGACY_TOOLS" if name == "mathlib_legacy"
-                                else "BMS_WIN_FIXED_FUNCTION")
+            m["defines"].append(MATHLIB_VARIANTS[name])
             os.makedirs(os.path.join(REPO, m["project_dir"]), exist_ok=True)
         else:
             m = M.module(name)
@@ -363,8 +367,11 @@ class Builder:
         if m["output"] in NO_DEBUG_MARKER:
             m["sources"] = [s for s in m["sources"] if s["path"] != "common/debug_dll_check.cpp"]
         for i, l in enumerate(m["libs"]):
-            if m["output"] in OLDER_TOOLS and l.get("project") == "mathlib":
-                l["project"] = "mathlib_legacy"
+            if l.get("project") == "mathlib":
+                if m["output"] in OLDER_TOOLS:
+                    l["project"] = "mathlib_legacy"
+                elif m["output"] == "studiorender":
+                    l["project"] = "mathlib_studio"
             if l.get("prebuilt") in PREBUILT_PROJECTS:
                 m["libs"][i] = {"project": PREBUILT_PROJECTS[l["prebuilt"]], "path": l["prebuilt"]}
             elif (l.get("prebuilt") or l.get("implib") or l.get("external")) in THIRDPARTY_IMPLIBS:

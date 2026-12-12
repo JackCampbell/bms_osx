@@ -29,7 +29,7 @@ def prepare(scratch, projects, libraries):
         (src / directory).symlink_to(ROOT / directory)
     for project, files in projects.items():
         dest = src / project
-        out = dest / "Release"
+        out = (dest / "studio" if project == "mathlib" else dest) / "Release"
         out.mkdir(parents=True)
         for pattern in ("*.h", "*.inl", *files):
             for header in (ROOT / project).glob(pattern):
@@ -75,7 +75,8 @@ class Probe(build.Builder):
         return module["_lib"]
 
     def build(self, name, dep=False):
-        if dep and not (Path(build.REPO) / name / "Release" / (name + ".lib")).is_file():
+        directory, library = ("mathlib/studio", "mathlib") if name == "mathlib_studio" else (name, name)
+        if dep and not (Path(build.REPO) / directory / "Release" / (library + ".lib")).is_file():
             raise FileNotFoundError(f"Refusing to rebuild missing dependency {name}")
         return super().build(name, dep)
 
@@ -164,7 +165,7 @@ def main():
     src = prepare(scratch, projects, ("bitmap", "tier0", "tier2", "tier3", "vstdlib"))
     build.run_in = serial_run
     for library in ("interfaces", "mathlib", "tier1"):
-        link(library, projects[library])
+        link("mathlib_studio" if library == "mathlib" else library, projects[library])
     studio = src / "studiorender"
     out = studio / "Release"
     if opts.control:

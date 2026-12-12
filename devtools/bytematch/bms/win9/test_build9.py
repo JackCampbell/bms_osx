@@ -61,6 +61,24 @@ class DependencyTest(unittest.TestCase):
             mock.start()
             self.addCleanup(mock.stop)
 
+    def test_studio_math_archive_is_private(self):
+        self.args.no_compile = self.args.no_deps = True
+        self.args.files = "fixture.cpp"
+        for target, expected in (("studiorender", "mathlib_studio"), ("soundsystem", "mathlib"),
+                                 ("glview", "mathlib_legacy"), ("vtex_dll", "mathlib")):
+            self.module.update(output=target, libs=[{"project": "mathlib"}])
+            with self.subTest(target=target), redirect_stdout(StringIO()):
+                module = build9.Builder9R1(self.args).build(target)
+                self.assertEqual(module["libs"][0]["project"], expected)
+
+    def test_studio_math_has_separate_output_and_defines(self):
+        self.args.no_compile = True
+        self.args.files = "fixture.cpp"
+        with patch.object(build9.B, "REPO", str(self.release.parent)), redirect_stdout(StringIO()):
+            module = build9.Builder9R1(self.args).build("mathlib_studio")
+        self.assertEqual(module["project_dir"], "mathlib/studio")
+        self.assertEqual(module["defines"], ["BMS_WIN_STUDIO_MATH"])
+
     def test_failed_compile_with_stale_object(self):
         (self.release / "fixture.obj").touch()
         for builder in (build9.Builder9, build9.Builder9R1):

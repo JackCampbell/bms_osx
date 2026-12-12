@@ -1,5 +1,11 @@
 # Win32 whole-file comparison for build 26713286
 
+## Separate StudioRender math library
+
+The retail StudioRender `MathLib_Init` reads the MMX flag 15 bytes after the initialization flag. The same instruction sequence uses a distance of two bytes in 12 earlier code matches, including MotionMapper, SoundSystem and SourceVR. The Win32 builder now selects `mathlib_studio` only for StudioRender. This archive has its own output directory and defines `BMS_WIN_STUDIO_MATH`. The default, legacy and fixed-function archives keep the original declaration order.
+
+I reran the scoped probe below with the separate archive. StudioRender retained 4,016 differing code bytes, all in the mesh group routine. InputSystem retained 118. I also compiled the default `mathlib_base.obj` and compared all 295 sections outside debug and linker directives with the saved object from before the flag change. Section names, sizes, flags, contents and relocations matched. I did not relink the 12 other binaries. All 50 tests passed across win, win9, linux and the macOS installer.
+
 ## Win32 lighting, mathlib and input imports at `c4429ae15`
 
 StudioRender now matches the retail `.data` section and every code byte outside `R_StudioBuildMeshGroup`. InputSystem matches all 14 USER32 import slots. Both DLLs still differ from the retail files. These scoped links leave the full and partial ledgers unchanged.
