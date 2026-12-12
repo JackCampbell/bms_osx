@@ -16,7 +16,10 @@ SERVER_OBJECT_FLAGS = {
     'obj/func_movelinear.o': '-DBMS_SCOUT_MOVELINEAR',
     'obj/func_tank.o': '--param inline-unit-growth=28 --param large-unit-insns=14496 -DBMS_SCOUT_FUNC_TANK',
     'obj/nav_area.o': '--param large-unit-insns=19397',
-    'obj/nav_generate.o': '--param inline-unit-growth=28 --param large-unit-insns=13256',
+    'obj/nav_file.o': '-DBMS_SCOUT_NAV_FILE',
+    'obj/nav_generate.o': ('--param inline-unit-growth=28 --param large-unit-insns=13312 '
+                           '--param max-inline-insns-single=225 -DBMS_SCOUT_NAV_GENERATE'),
+    'obj/physics.o': '--param inline-unit-growth=28 --param large-unit-insns=13435 -DBMS_SCOUT_PHYSICS',
     'obj/physics_main_shared.o': '--param inline-unit-growth=29 --param large-unit-insns=12526',
     'obj/proto_sniper.o': '--param large-unit-insns=9887',
     'obj/trains.o': '--param large-unit-insns=9938',
