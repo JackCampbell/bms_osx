@@ -341,8 +341,14 @@ bool CMdlLib::StripModelBuffers( CUtlBuffer &mdlBuffer, CUtlBuffer &vvdBuffer, C
 
 						size_t offIndex = BYTE_DIFF_PTR( vtxHdr, CHILD_AT( vtxStripGroup, pIndex, 0 ) );
 						size_t offIndexEnd = BYTE_DIFF_PTR( vtxHdr, CHILD_AT( vtxStripGroup, pIndex, vtxStripGroup->numIndices ) );
+#if defined( _MSC_VER ) && defined( _M_IX86 )
+						bool bUse32Bit = ( vtxStripGroup->flags & OptimizedModel::STRIPGROUP_USES_INT_VERTEX_ID ) != 0;
+						size_t offVertex, offVertexEnd;
+						if ( bUse32Bit )
+#else
 						size_t offVertex, offVertexEnd;
 						if ( vtxStripGroup->flags & OptimizedModel::STRIPGROUP_USES_INT_VERTEX_ID )
+#endif
 						{
 							offVertex = BYTE_DIFF_PTR( vtxHdr, CHILD_AT( vtxStripGroup, pVertex, 0 ) );
 							offVertexEnd = BYTE_DIFF_PTR( vtxHdr, CHILD_AT( vtxStripGroup, pVertex, vtxStripGroup->numVerts ) );
