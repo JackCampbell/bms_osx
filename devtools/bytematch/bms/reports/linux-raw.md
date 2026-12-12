@@ -1,5 +1,45 @@
 # Linux raw hashes for Black Mesa 26713286
 
+## Scout code generation at `06d1284e8`
+
+None of the source trials improved the match. A fresh Scout GCC 4.8.4 compile of `shaderapidx8.cpp` with tree and register allocation dumps reproduced the previous object byte for byte. I relinked the unchanged objects in private directories. The [shader](linux-scout-pixels.tsv), both [StudioRender libraries](linux-scout-validation.tsv) and all three debug companions match the previous files byte for byte. The full ledgers are unchanged.
+
+### Sampler loop in DeleteTexture
+
+In the optimized tree, GCC uses SSA name 1 for the address increment and 73 for the unit index. The register allocation dump assigns pseudo-register 59 to the address and 93 to the index. With both loops in the caller, the index gets SSA name 1 and pseudo-register 59. The address gets pseudo-register 60. This reverses the swap, but the method moves.
+
+Splitting the pixel and vertex loops into separate helpers kept the three wrong operands. Even with the pixel helper marked `always_inline`, GCC processed the vertex helper after `Release`, emitted an extra vertex helper and placed `DeleteTexture` at the projected address `0x45f60`. Moving the timer read into the outer loop's initializer and update gave SSA name 1 to the start time. GCC removed the swap entirely and shortened the method to 834 bytes. Passing a local copy of the spin count to the backoff helper left the wrong swap and grew the method to 846 bytes.
+
+### StudioRender warning order
+
+In the server block ordering dump the normal warning has an estimated frequency of 1,775 out of 2,500. Expanding the invalid-vector predicate exposed GCC's 71% call heuristic in the profile dump. At that stage GCC sees a call to `_SSE_RSqrtInline` on the path that normalizes the vector. Moving the lock and warning into a file-local inline function left calls on both paths and split the estimate evenly. GCC moved the wide vertex index loop and lock reentry past the tangent math. It emitted the second lock and tangent warning before the normal warning in both objects.
+
+The following call offsets are relative to `R_StudioBuildMeshGroup`. The client and server agreed on each offset.
+
+| Call | Retail | Warning helper trial |
+|---|---:|---:|
+| First model-name comparison | `0x12fe` | `0x12fe` |
+| Tangent calculation | `0x155f` | `0x156f` |
+| Second model-name comparison | `0x1b98` | `0x1ba8` |
+| Normal warning | `0x1d7c` | `0x1d8c` |
+
+The mesh builder grew from 8,452 to 8,468 bytes in both objects. At server address `0x889ac`, retail reloads one component and copies two registers before accumulating vertex normals. The trial reloads all three components. Inlining the reciprocal square root only at the face normal calculation gave the same size and call offsets in the server object.
+
+### Verification
+
+The shader kept 2,974 exact ranges, 1,613 virtual addresses, 1,612 exact virtual bodies and all 243 exception spans. The only differing code bytes remain at `0x46daa`, `0x46dac` and `0x46dae`. Both StudioRender libraries kept 1,838 exact ranges, 264 virtual addresses and bodies, and 132 of 133 exception spans. The two differing code bytes outside the mesh builder are at `0x5154` and `0x5168` in the client and `0x5164` and `0x5178` in the server. The GOT sections match in all three libraries.
+
+The measurement checkout is `/Users/yashsingh/.t3/worktrees/source-engine/t3-8abd89ec-9180d58d86e009c1`. Its `obj_bms/probe` directory retains the Scout commands, trial sources, objects and dumps. The shader trials are `control`, `split`, `start` and `reset`. The StudioRender dumps use `expand`, `warn`, `warnclient` and `normalonly`. The following check compares the current sets with the retained measurements and checks the hashes, metadata, debug companions and all code bytes. Run it from that checkout with Python 3.11 and pyelftools.
+
+```bash
+source obj_bms/probe/env
+pixels=/Users/yashsingh/.t3/worktrees/source-engine/t3-5bd43b2f-8ac51d1758d0993e/obj_bms/probe
+/tmp/bms-build-slot.4TT41yoz/run env PYTHONPATH="$L" python3 "$D/verify.py" \
+    "$G" "$pixels/game/bin" "$P/game/bin" "$R"
+```
+
+The Linux, win, win9 and macOS installer suites passed 16, 3, 38 and 10 tests. A Git comparison against `06d1284e8` found no changes in the shader or StudioRender source trees. I did not build other platforms or run the game.
+
 ## Scout shader API after `28553fd16`
 
 The [focused shader link](linux-scout-pixels.tsv) matches all 1,207 bytes of the integer `ReadPixels` at `0x43af0`. The 1,471-byte rectangle overload at `0x43fc0` still matches. Only three code bytes differ from retail. The build ID differs in 20 bytes and the debug link CRC in four, for 27 file differences. The complete ledgers remain unchanged at 0 of 50 whole files.
