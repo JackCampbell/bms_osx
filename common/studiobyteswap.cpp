@@ -7,11 +7,109 @@
 //
 //=============================================================================//
 
+#if defined( _MSC_VER ) && defined( _M_IX86 ) && defined( MDLCACHE_DLL_EXPORT )
+// Win32 datacache stores the class names together, in a different order
+// from the descriptors. Keep each string word-aligned like a pooled literal.
+#define STUDIO_MAP_NAMES( ENTRY ) \
+	ENTRY( phyheader_t ) \
+	ENTRY( mstudioflex_t ) \
+	ENTRY( mstudioaimatbone_t ) \
+	ENTRY( mstudiovertanim_t ) \
+	ENTRY( mstudioquatinterpinfo_t ) \
+	ENTRY( mstudioevent_t ) \
+	ENTRY( mstudiomodelgroup_t ) \
+	ENTRY( mstudiobonecontroller_t ) \
+	ENTRY( mstudioautolayer_t ) \
+	ENTRY( mstudioanimblock_t ) \
+	ENTRY( studiohdr_t ) \
+	ENTRY( mstudioattachment_t ) \
+	ENTRY( mstudiotexture_t ) \
+	ENTRY( mstudioiklock_t ) \
+	ENTRY( mstudiohitboxset_t ) \
+	ENTRY( mstudiobodyparts_t ) \
+	ENTRY( vertexFileHeader_t ) \
+	ENTRY( mstudiosrcbonetransform_t ) \
+	ENTRY( mstudiomodel_t ) \
+	ENTRY( vertexFileFixup_t ) \
+	ENTRY( mstudiobbox_t ) \
+	ENTRY( mstudioboneweight_t ) \
+	ENTRY( mstudioanim_valueptr_t ) \
+	ENTRY( mstudio_modelvertexdata_t ) \
+	ENTRY( mstudiovertex_t ) \
+	ENTRY( mstudiolocalhierarchy_t ) \
+	ENTRY( mstudioflexdesc_t ) \
+	ENTRY( BoneStateChangeHeader_t ) \
+	ENTRY( mstudioflexcontroller_t ) \
+	ENTRY( mstudioanimsections_t ) \
+	ENTRY( OriginalVertex_t ) \
+	ENTRY( mstudioflexcontrollerui_t ) \
+	ENTRY( mstudioanimdesc_t ) \
+	ENTRY( studiohdr2_t ) \
+	ENTRY( Vertex_t ) \
+	ENTRY( mstudioflexrule_t ) \
+	ENTRY( StripHeader_t ) \
+	ENTRY( mstudiobone_t ) \
+	ENTRY( mstudioflexop_t ) \
+	ENTRY( mstudioanim_t ) \
+	ENTRY( StripGroupHeader_t ) \
+	ENTRY( mstudioikchain_t ) \
+	ENTRY( mstudioikerror_t ) \
+	ENTRY( mstudiolinearbone_t ) \
+	ENTRY( MeshHeader_t ) \
+	ENTRY( mstudioiklink_t ) \
+	ENTRY( mstudiocompressedikerror_t ) \
+	ENTRY( ModelLODHeader_t ) \
+	ENTRY( mstudiomouth_t ) \
+	ENTRY( mstudioikrule_t ) \
+	ENTRY( mstudioboneflexdrivercontrol_t ) \
+	ENTRY( mstudioposeparamdesc_t ) \
+	ENTRY( ModelHeader_t ) \
+	ENTRY( mstudioboneflexdriver_t ) \
+	ENTRY( BodyPartHeader_t ) \
+	ENTRY( mstudiomesh_t ) \
+	ENTRY( mstudioaxisinterpbone_t ) \
+	ENTRY( MaterialReplacementHeader_t ) \
+	ENTRY( swapcompactsurfaceheader_t ) \
+	ENTRY( mstudiomovement_t ) \
+	ENTRY( mstudioquatinterpbone_t ) \
+	ENTRY( MaterialReplacementListHeader_t ) \
+	ENTRY( mstudio_meshvertexdata_t ) \
+	ENTRY( mstudioactivitymodifier_t ) \
+	ENTRY( FileHeader_t ) \
+	ENTRY( mstudiojigglebone_t ) \
+	ENTRY( mstudioeyeball_t ) \
+	ENTRY( legacysurfaceheader_t ) \
+	ENTRY( mstudioseqdesc_t )
+
+struct StudioMapNames
+{
+#define DECLARE_NAME( type ) __declspec(align(4)) char type[sizeof( #type )];
+	STUDIO_MAP_NAMES( DECLARE_NAME )
+#undef DECLARE_NAME
+};
+
+static const StudioMapNames s_MapNames =
+{
+#define INIT_NAME( type ) #type,
+	STUDIO_MAP_NAMES( INIT_NAME )
+#undef INIT_NAME
+};
+#undef STUDIO_MAP_NAMES
+#endif
+
 #include "studio.h"
 #include "optimize.h"
 #include "phyfile.h"
 #include "studiobyteswap.h"
 #include "vphysics_interface.h"
+
+#if defined( _MSC_VER ) && defined( _M_IX86 ) && defined( MDLCACHE_DLL_EXPORT )
+#undef BEGIN_BYTESWAP_DATADESC
+#define BEGIN_BYTESWAP_DATADESC( type ) \
+	datamap_t type::m_DataMap = { 0, 0, s_MapNames.type, NULL }; \
+	datamap_t *type::GetBaseMap() { return NULL; } \
+	BEGIN_DATADESC_GUTS_NAMED( type, ( s_MapNames.type, sizeof( s_MapNames.type ) - 1 ) )
+#endif
 
 #undef ALIGN4
 #undef ALIGN16

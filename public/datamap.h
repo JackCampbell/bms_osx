@@ -348,6 +348,9 @@ struct datamap_t
 	BEGIN_DATADESC_GUTS( className )
 
 #define BEGIN_DATADESC_GUTS( className ) \
+	BEGIN_DATADESC_GUTS_NAMED( className, (#className) )
+
+#define BEGIN_DATADESC_GUTS_NAMED( className, nameArgs ) \
 	template <typename T> datamap_t *DataMapInit(T *); \
 	template <> datamap_t *DataMapInit<className>( className * ); \
 	namespace className##_DataDescInit \
@@ -358,7 +361,7 @@ struct datamap_t
 	template <> datamap_t *DataMapInit<className>( className * ) \
 	{ \
 		typedef className classNameTypedef; \
-		static CDatadescGeneratedNameHolder nameHolder(#className); \
+		static CDatadescGeneratedNameHolder nameHolder nameArgs; \
 		className::m_DataMap.baseMap = className::GetBaseMap(); \
 		static typedescription_t dataDesc[] = \
 		{ \
@@ -426,6 +429,14 @@ inline void DataMapAccess(T *ignored, datamap_t **p)
 class CDatadescGeneratedNameHolder
 {
 public:
+#if defined( _MSC_VER ) && defined( _M_IX86 ) && defined( MDLCACHE_DLL_EXPORT )
+	CDatadescGeneratedNameHolder( const char *pszBase, size_t nLength )
+	 : m_pszBase(pszBase)
+	{
+		m_nLenBase = nLength;
+	}
+#endif
+
 	CDatadescGeneratedNameHolder( const char *pszBase )
 	 : m_pszBase(pszBase)
 	{

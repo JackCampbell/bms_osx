@@ -1,5 +1,42 @@
 # Win32 whole-file comparison for build 26713286
 
+## Scoped Win32 links after `5a2d4b774`
+
+StudioRender has 225 fewer differing code bytes and datacache has 136 fewer. InputSystem still has 118. These links used private copies of cached int12 dependencies and the retail files for build 26713286. The full and partial ledgers are unchanged.
+
+| Image | Whole-file differences | .text | .rdata | .data | .reloc |
+|---|---:|---:|---:|---:|---:|
+| StudioRender control | 14,761 | 4,016 | 29 | 0 | 59 |
+| StudioRender with a local index limit | 14,532 | 3,791 | 28 | 0 | 56 |
+| datacache control | 12,798 | 655 | 1,325 | 130 | 0 |
+| datacache with grouped class names | 11,372 | 519 | 29 | 136 | 0 |
+| InputSystem | 10,956 | 118 | 152 | 0 | 0 |
+
+The first Win32 validation loop in `R_StudioBuildMeshGroup` computes the exclusive index limit once per strip. The stride stays in the loop increment. This keeps the retail stack allocation of `0x348` bytes and the 6,880-byte span starting at RVA `0x715b0`. All code outside that span still matches, including both vertex routines. Each image has 51 HIGHLOW sites absent from the other, down from 54, all inside the span. The branch at `0x717e2` still targets `0x71aa3` instead of `0x71a8c`. Keeping the strip mask as an integer gave 3,770 differing bytes but increased the stack allocation to `0x358`. I discarded that change. StudioRender still links the separate `mathlib_studio` archive.
+
+Win32 datacache now stores the 69 studio class names in one structure. Both the byte-swap map and its generated name holder use the same string. The class names match at every retail address and all remaining read-only data differences are debug and export fields. The compiler still orders the 69 writable maps differently. That leaves 519 differing bytes in 276 code operands and adds six differences in `.data`. I checked the class and field at both ends of every map operand, all 69 code references to names and three embedded map pointers. A linker order file put the maps in sequence but moved them ahead of unrelated data. I discarded that trial. Two links of each changed DLL produced identical `.text`, `.data` and `.reloc` bytes.
+
+In InputSystem, loading the thread declarations before the Windows headers left the import table unchanged. Moving tier0 after tier1 disturbed USER32. Explicitly placing libcmt, oldnames and kernel32 after the project libraries left the same two KERNEL32 rotations. LINK reported LNK4065 when asked to order the import pointers. I kept the original inputs. I verified all 230 relocated code references to 96 imports by DLL and function. All 14 USER32 slots match. The remaining 118 differences refer to 53 KERNEL32 slots.
+
+### Repeat the scoped probes
+
+Run each command separately from the repository root. Both probes return 1 while the whole files differ. The [datacache probe](../win9/probe_datacache.py) uses the same Win32 builder as the full datacache link. It recompiles `interfaces.cpp`, `convar.cpp` and `studiobyteswap.cpp`. The StudioRender measurements used the [StudioRender probe](../win9/probe_studiorender.py) with an incremental compile of `studiorendercontext.cpp` against the private control objects.
+
+```sh
+/tmp/bms-build-slot.4TT41yoz/run-win python3 -B -u devtools/bytematch/bms/win9/probe_datacache.py
+/tmp/bms-build-slot.4TT41yoz/run-win python3 -B -u devtools/bytematch/bms/win9/probe_studiorender.py --inputsystem
+```
+
+| Scoped output | SHA-256 |
+|---|---|
+| InputSystem control | `45e05c94c878d6cd53c25409de2641800714931880e811c2c2f3f03559fbb4bc` |
+| StudioRender control | `383b02eedb14cf022e478a25f4ebf86c06497cc2b81d9c4c67436846ddd43979` |
+| StudioRender | `d7d5fb107aa7b8eadb165db2f6d1aa8918409c8be5b5766ccb23494a3c3947b8` |
+| datacache control | `07c9dace363fa043aa4fb3e245d7c369f42f116bc5f7b886556d5a99fd3656c0` |
+| datacache | `d06be495bb304981c39f45ff50e74e8b4b7f8c01b0c5cf65672f062b19767615` |
+
+All 40 tests passed across win, win9 and linux. I compared preprocessed tokens for the edited C++ files against `5a2d4b774` under Win64, Darwin and Scout definitions with unrelated includes omitted. Those checks cover the guards. I did not rebuild those platforms or run the game.
+
 ## Separate StudioRender math library
 
 The retail StudioRender `MathLib_Init` reads the MMX flag 15 bytes after the initialization flag. The same instruction sequence uses a distance of two bytes in 12 earlier code matches, including MotionMapper, SoundSystem and SourceVR. The Win32 builder now selects `mathlib_studio` only for StudioRender. This archive has its own output directory and defines `BMS_WIN_STUDIO_MATH`. The default, legacy and fixed-function archives keep the original declaration order.
