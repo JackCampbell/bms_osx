@@ -16,7 +16,9 @@
 class CBehaviorTreeNodeSafePointerSaveRestoreOperations : public CDefSaveRestoreOps
 {
 public:
+#ifndef BMS_WIN32_SERVER
 	~CBehaviorTreeNodeSafePointerSaveRestoreOperations();
+#endif
 
 	virtual void Save( const SaveRestoreFieldInfo_t &fieldInfo, ISave *pSave );
 	virtual void Restore( const SaveRestoreFieldInfo_t &fieldInfo, IRestore *pRestore );

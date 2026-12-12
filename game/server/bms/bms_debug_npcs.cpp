@@ -14,6 +14,9 @@ class CBlackMesaNPCDebugSystem : CAutoGameSystemPerFrame
 {
 public:
 	CBlackMesaNPCDebugSystem( char const *name );
+#ifdef BMS_WIN32_SERVER
+	virtual ~CBlackMesaNPCDebugSystem() {}
+#endif
 
 	virtual void LevelInitPostEntity();
 	virtual void LevelShutdownPostEntity();

@@ -574,3 +574,21 @@ Recompile bms_nav_ui, AttributeTool, MeshTool, NavMenu and SelectionTool with /D
 `AnimatingImagePanel`, `AnimationController`, `BitmapImagePanel`, `CheckButton`, `CircularProgressBar`, `CvarToggleCheckButton`, `Divider`, `EditablePanel`, `ExpandButton`, `GraphPanel`, `ImagePanel`, `ListPanel`, `ListViewItem`, `ListViewPanel`, `Menu`, `MenuBar`, `MenuButton`, `MenuItem`, `MessageBox`, `Panel`, `PanelListPanel`, `ProgressBar`, `RadioButton`, `RichText`, `ScalableImagePanel`, `ScrollBar`, `ScrollBarSlider`, `Slider`, `ToggleButton`, `TreeViewListControl` and `URLLabel`.
 
 Use game_link_sources for the 796 project inputs. The separate studio directory reproduced the trial's raw .text hash, 39,038 PDB procedure records and 102,982 map entries. The two trials differed in 22 .rdata bytes. Each Windows command ran separately through run-win. VC12 reported C4189 in RichText and LNK4221 for newbitbuf.obj. All 64 win9 and six win tests passed. I ran no full build or game. The surveys, scores and ledgers are unchanged.
+
+## Win32 server exit handlers at 5d04cd5bd
+
+The five destructor changes close the 32-byte virtual .text gap. The scoped link with the original object order has 2,749,397 raw code differences and 5,153,379 file differences. Its raw .text SHA-256 is `84a0e451df6b8cd898a94a2802df476c46da60188f0d104a6763acf243b5598b`. It keeps all 5,456 startup entries in place, including the 2,913 retail pointer matches.
+
+VC12 writes the derived vtable in both the scalar deleting destructor and the exit handler when the class declares an empty destructor. The Win32 server now declares one in [CModelSoundsCacheSaver](../../../../game/server/baseentity.cpp), [CBlackMesaNPCDebugSystem](../../../../game/server/bms/bms_debug_npcs.cpp) and [CBlackMesaGibManager](../../../../game/server/bms/bms_gib_manager_server.h). [CSquadManagerSystem](../../../../game/server/bms/squadmanagersystem.cpp) and the [behavior tree save/restore operations](../../../../game/server/bms/behaviortreenode_saverestoreoperations.h) now use implicit destructors there. The other builds retain their original declarations and definitions.
+
+| Class | Local scalar VA | Retail scalar VA | Exit VA in both images | Exit length change |
+|---|---|---|---|---|
+| Model sounds cache saver | 0x1010caf0 | 0x1010caf0 | 0x105b1dc0 | 10 to 20 |
+| Behavior tree save/restore operations | None | None | 0x105b7a50 | 30 to 20 |
+| Gib manager | 0x103643e0 | 0x10364630 | 0x105b9d00 | 10 to 20 |
+| Squad manager | 0x1036b440 | 0x1036b6b0 | 0x105b9fd0 | 20 to 10 |
+| NPC debug system | 0x103ad570 | 0x103ad7b0 | 0x105bb1b0 | 10 to 20 |
+
+The table uses the final object order below. The four scalar bodies occupy the same 48-byte slots at both 33 and 39 bytes. The cache saver and NPC debug system each add one 16-byte slot at exit. The gib and squad changes cancel. The behavior tree handler still takes two slots.
+
+I followed the complete object locators to the four RTTI class names and read each scalar address at vtable offset 0x34. Both cache saver vtables start at 0x105fa1b0. The global initializer at 0x100050c0 registers 0x105b1dc0 and writes the same vtable to the object that the handler destroys. The other three initializers are at 0x100181e0, 0x100189f0 and 0x1001bfb0. The behavior tree accessor at 0x102d9be0 matches retail at 0x102d9ef0 and registers 0x105b7a50 in both. All nine resized procedures match at their PDB lengths after masking. All 14 direct calls and jumps reach matching callee bodies.

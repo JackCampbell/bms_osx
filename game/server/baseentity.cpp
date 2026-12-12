@@ -4784,6 +4784,9 @@ public:
 	CModelSoundsCacheSaver( const char *name ) : CAutoGameSystem( name )
 	{
 	}
+#ifdef BMS_WIN32_SERVER
+	virtual ~CModelSoundsCacheSaver() {}
+#endif
 	virtual void LevelInitPostEntity()
 	{
 		if ( IsX360() )
