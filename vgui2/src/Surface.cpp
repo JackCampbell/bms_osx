@@ -5,6 +5,10 @@
 // $NoKeywords: $
 //===========================================================================//
 
+#if defined( _MSC_VER ) && defined( _M_IX86 )
+#include "tier1/utlbuffer.h"
+#endif
+
 #define WIN32_LEAN_AND_MEAN
 #define OEMRESOURCE
 

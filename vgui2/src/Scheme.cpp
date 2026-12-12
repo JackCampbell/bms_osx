@@ -7,6 +7,7 @@
 
 
 #if defined( _MSC_VER ) && defined( _M_IX86 )
+#include "vgui_internal.h"
 #include "tier1/utlbuffer.h"
 #endif
 #include <stdio.h>
