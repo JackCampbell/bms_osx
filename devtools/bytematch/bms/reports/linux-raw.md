@@ -1,5 +1,46 @@
 # Linux raw hashes for Black Mesa 26713286
 
+## Offline checks at `788a7abe4`
+
+Docker could not reach OrbStack after the reboot. I checked private copies of the retained datacache, replay server, material server and shader API links against their rows in the [datacache](linux-scout-datacache.tsv), [partial](linux-scout-partial.tsv) and [focused](linux-scout-focus.tsv) ledgers. All five pairs reproduced the recorded digests and byte counts with `raw_hashes.compare` and `verify_ledger.check_pair`. All five debug companions passed the ID and CRC checks. All 42 Python tests passed across Linux, Windows and the macOS installer fixtures. No new link ran. The whole-file verdict remains **0 of 50**.
+
+### Datacache
+
+Each library has 7,969 differing bytes outside the server symbol and string tables. Of those, 7,796 are in code and 24 in the build ID and debug checksum. Six jump-table entries at `0x66270` through `0x66284` account for all 12 changed bytes in `.rodata`. Adding the GOT base to each signed word gives a target in `ProcessMDLFields` at the same function offset on both sides. The retail addresses are all `0x540` higher.
+
+The unwind header differs in six bytes and the frame section in 131. I paired `ByteswapVVD`, `ProcessMDLFields` and `ByteswapVTX` by name on the server and used the same address pairs on the client. Their unwind instructions, augmentation bytes, sizes and common information entry offsets agree. The other 1,288 records agree at their original addresses.
+
+On the server, the three functions and five jump labels account for the 16 differing symbol bytes. The string table has 11 differences. GCC numbered the five labels 34 lower in the build, and emitted `CMDLCache::NotifyFileUnloaded` with suffix `.part.112` against retail `.part.114`. The latter belongs to a different translation unit.
+
+I rechecked 178 earlier object files, including 25 control and source placement trials. None of the 25 put `ByteswapVVD` first among the three functions. Only six of the 178 did so. Those six used `large-unit-insns` of 12000, 12500 or 13000, each with and without `max-inline-insns-single=200`. They put VVD at object offset `0x16d0` or `0x18b0`, before the target offset of `0x5b40` at the current link address. They also eliminated all three calls to `SrcNative<int>` and grew VVD from 1,336 to 1,414 bytes. The retained server build still passes 724 of 724 named checks with no target or literal failures.
+
+### Virtual method order
+
+[`vtable_order.py`](../linux/vtable_order.py) reports virtual method addresses even when adjacent methods have identical sizes. It verifies the build's debug companion, compares the relocation layout of `.data.rel.ro`, checks the class name through each primary table's RTTI and requires both local pointers to start unwind ranges. The addresses indicate where to inspect code. Slot correspondence cannot establish a function match.
+
+| Library | Local method slots | Changed addresses | Changed unwind sizes | Differing bytes in those pointers |
+|---|---:|---:|---:|---:|
+| datacache_srv.so | 450 | 0 | 0 | 0 |
+| replay_srv.so | 1,538 | 2 | 0 | 2 |
+| materialsystem_srv.so | 4,058 | 14 | 0 | 24 |
+| shaderapidx9.so | 1,613 | 237 | 0 | 321 |
+
+In the shader API, 235 changed slots belong to `CShaderAPIDx8` and two to `CHardwareConfig`. The remaining 158 differing bytes in `.data.rel.ro` each belong to a separate `R_386_RELATIVE` word whose retail value is higher by `0x1000`.
+
+- Retail places `GetNullTextureFormat` at `0x2be30`, before the 13 other format getters. The build places it last at `0x2c0a0`. For each 30-byte getter I checked that the call reaches `0x1255f`, the following addition computes that file's GOT base and the final 19 bytes agree with the corresponding retail method. Those 19 bytes distinguish all 14 getters.
+- The seven 87-byte stencil setters start at `0x36910`. In retail address order they set the fail operation, comparison function, depth-fail operation, test mask, pass operation, reference value and write mask.
+- Retail places `EnableAlphaToCoverage` at `0x36c90` and `DisableAlphaToCoverage` at `0x36d20`. The build reverses the two 123-byte methods.
+
+All three retained replay trials (`rr0`, `rr1`, `rr2`) put the FTP and local publisher destructors in retail order. All three reverse the branch at `SV_PublishFile+0x44` and exchange the vtable references at offsets `0x5d` and `0xbf`. They also change the two deleting-destructor thunks for `CDeleteLocalFileJob` from 10 bytes each to seven and 13. These trials would lose existing code matches.
+
+To inspect another pair, set `G` and `R` to the built and retail game directories and keep the debug companion beside the built library.
+
+```bash
+L=devtools/bytematch/bms/linux
+python3 "$L/vtable_order.py" "$G/bin/shaderapidx9.so" "$R/bin/shaderapidx9.so"
+python3 -m unittest discover -s "$L" -p 'test_*.py'
+```
+
 ## Datacache at `0b9d75ec8`
 
 Both [incremental links](linux-scout-datacache.tsv) now have the retail code size. The client went from 339,336 differing code bytes to 7,796 and the server from 339,335 to 7,796. Neither file matches retail SHA-256.
