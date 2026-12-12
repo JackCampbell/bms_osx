@@ -5325,16 +5325,11 @@ void CShaderAPIDx8::Color3ub( unsigned char r, unsigned char g, unsigned char b 
 	}
 }
 
-void CShaderAPIDx8::Color3ubv( unsigned char const* pColor )
-{
-	Assert( pColor );
-	unsigned int color = D3DCOLOR_ARGB( 255, pColor[0], pColor[1], pColor[2] ); 
-	if (color != m_DynamicState.m_ConstantColor)
-	{
-		m_DynamicState.m_ConstantColor = color;
-		SetSupportedRenderState( D3DRS_TEXTUREFACTOR, color );
-	}
-}
+#ifdef BMS_SCOUT_SHADERAPI
+#include "shaderapidx8_fogmode.inl"
+#else
+#include "shaderapidx8_color3ubv.inl"
+#endif
 
 void CShaderAPIDx8::Color4ub( unsigned char r, unsigned char g, unsigned char b, unsigned char a )
 {
@@ -6228,61 +6223,11 @@ bool CShaderAPIDx8::ShouldUsePixelFogForMode( MaterialFogMode_t fogMode )
 //-----------------------------------------------------------------------------
 // Fog methods...
 //-----------------------------------------------------------------------------
-void CShaderAPIDx8::FogMode( MaterialFogMode_t fogMode )
-{
-	bool bFogEnable;
-
-	if ( IsX360() )
-	{
-		// FF fog not applicable on 360
-		return;
-	}
-
-	m_DynamicState.m_SceneFog = fogMode;
-	switch( fogMode )
-	{
-	default:
-		Assert( 0 );
-		// fall through
-
-	case MATERIAL_FOG_NONE:
-		bFogEnable = false;
-		break;
-
-	case MATERIAL_FOG_LINEAR:
-		// use vertex fog to achieve linear range fog
-		bFogEnable = true;
-		break;
-
-	case MATERIAL_FOG_LINEAR_BELOW_FOG_Z:
-		// use pixel fog on 9.0 and greater for height fog
-		bFogEnable = g_pHardwareConfig->Caps().m_nDXSupportLevel < 90;
-		break;
-	}
-
-	if( ShouldUsePixelFogForMode( fogMode ) )
-	{
-		bFogEnable = false; //disable FF fog when doing fog in the pixel shader
-	}
-
-#if 0
-	// HACK - do this to disable fog always
-	bFogEnable = false;
-	m_DynamicState.m_SceneFog = MATERIAL_FOG_NONE;
+#ifdef BMS_SCOUT_SHADERAPI
+#include "shaderapidx8_color3ubv.inl"
+#else
+#include "shaderapidx8_fogmode.inl"
 #endif
-
-	// These two are always set to this, so don't bother setting them.
-	// We are always using vertex fog.
-//	SetRenderState( D3DRS_FOGTABLEMODE, D3DFOG_NONE );
-//	SetRenderState( D3DRS_RANGEFOGENABLE, false );
-
-	// Set fog enable if it's different than before.
-	if ( bFogEnable != m_DynamicState.m_FogEnable )
-	{
-		SetSupportedRenderState( D3DRS_FOGENABLE, bFogEnable );
-		m_DynamicState.m_FogEnable = bFogEnable;
-	}
-}
 
 
 void CShaderAPIDx8::FogStart( float fStart )
