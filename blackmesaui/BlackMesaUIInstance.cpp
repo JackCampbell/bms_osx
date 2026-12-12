@@ -817,12 +817,20 @@ bool BlackMesaUIInstance::constructInstance( int argc, const char **argv )
 	QCoreApplication::postEvent( m_pQuickWindow, new QFocusEvent( QEvent::FocusIn, Qt::ActiveWindowFocusReason ) );
 	QCoreApplication::processEvents();
 
+#if defined( _WIN32 ) && defined( _M_IX86 )
+	m_pRenderer = new BlackMesaUIRenderer();
+	m_pRenderer->setContext( m_pContext );
+	m_pRenderer->setSurface( m_pOffscreenSurface );
+	m_pRenderer->setQuickWindow( m_pQuickWindow );
+	m_pRenderer->setRenderControl( m_pRenderControl );
+#else
 	BlackMesaUIRenderer *pRenderer = new BlackMesaUIRenderer();
 	m_pRenderer = pRenderer;
 	pRenderer->setContext( m_pContext );
 	pRenderer->setSurface( m_pOffscreenSurface );
 	pRenderer->setQuickWindow( m_pQuickWindow );
 	pRenderer->setRenderControl( m_pRenderControl );
+#endif
 
 	m_pRenderThread = new QThread;
 	connect( m_pRenderThread, &QThread::finished, m_pRenderer, &QObject::deleteLater );

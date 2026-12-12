@@ -38,9 +38,17 @@ namespace std
 	template<>
 	inline void iter_swap( QJsonArray::iterator a, QJsonArray::iterator b )
 	{
+#if defined( _WIN32 ) && defined( _M_IX86 )
+		QJsonValueRef right = *b;
+		QJsonValueRef left = *a;
+		QJsonValue value = left;
+		left = QJsonValue( right );
+		right = value;
+#else
 		QJsonValue value = *a;
 		*a = QJsonValue( *b );
 		*b = value;
+#endif
 	}
 }
 #endif
@@ -744,13 +752,21 @@ QVariantList BlackMesaUIEngineClient::listWorkshopItems()
 	}
 
 	QSet<quint64> campaignItems;
+#if defined( _WIN32 ) && defined( _M_IX86 )
+	for ( const QString &campaignFile : listDirectoryEntries( "campaigns/*.json", "GAME" ) )
+#else
 	QStringList campaignFiles = listDirectoryEntries( "campaigns/*.json", "GAME" );
 	for ( const QString &campaignFile : campaignFiles )
+#endif
 	{
+#if defined( _WIN32 ) && defined( _M_IX86 )
+		if ( campaignFile == "campaigns/blackmesa.json" || isDirectory( campaignFile, "GAME" ) )
+#else
 		if ( campaignFile == "campaigns/blackmesa.json" )
 			continue;
 
 		if ( isDirectory( campaignFile, "GAME" ) )
+#endif
 			continue;
 
 		quint64 workshopItemId = m_pEngineClient->GetWorkshopItemIdForFile( campaignFile.toLatin1().constData(), "GAME" );
@@ -788,14 +804,23 @@ QVariantList BlackMesaUIEngineClient::listWorkshopMaps()
 {
 	QVariantList list;
 	QSet<QString> mapNames;
+#if defined( _WIN32 ) && defined( _M_IX86 )
+	for ( const QString &mapFile : listDirectoryEntries( "maps/*.bsp", "GAME" ) )
+#else
 	QStringList mapFiles = listDirectoryEntries( "maps/*.bsp", "GAME" );
 	for ( const QString &mapFile : mapFiles )
+#endif
 	{
 		QString mapName = QFileInfo( mapFile ).completeBaseName();
+#if defined( _WIN32 ) && defined( _M_IX86 )
+		const bool isDeathmatch = mapName.startsWith( "dm_", Qt::CaseInsensitive ) || mapName.startsWith( "tdm_", Qt::CaseInsensitive );
+		if ( !isDeathmatch || mapNames.contains( mapName.toLower() ) )
+#else
 		if ( !mapName.startsWith( "dm_" ) && !mapName.startsWith( "tdm_" ) )
 			continue;
 
 		if ( mapNames.contains( mapName.toLower() ) )
+#endif
 			continue;
 
 		quint64 workshopItemId = m_pEngineClient->GetWorkshopItemIdForFile( mapFile.toLatin1().constData(), "GAME" );
@@ -808,7 +833,11 @@ QVariantList BlackMesaUIEngineClient::listWorkshopMaps()
 
 		QVariantMap map;
 		map["name"] = mapName;
+#if defined( _WIN32 ) && defined( _M_IX86 )
+		map["imageSource"] = fileExists( imagePath, "GAME" ) ? "image://game/" + imagePath : workshopPreviewSource( workshopItemId );
+#else
 		map["imageSource"] = fileExists( imagePath, "GAME" ) ? QString::fromUtf8( "image://game/" ).append( imagePath ) : workshopPreviewSource( workshopItemId );
+#endif
 		map["workshopItemId"] = QString::number( workshopItemId );
 		list.append( QVariant::fromValue( map ) );
 	}
@@ -845,6 +874,21 @@ QJsonArray BlackMesaUIEngineClient::listCampaignEntries()
 			QJsonArray chapters = campaign["chapters"].toArray();
 			QString chapterImageSource = chapters.size() == 1 ? chapters.first().toObject()[QString( "imageSource" )].toString() : QString();
 
+#if defined( _WIN32 ) && defined( _M_IX86 )
+			auto hasGameImage = [this]( const QString &source )
+			{
+				return source.startsWith( gameImagePrefix ) && fileExists( source.mid( gameImagePrefix.length() ), "GAME" );
+			};
+			bool hasImage = true;
+			if ( !isOfficial && hasGameImage( chapterImageSource ) )
+				campaign.insert( "imageSource", chapterImageSource );
+			else
+				hasImage = hasGameImage( campaign["imageSource"].toString() );
+
+			const quint64 workshopItemId = !isOfficial && !hasImage
+				? m_pEngineClient->GetWorkshopItemIdForFile( campaignFile.toLatin1().constData(), "GAME" ) : 0;
+			QString workshopImageSource = workshopItemId ? workshopPreviewSource( workshopItemId ) : QString();
+#else
 			QString workshopImageSource;
 			if ( !isOfficial && chapterImageSource.startsWith( gameImagePrefix ) && fileExists( chapterImageSource.mid( gameImagePrefix.length() ), "GAME" ) )
 			{
@@ -864,6 +908,7 @@ QJsonArray BlackMesaUIEngineClient::listCampaignEntries()
 						workshopImageSource = workshopPreviewSource( workshopItemId );
 				}
 			}
+#endif
 
 			if ( !workshopImageSource.isEmpty() )
 				campaign.insert( "imageSource", workshopImageSource );
@@ -872,11 +917,13 @@ QJsonArray BlackMesaUIEngineClient::listCampaignEntries()
 		}
 	}
 
+#if !defined( _WIN32 ) || !defined( _M_IX86 )
 	auto sortByTitle = []( const QJsonValue &a, const QJsonValue &b )
 	{
 		return a.toObject()["title"].toString() < b.toObject()["title"].toString();
 	};
 	(void)sortByTitle;
+#endif
 
 #ifdef Q_OS_MAC
 	QList<QJsonValue> items;

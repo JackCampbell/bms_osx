@@ -10,6 +10,7 @@
 #include <QDebug>
 #include <QThread>
 #include <QQuickRenderControl>
+#include <QtMath>
 #endif
 
 #include "BlackMesaUIRenderer.h"
@@ -277,16 +278,18 @@ bool BlackMesaUIRenderer::ensureExternalFramebufferObject()
 		return false;
 #ifndef _WIN64
 #if defined( _WIN32 ) && defined( _M_IX86 )
-	logEglString( m_eglDisplay, EGL_VENDOR, "EGL vendor %1" );
-	logEglString( m_eglDisplay, EGL_VERSION, "EGL version %1" );
-	logEglString( m_eglDisplay, EGL_EXTENSIONS, "EGL extensions %1" );
+	logEglString( m_eglDisplay, EGL_VENDOR, "EGL Vendor: %1" );
+	logEglString( m_eglDisplay, EGL_VERSION, "EGL Version: %1" );
+	logEglString( m_eglDisplay, EGL_EXTENSIONS, "EGL Extensions: %1" );
+	qDebug() << qPrintable( QString( "m_eglClientBuffer = 0x%1, m_renderTargetWidth = %2, m_renderTargetHeight = %3" )
+		.arg( m_externalTexture, 0, 16 ).arg( m_width ).arg( m_height ) );
 #else
 	qDebug() << qPrintable( QString( "EGL vendor %1" ).arg( eglQueryString( m_eglDisplay, EGL_VENDOR ) ) );
 	qDebug() << qPrintable( QString( "EGL version %1" ).arg( eglQueryString( m_eglDisplay, EGL_VERSION ) ) );
 	qDebug() << qPrintable( QString( "EGL extensions %1" ).arg( eglQueryString( m_eglDisplay, EGL_EXTENSIONS ) ) );
-#endif
 	qDebug() << qPrintable( QString( "Shared texture handle 0x%1, size %2 x %3" )
 		.arg( m_externalTexture, 0, 16 ).arg( m_width ).arg( m_height ) );
+#endif
 #endif
 	const EGLint attributes[] = {
 		EGL_WIDTH, uiRoundUpPowerOfTwo( m_width ), EGL_HEIGHT, uiRoundUpPowerOfTwo( m_height ),
@@ -296,16 +299,22 @@ bool BlackMesaUIRenderer::ensureExternalFramebufferObject()
 		reinterpret_cast<EGLClientBuffer>( m_externalTexture ), config, attributes );
 #ifndef _WIN64
 	const EGLint error = eglGetError();
+#if defined( _M_IX86 )
+	qDebug() << qPrintable( QString( "eglErrorValue = 0x%1, m_eglSurface = 0x%2" )
+		.arg( error, 0, 16 ).arg( reinterpret_cast<quintptr>( m_eglSurface ), 0, 16 ) );
+#else
 	qDebug() << qPrintable( QString( "EGL status 0x%1 for surface 0x%2" )
 		.arg( error, 0, 16 ).arg( reinterpret_cast<quintptr>( m_eglSurface ), 0, 16 ) );
+#endif
 #endif
 	if ( !m_eglSurface )
 	{
 #ifdef _WIN64
 		qWarning() << "Cannot import shared texture" << eglGetError() << eglQueryString( m_eglDisplay, EGL_VENDOR );
 #elif defined( _M_IX86 )
+		const char *vendor = eglQueryString( m_eglDisplay, EGL_VENDOR );
 		qWarning() << qPrintable( QString( "Cannot import shared texture %1" ).arg( error ) )
-			<< eglQueryString( m_eglDisplay, EGL_VENDOR );
+			<< ( vendor ? vendor : "" );
 #else
 		qWarning() << "Cannot import shared texture" << error << eglQueryString( m_eglDisplay, EGL_VENDOR );
 #endif
@@ -320,9 +329,16 @@ bool BlackMesaUIRenderer::ensureExternalFramebufferObject()
 		return false;
 	}
 #else
+#if defined( _M_IX86 )
+	f->glGenRenderbuffers( 1, &m_externalRenderbuffer );
+#endif
 	f->glGenFramebuffers( 1, &m_externalFramebuffer );
 	bool bound = false;
+#if defined( _M_IX86 )
+	if ( m_sharedTexture && m_externalRenderbuffer && m_externalFramebuffer )
+#else
 	if ( m_sharedTexture && m_externalFramebuffer )
+#endif
 	{
 		f->glBindTexture( GL_TEXTURE_2D, m_sharedTexture );
 		f->glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT );
@@ -333,7 +349,14 @@ bool BlackMesaUIRenderer::ensureExternalFramebufferObject()
 	}
 	if ( !bound )
 	{
+#if defined( _M_IX86 )
+		qWarning() << "Cannot bind shared texture";
+#endif
 		f->glDeleteTextures( 1, &m_sharedTexture );
+#if defined( _M_IX86 )
+		f->glDeleteRenderbuffers( 1, &m_externalRenderbuffer );
+		m_externalRenderbuffer = 0;
+#endif
 		f->glDeleteFramebuffers( 1, &m_externalFramebuffer );
 		eglDestroySurface( m_eglDisplay, m_eglSurface );
 		m_sharedTexture = 0;
@@ -347,7 +370,9 @@ bool BlackMesaUIRenderer::ensureExternalFramebufferObject()
 #else
 	const GLuint texture = m_externalTexture;
 #endif
+#if !defined( Q_OS_WIN ) || !defined( _M_IX86 )
 	f->glGenRenderbuffers( 1, &m_externalRenderbuffer );
+#endif
 #if !defined( Q_OS_WIN ) || defined( _WIN64 )
 	f->glGenFramebuffers( 1, &m_externalFramebuffer );
 #endif
@@ -433,6 +458,9 @@ void BlackMesaUIRenderer::render( QMutexLocker *lock )
 	do
 	{
 		qint64 startTime = QDateTime::currentMSecsSinceEpoch();
+#if defined( _WIN32 ) && defined( _M_IX86 )
+		unsigned int spinCount = 0;
+#endif
 		if ( m_pEngineClient->CompareExchangeShareableTextureLock( SHAREABLE_TEXTURE_LOCK_UI, 0 ) == 0 )
 		{
 			ensureExternalFramebufferObject();
@@ -444,8 +472,14 @@ void BlackMesaUIRenderer::render( QMutexLocker *lock )
 			}
 #endif
 
+#if defined( _WIN32 ) && defined( _M_IX86 )
+			const QVector2D region( (float)m_width / uiRoundUpPowerOfTwo( m_width ),
+				(float)m_height / uiRoundUpPowerOfTwo( m_height ) );
+			const QVector2D uvRegion = QVector2D( qCeil( region.x() * 256.0f ), qCeil( region.y() * 256.0f ) ) / 256.0f;
+#else
 			QVector2D uvRegion( (int)ceil( (float)m_width / (float)uiRoundUpPowerOfTwo( m_width ) * 256.0 ) / 256.0f,
 				(int)ceil( (float)m_height / (float)uiRoundUpPowerOfTwo( m_height ) * 256.0 ) / 256.0f );
+#endif
 
 			f->glBindFramebuffer( GL_FRAMEBUFFER, m_externalFramebuffer );
 			f->glViewport( 0, uiRoundUpPowerOfTwo( m_height ) - m_height, m_width, m_height );
@@ -474,11 +508,18 @@ void BlackMesaUIRenderer::render( QMutexLocker *lock )
 			break;
 		}
 
+#if !defined( _WIN32 ) || !defined( _M_IX86 )
 		unsigned int spinCount = 0;
+#endif
 		do
 		{
 			elapsed = QDateTime::currentMSecsSinceEpoch() - startTime;
-#ifdef _MSC_VER
+#if defined( _WIN32 ) && defined( _M_IX86 )
+			const unsigned int remaining = 0x10000u - qMin( 0xffffu, spinCount );
+			const unsigned int highestBit = 31u - qCountLeadingZeroBits( remaining );
+			const unsigned int yieldInterval = qMax( 1u, ( 1u << highestBit ) >> 1 );
+			_mm_pause();
+#elif defined( _MSC_VER )
 			unsigned long bit;
 			_BitScanReverse( &bit, 0x10000 - qMin( spinCount, 0xffffu ) );
 			unsigned int yieldInterval = ( 1u << bit ) >> 1;
@@ -491,8 +532,10 @@ void BlackMesaUIRenderer::render( QMutexLocker *lock )
 			__asm__ __volatile__( "yield" );
 #endif
 #endif
+#if !defined( _WIN32 ) || !defined( _M_IX86 )
 			if ( !yieldInterval )
 				yieldInterval = 1;
+#endif
 			if ( spinCount % yieldInterval == 0 )
 				QThread::usleep( 0 );
 			++spinCount;
@@ -517,12 +560,21 @@ bool BlackMesaUIRenderer::event( QEvent *e )
 	case CLEANUP:
 		{
 			QMutexLocker lock( &m_mutex );
+#if defined( _WIN32 ) && defined( _M_IX86 )
+			switch ( type )
+			{
+			case INITIALIZE: initialize(); break;
+			case RENDER: render( &lock ); break;
+			default: cleanup(); break;
+			}
+#else
 			if ( type == RENDER )
 				render( &lock );
 			else if ( type == CLEANUP )
 				cleanup();
 			else
 				initialize();
+#endif
 		}
 		return true;
 	default:

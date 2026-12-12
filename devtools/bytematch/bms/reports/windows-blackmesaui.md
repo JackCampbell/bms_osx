@@ -1,5 +1,95 @@
 # BlackMesaUI on Win32, build 26713286
 
+## Renderer and instance setup after `4b5c803e9`
+
+The two scoped Win32 links each have 65 strict matches. The four new ones are the BlackMesaUIInstance destructor, listWorkshopItems, listWorkshopMaps and ScaleToRequestedSize. With the original survey, winmatch finds 419 of 446 functions and 81,493 of 95,416 bytes. The DLL still differs from retail. This comparison leaves the full ledgers unchanged.
+
+| Link | Whole file | .text | .rdata | .data | .reloc | Code virtual size |
+|---|---:|---:|---:|---:|---:|---:|
+| Prior clean link | 148,673 | 79,551 | 46,420 | 722 | 8,636 | 0x1b86a |
+| SVG helper and image returns alone | 172,741 | 103,049 | 46,965 | 721 | 7,718 | 0x1b8da |
+| Renderer, instance, images and lists before the modifier switch | 151,682 | 82,360 | 46,543 | 714 | 6,874 | 0x1b98a |
+| Modifier switch | 141,462 | 72,145 | 46,550 | 717 | 6,940 | 0x1b9aa |
+| First and repeat links | 141,262 | 71,975 | 46,518 | 716 | 6,945 | 0x1b96a |
+
+The table counts differing bytes against retail. The last column gives the virtual size of .text. Retail code occupies `0x1b91a` bytes. The prior rebuild fell short by 176 bytes. The new one runs 80 bytes long. Read-only data still has more differences than the prior link.
+
+### What moved
+
+The old link placed render at RVA `0x2aa0`, 80 bytes early. It occupied 1,566 bytes against retail's 1,610. The next 16-byte boundary put requestCleanup and both constructors 128 bytes early. The new link places render at `0x2af0`. Its 1,616 bytes end at `0x3140`, where both DLLs start requestCleanup. The Win32 renderer now allocates the texture, renderbuffer and framebuffer in that order. It checks all three names, logs a failed bind and deletes all three on failure. It retains the import checks, context lookup retry and texture lock release. The event handler now matches retail at `0x29c0` by masked search. The renderer still shares the EGL string formatter where retail emits it three times.
+
+The instance constructor now starts at `0x37d0` and the renderer constructor at `0x38a0` in both files. The first calls QObject and QString and sets the secondary vtable. The second calls QObject, QWaitCondition and QMutex twice. The survey's 0.549 label at `0x38a0` still counts against the instance constructor. I kept the survey unchanged. Defaulting the interface destructor removed a redundant vtable store. Using the renderer member for each setter brought constructInstance to 1,392 bytes with the same operations as retail. Some registers differ.
+
+A second displacement started at `0x80b0`. Accumulating the Qt keyboard modifier before returning it matches the retail switch and places translateSourceEngineKeyCode at `0x8100`. The engine client still emits an out-of-line video mode vector constructor near `0xb7b0` where retail initializes the vector inside listVideoModes. The campaign image check now has a shared helper. The campaign list still differs. Both workshop loops iterate the directory result directly. The map filter now accepts mixed-case DM and TDM prefixes on Win32 x86, as indicated by the zero case-sensitivity arguments at retail RVAs `0x12728` and `0x1275c`.
+
+The SVG helper matches by masked search at retail RVA `0x153f0`. The new requestImage has the same operations as retail, with different stack offsets for a temporary QString in the VTF check. The unnamed helpers and the constructor diagnostics do not add to the strict count.
+
+### Scoped verification
+
+Both links retain all 521 slots and 470 Qt hints, export CreateInterface at `0x1710` and resolve all 511 depot imports. The two links agree byte for byte in .text, .data and .reloc. Four .rdata bytes differ between them. All 50 tests passed. I compared preprocessed tokens and ordered include names for the six edited source and header files against `4b5c803e9` under Win64, Darwin, 32-bit Scout and Win32 ARM defines. All 24 checks agreed. I did not build those targets or run the game or GUI.
+
+| Image | SHA-256 |
+|---|---|
+| first.dll | `b9374b6da07ab3e025ced16498b4697d33f332626025ea8a9d9b5ef40eb3c43d` |
+| repeat.dll | `c5d6e2b81bdaa1d8e211cb1ce062e828bc28227f79780d2148458421d587a049` |
+| Both raw .text sections | `972e6943affa794c195111b4d7bae212cf2af1ad37f259b5523078af48943961` |
+
+For a scoped repeat, use the preparation and relink commands in [Reproduction](#reproduction). After prepare, copy the twelve objects and the seven Qt and EGL import libraries from the prior clean Release directory into the new private Release directory. Recompile steps `0 1 2 3 4 5 6 9` individually in the shared slot. These steps include every consumer of IProxyExternalUI.h. Reuse the four unaffected generated objects and seven libraries. Run relink and winmatch twice as below.
+
+The original 17 folded aliases still resolve to matched functions of their original sizes. All 411 prior hits survive. MSVC renamed three lambda types and 31 functions that use them. The historical verification snippet below assumes identical names. For this revision, use the following check with the prior clean JSON as `PRIOR`, the older control JSON as `C` and the new output directory as `D`. It pairs renamed operators by their unique combination of matched retail address and size, then checks both fields on every renamed function.
+
+```bash
+"$slot" python3 -B - "$D" "$PRIOR" "$C" <<'PY'
+import json, re, sys
+from pathlib import Path
+
+d, prior, control = map(Path, sys.argv[1:])
+
+def hits(path):
+    return {f["name"]: f for f in json.loads(path.read_text())["functions"] if f["found"]}
+
+old, base = hits(prior), hits(control)
+folded = base.keys() - old.keys()
+assert (len(old), len(base), len(folded)) == (411, 405, 17)
+for link in ("first", "repeat"):
+    new = hits(d / (link + ".json"))
+    by_va = {f["va"]: f for f in new.values()}
+    symbols = {m[1]: int(m[2], 16) for m in re.finditer(
+        r" 0001:\w+ +([^ ]+) +(\w+) f ", (d / (link + ".map")).read_text())}
+    for k in folded:
+        f = by_va[symbols[k]]
+        assert f["size"] == base[k]["size"]
+        if base[k]["status"] == "exact":
+            assert f["status"] == "exact"
+
+    types = {}
+    for k in old.keys() - new.keys():
+        if k.startswith("<lambda_") and k.endswith("::operator()"):
+            same = [name for name, f in new.items() if name.startswith("<lambda_")
+                    and name.endswith("::operator()") and f["size"] == old[k]["size"]
+                    and f["found_at"] == old[k]["found_at"]]
+            assert len(same) == 1
+            types[k.split(">")[0]] = same[0].split(">")[0]
+    assert len(types) == len(set(types.values())) == 3
+    renamed = strict = 0
+    for k, f in old.items():
+        name = k
+        for before, after in types.items():
+            name = name.replace(before, after)
+        g = new[name]
+        if name != k:
+            assert (g["found_at"], g["size"]) == (f["found_at"], f["size"])
+            renamed += 1
+        if f["status"] == "exact":
+            assert g["status"] == "exact"
+            strict += 1
+    assert (renamed, strict) == (31, 61)
+    print(link, len(new), len(folded), renamed, strict)
+PY
+```
+
+## Previous results at `4b5c803e9`
+
 The rebuilt DLL matches all 521 import slots and all 470 Qt lookup hints in depot 362894. It has 61 strict function matches, up from 56 at `e8302789f`. The files still differ. These results cover BlackMesaUI alone and leave the full ledgers unchanged.
 
 ## Qt imports and code generation
