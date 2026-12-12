@@ -25,9 +25,10 @@
 
 #if defined( BMS_SCOUT_MATERIAL_ORDER ) && defined( DEDICATED )
 // GCC 4.8 gives all three DoRelease calls the same inlining cost.
-// Instantiate these before CJob requests the IRefCounted version.
-template int CRefCounted1<IMatRenderContextInternal>::Release();
+// Instantiate them in this order before the job header uses IRefCounted.
+template int CRefCounted1<IRefCounted>::Release();
 template int CRefCounted1<CFunctor>::Release();
+template int CRefCounted1<IMatRenderContextInternal>::Release();
 #endif
 
 #include "vstdlib/jobthread.h"
@@ -4839,11 +4840,26 @@ ITexture* CMaterialSystem::CreateTextureFromBits(int w, int h, int mips, ImageFo
 //-----------------------------------------------------------------------------
 // Parallax-corrected cubemap volumes
 //-----------------------------------------------------------------------------
+#if defined( BMS_SCOUT_MATERIAL_ORDER ) && defined( DEDICATED )
+// Inline the key first. GCC then ranks the six coordinate calls separately
+// when it chooses which CJob destructors to inline first.
+static inline int ParallaxCubemapCoordinate( int coordinate )
+{
+	return clamp( coordinate, -32768, 32767 );
+}
+
+static inline __attribute__((always_inline)) uint64 ParallaxCubemapVolumeKey( const Vector &vecOrigin )
+{
+	uint16 x = ParallaxCubemapCoordinate( (int)vecOrigin.x );
+	uint16 y = ParallaxCubemapCoordinate( (int)vecOrigin.y );
+	uint16 z = ParallaxCubemapCoordinate( (int)vecOrigin.z );
+#else
 static inline uint64 ParallaxCubemapVolumeKey( const Vector &vecOrigin )
 {
 	uint16 x = clamp( (int)vecOrigin.x, -32768, 32767 );
 	uint16 y = clamp( (int)vecOrigin.y, -32768, 32767 );
 	uint16 z = clamp( (int)vecOrigin.z, -32768, 32767 );
+#endif
 	return ( (uint64)x << 32 ) | ( (uint64)y << 16 ) | z;
 }
 
@@ -4854,7 +4870,12 @@ static inline uint64 ParallaxCubemapVolumeKey( const Vector &vecOrigin )
 void CMaterialSystem::LookupParallaxCubemapVolume( const Vector &vecOrigin, Vector &vecMins, Vector &vecMaxs )
 {
 	unsigned short i = m_ParallaxCubemapVolumes.Find( ParallaxCubemapVolumeKey( vecOrigin ) );
+#if defined( BMS_SCOUT_MATERIAL_ORDER ) && defined( DEDICATED )
+	const bool bFound = m_ParallaxCubemapVolumes.IsValidIndex( i );
+	if ( bFound )
+#else
 	if ( m_ParallaxCubemapVolumes.IsValidIndex( i ) )
+#endif
 	{
 		const parallaxCubemapVolumeData_s &data = m_ParallaxCubemapVolumes[i];
 		vecMins = data.m_vecMins;
