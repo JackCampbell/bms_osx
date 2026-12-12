@@ -11,8 +11,13 @@ GAME = 'server_linux32_bms.mak'
 SERVER_INLINE_FLAGS = {
     'obj/activitylist.o': '--param large-unit-insns=11260',
     'obj/ai_activity.o': '--param large-unit-insns=9890',
+    'obj/ai_behavior_actbusy.o': '--param large-unit-insns=15218',
     'obj/basecombatweapon_shared.o': '--param large-unit-insns=9909',
+    'obj/func_tank.o': '--param inline-unit-growth=28 --param large-unit-insns=14496',
+    'obj/nav_area.o': '--param large-unit-insns=19397',
+    'obj/nav_generate.o': '--param inline-unit-growth=28 --param large-unit-insns=13256',
     'obj/physics_main_shared.o': '--param inline-unit-growth=29 --param large-unit-insns=12526',
+    'obj/trains.o': '--param large-unit-insns=9938',
 }
 
 

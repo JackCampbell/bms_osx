@@ -44,6 +44,21 @@ $(OBJ_DIR)/physics_main_shared.o: override GCC_ExtraCompilerFlags += \
 $(OBJ_DIR)/activitylist.o $(OBJ_DIR)/basecombatweapon_shared.o \
     $(OBJ_DIR)/ai_activity.o $(OBJ_DIR)/physics_main_shared.o: /tu_flags.mk
 
+# Inline FindActBusyHintNode in SelectScheduleWhileNotBusy.
+$(OBJ_DIR)/ai_behavior_actbusy.o: override GCC_ExtraCompilerFlags += --param large-unit-insns=15218
+# Keep the base Precache call without changing CMortarShell::Create.
+$(OBJ_DIR)/func_tank.o: override GCC_ExtraCompilerFlags += \
+    --param inline-unit-growth=28 --param large-unit-insns=14496
+# Inline GetZ in SpliceEdit and SplitEdit without changing ShouldHitEntity.
+$(OBJ_DIR)/nav_area.o: override GCC_ExtraCompilerFlags += --param large-unit-insns=19397
+# Keep the MarkStairAreas call in CreateNavAreasFromNodes.
+$(OBJ_DIR)/nav_generate.o: override GCC_ExtraCompilerFlags += \
+    --param inline-unit-growth=28 --param large-unit-insns=13256
+# Keep RotMove calls in CFuncTrackChange and SetDirForward in CFuncTrackTrain::Use.
+$(OBJ_DIR)/trains.o: override GCC_ExtraCompilerFlags += --param large-unit-insns=9938
+$(OBJ_DIR)/ai_behavior_actbusy.o $(OBJ_DIR)/func_tank.o $(OBJ_DIR)/nav_area.o \
+    $(OBJ_DIR)/nav_generate.o $(OBJ_DIR)/trains.o: /tu_flags.mk
+
 BMS_SERVER_NAMES := $(patsubst achievementmgr.o,achievementmgr.o achievements_hlx.o,$(BMS_SERVER_NAMES))
 BMS_SERVER_NAMES := $(patsubst voice_gamemgr.o,voice_gamemgr.o weapon_parse.o,$(BMS_SERVER_NAMES))
 BMS_SERVER_OBJS := $(addprefix $(OBJ_DIR)/,$(BMS_SERVER_NAMES))
