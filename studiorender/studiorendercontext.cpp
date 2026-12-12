@@ -524,10 +524,15 @@ void CStudioRenderContext::DetermineHWMorphing( mstudiomodel_t *pModel, Optimize
 //-----------------------------------------------------------------------------
 static inline void BuildOrthogonalTangent( const Vector &vecNormal, Vector &vecTangent )
 {
-	float flSign = ( vecNormal.z > 0.0f ) * 2 - 1;
-	float a = -1.0f / ( flSign + vecNormal.z );
+#if defined( _MSC_VER ) && defined( _M_IX86 )
+	// Keep the sign integral until the tangent calculation on Win32.
+	const int sign = ( vecNormal.z > 0.0f ) * 2 - 1;
+#else
+	float sign = ( vecNormal.z > 0.0f ) * 2 - 1;
+#endif
+	float a = -1.0f / ( sign + vecNormal.z );
 	float b = vecNormal.x * vecNormal.y * a;
-	vecTangent = -Vector( b, flSign + vecNormal.y * vecNormal.y * a, -vecNormal.y );
+	vecTangent = -Vector( b, sign + vecNormal.y * vecNormal.y * a, -vecNormal.y );
 }
 
 template <VertexCompressionType_t T> bool CStudioRenderContext::R_AddVertexToMesh( const char *pModelName, bool bNeedsTangentSpace, CMeshBuilder& meshBuilder, 
