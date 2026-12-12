@@ -671,7 +671,7 @@ class Builder2(B.Builder):
                         add_lib(pb)
 
         if sorted_archives:
-            # Sort built dependencies and codecs together. DirectX files stay explicit.
+            # Sort built dependencies and codecs together.
             project_refs.extend(libs)
             libs = []
 
@@ -682,7 +682,11 @@ class Builder2(B.Builder):
                 if os.path.exists(os.path.join(REPO, cand)):
                     p = cand
             if os.path.exists(os.path.join(REPO, p)):
-                add_lib(p)
+                # The engine's three DirectSound GUIDs follow dmxloader in .rdata.
+                if output == "engine" and os.path.basename(p).lower() == "dxguid.lib":
+                    project_refs.append(B.relto(proj, p))
+                else:
+                    add_lib(p)
             else:
                 print("  warning: missing file_lib %s" % p)
 

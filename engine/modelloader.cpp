@@ -96,19 +96,31 @@ static ConVar r_bakedvertexlit_rgbe( "r_bakedvertexlit_rgbe", "1", FCVAR_ARCHIVE
 #define DynamicModelDebugMsg(...) ( mod_dynamicloadspew.GetBool() ? Msg(__VA_ARGS__) : (void)0 )
 
 
+#ifdef BMS_WIN32
+// Give the filename its own COMDAT after the map load counter.
+namespace { char g_GameLumpFilename[128] = {}; }
+#endif
 bool g_bHunkAllocLightmaps;
 
 extern	CGlobalVars g_ServerGlobalVariables;
 extern	IMaterial	*g_materialEmpty;
 extern	ConVar		r_rootlod;
 
+#ifdef BMS_WIN32
+bool g_bBakedPropLightingStreams3 = false;
+bool g_bDirectSunlightIsForAdditiveMode = false;
+#endif
 bool g_bLoadedMapHasBakedPropLighting = false;
 bool g_bBakedPropLightingNoSeparateHDR = false;  // Some maps only have HDR lighting on props, contained in the file for non-hdr light data
 bool g_bHasLightmapAlphaData = false;
 bool g_bHasLightmapAlphaData3 = false;		// newer alpha data for CSM blending
+#ifndef BMS_WIN32
 bool g_bBakedPropLightingStreams3 = false;
+#endif
 bool g_bCascadeShadowDataHasAlternateLayout = false;
+#ifndef BMS_WIN32
 bool g_bDirectSunlightIsForAdditiveMode = false;
+#endif
 bool g_bBakedStaticPropLightingWithStableOrthonormalBasis = false;
 
 double g_flAccumulatedModelLoadTime;
@@ -145,7 +157,9 @@ struct dgamelump_internal_t
 };
 
 static CUtlVector< dgamelump_internal_t > g_GameLumpDict;
+#ifndef BMS_WIN32
 static char g_GameLumpFilename[128] = { 0 };
+#endif
 
 //void NotifyHunkBeginMapLoad( const char *pszMapName )
 //{
@@ -1110,6 +1124,15 @@ bool Map_CheckForHDR( model_t *pModel, const char *pLoadName )
 
 	return bHasHDR;
 }
+
+#ifdef BMS_WIN32
+static void LoadParallaxCubemapVolumes( const char *pLoadName )
+{
+	char szParallaxCubemapFile[512];
+	V_sprintf_safe( szParallaxCubemapFile, "maps/%s.pcv", pLoadName );
+	materials->LoadParallaxCubemapVolumes( szParallaxCubemapFile );
+}
+#endif
 
 //-----------------------------------------------------------------------------
 // Allocates, frees lighting data
@@ -4631,11 +4654,15 @@ void CModelLoader::Map_LoadModel( model_t *mod )
 	SetWorldModel( mod );
 
 	COM_TimestampedLog( "  LoadParallaxCubemapVolumes" );
+#ifdef BMS_WIN32
+	LoadParallaxCubemapVolumes( m_szLoadName );
+#else
 	{
 		char szParallaxCubemapFile[512];
 		V_sprintf_safe( szParallaxCubemapFile, "maps/%s.pcv", m_szLoadName );
 		materials->LoadParallaxCubemapVolumes( szParallaxCubemapFile );
 	}
+#endif
 
 	// point at the shared world/brush data
 	mod->brush.pShared = &m_worldBrushData;

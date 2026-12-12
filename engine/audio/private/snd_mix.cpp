@@ -5,6 +5,9 @@
 //=============================================================================//
 
 #include "audio_pch.h"
+#ifdef BMS_WIN32
+#include "snd_dsp_ids.h"
+#endif
 
 #include "mouthinfo.h"
 #include "../../cl_main.h"

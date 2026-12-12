@@ -18,6 +18,14 @@
 #include "materialsystem/materialsystem_config.h"
 
 #include "convar.h"
+#ifdef BMS_WIN32
+// VC12 orders the material pointers before the light style arrays and
+// the BSP data maps before the model loader pointer.
+#include "bspfile.h"
+extern const MaterialSystem_Config_t *g_pMaterialSystemConfig;
+extern IMaterial *g_materialEmpty;
+extern int g_nMapLoadCount;
+#endif
 #include "gl_model.h"
 #include "r_local.h"
 #include "gl_shader.h"

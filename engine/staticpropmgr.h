@@ -26,6 +26,11 @@ class ICollideable;
 FORWARD_DECLARE_HANDLE( LightCacheHandle_t );
 class IPooledVBAllocator;
 
+#ifdef BMS_WIN32
+extern bool g_bLoadedMapHasBakedPropLighting;
+extern bool g_bBakedPropLightingNoSeparateHDR;
+#endif
+
 
 //-----------------------------------------------------------------------------
 // The engine's static prop manager

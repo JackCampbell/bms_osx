@@ -248,7 +248,9 @@ void DisconnectMDLCacheNotify( );
 //-----------------------------------------------------------------------------
 void InitStudioModelState( model_t *pModel );
 
+#ifndef BMS_WIN32
 extern bool g_bLoadedMapHasBakedPropLighting;
 extern bool g_bBakedPropLightingNoSeparateHDR;
+#endif
 
 #endif // MOD_LOADER_H
