@@ -1,5 +1,18 @@
 # Win32 whole-file comparison for build 26713286
 
+## BSP tools and datacache recheck
+
+The [four-file comparison](windows-bsp-datacache.tsv) records the latest retained probe outputs described below. I reran the raw comparison and reference checks on each file after merging BSPPack and BSPZip. The four builds used cached dependencies and came from separate runs. The complete 98-file ledger remains unchanged.
+
+All four match the retail code and writable data. The DLLs also match the relocation sections. Both executables match the resources. The raw checker counts differences in the embedded build date, so it classifies both executables as `different`. No whole-file SHA-256 matches.
+
+| File | Header bytes differing | Debug and export bytes differing | Build date bytes differing | Missing certificate bytes | Total |
+|---|---:|---:|---:|---:|---:|
+| bsppack.dll | 324 | 29 | 0 | 10,344 | 10,697 |
+| bspzip.exe | 326 | 29 | 4 | 0 | 359 |
+| vbspinfo.exe | 330 | 29 | 4 | 0 | 363 |
+| datacache.dll | 344 | 28 | 0 | 10,344 | 10,716 |
+
 ## Win32 BSPPack
 
 Two scoped links of `bsppack.dll` matched all 228,864 bytes of `.text`, 30,720 bytes of `.data` and 15,872 bytes of `.reloc`. The 10,697 whole-file differences include 10,344 bytes in the retail certificate table, 29 debug and export bytes in `.rdata` and 324 header bytes. Neither ledger changed.
