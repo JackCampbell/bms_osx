@@ -362,7 +362,7 @@ The scoped link removes 73,371 code differences and 167,748 file differences. It
 | Split the shared helpers and motor, keep the director group after the co-op rules | 6,051,918 | 3,601,674 | 1,412,423 | 200,424 | 826,686 |
 | Director group after entity_player_base with three source corrections | 6,001,253 | 3,602,801 | 1,402,499 | 201,278 | 783,965 |
 
-The first trial shifted the later aligned code by 16 bytes. Its .rdata exceeded the raw size boundary by two bytes. The final link preserves the retail RVAs, raw offsets and raw sizes of all four sections. Virtual sizes differ from retail by −208 bytes in .text, +96 in .rdata, −32 in .data and +32 in .reloc. The final link costs 1,127 code matches relative to the intermediate link. It restores the director's retail neighbors and removes another 50,665 file differences.
+The first trial shifted the later aligned code by 16 bytes. Its .rdata exceeded the raw size boundary by two bytes. The final link preserves the retail RVAs, raw offsets and raw sizes of all four sections. Virtual sizes differ from retail by −208 bytes in .text, +96 in .rdata, −32 in .data and +64 in .reloc. The final link costs 1,127 code matches relative to the intermediate link. It restores the director's retail neighbors and removes another 50,665 file differences.
 
 ### Evidence for the order
 
@@ -420,3 +420,19 @@ Use the preceding private 796-object procedure with the retained tier1 archive, 
 A separate compile with current headers and a fresh PCH matched all 1,225 COFF functions by name, raw code and relocations. With BMS_WIN32_SERVER undefined, expanding the moved definitions recovered the original source statements. All 63 win9 and six win tests passed. I did not run a full build or launch the game. The surveys, ledgers and scores are unchanged.
 
 The 932 trigger pairs remain 16 bytes early. Retail places the 688 aligned bytes of logic_achievement at 0x102d3650. The rebuild still places them at 0x101c1090. Moving that object alone would disturb the aligned code before world. The 474 pairs starting at 0x10494e70 remain 96 bytes late. Around NPC_Fire the distance to the following method is 960 bytes in the rebuild and 1,088 in retail. Five subsequent methods start 32 bytes early before two one-byte virtual methods occupy separate aligned slots. All 569 pairs starting at 0x104b1800 remain aligned. All three groups still match at their paired starts after masking.
+
+### Navigation and library offsets after the folder changes
+
+I rechecked the final DLL with the integration 12 procedure pairing described above. These groups use the rebuilt addresses as endpoints. Every pair below agrees at the rebuilt length after masking address fields. Branch targets and data addresses still need independent checks.
+
+| First start | Last start | Bytes early | Pairs | Paired bytes |
+|---|---|---:|---:|---:|
+| 0x104da6e0 | 0x104e5cc0 | 32 | 64 | 46,997 |
+| 0x104e6210 | 0x10520e70 | 48 | 1,302 | 214,505 |
+| 0x10520f60 | 0x1052bbe0 | 48 | 182 | 42,692 |
+| 0x1052bc80 | 0x1052bd80 | 48 | 3 | 343 |
+| 0x1052be60 | 0x1053a0b0 | 48 | 370 | 52,851 |
+
+The last aligned pair before this region starts at 0x104da540. BumpFileHistory follows at 0x104da5b0 and occupies 292 bytes before alignment. The second displacement begins after the 448-byte CNavMesh::MarkJumpAreas at 0x104e6050. A separate pair at 0x1052bc10 fails the masked comparison at its survey address. The table excludes that pair and two intervening pairs with other offsets.
+
+The final PE section headers give a virtual size of 933,996 for .reloc versus 933,932 in retail. Both have a raw size of 934,400.
