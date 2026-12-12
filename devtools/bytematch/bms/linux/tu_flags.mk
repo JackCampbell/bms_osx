@@ -38,3 +38,8 @@ $(OBJ_DIR)/trace.o: override GCC_ExtraCompilerFlags += --param inline-unit-growt
 # Keep the pair hash removal logic together without changing AddObjectPair.
 $(OBJ_DIR)/physics_environment.o: override GCC_ExtraCompilerFlags += --param early-inlining-insns=10
 endif
+
+ifeq ($(BMS_MAK),stdshader_dx9_linux32.mak)
+BMS_POST_SHADERS := bms_flare bms_flare_modulate bms_flare_threshold bms_postprocess bms_scanlines
+$(addprefix $(OBJ_DIR)/,$(addsuffix .o,$(BMS_POST_SHADERS))): override GCC_ExtraCompilerFlags += -DBMS_SCOUT_EARLY_SHADER_ACCESSORS
+endif
