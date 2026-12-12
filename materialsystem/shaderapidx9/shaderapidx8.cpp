@@ -2712,8 +2712,13 @@ void CShaderAPIDx8::CreateMatrixStacks()
 		SetRenderState( renderState, g_pHardwareConfig->Caps().value ); \
 	}
 
+#ifdef BMS_SCOUT_SHADERAPI
+DEFINE_ALPHA_TO_COVERAGE( DisableAlphaToCoverage(), m_AlphaToCoverageDisableValue )
+DEFINE_ALPHA_TO_COVERAGE( EnableAlphaToCoverage( void ), m_AlphaToCoverageEnableValue )
+#else
 DEFINE_ALPHA_TO_COVERAGE( EnableAlphaToCoverage( void ), m_AlphaToCoverageEnableValue )
 DEFINE_ALPHA_TO_COVERAGE( DisableAlphaToCoverage(), m_AlphaToCoverageDisableValue )
+#endif
 #undef DEFINE_ALPHA_TO_COVERAGE
 
 //-----------------------------------------------------------------------------
@@ -10434,10 +10439,10 @@ void CShaderAPIDx8::PopMatrix()
 	}
 }
 
-// GCC 4.8 splits these methods and reorders them when it inlines
-// UpdateMatrixTransform. Keep the Scout order with the selection stack.
+// Splitting the shared handle getter changes the order GCC 4.8
+// chooses when inlining UpdateMatrixTransform.
 #ifdef BMS_SCOUT_SHADERAPI
-#include "shaderapidx8_multmatrixlocal.inl"
+#include "shaderapidx8_multmatrix.inl"
 #endif
 
 void CShaderAPIDx8::LoadIdentity( )
@@ -10549,20 +10554,22 @@ void CShaderAPIDx8::SetFlexWeights( int nFirstWeight, int nCount, const MorphWei
 	ADD_COMMIT_FUNC( COMMIT_PER_DRAW, COMMIT_VERTEX_SHADER, CommitFlexWeights );
 }
 
-void CShaderAPIDx8::MultMatrix( float *m )
+#ifndef BMS_SCOUT_SHADERAPI
+#include "shaderapidx8_multmatrix.inl"
+#endif
+
+void CShaderAPIDx8::MultMatrixLocal( float *m )
 {
 	if (MatrixIsChanging())
 	{
-		m_pMatrixStack[m_CurrStack]->MultMatrix( (D3DXMATRIX*)m );
+		m_pMatrixStack[m_CurrStack]->MultMatrixLocal( (D3DXMATRIX*)m );
 		UpdateMatrixTransform();
 	}
 }
 
 #ifdef BMS_SCOUT_SHADERAPI
 #include "shaderapidx8_ortho.inl"
-#include "shaderapidx8_scale.inl"
 #else
-#include "shaderapidx8_multmatrixlocal.inl"
 #include "shaderapidx8_rotate.inl"
 #endif
 
@@ -10575,9 +10582,14 @@ void CShaderAPIDx8::Translate( float x, float y, float z )
 	}
 }
 
-#ifndef BMS_SCOUT_SHADERAPI
-#include "shaderapidx8_scale.inl"
-#endif
+void CShaderAPIDx8::Scale( float x, float y, float z )
+{
+	if (MatrixIsChanging())
+	{
+		m_pMatrixStack[m_CurrStack]->ScaleLocal( x, y, z );
+		UpdateMatrixTransform();
+	}
+}
 
 void CShaderAPIDx8::ScaleXY( float x, float y )
 {
@@ -12380,7 +12392,12 @@ void CShaderAPIDx8::ReadPixels( int x, int y, int width, int height, unsigned ch
 #else
 		IDirect3DSurface* pSurfaceBits = GetBackBufferImageInline( &rect, &rect, format );
 #endif
+#ifdef BMS_SCOUT_SHADERAPI
+		// Scout inlines Release into this overload first on the successful path.
+		if ( __builtin_expect( pSurfaceBits != NULL, 1 ) )
+#else
 		if (pSurfaceBits)
+#endif
 		{
 			CopyBitsFromHostSurface( pSurfaceBits, rect, pData, format, dstFormat, 0 );
 		
@@ -13614,13 +13631,13 @@ void CShaderAPIDx8::SetStencilEnable( bool onoff )
 	}
 
 #ifdef BMS_SCOUT_SHADERAPI
-DEFINE_STENCIL_SETTER( SetStencilFailOperation, StencilOperation_t, op, D3DRS_STENCILFAIL )
 DEFINE_STENCIL_SETTER( SetStencilCompareFunction, StencilComparisonFunction_t, cmpfn, D3DRS_STENCILFUNC )
-DEFINE_STENCIL_SETTER( SetStencilZFailOperation, StencilOperation_t, op, D3DRS_STENCILZFAIL )
-DEFINE_STENCIL_SETTER( SetStencilTestMask, uint32, msk, D3DRS_STENCILMASK )
 DEFINE_STENCIL_SETTER( SetStencilReferenceValue, int, ref, D3DRS_STENCILREF )
-DEFINE_STENCIL_SETTER( SetStencilPassOperation, StencilOperation_t, op, D3DRS_STENCILPASS )
+DEFINE_STENCIL_SETTER( SetStencilTestMask, uint32, msk, D3DRS_STENCILMASK )
 DEFINE_STENCIL_SETTER( SetStencilWriteMask, uint32, msk, D3DRS_STENCILWRITEMASK )
+DEFINE_STENCIL_SETTER( SetStencilFailOperation, StencilOperation_t, op, D3DRS_STENCILFAIL )
+DEFINE_STENCIL_SETTER( SetStencilPassOperation, StencilOperation_t, op, D3DRS_STENCILPASS )
+DEFINE_STENCIL_SETTER( SetStencilZFailOperation, StencilOperation_t, op, D3DRS_STENCILZFAIL )
 #else
 DEFINE_STENCIL_SETTER( SetStencilFailOperation, StencilOperation_t, op, D3DRS_STENCILFAIL )
 DEFINE_STENCIL_SETTER( SetStencilZFailOperation, StencilOperation_t, op, D3DRS_STENCILZFAIL )
@@ -14685,13 +14702,14 @@ ConVar r_blocking_spew_threshold( "r_blocking_spew_threshold", "-1", 0, "Enable 
 void *CShaderAPIDx8::GetShareableTextureHandle( ShaderAPITextureHandle_t textureHandle )
 {
 #ifdef BMS_SCOUT_SHADERAPI
-	// Read the shared handle once. The separate texture lock controls ownership.
-	if ( textureHandle != INVALID_SHADERAPI_TEXTURE_HANDLE )
-	{
-		Texture_t &tex = GetTexture( textureHandle );
-		if ( tex.m_Flags & Texture_t::IS_ALLOCATED )
-			return __atomic_load_n( &tex.m_pShareableHandle, __ATOMIC_RELAXED );
-	}
+	// Pass the null handle through so Scout can split the allocated path.
+	static_assert( INVALID_SHADERAPI_TEXTURE_HANDLE == 0, "Invalid handles must be null" );
+	if ( textureHandle == INVALID_SHADERAPI_TEXTURE_HANDLE )
+		return reinterpret_cast<void *>( textureHandle );
+
+	Texture_t &tex = GetTexture( textureHandle );
+	if ( tex.m_Flags & Texture_t::IS_ALLOCATED )
+		return __atomic_load_n( &tex.m_pShareableHandle, __ATOMIC_RELAXED );
 #else
 	if ( textureHandle != INVALID_SHADERAPI_TEXTURE_HANDLE && ( GetTexture( textureHandle ).m_Flags & Texture_t::IS_ALLOCATED ) )
 		return GetTexture( textureHandle ).m_pShareableHandle;
