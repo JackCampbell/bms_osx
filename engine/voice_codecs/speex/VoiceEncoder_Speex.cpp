@@ -42,6 +42,10 @@ damage. */
 #include "VoiceEncoder_Speex.h"
 #include <stdio.h>
 
+#if defined(BMS_WIN_SPEEX) && defined(_WIN32) && defined(_M_IX86)
+#include "voice_codec_frame.h"
+#endif
+
 #define SAMPLERATE			8000	// get 8000 samples/sec
 #define RAW_FRAME_SIZE		160		// in 160 samples per frame
 
@@ -121,6 +125,15 @@ void VoiceEncoder_Speex::Release()
 {
 	delete this;
 }
+
+#if defined(BMS_WIN_SPEEX) && defined(_WIN32) && defined(_M_IX86)
+// Emit both Release methods with the factory so MSVC folds them together
+// here instead of keeping a copy among the frame wrapper methods.
+void VoiceCodec_Frame::Release()
+{
+	delete this;
+}
+#endif
 
 void VoiceEncoder_Speex::EncodeFrame(const char *pUncompressedBytes, char *pCompressed)
 {

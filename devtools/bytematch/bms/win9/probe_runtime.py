@@ -1,6 +1,7 @@
 """Build one Win32 runtime DLL with cached archives and compare it with build 26713286."""
 import argparse
 import csv
+import hashlib
 from pathlib import Path
 import shutil
 import sys
@@ -36,7 +37,7 @@ def vorbis(scratch):
 
 
 def speex(scratch):
-    src = probe.prepare(scratch, {}, ("tier0", "interfaces", "vstdlib"))
+    src = probe.prepare(scratch, {}, ("interfaces", "vstdlib"))
     project = Path("engine/voice_codecs/speex")
     codec = src / project
     codec.mkdir(parents=True)
@@ -107,14 +108,15 @@ def imports(path):
                 for lib in pe.DIRECTORY_ENTRY_IMPORT for entry in lib.imports}
 
 
-def speex_rva(rva):
-    # Both vtables share Release. ICF selected the encoder's copy in retail
-    # and the frame wrapper's copy here. The intervening functions move by 16.
-    if 0xcdc0 <= rva < 0xd160:
-        return rva + 16
-    if 0xd160 <= rva < 0xd170:
-        return 0xcdc0 + rva - 0xd160
-    return rva
+def check_speex_sections(original, rebuilt):
+    if len(original[".text"]) != 0x1aa00:
+        raise ValueError("Unexpected Speex code size")
+    sections = (".text", ".data", ".reloc")
+    for section in sections:
+        if original[section] != rebuilt[section]:
+            raise ValueError(f"Speex raw {section} bytes differ")
+    for section in sections:
+        print(section, "SHA-256", hashlib.sha256(rebuilt[section]).hexdigest())
 
 
 def speex_image(path):
@@ -131,17 +133,18 @@ def speex_image(path):
                 if entry.type != pefile.RELOCATION_TYPE["IMAGE_REL_BASED_HIGHLOW"]:
                     raise ValueError(f"Unexpected Speex relocation at {entry.rva:#x}")
                 refs[entry.rva] = pe.get_dword_at_rva(entry.rva) - pe.OPTIONAL_HEADER.ImageBase
+        # The third entry in both vtables must point to the same folded Release.
+        if refs.get(0x1c250) != 0xd160 or refs.get(0x1c288) != 0xd160:
+            raise ValueError("Unexpected Speex Release vtable targets")
         return pe.get_memory_mapped_image(), refs
 
 
 def check_speex(retail, path):
     left, refs = speex_image(retail)
     right, other = speex_image(path)
-    # Accept an exact code layout too. The raw comparison always runs first.
-    move = speex_rva if other.get(0x1c250) == 0xcdc0 else lambda rva: rva
-    if len(refs) != 2851 or {move(site): move(target) for site, target in refs.items()} != other:
+    if len(refs) != 2851 or refs != other:
         raise ValueError("Speex relocation sites or pointer targets differ")
-    # E8 operands in the moved functions are relative to the next instruction.
+    # Check the direct calls in the region affected by Release folding.
     calls = (0xcdf4, 0xce25, 0xce3c, 0xce4f, 0xce64, 0xce83, 0xceab, 0xceb7,
              0xcee3, 0xcef3, 0xd006, 0xd016, 0xd029, 0xd04e, 0xd058, 0xd065,
              0xd0e5, 0xd0f0, 0xd105, 0xd11a, 0xd128)
@@ -152,13 +155,9 @@ def check_speex(retail, path):
         return pos + 4 + int.from_bytes(image[pos:pos + 4], "little", signed=True)
 
     for site in calls:
-        if move(target(left, site)) != target(right, move(site)):
+        if target(left, site) != target(right, site):
             raise ValueError(f"Different call target at {site:#x}")
-    operands = {site + n for site in (*refs, *calls) for n in range(4)}
-    for rva in range(0x1000, 0x1ba00):
-        if rva not in operands and left[rva] != right[move(rva)]:
-            raise ValueError(f"Unexpected Speex code byte at {rva:#x}")
-    print("Verified CreateInterface, all code by function, 21 direct calls and 2851 relocations")
+    print("Verified CreateInterface, both Release slots, 21 direct calls and 2851 relocations")
 
 
 def compare(path):
@@ -182,11 +181,14 @@ def compare(path):
             raise ValueError("Vorbis relocation sites outside Decode or PCM constants differ")
         print("Verified", len(slots), "import slots, five PCM targets and all other relocation sites")
     elif path.name == "vaudio_speex.dll":
-        if len(original[".text"]) != 0x1aa00 or len(rebuilt[".text"]) != len(original[".text"]):
-            raise ValueError("Unexpected Speex code size")
-        if original[".data"] != rebuilt[".data"] or imports(retail) != imports(path):
-            raise ValueError("Speex writable data or import slots differ")
+        check_speex_sections(original, rebuilt)
+        slots = imports(retail)
+        if len(slots) != 59 or slots != imports(path):
+            raise ValueError("Speex import slots differ")
+        print("Verified", len(slots), "import slots")
         check_speex(retail, path)
+        if result["section_status"] not in ("identical", "metadata-only"):
+            raise ValueError("Unexpected Speex section layout or read-only data differences")
     else:
         original_names, built_names = (set(imports(p).values()) for p in (retail, path))
         print("Missing imports", original_names - built_names, "extra imports", built_names - original_names)
