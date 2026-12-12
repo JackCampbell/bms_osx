@@ -2621,11 +2621,12 @@ bool CVideoMode_MaterialSystem::SetMode( int nWidth, int nHeight, bool bWindowed
 		SDL_Window *pWindow = MacGameWindow();
 		if ( bWindowed )
 		{
-			int nPointsWide = nWidth, nPointsTall = nHeight;
-			MacRenderSizeToWindowPoints( pWindow, nPointsWide, nPointsTall );
-			g_pLauncherMgr->SetWindowFullScreen( false, nPointsWide, nPointsTall );
+			// Move first so the conversion uses the destination display's backing scale.
+			g_pLauncherMgr->SetWindowFullScreen( false, nWidth, nHeight );
 			if ( g_pLauncherMgr->IsWindowFullScreen() )
 				return false;
+			int nPointsWide = nWidth, nPointsTall = nHeight;
+			MacRenderSizeToWindowPoints( pWindow, nPointsWide, nPointsTall );
 
 			SDL_SetWindowBordered( pWindow, ( bNoWindowBorder || CommandLine()->FindParm( "-noborder" ) )
 				? SDL_FALSE : SDL_TRUE );

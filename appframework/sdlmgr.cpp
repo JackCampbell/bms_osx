@@ -1725,7 +1725,6 @@ void CSDLMgr::SetWindowFullScreen( bool bFullScreen, int nWidth, int nHeight )
 #ifdef OSX
 	const int nPreference = sdl_displayindex.GetInt();
 	const bool bPlaceWindow = nPreference != m_nMacDisplayPreference;
-	m_nMacDisplayPreference = nPreference;
 	int nDisplay = bPlaceWindow ? nPreference : SDL_GetWindowDisplayIndex( m_Window );
 	if ( nDisplay < 0 || nDisplay >= SDL_GetNumVideoDisplays() )
 		nDisplay = 0;
@@ -1743,11 +1742,21 @@ void CSDLMgr::SetWindowFullScreen( bool bFullScreen, int nWidth, int nHeight )
 		m_bFullScreen = false;
 		sdl_displayindex_fullscreen.SetValue( -1 );
 	}
-	if ( bFullScreen && !m_bFullScreen )
+	// Apply a changed selection in windowed mode too. Once placed, follow the
+	// window if the player drags it to another display before going fullscreen.
+	if ( bPlaceWindow && !m_bFullScreen )
 	{
-		if ( bPlaceWindow )
+		if ( SDL_GetWindowDisplayIndex( m_Window ) != nDisplay )
+		{
 			SDL_SetWindowPosition( m_Window, SDL_WINDOWPOS_CENTERED_DISPLAY( nDisplay ),
 				SDL_WINDOWPOS_CENTERED_DISPLAY( nDisplay ) );
+			SDL_PumpEvents();
+		}
+		if ( SDL_GetWindowDisplayIndex( m_Window ) == nDisplay )
+			m_nMacDisplayPreference = nPreference;
+	}
+	if ( bFullScreen && !m_bFullScreen )
+	{
 		if ( SDL_GetWindowFlags( m_Window ) & SDL_WINDOW_HIDDEN )
 		{
 			SDL_ShowWindow( m_Window );
