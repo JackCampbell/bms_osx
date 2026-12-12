@@ -114,7 +114,7 @@ EXTRA_PREBUILT_LIBS = {
 }
 EXTRA_SYS_LIBS = {
     "gameui": ["rpcrt4.lib"],
-    "client_bms": ["rpcrt4.lib", "ws2_32.lib"],
+    "client_bms": ["rpcrt4.lib", "wsock32.lib"],
     "server_bms": ["rpcrt4.lib"],
     "dmxconvert": ["rpcrt4.lib"],
     "studiomdl": ["rpcrt4.lib"],
@@ -411,6 +411,65 @@ def server_bms_order(stem):
     return len(SERVER_BMS_ORDER)
 
 
+# The Linux VPC gives some of the Win32 source files numbered names. Sort
+# these with their original peers in Source Files. The value names the next
+# object in that folder. See reports/windows-client-order.md.
+CLIENT_SOURCE_BEFORE = {
+    "init_0197": "beam_shared.cpp",       # Workshop importer
+    "init_0331": "death_pose.cpp",        # CSM parallel splits
+    "hud_chat": "hud_closecaption.cpp",
+    "init_0533": "initializer.cpp",       # Steam Input
+    "init_0547": "obstacle_pushaway.cpp",  # Light editor
+    "init_0002": "stringregistry.cpp",    # Steam ID
+}
+
+# Use the initializer number alone for the reconstructed units. Keep the
+# rest of each family in filename order unless it has an explicit position.
+CLIENT_BMS_ORDER = (
+    "bms_ammodef", "init_0198", "c_bms_clientragdoll", "hl2_clientmode", "bms_gamevars_shared",
+    "client_standins_win", "bms_shareddefs", "botai*", "c_botai", "c_nextbot", "entity_player_base",
+    "director_common", "c_director_resource", "init_0242", "init_0243", "fx_tracer",
+    "c_animated_follower", "camera_death", "bm_healthcharger", "bm_suitcharger", "bm_basecharger",
+    "c_env_*", "env_*", "c_func_bm_tracktrain", "func_simpleladder", "init_0218",
+    "info_teleport_destination", "c_item_battery", "init_0266", "c_prop_*", "prop_*",
+    "lensflare", "c_bm_ambient_generic", "te_brassejectmanager", "te_bullet", "te_tau_beam",
+    "trigger_*", "c_music_track", "init_0240", "bms_gamemovement", "bms_movedata",
+    "init_0203", "hl_gamemovement", "bm_mp_*", "bm_sp_gamerules", "bms_grstatebase",
+    "bms_intermissionstate", "bms_roundstate", "bms_warmupstate", "init_0003", "init_0004",
+    "bms_gib_manager_*", "bms_ragdoll_manager", "init_0238", "init_0275", "init_0276", "init_0277",
+    "init_0278", "bms_proxyuimessage", "init_0280", "c_stickybolt", "c_grenade_hornet",
+    "bms_basedetenator", "bms_basegrenade", "bms_baseprojectile", "init_0241", "bm_killstreak_announcer",
+    "init_0254", "init_0255", "init_0256", "init_0257", "init_0258", "init_0259", "init_0260",
+    "init_0261", "init_0262", "init_0263", "init_0264", "characterfile", "c_npc_human_assassin",
+    "c_npc_zombie_hev", "c_npc_sentry_ground", "c_npc_alien_slave", "c_barnacle", "c_npc_*",
+    "init_0265", "bm_params_manager", "bm_params_weapons", "loadingscreen_resize", "bms_player_shared",
+    "c_bms_player", "bm_playeranimstate", "init_0204", "init_0206", "init_0286", "init_0288",
+    "init_0289", "init_0282", "init_0283", "init_0284", "init_0285", "init_0205", "init_0248",
+    "init_0290", "init_0291", "init_0292", "hud_credits", "init_0293", "init_0294", "init_0295",
+    "hud_deathnotice", "init_0297", "init_0298", "hud_health", "init_0300", "init_0301", "init_0251",
+    "hud_itempickup", "init_0303", "init_0304", "init_0305", "init_0306", "init_0308",
+    "hud_weaponselection", "init_0309", "init_0310", "te_blackmesa_shot", "weapon_*",
+    "bms_weapon_base*", "init_0237", "weapon_gluon_shared", "bms_viewmodel", "episodic_screenspaceeffects",
+)
+
+
+def client_link_key(path):
+    filename = os.path.basename(path)
+    stem = Path(filename).stem
+    if stem.startswith("init_"):
+        stem = stem[:9]
+    if stem in CLIENT_SOURCE_BEFORE:
+        return "/source files", 0, CLIENT_SOURCE_BEFORE[stem], -1
+    if stem in CLIENT_BMS_ORDER:
+        return "/source files/bms", CLIENT_BMS_ORDER.index(stem), filename
+    if "/bms/" in path or stem == "c_prop_scalable":
+        for i, name in enumerate(CLIENT_BMS_ORDER):
+            if name.endswith("*") and stem.startswith(name[:-1]):
+                return "/source files/bms", i, filename
+        return "/source files/bms", len(CLIENT_BMS_ORDER), filename
+    return None
+
+
 def game_link_sources(game, sources):
     """Recover the Win32 project folders lost in the flat Linux BMS manifests."""
     sdk = M.Module(game, f"game/{game}/{game}_hl2.vpc")
@@ -445,6 +504,8 @@ def game_link_sources(game, sources):
     def key(source):
         path = source["path"].lower()
         filename = os.path.basename(path)
+        if game == "client":
+            return client_link_key(path) or (folder(path), 0, filename, 0)
         if filename in hl2_order:
             return "/source files/hl2 dll", hl2_order[filename], filename
         if game == "server":
@@ -728,7 +789,7 @@ class Builder2(B.Builder):
                 path = val.get("_lib") or val.get("_implib")
                 if bundled_bitmap and val["output"] == "bitmap":
                     path = self.sdk_bitmap(val)
-                if output in ("engine", "server") and val["output"] == "tier1":
+                if (mod_stem == "client_bms" or output in ("engine", "server")) and val["output"] == "tier1":
                     # tier1.vpc includes the RPC import library in the archive.
                     # Resolve uniqueid.obj's imports on the first pass, keeping
                     # the original tier1.lib for the other DLLs.

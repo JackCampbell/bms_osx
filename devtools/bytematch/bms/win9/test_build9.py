@@ -57,6 +57,39 @@ class EngineLinkOrderTest(unittest.TestCase):
 
 
 class GameLinkOrderTest(unittest.TestCase):
+    def test_client_source_files_and_startup_order(self):
+        key = "client_bms"
+        module = build9.M.module(build9.B2.resolve_module_name(key))
+        sources = module["sources"] + build9.B2.EXTRA_SOURCES[key]
+        original = list(sources)
+        ordered = build9.B2.game_link_sources("client", sources)
+        self.assertEqual(sources, original)
+        self.assertCountEqual(map(id, sources), map(id, ordered))
+        names = [Path(s["path"]).stem.lower() for s in ordered if s["lang"] == "c++"
+                 and not s.get("missing") and s["path"] not in build9.B2.SKIP_SOURCES]
+        for group in [
+            ["baseviewmodel_shared", "init_0197_workshopimporter001", "beam_shared"],
+            ["crtmemdebug", "init_0331_cl_csm_light_radius1", "death_pose"],
+            ["hud_chat", "hud_closecaption", "hud_element_helper"],
+            ["in_mouse", "init_0533_in_gyro_look_pitch_sensitivity", "initializer"],
+            ["newrenderer", "init_0547_le_config_selected_sphere_size", "obstacle_pushaway"],
+            ["spritetrail", "init_0002", "stringregistry"],
+            ["worlddimsproxy", "bms_ammodef", "init_0198", "c_bms_clientragdoll", "hl2_clientmode",
+             "bms_gamevars_shared", "client_standins_win", "bms_shareddefs"],
+            ["c_botai", "c_nextbot", "entity_player_base", "director_common", "c_director_resource"],
+            ["init_0243_impact", "fx_tracer", "c_animated_follower"],
+            ["c_prop_physics_psychokinesis", "c_prop_scalable", "c_prop_trains"],
+            ["characterfile", "c_npc_human_assassin", "c_npc_zombie_hev", "c_npc_sentry_ground",
+             "c_npc_alien_slave", "c_barnacle", "c_npc_beneathticle"],
+            ["init_0295", "hud_deathnotice", "init_0297"],
+            ["weapon_gluon_shared", "bms_viewmodel", "episodic_screenspaceeffects"],
+        ]:
+            with self.subTest(group=group):
+                start = names.index(group[0])
+                self.assertEqual(names[start:start + len(group)], group)
+        self.assertIn("wsock32.lib", build9.B2.EXTRA_SYS_LIBS[key])
+        self.assertNotIn("ws2_32.lib", build9.B2.EXTRA_SYS_LIBS[key])
+
     def test_only_server_panel_glue_uses_declaration_order(self):
         args = SimpleNamespace(no_ftol3=False, files="nav_file.cpp,nav_generate.cpp,vgui_gamedll_int.cpp",
                                skip_existing=False, zi=False, chunk=1, jobs=1)
@@ -314,23 +347,25 @@ class DependencyTest(unittest.TestCase):
                 middle = ["dmxloader.lib", "dxguid.lib"] if output == "engine" else ["dxguid.lib", "dmxloader.lib"]
                 self.assertEqual(libs, ["dsound.lib", *middle, "interfaces.lib"])
 
-    def test_engine_and_server_archive_rpc_with_tier1_without_changing_client(self):
+    def test_rpc_archive_is_private_to_engine_server_and_bms_client(self):
         self.args.no_compile = True
         self.args.no_link = self.args.force_unresolved = False
         self.module.update(type="dll", sources=[], link=[], link_objects=[], system_libs=["Rpcrt4.lib"],
                            file_libs=[], libs=[dict(project="tier1")])
-        for output in ("engine", "server", "client"):
+        for name in ("engine", "server", "client_bms", "client"):
+            output = "client" if name == "client_bms" else name
             self.module["output"] = output
             builder = build9.Builder9(self.args)
             builder.built["tier1"] = dict(type="lib", output="tier1", libs=[], _lib="tier1/Release/tier1.lib")
             original = build9.B.relto(self.module["project_dir"], builder.built["tier1"]["_lib"])
-            with self.subTest(output=output), redirect_stdout(StringIO()), \
+            with self.subTest(name=name), redirect_stdout(StringIO()), \
                     patch.object(build9.B2, "resolve_module_name", side_effect=lambda x: x), \
+                    patch.object(build9.B2, "game_link_sources", return_value=[]), \
                     patch.object(build9.B, "wineserver_kill"), patch.object(build9.B, "run_in", return_value=(0, 0)) as run:
-                builder.build(output)
+                builder.build(name)
                 link = run.call_args.args[2]
                 self.assertIn("Rpcrt4.lib", link)
-                if output in ("engine", "server"):
+                if name in ("engine", "server", "client_bms"):
                     self.assertEqual([call.args[1] for call in run.call_args_list], ["lib", "link"])
                     self.assertEqual(run.call_args_list[0].args[2],
                                      ["/nologo", r"/OUT:Release\tier1.lib", original, "Rpcrt4.lib"])
