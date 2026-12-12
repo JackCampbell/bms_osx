@@ -1,5 +1,21 @@
 # Linux raw hashes for Black Mesa 26713286
 
+## Datacache at `0b9d75ec8`
+
+Both [incremental links](linux-scout-datacache.tsv) now have the retail code size. The client went from 339,336 differing code bytes to 7,796 and the server from 339,335 to 7,796. Neither file matches retail SHA-256.
+
+In each library, 7,790 differing code bytes fall between `0xcf50` and `0xeec0` exclusive of the upper bound. The server symbol tables show the same three functions in a different order.
+
+| Function | Built address | Retail address | Size in bytes |
+|---|---|---|---:|
+| ByteswapVVD | 0xe980 | 0xcf50 | 1,336 |
+| ProcessMDLFields | 0xcf50 | 0xd490 | 3,913 |
+| ByteswapVTX | 0xdea0 | 0xe3e0 | 2,783 |
+
+The other six differing code bytes in each file are in the displacements starting at `0x10a34`, `0x18583` and `0x185bb`. Their changes match the three address shifts. Both pairs have 1,291 unwind records. The sorted sequence of function sizes matches after moving the 1,336-byte record.
+
+I reran `fnmatch_named.py` on the eight server objects against `bin/datacache_srv.so`. All 724 named functions passed the relocation, target and literal checks. They cover 222,163 of 374,358 retail function bytes. I verified both pairs of files with `raw_hashes.compare` and `verify_ledger.check_pair`, then checked both debug companion checksums. The 50-file ledger remains unchanged. The Win32, Darwin and Linux source checks with the new flags disabled produced identical preprocessed tokens with includes omitted. All 35 unit tests passed.
+
 ## Focused Scout links on December 12, 2026
 
 The [three new links](linux-scout-focus.tsv) produced **zero whole-file matches**. Both material libraries now match their entire retail `.text` sections. The shader API now has the retail code size. These measurements start at `188d545ef` and include changes through `a716f31fd`. The previous seven-file and 50-file ledgers remain unchanged.
