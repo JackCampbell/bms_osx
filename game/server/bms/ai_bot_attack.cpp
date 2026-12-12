@@ -122,8 +122,18 @@ ActionResult< CBotAI > CBotAttack::Update( CBotAI *me, float interval )
 	return Continue();
 }
 
+#ifndef BMS_WIN32_SERVER
 //-----------------------------------------------------------------------------
 const char *CBotAttack::GetName( void ) const
 {
 	return "Attack";
 }
+#endif
+
+#ifdef BMS_WIN32_SERVER
+// VC12 places this query next to the bot path cost that calls it.
+bool CNavArea::IsInCombat( void ) const
+{
+	return GetCombatIntensity() > 0.01f;
+}
+#endif

@@ -311,3 +311,10 @@ int CDirectorScenarioSurvival::GetScenarioID( void ) const
 {
 	return 1;
 }
+
+#ifdef BMS_WIN32_SERVER
+void CDirectorResource::SetSurvivalWaveIndex( int nWave )
+{
+	m_nSurivalWaveIndex = nWave;
+}
+#endif

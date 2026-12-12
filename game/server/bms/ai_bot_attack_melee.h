@@ -44,7 +44,11 @@ public:
 	virtual QueryResultType ShouldAttack( const INextBot *me, const CKnownEntity *them ) const;
 	virtual const CKnownEntity *SelectMoreDangerousThreat( const INextBot *me, const CBaseCombatCharacter *subject, const CKnownEntity *threat1, const CKnownEntity *threat2 ) const;
 
+#ifdef BMS_WIN32_SERVER
+	virtual const char *GetName( void ) const { return "MainAction"; }
+#else
 	virtual const char *GetName( void ) const;
+#endif
 };
 
 #endif // AI_BOT_ATTACK_MELEE_H

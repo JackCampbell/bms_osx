@@ -274,8 +274,13 @@ bool CBM_MP_Teamplay_GameRules::ArePlayersInSpawnPointPVS( CBaseEntity *pSpot )
 
 				Vector vecToSpot;
 				VectorSubtract( pSpot->GetAbsOrigin(), pPlayer->GetAbsOrigin(), vecToSpot );
+#ifdef BMS_WIN32_SERVER
+				VectorNormalize( vecForward );
+				VectorNormalize( vecToSpot );
+#else
 				VectorNormalize( vecToSpot );
 				VectorNormalize( vecForward );
+#endif
 
 				if ( DotProduct( vecToSpot, vecForward ) <= 0.0f )
 					return true;

@@ -5,6 +5,9 @@
 //=============================================================================//
 
 #include "cbase.h"
+#ifdef BMS_WIN32_SERVER
+#include <algorithm>
+#endif
 #include "GameEventListener.h"
 #include "bm_mp_gamerules.h"
 #include "mp_round_time.h"
@@ -66,7 +69,11 @@ void CRoundTime::InputRemoveRoundTime( inputdata_t &inputdata )
 	if ( BlackMesaMPGameRules()->GetCurrentState() != BM_MP_STATE_ROUND )
 		return;
 
+#ifdef BMS_WIN32_SERVER
+	int nSeconds = std::max( inputdata.value.Int(), 0 );
+#else
 	int nSeconds = MAX( inputdata.value.Int(), 0 );
+#endif
 	BlackMesaMPGameRules()->GetState( BM_MP_STATE_ROUND )->RemoveTime( nSeconds );
 }
 
@@ -75,7 +82,11 @@ void CRoundTime::InputRemoveWarmupTime( inputdata_t &inputdata )
 	if ( BlackMesaMPGameRules()->GetCurrentState() != BM_MP_STATE_WARMUP )
 		return;
 
+#ifdef BMS_WIN32_SERVER
+	int nSeconds = std::max( inputdata.value.Int(), 0 );
+#else
 	int nSeconds = MAX( inputdata.value.Int(), 0 );
+#endif
 	BlackMesaMPGameRules()->GetState( BM_MP_STATE_WARMUP )->RemoveTime( nSeconds );
 }
 
@@ -84,7 +95,11 @@ void CRoundTime::InputAddWarmupTime( inputdata_t &inputdata )
 	if ( BlackMesaMPGameRules()->GetCurrentState() != BM_MP_STATE_WARMUP )
 		return;
 
+#ifdef BMS_WIN32_SERVER
+	int nSeconds = std::max( inputdata.value.Int(), 0 );
+#else
 	int nSeconds = MAX( inputdata.value.Int(), 0 );
+#endif
 	BlackMesaMPGameRules()->GetState( BM_MP_STATE_WARMUP )->AddTime( nSeconds );
 }
 
@@ -102,7 +117,11 @@ void CRoundTime::InputAddRoundTime( inputdata_t &inputdata )
 	if ( BlackMesaMPGameRules()->GetCurrentState() != BM_MP_STATE_ROUND )
 		return;
 
+#ifdef BMS_WIN32_SERVER
+	int nSeconds = std::max( inputdata.value.Int(), 0 );
+#else
 	int nSeconds = MAX( inputdata.value.Int(), 0 );
+#endif
 	BlackMesaMPGameRules()->GetState( BM_MP_STATE_ROUND )->AddTime( nSeconds );
 }
 

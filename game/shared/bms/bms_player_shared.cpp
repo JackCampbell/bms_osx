@@ -1007,70 +1007,9 @@ CBlackMesaPlayer::~CBlackMesaPlayer()
 	}
 }
 
-CAI_Expresser *CBlackMesaPlayer::GetExpresser()
-{
-	return m_pExpresser;
-}
-
-CMultiplayer_Expresser *CBlackMesaPlayer::GetMultiplayerExpresser()
-{
-	return m_pExpresser;
-}
-
-float CBlackMesaPlayer::GetSpawnTime() const
-{
-	return m_flSpawnTime;
-}
-
-bool CBlackMesaPlayer::UsesSpawnpointWeapons() const
-{
-	return m_bUsesSpawnpointWeapons;
-}
-
-void CBlackMesaPlayer::SetUsesSpawnpointWeapons( bool bUses )
-{
-	m_bUsesSpawnpointWeapons = bUses;
-}
-
-int CBlackMesaPlayer::GetMaxBattery() const
-{
-	return 100;
-}
-
-int CBlackMesaPlayer::GetAutoBalanceScore() const
-{
-	return m_iAutoBalanceScore;
-}
-
-bool CBlackMesaPlayer::ModeWantsSpectatorGUI( int iMode )
-{
-	return true;
-}
-
-void CBlackMesaPlayer::SuspendUse( float flDuration )
-{
-	m_flTimeUseSuspended = gpGlobals->curtime + flDuration;
-}
-
-const char *CBlackMesaPlayer::GetBurnPainSound( void )
-{
-	return ( g_pGameRules && g_pGameRules->IsMultiplayer() ) ? "Multiplayer.BurnPain" : "HL2Player.BurnPain";
-}
-
-const char *CBlackMesaPlayer::GetFallPainSound( void )
-{
-	return ( g_pGameRules && g_pGameRules->IsMultiplayer() ) ? "Multiplayer.FallDamage" : "Player.FallDamage";
-}
-
-const char *CBlackMesaPlayer::GetDrownStartSound( void )
-{
-	return ( g_pGameRules && g_pGameRules->IsMultiplayer() ) ? "Multiplayer.Drownstart" : "Player.Drownstart";
-}
-
-const char *CBlackMesaPlayer::GetDrownContinueSound( void )
-{
-	return ( g_pGameRules && g_pGameRules->IsMultiplayer() ) ? "Multiplayer.DrownContinue" : "Player.Drowncontinue";
-}
+#ifndef BMS_WIN32_SERVER
+#include "bms_player_accessors.inl"
+#endif
 
 #endif // !CLIENT_DLL
 

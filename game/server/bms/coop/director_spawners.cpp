@@ -57,7 +57,11 @@ IDirectorSpawner *DirectorSpawner::ParseSpawner( KeyValues *pKeyValues )
 		if ( !pSpawner->Init( pKeyValues ) )
 		{
 			delete pSpawner;
+#ifdef BMS_WIN32_SERVER
+			return NULL;
+#else
 			pSpawner = NULL;
+#endif
 		}
 		return pSpawner;
 	}

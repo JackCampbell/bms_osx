@@ -1500,7 +1500,13 @@ int CNPC_Gonarch::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 
 		CEffectData data;
 		data.m_vOrigin = dInfo.GetDamagePosition();
+#ifdef BMS_WIN32_SERVER
+		Vector vecNormal = -dInfo.GetDamageForce();
+		VectorNormalize( vecNormal );
+		data.m_vNormal = vecNormal;
+#else
 		data.m_vNormal = ( -dInfo.GetDamageForce() ).Normalized();
+#endif
 		DispatchEffect( "HunterDamage", data );
 
 		// Play a sound for a physics impact

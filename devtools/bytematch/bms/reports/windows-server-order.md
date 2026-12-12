@@ -865,3 +865,72 @@ All 176 IAT entries agree with retail. The 3,687 references retain their counts 
 Copy the retained 7da64b39a inputs for raw .text SHA-256 `05807059f1dc90df62b5ab3cfd5a87a14c528b7b69d82dacc6aa3c2faea0335a` into a private directory. Keep the original libraries, server_bms.pch and stdafx.obj. The creator and 758 consumers share signature `0x1bff2443`. With the integration 12 FA Release flags, /DBMS_WIN32_SERVER, /DSERVER_USES_VGUI, /Z7, /Yucbase.h and /cgthreads1, compile ai_behavior_taunt.cpp, npc_alien_controller.cpp, npc_bullsquid.cpp, npc_gargantua.cpp and npc_gonarch.cpp in game/server/bms. Omit /MP. Link the same 796 inputs with /CGTHREADS:1.
 
 Compare the 39,039 procedures from llvm-pdbutil dump --symbols with winmatch.pe_fields at their PDB lengths. Pair the retained survey by unique object basename, procedure name and size. Check adjacent map intervals and HIGHLOW fields independently. The guarded link reproduced the trial's .text, .data, .reloc and PDB procedure list. All 64 win9 and six win tests passed. I checked that omitting the Win32 branches leaves the previous source outside blank lines. I ran no full build or game and changed no survey, score or ledger.
+
+## Win32 server bot and locomotion order at 7e04ef92f
+
+All 434 unique pairs in the retained range [0x102f0780, 0x1030e0d0) now start at their retail addresses. They cover 116,868 bytes. All match after masking and 277 match literally. The preceding 151 pairs in [0x102ec5b0, 0x102ef950) also match after masking, including 120 literal matches in 10,135 bytes.
+
+| Measure | 7e04ef92f | Private link |
+|---|---:|---:|
+| Raw .text differences | 1,773,899 | 1,476,342 |
+| File differences | 3,665,107 | 3,214,298 |
+| Literal map intervals | 13,265 | 14,783 |
+| Exact HIGHLOW fields | 57,738 | 64,020 |
+| Matching import references | 2,479 | 2,916 |
+
+The raw .text SHA-256 is `66595a91a8f4b7bd089aa3ffe7a712e89258a712273242f4edc376350bf4af05`. All four sections retain their retail RVAs, raw sizes and file offsets. The .text and .data virtual sizes match retail at 6,039,544 and 9,996,360 bytes. The .rdata virtual size is 16 bytes smaller than retail and .reloc is 16 bytes larger.
+
+### Where the 480 and 416 bytes came from
+
+I rebuilt 12 unchanged sources before changing method order. Eleven reproduced all 1,001 normalized COFF functions. Compiling bms_bot_temp.cpp with the PCH reproduced 228 of 230 and omitted the vector constructor iterator and _hypot. The retained player objects use the newer player declarations outside the PCH. I kept that exception for bms_bot_temp.cpp and bms_player_shared.cpp. The link order stayed fixed.
+
+* The [psychokinesis controller](../../../../game/server/bms/attackcomponent_psychokinesis.cpp) now uses a defaulted destructor. Its deleting destructor matches at 0x102d5dd0 and saves 16 aligned bytes. OnBeginState initializes the output pointers, subtracts the vertical offset from a copy of the mass center and normalizes the displacement directly. It grows from 1,677 to 1,782 bytes, adding 112 after alignment. Its instructions still differ. The net change is 96 bytes. I left the behavior tree's child reference counting alone.
+* Thirteen [player methods](../../../../game/server/bms/bms_player_accessors.inl) now follow the first derived player vtable in bms_bot_temp.obj. All 13 match after masking. Ten occupy 288 bytes starting at 0x102dc000. Three occupy 64 bytes starting at 0x102dc2d0. Moving CNavArea::IsInCombat from bm_nav_area.obj to [the bot attack code](../../../../game/server/bms/ai_bot_attack.cpp) adds the last 32 bytes. Its 30-byte body matches at 0x102dcf20.
+* [CBotMainAction](../../../../game/server/bms/ai_bot_main_action.inl) now compiles in ai_bot_behavior.obj. Its six methods match at 0x102e5830 through 0x102e5a40. Inline GetName definitions put TacticalMonitor at 0x102e5820, Attack at 0x102e74e0, ScenarioMonitor at 0x102e8420 and MainAction at 0x102e9380. All four bodies and strings agree with retail.
+* [ResolveBotAICollisions](../../../../game/server/bms/GroundBotAILocomotion.cpp) uses a single return. The same checks guard the neighbor loop in the same order. VC12 accumulates into the caller's result and emits 684 bytes at 0x102efb30, down from 748. Retail uses 679 bytes. Saving 64 leaves the 416 bytes required by Run at 0x102f0920 and the rest of the group.
+
+### Where the shift ends
+
+The melee and zombie timers now share the existing GetSequenceTimeRemaining calculation on CBotAI. The 100-byte method matches at 0x102dd7f0. Both OnStart at 0x102e3bf0 and OnStartMeleeAttack at 0x1030e340 call that address in both images. Removing the duplicate at the end of the zombie object saves 112 aligned bytes.
+
+SetSurvivalWaveIndex moves its 80-byte allocation to director_scenario_survival.obj. The 72-byte body matches at 0x10310810. The three [director interfaces](../../../../game/server/bms/coop/idirector.h) now use NO_VTABLE like IDirectorScenario. This removes the unused base vtable writes and three standalone deleting destructors. ParseSpawner returns null immediately after deleting a failed spawner. Together the scene, spawn object and spawner changes save 208 bytes. All 106 unique pairs in the original [0x1030e140, 0x10311660) match after masking and 59 match literally.
+
+The remaining 96 bytes disappear before the prop code. The Doppler pitch calculation saves 48 aligned bytes. The track train uses the spawn flag directly, takes the minimum with the same tie behavior and reads back the networked speed. It adds 16. Evaluating the four round time inputs once with std::max saves 64. VC12 now uses x87 for the pitch ratio as retail does. The scale is an exact 100 in a double operand where retail uses a float. The switch from SSE can change rounding relative to the previous build.
+
+Normalizing the independent forward direction first in ArePlayersInSpawnPointPVS adds 32 bytes until the old IsInCombat site. The shift is zero across the recent NPC group. Farther on, Gonarch normalizes the negated force in place, Ichthyosaur assigns the networked next attack time directly and MyThink normalizes its two local directions in place. The shockwave still normalizes twice. These methods add 48, 80 and 224 aligned bytes respectively. Moving the 13 player definitions out of bms_player_shared.obj removes those 352 bytes. These changes reproduce the allocation totals. The individual bodies still differ from retail.
+
+### References and losses
+
+All 1,079 direct transfers in the 434 pairs reach retail addresses. Of those, 1,073 reach matching bodies. The six exceptions are ApplyAccumulatedApproach, ResolveBotAICollisions, ResolveCollision, CBaseCombatCharacter::OnTakeDamage_Alive, CalculateExplosiveDamageForce and CalculateMeleeDamageForce. All 87 destinations in the preceding 151 pairs agree. IsIgnored and CalculateExplosiveDamageForce still differ.
+
+I compared 38,387 same-name, same-size project procedures and the two original timers against the shared implementation. All 12,434 changed direct transfer fields still reach the corresponding symbols. Thirteen changed absolute fields needed a second check. Six point inside navigation direction strings, three reference local parser capability tables, three point inside the PLAYER_BASE string and one points 48 bytes into g_SIMD_ComponentMask. The offsets and bytes agree. No unexplained instruction changes remained. In the 17 resized procedures the direct target changes were four fewer GetState calls, three inlined Normalized calls and a StateChanged call in place of SetNextAttack.
+
+In .text, 318,746 bytes start matching and 21,189 stop matching. The link gains 1,520 literal map intervals and loses two. Twelve procedures lose a masked match at their old address and retain their masked bodies after moving. Five had a unique survey match at the old address.
+
+| Procedure | Old and retail address | New address | Lost literal interval |
+|---|---|---|---:|
+| Apache RPG factory Create | 0x1036b820 | 0x1036b840 | |
+| Apache RPG factory Destroy | 0x1036b870 | 0x1036b890 | 32 bytes |
+| CBlackMesaPlayer::GetLadderEntity | 0x104803a0 | 0x10480420 | |
+| CBlackMesaPlayer::GetLadderMove | 0x104803d0 | 0x10480450 | 16 bytes |
+| CBlackMesaPlayer::GetLadderSurface | 0x104803e0 | 0x10480460 | |
+
+Both intervals retain their bytes at the new addresses. The link gains 6,322 exact HIGHLOW fields and loses 40. All 40 still reference the same addresses. The Gargantua flame and material countdown data maps account for five sites that move 48 bytes later. The Nihilanth data map accounts for 31 sites and SelectCombatSchedule_Phase3 for four references to 1.0f at 0x105d7644. Those 35 sites move 352 bytes later.
+
+All 176 imports match retail. All 3,687 references retain their counts by import, with 437 new matching sites and no losses. All 5,456 startup pointers and masked bodies match. All 4,169 exit bodies match after masking and all 4,248 direct transfers reach matching bodies. The 932 trigger pairs retain 525 literal matches and all 2,337 direct destinations agree. All 720 recent NPC pairs still match after masking. Literal matches rise from 298 to 301.
+
+### Reproduction
+
+Start from a private copy of the retained link with raw .text SHA-256 `e182d731a59e15aff559d682675084a68ad78bd87f277636c8ef31fe4cc8c2d1`. Keep the original libraries, server_bms.pch and stdafx.obj. The creator and 758 consumers share signature `0x1bff2443`. Use the integration 12 FA Release flags with /DBMS_WIN32_SERVER, /DSERVER_USES_VGUI, /Z7 and /cgthreads1 without /MP. Use /Yucbase.h except for the two player sources identified above, which omit /Yu and /Fp.
+
+Recompile these sources in game/server/bms unless otherwise indicated. The private link also retains the unchanged rebuild of behaviortreenode_cooldown.cpp.
+
+* attackcomponent_psychokinesis.cpp, bms_bot_temp.cpp, bm_nav_area.cpp, BotAI.cpp, GroundBotAILocomotion.cpp and bot_zombie.cpp
+* ai_bot_attack.cpp, ai_bot_attack_melee.cpp, ai_bot_behavior.cpp, ai_bot_scenario_monitor.cpp, ai_bot_seek_and_destroy.cpp and ai_bot_tactical_monitor.cpp
+* coop/director_resource.cpp, coop/director_scenario_survival.cpp, coop/director_scene_elimination.cpp, coop/director_spawn_object.cpp and coop/director_spawners.cpp
+* env_doppler_emitter.cpp, func_bm_tracktrain.cpp, mp_round_time.cpp, npc_gonarch.cpp, npc_ichthyosaur.cpp and npc_nihi_Ballz.cpp
+* game/shared/bms/bm_mp_teamplay_gamerules.cpp and game/shared/bms/bms_player_shared.cpp
+
+Link the same 796 inputs in order with /CGTHREADS:1. Run each Windows command separately through run-win. Read the 39,035 procedures with llvm-pdbutil dump --symbols. Pair the original survey by unique object basename, name and size. Check the final name and size at the retail address with winmatch.pe_fields, allowing for the changes in object ownership. Check the map intervals and HIGHLOW fields separately.
+
+The guarded build reproduces the trial's .text, .data, .reloc and PDB procedure list. I checked the source with the Win32 branches disabled against the previous revision, ignoring comments and whitespace. All 64 win9 and six win tests passed. I ran no full build or game and changed no survey, score or ledger.

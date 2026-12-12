@@ -132,7 +132,11 @@ public:
 	virtual ActionResult< CBotAI > OnStart( CBotAI *me, Action< CBotAI > *priorAction );
 	virtual ActionResult< CBotAI > Update( CBotAI *me, float interval );
 
+#ifdef BMS_WIN32_SERVER
+	virtual const char *GetName( void ) const { return "Attack"; }
+#else
 	virtual const char *GetName( void ) const;
+#endif
 
 	static bool IsPossible( CBotAI *me );
 

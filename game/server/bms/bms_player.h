@@ -404,4 +404,9 @@ inline CBlackMesaPlayer *ToBlackMesaPlayer( CBaseEntity *pEntity )
 	return static_cast< CBlackMesaPlayer* >( pEntity );
 }
 
+#ifdef BMS_WIN32_SERVER
+// The first derived player vtable emits these methods in bms_bot_temp.obj.
+#include "bms_player_accessors.inl"
+#endif
+
 #endif // BMS_PLAYER_H
