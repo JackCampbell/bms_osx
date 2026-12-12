@@ -39,6 +39,15 @@
 #include "tier1/utlmap.h"
 #include "tier1/utlstring.h"
 
+#if defined( __linux__ ) && defined( __i386__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8
+#define BMS_SCOUT_INPUT
+// Emit event-vector cleanup before the action-map tree destructor in Scout.
+template<> inline CUtlVector< InputEvent_t >::~CUtlVector()
+{
+	Purge();
+}
+#endif
+
 #if defined( _X360 )
 #include "xbox/xbox_win32stubs.h"
 #include "xbox/xbox_console.h"

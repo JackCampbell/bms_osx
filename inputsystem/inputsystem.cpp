@@ -221,6 +221,11 @@ ButtonCode_t CInputSystem::ScanCodeToButtonCode( int lParam ) const
 }
 
 
+#ifdef BMS_SCOUT_INPUT
+// Instantiate the base methods in Scout's order without moving the overrides.
+template InitReturnVal_t CTier2AppSystem< IInputSystem >::Init();
+#endif
+
 bool CInputSystem::Connect( CreateInterfaceFn factory )
 {
 	if ( !BaseClass::Connect( factory ) )
@@ -905,6 +910,21 @@ void CInputSystem::PollInputState_Platform()
 //-----------------------------------------------------------------------------
 void CInputSystem::DrawDebugOverlay()
 {
+#ifdef BMS_SCOUT_INPUT
+	const char *pszInputSource;
+	switch ( m_nLastInputSource )
+	{
+	case INPUT_SOURCE_CONTROLLER:
+		pszInputSource = "Controller";
+		break;
+	case INPUT_SOURCE_KEYBOARD_MOUSE:
+		pszInputSource = "Keyboard & Mouse";
+		break;
+	default:
+		pszInputSource = "None";
+		break;
+	}
+#else
 	const char *pszInputSource = "None";
 	switch ( m_nLastInputSource )
 	{
@@ -915,6 +935,7 @@ void CInputSystem::DrawDebugOverlay()
 		pszInputSource = "Controller";
 		break;
 	}
+#endif
 
 	m_pEngineServer->Con_NPrintf( 0, "InputSystem Debugging:" );
 	m_pEngineServer->Con_NPrintf( 1, "  Steam Input initialized? %s", m_bSteamInputInitialized ? "yes" : "no" );
