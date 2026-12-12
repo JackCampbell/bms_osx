@@ -1,7 +1,7 @@
 #!/bin/bash
-# Collect and build the third-party link stand-ins the VPC makefiles expect. Retail links prebuilt
-# archives we don't have (curl 7.39.0, OpenSSL 1.0.1j, zlib 1.2.5 by crosstool GCC 4.5.1, libpng
-# 1.5.2, Crypto++ by GCC 4.8.1, a 2012-2015 libedit). Their code counts in whole-file hashes.
+# Stage the third-party inputs for offline comparisons. Rebuild Crypto++, curl, OpenSSL
+# and libedit with the i386 compilers named in the depot. Other archives, including libpng,
+# still differ. All code from these libraries counts in the whole-file verdict.
 # See STANDINS.txt in the output dir for provenance.
 #
 # usage: standins.sh            (idempotent; rebuilds only what is missing)
@@ -12,11 +12,15 @@
 #   lib/public/linux32/   libz.a libprotobuf.a (SDK 2013 MP 0d8dceea), libpng.a (built: upstream
 #                         libpng 1.5.2, retail's version, matching the tree's public/libpng headers),
 #                         libsteam_api.so libSDL2.so libopenvr_api.so (retail depot, user-provided)
-#   lib/common/{linux32,ubuntu12_32}/  libcrypto.a libssl.a (SDK OpenSSL 1.0.1a), libcurl.a
-#                         libcurlssl.a (SDK curl 7.21.2), libcryptopp.a (built: tree's Crypto++
-#                         5.61 with Valve's GNUmakefile, scout g++-4.8)
-#   thirdparty/libedit-3.1/src/{histedit.h,.libs/libedit.a}   upstream libedit-20150325-3.1 (+ scout
-#                         libtinfo.a members: retail resolves termcap through a dlopen shim instead)
+#   lib/common/{linux32,ubuntu12_32}/  libcrypto.a libssl.a (SDK OpenSSL 1.0.1a), libcurl.a (built:
+#                         upstream curl 7.39.0 for replay, -O2 without SSL or zlib, stock
+#                         Ubuntu 12.04 gcc-4.6), libcurlssl.a (SDK curl 7.21.2), libcryptopp.a
+#                         (built: tree's Crypto++ 5.61 with Valve's GNUmakefile, Steam Runtime
+#                         g++-4.8 4.8.1)
+#   lib/common/linux32/http/  curl 7.39.0 with TLS, OpenSSL 1.0.1j (client engine only)
+#   thirdparty/libedit-3.1/src/{histedit.h,.libs/libedit.a}   upstream libedit-20150325-3.1, stock
+#                         Ubuntu 12.04 gcc-4.6 with its default -g -O2 (+ scout libtinfo.a members:
+#                         retail resolves termcap through a dlopen shim instead)
 #   thirdparty/telemetry/lib/libtelemetryx86.link.a   standins/telemetry_stub.c
 #   thirdparty/gperftools-2.0/.libs/libtcmalloc_minimal.so   retail libtcmalloc_minimal.so.4
 #                         (VPC $File of dedicated_main/launcher_main)
@@ -32,6 +36,10 @@ SDKREV=0d8dceea
 RETAIL=/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bin
 LIBEDIT=libedit-20150325-3.1
 LIBPNG=libpng-1.5.2
+CURL=curl-7.39.0
+TOOLCHAINS=${TOOLCHAINS:-/Volumes/Expansion/mac-ports/blackmesa-work/build/toolchains}
+[ -f "$TOOLCHAINS/gcc-4.6.3-precise/mounts.sh" ] || "$HERE/toolchains.sh" "$TOOLCHAINS"
+. "$TOOLCHAINS/gcc-4.6.3-precise/mounts.sh"
 mkdir -p "$D"/lib/public/linux32 "$D"/lib/common/linux32 "$D"/lib/common/ubuntu12_32 \
   "$D"/thirdparty/libedit-3.1/src/.libs "$D"/thirdparty/telemetry/lib "$D"/syslib "$D"/src "$D"/build
 
@@ -43,23 +51,27 @@ if [ ! -f "$D/lib/public/linux32/libz.a" ]; then
   for d in linux32 ubuntu12_32; do
     cp "$D"/build/sdk/mp/src/lib/common/linux32/{libcrypto.a,libssl.a} "$D/lib/common/$d/"
   done
-  cp "$D"/build/sdk/mp/src/lib/common/linux32/{libcurl.a,libcurlssl.a} "$D/lib/common/linux32/"
+  cp "$D"/build/sdk/mp/src/lib/common/linux32/libcurlssl.a "$D/lib/common/linux32/"
 fi
-cp "$RETAIL/libsteam_api.so" "$RETAIL/libopenvr_api.so" "$D/lib/public/linux32/"
-cp "$RETAIL/libSDL2-2.0.so.0" "$D/lib/public/linux32/libSDL2.so"
-cp "$RETAIL/libtcmalloc_minimal.so.4" "$D/syslib/libtcmalloc_minimal.so"
+cp -f "$RETAIL/libsteam_api.so" "$RETAIL/libopenvr_api.so" "$D/lib/public/linux32/"
+cp -f "$RETAIL/libSDL2-2.0.so.0" "$D/lib/public/linux32/libSDL2.so"
+cp -f "$RETAIL/libtcmalloc_minimal.so.4" "$D/syslib/libtcmalloc_minimal.so"
 mkdir -p "$D/thirdparty/gperftools-2.0/.libs"
-cp "$RETAIL/libtcmalloc_minimal.so.4" "$D/thirdparty/gperftools-2.0/.libs/libtcmalloc_minimal.so"
+cp -f "$RETAIL/libtcmalloc_minimal.so.4" "$D/thirdparty/gperftools-2.0/.libs/libtcmalloc_minimal.so"
 [ -f "$D/src/$LIBPNG.tar.gz" ] || curl -sSfL -o "$D/src/$LIBPNG.tar.gz" \
   "https://download.sourceforge.net/libpng/$LIBPNG.tar.gz"
 [ -f "$D/src/$LIBEDIT.tar.gz" ] || curl -sSfL -o "$D/src/$LIBEDIT.tar.gz" \
   "https://thrysoee.dk/editline/$LIBEDIT.tar.gz"
-if [ ! -f "$D/build/cryptopp-5.61.stamp" ] || [ ! -f "$D/lib/common/linux32/libcryptopp.a" ] || \
+[ -f "$D/src/$CURL.tar.gz" ] || curl -sSfL -o "$D/src/$CURL.tar.gz" "https://curl.se/download/$CURL.tar.gz"
+echo "c88a5e4af83c5f40dda8455886ac98923a9c33125699742603a88a0253fcc8c5  $D/src/$LIBEDIT.tar.gz" | shasum -a 256 -c -
+echo "1ed281810348dbb61d02465c0dff854c17b826f5c5d76cce32bc0e6adca02156  $D/src/$LIBPNG.tar.gz" | shasum -a 256 -c -
+echo "a3a7c2b9e7416c728469eb4cb5b61e9161335df4278329e1d9cc3c194e25d795  $D/src/$CURL.tar.gz" | shasum -a 256 -c -
+if [ ! -f "$D/build/cryptopp-5.61-gcc481-r4.stamp" ] || [ ! -f "$D/lib/common/linux32/libcryptopp.a" ] || \
    [ ! -f "$D/lib/common/ubuntu12_32/libcryptopp.a" ]; then
-  SRC="$SRC" STANDINS="$D" IMAGE="$IMAGE" "$HERE/build_cryptopp.sh"
+  SRC="$SRC" STANDINS="$D" IMAGE="$IMAGE" TOOLCHAINS="$TOOLCHAINS" "$HERE/build_cryptopp.sh"
 fi
 
-docker run --rm --platform linux/amd64 -v "$D":/standins -v "$HERE/standins":/in:ro "$IMAGE" bash -c "
+docker run --rm --platform linux/amd64 --cpus "${CPUS:-4}" -e JOBS="${JOBS:-4}" "${MOUNTS_GCC463[@]}" -v "$D":/standins -v "$HERE/standins":/in:ro "$IMAGE" bash -c "
   set -e
   cd /standins
   ln -sf /usr/lib/i386-linux-gnu/libcurl-gnutls.so.4 syslib/libcurl-gnutls.so
@@ -76,10 +88,9 @@ docker run --rm --platform linux/amd64 -v "$D":/standins -v "$HERE/standins":/in
     gcc-4.8 -m32 -O2 -fPIC -c /in/telemetry_stub.c -o build/telemetry_stub.o
     ar crs thirdparty/telemetry/lib/libtelemetryx86.link.a build/telemetry_stub.o
   fi
-  if [ ! -f thirdparty/libedit-3.1/src/.libs/libedit.a ]; then
+  if [ ! -f build/$LIBEDIT/src/histedit.h ] || ! grep -q 'Ubuntu/Linaro 4.6.3-1ubuntu5)' thirdparty/libedit-3.1/src/.libs/libedit.a 2>/dev/null; then
     rm -rf build/$LIBEDIT && tar -xzf src/$LIBEDIT.tar.gz -C build && cd build/$LIBEDIT
-    ./configure --build=x86_64-linux-gnu --host=i686-linux-gnu CC='gcc-4.8 -m32' CFLAGS='-O2' \
-      AR=ar RANLIB=ranlib --disable-shared --enable-static > ../libedit-configure.log 2>&1
+    ./configure CC=gcc-4.6 --disable-shared --enable-static > ../libedit-configure.log 2>&1
     make -j${JOBS:-4} > ../libedit-make.log 2>&1
     mkdir -p tinfo && cd tinfo && ar x /usr/lib/i386-linux-gnu/libtinfo.a && cd ..
     cp src/.libs/libedit.a /standins/thirdparty/libedit-3.1/src/.libs/libedit.a
@@ -87,7 +98,25 @@ docker run --rm --platform linux/amd64 -v "$D":/standins -v "$HERE/standins":/in
     cd /standins
   fi
   cp build/$LIBEDIT/src/histedit.h thirdparty/libedit-3.1/src/histedit.h
+  # Configured with the shared library too: a static-only build defines CURL_STATICLIB and hides
+  # the API, which retail's replay exports. libtool's static objects are the non-PIC ones.
+  if ! grep -q 'Ubuntu/Linaro 4.6.3-1ubuntu5)' lib/common/linux32/libcurl.a 2>/dev/null || \
+     ! cmp -s lib/common/linux32/libcurl.a lib/common/ubuntu12_32/libcurl.a || \
+     [ ! -f build/$CURL/lib/.libs/libcurl.so ]; then
+    rm -rf build/$CURL && tar -xzf src/$CURL.tar.gz -C build && cd build/$CURL
+    CC=gcc-4.6 CFLAGS=-O2 ./configure --without-ssl --without-zlib --without-libidn \
+      --without-libssh2 --without-librtmp --disable-ldap --disable-ldaps > ../curl-configure.log 2>&1
+    make -j${JOBS:-4} -C lib > ../curl-make.log 2>&1
+    cp lib/.libs/libcurl.a /standins/lib/common/linux32/libcurl.a
+    cp lib/.libs/libcurl.a /standins/lib/common/ubuntu12_32/libcurl.a
+    cd /standins
+  fi
 "
+
+http="$D/lib/common/linux32/http"
+if [ ! -s "$http/libcurlssl.a" ] || [ ! -s "$http/libssl.a" ] || [ ! -s "$http/libcrypto.a" ]; then
+  STANDINS="$D" IMAGE="$IMAGE" TOOLCHAINS="$TOOLCHAINS" "$HERE/build_curlssl.sh"
+fi
 
 {
   echo "# Link stand-ins (generated by devtools/bytematch/bms/linux/standins.sh $(date -u +%Y-%m-%dT%H:%MZ))"

@@ -12,6 +12,7 @@
 #
 # Optional SDK mounts for the full tree: BMS_UI_INPUTS (rcc and xiph/install),
 # BMS_QT_SDK (Qt 5.9.9 headers and moc), BMS_QT_LIB (32-bit shared libraries).
+# BMS_ENGINE_HTTP=1 selects the experimental static TLS archives for the client engine.
 # VIDEO481=1 builds video_services alone after a normal build of the same variant.
 # Its old headers, compiler and non-PIC archives stay private to <variant>_video.
 # SOURCE_DATE_EPOCH overrides the source commit time for build strings and Qt resources.
@@ -120,7 +121,7 @@ docker run --rm --platform linux/amd64 --cpus "${CPUS:-4}" --name "${CNAME:-${CO
   -v "$HERE/build_in_image.sh":/build_in_image.sh:ro \
   -v "$HERE/image_env.sh":/image_env.sh:ro \
   -v "$HERE/tu_flags.mk":/tu_flags.mk:ro \
-  -e VAR="$VAR" -e JOBS="$JOBS" -e TARGET="$TARGET" -e ARCH="$ARCH" -e EXTRA="$EXTRA" -e STD="$STD" \
+  -e BMS_ENGINE_HTTP="${BMS_ENGINE_HTTP:-0}" -e VAR="$VAR" -e JOBS="$JOBS" -e TARGET="$TARGET" -e ARCH="$ARCH" -e EXTRA="$EXTRA" -e STD="$STD" \
   "$IMAGE" bash /build_in_image.sh > "$V/logs/build.log" 2>&1 || {
     tail -30 "$V/logs/build.log" >&2
     exit 1
