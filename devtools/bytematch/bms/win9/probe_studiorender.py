@@ -1,5 +1,6 @@
 """Relink StudioRender from the int12 cache and a few current Win32 objects."""
 import argparse
+from collections import Counter
 import csv
 from pathlib import Path
 import shutil
@@ -85,6 +86,44 @@ def link(project, files):
     Probe(args).build(project)
 
 
+def moved_imports(left, right, start, sites, original, rebuilt):
+    """Count changed x86 address operands that still name the same import."""
+    remaining = {start + i for i, (a, b) in enumerate(zip(left, right)) if a != b}
+    counts = Counter()
+    slots = set()
+    for rva in sites:
+        offset = rva - start
+        if offset < 0 or offset + 4 > min(len(left), len(right)):
+            continue
+        old, new = (int.from_bytes(data[offset:offset + 4], "little") for data in (left, right))
+        if old != new and old in original and original[old] == rebuilt.get(new):
+            counts[original[old][0]] += 1
+            slots.add(old)
+            remaining.difference_update(range(rva, rva + 4))
+    return counts, len(slots), len(remaining) + abs(len(left) - len(right))
+
+
+def report_imports(retail, path):
+    def load(image):
+        with pefile.PE(str(image), fast_load=True) as pe:
+            pe.parse_data_directories(directories=[pefile.DIRECTORY_ENTRY[name] for name in
+                                      ("IMAGE_DIRECTORY_ENTRY_IMPORT", "IMAGE_DIRECTORY_ENTRY_BASERELOC")])
+            code = next(section for section in pe.sections if section.Name.rstrip(b"\0") == b".text")
+            sites = {r.rva for block in pe.DIRECTORY_ENTRY_BASERELOC for r in block.entries
+                     if r.type == pefile.RELOCATION_TYPE["IMAGE_REL_BASED_HIGHLOW"]}
+            imports = {entry.address: (lib.dll, entry.name or entry.ordinal)
+                       for lib in pe.DIRECTORY_ENTRY_IMPORT for entry in lib.imports}
+            return code.VirtualAddress, code.get_data(), sites, imports
+
+    start, left, a, original = load(retail)
+    other, right, b, rebuilt = load(path)
+    if start != other:
+        print("Cannot compare import operands at different .text RVAs")
+        return
+    counts, slots, remaining = moved_imports(left, right, start, a & b, original, rebuilt)
+    print("Moved import references", dict(counts), "slots", slots, "other .text differences", remaining)
+
+
 def compare(project, path):
     with raw_pe.TARGETS.open() as stream:
         row = next(r for r in csv.DictReader(stream, delimiter="\t") if r["project"] == project)
@@ -98,6 +137,8 @@ def compare(project, path):
     ref, actual = (raw_pe.describe(p.read_bytes())[1] for p in (retail, path))
     for key in (".data", ".reloc"):
         print(key, raw_pe.difference(ref[key], actual[key]))
+    if project == "inputsystem":
+        report_imports(retail, path)
     if project == "studiorender":
         with pefile.PE(str(retail), fast_load=True) as a, pefile.PE(str(path), fast_load=True) as b:
             for start, end in ((0x6cf20, 0x6d970), (0x6d970, 0x6e240), (0x715b0, 0x73090)):

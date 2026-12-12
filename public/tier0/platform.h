@@ -1617,7 +1617,7 @@ inline void Destruct( T (*pMemory)[N] )
 PLATFORM_INTERFACE bool vtune( bool resume );
 
 
-#define TEMPLATE_FUNCTION_TABLE(RETURN_TYPE, NAME, ARGS, COUNT)			\
+#define TEMPLATE_FUNCTION_TABLE_BASE(RETURN_TYPE, NAME, ARGS, COUNT, MEMBERS) \
 																		\
 typedef RETURN_TYPE (FASTCALL *__Type_##NAME) ARGS;						\
 																		\
@@ -1647,9 +1647,12 @@ private:																\
     static const __MetaLooper_##NAME<COUNT> m;							\
 public:																	\
 	enum { count = COUNT };												\
-	static const __Type_##NAME* functions;								\
+	MEMBERS \
 };																		\
-const __MetaLooper_##NAME<COUNT> NAME::m;								\
+const __MetaLooper_##NAME<COUNT> NAME::m;
+
+#define TEMPLATE_FUNCTION_TABLE(RETURN_TYPE, NAME, ARGS, COUNT) \
+	TEMPLATE_FUNCTION_TABLE_BASE( RETURN_TYPE, NAME, ARGS, COUNT, static const __Type_##NAME* functions; ) \
 const __Type_##NAME* NAME::functions = (__Type_##NAME*)&m;				\
 template<const int nArgument>													\
 RETURN_TYPE FASTCALL __Function_##NAME<nArgument>::Run ARGS

@@ -4,6 +4,12 @@
 //
 //===========================================================================//
 
+#if defined( _MSC_VER ) && defined( _M_IX86 ) && !defined( NO_STRICT )
+// The Win32 input code saw the window procedure getter before winuser.h.
+struct HWND__;
+extern "C" __declspec(dllimport) long __stdcall GetWindowLongW( HWND__ *hWnd, int nIndex );
+#endif
+
 #include "inputsystem.h"
 #include "key_translation.h"
 #include "inputsystem/ButtonCode.h"
