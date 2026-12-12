@@ -436,3 +436,67 @@ I rechecked the final DLL with the integration 12 procedure pairing described ab
 The last aligned pair before this region starts at 0x104da540. BumpFileHistory follows at 0x104da5b0 and occupies 292 bytes before alignment. The second displacement begins after the 448-byte CNavMesh::MarkJumpAreas at 0x104e6050. A separate pair at 0x1052bc10 fails the masked comparison at its survey address. The table excludes that pair and two intervening pairs with other offsets.
 
 The final PE section headers give a virtual size of 933,996 for .reloc versus 933,932 in retail. Both have a raw size of 934,400.
+
+## Win32 server navigation and panel order at fdfe89ff5
+
+The private control reproduced raw .text SHA-256 `eb94302601e4743b54cd2c67c8afb1cfa7e36be491a155efe98492a5554fa507`. The first two edits put all 1,921 pairs in the preceding table at their retail addresses. Their 357,388 bytes agree after masking. Of those procedures, 809 match literally.
+
+| Scoped link | Whole-file differences | Raw .text differences | Raw .reloc differences |
+|---|---:|---:|---:|
+| Reproduced control | 6,001,253 | 3,602,801 | 783,965 |
+| History loop and jump test | 5,655,858 | 3,243,716 | 797,728 |
+| Move the panel interface before the navigation panels | 5,637,333 | 3,231,363 | 791,700 |
+| Keep the four interface functions in declaration order | 5,637,188 | 3,231,218 | 791,700 |
+| Refresh NavUI and eight VGUI library members | 5,630,624 | 3,225,428 | 791,121 |
+
+The last link removes 377,373 code differences and 370,629 whole-file differences. Of the .text bytes, 398,825 start matching and 21,452 stop matching. The .reloc count increases by 7,156. The four section RVAs, raw offsets and raw sizes still equal retail. The virtual sizes differ by −48 bytes in .text, +112 in .rdata, −32 in .data and +80 in .reloc.
+
+### Why the offsets changed
+
+In [BumpFileHistory](../../../../game/server/nav_file.cpp) the Win32 server caps the history at 99 and counts forward through the backups. The expression `MIN( 99, historyCount )` puts the constant first. The destination counts down from that limit. The old loop counted down using the source index. Both rename the same files in descending order. VC12 now keeps the destination in EDI, computes the source in EBX and counts the remaining iterations in ESI. The body at 0x104da5b0 grew from 292 to 323 bytes and matches retail after masking. The next procedure starts at 0x104da700.
+
+In [MarkJumpAreas](../../../../game/server/nav_generate.cpp) the server reads the slope limit into the same local at each test. It still reads the second value only if the first comparison fails. VC12 now decodes the second value through EAX before storing it, as retail does. This adds four bytes to a 448-byte body. MarkJumpAreas starts at 0x104e6070 and MarkStairAreas starts at 0x104e6240. Twelve stack displacements still differ after masking. VC12 swaps the slots for the lower normal and the limit, and loads the tolerance first for the addition. The two values still come from the same getters in the same call order.
+
+The [Win32 builder](../win2/build2.py) links vgui_gamedll_int before bms_nav_ui. The four interface functions occupy the 176 bytes between usermessages and the navigation panel constructor at 0x10509e80. Only vgui_gamedll_int.cpp switches to `/Gy-`. VC12 then emits the functions in [declaration order](../../../../game/server/vgui_gamedll_int.h). ShowGameDLLPanel, CanShowGameDLLPanel, VGui_Shutdown and VGui_Init match after masking at 0x10509dd0, 0x10509e30, 0x10509e50 and 0x10509e60. This recovers the order without establishing which compiler switch retail used. Eight of the 796 server positions change. All 653 client inputs keep their order.
+
+The retained NavUI object still used IsDataChanged. Recompiling with the [current TextEntry header](../../../../public/vgui_controls/TextEntry.h) selects HasDataChanged at 0x1050b770 and puts the two check button methods at 0x1050b780 and 0x1050b790. All 130 procedures in [0x10509dd0, 0x1050d5c0) now match at their retail starts after masking. Their 339 direct fields lead to 104 matching destination pairs. The 568 absolute fields give 211 one-to-one pairs.
+
+Across [0x104da5b0, 0x1053a150), 2,096 of 2,099 PDB procedures match in place after masking. Besides MarkJumpAreas, the two misses are cosf and SinCos. Their bodies match literally at 0x10520f80 and 0x10520f60 in retail. The two KeyValues constructors formerly at 0x1052bc10 and 0x1052bdf0 match after masking at the new starts of 0x1052bc40 and 0x1052be20. These comparisons use the current PDB lengths and leave the historical pairings unchanged.
+
+### Target checks
+
+For the 1,921 pairs, 5,499 of 5,659 direct fields lead to masked matches at the callee's PDB length. Another 125 reach memmove and 33 reach memcpy. Each 1,604-byte CRT body matches outside its 50 HIGHLOW fields. The general decoder treats some inline table bytes as branches, so I compared the raw bodies and relocation offsets separately. Both remaining calls reach MarkJumpAreas at the correct address.
+
+The eight direct fields in the two resized functions lead to five matching callee pairs. Their 31 absolute fields use 13 address pairs. I checked the filename format, float constant and sign mask against retail. Other paired procedures support the security cookie, filesystem pointer and navigation vector addresses. Both slope initializers match after masking at 0x1002f0a0 and 0x1002f0d0. They reference the correct names and the same two ConVars as the jump test, including offsets 28 and 44 for the parent and float fields.
+
+Of the 8,051 absolute fields in the 1,921 pairs, 372 keep their local offsets, 253 match import slots and 1,741 others retain their numeric values. I checked 347 code destinations at their PDB lengths, 1,073 strings, 204 floating constants and 146 type names or vtables by RTTI. For 1,874 more fields at least one other paired procedure agrees on a single destination. I found no independent confirmation for 2,028 fields.
+
+The remaining 13 fields share rebuilt addresses that paired procedures associate with multiple retail destinations. Two concern CTEClientProjectile. The historical initializer pairing at 0x10016d00 names CTE_TauBeam in retail. At 0x100317b0 both images name CTEClientProjectile and agree with the references in ServerClassInit and GetServerClass. Eight fields involve the starts and ends of the choreography lookup tables. The two end addresses coincide with other objects in the rebuild. Retail separates those addresses.
+
+The last three fields are float references that had different values before this change and still do. MatrixInverseGeneral uses about 0.00001 where retail uses 0.000001. ConVar::InternalSetVectorFromString loads the degrees-to-radians factor and 0.5 in the opposite order for the sine calculation. The masking checks alone do not establish identical data or behavior.
+
+### Fixed matches and regressions
+
+| Fixed-position match | Control | Refreshed | Lost | Gained |
+|---|---:|---:|---:|---:|
+| Literal map intervals | 5,086 | 6,150 | 2 | 1,066 |
+| HIGHLOW positions and values | 30,014 | 32,906 | 3 | 2,895 |
+| Code references to imports | 1,488 | 1,747 | 1 | 260 |
+| Import slots | 176 | 176 | 0 | 0 |
+| Startup pointers | 2,847 | 2,847 | 0 | 0 |
+
+All 5,456 initializer names, owners and addresses remain in the same order. The five previously aligned ranges retain every literal interval, HIGHLOW match and import reference. In ascending address order their raw code differences fall by 704, 1,395, 344, 1,848 and 411.
+
+Both lost literal intervals span 16 bytes. SporeTrail::GetServerClass moves intact from 0x104f9d10 to 0x104f9d40. The CAI_Hint name holder cleanup moves from 0x105b1180 to 0x105b1220. Its jump displacement changes to keep the destination at 0x10050ad0. The HIGHLOW fields at offset one in those two intervals keep their values, 0x11103f54 and 0x108351a0. The third lost HIGHLOW is the lost import reference. LangCountryEnumProc still calls GetLocaleInfoW through 0x105c4038. The operand moves from 0x105aa530 to 0x105aa5d0.
+
+I compared 38,401 unchanged project procedures by name, size and owner. All 29,479 changed direct fields lead to corresponding symbols. No bytes differ outside direct and HIGHLOW fields. Of the absolute fields, 125,294 agree by symbol or import, 3,022 by local offset and 54,883 by unchanged value. The other 25 fields refer to 15 address pairs. Twenty-four keep their displacement from both adjacent named symbols and one from the preceding symbol only.
+
+### Reproduction
+
+Use the preceding private 796-object control with its matching stdafx object and PCH. Compile nav_file.cpp, nav_generate.cpp and vgui_gamedll_int.cpp with the updated server flags. Keep /Z7 and /cgthreads1, omit /MP and use the updated game_link_sources order. The scoped link with the retained VGUI library has raw .text SHA-256 `027b3a92a071c7678aaab9253cfc27e2a22b74c12cefb73665b3a2952b1ff905`.
+
+I also regenerated the PCH with current headers and compiled those three files, gameinterface.cpp and NavUI/NavUI.cpp. Their COFF code and relocations agree with the same sources compiled using the retained PCH. Mixing fresh PCH clients with the original stdafx object fails LNK2011. The old VGUI archive also lacks three sizing methods referenced by the current NavUI object.
+
+For the refreshed link, keep the matching retained PCH and stdafx pair and recompile NavUI/NavUI.cpp. As in the [engine refresh](windows-engine-order.md), update TextEntry, Button, Frame, Label, ComboBox, FileOpenDialog, TreeView and BuildModeDialog in a private vgui_controls.lib using the integration 12 FA arguments and member order. The four added sizing functions each occur literally once in retail. The refreshed raw .text SHA-256 is `f58989e1817f4b315cb339efb4eeaed1e707d9d802b84b1134200f80d8f4e218`. BuildGroup and the CRT copies of memmove and memcpy still start 16 bytes early.
+
+I ran each Windows job separately through run-win. All 64 win9 and six win tests passed. I did not run a full build or launch the game. The surveys, ledgers and scores are unchanged.

@@ -1159,17 +1159,29 @@ static void BumpFileHistory( const char *filename, int historyCount )
 	char oldName[1024];
 	char newName[1024];
 
+#ifdef BMS_WIN32_SERVER
+	const int i = MIN( 99, historyCount );
+#else
 	int i = MIN( historyCount, 99 );
+#endif
 	V_snprintf( oldName, sizeof( oldName ), "%s%02d", filename, i );
 	if ( filesystem->FileExists( oldName ) )
 	{
 		filesystem->RemoveFile( oldName );
 	}
 
+#ifdef BMS_WIN32_SERVER
+	for ( int offset = 0; offset < i - 1; ++offset )
+	{
+		const int destination = i - offset;
+		V_snprintf( oldName, sizeof( oldName ), "%s%02d", filename, destination - 1 );
+		V_snprintf( newName, sizeof( newName ), "%s%02d", filename, destination );
+#else
 	for ( --i; i > 0; --i )
 	{
 		V_snprintf( oldName, sizeof( oldName ), "%s%02d", filename, i );
 		V_snprintf( newName, sizeof( newName ), "%s%02d", filename, i + 1 );
+#endif
 		if ( filesystem->FileExists( oldName ) )
 		{
 			filesystem->RenameFile( oldName, newName );

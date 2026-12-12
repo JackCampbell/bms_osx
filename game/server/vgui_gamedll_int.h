@@ -19,10 +19,17 @@ namespace vgui
 	class Panel;
 }
 
+#ifdef BMS_WIN32_SERVER
+void ShowGameDLLPanel( vgui::Panel *pPanel );
+bool CanShowGameDLLPanel( void );
+void VGui_Shutdown( void );
+bool VGui_Init( CreateInterfaceFn appSystemFactory );
+#else
 bool VGui_Init( CreateInterfaceFn appSystemFactory );
 void VGui_Shutdown( void );
 void ShowGameDLLPanel( vgui::Panel *pPanel );
 bool CanShowGameDLLPanel( void );
+#endif
 
 #endif // SERVER_USES_VGUI
 
