@@ -7,7 +7,7 @@ to devtools/bytematch/bms/win2/Release/ (git-ignored).
 
 usage: build2.py [-j 2] [--files a.cpp,b.cpp] [--no-link] [--deps-existing] [--clean] MODULE...
 """
-import argparse, fcntl, os, re, shutil, subprocess, sys, pefile
+import argparse, fcntl, os, re, shutil, subprocess, sys
 import hashlib
 from pathlib import Path
 import tarfile
@@ -27,10 +27,9 @@ import manifest as M
 import build as B
 
 REPO = M.REPO
-DEPOT = "/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362894/26713286"
 STANDIN2_DIR = "devtools/bytematch/bms/win2/Release"
-LIBZ_OBJS = "/Volumes/Expansion/mac-ports/blackmesa-work/windows/libz"
-SDK2013_LIB = "/Volumes/Storage/sco/source-sdk-2013/src/lib"
+LIBZ_OBJS = os.environ.get("BMS_WIN_LIBZ_OBJS", "/Volumes/Expansion/mac-ports/blackmesa-work/windows/libz")
+SDK2013_LIB = Path(os.environ.get("BMS_SDK2013_PUBLIC", "/Volumes/Storage/sco/source-sdk-2013/src/public")).resolve().parent / "lib"
 TP_CACHE = os.path.join(B.T, "thirdparty")
 WIN2_COMPAT_INCLUDE = os.path.join(HERE, "compat-include")
 
@@ -207,27 +206,7 @@ def resolve_module_name(name):
 
 
 def ensure_import_lib(stem):
-    out_rel = os.path.join(STANDIN2_DIR, stem + ".lib")
-    out_abs = os.path.join(REPO, out_rel)
-    if os.path.exists(out_abs):
-        return out_rel
-    d = os.path.join(REPO, STANDIN2_DIR)
-    os.makedirs(d, exist_ok=True)
-    pe = pefile.PE(os.path.join(DEPOT, "bin", stem + ".dll"), fast_load=True)
-    pe.parse_data_directories(directories=[pefile.DIRECTORY_ENTRY["IMAGE_DIRECTORY_ENTRY_EXPORT"]])
-    def_path = os.path.join(d, stem + ".def")
-    with open(def_path, "w") as f:
-        f.write(f"LIBRARY {stem}.dll\nEXPORTS\n")
-        for sym in pe.DIRECTORY_ENTRY_EXPORT.symbols:
-            if sym.name:
-                f.write("    %s\n" % sym.name.decode())
-    proj = os.path.dirname(STANDIN2_DIR)
-    log = os.path.join(d, "_build.log")
-    rc, _ = B.run_in(proj, "lib", ["/nologo", "/MACHINE:X86", f"/DEF:Release\\{stem}.def", f"/OUT:Release\\{stem}.lib"], log)
-    if rc or not os.path.exists(out_abs):
-        raise RuntimeError(f"failed to generate {stem}.lib (rc={rc})")
-    print(f"  import library {out_rel} (from {stem}.dll exports)")
-    return out_rel
+    return B.game_import_lib(f"bin/{stem}.dll", STANDIN2_DIR)
 
 
 def replay_png(project):

@@ -7,12 +7,12 @@ The installer reads the two menu shaders from the owned Windows or Linux downloa
 Mac binaries and a launcher alongside the game. It leaves the depot launcher, saves and
 settings in place. Run the installer again after a Steam repair if any Mac files go missing.
 
-For a local Steamworks redistributable, pass `--steam-api /path/to/libsteam_api.dylib` to
-`install-macos.py`. Otherwise it downloads the pinned steamworks-sys 0.9.0 archive and checks
-its SHA-256 before extracting the Mac library. If the destination already contains
-`bin/libsteam_api.dylib`, the installer preserves it, including symbolic links.
-An Apple Silicon process requires a compatible arm64 Mac library. The installer leaves
-Windows and Linux Steam files and their settings in place.
+The installer reuses an existing arm64 `bin/libsteam_api.dylib` and preserves symbolic links.
+To supply a local build input, pass `--steam-api /path/to/libsteam_api.dylib` to
+`install-macos.py`. An existing library in the game folder still takes precedence at launch.
+If neither library is available, the installer downloads the pinned steamworks-sys 0.9.0
+archive and checks its SHA-256 before extracting the Mac library. Windows and Linux Steam
+files and settings stay in place.
 
 ## Host a dedicated server
 

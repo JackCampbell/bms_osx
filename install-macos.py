@@ -52,6 +52,21 @@ def game_ui(game):
     raise ValueError(f'Missing BlackMesaUI.dll or BlackMesaUI.so under {game}/bin. Verify the game files.')
 
 
+def resolve_steam_api(game, cache, steam):
+    installed = game / 'bin/libsteam_api.dylib'
+    if os.path.lexists(installed):
+        # The installer preserves this library, so it must also work at launch.
+        if not installed.is_file():
+            raise ValueError(f'Invalid Steam API path at {installed}. Check the file or symbolic link.')
+        stage.verify_macho(installed, 'arm64')
+        if not steam:
+            return installed.resolve()
+    if steam:
+        stage.verify_macho(steam, 'arm64')
+        return steam
+    return steam_api(cache)
+
+
 def build(game, cache, jobs, steam, *, server=False):
     cache.mkdir(parents=True, exist_ok=True)
     if server:
@@ -62,7 +77,7 @@ def build(game, cache, jobs, steam, *, server=False):
         extract_resources.stage_retail(game_ui(game), cache / 'ui')
         subprocess.run(['xcrun', 'metal', '--version'], check=True)
         options = [f'--bms-ui-resources={cache / "ui"}']
-    api = steam or steam_api(cache)
+    api = resolve_steam_api(game, cache, steam)
     out = cache / ('server-build' if server else 'build')
     # Metal runs inside one Waf job. Keep its own compile and link pools serial.
     env = dict(os.environ, WAFLOCK='.lock-waf-bms-macos', PYTHONDONTWRITEBYTECODE='1',

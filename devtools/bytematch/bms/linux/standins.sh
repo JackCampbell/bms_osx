@@ -5,7 +5,9 @@
 # See STANDINS.txt in the output dir for provenance.
 #
 # usage: standins.sh            (idempotent; rebuilds only what is missing)
+#        standins.sh --game-libs-only   (stage the four user-provided libraries without Docker)
 # Env:   STANDINS (output dir, default /Volumes/Expansion/mac-ports/blackmesa-work/build/standins),
+#        BMS_GAME_DIR (Linux Black Mesa folder), SDK (Source SDK 2013 checkout),
 #        SRC (tree root, for external/crypto++-5.61), IMAGE, JOBS (default 4).
 #
 # Layout (build_tree.sh copies lib/ into each variant's lib dir and mounts the rest):
@@ -31,9 +33,24 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 SRC=${SRC:-$(cd "$HERE/../../../.." && pwd)}
 D=${STANDINS:-/Volumes/Expansion/mac-ports/blackmesa-work/build/standins}
 IMAGE=${IMAGE:-registry.gitlab.steamos.cloud/steamrt/scout/sdk/i386:0.20221019.0}
-SDK=/Volumes/Storage/sco/source-sdk-2013
+SDK=${SDK:-/Volumes/Storage/sco/source-sdk-2013}
 SDKREV=0d8dceea
-RETAIL=/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bin
+RETAIL=${BMS_GAME_DIR:-/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286}/bin
+for library in libsteam_api.so libopenvr_api.so libSDL2-2.0.so.0 libtcmalloc_minimal.so.4; do
+  if [ ! -f "$RETAIL/$library" ]; then
+    echo "Missing $RETAIL/$library. Set BMS_GAME_DIR to the Linux Black Mesa folder." >&2
+    exit 1
+  fi
+done
+mkdir -p "$D/lib/public/linux32" "$D/syslib"
+cp -f "$RETAIL/libsteam_api.so" "$RETAIL/libopenvr_api.so" "$D/lib/public/linux32/"
+cp -f "$RETAIL/libSDL2-2.0.so.0" "$D/lib/public/linux32/libSDL2.so"
+cp -f "$RETAIL/libtcmalloc_minimal.so.4" "$D/syslib/libtcmalloc_minimal.so"
+mkdir -p "$D/thirdparty/gperftools-2.0/.libs"
+cp -f "$RETAIL/libtcmalloc_minimal.so.4" "$D/thirdparty/gperftools-2.0/.libs/libtcmalloc_minimal.so"
+if [ "${1:-}" = --game-libs-only ]; then
+  exit 0
+fi
 LIBEDIT=libedit-20150325-3.1
 LIBPNG=libpng-1.5.2
 CURL=curl-7.39.0
@@ -53,11 +70,6 @@ if [ ! -f "$D/lib/public/linux32/libz.a" ]; then
   done
   cp "$D"/build/sdk/mp/src/lib/common/linux32/libcurlssl.a "$D/lib/common/linux32/"
 fi
-cp -f "$RETAIL/libsteam_api.so" "$RETAIL/libopenvr_api.so" "$D/lib/public/linux32/"
-cp -f "$RETAIL/libSDL2-2.0.so.0" "$D/lib/public/linux32/libSDL2.so"
-cp -f "$RETAIL/libtcmalloc_minimal.so.4" "$D/syslib/libtcmalloc_minimal.so"
-mkdir -p "$D/thirdparty/gperftools-2.0/.libs"
-cp -f "$RETAIL/libtcmalloc_minimal.so.4" "$D/thirdparty/gperftools-2.0/.libs/libtcmalloc_minimal.so"
 [ -f "$D/src/$LIBPNG.tar.gz" ] || curl -sSfL -o "$D/src/$LIBPNG.tar.gz" \
   "https://download.sourceforge.net/libpng/$LIBPNG.tar.gz"
 [ -f "$D/src/$LIBEDIT.tar.gz" ] || curl -sSfL -o "$D/src/$LIBEDIT.tar.gz" \

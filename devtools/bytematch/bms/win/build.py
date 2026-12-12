@@ -83,7 +83,8 @@ PREBUILT_PROJECTS = {"lib/common/havana_constraints.lib": "havana_constraints", 
                      "lib/public/sfmobjects.lib": "sfmobjects", "lib/public/fgdlib.lib": "fgdlib",
                      "lib/public/toolutils.lib": "tools/toolutils/toolutils.vpc"}
 # Import libraries of third-party DLLs, made from the retail DLL's export table.
-DEPOT = "/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362894/26713286"
+DEPOT = os.path.abspath(os.path.expanduser(os.environ.get("BMS_GAME_DIR") or
+                                           "/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362894/26713286"))
 THIRDPARTY_IMPLIBS = {"steam_api": "bin/steam_api.dll", "lib/public/SDL2.lib": "bin/SDL2.dll",
                       "openvr_api.lib": "bin/openvr_api.dll"}
 
@@ -318,6 +319,48 @@ def speex_runtime(module, compile_sources):
     module["file_libs"].append({"path": project + "/Release/tier1.lib"})
 
 
+def game_import_lib(dll, directory, *, sort_names=False):
+    """Read x86 exports without loading the game's DLL or writing to its directory."""
+    import pefile
+    source = Path(DEPOT, dll)
+    stem = source.stem
+    out = Path(REPO, directory, stem + ".lib")
+    relative = os.path.join(directory, out.name)
+    # Retained survey builds can run from their cached import libraries alone.
+    if out.is_file() and not os.environ.get("BMS_GAME_DIR"):
+        return relative
+    if not source.is_file():
+        raise FileNotFoundError(f"Missing {source}. Set BMS_GAME_DIR to the Windows Black Mesa folder.")
+    with pefile.PE(str(source), fast_load=True) as pe:
+        if pe.FILE_HEADER.Machine != pefile.MACHINE_TYPE["IMAGE_FILE_MACHINE_I386"]:
+            raise ValueError(f"Expected a 32-bit x86 DLL at {source}")
+        pe.parse_data_directories(directories=[pefile.DIRECTORY_ENTRY["IMAGE_DIRECTORY_ENTRY_EXPORT"]])
+        exports = getattr(pe, "DIRECTORY_ENTRY_EXPORT", None)
+        names = [e.name.decode("ascii") for e in exports.symbols if e.name] if exports else []
+    if not names:
+        raise ValueError(f"No named exports in {source}")
+    if sort_names:
+        names.sort()
+    definition = out.with_suffix(".def")
+    contents = f"LIBRARY {source.name}\nEXPORTS\n" + "".join(f"    {name}\n" for name in names)
+    if out.is_file() and definition.is_file() and definition.read_text() == contents:
+        return relative
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=out.parent) as scratch:
+        stage = Path(scratch)
+        (stage / definition.name).write_text(contents)
+        prefix = f"Release\\{stage.name}\\"
+        rc, _ = run_in(os.path.dirname(directory), "lib",
+                       ["/nologo", "/MACHINE:X86", f"/DEF:{prefix}{definition.name}", f"/OUT:{prefix}{out.name}"],
+                       str(out.parent / "_build.log"))
+        if rc or not (stage / out.name).is_file():
+            raise RuntimeError(f"Could not build {out.name} from {source} (rc={rc})")
+        (stage / out.name).replace(out)
+        (stage / definition.name).replace(definition)
+    print(f"  import library {relative} ({len(names)} exports from {source.name})")
+    return relative
+
+
 class Builder:
     def __init__(self, a):
         self.a = a
@@ -345,24 +388,7 @@ class Builder:
         return module["_sdk_lib"]
 
     def thirdparty_implib(self, key):
-        """Repo-relative import library for a third-party DLL, from the retail DLL's exports."""
-        import pefile
-        dll = THIRDPARTY_IMPLIBS[key]
-        stem = os.path.splitext(os.path.basename(dll))[0]
-        out = os.path.join(STANDIN_DIR, stem + ".lib")
-        if os.path.exists(os.path.join(REPO, out)):
-            return out
-        d = os.path.join(REPO, STANDIN_DIR)
-        os.makedirs(d, exist_ok=True)
-        pe = pefile.PE(os.path.join(DEPOT, dll), fast_load=True)
-        pe.parse_data_directories(directories=[pefile.DIRECTORY_ENTRY["IMAGE_DIRECTORY_ENTRY_EXPORT"]])
-        names = sorted(e.name.decode() for e in pe.DIRECTORY_ENTRY_EXPORT.symbols if e.name)
-        with open(os.path.join(d, stem + ".def"), "w") as f:
-            f.write("LIBRARY %s.dll\nEXPORTS\n" % stem + "".join("  %s\n" % n for n in names))
-        run_in(os.path.dirname(STANDIN_DIR), "lib", ["/nologo", "/MACHINE:X86", "/DEF:Release\\%s.def" % stem,
-                                                     "/OUT:Release\\%s.lib" % stem], os.path.join(d, "_build.log"))
-        print("  import lib %s (%d exports) rc=%s" % (out, len(names), os.path.exists(os.path.join(REPO, out))))
-        return out
+        return game_import_lib(THIRDPARTY_IMPLIBS[key], STANDIN_DIR, sort_names=True)
 
     def outdir(self, m):
         return os.path.join(m["project_dir"], "Release")

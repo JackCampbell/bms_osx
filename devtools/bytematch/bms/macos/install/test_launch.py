@@ -38,6 +38,29 @@ with open('result', 'w') as output:
         subprocess.run(args, env=self.env, cwd=self.home, check=True, capture_output=True)
         return self.output.read_text().splitlines()
 
+    def test_local_steam_api_avoids_download_and_preserves_link(self):
+        resolve = installer['resolve_steam_api']
+        installed = self.game / 'bin/libsteam_api.dylib'
+        installed.parent.mkdir()
+        local = self.home / 'existing steam library'
+        installed.symlink_to(local)
+        with patch.dict(resolve.__globals__, steam_api=lambda _: self.fail('unexpected download')), \
+                patch.object(installer['stage'], 'verify_macho') as verify:
+            with self.assertRaisesRegex(ValueError, 'symbolic link'):
+                resolve(self.game, self.home, None)
+            local.touch()
+            self.assertEqual(resolve(self.game, self.home, None), local)
+            verify.assert_called_once_with(installed, 'arm64')
+            override = self.home / 'another.dylib'
+            override.touch()
+            self.assertEqual(resolve(self.game, self.home, override), override)
+            self.assertTrue(installed.is_symlink())
+
+    def test_steam_api_download_for_first_install(self):
+        resolve = installer['resolve_steam_api']
+        with patch.dict(resolve.__globals__, steam_api=lambda cache: cache / 'downloaded'):
+            self.assertEqual(resolve(self.game, self.home, None), self.home / 'downloaded')
+
     def test_steam_default_and_mod(self):
         self.assertEqual(self.launch(self.launcher), [str(self.game / 'bin'), '362890', '-game', 'bms'])
         self.assertEqual(self.launch(self.launcher, '-game', 'custom mod')[2:], ['-game', 'custom mod'])
