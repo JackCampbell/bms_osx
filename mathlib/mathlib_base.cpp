@@ -1887,7 +1887,12 @@ void QuaternionScale( const Quaternion &p, float t, Quaternion &q )
 	// FIXME: nick, this isn't overly sensitive to accuracy, and it may be faster to 
 	// use the cos part (w) of the quaternion (sin(omega)*N,cos(omega)) to figure the new scale.
 	float sinom = sqrt( DotProduct( &p.x, &p.x ) );
+#if defined( _MSC_VER ) && defined( _M_IX86 )
+	// Keep the reference-returning overload even when the Win32 min macro is active.
+	sinom = (std::min)( sinom, 1.f );
+#else
 	sinom = min( sinom, 1.f );
+#endif
 
 	float sinsom = sin( asin( sinom ) * t );
 
