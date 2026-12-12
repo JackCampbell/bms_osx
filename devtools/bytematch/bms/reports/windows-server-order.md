@@ -514,3 +514,63 @@ I read the floats pointed to by three HIGHLOW fields in the refreshed server, th
 | ConVar::InternalSetVectorFromString +0xb4 | 0.5 | 0.01745329 |
 
 Use the function starts 0x10526fc0 and 0x10531200 in both servers and 0x1026d0d0 and 0x10274bc0 in both engines. Read each 32-bit pointer, then read a little-endian float at the destination. The source already contains the [smaller threshold](../../../../mathlib/vmatrix.cpp) from `7908ed754` and the [MSVC half-angle order](../../../../tier1/convar.cpp) from `4cf7cced0`. Rebuild the server's vmatrix and convar members before evaluating new source changes.
+
+## Win32 server control factories and math globals at f5d922483
+
+The scoped server link removes 464,000 raw code differences and 465,613 whole-file differences. All four section RVAs, raw offsets and raw sizes still match retail. The virtual size differences are −32 bytes in .text, +96 in .rdata, −64 in .data and +100 in .reloc. The final raw .text SHA-256 is `2c67387dcea1016e478a5f5cc01269750f740de7723d9e00bf93496ae0637213`.
+
+| Scoped link | Whole-file differences | Raw .text differences | Literal map intervals | Exact HIGHLOW fields |
+|---|---:|---:|---:|---:|
+| Reproduced control | 5,630,624 | 3,225,428 | 6,150 | 32,906 |
+| Refresh vmatrix and convar | 5,630,617 | 3,225,421 | 6,150 | 32,908 |
+| Move the factories and refresh default mathlib_base | 5,165,616 | 2,761,373 | 8,082 | 34,637 |
+| Final inputs with the previous server order | 5,630,769 | 3,225,384 | 6,152 | 32,910 |
+| Use StudioRender math and refresh the remaining panel objects | 5,165,011 | 2,761,428 | 8,084 | 34,637 |
+
+The last two links use the same objects and libraries. Only the server object order changes. Moving vgui_controls.obj accounts for 463,956 fewer code differences and 465,758 fewer whole-file differences with those inputs.
+
+### Which inputs explain the changes
+
+Recompiling [vmatrix](../../../../mathlib/vmatrix.cpp) and [convar](../../../../tier1/convar.cpp) fixed all three operands above. The field at 0x10527071 points to 0x106046dc, where the four bytes match the retail float at 0x10603fec. Both images now use 0x105d7638 for 0.5 at 0x105312ac and 0x105eba64 for the degrees-to-radians factor at 0x105312b4. These two archive replacements alone corrected seven code bytes and lost none.
+
+The current [mathlib_base](../../../../mathlib/mathlib_base.cpp) puts SinCos at 0x10520f60 and cosf at 0x10520f80. The entire 48-byte interval matches literally. The default archive puts the initialization flag 24 bytes after vec3_origin. Retail puts it two bytes before the vector, at 0x1110dc72. The [Win32 builder](../win2/build2.py) now selects the existing mathlib_studio archive for server_bms. The flag, vector, lastExponent and MMX flag start at 0x1110dc42, 0x1110dc44, 0x1110dc5c and 0x1110dc61. All four are 48 bytes below retail. The engine keeps its private interfaces archive. The server and client use the ordinary interfaces archive.
+
+The server now links [vgui_controls.cpp](../../../../public/vgui_controls/vgui_controls.cpp) immediately after usermessages and before vgui_gamedll_int. Its factory references pull Button, EditablePanel, ImagePanel, Label and Panel out of the library first, in declaration order. Previously vgui_gamedll_int pulled in controls.obj and Panel.obj first. Eight of 796 server input positions change. All 653 client positions stay fixed.
+
+The VGUI procedures still total 335,872 bytes. The extra 16 bytes come from how the linker groups shared virtual call thunks between procedures. Two Button thunks move out of Menu. Two ListPanel thunks move out of TextEntry, one to ComboBox and one to ListPanel. After alignment the space occupied by the thunks grows by 16 bytes each in Button, ComboBox and ListPanel and shrinks by 16 each in Menu and TextEntry. BuildGroup now starts at 0x105846c0 and the CRT code that follows the panels starts at 0x105909aa.
+
+The final refresh removes the duplicate public descriptor for the private Panel layout base and fixes the order of SetSingleSelectMode and SetSingleSelectedItem at 0x1055fba0 and 0x1055fbb0. Compared with the default math trial, the combined refresh costs 55 raw code bytes and recovers 605 whole-file bytes. The final link has 2,851 more .reloc differences than the control.
+
+### Fixed positions and targets
+
+| Measure | Control | Final | Lost | Gained |
+|---|---:|---:|---:|---:|
+| Literal map intervals with both boundaries fixed | 6,150 | 8,084 | 3 | 1,937 |
+| HIGHLOW positions and values | 32,906 | 34,637 | 41 | 1,772 |
+| Import references | 1,747 | 1,968 | 0 | 221 |
+| Import slots | 176 | 176 | 0 | 0 |
+| Startup pointers | 2,847 | 2,913 | 0 | 66 |
+
+The two links contain the same 5,456 initializer names and owners. The order or address changes at 79 positions. All 109 PDB procedures starting in [0x10032920, 0x10033670) match after masking. All five previously aligned ranges keep their procedures, literal matches, exact HIGHLOW fields and import references. In ascending address order the raw code differences drop by 545, 759, 200, 1,266 and 219. Across .text, 468,455 bytes start matching and 4,455 stop matching.
+
+Image::SetFrame moves intact from 0x1058e800 to 0x1058e810. Its old 16 bytes still match retail inside the preceding interval. The other two lost intervals no longer match at their old offsets. The ai_debug_speech and DT_SporeTrail send table cleanups move forward 16 bytes to 0x105b1620 and 0x105c25b0. Their jumps still reach 0x10530410 and 0x1015da40. Their HIGHLOW operands move with them and retain 0x10837790 and 0x11103f68. The other 39 lost HIGHLOW fields stay in place. They still reference the same named exit handlers, which moved forward 16 bytes.
+
+The 1,921 survey bodies and 130 panel bodies all match at their retail starts after masking. Of these, 906 and 25 respectively match literally. For the survey, 5,657 of 5,659 direct fields lead to matching callee bodies. Both exceptions reach MarkJumpAreas at 0x104e6070. Its 12 stack displacement differences remain. The 339 direct panel references reach 104 matching callee pairs.
+
+All 2,363 procedures in [0x1053a170, 0x105909aa) and 633 in [0x105909aa, 0x105b05d0) match in place after masking. Of these, 1,080 and 285 match literally. All 5,609 direct fields in the first range lead to matching callees. The 5,945 nonlocal absolute fields give 1,657 one-to-one pairs. I could not independently confirm 2,904 of those fields. For the second range, 2,310 direct fields reach matching callees and the remaining 72 keep the same addresses.
+
+The CRT routines memmove at 0x105919a0 and memcpy at 0x10593110 each span 1,604 bytes and contain 50 HIGHLOW sites. Each has four differing bytes in three operands. The references to `__favor` at +0x23 and +0x59 and `__isa_enabled` at +0x4b agree with the address pairs in `__isa_available_init` and memset.
+
+I compared 38,407 project procedures by name and size across the two builds. The linker selects a different object for 15 shared procedures. All 19,501 changed direct fields reach corresponding symbols. The three corrected floats explain the only conflicts with the old named targets. Of 890 other changed absolute fields without a unique symbol pairing, 886 retain their offsets from both adjacent symbols and one from the preceding symbol. Two access the math initialization flag, which changed linkage. The remaining field in SeedRandSIMD points to 0x1112ba20, 48 bytes below its retail target. No bytes changed outside direct and absolute fields in these procedures.
+
+All 323 PDB procedures starting in [0x105b0630, 0x105b1dc0) match after masking. The next mismatch is the exit handler for g_ModelSoundsCacheSaver at 0x105b1dc0. Retail writes the vtable pointer before the jump. The local handler omits that store. The scalar deleting destructor at 0x1010caf0 also lacks that store. It lies inside an earlier aligned range. I left both unchanged.
+
+### Reproduction
+
+Start from the preceding refreshed link and its matching PCH and stdafx object. Keep the integration 12 FA Release flags, /Z7 and /cgthreads1, omit /MP and retain the librarian member order. Rebuild vmatrix and mathlib_base in mathlib/studio with /DBMS_WIN_STUDIO_MATH. Rebuild convar in tier1. Combine tier1.lib with Rpcrt4.lib in the private server directory and retain the explicit RPC input.
+
+Recompile bms_nav_ui, AttributeTool, MeshTool, NavMenu and SelectionTool with /DBMS_WIN32_SERVER. Keep the eight previous VGUI replacements and recompile the 31 linked members that still emitted the public virtual base descriptor.
+
+`AnimatingImagePanel`, `AnimationController`, `BitmapImagePanel`, `CheckButton`, `CircularProgressBar`, `CvarToggleCheckButton`, `Divider`, `EditablePanel`, `ExpandButton`, `GraphPanel`, `ImagePanel`, `ListPanel`, `ListViewItem`, `ListViewPanel`, `Menu`, `MenuBar`, `MenuButton`, `MenuItem`, `MessageBox`, `Panel`, `PanelListPanel`, `ProgressBar`, `RadioButton`, `RichText`, `ScalableImagePanel`, `ScrollBar`, `ScrollBarSlider`, `Slider`, `ToggleButton`, `TreeViewListControl` and `URLLabel`.
+
+Use game_link_sources for the 796 project inputs. The separate studio directory reproduced the trial's raw .text hash, 39,038 PDB procedure records and 102,982 map entries. The two trials differed in 22 .rdata bytes. Each Windows command ran separately through run-win. VC12 reported C4189 in RichText and LNK4221 for newbitbuf.obj. All 64 win9 and six win tests passed. I ran no full build or game. The surveys, scores and ledgers are unchanged.
