@@ -2,7 +2,12 @@
 #include "vaudio/ivaudio.h"
 #include "tier1/interface.h"
 
+#if defined( _MSC_VER ) && defined( _M_IX86 )
+#define VORBIS_MSVC_X86
+#include <math.h>
+#else
 #include <algorithm>
+#endif
 #include <stdint.h>
 #include <string.h>
 #include <vorbis/codec.h>
@@ -92,6 +97,36 @@ bool CVorbisStream::Init( IAudioStreamEvent *event )
 	vorbis_info_init( &m_info );
 	vorbis_comment_init( &m_comment );
 	m_phase = 2;
+#ifdef VORBIS_MSVC_X86
+	if ( ogg_stream_pagein( &m_stream, &m_page ) < 0 )
+		return false;
+
+	int headers = 0;
+	while ( headers < 3 )
+	{
+		if ( headers > 0 )
+		{
+			int page = ogg_sync_pageout( &m_sync, &m_page );
+			if ( page == 0 && !ReadMore( -1 ) )
+				return false;
+			if ( page != 1 )
+				continue;
+			ogg_stream_pagein( &m_stream, &m_page );
+		}
+
+		while ( headers < 3 )
+		{
+			int packet = ogg_stream_packetout( &m_stream, &m_packet );
+			if ( packet == 0 && headers > 0 )
+				break;
+			if ( packet != 1 || vorbis_synthesis_headerin( &m_info, &m_comment, &m_packet ) < 0 )
+				return false;
+			// The identification header occupies the first page by itself.
+			if ( ++headers == 1 )
+				break;
+		}
+	}
+#else
 	if ( ogg_stream_pagein( &m_stream, &m_page ) < 0 ||
 	     ogg_stream_packetout( &m_stream, &m_packet ) != 1 ||
 	     vorbis_synthesis_headerin( &m_info, &m_comment, &m_packet ) < 0 )
@@ -117,6 +152,7 @@ bool CVorbisStream::Init( IAudioStreamEvent *event )
 			++headers;
 		}
 	}
+#endif
 
 	ReadMore( -1 );
 	if ( vorbis_synthesis_init( &m_dsp, &m_info ) != 0 )
@@ -137,9 +173,16 @@ int CVorbisStream::Decode( void *buffer, unsigned int bufferSize )
 		return 0;
 
 	char *output = static_cast<char *>( buffer );
+#ifdef VORBIS_MSVC_X86
+	char *const start = output;
+	int frames = 0;
+	// Until the requested page is found, m_position holds the seek target.
+	const ogg_int64_t &seekPosition = m_position;
+#else
 	unsigned int written = 0;
 	int frames = 0;
 	const ogg_int64_t seekPosition = m_position;
+#endif
 	bool reachedPosition = seekPosition == 0;
 
 	while ( true )
@@ -185,21 +228,43 @@ int CVorbisStream::Decode( void *buffer, unsigned int bufferSize )
 			int samples;
 			while ( ( samples = vorbis_synthesis_pcmout( &m_dsp, &pcm ) ) > 0 )
 			{
+#ifdef VORBIS_MSVC_X86
+				const unsigned int bytesLeft = bufferSize - ( output - start );
+				const unsigned int blockBytes = ReadSize * sizeof( int16_t );
+				const int maxFrames = ( bytesLeft < blockBytes ? bytesLeft : blockBytes ) / frameBytes;
+				if ( samples > maxFrames )
+					samples = maxFrames;
+#else
 				const unsigned int bytesLeft = bufferSize - written;
 				const int maxFrames = bytesLeft / frameBytes;
 				samples = (std::min)( samples, (std::min)( ReadSize / m_info.channels, maxFrames ) );
+#endif
 				for ( int frame = 0; frame < samples; ++frame )
 				{
 					for ( int channel = 0; channel < m_info.channels; ++channel )
 					{
 						const float scaled = pcm[channel][frame] * 32767.0f + 0.5f;
+#ifdef VORBIS_MSVC_X86
+						int value = static_cast<int>( floorf( scaled ) );
+						if ( value > 32767 )
+							value = 32767;
+						else if ( value < -32768 )
+							value = -32768;
+						const int16_t sample = static_cast<int16_t>( value );
+						memcpy( output, &sample, sizeof( sample ) );
+						output += sizeof( sample );
+#else
 						int value = static_cast<int>( scaled );
 						value -= value > scaled;
 						const int16_t sample = (std::max)( -32768, (std::min)( value, 32767 ) );
 						memcpy( output + written, &sample, sizeof( sample ) );
 						written += sizeof( sample );
+#endif
 					}
 				}
+#ifdef VORBIS_MSVC_X86
+				const unsigned int written = output - start;
+#endif
 				frames += samples;
 				vorbis_synthesis_read( &m_dsp, samples );
 				// Retail returns a byte count for a full block and a frame count at EOF.
@@ -234,4 +299,13 @@ public:
 	void DestroyMP3StreamDecoder( IAudioStream *stream ) override { delete stream; }
 };
 
+#ifdef VORBIS_MSVC_X86
+static void *CreateVAudio()
+{
+	return static_cast<IVAudio *>( new CVAudio );
+}
+
+EXPOSE_INTERFACE_FN( CreateVAudio, CVAudio, VAUDIO_INTERFACE_VERSION );
+#else
 EXPOSE_INTERFACE( CVAudio, IVAudio, VAUDIO_INTERFACE_VERSION );
+#endif

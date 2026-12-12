@@ -1,5 +1,56 @@
 # Win32 whole-file comparison for build 26713286
 
+## Win32 Vorbis and Video Services at `915275d5d`
+
+Two clean scoped builds of `vaudio_vorbis.dll` reduced the code differences from 48,927 bytes to 1,155. All 5,120 bytes of writable data match. The DLL still differs in 11,869 bytes, including 10,344 bytes in the retail certificate table. Both complete ledgers and the four-file BSP and datacache comparison remain unchanged.
+
+| Vorbis link | Whole file | .text | .rdata | .data | .reloc |
+|---|---:|---:|---:|---:|---:|
+| Control at `915275d5d` | 85,395 | 48,927 | 13,985 | 760 | 4,181 |
+| Codec libraries before sorted project references | 85,507 | 49,037 | 14,016 | 760 | 4,166 |
+| Same order with `floorf` | 67,293 | 48,428 | 5,479 | 669 | 2,037 |
+| Named factory, bounded PCM loop and no algorithm header | 61,264 | 48,114 | 99 | 10 | 2,361 |
+| Shared header loop and output cursor | 11,869 | 1,155 | 29 | 0 | 5 |
+
+The MSVC x86 decoder rounds with `floorf` and clips each sample before copying it to the output cursor. It limits each block to the smaller of the output space and 4,096 samples, then divides by the frame size. The stream still checks short reads, failed initialization and pending PCM on a forward seek. The first page must supply the identification packet. Later pages can supply either or both remaining headers.
+
+The math change raised the VC feature count from 165 to the retail 169. Removing the algorithm header moved the CRT square root and dispatch routines after the rounding routines. The named factory starts at RVA `0x19d0`. The first Ogg thunk starts at `0x1f4a`, immediately after `SetPosition`. The [runtime probe](../win9/probe_runtime.py) verifies all 84 import slots and checks each raw code byte outside the two spans in the [retail map](../../../../vaudio_vorbis/retail.win.map).
+
+| RVA range, end excluded | Differing bytes |
+|---|---:|
+| Decode, `0x19f0` to `0x1cc0` | 673 |
+| Init and ReadMore, `0x1d20` to `0x1f30` | 482 |
+| All other code | 0 |
+
+The five relocation differences come from moved loads in Decode. The targets and their 32-bit contents match in order at RVAs `0xe314`, `0xe310`, `0xe30c`, `0xe304` and `0xe308`. All other HIGHLOW sites match. The remaining 29 read-only differences are in the debug and export fields.
+
+### Video Services dependency check
+
+The scoped `video_services.dll` link reproduced the ledger's 119,432 whole-file and 79,221 code differences. Placing system libraries before sorted project references restored the order of the three import descriptors and left 79,183 code differences. Enabling identical COMDAT folding on that link left 78,577. Neither trial removed the extra `ReadFile` and `ReadConsoleW` imports.
+
+The int12 tier1 archive supplies `ConVar::InternalSetVectorFromString`, which calls `sscanf`. Its three-float format string is absent from retail. In a private comparison I compiled `tier1/convar.cpp` from `3bf9df6b2` with that revision's `public/tier1/convar.h` and `iconvar.h`. I used the current `icvar.h`, rebuilt the archive with the other int12 objects and compiled `videoservices.cpp` with the same header selection. With sorted references and folding disabled, the DLL shrank from 125,440 to 107,520 bytes. All 80 imported names matched by DLL, and 65,649 code bytes still differed. The older `ConVarRef::GetFloat` reads a float field directly. The current interface calls a virtual getter that handles the encoded value. I kept the current interface and left the Video Services build unchanged.
+
+### Reproduction
+
+Run each command separately from the repository root. The probe creates a private null-graphics Wine prefix and checks the retail SHA-256 against the complete ledger. Both targets return 1 for the whole-file difference. Vorbis uses the local Xiph headers, import libraries generated from the codec export names and ordinals, and int12 FD archives. Video Services also uses the int10 FD pointer override and debug marker objects. Each compiler invocation takes one source.
+
+```sh
+/tmp/bms-build-slot.4TT41yoz/run-win python3 -B -u devtools/bytematch/bms/win9/probe_runtime.py vaudio_vorbis
+/tmp/bms-build-slot.4TT41yoz/run-win python3 -B -u devtools/bytematch/bms/win9/probe_runtime.py video_services
+```
+
+| Build | SHA-256 |
+|---|---|
+| Vorbis control | `262bb8f89119680f1c2f7f0285cdc95ae5d06b2b4d790d63e6b3acdac4bd9495` |
+| Vorbis clean link | `4ca5382431687e6328a3e77af58001ae6b6f0d820f8f47e3b621c13e0dbfc45c` |
+| Vorbis repeat | `f558b0ad6a9ec622283273d8218c2ab06b8a3fffb6447c21459e87af6b692d92` |
+| Video Services control | `2d21e3961ce619f9436db8d810b15d98541810d656a8b8f5bd11f0d010368de8` |
+| Video Services with the older ConVar trial | `cb8db4edae525897b4d91ea094d3895d73e4d033f8193fcedcd6f799b8a85fef` |
+
+All 55 tests passed across win, win9 and linux. The four retained BSP and datacache builds reproduced every field in their ledger and passed the map checks. Clang preprocessing with includes left unexpanded gave identical output words for Win64, Darwin and Scout against `915275d5d`. I did not rebuild those platforms.
+
+A native Clang test compared the original decoder and the new x86 branch with local libogg and libvorbis, omitting interface registration. It used generated mono and stereo streams with read limits of 128, 2,048 and 4,096 bytes. PCM, return counts, positions, input consumption and output guards matched across 300 decode calls, including short buffers and forward seeks. Both implementations rejected negative, zero and one-byte initial reads. I did not run the Windows DLLs or the game.
+
 ## BSP tools and datacache recheck
 
 The [four-file comparison](windows-bsp-datacache.tsv) records the latest retained probe outputs described below. I reran the raw comparison and reference checks on each file after merging BSPPack and BSPZip. The four builds used cached dependencies and came from separate runs. The complete 98-file ledger remains unchanged.
