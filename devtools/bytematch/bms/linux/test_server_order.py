@@ -8,15 +8,17 @@ import unittest
 HERE = Path(__file__).resolve().parent
 SERVER = HERE.parents[3] / 'game/server'
 GAME = 'server_linux32_bms.mak'
-SERVER_INLINE_FLAGS = {
+SERVER_OBJECT_FLAGS = {
     'obj/activitylist.o': '--param large-unit-insns=11260',
     'obj/ai_activity.o': '--param large-unit-insns=9890',
     'obj/ai_behavior_actbusy.o': '--param large-unit-insns=15218',
     'obj/basecombatweapon_shared.o': '--param large-unit-insns=9909',
-    'obj/func_tank.o': '--param inline-unit-growth=28 --param large-unit-insns=14496',
+    'obj/func_movelinear.o': '-DBMS_SCOUT_MOVELINEAR',
+    'obj/func_tank.o': '--param inline-unit-growth=28 --param large-unit-insns=14496 -DBMS_SCOUT_FUNC_TANK',
     'obj/nav_area.o': '--param large-unit-insns=19397',
     'obj/nav_generate.o': '--param inline-unit-growth=28 --param large-unit-insns=13256',
     'obj/physics_main_shared.o': '--param inline-unit-growth=29 --param large-unit-insns=12526',
+    'obj/proto_sniper.o': '--param large-unit-insns=9887',
     'obj/trains.o': '--param large-unit-insns=9938',
 }
 
@@ -62,14 +64,14 @@ show:
             self.assertNotEqual(result.returncode, 0)
 
     def test_other_builds_keep_their_order_and_inlining(self):
-        objects = ['obj/z.o', 'obj/a.o', *SERVER_INLINE_FLAGS]
+        objects = ['obj/z.o', 'obj/a.o', *SERVER_OBJECT_FLAGS]
         for project, nonpic in [('server_linux32_srv_bms.mak', 0), ('client_linux32_bms.mak', 0), (GAME, 1)]:
             with self.subTest(project=project, nonpic=nonpic):
-                result = self.expand(objects, project, nonpic, targets=['show', *SERVER_INLINE_FLAGS])
+                result = self.expand(objects, project, nonpic, targets=['show', *SERVER_OBJECT_FLAGS])
                 self.assertEqual(result.returncode, 0, result.stderr)
                 order, *flags = result.stdout.splitlines()
                 self.assertEqual(order.split(), objects)
-                self.assertEqual(flags, [f'{obj} -fPIC' for obj in SERVER_INLINE_FLAGS])
+                self.assertEqual(flags, [f'{obj} -fPIC' for obj in SERVER_OBJECT_FLAGS])
 
     def test_only_pic_tier1_splits_the_pools(self):
         objects = ['obj/stringpool.o', 'obj/strtools.o']
@@ -93,7 +95,7 @@ show:
     def test_flags_stay_on_their_own_objects(self):
         cases = [
             (GAME, self.project, {
-                **SERVER_INLINE_FLAGS,
+                **SERVER_OBJECT_FLAGS,
                 'obj/achievements_hlx.o': '-UHL2_DLL',
                 'obj/weapon_parse.o': '',
                 'obj/ai_allymanager.o': '-DBMS_SCOUT_ALLY_BEHAVIORS',

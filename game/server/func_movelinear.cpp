@@ -61,6 +61,14 @@ BEGIN_DATADESC( CFuncMoveLinear )
 
 END_DATADESC()
 
+#ifdef BMS_SCOUT_MOVELINEAR
+// Scout defines this proxy but sends m_fFlags without a proxy below.
+void SendProxy_CropFlagsToConveyorFlagBitsLength( const SendProp *pProp, const void *pStruct, const void *pVarData, DVariant *pOut, int iElement, int objectID )
+{
+	pOut->m_Int = *static_cast<const int *>( pVarData ) & ( ( 1 << 13 ) - 1 );
+}
+#endif
+
 IMPLEMENT_SERVERCLASS_ST( CFuncMoveLinear, DT_FuncMoveLinear )
 	SendPropVector( SENDINFO( m_vecVelocity ), 0, SPROP_NOSCALE ),
 	SendPropInt( SENDINFO( m_fFlags ), 0, SPROP_UNSIGNED ),

@@ -984,7 +984,11 @@ int CFuncTank::ShouldTransmit( const CCheckTransmitInfo *pInfo )
 	if ( IsPlayerManned() || IsNPCManned() )
 		return FL_EDICT_ALWAYS;
 #else
+#ifdef BMS_SCOUT_FUNC_TANK
+	if ( IsPlayerManned() )
+#else
 	if ( m_hController && m_hController->IsPlayer() && HasSpawnFlags( SF_TANK_PLAYER ) )
+#endif
 		return FL_EDICT_ALWAYS;
 
 	if ( m_hController && m_hController->MyNPCPointer() && HasSpawnFlags( SF_TANK_NPC ) )
