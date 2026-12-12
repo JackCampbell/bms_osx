@@ -21,6 +21,9 @@ class GameLinkOrderTest(unittest.TestCase):
                 ordered = build9.B2.game_link_sources(game, sources)
                 self.assertCountEqual(map(id, sources), map(id, ordered))
                 names = [Path(s["path"]).stem.lower() for s in ordered]
+                if game == "server":
+                    cpp = [Path(s["path"]).stem.lower() for s in ordered if s["lang"] == "c++"]
+                    self.assertEqual(cpp[:3], ["gamedll_replay", "sessionmanager", "achievement_saverestore"])
                 examples = (["gamedll_replay", "world", "bms_client", "nextbot", "nav_area",
                              "te_smoke", "navui", "toolframework_server"] if game == "server" else
                             ["mp3player", "replaycamera", "achievementmgr", "c_world",
