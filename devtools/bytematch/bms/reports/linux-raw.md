@@ -1,5 +1,38 @@
 # Linux raw hashes for Black Mesa 26713286
 
+## Scout datacache and material order at `aa3a9158c`
+
+All four [incremental links](linux-scout-ordering.tsv) match their retail `.text` sections. Each build differs in all 20 bytes of the GNU build ID and all four bytes of the debug-link checksum. Neither client has any other difference. No whole-file SHA-256 matches. The full ledgers are unchanged.
+
+| File in bin | Previous code differences | Current code differences | Previous whole-file differences | Current whole-file differences |
+|---|---:|---:|---:|---:|
+| datacache.so | 7,796 | 0 | 7,969 | 24 |
+| datacache_srv.so | 7,796 | 0 | 7,996 | 25 |
+| materialsystem.so | 0 | 0 | 24 | 24 |
+| materialsystem_srv.so | 0 | 0 | 57 | 32 |
+
+The previous measurements come from the [datacache](linux-scout-datacache.tsv) and [material](linux-scout-focus.tsv) links.
+
+### Datacache
+
+GCC 4.8.4's early inlining dump showed that GCC processed the short swap before the float swap. The call graph traced the VVD tangent writes to `LowLevelByteSwap<float>` and the MDL visitor and VTX reads to `LowLevelByteSwap<short>`. Moving `GetIntegerFromField` below VVD reversed that template order but moved the field reader from `0x75e0` to `0x8a30`. Explicitly instantiating the low-level float swap emitted an extra 46-byte function and shortened `ByteswapMDLFile` by 16 bytes.
+
+The Scout build now defines `ByteswapVVD` before `GetIntegerFromField`. The early inlining dump lists the int, float and short swaps in that order. Both links put VVD at `0xcf50`, `ProcessMDLFields` at `0xd490` and VTX at `0xe3e0`. The jump table, unwind sections and five local jump labels match retail. The three calls outside that range now have the retail displacements.
+
+The one remaining server string byte at `.strtab+0x3ed1` belongs to `CMDLCache::NotifyFileUnloaded` in `mdlcache.cpp`. GCC's function splitting dump names it `.part.112` and retail names it `.part.114`. Moving `FreeVirtualModel` before the notification, moving the notification past `FindMDL` and sharing the handle validation with `IsDataLoaded` each kept `.part.112`.
+
+### Material server
+
+The IPA dump gave the render context, functor and IRefCounted calls to `DoRelease` the same inlining score of `-1070160`. Explicitly instantiating the render context and functor methods before including the job header changed the order in which GCC inlined the calls. The link map still selects both affected COMDAT sections from `cmaterialsystem.o`. It now places the render context's 104-byte `Release` at `0x398e0` and the IRefCounted version at `0x39d70`. This fixed 20 virtual table bytes and four symbol bytes. Naming the shader API pointer before the depth switch let GCC generate `CSWTCH.2034` and recovered the last string byte.
+
+Four of 4,058 local virtual method slots still differ, each by one byte. Four symbol values differ by one byte each. The deleting destructors of `CThreadAcquire` and `CThreadRelease` start at `0x39b20` and `0x39b90`, respectively. Retail reverses them and their seven-byte thunks at `0x39b80` and `0x39bf0`. The 24 object files contain only one definition of each deleting destructor. The two sections already have this order in `cmaterialsystem.o` before linking. Giving the release class default ELF visibility kept that order. An explicit acquire destructor reversed the deleting pair but also reversed the previously correct non-deleting pair. Neither trial is in the build.
+
+### Verification
+
+I rebuilt `cmaterialsystem.cpp` and `studiobyteswap.cpp` for both variants and `mdlcache.cpp` for the client. I used Scout 0.20221019.0 amd64 with the i386 assembler, private copies of the remaining objects and precompiled headers, and read-only focus archives. I linked, generated companions and stripped in Scout i386. The outputs are under `obj_bms/orders/game/bin` in the measurement checkout.
+
+All 724 datacache and 4,404 material server named functions passed `fnmatch_named.py` with no target or literal failures. I checked the installed files with `raw_hashes.compare`, `verify_ledger.check_pair` and `shasum -a 256`. All four companions passed the build ID and CRC checks in `debug_links.check`. All 16 Linux tests passed. Clang preprocessing against `d73e9eba3` expanded local inline files and kept other includes as names. The Win32, macOS and Linux x86-64 tokens matched for both sources, as did the Scout client tokens for the material system. I did not build other platforms or run the game.
+
 ## Scout code generation at `06d1284e8`
 
 None of the source trials improved the match. A fresh Scout GCC 4.8.4 compile of `shaderapidx8.cpp` with tree and register allocation dumps reproduced the previous object byte for byte. I relinked the unchanged objects in private directories. The [shader](linux-scout-pixels.tsv), both [StudioRender libraries](linux-scout-validation.tsv) and all three debug companions match the previous files byte for byte. The full ledgers are unchanged.

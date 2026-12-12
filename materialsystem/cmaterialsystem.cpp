@@ -18,6 +18,18 @@
 #include "shaderlib/ShaderDLL.h"
 #include "tier1/callqueue.h"
 #include "datacache/iresourceaccesscontrol.h"
+
+#if defined( __linux__ ) && defined( __i386__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8
+#define BMS_SCOUT_MATERIAL_ORDER
+#endif
+
+#if defined( BMS_SCOUT_MATERIAL_ORDER ) && defined( DEDICATED )
+// GCC 4.8 gives all three DoRelease calls the same inlining cost.
+// Instantiate these before CJob requests the IRefCounted version.
+template int CRefCounted1<IMatRenderContextInternal>::Release();
+template int CRefCounted1<CFunctor>::Release();
+#endif
+
 #include "vstdlib/jobthread.h"
 #include "cmatnullrendercontext.h"
 #include "filesystem/IQueuedLoader.h"
@@ -36,10 +48,6 @@
 
 #ifdef POSIX
 #define _finite finite
-#endif
-
-#if defined( __linux__ ) && defined( __i386__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8
-#define BMS_SCOUT_MATERIAL_ORDER
 #endif
 
 ConVar mat_autoconfigtriggered( "mat_autoconfigtriggered", "1", FCVAR_HIDDEN, "Indicates whether auto-config was triggered" );
@@ -4646,7 +4654,13 @@ ITexture* CMaterialSystem::CreateNamedRenderTargetTextureEx(
 		if ( depth != MATERIAL_RT_DEPTH_SEPARATE && depth != MATERIAL_RT_DEPTH_NONE )
 		{
 			int fbWidth, fbHeight;
-			g_pShaderAPI->GetBackBufferDimensions( fbWidth, fbHeight ); 
+#if defined( BMS_SCOUT_MATERIAL_ORDER ) && defined( DEDICATED )
+			// Give GCC a named pointer instead of a temporary before the depth switch.
+			IShaderAPI *pShaderAPI = g_pShaderAPI;
+			pShaderAPI->GetBackBufferDimensions( fbWidth, fbHeight );
+#else
+			g_pShaderAPI->GetBackBufferDimensions( fbWidth, fbHeight );
+#endif
 
 			if ( sizeMode != RT_SIZE_FULL_FRAME_BUFFER )
 			{
