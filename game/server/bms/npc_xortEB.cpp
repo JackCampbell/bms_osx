@@ -244,10 +244,12 @@ public:
 	bool	TestSideStepDodge( Vector vecStart, Vector vecEnd );
 	int		UpdateEnemyGunDirectionAvoidance( bool bGesture, int nTime, int nChance );
 	CAI_Hint *FindFearNode( float flRadius );
+#ifndef BMS_WIN32_SERVER
 #ifdef _MSC_VER
 	__declspec(noinline) CAI_Hint *FindFearNodeInline( float flRadius );
 #else
 	FORCEINLINE CAI_Hint *FindFearNodeInline( float flRadius );
+#endif
 #endif
 	CAI_Hint *FindHealNode( float flRadius );
 	void	ZapBeam( void );
@@ -1061,7 +1063,11 @@ void CNPC_XortEB::InputInduceAfraidFromControllers( inputdata_t &inputdata )
 		return;
 	}
 
+#ifdef BMS_WIN32_SERVER
+	m_bHasFearNodes = ( FindFearNode( XORT_NODE_SEARCH_RADIUS ) != NULL );
+#else
 	m_bHasFearNodes = ( FindFearNodeInline( XORT_NODE_SEARCH_RADIUS ) != NULL );
+#endif
 #else
 	if ( m_bCanFindFearNodes )
 	{
@@ -1882,6 +1888,7 @@ CAI_Hint *CNPC_XortEB::FindFearNode( float flRadius )
 	return CAI_HintManager::FindHintRandom( this, GetAbsOrigin(), hintCriteria );
 }
 
+#ifndef BMS_WIN32_SERVER
 #ifndef _MSC_VER
 FORCEINLINE
 #endif
@@ -1899,6 +1906,7 @@ CAI_Hint *CNPC_XortEB::FindFearNodeInline( float flRadius )
 
 	return CAI_HintManager::FindHintRandom( this, GetAbsOrigin(), hintCriteria );
 }
+#endif
 
 void CNPC_XortEB::ZapBeam( void )
 {

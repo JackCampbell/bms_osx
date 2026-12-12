@@ -794,6 +794,13 @@ void CBlackMesaPlayerAnimState::ComputeGestureSequence( CStudioHdr *pStudioHdr )
 	}
 }
 
+#ifdef BMS_WIN32_SERVER
+static void __fastcall SetGestureCycle( CAnimationLayer *pLayer, float flCycle )
+{
+	pLayer->m_flCycle = flCycle;
+}
+#endif
+
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
@@ -811,11 +818,17 @@ void CBlackMesaPlayerAnimState::UpdateGestureLayer( CStudioHdr *pStudioHdr, Gest
 	float flCycle = pGesture->m_pAnimLayer->m_flCycle;
 	flCycle += pPlayer->GetSequenceCycleRate( pStudioHdr, pGesture->m_pAnimLayer->m_nSequence ) * gpGlobals->frametime;
 
+#ifdef BMS_WIN32_SERVER
+	const float flPrevCycle = pGesture->m_pAnimLayer->m_flCycle;
+	pGesture->m_pAnimLayer->m_flPrevCycle = flPrevCycle;
+	SetGestureCycle( pGesture->m_pAnimLayer, flCycle );
+#else
 	pGesture->m_pAnimLayer->m_flPrevCycle =	pGesture->m_pAnimLayer->m_flCycle;
 #ifdef CLIENT_DLL
 	pGesture->m_pAnimLayer->SetCycle( flCycle );
 #else
 	pGesture->m_pAnimLayer->m_flCycle = flCycle;
+#endif
 #endif
 #line 1297
 
@@ -831,10 +844,14 @@ void CBlackMesaPlayerAnimState::UpdateGestureLayer( CStudioHdr *pStudioHdr, Gest
 		}
 		else
 		{
+#ifdef BMS_WIN32_SERVER
+			SetGestureCycle( pGesture->m_pAnimLayer, 1.0f );
+#else
 #ifdef CLIENT_DLL
 			pGesture->m_pAnimLayer->SetCycle( 1.0f );
 #else
 			pGesture->m_pAnimLayer->m_flCycle = 1.0f;
+#endif
 #endif
 #line 1311
 		}
@@ -1324,7 +1341,14 @@ void CBlackMesaPlayerAnimState::DebugShowAnimStateForPlayer( bool bIsServer )
 		CAnimationLayer *pLayer = GetBasePlayer()->GetAnimOverlay( iAnim );
 		if ( pLayer && ( pLayer->m_nOrder != CBaseAnimatingOverlay::MAX_OVERLAYS ) )
 		{
+#ifdef BMS_WIN32_SERVER
+			const float flCycle = pLayer->m_flCycle;
+			const float flWeight = pLayer->m_flWeight;
+			const int nSequence = pLayer->m_nSequence;
+			Anim_StatePrintf( iLine++, "Layer %s: Weight: %.2f, Cycle: %.2f", GetSequenceName( GetBasePlayer()->GetModelPtr(), nSequence ), flWeight, flCycle );
+#else
 			Anim_StatePrintf( iLine++, "Layer %s: Weight: %.2f, Cycle: %.2f", GetSequenceName( GetBasePlayer()->GetModelPtr(), pLayer->m_nSequence ), (float)pLayer->m_flWeight, (float)pLayer->m_flCycle );
+#endif
 		}
 #endif
 	}

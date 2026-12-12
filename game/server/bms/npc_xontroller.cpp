@@ -375,8 +375,13 @@ bool CNPC_Xontroller::OverrideMove( float flInterval )
 			{
 				if ( pMember->IsAlive() && pMember != this )
 				{
+#ifdef BMS_WIN32_SERVER
+					float flRadius = pMember->CollisionProp()->BoundingRadius() * 1.125f;
+					GetLocalNavigator()->AddObstacle( pMember->GetAbsOrigin() + pMember->GetAbsVelocity() * flInterval, flRadius, AIMST_AVOID_OBJECT );
+#else
 					float flRadius = pMember->CollisionProp()->BoundingRadius();
 					GetLocalNavigator()->AddObstacle( pMember->GetAbsVelocity() * flInterval + pMember->GetAbsOrigin(), flRadius * 1.125f, AIMST_AVOID_OBJECT );
+#endif
 				}
 			}
 		}
@@ -387,8 +392,13 @@ bool CNPC_Xontroller::OverrideMove( float flInterval )
 			CBaseCombatCharacter *pBCC = dynamic_cast<CBaseCombatCharacter *>( pEntity );
 			if ( pBCC && pBCC != this && !pBCC->IsMarkedForDeletion() && IRelationType( pBCC ) != D_HT )
 			{
+#ifdef BMS_WIN32_SERVER
+				float flRadius = pBCC->CollisionProp()->BoundingRadius() * 1.125f;
+				GetLocalNavigator()->AddObstacle( pBCC->GetAbsOrigin() + pBCC->GetAbsVelocity() * flInterval, flRadius, AIMST_AVOID_OBJECT );
+#else
 				float flRadius = pBCC->CollisionProp()->BoundingRadius();
 				GetLocalNavigator()->AddObstacle( pBCC->GetAbsVelocity() * flInterval + pBCC->GetAbsOrigin(), flRadius * 1.125f, AIMST_AVOID_OBJECT );
+#endif
 			}
 		}
 	}

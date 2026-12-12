@@ -934,3 +934,88 @@ Recompile these sources in game/server/bms unless otherwise indicated. The priva
 Link the same 796 inputs in order with /CGTHREADS:1. Run each Windows command separately through run-win. Read the 39,035 procedures with llvm-pdbutil dump --symbols. Pair the original survey by unique object basename, name and size. Check the final name and size at the retail address with winmatch.pe_fields, allowing for the changes in object ownership. Check the map intervals and HIGHLOW fields separately.
 
 The guarded build reproduces the trial's .text, .data, .reloc and PDB procedure list. I checked the source with the Win32 branches disabled against the previous revision, ignoring comments and whitespace. All 64 win9 and six win tests passed. I ran no full build or game and changed no survey, score or ledger.
+
+## Win32 server player and companion order at b52b75092
+
+The three ladder methods are back at their retail addresses. GetLadderEntity at 0x104803a0 matches for 43 bytes after masking. GetLadderMove at 0x104803d0 matches all seven bytes literally. GetLadderSurface at 0x104803e0 matches for 90 bytes after masking. Both calls in GetLadderSurface reach the retail addresses and matching bodies of FuncLadder_GetSurfaceprops and CBasePlayer::GetLadderSurface.
+
+### Object checks and link order
+
+I started from a private copy of the previous link. The 796 server objects stayed in the same order. Recompiling ten unchanged sources reproduced all 3,328 COFF functions by name, bytes and relocation records after normalization. The checks covered npc_xort, npc_xortEB, bm_params_weapons, bms_pickup_controller, bms_player, bm_playeranimstate, bms_shared_utils, func_tank, bms_bot_temp and bms_player_shared. The last two used the non-PCH player flags. I kept the 13 player definitions in bms_bot_temp.obj. Neither a stale player object nor an extra copy of those methods explained the shift.
+
+### The 128 bytes before the ladder
+
+* The [Xontroller](../../../../game/server/bms/npc_xontroller.cpp) computes the scaled obstacle radius before adding the velocity step to the origin. OverrideMove grows from 754 to 784 bytes. This adds 16 aligned bytes and puts the Xort methods after the handle conversion at their retail addresses. OverrideMove itself still differs.
+* [XortEB](../../../../game/server/bms/npc_xortEB.cpp) now calls FindFearNode from the input handler as it does in Activate. The two old bodies used the same criteria, radius and random hint lookup. Dropping the duplicate saves 192 aligned bytes. The 184-byte lookup matches at 0x10464bb0. The input handler at 0x10467130 calls that address in both images.
+* [ValidateParams](../../../../game/shared/bms/bm_params_weapons.cpp) uses std::max with the lower bound first. It operates on the individual fields and keeps the original floating-point expression. It grows from 370 to 429 bytes, adding 48 after alignment. Its four direct calls match retail. The body still differs. The player code starts 128 bytes earlier.
+
+A trial used DEG2RAD on half the angle. VC12 then stopped emitting the original scale constant at 0x107263ec. The resulting .rdata shift cost 2,824 exact HIGHLOW sites. I discarded that trial.
+
+### The 96 bytes before navigation
+
+The [gesture code](../../../../game/shared/bms/bm_playeranimstate.cpp) copies the current cycle before assigning the previous cycle. Both writes to the current cycle use a shared setter. The debug display reads the cycle, weight and sequence before the model lookup. ComputeGestureSequence saves 48 aligned bytes, DebugShowAnimStateForPlayer adds 16 and SetGestureCycle adds 96. The three bodies match after masking at 0x10481ce0 (334 bytes), 0x104824f0 (556 bytes) and 0x10483250 (92 bytes).
+
+The [bone merge helpers](../../../../game/shared/bms/bms_shared_utils.inc) return early if the follow target is absent and use the existing IsPlayer check before the release cast. Each saves 16 aligned bytes. These changes bring the net reduction to 96 bytes.
+
+[CFuncTank::NPC_Fire](../../../../game/server/hl2/func_tank.cpp) calls VectorNormalize directly. The same normalization now inlines. The body grows from 960 to 1,081 bytes and matches at 0x104b1050, including all seven direct destinations. This adds 128 aligned bytes. Calling the empty base hooks in [the first derived class](../../../../game/server/bms/func_50cal.cpp) makes VC12 emit OnStartControlled at 0x10321040 and OnStopControlled at 0x10321080. Both match literally. Their old allocations after OnControls disappear. The net change is zero at 0x104b1800. The earlier 32 bytes from the two hooks end in [CFuncTOW::UpdateOnRemove](../../../../game/server/bms/func_tow.cpp), which resolves the same handle once before removal.
+
+### Verification and losses
+
+| Measure | b52b75092 | Private link |
+|---|---:|---:|
+| Raw .text differences | 1,476,342 | 1,212,710 |
+| File differences | 3,214,298 | 2,933,342 |
+| Literal map intervals | 14,783 | 15,316 |
+| Exact HIGHLOW fields in .text | 64,020 | 65,837 |
+| Matching import references | 2,916 | 3,048 |
+
+The raw .text SHA-256 is `2f84e2053a007562133cfbf0f3abf0c69d570e1bf7787404a833b7542f44c95e`. All section RVAs, raw sizes and file offsets still match retail. The .text and .data virtual sizes remain 6,039,544 and 9,996,360 bytes. The .rdata virtual size remains 16 bytes below retail. The .reloc virtual size falls by eight bytes to 933,940, eight above retail.
+
+The table identifies each new group by its first and last procedure addresses in the baseline DLL. For the older bot and director groups I used the original 7e04ef92f pair lists to preserve the boundary methods and changes in object ownership. A matching target body can still sit at another address.
+
+| Retained group | Masked at retail address | Literal | Direct transfers | Same target address | Matching target body |
+|---|---:|---:|---:|---:|---:|
+| Triggers | 932/932 | 525 | 2,337 | 2,337 | 2,329 |
+| Earlier bots | 151/151 | 120 | 87 | 87 | 85 |
+| Locomotion | 434/434 | 277 | 1,079 | 1,079 | 1,073 |
+| Director | 106/106 | 59 | 205 | 203 | 203 |
+| Earlier NPCs | 720/720 | 301 | 2,983 | 2,926 | 2,959 |
+| Xort through FindFearNode, 0x1045bcd0 through 0x10464ba0 | 93/93 | 37 | 592 | 576 | 587 |
+| FindHealNode through GetName, 0x10464d20 through 0x104703e0 | 181/181 | 84 | 617 | 594 | 613 |
+| Player, 0x1047a5f0 through 0x10481ce0 | 121/121 | 49 | 387 | 381 | 384 |
+| Animation, 0x104827c0 through 0x104832e0 | 15/15 | 9 | 29 | 29 | 29 |
+| Companion and AI, 0x104920b0 through 0x104b1040 | 554/554 | 206 | 2,162 | 2,114 | 2,150 |
+| Navigation, starting at 0x104b1800 | 569/569 | 231 | 2,417 | 2,416 | 2,409 |
+
+The player pairs cover 24,751 bytes. Five of the six displaced destinations reach matching bodies of FindInitialObserverTarget and FirePlayerProxyOutput. GetCharacterModelData differs at 0x10475e60 versus 0x10475e70. CBasePlayer::Spawn and the CBlackMesaPlayer constructor differ at matching addresses.
+
+The 554 pairs cover 121,307 bytes. All 48 displaced calls or jumps reach matching bodies. The 12 remaining target mismatches occur at retail addresses. They reach StopAiming and RemoveFlag three times each, CalculateMeleeDamageForce and StartControl twice each, and ShowCrosshair and Restore once each.
+
+All 5,456 startup pointers and masked bodies match. All 4,169 exit bodies match after masking and all 4,248 direct transfers reach matching bodies. All 176 imports and the counts of all 3,687 references agree with the baseline. The link gains 132 matching import sites without losing any.
+
+I checked 38,396 same-name, same-size project procedures and compared the removed fear lookup to the shared method. All 5,729 changed direct transfer fields reach the corresponding symbols. No instruction changes remained unexplained. Of the eight resized methods, only two change direct targets. NPC_Fire replaces the call to NormalizeInPlace with inline code. ComputeGestureSequence reaches GetChangeAccessor through SetGestureCycle for the clamp. All 21 direct transfers in the new helper and the two animation methods reach retail addresses and matching bodies.
+
+In .text, 267,367 bytes start matching and 3,735 stop matching. The link gains 537 literal intervals and loses four. All four retain their 16 bytes at the new addresses. Of 22 masked matches lost at old addresses, all 22 retain their masked bodies after moving. Only IronSightsEnabled had a unique survey match at its old address.
+
+| Lost literal interval | Old address | New address |
+|---|---|---|
+| CWeapon_357::IronSightsEnabled | 0x10485db0 | 0x10485d50 |
+| CWeapon_357::SkipAnimations | 0x10485dc0 | 0x10485d60 |
+| CWeaponAssassinGlock factory GetEntitySize | 0x10488570 | 0x10488510 |
+| CWeaponAssassinGlock::YouForgotToImplementOrDeclareServerClass | 0x104886f0 | 0x10488690 |
+
+The link gains 1,819 exact code HIGHLOW fields and loses two. The field at 0x10485ae2 moves to 0x10485a82 and still points at g_BlackMesaFireBullets at 0x110f9454. The field at 0x1049d36a moves to 0x1049d30a and still points at the CAI_ActBusyGoal data description at 0x10810d10.
+
+Outside .text all 272,819 relocation sites stay fixed. The 2,844 changed pointers still reach the same PDB procedures or map symbols. There are 103 new exact pointer values and 20 losses. All 20 are vtable references to GetMinRestTime, which moves from 0x104907e0 to 0x10490780. The retail body at the old address loads an integer at offset 0x83c. GetMinRestTime loads a float at offset 0x844 in both builds. The two newly differing .data bytes are the low bytes of the InputDisableWeaponPickup and InputSetTargetDir pointers. Both still name the same functions. Both retail fields contain zero.
+
+### Reproduction
+
+Use the preceding private link with raw .text SHA-256 `66595a91a8f4b7bd089aa3ffe7a712e89258a712273242f4edc376350bf4af05`. Keep the libraries, original stdafx.obj and server_bms.pch. The creator and all 758 PCH consumers still use signature `0x1bff2443`. Keep the non-PCH player objects. Recompile the following eight sources with the integration 12 FA Release flags, /Yucbase.h, /DBMS_WIN32_SERVER, /DSERVER_USES_VGUI, /Z7 and /cgthreads1 without /MP.
+
+* game/server/bms/func_50cal.cpp, func_tow.cpp, npc_xontroller.cpp and npc_xortEB.cpp
+* game/server/hl2/func_tank.cpp
+* game/shared/bms/bm_params_weapons.cpp, bm_playeranimstate.cpp and bms_shared_utils.cpp
+
+Run each Windows command separately through run-win. Link with /CGTHREADS:1. Read the 39,035 procedures with llvm-pdbutil dump --symbols and use the preceding unique object, name and size survey procedure with winmatch.pe_fields. Compare map intervals, HIGHLOW fields and imported references independently. A second link used the original bms_player, bms_bot_temp and bms_player_shared objects after the unchanged rebuild checks. Only the eight listed objects differed from the baseline. Both links produced identical .text, .data, .reloc, map symbols and PDB procedure lists. The 22 differing .rdata bytes were in timestamps and the PDB identifier.
+
+The source comparison with the Win32 server branches disabled found no changes after dropping comments and whitespace. All 64 win9 tests and six win tests passed. I ran no full build or game and changed no maps, scores or ledgers.

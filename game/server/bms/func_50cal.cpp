@@ -97,12 +97,18 @@ void CFunc50Cal::InputStopFiring( inputdata_t &inputdata )
 
 void CFunc50Cal::OnStartControlled()
 {
+#ifdef BMS_WIN32_SERVER
+	BaseClass::OnStartControlled();
+#endif
 	EmitSound( "func_50cal.Deploy" );
 	m_bReturning = false;
 }
 
 void CFunc50Cal::OnStopControlled()
 {
+#ifdef BMS_WIN32_SERVER
+	BaseClass::OnStopControlled();
+#endif
 	EmitSound( "func_50cal.Retire" );
 	m_bReturning = true;
 	m_flReturnStartTime = gpGlobals->curtime;

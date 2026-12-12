@@ -200,9 +200,15 @@ void CFuncTOW::Think()
 
 void CFuncTOW::UpdateOnRemove()
 {
+#ifdef BMS_WIN32_SERVER
+	if ( CEnvLaserDot *pDot = m_hLaserDot )
+	{
+		UTIL_Remove( pDot );
+#else
 	if ( m_hLaserDot )
 	{
 		UTIL_Remove( m_hLaserDot );
+#endif
 		m_hLaserDot = NULL;
 	}
 

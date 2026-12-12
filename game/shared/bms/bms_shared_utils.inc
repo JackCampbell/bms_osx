@@ -93,7 +93,12 @@ bool GetBoneMergePosition( CBaseAnimating *pEntity, Vector *pOrigin, QAngle *pAn
 		pFollow = pEntity->GetFollowedEntity()->GetBaseAnimating();
 	}
 
+#ifdef BMS_WIN32_SERVER
+	if ( !pFollow )
+		return false;
+#else
 	if ( pFollow )
+#endif
 	{
 		CStudioHdr *pFollowHdr = pFollow->GetModelPtr();
 		CStudioHdr *pHdr = pEntity->GetModelPtr();
@@ -142,7 +147,12 @@ bool GenerateBoneMergePosition( CBaseAnimating *pEntity, Vector &vecOrigin, QAng
 
 	if ( pOwner->IsPlayer() )
 	{
+#if defined( BMS_WIN32_SERVER ) && !defined( _DEBUG )
+		// IsPlayer() above already checked the owner.
+		CBaseViewModel *pViewModel = static_cast<CBasePlayer *>( pOwner )->GetViewModel( 0, true );
+#else
 		CBaseViewModel *pViewModel = ToBasePlayer( pOwner )->GetViewModel( 0, true );
+#endif
 		pViewModel->SetAbsOrigin( pOwner->EyePosition() );
 		pViewModel->SetAbsAngles( pOwner->EyeAngles() );
 
