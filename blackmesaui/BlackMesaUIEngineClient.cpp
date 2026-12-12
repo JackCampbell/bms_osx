@@ -31,6 +31,15 @@
 #include <QJsonValue>
 #include <algorithm>
 
+#if defined( _WIN32 ) && defined( _M_IX86 )
+static __forceinline void swapJsonValues( QJsonValueRef left, QJsonValueRef right )
+{
+	QJsonValue value = left;
+	left = QJsonValue( right );
+	right = value;
+}
+#endif
+
 #ifndef Q_OS_MAC
 namespace std
 {
@@ -39,11 +48,7 @@ namespace std
 	inline void iter_swap( QJsonArray::iterator a, QJsonArray::iterator b )
 	{
 #if defined( _WIN32 ) && defined( _M_IX86 )
-		QJsonValueRef right = *b;
-		QJsonValueRef left = *a;
-		QJsonValue value = left;
-		left = QJsonValue( right );
-		right = value;
+		swapJsonValues( *a, *b );
 #else
 		QJsonValue value = *a;
 		*a = QJsonValue( *b );
@@ -323,6 +328,9 @@ QString BlackMesaUIEngineClient::requestFavoritesServerList()
 {
 #ifdef Q_OS_MAC
 	return HandleToHex( m_pEngineClient->RequestFavoritesServerList() );
+#elif defined( _WIN32 ) && defined( _M_IX86 )
+	const uint handle = (uint)m_pEngineClient->RequestFavoritesServerList();
+	return QString::number( handle, 16 );
 #else
 	return QString::number( (uint)m_pEngineClient->RequestFavoritesServerList(), 16 );
 #endif
@@ -332,6 +340,9 @@ QString BlackMesaUIEngineClient::requestFriendsServerList()
 {
 #ifdef Q_OS_MAC
 	return HandleToHex( m_pEngineClient->RequestFriendsServerList() );
+#elif defined( _WIN32 ) && defined( _M_IX86 )
+	const uint handle = (uint)m_pEngineClient->RequestFriendsServerList();
+	return QString::number( handle, 16 );
 #else
 	return QString::number( (uint)m_pEngineClient->RequestFriendsServerList(), 16 );
 #endif
@@ -341,6 +352,9 @@ QString BlackMesaUIEngineClient::requestHistoryServerList()
 {
 #ifdef Q_OS_MAC
 	return HandleToHex( m_pEngineClient->RequestHistoryServerList() );
+#elif defined( _WIN32 ) && defined( _M_IX86 )
+	const uint handle = (uint)m_pEngineClient->RequestHistoryServerList();
+	return QString::number( handle, 16 );
 #else
 	return QString::number( (uint)m_pEngineClient->RequestHistoryServerList(), 16 );
 #endif
@@ -350,6 +364,9 @@ QString BlackMesaUIEngineClient::requestInternetServerList()
 {
 #ifdef Q_OS_MAC
 	return HandleToHex( m_pEngineClient->RequestInternetServerList() );
+#elif defined( _WIN32 ) && defined( _M_IX86 )
+	const uint handle = (uint)m_pEngineClient->RequestInternetServerList();
+	return QString::number( handle, 16 );
 #else
 	return QString::number( (uint)m_pEngineClient->RequestInternetServerList(), 16 );
 #endif
@@ -359,6 +376,9 @@ QString BlackMesaUIEngineClient::requestLANServerList()
 {
 #ifdef Q_OS_MAC
 	return HandleToHex( m_pEngineClient->RequestLANServerList() );
+#elif defined( _WIN32 ) && defined( _M_IX86 )
+	const uint handle = (uint)m_pEngineClient->RequestLANServerList();
+	return QString::number( handle, 16 );
 #else
 	return QString::number( (uint)m_pEngineClient->RequestLANServerList(), 16 );
 #endif
@@ -368,6 +388,9 @@ QString BlackMesaUIEngineClient::requestSpectatorServerList()
 {
 #ifdef Q_OS_MAC
 	return HandleToHex( m_pEngineClient->RequestSpectatorServerList() );
+#elif defined( _WIN32 ) && defined( _M_IX86 )
+	const uint handle = (uint)m_pEngineClient->RequestSpectatorServerList();
+	return QString::number( handle, 16 );
 #else
 	return QString::number( (uint)m_pEngineClient->RequestSpectatorServerList(), 16 );
 #endif
@@ -518,6 +541,21 @@ BlackMesaUIEngineClient::BlackMesaUIEngineClient( IProxyUIEngineClient *pEngineC
 		m_pEngineClient->SetRootPanelVisibility( value );
 	} );
 
+#if defined( _WIN32 ) && defined( _M_IX86 )
+	CONNECT_PROPERTY( currentSceneNameChanged, [this]( const QString &sceneName )
+	{
+		QString scenePath = QString( "ui/themes/%1/main.qml" ).arg( sceneName );
+		void *hFile = m_pEngineClient->OpenFile( scenePath.toLatin1().constData(), "rb", "GAME" );
+		if ( !hFile )
+		{
+			setCurrentScenePath( "vfs:///ui/themes/default/main.qml" );
+			return;
+		}
+
+		m_pEngineClient->CloseFile( hFile );
+		setCurrentScenePath( QString( "vfs:///%1" ).arg( scenePath ) );
+	} );
+#else
 	CONNECT_PROPERTY( currentSceneNameChanged, [this]( const QString &sceneName )
 	{
 		QString scenePath = QString( "ui/themes/%1/main.qml" ).arg( sceneName );
@@ -532,6 +570,7 @@ BlackMesaUIEngineClient::BlackMesaUIEngineClient( IProxyUIEngineClient *pEngineC
 			setCurrentScenePath( "vfs:///ui/themes/default/main.qml" );
 		}
 	} );
+#endif
 #undef CONNECT_PROPERTY
 
 	m_pSimplePropertiesTimer = new QTimer();
@@ -867,21 +906,28 @@ QJsonArray BlackMesaUIEngineClient::listCampaignEntries()
 		{
 			QJsonObject campaign = campaignDocument.object();
 			bool isOfficial = campaignFile == "campaigns/blackmesa.json";
+#if defined( _WIN32 ) && defined( _M_IX86 )
+			campaign.insert( "isOfficial", QJsonValue( isOfficial ) );
+#else
 			campaign.insert( "isOfficial", isOfficial );
+#endif
 
 			static const QString gameImagePrefix = "image://game/";
-
-			QJsonArray chapters = campaign["chapters"].toArray();
-			QString chapterImageSource = chapters.size() == 1 ? chapters.first().toObject()[QString( "imageSource" )].toString() : QString();
 
 #if defined( _WIN32 ) && defined( _M_IX86 )
 			auto hasGameImage = [this]( const QString &source )
 			{
 				return source.startsWith( gameImagePrefix ) && fileExists( source.mid( gameImagePrefix.length() ), "GAME" );
 			};
+#endif
+
+			QJsonArray chapters = campaign["chapters"].toArray();
+			QString chapterImageSource = chapters.size() == 1 ? chapters.first().toObject()[QString( "imageSource" )].toString() : QString();
+
+#if defined( _WIN32 ) && defined( _M_IX86 )
 			bool hasImage = true;
 			if ( !isOfficial && hasGameImage( chapterImageSource ) )
-				campaign.insert( "imageSource", chapterImageSource );
+				campaign.insert( "imageSource", QJsonValue( chapterImageSource ) );
 			else
 				hasImage = hasGameImage( campaign["imageSource"].toString() );
 
@@ -911,7 +957,11 @@ QJsonArray BlackMesaUIEngineClient::listCampaignEntries()
 #endif
 
 			if ( !workshopImageSource.isEmpty() )
+#if defined( _WIN32 ) && defined( _M_IX86 )
+				campaign.insert( "imageSource", QJsonValue( workshopImageSource ) );
+#else
 				campaign.insert( "imageSource", workshopImageSource );
+#endif
 
 			campaigns.append( campaign );
 		}

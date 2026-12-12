@@ -1,5 +1,48 @@
 # BlackMesaUI on Win32, build 26713286
 
+## Engine client and Qt resources after `4598c4c87`
+
+Both focused links have 46,783 differing bytes against retail, down from 141,262. The unchanged [matcher](../win/winmatch.py) found 432 of 445 functions and 86,388 of 95,320 bytes. Strict matches rose from 65 to 67. The DLL still differs from retail. The complete ledgers are unchanged.
+
+| Trial | Whole file | .text | .rdata | .data | .reloc |
+|---|---:|---:|---:|---:|---:|
+| Prior link | 141,262 | 71,975 | 46,518 | 716 | 6,945 |
+| Zero defaults for video modes alone | 157,481 | 87,727 | 46,989 | 719 | 6,555 |
+| Engine client and shader, before changing moc flags | 107,710 | 77,514 | 11,991 | 681 | 6,889 |
+| Omit /Zc:inline for all four moc objects | 117,736 | 87,983 | 12,091 | 681 | 6,346 |
+| Omit it for the engine client moc object alone | 54,300 | 26,307 | 11,982 | 678 | 4,698 |
+| Omit it for the network moc object alone | 46,974 | 19,060 | 12,040 | 678 | 4,561 |
+| Network setting and inline JSON swap, both links | 46,783 | 18,869 | 12,040 | 678 | 4,561 |
+
+The table counts raw differing bytes. In the last row, the Win32 vector setter also uses the existing brace syntax with the new three-float constructor. The rebuilt .text virtual size is `0x1b8ea`, 48 bytes short of retail. Of the remaining code differences, 10,163 fall between the new start of .text$x at RVA `0x19cf0` and the end of raw code. The renderer region from `0x1aa0` up to `0x3140` accounts for another 4,264. The framebuffer checks and cleanup code are unchanged.
+
+### What matched
+
+* The four integer defaults let MSVC inline the QVector constructor into listVideoModes and emit four zero stores in defaultConstruct. The engine client constructor now begins at `0xb7b0`. The 1,124-byte listVideoModes at `0x11750` is a strict match, with 10 raw byte differences.
+* Explicit QJsonValue arguments put the campaign keys and values in retail's construction and destruction order. Declaring the image check before reading the chapters restored the register use. The 2,423-byte listCampaignEntries at `0xf330` is a strict match, with 30 raw byte differences. Passing both JSON proxies by value to an inline swap helper also matched the 245-byte function at `0xb600` by masked search.
+* The three-float constructor for the console variable getter and setter, the early return on a missing theme and the six local server handles all produced masked matches. Retail calls the favorites slot at `0x141e0`, one method before the survey label at `0x14210`. The survey still supplies the strict totals.
+* Keeping inline definitions in the network moc object moved the folded single return instruction from `0x7160` to `0x16310`. Ten symbols share it. This leaves the key-code functions and the engine client in place. Both the [builder](../win9/blackmesaui.py) and [probe](../win9/probe_blackmesaui.py) use the same source-specific flags. The instance and renderer constructors still match by masked search at `0x37d0` and `0x38a0`.
+
+### Read-only data
+
+The Win32 fragment shader guards the precision declaration with GL_ES and names the flipped coordinate, minimum divisor and scale. It keeps the original sampling and color arithmetic. Qt rcc generated the resource from the project shaders. The shader text and resource timestamps still differ from retail.
+
+The 160 bytes of resource names at `0x1ebf0` now match retail. The .rdata virtual size is `0x1020e` in both files. The 2,124-byte import address table at `0x1d000` now matches byte for byte. So do the ranges `[0x1f000, 0x23000)` in the Qt data and `[0x28000, 0x2d000)` in the import names. Against the prior link, differences at the four bytes of each retail HIGHLOW relocation fell from 4,371 to 4,095. Differences elsewhere in .rdata fell from 42,147 to 7,945, counting the prior link's missing 512 raw bytes.
+
+### Verification and scoped reproduction
+
+Use the [reproduction commands](#reproduction) below with a new private null-graphics prefix. After prepare, copy the twelve objects and seven import libraries from the prior Release directory. Compile steps `1 2 4 5 6 7 10` individually in the shared slot, then relink and run winmatch twice. These steps cover all five UI sources that include IProxyUIEngineClient.h, the Qt resource and the network moc source. The other five objects and all seven libraries were reused.
+
+Both links kept all 521 slots and 470 Qt hints, resolved 511 depot imports and exported CreateInterface at `0x1710`. Their raw .text, .data and .reloc bytes agree. Four .rdata bytes differ between links. All 419 previous matches survive, including all 65 strict ones. MSVC renamed the theme lambda, which previously lacked a matched operator. To pair the three affected names, compare the decorated signatures with only the lambda token removed and require the same matched retail address and size. The 48-byte slot implementation and the 146-byte connect overload uniquely identify the new type. Applying that substitution also preserves the 42-byte overload. Both links also retain the 411 matches at `4b5c803e9`, the 403 at `e8302789f` and the 405 in the original control. I checked the 17 folded aliases by map address and original size.
+
+All 50 Python tests passed. Both GLSL stages passed glslangValidator individually. MSVC compiled a separate check of the two structs' sizes and field offsets and the client-side vector initialization. Preprocessed tokens and ordered include names matched `4598c4c87` for both C++ files under Win64, Darwin, 32-bit Scout and Win32 ARM defines. I did not build those targets or run the GUI or game.
+
+| Image | SHA-256 |
+|---|---|
+| First DLL | `54d1b61e9ea83391ac68f8af45cb00ce2c6fa39e3448c4a3b4828f78d0ee608b` |
+| Repeat DLL | `215aad97e33db12eab0f0a781483679886a055e7749fd2ed36ad24c1079cd323` |
+| Both raw .text sections | `aa4938677ce0e2aff256b38af981245157e9681a9b5001de34940791d6938975` |
+
 ## Renderer and instance setup after `4b5c803e9`
 
 The two scoped Win32 links each have 65 strict matches. The four new ones are the BlackMesaUIInstance destructor, listWorkshopItems, listWorkshopMaps and ScaleToRequestedSize. With the original survey, winmatch finds 419 of 446 functions and 81,493 of 95,416 bytes. The DLL still differs from retail. This comparison leaves the full ledgers unchanged.
