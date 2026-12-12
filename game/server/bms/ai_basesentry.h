@@ -40,7 +40,11 @@ public:
 	virtual bool FInViewCone( const Vector &vecSpot );
 	virtual bool HandleInteraction( int interactionType, void *data, CBaseCombatCharacter *sourceEnt );
 	virtual Vector EyeDirection2D();
+#ifdef BMS_WIN32_SERVER
+	virtual bool CanBecomeServerRagdoll() { return false; }
+#else
 	virtual bool CanBecomeServerRagdoll();
+#endif
 	virtual Vector GetAttackSpread( CBaseCombatWeapon *pWeapon, CBaseEntity *pTarget );
 	virtual void NPCThink();
 	virtual void RunAI();
@@ -52,6 +56,16 @@ public:
 	virtual bool IsValidEnemy( CBaseEntity *pEnemy );
 	virtual void AimGun( float flInterval );
 	virtual void OnUpdateShotRegulator();
+#ifdef BMS_WIN32_SERVER
+	virtual void DeploySound() {}
+	virtual void RetractSound() {}
+	virtual void MotorSound() {}
+	virtual void MotorStopSound() {}
+	virtual void PingSound() {}
+	virtual void ShootSound() {}
+	virtual float GetMotorSpeed() { return 1250.0f; }
+	virtual float GetScanPitch() { return 0; }
+#else
 	virtual void DeploySound();
 	virtual void RetractSound();
 	virtual void MotorSound();
@@ -60,6 +74,7 @@ public:
 	virtual void ShootSound();
 	virtual float GetMotorSpeed();
 	virtual float GetScanPitch();
+#endif
 
 	bool IsDeployed() const;
 	bool IsRetired() const;

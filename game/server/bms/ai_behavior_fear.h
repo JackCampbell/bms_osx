@@ -27,7 +27,11 @@ class CAI_FearBehavior : public CAI_SimpleBehavior
 public:
 	CAI_FearBehavior();
 	
+#ifdef BMS_WIN32_SERVER
+	using BaseClass::Precache;
+#else
 	void Precache( void );
+#endif
 	virtual const char *GetName() {	return "Fear"; }
 
 	virtual bool 	CanSelectSchedule();
@@ -35,7 +39,9 @@ public:
 	Activity NPC_TranslateActivity( Activity activity );
 	
 	virtual void BeginScheduleSelection();
+#ifndef BMS_WIN32_SERVER
 	virtual void EndScheduleSelection();
+#endif
 
 	void StartTask( const Task_t *pTask );
 	void RunTask( const Task_t *pTask );

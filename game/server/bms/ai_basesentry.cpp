@@ -528,6 +528,7 @@ void CAI_BaseSentry::NPCThink()
 	}
 }
 
+#ifndef BMS_WIN32_SERVER
 bool CAI_BaseSentry::CanBecomeServerRagdoll()
 {
 	return false;
@@ -566,6 +567,7 @@ float CAI_BaseSentry::GetScanPitch()
 {
 	return 0;
 }
+#endif
 
 AI_BEGIN_CUSTOM_NPC( npc_cai_basesentry, CAI_BaseSentry )
 
