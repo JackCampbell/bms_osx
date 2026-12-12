@@ -23,7 +23,7 @@ BASE_DEFINES = ('VPC RAD_TELEMETRY_DISABLED NDEBUG GNUC POSIX COMPILER_GCC _DLL_
 SERVER_DEFINES = ('DLLNAME=server BINK_VIDEO DEV_BUILD FRAME_POINTER_OMISSION_DISABLED GAME_DLL VECTOR SWDS '
                   'USE_NAV_MESH HL2MP HL2_DLL VPCGAMECAPS=HL2MP VPCGAME=hl2mp').split()
 SERVER_INCS = ('common public public/tier0 public/tier1 thirdparty/SDL2 game/server/generated_proto_mod_hl2mp '
-               'thirdparty/protobuf-2.3.0/src game/server game/shared utils/common game/shared/econ '
+               'thirdparty/protobuf-2.3.0/src game/server game/shared utils/common '
                'game/server/NextBot game/shared/hl2 game/server/hl2 game/server/hl2mp game/shared/hl2mp').split()
 LIB_INCS = 'common public public/tier0 public/tier1 public/tier2 public/tier3'.split()
 

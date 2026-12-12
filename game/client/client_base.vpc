@@ -150,8 +150,7 @@ $Project
 			$File	"replay\vgui\replayreminderpanel.h"
 			$File	"replay\replayyoutubeapi.cpp"
 			$File	"replay\replayyoutubeapi.h"
-			$File	"replay\replayyoutubeapi_key.cpp" [!$SOURCESDK]
-			$File	"replay\replayyoutubeapi_key_sdk.cpp" [$SOURCESDK]
+			$File	"replay\replayyoutubeapi_key_sdk.cpp"
 			
 			$File	"game_controls\slideshowpanel.cpp"
 			$File	"game_controls\slideshowpanel.h"
@@ -791,7 +790,7 @@ $Project
 		$File	"iconsole.h"
 		$File	"idebugoverlaypanel.h"
 		$File	"ifpspanel.h"
-		$File	"$SRCDIR\game\shared\econ\ihasowner.h"
+		$File	"$SRCDIR\game\shared\ihasowner.h"
 		$File	"ihudlcd.h"
 		$File	"ipresence.h"
 		$File	"iinput.h"
