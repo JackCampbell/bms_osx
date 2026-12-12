@@ -4,6 +4,10 @@
 //
 //=============================================================================
 
+#if defined( _MSC_VER ) && defined( _M_IX86 )
+// Resolve the buffer methods before the string methods in tier1.lib.
+#include "tier1/utlbuffer.h"
+#endif
 #include "datamodel/idatamodel.h"
 #include "datamodel/dmattributevar.h"
 #include "datamodel.h"

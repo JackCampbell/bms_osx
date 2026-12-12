@@ -138,7 +138,11 @@ bool CDmSerializerKeyValues::SerializeAttributes( CUtlBuffer& buf, CDmElement *p
 		const char *pName = pAttribute->GetName();
 
 		// Rename "_type", "_name", or "_id" fields, since they are special fields
+#if defined( _MSC_VER ) && defined( _M_IX86 )
+		for ( int iAttr = 0; s_pAttributeRemap[iAttr].m_pKeyValuesName; ++iAttr )
+#else
 		for ( int iAttr = 0; s_pAttributeRemap[i].m_pKeyValuesName; ++i )
+#endif
 		{
 			if ( !Q_stricmp( pName, s_pAttributeRemap[iAttr].m_pDmeName ) )
 			{

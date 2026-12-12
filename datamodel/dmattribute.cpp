@@ -4,6 +4,10 @@
 //
 //=============================================================================
 
+#if defined( _MSC_VER ) && defined( _M_IX86 )
+// Emit the buffer's integer format before the attribute type names.
+#include "tier1/utlbuffer.h"
+#endif
 #include "dmattributeinternal.h"
 #include "datamodel/dmelement.h"
 #include "dmelementdictionary.h"
