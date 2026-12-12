@@ -1,5 +1,13 @@
 # Win32 whole-file comparison for build 26713286
 
+## StudioRender after the tangent fixes at `e7c6a126e`
+
+The incremental link before the December 12 reboot had 4,072 differing code bytes, down from 110,060. Both aligned spans of `R_AddVertexToMesh` matched in full. The compressed span starts at RVA `0x6cf20` and covers 2,640 bytes. The uncompressed span starts at RVA `0x6d970` and covers 2,256 bytes. Of the remaining code differences, 25 precede these routines and 4,047 follow them.
+
+The comparison log recorded 15,248 differing bytes across the file and a rebuilt SHA-256 of `3376654d85559540bb676fef76ab8873b04934c615dc039941fa0f42c3fdb1c8`. The temporary build directory was lost in the reboot. Both ledgers retain their earlier measurements.
+
+I checked the five validation defaults against the retail DLL after the reboot. The initializer for `r_studio_validate_triangles` passes the string `0` at VA `0x1008a7cc`. The other four pass `1` at `0x1008a508`. The MSVC x86 default change came after the measured link. The interrupted experiments with declaration order are excluded.
+
 ## Scoped StudioRender link at `b6f1eac97`
 
 Keeping the tangent sign integral on MSVC x86 reduced the differing code bytes in studiorender.dll from 112,034 to 110,060. The [partial results](windows-raw-partial.tsv) record 189,623 whole-file differences, down from 191,572 in the earlier project archive build. The relocation count fell from 5,822 differing bytes to 4,774. The counts rose from 763 to 771 in `.rdata` and from 41 to 42 in `.data`.
