@@ -61,6 +61,16 @@ class DependencyTest(unittest.TestCase):
         self.assertEqual(Path(result["_lib"]), archive)
         self.assertNotIn("missing object", output.getvalue())
 
+    def test_vmpi_resolves_the_sdk_compression_archive(self):
+        builder = build9.Builder9R1(self.args)
+        builder.built["vmpi"] = dict(project_dir="utils/vmpi", file_libs=[
+            {"path": "utils/vmpi/ZLib.lib"}, {"path": "other.lib"}])
+        with patch.object(build9.B2, "ensure_standin2", return_value="Release/libz.lib") as archive:
+            module = builder.build("vmpi", dep=True)
+            builder.build("vmpi", dep=True)
+        archive.assert_called_once_with("libz", "lib/public/libz.lib")
+        self.assertEqual([f["path"] for f in module["file_libs"]], ["Release/libz.lib", "other.lib"])
+
     def test_replay_rejects_unverified_png_sources(self):
         archive = self.release / "libpng-1.5.2.tar.gz"
         archive.write_bytes(b"wrong archive")
