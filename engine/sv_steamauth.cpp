@@ -1188,7 +1188,14 @@ void CSteam3Server::UpdateGroupSteamID( bool bForce )
 //-----------------------------------------------------------------------------
 bool CSteam3Server::DownloadSubscribedUGCs()
 {
+#ifdef BMS_SCOUT_WORKSHOP
+	// GCC 4.8 keeps the workshop status for the early return in both engines.
+	if ( !BLoggedOn() )
+		return false;
+	if ( __builtin_expect( !SteamGameServerUGC() || !m_bWorkshopInitialized, 0 ) )
+#else
 	if ( !BLoggedOn() || !SteamGameServerUGC() || !m_bWorkshopInitialized )
+#endif
 		return false;
 
 	static const char *pszFileName = "subscribed_file_ids.txt";
@@ -1247,7 +1254,12 @@ bool CSteam3Server::DownloadSubscribedUGCs()
 			bool bInstalled = ( nItemState & k_EItemStateInstalled ) != 0;
 			if ( bInstalled )
 			{
+#ifdef BMS_SCOUT_WORKSHOP
+				if ( !AddUGCToSearchPath( nFileID ) )
+					bResult = false;
+#else
 				bResult = AddUGCToSearchPath( nFileID ) ? bResult : false;
+#endif
 			}
 		}
 	}
