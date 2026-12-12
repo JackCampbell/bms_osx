@@ -500,3 +500,17 @@ I also regenerated the PCH with current headers and compiled those three files, 
 For the refreshed link, keep the matching retained PCH and stdafx pair and recompile NavUI/NavUI.cpp. As in the [engine refresh](windows-engine-order.md), update TextEntry, Button, Frame, Label, ComboBox, FileOpenDialog, TreeView and BuildModeDialog in a private vgui_controls.lib using the integration 12 FA arguments and member order. The four added sizing functions each occur literally once in retail. The refreshed raw .text SHA-256 is `f58989e1817f4b315cb339efb4eeaed1e707d9d802b84b1134200f80d8f4e218`. BuildGroup and the CRT copies of memmove and memcpy still start 16 bytes early.
 
 I ran each Windows job separately through run-win. All 64 win9 and six win tests passed. I did not run a full build or launch the game. The surveys, ledgers and scores are unchanged.
+
+### Which matches overlap and which libraries need a rebuild
+
+The 130 panel starts and the 1,921 survey starts have no addresses in common. Together they account for 2,051 of the 2,096 masked matches in the wider region. Only 809 of the 1,921 survey bodies match literally. The other 1,112 still differ in address fields.
+
+I read the floats pointed to by three HIGHLOW fields in the refreshed server, the [scoped engine](windows-engine-order.md) with raw code SHA-256 starting with `50ec5e62` and both retail DLLs. The engine agrees with both retail images on all three. The server link retains older values.
+
+| Function and operand offset | Server link | Engine link and both retail DLLs |
+|---|---:|---:|
+| MatrixInverseGeneral +0xb1 | 0.00001 | 0.000001 |
+| ConVar::InternalSetVectorFromString +0xac | 0.01745329 | 0.5 |
+| ConVar::InternalSetVectorFromString +0xb4 | 0.5 | 0.01745329 |
+
+Use the function starts 0x10526fc0 and 0x10531200 in both servers and 0x1026d0d0 and 0x10274bc0 in both engines. Read each 32-bit pointer, then read a little-endian float at the destination. The source already contains the [smaller threshold](../../../../mathlib/vmatrix.cpp) from `7908ed754` and the [MSVC half-angle order](../../../../tier1/convar.cpp) from `4cf7cced0`. Rebuild the server's vmatrix and convar members before evaluating new source changes.
