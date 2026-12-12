@@ -507,11 +507,17 @@ class Builder2(B.Builder):
                 libs.append(B.relto(proj, rel))
 
         output = m["output"].lower()
+        bundled_bitmap = output in {"replay", "vguimatsurface"}
         project_refs = []
         for kind, val in lib_entries:
             if kind == "dep":
                 path = val.get("_lib") or val.get("_implib")
-                if output in {"launcher", "serverbrowser", "stdshader_dbg", "vgui2"}:
+                if bundled_bitmap and val["output"] == "bitmap":
+                    path = self.sdk_bitmap(val)
+                if output == "vguimatsurface" and val["output"] == "vgui_surfacelib":
+                    # The surface implementation precedes the sorted project references.
+                    add_lib(path)
+                elif bundled_bitmap or output in {"launcher", "serverbrowser", "stdshader_dbg", "vgui2"}:
                     project_refs.append(B.relto(proj, path))
                 else:
                     add_lib(path)
@@ -556,6 +562,8 @@ class Builder2(B.Builder):
                 for l in d["libs"]:
                     pb = l.get("prebuilt") or l.get("external")
                     if not pb or pb in B.SKIP_LIBS:
+                        continue
+                    if bundled_bitmap and d["output"] == "bitmap" and pb in B.STANDINS:
                         continue
                     if pb in STANDIN2_MAP:
                         add_lib(ensure_standin2(STANDIN2_MAP[pb], pb))
@@ -616,6 +624,10 @@ class Builder2(B.Builder):
             if s.lower() not in {x.lower() for x in sys_libs}:
                 sys_libs.append(s)
         args += objs + res
+        if output == "replay":
+            # Replay resolves curl, PNG and zlib in the same order as the project archives.
+            project_refs.extend(libs)
+            libs = []
         if project_refs:
             # These MSBuild links place system and explicit inputs before project references.
             args += sys_libs + libs

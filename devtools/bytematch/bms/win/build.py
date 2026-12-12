@@ -34,10 +34,10 @@ PDB_DIRECTORIES = {
 OLDER_TOOLS = {"elementviewer", "glview", "height2normal", "height2ssbump", "mksheet",
                "motionmapper", "normal2ssbump", "pfm2tgas", "mysql_wrapper"}
 
-BITMAP_TOOLS = {"height2normal", "height2ssbump", "normal2ssbump", "mksheet", "pfm2tgas",
+BITMAP_TOOLS = {"height2normal", "height2ssbump", "materialsystem", "normal2ssbump", "mksheet", "pfm2tgas",
                 "vtf2tga", "vtex_dll", "studiorender"}
 SORTED_REFERENCES = BITMAP_TOOLS | OLDER_TOOLS | {
-    "bsppack", "bspzip", "commedit", "pet", "studiomdl", "vmt",
+    "AdminServer", "bsppack", "bspzip", "commedit", "pet", "studiomdl", "vmt",
     "captioncompiler", "dmxconvert", "inputsystem", "soundsystem", "sourcevr", "unicode", "vbspinfo",
 }
 
