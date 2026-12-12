@@ -183,7 +183,12 @@ void IVP_Compact_Ledge::byte_swap()
 }
 
 
+#if defined( __linux__ ) && defined( __i386__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8
+#define BMS_SCOUT_LEDGE
+static inline void ProcessPointInline( IVP_Compact_Poly_Point& point, IVP_U_BigVector<IVP_Compact_Poly_Point>* pre_swapped_points)
+#else
 static void ProcessPoint( IVP_Compact_Poly_Point& point, IVP_U_BigVector<IVP_Compact_Poly_Point>* pre_swapped_points)
+#endif
 {
 	if (pre_swapped_points)
 	{
@@ -209,6 +214,14 @@ static void ProcessPoint( IVP_Compact_Poly_Point& point, IVP_U_BigVector<IVP_Com
 }
 	
 
+#ifdef BMS_SCOUT_LEDGE
+// Scout inlines the first point and shares the other two calls.
+static __attribute__((noinline)) void ProcessPoint( IVP_Compact_Poly_Point& point, IVP_U_BigVector<IVP_Compact_Poly_Point>* pre_swapped_points)
+{
+	ProcessPointInline( point, pre_swapped_points );
+}
+#endif
+
 void IVP_Compact_Ledge::byte_swap_all(IVP_U_BigVector<IVP_Compact_Poly_Point>* pre_swapped_points)
 {
 #if defined (__POWERPC__) || defined (_X360)
@@ -230,7 +243,11 @@ void IVP_Compact_Ledge::byte_swap_all(IVP_U_BigVector<IVP_Compact_Poly_Point>* p
 		const int i1 = triangles[j].get_edge(1)->get_start_point_index();
 		const int i2 = triangles[j].get_edge(2)->get_start_point_index();
 
+#ifdef BMS_SCOUT_LEDGE
+		ProcessPointInline( points[i0], pre_swapped_points);
+#else
 		ProcessPoint( points[i0], pre_swapped_points);
+#endif
 		ProcessPoint( points[i1], pre_swapped_points);
 		ProcessPoint( points[i2], pre_swapped_points);
 
