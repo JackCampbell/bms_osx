@@ -17,7 +17,11 @@ class CBotTacticalMonitor : public Action< CBotAI >
 public:
 	virtual Action< CBotAI > *InitialContainedAction( CBotAI *me );
 
+#ifdef BMS_WIN32_SERVER
+	virtual const char *GetName( void ) const { return "TacticalMonitor"; }
+#else
 	virtual const char *GetName( void ) const;
+#endif
 };
 
 #endif // AI_BOT_TACTICAL_MONITOR_H

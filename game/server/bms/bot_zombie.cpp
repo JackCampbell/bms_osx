@@ -31,7 +31,7 @@ public:
 	virtual float GetMeleeAttackRange( void ) const;
 	virtual float GetMeleeAttackCone( void ) const;
 	virtual float OnStartMeleeAttack( CBaseEntity *pTarget );
-#ifdef _MSC_VER
+#if defined( _MSC_VER ) && !defined( BMS_WIN32_SERVER )
 	__declspec(noinline) float GetSequenceTimeRemaining( void )
 	{
 		return SequenceDuration() * ( 1.0 - GetCycle() ) * ( 1.0 / GetPlaybackRate() );

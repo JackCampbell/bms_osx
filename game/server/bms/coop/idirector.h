@@ -22,7 +22,11 @@ class KeyValues;
 //-----------------------------------------------------------------------------
 // Something a scene spawned
 //-----------------------------------------------------------------------------
+#ifdef BMS_WIN32_SERVER
+class NO_VTABLE IDirectorSpawnObject
+#else
 abstract_class IDirectorSpawnObject
+#endif
 {
 public:
 	virtual ~IDirectorSpawnObject() {}
@@ -38,7 +42,11 @@ typedef CUtlVector< DirectorSpawnObjectPtr_t > DirectorSpawnObjectList_t;
 
 //-----------------------------------------------------------------------------
 //-----------------------------------------------------------------------------
+#ifdef BMS_WIN32_SERVER
+class NO_VTABLE IDirectorSpawner
+#else
 abstract_class IDirectorSpawner
+#endif
 {
 public:
 	virtual ~IDirectorSpawner() {}
@@ -58,7 +66,11 @@ enum EDirectorSceneResult
 //-----------------------------------------------------------------------------
 // A scene (elimination) spawns and tracks a wave of enemies
 //-----------------------------------------------------------------------------
+#ifdef BMS_WIN32_SERVER
+class NO_VTABLE IDirectorScene
+#else
 abstract_class IDirectorScene
+#endif
 {
 public:
 	virtual ~IDirectorScene() {}

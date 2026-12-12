@@ -99,6 +99,9 @@ public:
 	const CKnownEntity *SelectCloserThreat( const CKnownEntity *threat1, const CKnownEntity *threat2 ) const;
 
 	int GetDifficulty( void ) const { return m_iDifficulty; }
+#ifdef BMS_WIN32_SERVER
+	__declspec(noinline) float GetSequenceTimeRemaining();
+#endif
 	bool IsMeleeAttacking( void ) const { return m_bIsMeleeAttacking; }
 	const CUtlVector< CHandle< CBotAI > > &GetNeighbors( void ) const { return m_neighbors; }
 

@@ -505,7 +505,13 @@ void CNihiBallz::MyThink( void )
 				CTakeDamageInfo info( pInflictor, GetOwnerEntity(), myParams.m_fExplosionDmg, DMG_BURN );
 				pList[i]->TakeDamage( info );
 				VectorNormalize( vecDelta );
+#ifdef BMS_WIN32_SERVER
+				// Keep the second normalization from the impulse expression.
+				VectorNormalize( vecDelta );
+				pList[i]->ApplyAbsVelocityImpulse( sk_nihi_shockwave_wave_force.GetFloat() * vecDelta );
+#else
 				pList[i]->ApplyAbsVelocityImpulse( sk_nihi_shockwave_wave_force.GetFloat() * vecDelta.Normalized() );
+#endif
 			}
 		}
 		break;
@@ -735,7 +741,12 @@ void CNihiBallz::MyThink( void )
 				{
 					static NihiBallzParams_t tempParams;
 
+#ifdef BMS_WIN32_SERVER
+					Vector vecDir = myParams.m_pTarget->GetAbsOrigin() - GetAbsOrigin();
+					VectorNormalize( vecDir );
+#else
 					Vector vecDir = ( myParams.m_pTarget->GetAbsOrigin() - GetAbsOrigin() ).Normalized();
+#endif
 					float flYawOffset = 8.0f;
 					if ( m_iShockwavesIndex % 2 == 1 )
 						flYawOffset = 0.0f;

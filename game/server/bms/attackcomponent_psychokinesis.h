@@ -106,7 +106,11 @@ public:
 	};
 
 	CPsychokinesisObjectController();
+#ifdef BMS_WIN32_SERVER
+	virtual ~CPsychokinesisObjectController() = default;
+#else
 	virtual ~CPsychokinesisObjectController() {}
+#endif
 
 	CBaseEntity *GetPsychokinesisObject();
 	CBaseEntity *GetPsychokinesisObject() const;

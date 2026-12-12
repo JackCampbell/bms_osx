@@ -492,8 +492,13 @@ void CPsychokinesisObjectController::OnBeginState( const State &state )
 				}
 			}
 
+#ifdef BMS_WIN32_SERVER
+			CBaseEntity *pObject = NULL;
+			IPhysicsObject *pPhysicsObject = NULL;
+#else
 			CBaseEntity *pObject;
 			IPhysicsObject *pPhysicsObject;
+#endif
 			if ( ValidateAndUnpackPsychokinesisObject( &pObject, &pPhysicsObject ) )
 			{
 				pObject->WakeRestingObjects();
@@ -510,7 +515,11 @@ void CPsychokinesisObjectController::OnBeginState( const State &state )
 				DispatchParticleEffect( "controller_obj_lift", PATTACH_ABSORIGIN_FOLLOW, pObject );
 				pObject->EmitSound( s_pszMindLiftSound );
 
+#ifdef BMS_WIN32_SERVER
+				IPsychokinesisEventListener *pListener = NULL;
+#else
 				IPsychokinesisEventListener *pListener;
+#endif
 				if ( ValidateAndUnpackPsychokinesisEventListener( &pListener ) )
 				{
 					pListener->OnPsychokinesisObjectLifted( pObject, m_bShouldSummonObject );
@@ -527,8 +536,13 @@ void CPsychokinesisObjectController::OnBeginState( const State &state )
 
 	case STATE_LAUNCH:
 		{
+#ifdef BMS_WIN32_SERVER
+			CBaseEntity *pObject = NULL;
+			IPhysicsObject *pPhysicsObject = NULL;
+#else
 			CBaseEntity *pObject;
 			IPhysicsObject *pPhysicsObject;
+#endif
 			if ( ValidateAndUnpackPsychokinesisObject( &pObject, &pPhysicsObject ) )
 			{
 				StopParticleEffects( pObject );
@@ -543,7 +557,12 @@ void CPsychokinesisObjectController::OnBeginState( const State &state )
 				Vector vecMassCenter;
 				pPhysicsObject->LocalToWorld( &vecMassCenter, pPhysicsObject->GetMassCenterLocalSpace() );
 
+#ifdef BMS_WIN32_SERVER
+				Vector vecTargetPosition = vecMassCenter;
+				vecTargetPosition.z -= 1048576.0f;
+#else
 				Vector vecTargetPosition = vecMassCenter - Vector( 0, 0, 1048576.0f );
+#endif
 				CBaseEntity *pTarget = m_hLaunchTargetEntity;
 				if ( pTarget && !pTarget->IsMarkedForDeletion() )
 				{
@@ -574,11 +593,19 @@ void CPsychokinesisObjectController::OnBeginState( const State &state )
 					}
 				}
 
+#ifdef BMS_WIN32_SERVER
+				m_vecLaunchTargetDirection = ( vecTargetPosition - vecMassCenter ).Normalized();
+#else
 				Vector vecToTarget = vecTargetPosition - vecMassCenter;
 				vecToTarget.NormalizeInPlace();
 				m_vecLaunchTargetDirection = vecToTarget;
+#endif
 
+#ifdef BMS_WIN32_SERVER
+				IPsychokinesisEventListener *pListener = NULL;
+#else
 				IPsychokinesisEventListener *pListener;
+#endif
 				if ( ValidateAndUnpackPsychokinesisEventListener( &pListener ) )
 				{
 					pListener->OnPsychokinesisObjectLaunched( pObject, m_bShouldSummonObject );
@@ -589,8 +616,13 @@ void CPsychokinesisObjectController::OnBeginState( const State &state )
 
 	case STATE_FINISHED:
 		{
+#ifdef BMS_WIN32_SERVER
+			CBaseEntity *pObject = NULL;
+			IPhysicsObject *pPhysicsObject = NULL;
+#else
 			CBaseEntity *pObject;
 			IPhysicsObject *pPhysicsObject;
+#endif
 			if ( ValidateAndUnpackPsychokinesisObject( &pObject, &pPhysicsObject ) )
 			{
 				StopParticleEffects( pObject );

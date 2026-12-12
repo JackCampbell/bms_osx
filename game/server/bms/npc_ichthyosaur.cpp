@@ -181,7 +181,11 @@ void CNPC_Ichthyosaur::HandleAnimEvent( animevent_t *pEvent )
 				}
 			}
 
+#ifdef BMS_WIN32_SERVER
+			m_flNextAttack = gpGlobals->curtime + 5.0f;
+#else
 			SetNextAttack( gpGlobals->curtime + 5.0f );
+#endif
 
 			UTIL_Bubbles( pHurt->GetAbsOrigin() - Vector( 32, 32, 32 ), pHurt->GetAbsOrigin() + Vector( 32, 32, 0 ), random->RandomInt( 16, 32 ) );
 

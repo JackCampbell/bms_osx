@@ -1386,45 +1386,53 @@ Vector CGroundBotAILocomotion::ResolveBotAICollisions( const Vector &pos )
 	const float hullWidth = me->GetBodyInterface()->CBotAIBody::GetHullWidth();
 
 	// only avoid if we're actually trying to move somewhere
+#ifdef BMS_WIN32_SERVER
+	// A single return lets VC12 accumulate directly into the caller's vector.
+	if ( !IsUsingLadder() && !IsClimbingOrJumping() && IsOnGround() && m_nextBot->IsAlive() && IsAttemptingToMove() )
+	{
+#else
 	if ( IsUsingLadder() || IsClimbingOrJumping() || !IsOnGround() || !m_nextBot->IsAlive() || !IsAttemptingToMove() )
 		return adjustedNewPos;
+#endif
+		VPROF_BUDGET( "CGroundBotAILocomotion::ResolveBotAICollisions", "NextBot" );
 
-	VPROF_BUDGET( "CGroundBotAILocomotion::ResolveBotAICollisions", "NextBot" );
+		const CUtlVector< CHandle< CBotAI > > &neighbors = me->GetNeighbors();
+		Vector avoid = vec3_origin;
+		float avoidWeight = 0.0f;
 
-	const CUtlVector< CHandle< CBotAI > > &neighbors = me->GetNeighbors();
-	Vector avoid = vec3_origin;
-	float avoidWeight = 0.0f;
-
-	FOR_EACH_VEC( neighbors, it )
-	{
-		CBotAI *them = neighbors[ it ];
-
-		if ( them )
+		FOR_EACH_VEC( neighbors, it )
 		{
-			Vector toThem = them->GetAbsOrigin() - me->GetAbsOrigin();
-			toThem.z = 0.0f;
+			CBotAI *them = neighbors[ it ];
 
-			float range = toThem.NormalizeInPlace();
-
-			if ( range < hullWidth )
+			if ( them )
 			{
-				// these two bots are in contact
-				me->Touch( them );
+				Vector toThem = them->GetAbsOrigin() - me->GetAbsOrigin();
+				toThem.z = 0.0f;
 
-				// move out of contact
-				float penetration = hullWidth - range;
+				float range = toThem.NormalizeInPlace();
 
-				float weight = 1.0f + 2.0f * ( penetration / hullWidth );
-				avoid += -weight * toThem;
-				avoidWeight += weight;
+				if ( range < hullWidth )
+				{
+					// these two bots are in contact
+					me->Touch( them );
+
+					// move out of contact
+					float penetration = hullWidth - range;
+
+					float weight = 1.0f + 2.0f * ( penetration / hullWidth );
+					avoid += -weight * toThem;
+					avoidWeight += weight;
+				}
 			}
 		}
-	}
 
-	if ( avoidWeight > 0.0f )
-	{
-		adjustedNewPos += 3.0f * avoid / avoidWeight;
+		if ( avoidWeight > 0.0f )
+		{
+			adjustedNewPos += 3.0f * avoid / avoidWeight;
+		}
+#ifdef BMS_WIN32_SERVER
 	}
+#endif
 
 	return adjustedNewPos;
 }

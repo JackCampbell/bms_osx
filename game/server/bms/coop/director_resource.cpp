@@ -70,7 +70,9 @@ int CDirectorResource::UpdateTransmitState( void )
 	return SetTransmitState( FL_EDICT_ALWAYS );
 }
 
+#ifndef BMS_WIN32_SERVER
 void CDirectorResource::SetSurvivalWaveIndex( int nWave )
 {
 	m_nSurivalWaveIndex = nWave;
 }
+#endif

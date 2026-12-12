@@ -6,8 +6,10 @@
 
 #include "cbase.h"
 #include "ai_bot_attack_melee.h"
+#ifndef BMS_WIN32_SERVER
 #include "ai_bot_dead.h"
 #include "ai_bot_tactical_monitor.h"
+#endif
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -39,6 +41,12 @@ ActionResult< CBotAI > CBotAttackMelee::Update( CBotAI *me, float interval )
 }
 
 //-----------------------------------------------------------------------------
+#ifdef BMS_WIN32_SERVER
+float CBotAI::GetSequenceTimeRemaining()
+{
+	return SequenceDuration() * ( 1.0 - GetCycle() ) * ( 1.0 / GetPlaybackRate() );
+}
+#else
 #ifdef _MSC_VER
 static __declspec(noinline) float __fastcall CalcMeleeSequenceTimeRemaining( CBotAI *me )
 #else
@@ -47,13 +55,18 @@ static inline float CalcMeleeSequenceTimeRemaining( CBotAI *me )
 {
 	return me->SequenceDuration() * ( 1.0 - me->GetCycle() ) * ( 1.0 / me->GetPlaybackRate() );
 }
+#endif
 
 //-----------------------------------------------------------------------------
 ActionResult< CBotAI > CBotAttackMelee::OnStart( CBotAI *me, Action< CBotAI > *priorAction )
 {
 	me->OnStartMeleeAttack( m_hTarget );
 
+#ifdef BMS_WIN32_SERVER
+	float flDuration = me->GetSequenceTimeRemaining();
+#else
 	float flDuration = CalcMeleeSequenceTimeRemaining( me );
+#endif
 	m_attackTimer.Start( flDuration );
 
 	return Continue();
@@ -79,61 +92,12 @@ const char *CBotAttackMelee::GetName( void ) const
 	return "AttackMelee";
 }
 
-//-----------------------------------------------------------------------------
-EventDesiredResult< CBotAI > CBotMainAction::OnInjured( CBotAI *me, const CTakeDamageInfo &info )
-{
-	me->GetVisionInterface()->AddKnownEntity( info.GetAttacker() );
-	return TryContinue();
-}
-
-//-----------------------------------------------------------------------------
-const CKnownEntity *CBotMainAction::SelectMoreDangerousThreat( const INextBot *me, const CBaseCombatCharacter *subject, const CKnownEntity *threat1, const CKnownEntity *threat2 ) const
-{
-	CBotAI *bot = static_cast< CBotAI * >( me->GetEntity() );
-	return bot->SelectMoreDangerousThreat( subject, threat1, threat2 );
-}
-
-//-----------------------------------------------------------------------------
-QueryResultType CBotMainAction::ShouldAttack( const INextBot *me, const CKnownEntity *them ) const
-{
-	return ANSWER_YES;
-}
-
-//-----------------------------------------------------------------------------
-Action< CBotAI > *CBotMainAction::InitialContainedAction( CBotAI *me )
-{
-	return new CBotTacticalMonitor;
-}
-
-//-----------------------------------------------------------------------------
-EventDesiredResult< CBotAI > CBotMainAction::OnKilled( CBotAI *me, const CTakeDamageInfo &info )
-{
-	return TryChangeTo( new CBotDead( info ), (EventResultPriorityType)( RESULT_CRITICAL + 1 ), "Dead" );
-}
-
-//-----------------------------------------------------------------------------
-ActionResult< CBotAI > CBotMainAction::OnStart( CBotAI *me, Action< CBotAI > *priorAction )
-{
-	if ( !me->IsAlive() )
-		return ChangeTo( new CBotDead, "Dead" );
-
-	CBotAIBody *body = me->GetBodyInterface();
-	CBotAILocomotion *mover = me->GetLocomotionInterface();
-
-	mover->Stop();
-	mover->SetAcceleration( vec3_origin );
-	mover->SetVelocity( vec3_origin );
-
-	if ( !body->IsActivity( ACT_IDLE ) )
-	{
-		body->StartActivity( ACT_IDLE );
-	}
-
-	return Continue();
-}
+#ifndef BMS_WIN32_SERVER
+#include "ai_bot_main_action.inl"
 
 //-----------------------------------------------------------------------------
 const char *CBotMainAction::GetName( void ) const
 {
 	return "MainAction";
 }
+#endif

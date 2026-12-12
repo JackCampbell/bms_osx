@@ -17,8 +17,10 @@ Action< CBotAI > *CBotScenarioMonitor::InitialContainedAction( CBotAI *me )
 	return new CBotSeekAndDestroy( -1.0f );
 }
 
+#ifndef BMS_WIN32_SERVER
 //-----------------------------------------------------------------------------
 const char *CBotScenarioMonitor::GetName( void ) const
 {
 	return "ScenarioMonitor";
 }
+#endif

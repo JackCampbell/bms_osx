@@ -17,8 +17,10 @@ Action< CBotAI > *CBotTacticalMonitor::InitialContainedAction( CBotAI *me )
 	return new CBotScenarioMonitor;
 }
 
+#ifndef BMS_WIN32_SERVER
 //-----------------------------------------------------------------------------
 const char *CBotTacticalMonitor::GetName( void ) const
 {
 	return "TacticalMonitor";
 }
+#endif

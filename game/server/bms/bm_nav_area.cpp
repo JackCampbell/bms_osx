@@ -230,10 +230,12 @@ float CBlackMesaNavArea::GetCombatIntensity( void ) const
 	return actualIntensity;
 }
 
+#ifndef BMS_WIN32_SERVER
 bool CNavArea::IsInCombat( void ) const
 {
 	return GetCombatIntensity() > 0.01f;
 }
+#endif
 
 
 //--------------------------------------------------------------------------------------------------------

@@ -6,6 +6,9 @@
 //=============================================================================//
 
 #include "cbase.h"
+#ifdef BMS_WIN32_SERVER
+#include <algorithm>
+#endif
 #include "trains.h"
 #include "func_bm_tracktrain.h"
 
@@ -39,7 +42,11 @@ LINK_ENTITY_TO_CLASS( func_tracktrain, CBMS_FuncTrackTrain );
 //-----------------------------------------------------------------------------
 void CBMS_FuncTrackTrain::UpdateTrainVelocity( CPathTrack *pnext, CPathTrack *pNextNext, const Vector &nextPos, float flInterval )
 {
+#ifdef BMS_WIN32_SERVER
+	if ( !( m_spawnflags & SF_TRACKTRAIN_NOCONTROL ) && GetTrainVelocityType() == TrainVelocity_LinearBlend )
+#else
 	if ( !HasSpawnFlags( SF_TRACKTRAIN_NOCONTROL ) && GetTrainVelocityType() == TrainVelocity_LinearBlend )
+#endif
 	if ( m_bAccelToSpeed )
 	{
 		float flPrevSpeed = m_flSpeed;
@@ -54,15 +61,24 @@ void CBMS_FuncTrackTrain::UpdateTrainVelocity( CPathTrack *pnext, CPathTrack *pN
 			}
 			else if ( m_bEmergencyStop )
 			{
+#ifdef BMS_WIN32_SERVER
+				flSpeedChangeTime = std::min( m_flAccelSpeed, m_flDecelSpeed ) * 0.5f;
+#else
 				flSpeedChangeTime = Min( m_flDecelSpeed, m_flAccelSpeed ) * 0.5f;
+#endif
 			}
 			else
 			{
 				flSpeedChangeTime = m_flDecelSpeed;
 			}
 
+#ifdef BMS_WIN32_SERVER
+			m_flSpeed = Approach( flNextSpeed, flPrevSpeed, flSpeedChangeTime * gpGlobals->frametime );
+			const float &flSpeed = m_flSpeed.Get();
+#else
 			float flSpeed = Approach( flNextSpeed, flPrevSpeed, flSpeedChangeTime * gpGlobals->frametime );
 			m_flSpeed = flSpeed;
+#endif
 
 			if ( m_bEmergencyStop && fabs( flSpeed ) <= 0.01f )
 			{
