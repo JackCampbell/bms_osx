@@ -12,6 +12,20 @@ import build9
 
 
 class EngineLinkOrderTest(unittest.TestCase):
+    def test_engine_omits_dedicated_stub_even_with_cached_object(self):
+        args = SimpleNamespace(no_ftol3=False, no_deps=True, no_compile=False, clean=False,
+                               files="cl_main.cpp,cl_null.cpp", link=True, no_link=True,
+                               skip_existing=False, zi=False, chunk=1, jobs=1)
+        with tempfile.TemporaryDirectory() as out, patch.dict(os.environ, BMS_WIN_ENGINE_SDK=out), \
+                patch.object(build9.B2.Builder2, "outdir", return_value=out), \
+                patch.object(build9.B, "run_in", return_value=(0, 0)) as run, redirect_stdout(StringIO()):
+            Path(out, "cl_null.obj").touch()
+            Path(out, "cl_main.obj").touch()
+            module = build9.B2.Builder2(args).build("engine")
+            run.assert_called_once()
+            self.assertEqual(run.call_args.args[2][-1], "cl_main.cpp")
+            self.assertEqual(module["_objs"], [os.path.join(out, "cl_main.obj")])
+
     def test_engine_archive_directories_and_flags(self):
         args = SimpleNamespace(no_ftol3=False, no_deps=True, no_compile=False, clean=False,
                                files="mathlib_base.cpp,interfaces.cpp", link=False, skip_existing=False,
@@ -245,6 +259,36 @@ class DependencyTest(unittest.TestCase):
                     self.assertLess(args.index(flag), args.index(r"Release\fixture.obj"))
                 else:
                     self.assertNotIn(flag, args)
+
+    def test_engine_sdk_keeps_steam_imports_private(self):
+        self.args.no_compile = True
+        self.args.no_link = self.args.force_unresolved = False
+        self.module.update(type="dll", sources=[], link=[], link_objects=[], system_libs=[], file_libs=[],
+                           libs=[dict(external="steam_api.lib")])
+        for output, sdk in (("engine", "sdk"), ("engine", ""), ("client", "sdk")):
+            self.module["output"] = output
+            with self.subTest(output=output, sdk=sdk), patch.dict(os.environ, BMS_WIN_ENGINE_SDK=sdk), \
+                    patch.object(build9.B2, "resolve_module_name", return_value=output), \
+                    patch.object(build9.B2, "engine_steam_api", return_value=r"Z:\sdk\steam_api.lib") as vendor, \
+                    patch.object(build9.B2, "ensure_standin2", return_value="cache/steam_api.lib") as fallback, \
+                    patch.object(build9.B, "wineserver_kill"), redirect_stdout(StringIO()), \
+                    patch.object(build9.B, "run_in", return_value=(0, 0)) as run:
+                build9.Builder9(self.args).build(output)
+                link = run.call_args.args[2]
+                if output == "engine" and sdk:
+                    vendor.assert_called_once_with(sdk)
+                    fallback.assert_not_called()
+                    self.assertIn(vendor.return_value, link)
+                else:
+                    vendor.assert_not_called()
+                    fallback.assert_called_once_with("steam_api", "steam_api.lib")
+
+    def test_engine_sdk_rejects_other_steam_import_libraries(self):
+        folder = self.release / "redistributable_bin"
+        folder.mkdir()
+        (folder / "steam_api.lib").write_bytes(b"wrong archive")
+        with self.assertRaisesRegex(ValueError, "Steamworks 1.52"):
+            build9.B2.engine_steam_api(self.release)
 
     def test_only_engine_sorts_dxguid_with_project_references(self):
         self.args.no_compile = True
