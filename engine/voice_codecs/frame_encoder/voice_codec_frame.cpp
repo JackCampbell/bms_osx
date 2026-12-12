@@ -119,7 +119,12 @@ public:
 		int curCompressedByte = 0;
 		while((compressedBytes - curCompressedByte)  >= m_nEncodedBytes && (maxUncompressedBytes - nDecompressedBytes) >= m_nRawBytes)
 		{
+#if defined(BMS_WIN_SPEEX) && defined(_WIN32) && defined(_M_IX86)
+			// The narrowband decoder requires an encoded packet for each frame.
+			m_pFrameEncoder->DecodeFrame( &pCompressed[curCompressedByte], &pUncompressed[nDecompressedBytes] );
+#else
 			m_pFrameEncoder->DecodeFrame( pCompressed ? &pCompressed[curCompressedByte] : NULL, &pUncompressed[nDecompressedBytes]);
+#endif
 			curCompressedByte += m_nEncodedBytes;
 			nDecompressedBytes += m_nRawBytes;
 		}
