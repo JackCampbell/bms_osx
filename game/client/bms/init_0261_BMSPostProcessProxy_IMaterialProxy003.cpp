@@ -10,7 +10,7 @@
 #include "materialsystem/imaterialproxy.h"
 #include "materialsystem/imaterial.h"
 #include "materialsystem/imaterialvar.h"
-#ifdef PLATFORM_64BITS
+#if defined( PLATFORM_64BITS ) || ( defined( BMS_WIN32 ) && defined( CLIENT_DLL ) && defined( _M_IX86 ) )
 #include "clientmode_bmsnormal.h"
 #endif
 
@@ -21,7 +21,7 @@ extern IClientMode *GetClientModeNormal();
 extern ConVar mat_chromatic_damage_enable;
 extern ConVar mat_geiger_noise_enable;
 
-#ifndef PLATFORM_64BITS
+#if !defined( PLATFORM_64BITS ) && !( defined( BMS_WIN32 ) && defined( CLIENT_DLL ) && defined( _M_IX86 ) )
 // Layout stand-in for ClientModeBlackMesaNormal (TU 200, bms-ccl-hud) until that class exists
 struct ClientModeBlackMesaPostProcess_t
 {
@@ -106,8 +106,12 @@ IMaterial *CBMSPostProcessProxy::GetMaterial()
 #line 101
 void CBMSPostProcessProxy::OnBind( void *pC_BaseEntity )
 {
+#if defined( PLATFORM_64BITS ) || ( defined( BMS_WIN32 ) && defined( CLIENT_DLL ) && defined( _M_IX86 ) )
 #ifdef PLATFORM_64BITS
 	ClientModeBlackMesaNormal *pMode = GetClientModeBlackMesaNormal();
+#else
+	ClientModeBlackMesaNormal *pMode = static_cast< ClientModeBlackMesaNormal * >( GetClientModeNormal() );
+#endif
 
 	if ( m_pChromaticEnable )
 	{

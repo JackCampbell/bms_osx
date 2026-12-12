@@ -135,7 +135,7 @@ EXTRA_SOURCES = {
         {"path": "game/server/NavUI/AttributeTool.cpp", "lang": "c++", "pch": "use"},
     ] if _HAS_SERVER_VGUI else []),
     "client_bms": [
-        {"path": "devtools/bytematch/bms/win2/client_standins_win.cpp", "lang": "c++", "pch": "use"},
+        {"path": "game/client/bms/bms_input_win.cpp", "lang": "c++", "pch": "use"},
     ],
 }
 # Prebuilt libs that map to a built-in VPC library project
@@ -427,7 +427,7 @@ CLIENT_SOURCE_BEFORE = {
 # rest of each family in filename order unless it has an explicit position.
 CLIENT_BMS_ORDER = (
     "bms_ammodef", "init_0198", "c_bms_clientragdoll", "hl2_clientmode", "bms_gamevars_shared",
-    "client_standins_win", "bms_shareddefs", "botai*", "c_botai", "c_nextbot", "entity_player_base",
+    "bms_input_win", "bms_shareddefs", "botai*", "c_botai", "c_nextbot", "entity_player_base",
     "director_common", "c_director_resource", "init_0242", "init_0243", "fx_tracer",
     "c_animated_follower", "camera_death", "bm_healthcharger", "bm_suitcharger", "bm_basecharger",
     "c_env_*", "env_*", "c_func_bm_tracktrain", "func_simpleladder", "init_0218",
@@ -659,6 +659,10 @@ class Builder2(B.Builder):
             # The VPC reader applies the last condition in the continued client
             # PCH list to every file. Only cl_null.cpp requires $DEDICATED.
             m["sources"] = [s for s in m["sources"] if s["path"] != "engine/cl_null.cpp"]
+        if mod_stem == "client_bms":
+            # BMS registers its DMX factory in bm_params_weapons.cpp. The VPC
+            # drops weapon_parse.cpp but only drops its default factory on POSIX.
+            m["sources"] = [s for s in m["sources"] if s["path"] != "game/shared/weapon_parse_default.cpp"]
         if mod_stem in OUTPUT_OVERRIDE:
             m["output"] = OUTPUT_OVERRIDE[mod_stem]
         overrides = ARCHIVE_OVERRIDES.get(mod_stem)

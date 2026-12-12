@@ -1032,6 +1032,9 @@ public:
 	{
 		m_iEvent = 0;
 		m_nData = 0;
+#if defined( BMS_WIN32 ) && defined( CLIENT_DLL ) && defined( _M_IX86 )
+		m_hPlayer = NULL;
+#endif
 	}
 
 	virtual void PostDataUpdate( DataUpdateType_t updateType )

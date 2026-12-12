@@ -115,7 +115,11 @@ void CBlackMesaViewRender::RenderHudPostProcessing( const CViewSetup &view )
 	pRenderContext->OverrideColorWriteEnable( true, true );
 	if ( GetClientModeNormal()->GetViewport() )
 	{
-#ifdef _MSC_VER
+#if defined( BMS_WIN32 ) && defined( CLIENT_DLL ) && defined( _M_IX86 )
+		static_cast< ClientModeBlackMesaNormal * >( GetClientModeNormal() )->SetFading( true );
+		vgui::surface()->PaintTraverseEx( GetClientModeNormal()->GetViewport()->GetVPanel() );
+		static_cast< ClientModeBlackMesaNormal * >( GetClientModeNormal() )->SetFading( false );
+#elif defined( _MSC_VER )
 		*( (bool *)GetClientModeNormal() + 0x424 ) = true;
 		vgui::surface()->PaintTraverseEx( GetClientModeNormal()->GetViewport()->GetVPanel() );
 		*( (bool *)GetClientModeNormal() + 0x424 ) = false;
