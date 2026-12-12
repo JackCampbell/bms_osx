@@ -18,7 +18,7 @@
 #include "vgui/IScheme.h"
 #include "vgui/ILocalize.h"
 #include "mathlib/vector4d.h"
-#ifdef PLATFORM_64BITS
+#if defined( PLATFORM_64BITS ) || ( defined( BMS_WIN32 ) && defined( CLIENT_DLL ) && defined( _M_IX86 ) )
 #include "clientmode_bmsnormal.h"
 #endif
 
@@ -38,7 +38,7 @@ Color g_clrBmsUIBackground( 0, 0, 0, 110 );
 
 extern IClientMode *GetClientModeNormal();
 
-#ifndef PLATFORM_64BITS
+#if !defined( PLATFORM_64BITS ) && !( defined( BMS_WIN32 ) && defined( CLIENT_DLL ) && defined( _M_IX86 ) )
 // Layout stand-in for ClientModeBlackMesaNormal (TU 200, bms-ccl-hud) until that class exists
 struct ClientModeBlackMesaFade_t
 {
@@ -357,7 +357,9 @@ bool BmsUI_IsGameUIVisible()
 #line 352
 bool BmsUI_IsFading()
 {
-#ifdef PLATFORM_64BITS
+#if defined( BMS_WIN32 ) && defined( CLIENT_DLL ) && defined( _M_IX86 )
+	return GetClientModeNormal() && static_cast< ClientModeBlackMesaNormal * >( GetClientModeNormal() )->IsFading();
+#elif defined( PLATFORM_64BITS )
 	ClientModeBlackMesaNormal *pMode = GetClientModeBlackMesaNormal();
 	return pMode && pMode->IsFading();
 #else

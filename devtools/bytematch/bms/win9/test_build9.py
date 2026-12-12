@@ -57,6 +57,18 @@ class EngineLinkOrderTest(unittest.TestCase):
 
 
 class GameLinkOrderTest(unittest.TestCase):
+    def test_client_uses_dmx_and_input_even_with_cached_standins(self):
+        args = SimpleNamespace(no_ftol3=False, no_deps=True, no_compile=True, clean=False,
+                               files=None, no_link=True, jobs=1)
+        with tempfile.TemporaryDirectory() as out, patch.object(build9.B2.Builder2, "outdir", return_value=out), \
+                redirect_stdout(StringIO()):
+            expected = {"bms_input_win", "bm_params_manager", "bm_params_weapons"}
+            obsolete = {"weapon_parse", "weapon_parse_default", "client_standins_win", "client_link_standins"}
+            for stem in expected | obsolete:
+                Path(out, stem + ".obj").touch()
+            module = build9.B2.Builder2(args).build("client")
+            self.assertCountEqual([Path(obj).stem for obj in module["_objs"]], expected)
+
     def test_client_source_files_and_startup_order(self):
         key = "client_bms"
         module = build9.M.module(build9.B2.resolve_module_name(key))
@@ -75,7 +87,7 @@ class GameLinkOrderTest(unittest.TestCase):
             ["newrenderer", "init_0547_le_config_selected_sphere_size", "obstacle_pushaway"],
             ["spritetrail", "init_0002", "stringregistry"],
             ["worlddimsproxy", "bms_ammodef", "init_0198", "c_bms_clientragdoll", "hl2_clientmode",
-             "bms_gamevars_shared", "client_standins_win", "bms_shareddefs"],
+             "bms_gamevars_shared", "bms_input_win", "bms_shareddefs"],
             ["c_botai", "c_nextbot", "entity_player_base", "director_common", "c_director_resource"],
             ["init_0243_impact", "fx_tracer", "c_animated_follower"],
             ["c_prop_physics_psychokinesis", "c_prop_scalable", "c_prop_trains"],

@@ -69,7 +69,7 @@ public:
 	void			OnPlayerDamaged( void );
 	float			GetPostProcessValue( int iChannel ) const { return m_PostProcess[iChannel].m_flValue; }
 	bool			IsFading( void ) const { return m_bFading; }
-#ifdef PLATFORM_64BITS
+#if defined( PLATFORM_64BITS ) || ( defined( BMS_WIN32 ) && defined( CLIENT_DLL ) && defined( _M_IX86 ) )
 	void			SetFading( bool bFading ) { m_bFading = bFading; }
 #endif
 
@@ -87,6 +87,10 @@ private:
 		PostProcessChannel_t()
 		{
 			m_Values.SetLessFunc( DefLessFunc( int ) );
+#if defined( BMS_WIN32 ) && defined( CLIENT_DLL ) && defined( _M_IX86 )
+			m_Fades.RemoveAll();
+			m_Values.RemoveAll();
+#endif
 		}
 
 		float	m_flValue;
