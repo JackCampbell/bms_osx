@@ -567,7 +567,7 @@ void CMatSystemTexture::SetTextureRGBA( const char *rgba, int wide, int tall, Im
 	Assert( tall <= m_iTall );
 
 	// Just replace the whole thing
-#ifdef BMS_SCOUT_TEXTURE_ORDER
+#if defined( BMS_SCOUT_TEXTURE_ORDER ) || defined( _MSC_VER )
 	SetSubTextureRGBAEx( 0, 0, (const unsigned char *)rgba, wide, tall, format );
 #else
 	SetSubTextureRGBAExInline( 0, 0, (const unsigned char *)rgba, wide, tall, format );
@@ -601,7 +601,12 @@ void CMatSystemTexture::SetSubTextureRGBA( int drawX, int drawY, unsigned const 
 #ifdef BMS_SCOUT_TEXTURE_ORDER
 __attribute__((always_inline))
 #endif
+#ifdef _MSC_VER
+// MSVC inlines the body into SetTextureRGBA and keeps this out-of-line copy for the dictionary.
+inline void CMatSystemTexture::SetSubTextureRGBAEx( int drawX, int drawY, unsigned const char *rgba, int subTextureWide, int subTextureTall, ImageFormat format )
+#else
 inline void CMatSystemTexture::SetSubTextureRGBAExInline( int drawX, int drawY, unsigned const char *rgba, int subTextureWide, int subTextureTall, ImageFormat format )
+#endif
 {
 		ITexture *pTexture = GetTextureValue();
 	if ( !pTexture )
@@ -647,10 +652,12 @@ inline void CMatSystemTexture::SetSubTextureRGBAExInline( int drawX, int drawY, 
 	}
 }
 
+#ifndef _MSC_VER
 void CMatSystemTexture::SetSubTextureRGBAEx( int drawX, int drawY, unsigned const char *rgba, int subTextureWide, int subTextureTall, ImageFormat format )
 {
 	SetSubTextureRGBAExInline( drawX, drawY, rgba, subTextureWide, subTextureTall, format );
 }
+#endif
 
 void CMatSystemTexture::UpdateSubTextureRGBA( int drawX, int drawY, unsigned const char *rgba, int subTextureWide, int subTextureTall, ImageFormat imageFormat )
 {
@@ -1030,6 +1037,21 @@ void CTextureDictionary::SetSubTextureRGBA( int id, int drawX, int drawY, unsign
 }
 
 
+#ifdef _MSC_VER
+void CTextureDictionary::SetSubTextureRGBAEx( int id, int drawX, int drawY, unsigned const char *rgba, int subTextureWide, int subTextureTall, ImageFormat format )
+{
+	if (!IsValidId(id))
+	{
+		Msg( "SetSubTextureRGBA: Invalid texture id %i\n", id );
+		return;
+	}
+
+	CMatSystemTexture &texture = m_Textures[id];
+	texture.SetSubTextureRGBAEx( drawX, drawY, rgba, subTextureWide, subTextureTall, format );
+}
+#endif
+
+
 void CTextureDictionary::UpdateSubTextureRGBA( int id, int drawX, int drawY, unsigned const char *rgba, int subTextureWide, int subTextureTall, ImageFormat imageFormat )
 {
 	if (!IsValidId(id))
@@ -1043,6 +1065,7 @@ void CTextureDictionary::UpdateSubTextureRGBA( int id, int drawX, int drawY, uns
 }
 
 
+#ifndef _MSC_VER
 void CTextureDictionary::SetSubTextureRGBAEx( int id, int drawX, int drawY, unsigned const char *rgba, int subTextureWide, int subTextureTall, ImageFormat format )
 {
 	if (!IsValidId(id))
@@ -1054,6 +1077,7 @@ void CTextureDictionary::SetSubTextureRGBAEx( int id, int drawX, int drawY, unsi
 	CMatSystemTexture &texture = m_Textures[id];
 	texture.SetSubTextureRGBAEx( drawX, drawY, rgba, subTextureWide, subTextureTall, format );
 }
+#endif
 
 
 #ifdef BMS_SCOUT_TEXTURE_ORDER
