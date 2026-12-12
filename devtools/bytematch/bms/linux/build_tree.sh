@@ -12,6 +12,8 @@
 #
 # Optional SDK mounts for the full tree: BMS_UI_INPUTS (rcc and xiph/install),
 # BMS_QT_SDK (Qt 5.9.9 headers and moc), BMS_QT_LIB (32-bit shared libraries).
+# VIDEO481=1 builds video_services alone after a normal build of the same variant.
+# Its old headers, compiler and non-PIC archives stay private to <variant>_video.
 # SOURCE_DATE_EPOCH overrides the source commit time for build strings and Qt resources.
 #
 # Build flow (recipe r3 plus the tier lane's findings): -std=gnu++11 (strict c++11 disables the
@@ -41,14 +43,33 @@ EXTRA=${EXTRA:--fPIC -finline-functions -fno-tree-vectorize}
 JOBS=${JOBS:-4}
 TARGET=${TARGET:-all}
 STD=${STD:-gnu++11}
+GAME="$OUT/$VAR/game"
+if [ "${VIDEO481:-0}" = 1 ]; then
+  [ "$#" = 1 ] && [ "$1" = video_services ] || { echo "VIDEO481=1 requires video_services only" >&2; exit 1; }
+  BASE_LIB="$OUT/$VAR/lib/public/linux32"
+  VAR=${VAR}_video
+  GCC481=1
+fi
 V="$OUT/$VAR"
 if [ "$TARGET" != objs ] && [ ! -f "$STANDINS/STANDINS.txt" ]; then
   echo "no stand-ins in $STANDINS; run standins.sh" >&2; exit 1
 fi
-mkdir -p "$V/lib" "$V/game" "$V/logs"
+mkdir -p "$V/lib" "$GAME" "$V/logs"
 python3 "$HERE/plan.py" --src "$SRC" "$@" > "$V/plan.tsv"
-[ -d "$STANDINS/lib" ] && cp -R "$STANDINS/lib/." "$V/lib/"
+[ -d "$STANDINS/lib" ] && cp -Rf "$STANDINS/lib/." "$V/lib/"
 . "$HERE/standin_mounts.sh"
+if [ "${VIDEO481:-0}" = 1 ]; then
+  # Keep the normal import libraries and the makefile prerequisites. The
+  # link uses only the _nopic archives built below (see tu_flags.mk).
+  mkdir -p "$V/lib/public/linux32"
+  cp -pf "$BASE_LIB"/{libtier0.so,libvstdlib.so,interfaces.a,tier1.a,tier2.a,tier3.a} "$V/lib/public/linux32/"
+  awk -F'\t' '$4 == "nopic"' "$V/plan.tsv" > "$V/video.tsv"
+  mv "$V/video.tsv" "$V/plan.tsv"
+  python3 "$HERE/video_sources.py" "$SRC" "${SDK:-/Volumes/Storage/sco/source-sdk-2013}" "$V/src" > "$V/sources.list"
+  while read -r f; do
+    MOUNTS+=(-v "$V/src/$f:/workspace/src/$f:ro")
+  done < "$V/sources.list"
+fi
 if grep -Eq '^(blackmesaui|engine|game/client)[[:space:]]' "$V/plan.tsv"; then
   epoch=${SOURCE_DATE_EPOCH:-$(git -C "$SRC" log -1 --format=%ct -- 'blackmesaui/win32/blit.*' \
     engine/sys_dll2.cpp game/client/bms/init_0292_bms_show_build_info.cpp)}
@@ -78,13 +99,22 @@ if [ "${FASTAS:-0}" = 1 ]; then
   IMAGE=registry.gitlab.steamos.cloud/steamrt/scout/sdk:0.20221019.0
   MOUNTS+=(-v "${I386AS:-/Volumes/Expansion/mac-ports/blackmesa-work/int4/i386as}":/i386as:ro -e COMPILER_PATH=/i386as)
 fi
+# GCC481=1: the archived Steam Runtime GCC 4.8.1 (steamrt2, toolchains.sh) replaces 4.8.4 for the
+# whole run, as in retail's stale video_services build. Use its own variant and the i386 image.
+if [ "${GCC481:-0}" = 1 ]; then
+  [ "${FASTAS:-0}" = 1 ] && { echo "GCC481=1 runs i386 binaries; drop FASTAS" >&2; exit 1; }
+  TOOLCHAINS=${TOOLCHAINS:-/Volumes/Expansion/mac-ports/blackmesa-work/build/toolchains}
+  [ -f "$TOOLCHAINS/gcc-4.8.1-steamrt2/mounts.sh" ] || "$HERE/toolchains.sh" "$TOOLCHAINS"
+  . "$TOOLCHAINS/gcc-4.8.1-steamrt2/mounts.sh"
+  MOUNTS+=("${MOUNTS_GCC481[@]}")
+fi
 echo "build $VAR: $(grep -c . "$V/plan.tsv") projects, JOBS=$JOBS TARGET=$TARGET STD=$STD; logs in $V/logs"
 start=$(date +%s)
 rm -f "$V/logs/summary.tsv"
 docker run --rm --platform linux/amd64 --cpus "${CPUS:-4}" --name "${CNAME:-${CONTAINER_PREFIX:-bms-tree}}-$VAR-$$" \
   -v "$SRC":/workspace/src \
   -v "$V/lib":/workspace/src/lib \
-  -v "$V/game":/workspace/game \
+  -v "$GAME":/workspace/game \
   -v "$V":/out \
   "${MOUNTS[@]}" \
   -v "$HERE/build_in_image.sh":/build_in_image.sh:ro \
