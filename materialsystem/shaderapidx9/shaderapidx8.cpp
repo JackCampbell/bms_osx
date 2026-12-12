@@ -11206,6 +11206,9 @@ VertexShaderLightTypes_t CShaderAPIDx8::ComputeLightType( int i ) const
 	return LIGHT_NONE;
 }
 ConVar r_force_first_dynamic_light_to_directional_for_csm( "r_force_first_dynamic_light_to_directional_for_csm", "1", FCVAR_CHEAT | FCVAR_DEVELOPMENTONLY, "" );
+#ifdef BMS_SCOUT_SHADERAPI
+static
+#endif
 ConVar r_csm_disable_Add_Dummy_DirLight( "r_csm_disable_Add_Dummy_DirLight", "1" );
 //-----------------------------------------------------------------------------
 // Sort the lights by type
