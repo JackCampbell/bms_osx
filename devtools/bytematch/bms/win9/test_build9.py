@@ -11,6 +11,24 @@ from unittest.mock import patch
 import build9
 
 
+class GameLinkOrderTest(unittest.TestCase):
+    def test_flat_bms_sources_follow_windows_folders(self):
+        for game in ("client", "server"):
+            with self.subTest(game=game):
+                key = game + "_bms"
+                module = build9.M.module(build9.B2.resolve_module_name(key))
+                sources = module["sources"] + build9.B2.EXTRA_SOURCES[key]
+                ordered = build9.B2.game_link_sources(game, sources)
+                self.assertCountEqual(map(id, sources), map(id, ordered))
+                names = [Path(s["path"]).stem.lower() for s in ordered]
+                examples = (["gamedll_replay", "world", "bms_client", "nextbot", "nav_area",
+                             "te_smoke", "navui", "toolframework_server"] if game == "server" else
+                            ["mp3player", "replaycamera", "achievementmgr", "c_world",
+                             "bms_shareddefs", "baseviewport", "c_te_smoke", "toolframework_client"])
+                indices = [names.index(name) for name in examples]
+                self.assertEqual(indices, sorted(indices))
+
+
 class SerializerProjectTest(unittest.TestCase):
     def test_importers_use_the_companion_dll(self):
         library = build9.M.module("dmserializers")

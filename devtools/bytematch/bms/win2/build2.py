@@ -315,6 +315,39 @@ def ensure_standin2(kind, prebuilt):
     raise KeyError(kind)
 
 
+def game_link_sources(game, sources):
+    """Recover the Win32 project folders lost in the flat Linux BMS manifests."""
+    sdk = M.Module(game, f"game/{game}/{game}_hl2.vpc")
+    folders = {sdk.p.rel(f["path"]).lower(): f["folder"].lower() for f in sdk.p.files}
+
+    def folder(path):
+        name = Path(path).stem
+        if game == "server" and ("/navui/" in path or name in {
+                "bms_nav_ui", "vgui_controls", "vgui_gamedll_int"}):
+            return "/source files/ui"
+        if "/bms/" in path:
+            return "/source files/bms"
+        if "/nextbot/" in path:
+            return "/source files/bms/nextbot"
+        if name.startswith("nav_"):
+            return "/source files/navigation mesh"
+        if path in folders:
+            return folders[path]
+        if "/hl2/" in path or "/episodic/" in path:
+            return "/source files/hl2 dll"
+        if name.startswith(("te_", "c_te_")):
+            return "/source files/temporary entities"
+        return "/source files"
+
+    # Like Module.generator_order, visit a folder's files before its children.
+    # Only the BMS inputs participate, including the Windows-only additions.
+    def key(source):
+        path = source["path"].lower()
+        return folder(path), os.path.basename(path)
+
+    return sorted(sources, key=key)
+
+
 class Builder2(B.Builder):
     def __init__(self, a):
         super().__init__(a)
@@ -506,7 +539,10 @@ class Builder2(B.Builder):
         objs = []
         asm_objs = []
         seen = set()
-        for s in m["sources"]:
+        sources = m["sources"]
+        if mod_stem in ("client_bms", "server_bms"):
+            sources = game_link_sources(m["output"], sources)
+        for s in sources:
             if s["lang"] in ("c++", "c", "asm") and not s.get("missing") and s["path"] not in SKIP_SOURCES:
                 o = os.path.splitext(os.path.basename(s["path"]))[0] + ".obj"
                 if o.lower() in seen:
