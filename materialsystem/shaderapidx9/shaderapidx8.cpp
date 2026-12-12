@@ -12398,7 +12398,11 @@ void CShaderAPIDx8::ReadPixels( int x, int y, int width, int height, unsigned ch
 	if ( IsPC() || !IsX360() )
 	{
 		ImageFormat format;
+#ifdef _MSC_VER
+		IDirect3DSurface* pSurfaceBits = GetBackBufferImage( &rect, &rect, format );
+#else
 		IDirect3DSurface* pSurfaceBits = GetBackBufferImageInline( &rect, &rect, format );
+#endif
 		if (pSurfaceBits)
 		{
 			CopyBitsFromHostSurface( pSurfaceBits, rect, pData, format, dstFormat, 0 );
@@ -12437,7 +12441,11 @@ void CShaderAPIDx8::ReadPixels( Rect_t *pSrcRect, Rect_t *pDstRect, unsigned cha
 		}
 
 		ImageFormat format;
+#ifdef _MSC_VER
+		IDirect3DSurface* pSurfaceBits = GetBackBufferImage( pSrcRect, pDstRect, format );
+#else
 		IDirect3DSurface* pSurfaceBits = GetBackBufferImageInline( pSrcRect, pDstRect, format );
+#endif
 		if ( pSurfaceBits )
 		{
 			CopyBitsFromHostSurface( pSurfaceBits, *pDstRect, pData, format, dstFormat, nDstStride );
@@ -12459,7 +12467,11 @@ void CShaderAPIDx8::ReadPixels( Rect_t *pSrcRect, Rect_t *pDstRect, unsigned cha
 //-----------------------------------------------------------------------------
 // Returns a copy of the back buffer
 //-----------------------------------------------------------------------------
+#ifdef _MSC_VER
+IDirect3DSurface* CShaderAPIDx8::GetBackBufferImage( Rect_t *pSrcRect, Rect_t *pDstRect, ImageFormat& format )
+#else
 inline IDirect3DSurface* CShaderAPIDx8::GetBackBufferImageInline( Rect_t *pSrcRect, Rect_t *pDstRect, ImageFormat& format )
+#endif
 {
 #if !defined( _X360 )
 	if ( !m_pBackBufferSurface || ( m_hFullScreenTexture == INVALID_SHADERAPI_TEXTURE_HANDLE ) )
@@ -12587,10 +12599,12 @@ CleanUp:
 	return 0;
 }
 
+#ifndef _MSC_VER
 IDirect3DSurface* CShaderAPIDx8::GetBackBufferImage( Rect_t *pSrcRect, Rect_t *pDstRect, ImageFormat& format )
 {
 	return GetBackBufferImageInline( pSrcRect, pDstRect, format );
 }
+#endif
 
 
 //-----------------------------------------------------------------------------
