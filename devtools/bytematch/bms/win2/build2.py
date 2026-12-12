@@ -325,6 +325,15 @@ def ensure_standin2(kind, prebuilt):
     raise KeyError(kind)
 
 
+def engine_steam_api(sdk):
+    """Resolve the x86 import library without overwriting the shared stand-in."""
+    library = Path(sdk, "redistributable_bin", "steam_api.lib").resolve()
+    expected = "9209583d27793c3533c873c593a4698b5f8938ff09e87aba816686dea682f603"
+    if hashlib.sha256(library.read_bytes()).hexdigest() != expected:
+        raise ValueError(f"Expected the Steamworks 1.52 Win32 import library at {library}")
+    return "Z:" + str(library).replace("/", "\\")
+
+
 def engine_link_sources(sources):
     """Keep VPC order except for the client session and Workshop objects."""
     workshop = {"engine/cblackmesaworkshopbase.cpp", "engine/cblackmesaworkshopclient.cpp"}
@@ -582,6 +591,13 @@ class Builder2(B.Builder):
         else:
             m = M.module(key)
         mod_stem = os.path.splitext(os.path.basename(key))[0] if key.endswith(".vpc") else key
+        # Opt into the engine's original project inputs as a set. Keep the
+        # stand-in build reproducible on machines without Steamworks 1.52.
+        engine_sdk = os.environ.get("BMS_WIN_ENGINE_SDK") if mod_stem == "engine" else None
+        if engine_sdk:
+            # The VPC reader applies the last condition in the continued client
+            # PCH list to every file. Only cl_null.cpp requires $DEDICATED.
+            m["sources"] = [s for s in m["sources"] if s["path"] != "engine/cl_null.cpp"]
         if mod_stem in OUTPUT_OVERRIDE:
             m["output"] = OUTPUT_OVERRIDE[mod_stem]
         overrides = ARCHIVE_OVERRIDES.get(mod_stem)
@@ -732,7 +748,9 @@ class Builder2(B.Builder):
                 pb = val
                 if pb in B.SKIP_LIBS:
                     continue
-                if output == "replay" and STANDIN2_MAP.get(pb) == "tp_libpng":
+                if engine_sdk and pb == "steam_api.lib":
+                    project_refs.append(engine_steam_api(engine_sdk))
+                elif output == "replay" and STANDIN2_MAP.get(pb) == "tp_libpng":
                     add_lib(replay_png(proj))
                 elif pb in STANDIN2_MAP:
                     add_lib(ensure_standin2(STANDIN2_MAP[pb], pb))

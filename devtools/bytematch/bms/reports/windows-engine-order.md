@@ -405,3 +405,34 @@ All 63 win9 tests passed. The two sources retained the parent tokens and include
 At `c674ba081` a private link replacing just `l_studio.obj` and `modelloader.obj` in the preceding 339-line response reproduced the raw .text SHA-256 of `50ec5e621e45bcdda21b427dcffb951b637d13804e90b6357766d372f7c46aef`. Use the same render PCH and flags as above. The link preserved all 19,209 literal intervals, 65,285 HIGHLOW sites and values, 432 imports, seven checked tables and 177 literal JPEG procedures.
 
 I tried the world-light loader's separate input and output pointers with `RESTRICT`, keeping the pointer returned by `memcpy`, and separating the original normal from its curled value. Restricting only the input retained the 16 differing register bytes. Using the copy result introduced 22 more differences. For the decal sum, the `AsVector2D` and `Vector2DAdd` pattern from `gl_rsurf` left the first vector's 37 differences. Capturing just the cached Y and Z components before binding the instance color also failed to improve the result. These trials used private copies of the functions and compared the COFF bodies against an unchanged copy compiled alongside them. No engine edits survived. The [server order follow-up](windows-server-order.md#server-objects-before-the-navigation-mesh) uses separate link inputs.
+
+## Win32 engine project inputs and compiler counts
+
+At `2336db85b` I recompiled `l_studio.cpp` and `modelloader.cpp` with the retained render PCH, /Z7 and /DBMS_WIN32. The control link reproduced the 53 differing code bytes and raw .text SHA-256 `50ec5e621e45bcdda21b427dcffb951b637d13804e90b6357766d372f7c46aef`. All 361 COFF bodies in `l_studio.obj` and 387 in `modelloader.obj` kept their bytes and relocation records.
+
+Two input changes together removed the last two differences in the compiler feature record. Either change alone moved the PE signature eight bytes earlier and increased whole-file differences. Counts below include the headers and the 10,344-byte retail certificate.
+
+| Private engine link | PE signature offset | Header differences | .rdata differences | Whole-file differences |
+|---|---:|---:|---:|---:|
+| Control | 0x148 | 426 | 40 | 10,882 |
+| Omit cl_null.obj | 0x140 | 458 | 38 | 10,912 |
+| Steamworks 1.52 import library | 0x140 | 458 | 40 | 10,914 |
+| Both changes | 0x148 | 426 | 38 | 10,880 |
+
+The client PCH group in `engine.vpc` marks `cl_null.cpp` with `[$DEDICATED]`. The Win32 VPC reader joins the continued lines and applies the last condition to the entire group. That includes the dedicated stub in a client build even though its definitions require SWDS. Omitting it reduced the VC12 C++ count from 408 to the retail 407. The type 12 debug record at 0x103e45e8 now matches all five retail values (76, 709, 697, 0, 0).
+
+The [Steamworks 1.52 x86 import library](https://github.com/rlabrecque/SteamworksSDK/blob/99411b13b18d6e7f275da62d5557fac34b52d330/redistributable_bin/steam_api.lib) supplies the same 24 Steam imports and hints as the locally generated archive. Its two linked import records bring the Rich counts for 221/40629 and 257/29918 to the retail four and two. The Rich records still differ for the assembler and older C++ inputs. The NT headers still start eight bytes before retail.
+
+### Repeat the scoped comparison
+
+Set `BMS_WIN_ENGINE_SDK` to the Steamworks 1.52 SDK root for the Win32 engine builder. It checks the SHA-256 of `redistributable_bin/steam_api.lib` against `9209583d27793c3533c873c593a4698b5f8938ff09e87aba816686dea682f603` and excludes the stub from compilation and linking. Leaving the variable unset preserves the previous build. Other projects keep their existing inputs.
+
+For an incremental recheck, use a private copy of the preceding 339-line response. Remove `cl_null.obj` and replace the generated `steam_api.lib` in place, between replay_common and tier0. Keep the CRT member, VC10 SP1 JPEG archive, /DEBUG and all other inputs. I checked the builder's object list against the retained objects, including an existing `cl_null.obj`. All 276 remaining project objects kept their order. I linked once with the retained code and once with the two fresh control objects.
+
+All 19,212 function symbols kept their addresses in both links. The checks preserved 19,209 literal intervals and all 65,285 HIGHLOW locations and values. All 432 import slots and hints, 4,576 import references, 5,889 targets in [0x10310000, 0x10320000) and the seven checked tables match retail. All 177 JPEG functions, five voice callbacks and eight session bodies still match literally. All five section layouts match retail. The final unsigned DLL has SHA-256 `43c951860b658b14fc866ef49f107ee35921e07d44fb315fc5fea7319ae8f48b`.
+
+### Remaining code and RTTI differences
+
+In `DrawStaticPropArrayFast`, I split the X and YZ inputs between the two colors, varied the order of the partial sums and bound the cache state at separate points around the decal branch. An inline helper with precise floating-point control changed the function layout. Under /fp:fast, all eight helper variants still differed in 37 bytes before the first store. In `Mod_LoadVertNormals`, indexing the output array directly in the rounding loop gave ECX to the normal pointer, but VC12 advanced a second pointer in EAX and counted down in EDX. The original reference form still came closest at 16 differing bytes.
+
+Compiling minimal anonymous classes with the same Jenkins paths and filenames reproduced both local VGUI suffixes. Converting the two original sources to CRLF also left them unchanged. All 19 RTTI differences remain. No C++ changes survived. All 67 win9 and six win tests passed. I ran no full build or game and changed no survey, map or ledger.
