@@ -840,8 +840,10 @@ void CStudioRenderContext::R_StudioBuildMeshGroup( const char *pModelName, bool 
 #if defined( __linux__ ) && defined( __i386__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8
 			if ( bRebuildTangents )
 			{
-#endif
+				if ( __builtin_expect( bHasTangentData, 1 ) )
+#else
 				if ( bHasTangentData )
+#endif
 				{
 					for ( i = 0; i < pStripGroup->numVerts; ++i )
 					{
@@ -905,7 +907,12 @@ void CStudioRenderContext::R_StudioBuildMeshGroup( const char *pModelName, bool 
 						{
 							LOCAL_THREAD_LOCK();
 							static char szLastInvalidModelName[MAX_PATH];
+#if defined( __linux__ ) && defined( __i386__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8
+							// Keep the tangent warning with its model-name check in Scout's exception table.
+							if ( __builtin_expect( V_strnicmp( pModelName, szLastInvalidModelName, MAX_PATH ) != 0, 1 ) )
+#else
 							if ( V_strnicmp( pModelName, szLastInvalidModelName, MAX_PATH ) )
+#endif
 							{
 								V_strncpy( szLastInvalidModelName, pModelName, MAX_PATH );
 								static char szLastInvalidModelFixedPath[MAX_PATH];
