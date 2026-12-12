@@ -32,6 +32,13 @@ ifeq ($(BMS_MAK),lzma_linux32.mak)
 $(OBJ_DIR)/lzma.o: override GCC_ExtraCompilerFlags += -DBMS_LINUX_LZMA
 endif
 
+# Scout archives the local constraint system before the individual constraints.
+ifneq ($(filter havana_constraints_linux32.mak havana_constraints_linux32_srv.mak,$(BMS_MAK)),)
+BMS_LOCAL_CONSTRAINT := $(filter %/local_constraint_system.o,$(OBJS))
+OBJS := $(BMS_LOCAL_CONSTRAINT) $(filter-out $(BMS_LOCAL_CONSTRAINT),$(OBJS))
+$(LIB_File): /tu_flags.mk
+endif
+
 # Inline CrossProduct and simplexvert_t assignment in the tetrahedron solver.
 ifneq ($(filter vphysics_linux32.mak vphysics_linux32_srv.mak,$(BMS_MAK)),)
 $(OBJ_DIR)/trace.o: override GCC_ExtraCompilerFlags += --param inline-unit-growth=31

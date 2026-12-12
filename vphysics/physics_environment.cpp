@@ -960,7 +960,11 @@ private:
 		IVP_Real_Object *pObj1;
 		inline bool operator==( const realobjectpair_t &src ) const
 		{
+#if defined( __linux__ ) && defined( __i386__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8
+			return (src.pObj0 == pObj0) && (src.pObj1 == pObj1);
+#else
 			return (pObj0 == src.pObj0) && (pObj1 == src.pObj1);
+#endif
 		}
 	};
 	// basically each moveable object pair gets 1 rescue per PSI

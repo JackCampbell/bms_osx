@@ -757,6 +757,10 @@ void CPhysicsObject::ApplyForceCenter( const Vector &forceVector )
 	ClampVelocity();
 }
 
+#if defined( __linux__ ) && defined( __i386__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8
+// Keep Scout's force, torque and velocity methods in retail call graph order.
+__attribute__((noinline))
+#endif
 void CPhysicsObject::ApplyForceOffset( const Vector &forceVector, const Vector &worldPosition )
 {
 	if ( !IsMoveable() )
