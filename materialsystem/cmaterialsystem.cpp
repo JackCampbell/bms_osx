@@ -1407,7 +1407,15 @@ void CMaterialSystem::AddRestoreFunc( MaterialBufferRestoreFunc_t func )
 {
 	// Shouldn't have two copies in our list
 	Assert( m_RestoreFunc.Find( func ) == -1 );
+#if defined( DEDICATED ) && defined( __linux__ ) && defined( __i386__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8
+	// Keep the same null check as CUtlVector's placement copy. Reserving
+	// the slot first lets Scout emit both callback additions together.
+	auto *pSlot = &m_RestoreFunc[m_RestoreFunc.AddToTail()];
+	if ( pSlot )
+		*pSlot = func;
+#else
 	m_RestoreFunc.AddToTail( func );
+#endif
 }
 
 void CMaterialSystem::RemoveRestoreFunc( MaterialBufferRestoreFunc_t func )
