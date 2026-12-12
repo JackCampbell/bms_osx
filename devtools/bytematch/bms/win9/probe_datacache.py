@@ -1,6 +1,8 @@
-"""Relink Win32 datacache with a fresh studio byte-swap object and cached dependencies."""
+"""Relink Win32 datacache with fresh objects and cached dependencies."""
+import argparse
 from collections import Counter
 from pathlib import Path
+import shutil
 import sys
 import tempfile
 from types import SimpleNamespace
@@ -93,20 +95,47 @@ def check_maps(retail, rebuilt):
     print(f"Verified {refs} map operands, {literals} name operands and {embedded} embedded map pointers")
 
 
+def prepare_fresh(scratch, deps):
+    """Stage the Release sources and only the dependency archives from a prior probe."""
+    module = build2.M.module("datacache")
+    files = tuple(Path(s["path"]).name for s in module["sources"]
+                  if s["path"] not in build2.SKIP_SOURCES)
+    src = probe.prepare(scratch, {"datacache": files}, ())
+    if any((src / "datacache/Release").glob("*.obj")):
+        raise ValueError("Fresh build requires an empty datacache object directory")
+    (src / "utils").mkdir()
+    (src / "utils/lzma").symlink_to(probe.ROOT / "utils/lzma")
+    for entry in module["libs"]:
+        library = entry.get("project") or entry["implib"]
+        archive = Path(library) / "Release" / (library + ".lib")
+        (src / archive).parent.mkdir(parents=True)
+        shutil.copyfile(deps / archive, src / archive)
+    return src, files
+
+
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--fresh", type=Path, metavar="SRC",
+                        help="rebuild every datacache object using dependency archives from a prior probe's src directory")
+    opts = parser.parse_args()
     scratch = Path(tempfile.mkdtemp(prefix="datacache-win32-")).resolve()
     print("Private output", scratch, flush=True)
-    projects = {"interfaces": ("interfaces.cpp",), "tier1": ("convar.cpp",),
-                "datacache": ("studiobyteswap.cpp",)}
-    src = probe.prepare(scratch, projects, ("tier0", "tier2", "tier3", "vstdlib"))
     probe.build.run_in = probe.serial_run
+    if opts.fresh:
+        src, files = prepare_fresh(scratch, opts.fresh)
+    else:
+        files = ("studiobyteswap.cpp",)
+        projects = {"interfaces": ("interfaces.cpp",), "tier1": ("convar.cpp",), "datacache": files}
+        src = probe.prepare(scratch, projects, ("tier0", "tier2", "tier3", "vstdlib"))
+        for library in ("interfaces", "tier1"):
+            probe.link(library, projects[library])
     build2.REPO = str(src)
-    for library in ("interfaces", "tier1"):
-        probe.link(library, projects[library])
-    args = SimpleNamespace(files="studiobyteswap.cpp", link=True, no_link=False, no_compile=False,
+    args = SimpleNamespace(files=",".join(files), link=True, no_link=False, no_compile=False,
                            deps_existing=True, no_deps=False, clean=False, zi=False, jobs=1, chunk=1,
                            no_ftol3=False, skip_existing=False, force_unresolved=False)
-    build2.Builder2(args).build("datacache")
+    module = build2.Builder2(args).build("datacache")
+    if opts.fresh and Counter(Path(obj).stem for obj in module["_objs"]) != Counter(Path(f).stem for f in files):
+        raise ValueError("Incomplete datacache object list")
     path = src / "datacache/Release/datacache.dll"
     exact = probe.compare("datacache", path)
     check_maps(Path(probe.build.DEPOT) / "bin/datacache.dll", path)

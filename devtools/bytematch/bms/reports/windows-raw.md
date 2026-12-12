@@ -1,5 +1,19 @@
 # Win32 whole-file comparison for build 26713286
 
+## Fresh Win32 datacache build at `e61b8679b`
+
+The [datacache probe](../win9/probe_datacache.py) rebuilt all nine Release objects in an empty directory. The VPC lists ten sources. Builder2 omits the debug marker and assembles `pointeroverride.asm` separately. The C++ inputs were `datacache.cpp`, `mdlcache.cpp`, `memoverride.cpp`, `precachesystem.cpp`, `resourceaccesscontrol.cpp`, `studio.cpp`, `studio_virtualmodel.cpp` and `studiobyteswap.cpp`. The probe copied only the tier0, tier1, tier2, tier3, interfaces and vstdlib archives from the earlier probe. It extracted the usual ftol3 member from the compiler's CRT.
+
+All 164,864 bytes of `.text`, 41,984 bytes of `.data` and 12,800 bytes of `.reloc` matched retail. All 69 class names and writable records matched at their original addresses. The checks passed for the other 20 bytes of each record, 276 class and field operands, 69 name operands and three embedded pointers. The rebuilt SHA-256 was `88fc27e364e3b43c48bc6842a15fdeeed7f79d6f527cba3913876ee6491a811a`. The whole files differed in 10,716 bytes, including 28 debug and export bytes in `.rdata` and the 10,344-byte retail certificate table.
+
+Run the default probe below once to produce the archives, or reuse its private output directory. Set `previous` to that directory. Both modes return 1 while the whole files differ.
+
+```sh
+/tmp/bms-build-slot.4TT41yoz/run-win python3 -B -u devtools/bytematch/bms/win9/probe_datacache.py --fresh "$previous/src"
+```
+
+All 47 tests passed across win, win9 and linux. The token checks against `ea791e17d` passed again for Darwin, Scout, Win64 and Win32 outside datacache. These checks omit unrelated includes. I did not rebuild the other platforms or change either ledger.
+
 ## Win32 datacache at `4f5a9984c`
 
 Two scoped links matched all 164,864 bytes of `.text`, 41,984 bytes of `.data` and 12,800 bytes of `.reloc`. The 29 differing bytes in `.rdata` are debug and export metadata. Both DLLs still differ from retail in the PE headers and lack its 10,344-byte certificate table. The full and partial ledgers are unchanged.
