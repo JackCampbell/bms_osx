@@ -1,3 +1,10 @@
+#if defined( _WIN32 ) && defined( _M_IX86 )
+// MSVC emits Qt imports in declaration order. Include these before the project headers.
+#include <QMetaObject>
+#include <QIODevice>
+#include <QVariant>
+#endif
+
 #include "BlackMesaUINetworkAccessManager.h"
 #include "BlackMesaUIInstance.h"
 #include "IProxyUIEngineClient.h"

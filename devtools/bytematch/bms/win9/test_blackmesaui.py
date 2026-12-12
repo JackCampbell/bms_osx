@@ -1,5 +1,6 @@
 """Check the Qt build plan and import diagnostics without Wine."""
 from pathlib import Path, PureWindowsPath
+from types import SimpleNamespace
 import tempfile
 import unittest
 from unittest.mock import Mock, patch
@@ -40,6 +41,49 @@ class BlackMesaUITest(unittest.TestCase):
                                       "moc_BlackMesaUIEngineClient"])
         self.assertEqual([PureWindowsPath(a).stem for a in args if a.endswith(".lib")],
                          ["libEGL", "Qt5Quick", "Qt5Svg", "Qt5Gui", "Qt5Qml", "Qt5Network", "Qt5Core"])
+
+    def test_qt_archive_includes_unused_exports_and_distinguishes_data(self):
+        with patch.object(ui.pefile, "PE") as load:
+            pe = load.return_value.__enter__.return_value
+            pe.DIRECTORY_ENTRY_EXPORT.symbols = [
+                SimpleNamespace(name=b"?unused@@YAXXZ", address=0x1000),
+                SimpleNamespace(name=b"?shared_null@QListData@@2U1@B", address=0x3000),
+                SimpleNamespace(name=None, address=0x1010),
+            ]
+            pe.get_section_by_rva.side_effect = lambda rva: SimpleNamespace(IMAGE_SCN_MEM_EXECUTE=rva < 0x2000)
+            result = ui.import_defs(Path("Qt5Core.dll"), set())
+        self.assertEqual(result.splitlines(), ["LIBRARY Qt5Core.dll", "EXPORTS",
+                                               "    ?unused@@YAXXZ", "    ?shared_null@QListData@@2U1@B DATA"])
+        self.assertGreater(load.call_args.kwargs["max_symbol_exports"], 8192)
+
+    def test_egl_retains_only_referenced_stdcall_ordinals(self):
+        with patch.object(ui.pefile, "PE") as load:
+            pe = load.return_value.__enter__.return_value
+            pe.DIRECTORY_ENTRY_EXPORT.symbols = [SimpleNamespace(name=b"eglBindTexImage", ordinal=20),
+                                                  SimpleNamespace(name=b"eglBindAPI", ordinal=25)]
+            result = ui.import_defs(Path("libEGL.dll"), {"_eglBindTexImage@12"})
+        self.assertEqual(result.splitlines(), ["LIBRARY libEGL.dll", "EXPORTS", "    eglBindTexImage@12 @20 NONAME"])
+
+    def test_qt_hints_identify_the_module_and_symbol(self):
+        def module(name, hint):
+            return SimpleNamespace(dll=name, imports=[SimpleNamespace(name=b"symbol", hint=hint)])
+
+        pe = SimpleNamespace(DIRECTORY_ENTRY_IMPORT=[module(b"Qt5Core.dll", 142),
+                                                     module(b"Qt5Quick.dll", 120),
+                                                     module(b"KERNEL32.dll", 111)])
+        self.assertEqual(probe.qt_hints(pe), {(b"Qt5Core.dll", b"symbol"): 142,
+                                              (b"Qt5Quick.dll", b"symbol"): 120})
+
+    def test_relink_uses_existing_libraries(self):
+        builder = Mock(REPO="src")
+        builder.winpath.side_effect = str
+        builder.run_in.return_value = (0, 0)
+        ui.link(builder, reuse_libs=True)
+        builder.run_in.assert_called_once()
+        _, tool, args, _ = builder.run_in.call_args.args
+        self.assertEqual(tool, "link")
+        self.assertIn("/CGTHREADS:1", args)
+        self.assertEqual([PureWindowsPath(a).stem for a in args if a.endswith(".lib")], list(ui.LIBRARIES))
 
     def test_failed_compile_prevents_link(self):
         with tempfile.TemporaryDirectory() as directory:

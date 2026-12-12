@@ -4,6 +4,14 @@
 //
 //===========================================================================//
 
+#if defined( _WIN32 ) && defined( _M_IX86 )
+// MSVC emits Qt imports in declaration order. Include these before the project headers.
+#include <QGuiApplication>
+#include <QDebug>
+#include <QThread>
+#include <QQuickRenderControl>
+#endif
+
 #include "BlackMesaUIRenderer.h"
 #include "BlackMesaUI.h"
 #include "IProxyUIEngineClient.h"
@@ -220,6 +228,13 @@ void BlackMesaUIRenderer::releaseSharedSurface()
 }
 #endif
 
+#if defined( _WIN32 ) && defined( _M_IX86 )
+static void logEglString( EGLDisplay display, EGLint name, const char *format )
+{
+	qDebug() << qPrintable( QString( format ).arg( eglQueryString( display, name ) ) );
+}
+#endif
+
 bool BlackMesaUIRenderer::ensureExternalFramebufferObject()
 {
 	QOpenGLFunctions *f = m_context->functions();
@@ -261,9 +276,15 @@ bool BlackMesaUIRenderer::ensureExternalFramebufferObject()
 	if ( !config || !m_eglDisplay )
 		return false;
 #ifndef _WIN64
+#if defined( _WIN32 ) && defined( _M_IX86 )
+	logEglString( m_eglDisplay, EGL_VENDOR, "EGL vendor %1" );
+	logEglString( m_eglDisplay, EGL_VERSION, "EGL version %1" );
+	logEglString( m_eglDisplay, EGL_EXTENSIONS, "EGL extensions %1" );
+#else
 	qDebug() << qPrintable( QString( "EGL vendor %1" ).arg( eglQueryString( m_eglDisplay, EGL_VENDOR ) ) );
 	qDebug() << qPrintable( QString( "EGL version %1" ).arg( eglQueryString( m_eglDisplay, EGL_VERSION ) ) );
 	qDebug() << qPrintable( QString( "EGL extensions %1" ).arg( eglQueryString( m_eglDisplay, EGL_EXTENSIONS ) ) );
+#endif
 	qDebug() << qPrintable( QString( "Shared texture handle 0x%1, size %2 x %3" )
 		.arg( m_externalTexture, 0, 16 ).arg( m_width ).arg( m_height ) );
 #endif
@@ -282,6 +303,9 @@ bool BlackMesaUIRenderer::ensureExternalFramebufferObject()
 	{
 #ifdef _WIN64
 		qWarning() << "Cannot import shared texture" << eglGetError() << eglQueryString( m_eglDisplay, EGL_VENDOR );
+#elif defined( _M_IX86 )
+		qWarning() << qPrintable( QString( "Cannot import shared texture %1" ).arg( error ) )
+			<< eglQueryString( m_eglDisplay, EGL_VENDOR );
 #else
 		qWarning() << "Cannot import shared texture" << error << eglQueryString( m_eglDisplay, EGL_VENDOR );
 #endif

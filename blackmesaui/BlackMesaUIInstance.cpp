@@ -4,6 +4,25 @@
 //
 //===========================================================================//
 
+#if defined( _WIN32 ) && defined( _M_IX86 )
+// MSVC emits Qt imports in declaration order. Include these before the project headers.
+#include <QMutex>
+#include <QMap>
+#include <QDebug>
+#include <QThread>
+#include <QGuiApplication>
+#include <QOpenGLContext>
+#include <QOffscreenSurface>
+#include <QQmlEngine>
+#include <QQuickRenderControl>
+#include <QQuickWindow>
+#include <QWaitCondition>
+#include <QTimer>
+#include <QDateTime>
+#include <QJsonDocument>
+#include <QJsonObject>
+#endif
+
 #include "BlackMesaUIInstance.h"
 #include "BlackMesaUI.h"
 #include "BlackMesaUIRenderer.h"
@@ -374,10 +393,17 @@ void BlackMesaUIInstance::onKeyTyped( wchar_t unichar )
 	if ( Q_UNLIKELY( !m_bInitialized ) )
 		return;
 
+#if defined( _WIN32 ) && defined( _M_IX86 )
+	QKeyEvent *pKeyEvent = new QKeyEvent( QEvent::KeyPress, Qt::Key_unknown, m_keyboardModifiers, QString( static_cast<ushort>( unichar ) ) );
+	QCoreApplication::postEvent( m_pQuickWindow, pKeyEvent );
+	pKeyEvent = new QKeyEvent( QEvent::KeyRelease, Qt::Key_unknown, m_keyboardModifiers, QString( static_cast<ushort>( unichar ) ) );
+	QCoreApplication::postEvent( m_pQuickWindow, pKeyEvent );
+#else
 	QKeyEvent *pKeyEvent = new QKeyEvent( QEvent::KeyPress, Qt::Key_unknown, m_keyboardModifiers, QString( QChar( unichar ) ) );
 	QCoreApplication::postEvent( m_pQuickWindow, pKeyEvent );
 	pKeyEvent = new QKeyEvent( QEvent::KeyRelease, Qt::Key_unknown, m_keyboardModifiers, QString( QChar( unichar ) ) );
 	QCoreApplication::postEvent( m_pQuickWindow, pKeyEvent );
+#endif
 }
 
 void BlackMesaUIInstance::onLevelLoadingStarted( const char *levelName, bool bLocalServer, bool bShowProgressDialog )
@@ -597,12 +623,22 @@ static QObject *BlackMesaEngineSingletonTypeProvider( QQmlEngine *pEngine, QJSEn
 	Q_UNUSED( pScriptEngine );
 
 	BlackMesaUIInstance *pInstance = static_cast<BlackMesaUIInstance *>( pEngine->parent() );
+#if defined( _WIN32 ) && defined( _M_IX86 )
+	if ( pInstance )
+	{
+		BlackMesaUIEngineClient *pEngineClient = pInstance->publicEngineUIClient();
+		QQmlEngine::setObjectOwnership( pEngineClient, QQmlEngine::CppOwnership );
+		return pEngineClient;
+	}
+	return nullptr;
+#else
 	if ( !pInstance )
 		return nullptr;
 
 	BlackMesaUIEngineClient *pEngineClient = pInstance->publicEngineUIClient();
 	QQmlEngine::setObjectOwnership( pEngineClient, QQmlEngine::CppOwnership );
 	return pEngineClient;
+#endif
 }
 
 BlackMesaUIInstance *BlackMesaUIInstance::lastCreatedInstance()

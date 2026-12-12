@@ -20,6 +20,7 @@ SOURCES = ("BlackMesaUI", "BlackMesaUIRenderer", "BlackMesaUIInstance",
 MOC_CLASSES = ("BlackMesaUIRenderer", "BlackMesaUIInstance",
                "BlackMesaUINetworkAccessManager", "BlackMesaUIEngineClient")
 MODULES = ("Quick", "Svg", "Gui", "Qml", "Network", "Core")
+LIBRARIES = ("libEGL", *("Qt5" + m for m in MODULES))
 
 
 def includes():
@@ -32,7 +33,7 @@ def includes():
             decl, decl / "QtQml", decl / "QtQuick", svg, svg / "QtSvg"]
 
 
-def import_defs(dll, imports):
+def import_defs(dll, egl_imports):
     # Qt5Gui exports more than pefile's default 8192 names. Include virtual
     # functions referenced directly by vtables as well as dllimport symbols.
     lines = ["LIBRARY " + dll.name, "EXPORTS"]
@@ -45,11 +46,15 @@ def import_defs(dll, imports):
             if dll.stem == "libEGL":
                 # ANGLE exports undecorated names. MSVC expects stdcall
                 # suffixes on x86. The game imports these functions by ordinal.
-                for imp in imports:
+                for imp in sorted(egl_imports):
                     if imp.startswith("_" + name + "@"):
                         lines.append(f"    {imp[1:]} @{sym.ordinal} NONAME")
-            elif name in imports:
-                lines.append("    " + name)
+            else:
+                # LIB assigns hints by position in the full sorted export list.
+                # Omitting unused names changes the hint even for a correct IAT.
+                section = pe.get_section_by_rva(sym.address)
+                kind = "" if section.IMAGE_SCN_MEM_EXECUTE else " DATA"
+                lines.append("    " + name + kind)
     return "\n".join(lines) + "\n"
 
 
@@ -90,18 +95,23 @@ def run(builder, tool, args):
         raise RuntimeError(f"{tool} failed with {rc}. See {log}")
 
 
-def link(builder):
+def import_library(builder, stem):
     out = Path(builder.REPO, "blackmesaui/Release")
-    objects = [Path(s.replace("\\", "/")).stem + ".obj" for s in sources()]
-    nm = subprocess.check_output([LLVM / "llvm-nm", "-u", *(out / o for o in objects)], text=True)
-    imports = set(re.findall(r" U (?:__imp_)?(\S+)", nm))
-    libs = []
     qtbin = Path(builder.DEPOT, "bin/thirdparty/qt-5.9.x-windows-x86-msvc2013-angle/bin")
-    for stem in ["libEGL"] + ["Qt5" + m for m in MODULES]:
-        (out / (stem + ".def")).write_text(import_defs(qtbin / (stem + ".dll"), imports))
-        lib = "Release\\" + stem + ".lib"
-        run(builder, "lib", ["/NOLOGO", "/MACHINE:X86", f"/DEF:Release\\{stem}.def", "/OUT:" + lib])
-        libs.append(lib)
+    egl_imports = set()
+    if stem == "libEGL":
+        nm = subprocess.check_output([LLVM / "llvm-nm", "-u", out / "BlackMesaUIRenderer.obj"], text=True)
+        egl_imports = set(re.findall(r" U (?:__imp_)?(_egl\w+@\d+)", nm))
+    (out / (stem + ".def")).write_text(import_defs(qtbin / (stem + ".dll"), egl_imports))
+    run(builder, "lib", ["/NOLOGO", "/MACHINE:X86", f"/DEF:Release\\{stem}.def", f"/OUT:Release\\{stem}.lib"])
+
+
+def link(builder, *, reuse_libs=False):
+    if not reuse_libs:
+        for stem in LIBRARIES:
+            import_library(builder, stem)
+    objects = [Path(s.replace("\\", "/")).stem + ".obj" for s in sources()]
+    libs = [f"Release\\{stem}.lib" for stem in LIBRARIES]
     # Let the CRT pull in kernel32 after its own imports.
     run(builder, "link", [
         "/NOLOGO", "/DLL", "/DEBUG", "/INCREMENTAL:NO", "/OPT:REF", "/OPT:ICF", "/CGTHREADS:1",
