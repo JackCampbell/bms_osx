@@ -817,8 +817,13 @@ void CStudioRenderContext::R_StudioBuildMeshGroup( const char *pModelName, bool 
 				}
 			}
 
+#if defined( __linux__ ) && defined( __i386__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8
+			// Changing the normal also invalidates the tangent basis.
+			bRebuildTangents |= bRebuildNormals;
+#else
 			if ( bRebuildTangents || bRebuildNormals )
 			{
+#endif
 				if ( bRebuildNormals )
 				{
 					for ( i = 0; i < pStripGroup->numVerts; ++i )
@@ -827,6 +832,10 @@ void CStudioRenderContext::R_StudioBuildMeshGroup( const char *pModelName, bool 
 					}
 				}
 
+#if defined( __linux__ ) && defined( __i386__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8
+			if ( bRebuildTangents )
+			{
+#endif
 				if ( bHasTangentData )
 				{
 					for ( i = 0; i < pStripGroup->numVerts; ++i )
