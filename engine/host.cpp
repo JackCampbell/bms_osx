@@ -196,9 +196,11 @@ bool g_bLowViolence = false;
 
 // These counters are for debugging in dumps.  If these are non-zero it may indicate some kind of 
 // heap problem caused by the setjmp/longjmp error handling
+#ifndef BMS_WIN32
 int g_HostServerAbortCount = 0;
 int g_HostErrorCount = 0;
 int g_HostEndDemo = 0;
+#endif
 
 char g_szDefaultLogoFileName[] = "materials/vgui/logos/spray.vtf";
 
@@ -362,6 +364,10 @@ void R_Shutdown( void );
 
 #ifdef BMS_WIN32
 float g_fFramesPerSecond = 0.0f;
+// Keep the dump counters together after the frame rate on Win32.
+int g_HostServerAbortCount = 0;
+int g_HostErrorCount = 0;
+int g_HostEndDemo = 0;
 #endif
 bool g_bAbortServerSet = false;
 

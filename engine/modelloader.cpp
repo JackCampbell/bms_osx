@@ -1256,7 +1256,12 @@ void Mod_LoadWorldlights( CMapLoadHelper &lh, bool bIsHDR )
 			lh.GetMap()->numworldlights = nNumWorldLights;
 			lh.GetMap()->worldlights = (dworldlight_t *)Hunk_AllocName( nNumWorldLights * sizeof( dworldlight_t ), va( "%s [%s]", lh.GetLoadName(), "worldlights" ) );
 			dworldlight_version0_t *pOldWorldLight = reinterpret_cast<dworldlight_version0_t *>( lh.LumpBase() );
+#ifdef BMS_WIN32
+			// The hunk allocation is separate from the input lump.
+			dworldlight_t * RESTRICT pNewWorldLight = lh.GetMap()->worldlights;
+#else
 			dworldlight_t *pNewWorldLight = lh.GetMap()->worldlights;
+#endif
 
 			for ( int i = 0; i < nNumWorldLights; i++ )
 			{

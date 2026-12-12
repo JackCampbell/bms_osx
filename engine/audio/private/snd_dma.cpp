@@ -133,8 +133,13 @@ int total_channels = MAX_DYNAMIC_CHANNELS;
 int	total_channels;
 #endif
 CActiveChannels g_ActiveChannels;
+#ifdef BMS_WIN32
+int nShowDynamicChannelMax = 0;
+int nShowStaticChannelMax = 0;
+#else
 static int nShowDynamicChannelMax = 0;
 static int nShowStaticChannelMax = 0;
+#endif
 static double g_LastSoundFrame = 0.0f;		// last full frame of sound
 static double g_LastMixTime = 0.0f;			// last time we did mixing
 static float g_EstFrameTime = 0.1f;			// estimated frame time running average

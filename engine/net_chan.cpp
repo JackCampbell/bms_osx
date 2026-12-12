@@ -5,6 +5,9 @@
 //=============================================================================//
 
 #include "../utils/bzip2/bzlib.h"
+#ifdef BMS_WIN32
+#include "inetchannelinfo.h"
+#endif
 #include "net_chan.h"
 #include "tier1/strtools.h"
 #include "filesystem_engine.h"

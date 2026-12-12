@@ -754,6 +754,12 @@ typedef struct prm_rng_t
 	float hi;		// max value of parameter
 } prm_rng_s;
 
+#ifdef BMS_WIN32
+extern prm_rng_t efo_rng[];
+extern prm_rng_t flt_rng[];
+extern prm_rng_t crs_rng[];
+#endif
+
 void PRC_CheckParams ( prc_t *pprc, prm_rng_t *prng );
 
 ///////////
@@ -4511,6 +4517,21 @@ typedef enum
 
 } efo_e;
 
+#ifdef BMS_WIN32
+// VC12 puts the shared processor IDs directly before the chorus
+// and amplifier arrays. The room ID belongs with the preset state below.
+extern "C"
+{
+int idsp_water;
+int idsp_player;
+int idsp_facingaway;
+int idsp_speaker;
+int idsp_spatial;
+}
+extern struct crs_t crss[];
+extern struct amp_t amps[];
+#endif
+
 // parameter ranges
 
 prm_rng_t efo_rng[] = {
@@ -4560,21 +4581,6 @@ inline void EFO_Mod ( void *p, float v ) { return; }
 
 
 #define CCRSS		64				// max number chorus' active
-
-#ifdef BMS_WIN32
-// VC12 puts the shared processor IDs directly before the chorus
-// and amplifier arrays. The room ID belongs with the preset state below.
-extern "C"
-{
-int idsp_water;
-int idsp_player;
-int idsp_facingaway;
-int idsp_speaker;
-int idsp_spatial;
-}
-extern struct crs_t crss[];
-extern struct amp_t amps[];
-#endif
 
 struct crs_t
 {

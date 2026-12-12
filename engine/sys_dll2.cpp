@@ -49,6 +49,11 @@
 #include "MapReslistGenerator.h"
 #include "toolframework/itoolframework.h"
 #include "sourcevr/isourcevirtualreality.h"
+#ifdef BMS_WIN32
+extern bool g_bLongTickWatcherThreadEnabled;
+extern bool g_bQuitLongTickWatcherThread;
+extern int g_bTotalDumps;
+#endif
 #include "DevShotGenerator.h"
 #include "gl_shader.h"
 #include "l_studio.h"

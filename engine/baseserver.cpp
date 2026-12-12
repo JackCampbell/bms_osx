@@ -2589,6 +2589,10 @@ void CBaseServer::ClearTagStrings()
 	m_TagStrings = "";
 }
 
+#ifdef BMS_WIN32
+static const char *const s_pEmptyServerTag = "empty";
+#endif
+
 void CBaseServer::ShowTags() const
 {
 	Msg( "Tags: %s\n", m_TagStrings.Get() );
@@ -2665,7 +2669,11 @@ void CBaseServer::UpdateTags()
 	bool bHaveAnyClients = GetNumHumanPlayers() > 0;
 	if ( !bHaveAnyClients )
 	{
+#ifdef BMS_WIN32
+		AddTagString( s_pEmptyServerTag );
+#else
 		AddTagString( "empty" );
+#endif
 	}
 
 	static ConVarRef var( "sv_tags" );
@@ -2676,6 +2684,12 @@ void CBaseServer::UpdateTags()
 
 	if ( Steam3Server().SteamGameServer() )
 	{
+#if defined( BMS_WIN32 )
+		ISteamGameServer *pServer = Steam3Server().SteamGameServer();
+		const char *pTags = m_TagStrings.Get();
+		pServer->SetGameTags( pTags );
+#else
 		Steam3Server().SteamGameServer()->SetGameTags( m_TagStrings.Get() );
+#endif
 	}
 }

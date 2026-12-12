@@ -268,7 +268,11 @@ CMPAHeader::HeaderError CMPAHeader::IsSync( uint32 dwOffset,  bool bExtended  )
 			if( bExtended )
 			{	
 				// recursive call (offset for next frame header)
+#if defined( BMS_WIN32 )
+				const uint32 dwOffset = m_dwSyncOffset + m_dwComputedFrameSize;
+#else
 				dwOffset = m_dwSyncOffset+m_dwComputedFrameSize;
+#endif
 				try
 				{
 					CMPAHeader m_SubsequentFrame( m_pMPAFile, dwOffset, true );	

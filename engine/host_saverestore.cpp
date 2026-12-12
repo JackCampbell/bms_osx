@@ -17,8 +17,13 @@
 #include "client.h"
 #include "server.h"
 #include "vengineserver_impl.h"
+#ifndef BMS_WIN32
 #include "host_cmd.h"
+#endif
 #include "sys.h"
+#ifdef BMS_WIN32
+#include "host_cmd.h"
+#endif
 #include "cdll_int.h"
 #include "tmessage.h"
 #include "screen.h"

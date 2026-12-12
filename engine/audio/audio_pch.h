@@ -7,6 +7,20 @@
 // $NoKeywords: $
 //===========================================================================//
 
+#ifdef BMS_WIN32
+// VC12 uses the first declarations in this header to order the audio globals.
+// Keep the mixer clock after the spatial and ducking state.
+extern bool g_ssp_init;
+extern struct das_node_t *g_pdas_last_node;
+extern bool g_bdas_room_init;
+extern bool g_bdas_init_nodes;
+extern bool g_bdas_create_new_node;
+extern int g_debug_mxr_displaycount;
+extern double g_mxr_ducktime;
+extern int g_paintedtime;
+extern bool snd_initialized;
+#endif
+
 #include "platform.h"
 
 #if !defined( _X360 ) && defined( WIN32 )
@@ -38,10 +52,26 @@
 #include "../filesystem_engine.h"
 
 #include "snd_device.h"
+#ifdef BMS_WIN32
+extern float DSP_ROOM_MIX;
+extern float DSP_NOROOM_MIX;
+extern int g_isoundmixer;
+#endif
 #include "sound_private.h"
 #include "snd_mix_buf.h"
 #include "snd_env_fx.h"
+#ifdef BMS_WIN32
+extern int g_soundtime;
+extern float g_ReplaySoundTimeFracAccumulator;
+extern float g_ClockSyncArray[];
+extern int g_SoundClockPaintTime[];
+extern bool s_bOnLoadScreen;
+extern class CActiveChannels g_ActiveChannels;
+#endif
 #include "snd_channels.h"
+#ifdef BMS_WIN32
+extern class IAudioSourceCache *audiosourcecache;
+#endif
 #include "snd_audio_source.h"
 #include "snd_convars.h"
 #include "snd_dev_common.h"

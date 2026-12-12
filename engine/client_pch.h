@@ -37,6 +37,10 @@ extern class IClientLeafSystemEngine *clientleafsystem;
 extern class IClientReplay *g_pClientReplay;
 extern class IClientRenderTargets *g_pClientRenderTargets;
 extern class IWorkshopImporter *g_pWorkshopImporter;
+
+extern char g_minidumpinfo[4096];
+extern struct PAGED_POOL_INFO_t g_pagedpoolinfo;
+extern bool cl_takesnapshot;
 #endif
 
 #include "common.h"

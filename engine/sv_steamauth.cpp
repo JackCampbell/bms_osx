@@ -13,6 +13,11 @@
 #include <netinet/in.h>
 #endif
 
+#ifdef BMS_WIN32
+#include "steam/steam_api.h"
+// Match steam_gameserver.h while declaring shutdown before initialization.
+S_API void SteamGameServer_Shutdown();
+#endif
 #include "sv_steamauth.h"
 #include "sv_filter.h"
 #include "inetchannel.h"

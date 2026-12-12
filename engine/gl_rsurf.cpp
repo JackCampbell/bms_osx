@@ -947,6 +947,7 @@ void Shader_DrawDynamicChain( IMatRenderContext *pRenderContext, const CMSurface
 			MSL_FOREACH_SURFACE_IN_GROUP_END()
 			break;
 
+#ifndef BMS_WIN32
 		case DEPTH_MODE_GBUFFER:
 			MSL_FOREACH_SURFACE_IN_GROUP_BEGIN(sortList, group, surfID)
 			{
@@ -954,7 +955,7 @@ void Shader_DrawDynamicChain( IMatRenderContext *pRenderContext, const CMSurface
 			}
 			MSL_FOREACH_SURFACE_IN_GROUP_END()
 			break;
-
+#endif
 		case DEPTH_MODE_GBUFFER_FAST:
 		case DEPTH_MODE_GBUFFER_FAST2:
 			MSL_FOREACH_SURFACE_IN_GROUP_BEGIN(sortList, group, surfID)
@@ -964,6 +965,15 @@ void Shader_DrawDynamicChain( IMatRenderContext *pRenderContext, const CMSurface
 			MSL_FOREACH_SURFACE_IN_GROUP_END()
 			break;
 
+#ifdef BMS_WIN32
+		case DEPTH_MODE_GBUFFER:
+			MSL_FOREACH_SURFACE_IN_GROUP_BEGIN(sortList, group, surfID)
+			{
+				Shader_AddSurfaceDynamicGBuffer( meshBuilder, surfID );
+			}
+			MSL_FOREACH_SURFACE_IN_GROUP_END()
+			break;
+#endif
 		default:
 			MSL_FOREACH_SURFACE_IN_GROUP_BEGIN(sortList, group, surfID)
 			{
