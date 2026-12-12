@@ -1,5 +1,102 @@
 # Linux raw hashes for Black Mesa 26713286
 
+## Scout shader API at `b1fd838c2`
+
+The [shader link](linux-scout-locks.tsv) now matches 2,973 of 2,975 linked code ranges, covering 737,988 bytes. All 1,613 virtual slots have the retail address and length. Of these, 1,611 also have the retail body. The [previous link](linux-scout-readback.tsv) had 2,969 exact ranges, 1,609 correct addresses and 1,607 bodies at the correct address. Every previous match survived.
+
+| Newly exact range | Address | Bytes |
+|---|---:|---:|
+| `FlushHardware` | `0x31430` | 92 |
+| Its thunk | `0x31490` | 10 |
+| `ReleaseInternalShareableTextureLocks` | `0x314a0` | 360 |
+| Its thunk | `0x31610` | 13 |
+
+The file differs in 874 bytes, down from 1,411. Of these, 851 are in `.text`, 20 in the build ID and three in the debug link CRC. Both GOT sections, the vtable data, unwind tables and all 243 exception spans match. The full ledgers remain unchanged at 0 of 50 whole files.
+
+### Shader experiments
+
+Moving the release definition ahead of `FlushHardware` left their emitted order unchanged. The first spin always calls `ThreadSleep(0)`. Favoring that branch changed GCC 4.8's estimated inlining cost for the backoff call in the release method. The IPA inline dump now shows `DiscardVertexBuffers` going into `FlushHardware` first. That trial moved eight other symbols. Putting `ClearSelectionNames` after `PopSelectionName` and `MultMatrixLocal` in the earlier multiply position restored all eight. The source changes apply only to Scout.
+
+The integer `ReadPixels` at `0x43af0` differs in 848 of 1,207 bytes. Without the success hint, the instructions matched outside object relocations but the overload moved after the rectangle overload. Returning early on a missing surface in the rectangle overload put the integer version first but changed 13 bytes outside relocations in the rectangle version. The remaining three code differences are the register operands of the swap starting at `0x46da9` in `DeleteTexture`. Referring to the sampler state by reference kept that swap. Advancing a sampler pointer instead shortened the method from 838 to 830 bytes and changed other callers.
+
+### StudioRender experiments
+
+Both [StudioRender links](linux-scout-validation.tsv) reproduced the previous file hashes. Each keeps all 1,838 exact ranges, 264 virtual addresses and bodies, and both GOTs. The server object check still matches 934 of 935 named functions. Only `R_StudioBuildMeshGroup` differs among the ranges.
+
+GCC's block reordering dump puts the first lock's reentry path and the wide vertex index loop between normal accumulation and the tangent data check. Retail emits those blocks after the tangent math. Favoring the tangent data check grouped the tangent calculation with the second lock and produced the 70-byte exception span, but grew the function from 8,452 to 8,476 bytes. The server placed the next function 16 bytes late and differed in 289,377 code bytes. Replacing the tangent skip with a positive conditional kept the original call order.
+
+In another trial I expanded the invalid normal test and marked only the short length comparison unlikely. Both links moved `.jcr` to the retail address `0xf1854` and kept the 8,452-byte function. The first server model-name comparison moved from `0x888ce` to `0x89090`. The exception span shrank from 75 to 69 bytes, one short of retail. Both trials had 3,173 differing code bytes, up from 2,833 client and 2,834 server. I discarded them.
+
+### Verification
+
+I compiled only `shaderapidx8.cpp` and StudioRender context trials with Scout 0.20221019.0 amd64, GCC 4.8.4 and the i386 assembler. I copied the prior focused objects into the measurement checkout, mounted the Linux 28 focus archives read-only and used the Scout i386 link, debug and strip commands. The retained StudioRender links use the original objects. The measurement directory at `/Users/yashsingh/.t3/worktrees/source-engine/t3-f76a1a88-6aa977f55aecba21/obj_bms/probe` contains the shader compile command in `normal`, the three link commands in `*.link`, and the binaries with their debug companions in `game/bin`.
+
+The Linux, win, win9 and macOS installer suites passed 16, 3, 36 and 10 tests. Clang preprocessing preserved the Win32, macOS and Linux x86-64 shader tokens against `fa4497bb3` after expanding the local shader inline files and retaining the other includes by name. I did not build those platforms or run the game.
+
+Run the following from the measurement checkout with Python 3.11 and pyelftools. It checks the focused ledgers against the linked files, compares GOT addresses and contents, and tests set inclusion separately for exact ranges, virtual addresses and virtual bodies.
+
+```bash
+L=devtools/bytematch/bms/linux
+P=/Users/yashsingh/.t3/worktrees/source-engine/t3-f7acd91d-271ec18ff7a38128/obj_bms/probe
+R=/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286
+PYTHONPATH="$L" python3 - "$L/../reports" "$R" "$P/game" obj_bms/probe/game <<'PY'
+import csv
+from io import BytesIO
+from pathlib import Path
+import sys
+from elftools.elf.elffile import ELFFile
+import debug_links, raw_hashes, verify_ledger, vtable_order
+
+reports, retail, previous, current = map(Path, sys.argv[1:])
+
+def image(path):
+    with path.open('rb') as f:
+        elf = ELFFile(f)
+        text = elf.get_section_by_name('.text')
+        start, data = text['sh_addr'], text.data()
+        frames = vtable_order.Image(elf).frames
+        code = {(a, n): data[a-start:a-start+n] for a, n in frames.items()
+                if start <= a and a+n <= start+len(data)}
+        got = [(s['sh_addr'], s.data()) for s in
+               (elf.get_section_by_name('.got'), elf.get_section_by_name('.got.plt'))]
+        return code, got
+
+def ledger(label):
+    with (reports / f'linux-scout-{label}.tsv').open() as f:
+        return {r['file']: r for r in csv.DictReader(f, delimiter='\t')}
+
+studio = ledger('validation')
+old, new = ledger('readback') | studio, ledger('locks') | studio
+assert old.keys() == new.keys() and len(new) == 3
+for name in new:
+    ref = retail / name
+    target, got = image(ref)
+    results = []
+    for root, row in [(previous, old[name]), (current, new[name])]:
+        path = root / name
+        fields = list(row.values())
+        assert list(map(str, raw_hashes.compare(path, ref))) == fields[1:8]
+        assert verify_ledger.check_pair(row, path, ref) == fields[8:10]
+        assert debug_links.check(path)[0] == 'verified'
+        a, b = path.read_bytes(), ref.read_bytes()
+        offsets = [verify_ledger.metadata_ranges(ELFFile(BytesIO(f))) for f in (a, b)]
+        counts = [sum(x != y for x, y in zip(a[i:i+n], b[j:j+n]))
+                  for (i, j), n in zip(zip(*offsets), (20, 4))]
+        assert counts == list(map(int, fields[10:12]))
+        code, tables = image(path)
+        assert tables == got and len(code) == len(target)
+        exact = {k for k, v in code.items() if target.get(k) == v}
+        rows, _ = vtable_order.compare(path, ref)
+        assert all(n == m for *_, n, m in rows)
+        addresses = {(t, o) for t, o, i, j, n, m in rows if i == j}
+        bodies = {(t, o) for t, o, i, j, n, m in rows if code[i, n] == target[j, m]}
+        print(name, len(exact), sum(n for i, n in exact), len(rows), len(addresses),
+              len(bodies), len(addresses & bodies))
+        results.append((exact, addresses, bodies))
+    assert all(x <= y for x, y in zip(*results))
+PY
+```
+
 ## Scout shader API and StudioRender at `7eba27ac6`
 
 The [shader API](linux-scout-readback.tsv) gained 66 exact linked ranges. Both [StudioRender builds](linux-scout-validation.tsv) gained 1,328 each. Each link kept every previously exact range, correct virtual address and exact virtual body. All three files still differ from build 26713286. The full ledgers remain unchanged at 0 of 50 whole-file matches.
