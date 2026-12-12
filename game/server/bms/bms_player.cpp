@@ -3790,6 +3790,9 @@ static inline const char *GetCharacterFlexName( int iFlex )
 	switch ( iFlex )
 	{
 	default:
+#ifdef BMS_WIN32_SERVER
+		return "INVALID";
+#endif
 	case 0:		return "brow_h";
 	case 1:		return "cheek_depth";
 	case 2:		return "cheek_fat_max";

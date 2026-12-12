@@ -61,7 +61,11 @@ void CBehaviorTreeNodeDecoratorBase::UnFreeze()
 //-----------------------------------------------------------------------------
 void CBehaviorTreeNodeDecoratorBase::SetChildNode( CBehaviorTreeNodeBase *pNode )
 {
-#ifndef _MSC_VER
+#ifdef BMS_WIN32_SERVER
+	// CRefPtr takes ownership of the new child without releasing the old tree.
+	if ( m_pChild )
+		m_pChild->Release();
+#elif !defined( _MSC_VER )
 	m_pChild.SafeRelease();
 #endif
 	m_pChild = pNode;

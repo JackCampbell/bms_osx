@@ -574,7 +574,7 @@ void CNPC_Houndeye::Explode()
 	EmitSound( "npc_houndeye.Blast" );
 
 	trace_t tr;
-#ifdef _MSC_VER
+#if defined( _MSC_VER ) && !defined( BMS_WIN32_SERVER )
 	UTIL_TraceLine( GetAbsOrigin() + Vector( 0, 0, 48 ), GetAbsOrigin() - Vector( 0, 0, 64 ), MASK_VISIBLE_AND_NPCS, this, COLLISION_GROUP_NONE, &tr );
 #else
 	UTIL_TraceLine( GetAbsOrigin() + Vector( 0, 0, 48 ), GetAbsOrigin() + Vector( 0, 0, 64 ), MASK_VISIBLE_AND_NPCS, this, COLLISION_GROUP_NONE, &tr );
