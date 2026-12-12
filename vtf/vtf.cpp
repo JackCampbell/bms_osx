@@ -5,6 +5,10 @@
 //=====================================================================================//
 
 #undef fopen
+#if defined( _MSC_VER ) && defined( _M_IX86 )
+// Declare the byte-swap types before the VTF header data maps.
+#include "tier1/byteswap.h"
+#endif
 #include "bitmap/imageformat.h"
 #include "cvtf.h"
 #include "utlbuffer.h"

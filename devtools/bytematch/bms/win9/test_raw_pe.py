@@ -44,13 +44,39 @@ class RawTest(unittest.TestCase):
             self.assertEqual(result["status"], "different")
             self.assertEqual(result["different_bytes"], 1)
             self.assertEqual(result["text_differences"], int(offset == 512))
+            self.assertEqual(result["section_status"], "different" if offset == 512 else "identical")
         self.build.write_bytes(image()[:-4])
         self.assertEqual(self.compare()["different_bytes"], 4)
 
+    def test_section_metadata(self):
+        data = image()
+        data[376:384] = b".rdata\0\0"
+        struct.pack_into("<II", data, 152 + 96, 4096, 40)
+        struct.pack_into("<II", data, 152 + 96 + 6 * 8, 4160, 28)
+        struct.pack_into("<IIII", data, 576 + 12, 2, 32, 4224, 640)
+        data[640:644] = b"RSDS"
+        self.retail.write_bytes(data)
+        for offset in (516, 580, 644, 663):
+            data[offset] ^= 1
+        self.build.write_bytes(data)
+        result = self.compare()
+        self.assertEqual(result["section_status"], "metadata-only")
+        self.assertEqual(result["status"], "different")
+        # Section layout, debug record type, signature, path, and padding still count.
+        for offset in (384, 588, 640, 664, 1023):
+            changed = data.copy()
+            changed[offset] ^= 1
+            self.build.write_bytes(changed)
+            self.assertEqual(self.compare()["section_status"], "different")
+
     def test_missing_invalid_and_same_file(self):
-        self.assertEqual(self.compare()["status"], "missing")
+        result = self.compare()
+        self.assertEqual(result["status"], "missing")
+        self.assertEqual(result["section_status"], "unavailable")
         self.build.write_bytes(b"")
-        self.assertEqual(self.compare()["status"], "invalid")
+        result = self.compare()
+        self.assertEqual(result["status"], "invalid")
+        self.assertEqual(result["section_status"], "unavailable")
         self.build.unlink()
         self.build.symlink_to(self.retail)
         with self.assertRaises(ValueError):

@@ -314,7 +314,9 @@ struct matrix3x4_t
 #define ON_VIS_EPSILON  0.01    // necessary for vvis (flow.c) -- again look into moving later!
 #define	EQUAL_EPSILON	0.001   // necessary for vbsp (faces.c) -- should look into moving it there?
 
+#if !defined( _MSC_VER ) || !defined( _M_IX86 ) || !defined( NDEBUG ) || defined( DBGFLAG_ASSERT )
 extern bool s_bMathlibInitialized;
+#endif
 
 extern  const Vector vec3_origin;
 extern  const QAngle vec3_angle;

@@ -46,7 +46,7 @@ static const int s_nSteamPadDeadZoneTable[] =
 };
 
 // Menu actions of the action manifest and the keys they press
-#ifdef BMS_SCOUT_INPUT
+#if defined( BMS_SCOUT_INPUT ) || ( defined( _MSC_VER ) && defined( _M_IX86 ) )
 static CInputSystem::DigitalAction_t s_DigitalMenuActions[] =
 #else
 static const CInputSystem::DigitalAction_t s_DigitalMenuActions[] =

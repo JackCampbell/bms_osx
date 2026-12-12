@@ -126,6 +126,13 @@ B.run_in = _run_in
 
 
 class Mixin:
+    def compile(self, name, m):
+        failed = super().compile(name, m)
+        # A compile-only probe reports its missing headers and tries the next project.
+        if failed and not (self.a.files and not self.a.link):
+            raise RuntimeError(f"Compilation failed for {name}. Refusing to link stale objects: {failed}")
+        return failed
+
     def outdir(self, m):
         ensure_release_link(m["project_dir"])
         return B.Builder.outdir(self, m)

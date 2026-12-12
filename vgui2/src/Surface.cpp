@@ -162,9 +162,15 @@ public:
 	virtual IVguiMatInfo *DrawGetTextureMatInfoFactory( int id ) { return NULL; }
 	virtual void DrawTexturedRect(int x0, int y0, int x1, int y1);
 	virtual int CreateNewTextureID( bool procedural = false, bool bShareable = false );
+#if defined( _MSC_VER ) && defined( _M_IX86 )
+	virtual void *GetShareableTextureHandle( int id ) { return NULL; }
+	virtual uint32 CompareExchangeShareableTextureLock( int id, uint32 nExpected, uint32 nDesired ) { return 0; }
+	virtual uint32 LoadShareableTextureLock( int id ) { return 0; }
+#else
 	virtual void *GetTextureShareableHandle( int id ) { return NULL; }
 	virtual uint32 CompareExchangeTextureShareableLock( int id, uint32 nExpected, uint32 nDesired ) { return 0; }
 	virtual uint32 LoadTextureShareableLock( int id ) { return 0; }
+#endif
 	virtual bool IsTextureIDValid(int id);
 	virtual void FreeTextureData( Texture *pTexture );
 	virtual bool DeleteTextureByID(int id);

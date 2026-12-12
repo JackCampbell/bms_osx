@@ -15,6 +15,9 @@
 #include "tier1/strtools.h"
 #include "tier1/utlmap.h"
 #include "bitmap/float_bm.h"
+#if defined( _MSC_VER ) && defined( _M_IX86 )
+#include "tier1/utlbuffer.h"
+#endif
 #include "tier2/fileutils.h"
 #include "stdlib.h"
 

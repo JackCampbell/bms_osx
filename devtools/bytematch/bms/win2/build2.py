@@ -348,6 +348,8 @@ class Builder2(B.Builder):
                 base = os.path.splitext(os.path.basename(s["path"]))[0]
                 rc, dt = B.run_in(proj, "mc", ["-um", B.relto(proj, s["path"]), "-z", base + "Events"], log)
                 print("  mc %s rc=%d" % (s["path"], rc))
+                if rc:
+                    failed.append(s["path"])
             elif s["lang"] == "rc":
                 res_abs = os.path.join(REPO, out, os.path.splitext(os.path.basename(s["path"]))[0] + ".res")
                 if self.a.skip_existing and os.path.exists(res_abs):
@@ -357,6 +359,8 @@ class Builder2(B.Builder):
                                                "/fo", "Release\\" + os.path.splitext(os.path.basename(s["path"]))[0] + ".res",
                                                B.relto(proj, s["path"])], log)
                 print("  rc %s rc=%d" % (s["path"], rc))
+                if rc:
+                    failed.append(s["path"])
         order.sort(key=lambda k: 0 if k[3] == "create" else 1)
         chunk_sz = max(1, self.a.chunk)
         for key in order:
@@ -383,10 +387,8 @@ class Builder2(B.Builder):
                 prog = " (%d/%d)" % (min(i + len(files), len(all_files)), len(all_files)) if len(all_files) > chunk_sz else ""
                 print("  cl %d file(s)%s%s rc=%d %.0fs" % (len(files), tag, prog, rc, dt), flush=True)
                 if rc:
-                    for f in files:
-                        o = os.path.splitext(os.path.basename(f))[0] + ".obj"
-                        if not os.path.exists(os.path.join(REPO, out, o)):
-                            failed.append(f)
+                    # A failed cl invocation may leave objects from an earlier build.
+                    failed.extend(files)
         return failed
 
     def build(self, name, dep=False):
@@ -449,12 +451,17 @@ class Builder2(B.Builder):
                 shutil.rmtree(out_abs)
         os.makedirs(out_abs, exist_ok=True)
         if dep and self.a.deps_existing:
-            # Only compile if output .lib/.dll is missing
-            if m["type"] == "lib":
-                existing = os.path.exists(os.path.join(REPO, out, m["output"] + ".lib"))
-            else:
-                existing = os.path.exists(os.path.join(REPO, out, m["output"] + ".lib"))
-            failed = [] if existing else self.compile(mod_stem, m)
+            # An existing archive is sufficient even in a tree without its loose objects.
+            archive = os.path.join(out, m["output"] + ".lib")
+            if os.path.isfile(os.path.join(REPO, archive)):
+                if m["type"] == "lib":
+                    m["_lib"] = archive
+                else:
+                    m["_implib"] = archive
+                    ext = ".exe" if m["type"] == "exe" else ".dll"
+                    m["_bin"] = os.path.join(out, m["output"] + ext)
+                return m
+            failed = self.compile(mod_stem, m)
         else:
             failed = [] if self.a.no_compile else self.compile(mod_stem, m)
         if failed:
@@ -482,18 +489,11 @@ class Builder2(B.Builder):
         objs = asm_objs + objs
         m["_objs"] = [os.path.join(out, o.split("\\", 1)[1]) for o in objs]
         if m["type"] == "lib":
-            if dep and self.a.deps_existing and os.path.exists(os.path.join(REPO, out, m["output"] + ".lib")):
-                m["_lib"] = os.path.join(out, m["output"] + ".lib")
-                return m
             rc, dt = B.run_in(proj, "lib", ["/nologo", "/OUT:Release\\%s.lib" % m["output"]] + objs, log)
             print("  lib %s.lib rc=%d %.0fs" % (m["output"], rc, dt))
             m["_lib"] = os.path.join(out, m["output"] + ".lib")
             return m
         if self.a.no_link:
-            return m
-        if dep and self.a.deps_existing and os.path.exists(os.path.join(REPO, out, m["output"] + ".lib")):
-            m["_implib"] = os.path.join(out, m["output"] + ".lib")
-            m["_bin"] = os.path.join(out, m["output"] + (".exe" if m["type"] == "exe" else ".dll"))
             return m
 
         libs = []
@@ -506,9 +506,15 @@ class Builder2(B.Builder):
                 seen_libs.add(k)
                 libs.append(B.relto(proj, rel))
 
+        output = m["output"].lower()
+        project_refs = []
         for kind, val in lib_entries:
             if kind == "dep":
-                add_lib(val.get("_lib") or val.get("_implib"))
+                path = val.get("_lib") or val.get("_implib")
+                if output in {"launcher", "serverbrowser", "stdshader_dbg", "vgui2"}:
+                    project_refs.append(B.relto(proj, path))
+                else:
+                    add_lib(path)
             else:
                 pb = val
                 if pb in B.SKIP_LIBS:
@@ -531,26 +537,18 @@ class Builder2(B.Builder):
 
         # Match the archive order used by the retail links. Most of these
         # modules put ConnectInterfaces before the tier1 code.
-        output = m["output"].lower()
-        if output in {"datacache", "launcher", "scenefilecache", "serverbrowser",
-                      "shaderapiempty", "soundemittersystem", "stdshader_dbg", "vgui2", "vstdlib"}:
+        if output in {"datacache", "scenefilecache", "shaderapiempty", "soundemittersystem", "vstdlib"}:
             archives = {lib.rsplit("\\", 1)[-1].lower(): lib for lib in libs}
             tier1 = archives.get("tier1.lib")
             if tier1 is not None:
                 early = {
-                    "launcher": ("appframework.lib", "interfaces.lib"),
                     "shaderapiempty": ("interfaces.lib", "tier0.lib"),
                     "vstdlib": ("interfaces.lib", "tier0.lib"),
-                    "stdshader_dbg": ("mathlib.lib", "shaderlib.lib"),
                 }.get(output, ("interfaces.lib",))
                 for name in early:
                     if (archive := archives.get(name)) is not None:
                         libs.remove(archive)
                         libs.insert(libs.index(tier1), archive)
-            if output == "vgui2" and "vgui_surfacelib.lib" in archives and "tier3.lib" in archives:
-                surface = archives["vgui_surfacelib.lib"]
-                libs.remove(surface)
-                libs.insert(libs.index(archives["tier3.lib"]) + 1, surface)
 
         # Static libraries' own prebuilts
         for d in deps:
@@ -617,12 +615,18 @@ class Builder2(B.Builder):
         for s in EXTRA_SYS_LIBS.get(mod_stem.lower(), []):
             if s.lower() not in {x.lower() for x in sys_libs}:
                 sys_libs.append(s)
-        late_libs = []
-        if output == "stdshader_dbg" and (interfaces := archives.get("interfaces.lib")):
-            # Retail places the interfaces code after the static CRT.
-            libs.remove(interfaces)
-            late_libs = ["libcmt.lib", interfaces]
-        args += objs + res + libs + sys_libs + late_libs
+        args += objs + res
+        if project_refs:
+            # These MSBuild links place system and explicit inputs before project references.
+            args += sys_libs + libs
+            archives = {path.rsplit("\\", 1)[-1].lower(): path for path in project_refs}
+            late_libs = []
+            if output == "stdshader_dbg":
+                # Resolve the CRT, its name aliases and import thunks before ConnectInterfaces.
+                late_libs = ["libcmt.lib", "oldnames.lib", "kernel32.lib", archives.pop("interfaces.lib")]
+            args += [archives[name] for name in sorted(archives)] + late_libs
+        else:
+            args += libs + sys_libs
         rc, dt = B.run_in(proj, "link", args, log)
         B.wineserver_kill()
         if use_tmp_pdb:

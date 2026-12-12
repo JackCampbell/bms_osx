@@ -6,6 +6,19 @@
 
 /// FIXME: As soon as all references to mathlib.c are gone, include it in here
 
+#if defined( BMS_WIN_LEGACY_TOOLS )
+// Older tool builds declared the vector dispatch pointers before math_pfns.h.
+class Vector;
+extern float (__fastcall *pfVectorNormalize)( Vector& v );
+extern void (__fastcall *pfVectorNormalizeFast)( Vector& v );
+extern float (*pfInvRSquared)( const float *v );
+#endif
+
+#if defined( _MSC_VER ) && defined( _M_IX86 )
+// Include the inline trigonometry helpers before the profiling headers on Win32.
+#include "mathlib/mathlib.h"
+#endif
+
 #include <math.h>
 #include <float.h>	// Needed for FLT_EPSILON
 
@@ -43,7 +56,11 @@ enum MatrixAxisType_t
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
+#if defined( _MSC_VER ) && defined( _M_IX86 ) && defined( NDEBUG ) && !defined( DBGFLAG_ASSERT )
+static bool s_bMathlibInitialized = false;
+#else
 bool s_bMathlibInitialized = false;
+#endif
 
 #ifdef PARANOID
 // User must provide an implementation of Sys_Error()

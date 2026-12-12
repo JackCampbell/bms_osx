@@ -34,6 +34,12 @@ PDB_DIRECTORIES = {
 OLDER_TOOLS = {"elementviewer", "glview", "height2normal", "height2ssbump", "mksheet",
                "motionmapper", "normal2ssbump", "pfm2tgas", "mysql_wrapper"}
 
+BITMAP_TOOLS = {"height2normal", "height2ssbump", "normal2ssbump", "mksheet", "pfm2tgas",
+                "vtf2tga", "vtex_dll", "studiorender"}
+SORTED_REFERENCES = BITMAP_TOOLS | OLDER_TOOLS | {
+    "captioncompiler", "dmxconvert", "soundsystem", "sourcevr", "unicode", "vbspinfo",
+}
+
 # Defines every Jenkins module has that the VPCs only set for $SOURCESDK: retail has no RAD
 # Telemetry (no g_Telemetry export from tier0, no imports of it).
 EXTRA_DEFINES = ["RAD_TELEMETRY_DISABLED"]
@@ -224,6 +230,21 @@ class Builder:
     def standin(self, prebuilt):
         return bitmap_library(STANDIN_DIR, STANDINS[prebuilt], prebuilt)
 
+    def sdk_bitmap(self, module):
+        """MSBuild's librarian includes the two encoders in bitmap.lib."""
+        if "_sdk_lib" not in module:
+            project = module["project_dir"]
+            out = self.outdir(module)
+            log = os.path.join(REPO, out, "_build.log")
+            inputs = [module["_lib"]] + [self.standin(lib["prebuilt"]) for lib in module["libs"]
+                                         if lib.get("prebuilt") in STANDINS]
+            args = ["/nologo", r"/OUT:Release\bitmap_sdk.lib"] + [relto(project, p) for p in inputs]
+            rc, _ = run_in(project, "lib", args, log)
+            if rc:
+                raise RuntimeError(f"Cannot archive bitmap with the SDK encoders. See {log}")
+            module["_sdk_lib"] = os.path.join(out, "bitmap_sdk.lib")
+        return module["_sdk_lib"]
+
     def thirdparty_implib(self, key):
         """Repo-relative import library for a third-party DLL, from the retail DLL's exports."""
         import pefile
@@ -284,12 +305,16 @@ class Builder:
                 base = os.path.splitext(os.path.basename(s["path"]))[0]
                 rc, dt = run_in(proj, "mc", ["-um", relto(proj, s["path"]), "-z", base + "Events"], log)
                 print("  mc %s rc=%d" % (s["path"], rc))
+                if rc:
+                    failed.append(s["path"])
             elif s["lang"] == "rc":
                 rc, dt = run_in(proj, "rc", ["/nologo", "/d", "NDEBUG", "/l", "0x409",
                                              "/i", relto(proj, "devtools/bytematch/bms/win/rc-include"),
                                              "/fo", "Release\\" + os.path.splitext(os.path.basename(s["path"]))[0] + ".res",
                                              relto(proj, s["path"])], log)
                 print("  rc %s rc=%d" % (s["path"], rc))
+                if rc:
+                    failed.append(s["path"])
         # precompiled-header creators first
         order.sort(key=lambda k: 0 if k[3] == "create" else 1)
         for key in order:
@@ -325,11 +350,19 @@ class Builder:
     def build(self, name, dep=False):
         if name in self.built:
             return self.built[name]
-        m = M.module(name)
+        if name == "mathlib_legacy":
+            m = M.module("mathlib")
+            m["project_dir"] = "mathlib/legacy"
+            m["defines"].append("BMS_WIN_LEGACY_TOOLS")
+            os.makedirs(os.path.join(REPO, m["project_dir"]), exist_ok=True)
+        else:
+            m = M.module(name)
         self.built[name] = m
         if m["output"] in NO_DEBUG_MARKER:
             m["sources"] = [s for s in m["sources"] if s["path"] != "common/debug_dll_check.cpp"]
         for i, l in enumerate(m["libs"]):
+            if m["output"] in OLDER_TOOLS and l.get("project") == "mathlib":
+                l["project"] = "mathlib_legacy"
             if l.get("prebuilt") in PREBUILT_PROJECTS:
                 m["libs"][i] = {"project": PREBUILT_PROJECTS[l["prebuilt"]], "path": l["prebuilt"]}
             elif (l.get("prebuilt") or l.get("implib") or l.get("external")) in THIRDPARTY_IMPLIBS:
@@ -380,6 +413,8 @@ class Builder:
         libs = []
         for l, d in zip([l for l in m["libs"] if l.get("project") or l.get("implib")], deps):
             p = d.get("_lib") or d.get("_implib")
+            if m["output"] in BITMAP_TOOLS and d["output"] == "bitmap":
+                p = self.sdk_bitmap(d)
             if p:
                 libs.append(relto(proj, p))
         # Retail MSBuild links lzma.lib (with _LZMA_PROB32) before tier1.lib (without _LZMA_PROB32).
@@ -387,16 +422,26 @@ class Builder:
         if lz:
             libs = lz + [x for x in libs if x not in lz]
         # These projects resolve interface globals before the tier1 members.
-        if m["output"] in {"splitskybox", "captioncompiler", "mdllib", "inputsystem",
-                           "soundsystem", "sourcevr", "vtex_dll"}:
+        if m["output"] in {"splitskybox", "mdllib", "inputsystem", "vtex_dll"}:
             archives = {lib.rsplit("\\", 1)[-1].lower(): lib for lib in libs}
             if "interfaces.lib" in archives and "tier1.lib" in archives:
                 libs.remove(archives["interfaces.lib"])
                 libs.insert(libs.index(archives["tier1.lib"]), archives["interfaces.lib"])
+        # MSBuild appends the sorted project references after the explicit
+        # linker inputs. Keep the original ordering for other project versions.
+        project_refs = []
+        if m["output"] in SORTED_REFERENCES:
+            project_refs = sorted(libs, key=lambda path: path.rsplit("\\", 1)[-1].lower())
+            libs = []
         prebuilt = [l["prebuilt"] for l in m["libs"] if l.get("prebuilt")]
         for d in deps:   # a static library's own $Lib prebuilts and $File .libs go to whoever links it
             if d["type"] == "lib":
-                prebuilt += [l["prebuilt"] for l in d["libs"] if l.get("prebuilt") and l["prebuilt"] not in prebuilt]
+                for lib in d["libs"]:
+                    pb = lib.get("prebuilt")
+                    if m["output"] in BITMAP_TOOLS and d["output"] == "bitmap" and pb in STANDINS:
+                        continue
+                    if pb and pb not in prebuilt:
+                        prebuilt.append(pb)
                 for f in d.get("file_libs", ()):
                     p = f["path"]
                     if os.path.exists(os.path.join(REPO, p)):
@@ -445,7 +490,7 @@ class Builder:
         # MSBuild places MASM outputs before the C and C++ objects.
         assembly = {Path(s["path"]).stem.lower() for s in m["sources"] if s["lang"] == "asm"}
         objs.sort(key=lambda obj: Path(obj.replace("\\", "/")).stem.lower() not in assembly)
-        args += objs + res + libs + syslibs
+        args += objs + res + libs + syslibs + project_refs
         rc, dt = run_in(proj, "link", args, log)
         wineserver_kill()  # link /DEBUG leaves mspdbsrv running
         print("  link %s rc=%d %.0fs" % (outname, rc, dt))

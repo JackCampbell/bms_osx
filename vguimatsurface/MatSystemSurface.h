@@ -107,9 +107,15 @@ public:
 
 	// textured rendering functions
 	virtual int  CreateNewTextureID( bool procedural = false, bool bShareable = false );
+#if defined( _MSC_VER ) && defined( _M_IX86 )
+	virtual void *GetShareableTextureHandle( int id );
+	virtual uint32 CompareExchangeShareableTextureLock( int id, uint32 nExpected, uint32 nDesired );
+	virtual uint32 LoadShareableTextureLock( int id );
+#else
 	virtual void *GetTextureShareableHandle( int id );
 	virtual uint32 CompareExchangeTextureShareableLock( int id, uint32 nExpected, uint32 nDesired );
 	virtual uint32 LoadTextureShareableLock( int id );
+#endif
 	virtual bool IsTextureIDValid(int id);
 
 	virtual bool DrawGetTextureFile(int id, char *filename, int maxlen );
