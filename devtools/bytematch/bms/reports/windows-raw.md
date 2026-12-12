@@ -1,5 +1,53 @@
 # Win32 whole-file comparison for build 26713286
 
+## Scoped Win32 links at `c0cedee8b`
+
+Moving the eye material caches before the two hull caches and the five validation declarations after the material strings removed 38 differing code bytes and 425 differing read-only data bytes in StudioRender. The changes apply only to MSVC x86. Both vertex routines still match. Neither DLL matches the retail SHA-256.
+
+I linked the parent and the change against the same private copies of the November int12 objects, with three library members rebuilt from current source. These are scoped comparisons. The complete and partial ledgers are unchanged.
+
+| Image | Whole-file differences | .text | .rdata | .data | .reloc |
+|---|---:|---:|---:|---:|---:|
+| StudioRender at `670bb0f32` | 15,246 | 4,070 | 454 | 6 | 59 |
+| StudioRender at `c0cedee8b` | 14,783 | 4,032 | 29 | 6 | 59 |
+| InputSystem at `c0cedee8b` | 11,158 | 130 | 342 | 0 | 0 |
+
+The StudioRender map puts the seven eye caches at RVAs `0x9b234` through `0x9b24c` and the hull caches at `0x9b250` and `0x9b254`. The validation names now start at `0x8b1cc`, immediately before the group of mesh strings starting with `Model Verts` at `0x8b290`. All 29 remaining differences in `.rdata` fall in the debug and export timestamps or CodeView ID and age.
+
+| StudioRender code span | Start RVA | Bytes compared | Differing bytes |
+|---|---:|---:|---:|
+| Compressed `R_AddVertexToMesh` | `0x6cf20` | 2,640 | 0 |
+| Uncompressed `R_AddVertexToMesh` | `0x6d970` | 2,256 | 0 |
+| `R_StudioBuildMeshGroup` through the start of `R_StudioBuildMeshStrips` (exclusive) | `0x715b0` | 6,880 | 4,016 |
+
+The mesh group routine first differs in a stack slot at the instruction at `0x715d9`. The first strip scan branches to `0x71a8c` in retail and `0x71aa3` in the rebuild. The next routine starts at the same RVA in both. Each image has 54 HIGHLOW relocation sites absent in the other. All of those sites are inside this span. Using the normal accessor produced the same object code. Moving the strip limit and step into locals shortened the span by 32 bytes. Separate tangent and bitangent helpers lengthened it by 48 bytes. I discarded those trials.
+
+The other 16 code differences are address operands. Five reference the three lighting tables in `r_studiolight.obj`. Their pointer order also accounts for all six differing bytes in `.data`. Retail puts the ordinary, constant directional and distance falloff tables in that order. The rebuild puts the ordinary table last. Eleven code differences reference flags in `MathLib_Init` and `MathLib_SSEEnabled`. The retail initialization flag is at RVA `0x40e9ea` and the rebuilt flag at `0x40e9f8`.
+
+InputSystem reproduces the 130 differing code bytes in the complete ledger. I checked each operand against both import tables. All 118 KERNEL32 and 12 USER32 references resolve to the same DLL and function. Three rotations explain the 63 moved slots. Relative to retail, `QueryPerformanceCounter` moved 38 slots later, `DeleteCriticalSection` moved 13 later and `GetWindowLongW` moved nine earlier. Explicitly linking kernel32.lib before shell32.lib raised the code count to 183. I kept the existing link order.
+
+### Repeat the scoped links
+
+Run the [probe](../win9/probe_studiorender.py) at the repository root on the case-insensitive Mac volume. The command below uses the shared low-priority lock for this session. It needs the local Wine and VS2013 cache, the int12 FD Release directory on Expansion and depot 362894 for build 26713286. The probe clones the local null-graphics prefix, prints its private output directory and runs one source per compiler process. It passes `/cgthreads1` to CL and `/CGTHREADS:1` to LINK.
+
+```sh
+/tmp/bms-build-slot.4TT41yoz/run-win python3 -B -u devtools/bytematch/bms/win9/probe_studiorender.py --control --inputsystem
+```
+
+The probe recompiles interfaces.cpp, mathlib_base.cpp and convar.cpp in private archives. It uses the cached bitmap archive directly. Neither StudioRender map lists a member from that archive. The control uses r_studiodraw.cpp and studiorendercontext.cpp from `670bb0f32`. Both links share a freshly compiled r_studiolight.cpp. The optional InputSystem link recompiles inputsystem.cpp, inputsystem_win32.cpp, key_translation.cpp and steamcontroller.cpp. The probe checks the retail digests against the full ledger and uses the existing whole-file comparison. Expect exit 1 while the DLLs differ.
+
+I verified the digests with `shasum -a 256`. A second private run gave identical `.text`, `.data` and `.reloc` bytes for each corresponding image. Link timestamps and PDB IDs vary. The hashes below identify the recorded probe run.
+
+| Image | SHA-256 |
+|---|---|
+| StudioRender retail | `d84feb29f4d94e7e9fb4ad87e19f938efeadf0f161471dd33a2ed1b617b2eca2` |
+| StudioRender control | `d61d8798a1de7c189c920913950f638d2a27f2b772900d868b4c7838fe16eed1` |
+| StudioRender changed | `29f277a68bd25b6525c53c4dac8496089c112acae619890b1123fc3f4861c0aa` |
+| InputSystem retail | `02cffe18fb4bf79e43a639d49dea579b0ac02fe6bae5af9943e7fd25e9fbeb23` |
+| InputSystem rebuilt | `4e8016c02eb5b05e1f216ac01825b68517fa3fbf0ed99743a66ae616c273ee3a` |
+
+All 29 tests passed. Preprocessing the two edited sources with the validation include expanded and unrelated includes omitted gave the same tokens as `670bb0f32` for Win64, Darwin and Scout. This checks the guards only. I ran no other platform builds or game processes.
+
 ## StudioRender after the tangent fixes at `e7c6a126e`
 
 The incremental link before the December 12 reboot had 4,072 differing code bytes, down from 110,060. Both aligned spans of `R_AddVertexToMesh` matched in full. The compressed span starts at RVA `0x6cf20` and covers 2,640 bytes. The uncompressed span starts at RVA `0x6d970` and covers 2,256 bytes. Of the remaining code differences, 25 precede these routines and 4,047 follow them.

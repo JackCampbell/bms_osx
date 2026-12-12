@@ -68,6 +68,16 @@ static TableVector	hullcolor[8] =
 //-----------------------------------------------------------------------------
 // 
 //-----------------------------------------------------------------------------
+#if defined( _MSC_VER ) && defined( _M_IX86 )
+// Win32 stores the seven eye material caches before the two hull caches.
+static unsigned int eyeOriginCache = 0;
+static unsigned int eyeUpCache = 0;
+static unsigned int irisUCache = 0;
+static unsigned int irisVCache = 0;
+static unsigned int glintUCache = 0;
+static unsigned int glintVCache = 0;
+static unsigned int glintCache = 0;
+#endif
 static unsigned int s_nTranslucentModelHullCache = 0;
 static unsigned int s_nSolidModelHullCache = 0;
 void CStudioRender::R_StudioDrawHulls( int hitboxset, bool translucent )
@@ -2499,12 +2509,14 @@ int CStudioRender::R_StudioDrawDynamicMesh( IMatRenderContext *pRenderContext, m
 //-----------------------------------------------------------------------------
 // Sets the material vars for the eye vertex shader
 //-----------------------------------------------------------------------------
+#if !defined( _MSC_VER ) || !defined( _M_IX86 )
 static unsigned int eyeOriginCache = 0;
 static unsigned int eyeUpCache = 0;
 static unsigned int irisUCache = 0;
 static unsigned int irisVCache = 0;
 static unsigned int glintUCache = 0;
 static unsigned int glintVCache = 0;
+#endif
 void CStudioRender::SetEyeMaterialVars( IMaterial* pMaterial, mstudioeyeball_t* peyeball, 
 		Vector const& eyeOrigin, const matrix3x4_t& irisTransform, const matrix3x4_t& glintTransform )
 {
@@ -2551,7 +2563,9 @@ void CStudioRender::SetEyeMaterialVars( IMaterial* pMaterial, mstudioeyeball_t* 
 //-----------------------------------------------------------------------------
 // Specialized routine to draw the eyeball
 //-----------------------------------------------------------------------------
+#if !defined( _MSC_VER ) || !defined( _M_IX86 )
 static unsigned int glintCache = 0;
+#endif
 int CStudioRender::R_StudioDrawEyeball( IMatRenderContext *pRenderContext, mstudiomesh_t* pmesh, studiomeshdata_t* pMeshData,
 	StudioModelLighting_t lighting, IMaterial *pMaterial, int lod )
 {
