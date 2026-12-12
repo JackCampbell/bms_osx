@@ -16,6 +16,8 @@ The [Win32 builder](../win/build.py) now evaluates the VPC with `$RETAIL` for Sp
 
 The linker folded the two identical Release methods at RVA `0xcdc0`. Retail chose `0xd160`. This shifts the intervening functions by 16 bytes. The [probe](../win9/probe_runtime.py) counts every raw difference before checking the correspondence. It verifies every code byte by function, including 21 direct call targets, all 2,851 relocations and their targets, all 59 import slots and CreateInterface at `0xc720`. The remaining read-only differences include vtable pointers, three tier0 import hints and build metadata. Retail has 4,800 trailing bytes beyond its last section and a zero certificate directory size.
 
+Two further builds reproduced the same code hash and all 910 differences. Of those, 909 fall between RVA `0xcdc0` and `0xd170` (end excluded). The remaining byte at `0xc286` belongs to a relocated pointer to `CreateSpeexVoiceCodec`. Its target moves from `0xce80` to `0xce90`. The 16 bytes of the shared `Release` function, including its alignment padding, match at the two addresses.
+
 ### Reproducing the Speex comparison
 
 Use the existing VS2013 Update 5 toolchain, int12 FD tier0, interfaces and vstdlib archives, and SDK 2013 source tree. Set `BMS_SDK2013_PUBLIC` to the SDK's public directory if it differs from `/Volumes/Storage/sco/source-sdk-2013/src/public`. Run each command separately from the checkout. Set `OUT` to the Release directory printed by the probe. The probe exits with status 1 for a whole-file difference. Each invocation uses a private null-graphics Wine prefix.
