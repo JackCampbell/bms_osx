@@ -1973,7 +1973,13 @@ void CNPC_Gonarch::GatherConditions()
 			bool bSpit;
 			if ( m_tGSState == GONARCHSTATE_MAPB_CLIFF )
 			{
+#ifdef BMS_WIN32_SERVER
+				Vector vecOffset = pEnemy->GetAbsOrigin() - GetAbsOrigin();
+				VectorNormalize( vecOffset );
+				bSpit = CalculateSpitLocationOffset( idMortar, pEnemy->GetAbsOrigin(), vecOffset * -200.0f, m_vecUnknown75a4[0], m_vecUnknown75ec[0], m_vSpitVelocity[0] );
+#else
 				bSpit = CalculateSpitLocationOffset( idMortar, pEnemy->GetAbsOrigin(), ( pEnemy->GetAbsOrigin() - GetAbsOrigin() ).Normalized() * -200.0f, m_vecUnknown75a4[0], m_vecUnknown75ec[0], m_vSpitVelocity[0] );
+#endif
 			}
 			else
 			{
@@ -2134,7 +2140,11 @@ void CNPC_Gonarch::GatherConditions()
 				bAttack = true;
 			}
 
+#ifdef BMS_WIN32_SERVER
+			vecDelta = vecDelta.Normalized();
+#else
 			VectorNormalize( vecDelta );
+#endif
 
 			Vector vecForward;
 			GetVectors( &vecForward, NULL, NULL );
@@ -7373,7 +7383,8 @@ void CNPC_Gonarch::ChargeLookAhead( void )
 	Vector vecForward;
 	GetVectors( &vecForward, NULL, NULL );
 #ifdef BMS_WIN32_SERVER
-	Vector vecTestPos = ( vecForward * m_flGroundSpeed * 0.75 ) + GetAbsOrigin();
+	Vector vecTestPos = vecForward * m_flGroundSpeed * 0.75f;
+	vecTestPos = GetAbsOrigin() + vecTestPos;
 #else
 	Vector vecTestPos = GetAbsOrigin() + ( vecForward * m_flGroundSpeed * 0.75 );
 #endif

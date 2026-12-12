@@ -714,12 +714,20 @@ void CAI_BaseColleague::ToggleFollow( CBaseEntity *pActivator )
 	{
 		if ( IsOkToSpeakInResponseToPlayer() )
 		{
+#ifdef BMS_WIN32_SERVER
+			bool bStop = !PreventFollowPlayer();
+			if ( !bStop )
+				bStop = ( GetExpresser()->SpokeConcept( TLK_HELLO ) || !Speak( TLK_HELLO ) ) && !Speak( "TLK_VITALIDLE" ) && !Speak( TLK_USE );
+
+			if ( bStop )
+#else
 			if ( !PreventFollowPlayer() )
 			{
 				SetSpeechTarget( pActivator );
 				Speak( TLK_STOPFOLLOW );
 			}
 			else if ( ( GetExpresser()->SpokeConcept( TLK_HELLO ) || !Speak( TLK_HELLO ) ) && !Speak( "TLK_VITALIDLE" ) && !Speak( TLK_USE ) )
+#endif
 			{
 				SetSpeechTarget( pActivator );
 				Speak( TLK_STOPFOLLOW );

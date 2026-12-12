@@ -592,7 +592,12 @@ public:
 
 	void			SetOuter( HOST *pOuter )	{ m_pOuter = pOuter; }
 
+#ifdef BMS_WIN32_SERVER
+	// VC12 places this helper after LoadMainBehaviorTreeScript in each host.
+	void			LoadTreeFromFile( const char *pszPath )
+#else
 	void			BuildFromFile( const char *pszPath )
+#endif
 	{
 		KeyValues *pTreeKeyValues = new KeyValues( pszPath );
 		if ( pTreeKeyValues->LoadFromFile( filesystem, pszPath, "GAME" ) )
@@ -689,7 +694,11 @@ CBehaviorTreeNodeBase *CBehaviorTreeNodeNPCRootBase< HOST >::TraverseKeyValuesNo
 			const char *pszPath = pKeyValues->GetString( "Path" );
 
 			CBehaviorTreeNodeNPCRoot *pRoot = new CBehaviorTreeNodeNPCRoot( m_pOuter );
+#ifdef BMS_WIN32_SERVER
+			pRoot->LoadTreeFromFile( pszPath );
+#else
 			pRoot->BuildFromFile( pszPath );
+#endif
 
 			return pRoot;
 		}
