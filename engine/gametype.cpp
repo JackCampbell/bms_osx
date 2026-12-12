@@ -4,7 +4,9 @@
 //
 //===========================================================================//
 
+#ifndef BMS_WIN32
 #include "tier1/KeyValues.h"
+#endif
 #include "tier1/utlstringmap.h"
 #include "tier1/fmtstr.h"
 #include "tier1/convar.h"
@@ -14,8 +16,9 @@
 #include "engine/igametypes.h"
 #include "mathlib/vector2d.h"
 
-// memdbgon must be the last include file in a .cpp file!!!
+#ifndef BMS_WIN32
 #include "tier0/memdbgon.h"
+#endif
 
 class CGameTypes : public IGameTypes
 {
@@ -38,18 +41,18 @@ private:
 	CUtlStringMap< KeyValues * > m_mapCampaigns;
 };
 
+#ifdef BMS_WIN32
+// Declare the game types before the KeyValues dump context so VC12 emits their vtables first.
+#include "tier1/KeyValues.h"
+#include "tier0/memdbgon.h"
+#endif
+
 static CGameTypes s_GameTypes;
 EXPOSE_SINGLE_INTERFACE_GLOBALVAR( CGameTypes, IGameTypes, VENGINE_GAMETYPES_VERSION, s_GameTypes );
 
-CON_COMMAND( campaigns_reload, "Reload campaign metadata" )
-{
-	s_GameTypes.Initialize();
-}
-
-CON_COMMAND( campaigns_debug_print, "Print all campaign metadata" )
-{
-	s_GameTypes.DebugPrint();
-}
+#ifndef BMS_WIN32
+#include "gametype_commands.inl"
+#endif
 
 CGameTypes::CGameTypes() :
 	m_bInitialized( false ),
@@ -92,12 +95,9 @@ KeyValues *CGameTypes::GetAllCampaigns()
 	return m_pMetadata ? m_pMetadata->FindKey( "Campaigns" ) : NULL;
 }
 
-void CGameTypes::DebugPrint()
-{
-	DevMsg( "Black Mesa metadata:\n" );
-	KeyValuesDumpAsDevMsg( m_pMetadata, 1, 0 );
-	DevMsg( "Black Mesa metadata end.\n" );
-}
+#ifndef BMS_WIN32
+#include "gametype_debug.inl"
+#endif
 
 void CGameTypes::ParseCampaignFromFile( const char *pszFile, bool bBuiltIn, uint64 ullWorkshopId )
 {
@@ -264,3 +264,7 @@ void CGameTypes::ParseCampaignFromFile( const char *pszFile, bool bBuiltIn, uint
 
 	DevMsg( "\tCampaign %s ver %s loaded %d game modes.\n", szName, szVersion, numModes );
 }
+
+#ifdef BMS_WIN32
+#include "gametype_commands.inl"
+#endif

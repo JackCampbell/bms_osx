@@ -5,6 +5,9 @@
 //=============================================================================//
 
 #include "client_pch.h"
+#ifdef BMS_WIN32
+#include "cl_sessiondata.inl"
+#endif
 #include "cl_sessionmanager.h"
 #include "mathlib/vector4d.h"
 #include "cdll_int.h"
@@ -15,23 +18,9 @@
 
 extern IVEngineClient *engineClient;
 
-enum SessionDataType { SESSION_MODEL_DATA, SESSION_DATA_COUNT };
-
-static const char *GetSessionDataName( int eType )
-{
-#if defined( _MSC_VER ) && defined( _M_IX86 )
-	// VC12 keeps the session loops when the inlined lookup uses a switch.
-	switch ( eType )
-	{
-	case SESSION_MODEL_DATA:
-		return "ModelData";
-	default:
-		return "INVALID";
-	}
-#else
-	return eType != 0 ? "INVALID" : "ModelData";
+#ifndef BMS_WIN32
+#include "cl_sessiondata.inl"
 #endif
-}
 
 CClientSessionManager::~CClientSessionManager()
 {

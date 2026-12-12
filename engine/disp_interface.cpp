@@ -564,18 +564,9 @@ void DispInfo_BuildPrimLists( int nSortGroup, SurfaceHandle_t *pList, int listCo
 
 ConVar disp_dynamic( "disp_dynamic", "0" );
 
-CON_COMMAND( print_disp_groups, "Prints displacement groups." )
-{
-	Msg( "There are %d displacement groups.\n", g_DispGroups.Count() );
-	for ( int i = 0; i < g_DispGroups.Count(); i++ )
-	{
-		CDispGroup *pGroup = g_DispGroups[i];
-		if ( pGroup )
-		{
-			Msg( "\tDisplacement group %d: (%d meshes) (%s material)\n", i, pGroup->m_Meshes.Count(), pGroup->m_pMaterial->GetName() );
-		}
-	}
-}
+#ifndef BMS_WIN32
+#include "disp_print_groups.inl"
+#endif
 #line 566
 
 void DispInfo_DrawPrimLists( IMatRenderContext *pRenderContext, ERenderDepthMode DepthMode )
@@ -1612,3 +1603,6 @@ void DispInfo_RenderList( IMatRenderContext *pRenderContext, int nSortGroup, Sur
 #endif
 }
 
+#ifdef BMS_WIN32
+#include "disp_print_groups.inl"
+#endif

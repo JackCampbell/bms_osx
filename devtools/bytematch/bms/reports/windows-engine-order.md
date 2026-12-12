@@ -248,3 +248,57 @@ Of the 835 remaining code bytes, 615 are in shared HIGHLOW fields. These include
 3. Repeat the preceding interval, JPEG, COFF, interface and client checks. Compare imports by address, DLL and symbol or ordinal at every shared code relocation pointing into either import table. For each image use its own sorted distinct map starts to measure literal intervals. Check the original literal intervals separately against the new image.
 
 The link emitted no LNK4206 warnings. The librarian reported LNK4221 for `newbitbuf.obj`. The compiles reported the two DirectSound macro redefinitions and C4127 in the Steam SDK header. All 61 win9 tests passed. Preprocessed tokens agreed with the parent under Scout and Darwin with SDL and ordinary VC12 x86 defines, expanding the local inline files and omitting unrelated includes. I did not build those platforms, link a full client or run the game. The full ledgers are unchanged.
+
+## Win32 ambient lighting, RTTI and data order
+
+Starting at `8d3f1ec6f`, the scoped VC12 link reduced the raw .text difference against depot 362894 build 26713286 from 835 bytes to 261. The section still has 3,265,402 virtual bytes and 3,265,536 raw bytes. Its raw SHA-256 is `36ddf263efd48c01ff5bcf6ac8b50b52c205ce740990ddac593ed5d6ac1d35b5`.
+
+| Cumulative link | Whole-file differences | Raw .text differences | Differing shared HIGHLOW bytes | Exact HIGHLOW fields | Literal map entries |
+|---|---:|---:|---:|---:|---:|
+| Previous engine link | 57,288 | 835 | 615 | 64,790 | 18,932 |
+| Session, music, commands, system globals and VGUI RTTI | 16,700 | 495 | 275 | 65,062 | 19,099 |
+| Ambient cube, campaign debug output and VTF | 16,331 | 377 | 230 | 65,097 | 19,108 |
+| Render declarations, allocation labels and Workshop | 15,176 | 287 | 140 | 65,168 | 19,141 |
+| Client slot and campaign vtables | 14,727 | 270 | 123 | 65,181 | 19,153 |
+| Recompiled matrix and ConVar members | 14,718 | 261 | 114 | 65,184 | 19,155 |
+
+### Instruction differences
+
+In `EvaluateAmbientCube`, spelling out the two X comparisons and keeping `Max` and `Min` for Y and Z gives VC12 the retail instruction order. Using the helpers on all three axes differed by 73 bytes. Using comparisons throughout differed by 34. The complete 528-byte interval at 0x101d1bf0 now matches through the start of `FastRejectLightSource`.
+
+The remaining 147 bytes outside shared HIGHLOW fields are in six functions. The source trials changed expression order, local lifetimes, vector loads, indexing and mask operands. None improved these intervals without other differences.
+
+| Function | Address | Bytes | Observed difference |
+|---|---|---:|---|
+| DrawStaticPropArrayFast | 0x10115080 | 60 | The first cube sum adds X before Y and Z. Retail adds X last. |
+| IntersectRayWithBoxBrush | 0x10189580 | 46 | XMM6 and XMM7 trade places. |
+| DispInfo_ClearDecalFlags | 0x100f11e0 | 19 | The loop assigns EAX, ECX and EDX differently. |
+| Mod_LoadVertNormals | 0x1012a010 | 16 | EAX and ECX trade places. |
+| StaticPropColorMeshCallback | 0x10118fc0 | 4 | The pointer base, displacements and operand order differ. |
+| S_Update | 0x10070180 | 2 | The mask operation differs. |
+
+### Data and archive order
+
+The older VGUI objects supplied an extra 28-byte base class descriptor for `IForceVirtualInheritancePanel` at 0x103eacac. Its attributes were 0x50. The existing Win32 declaration in `Panel.h` produces the private virtual base descriptor at 0x103e71f0 with attributes 0x5d. Recompiling the stale contributors left 735 base descriptors, 655 complete object locators and 682 class hierarchies, matching retail. This also corrected the 24-byte shift in the aligned exception data. The .rdata virtual size now matches at 0xd70d0.
+
+The session lookup precedes the manager declarations. All eight session functions now match across 613 bytes. Moving the Workshop helpers to their Win32 definition order fixed all 31 differences in [0x10246d60, 0x10247840). The render header places `g_pToolBSPTree` at 0x103f9310, followed by the leaf count and flat color. The dynamic and static allocation labels now start at 0x10342374 and 0x10342390. Rebuilding VTF placed the base header data map at 0x103ff8fc. The existing matrix pivot threshold and vector angle conversion in the checkout fixed the last nine bytes in the archive refresh.
+
+Of the 114 remaining HIGHLOW bytes, 40 refer to save data maps, 31 to audio cache state, 20 to mathlib state, 11 to the video interface, 10 to language tables and two to world enumerator vtables. The save header trial displaced all 68 previously correct references to `saverestore`. The audio header trials either retained the wrong cache pointer or moved the flush counter. The final link keeps the original save and audio headers.
+
+### Repeat the scoped link
+
+1. Start with the previous `menus.rsp` and preserve its object and archive order. Use private copies and the logged integration 12 FC Release flags. Keep /Z7 and /DBMS_WIN32 for engine sources. Rebuild the render precompiled header and all 26 consumers, including `shadowmgr`. Use the previous matching audio and client headers for `snd_dma` and `cl_sessionmanager`.
+2. Recompile both Workshop sources, `cmd`, `gametype`, `language`, `lightcache` and `sys_dll`. Refresh `bugreporter`, `vgui_askconnectpanel`, `vgui_basebudgetpanel`, `vgui_budgetbargraphpanel`, `vgui_budgethistorypanel` and `vgui_budgetpanelshared` against the current panel header.
+3. Keep the earlier VGUI replacements. Rebuild the linked members that still supplied the public virtual base descriptor. In matsys_controls these were `curveeditorpanel` and `proceduraltexturepanel`. Recompile these 35 vgui_controls members.
+
+   `AnimatingImagePanel`, `AnimationController`, `BitmapImagePanel`, `CheckButton`, `CircularProgressBar`, `CvarToggleCheckButton`, `DirectorySelectDialog`, `Divider`, `EditablePanel`, `ExpandButton`, `GraphPanel`, `ImagePanel`, `InputDialog`, `ListPanel`, `ListViewItem`, `Menu`, `MenuBar`, `MenuButton`, `MenuItem`, `MessageBox`, `PanelListPanel`, `ProgressBar`, `PropertyDialog`, `PropertyPage`, `PropertySheet`, `RadioButton`, `RichText`, `ScalableImagePanel`, `ScrollBar`, `ScrollBarSlider`, `Slider`, `ToggleButton`, `ToolWindow`, `TreeViewListControl` and `URLLabel`.
+
+4. Recompile `vtf`, `vmatrix` and `convar` in their respective archives with the logged library flags and member order. Retain the previous `mathlib_base`. Combine the new tier1 archive with `Rpcrt4.lib` as before. Substitute the private archives in the response file and link with /DEBUG.
+
+### Verification
+
+All 19,212 map entries retained their addresses. The check compared all 18,932 previous literal intervals at their original addresses and all 64,790 previously exact HIGHLOW values. None regressed. The relocation sets agree at all 65,285 sites. All 432 import slots, 4,576 import references and 5,889 targets in [0x10310000, 0x10320000) still match. The channel, mixer client, engine client, Workshop, game, engine VGUI and list view tables retain their 6, 4, 163, 13, 19, 46 and 237 exact entries respectively.
+
+The rendering range dropped from 105 to 64 raw differences. Of 241 bodies, 239 match literally and the same 239 match outside COFF relocations. All 177 JPEG bodies, five voice callbacks, 212 DSP functions and 85 mixer functions remain literal.
+
+The link emitted no LNK4206. The librarian reported LNK4221 for `newbitbuf.obj`. Compiles reported C4189 in RichText, C4355 in Workshop, C4800 in gl_lightmap and C4389 in l_studio. All 61 win9 tests passed. The edited sources retained the parent tokens and include order under Scout, Darwin and ordinary VC12 x86 defines after expanding local inline files and treating other includes as references. This check did not build those platforms. No full build or game run was performed. The full ledgers are unchanged.

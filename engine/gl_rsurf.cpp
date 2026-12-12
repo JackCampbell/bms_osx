@@ -1001,6 +1001,10 @@ void Shader_DrawDynamicChain( IMatRenderContext *pRenderContext, const CMSurface
 #undef Shader_AddSurfaceDynamicGBuffer
 #endif
 
+#ifdef BMS_WIN32
+static const char *const s_pDrawChainsDynamic = "Shader_DrawChainsDynamic";
+#endif
+
 void Shader_DrawChainsDynamic( IMatRenderContext *pRenderContext, const CMSurfaceSortList &sortList, int nSortGroup, ERenderDepthMode DepthMode )
 {
 	VPROF( "Shader_DrawChainsDynamic" );
@@ -1029,6 +1033,10 @@ struct batchlist_t
 	unsigned short firstIndex;
 	unsigned short numIndex;
 };
+
+#ifdef BMS_WIN32
+static const char *const s_pDrawChainsStatic = "Shader_DrawChainsStatic";
+#endif
 
 void Shader_DrawChainsStatic( IMatRenderContext *pRenderContext, const CMSurfaceSortList &sortList, int nSortGroup, ERenderDepthMode DepthMode )
 {
@@ -1765,13 +1773,21 @@ void Shader_DrawChains( IMatRenderContext *pRenderContext, const CWorldRenderLis
 #endif
 	{
 		if ( g_VBAllocTracker )
+#ifdef BMS_WIN32
+			g_VBAllocTracker->TrackMeshAllocations( s_pDrawChainsStatic );
+#else
 			g_VBAllocTracker->TrackMeshAllocations( "Shader_DrawChainsStatic" );
+#endif
 		Shader_DrawChainsStatic( pRenderContext, pRenderList->m_SortList, nSortGroup, DepthMode );
 	}
 	else
 	{
 		if ( g_VBAllocTracker )
+#ifdef BMS_WIN32
+			g_VBAllocTracker->TrackMeshAllocations( s_pDrawChainsDynamic );
+#else
 			g_VBAllocTracker->TrackMeshAllocations( "Shader_DrawChainsDynamic" );
+#endif
 		Shader_DrawChainsDynamic( pRenderContext, pRenderList->m_SortList, nSortGroup, DepthMode );
 	}
 	if ( g_VBAllocTracker )

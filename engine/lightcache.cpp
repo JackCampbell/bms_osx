@@ -612,9 +612,10 @@ dworldlight_t* FindAmbientLight()
 #if defined( BMS_WIN32 )
 static Vector EvaluateAmbientCube( const Vector &dir, const Vector *pCube )
 {
+	// VC12 schedules the unrolled sum differently if the X pair also uses Max and Min.
 	float vWeight[6] =
 	{
-		Max( dir.x, 0.0f ), Min( dir.x, 0.0f ),
+		dir.x > 0.0f ? dir.x : 0.0f, dir.x < 0.0f ? dir.x : 0.0f,
 		Max( dir.y, 0.0f ), Min( dir.y, 0.0f ),
 		Max( dir.z, 0.0f ), Min( dir.z, 0.0f ),
 	};
