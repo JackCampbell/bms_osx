@@ -339,10 +339,23 @@ def engine_link_sources(sources):
     return ordered + tail
 
 
+# The Win32 server places these objects together just before the navigation
+# mesh. The SDK puts Func_Monitor in Source Files and BMS supplies its own
+# ai_allymanager. See reports/windows-server-order.md for the map comparison.
+SERVER_HL2_ORDER = (
+    "npc_playercompanion",
+    "ai_behavior_actbusy", "ai_behavior_functank", "ai_behavior_holster", "ai_behavior_operator",
+    "ai_allymanager", "env_speaker", "env_starfield", "rotorwash",
+    "func_monitor", "func_tank", "script_intro", "script_intro_shared",
+    "npc_bullseye", "npc_crow", "proto_sniper",
+)
+
+
 def game_link_sources(game, sources):
     """Recover the Win32 project folders lost in the flat Linux BMS manifests."""
     sdk = M.Module(game, f"game/{game}/{game}_hl2.vpc")
     folders = {sdk.p.rel(f["path"]).lower(): f["folder"].lower() for f in sdk.p.files}
+    hl2_order = {name + ".cpp": i for i, name in enumerate(SERVER_HL2_ORDER)} if game == "server" else {}
 
     def folder(path):
         name = Path(path).stem
@@ -371,7 +384,10 @@ def game_link_sources(game, sources):
     # Only the BMS inputs participate, including the Windows-only additions.
     def key(source):
         path = source["path"].lower()
-        return folder(path), os.path.basename(path)
+        filename = os.path.basename(path)
+        if filename in hl2_order:
+            return "/source files/hl2 dll", hl2_order[filename], filename
+        return folder(path), len(hl2_order), filename
 
     return sorted(sources, key=key)
 

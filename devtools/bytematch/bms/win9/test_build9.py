@@ -55,6 +55,13 @@ class GameLinkOrderTest(unittest.TestCase):
                 if game == "server":
                     cpp = [Path(s["path"]).stem.lower() for s in ordered if s["lang"] == "c++"]
                     self.assertEqual(cpp[:3], ["gamedll_replay", "sessionmanager", "achievement_saverestore"])
+                    start = cpp.index("simple_bot")
+                    self.assertEqual(cpp[start:cpp.index("nav_area") + 1], [
+                        "simple_bot", "npc_playercompanion", "ai_behavior_actbusy", "ai_behavior_functank",
+                        "ai_behavior_holster", "ai_behavior_operator", "ai_allymanager", "env_speaker",
+                        "env_starfield", "rotorwash", "func_monitor", "func_tank", "script_intro",
+                        "script_intro_shared", "npc_bullseye", "npc_crow", "proto_sniper", "nav_area",
+                    ])
                 examples = (["gamedll_replay", "world", "bms_client", "nextbot", "nav_area",
                              "te_smoke", "navui", "toolframework_server"] if game == "server" else
                             ["mp3player", "replaycamera", "achievementmgr", "c_world",

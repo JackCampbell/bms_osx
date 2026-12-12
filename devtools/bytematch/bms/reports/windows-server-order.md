@@ -58,7 +58,7 @@ For the link comparison, start with the `### link` line in `$S/_build.log`. I us
 2. Use the logged flags, including /OPT:REF and /OPT:NOICF. Replace the temporary /PDB argument with `/PDB:Release\server.pdb` and add /CGTHREADS:1. Keep ftol3 first. Reorder the Release objects with the snippet below. Put the original bare system library names first after the objects, then steam_api.lib, then the remaining archives sorted by lowercase basename.
 3. Set `BMS_WINEPREFIX` to the private copy before importing [build](../win/build.py). Set `build.REPO` to the private src directory. Use the slot's run-win wrapper for each separate invocation of `build.run_in("game/server", "link", args, log)`. Stop the private Wine server with `build.wineserver_kill()` after each link. Save the DLL, PDB and map outside Release before the next invocation. Compare each DLL against the same retail file with [raw_pe](../win9/raw_pe.py).
 
-The following uses the current builder to compute the two orders from the same list of logged object arguments. It restores sessionmanager.cpp's former fallback sort position for the baseline.
+The following uses the builder at `c674ba081` to compute the two orders from the same list of logged object arguments. It restores sessionmanager.cpp's former fallback sort position for the baseline.
 
 ```python
 from pathlib import Path
@@ -82,3 +82,29 @@ def object_order(original, baseline):
 ```
 
 My baseline SHA-256 was `7558ac819aa5023ac71768fabd838b1d8b6a0e8d9da18a20ebbdcfdab9538c28`. The trial was `7eef52511fe20208c2f58601863db2c6cf680820586f4a5fd9a46e107a3b15a9`.
+
+## Server objects before the navigation mesh
+
+The [Win32 builder](../win2/build2.py) now links 16 server objects between `simple_bot` and `nav_area`. The scoped link removes 16,994 raw code differences and 53,810 whole-file differences against depot 362894 build 26713286. All three links used the same 796 integration 12 project objects, ftol3 and libraries.
+
+| Order | File differences | .text | .rdata | .data | .reloc |
+|---|---:|---:|---:|---:|---:|
+| Control at `c674ba081` | 8,506,411 | 5,763,479 | 1,644,915 | 205,602 | 881,704 |
+| Move Func_Monitor before func_tank | 8,458,175 | 5,748,223 | 1,648,569 | 202,637 | 848,035 |
+| Restore the 16-object sequence | 8,452,601 | 5,746,485 | 1,638,094 | 203,152 | 854,159 |
+
+The SDK puts `Func_Monitor` between `func_lod` and `func_movelinear`. Retail puts it between `rotorwash` and `func_tank`. Moving it shifts `func_movelinear` from 1,248 bytes late to 80 bytes late. Two shared CFuncBrush procedures then come from `func_reflective_glass`. At `player` the gap drops from 1,184 bytes to 96. The full sequence adds 6,124 .reloc differences relative to the single move, but improves .text and .rdata. It also brings the .data virtual size up by 32 bytes to the retail 9,996,360. Section addresses, raw offsets, raw sizes and all 176 import slots stay fixed.
+
+### Evidence and limits
+
+The earlier named pairs put `npc_playercompanion` ahead of the four AI behavior objects and the BMS ally manager after them. In the new link these objects and the rest of the group through most of `func_tank` sit 224 bytes late. The last part of the group sits 128 bytes late. Of 740 PDB procedures in [0x10494ef0, 0x104c0ad0), 474 match only at the first displacement, 240 only at the second and 13 at both. The other 13 miss both. This diagnostic uses [winmatch](../win/winmatch.py) to compare each procedure at its rebuilt length after masking address fields. It gives no new match credit.
+
+The linker retained all 5,452 startup entries. Comparing the decorated name and object in each slot shows 4,036 positions changed. Removing the 28 entries from `Func_Monitor`, `ai_allymanager`, `npc_playercompanion`, `rotorwash` and `script_intro` leaves identical sequences. The new group's 100 consecutive pointers at .rdata offset 0x4e68 appear in retail at 0x4e78 with every target 160 bytes higher. All 100 initializer bodies match there after masking address fields. All 54 references to printable strings of at least four characters agree.
+
+The control and final PDBs contain the same 38,404 project procedures totaling 5,600,163 bytes. Pairing by name and size, with map symbols and object ownership to resolve duplicates, verifies all 55,438 changed direct branch targets. The HIGHLOW fields retain their relative positions. Of the absolute targets, 125,315 resolve through paired symbols, 3,011 keep their offset within the same procedure and 10,091 unmapped references keep their values. The 44,823 other references map 39,062 distinct addresses one to one. Of those references, 44,536 follow both neighboring symbol shifts and 287 follow the preceding symbol only. This leaves their data identity unverified. No other procedure bytes changed.
+
+### Repeat the comparison
+
+Use the private link procedure above with `/tmp/bms-build-slot.4TT41yoz/run-win` separately for each job. Keep the session manager in its corrected position throughout. Call `object_order(original, False)` with the builder at `c674ba081` for the control. For the intermediate trial remove `Func_Monitor.obj` and insert it immediately before `func_tank.obj`. For the final link use the current builder with the same arguments. The [order test](../win9/test_build9.py) checks both neighbors and all 16 objects. The client retains its prior order for all 653 inputs.
+
+The raw .text SHA-256 was `8f79eaa776319481bb85699233428141df6f4a8326a1afa80acef0be9f38e1ee` for the control and `4a88015a3f3f8ce476b0c405acded98e10e7d55f675c5a5c27fb837dc894d6d8` for both the private trial and the builder link. Compare each section with `raw_pe.difference` and read the startup pointers as little-endian DWORDs in .rdata [0x2dc, 0x580c). Use `llvm-pdbutil dump --symbols` for procedure lengths and `winmatch.pe_fields` on each image independently. All 63 win9 and six win tests passed. No full build, game run, score or ledger update took place.
