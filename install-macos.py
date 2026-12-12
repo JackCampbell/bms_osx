@@ -70,7 +70,7 @@ def build(game, cache, jobs, steam):
         runtime = Path(temp)
         stage.stage_runtime(out, runtime, Path('/opt/homebrew/opt/qt@5'))
         stage.install(runtime, game, runtime_only=True)
-    print(f'Installed. Launch with Steam Play or run "{game}/bms_mac.sh" (add --offline for local play).')
+    print(f'Installed. Launch with Steam Play or run "{game}/bms_mac.sh".')
 
 
 def main():

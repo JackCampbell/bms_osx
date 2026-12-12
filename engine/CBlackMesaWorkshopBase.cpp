@@ -160,20 +160,43 @@ void CBlackMesaWorkshopBase::OnQuerySusbcribedAddons( SteamUGCQueryCompleted_t *
 	for ( uint32 i = 0; i < pResult->m_unNumResultsReturned; ++i )
 	{
 		SteamUGCDetails_t details;
+#ifdef OSX
+		if ( !GetSteamUGC()->GetQueryUGCResult( pResult->m_handle, i, &details ) )
+			continue;
+
+		// Steam's 32-bit details size wraps for large games such as Blue Shift.
+		// A download can also lose its installation between the query and this callback.
+		uint64 unSizeOnDisk = 0;
+		uint32 unTimeStamp;
+		char szFolder[MAX_PATH] = {};
+		const bool bInstalled = GetSteamUGC()->GetItemInstallInfo( details.m_nPublishedFileId, &unSizeOnDisk,
+			szFolder, sizeof( szFolder ), &unTimeStamp ) && szFolder[0];
+#else
 		GetSteamUGC()->GetQueryUGCResult( pResult->m_handle, i, &details );
 
 		uint64 unSizeOnDisk;
 		uint32 unTimeStamp;
 		char szFolder[MAX_PATH];
 		GetSteamUGC()->GetItemInstallInfo( details.m_nPublishedFileId, &unSizeOnDisk, szFolder, sizeof( szFolder ), &unTimeStamp );
+#endif
 
 		DebugMessage( BLACKMESA_WORKSHOP_MESSAGE_DEBUG, "\t---------------------------------------\n" );
 		DebugMessage( BLACKMESA_WORKSHOP_MESSAGE_DEBUG, "\tUGC item: %s\n", details.m_rgchTitle );
+#ifdef OSX
+		if ( bInstalled )
+		{
+			DebugMessage( BLACKMESA_WORKSHOP_MESSAGE_DEBUG, "\tUGC path: %s\n", szFolder );
+			DebugMessage( BLACKMESA_WORKSHOP_MESSAGE_DEBUG, "\tUGC size: %llu\n", (unsigned long long)unSizeOnDisk );
+		}
+		uint32 nItemState = GetSteamUGC()->GetItemState( details.m_nPublishedFileId );
+		if ( bInstalled && ( nItemState & k_EItemStateInstalled ) )
+#else
 		DebugMessage( BLACKMESA_WORKSHOP_MESSAGE_DEBUG, "\tUGC path: %s\n", szFolder );
 		DebugMessage( BLACKMESA_WORKSHOP_MESSAGE_DEBUG, "\tUGC size: %d\n", details.m_nFileSize );
 
 		uint32 nItemState = GetSteamUGC()->GetItemState( details.m_nPublishedFileId );
 		if ( nItemState & k_EItemStateInstalled )
+#endif
 		{
 #ifndef DEDICATED
 			if ( OnSubscribedAddonQueried( nItemState, szFolder, pResult->m_handle, &details ) )

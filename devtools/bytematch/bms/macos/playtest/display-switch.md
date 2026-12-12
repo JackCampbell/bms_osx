@@ -5,7 +5,7 @@ On December 11, 2026, I tested the int47 arm64 Metal build on macOS 26.5.2. Disp
 ## Results after the fix
 
 I rebuilt the launcher and engine with the display change and tested them in an isolated int47 game folder.
-Both Metal and OpenGL loaded `bin/offline/libsteam_api.dylib` through `bms_mac.sh --offline`.
+Both Metal and OpenGL used a private test Steam library.
 On each run, the window moved to the built-in panel before the engine converted the requested pixels to points.
 The fullscreen screenshot showed the station scene on both renderers. Both game processes exited with code 0.
 
@@ -17,7 +17,7 @@ The fullscreen screenshot showed the station scene on both renderers. Both game 
 | Return to display 0 | Dell | 1024x640 | 1024x640 | 1024x640 |
 
 To repeat, copy [display-switch.cfg](display-switch.cfg) into a private game's `bms/cfg`.
-Set `SDL_VIDEO_MAC_FULLSCREEN_SPACES=0` and run `./bms_mac.sh --offline -metal -windowed -displayindex 0 -w 1280 -h 720 -novid -condebug +exec display-switch`.
+Set `SDL_VIDEO_MAC_FULLSCREEN_SPACES=0` and run `./bms_mac.sh -metal -windowed -displayindex 0 -w 1280 -h 720 -novid -condebug +exec display-switch`.
 Repeat with `-gl`. Run the cfg once per launch. Check for `BME_DONE` and the four display lines in `bms/console.log`.
 The test saves one JPEG and quits. It changes the private copy's video settings.
 

@@ -105,9 +105,9 @@ while [ $n -gt 0 ]; do
     *) set -- "$@" "$a" ;;
   esac
 done
-echo "  bms_mac.sh -game bms $*" >> "$log"
+echo "  bms_mac.sh $*" >> "$log"
 cd "$game" || exit 1
-exec "$game/bms_mac.sh" -game bms "$@"
+exec "$game/bms_mac.sh" "$@"
 ''' % {'id': TOOL_ID, 'appid': APPID}
 
 

@@ -9,9 +9,10 @@ settings in place. Run the installer again after a Steam repair if any Mac files
 
 For a local Steamworks redistributable, pass `--steam-api /path/to/libsteam_api.dylib` to
 `install-macos.py`. Otherwise it downloads the pinned steamworks-sys 0.9.0 archive and checks
-its SHA-256 before extracting the Mac library. The offline emulator lives in `bin/offline`.
-Only `bms_mac.sh --offline` selects it. Offline and Steam launches share the game folder's
-local saves. Use separate game folders if you want to keep those saves apart.
+its SHA-256 before extracting the Mac library. If the destination already contains
+`bin/libsteam_api.dylib`, the installer preserves it, including symbolic links.
+An Apple Silicon process requires a compatible arm64 Mac library. The installer leaves
+Windows and Linux Steam files and their settings in place.
 
 ## Troubleshooting
 

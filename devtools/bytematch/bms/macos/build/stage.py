@@ -136,12 +136,6 @@ def stage_runtime(build, target, qt):
     stage_binaries(binaries, target, qt.resolve(strict=True), 'arm64')
     shutil.copy2(MAC_SHADER_CACHE, target / 'bms' / MAC_SHADER_CACHE.name)
     copy_retail_script(mac / 'install/bms_mac.sh', target / 'bms_mac.sh')
-    emulator = target / 'bin/offline/libsteam_api.dylib'
-    emulator.parent.mkdir()
-    subprocess.run(['xcrun', 'clang++', '-arch', 'arm64', '-std=c++17', '-dynamiclib',
-                    '-DBMS_STANDALONE', '-install_name', '@rpath/libsteam_api.dylib',
-                    mac / 'playtest/steamstub/steamstub.cpp', '-o', emulator], check=True)
-    subprocess.run(['codesign', '--force', '--sign', '-', emulator], check=True)
 
 
 def stage(args):
@@ -206,7 +200,7 @@ def install(staged, destination, unchecked_metal=False, *, runtime_only=False):
         'bms_osx', 'srcds_osx', 'qt.conf', 'fonts.conf',
         f'bms/{MAC_SHADER_CACHE.name}')]
     if runtime_only:
-        files.extend([Path('bms_mac.sh'), Path('bin/offline/libsteam_api.dylib')])
+        files.append(Path('bms_mac.sh'))
     else:
         files.append(Path('bms.sh'))
     for path in [*files, Path('bin/launcher.dylib'), Path('bms/bin/client.dylib')]:
@@ -217,13 +211,18 @@ def install(staged, destination, unchecked_metal=False, *, runtime_only=False):
     if not (source / qt).is_dir():
         raise ValueError(f'Missing staged Qt runtime: {source / qt}')
 
-    for path in (game, game / 'bms', game / 'bms/bin', game / 'bin', game / 'bin/offline', game / qt.parent, game / qt):
+    for path in (game, game / 'bms', game / 'bms/bin', game / 'bin', game / qt.parent, game / qt):
         if path.is_symlink() or (path.exists() and
                                  (not path.is_dir() or not os.access(path, os.W_OK | os.X_OK))):
             raise ValueError(f'Expected a writable, non-symlink directory at {path}')
     for directory in ('bin', 'bms/bin'):
         files.extend(path.relative_to(source) for path in (source / directory).glob('*.dylib')
                      if path.is_file())
+    # Keep a user-supplied native Steam API, including symlinks. Windows DLLs
+    # and Linux shared objects are never in the Mac file list.
+    api = Path('bin/libsteam_api.dylib')
+    if os.path.lexists(game / api) and api in files:
+        files.remove(api)
     # Metal (-metal or the Renderer option): shipped shader libraries, pipeline list. BlackMesaUI adds the Video
     # options' Renderer row to the retail page as it loads it; earlier stages installed a frozen copy of that page
     # with the row, which would hide Steam's updates to it: remove that copy (only ours: it names the row's cvar).
@@ -235,8 +234,8 @@ def install(staged, destination, unchecked_metal=False, *, runtime_only=False):
     # by rename so a read-only launcher or a hard link can be overlaid safely.
     subprocess.run(['rsync', '-rlptRI', '--no-implied-dirs', '--safe-links',
                     *map(str, files), str(qt), f'{game}/'], cwd=source, check=True)
-    # A stage used for background tests carries app 480 here; always install the real app ID.
-    if not runtime_only:
+    # Never copy a test stage's app ID or overwrite the player's configuration.
+    if not runtime_only and not os.path.lexists(game / 'steam_appid.txt'):
         (game / 'steam_appid.txt').write_text('362890\n')
     print(game)
 

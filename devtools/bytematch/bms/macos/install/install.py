@@ -107,12 +107,17 @@ def stage_entries(stage):
 
 def plan(stage, dest):
     from steamfiles import sha1_file
+    def keep_local(rel):
+        return (rel in NOT_INSTALLED or is_userdata(rel) or
+                rel == 'bin/offline' or rel.startswith('bin/offline/') or
+                (rel == 'bin/libsteam_api.dylib' and os.path.lexists(dest / rel)))
+
     depot = depot_paths()
     store = os.path.realpath(DEPOT_STORE) + '/'
     ours, depot_named, differs = {}, 0, []
     for rel in stage_entries(stage):
         src = stage / rel
-        if rel in NOT_INSTALLED or is_userdata(rel):
+        if keep_local(rel):
             continue
         if os.path.islink(src) and os.path.realpath(src).startswith(store):
             depot_named += 1
@@ -125,7 +130,7 @@ def plan(stage, dest):
         ours[rel] = src
     record = dest / RECORD
     old = set(record.read_text().splitlines()) if record.exists() else set()
-    stale = sorted(r for r in old - set(ours) if r not in depot and not is_userdata(r) and os.path.lexists(dest / r))
+    stale = sorted(r for r in old - set(ours) if r not in depot and not keep_local(r) and os.path.lexists(dest / r))
     changed = [r for r in ours if not same(ours[r], dest / r)]
     return ours, changed, stale, depot_named, differs
 

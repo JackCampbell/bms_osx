@@ -856,7 +856,12 @@ static eSteamInfoInit Sys_TryInitSteamInfo( void *pvAPI, SteamInfVersionInfo_t& 
 		// it accepts a steam_appid.txt in the root directory if the game is
 		// not started through Steam. So we create one there containing the
 		// current AppID
+#if defined( OSX ) && !defined( SWDS )
+		// Keep an existing standalone installation's local Steam configuration.
+		FILE *fh = fopen( "steam_appid.txt", "wx" );
+#else
 		FILE *fh = fopen( "steam_appid.txt", "w" );
+#endif
 		if ( fh  )
 		{
 			CFmtStrN< 128 > strAppID( "%lu\n", VerInfo.AppID );

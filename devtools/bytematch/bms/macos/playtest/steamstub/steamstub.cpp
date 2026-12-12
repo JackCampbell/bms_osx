@@ -1,4 +1,4 @@
-// Offline stand-in for libsteam_api.dylib for standalone single-player and private playtests.
+// Offline stand-in for libsteam_api.dylib in this lane's private test stage only (Steam was not running).
 // Based on lane bms-r8-save-compat's Linux fixture. It never talks to a Steam client: no IPC, no account data.
 // Interfaces are objects whose virtual slots return 0, except the few the game needs a real value from.
 // Slot numbers follow public/steam/*.h in this tree (the headers the Mac build is compiled with), counting the
@@ -24,15 +24,10 @@ uint64_t Zero(Object *) { return 0; }
 uint64_t One(Object *) { return 1; }
 const char *Empty(Object *) { return ""; }
 const char *English(Object *) { return "english"; }
-#ifdef BMS_STANDALONE
-const char *Persona(Object *) { return "Player"; }
-uint64_t AppID(Object *) { return 362890; }
-#else
 const char *Persona(Object *) { return "hudglow-test"; }
-uint64_t AppID(Object *) { return 480; }
-#endif
 uint64_t OfflineID(Object *) { return (uint64_t(4) << 56) | (uint64_t(1) << 52) | (uint64_t(1) << 32) | 1; }  // dev universe, individual, desktop instance, account 1
 uint64_t DevUniverse(Object *) { return 4; }
+uint64_t AppID(Object *) { return 480; }
 bool LocalApp(Object *, uint32_t app) { return app == 362890 || app == 215 || app == 480; }
 
 // ---- Workshop items (ISteamUGC), for tests of the Add-ons pages and of Workshop mounting.

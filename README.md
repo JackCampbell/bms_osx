@@ -19,6 +19,8 @@ brew install python@3.11 sdl2 sdl3 sdl2_mixer freetype fontconfig curl openssl@3
 
 If you use another Steam library, pass the game folder in step 3 as shown below.
 
+For [Blue Shift](https://steamcommunity.com/sharedfiles/filedetails/?id=2424633574), subscribe in Steam and wait for the download. Choose **Add-ons > Games > Black Mesa: Blue Shift > Switch Game** in Black Mesa, or set the Steam launch options to `-game bshift`. Clear that option to launch Black Mesa again.
+
 ## Play standalone
 
 Copy your Windows or Linux Black Mesa folder to your Mac. Replace the path below with your copy.
@@ -28,12 +30,12 @@ game="$HOME/Games/Black Mesa"
 python3.11 install-macos.py "$game"
 ```
 
-Run `"$game/bms_mac.sh"` with Steam open, or use the included Steam emulator for offline single-player.
+Start the game with Steam open.
 
 ```sh
-"$game/bms_mac.sh" --offline
+"$game/bms_mac.sh"
 ```
 
-Offline play uses local saves. Steam Cloud, achievements, Workshop and multiplayer are unavailable.
+The installer leaves existing Steam API files and settings in place. The Mac game needs an arm64 `libsteam_api.dylib`.
 
 [Build notes and troubleshooting](devtools/bytematch/bms/macos/README.md)
