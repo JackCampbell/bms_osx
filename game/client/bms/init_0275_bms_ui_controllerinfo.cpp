@@ -763,7 +763,11 @@ void ProxyUI_UpdateControllerBindings()
 	IInputSystem *pInputSystem = BMSGameUI()->GetInputSystem();
 	ISteamInput *pSteamInput = SteamInput();
 	InputHandle_t hController = ( pInputSystem && pSteamInput && pInputSystem->IsSteamInputActive() )
+#ifdef BMS_WIN32_INPUT
+		? pInputSystem->GetSteamControllerHandle( pInputSystem->GetActiveControllerIndex() )
+#else
 		? pInputSystem->GetSteamControllerHandle( pInputSystem->GetLastActiveController() )
+#endif
 		: 0;
 
 	ProxyUIMessage message( "controllerBindingsChanged" );

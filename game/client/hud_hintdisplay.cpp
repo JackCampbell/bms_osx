@@ -646,7 +646,11 @@ bool CHudHintKeyDisplay::SetHintText( const char *text )
 						pszAction = SteamInput_GetAnalogActionForCommand( binding );
 						bAnalog = ( pszAction != NULL );
 					}
+#ifdef BMS_WIN32_INPUT
+					EInputActionOrigin origin = pszAction ? g_pInputSystem->GetSteamInputActionOrigin( g_pInputSystem->GetActiveControllerIndex(), pszAction, bAnalog ) : k_EInputActionOrigin_None;
+#else
 					EInputActionOrigin origin = pszAction ? g_pInputSystem->GetSteamInputActionOrigin( g_pInputSystem->GetLastActiveController(), pszAction, bAnalog ) : k_EInputActionOrigin_None;
+#endif
 					wchar_t wszGlyph[2] = { BmsUI_GetControllerGlyph( origin ), 0 };
 					const wchar_t *pwszDesc = ( origin != k_EInputActionOrigin_None ) ? g_pInputSystem->GetSteamControllerDescriptionForActionOrigin( (EControllerActionOrigin)origin ) : NULL;
 					if ( wszGlyph[0] != 0 )
