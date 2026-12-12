@@ -941,10 +941,21 @@ static UInt32 Backward(CLzmaEnc *p, UInt32 *backRes, UInt32 cur)
 
 static UInt32 GetOptimum(CLzmaEnc *p, UInt32 position, UInt32 *backRes)
 {
+#if defined(_MSC_VER) && defined(_M_IX86)
+  /* Only the optimum range, repetitions and match array survive the first
+     position. MSVC x86 reuses the other stack slots in the search loop. */
+  UInt32 lenEnd, cur;
+  UInt32 reps[LZMA_NUM_REPS], repLens[LZMA_NUM_REPS];
+  UInt32 *matches;
+  {
+  UInt32 numAvail, mainLen, numPairs, repMaxIndex, i, posState, len;
+  UInt32 matchPrice, repMatchPrice, normalMatchPrice;
+#else
   UInt32 numAvail, mainLen, numPairs, repMaxIndex, i, posState, lenEnd, len, cur;
   UInt32 matchPrice, repMatchPrice, normalMatchPrice;
   UInt32 reps[LZMA_NUM_REPS], repLens[LZMA_NUM_REPS];
   UInt32 *matches;
+#endif
   const Byte *data;
   Byte curByte, matchByte;
   if (p->optimumEndIndex != p->optimumCurrentIndex)
@@ -1133,9 +1144,18 @@ static UInt32 GetOptimum(CLzmaEnc *p, UInt32 position, UInt32 *backRes)
       printf("\nprice[%4X] = %d", position - cur + i, p->opt[i].price);
     }
     #endif
+#if defined(_MSC_VER) && defined(_M_IX86)
+  }
+#endif
 
   for (;;)
   {
+#if defined(_MSC_VER) && defined(_M_IX86)
+    UInt32 numAvail, numPairs, posState;
+    UInt32 matchPrice, repMatchPrice, normalMatchPrice;
+    const Byte *data;
+    Byte curByte, matchByte;
+#endif
     UInt32 numAvailFull, newLen, posPrev, state, startLen;
     UInt32 curPrice, curAnd1Price;
     Bool nextIsChar;

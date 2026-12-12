@@ -210,7 +210,8 @@ struct StaticPropLumpV6_t
 	//	int				m_Lighting;			// index into the GAMELUMP_STATIC_PROP_LIGHTING lump
 };
 
-#if defined( BSPPACK_EXPORTS ) && defined( LINUX ) && defined( __i386__ )
+#if ( defined( BSPPACK_EXPORTS ) && defined( LINUX ) && defined( __i386__ ) ) || \
+	( defined( _MSC_VER ) && defined( _M_IX86 ) )
 // Black Mesa stores the flags and lightmap dimensions at the end of V7.
 #define BMS_BSPPACK_V7_LIGHTMAP
 #endif
