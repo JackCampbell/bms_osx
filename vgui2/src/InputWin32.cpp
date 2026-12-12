@@ -11,6 +11,13 @@
 #define DO_IME
 #endif
 
+#if defined( DO_IME ) && defined( _MSC_VER ) && defined( _M_IX86 )
+// Declare the IME table before the input interfaces for the x86 string pool.
+#include <wctype.h>
+#include <stddef.h>
+#include "IMELanguages.inl"
+#endif
+
 #include <string.h>
 
 #include "vgui_internal.h"
@@ -1832,199 +1839,9 @@ void CInputSystem::ReleaseAppModalSurface()
 
 #ifdef DO_IME
 
-enum LANGFLAG
-{
-   ENGLISH,				
-   TRADITIONAL_CHINESE,	
-   JAPANESE,
-   KOREAN,
-   SIMPLIFIED_CHINESE,
-   UNKNOWN,
-
-   NUM_IMES_SUPPORTED
-} LangFlag;  
-
-struct LanguageIds
-{
-	// char const			*idname;
-	unsigned short			id;
-	int						languageflag;
-	wchar_t	const			*shortcode;
-	wchar_t const			*displayname;
-	bool					invertcomposition;
-};
-
-LanguageIds g_LanguageIds[] =
-{
-	{ 0x0000, UNKNOWN, L"",		L"Neutral" }, 
-	{ 0x007f, UNKNOWN, L"",		L"Invariant" }, 
-	{ 0x0400, UNKNOWN, L"",		L"User Default Language" },  
-	{ 0x0800, UNKNOWN, L"",		L"System Default Language" },  
-	{ 0x0436, UNKNOWN, L"AF",	L"Afrikaans" },  
-	{ 0x041c, UNKNOWN, L"SQ",	L"Albanian" },  
-	{ 0x0401, UNKNOWN, L"AR",	L"Arabic (Saudi Arabia)" },  
-	{ 0x0801, UNKNOWN, L"AR",	L"Arabic (Iraq)" },  
-	{ 0x0c01, UNKNOWN, L"AR",	L"Arabic (Egypt)" },  
-	{ 0x1001, UNKNOWN, L"AR",	L"Arabic (Libya)" },  
-	{ 0x1401, UNKNOWN, L"AR",	L"Arabic (Algeria)" },  
-	{ 0x1801, UNKNOWN, L"AR",	L"Arabic (Morocco)" },  
-	{ 0x1c01, UNKNOWN, L"AR",	L"Arabic (Tunisia)" },  
-	{ 0x2001, UNKNOWN, L"AR",	L"Arabic (Oman)" },  
-	{ 0x2401, UNKNOWN, L"AR",	L"Arabic (Yemen)" },  
-	{ 0x2801, UNKNOWN, L"AR",	L"Arabic (Syria)" },  
-	{ 0x2c01, UNKNOWN, L"AR",	L"Arabic (Jordan)" },  
-	{ 0x3001, UNKNOWN, L"AR",	L"Arabic (Lebanon)" },  
-	{ 0x3401, UNKNOWN, L"AR",	L"Arabic (Kuwait)" },  
-	{ 0x3801, UNKNOWN, L"AR",	L"Arabic (U.A.E.)" },  
-	{ 0x3c01, UNKNOWN, L"AR",	L"Arabic (Bahrain)" },  
-	{ 0x4001, UNKNOWN, L"AR",	L"Arabic (Qatar)" },  
-	{ 0x042b, UNKNOWN, L"HY",	L"Armenian" },  
-	{ 0x042c, UNKNOWN, L"AZ",	L"Azeri (Latin)" },  
-	{ 0x082c, UNKNOWN, L"AZ",	L"Azeri (Cyrillic)" },  
-	{ 0x042d, UNKNOWN, L"ES",	L"Basque" },  
-	{ 0x0423, UNKNOWN, L"BE",	L"Belarusian" },  
-	{ 0x0445, UNKNOWN, L"",		L"Bengali (India)" },  
-	{ 0x141a, UNKNOWN, L"",		L"Bosnian (Bosnia and Herzegovina)" },  
-	{ 0x0402, UNKNOWN, L"BG",	L"Bulgarian" },  
-	{ 0x0455, UNKNOWN, L"",		L"Burmese" },  
-	{ 0x0403, UNKNOWN, L"CA",	L"Catalan" },  
-	{ 0x0404, TRADITIONAL_CHINESE, L"CHT", L"#IME_0404", true },  
-	{ 0x0804, SIMPLIFIED_CHINESE, L"CHS", L"#IME_0804", true },  
-	{ 0x0c04, UNKNOWN, L"CH",	L"Chinese (Hong Kong SAR, PRC)" },  
-	{ 0x1004, UNKNOWN, L"CH",	L"Chinese (Singapore)" },  
-	{ 0x1404, UNKNOWN, L"CH",	L"Chinese (Macao SAR)" },  
-	{ 0x041a, UNKNOWN, L"HR",	L"Croatian" },  
-	{ 0x101a, UNKNOWN, L"HR",	L"Croatian (Bosnia and Herzegovina)" },  
-	{ 0x0405, UNKNOWN, L"CZ",	L"Czech" },  
-	{ 0x0406, UNKNOWN, L"DK",	L"Danish" },  
-	{ 0x0465, UNKNOWN, L"MV",	L"Divehi" },  
-	{ 0x0413, UNKNOWN, L"NL",	L"Dutch (Netherlands)" },  
-	{ 0x0813, UNKNOWN, L"BE",	L"Dutch (Belgium)" },  
-	{ 0x0409, ENGLISH, L"EN",	L"#IME_0409" },  
-	{ 0x0809, ENGLISH, L"EN",	L"English (United Kingdom)" },  
-	{ 0x0c09, ENGLISH, L"EN",	L"English (Australian)" },  
-	{ 0x1009, ENGLISH, L"EN",	L"English (Canadian)" },  
-	{ 0x1409, ENGLISH, L"EN",	L"English (New Zealand)" },  
-	{ 0x1809, ENGLISH, L"EN",	L"English (Ireland)" },  
-	{ 0x1c09, ENGLISH, L"EN",	L"English (South Africa)" },  
-	{ 0x2009, ENGLISH, L"EN",	L"English (Jamaica)" },  
-	{ 0x2409, ENGLISH, L"EN",	L"English (Caribbean)" },  
-	{ 0x2809, ENGLISH, L"EN",	L"English (Belize)" },  
-	{ 0x2c09, ENGLISH, L"EN",	L"English (Trinidad)" },  
-	{ 0x3009, ENGLISH, L"EN",	L"English (Zimbabwe)" },  
-	{ 0x3409, ENGLISH, L"EN",	L"English (Philippines)" },  
-	{ 0x0425, UNKNOWN, L"ET",	L"Estonian" },  
-	{ 0x0438, UNKNOWN, L"FO",	L"Faeroese" },  
-	{ 0x0429, UNKNOWN, L"FA",	L"Farsi" },  
-	{ 0x040b, UNKNOWN, L"FI",	L"Finnish" },  
-	{ 0x040c, UNKNOWN, L"FR",	L"#IME_040c" },  
-	{ 0x080c, UNKNOWN, L"FR",	L"French (Belgian)" },  
-	{ 0x0c0c, UNKNOWN, L"FR",	L"French (Canadian)" },  
-	{ 0x100c, UNKNOWN, L"FR",	L"French (Switzerland)" },  
-	{ 0x140c, UNKNOWN, L"FR",	L"French (Luxembourg)" },  
-	{ 0x180c, UNKNOWN, L"FR",	L"French (Monaco)" },  
-	{ 0x0456, UNKNOWN, L"GL",	L"Galician" },  
-	{ 0x0437, UNKNOWN, L"KA",	L"Georgian" },  
-	{ 0x0407, UNKNOWN, L"DE",	L"#IME_0407" },  
-	{ 0x0807, UNKNOWN, L"DE",	L"German (Switzerland)" },  
-	{ 0x0c07, UNKNOWN, L"DE",	L"German (Austria)" },  
-	{ 0x1007, UNKNOWN, L"DE",	L"German (Luxembourg)" },  
-	{ 0x1407, UNKNOWN, L"DE",	L"German (Liechtenstein)" },  
-	{ 0x0408, UNKNOWN, L"GR",	L"Greek" },  
-	{ 0x0447, UNKNOWN, L"IN",	L"Gujarati" },  
-	{ 0x040d, UNKNOWN, L"HE",	L"Hebrew" },  
-	{ 0x0439, UNKNOWN, L"HI",	L"Hindi" },  
-	{ 0x040e, UNKNOWN, L"HU",	L"Hungarian" },  
-	{ 0x040f, UNKNOWN, L"IS",	L"Icelandic" },  
-	{ 0x0421, UNKNOWN, L"ID",	L"Indonesian" },  
-	{ 0x0434, UNKNOWN, L"",		L"isiXhosa/Xhosa (South Africa)" },  
-	{ 0x0435, UNKNOWN, L"",		L"isiZulu/Zulu (South Africa)" },  
-	{ 0x0410, UNKNOWN, L"IT",	L"#IME_0410" },  
-	{ 0x0810, UNKNOWN, L"IT",	L"Italian (Switzerland)" },  
-	{ 0x0411, JAPANESE, L"JP",	L"#IME_0411" },  
-	{ 0x044b, UNKNOWN, L"IN",	L"Kannada" },  
-	{ 0x0457, UNKNOWN, L"IN",	L"Konkani" },  
-	{ 0x0412, KOREAN, L"KR",	L"#IME_0412" },  
-	{ 0x0812, UNKNOWN, L"KR",	L"Korean (Johab)" },  
-	{ 0x0440, UNKNOWN, L"KZ",	L"Kyrgyz." },  
-	{ 0x0426, UNKNOWN, L"LV",	L"Latvian" },  
-	{ 0x0427, UNKNOWN, L"LT",	L"Lithuanian" },  
-	{ 0x0827, UNKNOWN, L"LT",	L"Lithuanian (Classic)" },  
-	{ 0x042f, UNKNOWN, L"MK",	L"FYRO Macedonian" },  
-	{ 0x043e, UNKNOWN, L"MY",	L"Malay (Malaysian)" },  
-	{ 0x083e, UNKNOWN, L"MY",	L"Malay (Brunei Darussalam)" },  
-	{ 0x044c, UNKNOWN, L"IN",	L"Malayalam (India)" },  
-	{ 0x0481, UNKNOWN, L"",		L"Maori (New Zealand)" },  
-	{ 0x043a, UNKNOWN, L"",		L"Maltese (Malta)" },  
-	{ 0x044e, UNKNOWN, L"IN",	L"Marathi" },  
-	{ 0x0450, UNKNOWN, L"MN",	L"Mongolian" },  
-	{ 0x0414, UNKNOWN, L"NO",	L"Norwegian (Bokmal)" },  
-	{ 0x0814, UNKNOWN, L"NO",	L"Norwegian (Nynorsk)" },  
-	{ 0x0415, UNKNOWN, L"PL",	L"Polish" },  
-	{ 0x0416, UNKNOWN, L"PT",	L"Portuguese (Brazil)" },  
-	{ 0x0816, UNKNOWN, L"PT",	L"Portuguese (Portugal)" },  
-	{ 0x0446, UNKNOWN, L"IN",	L"Punjabi" },  
-	{ 0x046b, UNKNOWN, L"",		L"Quechua (Bolivia)" },  
-	{ 0x086b, UNKNOWN, L"",		L"Quechua (Ecuador)" },  
-	{ 0x0c6b, UNKNOWN, L"",		L"Quechua (Peru)" },  
-	{ 0x0418, UNKNOWN, L"RO",	L"Romanian" },  
-	{ 0x0419, UNKNOWN, L"RU",	L"#IME_0419" },  
-	{ 0x044f, UNKNOWN, L"IN",	L"Sanskrit" },  
-	{ 0x043b, UNKNOWN, L"",		L"Sami, Northern (Norway)" },  
-	{ 0x083b, UNKNOWN, L"",		L"Sami, Northern (Sweden)" },  
-	{ 0x0c3b, UNKNOWN, L"",		L"Sami, Northern (Finland)" },  
-	{ 0x103b, UNKNOWN, L"",		L"Sami, Lule (Norway)" },  
-	{ 0x143b, UNKNOWN, L"",		L"Sami, Lule (Sweden)" },  
-	{ 0x183b, UNKNOWN, L"",		L"Sami, Southern (Norway)" },  
-	{ 0x1c3b, UNKNOWN, L"",		L"Sami, Southern (Sweden)" },  
-	{ 0x203b, UNKNOWN, L"",		L"Sami, Skolt (Finland)" },  
-	{ 0x243b, UNKNOWN, L"",		L"Sami, Inari (Finland)" },  
-	{ 0x0c1a, UNKNOWN, L"SR",	L"Serbian (Cyrillic)" },  
-	{ 0x1c1a, UNKNOWN, L"SR",	L"Serbian (Cyrillic, Bosnia, and Herzegovina)" },  
-	{ 0x081a, UNKNOWN, L"SR",	L"Serbian (Latin)" },  
-	{ 0x181a, UNKNOWN, L"SR",	L"Serbian (Latin, Bosnia, and Herzegovina)" }, 
-	{ 0x046c, UNKNOWN, L"",		L"Sesotho sa Leboa/Northern Sotho (South Africa)" },  
-	{ 0x0432, UNKNOWN, L"",		L"Setswana/Tswana (South Africa)" },  
-	{ 0x041b, UNKNOWN, L"SK",	L"Slovak" },  
-	{ 0x0424, UNKNOWN, L"SI",	L"Slovenian" },  
-	{ 0x040a, UNKNOWN, L"ES",	L"#IME_040a" },  
-	{ 0x080a, UNKNOWN, L"ES",	L"Spanish (Mexican)" },  
-	{ 0x0c0a, UNKNOWN, L"ES",	L"Spanish (Spain, Modern Sort)" },  
-	{ 0x100a, UNKNOWN, L"ES",	L"Spanish (Guatemala)" },  
-	{ 0x140a, UNKNOWN, L"ES",	L"Spanish (Costa Rica)" },  
-	{ 0x180a, UNKNOWN, L"ES",	L"Spanish (Panama)" },  
-	{ 0x1c0a, UNKNOWN, L"ES",	L"Spanish (Dominican Republic)" },  
-	{ 0x200a, UNKNOWN, L"ES",	L"Spanish (Venezuela)" },  
-	{ 0x240a, UNKNOWN, L"ES",	L"Spanish (Colombia)" },  
-	{ 0x280a, UNKNOWN, L"ES",	L"Spanish (Peru)" },  
-	{ 0x2c0a, UNKNOWN, L"ES",	L"Spanish (Argentina)" },  
-	{ 0x300a, UNKNOWN, L"ES",	L"Spanish (Ecuador)" },  
-	{ 0x340a, UNKNOWN, L"ES",	L"Spanish (Chile)" },  
-	{ 0x380a, UNKNOWN, L"ES",	L"Spanish (Uruguay)" },  
-	{ 0x3c0a, UNKNOWN, L"ES",	L"Spanish (Paraguay)" },  
-	{ 0x400a, UNKNOWN, L"ES",	L"Spanish (Bolivia)" },  
-	{ 0x440a, UNKNOWN, L"ES",	L"Spanish (El Salvador)" },  
-	{ 0x480a, UNKNOWN, L"ES",	L"Spanish (Honduras)" },  
-	{ 0x4c0a, UNKNOWN, L"ES",	L"Spanish (Nicaragua)" },  
-	{ 0x500a, UNKNOWN, L"ES",	L"Spanish (Puerto Rico)" },  
-	{ 0x0430, UNKNOWN, L"",		L"Sutu" },  
-	{ 0x0441, UNKNOWN, L"KE",	L"Swahili (Kenya)" },  
-	{ 0x041d, UNKNOWN, L"SV",	L"Swedish" },  
-	{ 0x081d, UNKNOWN, L"SV",	L"Swedish (Finland)" },  
-	{ 0x045a, UNKNOWN, L"SY",	L"Syriac" },  
-	{ 0x0449, UNKNOWN, L"IN",	L"Tamil" },  
-	{ 0x0444, UNKNOWN, L"RU",	L"Tatar (Tatarstan)" },  
-	{ 0x044a, UNKNOWN, L"IN",	L"Telugu" },  
-	{ 0x041e, UNKNOWN, L"TH",	L"#IME_041e" },  
-	{ 0x041f, UNKNOWN, L"TR",	L"Turkish" },  
-	{ 0x0422, UNKNOWN, L"UA",	L"Ukrainian" },  
-	{ 0x0420, UNKNOWN, L"PK",	L"Urdu (Pakistan)" },  
-	{ 0x0820, UNKNOWN, L"IN",	L"Urdu (India)" },  
-	{ 0x0443, UNKNOWN, L"UZ",	L"Uzbek (Latin)" },  
-	{ 0x0843, UNKNOWN, L"UZ",	L"Uzbek (Cyrillic)" },  
-	{ 0x042a, UNKNOWN, L"VN",	L"Vietnamese" },  
-	{ 0x0452, UNKNOWN, L"",		L"Welsh (United Kingdom)" }, 
-};
+#if !defined( _MSC_VER ) || !defined( _M_IX86 )
+#include "IMELanguages.inl"
+#endif
 
 static LanguageIds *GetLanguageInfo( unsigned short id )
 {

@@ -7,6 +7,8 @@
 
 
 #if defined( _MSC_VER ) && defined( _M_IX86 )
+// Emit the scheme type descriptor before the manager.
+namespace vgui { class IScheme; }
 #include "vgui_internal.h"
 #include "tier1/utlbuffer.h"
 #endif
