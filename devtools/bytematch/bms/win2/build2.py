@@ -322,6 +322,10 @@ def game_link_sources(game, sources):
 
     def folder(path):
         name = Path(path).stem
+        # The server's session handler follows Replay and precedes Source Files.
+        # This sort key represents its position, not a known VPC folder name.
+        if game == "server" and path == "game/shared/sessionmanager.cpp":
+            return "/session"
         if game == "server" and ("/navui/" in path or name in {
                 "bms_nav_ui", "vgui_controls", "vgui_gamedll_int"}):
             return "/source files/ui"

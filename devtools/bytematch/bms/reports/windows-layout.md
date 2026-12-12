@@ -4,6 +4,8 @@ On the retained integration 12 links, 11,144,229 of 13,112,217 differing code by
 
 The largest shared problem is placement and ordering of code. Server has the clearest evidence of reordering. Of its 4,669,415 strict bytes, at most 2,714,155 fit in retail order without overlapping. Changing the starting address or padding alone cannot reconcile these pairings.
 
+The [server link trial](windows-server-order.md) compares two later link orders on the same retained objects and checks the 120 historical target conflicts separately.
+
 ## Which builds the numbers describe
 
 I ran the [layout probe](../win9/probe_layout.py) in a worktree based on `b2f584494` against the retained integration 12 DLLs and their original measurement JSON. I checked the raw counts with [raw_pe](../win9/raw_pe.py) and the retail hashes against the [complete ledger](windows-raw.tsv) for depot 362894, build 26713286. All three retained build hashes differ from the later ledger. No new build or full matcher run took place.
