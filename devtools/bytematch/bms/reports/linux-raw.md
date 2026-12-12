@@ -8,6 +8,17 @@ The vtable check found 63 changed addresses among 1,613 slots, down from 237. Ev
 
 I compared the bytes of every unwind range wholly inside `.text` at its linked address. Of the 2,975 ranges, 1,279 now match the retail address, length and bytes. All 1,218 previous matches remain. This count excludes the PLT range.
 
+Both shader libraries have 243 unwind records with exception tables. Sorting their table pointers and measuring the distance to the next pointer isolates the eight-byte size gap. The 14-byte and 19-byte entries near the start swap places and cancel out. The remaining spans differ as follows.
+
+| Function | Built span | Retail span | Difference |
+|---|---:|---:|---|
+| `CDynamicMeshDX8::SetVertexFormat` | 9 | 11 | Two trailing zeros |
+| `CShaderAPIDx8::SetTextureState` | 21 | 23 | Two trailing zeros |
+| `CShaderAPIDx8::CShaderAPIDx8` | 42 | 45 | Different exception table header and cleanup offsets |
+| `ShaderFileCache_t::~ShaderFileCache_t` | 5 | 6 | One trailing zero |
+
+The constructor at `0x47260` has a table at `0xf387c` starting with `ff ff 01 26`. The retail table at `0xf3880` starts with `ff 9b 29 01 26`. The latter specifies an indirect PC-relative type table. The spacing includes any alignment before the next entry. These measurements alone do not establish why GCC emitted different tables.
+
 - The 64 bytes of `CompareExchangeShareableTextureLock` at `0x2e840` match. Scout now uses a relaxed atomic load for the shared handle. The 23 bytes of `GetShareableTextureHandle` match retail at different addresses, `0x2ef00` in the build and `0x30320` in retail. A branch hint moved it to the retail address but increased the size to 25 bytes.
 - The 14 texture format getters, seven stencil setters and both alpha-to-coverage methods now have the retail addresses. Each still differs by one byte in the addition that computes the base of `.got.plt`. The two bases are `0xf9ff4` and `0xfaff4`. The constructor is still 3,449 bytes against 3,452.
 - Moving `Rotate` after `Ortho` put seven matrix methods at their retail addresses but swapped `ClearSelectionNames` and `PopSelectionName`. Moving `ClearSelectionNames` after `PopSelectionName` restored both addresses. Each of the seven matrix bodies still differs in three bytes. Retail puts `Ortho` before `Rotate` and the integer-coordinate overload of `ReadPixels` before the rectangle overload. Both pairs are still reversed.
