@@ -622,8 +622,8 @@ class Builder2(B.Builder):
             archives = {path.rsplit("\\", 1)[-1].lower(): path for path in project_refs}
             late_libs = []
             if output == "stdshader_dbg":
-                # Resolve the CRT and its import thunks before ConnectInterfaces.
-                late_libs = ["libcmt.lib", "kernel32.lib", archives.pop("interfaces.lib")]
+                # Resolve the CRT, its name aliases and import thunks before ConnectInterfaces.
+                late_libs = ["libcmt.lib", "oldnames.lib", "kernel32.lib", archives.pop("interfaces.lib")]
             args += [archives[name] for name in sorted(archives)] + late_libs
         else:
             args += libs + sys_libs
