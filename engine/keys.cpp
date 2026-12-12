@@ -131,31 +131,9 @@ CON_COMMAND_F( unbind, "Unbind a key.", FCVAR_DONTRECORD )
 
 CON_COMMAND_F( unbind_mac, "Unbind a key on the Mac only.", FCVAR_DONTRECORD )
 {
-	if ( IsOSX() )
-	{
-		ButtonCode_t b;
-		
-		if ( args.ArgC() != 2 )
-		{
-			ConMsg( "unbind <key> : remove commands from a key\n" );
-			return;
-		}
-		
-		b = g_pInputSystem->StringToButtonCode( args[1] );
-		if ( b == BUTTON_CODE_INVALID )
-		{
-			ConMsg( "\"%s\" isn't a valid key\n", args[1] );
-			return;
-		}
-		if ( b == KEY_ESCAPE )
-		{
-			ConMsg( "Can't unbind ESCAPE key\n" );
-			return;
-		}
-		
-		Key_SetBinding( b, "" );
-	}
+	// Black Mesa's config_default.cfg runs this; the Mac keeps Linux's default binds.
 }
+#line 159
 
 
 
@@ -255,34 +233,9 @@ CON_COMMAND_F( bind, "Bind a key.", FCVAR_DONTRECORD )
 
 CON_COMMAND_F( bind_mac, "Bind this key but only on Mac, not win32", FCVAR_DONTRECORD )
 {
-	if ( IsOSX() )
-	{
-		int i, c;
-		char cmd[1024];
-		
-		c = args.ArgC();
-		
-		if ( c != 2 && c != 3 )
-		{
-			ConMsg( "bind <key> [command] : attach a command to a key\n" );
-			return;
-		}
-		
-		// copy the rest of the command line
-		cmd[0] = 0;		// start out with a null string
-		for ( i=2 ; i< c ; i++ )
-		{
-			if (i > 2)
-			{
-				Q_strncat( cmd, " ", sizeof( cmd ), COPY_ALL_CHARACTERS );
-			}
-			Q_strncat( cmd, args[i], sizeof( cmd ), COPY_ALL_CHARACTERS );
-		}
-		
-		BindKey( args[1], c == 2, cmd );
-	}
-	
+	// Black Mesa's config_default.cfg runs this; the Mac keeps Linux's default binds.
 }
+#line 286
 	
 
 

@@ -1,0 +1,65 @@
+[
+ {
+  "name": "save",
+  "settle": 300,
+  "shots": 0
+ },
+ {
+  "name": "pose",
+  "pos": [
+   -13220,
+   -9851.2,
+   4064
+  ],
+  "ang": [
+   1.273,
+   -90,
+   0
+  ],
+  "settle": 3000,
+  "shots": 0,
+  "cmd": "mtl_precise_depth"
+ },
+ {
+  "name": "on1",
+  "settle": 800,
+  "shots": 0,
+  "cmd": "mtl_precise_depth 1; mtl_test_frametimes_dump; mtl_test_frametimes 1"
+ },
+ {
+  "name": "off1",
+  "settle": 800,
+  "shots": 0,
+  "cmd": "mtl_test_frametimes_dump /Volumes/Expansion/mac-ports/blackmesa-work/int39/smoke/perf/ft-toggle.txt on1; mtl_precise_depth 0; mtl_test_frametimes_dump; mtl_test_frametimes 1"
+ },
+ {
+  "name": "on2",
+  "settle": 800,
+  "shots": 0,
+  "cmd": "mtl_test_frametimes_dump /Volumes/Expansion/mac-ports/blackmesa-work/int39/smoke/perf/ft-toggle.txt off1; mtl_precise_depth 1; mtl_test_frametimes_dump; mtl_test_frametimes 1"
+ },
+ {
+  "name": "off2",
+  "settle": 800,
+  "shots": 0,
+  "cmd": "mtl_test_frametimes_dump /Volumes/Expansion/mac-ports/blackmesa-work/int39/smoke/perf/ft-toggle.txt on2; mtl_precise_depth 0; mtl_test_frametimes_dump; mtl_test_frametimes 1"
+ },
+ {
+  "name": "on3",
+  "settle": 800,
+  "shots": 0,
+  "cmd": "mtl_test_frametimes_dump /Volumes/Expansion/mac-ports/blackmesa-work/int39/smoke/perf/ft-toggle.txt off2; mtl_precise_depth 1; mtl_test_frametimes_dump; mtl_test_frametimes 1"
+ },
+ {
+  "name": "off3",
+  "settle": 800,
+  "shots": 0,
+  "cmd": "mtl_test_frametimes_dump /Volumes/Expansion/mac-ports/blackmesa-work/int39/smoke/perf/ft-toggle.txt on3; mtl_precise_depth 0; mtl_test_frametimes_dump; mtl_test_frametimes 1"
+ },
+ {
+  "name": "end",
+  "settle": 10,
+  "shots": 1,
+  "cmd": "mtl_test_frametimes_dump /Volumes/Expansion/mac-ports/blackmesa-work/int39/smoke/perf/ft-toggle.txt off3; mtl_test_frametimes 0"
+ }
+]

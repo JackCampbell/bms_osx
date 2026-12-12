@@ -46,13 +46,24 @@ ConVar mat_debugalttab( "mat_debugalttab", "0", FCVAR_CHEAT );
 ConVar mat_forcemanagedtextureintohardware( "mat_forcemanagedtextureintohardware", "1", FCVAR_HIDDEN | FCVAR_ALLOWED_IN_COMPETITIVE );
 
 ConVar mat_supportflashlight( "mat_supportflashlight", "-1", FCVAR_HIDDEN, "0 - do not support flashlight (don't load flashlight shader combos), 1 - flashlight is supported" );
-#ifdef OSX
+#if defined( OSX ) && !defined( PLATFORM_64BITS )
 #define CV_FRAME_SWAP_WORKAROUND_DEFAULT "1"
 #else
 #define CV_FRAME_SWAP_WORKAROUND_DEFAULT "0"
 #endif
 ConVar mat_texture_reload_frame_swap_workaround( "mat_texture_reload_frame_swap_workaround", CV_FRAME_SWAP_WORKAROUND_DEFAULT, FCVAR_INTERNAL_USE,
                                                  "Workaround certain GL drivers holding unnecessary amounts of data when loading many materials by forcing synthetic frame swaps" );
+#ifdef OSX
+// Mac only (lane bms-r12-playhitch): the frame times the engine's and tometal's hitch lines report.
+#include "materialsystem/matqueuetimes_osx.h"
+static MatQueueFrameTimes_t s_MatQueueTimes;
+DLL_EXPORT MatQueueFrameTimes_t *MatQueueFrameTimes_OSX()
+{
+	return &s_MatQueueTimes;
+}
+#else
+#line 55
+#endif
 
 // This ConVar allows us to skip ~40% of our map load time, but it doesn't work on GPUs older
 // than ~2005. We set it automatically and don't expose it to players. 
@@ -3564,6 +3575,12 @@ void CMaterialSystem::BeginFrame( float frameTime )
 	pRenderContext->SetFrameTime( frameTime );
 	pRenderContext->SetToneMappingScaleLinear( Vector( 1,1,1) );
 
+#ifdef OSX
+	g_pOcclusionQueryMgr->RaceTestFrame( pRenderContext );		// -mat_test_occrace only
+
+#else
+#line 3558
+#endif
 	Assert( !m_bInFrame );
 	m_bInFrame = true;
 }
@@ -3603,12 +3620,27 @@ void CMaterialSystem::ThreadExecuteQueuedContext( CMatQueuedRenderContext *pCont
 
 	Assert( m_bThreadHasOwnership );
 
+#ifdef OSX
+	const double flJobStart = Plat_FloatTime();
+	s_MatQueueTimes.jobStart = flJobStart;
+#else
+#line 3597
+#endif
 	m_nRenderThreadID = ThreadGetCurrentId(); 
 	IMatRenderContextInternal* pSavedRenderContext = m_pRenderContext.Get();
 	m_pRenderContext.Set( &m_HardwareRenderContext );
 	pContext->EndQueue( true );
 	m_pRenderContext.Set( pSavedRenderContext );
 	m_nRenderThreadID = 0xFFFFFFFF; 
+#ifdef OSX
+	const double flJobEnd = Plat_FloatTime();
+	s_MatQueueTimes.lastJobBusyMs = ( flJobEnd - flJobStart ) * 1000.0;
+	s_MatQueueTimes.lastJobIdleMs = s_MatQueueTimes.jobPrevEnd > 0.0 ? ( flJobStart - s_MatQueueTimes.jobPrevEnd ) * 1000.0 : 0.0;
+	s_MatQueueTimes.jobPrevEnd = flJobEnd;
+	s_MatQueueTimes.jobs++;
+#else
+#line 3603
+#endif
 }
 
 IThreadPool *CMaterialSystem::CreateMatQueueThreadPool()
@@ -3768,7 +3800,17 @@ void CMaterialSystem::EndFrame( void )
 
 			if ( m_pActiveAsyncJob && !m_pActiveAsyncJob->IsFinished() )
 			{
+#ifdef OSX
+				const double flWaitStart = Plat_FloatTime();
+#else
+#line 3762
+#endif
 				m_pActiveAsyncJob->WaitForFinish();
+#ifdef OSX
+				s_MatQueueTimes.mainWaitMs += ( Plat_FloatTime() - flWaitStart ) * 1000.0;
+#else
+#line 3763
+#endif
 				if ( !IsPC() && g_config.ForceHWSync() )
 				{
 					g_pShaderAPI->ForceHardwareSync();
@@ -5165,6 +5207,11 @@ MaterialLock_t CMaterialSystem::Lock()
 		flStartTime = Plat_FloatTime();
 	}
 
+#ifdef OSX
+	const double flLockStart = Plat_FloatTime();
+#else
+#line 5202
+#endif
 	IMatRenderContextInternal *pCurContext = GetRenderContextInternal();
 #if 1 // Rick's optimization: not sure this is needed anymore
 	if ( pCurContext != &m_HardwareRenderContext && m_pActiveAsyncJob )
@@ -5182,6 +5229,19 @@ MaterialLock_t CMaterialSystem::Lock()
 		tmEndTryLock( TELEMETRY_LEVEL0, (char const *)&g_MatSysMutex, TMLR_SUCCESS );
 		tmSetLockState( TELEMETRY_LEVEL0, (char const *)&g_MatSysMutex, TMLS_LOCKED, "CMaterialSystem" );
 	}
+#endif
+#ifdef OSX
+	if ( ThreadInMainThread() )
+	{
+		const double flLockWaitMs = ( Plat_FloatTime() - flLockStart ) * 1000.0;
+		if ( flLockWaitMs > 0.1 )
+		{
+			s_MatQueueTimes.lockWaitMs += flLockWaitMs;
+			s_MatQueueTimes.locks++;
+		}
+	}
+#else
+#line 5220
 #endif
 
 	MaterialLock_t hMaterialLock = (MaterialLock_t)pCurContext;

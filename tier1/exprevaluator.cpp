@@ -45,12 +45,12 @@ bool DefaultConditionalSymbolProc( const char *pKey )
 
 	if ( V_stristr( pKey, "OSX" ) )
 	{
-		return IsOSX();
+		return false;	// The Mac reads Black Mesa's data as Linux does: its fonts are Linux's FreeType path.
 	}
 
 	if ( V_stristr( pKey, "LINUX" ) )
 	{
-		return IsLinux();
+		return IsPosix();
 	}
 
 	if ( V_stristr( pKey, "POSIX" ) )

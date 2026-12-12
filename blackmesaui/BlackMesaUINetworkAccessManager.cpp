@@ -89,27 +89,19 @@ BlackMesaUINetworkReply::BlackMesaUINetworkReply( const QNetworkRequest &request
 }
 
 #ifdef Q_OS_MAC
-void BlackMesaUINetworkReply::addMacVideoOptions()
+// The macOS port's rows of the Video options page, inserted into the retail page as it is read from the game's
+// files, so a Steam update to that page is used as shipped. A row whose anchor is not found is left out (and
+// logged); the page itself is then served unchanged.
+static bool InsertMacRetinaRow( QByteArray &source )
 {
-	// The default theme lives in the game VPK. Insert the platform option
-	// beside Display Mode without writing an override into the game content.
-	IProxyUIEngineClient *pEngineClient = m_pInstance->engineUIClient();
-	if ( m_nSize <= 0 || m_nSize > INT_MAX )
-		return;
-
-	QByteArray source( (int)m_nSize, Qt::Uninitialized );
-	if ( pEngineClient->ReadFile( source.data(), source.size(), m_hFile ) != source.size() )
-	{
-		pEngineClient->SeekFile( m_hFile, 0, SEEK_SET );
-		return;
-	}
-
 	const int fovLabel = source.indexOf( "label: labels.video_fov," );
 	const int index = fovLabel >= 0 ? source.lastIndexOf( "append({", fovLabel ) : -1;
-	if ( index < 0 || source.contains( "video_retinaResolution" ) )
+	if ( source.contains( "key: \"video_retinaResolution\"" ) )
+		return false;
+	if ( index < 0 )
 	{
-		pEngineClient->SeekFile( m_hFile, 0, SEEK_SET );
-		return;
+		qWarning( "Video options: the Field of View row was not found; the Retina Resolution row is left out" );
+		return false;
 	}
 
 	source.insert( index, R"QML(append({
@@ -127,6 +119,71 @@ void BlackMesaUINetworkReply::addMacVideoOptions()
                 });
 
                 )QML" );
+	return true;
+}
+
+#if defined( __aarch64__ ) || defined( __arm64__ )
+// OpenGL or Metal (launcher.cpp: mat_renderer_mac, saved per install, applies at the next start), first under
+// Advanced Settings. The Metal renderer is built for Apple silicon only.
+static bool InsertMacRendererRow( QByteArray &source )
+{
+	if ( source.contains( "key: \"video_renderer_mac\"" ) )
+		return false;
+	static const char s_anchor[] = "label: L10n.strings.headers.advancedSettings,";
+	const int label = source.indexOf( s_anchor );
+	const int end = label >= 0 && source.indexOf( s_anchor, label + 1 ) < 0 ? source.indexOf( "});", label ) : -1;
+	const int lineEnd = end >= 0 ? source.indexOf( '\n', end ) : -1;
+	if ( lineEnd < 0 )
+	{
+		qWarning( "Video options: the Advanced Settings separator was not found; the Renderer row is left out" );
+		return false;
+	}
+
+	source.insert( lineEnd + 1, R"QML(
+                // macOS port: which renderer the next start uses (launcher.cpp, mat_renderer_mac).
+                append({
+                    label: "Renderer",
+                    type: "select",
+                    valueType: "int",
+                    value: "",
+                    key: "video_renderer_mac",
+                    cvar: "mat_renderer_mac",
+                    options: [
+                        { label: "OpenGL", value: "0" },
+                        { label: "Metal", value: "1" }
+                    ],
+                    description_main: "OpenGL or Metal. The change applies after restarting Black Mesa."
+                });
+)QML" );
+	return true;
+}
+#endif
+
+void BlackMesaUINetworkReply::addMacVideoOptions()
+{
+	// The default theme lives in the game VPK. Insert the platform options
+	// without writing an override into the game content.
+	IProxyUIEngineClient *pEngineClient = m_pInstance->engineUIClient();
+	if ( m_nSize <= 0 || m_nSize > INT_MAX )
+		return;
+
+	QByteArray source( (int)m_nSize, Qt::Uninitialized );
+	if ( pEngineClient->ReadFile( source.data(), source.size(), m_hFile ) != source.size() )
+	{
+		pEngineClient->SeekFile( m_hFile, 0, SEEK_SET );
+		return;
+	}
+
+	bool bChanged = InsertMacRetinaRow( source );
+#if defined( __aarch64__ ) || defined( __arm64__ )
+	bChanged = InsertMacRendererRow( source ) || bChanged;
+#endif
+	if ( !bChanged )
+	{
+		pEngineClient->SeekFile( m_hFile, 0, SEEK_SET );
+		return;
+	}
+
 	pEngineClient->CloseFile( m_hFile );
 	m_hFile = NULL;
 	m_videoOptions.setData( source );
@@ -136,6 +193,7 @@ void BlackMesaUINetworkReply::addMacVideoOptions()
 	setAttribute( QNetworkRequest::HttpReasonPhraseAttribute, QLatin1String( "OK" ) );
 }
 #endif
+#line 139
 
 BlackMesaUINetworkAccessManager::BlackMesaUINetworkAccessManager( BlackMesaUIInstance *pInstance )
 	: QNetworkAccessManager( NULL ), m_pInstance( pInstance )

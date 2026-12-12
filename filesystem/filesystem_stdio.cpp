@@ -35,6 +35,19 @@
 #undef WaitForSingleObject
 #endif
 
+#ifdef OSX
+// Mac only (lane bms-r12-playhitch): the main thread's file opens and reads, for the engine's host_hitch_ms line.
+#include "filesystem_io_osx.h"
+#include "vpklib/vpkprefetch_osx.h"
+static FileSystemIO_OSX_t s_MainThreadIO;
+DLL_EXPORT FileSystemIO_OSX_t *FileSystemMainThreadIO_OSX()
+{
+	return &s_MainThreadIO;
+}
+#else
+#line 36
+#endif
+
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
@@ -418,6 +431,12 @@ FILE *CFileSystem_Stdio::FS_fopen( const char *filenameT, const char *options, u
 
 	char filename[ MAX_PATH ];
 
+#ifdef OSX
+	const bool bTrace_OSX = VPKTraceOn_OSX();
+	const double flOpenStart = ( bTrace_OSX || ThreadInMainThread() ) ? Plat_FloatTime() : 0.0;
+#else
+#line 420
+#endif
 	CBaseFileSystem::FixUpPath ( filenameT, filename, sizeof( filename ) );
 
 #ifdef _WIN32
@@ -432,6 +451,21 @@ FILE *CFileSystem_Stdio::FS_fopen( const char *filenameT, const char *options, u
 #endif
 
 	pFile = CStdioFile::FS_fopen( filename, options, size );
+#ifdef OSX
+	if ( bTrace_OSX )
+		VPKTrace_OSX( 'O', "%p\t%s\t%.3f", (void *)pFile, filename, ( Plat_FloatTime() - flOpenStart ) * 1000.0 );
+	if ( flOpenStart > 0.0 && ThreadInMainThread() )
+	{
+		const double flOpenMs = ( Plat_FloatTime() - flOpenStart ) * 1000.0;
+		s_MainThreadIO.flOpenMs += flOpenMs;
+		s_MainThreadIO.nOpens++;
+		// lane bms-r13-savehitch: name the file of a slow main-thread open
+		if ( flOpenMs > 100.0 )
+			Msg( "[fs] main-thread open of %s (%s) took %.1f ms\n", filename, options, flOpenMs );
+	}
+#else
+#line 434
+#endif
 
 	return (FILE *)pFile;
 }
@@ -453,6 +487,11 @@ void CFileSystem_Stdio::FS_fclose( FILE *fp )
 	CStdFilesystemFile *pFile = ((CStdFilesystemFile *)fp);
 
 	pFile->FS_fclose();
+#ifdef OSX
+	if ( VPKTraceOn_OSX() )
+		VPKTrace_OSX( 'C', "%p", (void *)fp );
+#endif
+#line 456
 	delete pFile;
 }
 
@@ -496,7 +535,26 @@ size_t CFileSystem_Stdio::FS_fread( void *dest, size_t destSize, size_t size, FI
 	}
 
 	CStdFilesystemFile *pFile = ((CStdFilesystemFile *)fp);
+#ifdef OSX
+	const bool bTrace_OSX = VPKTraceOn_OSX();
+	const long nTracePos_OSX = bTrace_OSX ? pFile->FS_ftell() : 0;
+	const double flReadStart = ( bTrace_OSX || ThreadInMainThread() ) ? Plat_FloatTime() : 0.0;
+#else
+#line 498
+#endif
 	size_t nBytesRead = pFile->FS_fread( dest, destSize, size);
+#ifdef OSX
+	if ( bTrace_OSX )
+		VPKTrace_OSX( 'R', "%p\t%ld\t%zu\t%zu\t%.3f", (void *)pFile, nTracePos_OSX, size, nBytesRead, ( Plat_FloatTime() - flReadStart ) * 1000.0 );
+	if ( flReadStart > 0.0 && ThreadInMainThread() )
+	{
+		s_MainThreadIO.flReadMs += ( Plat_FloatTime() - flReadStart ) * 1000.0;
+		s_MainThreadIO.nReads++;
+		s_MainThreadIO.nBytes += nBytesRead;
+	}
+#else
+#line 499
+#endif
 
 	Trace_FRead( nBytesRead, fp );
 

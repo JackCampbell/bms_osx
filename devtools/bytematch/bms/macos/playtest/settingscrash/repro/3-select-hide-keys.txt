@@ -1,0 +1,13 @@
+js (function(){var v=BlackMesaUtils.optionItems.filter(function(i){return i.objectName==="ui:option-item" && i.type==="select" && i.visible}); BlackMesaUtils.selectElement(v[3]); BlackMesaUtils.selectElement(v[4]); return v.length})()
+dump
+chk [BlackMesaUtils.currentElement, BlackMesaUtils.previousElement]
+js BlackMesaEngine.executeClientCommandUnrestricted("gameui_hide"); "hide"
+tap DOWN
+wait 30
+dump
+chk [BlackMesaUtils.currentElement, BlackMesaUtils.previousElement]
+tap DOWN
+wait 30
+tap UP
+wait 30
+dump

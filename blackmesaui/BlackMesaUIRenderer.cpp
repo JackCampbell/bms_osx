@@ -253,7 +253,14 @@ bool BlackMesaUIRenderer::ensureExternalFramebufferObject()
 	f->glBindRenderbuffer( GL_RENDERBUFFER, 0 );
 
 	f->glBindFramebuffer( GL_FRAMEBUFFER, m_externalFramebuffer );
+#ifdef Q_OS_MAC
+	// Under -metal (tometal) the engine's texture is an IOSurface, which GL binds only as a rectangle
+	// texture; BlackMesaUIInstance marks those names with the top bit.
+	f->glFramebufferTexture2D( GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, ( texture & 0x80000000u ) ? 0x84F5 /* GL_TEXTURE_RECTANGLE */ : GL_TEXTURE_2D,
+		texture & 0x7FFFFFFFu, 0 );
+#else
 	f->glFramebufferTexture2D( GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, 0 );
+#endif
 	f->glFramebufferRenderbuffer( GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, m_externalRenderbuffer );
 	f->glFramebufferRenderbuffer( GL_FRAMEBUFFER, GL_STENCIL_ATTACHMENT, GL_RENDERBUFFER, m_externalRenderbuffer );
 	f->glBindFramebuffer( GL_FRAMEBUFFER, 0 );

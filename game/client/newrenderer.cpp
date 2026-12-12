@@ -3073,6 +3073,22 @@ void CNewRenderer::UpdateSpotLights( const CViewSetup &view )
 		data.m_vecUnknown60.Init( light.m_bUnknown50 ? 1.0f : 0.0f, light.m_flUnknown54, light.m_flUnknown58, light.m_flUnknown5c );
 		data.m_flAngularFalloff = light.m_flUnknown4c;
 		data.m_flNormalBias = gb_flashlight_shadow_bias_normal.GetFloat();
+#ifdef OSX
+		// Retail copies face.m_matShadow into the light's cookie and shadow projection below and only then recomputes it
+		// from this frame's origin and angles (at the end of this block). RenderFlashlightShadowMap renders this frame's
+		// shadow map from this frame's origin and angles, so the light reads it through last frame's projection. While the
+		// flashlight moves little between frames that is invisible; when it moves a lot in one frame (a long frame, its
+		// 1/16 s aim update, its origin leaving a wall) lit surfaces are judged shadowed and go black for that frame.
+		// Build this frame's projection first: the same matrix the end of this block makes, one frame earlier.
+		{
+			VMatrix matView, matProj, matViewProj;
+			ComputeViewMatrix( &matView, face.m_vecOrigin, face.m_angAngles );
+			MatrixBuildPerspectiveX( matProj, face.m_flParams[6], 1.0f, face.m_flParams[4], face.m_flParams[5] );
+			MatrixMultiply( matProj, matView, matViewProj );
+			face.m_matShadow = matViewProj;
+		}
+#endif
+#line 3457
 		data.m_matCookie = face.m_matShadow;
 		data.m_matCookie = face.m_matShadow;
 		data.m_matShadow[0] = face.m_matShadow;

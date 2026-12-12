@@ -21,6 +21,11 @@
 
 #include "tier1/utllinkedlist.h"
 #include "shaderapi/ishaderapi.h"
+#ifdef OSX
+#include "tier1/utlvector.h"
+#else
+#line 23
+#endif
 
 
 class IMatRenderContextInternal;
@@ -62,6 +67,15 @@ public:
 	// Advance frame
 	void AdvanceFrame();
 
+#ifdef OSX
+	// -mat_test_occrace (lane bms-r12-occrace): RaceTestFrame is called by CMaterialSystem::BeginFrame on the main
+	// thread; it queues RaceTestReader for the queue thread.
+	void RaceTestFrame( IMatRenderContextInternal *pRenderContext );
+	void RaceTestReader();
+
+#else
+#line 64
+#endif
 private:
 	//-----------------------------------------------------------------------------
 	// Occlusion query objects
@@ -90,6 +104,15 @@ private:
 	// Flushes an outstanding query
 	void FlushQuery( OcclusionQueryObjectHandle_t hOcclusionQuery, int nIndex );
 
+#ifdef OSX
+	// The object for a handle, looked up under m_Mutex; NULL for an invalid handle. See occlusionquerymgr.cpp.
+	OcclusionQueryObject_t *FindObject( OcclusionQueryObjectHandle_t hOcclusionQuery );
+	// Every object, collected under m_Mutex.
+	void GetAllObjects( CUtlVector<OcclusionQueryObject_t *> &objects );
+
+#else
+#line 92
+#endif
 	// Occlusion query objects
 	CUtlFixedLinkedList<OcclusionQueryObject_t>	m_OcclusionQueryObjects;
 	CThreadFastMutex m_Mutex;

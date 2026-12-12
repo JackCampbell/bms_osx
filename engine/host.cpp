@@ -137,6 +137,48 @@ extern IXboxSystem *g_pXboxSystem;
 extern ConVar cl_cloud_settings;
 extern ConVar cl_logofile;
 
+#ifdef OSX
+// Mac only (lane bms-r12-playhitch): a main-thread frame longer than host_hitch_ms is logged with where its time
+// went (CFrameTimer::MarkFrame), next to tometal's render-thread line (mtl_hitch_ms) under Metal.
+#include <dlfcn.h>
+#include "materialsystem/matqueuetimes_osx.h"
+#include "filesystem_io_osx.h"
+extern double g_flFrameSleepMs_OSX, g_flFrameStartMs_OSX, g_flConFlushMs_OSX, g_flPumpMs_OSX, g_flMacDrawableMs_OSX;	// sys_engine.cpp
+static ConVar host_hitch_ms( "host_hitch_ms", "50", 0, "Log main-thread frames longer than this (ms) with where the time went; 0 = off" );
+static ConVar host_hitch_interval( "host_hitch_interval", "2", 0, "Log at most one hitch (the main thread's line and tometal's) per this many seconds" );
+
+// Hitch lines go out only while the game window has focus (an unfocused game sleeps between frames, so every frame
+// would count), and at most one hitch per host_hitch_interval. A hitch is the main thread's line and tometal's
+// render-thread line: whichever comes first opens the hitch, and the other kind may follow within a quarter second.
+// tometal looks this up with dlsym and calls it from the render thread.
+#include <mutex>
+#include "igame.h"
+DLL_EXPORT bool HostHitchLogAllowed_OSX( int nKind )
+{
+	if ( !game || !game->IsActiveApp() )
+		return false;
+	static std::mutex s_mutex;
+	static double s_flOpened = -1e9;
+	static int s_nKinds = 0;
+	std::lock_guard<std::mutex> lock( s_mutex );
+	const double flNow = Plat_FloatTime();
+	if ( flNow - s_flOpened >= host_hitch_interval.GetFloat() )
+	{
+		s_flOpened = flNow;
+		s_nKinds = 1 << nKind;
+		return true;
+	}
+	if ( flNow - s_flOpened < 0.25 && !( s_nKinds & ( 1 << nKind ) ) )
+	{
+		s_nKinds |= 1 << nKind;
+		return true;
+	}
+	return false;
+}
+#else
+#line 138
+#endif
+
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
@@ -2341,6 +2383,58 @@ void CFrameTimer::MarkFrame()
 
 	ResetDeltas();
 
+#ifdef OSX
+	{
+		// Wall time since the last frame's mark; "other" is what no segment covers (the UI, window events, the
+		// filesystem's async work, the host's own bookkeeping). Commands run inside input and before the ticks.
+		static double s_flLastMark = 0.0;
+		static int s_nLastTicks = 0;
+		const double flNow = Sys_FloatTime();
+		const double flWallMs = s_flLastMark > 0.0 ? ( flNow - s_flLastMark ) * 1000.0 : 0.0;
+		s_flLastMark = flNow;
+		const int nTicks = host_tickcount - s_nLastTicks;
+		s_nLastTicks = host_tickcount;
+		const double flSleepMs = g_flFrameSleepMs_OSX, flFrameStartMs = g_flFrameStartMs_OSX, flConFlushMs = g_flConFlushMs_OSX;
+		const double flPumpMs = g_flPumpMs_OSX, flMacDrawableMs = g_flMacDrawableMs_OSX;
+		g_flFrameSleepMs_OSX = g_flFrameStartMs_OSX = g_flConFlushMs_OSX = g_flPumpMs_OSX = g_flMacDrawableMs_OSX = 0.0;
+		static MatQueueFrameTimesFn_t s_pfnQueueTimes = (MatQueueFrameTimesFn_t)dlsym( RTLD_DEFAULT, "MatQueueFrameTimes_OSX" );
+		MatQueueFrameTimes_t *pQueue = s_pfnQueueTimes ? s_pfnQueueTimes() : NULL;
+		double flRenderWaitMs = 0.0, flLockWaitMs = 0.0;
+		unsigned int nLocks = 0;
+		if ( pQueue )
+		{
+			flRenderWaitMs = pQueue->mainWaitMs;
+			flLockWaitMs = pQueue->lockWaitMs;
+			nLocks = pQueue->locks;
+			pQueue->mainWaitMs = pQueue->lockWaitMs = 0.0;
+			pQueue->locks = 0;
+		}
+		static FileSystemIOFn_OSX_t s_pfnFileIO = (FileSystemIOFn_OSX_t)dlsym( RTLD_DEFAULT, "FileSystemMainThreadIO_OSX" );
+		FileSystemIO_OSX_t io = {};
+		if ( FileSystemIO_OSX_t *pIO = s_pfnFileIO ? s_pfnFileIO() : NULL )
+		{
+			io = *pIO;
+			*pIO = FileSystemIO_OSX_t();
+		}
+		if ( host_hitch_ms.GetFloat() > 0.0f && flWallMs > host_hitch_ms.GetFloat() && HostHitchLogAllowed_OSX( 0 ) )
+		{
+			const double flOtherMs = flWallMs - flSleepMs - fs_input - fs_server - fs_client - fs_render - fs_sound - fs_cldll -
+				flFrameStartMs - flConFlushMs - flPumpMs;
+			Msg( "[frame] hitch %.1f ms (main thread): server %.1f (%d ticks), client %.1f, client dll %.1f, render %.1f "
+				"(waiting for the render thread %.1f), sound %.1f, input %.1f (commands %.1f), fps cap or unfocused sleep %.1f, "
+				"window events %.1f (Mac drawable update %.1f), frame start %.1f, console flush %.1f, "
+				"other %.1f; material system locks waited %.1f (%u); file I/O %.1f (%u opens %.1f, %u reads %.1f, %llu KB); "
+				"render thread's last frame %.1f busy, %.1f waiting for work\n",
+				flWallMs, fs_server, nTicks, fs_client, fs_cldll, fs_render, flRenderWaitMs, fs_sound, fs_input, fs_exec, flSleepMs,
+				flPumpMs, flMacDrawableMs, flFrameStartMs, flConFlushMs,
+				flOtherMs, flLockWaitMs, nLocks, io.flOpenMs + io.flReadMs, io.nOpens, io.flOpenMs, io.nReads, io.flReadMs,
+				io.nBytes / 1024, pQueue ? pQueue->lastJobBusyMs : 0.0, pQueue ? pQueue->lastJobIdleMs : 0.0 );
+		}
+	}
+#else
+#line 2312
+#endif
+
 	frameTime = host_frametime;
 	//frameTime /= 1000.0;
 	if ( frameTime < 0.0001 )
@@ -2801,6 +2895,11 @@ void CheckSpecialCheatVars()
 }
 
 
+#ifdef OSX
+#include "shaderapi/iglshaderpreload.h"
+#else
+#line 2773
+#endif
 void _Host_RunFrame_Render()
 {
 #ifndef SWDS
@@ -2815,6 +2914,15 @@ void _Host_RunFrame_Render()
 	{
 		// turn off no-rendering mode, if taking screenshot
 		mat_norendering.SetValue( 0 );
+#ifdef OSX
+		// Metal leaves out draws whose pipelines are still being built; none of the captured frame's.
+		IGLShaderPreload *pCapturePreload = static_cast<IGLShaderPreload *>(
+			materials->QueryInterface( GL_SHADER_PRELOAD_INTERFACE_VERSION ) );
+		if ( pCapturePreload )
+			pCapturePreload->BeginCaptureFrame();
+#else
+#line 2787
+#endif
 	}
 
 	// update video if not running in background
@@ -2845,6 +2953,10 @@ void _Host_RunFrame_Render()
 #endif
 
 	mat_norendering.SetValue( nOrgNoRendering );
+#endif
+// (The dedicated server skips the OSX block above with the rest of this function, and its #line with it.)
+#ifndef OSX
+#line 2818
 #endif
 }
 

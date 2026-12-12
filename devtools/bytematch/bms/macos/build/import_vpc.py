@@ -40,9 +40,12 @@ FRAMEWORKS = {
 DARWIN_SOURCES = {
     'sourcevr': ['openvr_darwin.cpp'],
     'appframework': ['glmrendererinfo_osx.mm', 'displaysync_osx.cpp', 'cocoamgr.mm', 'sdlwindow_osx.mm'],
-    'engine': ['audio/private/snd_dev_openal.cpp', 'audio/private/snd_dev_mac_audioqueue.cpp',
-               'audio/private/voice_record_mac_audioqueue.cpp', 'mac_game_ui.mm'],
+    'engine': ['audio/private/snd_dev_openal.cpp', 'audio/private/snd_dev_mac_audioqueue.cpp', 'mac_game_ui.mm'],
     'libtogl': ['linuxwin/glmgrcocoa.mm'],
+}
+# Mac-only sources for both the client and the dedicated-server (srv) build of a project.
+DARWIN_SOURCES_ALL_CONFIGS = {
+    'vpklib': ['vpkprefetch_osx.cpp'],  # lane bms-r13-loadtime: level-load I/O trace and VPK prefetch
 }
 
 
@@ -132,6 +135,8 @@ def graph(source):
             result[name]['cxxflags'] = ['-include', 'alloca.h']
         if role in DARWIN_SOURCES and row['config'] != 'srv':
             result[name]['darwin_additions'] = DARWIN_SOURCES[role]
+        if role in DARWIN_SOURCES_ALL_CONFIGS:
+            result[name]['darwin_additions'] = DARWIN_SOURCES_ALL_CONFIGS[role]
     result['video_quicktime'] = dict(
         dir='video', target='game/bin/video_quicktime', kind='shlib', dedicated=False,
         defines=['NDEBUG', 'DLLNAME=video_quicktime'],

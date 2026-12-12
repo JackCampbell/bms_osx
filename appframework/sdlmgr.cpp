@@ -37,9 +37,9 @@ bool MacSDLWindowIsVisible( SDL_Window *pWindow, bool bFullscreen );
 #define GLMPRINTF(args)
 #endif
 
-#ifdef OSX
-ConVar osx_rawinput_set_one_time( "osx_rawinput_set_one_time", "0", FCVAR_ARCHIVE|FCVAR_HIDDEN, "");
-#endif
+
+
+
 
 ConVar gl_blit_halfx( "gl_blit_halfx", "0" );
 ConVar gl_blit_halfy( "gl_blit_halfy", "0" );
@@ -1007,6 +1007,10 @@ bool CSDLMgr::CreateHiddenGameWindow( const char *pTitle, int width, int height 
 	flags |= SDL_WINDOW_OPENGL;
 #ifdef OSX
 	flags |= SDL_WINDOW_ALLOW_HIGHDPI;
+	if ( CommandLine()->FindParm( "-macrenderer_metal" ) )
+		flags = ( flags & ~SDL_WINDOW_OPENGL ) | SDL_WINDOW_METAL;
+#else
+#line 1010
 #endif
 #endif
 	m_Window = SDL_CreateWindow( pTitle, x, y, width, height,  flags );
@@ -1035,6 +1039,19 @@ bool CSDLMgr::CreateHiddenGameWindow( const char *pTitle, int width, int height 
 			exit(1);
 		}
 	}
+	// Metal (the launcher's decision, MacRendererModule): tometal draws through a CAMetalLayer on this window
+	// (SDL_Metal_CreateView); no GL context and no gGL here. The rest of the window state is set up as below.
+	if ( CommandLine()->FindParm( "-macrenderer_metal" ) )
+	{
+		m_WindowWidth = width;
+		m_WindowHeight = height;
+		m_nMouseTargetX = m_WindowWidth / 2;
+		m_nMouseTargetY = m_WindowHeight / 2;
+		m_nWarpDelta = Max( m_WindowHeight / 3, 200 );
+		return true;
+	}
+#else
+#line 1038
 #endif
 
 #if defined( DX_TO_GL_ABSTRACTION )
@@ -1337,15 +1354,7 @@ void CSDLMgr::OnFrameRendered()
 		ConVarRef rawinput( "m_rawinput" );
 
 		
-#ifdef OSX
-		// We default raw input to on on Mac and set it one time for all users since
-		// it didn't used to be the default.
-		if ( !osx_rawinput_set_one_time.GetBool() )
-		{
-			osx_rawinput_set_one_time.SetValue( 1 );
-			rawinput.SetValue( 1 );
-		}
-#endif
+#line 1366
 
 		m_bRawInput = !m_bCursorVisible && rawinput.IsValid() && rawinput.GetBool();
 #if defined( OSX ) && defined( PLATFORM_64BITS )

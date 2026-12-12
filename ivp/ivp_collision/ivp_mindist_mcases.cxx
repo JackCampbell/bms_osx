@@ -717,6 +717,24 @@ IVP_MRC_TYPE IVP_Mindist_Minimize_Solver::p_minimize_BP(IVP_Cache_Ball *m_cache_
 /***************************** PP ******************************************/
 /***************************** PP ******************************************/
 
+#if PLATFORM_64BITS
+#include <stdio.h>
+// The edges around one vertex of a valid ledge form a closed ring of at most 3 * n_triangles edges. A longer walk
+// means the ledge memory is not a valid ledge any more; report it once with what is needed to trace where it came from.
+static void ivp_report_open_vertex_ring(IVP_Cache_Ledge_Point *m_cache_Pm, IVP_Cache_Ledge_Point *m_cache_other, const IVP_Compact_Edge *Pm)
+{
+    static bool reported = false;
+    if (reported) return;
+    reported = true;
+    const IVP_Compact_Ledge *ledge = m_cache_Pm->get_compact_ledge();
+    const char *name = m_cache_Pm->clp_object->get_name();
+    const char *other_name = m_cache_other->clp_object->get_name();
+    fprintf(stderr, "IVP: open vertex ring in ledge %p (%d triangles, edge %ld) of '%s' against '%s'; mindist dropped to the endless-loop rescue\n",
+	    (const void *)ledge, ledge->get_n_triangles(), (long)(Pm - (const IVP_Compact_Edge *)ledge->get_first_triangle()),
+	    name ? name : "?", other_name ? other_name : "?");
+}
+#endif
+
 
 IVP_MRC_TYPE IVP_Mindist_Minimize_Solver::p_minimize_PP(const IVP_Compact_Edge *A, const IVP_Compact_Edge *B,
 				    IVP_Cache_Ledge_Point *m_cache_A,
@@ -795,8 +813,17 @@ IVP_MRC_TYPE IVP_Mindist_Minimize_Solver::p_minimize_PP(const IVP_Compact_Edge *
 	Pm = Pm->get_prev();
 
 	const IVP_Compact_Edge *e = Pm->get_opposite()->get_prev();
+#if PLATFORM_64BITS
+	int ring_edges_left = 3 * m_cache_Pm->get_compact_ledge()->get_n_triangles();
+#endif
 
-	for( ; 1; e = e->get_opposite()->get_prev()){ 
+	for( ; 1; e = e->get_opposite()->get_prev()){
+#if PLATFORM_64BITS
+	    if (--ring_edges_left < 0){
+		ivp_report_open_vertex_ring(m_cache_Pm, m_cache[ip], Pm);
+		return IVP_MRC_ENDLESS_LOOP;
+	    }
+#endif
 	    const IVP_U_Float_Point *tp_next_os = IVP_CLS.give_object_coords(e,m_cache_Pm);
 	    IVP_DOUBLE grad = Pm_P_Pmos.dot_product(tp_next_os) - dist;
 	    if (grad > 0) {

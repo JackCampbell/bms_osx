@@ -50,6 +50,75 @@
 static const QEvent::Type UPDATE = QEvent::Type( QEvent::User + 4 );
 
 static QGuiApplication *s_guiApplicationReference;
+#ifdef Q_OS_MAC
+
+// Input only reaches QML from requestImageData, as on Linux (OSX).
+//
+// On Linux, Qt only runs inside requestImageData's processEvents(), which comes after a flush of the deferred
+// deletes. On the Mac the Cocoa run loop also delivers Qt's posted events and timers whenever the engine pumps
+// AppKit events. A page that the router destroys (a tab change at the end of its transition, or the switch to
+// the empty route when the menu closes) loses its QML context at once, but its objects only go at the next
+// deferred delete, and BlackMesaUtils (utils.qml) still holds them as the selection and in its navigation list.
+// A key or mouse event delivered in between runs updateCurrentUISelection(), which sets the state of such an
+// item: QQuickPropertyChanges::actions() then reads qmlEngine() of the context-less object and crashes on null
+// (bm_c2a5c, 2026-12-04: QtQuick QQuickPropertyChanges::actions()+1192, address 0x10).
+//
+// BlackMesaUIInputGate holds the input events that would be delivered outside requestImageData, and
+// requestImageData sends them after the deferred deletes.
+static bool s_bDeliveringFrame = false;
+static QList<QEvent *> s_heldInputEvents;
+
+class BlackMesaUIInputGate : public QObject
+{
+public:
+	explicit BlackMesaUIInputGate( QObject *pParent ) : QObject( pParent ) {}
+
+protected:
+	bool eventFilter( QObject *pWatched, QEvent *pEvent ) override
+	{
+		if ( s_bDeliveringFrame )
+			return QObject::eventFilter( pWatched, pEvent );
+
+		QEvent *pHeld = nullptr;
+		switch ( pEvent->type() )
+		{
+		case QEvent::MouseMove:
+		case QEvent::MouseButtonPress:
+		case QEvent::MouseButtonRelease:
+		case QEvent::MouseButtonDblClick:
+		{
+			QMouseEvent *pMouse = static_cast<QMouseEvent *>( pEvent );
+			pHeld = new QMouseEvent( pMouse->type(), pMouse->localPos(), pMouse->windowPos(), pMouse->screenPos(),
+				pMouse->button(), pMouse->buttons(), pMouse->modifiers() );
+			break;
+		}
+		case QEvent::KeyPress:
+		case QEvent::KeyRelease:
+		{
+			QKeyEvent *pKey = static_cast<QKeyEvent *>( pEvent );
+			pHeld = new QKeyEvent( pKey->type(), pKey->key(), pKey->modifiers(), pKey->text(), pKey->isAutoRepeat(), pKey->count() );
+			break;
+		}
+		case QEvent::Wheel:
+		{
+			QWheelEvent *pWheel = static_cast<QWheelEvent *>( pEvent );
+			pHeld = new QWheelEvent( pWheel->position(), pWheel->globalPosition(), pWheel->pixelDelta(), pWheel->angleDelta(),
+				pWheel->buttons(), pWheel->modifiers(), pWheel->phase(), pWheel->inverted() );
+			break;
+		}
+		default:
+			return QObject::eventFilter( pWatched, pEvent );
+		}
+
+		// The engine only sends input while the menu is up, but don't let a stuck queue grow without bound.
+		if ( s_heldInputEvents.size() >= 512 )
+			delete s_heldInputEvents.takeFirst();
+		s_heldInputEvents.append( pHeld );
+		return true;
+	}
+};
+#endif
+#line 53
 
 BlackMesaUIInstance *BlackMesaUIInstance::s_lastCreatedInstanceReference;
 
@@ -74,11 +143,36 @@ void BlackMesaUIInstance::requestUpdate()
 
 bool BlackMesaUIInstance::requestImageData()
 {
+#ifdef Q_OS_MAC
+	// Saved and restored, so a nested call (a handler that paints the UI) doesn't open the gate early.
+	const bool bWasDeliveringFrame = s_bDeliveringFrame;
+	s_bDeliveringFrame = true;
+	QCoreApplication::sendPostedEvents( 0, QEvent::DeferredDelete );
+	// Input the Cocoa run loop would have delivered between frames (BlackMesaUIInputGate), in order, each
+	// after the objects of pages destroyed by the one before it are gone.
+	QList<QEvent *> held;
+	held.swap( s_heldInputEvents );
+	while ( !held.isEmpty() )
+	{
+		QEvent *pEvent = held.takeFirst();
+		QCoreApplication::sendEvent( m_pQuickWindow, pEvent );
+		delete pEvent;
+		QCoreApplication::sendPostedEvents( 0, QEvent::DeferredDelete );
+	}
+	requestUpdate();
+	QCoreApplication::processEvents();
+	QCoreApplication::sendPostedEvents( 0, QEvent::DeferredDelete );
+	s_bDeliveringFrame = bWasDeliveringFrame;
+	return false;
+#else
+#line 77
 	QCoreApplication::sendPostedEvents( 0, QEvent::DeferredDelete );
 	requestUpdate();
 	QCoreApplication::processEvents();
 	QCoreApplication::sendPostedEvents( 0, QEvent::DeferredDelete );
 	return false;
+#endif
+#line 82
 }
 
 void BlackMesaUIInstance::onCursorMoved( int x, int y )
@@ -161,6 +255,14 @@ void BlackMesaUIInstance::onGameUIHidden()
 	m_pKeyRepeatTimer->stop();
 	m_pPublicEngineClient->updateInterfaceProperties();
 	emit m_pPublicEngineClient->gameUIHidden();
+#ifdef Q_OS_MAC
+	// The menu switches to the empty route without a transition, which destroys the open pages' QML contexts
+	// now and their objects only at the next deferred delete. While the menu is hidden nothing else flushes
+	// them (requestImageData only runs while it is painted), and the Cocoa run loop keeps delivering Qt events:
+	// delete them here, so nothing can reach a page item that has lost its QML context.
+	QCoreApplication::sendPostedEvents( 0, QEvent::DeferredDelete );
+#endif
+#line 164
 }
 
 void BlackMesaUIInstance::onKeyCaptured( int code )
@@ -381,7 +483,7 @@ void BlackMesaUIInstance::updateWindowGeometry()
 }
 
 #ifdef __LP64__
-// Mirrors GLMTexSharedHandle_t (public/togl/linuxwin/cglmtex.h).
+// Mirrors GLMTexSharedHandle_t (public/togl/linuxwin/cglmtex.h); tometal sets nReserved 'MTL1' (IOSurface, rectangle texture).
 struct SharedTextureLayout_t
 {
 	void *pContext;
@@ -398,6 +500,9 @@ void BlackMesaUIInstance::setShareableTextureHandle( ShareableTextureHandle_t ha
 #ifdef Q_OS_WIN
 	// D3D supplies the share handle itself, not a pointer to a GL texture description.
 	m_pRenderer->setExternalTexture( handle, width, height );
+#elif defined( Q_OS_MAC ) && defined( __LP64__ )
+	const auto *shared = reinterpret_cast<const SharedTextureLayout_t *>( handle );
+	m_pRenderer->setExternalTexture( shared ? shared->texName | ( shared->nReserved == 0x4d544c31u ? 0x80000000u : 0u ) : 0, width, height );
 #elif defined( __LP64__ )
 	m_pRenderer->setExternalTexture( handle ? reinterpret_cast<const SharedTextureLayout_t *>( handle )->texName : 0, width, height );
 #else
@@ -663,6 +768,10 @@ bool BlackMesaUIInstance::constructInstance( int argc, const char **argv )
 	m_pQuickWindow = new QQuickWindow( m_pRenderControl );
 	m_pQuickWindow->setClearBeforeRendering( true );
 	m_pQuickWindow->setColor( QColor( Qt::transparent ) );
+#ifdef Q_OS_MAC
+	m_pQuickWindow->installEventFilter( new BlackMesaUIInputGate( this ) );
+#endif
+#line 653
 	QCoreApplication::postEvent( m_pQuickWindow, new QFocusEvent( QEvent::FocusIn, Qt::ActiveWindowFocusReason ) );
 	QCoreApplication::processEvents();
 

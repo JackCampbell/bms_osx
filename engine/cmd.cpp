@@ -37,6 +37,14 @@
 #include "tier0/etwprof.h"
 #include "tier0/vprof.h"
 #include "gl_matsysiface.h"		// update materialsystem config
+#if defined( OSX )
+#include <mach/mach.h>
+#include <dlfcn.h>
+#include <pthread.h>
+#include <cxxabi.h>
+#include <atomic>
+#endif
+#line 40
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -872,11 +880,182 @@ void Cmd_Shutdown( void )
 //-----------------------------------------------------------------------------
 // FIXME: Remove this! This is a temporary hack to deal with backward compat
 //-----------------------------------------------------------------------------
+#if defined( OSX )
+// Mac only (lane bms-r13-savehitch): a console command that holds the main thread longer than host_hitch_ms is named in
+// the log, next to the "[frame] hitch" line whose "commands" time it explains. One that holds it longer than
+// cmd_stall_stack_ms also gets the main thread's stack: a watcher thread samples it (thread_suspend, frame-pointer walk,
+// thread_resume; nothing that can lock while it is suspended) every 25 ms of the stall, and the main thread prints the
+// distinct stacks, symbolised, when the command returns.
+static ConVar cmd_stall_stack_ms( "cmd_stall_stack_ms", "1000", 0, "Mac: log the main thread's stack for a console command that runs longer than this (ms; 0 = never)" );
+
+namespace
+{
+	enum { kStallFrames_OSX = 40, kStallSamples_OSX = 64 };
+	struct StallSample_OSX
+	{
+		int nFrames;
+		uintptr_t pc[ kStallFrames_OSX ];
+	};
+	thread_act_t g_MainThread_OSX = MACH_PORT_NULL;
+	uintptr_t g_MainStackLo_OSX = 0, g_MainStackHi_OSX = 0;
+	std::atomic<double> g_flCmdStart_OSX( 0.0 );	// > 0 while the main thread runs a console command
+	std::atomic<double> g_flCmdStallMs_OSX( 0.0 );
+	std::atomic<int> g_nCmdSamples_OSX( 0 );
+	StallSample_OSX g_CmdSamples_OSX[ kStallSamples_OSX ];
+
+	void SampleMainThread_OSX( StallSample_OSX &sample )
+	{
+		sample.nFrames = 0;
+		if ( thread_suspend( g_MainThread_OSX ) != KERN_SUCCESS )
+			return;
+		arm_thread_state64_t state;
+		mach_msg_type_number_t count = ARM_THREAD_STATE64_COUNT;
+		if ( thread_get_state( g_MainThread_OSX, ARM_THREAD_STATE64, (thread_state_t)&state, &count ) == KERN_SUCCESS )
+		{
+			sample.pc[ sample.nFrames++ ] = (uintptr_t)arm_thread_state64_get_pc( state );
+			sample.pc[ sample.nFrames++ ] = (uintptr_t)arm_thread_state64_get_lr( state );
+			uintptr_t fp = (uintptr_t)arm_thread_state64_get_fp( state );
+			while ( sample.nFrames < kStallFrames_OSX && fp >= g_MainStackLo_OSX && fp + 16 <= g_MainStackHi_OSX && !( fp & 7 ) )
+			{
+				const uintptr_t *pFrame = (const uintptr_t *)fp;
+				const uintptr_t lr = pFrame[ 1 ] & 0x0000FFFFFFFFFFFFull;
+				if ( !lr )
+					break;
+				sample.pc[ sample.nFrames++ ] = lr;
+				if ( pFrame[ 0 ] <= fp )
+					break;
+				fp = pFrame[ 0 ];
+			}
+		}
+		thread_resume( g_MainThread_OSX );
+	}
+
+	void *CmdStallWatcher_OSX( void * )
+	{
+		pthread_setname_np( "cmd stall watcher" );
+		for ( ;; )
+		{
+			usleep( 25000 );
+			const double flStart = g_flCmdStart_OSX.load();
+			const double flStallMs = g_flCmdStallMs_OSX.load();
+			if ( flStart <= 0.0 || flStallMs <= 0.0 || ( Plat_FloatTime() - flStart ) * 1000.0 < flStallMs )
+				continue;
+			const int n = g_nCmdSamples_OSX.load();
+			if ( n >= kStallSamples_OSX )
+				continue;
+			SampleMainThread_OSX( g_CmdSamples_OSX[ n ] );
+			// the main thread may have finished the command while it was sampled: then this sample is not counted
+			if ( g_flCmdStart_OSX.load() == flStart )
+				g_nCmdSamples_OSX.store( n + 1 );
+		}
+		return NULL;
+	}
+
+	void PrintStallStacks_OSX( const char *pszCommand, int nSamples )
+	{
+		Msg( "[frame] command \"%s\": main thread stack, %d samples 25 ms apart (distinct stacks, most frequent first)\n", pszCommand, nSamples );
+		bool bPrinted[ kStallSamples_OSX ] = {};
+		for ( int nPrinted = 0; nPrinted < 4; ++nPrinted )
+		{
+			int iBest = -1, nBest = 0;
+			for ( int i = 0; i < nSamples; ++i )
+			{
+				if ( bPrinted[ i ] )
+					continue;
+				int nSame = 0;
+				for ( int j = 0; j < nSamples; ++j )
+					if ( !bPrinted[ j ] && g_CmdSamples_OSX[ j ].nFrames == g_CmdSamples_OSX[ i ].nFrames &&
+						 !memcmp( g_CmdSamples_OSX[ j ].pc, g_CmdSamples_OSX[ i ].pc, g_CmdSamples_OSX[ i ].nFrames * sizeof( uintptr_t ) ) )
+						++nSame;
+				if ( nSame > nBest )
+					nBest = nSame, iBest = i;
+			}
+			if ( iBest < 0 )
+				break;
+			const StallSample_OSX &best = g_CmdSamples_OSX[ iBest ];
+			for ( int j = 0; j < nSamples; ++j )
+				if ( g_CmdSamples_OSX[ j ].nFrames == best.nFrames && !memcmp( g_CmdSamples_OSX[ j ].pc, best.pc, best.nFrames * sizeof( uintptr_t ) ) )
+					bPrinted[ j ] = true;
+			Msg( "[frame]   stack seen in %d of %d samples:\n", nBest, nSamples );
+			for ( int f = 0; f < best.nFrames; ++f )
+			{
+				Dl_info info;
+				const uintptr_t pc = best.pc[ f ];
+				if ( dladdr( (const void *)( f ? pc - 1 : pc ), &info ) && info.dli_fname )
+				{
+					const char *pszImage = strrchr( info.dli_fname, '/' ) ? strrchr( info.dli_fname, '/' ) + 1 : info.dli_fname;
+					int status = -1;
+					char *pszDemangled = info.dli_sname ? abi::__cxa_demangle( info.dli_sname, NULL, NULL, &status ) : NULL;
+					const char *pszName = ( status == 0 && pszDemangled ) ? pszDemangled : ( info.dli_sname ? info.dli_sname : "?" );
+					Msg( "[frame]     #%-2d %s %.200s +%lu\n", f, pszImage, pszName,
+						 (unsigned long)( pc - (uintptr_t)( info.dli_saddr ? info.dli_saddr : info.dli_fbase ) ) );
+					free( pszDemangled );
+				}
+				else
+				{
+					Msg( "[frame]     #%-2d 0x%lx\n", f, (unsigned long)pc );
+				}
+			}
+		}
+	}
+
+	void StartCmdStallWatcher_OSX()
+	{
+		g_MainThread_OSX = mach_thread_self();
+		pthread_t self = pthread_self();
+		g_MainStackHi_OSX = (uintptr_t)pthread_get_stackaddr_np( self );
+		g_MainStackLo_OSX = g_MainStackHi_OSX - pthread_get_stacksize_np( self );
+		pthread_t watcher;
+		if ( pthread_create( &watcher, NULL, CmdStallWatcher_OSX, NULL ) == 0 )
+			pthread_detach( watcher );
+	}
+}
+
+void Cmd_Dispatch( const ConCommandBase *pCommand, const CCommand &command )
+{
+	ConCommand *pConCommand = const_cast<ConCommand*>( static_cast<const ConCommand*>( pCommand ) );
+	// commands run inside commands (exec, alias): only the outermost one is timed and sampled
+	static int s_nDepth_OSX = 0;
+	const bool bTimed = ThreadInMainThread() && s_nDepth_OSX == 0;
+	const double flStart_OSX = bTimed ? Plat_FloatTime() : 0.0;
+	if ( bTimed )
+	{
+		static bool s_bWatcher_OSX = false;
+		if ( !s_bWatcher_OSX )
+		{
+			s_bWatcher_OSX = true;
+			StartCmdStallWatcher_OSX();
+		}
+		g_nCmdSamples_OSX.store( 0 );
+		g_flCmdStallMs_OSX.store( cmd_stall_stack_ms.GetFloat() );
+		g_flCmdStart_OSX.store( flStart_OSX );
+	}
+	if ( ThreadInMainThread() )
+		++s_nDepth_OSX;
+	pConCommand->Dispatch( command );
+	if ( ThreadInMainThread() )
+		--s_nDepth_OSX;
+	if ( bTimed )
+	{
+		g_flCmdStart_OSX.store( 0.0 );
+		static ConVarRef s_HitchMs_OSX( "host_hitch_ms", true );
+		const double flMs = ( Plat_FloatTime() - flStart_OSX ) * 1000.0;
+		if ( s_HitchMs_OSX.IsValid() && s_HitchMs_OSX.GetFloat() > 0.0f && flMs > s_HitchMs_OSX.GetFloat() )
+			Msg( "[frame] command \"%s\" took %.1f ms\n", command.Arg( 0 ), flMs );
+		const int nSamples = g_nCmdSamples_OSX.load();
+		if ( nSamples > 0 )
+			PrintStallStacks_OSX( command.Arg( 0 ), nSamples );
+	}
+}
+#else
+#line 843
 void Cmd_Dispatch( const ConCommandBase *pCommand, const CCommand &command )
 {
 	ConCommand *pConCommand = const_cast<ConCommand*>( static_cast<const ConCommand*>( pCommand ) );
 	pConCommand->Dispatch( command );
 }
+#endif
+#line 848
 
 
 static void HandleExecutionMarker( const char *pCommand, const char *pMarkerCode )

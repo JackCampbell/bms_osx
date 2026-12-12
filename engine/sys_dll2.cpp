@@ -1313,6 +1313,11 @@ void CEngineAPI::PumpMessages()
 	}
 #endif
 
+#if defined( OSX ) && !defined( SWDS )
+	const double flPumpStart = Plat_FloatTime();	// Mac only (lane bms-r12-playhitch): host.cpp's host_hitch_ms line
+#else
+#line 1327
+#endif
 #if defined( USE_SDL )
 	g_pLauncherMgr->PumpWindowsMessageLoop();
 #if defined( OSX ) && !defined( SWDS )
@@ -1323,6 +1328,12 @@ void CEngineAPI::PumpMessages()
 
 	// Get input from attached devices
 	g_pInputSystem->PollInputState();
+#if defined( OSX ) && !defined( SWDS )
+	extern double g_flPumpMs_OSX;		// sys_engine.cpp; VideoMode_UpdateMacDrawable's time is in it too
+	g_flPumpMs_OSX += ( Plat_FloatTime() - flPumpStart ) * 1000.0;
+#else
+#line 1337
+#endif
 
 	if ( IsX360() )
 	{
@@ -1899,6 +1910,11 @@ int CEngineAPI::Run()
 #endif
 }
 #endif // SWDS
+#if defined( SWDS )
+#line 1899
+#else
+#line 1913
+#endif
 
 bool g_bUsingLegacyAppSystems = false;
 

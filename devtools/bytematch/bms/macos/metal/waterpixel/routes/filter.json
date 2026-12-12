@@ -1,0 +1,4 @@
+[
+ {"name": "higher", "cmd": "noclip", "pos": [800.36, 6906.65, -340], "ang": [20, -161.6, 0], "settle": 200, "shots": 1},
+ {"name": "nofilter", "cmd": "mat_filtertextures 0", "settle": 30, "shots": 1}
+]

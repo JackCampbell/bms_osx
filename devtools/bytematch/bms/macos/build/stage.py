@@ -7,6 +7,7 @@ import re
 import shutil
 import stat
 import subprocess
+import sys
 import tempfile
 
 from bms_darwin import STEAMWORKS_DYLIB
@@ -66,6 +67,42 @@ def copy_retail_script(source, dest):
     dest.chmod(dest.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
 
 
+# The retail bms.sh sets only the library path on Darwin. The macOS build's Qt UI needs fontconfig's config and
+# libcurl needs a CA bundle, which players had to pass by hand; a Steam launch could not. Set them unless the
+# environment already does. Applying it again changes nothing; a bms.sh without the anchor is refused.
+BMS_SH_ANCHOR = '   export DYLD_LIBRARY_PATH="${GAMEROOT}"/bin:$DYLD_LIBRARY_PATH\n'
+BMS_SH_ENV = ('   # Qt fonts and HTTPS certificates for the macOS build (only when not already set)\n'
+              '   export FONTCONFIG_FILE="${FONTCONFIG_FILE:-${GAMEROOT}/fonts.conf}"\n'
+              '   export SSL_CERT_FILE="${SSL_CERT_FILE:-/etc/ssl/cert.pem}"\n')
+
+
+def patch_bms_sh(path):
+    text = path.read_text()
+    if BMS_SH_ANCHOR + BMS_SH_ENV in text:
+        return
+    # The Darwin branch's DYLD_LIBRARY_PATH line (the Linux branch sets LD_LIBRARY_PATH).
+    if text.count(BMS_SH_ANCHOR) != 1:
+        raise ValueError(f'{path}: no Darwin library-path line to add FONTCONFIG_FILE and SSL_CERT_FILE after '
+                         '(retail bms.sh changed?)')
+    text = text.replace(BMS_SH_ANCHOR, BMS_SH_ANCHOR + BMS_SH_ENV)
+    path.chmod(path.stat().st_mode | stat.S_IWUSR)     # the copy keeps the read-only depot file's mode
+    path.write_text(text)
+
+
+def check_metal(binaries, unchecked):
+    """tometal's shipped libraries and pipeline list must come from git and match this tree (metal/shipped.py)."""
+    if not any(binaries.glob('tometal_shaders.*.metallib')) and not (binaries / 'tometal_pipelines.bin').exists():
+        return
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'metal'))
+    import shipped
+    problems = shipped.check(Path(__file__).resolve().parents[5], binaries)
+    for problem in problems:
+        print(f'stage.py: Metal: {problem}', file=sys.stderr)
+    if problems and not unchecked:
+        raise ValueError('The Metal shader libraries or pipeline list do not match this tree; rebuild them with waf '
+                         '(or pass --unchecked-metal for an experiment)')
+
+
 def stage(args):
     build = args.build.resolve(strict=True)
     out = args.out.resolve()
@@ -75,6 +112,7 @@ def stage(args):
         raise ValueError(f'{game} already exists. Choose a new output directory.')
     binaries = game_binaries(build)
     verify_macho(binaries / 'bms_osx', args.arch)
+    check_metal(binaries / 'bin', args.unchecked_metal)
     args.qt = args.qt.resolve(strict=True)
     shader_cache = args.shader_cache.resolve(strict=True)
     retail_sh = args.retail_bin / 'bms.sh'
@@ -101,6 +139,12 @@ def stage(args):
             relative = source.relative_to(binaries)
             if 'thirdparty' in relative.parts:
                 continue
+            if source.is_file() and (source.suffix in ('.metallib', '.metalarchive') or source.name in ('tometal_pipelines.bin', 'tometal_maprecipes.bin', 'tometal_shipped.json')):
+                # tometal's prebuilt shaders and pipeline list (-metal), see build/wscript.
+                dest = target / relative
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(source, dest)
+                continue
             if not source.is_file() or (source.suffix != '.dylib' and source.name not in ('bms_osx', 'srcds_osx')):
                 continue
             verify_macho(source, args.arch)
@@ -115,6 +159,7 @@ def stage(args):
             subprocess.run(['install_name_tool', '-id', '@rpath/libsteam_api.dylib', str(steam)], check=True)
         vendor_into_game(target, args.qt)
         copy_retail_script(retail_sh, target / 'bms.sh')
+        patch_bms_sh(target / 'bms.sh')
         (target / 'steam_appid.txt').write_text('362890\n')
         target.rename(game)
     print(game)
@@ -127,8 +172,9 @@ def stage(args):
         ))
 
 
-def install(staged, destination):
+def install(staged, destination, unchecked_metal=False):
     source = game_binaries(staged.resolve(strict=True)).resolve()
+    check_metal(source / 'bin', unchecked_metal)
     game = destination.resolve(strict=True)
     if source == game or source in game.parents or game in source.parents:
         raise ValueError('The stage and install folder must be separate')
@@ -143,6 +189,7 @@ def install(staged, destination):
     for path in [*files, Path('bin/launcher.dylib'), Path('bms/bin/client.dylib')]:
         if not (source / path).is_file():
             raise ValueError(f'Missing staged file: {source / path}')
+    patch_bms_sh(source / 'bms.sh')     # a stage made before bms.sh set its own environment
     if not (source / qt).is_dir():
         raise ValueError(f'Missing staged Qt runtime: {source / qt}')
 
@@ -153,6 +200,13 @@ def install(staged, destination):
     for directory in ('bin', 'bms/bin'):
         files.extend(path.relative_to(source) for path in (source / directory).glob('*.dylib')
                      if path.is_file())
+    # Metal (-metal or the Renderer option): shipped shader libraries, pipeline list. BlackMesaUI adds the Video
+    # options' Renderer row to the retail page as it loads it; earlier stages installed a frozen copy of that page
+    # with the row, which would hide Steam's updates to it: remove that copy (only ours: it names the row's cvar).
+    files.extend(path.relative_to(source) for path in (source / 'bin').glob('tometal_*') if path.is_file())
+    old_override = game / 'bms/custom/zz_macport/ui/themes/default/routeview-video.qml'
+    if old_override.is_file() and not old_override.is_symlink() and 'mat_renderer_mac' in old_override.read_text(errors='replace'):
+        old_override.unlink()
     # Merge the Qt tree and preserve its relative framework links. Replace files
     # by rename so a read-only launcher or a hard link can be overlaid safely.
     subprocess.run(['rsync', '-rlptRI', '--no-implied-dirs', '--safe-links',
@@ -176,6 +230,8 @@ def main():
     parser.add_argument('--shader-cache', type=Path, default=MAC_SHADER_CACHE,
                         help='macOS factory shader cache to stage for warm-up tests')
     parser.add_argument('--qt', type=Path, default=Path('/opt/homebrew/opt/qt@5'))
+    parser.add_argument('--unchecked-metal', action='store_true',
+                        help='stage Metal shader libraries that fail metal/shipped.py check (experiments only)')
     parser.add_argument('--app', action='store_true',
                         help='also write Black Mesa.app next to the game (optional, untested beyond building)')
     args = parser.parse_args()
@@ -183,7 +239,7 @@ def main():
         parser.error('provide either a staging output directory or --install BLACK_MESA')
     try:
         if args.install is not None:
-            install(args.build, args.install)
+            install(args.build, args.install, args.unchecked_metal)
         else:
             stage(args)
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
