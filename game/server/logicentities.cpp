@@ -143,6 +143,9 @@ class CLogicRegisterActivator : public CLogicalEntity
 {
 public:
 	DECLARE_CLASS( CLogicRegisterActivator, CLogicalEntity );
+#ifdef BMS_SCOUT_GAME_SERVER
+	CLogicRegisterActivator();
+#endif
 	DECLARE_DATADESC();
 
 	// Input handlers
@@ -191,6 +194,11 @@ BEGIN_DATADESC( CLogicRegisterActivator )
 
 END_DATADESC()
 
+
+#ifdef BMS_SCOUT_GAME_SERVER
+// Scout emits this constructor after the data map and also inlines it in Create.
+CLogicRegisterActivator::CLogicRegisterActivator() = default;
+#endif
 
 void CLogicRegisterActivator::InputEnable( inputdata_t &inputdata )
 {
