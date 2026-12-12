@@ -2687,28 +2687,25 @@ void CShaderAPIDx8::CreateMatrixStacks()
 
 
 //-----------------------------------------------------------------------------
-// Vendor-dependent code to turn on alpha to coverage
+// Vendor-dependent alpha-to-coverage states
 //-----------------------------------------------------------------------------
-void CShaderAPIDx8::EnableAlphaToCoverage( void )
-{
-	if( !g_pHardwareConfig->ActualCaps().m_bSupportsAlphaToCoverage || !IsAAEnabled() )
-		return;
+#define DEFINE_ALPHA_TO_COVERAGE( method, value ) \
+	void CShaderAPIDx8::method \
+	{ \
+		if( !g_pHardwareConfig->ActualCaps().m_bSupportsAlphaToCoverage || !IsAAEnabled() ) \
+			return; \
+		D3DRENDERSTATETYPE renderState = (D3DRENDERSTATETYPE)g_pHardwareConfig->Caps().m_AlphaToCoverageState; \
+		SetRenderState( renderState, g_pHardwareConfig->Caps().value ); \
+	}
 
-	D3DRENDERSTATETYPE renderState = (D3DRENDERSTATETYPE)g_pHardwareConfig->Caps().m_AlphaToCoverageState;
-	SetRenderState( renderState, g_pHardwareConfig->Caps().m_AlphaToCoverageEnableValue );	// Vendor dependent state
-}
-
-//-----------------------------------------------------------------------------
-// Vendor-dependent code to turn off alpha to coverage
-//-----------------------------------------------------------------------------
-void CShaderAPIDx8::DisableAlphaToCoverage()
-{
-	if( !g_pHardwareConfig->ActualCaps().m_bSupportsAlphaToCoverage || !IsAAEnabled() )
-		return;
-
-	D3DRENDERSTATETYPE renderState = (D3DRENDERSTATETYPE)g_pHardwareConfig->Caps().m_AlphaToCoverageState;
-	SetRenderState( renderState, g_pHardwareConfig->Caps().m_AlphaToCoverageDisableValue );	// Vendor dependent state
-}
+#ifdef BMS_SCOUT_SHADERAPI
+DEFINE_ALPHA_TO_COVERAGE( DisableAlphaToCoverage(), m_AlphaToCoverageDisableValue )
+DEFINE_ALPHA_TO_COVERAGE( EnableAlphaToCoverage( void ), m_AlphaToCoverageEnableValue )
+#else
+DEFINE_ALPHA_TO_COVERAGE( EnableAlphaToCoverage( void ), m_AlphaToCoverageEnableValue )
+DEFINE_ALPHA_TO_COVERAGE( DisableAlphaToCoverage(), m_AlphaToCoverageDisableValue )
+#endif
+#undef DEFINE_ALPHA_TO_COVERAGE
 
 //-----------------------------------------------------------------------------
 // Determine capabilities
@@ -8314,6 +8311,9 @@ ImageFormat CShaderAPIDx8::GetNearestRenderTargetFormat( ImageFormat fmt ) const
 	return FindNearestSupportedFormat( fmt, false, true, false );
 }
 
+#ifdef BMS_SCOUT_SHADERAPI
+#include "shaderapidx8_shareable.inl"
+#endif
 
 bool CShaderAPIDx8::DoRenderTargetsNeedSeparateDepthBuffer() const
 {
@@ -10552,15 +10552,9 @@ void CShaderAPIDx8::MultMatrixLocal( float *m )
 	}
 }
 
-void CShaderAPIDx8::Rotate( float angle, float x, float y, float z )
-{
-	if (MatrixIsChanging())
-	{
-		D3DXVECTOR3 axis( x, y, z );
-		m_pMatrixStack[m_CurrStack]->RotateAxisLocal( &axis, M_PI * angle / 180.0f );
-		UpdateMatrixTransform();
-	}
-}
+#ifndef BMS_SCOUT_SHADERAPI
+#include "shaderapidx8_rotate.inl"
+#endif
 
 void CShaderAPIDx8::Translate( float x, float y, float z )
 {
@@ -10626,6 +10620,10 @@ void CShaderAPIDx8::Ortho( double left, double top, double right, double bottom,
 		UpdateMatrixTransform();
 	}
 }
+
+#ifdef BMS_SCOUT_SHADERAPI
+#include "shaderapidx8_rotate.inl"
+#endif
 
 void CShaderAPIDx8::PerspectiveX( double fovx, double aspect, double zNear, double zFar )
 {
@@ -12763,15 +12761,9 @@ void CShaderAPIDx8::SelectionBuffer( unsigned int* pBuffer, int size )
 	m_pCurrSelectionRecord = pBuffer;
 }
 
-void CShaderAPIDx8::ClearSelectionNames( )
-{
-	LOCK_SHADERAPI();
-	if (m_InSelectionMode)
-	{
-		WriteHitRecord();
-	}
-	m_SelectionNames.Clear();
-}
+#ifndef BMS_SCOUT_SHADERAPI
+#include "shaderapidx8_clearselection.inl"
+#endif
 
 void CShaderAPIDx8::LoadSelectionName( int name )
 {
@@ -12803,6 +12795,10 @@ void CShaderAPIDx8::PopSelectionName()
 		m_SelectionNames.Pop();
 	}
 }
+
+#ifdef BMS_SCOUT_SHADERAPI
+#include "shaderapidx8_clearselection.inl"
+#endif
 
 void CShaderAPIDx8::WriteHitRecord( )
 {
@@ -13390,6 +13386,13 @@ ImageFormat CShaderAPIDx8::GetShadowDepthTextureFormat( void ) const
 	return g_pHardwareConfig->Caps().m_ShadowDepthTextureFormat;
 }
 
+#ifdef BMS_SCOUT_SHADERAPI
+ImageFormat CShaderAPIDx8::GetNullTextureFormat( void ) const
+{
+	return g_pHardwareConfig->Caps().m_NullTextureFormat;
+}
+#endif
+
 ImageFormat CShaderAPIDx8::GetCSMDepthTextureFormat_Low( void ) const
 {
 	return g_pHardwareConfig->Caps().m_TexFmt_CSM_Depth_Low;
@@ -13455,10 +13458,12 @@ ImageFormat CShaderAPIDx8::GetGbuffer_Diff_RGB16( void ) const
 	return g_pHardwareConfig->Caps().m_TexFmt_Gb_Diff_ARGB16;
 }
 
+#ifndef BMS_SCOUT_SHADERAPI
 ImageFormat CShaderAPIDx8::GetNullTextureFormat( void ) const
 {
 	return g_pHardwareConfig->Caps().m_NullTextureFormat;
 }
+#endif
 
 void CShaderAPIDx8::SetShadowDepthBiasFactors( float fShadowSlopeScaleDepthBias, float fShadowDepthBias )
 {
@@ -13629,47 +13634,32 @@ void CShaderAPIDx8::SetStencilEnable( bool onoff )
 	SetRenderState( D3DRS_STENCILENABLE, onoff?TRUE:FALSE, true );
 }
 
-void CShaderAPIDx8::SetStencilFailOperation( StencilOperation_t op )
-{
-	LOCK_SHADERAPI();
-	SetRenderState( D3DRS_STENCILFAIL, op, true );
-}
+// GCC 4.8 reorders the setters when it inlines SetRenderState.
+#define DEFINE_STENCIL_SETTER( method, type, arg, state ) \
+	void CShaderAPIDx8::method( type arg ) \
+	{ \
+		LOCK_SHADERAPI(); \
+		SetRenderState( state, arg, true ); \
+	}
 
-void CShaderAPIDx8::SetStencilZFailOperation( StencilOperation_t op )
-{
-	LOCK_SHADERAPI();
-	SetRenderState( D3DRS_STENCILZFAIL, op, true );
-}
-
-void CShaderAPIDx8::SetStencilPassOperation( StencilOperation_t op )
-{
-	LOCK_SHADERAPI();
-	SetRenderState( D3DRS_STENCILPASS, op, true );
-}
-
-void CShaderAPIDx8::SetStencilCompareFunction( StencilComparisonFunction_t cmpfn )
-{
-	LOCK_SHADERAPI();
-	SetRenderState( D3DRS_STENCILFUNC, cmpfn, true );
-}
-
-void CShaderAPIDx8::SetStencilReferenceValue( int ref )
-{
-	LOCK_SHADERAPI();
-	SetRenderState( D3DRS_STENCILREF, ref, true );
-}
-
-void CShaderAPIDx8::SetStencilTestMask( uint32 msk )
-{
-	LOCK_SHADERAPI();
-	SetRenderState( D3DRS_STENCILMASK, msk, true );
-}
-
-void CShaderAPIDx8::SetStencilWriteMask( uint32 msk )
-{
-	LOCK_SHADERAPI();
-	SetRenderState( D3DRS_STENCILWRITEMASK, msk, true );
-}
+#ifdef BMS_SCOUT_SHADERAPI
+DEFINE_STENCIL_SETTER( SetStencilCompareFunction, StencilComparisonFunction_t, cmpfn, D3DRS_STENCILFUNC )
+DEFINE_STENCIL_SETTER( SetStencilTestMask, uint32, msk, D3DRS_STENCILMASK )
+DEFINE_STENCIL_SETTER( SetStencilFailOperation, StencilOperation_t, op, D3DRS_STENCILFAIL )
+DEFINE_STENCIL_SETTER( SetStencilReferenceValue, int, ref, D3DRS_STENCILREF )
+DEFINE_STENCIL_SETTER( SetStencilPassOperation, StencilOperation_t, op, D3DRS_STENCILPASS )
+DEFINE_STENCIL_SETTER( SetStencilWriteMask, uint32, msk, D3DRS_STENCILWRITEMASK )
+DEFINE_STENCIL_SETTER( SetStencilZFailOperation, StencilOperation_t, op, D3DRS_STENCILZFAIL )
+#else
+DEFINE_STENCIL_SETTER( SetStencilFailOperation, StencilOperation_t, op, D3DRS_STENCILFAIL )
+DEFINE_STENCIL_SETTER( SetStencilZFailOperation, StencilOperation_t, op, D3DRS_STENCILZFAIL )
+DEFINE_STENCIL_SETTER( SetStencilPassOperation, StencilOperation_t, op, D3DRS_STENCILPASS )
+DEFINE_STENCIL_SETTER( SetStencilCompareFunction, StencilComparisonFunction_t, cmpfn, D3DRS_STENCILFUNC )
+DEFINE_STENCIL_SETTER( SetStencilReferenceValue, int, ref, D3DRS_STENCILREF )
+DEFINE_STENCIL_SETTER( SetStencilTestMask, uint32, msk, D3DRS_STENCILMASK )
+DEFINE_STENCIL_SETTER( SetStencilWriteMask, uint32, msk, D3DRS_STENCILWRITEMASK )
+#endif
+#undef DEFINE_STENCIL_SETTER
 
 void CShaderAPIDx8::ClearStencilBufferRectangle(
 	int xmin, int ymin, int xmax, int ymax,int value)
@@ -14723,25 +14713,24 @@ ConVar r_blocking_spew_threshold( "r_blocking_spew_threshold", "-1", 0, "Enable 
 
 void *CShaderAPIDx8::GetShareableTextureHandle( ShaderAPITextureHandle_t textureHandle )
 {
-	if ( textureHandle != INVALID_SHADERAPI_TEXTURE_HANDLE && ( GetTexture( textureHandle ).m_Flags & Texture_t::IS_ALLOCATED ) )
-		return GetTexture( textureHandle ).m_pShareableHandle;
-	return NULL;
-}
-
-uint32 CShaderAPIDx8::CompareExchangeShareableTextureLock( ShaderAPITextureHandle_t textureHandle, uint32 nValue, uint32 nComperand )
-{
-	uint32 nPrevious = 0;
+#ifdef BMS_SCOUT_SHADERAPI
+	// Read the shared handle once. The separate texture lock controls ownership.
 	if ( textureHandle != INVALID_SHADERAPI_TEXTURE_HANDLE )
 	{
 		Texture_t &tex = GetTexture( textureHandle );
 		if ( tex.m_Flags & Texture_t::IS_ALLOCATED )
-		{
-			nPrevious = nComperand;
-			__atomic_compare_exchange_n( &tex.m_nShareableLock, &nPrevious, nValue, false, nValue ? __ATOMIC_ACQUIRE : __ATOMIC_RELEASE, nValue ? __ATOMIC_ACQUIRE : __ATOMIC_RELAXED );
-		}
+			return __atomic_load_n( &tex.m_pShareableHandle, __ATOMIC_RELAXED );
 	}
-	return nPrevious;
+#else
+	if ( textureHandle != INVALID_SHADERAPI_TEXTURE_HANDLE && ( GetTexture( textureHandle ).m_Flags & Texture_t::IS_ALLOCATED ) )
+		return GetTexture( textureHandle ).m_pShareableHandle;
+#endif
+	return NULL;
 }
+
+#ifndef BMS_SCOUT_SHADERAPI
+#include "shaderapidx8_shareable.inl"
+#endif
 
 uint32 CShaderAPIDx8::LoadShareableTextureLock( ShaderAPITextureHandle_t textureHandle )
 {

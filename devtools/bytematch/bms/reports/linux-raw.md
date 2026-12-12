@@ -1,5 +1,25 @@
 # Linux raw hashes for Black Mesa 26713286
 
+## Scout shader API at `15c4319d6`
+
+The [incremental shader link](linux-scout-shader.tsv) differs from build 26713286. The [previous shader link](linux-scout-focus.tsv) had 29,000 differing code bytes and 44,573 whole-file differences. The new link has 18,520 differing code bytes and 30,351 whole-file differences. The code sections have equal lengths. The full ledgers still record **0 of 50** whole-file matches.
+
+The vtable check found 63 changed addresses among 1,613 slots, down from 237. Every previously correct slot address stayed correct. I compared each method at the addresses from its two slots. The same 1,056 slots had byte-identical bodies in both comparisons. Of those, 1,017 now also have the retail address, up from 928.
+
+I compared the bytes of every unwind range wholly inside `.text` at its linked address. Of the 2,975 ranges, 1,279 now match the retail address, length and bytes. All 1,218 previous matches remain. This count excludes the PLT range.
+
+- The 64 bytes of `CompareExchangeShareableTextureLock` at `0x2e840` match. Scout now uses a relaxed atomic load for the shared handle. The 23 bytes of `GetShareableTextureHandle` match retail at different addresses, `0x2ef00` in the build and `0x30320` in retail. A branch hint moved it to the retail address but increased the size to 25 bytes.
+- The 14 texture format getters, seven stencil setters and both alpha-to-coverage methods now have the retail addresses. Each still differs by one byte in the addition that computes the base of `.got.plt`. The two bases are `0xf9ff4` and `0xfaff4`. The constructor is still 3,449 bytes against 3,452.
+- Moving `Rotate` after `Ortho` put seven matrix methods at their retail addresses but swapped `ClearSelectionNames` and `PopSelectionName`. Moving `ClearSelectionNames` after `PopSelectionName` restored both addresses. Each of the seven matrix bodies still differs in three bytes. Retail puts `Ortho` before `Rotate` and the integer-coordinate overload of `ReadPixels` before the rectangle overload. Both pairs are still reversed.
+
+For this link I rebuilt only `shaderapidx8.cpp` with Scout 0.20221019.0 amd64 and the i386 assembler. I used private copies of the other 17 objects and mounted the existing focus archives read-only. I linked, generated the debug companion and stripped the library in Scout i386. The output is in `obj_bms/scout/game/bin` in this checkout. I checked the digests and byte counts with `raw_hashes.compare` and `verify_ledger.check_pair`, then verified both file digests with `shasum -a 256`. The companion passed the ID and CRC checks. All 16 Linux tests passed. The Clang preprocessing check expanded local inline files and left existing includes as names. Win32, macOS and Linux x86-64 kept their previous tokens. I did not build those platforms or run the game.
+
+### Other object trials
+
+Moving the VVD tangent writes into a helper left the three datacache functions in the previous order. Defining `ByteswapVVD` after `ProcessMDLFields` moved it even later, to `0x10300` at the current link base. Both trials kept the 1,336-byte body size. The retained eight server objects still pass 724 of 724 named checks with no target or literal failures.
+
+Putting the two thread job definitions together in the material system did not fix the deleting destructors or the two reference-counted release methods. Inverting the replay publisher selection left the two 105-byte destructors reversed. Repeating the explicit `CDeleteLocalFileJob` destructor trial without `--param early-inlining-insns=9` left 13 function symbols out of order or with the wrong size. I kept the previous material and replay builds.
+
 ## Offline checks at `788a7abe4`
 
 Docker could not reach OrbStack after the reboot. I checked private copies of the retained datacache, replay server, material server and shader API links against their rows in the [datacache](linux-scout-datacache.tsv), [partial](linux-scout-partial.tsv) and [focused](linux-scout-focus.tsv) ledgers. All five pairs reproduced the recorded digests and byte counts with `raw_hashes.compare` and `verify_ledger.check_pair`. All five debug companions passed the ID and CRC checks. All 42 Python tests passed across Linux, Windows and the macOS installer fixtures. No new link ran. The whole-file verdict remains **0 of 50**.
