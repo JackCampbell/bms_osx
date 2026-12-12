@@ -2134,3 +2134,18 @@
 0x003391c0	_ZN13CWeapon_Gluon19CancelPrimaryAttackEv.part.19	819	0.99	clone-suffix	same-size twin _ZN13CWeapon_Gluon19CancelPrimaryAttackEv.part.18 weapon_gluon_shared.o
 0x003fc7b0	_Z20IsBoxIntersectingRayRKU8__vectorfS1_S1_S1_S1_S1_	214	0.99	clone-suffix	same-size twin _Z20IsBoxIntersectingRayRKDv4_fS1_S1_S1_S1_S1_ collisionutils.o
 0x003fc890	_Z20IsBoxIntersectingRayRKU8__vectorfS1_RK5Ray_tf	406	0.99	clone-suffix	same-size twin _Z20IsBoxIntersectingRayRKDv4_fS1_RK5Ray_tf collisionutils.o
+
+# The server_srv.so symbol table gives each pair one address and size.
+# The game survey names one twin. The 110 branches checked in linux-scout-server-activity.md use its alias.
+0x00b762a0	_ZN9ConVarRefC1EP7IConVar	43	0.99	srv-alias	same address and size as _ZN9ConVarRefC2EP7IConVar in retail server_srv.so 0x00b759f0
+0x00b774d0	_ZN6ConVarC1EPKcS1_iS1_bfbfPFvP7IConVarS1_fE	857	0.99	srv-alias	same address and size as _ZN6ConVarC2EPKcS1_iS1_bfbfPFvP7IConVarS1_fE in retail server_srv.so 0x00b76c20
+0x00b79220	_ZN16CDataManagerBaseD2Ev	37	0.99	srv-alias	same address and size as _ZN16CDataManagerBaseD1Ev in retail server_srv.so 0x00b78970
+0x00b7ce20	_ZN9KeyValuesC1EPKc	115	0.99	srv-alias	same address and size as _ZN9KeyValuesC2EPKc in retail server_srv.so 0x00b7c570
+0x00b87f60	_ZN14CUtlMemoryPoolC1EiiiPKci	316	0.99	srv-alias	same address and size as _ZN14CUtlMemoryPoolC2EiiiPKci in retail server_srv.so 0x00b876b0
+0x00b884f0	_ZN12CMemoryStackC1Ev	49	0.99	srv-alias	same address and size as _ZN12CMemoryStackC2Ev in retail server_srv.so 0x00b87c40
+0x00b887e0	_ZN11CStringPoolC1E16StringPoolCase_t	129	0.99	srv-alias	same address and size as _ZN11CStringPoolC2E16StringPoolCase_t in retail server_srv.so 0x00b87f30
+0x00b88a50	_ZN11CStringPoolD1Ev	174	0.99	srv-alias	same address and size as _ZN11CStringPoolD2Ev in retail server_srv.so 0x00b881a0
+0x00b9b7e0	_ZN10CUtlBufferC1EPKvii	246	0.99	srv-alias	same address and size as _ZN10CUtlBufferC2EPKvii in retail server_srv.so 0x00b9af30
+0x00bbcb00	_ZN12CChoreoSceneC1EP20IChoreoEventCallback	650	0.99	srv-alias	same address and size as _ZN12CChoreoSceneC2EP20IChoreoEventCallback in retail server_srv.so 0x00bbc250
+0x00bd9db0	_ZN6IceKeyC1Ei	585	0.99	srv-alias	same address and size as _ZN6IceKeyC2Ei in retail server_srv.so 0x00bd9500
+0x00bda000	_ZN6IceKeyD1Ev	118	0.99	srv-alias	same address and size as _ZN6IceKeyD2Ev in retail server_srv.so 0x00bd9750
