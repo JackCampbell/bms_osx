@@ -787,7 +787,12 @@ void CStudioRenderContext::R_StudioBuildMeshGroup( const char *pModelName, bool 
 			{
 				OptimizedModel::StripHeader_t *pStrip = pStripGroup->pStrip( nStrip );
 				bool bIsTriStrip = ( pStrip->flags & OptimizedModel::STRIP_IS_TRISTRIP ) != 0;
+#if defined( _MSC_VER ) && defined( _M_IX86 )
+				const int nIndexLimit = pStrip->numIndices - ( bIsTriStrip ? 2 : 0 );
+				for ( int j = 0; j < nIndexLimit; j += ( bIsTriStrip ? 1 : 3 ) )
+#else
 				for ( int j = 0; j < pStrip->numIndices - ( bIsTriStrip ? 2 : 0 ); j += ( bIsTriStrip ? 1 : 3 ) )
+#endif
 				{
 					for ( int k = 0; k < 3; ++k )
 					{
