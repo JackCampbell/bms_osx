@@ -76,6 +76,8 @@ The retained OpenSSL build used `linux-generic32` and GCC 4.6.3. Retail's `.comm
 
 ### Movement and missing names
 
+The [Scout server link trial](linux-scout-server-order.md) later restored project order. It reduced the number of server pairs displaced by more than 1 MiB from 28,092 to two on the same objects with the updated DMX archive.
+
 In server, `ai_basenpc.o` has a run of 404 paired ranges starting at `0x284a70` versus `0x431090` in retail. The function offsets differ by about 1.75 million bytes throughout that run. Meanwhile `gamemovement.o` puts `CGameMovement::LadderMove` at `0xac82c0` versus `0x36d210`. The opposite shifts point to object ordering as a higher priority for raw equality than correcting isolated instructions. The linked client has only 371 pairs displaced by more than 1 MiB, but even its 8,856 byte-identical pairs all moved.
 
 The dedicated engine shows why a count of unmatched ranges cannot measure missing code. The two symbol tables each contain 7,780 distinct starts of sized functions. Retail has 98 without unwind entries, totaling 50,488 symbol bytes, in the zlib region starting at `gzclose`. The build has none without entries. For example, retail `inflate` at `0x24632e` has 7,897 bytes. The SDK libz copy at `0x246db0` has 8,552. The build's extra unwind coverage accounts for 98 of the 99 extra entries even though both functions exist.
