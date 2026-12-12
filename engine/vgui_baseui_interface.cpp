@@ -299,7 +299,11 @@ public:
 		return m_GameUIFactory;
 	}
 
+#if defined( BMS_WIN32 )
+	virtual bool IsUsingClientGameUI()
+#else
 	virtual bool IsClientGameUI()
+#endif
 	{
 		return m_bClientGameUI;
 	}

@@ -9,6 +9,12 @@
 #include "mathlib/mathlib.h"
 #include "KeyValues.h"
 #include "filesystem.h"
+#ifdef BMS_WIN32
+#include "filesystem_engine.h"
+#define STARTUP_FILESYSTEM g_pFileSystem
+#else
+#define STARTUP_FILESYSTEM g_pFullFileSystem
+#endif
 #include "common.h"
 #include "tier1/strtools.h"
 #include "tier1/utlvector.h"
@@ -47,6 +53,10 @@ struct StartupScreenLine_t
 #define StartupScreen_HasLooseFiles StartupScreen_CheckLooseFiles
 #endif
 
+#ifdef BMS_WIN32
+#include "startup_layer_color.inl"
+#endif
+
 //-----------------------------------------------------------------------------
 // Purpose: Anchor factors (0.0, 0.5, 1.0) from layer anchor string
 //-----------------------------------------------------------------------------
@@ -58,33 +68,10 @@ static void GetLayerAnchor( KeyValues *pLayer, float *pAnchorX, float *pAnchorY 
 	*pAnchorY = V_stristr( pszAnchor, "top" ) ? 0.0f : ( V_stristr( pszAnchor, "bottom" ) ? 1.0f : 0.5f );
 }
 
-//-----------------------------------------------------------------------------
-// Purpose: Color of a layer
-//-----------------------------------------------------------------------------
-static Color GetLayerColor( KeyValues *pLayer )
-{
-	int r = 255, g = 255, b = 255, a = 255;
-	sscanf( pLayer->GetString( "color", "255 255 255 255" ), "%d %d %d %d", &r, &g, &b, &a );
-	return Color( r, g, b, a );
-}
-
-//-----------------------------------------------------------------------------
-// Purpose: Creates a font for a text layer
-//-----------------------------------------------------------------------------
-static vgui::HFont CreateLayerFont( KeyValues *pLayer, float flScale )
-{
-	const char *pszFont = pLayer->GetString( "font", "" );
-	const char *pszFontFile = pLayer->GetString( "fontfile", "" );
-	if ( pszFontFile[0] && !g_pMatSystemSurface->AddCustomFontFile( pszFont, pszFontFile ) )
-	{
-		Warning( "%s: could not add font file %s\n", STARTUP_SCREEN_FILE, pszFontFile );
-	}
-
-	int nTall = Max( 1, RoundFloatToInt( pLayer->GetFloat( "tall", 18.0f ) * flScale ) );
-	vgui::HFont hFont = g_pMatSystemSurface->CreateFont();
-	g_pMatSystemSurface->SetFontGlyphSet( hFont, pszFont, nTall, pLayer->GetInt( "weight", 0 ), 0, 0, vgui::ISurface::FONTFLAG_ANTIALIAS );
-	return hFont;
-}
+#ifndef BMS_WIN32
+#include "startup_layer_color.inl"
+#include "startup_layer_font.inl"
+#endif
 
 //-----------------------------------------------------------------------------
 // Purpose: Position of a layer from its anchor and its x/y offsets
@@ -179,12 +166,12 @@ static FORCEINLINE bool IsPathInGameDirectory( char *szFullPath )
 static bool IsFileInGameDirectory( const char *pszFile )
 {
 #ifdef _MSC_VER
-	if ( !g_pFullFileSystem->FileExists( pszFile, "GAME" ) )
+	if ( !STARTUP_FILESYSTEM->FileExists( pszFile, "GAME" ) )
 		return false;
 #endif
 
 	char szFullPath[MAX_PATH];
-	if ( !g_pFullFileSystem->RelativePathToFullPath( pszFile, "GAME", szFullPath, sizeof( szFullPath ) ) )
+	if ( !STARTUP_FILESYSTEM->RelativePathToFullPath( pszFile, "GAME", szFullPath, sizeof( szFullPath ) ) )
 		return false;
 
 #ifdef BMS_WIN32
@@ -236,7 +223,7 @@ static void DrawImageLayer( KeyValues *pLayer, int nScreenWide, int nScreenTall,
 	{
 		char szMaterial[MAX_PATH];
 		V_snprintf( szMaterial, sizeof( szMaterial ), "materials/%s.vmt", pszImage );
-		if ( !g_pFullFileSystem->FileExists( szMaterial, "GAME" ) )
+		if ( !STARTUP_FILESYSTEM->FileExists( szMaterial, "GAME" ) )
 		{
 			Warning( "%s: no material %s for layer \"%s\"\n", STARTUP_SCREEN_FILE, szMaterial, pLayer->GetName() );
 			nTextureID = -1;
@@ -281,6 +268,10 @@ static void DrawImageLayer( KeyValues *pLayer, int nScreenWide, int nScreenTall,
 	g_pMatSystemSurface->DrawSetTexture( nTextureID );
 	g_pMatSystemSurface->DrawTexturedRect( x, y, x + nWide, y + nTall );
 }
+
+#ifdef BMS_WIN32
+#include "startup_layer_font.inl"
+#endif
 
 //-----------------------------------------------------------------------------
 // Purpose: Draws a word-wrapped text layer
@@ -398,7 +389,7 @@ static void DrawStartupScreenLayers( KeyValues *pKV, const CUtlVector< vgui::HFo
 #ifndef _MSC_VER
 static bool IsLooseFileInGameDir( const char *pszFile )
 {
-	return g_pFullFileSystem->FileExists( pszFile, "GAME" ) && IsFileInGameDirectory( pszFile );
+	return STARTUP_FILESYSTEM->FileExists( pszFile, "GAME" ) && IsFileInGameDirectory( pszFile );
 }
 #endif
 
@@ -424,8 +415,8 @@ static bool StartupScreen_HasLooseFiles( KeyValues *pKV )
 
 #if defined( BMS_WIN32 )
 		char szFullPath[MAX_PATH];
-		if ( g_pFullFileSystem->FileExists( szMaterial, "GAME" ) &&
-			g_pFullFileSystem->RelativePathToFullPath( szMaterial, "GAME", szFullPath, sizeof( szFullPath ) ) &&
+		if ( STARTUP_FILESYSTEM->FileExists( szMaterial, "GAME" ) &&
+			STARTUP_FILESYSTEM->RelativePathToFullPath( szMaterial, "GAME", szFullPath, sizeof( szFullPath ) ) &&
 			IsPathInGameDirectory( szFullPath ) )
 			return false;
 		if ( IsFileInGameDirectory( szTexture ) )
@@ -457,7 +448,7 @@ static bool StartupScreen_HasLooseFiles( KeyValues *pKV )
 		return true;
 	if ( IsLooseFileInGameDir( "materials/console/startup_widescreen.vtf" ) )
 		return true;
-	if ( g_pFullFileSystem->FileExists( "materials/console/startup_widescreen_16_10.vtf", "GAME" ) )
+	if ( STARTUP_FILESYSTEM->FileExists( "materials/console/startup_widescreen_16_10.vtf", "GAME" ) )
 		return IsFileInGameDirectory( "materials/console/startup_widescreen_16_10.vtf" );
 #endif
 	return false;
@@ -473,7 +464,7 @@ bool StartupScreen_Draw( int nWidth, int nHeight )
 
 	KeyValues *pKV = new KeyValues( "StartupScreen" );
 	pKV->UsesEscapeSequences( true );
-	if ( !pKV->LoadFromFile( g_pFullFileSystem, STARTUP_SCREEN_FILE, "GAME" ) || pKV->GetBool( "startupimage" ) || StartupScreen_HasLooseFiles( pKV ) )
+	if ( !pKV->LoadFromFile( STARTUP_FILESYSTEM, STARTUP_SCREEN_FILE, "GAME" ) || pKV->GetBool( "startupimage" ) || StartupScreen_HasLooseFiles( pKV ) )
 	{
 		pKV->deleteThis();
 		return false;

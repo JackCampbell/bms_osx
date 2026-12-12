@@ -192,3 +192,59 @@ I compiled the two client objects before and after the change with the integrati
 All 177 JPEG bodies and five voice callbacks match literally in place. All eight session functions match in place outside relocations with 13 raw differences. The six channel, four mixer client, 163 engine client and 13 Workshop table pointers match at their previous retail addresses. The rendering range has 119 raw differences, down from 235. Of 241 bodies, 218 match literally and 239 match outside relocations. The two remaining bodies still differ by 60 and four bytes. References into [0x10310000, 0x10320000) account for 687 of the remaining 2,545 differing HIGHLOW bytes. Another 815 differing bytes lie outside shared HIGHLOW fields.
 
 All 60 win9 tests passed. I compared preprocessed tokens under Scout, Darwin and ordinary VC12 x86 defines, expanding the new Steam includes and mixer header and omitting unrelated includes. For the client factory comparison I supplied the same mixer declarations on both sides and allowed the redundant `class` keyword on the old pointer. The tokens agreed. I did not build those platforms.
+
+## Win32 engine imports, instruction order and audio state
+
+The scoped link from `3a4b6a407` had 3,360 differing .text bytes against depot 362894 build 26713286. The new link has 835. Both images use 3,265,402 virtual and 3,265,536 raw bytes of .text. The new raw SHA-256 is `5437efe900599df73889e9dab808d2fb81accdfc9ad0e4d9e0cf80c23c251e1e`.
+
+| Cumulative link | Whole-file differences | Raw .text differences | Differing shared HIGHLOW bytes | Exact HIGHLOW fields | Literal map entries |
+|---|---:|---:|---:|---:|---:|
+| Archive refresh baseline | 95,226 | 3,360 | 2,545 | 63,267 | 18,263 |
+| Frame sync, tags, window, decals and ListViewPanel | 94,909 | 3,047 | 2,545 | 63,269 | 18,268 |
+| Client declarations and engine VGUI | 94,662 | 2,808 | 2,503 | 63,292 | 18,280 |
+| Dynamic depth cases and engine globals | 94,285 | 2,471 | 2,170 | 63,590 | 18,393 |
+| RPC imports in the engine's tier1 archive | 93,585 | 1,786 | 1,485 | 64,211 | 18,699 |
+| Steam shutdown declaration and save globals | 93,495 | 1,716 | 1,415 | 64,281 | 18,727 |
+| Client and channel RTTI, snapshot and wave cache | 59,848 | 1,502 | 1,201 | 64,424 | 18,795 |
+| DSP parameter tables | 58,494 | 1,390 | 1,089 | 64,524 | 18,838 |
+| Playback state, empty tag and world lights | 58,218 | 1,048 | 828 | 64,664 | 18,892 |
+| Background saves and startup artwork | 57,288 | 835 | 615 | 64,790 | 18,932 |
+
+All 18,263 baseline literal entries still match at their original addresses through the next distinct function start. All 63,267 previously exact HIGHLOW fields still match. The final .text relocation sets agree at all 65,285 locations. The baseline shared 65,280 locations with retail.
+
+### Imports and data targets
+
+All 687 differing bytes targeting [0x10310000, 0x10320000) came from imports. The baseline had the right DLL and symbol or ordinal at each call site, but 186 of 432 import slots had moved. The librarian in `tier1.vpc` includes `Rpcrt4.lib`. Adding another copy to the engine link did not reproduce the archive's extraction order. In the private combined archive, `uniqueid.obj` picks up `UuidToStringA` and `RpcStringFreeA` on the tier1 pass. The explicit RPC library still supplies `UuidCreate` for the engine. This fixed 685 bytes. Declaring `SteamGameServer_Shutdown` with the existing SDK declaration before `SteamInternal_GameServer_Init` fixed the last two. All 4,576 import references and all 5,889 HIGHLOW targets in the range now match.
+
+The playback counters at 0x10408288 and 0x1040828c have external linkage on Win32. The active channel list starts at 0x104082b8, the mix thread handle at 0x104083c0 and the sample clock at 0x10420c18. All 16 references to the clock and 23 to the channel list match. The first header rebuild displaced the DSP arrays and lost 256 exact fields. Declaring the shared processor IDs and arrays before the envelope follower parameter table restored their order. The 3,220 bytes of DSP data at 0x103f7220 and all 212 DSP and 85 mixer bodies match literally. All 36 references to `wavedatacache` at 0x103f7ee0 and 68 to `saverestore` at 0x103fb8f8 match.
+
+The engine assigns `g_pFileSystem` from `g_pFullFileSystem` during initialization. Retail reads the latter at 0x109edfd4 for six save header operations and eleven background chapter operations. Six startup artwork operations read the former at 0x10979fe4. All 1,041 references to these two pointers now match. Moving the existing commands and layer helpers into conditional includes restores the 576-byte string block at 0x10335130 and 256 bytes at 0x10365690. The ranges [0x100c0580, 0x100c0ac0) and [0x100c34f0, 0x100c3a70) now match literally.
+
+### Code and interface checks
+
+* The 320 bytes at 0x1005c580 include the frame sync exception handler at 0x1005c630. The next frame offset is local to the extended check. The 176 bytes of `UpdateTags` at 0x10172da0 include the call through offset 0x54 after fetching the tag string. Both intervals match.
+* At 0x10224da0 the game detaches from the window at 0x102248a0 and tail calls the attach routine at 0x10224320. The VGUI getter at 0x1023b2a0 reads the byte at offset 0xb5. Its Win32 name reflects the observed function order. The old spelling remains a forwarding method. The 19 game, 46 engine VGUI and 237 list view table entries match at 0x10368064, 0x1036e8d8 and 0x103cc114.
+* In `Shader_DrawDynamicChain`, mode 4 reaches the G-buffer builder at 0x10109cc0. Modes 5 and 6 reach the texture and normal builder at 0x10109b80. All 1,136 bytes at 0x1010be90 match. The version-zero world light conversion writes a new hunk allocation separate from the input lump. Marking the output pointer `RESTRICT` fixed 81 bytes and the full 928-byte interval at 0x1012a460 now matches.
+* The retail RTTI hierarchy at 0x103e6ae0 contains only `CEngineClient` and `IVEngineClient`. Win32 keeps `IVEngineClient013` as a type alias. The 163 client slots match at 0x10329b18. The six channel, four mixer client and 13 Workshop pointers also match at their previous addresses. Rebuilding the FB client header and the two mixer consumers retained the code and COFF relocations of all 118 music and 253 client interface functions. The seven retail matches from the previous check remain, including the call through offset 0x260.
+
+The rendering range has 105 raw differences, down from 119. Of 241 bodies, 222 match literally and 239 match outside COFF relocations. All 177 JPEG bodies and five voice callbacks remain literal. The eight session functions still match outside relocations with 13 raw differences.
+
+Of the 835 remaining code bytes, 615 are in shared HIGHLOW fields. These include 135 bytes with targets 24 bytes late in the 0x103f0000 block and 25 references to `audiosourcecache` four bytes early. The other 220 bytes span seven functions.
+
+| Function | Address | Differing bytes outside shared HIGHLOW fields |
+|---|---|---:|
+| EvaluateAmbientCube | 0x101d1bf0 | 73 |
+| DrawStaticPropArrayFast | 0x10115080 | 60 |
+| IntersectRayWithBoxBrush | 0x10189580 | 46 |
+| DispInfo_ClearDecalFlags | 0x100f11e0 | 19 |
+| Mod_LoadVertNormals | 0x1012a010 | 16 |
+| StaticPropColorMeshCallback | 0x10118fc0 | 4 |
+| S_Update | 0x10070180 | 2 |
+
+### Repeat the scoped link
+
+1. Keep the preceding response file and inputs read-only. Rebuild `ListViewPanel` in a private VGUI archive with the previous replacements and member order. Run the VC12 librarian with the original tier1 archive followed by `Rpcrt4.lib` and a private `tier1.lib` output. Replace both archives in place in the new response file. Retain the explicit RPC library.
+2. Use the integration 12 FC Release flags with /Z7 and /DBMS_WIN32. Recreate the audio and client precompiled headers and all 22 and 37 consumers respectively. Use the matching retained render header for `disp_interface`, `gl_rsurf` and `modelloader`. Recompile `MPAHeader`, `baseserver`, `host`, `host_saverestore`, `net_chan`, `startupscreen`, `sv_steamauth`, `sys_dll`, `sys_dll2` and `sys_mainwind`. Keep the remaining groups and object order. Link with /DEBUG.
+3. Repeat the preceding interval, JPEG, COFF, interface and client checks. Compare imports by address, DLL and symbol or ordinal at every shared code relocation pointing into either import table. For each image use its own sorted distinct map starts to measure literal intervals. Check the original literal intervals separately against the new image.
+
+The link emitted no LNK4206 warnings. The librarian reported LNK4221 for `newbitbuf.obj`. The compiles reported the two DirectSound macro redefinitions and C4127 in the Steam SDK header. All 61 win9 tests passed. Preprocessed tokens agreed with the parent under Scout and Darwin with SDL and ordinary VC12 x86 defines, expanding the local inline files and omitting unrelated includes. I did not build those platforms, link a full client or run the game. The full ledgers are unchanged.

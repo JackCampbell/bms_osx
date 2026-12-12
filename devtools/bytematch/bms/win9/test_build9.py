@@ -181,6 +181,32 @@ class DependencyTest(unittest.TestCase):
                 middle = ["dmxloader.lib", "dxguid.lib"] if output == "engine" else ["dxguid.lib", "dmxloader.lib"]
                 self.assertEqual(libs, ["dsound.lib", *middle, "interfaces.lib"])
 
+    def test_engine_archives_rpc_with_tier1_without_changing_client(self):
+        self.args.no_compile = True
+        self.args.no_link = self.args.force_unresolved = False
+        self.module.update(type="dll", sources=[], link=[], link_objects=[], system_libs=["Rpcrt4.lib"],
+                           file_libs=[], libs=[dict(project="tier1")])
+        for output in ("engine", "client"):
+            self.module["output"] = output
+            builder = build9.Builder9(self.args)
+            builder.built["tier1"] = dict(type="lib", output="tier1", libs=[], _lib="tier1/Release/tier1.lib")
+            original = build9.B.relto(self.module["project_dir"], builder.built["tier1"]["_lib"])
+            with self.subTest(output=output), redirect_stdout(StringIO()), \
+                    patch.object(build9.B2, "resolve_module_name", side_effect=lambda x: x), \
+                    patch.object(build9.B, "wineserver_kill"), patch.object(build9.B, "run_in", return_value=(0, 0)) as run:
+                builder.build(output)
+                link = run.call_args.args[2]
+                self.assertIn("Rpcrt4.lib", link)
+                if output == "engine":
+                    self.assertEqual([call.args[1] for call in run.call_args_list], ["lib", "link"])
+                    self.assertEqual(run.call_args_list[0].args[2],
+                                     ["/nologo", r"/OUT:Release\tier1.lib", original, "Rpcrt4.lib"])
+                    self.assertIn(r"Release\tier1.lib", link)
+                    self.assertNotIn(original, link)
+                else:
+                    self.assertEqual(run.call_count, 1)
+                    self.assertIn(original, link)
+
     def test_surface_links_nvtc_from_bitmap_archive(self):
         self.args.no_compile = True
         self.args.no_link = self.args.force_unresolved = False

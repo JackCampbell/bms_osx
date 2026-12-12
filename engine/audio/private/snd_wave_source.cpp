@@ -2415,6 +2415,10 @@ void CAudioSourceCachedInfoHandle_t::InvalidateCache()
 	++s_nCurrentFlushCount;
 }
 
+#ifdef BMS_WIN32
+static const char *const s_pGameSearchPath = "game";
+#endif
+
 //-----------------------------------------------------------------------------
 // Purpose: 
 // Output : Returns true on success, false on failure.
@@ -2459,7 +2463,11 @@ void CAudioSourceCache::UpdateSearchPaths()
 
 	// Gather up list of search paths
 	CUtlVector< CUtlString > vecSearchPaths;
+#ifdef BMS_WIN32
+	GetSearchPath( vecSearchPaths, s_pGameSearchPath );
+#else
 	GetSearchPath( vecSearchPaths, "game" );
+#endif
 
 	// Create corresponding caches
 	FOR_EACH_VEC( vecSearchPaths, idxSearchPath )

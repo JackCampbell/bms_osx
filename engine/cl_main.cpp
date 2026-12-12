@@ -2325,6 +2325,14 @@ static int SaveGameSortFunc( const void *lhs, const void *rhs )
 	return 0;
 }
 
+// The Win32 command strings precede the save reader and startup image.
+#ifdef BMS_WIN32
+#include "cl_background_commands.inl"
+#define BACKGROUND_SAVE_FILESYSTEM g_pFullFileSystem
+#else
+#define BACKGROUND_SAVE_FILESYSTEM g_pFileSystem
+#endif
+
 #ifdef BMS_WIN32
 int ReadSaveNameAndComment( FileHandle_t f, OUT_Z_CAP(nameSize) char *name, int nameSize, OUT_Z_CAP(commentSize) char *comment, int commentSize )
 #else
@@ -2337,22 +2345,22 @@ int SaveReadNameAndComment( FileHandle_t f, OUT_Z_CAP(nameSize) char *name, int 
 	name[0] = '\0';
 	comment[0] = '\0';
 
-	g_pFileSystem->Read( &tag, sizeof(int), f );
+	BACKGROUND_SAVE_FILESYSTEM->Read( &tag, sizeof(int), f );
 	if ( tag != MAKEID('J','S','A','V') )
 	{
 		return 0;
 	}
 		
-	g_pFileSystem->Read( &tag, sizeof(int), f );
+	BACKGROUND_SAVE_FILESYSTEM->Read( &tag, sizeof(int), f );
 	if ( tag != SAVEGAME_VERSION )
 	{
 		DevMsg( "Old save file detected!\n" );
 	}
 
-	g_pFileSystem->Read( &size, sizeof(int), f );
+	BACKGROUND_SAVE_FILESYSTEM->Read( &size, sizeof(int), f );
 	
-	g_pFileSystem->Read( &tokenCount, sizeof(int), f );	// These two ints are the token list
-	g_pFileSystem->Read( &tokenSize, sizeof(int), f );
+	BACKGROUND_SAVE_FILESYSTEM->Read( &tokenCount, sizeof(int), f );	// These two ints are the token list
+	BACKGROUND_SAVE_FILESYSTEM->Read( &tokenSize, sizeof(int), f );
 	size += tokenSize;
 
 	// Sanity Check.
@@ -2367,7 +2375,7 @@ int SaveReadNameAndComment( FileHandle_t f, OUT_Z_CAP(nameSize) char *name, int 
 	}
 
 	pSaveData = (char *)new char[size];
-	g_pFileSystem->Read(pSaveData, size, f);
+	BACKGROUND_SAVE_FILESYSTEM->Read(pSaveData, size, f);
 
 	int nNumberOfFields;
 
@@ -2445,134 +2453,11 @@ int SaveReadNameAndComment( FileHandle_t f, OUT_Z_CAP(nameSize) char *name, int 
 	
 	return 0;
 }
-#line 2282
-void CL_GetStartupImage( char *pOutBuffer, int nOutBufferSize )
-{
-	float flAspectRatio = GetScreenAspect();
-	const char *pszSuffix = "";
-	if ( flAspectRatio > 1.7f && flAspectRatio < 1.8f )
-	{
-		pszSuffix = "_widescreen";
-	}
-	else if ( flAspectRatio == 1.6f )
-	{
-		pszSuffix = "_widescreen_16_10";
-	}
-	Q_snprintf( pOutBuffer, nOutBufferSize, "console/startup%s", pszSuffix );
-}
 
-CON_COMMAND_F( cl_showents, "Dump entity list to console.", FCVAR_CHEAT )
-{
-	for ( int i = 0; i < entitylist->GetMaxEntities(); i++ )
-	{
-		char entStr[256], classStr[256];
-		IClientNetworkable *pEnt;
-
-		if((pEnt = entitylist->GetClientNetworkable(i)) != NULL)
-		{
-			entStr[0] = 0;
-			Q_snprintf(classStr, sizeof( classStr ), "'%s'", pEnt->GetClientClass()->m_pNetworkName);
-		}
-		else
-		{
-			Q_snprintf(entStr, sizeof( entStr ), "(missing), ");
-			Q_snprintf(classStr, sizeof( classStr ), "(missing)");
-		}
-
-		if ( pEnt )
-			ConMsg("Ent %3d: %s class %s\n", i, entStr, classStr);
-	}
-}
-
-
-//-----------------------------------------------------------------------------
-// Purpose: returns true if the background level should be loaded on startup
-//-----------------------------------------------------------------------------
-bool CL_ShouldLoadBackgroundLevel( const CCommand &args )
-{
-	if ( InEditMode() )
-		return false;
-
-	// If TF2 and PC we don't want to load the background map.
-	bool bIsTF2 = false;
-	if ( ( Q_stricmp( COM_GetModDirectory(), "tf" ) == 0 ) || ( Q_stricmp( COM_GetModDirectory(), "tf_beta" ) == 0 ) )
-	{
-		bIsTF2 = true;
-	}
-
-	if ( bIsTF2 && IsPC() )
-		return false;
-
-	if ( args.ArgC() == 2 )
-	{
-		// presence of args identifies an end-of-game situation
-		if ( IsX360() )
-		{
-			// 360 needs to get UI in the correct state to transition to the Background level
-			// from the credits.
-			EngineVGui()->OnCreditsFinished();
-			return true;
-		}
-
-		if ( !Q_stricmp( args[1], "force" ) )
-		{
-			// Adrian: Have to do this so the menu shows up if we ever call this while in a level.
-			Host_Disconnect( true );
-			// pc can't get into background maps fast enough, so just show main menu
-			return false;
-		}
-
-		if ( !Q_stricmp( args[1], "playendgamevid" ) )
-		{
-			// Bail back to the menu and play the end game video.
-			CommandLine()->AppendParm( "-endgamevid", NULL ); 
-			CommandLine()->RemoveParm( "-recapvid" );
-			game->PlayStartupVideos();
-			CommandLine()->RemoveParm( "-endgamevid" );
-			cl.Disconnect( "Finished playing end game videos", true );
-			return false;
-		}
-
-		if ( !Q_stricmp( args[1], "playrecapvid" ) )
-		{
-			// Bail back to the menu and play the recap video
-			CommandLine()->AppendParm( "-recapvid", NULL ); 
-			CommandLine()->RemoveParm( "-endgamevid" );
-			HostState_Restart();
-			return false;
-		}
-	}
-	
-	// if force is set, then always return true
-	if (CommandLine()->CheckParm("-forcestartupmenu"))
-		return true;
-
-	// don't load the map in developer or console mode
-	if ( developer.GetInt() || 
-		CommandLine()->CheckParm("-console") || 
-		CommandLine()->CheckParm("-dev") )
-		return false;
-
-	// don't load the map if we're going straight into a level
-	if ( CommandLine()->CheckParm("+map") ||
-		CommandLine()->CheckParm("+connect") ||
-		CommandLine()->CheckParm("+playdemo") ||
-		CommandLine()->CheckParm("+timedemo") ||
-		CommandLine()->CheckParm("+timedemoquit") ||
-		CommandLine()->CheckParm("+load") ||
-		CommandLine()->CheckParm("-makereslists"))
-		return false;
-
-#ifdef _X360
-	// check if we are accepting an invite
-	if ( XboxLaunch()->GetLaunchFlags() & LF_INVITERESTART )
-		return false;
+#ifndef BMS_WIN32
+#include "cl_startup_image.inl"
+#include "cl_background_commands.inl"
 #endif
-
-	// nothing else is going on, so load the startup level
-
-	return true;
-}
 
 #define DEFAULT_BACKGROUND_NAME	"background01"
 
@@ -2675,7 +2560,7 @@ int CL_GetBackgroundLevelIndex( int nNumChapters )
 	Q_FixSlashes( szDirectory );
 
 	FileFindHandle_t handle;
-	const char *pFileName = g_pFileSystem->FindFirst( szDirectory, &handle );
+	const char *pFileName = BACKGROUND_SAVE_FILESYSTEM->FindFirst( szDirectory, &handle );
 	if ( pFileName )
 	{
 		while ( pFileName )
@@ -2684,19 +2569,19 @@ int CL_GetBackgroundLevelIndex( int nNumChapters )
 			Q_snprintf( szFileName, sizeof( szFileName ), "save/%s", pFileName );
 			Q_FixSlashes( szFileName );
 
-			if ( !g_pFileSystem->FileExists( szFileName, "MOD" ) )
+			if ( !BACKGROUND_SAVE_FILESYSTEM->FileExists( szFileName, "MOD" ) )
 			{
-				pFileName = g_pFileSystem->FindNext( handle );
+				pFileName = BACKGROUND_SAVE_FILESYSTEM->FindNext( handle );
 				continue;
 			}
 
 			SaveGameDescription_t save;
 			Q_strncpy( save.szFileName, szFileName, sizeof( save.szFileName ) );
 
-			FileHandle_t fh = g_pFileSystem->Open( szFileName, "rb", "MOD" );
+			FileHandle_t fh = BACKGROUND_SAVE_FILESYSTEM->Open( szFileName, "rb", "MOD" );
 			if ( !fh )
 			{
-				pFileName = g_pFileSystem->FindNext( handle );
+				pFileName = BACKGROUND_SAVE_FILESYSTEM->FindNext( handle );
 				continue;
 			}
 
@@ -2707,28 +2592,28 @@ int CL_GetBackgroundLevelIndex( int nNumChapters )
 #else
 			int readok = SaveReadNameAndComment( fh, szMapName, sizeof( szMapName ), szComment, sizeof( szComment ) );
 #endif
-			g_pFileSystem->Close( fh );
+			BACKGROUND_SAVE_FILESYSTEM->Close( fh );
 			if ( !readok )
 			{
-				pFileName = g_pFileSystem->FindNext( handle );
+				pFileName = BACKGROUND_SAVE_FILESYSTEM->FindNext( handle );
 				continue;
 			}
 
 			Q_strncpy( save.szMapName, szMapName, sizeof( save.szMapName ) );
-			save.iTimestamp = g_pFileSystem->GetFileTime( szFileName );
+			save.iTimestamp = BACKGROUND_SAVE_FILESYSTEM->GetFileTime( szFileName );
 			saveGames.AddToTail( save );
 
-			pFileName = g_pFileSystem->FindNext( handle );
+			pFileName = BACKGROUND_SAVE_FILESYSTEM->FindNext( handle );
 		}
 
-		g_pFileSystem->FindClose( handle );
+		BACKGROUND_SAVE_FILESYSTEM->FindClose( handle );
 
 		if ( saveGames.Count() )
 		{
 			qsort( saveGames.Base(), saveGames.Count(), sizeof( SaveGameDescription_t ), &SaveGameSortFunc );
 
 			KeyValues *pManifest = new KeyValues( "chapter_manifest.txt" );
-			pManifest->LoadFromFile( g_pFileSystem, "scripts/chapter_manifest.txt", "MOD" );
+			pManifest->LoadFromFile( BACKGROUND_SAVE_FILESYSTEM, "scripts/chapter_manifest.txt", "MOD" );
 			for ( KeyValues *pKey = pManifest->GetFirstSubKey(); pKey; pKey = pKey->GetNextKey() )
 			{
 				if ( strstr( saveGames[0].szMapName, pKey->GetName() ) )
@@ -2744,6 +2629,7 @@ int CL_GetBackgroundLevelIndex( int nNumChapters )
 	return nChapter;
 }
 #endif
+#undef BACKGROUND_SAVE_FILESYSTEM
 #line 2434
 
 //-----------------------------------------------------------------------------
@@ -2819,6 +2705,10 @@ void CL_GetBackgroundLevelName( char *pszBackgroundName, int bufSize, bool bMapN
 
 	pChapterFile->deleteThis();
 }
+#ifdef BMS_WIN32
+#include "cl_startup_image.inl"
+#endif
+
 #line 2506
 
 void CL_GetMainMenuBackgroundImage( char *pOutBuffer, int nOutBufferSize )

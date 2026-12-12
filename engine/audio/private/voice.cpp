@@ -8,6 +8,11 @@
 
 #include "audio_pch.h"
 #include "circularbuffer.h"
+#ifdef BMS_WIN32
+#include "ivoicerecord.h"
+#include "ivoicecodec.h"
+extern WAVEFORMATEX g_VoiceSampleFormat;
+#endif
 #include "voice.h"
 #include "voice_wavefile.h"
 #include "r_efx.h"
@@ -15,8 +20,10 @@
 #include "voice_gain.h"
 #include "voice_mixer_controls.h"
 
+#ifndef BMS_WIN32
 #include "ivoicerecord.h"
 #include "ivoicecodec.h"
+#endif
 #include "filesystem.h"
 #include "../../filesystem_engine.h"
 #include "tier1/utlbuffer.h"

@@ -88,7 +88,12 @@ public:
 	virtual void ActivateGameUI() = 0;
 	virtual bool HideGameUI() = 0;
 	virtual bool IsGameUIVisible() = 0;
+#if defined( BMS_WIN32 )
+	virtual bool IsUsingClientGameUI() = 0;
+	bool IsClientGameUI() { return IsUsingClientGameUI(); }
+#else
 	virtual bool IsClientGameUI() = 0;
+#endif
 
 	// console
 	virtual void ShowConsole() = 0;

@@ -1338,6 +1338,10 @@ void CGame::InputDetachFromGameWindow()
 
 void CGame::InputReattachToGameWindow()
 {
+#if defined( BMS_WIN32 )
+	DetachFromWindow();
+	AttachToWindow();
+#endif
 }
 
 void CGame::PlayStartupVideos( void )

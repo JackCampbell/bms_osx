@@ -34,6 +34,13 @@
 #include "vengineserver_impl.h"
 #include "filesystem_engine.h"
 #include "sys.h"
+#if defined( BMS_WIN32 )
+extern HWND *pmainwindow;
+extern ConVar *sv_noclipduringpause;
+extern bool g_bTextMode;
+extern bool g_bInErrorExit;
+extern CSysModule *g_GameDLL;
+#endif
 #include "sys_dll.h"
 #include "ivideomode.h"
 #include "host_cmd.h"

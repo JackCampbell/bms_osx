@@ -612,6 +612,15 @@ class Builder2(B.Builder):
                 path = val.get("_lib") or val.get("_implib")
                 if bundled_bitmap and val["output"] == "bitmap":
                     path = self.sdk_bitmap(val)
+                if output == "engine" and val["output"] == "tier1":
+                    # tier1.vpc includes the RPC import library in the archive.
+                    # Resolve uniqueid.obj's imports on the first pass, keeping
+                    # the original tier1.lib for the other DLLs.
+                    args = ["/nologo", r"/OUT:Release\tier1.lib", B.relto(proj, path), "Rpcrt4.lib"]
+                    rc, _ = B.run_in(proj, "lib", args, log)
+                    if rc:
+                        raise RuntimeError(f"Cannot archive tier1 with Rpcrt4.lib. See {log}")
+                    path = os.path.join(out, "tier1.lib")
                 if output == "vguimatsurface" and val["output"] == "vgui_surfacelib":
                     # The surface implementation precedes the sorted project references.
                     add_lib(path)

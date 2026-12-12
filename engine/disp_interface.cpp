@@ -797,6 +797,10 @@ void DispInfo_FadeDecal( decal_t *pDecal, unsigned char *color )
 //-----------------------------------------------------------------------------
 void DispInfo_ClearDecalFlags( CDispInfo **pVisibleDisps, int nVisibleDisps )
 {
+#if defined( BMS_WIN32 )
+	if ( !nVisibleDisps )
+		return;
+#endif
 	for ( int iDisp = 0; iDisp < nVisibleDisps; ++iDisp )
 	{
 		CDispInfo *pDisp = pVisibleDisps[iDisp];
