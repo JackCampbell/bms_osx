@@ -21,6 +21,8 @@ python3.11 -B "$B/win9/probe_jpeg.py" "$OUT/Release/engine/engine.dll" \
     "$DEPOT/bin/engine.dll" "$OUT/Release/utils_jpeglib"
 ```
 
+The [engine order follow-up](windows-engine-order.md) checks the voice and client session code on the same inputs. It reduces raw code differences by another 227,371 bytes.
+
 ## Historical comparison
 
 On the retained integration 12 links, 11,144,229 of 13,112,217 differing code bytes (85.0%) lie inside rebuilt functions that [winmatch](../win/winmatch.py) found in retail. Almost all of those functions moved. Comparing the same bodies at their recorded retail addresses leaves 1,286,391 differing bytes. All fall in relocation fields or apparent branch displacements. Even the stricter named subset goes from 10,126,150 differences to 1,091,667.
