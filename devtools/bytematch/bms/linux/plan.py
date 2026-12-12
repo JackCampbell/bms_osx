@@ -25,6 +25,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # Archives a module expects under a name the project does not produce.
 ALIASES = {'libjpeg.a': 'jpeglib.a'}
 NONPIC = {'bugreporter_filequeue', 'bugreporter_public', 'serverplugin_empty', 'video_services'}
+GAME_MODULES = """libtier0 libvstdlib filesystem_stdio engine datacache materialsystem
+    shaderapiempty studiorender vphysics soundemittersystem scenefilecache replay
+    inputsystem launcher libtogl shaderapidx9 stdshader_dbg stdshader_dx9 vgui2
+    vguimatsurface GameUI ServerBrowser sourcevr bms_linux server client
+    GameUI2 BlackMesaUI vaudio_vorbis video_services""".split()
 
 
 def read_modules(path, want_all=False):
@@ -190,6 +195,7 @@ def main():
     ap.add_argument('--src', default=os.path.abspath(os.path.join(HERE, '../../../..')))
     ap.add_argument('--modules', default=os.path.join(HERE, 'modules.tsv'))
     ap.add_argument('--all', action='store_true', help='include out-of-scope modules')
+    ap.add_argument('--game-only', action='store_true', help='build the playable game and its dependencies')
     ap.add_argument('--json', action='store_true')
     ap.add_argument('--flags', nargs=2, metavar=('PROJDIR', 'MAKEFILE'),
                     help="print the project's own GCC_ExtraCompilerFlags (release) and exit")
@@ -198,7 +204,9 @@ def main():
     if a.flags:
         print(parse(a.src, a.flags[0], a.flags[1])['extraflags'])
         return
-    sel = select(read_modules(a.modules, want_all=True), a.ids, a.all)
+    if a.game_only and (a.all or a.ids):
+        ap.error('--game-only cannot be combined with --all or explicit module IDs')
+    sel = select(read_modules(a.modules, want_all=True), GAME_MODULES if a.game_only else a.ids, a.all)
     rows, missing = Tree(a.src).plan(sel)
     if a.json:
         json.dump(dict(projects=rows, external_archives=missing), sys.stdout, indent=1)

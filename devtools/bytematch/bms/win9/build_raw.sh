@@ -4,6 +4,22 @@ set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 B=devtools/bytematch/bms
 revision=$(git rev-parse HEAD)
+# The playable client loads server_bms for single-player and listen servers.
+# Keep the developer utilities and legacy shader comparison out of this path.
+game_main=(tier0 tier1 interfaces vstdlib shaderapiempty launcher_main scenefilecache
+    datacache soundemittersystem launcher stdshader_dbg replay vgui2 serverbrowser
+    vguimatsurface particles gameui gameui2 vaudio_vorbis engine server_bms client_bms blackmesaui)
+game_runtime=(stdshader_dx9 vphysics materialsystem studiorender shaderapidx9 inputsystem
+    filesystem_stdio soundsystem vaudio_speex video_services sourcevr)
+if [[ ${1:-} == --game-only ]]; then
+    if [[ ${2:-} == --plan ]]; then
+        printf '%s\n' "${game_main[@]}" "${game_runtime[@]}"
+        exit 0
+    fi
+    export BMS_GAME_DIR
+    BMS_GAME_DIR=$(cd "${BMS_GAME_DIR:?Set BMS_GAME_DIR to the Windows Black Mesa folder}" && pwd)
+    [[ -f "$BMS_GAME_DIR/bin/steam_api.dll" ]] || { echo "Missing $BMS_GAME_DIR/bin/steam_api.dll" >&2; exit 1; }
+fi
 D=$(mktemp -d /tmp/bms-raw.XXXXXXXX)
 echo "Win32 build directory $D"
 echo "Source revision $revision"
@@ -33,12 +49,23 @@ run_build() {
     if [[ ${1:-} == --legacy-only ]]; then
         out=$(cd "$2" && pwd)
     else
-        lua=$(cd "$(dirname "${1:?Pass the Lua 5.1.1 archive or --legacy-only OUT}")" && pwd)/$(basename "$1")
+        if [[ ${1:-} != --game-only ]]; then
+            lua=$(cd "$(dirname "${1:?Pass --game-only, a Lua archive or --legacy-only OUT}")" && pwd)/$(basename "$1")
+        fi
         out="$D/out"
         export BMS_INT9_OUT="$out"
         mkdir "$D/main"
         git archive "$revision" | tar -xf - -C "$D/main"
         prepare_prefix main
+        if [[ $1 == --game-only ]]; then
+            (
+                cd "$D/main"
+                build_projects main --deps-existing -j 1 "${game_main[@]}"
+                build_projects runtime --r1 --reuse-deps -j 1 "${game_runtime[@]}"
+            )
+            echo "Game build outputs at $out/Release"
+            return
+        fi
         (
             cd "$D/main"
             python3 "$B/win9/build_lua.py" "$lua"
