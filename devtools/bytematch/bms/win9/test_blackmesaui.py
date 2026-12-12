@@ -29,6 +29,8 @@ class BlackMesaUITest(unittest.TestCase):
             self.assertIn("/cgthreads1", args)
             self.assertFalse(any(a.lower().startswith("/mp") for a in args))
             self.assertEqual(sum(a.endswith(".cpp") for a in args), 1)
+        self.assertEqual([args[-1] for args in compiles if "/Zc:inline" not in args],
+                         [r"Release\moc_BlackMesaUINetworkAccessManager.cpp"])
         self.assertEqual(calls[-1].args[1], "link")
         args = calls[-1].args[2]
         self.assertIn("/CGTHREADS:1", args)

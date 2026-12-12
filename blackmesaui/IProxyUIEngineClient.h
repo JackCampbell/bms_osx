@@ -13,6 +13,10 @@ typedef unsigned long long ProxyUIUInt64;
 
 struct ProxyUIVector3D
 {
+#if defined( _WIN32 ) && defined( _M_IX86 )
+	ProxyUIVector3D() = default;
+	ProxyUIVector3D( float x, float y, float z ) : x( x ), y( y ), z( z ) {}
+#endif
 	float x;
 	float y;
 	float z;
@@ -20,10 +24,17 @@ struct ProxyUIVector3D
 
 struct ProxyUIVideoModeDescription
 {
+#if defined( _WIN32 ) && defined( _M_IX86 )
+	int width = 0;
+	int height = 0;
+	int bitsPerPixel = 0;
+	int refreshRate = 0;
+#else
 	int width;
 	int height;
 	int bitsPerPixel;
 	int refreshRate;
+#endif
 };
 
 struct ProxyUIMultiplayerModel

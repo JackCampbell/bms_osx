@@ -82,7 +82,7 @@ def main():
     if args.step.isdigit():
         source = sources[int(args.step)]
         print("Compiling", source, flush=True)
-        ui.run(probe.build, "cl", ui.compile_flags() + [source])
+        ui.run(probe.build, "cl", ui.compile_flags(source) + [source])
         return 0
     if args.step in ui.LIBRARIES:
         ui.import_library(probe.build, args.step)

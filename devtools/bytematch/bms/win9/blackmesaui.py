@@ -78,11 +78,15 @@ def generate(src):
             shutil.copyfile(MOC_DIR / moc.name, moc)
 
 
-def compile_flags():
+def compile_flags(source):
     flags = ["/nologo", "/c", "/O2", "/MD", "/GS", "/GR", "/EHsc", "/Z7", "/Gy", "/Gw",
              "/Zc:inline", "/Zc:wchar_t", "/Zc:forScope", "/cgthreads1", "/DWIN32", "/D_WINDOWS",
              "/DNDEBUG", "/DQT_NO_DEBUG", "/DQT_OPENGL_DYNAMIC", "/DUNICODE", "/D_UNICODE",
              "/DNOMINMAX", "/I.", "/FoRelease\\"]
+    # Keep inline COMDATs for the two network meta-objects. With /OPT:ICF
+    # this keeps the folded empty methods out of the key-code functions.
+    if source == r"Release\moc_BlackMesaUINetworkAccessManager.cpp":
+        flags.remove("/Zc:inline")
     flags += [f"/DQT_{m.upper()}_LIB" for m in MODULES]
     flags += ["/IZ:" + str(p).replace("/", "\\") for p in includes()]
     return flags
@@ -127,5 +131,5 @@ def build(builder):
     (src / "Release/_build.log").write_text("")
     generate(src)
     for source in sources():
-        run(builder, "cl", compile_flags() + [source])
+        run(builder, "cl", compile_flags(source) + [source])
     link(builder)
