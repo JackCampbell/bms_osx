@@ -519,22 +519,31 @@ void CStudioRenderContext::DetermineHWMorphing( mstudiomodel_t *pModel, Optimize
 }
 
 
-//-----------------------------------------------------------------------------
-// Adds a vertex to the meshbuilder.  Returns false if boneweights did not sum to 1.0
-//-----------------------------------------------------------------------------
+#if defined( _MSC_VER ) && defined( _M_IX86 )
+static inline Vector BuildBitangent( const Vector &vecNormal )
+{
+	const int sign = ( vecNormal.z > 0.0f ) * 2 - 1;
+	float a = -1.0f / ( sign + vecNormal.z );
+	float b = vecNormal.x * vecNormal.y * a;
+	return Vector( b, sign + vecNormal.y * vecNormal.y * a, -vecNormal.y );
+}
+#endif
+
 static inline void BuildOrthogonalTangent( const Vector &vecNormal, Vector &vecTangent )
 {
 #if defined( _MSC_VER ) && defined( _M_IX86 )
-	// Keep the sign integral until the tangent calculation on Win32.
-	const int sign = ( vecNormal.z > 0.0f ) * 2 - 1;
+	vecTangent = -BuildBitangent( vecNormal );
 #else
 	float sign = ( vecNormal.z > 0.0f ) * 2 - 1;
-#endif
 	float a = -1.0f / ( sign + vecNormal.z );
 	float b = vecNormal.x * vecNormal.y * a;
 	vecTangent = -Vector( b, sign + vecNormal.y * vecNormal.y * a, -vecNormal.y );
+#endif
 }
 
+//-----------------------------------------------------------------------------
+// Adds a vertex to the meshbuilder.  Returns false if boneweights did not sum to 1.0
+//-----------------------------------------------------------------------------
 template <VertexCompressionType_t T> bool CStudioRenderContext::R_AddVertexToMesh( const char *pModelName, bool bNeedsTangentSpace, CMeshBuilder& meshBuilder, 
 	OptimizedModel::Vertex_t* pVertex, mstudiomesh_t* pMesh, const mstudio_meshvertexdata_t *vertData, bool hwSkin )
 {
@@ -604,6 +613,14 @@ template <VertexCompressionType_t T> bool CStudioRenderContext::R_AddVertexToMes
 					BuildOrthogonalTangent( vecNormal, vecTangent );
 				}
 			}
+#if defined( _MSC_VER ) && defined( _M_IX86 )
+			else if ( T == VERTEX_COMPRESSION_NONE )
+			{
+				// Negating in place keeps MSVC 2013 from folding the two uncompressed fallbacks.
+				vecTangent = BuildBitangent( vecNormal );
+				vecTangent = -vecTangent;
+			}
+#endif
 			else
 			{
 				BuildOrthogonalTangent( vecNormal, vecTangent );
