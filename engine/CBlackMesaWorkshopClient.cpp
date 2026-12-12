@@ -249,5 +249,11 @@ bool CBlackMesaWorkshopClient::OnSubscribedAddonQueried( uint32 nItemState, cons
 bool CBlackMesaWorkshopClient::Initialize()
 {
 	MountSubscribedAddons();
+#ifdef BMS_WIN32
+	if ( !BaseClass::Initialize() )
+		return false;
+	return true;
+#else
 	return BaseClass::Initialize();
+#endif
 }

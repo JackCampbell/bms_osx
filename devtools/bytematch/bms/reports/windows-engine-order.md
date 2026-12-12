@@ -64,3 +64,32 @@ PY
 ```
 
 The final raw .text SHA-256 was `a20656d924d7f05fc11729f35bae0616b91e58733af2721c099e6068cc29855c`. The voice comparison found 28 raw differences in 414 bytes. The session comparison found 41 in 613 bytes. All were in COFF relocation fields.
+
+## Win32 light allocators and later shifts
+
+I started at `2e467e4a7` and used the same engine inputs and retail build as above. The first follow-up link replaced seven engine objects. The last link also refreshed eight VGUI library members and one engine object from source already in that commit. These comparisons leave the full ledger unchanged.
+
+| Scoped link | Whole-file differences | Raw .text differences | Virtual .text size relative to retail | JPEG literal matches | JPEG relocation differences |
+|---|---:|---:|---:|---:|---:|
+| Previous voice, session and Workshop order | 2,933,064 | 2,391,233 | -80 | 118 | 106 |
+| Seven engine objects | 1,066,355 | 629,768 | -112 | 122 | 108 |
+| Plus four VGUI sizing overrides | 1,055,309 | 618,381 | +16 | 122 | 76 |
+| Plus all five objects with the old accessor in a linked virtual table | 536,032 | 158,518 | 0 | 177 | 0 |
+
+All 77,255 JPEG function bytes now match literally. Declaring the five voice callbacks together puts them at the addresses listed above without changing their API table order. The table contents match, though the table starts 28 bytes early. All five voice and eight session bodies match in place outside COFF relocations. Their raw differences fell to 17 and 15 bytes respectively.
+
+The retail `CVEfx` table has seven effects methods followed by the deleting destructor. The Win32 engine and client now use the same declaration for those slots. With the two unused wrappers gone, `/OPT:REF` drops both light allocators in `cl_main.obj` (288 aligned bytes) and the wrappers no longer occupy 64 bytes in `r_efx.obj`. Both images register the empty `cl_language` callback at 0x100bf7e0. Its 16-byte slot explains why most of the early drift was 272 bytes. The eight table pointers match literally, although the table itself is eight bytes late.
+
+Checking the sign of the fixed-array index restores 32 bytes in the shadow cache. Its allocation, link and unlink methods match literally. Computing the squared weights separately and placing the ambient cube helper before `FastRejectLightSource` restores the next 16 bytes. The cube helper starts at 0x101d1bf0 and still differs in 73 of 513 bytes outside relocations.
+
+The startup text height and loose-material check restore 240 bytes. All 14 startup functions match individually outside relocations, but their order differs. The Workshop initialization result check restores 16 bytes, placing the first app framework constructor at 0x10247840.
+
+The first four refreshed VGUI members supplied the missing sizing overrides from `1ea9581cd`. That left the old `IsDataChanged` in six derived virtual tables while `TextEntry` itself used `HasDataChanged`. The duplicate accessor added 16 bytes. Refreshing the objects that own those tables removes the old copy. All seven tables now point to 0x100cb7f0. The four sizing methods match literally at their retail addresses.
+
+The final link still has 82,030 raw differences in the range `[0x101054f0, 0x1011a780)`, starting at `DrawOpaqueBrushModel`. Many functions there start 16 bytes early. The offsets agree again after `StudioSetupLighting`. The raw .text SHA-256 was `f22ced3f36fb53ece9820b76c4093d401e61fa4b6d470bd6918ac7822a3d06d0`.
+
+To repeat the scoped link, use the integration 12 FC Release flags with /Z7 and the response file for the previous voice, session and Workshop order. Compile the following objects separately.
+
+* Add `/DBMS_WIN32` to the engine flags. Recompile `voice`, `cl_main`, `r_efx`, `shadowmgr`, `lightcache`, `startupscreen` and `CBlackMesaWorkshopClient`. I used the cached audio and client precompiled headers for voice and cl_main. I omitted /Yu and /Fp for shadowmgr so it reads the changed fixed-memory template.
+* For the VGUI refresh, also compile `cl_texturelistpanel` without /Yu or /Fp. Recreate a private `vgui_controls.lib` in the logged member order. Use the original library flags and replace only `TextEntry`, `Button`, `Frame`, `Label`, `ComboBox`, `FileOpenDialog`, `TreeView` and `BuildModeDialog` with fresh objects.
+* Keep the previous session object. Run the checks above with the new voice object and require `va == target` for every voice callback. For a clean build, recreate the precompiled headers with the project flags. The Win32 builder now defines `BMS_WIN32` for the engine and client together.

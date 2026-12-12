@@ -77,6 +77,15 @@ class DependencyTest(unittest.TestCase):
             mock.start()
             self.addCleanup(mock.stop)
 
+    def test_win32_effects_interface_is_shared_by_engine_and_client(self):
+        builder = build9.Builder9(self.args)
+        for target in ("engine", "client_bms", "server_bms", "dedicated"):
+            with self.subTest(target=target), redirect_stdout(StringIO()), \
+                    patch.object(build9.B, "run_in", return_value=(0, 0)) as run:
+                builder.compile(target, self.module)
+                flags = run.call_args.args[2]
+                self.assertEqual("/DBMS_WIN32" in flags, target in ("engine", "client_bms"))
+
     def test_studio_math_archive_is_private(self):
         self.args.no_compile = self.args.no_deps = True
         self.args.files = "fixture.cpp"

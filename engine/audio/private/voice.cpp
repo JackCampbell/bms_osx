@@ -33,7 +33,16 @@ static CSteamAPIContext g_SteamAPIContext;
 static CSteamAPIContext *steamapicontext = NULL;
 
 void Voice_EndChannel( int iChannel );
+#ifdef BMS_WIN32
+// VC12 emits the callbacks in declaration order. Keep the API table in interface order.
+float VoiceTweak_GetControlFloat(VoiceTweakControl iControl);
 void VoiceTweak_EndVoiceTweakMode();
+bool VoiceTweak_IsStillTweaking();
+int VoiceTweak_StartVoiceTweakMode();
+void VoiceTweak_SetControlFloat(VoiceTweakControl iControl, float flValue);
+#else
+void VoiceTweak_EndVoiceTweakMode();
+#endif
 void EngineTool_OverrideSampleRate( int& rate );
 
 // Special entity index used for tweak mode.
