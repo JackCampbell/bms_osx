@@ -11,6 +11,21 @@ from unittest.mock import patch
 import build9
 
 
+class SerializerProjectTest(unittest.TestCase):
+    def test_importers_use_the_companion_dll(self):
+        library = build9.M.module("dmserializers")
+        client = build9.M.module("dmserializers/win32/dmserializers.vpc")
+        model = build9.M.module("datamodel/win32/datamodel.vpc")
+        importers = {s["path"] for s in library["sources"] if s["path"].startswith("dmserializers/")}
+        self.assertTrue(importers)
+        self.assertLessEqual(importers, {s["path"] for s in client["sources"]})
+        self.assertIn("DM_SERIALIZERS_DLL", client["defines"])
+        self.assertNotIn("DM_SERIALIZERS_DLL", library["defines"])
+        self.assertNotIn("datamodel", [lib.get("project") for lib in client["libs"]])
+        self.assertIn("datamodel/win32/Release/datamodel.lib", [f["path"] for f in client["file_libs"]])
+        self.assertEqual(model["def_file"], "datamodel/win32/serializers.def")
+
+
 class DependencyTest(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()

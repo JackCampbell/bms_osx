@@ -22,6 +22,24 @@ def exports(path):
         return {s.name for s in symbols if s.name} | {s.ordinal for s in symbols}
 
 
+def check_serializer_imports(out):
+    """Check that the serializer uses the model's factory registry and type state."""
+    model = out / "Release/datamodel_win32/datamodel.dll"
+    client = out / "Release/dmserializers_win32/dmserializers.dll"
+    available = {s for s in exports(model) if isinstance(s, bytes)}
+    if b"CreateInterface" not in available or b"CreateInterface" not in exports(client):
+        raise ValueError("Missing data model or serializer factory")
+    with pefile.PE(str(client), fast_load=True) as pe:
+        pe.parse_data_directories(directories=[pefile.DIRECTORY_ENTRY["IMAGE_DIRECTORY_ENTRY_IMPORT"]])
+        imports = {i.name for d in pe.DIRECTORY_ENTRY_IMPORT if d.dll.lower() == b"datamodel.dll"
+                   for i in d.imports}
+    shared = {b"?g_pDataModel@@3PAVIDataModel@@A", b"?m_classType@CDmElement@@0VCUtlSymbol@@A",
+              b"?InstallDmElementFactories@@YAXXZ"}
+    if not shared <= imports or imports != available - {b"CreateInterface"}:
+        raise ValueError("Check the private Win32 data model exports against the serializer imports")
+    print(f"dmserializers.dll resolves {len(imports)} imports from the companion datamodel.dll")
+
+
 def check_imports(result):
     binary = Path(result["ours"][0])
     depot = Path(result["retail"]).parent

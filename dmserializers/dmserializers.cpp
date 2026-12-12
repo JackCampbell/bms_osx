@@ -99,6 +99,15 @@ bool CDmSerializers::Connect( CreateInterfaceFn factory )
 		return false;
 	}
 
+#if defined( DM_SERIALIZERS_DLL ) && defined( _MSC_VER ) && defined( _M_IX86 )
+	// Element methods and the attribute pools belong to the companion data model DLL.
+	if ( factory( VDATAMODEL_INTERFACE_VERSION, NULL ) != g_pDataModel )
+	{
+		Warning( "DmSerializers requires the application's data model to come from datamodel.dll\n" );
+		return false;
+	}
+#endif
+
 	// Here's the main point where all DM element classes get installed
 	// Necessary to do it here so all type symbols for all DME classes are set 
 	// up prior to install
