@@ -1105,3 +1105,73 @@ Recompile these nine sources in game/server/bms with the integration 12 FA Relea
 Run each Windows command separately through run-win. Link with /CGTHREADS:1. Read the 39,034 procedures with llvm-pdbutil dump --symbols. Pair the control with the existing survey by unique object basename, name and size. Compare the new name and size at the retail address and check the body with winmatch.pe_fields. Check map intervals, HIGHLOW fields and imports separately.
 
 Recompiling the same nine sources from 13479a137 reproduced all 2,546 normalized COFF functions and relocation records. Disabling BMS_WIN32_SERVER left the original code in all eight changed source and header files. All 64 win9 tests and six win tests passed. I ran no full build or game and changed no survey, score, map or ledger.
+
+## Win32 server offsets between the Xen props and ragdolls at 2336db85b
+
+All 126 pairs that ran 144 bytes late, 103 that ran 80 bytes early and 196 that ran 80 bytes late now match at their retail addresses after masking. The same link aligns 327 more pairs in this part of .text. The 752 pairs cover 104,737 bytes. All 21,702 unique pairs that matched at their retail addresses in the control still match, including the previous 598.
+
+| Measure | Control | Private link |
+|---|---:|---:|
+| Raw .text differences | 1,138,868 | 1,027,711 |
+| File differences | 2,925,698 | 2,727,685 |
+| Literal map intervals | 15,226 | 15,682 |
+| Exact HIGHLOW fields in .text | 63,519 | 64,430 |
+| Matching import references | 3,096 | 3,192 |
+
+The raw .text SHA-256 is `706925bf44fac45e5f259010a0045a17d978be492df42634fc87135b4db65960`. All section RVAs, raw sizes and file offsets match retail. The .text, .rdata and .data virtual sizes match. The .reloc virtual size fell from 933,940 to 933,916 bytes, 16 below retail.
+
+### Source changes
+
+[Think](../../../../game/server/bms/prop_xen_barrel.cpp) checks the barrel state before calling SetState. The existing explosion case performs the same sequence change, cycle reset and sequence reset as GoToExplode. VC12 drops the separate helper and saves 80 aligned bytes.
+
+The [grunt pod](../../../../game/server/bms/prop_xen_grunt_pod.cpp) checks the search result at the bottom of the loop. A null result skips the physics work and ends the search. The outer loop walks the same span of names as the original range loop. The two methods save 64 more aligned bytes. Both now match after masking at 0x103490c0 and 0x103494b0. All 13 direct transfers land at the retail addresses.
+
+[FireWeaponBullet](../../../../game/shared/bms/te_bullet.cpp) uses the trace loop already in the caller and passes the local copy of the starting position to the water trace. The server still calls FinishBulletShot after the loop, including both early exits. VC12 replaces the 1,362-byte caller and the 481-byte ProcessTraceList with one 2,098-byte body. This adds 240 aligned bytes. A trial that inlined GetMaterialParameters moved the 0.65f constant out of npc_osprey.obj and lost seven literal intervals. The final link keeps that helper out of line.
+
+[DecayPunchAngle](../../../../game/shared/bms/bms_gamemovement.cpp) passes the three scaled components to Init. Both Init and the original multiply assignment call Set once on the networked angle. DidAirBoostJump returns early on the three failed checks and uses m_vecForward directly. The first method grows by 16 aligned bytes and the second shrinks by 32.
+
+[ArePlayersInSpawnPointPVS](../../../../game/shared/bms/bm_mp_gamerules.cpp) normalizes a copy of the forward vector, adding 16 aligned bytes. SetupPreservedEntList uses a signed index and reads each name once. Its 248 bytes now match after masking at 0x1035f250. All seven direct calls reach the retail addresses. The list starts at 0x107fb468, 16 bytes before the retail list. All 50 names and the empty terminator agree in order. The signed loop preserves the control addresses of the strings and send tables. The method saves 176 aligned bytes.
+
+[PruneGibList](../../../../game/shared/bms/bms_gib_manager_shared.cpp) indexes the list array directly. Its 280-byte body starts at 0x10364d00 and differs after masking only in the order of the base and index registers for a load at 0x10364ddb. The method adds 16 aligned bytes. VC12 emits the existing CUtlVector cleanup for the [ragdoll manager](../../../../game/shared/bms/bms_ragdoll_manager.cpp) out of line. Its 51 bytes occupy 64 aligned bytes. UpdateList still starts at 0x103687f0.
+
+### Survey and target checks
+
+The ranges give procedure starts in the control. The offset is the control address minus the retail address. A target body can match at a different address.
+
+| Control range | Offset in bytes | Masked at retail address | Literal | Direct transfers | Same address | Matching target body |
+|---|---:|---:|---:|---:|---:|---:|
+| 0x10347670 through 0x103490f0 | +80 | 39/39 | 24 | 114 | 114 | 114 |
+| 0x103492e0 through 0x10349480 | +128 | 3/3 | 0 | 11 | 11 | 9 |
+| 0x10349620 through 0x1034eb00 | +144 | 126/126 | 62 | 429 | 428 | 428 |
+| 0x10351440 through 0x10355f60 | -96 | 124/124 | 57 | 275 | 275 | 272 |
+| 0x103566a0 through 0x1035c070 | -80 | 103/103 | 60 | 278 | 278 | 278 |
+| 0x1035c3d0 through 0x1035f1d0 | -96 | 97/97 | 66 | 138 | 138 | 138 |
+| 0x1035f3a0 through 0x10364cd0 | +80 | 196/196 | 115 | 308 | 308 | 306 |
+| 0x10364e60 through 0x10368220 | +64 | 64/64 | 46 | 207 | 207 | 206 |
+
+Of 1,760 direct transfers, only one differs in address. It reaches a matching CUtlRBTree::RemoveAll at 0x10350e10 instead of 0x1034fde0. Five calls to RemoveFlag reach a different body at the retail address. The four other differing bodies are ShouldPenetrate, CalculateMeleeDamageForce, StartAutoMapLoading and LoadStatsFromDisk.
+
+The prior item, pickup and AI lists retain all 266, 123, 152 and 57 matches. The earlier lists retain all 932 trigger, 151 bot, 434 locomotion, 106 director, 720 NPC, 93 Xort, 181 subsequent NPC, 121 player, 15 animation, 554 companion and 569 navigation matches. The three ladder methods still match at their retail addresses.
+
+All 5,456 startup pointers and masked bodies match. All 4,169 exit bodies match after masking. Their 4,248 direct transfers reach matching bodies, 4,242 at the same address. All 176 imports match. The 3,687 references retain their counts by import and gain 96 matching sites without losing any. The DMX suffix table at 0x1080c76c still holds zero followed by the address of `_multiplayer`.
+
+### Losses and remaining differences
+
+In .text, 111,775 bytes start matching and 618 stop matching. The link adds 456 literal intervals without losing any. It gains 912 exact HIGHLOW fields and loses one. The `DataMapInit<CTriggerLift>` operand moves from 0x10353d66 to 0x10353dc6 and still points to 0x108bdffc. Fourteen procedures lose a masked match at their former addresses. Each retains its masked body at its unique survey address.
+
+Across 38,392 project procedures with unchanged names and lengths, all 1,883 changed direct transfer fields reach the corresponding symbols. The audit found no unexplained instruction changes or absolute references. The two grunt pod methods and SetupPreservedEntList match after masking. The survey totals exclude these three resized methods. The other seven resized bodies still differ. The compiler inlines the tree destructor into FireWeaponBullet, which now calls RemoveAll and free directly. UpdateList calls Purge at 0x10368590, which calls free.
+
+Outside .text all 272,818 HIGHLOW sites stay in place. Of 806 changed values, 794 still reach the corresponding PDB procedures and 12 reach the corresponding map symbols. No exact pointer value drops out. Individual pointer bytes in .rdata gain 45 matches and lose 40. The .data difference count stays fixed.
+
+### Reproduction
+
+I relinked the control and reproduced its .text SHA-256 `12a95a0ccf5476561828cef8f093c3fd4188a77b42f9f89a33d1f0a5e66628f0`. Recompiling the seven original sources at 2336db85b reproduced all 1,276 normalized COFF functions and their relocation records.
+
+Keep the 796 object positions, ftol3.obj, libraries, corrected bm_params_manager.obj and server_bms.pch. The PCH creator and all 758 consumers use signature 0x1bff2443. Compile these files with the integration 12 FA Release flags, /Yucbase.h, /DBMS_WIN32_SERVER, /DSERVER_USES_VGUI, /Z7 and /cgthreads1 without /MP.
+
+* In game/server/bms compile prop_xen_barrel.cpp and prop_xen_grunt_pod.cpp.
+* In game/shared/bms compile te_bullet.cpp, bms_gamemovement.cpp, bm_mp_gamerules.cpp, bms_gib_manager_shared.cpp and bms_ragdoll_manager.cpp.
+
+Run each Windows command separately through run-win. Link with /CGTHREADS:1. Read the 39,033 procedures with llvm-pdbutil dump --symbols. Pair the control with unique exact survey rows by object basename, name and size. Verify the new name, size and masked body at each retail address with winmatch.pe_fields. Check the direct targets, literal map intervals, relocations and imports separately.
+
+With BMS_WIN32_SERVER disabled, the client and server branches retain the original source statements in all seven files. All 64 win9 tests and six win tests passed. I ran no full build or game and changed no survey, score, map or ledger.

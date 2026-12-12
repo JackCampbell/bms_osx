@@ -361,7 +361,14 @@ void CBlackMesaGameMovement::DecayPunchAngle( void )
 		{
 			damping = 0;
 		}
+#ifdef BMS_WIN32_SERVER
+		player->m_Local.m_vecPunchAngleVel.Init(
+			player->m_Local.m_vecPunchAngleVel->x * damping,
+			player->m_Local.m_vecPunchAngleVel->y * damping,
+			player->m_Local.m_vecPunchAngleVel->z * damping );
+#else
 		player->m_Local.m_vecPunchAngleVel *= damping;
+#endif
 
 		float springForceMagnitude = debug_viewpunch_spring_constant.GetFloat() * gpGlobals->frametime;
 		springForceMagnitude = clamp( springForceMagnitude, 0.f, 2.f );
@@ -469,6 +476,24 @@ bool CBlackMesaGameMovement::DidNormalJump( float flGroundFactor, bool bDucked )
 
 bool CBlackMesaGameMovement::DidAirBoostJump( float flGroundFactor, bool bDucked )
 {
+#ifdef BMS_WIN32_SERVER
+	if ( !m_pBlackMesaPlayer->m_JumpData.m_bCanAirBoost )
+		return false;
+	if ( !bDucked )
+		return false;
+	if ( m_pBlackMesaPlayer->m_JumpData.m_flNextAirJump > 0 )
+		return false;
+
+	float flForwardSpeed = sv_airboost_jump_forward_speed.GetFloat();
+	mv->m_vecVelocity = mv->m_vecVelocity * sv_airboost_jump_original_speed_mod.GetFloat() + m_vecForward * flForwardSpeed;
+	mv->m_vecVelocity[2] += CalcJumpSpeed( flGroundFactor, sv_airboost_height.GetFloat() );
+
+	m_pBlackMesaPlayer->m_JumpData.m_bCanAirBoost = false;
+	m_pBlackMesaPlayer->m_JumpData.m_flNextAirJump += sv_air_jump_delay.GetFloat() * 1000.0f;
+
+	MoveHelper()->StartSound( mv->GetAbsOrigin(), "Player.AirBoostJump" );
+	return true;
+#else
 	bool bCanAirBoost = m_pBlackMesaPlayer->m_JumpData.m_bCanAirBoost;
 	if ( bCanAirBoost )
 	{
@@ -489,6 +514,7 @@ bool CBlackMesaGameMovement::DidAirBoostJump( float flGroundFactor, bool bDucked
 	}
 
 	return bCanAirBoost;
+#endif
 }
 
 bool CBlackMesaGameMovement::DidLongJump( float flGroundFactor, bool bDucked )

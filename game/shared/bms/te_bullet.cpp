@@ -840,7 +840,7 @@ static bool HandleBulletImpact( WeaponBulletInfo_t &info, WeaponBulletPath_t &pa
 	return true;
 }
 
-#ifndef CLIENT_DLL
+#if !defined( CLIENT_DLL ) && !defined( BMS_WIN32_SERVER )
 static bool ProcessTraceList( WeaponBulletInfo_t &info, WeaponBulletPath_t &path, CTraceBulletEntityEnumerator &enumerator,
 	CTraceFilterSimpleList &filterEntities, Vector &vecStart, int &nLayers, trace_t &trFirst, trace_t &trLast, float flRange )
 {
@@ -877,7 +877,9 @@ static bool ProcessTraceList( WeaponBulletInfo_t &info, WeaponBulletPath_t &path
 	}
 	return true;
 }
+#endif
 
+#ifndef CLIENT_DLL
 static void FinishBulletShot( WeaponBulletInfo_t &info, WeaponBulletPath_t &path, const trace_t &trFirst, const trace_t &trLast )
 {
 	ClearMultiDamage();
@@ -907,7 +909,11 @@ static void FireWeaponBullet( WeaponBulletInfo_t &info, const Vector &vecDir, IT
 	{
 		trace_t waterTrace;
 		CTraceFilterHitAll waterFilter;
+#ifdef BMS_WIN32_SERVER
+		UTIL_TraceLine( vecStart, vecEnd, CONTENTS_WATER | CONTENTS_SLIME, &waterFilter, &waterTrace );
+#else
 		UTIL_TraceLine( info.vecSrc, vecEnd, CONTENTS_WATER | CONTENTS_SLIME, &waterFilter, &waterTrace );
+#endif
 		path.bHitWater = ( waterTrace.fraction != 1.0f );
 		path.waterPlane = waterTrace.plane;
 		path.waterContents = waterTrace.contents;
@@ -952,7 +958,7 @@ static void FireWeaponBullet( WeaponBulletInfo_t &info, const Vector &vecDir, IT
 		if ( enumerator.m_WorldTrace.trace.startsolid )
 			break;
 
-#ifndef CLIENT_DLL
+#if !defined( CLIENT_DLL ) && !defined( BMS_WIN32_SERVER )
 		if ( !ProcessTraceList( info, path, enumerator, filterEntities, vecStart, nLayers, trFirst, trLast, flRange ) )
 			break;
 #else
@@ -989,10 +995,13 @@ static void FireWeaponBullet( WeaponBulletInfo_t &info, const Vector &vecDir, IT
 		}
 #endif
 	}
+
+#if defined( CLIENT_DLL ) || defined( BMS_WIN32_SERVER )
+done:
+#endif
 #ifndef CLIENT_DLL
 	FinishBulletShot( info, path, trFirst, trLast );
 #else
-done:
 	ClientEntityList().SetDeferDeletion( false );
 	WeaponBulletPostEffects( info, path, trFirst, trLast, path.bFirstHit );
 #endif

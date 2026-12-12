@@ -365,7 +365,12 @@ public:
 #ifdef _MSC_VER
 		if ( m_nIamDead > 0 )
 		{
+#ifdef BMS_WIN32_SERVER
+			if ( m_tMyState != XEN_BARREL_STATE_EXPLODE )
+				SetState( XEN_BARREL_STATE_EXPLODE );
+#else
 			GoToExplode();
+#endif
 			return;
 		}
 
@@ -573,6 +578,7 @@ public:
 		m_tMyState = XEN_BARREL_STATE_IDLE;
 	}
 
+#ifndef BMS_WIN32_SERVER
 	void GoToExplode()
 	{
 		if ( m_tMyState != XEN_BARREL_STATE_EXPLODE )
@@ -583,6 +589,7 @@ public:
 			m_tMyState = XEN_BARREL_STATE_EXPLODE;
 		}
 	}
+#endif
 #else
 	void SetState( XenBarrelState_t tState, bool bForce = false )
 	{
