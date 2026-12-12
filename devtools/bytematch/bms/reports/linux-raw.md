@@ -1,5 +1,112 @@
 # Linux raw hashes for Black Mesa 26713286
 
+## Scout shader API after `28553fd16`
+
+The [focused shader link](linux-scout-pixels.tsv) matches all 1,207 bytes of the integer `ReadPixels` at `0x43af0`. The 1,471-byte rectangle overload at `0x43fc0` still matches. Only three code bytes differ from retail. The build ID differs in 20 bytes and the debug link CRC in four, for 27 file differences. The complete ledgers remain unchanged at 0 of 50 whole files.
+
+| Scout link | Exact ranges of 2,975 | Bytes in exact ranges | Correct addresses of 1,613 | Exact bodies at those addresses |
+|---|---:|---:|---:|---:|
+| [Readback](linux-scout-readback.tsv) | 2,969 | 737,513 | 1,609 | 1,607 |
+| [Locks](linux-scout-locks.tsv) | 2,973 | 737,988 | 1,613 | 1,611 |
+| [Pixels](linux-scout-pixels.tsv) | 2,974 | 739,195 | 1,613 | 1,612 |
+
+### How GCC ordered the overloads
+
+Removing the integer success hint restored its instructions. Returning early when the rectangle lookup failed changed GCC 4.8.4's estimated call frequency for `Release` from 0.783 to 0.596 in that overload. In the IPA dump GCC then inlined `GetBackBufferImageInline` into the rectangle overload first, with scores of -2,192 for the rectangle and -2,080 for the integer. GCC emitted the integer method first. Changing only the order of the `Release` inlines had left the methods reversed.
+
+The early return changed 13 bytes at the rectangle filter's height comparison. Checking the width first and reading the source height into a local on equal widths restored those bytes. The first link still differed in 3,058 code bytes because eight matrix methods and their thunks moved. Placing `ScaleXY` before `Translate` and `LoadIdentity` between `Scale` and `Rotate` restored the order of tied `UpdateMatrixTransform` calls. All changes apply only to Scout.
+
+### Remaining differences and rejected trials
+
+In `DeleteTexture` at `0x46d70`, the swap at entry to the sampler loop differs at `0x46daa`, `0x46dac` and `0x46dae`. GCC's register allocator saves the unit index first. Retail saves the address first. Writing both unbind loops directly in the method made all 838 bytes match outside relocations. The unit index then preceded the address in GCC's register allocation dump, but the method moved to `0x45ee0` and displaced earlier matches. Splitting `FindAndRemove` into `Find` and `Remove` reversed the swap but changed 77 bytes outside relocations. Initializing the spin counter after the first lock attempt kept the original three differences.
+
+In the StudioRender server object, skipping the first warning on a repeated model name with an early `continue` kept the same call order and 2,632 differing bytes outside relocations. Marking a new name unlikely shortened `R_StudioBuildMeshGroup` from 8,452 to 8,450 bytes. I discarded both trials.
+
+### Verification
+
+I compiled only `shaderapidx8.cpp` for the retained link. I used Scout 0.20221019.0 amd64 with GCC 4.8.4 and the i386 assembler, private copies of the other 17 objects and the read-only Linux 28 focus archives. Scout i386 linked the library, generated the companion and stripped the library. The measurement directory is `/Users/yashsingh/.t3/worktrees/source-engine/t3-5bd43b2f-8ac51d1758d0993e/obj_bms/probe`. It contains the original commands in `normal` and `shaderapidx9.link` and the outputs in `game/bin`.
+
+The Linux, win, win9 and macOS installer suites passed 16, 3, 36 and 10 tests. Clang preprocessing against `28553fd16` preserved the Win32, macOS and Linux x86-64 tokens after expanding the local shader inline files and retaining the other includes by name. I did not build those platforms or run the game.
+
+Run the following from the measurement checkout with Python 3.11 and pyelftools. It checks both previous sets against the current one, verifies all three debug companions and compares both GOT sections and all 243 exception spans with retail.
+
+```bash
+L=devtools/bytematch/bms/linux
+A=/Users/yashsingh/.t3/worktrees/source-engine/t3-f7acd91d-271ec18ff7a38128/obj_bms/probe
+P=/Users/yashsingh/.t3/worktrees/source-engine/t3-f76a1a88-6aa977f55aecba21/obj_bms/probe
+R=/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286
+PYTHONPATH="$L" python3 - "$L/../reports" "$R" "$A/game" "$P/game" obj_bms/probe/game <<'PY'
+import csv
+from io import BytesIO
+from pathlib import Path
+import sys
+from elftools.elf.elffile import ELFFile
+from elftools.dwarf.callframe import FDE
+import debug_links, raw_hashes, verify_ledger, vtable_order
+
+reports, retail, first, previous, current = map(Path, sys.argv[1:])
+
+def image(path):
+    with path.open('rb') as f:
+        elf = ELFFile(f)
+        text = elf.get_section_by_name('.text')
+        start, data = text['sh_addr'], text.data()
+        frames = vtable_order.Image(elf).frames
+        code = {(a, n): data[a-start:a-start+n] for a, n in frames.items()
+                if start <= a and a+n <= start+len(data)}
+        got = [(s['sh_addr'], s.data()) for s in
+               (elf.get_section_by_name('.got'), elf.get_section_by_name('.got.plt'))]
+        table = elf.get_section_by_name('.gcc_except_table')
+        starts = sorted((f.lsda_pointer-table['sh_addr'], f['initial_location'])
+                        for f in elf.get_dwarf_info().EH_CFI_entries()
+                        if isinstance(f, FDE) and f.lsda_pointer)
+        spans = {addr: table.data()[i:j] for (i, addr), (j, _) in
+                 zip(starts, starts[1:]+[(table['sh_size'], 0)])}
+        return code, got, spans
+
+def ledger(label):
+    with (reports / f'linux-scout-{label}.tsv').open() as f:
+        return {r['file']: r for r in csv.DictReader(f, delimiter='\t')}
+
+name = 'bin/shaderapidx9.so'
+ref = retail / name
+target, got, spans = image(ref)
+assert len(target) == 2975 and len(spans) == 243
+results = []
+for root, label in [(first, 'readback'), (previous, 'locks'), (current, 'pixels')]:
+    row = ledger(label)[name]
+    path = root / name
+    fields = list(row.values())
+    assert list(map(str, raw_hashes.compare(path, ref))) == fields[1:8]
+    assert verify_ledger.check_pair(row, path, ref) == fields[8:10]
+    assert debug_links.check(path)[0] == 'verified'
+    a, b = path.read_bytes(), ref.read_bytes()
+    offsets = [verify_ledger.metadata_ranges(ELFFile(BytesIO(f))) for f in (a, b)]
+    counts = [sum(x != y for x, y in zip(a[i:i+n], b[j:j+n]))
+              for (i, j), n in zip(zip(*offsets), (20, 4))]
+    assert counts == list(map(int, fields[10:12]))
+    code, tables, lsda = image(path)
+    assert lsda == spans
+    assert tables == got and len(code) == len(target)
+    exact = {k for k, v in code.items() if target.get(k) == v}
+    rows, _ = vtable_order.compare(path, ref)
+    assert len(rows) == 1613 and all(n == m for *_, n, m in rows)
+    addresses = {(t, o) for t, o, i, j, n, m in rows if i == j}
+    bodies = {(t, o) for t, o, i, j, n, m in rows if code[i, n] == target[j, m]}
+    print(label, len(exact), sum(n for i, n in exact), len(rows), len(addresses),
+          len(bodies), len(addresses & bodies))
+    if label == 'pixels':
+        assert len(exact) == 2974 and len(addresses) == 1613 and len(bodies) == 1612
+        assert target.keys() - exact == {(0x46d70, 838)}
+        diff = [i+j for (i, n), data in code.items()
+                for j, (x, y) in enumerate(zip(data, target[i, n])) if x != y]
+        assert sorted(diff) == [0x46daa, 0x46dac, 0x46dae]
+    results.append((exact, addresses, bodies))
+for old in results[:2]:
+    assert all(x <= y for x, y in zip(old, results[2]))
+PY
+```
+
 ## Scout shader API at `b1fd838c2`
 
 The [shader link](linux-scout-locks.tsv) now matches 2,973 of 2,975 linked code ranges, covering 737,988 bytes. All 1,613 virtual slots have the retail address and length. Of these, 1,611 also have the retail body. The [previous link](linux-scout-readback.tsv) had 2,969 exact ranges, 1,609 correct addresses and 1,607 bodies at the correct address. Every previous match survived.

@@ -10445,19 +10445,12 @@ void CShaderAPIDx8::PopMatrix()
 	}
 }
 
-// GCC 4.8 inlines UpdateMatrixTransform in a different order after the backoff change.
+// Scout's definition order breaks ties when GCC 4.8 inlines UpdateMatrixTransform.
 #ifdef BMS_SCOUT_SHADERAPI
 #include "shaderapidx8_multmatrixlocal.inl"
+#else
+#include "shaderapidx8_loadidentity.inl"
 #endif
-
-void CShaderAPIDx8::LoadIdentity( )
-{
-	if (MatrixIsChanging(TRANSFORM_IS_IDENTITY))
-	{
-		m_pMatrixStack[m_CurrStack]->LoadIdentity( );
-		UpdateMatrixTransform( TRANSFORM_IS_IDENTITY );
-	}
-}
 
 void CShaderAPIDx8::LoadCameraToWorld( )
 {
@@ -10574,6 +10567,7 @@ void CShaderAPIDx8::MultMatrix( float *m )
 
 #ifdef BMS_SCOUT_SHADERAPI
 #include "shaderapidx8_ortho.inl"
+#include "shaderapidx8_scalexy.inl"
 #else
 #include "shaderapidx8_rotate.inl"
 #endif
@@ -10596,18 +10590,11 @@ void CShaderAPIDx8::Scale( float x, float y, float z )
 	}
 }
 
-void CShaderAPIDx8::ScaleXY( float x, float y )
-{
-	if (MatrixIsChanging())
-	{
-		m_pMatrixStack[m_CurrStack]->ScaleLocal( x, y, 1.0f );
-		UpdateMatrixTransform();
-	}
-}
-
 #ifdef BMS_SCOUT_SHADERAPI
+#include "shaderapidx8_loadidentity.inl"
 #include "shaderapidx8_rotate.inl"
 #else
+#include "shaderapidx8_scalexy.inl"
 #include "shaderapidx8_ortho.inl"
 #endif
 
@@ -12397,12 +12384,7 @@ void CShaderAPIDx8::ReadPixels( int x, int y, int width, int height, unsigned ch
 #else
 		IDirect3DSurface* pSurfaceBits = GetBackBufferImageInline( &rect, &rect, format );
 #endif
-#ifdef BMS_SCOUT_SHADERAPI
-		// Scout inlines Release into this overload first on the successful path.
-		if ( __builtin_expect( pSurfaceBits != NULL, 1 ) )
-#else
 		if (pSurfaceBits)
-#endif
 		{
 			CopyBitsFromHostSurface( pSurfaceBits, rect, pData, format, dstFormat, 0 );
 		
@@ -12445,7 +12427,13 @@ void CShaderAPIDx8::ReadPixels( Rect_t *pSrcRect, Rect_t *pDstRect, unsigned cha
 #else
 		IDirect3DSurface* pSurfaceBits = GetBackBufferImageInline( pSrcRect, pDstRect, format );
 #endif
+#ifdef BMS_SCOUT_SHADERAPI
+		// An early return keeps Scout's integer overload first in the link.
+		if ( !pSurfaceBits )
+			return;
+#else
 		if ( pSurfaceBits )
+#endif
 		{
 			CopyBitsFromHostSurface( pSurfaceBits, *pDstRect, pData, format, dstFormat, nDstStride );
 		
@@ -12515,7 +12503,16 @@ inline IDirect3DSurface* CShaderAPIDx8::GetBackBufferImageInline( Rect_t *pSrcRe
 		Texture_t *pTex = &GetTexture( m_hFullScreenTexture );
 		IDirect3DTexture* pFullScreenTexture = (IDirect3DTexture*)pTex->GetTexture();
 
+#ifdef BMS_SCOUT_SHADERAPI
+		D3DTEXTUREFILTERTYPE filter = D3DTEXF_LINEAR;
+		if ( pDstRect->width == pSrcRect->width )
+		{
+			const int srcHeight = pSrcRect->height;
+			filter = pDstRect->height != srcHeight ? D3DTEXF_LINEAR : D3DTEXF_NONE;
+		}
+#else
 		D3DTEXTUREFILTERTYPE filter = ((pDstRect->width != pSrcRect->width) || (pDstRect->height != pSrcRect->height)) ? D3DTEXF_LINEAR : D3DTEXF_NONE;
+#endif
 
 		hr = pFullScreenTexture->GetSurfaceLevel( 0, &pTmpSurface ); 
 		if ( FAILED(hr) )
