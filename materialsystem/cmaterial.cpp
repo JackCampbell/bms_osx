@@ -3566,8 +3566,13 @@ void ExpandPatchFile( KeyValues& keyValues, KeyValues &patchKeyValues, const cha
 	{
 		bool bIsLightmapped = ( V_stricmp( keyValues.GetName(), "LightmappedGeneric" ) == 0 );
 		bool bIsVertexLit = ( V_stricmp( keyValues.GetName(), "VertexLitGeneric" ) == 0 );
+#if defined( __linux__ ) && defined( __i386__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8
+		bool bForce = bIsLightmapped && mat_forcebumpmap_lightmapped.GetBool();
+		bForce = bForce || ( bIsVertexLit && mat_forcebumpmap_vertexlit.GetBool() );
+#else
 		bool bForce = ( bIsLightmapped && mat_forcebumpmap_lightmapped.GetBool() ) ||
 			( bIsVertexLit && mat_forcebumpmap_vertexlit.GetBool() );
+#endif
 
 		KeyValues *pDetailBlendMode = keyValues.FindKey( "$detailblendmode" );
 		bool bInvalidDetail = bIsVertexLit && pDetailBlendMode && ( pDetailBlendMode->GetInt() > 6 );

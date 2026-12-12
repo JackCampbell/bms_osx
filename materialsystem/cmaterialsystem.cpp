@@ -2841,8 +2841,16 @@ IMaterial* CMaterialSystem::FindMaterial( char const *pMaterialName, const char 
 //-----------------------------------------------------------------------------
 IMaterial* CMaterialSystem::FindMaterialEx( char const* pMaterialName, const char *pTextureGroupName, int nContext, bool bComplain, const char *pComplainPrefix )
 {
+#if defined( __linux__ ) && defined( __i386__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8
+	if ( g_pResourceAccessControl )
+	{
+		if ( !g_pResourceAccessControl->IsAccessAllowed( RESOURCE_MATERIAL, pMaterialName ) )
+			return g_pErrorMaterial->GetRealTimeVersion();
+	}
+#else
 	if ( g_pResourceAccessControl && !g_pResourceAccessControl->IsAccessAllowed( RESOURCE_MATERIAL, pMaterialName ) )
 		return g_pErrorMaterial->GetRealTimeVersion();
+#endif
 
 	// We need lower-case symbols for this to work
 	int nLen = Q_strlen( pMaterialName ) + 1;
