@@ -214,6 +214,10 @@ CFtpFileDeleterJob::CFtpFileDeleterJob( const char *pHostname, const char *pRemo
 	}
 }
 
+#if defined( _MSC_VER ) && defined( _M_IX86 )
+#include "sv_ftp_delete_filename.inl"
+#endif
+
 void CFtpFileDeleterJob::AddFileForDelete( const char *pFilename )
 {
 	++m_nNumDeleted;
@@ -235,10 +239,9 @@ void CFtpFileDeleterJob::DoCleanup()
 	m_pFtp = NULL;
 }
 
-const char *CFtpFileDeleterJob::FTP_GetFilename() const
-{
-	return ".dummyfilename";
-}
+#if !defined( _MSC_VER ) || !defined( _M_IX86 )
+#include "sv_ftp_delete_filename.inl"
+#endif
 
 bool CFtpFileDeleterJob::FTP_SetupAdditionalCurlOperations( void *pCurl )
 {

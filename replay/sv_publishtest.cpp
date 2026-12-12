@@ -223,18 +223,9 @@ bool CPublishTester::Test_Protocol( const char *pDescription, const char *pProto
 	return true;
 }
 
-
-bool CPublishTester::Test_LocalWebServerCVars()
-{
-	// NOTE: We use the raw cvar here as opposed to CServerReplayContext::GetLocalFileServerPath(),
-	// which actually fixes slashes.  If the cvar is using incorrect slashes here for the given OS,
-	// this test will fail with a specific error message.
-	extern ConVar replay_local_fileserver_path;
-	if ( !Test_Path( "Path", replay_local_fileserver_path.GetString(), IsPosix(), IsWindows() ) )
-		return false;
-
-	return true;
-}
+#if !defined( _MSC_VER ) || !defined( _M_IX86 )
+#include "sv_publish_local_cvars.inl"
+#endif
 
 bool CPublishTester::Test_RemoteWebServerCVars()
 {
@@ -274,6 +265,10 @@ bool CPublishTester::Test_RemoteWebServerCVars()
 
 	return true;
 }
+
+#if defined( _MSC_VER ) && defined( _M_IX86 )
+#include "sv_publish_local_cvars.inl"
+#endif
 
 bool CPublishTester::Test_IO( const char *pFilename )
 {
