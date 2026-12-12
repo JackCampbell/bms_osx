@@ -14,6 +14,11 @@
 #include "filesystem.h"
 #include "filesystem_helpers.h"
 
+#if defined( __linux__ ) && defined( __i386__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8
+#define BMS_SCOUT_ANIMATION
+#include <functional>
+#endif
+
 #include <stdio.h>
 #include <math.h>
 #include "mempool.h"
@@ -1145,7 +1150,7 @@ void AnimationController::CancelAnimationsForPanel( Panel *pWithinParent )
 void AnimationController::CancelAnimation( Panel *panel, const char *variable )
 {
 	UtlSymId_t var = g_ScriptSymbols.AddString( variable );
-#if defined( __linux__ ) && defined( __i386__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8
+#ifdef BMS_SCOUT_ANIMATION
 	if ( m_ActiveAnimations.Count() <= 0 )
 		return;
 	int i = 0;
@@ -1154,13 +1159,20 @@ void AnimationController::CancelAnimation( Panel *panel, const char *variable )
 	for ( int i = 0; i < m_ActiveAnimations.Count(); i++ )
 #endif
 	{
+#ifdef BMS_SCOUT_ANIMATION
+		// Inlining the predicate keeps the saved symbol on the left of Scout's comparison.
+		if ( m_ActiveAnimations[i].panel == panel &&
+			 std::equal_to<UtlSymId_t>()( var, m_ActiveAnimations[i].variable ) &&
+			 m_ActiveAnimations[i].seqName != UTL_INVAL_SYMBOL )
+#else
 		if ( m_ActiveAnimations[i].panel == panel && m_ActiveAnimations[i].variable == var && m_ActiveAnimations[i].seqName != UTL_INVAL_SYMBOL )
+#endif
 		{
 			m_ActiveAnimations.Remove( i );
 			break;
 		}
 	}
-#if defined( __linux__ ) && defined( __i386__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8
+#ifdef BMS_SCOUT_ANIMATION
 	while ( ++i < m_ActiveAnimations.Count() );
 #endif
 }
