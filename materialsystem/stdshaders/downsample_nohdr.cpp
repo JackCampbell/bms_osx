@@ -24,6 +24,9 @@ BEGIN_VS_SHADER_FLAGS( Downsample_nohdr, "Help for Downsample_nohdr", SHADER_NOT
 		SHADER_PARAM( SINGLE_SAMPLE, SHADER_PARAM_TYPE_INTEGER, "0", "" )
 	END_SHADER_PARAMS
 
+#if defined( __linux__ ) && defined( __i386__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8
+#define BMS_SCOUT_LATE_DOWNSAMPLE_PARAMS
+#else
 	SHADER_INIT_PARAMS()
 	{
 		if ( !params[ BLOOMTINTENABLE ]->IsDefined() )
@@ -31,6 +34,7 @@ BEGIN_VS_SHADER_FLAGS( Downsample_nohdr, "Help for Downsample_nohdr", SHADER_NOT
 			params[ BLOOMTINTENABLE ]->SetIntValue( 1 );
 		}
 	}
+#endif
 
 	SHADER_INIT
 	{
@@ -162,4 +166,14 @@ BEGIN_VS_SHADER_FLAGS( Downsample_nohdr, "Help for Downsample_nohdr", SHADER_NOT
 		}
 		Draw();
 	}
+
+#ifdef BMS_SCOUT_LATE_DOWNSAMPLE_PARAMS
+	SHADER_INIT_PARAMS()
+	{
+		if ( !params[ BLOOMTINTENABLE ]->IsDefined() )
+		{
+			params[ BLOOMTINTENABLE ]->SetIntValue( 1 );
+		}
+	}
+#endif
 END_SHADER

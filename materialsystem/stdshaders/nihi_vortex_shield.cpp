@@ -22,9 +22,13 @@ BEGIN_VS_SHADER( nihi_vortex_Shield, "Help for nihi_vortex_Shield" )
 		SHADER_PARAM( BURN_GRAD, SHADER_PARAM_TYPE_TEXTURE, "", "" )
 	END_SHADER_PARAMS
 
+#if defined( __linux__ ) && defined( __i386__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8
+#define BMS_SCOUT_LATE_SHIELD_PARAMS
+#else
 	SHADER_INIT_PARAMS()
 	{
 	}
+#endif
 
 	SHADER_FALLBACK
 	{
@@ -32,6 +36,12 @@ BEGIN_VS_SHADER( nihi_vortex_Shield, "Help for nihi_vortex_Shield" )
 			return "UnlitGeneric";
 		return 0;
 	}
+
+#ifdef BMS_SCOUT_LATE_SHIELD_PARAMS
+	SHADER_INIT_PARAMS()
+	{
+	}
+#endif
 
 	SHADER_INIT
 	{

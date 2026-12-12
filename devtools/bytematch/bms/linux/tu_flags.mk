@@ -42,4 +42,5 @@ endif
 ifeq ($(BMS_MAK),stdshader_dx9_linux32.mak)
 BMS_POST_SHADERS := bms_flare bms_flare_modulate bms_flare_threshold bms_postprocess bms_scanlines
 $(addprefix $(OBJ_DIR)/,$(addsuffix .o,$(BMS_POST_SHADERS))): override GCC_ExtraCompilerFlags += -DBMS_SCOUT_EARLY_SHADER_ACCESSORS
+$(OBJ_DIR)/gblight.o $(OBJ_DIR)/gbxog.o: override GCC_ExtraCompilerFlags += -DBMS_SCOUT_EARLY_SHADER_NAME
 endif

@@ -206,10 +206,13 @@ inline bool CShader_IsFlag2Set( IMaterialVar **params, MaterialVarFlags2_t _flag
 	
 	
 // The Scout post-processing shaders declare the parameter accessors before
-// their fallback and draw methods. Other shaders declare them at SHADER_INIT.
+// their fallback and draw methods. GBLight and GBXog only move the name and flags.
 #ifdef BMS_SCOUT_EARLY_SHADER_ACCESSORS
 #define SHADER_EARLY_ACCESSORS SHADER_PARAM_ACCESSORS
 #define SHADER_INIT SHADER_INIT_INSTANCE
+#elif defined( BMS_SCOUT_EARLY_SHADER_NAME )
+#define SHADER_EARLY_ACCESSORS SHADER_NAME_ACCESSORS
+#define SHADER_INIT SHADER_PARAM_DETAILS SHADER_INIT_INSTANCE
 #else
 #define SHADER_EARLY_ACCESSORS
 #define SHADER_INIT SHADER_PARAM_ACCESSORS SHADER_INIT_INSTANCE
@@ -226,7 +229,8 @@ inline bool CShader_IsFlag2Set( IMaterialVar **params, MaterialVarFlags2_t _flag
 } // namespace
 
 
-#define SHADER_PARAM_ACCESSORS \
+#define SHADER_PARAM_ACCESSORS SHADER_NAME_ACCESSORS SHADER_PARAM_DETAILS
+#define SHADER_NAME_ACCESSORS \
 	char const* GetName() const			\
 	{									\
 		return s_Name;					\
@@ -234,7 +238,9 @@ inline bool CShader_IsFlag2Set( IMaterialVar **params, MaterialVarFlags2_t _flag
 	int GetFlags() const				\
 	{									\
 		return s_nFlags;				\
-	}									\
+	}
+
+#define SHADER_PARAM_DETAILS \
 	int GetNumParams() const			\
 	{\
 		return CBaseClass::GetNumParams() + s_ShaderParams.Count();\
