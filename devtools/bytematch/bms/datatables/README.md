@@ -2,7 +2,14 @@
 
 Datamaps, SendTables, RecvTables, ServerClass/ClientClass lists, entity factories and
 ConVars/ConCommands of Black Mesa build 26713286 (Linux i386), as JSON and as Valve-macro C++.
-Report: `/Volumes/Storage/sco/bms-survey/lane-datatables.md`.
+The JSON files are tracked. To generate the C++ fragments for the comparison
+scripts, run this command from this directory after a fresh checkout.
+
+```sh
+python3 cppgen.py json cpp
+```
+
+This step needs no game installation. Git ignores the generated `cpp/` directory.
 
 `./run.sh` regenerates everything in about two minutes:
 

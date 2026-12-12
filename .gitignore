@@ -3,15 +3,17 @@
 *.vpc_crc
 *.vpc.*
 *.project
-*obj_*
+*obj_*/
 .waf*
 .lock-waf*
 __pycache__
 *.pyc
 .vs/
-Debug/
+
+# VPC build directories may be symlinks to an external build tree.
+Debug
 Debug_*/
-Release/
+Release
 Release_*/
 *.tlog/
 *.obj
@@ -19,18 +21,43 @@ Release_*/
 *.log
 *.idb
 *.pdb
-*.rc
 *.bin
 *.vcxproj*
 *.sln
-*.dll*
+*.[dD][lL][lL]
+*.[eE][xX][eE]
+*.lib
+*.res
+*.ipch
+*.iobj
+*.ipdb
+*.suo
+*.vcproj.user
 *.exp
 *.ilk
 ValveETWProviderEvents.h
-game/client/*/client.lib
-game/server/*/server.lib
+
+# Linux and macOS build products
+*.o
+*.a
+*.so
+*.so.[0-9]*
+*.so.dbg
+*.dylib
+*.dSYM/
+*.app/
+*.air
+*.metallib
+*.patched
+
 .DS_Store
-build*/
+/build*/
+build/
+!/devtools/bytematch/bms/macos/build/
+cmake-build-*/
+CMakeFiles/
+CMakeCache.txt
+compile_commands.json
 .cache/
 .ccache/
 waf3*/
@@ -38,6 +65,13 @@ waf3*/
 .depproj/
 source-engine.sln
 
-# Windows build output links
-/game/server/Release
-/devtools/bytematch/bms/win9/Release
+# Local inventories, IDE state and scratch copies from the original import
+/filelist2013.txt
+/engine/voice_codecs/speex/source/libspeex/libspeex.opt
+/vgui2/vgui_controls/Panel.cpp.v2
+*.orig
+*.rej
+
+# Regenerate these from the checked-in table inputs and local symbol builds.
+/devtools/bytematch/bms/datatables/cpp/
+/devtools/bytematch/bms/symbols-r3/measure/
