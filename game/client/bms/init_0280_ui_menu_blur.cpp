@@ -364,12 +364,20 @@ void ProxyUIRootPanel::CancelKeyCapture()
 
 unsigned int ProxyUIRootPanel::CompareExchangeShareableTextureLock( unsigned int nExchange, unsigned int nComparand )
 {
+#if defined( _MSC_VER ) && defined( _M_IX86 )
+	return BMSGameUI()->GetSurface()->CompareExchangeShareableTextureLock( m_nTextureID, nExchange, nComparand );
+#else
 	return BMSGameUI()->GetSurface()->CompareExchangeTextureShareableLock( m_nTextureID, nExchange, nComparand );
+#endif
 }
 
 unsigned int ProxyUIRootPanel::LoadShareableTextureLock()
 {
+#if defined( _MSC_VER ) && defined( _M_IX86 )
+	return BMSGameUI()->GetSurface()->LoadShareableTextureLock( m_nTextureID );
+#else
 	return BMSGameUI()->GetSurface()->LoadTextureShareableLock( m_nTextureID );
+#endif
 }
 
 void ProxyUIRootPanel::ShowCharacterPreview( const char *pModel, int nSkin, float flYaw, int x, int y, int w, int h )

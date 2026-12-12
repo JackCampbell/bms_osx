@@ -107,8 +107,13 @@ public:
 	virtual bool GetRadialMenuStickValues( int nSlot, float &fX, float &fY );
 	virtual bool IsSteamInputAvailable();
 	virtual bool IsSteamInputActive();
+#ifdef BMS_WIN32_INPUT
+	virtual bool AreSteamControllersConnected() { return m_bControllersConnected; }
+	virtual int GetTotalSteamControllers();
+#else
 	virtual bool IsSteamControllerActive() { return m_bControllersConnected; }
 	virtual int GetNumSteamControllersConnected();
+#endif
 	virtual int RegisterDigitalAction( const char *pszActionName );
 	virtual int RegisterAnalogAction( const char *pszActionName );
 	virtual bool GetDigitalActionData( int nController, int nAction, InputDigitalActionData_t *pData );
@@ -135,7 +140,11 @@ public:
 	virtual void ActivateSteamControllerActionSetForSlot( int nSlot, GameActionSet_t eActionSet );
 	virtual EInputActionOrigin GetSteamInputActionOrigin( int nController, const char *pszActionName, bool bAnalog );
 	virtual int GetLastInputSource();
+#ifdef BMS_WIN32_INPUT
+	virtual int GetActiveControllerIndex();
+#else
 	virtual int GetLastActiveController();
+#endif
 
 	virtual ~CInputSystem();
 
@@ -226,10 +235,18 @@ protected:
 	void UpdateMousePositionState( InputState_t &state, short x, short y );
 
 	// Prints the input state with the engine's notify overlay (-inputdebug)
+#ifdef BMS_WIN32_INPUT
+	void PrintDebugOverlay();
+#else
 	void DrawDebugOverlay();
+#endif
 
 	// Steam Input
+#ifdef BMS_WIN32_INPUT
+	bool InitSteamInput();
+#else
 	bool InitializeSteamInput();
+#endif
 	bool UpdateConnectedControllers();
 	bool InitializeDigitalActions();
 	bool InitializeActionSets();

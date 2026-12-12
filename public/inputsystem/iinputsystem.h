@@ -20,6 +20,10 @@
 #include "steam/isteamcontroller.h"
 #include "steam/isteaminput.h"
 
+#if defined( _MSC_VER ) && defined( _M_IX86 )
+#define BMS_WIN32_INPUT
+#endif
+
 enum
 {
 	INPUT_SOURCE_NONE = 0,
@@ -120,8 +124,16 @@ public:
 	// Steam Input (SteamInput005, action manifest)
 	virtual bool IsSteamInputAvailable() = 0;
 	virtual bool IsSteamInputActive() = 0;
+#ifdef BMS_WIN32_INPUT
+	// Preserve the x86 virtual slots and keep the shared callers' names.
+	virtual bool AreSteamControllersConnected() = 0;
+	virtual int GetTotalSteamControllers() = 0;
+	bool IsSteamControllerActive() { return AreSteamControllersConnected(); }
+	int GetNumSteamControllersConnected() { return GetTotalSteamControllers(); }
+#else
 	virtual bool IsSteamControllerActive() = 0;
 	virtual int GetNumSteamControllersConnected() = 0;
+#endif
 
 	// Registers an action from the action manifest; returns its index, or -1
 	virtual int RegisterDigitalAction( const char *pszActionName ) = 0;
@@ -159,7 +171,12 @@ public:
 
 	// INPUT_SOURCE_KEYBOARD_MOUSE or INPUT_SOURCE_CONTROLLER
 	virtual int GetLastInputSource() = 0;
+#ifdef BMS_WIN32_INPUT
+	virtual int GetActiveControllerIndex() = 0;
+	int GetLastActiveController() { return GetActiveControllerIndex(); }
+#else
 	virtual int GetLastActiveController() = 0;
+#endif
 
 	// Helper - activate same action set for all controller slots.
 	void ActivateSteamControllerActionSet( GameActionSet_t eActionSet ) {

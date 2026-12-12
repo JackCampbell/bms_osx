@@ -231,24 +231,9 @@ ButtonCode_t CInputSystem::ScanCodeToButtonCode( int lParam ) const
 template InitReturnVal_t CTier2AppSystem< IInputSystem >::Init();
 #endif
 
-bool CInputSystem::Connect( CreateInterfaceFn factory )
-{
-	if ( !BaseClass::Connect( factory ) )
-		return false;
-
-	if ( m_bInputDebug )
-	{
-		m_pEngineServer = (IVEngineServer *)factory( INTERFACEVERSION_VENGINESERVER, NULL );
-		if ( !m_pEngineServer )
-			return false;
-	}
-
-#if defined( USE_SDL )
-	m_pLauncherMgr = (ILauncherMgr *)factory( SDLMGR_INTERFACE_VERSION, NULL );
+#ifndef BMS_WIN32_INPUT
+#include "inputsystem_connect.inl"
 #endif
-
-	return true;
-}
 
 
 //-----------------------------------------------------------------------------
@@ -268,6 +253,11 @@ void CInputSystem::Shutdown()
 //-----------------------------------------------------------------------------
 // Initialization
 //-----------------------------------------------------------------------------
+#ifdef BMS_WIN32_INPUT
+// MSVC pools the command line strings before the initialization diagnostics.
+#include "inputsystem_constructor.inl"
+#endif
+
 InitReturnVal_t CInputSystem::Init()
 {
 	InitReturnVal_t nRetVal = BaseClass::Init();
@@ -288,7 +278,11 @@ InitReturnVal_t CInputSystem::Init()
 
 	if ( !m_bSkipControllerInitialization && SteamAPI_InitSafe() )
 	{
+#ifdef BMS_WIN32_INPUT
+		m_bSteamInputInitialized = InitSteamInput();
+#else
 		m_bSteamInputInitialized = InitializeSteamInput();
+#endif
 	}
 
 	ButtonCode_InitKeyTranslationTable();
@@ -303,6 +297,10 @@ InitReturnVal_t CInputSystem::Init()
 
 	return INIT_OK; 
 }
+
+#ifdef BMS_WIN32_INPUT
+#include "inputsystem_connect.inl"
+#endif
 
 
 //-----------------------------------------------------------------------------
@@ -401,39 +399,9 @@ void CInputSystem::AttachToWindow( void* hWnd )
 //-----------------------------------------------------------------------------
 // Determines all mouse button presses
 //-----------------------------------------------------------------------------
-int CInputSystem::ButtonMaskFromMouseWParam( WPARAM wParam, ButtonCode_t code, bool bDown ) const
-{
-	int nButtonMask = 0;
-
-#if defined( PLATFORM_WINDOWS )
-	if ( wParam & MK_LBUTTON )
-	{
-		nButtonMask |= 1;
-	}
-
-	if ( wParam & MK_RBUTTON )
-	{
-		nButtonMask |= 2;
-	}
-
-	if ( wParam & MK_MBUTTON )
-	{
-		nButtonMask |= 4;
-	}
-
-	if ( wParam & MS_MK_BUTTON4 )
-	{
-		nButtonMask |= 8;
-	}
-
-	if ( wParam & MS_MK_BUTTON5 )
-	{
-		nButtonMask |= 16;
-	}
+#ifndef BMS_WIN32_INPUT
+#include "inputsystem_mouse.inl"
 #endif
-
-	return nButtonMask;
-}
 
 
 ButtonCode_t CInputSystem::SKeyToButtonCode( int nPort, int nXKey ) const
@@ -913,34 +881,37 @@ void CInputSystem::PollInputState_Platform()
 //-----------------------------------------------------------------------------
 // Prints the input state with the engine's notify overlay (-inputdebug)
 //-----------------------------------------------------------------------------
+#ifdef BMS_WIN32_INPUT
+void CInputSystem::PrintDebugOverlay()
+#else
 void CInputSystem::DrawDebugOverlay()
+#endif
 {
 #ifdef BMS_SCOUT_INPUT
 	const char *pszInputSource;
+#else
+	const char *pszInputSource = "None";
+#endif
 	switch ( m_nLastInputSource )
 	{
+#if defined( BMS_SCOUT_INPUT ) || defined( BMS_WIN32_INPUT )
 	case INPUT_SOURCE_CONTROLLER:
 		pszInputSource = "Controller";
 		break;
+#endif
 	case INPUT_SOURCE_KEYBOARD_MOUSE:
 		pszInputSource = "Keyboard & Mouse";
 		break;
+#ifdef BMS_SCOUT_INPUT
 	default:
 		pszInputSource = "None";
 		break;
-	}
-#else
-	const char *pszInputSource = "None";
-	switch ( m_nLastInputSource )
-	{
-	case INPUT_SOURCE_KEYBOARD_MOUSE:
-		pszInputSource = "Keyboard & Mouse";
-		break;
+#elif !defined( BMS_WIN32_INPUT )
 	case INPUT_SOURCE_CONTROLLER:
 		pszInputSource = "Controller";
 		break;
-	}
 #endif
+	}
 
 	m_pEngineServer->Con_NPrintf( 0, "InputSystem Debugging:" );
 	m_pEngineServer->Con_NPrintf( 1, "  Steam Input initialized? %s", m_bSteamInputInitialized ? "yes" : "no" );
@@ -978,44 +949,9 @@ void CInputSystem::DrawDebugOverlay()
 //-----------------------------------------------------------------------------
 // Constructor, destructor
 //-----------------------------------------------------------------------------
-CInputSystem::CInputSystem()
-#ifdef BMS_SCOUT_INPUT
-	// Construct the maps here so Scout emits the event-vector cleanup first.
-	: m_DigitalActionMap( UtlStringLessFunc ), m_AnalogActionMap( UtlStringLessFunc )
+#ifndef BMS_WIN32_INPUT
+#include "inputsystem_constructor.inl"
 #endif
-{
-	m_StartupTimeTick = 0;
-	m_nLastSampleTick = 0;
-	m_nLastPollTick = 0;
-	m_bEnabled = true;
-	m_bPumpEnabled = true;
-	m_bIsPolling = false;
-	m_nPollCount = 0;
-	m_hAttachedHWnd = 0;
-
-#ifdef BMS_SCOUT_INPUT
-	// Scout generates different exception tables for the inline tier1 wrapper.
-	Q_memset( m_ControllerHandles, 0, sizeof( m_ControllerHandles ) );
-	Q_memset( m_DigitalActions, 0, sizeof( m_DigitalActions ) );
-	Q_memset( m_AnalogActions, 0, sizeof( m_AnalogActions ) );
-	Q_memset( m_CurrentActionSet, 0, sizeof( m_CurrentActionSet ) );
-#else
-	memset( m_ControllerHandles, 0, sizeof( m_ControllerHandles ) );
-	memset( m_DigitalActions, 0, sizeof( m_DigitalActions ) );
-	memset( m_AnalogActions, 0, sizeof( m_AnalogActions ) );
-	memset( m_CurrentActionSet, 0, sizeof( m_CurrentActionSet ) );
-#endif
-
-	if ( CommandLine()->CheckParm( "-nocontrollers" ) )
-	{
-		m_bSkipControllerInitialization = true;
-	}
-
-	if ( CommandLine()->CheckParm( "-inputdebug" ) )
-	{
-		m_bInputDebug = true;
-	}
-}
 
 
 //-----------------------------------------------------------------------------
@@ -1075,7 +1011,11 @@ void CInputSystem::PollInputState()
 
 	if ( m_bInputDebug )
 	{
+#ifdef BMS_WIN32_INPUT
+		PrintDebugOverlay();
+#else
 		DrawDebugOverlay();
+#endif
 	}
 }
 

@@ -20,6 +20,13 @@ const uint64 UINT64_MAX = 0xffffffffffffffff;
 // memdbgon must be the last include file in a .cpp file!!!
 #include <tier0/memdbgon.h>
 
+#ifdef BMS_WIN32_INPUT
+// Call the x86 virtuals directly here. The compatibility wrappers change
+// register allocation in both GetSteamControllerActionOrigin overloads.
+#define GetLastActiveController GetActiveControllerIndex
+#define IsSteamControllerActive AreSteamControllersConnected
+#endif
+
 #define STEAMPAD_MAX_ANALOGSAMPLE_GYRO		32768
 #define STEAMPAD_MAX_ANALOGSAMPLE_TRIGGER	32768
 #define STEAMPAD_MAX_ANALOGSAMPLE_LEFT		32768
@@ -46,7 +53,7 @@ static const int s_nSteamPadDeadZoneTable[] =
 };
 
 // Menu actions of the action manifest and the keys they press
-#if defined( BMS_SCOUT_INPUT ) || ( defined( _MSC_VER ) && defined( _M_IX86 ) )
+#if defined( BMS_SCOUT_INPUT ) || defined( BMS_WIN32_INPUT )
 static CInputSystem::DigitalAction_t s_DigitalMenuActions[] =
 #else
 static const CInputSystem::DigitalAction_t s_DigitalMenuActions[] =
@@ -176,15 +183,9 @@ static
 #endif
 ConVar sc_dbg_actions( "sc_dbg_actions", "0", 0 );
 
-static void steam_input_show_bindings( const CCommand &args )
-{
-	if ( SteamInput() && g_pInputSystem->IsSteamInputActive() )
-	{
-		SteamInput()->ShowBindingPanel( g_pInputSystem->GetSteamControllerHandle( g_pInputSystem->GetLastActiveController() ) );
-	}
-}
-static ConCommand steam_input_show_bindings_command( "steam_input_show_bindings", steam_input_show_bindings, "Shows the Steam Input bindings panel (if a controller is plugged in)." );
-
+#ifndef BMS_WIN32_INPUT
+#include "steamcontroller_bindings.inl"
+#endif
 
 bool CInputSystem::IsSteamInputAvailable()
 {
@@ -199,12 +200,20 @@ bool CInputSystem::IsSteamInputActive()
 //-----------------------------------------------------------------------------
 // Purpose: Counts the number of active gamepads connected
 //-----------------------------------------------------------------------------
+#ifdef BMS_WIN32_INPUT
+int CInputSystem::GetTotalSteamControllers()
+#else
 int CInputSystem::GetNumSteamControllersConnected()
+#endif
 {
 	return m_nNumControllers;
 }
 
+#ifdef BMS_WIN32_INPUT
+bool CInputSystem::InitSteamInput()
+#else
 bool CInputSystem::InitializeSteamInput()
+#endif
 {
 	if ( !m_pSteamInput )
 	{
@@ -225,7 +234,7 @@ bool CInputSystem::InitializeSteamInput()
 	if ( CommandLine()->HasParm( "-localcontrollerconfig" ) )
 	{
 #ifdef _WIN32
-		static const char *s_pszActionManifestPath = "steam_input/action_manifest.vdf";
+		static const char *s_pszActionManifestPath = "steam_input" CORRECT_PATH_SEPARATOR_S "action_manifest.vdf";
 		char szManifestPath[MAX_PATH];
 		V_MakeAbsolutePath( szManifestPath, sizeof( szManifestPath ), s_pszActionManifestPath );
 #else
@@ -320,7 +329,11 @@ void CInputSystem::PollSteamInput()
 
 	if ( !m_bSteamInputInitialized )
 	{
+#ifdef BMS_WIN32_INPUT
+		m_bSteamInputInitialized = InitSteamInput();
+#else
 		m_bSteamInputInitialized = InitializeSteamInput();
+#endif
 		if ( !m_bSteamInputInitialized )
 			return;
 	}
@@ -772,16 +785,16 @@ int CInputSystem::GetLastActiveController()
 	return 0;
 }
 
-int CInputSystem::RegisterDigitalAction( const char *pszActionName, ButtonCode_t buttonCode )
-{
-	int nAction = RegisterDigitalAction( pszActionName );
-	if ( nAction == -1 )
-		return -1;
+#ifndef BMS_WIN32_INPUT
+#include "steamcontroller_menu.inl"
+#endif
 
-	m_DigitalActions[nAction].m_ButtonCode = buttonCode;
-	DMsg( "InputSystem", 1, "[INPUT] Digital Action %s successfully registered.\n", pszActionName );
-	return nAction;
-}
+#ifdef BMS_WIN32_INPUT
+// Keep the registration diagnostics together in the Win32 string pool.
+#include "steamcontroller_digital.inl"
+#include "steamcontroller_menu.inl"
+#include "steamcontroller_analog.inl"
+#endif
 
 const char *CInputSystem::GetSteamInputActionIcon( EInputActionOrigin origin )
 {
@@ -890,59 +903,19 @@ InputActionSetHandle_t CInputSystem::GetCurrentActionSetForController( int nCont
 }
 
 // GCC 4.8 emits the two registration methods in reverse definition order.
+#ifndef BMS_WIN32_INPUT
 #ifndef BMS_SCOUT_INPUT
 #include "steamcontroller_analog.inl"
 #endif
-
-int CInputSystem::RegisterDigitalAction( const char *pszActionName )
-{
-	if ( !m_pSteamInput )
-	{
-		DWarning( "InputSystem", 1, "[INPUT]: RegisterDigitalAction failed. Steam Input not available!\n" );
-		return -1;
-	}
-
-	if ( !pszActionName )
-	{
-		DWarning( "InputSystem", 1, "[INPUT]: Attempted to register an invalid digital action!\n" );
-		return -1;
-	}
-
-	int nIndex = m_DigitalActionMap.Find( pszActionName );
-	if ( nIndex != m_DigitalActionMap.InvalidIndex() )
-	{
-		DWarning( "InputSystem", 1, "[INPUT]: Digital action %s already registered.\n", pszActionName );
-		return nIndex;
-	}
-
-	InputDigitalActionHandle_t hAction = m_pSteamInput->GetDigitalActionHandle( pszActionName );
-	if ( !hAction )
-	{
-		DWarning( "InputSystem", 1, "[INPUT]: Action '%s' not a valid digital action!\n", pszActionName );
-		return -1;
-	}
-
-	int nAction = m_nDigitalActionCount;
-	if ( nAction >= STEAM_INPUT_MAX_DIGITAL_ACTIONS )
-	{
-		DWarning( "InputSystem", 1, "[INPUT]: Digital action limit exceeded. Action '%s' not registered.\n", pszActionName );
-		return -1;
-	}
-
-	DigitalAction_t &action = m_DigitalActions[nAction];
-#ifdef BMS_SCOUT_INPUT
-	Q_memset( &action, 0, sizeof( action ) );
-#else
-	memset( &action, 0, sizeof( action ) );
+#include "steamcontroller_digital.inl"
 #endif
-	action.m_pszName = pszActionName;
-	action.m_Handle = hAction;
-	m_DigitalActionMap.Insert( pszActionName, nAction );
-	m_nDigitalActionCount++;
-	DMsg( "InputSystem", 1, "[STEAM INPUT] Digital Action %s successfully registered.\n", pszActionName );
-	return nAction;
-}
 
 #ifdef BMS_SCOUT_INPUT
 #include "steamcontroller_analog.inl"
+#endif
+
+#ifdef BMS_WIN32_INPUT
+#include "steamcontroller_bindings.inl"
+#undef IsSteamControllerActive
+#undef GetLastActiveController
 #endif

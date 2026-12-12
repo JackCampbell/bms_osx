@@ -1,6 +1,6 @@
 # Win32 whole-file comparison for build 26713286
 
-**No file matches the retail SHA-256.** The clean rebuild and follow-up links produced 77 of 98 files, up from 74 at `6ae6e47cf`. The number of files whose sections differ only in debug and export metadata rose from 11 to 26. All 11 earlier results held. In total, 28 files have identical raw `.text` payloads.
+**0 of 98 files match the retail SHA-256.** The clean build at `b3f2b81a5` linked 77 targets. All 28 earlier raw `.text` matches and all 26 earlier metadata-only results held. VGUI2 raised those counts to 29 and 27.
 
 The [ledger](windows-raw.tsv) compares every file byte, including headers, alignment padding, certificates and overlays. Only SHA-256 equality earns `exact`. A missing, invalid or different file makes the comparison return 1.
 
@@ -17,62 +17,87 @@ The [redistributable inventory](windows-redistributables.tsv) lists 122 other ex
 
 The `section_status` column compares section names, layout, flags and raw contents. The `metadata-only` classification requires every differing section byte to fall in the same recognized fields on both sides. Those fields are the debug and export directory timestamps and the CodeView RSDS GUID and age. PDB paths and section padding still count. This separate diagnostic leaves both SHA-256 inputs unchanged.
 
-| File under bin | Previous code differences | Whole-file differences now | Retail certificate bytes |
+| File under bin | Previous code differences | Current whole-file differences | Retail certificate bytes |
 |---|---:|---:|---:|
-| mysql_wrapper.dll | 45,731 | 160 | 0 |
+| mysql_wrapper.dll | 0 | 160 | 0 |
 | shadercompile.exe | 0 | 161 | 0 |
 | vrad.exe | 0 | 161 | 0 |
 | vvis.exe | 0 | 161 | 0 |
-| vtex_dll.dll | 164,372 | 185 | 0 |
+| vtex_dll.dll | 0 | 185 | 0 |
 | vtex.exe | 0 | 333 | 0 |
-| mdllib.dll | 6,621 | 339 | 0 |
-| soundsystem.dll | 56,730 | 340 | 0 |
+| mdllib.dll | 0 | 339 | 0 |
+| soundsystem.dll | 0 | 340 | 0 |
 | unitlib.dll | 0 | 345 | 0 |
-| glview.exe | 115,263 | 348 | 0 |
+| glview.exe | 0 | 346 | 0 |
 | shaderapiempty.dll | 0 | 361 | 0 |
 | splitskybox.exe | 0 | 370 | 0 |
-| pfm2tgas.exe | 80,395 | 379 | 0 |
-| vtf2tga.exe | 144,894 | 380 | 0 |
-| height2normal.exe | 149,088 | 381 | 0 |
-| height2ssbump.exe | 106,639 | 381 | 0 |
-| mksheet.exe | 150,617 | 382 | 0 |
-| normal2ssbump.exe | 149,278 | 408 | 0 |
-| stdshader_dbg.dll | 1,114 | 10,384 | 10,344 |
-| unicode.dll | 49,096 | 10,677 | 10,344 |
+| pfm2tgas.exe | 0 | 379 | 0 |
+| height2normal.exe | 0 | 381 | 0 |
+| height2ssbump.exe | 0 | 381 | 0 |
+| vtf2tga.exe | 0 | 381 | 0 |
+| mksheet.exe | 0 | 382 | 0 |
+| normal2ssbump.exe | 0 | 408 | 0 |
+| stdshader_dbg.dll | 0 | 10,384 | 10,344 |
+| unicode.dll | 0 | 10,677 | 10,344 |
 | scenefilecache.dll | 0 | 10,685 | 10,344 |
-| launcher.dll | 82,797 | 10,688 | 10,344 |
+| launcher.dll | 0 | 10,688 | 10,344 |
 | vstdlib.dll | 0 | 10,689 | 10,344 |
 | soundemittersystem.dll | 0 | 10,711 | 10,344 |
-| sourcevr.dll | 60,970 | 10,717 | 10,344 |
-| tier0.dll | 0 | 10,732 | 10,344 |
+| sourcevr.dll | 0 | 10,717 | 10,344 |
+| vgui2.dll | 986 | 10,726 | 10,344 |
+| tier0.dll | 0 | 10,731 | 10,344 |
 
-The SDK tools now use separate math archives for the two generations of dispatch declarations. Their bitmap archive includes the local SDK compression libraries. VTF declares its byte-swap types before the header data maps. Other changes restore project library order, the x86 SourceVR interface slots, the defaulted ray tracer destructor and the declaration order used for shader constants and string literals. The Windows launcher uses its default game directory for the singleton mutex.
+The earlier SDK fixes still apply. Older tools use a separate math archive for their vector dispatch declarations. The bitmap archive includes the SDK compression libraries. VTF declares its byte-swap types before the header data maps. In mdllib.dll the vertex accessor follows the strip routines, which save the vertex format flag before calculating buffer offsets.
 
-In mdllib.dll, moving the vertex accessor after the strip routines reduced the code differences from 6,621 bytes to 911. Both strip routines now store the vertex format flag in a local boolean before they calculate buffer offsets. That eliminated the remaining differences in the offset fixup loops.
+Captioncompiler.exe and motionmapper.exe also have identical code. Their startup banners include `__DATE__`, which keeps both outside the metadata-only count.
 
-Captioncompiler.exe and motionmapper.exe have exact code. Their startup banners contain dates emitted by `__DATE__`, so both stay outside the metadata-only count. Including the buffer header before the filesystem headers in motionmapper restored the order of the buffer and symbol table code.
+## Code and data changes
 
-## Remaining code differences
-
-The counts below compare bytes at corresponding offsets and include any length difference. Moving a function can change thousands of offsets.
+Compared with the ledger at `cfdf0fbf7`, 12 files have fewer differing code bytes, 11 have more and 54 have the same count. The total fell by 11,608 bytes, from 37,930,005 to 37,918,397. Each count includes bytes that differ at the same offset and any difference in length. Moving a function can change thousands of offsets.
 
 | File | Previous code differences | Current code differences | Current .rdata differences |
 |---|---:|---:|---:|
+| vgui2.dll | 986 | 0 | 28 |
 | bms.exe | 9 | 9 | 53 |
+| inputsystem.dll | 7,988 | 130 | 342 |
 | datacache.dll | 655 | 655 | 1,325 |
-| vgui2.dll | 48,684 | 986 | 6,133 |
-| inputsystem.dll | 10,474 | 7,988 | 7,280 |
-| vbspinfo.exe | 96,208 | 10,303 | 6,670 |
-| studiorender.dll | 113,887 | 112,034 | 763 |
-| dmxconvert.exe | 370,915 | 197,310 | 5,814 |
-| ServerBrowser.dll | 409,685 | 408,224 | 7,405 |
+| vbspinfo.exe | 10,303 | 4,911 | 5,593 |
+| bsppack.dll | 106,157 | 106,062 | 35,460 |
+| BlackMesaUI.dll | 108,850 | 108,850 | 51,585 |
+| studiorender.dll | 112,034 | 112,034 | 762 |
+| dmxconvert.exe | 197,310 | 197,310 | 5,814 |
+| ServerBrowser.dll | 408,224 | 408,224 | 7,389 |
+| GameUI2.dll | 552,566 | 552,554 | 125,842 |
 
-Code differences increased in dmxedit.exe by 6, engine.dll by 1, GameUI.dll by 305, materialsystem.dll by 6, stdshader_dx6.dll by 8, stdshader_dx9.dll by 3, vpk.exe by 6, vrad_dll.dll by 3, client.dll by 211 and server.dll by 235. The ledger includes these results.
+- In vgui2.dll, the x86 build now declares the IME language table before the VGUI headers. The scheme declarations and surface format strings also follow the original order. The 267,776 bytes of `.text` match, as do `.data` and `.reloc`. Only debug and export fields differ inside the sections.
+- All nine differing bytes in bms.exe point to seven reordered KERNEL32 imports. The callers are in six LIBCMT objects. Changing library order, compiler flags and linker options did not reproduce the import order. The source icon and missing version resource leave 32,632 virtual bytes in `.rsrc` against 413,944 in retail. Hammer also lacks its retail icons.
+- The x86 inputsystem build reorders controller methods and action strings, moves the mouse helper to the Win32 source and links the Steam import library after the Windows libraries. The Scout and Win32 menu action arrays remain writable. `.data` and `.reloc` match. All 130 differing code bytes refer to 63 moved import slots. I checked the DLL and function names at each site. KERNEL32 accounts for 118 references and USER32 for 12.
+- In datacache.dll, all 655 differing code bytes belong to 276 references to 69 studio byte-swap maps and 69 references to their names. I checked the class names through both sets of map pointers. Header and declaration order trials did not restore the compiler's order of maps and strings.
+- Including the interface and buffer headers before cmdlib in the Win32 BSP reader places the byte-swap and buffer code before CUtlString. In vbspinfo.exe this puts those functions back at their retail offsets. The same change reduced bsppack.dll's count by 95. The counts rose by 27 in bspzip.exe, 4 in vbsp.exe and 5 in vvis_dll.dll.
+- The client, server, engine and UI still differ in code and data. The UI uses cached Qt 5.9.9 headers and locally generated moc files. The build uses local Lua, the existing Crypto++ adapter and Win32 stand-ins.
 
-- In bms.exe all nine differing code bytes point to seven reordered KERNEL32 imports. Compiler and library ordering experiments did not recover the order. The source resource script supplies a Valve icon group and no corresponding version resource. Its resource section has 32,632 virtual bytes versus 413,944 in retail. Hammer also lacks the retail icons.
-- Datacache has the same code length and relocations. All differing code bytes are in 276 references to 69 studio byte-swap maps and 69 references to their names. The compiler still emits them in a different order.
-- VGUI and the material surface use the wide Windows glyph API. The x86 surface methods use the texture dictionary naming convention. All 986 remaining differing code bytes in vgui2.dll are part of addresses. The language strings and scheme data still appear in a different order. Inputsystem still has differences in its controller methods.
-- The client, server and engine have extensive code and data differences. The UI uses cached Qt 5.9.9 headers and locally generated moc files. The build uses local Lua, the existing Crypto++ adapter and Win32 stand-ins. Vendor import libraries use export names and ordinals, without extracting implementation code from the game.
+## Ten earlier increases in code differences
+
+| File | 6ae6e47cf | Previous ledger | Clean build |
+|---|---:|---:|---:|
+| dmxedit.exe | 1,345,042 | 1,345,048 | 1,345,044 |
+| engine.dll | 3,015,133 | 3,015,134 | 3,015,140 |
+| GameUI.dll | 1,334,040 | 1,334,345 | 1,334,040 |
+| materialsystem.dll | 589,464 | 589,470 | 589,470 |
+| stdshader_dx6.dll | 149,868 | 149,876 | 149,867 |
+| stdshader_dx9.dll | 720,980 | 720,983 | 720,983 |
+| vpk.exe | 467,691 | 467,697 | 467,697 |
+| vrad_dll.dll | 987,909 | 987,912 | 987,910 |
+| client.dll | 3,892,816 | 3,893,027 | 3,892,830 |
+| server.dll | 5,832,591 | 5,832,826 | 5,832,590 |
+
+The earlier include change selected the Windows minimum macro in `QuaternionScale`. Calling `(std::min)` on MSVC x86 restored the 232-byte function and the 423-byte inlined path in `RotationDeltaAxisAngle`. I checked the instructions in 11 linked copies of the former and both copies of the latter. The remaining differences in those functions are call displacements and addresses. These checks help diagnose the layout and do not affect the ledger.
+
+The fix moved later symbols by 32 bytes in dmxedit and GameUI, and by 48 bytes in the client and server. It also moved code in the SDK tools. Compared with the previous ledger, the counts rose by 2,227 in pet.dll, 951 in vmt.dll, 187 in hlfaceposer.exe, 122 in hlmv.exe, 42 in studiomdl.exe and 16 in commedit.dll. The linker maps show the larger math function and the change in trailing padding. Elementviewer.exe improved by 100.
+
+The first full build exposed a separate 16-byte shift in the client. Inlining the Win32 compatibility wrappers changed how MSVC generated the texture lock, controller binding and HUD hint code. Direct calls to the same virtual slots reduced the client count from 3,895,182 to 3,892,830. Compared with `6ae6e47cf`, only two mapped client functions now start at different addresses.
+
+The two functions are `SinCos` and `cosf`. Their bodies match retail byte for byte. In the earlier comparison these were also the only two symbols that moved in engine, materialsystem, the DX6 and DX9 shaders, vpk and vrad_dll. Retail DX6, DX7 and DX8 put `cosf` first. A separate math archive restores that order, reducing DX6's count by nine and increasing DX8's by one. Engine, materialsystem, DX9, vpk and vrad_dll put `SinCos` first in both retail and the clean build. All 1,235 bytes that changed in engine's code since the previous ledger are in relocation fields.
 
 ## Whole-file blockers
 
@@ -88,30 +113,37 @@ Retail has 10,344-byte Authenticode tables in 28 of these files. The rebuilt ima
 
 The build now links demoinfo.exe and sqlwrapper.dll from the older project sources with VS2013. A separate Win32 datamodel.dll project exposes the existing data model and element framework singletons through CreateInterface. These three builds differ from the VS2003 originals. The current data model lacks the original Parsifal dependency.
 
-The [target manifest](../win9/win32-targets.tsv) lists the 21 remaining gaps. The Express installation lacks MFC. Hammer DLL, FileSystemOpenDialog and QC_Eyes stop in StdAfx.cpp with C1083 for afxwin.h. The QuickTime sources compile but LINK reports LNK1181 for QTMLClient.lib. An isolated dmserializers DLL probe left 80 unresolved symbols including private CDmAttribute methods. Linking a second private copy of the data model would give it separate global state. The old vtex.dll interface differs from the current vtex_dll.dll. The other missing entries lack the corresponding source projects or older toolchains.
+The [target manifest](../win9/win32-targets.tsv) lists the 21 remaining gaps.
+
+- The Express installation lacks MFC. Hammer DLL, FileSystemOpenDialog and QC_Eyes stop in StdAfx.cpp with C1083 for afxwin.h.
+- The QuickTime sources compile but LINK reports LNK1181 for QTMLClient.lib. A separate link without the library left 76 unresolved externals. The retail DLL has no ordinary or delayed QuickTime import. A generated import library would not supply the missing loader.
+- The isolated dmserializers DLL probe left 80 unresolved symbols, including private CDmAttribute methods, the data model singleton and element factory registration. Linking a second private copy of the data model would give it separate global state.
+- The old vtex.dll interface differs from the current vtex_dll.dll. The other missing entries lack the corresponding source projects or older toolchains.
 
 ## Reproduction
 
-Run from the repository root on a case-insensitive filesystem with the local Wine, VS2013 Update 5, SDK 7.1A, LLVM, Qt and SDK caches described in the [Win32 recheck](windows-recheck.md). The driver creates disposable source trees, copies a headless Wine prefix, checks and builds Lua 5.1.1, then runs both project readers. It prints the build directory and pinned source revision.
+Run from the repository root on a case-insensitive filesystem with the caches described in the [Win32 recheck](windows-recheck.md). The build driver archives the committed revision into an empty scratch directory and copies a headless Wine prefix. The verified build used the local Lua 5.1.1 archive and a private copy of the template prefix.
 
 ```bash
 B=devtools/bytematch/bms
-python3 -m unittest discover -s "$B/win" -p test_win.py -v
+python3 -m unittest discover -s "$B/win" -p 'test_*.py' -v
 python3 -m unittest discover -s "$B/win9" -p 'test_*.py' -v
-bash "$B/win9/build_raw.sh" /tmp/bms-win-4a4f852d/lua.tar.gz
+python3 -m unittest discover -s "$B/linux" -p 'test_*.py' -v
+BMS_PREFIX_TEMPLATE=/tmp/bms-raw.pkp9Um3R/main-prefix \
+  bash "$B/win9/build_raw.sh" /tmp/win-bms.9H5TPdCQ/lua.tar.gz
 ```
 
-The legacy shaders use the public, common, tier1 and materialsystem trees from `3bf9df6b2785fa6d951086978a3e66f49427166a` with the current project readers and rebuilt base libraries. Their objects are separate from DX9.
+The driver also accepts the default prefix and any copy of the same Lua archive. It checks the archive digest. The legacy shaders use the public, common, tier1 and materialsystem trees from `3bf9df6b2785fa6d951086978a3e66f49427166a` with the pinned builders and freshly built libraries. The main, tools and legacy stages completed. The dependency probes reported the MFC and QuickTime failures above. The driver exited 1 at the whole-file comparison.
 
-The first clean build reproduced the previous 74 links and 11 metadata-only results. An edit to the running driver interrupted the transition to the legacy stage. Running that stage separately completed the baseline. The driver now parses both stages up front and pins the revision used by both archives and the comparison. A failed compilation stops the driver before it can link old objects. Compile-only dependency probes still report missing headers.
-
-The second run started with a new archive at `df3dd6abd` and an empty output tree. I applied the later source changes through `91399d6e8` in the disposable archive, then recompiled the affected launcher, debug shader, VGUI, server browser, material surface, datacache and motionmapper projects and linked the additional data model project. After the combined run finished, I rebuilt the debug shader once more with the library order from `81077a812`. The ledger includes these follow-up builds. I did not repeat the entire clean build at the final revision. The earlier incremental survey supplied no objects. I checked all 98 retail and 77 rebuilt hashes independently with `shasum -a 256`. I also checked each of the 26 metadata-only results byte by byte against the debug and export directory offsets. These are static file comparisons. I did not run the game.
-
-To repeat the comparison while the disposable outputs remain available, run the following command.
+To repeat the comparison while the outputs remain available, run the following commands. Both comparisons should return the same ledgers.
 
 ```bash
 B=devtools/bytematch/bms
-D=/tmp/bms-raw.W7y8SPGu
+D=/tmp/bms-raw.h1GlpgcT
 python3 "$B/win9/raw_pe.py" --out "$D/out" --legacy-out "$D/legacy-out" \
-  --unlisted "$D/windows-redistributables.tsv" > "$D/windows-raw.tsv"
+  --unlisted "$D/recheck-redistributables.tsv" > "$D/recheck.tsv"
+cmp "$B/reports/windows-raw.tsv" "$D/recheck.tsv"
+cmp "$B/reports/windows-redistributables.tsv" "$D/recheck-redistributables.tsv"
 ```
+
+I verified all 98 retail and 77 rebuilt digests with `shasum -a 256` and checked each differing section byte in the 27 metadata-only files against the directory offsets. The comparison used static files. I did not launch the game. I also compared the edited C++ source under Darwin and Scout preprocessor definitions against `cfdf0fbf7`, expanding the moved inline files and omitting unrelated includes. That check covers the guards only. I did not rebuild the Mac or Linux game.

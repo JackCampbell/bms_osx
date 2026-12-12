@@ -6,6 +6,11 @@
 // $NoKeywords: $
 //=============================================================================//
 
+#if defined( _MSC_VER ) && defined( _M_IX86 )
+// Resolve the factory and byte-swap buffer before cmdlib brings in CUtlString.
+#include "tier1/interface.h"
+#include "tier1/utlbuffer.h"
+#endif
 #include "cmdlib.h"
 #include "mathlib/mathlib.h"
 #include "bsplib.h"

@@ -141,6 +141,10 @@ void CInputSystemWin32::AttachToWindow( void* hWnd )
 	}
 }
 
+#ifdef BMS_WIN32_INPUT
+#include "inputsystem_mouse.inl"
+#endif
+
 void CInputSystemWin32::DetachFromWindow()
 {
 	if ( !m_hAttachedHWnd )
