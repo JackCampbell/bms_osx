@@ -1,5 +1,40 @@
 # Win32 whole-file comparison for build 26713286
 
+## Win32 lighting, mathlib and input imports at `c4429ae15`
+
+StudioRender now matches the retail `.data` section and every code byte outside `R_StudioBuildMeshGroup`. InputSystem matches all 14 USER32 import slots. Both DLLs still differ from the retail files. These scoped links leave the full and partial ledgers unchanged.
+
+| Image | Whole-file differences | .text | .rdata | .data | .reloc |
+|---|---:|---:|---:|---:|---:|
+| StudioRender at `c3656c1d2` | 14,783 | 4,032 | 29 | 6 | 59 |
+| StudioRender with the mathlib change | 14,772 | 4,021 | 29 | 6 | 59 |
+| StudioRender with both changes | 14,761 | 4,016 | 29 | 0 | 59 |
+| InputSystem at `c3656c1d2` | 11,158 | 130 | 342 | 0 | 0 |
+| InputSystem with the getter declaration | 10,956 | 118 | 152 | 0 | 0 |
+
+Declaring the private mathlib initialization flag before `vec3_origin` puts it at RVA `0x40e9ea`. The 3DNow, MMX, SSE and SSE2 flags follow the vector at `0x40e9f8` through `0x40e9fb`. This fixes 11 code operands. Grouping the lighting pointers in one Win32 structure fixes the other five and all six differing data bytes. The three pointers at `0x991f0`, `0x991f4` and `0x991f8` address the ordinary, constant directional and distance falloff tables at `0x9b4d0`, `0x9b8d8` and `0x99210`. Each table still uses its own generated functions.
+
+Both `R_AddVertexToMesh` spans match across all 4,896 bytes. The 6,880-byte mesh group span at `0x715b0` still has 4,016 differing bytes. Each StudioRender image has 54 HIGHLOW relocation sites missing from the other, all in that span. Reversing the dot product arguments left the count unchanged. Adding the existing tangent into the temporary before storing it raised the count to 4,840. Using `VectorAdd` for both accumulations extended the span by 16 bytes and disturbed both vertex matches. Testing the normal rebuild flag before the tangent flag shortened the span by 32 bytes. I discarded those trials.
+
+In InputSystem, declaring `GetWindowLongW` before the SDK header moved its import nine slots later to RVA `0x18138`. The [probe](../win9/probe_studiorender.py) checks the DLL and function at both ends of each changed import operand using the HIGHLOW sites common to both images. The remaining 118 code differences reference 53 KERNEL32 slots. Relative to retail, `QueryPerformanceCounter` moved 38 slots later and `DeleteCriticalSection` moved 13 later. These diagnostics leave the whole-file comparison unchanged.
+
+### Repeat the comparison
+
+Run at the repository root with the local caches described below. Exit 1 means the whole files still differ.
+
+```sh
+/tmp/bms-build-slot.4TT41yoz/run-win python3 -B -u devtools/bytematch/bms/win9/probe_studiorender.py --inputsystem
+```
+
+The two private runs produced identical `.text`, `.data` and `.reloc` sections for each changed DLL. I verified the retail hashes against the full ledger and checked the files with `shasum -a 256`. The following hashes identify the fresh run. All remaining StudioRender `.rdata` differences fall in the debug and export timestamps or CodeView ID and age.
+
+| Rebuilt DLL | SHA-256 |
+|---|---|
+| StudioRender | `dba5522e6c5db860f2cd8be02966ff605683a57f71613ce2cf8bdf57747c8202` |
+| InputSystem | `44b680d858445bc48122cb1eb5ffc37fafddd708659a2fcb69290709f5aebf88` |
+
+All 38 tests passed across win, win9 and linux. I compared preprocessed tokens with `c3656c1d2` for Win64, Darwin and Scout, expanding the function table macros and omitting unrelated includes. The default Win32 table macro also expanded identically in a standalone test. The retail Win32 `MathLib_Init` prologue from StudioRender had no match in AdminServer, ServerBrowser, VGUI2 or VGuiMatSurface when I skipped its first flag address and compared the other 14 bytes before the first call operand. I did not rebuild VGUI, Darwin or Scout.
+
 ## Scoped Win32 links at `c0cedee8b`
 
 Moving the eye material caches before the two hull caches and the five validation declarations after the material strings removed 38 differing code bytes and 425 differing read-only data bytes in StudioRender. The changes apply only to MSVC x86. Both vertex routines still match. Neither DLL matches the retail SHA-256.
