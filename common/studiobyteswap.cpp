@@ -104,11 +104,109 @@ static const StudioMapNames s_MapNames =
 #include "vphysics_interface.h"
 
 #if defined( _MSC_VER ) && defined( _M_IX86 ) && defined( MDLCACHE_DLL_EXPORT )
+// /Gw emits the class statics in a different order from their definitions.
+// Store the writable maps together, independently of the class name order.
+#define STUDIO_MAPS( ENTRY ) \
+	ENTRY( phyheader_t ) \
+	ENTRY( mstudioboneflexdrivercontrol_t ) \
+	ENTRY( mstudioboneflexdriver_t ) \
+	ENTRY( mstudiobonecontroller_t ) \
+	ENTRY( mstudioflex_t ) \
+	ENTRY( mstudiobbox_t ) \
+	ENTRY( mstudiomodelgroup_t ) \
+	ENTRY( mstudioflexop_t ) \
+	ENTRY( mstudioflexrule_t ) \
+	ENTRY( mstudioevent_t ) \
+	ENTRY( mstudioboneweight_t ) \
+	ENTRY( mstudioattachment_t ) \
+	ENTRY( mstudiovertex_t ) \
+	ENTRY( mstudioikerror_t ) \
+	ENTRY( mstudiotexture_t ) \
+	ENTRY( mstudiocompressedikerror_t ) \
+	ENTRY( mstudioeyeball_t ) \
+	ENTRY( mstudioikrule_t ) \
+	ENTRY( mstudioiklink_t ) \
+	ENTRY( mstudioikchain_t ) \
+	ENTRY( mstudioiklock_t ) \
+	ENTRY( mstudiolocalhierarchy_t ) \
+	ENTRY( mstudio_modelvertexdata_t ) \
+	ENTRY( mstudio_meshvertexdata_t ) \
+	ENTRY( mstudioanim_valueptr_t ) \
+	ENTRY( mstudioanim_t ) \
+	ENTRY( mstudiomesh_t ) \
+	ENTRY( mstudiomodel_t ) \
+	ENTRY( mstudiomovement_t ) \
+	ENTRY( mstudioanimblock_t ) \
+	ENTRY( mstudioanimsections_t ) \
+	ENTRY( mstudioanimdesc_t ) \
+	ENTRY( mstudioautolayer_t ) \
+	ENTRY( mstudioactivitymodifier_t ) \
+	ENTRY( mstudioseqdesc_t ) \
+	ENTRY( BoneStateChangeHeader_t ) \
+	ENTRY( OriginalVertex_t ) \
+	ENTRY( mstudiobodyparts_t ) \
+	ENTRY( Vertex_t ) \
+	ENTRY( mstudiomouth_t ) \
+	ENTRY( StripHeader_t ) \
+	ENTRY( mstudiohitboxset_t ) \
+	ENTRY( mstudioaxisinterpbone_t ) \
+	ENTRY( StripGroupHeader_t ) \
+	ENTRY( mstudioquatinterpinfo_t ) \
+	ENTRY( mstudiosrcbonetransform_t ) \
+	ENTRY( mstudioquatinterpbone_t ) \
+	ENTRY( mstudioposeparamdesc_t ) \
+	ENTRY( mstudioflexdesc_t ) \
+	ENTRY( mstudiojigglebone_t ) \
+	ENTRY( MeshHeader_t ) \
+	ENTRY( mstudioflexcontroller_t ) \
+	ENTRY( ModelLODHeader_t ) \
+	ENTRY( vertexFileHeader_t ) \
+	ENTRY( swapcompactsurfaceheader_t ) \
+	ENTRY( mstudioaimatbone_t ) \
+	ENTRY( mstudioflexcontrollerui_t ) \
+	ENTRY( ModelHeader_t ) \
+	ENTRY( mstudiobone_t ) \
+	ENTRY( BodyPartHeader_t ) \
+	ENTRY( vertexFileFixup_t ) \
+	ENTRY( MaterialReplacementHeader_t ) \
+	ENTRY( studiohdr2_t ) \
+	ENTRY( mstudiolinearbone_t ) \
+	ENTRY( legacysurfaceheader_t ) \
+	ENTRY( mstudiovertanim_t ) \
+	ENTRY( MaterialReplacementListHeader_t ) \
+	ENTRY( FileHeader_t ) \
+	ENTRY( studiohdr_t )
+
+struct StudioMaps
+{
+#define DECLARE_MAP( type ) datamap_t type;
+	STUDIO_MAPS( DECLARE_MAP )
+#undef DECLARE_MAP
+};
+
+static StudioMaps s_Maps =
+{
+#define INIT_MAP( type ) { 0, 0, s_MapNames.type, NULL },
+	STUDIO_MAPS( INIT_MAP )
+#undef INIT_MAP
+};
+#undef STUDIO_MAPS
+
+// Use the records directly in static initializers so MSVC can emit
+// embedded map pointers without a load through the class reference.
 #undef BEGIN_BYTESWAP_DATADESC
 #define BEGIN_BYTESWAP_DATADESC( type ) \
-	datamap_t type::m_DataMap = { 0, 0, s_MapNames.type, NULL }; \
+	datamap_t &type::m_DataMap = s_Maps.type; \
 	datamap_t *type::GetBaseMap() { return NULL; } \
-	BEGIN_DATADESC_GUTS_NAMED( type, ( s_MapNames.type, sizeof( s_MapNames.type ) - 1 ) )
+	BEGIN_DATADESC_GUTS_NAMED( type, ( s_MapNames.type, sizeof( s_MapNames.type ) - 1 ) ) \
+		datamap_t &dataMap = s_Maps.type; \
+		BEGIN_DATADESC_FIELDS( type, dataMap )
+
+#undef END_BYTESWAP_DATADESC
+#define END_BYTESWAP_DATADESC() END_DATADESC_FIELDS( dataMap )
+#define DEFINE_STUDIO_EMBEDDED( name, type ) DEFINE_EMBEDDED_MAP( name, #name, s_Maps.type )
+#else
+#define DEFINE_STUDIO_EMBEDDED( name, type ) DEFINE_EMBEDDED( name )
 #endif
 
 #undef ALIGN4
@@ -547,7 +645,7 @@ void ProcessMDLFields( void *pDataBase, datadescProcessFunc_t pfnProcessFunc );
 // Fake header declaration for easier phy swapping
 struct swapcompactsurfaceheader_t
 {
-	DECLARE_BYTESWAP_DATADESC();
+	DECLARE_STUDIO_BYTESWAP_DATADESC();
 	int		size;
 	int		vphysicsID;
 	short	version;
@@ -573,7 +671,7 @@ END_BYTESWAP_DATADESC()
 #endif
 struct legacysurfaceheader_t
 {
-	DECLARE_BYTESWAP_DATADESC();
+	DECLARE_STUDIO_BYTESWAP_DATADESC();
 	int		size;
 	float	mass_center[3];
 	float	rotation_inertia[3];
@@ -3019,7 +3117,7 @@ BEGIN_BYTESWAP_DATADESC( mstudiomodel_t )
 	DEFINE_INDEX( attachmentindex, FIELD_INTEGER ),
 	DEFINE_FIELD( numeyeballs, FIELD_INTEGER ),
 	DEFINE_INDEX( eyeballindex, FIELD_INTEGER ),
-	DEFINE_EMBEDDED( vertexdata ),
+	DEFINE_STUDIO_EMBEDDED( vertexdata, mstudio_modelvertexdata_t ),
 	DEFINE_ARRAY( unused, FIELD_INTEGER, ARRAYSIZE( ((mstudiomodel_t *)0)->unused ) ),
 END_BYTESWAP_DATADESC()
 
@@ -3104,7 +3202,7 @@ BEGIN_BYTESWAP_DATADESC( mstudiomesh_t )
 	DEFINE_FIELD( materialparam, FIELD_INTEGER ),
 	DEFINE_FIELD( meshid, FIELD_INTEGER ),
 	DEFINE_FIELD( center, FIELD_VECTOR ),
-	DEFINE_EMBEDDED( vertexdata ),
+	DEFINE_STUDIO_EMBEDDED( vertexdata, mstudio_meshvertexdata_t ),
 	DEFINE_ARRAY( unused, FIELD_INTEGER, 8 ),
 END_BYTESWAP_DATADESC()
 
@@ -3204,7 +3302,7 @@ BEGIN_BYTESWAP_DATADESC( mstudioboneweight_t )
 END_BYTESWAP_DATADESC()
 
 BEGIN_BYTESWAP_DATADESC( mstudiovertex_t )
-	DEFINE_EMBEDDED( m_BoneWeights ),
+	DEFINE_STUDIO_EMBEDDED( m_BoneWeights, mstudioboneweight_t ),
 	DEFINE_FIELD( m_vecPosition, FIELD_VECTOR ),
 	DEFINE_FIELD( m_vecNormal, FIELD_VECTOR ),
 	DEFINE_ARRAY( m_vecTexCoord, FIELD_FLOAT, 2 ),
