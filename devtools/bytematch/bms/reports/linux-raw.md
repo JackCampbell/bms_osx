@@ -1,5 +1,27 @@
 # Linux raw hashes for Black Mesa 26713286
 
+## Focused Scout links on December 12, 2026
+
+The [three new links](linux-scout-focus.tsv) produced **zero whole-file matches**. Both material libraries now match their entire retail `.text` sections. The shader API now has the retail code size. These measurements start at `188d545ef` and include changes through `a716f31fd`. The previous seven-file and 50-file ledgers remain unchanged.
+
+| File in bin | Previous code differences | Current code differences | Current whole-file differences |
+|---|---:|---:|---:|
+| materialsystem_srv.so | 1,933 | 0 | 57 |
+| materialsystem.so | 408 | 0 | 24 |
+| shaderapidx9.so | 702,671 | 29,000 | 44,573 |
+
+The client reserves both callback slots with `AddToTailGetPtr`. That left seven code bytes in the constructor. Initializing the thread availability flag before the two queue flags recovered those bytes. The installed client now differs only in the 20-byte GNU build ID and four-byte debug-link checksum.
+
+The dedicated build reserves the restore callback slot and assigns it through the vector base. GCC now emits both pairs of callback methods in retail order. All 4,404 named server functions passed with no target or literal failures. Of the 57 remaining bytes, 24 belong to the build ID and debug-link CRC, 24 to virtual tables, eight to symbol values and one to the string table. The deleting destructors of CThreadAcquire and CThreadRelease trade places, as do the Release methods for IRefCounted and IMatRenderContextInternal. The compiler named a switch table `CSWTCH.2035` instead of `CSWTCH.2034`.
+
+The Linux32 VPC project now compiles SpewDriverInfo separately. It falls between the device and shadow objects and supplies the missing 123-byte vector initializer. Moving the effect methods, inlining mesh builder cleanup and giving the dummy light switch internal linkage recovered the retail sizes of `.text` and `.bss`. Both binaries now have 2,976 unwind entries. The shader API constructor still measures 3,449 bytes against 3,452. The exception table is eight bytes short. The GOT starts one page earlier than retail. Some functions still appear in a different order, including SupportsBilinearPCFSampling and GetShareableTextureHandle.
+
+I rechecked the other four installed pairs from the seven-file run. Video still differs only in the two metadata fields. The dedicated replay library has identical code. Its six other differing bytes come from the 105-byte FTP and local publisher destructors switching addresses at `0x30e10` and `0x30e80`. The two datacache builds remain 64 code bytes short. Four additional template and inlining trials missed the 3,913-byte ProcessMDLFields. The retained server objects still pass 723 of 724 named checks.
+
+I used private copies of the earlier Scout objects and precompiled headers, with the existing dependency archives mounted read-only. I rebuilt `cmaterialsystem.cpp` for both variants and the changed shader sources with the Scout amd64 compiler and i386 assembler, then linked and stripped in Scout i386. I checked the generated Linux32 shader makefile for the new source and definition. The three installed outputs and their companions are in `obj_bms/resume/game/bin` in this checkout. These were incremental builds. I did not run a full rebuild or the game.
+
+For all seven pairs, I compared the files with `raw_hashes.compare`, checked byte counts and code digests with `verify_ledger.check_pair`, verified the debug CRCs and checked all 14 file digests with `shasum -a 256`. A separate `cmp -l` pass counted 24 and 57 different bytes in the material libraries. All nine Python regressions passed. A Clang preprocessor check of the five edited C++ and header files expanded the new local includes and kept existing includes as names. The Win32, macOS and Linux x86-64 token streams matched the starting checkout. I did not build or run those platforms.
+
 ## Partial Scout run on December 11, 2026
 
 The [seven focused links](linux-scout-partial.tsv) produced **zero whole-file matches**. The clean build stopped at the user's request after 95 of 101 projects and 2,864 objects with no compilation failures in those projects. No complete link or 50-file regression check ran. The previous full ledgers below remain unchanged. These seven results use private comparison builds with existing dependency archives. The ledger records the whole-file and linked code hashes for each pair.
