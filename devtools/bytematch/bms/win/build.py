@@ -305,12 +305,16 @@ class Builder:
                 base = os.path.splitext(os.path.basename(s["path"]))[0]
                 rc, dt = run_in(proj, "mc", ["-um", relto(proj, s["path"]), "-z", base + "Events"], log)
                 print("  mc %s rc=%d" % (s["path"], rc))
+                if rc:
+                    failed.append(s["path"])
             elif s["lang"] == "rc":
                 rc, dt = run_in(proj, "rc", ["/nologo", "/d", "NDEBUG", "/l", "0x409",
                                              "/i", relto(proj, "devtools/bytematch/bms/win/rc-include"),
                                              "/fo", "Release\\" + os.path.splitext(os.path.basename(s["path"]))[0] + ".res",
                                              relto(proj, s["path"])], log)
                 print("  rc %s rc=%d" % (s["path"], rc))
+                if rc:
+                    failed.append(s["path"])
         # precompiled-header creators first
         order.sort(key=lambda k: 0 if k[3] == "create" else 1)
         for key in order:

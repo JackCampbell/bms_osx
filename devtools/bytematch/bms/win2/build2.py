@@ -348,6 +348,8 @@ class Builder2(B.Builder):
                 base = os.path.splitext(os.path.basename(s["path"]))[0]
                 rc, dt = B.run_in(proj, "mc", ["-um", B.relto(proj, s["path"]), "-z", base + "Events"], log)
                 print("  mc %s rc=%d" % (s["path"], rc))
+                if rc:
+                    failed.append(s["path"])
             elif s["lang"] == "rc":
                 res_abs = os.path.join(REPO, out, os.path.splitext(os.path.basename(s["path"]))[0] + ".res")
                 if self.a.skip_existing and os.path.exists(res_abs):
@@ -357,6 +359,8 @@ class Builder2(B.Builder):
                                                "/fo", "Release\\" + os.path.splitext(os.path.basename(s["path"]))[0] + ".res",
                                                B.relto(proj, s["path"])], log)
                 print("  rc %s rc=%d" % (s["path"], rc))
+                if rc:
+                    failed.append(s["path"])
         order.sort(key=lambda k: 0 if k[3] == "create" else 1)
         chunk_sz = max(1, self.a.chunk)
         for key in order:
@@ -383,10 +387,8 @@ class Builder2(B.Builder):
                 prog = " (%d/%d)" % (min(i + len(files), len(all_files)), len(all_files)) if len(all_files) > chunk_sz else ""
                 print("  cl %d file(s)%s%s rc=%d %.0fs" % (len(files), tag, prog, rc, dt), flush=True)
                 if rc:
-                    for f in files:
-                        o = os.path.splitext(os.path.basename(f))[0] + ".obj"
-                        if not os.path.exists(os.path.join(REPO, out, o)):
-                            failed.append(f)
+                    # A failed cl invocation may leave objects from an earlier build.
+                    failed.extend(files)
         return failed
 
     def build(self, name, dep=False):
@@ -449,12 +451,17 @@ class Builder2(B.Builder):
                 shutil.rmtree(out_abs)
         os.makedirs(out_abs, exist_ok=True)
         if dep and self.a.deps_existing:
-            # Only compile if output .lib/.dll is missing
-            if m["type"] == "lib":
-                existing = os.path.exists(os.path.join(REPO, out, m["output"] + ".lib"))
-            else:
-                existing = os.path.exists(os.path.join(REPO, out, m["output"] + ".lib"))
-            failed = [] if existing else self.compile(mod_stem, m)
+            # An existing archive is sufficient even in a tree without its loose objects.
+            archive = os.path.join(out, m["output"] + ".lib")
+            if os.path.isfile(os.path.join(REPO, archive)):
+                if m["type"] == "lib":
+                    m["_lib"] = archive
+                else:
+                    m["_implib"] = archive
+                    ext = ".exe" if m["type"] == "exe" else ".dll"
+                    m["_bin"] = os.path.join(out, m["output"] + ext)
+                return m
+            failed = self.compile(mod_stem, m)
         else:
             failed = [] if self.a.no_compile else self.compile(mod_stem, m)
         if failed:
@@ -482,18 +489,11 @@ class Builder2(B.Builder):
         objs = asm_objs + objs
         m["_objs"] = [os.path.join(out, o.split("\\", 1)[1]) for o in objs]
         if m["type"] == "lib":
-            if dep and self.a.deps_existing and os.path.exists(os.path.join(REPO, out, m["output"] + ".lib")):
-                m["_lib"] = os.path.join(out, m["output"] + ".lib")
-                return m
             rc, dt = B.run_in(proj, "lib", ["/nologo", "/OUT:Release\\%s.lib" % m["output"]] + objs, log)
             print("  lib %s.lib rc=%d %.0fs" % (m["output"], rc, dt))
             m["_lib"] = os.path.join(out, m["output"] + ".lib")
             return m
         if self.a.no_link:
-            return m
-        if dep and self.a.deps_existing and os.path.exists(os.path.join(REPO, out, m["output"] + ".lib")):
-            m["_implib"] = os.path.join(out, m["output"] + ".lib")
-            m["_bin"] = os.path.join(out, m["output"] + (".exe" if m["type"] == "exe" else ".dll"))
             return m
 
         libs = []
