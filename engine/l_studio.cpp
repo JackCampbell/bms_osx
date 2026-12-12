@@ -3115,7 +3115,13 @@ int CModelRender::DrawStaticPropArrayFast( StaticPropRenderInfo_t *pProps, int c
 					{
 						for ( int iCube = 0; iCube < 6; ++iCube )
 						{
+#if defined( BMS_WIN32 )
+							const Vector &ambient = m_ModelInstances[obj.instance].m_AmbientLightingState.r_boxcolor[iCube];
+							const Vector &cached = pState->r_boxcolor[iCube];
+							pDecalLightState->r_boxcolor[iCube] = ambient + cached;
+#else
 							pDecalLightState->r_boxcolor[iCube] = m_ModelInstances[obj.instance].m_AmbientLightingState.r_boxcolor[iCube] + pState->r_boxcolor[iCube];
+#endif
 						}
 						pDecalLightState->CopyLocalLights( m_ModelInstances[obj.instance].m_AmbientLightingState );
 						pDecalLightState->AddAllLocalLights( *pState, *obj.pLightingOrigin );
