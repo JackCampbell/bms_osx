@@ -53,6 +53,7 @@ EXTRA_DEFINES = ["RAD_TELEMETRY_DISABLED"]
 PROJECT_DEFINES = {
     "bitmap": ["NO_X360_XDK"],
     "vbspinfo": ["BMS_WIN_VBSPINFO"],
+    "bsppack": ["BMS_WIN_BSP_PACK"],
     "bspzip": ["BMS_WIN_BSP_PACK"],
 }
 # Per project: compiler flag replacements where retail VPCs differ from the leak.

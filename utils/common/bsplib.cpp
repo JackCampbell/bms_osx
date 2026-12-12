@@ -4980,6 +4980,16 @@ bool SwapBSPFile( const char *pInFilename, const char *pOutFilename, bool bSwapO
 		Warning( "Error! Missing VTF Conversion function\n" ); 
 		return false;
 	}
+#if defined( BMS_WIN_BSP_MAPS ) && defined( BSPPACK_EXPORTS )
+	// Assign through local references. Direct member stores make MSVC x86
+	// spill two more callback arguments in the BSPPack swap routine.
+	VTFConvertFunc_t &convert = g_pVTFConvertFunc;
+	VHVFixupFunc_t &fixup = g_pVHVFixupFunc;
+	CompressFunc_t &compress = g_pCompressFunc;
+	convert = pVTFConvertFunc;
+	fixup = pVHVFixupFunc;
+	compress = pCompressFunc;
+#else
 	g_pVTFConvertFunc = pVTFConvertFunc;
 
 	// optional VHV fixup
@@ -4987,6 +4997,7 @@ bool SwapBSPFile( const char *pInFilename, const char *pOutFilename, bool bSwapO
 
 	// optional compression callback
 	g_pCompressFunc = pCompressFunc;
+#endif
 
 	// These must be mutually exclusive
 	g_bSwapOnLoad = bSwapOnLoad;

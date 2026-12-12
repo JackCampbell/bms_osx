@@ -1,8 +1,45 @@
 # Win32 whole-file comparison for build 26713286
 
+## Win32 BSPPack
+
+Two scoped links of `bsppack.dll` matched all 228,864 bytes of `.text`, 30,720 bytes of `.data` and 15,872 bytes of `.reloc`. The 10,697 whole-file differences include 10,344 bytes in the retail certificate table, 29 debug and export bytes in `.rdata` and 324 header bytes. Neither ledger changed.
+
+| Scoped build | Whole file | .text | .rdata | .data | .reloc |
+|---|---:|---:|---:|---:|---:|
+| Control at `34e31e094` with cached LZMA | 145,456 | 130,808 | 1,128 | 205 | 2,647 |
+| Control with current LZMA encoder | 13,706 | 1,872 | 970 | 185 | 11 |
+| Grouped reader with direct callback stores | 176,115 | 161,585 | 224 | 23 | 3,615 |
+| Separate callback and file globals | 14,634 | 3,903 | 30 | 33 | 0 |
+| Grouped reader with local callback references | 10,697 | 0 | 29 | 0 | 0 |
+
+The retail DLL places the same 60 names and writable records as the inspector at RVAs `0x39434` and `0x49008`. Only BSPPack uses all three conversion callbacks. Direct stores to the grouped members grew the stack frame in `SwapBSPFile` from `0x480` to `0x484` bytes and moved the next function by 16 bytes. Separate globals restored the instructions but moved the header pointer to `0x54e71c`. Local references to the grouped members restored the frame and the header pointer at `0x54d724`.
+
+The [probe](../win9/probe_vbspinfo.py) checks each name, record, map field and reference site against the retail file. It found 329 map operands, 60 name operands, six embedded pointers and nine accesses to the three lighting pointers. It also checks the five file state fields in declaration order.
+
+| Tool | VTF conversion | VHV fixup | Compression | Header | File handle |
+|---|---:|---:|---:|---:|---:|
+| BSPPack | 2 | 3 | 4 | 364 | 120 |
+| BSPZip | 0 | 0 | 0 | 96 | 21 |
+| VBSPInfo | 0 | 0 | 0 | 90 | 0 |
+
+Use the same caches as BSPZip below. The DLL also uses the int10 FD debug marker object. The probe returns 1 for the remaining whole-file difference.
+
+```sh
+/tmp/bms-build-slot.4TT41yoz/run-win python3 -B -u devtools/bytematch/bms/win9/probe_vbspinfo.py bsppack
+```
+
+| File | SHA-256 |
+|---|---|
+| Retail | `23e0e0677c95c734f86ae94821c310c5859dd47175c2c4473fffc475e22ea0d3` |
+| Control with current encoder | `a4327e85368f5e3356d016bb3ce1f05d1ef81a12d354db791dde4ef295363a67` |
+| Local references | `9f31c5716fe8df526316ad4ff1d43841b7944d9a1b4c54254c778109d8cfa409` |
+| Repeat probe in an empty directory | `bc4a8d5e1b6be845024de1f5ecf420b6655a6cb7eeed22894f6bd34dcb0a64aa` |
+
+All 52 tests passed across win, win9 and linux. The earlier inspector and datacache binaries still matched the same sections and map references. I compared Clang preprocessor tokens for the four edited C++ files against `34e31e094`, expanding the BSP inline file and omitting unrelated includes. Tokens matched for the inspector, datacache, other Win32 projects, Win64 with the packer define, Darwin and Scout BSPPack. I did not rebuild those targets.
+
 ## Win32 BSPZip
 
-The scoped `bspzip.exe` link matches every byte of `.text`, `.data` and `.rsrc`. The file still differs in 359 bytes. The 33 differences in `.rdata` include the banner's build date and debug and export fields. Both ledgers retain their previous results.
+The scoped `bspzip.exe` link matches all 238,080 bytes of `.text`, 30,720 bytes of `.data` and 2,048 bytes of `.rsrc`. The file still differs in 359 bytes. The 33 differences in `.rdata` include the banner's build date at RVA `0x3db34` and debug and export fields. Both ledgers retain their previous results.
 
 | Scoped build | Whole file | .text | .rdata | .data | .rsrc |
 |---|---:|---:|---:|---:|---:|

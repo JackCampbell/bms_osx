@@ -6,28 +6,40 @@ import shutil
 from struct import unpack_from
 import sys
 import tempfile
+from typing import NamedTuple
 
 import pefile
 
 import probe_studiorender as probe
 
 
-# First name, first writable record, map operands and uses per lighting slot.
+class Layout(NamedTuple):
+    first_name: int
+    first_map: int
+    map_operands: int
+    lighting_uses: int
+    file_state: int
+    # Conversion, fixup, compression, BSP header and file handle.
+    file_uses: tuple[int, ...]
+
+
 LAYOUT = {
-    "vbspinfo": (0x31464, 0x41008, 294, 2),
-    "bspzip": (0x3c484, 0x4d008, 299, 2),
+    "vbspinfo": Layout(0x31464, 0x41008, 294, 2, 0x545798, (0, 0, 0, 90, 0)),
+    "bsppack": Layout(0x39434, 0x49008, 329, 3, 0x54d718, (2, 3, 4, 364, 120)),
+    "bspzip": Layout(0x3c484, 0x4d008, 299, 2, 0x551718, (0, 0, 0, 96, 21)),
 }
 
 
 def map_targets(image, base, project="vbspinfo"):
     """Read the 60 BSP records and three interleaved reader pointers in build 26713286."""
     maps, names, pointers = {}, {}, {}
-    first_name, offset, _, _ = LAYOUT[project]
-    names_end = first_name + 0x3f0
+    layout = LAYOUT[project]
+    offset = layout.first_map
+    names_end = layout.first_name + 0x3f0
     end = offset + 60 * 24 + 3 * 4
     while offset < end:
         addr = unpack_from("<I", image, offset + 8)[0] - base
-        if not first_name <= addr < names_end:
+        if not layout.first_name <= addr < names_end:
             pointers[offset] = unpack_from("<I", image, offset)[0] - base
             offset += 4
             continue
@@ -49,7 +61,7 @@ def check_maps(path, project="vbspinfo"):
         base = pe.OPTIONAL_HEADER.ImageBase
         sections = {s.Name.rstrip(b"\0"): s for s in pe.sections}
     names, maps, pointers = map_targets(image, base, project)
-    _, _, map_count, slot_uses = LAYOUT[project]
+    layout = LAYOUT[project]
 
     # The executables have no base relocation directory. Scan the code for
     # absolute addresses and the data descriptors for aligned pointer fields.
@@ -62,12 +74,17 @@ def check_maps(path, project="vbspinfo"):
     code = references(sections[b".text"], maps)
     literals = references(sections[b".text"], {v: k for k, v in names.items()})
     data = references(sections[b".data"], maps, 4)
-    if Counter(literals.values()) != Counter(names.keys()) or len(code) != map_count or len(data) != 6:
+    if Counter(literals.values()) != Counter(names.keys()) or len(code) != layout.map_operands or len(data) != 6:
         raise ValueError("Unexpected BSP reference counts")
     reader = references(sections[b".text"], pointers)
-    if Counter(reader.values()) != Counter({addr: slot_uses for addr in pointers.values()}):
+    if Counter(reader.values()) != Counter({addr: layout.lighting_uses for addr in pointers.values()}):
         raise ValueError("Unexpected BSP reader pointer operands")
-    return names, maps, pointers, code, literals, data, reader
+    fields = {layout.file_state + 4 * i: i for i in range(len(layout.file_uses))}
+    state = references(sections[b".text"], fields)
+    uses = Counter(state.values())
+    if tuple(uses[i] for i in fields.values()) != layout.file_uses:
+        raise ValueError("Unexpected BSP file state operands")
+    return names, maps, pointers, code, literals, data, reader, state
 
 
 def main():
@@ -117,14 +134,14 @@ def main():
     for project, files in projects.items():
         probe.link(project, files)
     probe.link(tool, sources)
-    path = out / f"{tool}.exe"
+    path = out / ("bsppack.dll" if tool == "bsppack" else f"{tool}.exe")
     exact = probe.compare(f"utils_{tool}", path)
     retail = Path(probe.build.DEPOT) / "bin" / path.name
     actual = check_maps(path, tool)
     if check_maps(retail, tool) != actual:
         raise ValueError("BSP names, reader pointers or map references differ")
     print(f"Verified 60 BSP map and name addresses, {len(actual[3])} map operands, 60 name operands,"
-          f" six embedded pointers and {len(actual[6])} accesses to three reader pointers")
+          f" six embedded pointers, {len(actual[6])} lighting operands and {len(actual[7])} file state operands")
     return int(not exact)
 
 
