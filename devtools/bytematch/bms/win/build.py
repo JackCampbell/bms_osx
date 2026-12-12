@@ -37,7 +37,7 @@ OLDER_TOOLS = {"elementviewer", "glview", "height2normal", "height2ssbump", "mks
 BITMAP_TOOLS = {"height2normal", "height2ssbump", "normal2ssbump", "mksheet", "pfm2tgas",
                 "vtf2tga", "vtex_dll", "studiorender"}
 SORTED_REFERENCES = BITMAP_TOOLS | OLDER_TOOLS | {
-    "captioncompiler", "dmxconvert", "soundsystem", "sourcevr", "unicode", "vbspinfo",
+    "captioncompiler", "dmxconvert", "inputsystem", "soundsystem", "sourcevr", "unicode", "vbspinfo",
 }
 
 # Defines every Jenkins module has that the VPCs only set for $SOURCESDK: retail has no RAD
@@ -422,7 +422,7 @@ class Builder:
         if lz:
             libs = lz + [x for x in libs if x not in lz]
         # These projects resolve interface globals before the tier1 members.
-        if m["output"] in {"splitskybox", "mdllib", "inputsystem", "vtex_dll"}:
+        if m["output"] in {"splitskybox", "mdllib", "vtex_dll"}:
             archives = {lib.rsplit("\\", 1)[-1].lower(): lib for lib in libs}
             if "interfaces.lib" in archives and "tier1.lib" in archives:
                 libs.remove(archives["interfaces.lib"])
@@ -490,7 +490,11 @@ class Builder:
         # MSBuild places MASM outputs before the C and C++ objects.
         assembly = {Path(s["path"]).stem.lower() for s in m["sources"] if s["lang"] == "asm"}
         objs.sort(key=lambda obj: Path(obj.replace("\\", "/")).stem.lower() not in assembly)
-        args += objs + res + libs + syslibs + project_refs
+        if m["output"] == "inputsystem":
+            # The Steam import library follows the Windows libraries here.
+            args += objs + res + syslibs + libs + project_refs
+        else:
+            args += objs + res + libs + syslibs + project_refs
         rc, dt = run_in(proj, "link", args, log)
         wineserver_kill()  # link /DEBUG leaves mspdbsrv running
         print("  link %s rc=%d %.0fs" % (outname, rc, dt))
