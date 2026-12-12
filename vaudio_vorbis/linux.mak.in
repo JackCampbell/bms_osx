@@ -30,6 +30,7 @@ $(OBJ_DIR)/vaudio_vorbis.so: $(OBJS) $(filter %.a,$(LIBFILES)) $(XIPH_LIBS) $(VE
 	    -Wl,--start-group $(XIPH_LIBS) -Wl,--end-group -lm -ldl -lstdc++ -l:ld-linux.so.2 \
 	    -Wl,--version-script=$(VERSION_SCRIPT)
 
+$(OBJ_DIR)/VorbisStream.o: override GCC_ExtraCompilerFlags += -DBMS_SCOUT_VORBIS
 $(OBJ_DIR)/VorbisStream.o: VorbisStream.cpp $(BMS_MAK)
 $(OBJ_DIR)/memoverride.o: ../public/tier0/memoverride.cpp $(BMS_MAK)
 

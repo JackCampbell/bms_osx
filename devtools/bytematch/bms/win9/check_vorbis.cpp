@@ -1,5 +1,10 @@
 // Headless comparison of two VAudio002 decoders on generated Ogg files.
+#ifdef BMS_SCOUT_VORBIS
+#include <dlfcn.h>
+#define _countof(a) (sizeof(a) / sizeof((a)[0]))
+#else
 #include <windows.h>
+#endif
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -21,10 +26,17 @@ public:
 
 static IVAudio *openDecoder(const char *path)
 {
+#ifdef BMS_SCOUT_VORBIS
+    typedef void *(*Factory)(const char *, int *);
+    void *library = dlopen(path, RTLD_NOW | RTLD_LOCAL);
+    if (!library) { fprintf(stderr, "%s\n", dlerror()); return NULL; }
+    Factory factory = (Factory)dlsym(library, "CreateInterface");
+#else
     typedef void *(__cdecl *Factory)(const char *, int *);
     HMODULE library = LoadLibraryA(path);
     if (!library) return NULL;
     Factory factory = (Factory)GetProcAddress(library, "CreateInterface");
+#endif
     return factory ? (IVAudio *)factory(VAUDIO_INTERFACE_VERSION, NULL) : NULL;
 }
 
@@ -163,8 +175,13 @@ int main(int argc, char **argv)
 {
     if (argc != 5) return 1;
     setvbuf(stdout, NULL, _IONBF, 0);
+#ifdef BMS_SCOUT_VORBIS
+    IVAudio *a = openDecoder("./original.so"), *b = openDecoder("./candidate.so");
+    if (!a || !b) { printf("factory failure\n"); return 2; }
+#else
     IVAudio *a = openDecoder("original.dll"), *b = openDecoder("candidate.dll");
     if (!a || !b) { printf("factory failure %lu\n", GetLastError()); return 2; }
+#endif
     if (!checkInit(b)) { printf("invalid input accepted\n"); return 3; }
     int failed = 0;
     for (int i = 1; i <= 2; ++i)

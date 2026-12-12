@@ -12,6 +12,10 @@
 #include <string.h>
 #include <vorbis/codec.h>
 
+#if defined( BMS_SCOUT_VORBIS ) && defined( __linux__ ) && defined( __i386__ )
+#define VORBIS_SCOUT_I386
+#endif
+
 class CVorbisStream : public IAudioStream
 {
 public:
@@ -29,6 +33,9 @@ public:
 private:
 	static const int ReadSize = 4096;
 	bool ReadMore( int offset );
+#ifdef VORBIS_SCOUT_I386
+	bool InitFromFirstPage();
+#endif
 
 	IAudioStreamEvent *m_event;
 	ogg_sync_state m_sync;
@@ -102,6 +109,15 @@ bool CVorbisStream::Init( IAudioStreamEvent *event )
 	if ( !ReadMore( 0 ) || ogg_sync_pageout( &m_sync, &m_page ) != 1 )
 		return false;
 
+#ifdef VORBIS_SCOUT_I386
+	// GCC 4.8 can inline the checked first read into the factory and share
+	// the rest of the header parser with the out-of-line Init.
+	return InitFromFirstPage();
+}
+
+bool CVorbisStream::InitFromFirstPage()
+{
+#endif
 	if ( ogg_stream_init( &m_stream, ogg_page_serialno( &m_page ) ) != 0 )
 		return false;
 	vorbis_info_init( &m_info );
@@ -316,6 +332,11 @@ int CVorbisStream::Decode( void *buffer, unsigned int bufferSize )
 class CVAudio : public IVAudio
 {
 public:
+#ifdef VORBIS_SCOUT_I386
+	// Scout emits this destructor before DestroyMP3StreamDecoder.
+	~CVAudio() override {}
+#endif
+
 	IAudioStream *CreateMP3StreamDecoder( IAudioStreamEvent *event ) override
 	{
 		CVorbisStream *stream = new CVorbisStream;
