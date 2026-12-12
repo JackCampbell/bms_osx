@@ -34,7 +34,11 @@ int CInputSystem::RegisterAnalogAction( const char *pszActionName )
 	}
 
 	AnalogAction_t &action = m_AnalogActions[nAction];
+#ifdef BMS_SCOUT_INPUT
+	Q_memset( &action, 0, sizeof( action ) );
+#else
 	memset( &action, 0, sizeof( action ) );
+#endif
 	action.m_pszName = pszActionName;
 	action.m_Handle = hAction;
 	m_AnalogActionMap.Insert( pszActionName, nAction );

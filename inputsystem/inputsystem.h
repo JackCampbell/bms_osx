@@ -41,11 +41,6 @@
 
 #if defined( __linux__ ) && defined( __i386__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8
 #define BMS_SCOUT_INPUT
-// Emit event-vector cleanup before the action-map tree destructor in Scout.
-template<> inline CUtlVector< InputEvent_t >::~CUtlVector()
-{
-	Purge();
-}
 #endif
 
 #if defined( _X360 )
@@ -302,8 +297,13 @@ public:
 	bool m_bSkipControllerInitialization = false;
 
 	ISteamInput *m_pSteamInput = NULL;
+#ifdef BMS_SCOUT_INPUT
+	CUtlMap< CUtlString, int > m_DigitalActionMap;
+	CUtlMap< CUtlString, int > m_AnalogActionMap;
+#else
 	CUtlMap< CUtlString, int > m_DigitalActionMap{ UtlStringLessFunc };
 	CUtlMap< CUtlString, int > m_AnalogActionMap{ UtlStringLessFunc };
+#endif
 
 	IVEngineServer *m_pEngineServer = NULL;
 	double m_flPollingTime = 0.0;

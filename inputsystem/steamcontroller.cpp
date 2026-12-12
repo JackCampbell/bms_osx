@@ -930,7 +930,11 @@ int CInputSystem::RegisterDigitalAction( const char *pszActionName )
 	}
 
 	DigitalAction_t &action = m_DigitalActions[nAction];
+#ifdef BMS_SCOUT_INPUT
+	Q_memset( &action, 0, sizeof( action ) );
+#else
 	memset( &action, 0, sizeof( action ) );
+#endif
 	action.m_pszName = pszActionName;
 	action.m_Handle = hAction;
 	m_DigitalActionMap.Insert( pszActionName, nAction );
