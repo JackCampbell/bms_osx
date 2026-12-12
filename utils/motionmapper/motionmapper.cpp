@@ -3,6 +3,9 @@
 #include <stdlib.h>
 #include <sys/stat.h>
 #include <math.h>
+#if defined( _MSC_VER ) && defined( _M_IX86 )
+#include "tier1/utlbuffer.h"
+#endif
 #include "filesystem_tools.h"
 #include "cmdlib.h"
 #include "scriplib.h"
