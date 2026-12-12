@@ -426,8 +426,8 @@ struct datamap_t
 
 #define DECLARE_BYTESWAP_DATADESC() DECLARE_SIMPLE_DATADESC()
 
-#if defined( _MSC_VER ) && defined( _M_IX86 ) && defined( BMS_WIN_VBSPINFO )
-#define BMS_VBSPINFO_MAPS
+#if defined( _MSC_VER ) && defined( _M_IX86 ) && ( defined( BMS_WIN_VBSPINFO ) || defined( BMS_WIN_BSP_PACK ) )
+#define BMS_WIN_BSP_MAPS
 #define DECLARE_BSP_BYTESWAP_DATADESC() DECLARE_DATADESC_MEMBERS( datamap_t & )
 #else
 #define DECLARE_BSP_BYTESWAP_DATADESC() DECLARE_BYTESWAP_DATADESC()

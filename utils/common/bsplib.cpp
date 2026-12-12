@@ -45,7 +45,7 @@
 
 // Data descriptions for byte swapping - only needed
 // for structures that are written to file for use by the game.
-#ifdef BMS_VBSPINFO_MAPS
+#ifdef BMS_WIN_BSP_MAPS
 #include "bsplib_names.inl"
 #else
 #define DEFINE_BSP_EMBEDDED( name, type ) DEFINE_EMBEDDED( name )
@@ -642,8 +642,8 @@ bool g_bHDR = false;
 static bool g_bSwapOnLoad = false;
 static bool g_bSwapOnWrite = false;
 
-#ifdef BMS_VBSPINFO_MAPS
-// Keep the inspector's conversion callbacks with the open file and header.
+#ifdef BMS_WIN_BSP_MAPS
+// Keep the conversion callbacks with the open file and header.
 struct BSPFileState_t
 {
 	VTFConvertFunc_t convert;
@@ -680,7 +680,7 @@ dvis_t		*dvis = (dvis_t *)dvisdata;
 
 CUtlVector<byte> dlightdataHDR;
 CUtlVector<byte> dlightdataLDR;
-#ifdef BMS_VBSPINFO_MAPS
+#ifdef BMS_WIN_BSP_MAPS
 CUtlVector<byte> *&pdlightdata = s_BSPReader.lightData;
 #else
 CUtlVector<byte> *pdlightdata = &dlightdataLDR;
@@ -784,7 +784,7 @@ dworldlight_t dworldlightsLDR[MAX_MAP_WORLDLIGHTS];
 int			numworldlightsHDR;
 dworldlight_t dworldlightsHDR[MAX_MAP_WORLDLIGHTS];
 
-#ifdef BMS_VBSPINFO_MAPS
+#ifdef BMS_WIN_BSP_MAPS
 int *&pNumworldlights = s_BSPReader.lightCount;
 dworldlight_t *&dworldlights = s_BSPReader.lights;
 #else
@@ -829,7 +829,7 @@ template <class T> static void WriteData( int fieldType, T *pData, int count = 1
 template< class T > static void AddLump( int lumpnum, T *pData, int count, int version = 0 );
 template< class T > static void AddLump( int lumpnum, CUtlVector<T> &data, int version = 0 );
 
-#ifndef BMS_VBSPINFO_MAPS
+#ifndef BMS_WIN_BSP_MAPS
 dheader_t		*g_pBSPHeader;
 FileHandle_t	g_hBSPFile;
 #endif
@@ -4009,7 +4009,7 @@ static bool CRC_MapFile(CRC32_t *crcvalue, const char *pszFileName)
 
 void SetHDRMode( bool bHDR )
 {
-#ifdef BMS_VBSPINFO_MAPS
+#ifdef BMS_WIN_BSP_MAPS
 	// Write the active pointers directly, without loading global references.
 	CUtlVector<byte> *&pdlightdata = s_BSPReader.lightData;
 	int *&pNumworldlights = s_BSPReader.lightCount;
@@ -4980,6 +4980,16 @@ bool SwapBSPFile( const char *pInFilename, const char *pOutFilename, bool bSwapO
 		Warning( "Error! Missing VTF Conversion function\n" ); 
 		return false;
 	}
+#if defined( BMS_WIN_BSP_MAPS ) && defined( BSPPACK_EXPORTS )
+	// Assign through local references. Direct member stores make MSVC x86
+	// spill two more callback arguments in the BSPPack swap routine.
+	VTFConvertFunc_t &convert = g_pVTFConvertFunc;
+	VHVFixupFunc_t &fixup = g_pVHVFixupFunc;
+	CompressFunc_t &compress = g_pCompressFunc;
+	convert = pVTFConvertFunc;
+	fixup = pVHVFixupFunc;
+	compress = pCompressFunc;
+#else
 	g_pVTFConvertFunc = pVTFConvertFunc;
 
 	// optional VHV fixup
@@ -4987,6 +4997,7 @@ bool SwapBSPFile( const char *pInFilename, const char *pOutFilename, bool bSwapO
 
 	// optional compression callback
 	g_pCompressFunc = pCompressFunc;
+#endif
 
 	// These must be mutually exclusive
 	g_bSwapOnLoad = bSwapOnLoad;
