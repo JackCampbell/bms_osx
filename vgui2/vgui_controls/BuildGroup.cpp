@@ -942,8 +942,14 @@ void BuildGroup::LoadControlSettings(const char *controlResourceName, const char
 					rDat->ProcessResolutionKeys( "_minmode" );
 				}
 			}
+#if defined( __linux__ ) && defined( __i386__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8
+			bShouldCacheKeys = bUsePrecaching;
+			if ( !bUsePrecaching )
+				bDeleteKeys = true;
+#else
 			bDeleteKeys = !bUsePrecaching;
 			bShouldCacheKeys = bUsePrecaching;
+#endif
 		}
 		else
 		{
