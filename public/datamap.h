@@ -167,7 +167,10 @@ DECLARE_FIELD_SIZE( FIELD_MATERIALINDEX,	sizeof(int) )
 	{ FIELD_EMBEDDED, #name, { (int)_hacky_datamap_offsetof(classNameTypedef, name), 0 }, 1, FTYPEDESC_SAVE | FTYPEDESC_PTR, NULL, NULL, NULL, &(((classNameTypedef *)0)->name->m_DataMap), sizeof( *(((classNameTypedef *)0)->name) ), NULL, 0, 0.0f }
 
 #define DEFINE_EMBEDDED_ARRAY( name, count )			\
-	{ FIELD_EMBEDDED, #name, { (int)_hacky_datamap_offsetof(classNameTypedef, name), 0 }, count, FTYPEDESC_SAVE, NULL, NULL, NULL, &(((classNameTypedef *)0)->name->m_DataMap), sizeof( ((classNameTypedef *)0)->name[0] ), NULL, 0, 0.0f  }
+	DEFINE_EMBEDDED_ARRAY_MAP( name, #name, count, (((classNameTypedef *)0)->name->m_DataMap) )
+
+#define DEFINE_EMBEDDED_ARRAY_MAP( name, fieldName, count, map ) \
+	{ FIELD_EMBEDDED, fieldName, { (int)_hacky_datamap_offsetof(classNameTypedef, name), 0 }, count, FTYPEDESC_SAVE, NULL, NULL, NULL, &map, sizeof( ((classNameTypedef *)0)->name[0] ), NULL, 0, 0.0f  }
 
 #define DEFINE_EMBEDDED_AUTO_ARRAY( name )			\
 	{ FIELD_EMBEDDED, #name, { (int)_hacky_datamap_offsetof(classNameTypedef, name), 0 }, SIZE_OF_ARRAY( ((classNameTypedef *)0)->name ), FTYPEDESC_SAVE, NULL, NULL, NULL, &(((classNameTypedef *)0)->name->m_DataMap), sizeof( ((classNameTypedef *)0)->name[0] ), NULL, 0, 0.0f  }
@@ -422,6 +425,13 @@ struct datamap_t
 // Forward compatability with potential seperate byteswap datadescs
 
 #define DECLARE_BYTESWAP_DATADESC() DECLARE_SIMPLE_DATADESC()
+
+#if defined( _MSC_VER ) && defined( _M_IX86 ) && defined( BMS_WIN_VBSPINFO )
+#define BMS_VBSPINFO_MAPS
+#define DECLARE_BSP_BYTESWAP_DATADESC() DECLARE_DATADESC_MEMBERS( datamap_t & )
+#else
+#define DECLARE_BSP_BYTESWAP_DATADESC() DECLARE_BYTESWAP_DATADESC()
+#endif
 
 #if defined( _MSC_VER ) && defined( _M_IX86 ) && defined( MDLCACHE_DLL_EXPORT )
 // Win32 datacache owns these maps together in studiobyteswap.cpp.

@@ -1,5 +1,38 @@
 # Win32 whole-file comparison for build 26713286
 
+## Win32 BSP inspector maps and reader state
+
+The scoped build of `vbspinfo.exe` matches all 194,048 bytes of `.text`, 30,720 bytes of `.data` and 2,048 bytes of `.rsrc`. The comparison still finds 363 differences in the 293,376-byte file. Both ledgers retain their earlier results.
+
+| Scoped build | Whole file | .text | .rdata | .data | .rsrc |
+|---|---:|---:|---:|---:|---:|
+| Control at `3156ab5f8` | 1,159 | 625 | 39 | 165 | 0 |
+| Control with current `KeyValues.cpp` | 1,151 | 623 | 33 | 165 | 0 |
+| Recompiled BSP reader with current KeyValues | 363 | 0 | 33 | 0 | 0 |
+| Fresh compile of all 12 inspector sources | 363 | 0 | 33 | 0 | 0 |
+
+Only the MSVC x86 inspector groups the 60 writable byte-swap records with the three active lighting pointers. The class references and swap functions use the same records. The six embedded fields name their records directly so the compiler can initialize the pointers at link time. Grouping the file handle and conversion callbacks with the BSP header put the header pointer at retail RVA `0x5457a4`.
+
+The [inspector probe](../win9/probe_vbspinfo.py) now compares the addresses of the records and pointer slots as well as their contents. The slots at RVAs `0x41068`, `0x4151c` and `0x41520` point to the LDR lighting data, world light count and world light array. Each slot has two code references. Both builds matched all 60 name addresses, 294 map operands, 60 name operands and six embedded pointers at the retail sites.
+
+The 33 differing bytes in `.rdata` come from the build date at RVA `0x32d22`, the two debug timestamps, the PDB identifier and age, and the export timestamp. The remaining 330 differences are in the headers. For product 223, the retail Rich header counts 40 inputs at build 21005 and one at 21210. The rebuild counts 41 at 21005 and none at 21210. Its PE signature starts at file offset `0x108`, eight bytes earlier than retail. The probe checks the retail digest and returns 1 for the whole-file difference.
+
+Run from the repository root with the int12 dependency cache. The probe recompiles `interfaces.cpp`, `convar.cpp`, `KeyValues.cpp` and `mathlib_base.cpp` before building the inspector. Recompiling KeyValues restores the order of the empty wide string and the float format string.
+
+```sh
+/tmp/bms-build-slot.4TT41yoz/run-win python3 -B -u devtools/bytematch/bms/win9/probe_vbspinfo.py
+```
+
+| File | SHA-256 |
+|---|---|
+| Retail | `3de52b2fc22948741d8aa54001ab29fc5ce5cbd97d8a2cb91b085053d35882c9` |
+| Control | `c94d4c2f55c0de251a33ab9e1dc0b2df5068278e376e8efe61c3bcef8aa006d6` |
+| Control with current KeyValues | `c80fcfc3f7116039447e7f1868a24cbafa8c5465ea953dd91a7ca5208c16f66c` |
+| Recompiled BSP reader | `f2b9be01e0f52df7f9860dbfcdee2751d90d29727906864c297adf5f75cb4e91` |
+| Fresh build | `3fa3aab634b5daa9fdd291b5ad8dd387ec06c83e340ce2d8950df872070323e1` |
+
+All 51 tests passed across win, win9 and linux. I compared Clang preprocessor tokens against `3156ab5f8` for the six public headers and both BSP files, expanding the inline file and omitting unrelated includes. Darwin, Scout BSPPack, Win64 with the inspector define, other Win32 tools and Win32 datacache all retained their token sequences. I did not rebuild those targets.
+
 ## Win32 BSP inspector at `fa75dbb90`
 
 A clean scoped build of `vbspinfo.exe` cut the number of differing bytes from 7,714 to 1,159. The control used the current default math archive. The 4,911 code differences in the full ledger predate the intervening BSP changes. Neither ledger has changed.

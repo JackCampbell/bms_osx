@@ -71,7 +71,11 @@ extern	dvis_t		    *dvis;
 
 extern	CUtlVector<byte> dlightdataHDR;
 extern	CUtlVector<byte> dlightdataLDR;
+#ifdef BMS_VBSPINFO_MAPS
+extern CUtlVector<byte> *&pdlightdata;
+#else
 extern	CUtlVector<byte> *pdlightdata;
+#endif
 extern	CUtlVector<char> dentdata;
 
 extern	int			    numleafs;
@@ -103,7 +107,7 @@ extern	dnode_t		    dnodes[MAX_MAP_NODES];
 // The Win32 BSP inspector declares the reader state before the texture data.
 extern int numworldlightsLDR;
 extern int numworldlightsHDR;
-extern dheader_t *g_pBSPHeader;
+extern struct BSPFileState_t g_BSPFile;
 extern struct Lump_t g_Lumps;
 #endif
 
@@ -164,8 +168,13 @@ extern	dbrush_t	    dbrushes[MAX_MAP_BRUSHES];
 extern	int			    numbrushsides;
 extern	dbrushside_t	dbrushsides[MAX_MAP_BRUSHSIDES];
 
+#ifdef BMS_VBSPINFO_MAPS
+extern int *&pNumworldlights;
+extern dworldlight_t *&dworldlights;
+#else
 extern  int			    *pNumworldlights;
 extern  dworldlight_t   *dworldlights;
+#endif
 
 extern Vector			g_ClipPortalVerts[MAX_MAP_PORTALVERTS];
 extern int				g_nClipPortalVerts;
