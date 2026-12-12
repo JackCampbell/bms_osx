@@ -385,7 +385,11 @@ public:
 
 	int		m_iPlayer;
 	float	m_flIntialCharge;
+#if defined( BMS_WIN32 ) && defined( CLIENT_DLL ) && defined( _M_IX86 )
+	CNetworkVector( m_vecOrigin );
+#else
 	Vector	m_vecOrigin;
+#endif
 	QAngle	m_vecAngles;
 };
 

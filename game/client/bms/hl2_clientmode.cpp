@@ -262,6 +262,9 @@ void ClientModeBlackMesaNormal::OnPlayerDamaged( void )
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
+#if defined( BMS_WIN32 ) && defined( CLIENT_DLL ) && defined( _M_IX86 )
+FORCEINLINE
+#endif
 ClientModeBlackMesaNormal::ClientModeBlackMesaNormal()
 {
 	m_bFading = false;
@@ -664,5 +667,10 @@ public:
 	}
 };
 
+#if defined( BMS_WIN32 ) && defined( CLIENT_DLL ) && defined( _M_IX86 )
+static CBlackMesaModeManager g_BlackMesaModeManager;
+IVModeManager *modemanager = &g_BlackMesaModeManager;
+#else
 static CBlackMesaModeManager g_HLModeManager;
 IVModeManager *modemanager = &g_HLModeManager;
+#endif

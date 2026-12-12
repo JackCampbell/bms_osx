@@ -108,7 +108,11 @@ private:
 
 	struct PostProcessMgr_t
 	{
+#if defined( BMS_WIN32 ) && defined( CLIENT_DLL ) && defined( _M_IX86 )
+		__declspec(noinline) PostProcessMgr_t()
+#else
 		FORCEINLINE PostProcessMgr_t()
+#endif
 		{
 			Clear();
 		}

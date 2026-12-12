@@ -1025,6 +1025,9 @@ public:
 	DECLARE_CLASS( C_TEPlayerAnimEvent, C_BaseTempEntity );
 	DECLARE_CLIENTCLASS();
 
+#if defined( BMS_WIN32 ) && defined( CLIENT_DLL ) && defined( _M_IX86 )
+	__declspec(noinline)
+#endif
 	C_TEPlayerAnimEvent()
 	{
 		m_iEvent = 0;
