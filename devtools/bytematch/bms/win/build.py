@@ -8,10 +8,11 @@ Black Mesa's private wine prefix) so /FC paths and PDB paths are retail's. Outpu
 
 usage: build.py [-j 4] [--files a.cpp,b.cpp] [--no-link] [--clean] MODULE...
 
-Static libraries a DLL names in $Lib are built first (same run) when they're in LIB_PROJECTS;
-tier0/vstdlib import libraries come from our own tier0/vstdlib links.
+Static libraries a DLL names in $Lib are built first (same run) when they're in LIB_PROJECTS.
+The tier0 and vstdlib import libraries come from our own links except for the older tier0
+import library used by Win32 Speex.
 """
-import argparse, fcntl, functools, json, os, re, shutil, subprocess, sys, tempfile, time
+import argparse, fcntl, functools, hashlib, json, os, re, shutil, subprocess, sys, tempfile, time
 from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -236,9 +237,28 @@ def speex_module():
     module = M.Module("vaudio_speex", project + "/vaudio_speex.vpc", M.VPC.WIN32_RETAIL).manifest()
     # Speex only needs the legacy string helpers from tier1. The newer
     # archive pulls in CUtlBuffer's static conversion tables via strtools.
-    module["libs"] = [lib for lib in module["libs"] if lib.get("project") != "tier1"]
+    # The SDK tier0 import library also predates the game's current exports.
+    module["libs"] = [lib for lib in module["libs"]
+                      if lib.get("project") != "tier1" and lib.get("implib") != "tier0"]
     module["defines"].append("BMS_WIN_SPEEX")
     return module
+
+
+def speex_tier0(sdk):
+    """Read the unmodified October 2014 MP import library from the local SDK."""
+    archive = os.environ.get("BMS_SPEEX_TIER0_LIB")
+    if archive:
+        data = Path(archive).read_bytes()
+    else:
+        revision = "55ed12f8d1eb6887d348be03aee5573d44177ffb:mp/src/lib/public/tier0.lib"
+        result = subprocess.run(["git", "-C", str(sdk), "cat-file", "blob", revision],
+                                env={**os.environ, "GIT_NO_LAZY_FETCH": "1"}, capture_output=True)
+        if result.returncode:
+            raise FileNotFoundError(f"Set BMS_SPEEX_TIER0_LIB to the SDK archive at {revision}")
+        data = result.stdout
+    if hashlib.sha256(data).hexdigest() != "75099891cbffd5b5da13d32b0c4c3f094b3ab2785d3fecf1baf7d437996f8469":
+        raise ValueError("Unexpected Speex tier0 import library")
+    return data
 
 
 def speex_runtime(module, compile_sources):
@@ -246,6 +266,8 @@ def speex_runtime(module, compile_sources):
     project = module["project_dir"]
     out = Path(REPO, project, "Release")
     sdk = Path(os.environ.get("BMS_SDK2013_PUBLIC", "/Volumes/Storage/sco/source-sdk-2013/src/public")).parent
+    (out / "tier0.lib").write_bytes(speex_tier0(sdk))
+    module["file_libs"].insert(0, {"path": project + "/Release/tier0.lib"})
     for source in module["sources"]:
         if source["path"] in ("tier1/interface.cpp", "public/tier0/memoverride.cpp"):
             dest = out / Path(source["path"]).name

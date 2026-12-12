@@ -1,5 +1,43 @@
 # Win32 whole-file comparison for build 26713286
 
+## Win32 Speex at `969c65d36`
+
+Two clean links of `bin/vaudio_speex.dll` match all 109,056 raw code bytes, 17,408 writable data bytes and 6,144 relocation bytes. The whole DLL still differs. The remaining section differences are two debug timestamps, the PDB identifier and age, and the export timestamp. Each build also differs in 188 header bytes and lacks the 4,800 bytes beyond retail's last section. These scoped links leave the complete ledgers unchanged.
+
+| Build | Whole file | .text | .rdata | .data | .reloc |
+|---|---:|---:|---:|---:|---:|
+| Retained control at `541f95482` | 6,137 | 910 | 41 | 0 | 15 |
+| Both Release methods in the encoder object, int12 tier0 | 5,203 | 0 | 32 | 0 | 0 |
+| Clean link with SDK tier0 from Git | 5,017 | 0 | 29 | 0 | 0 |
+| Clean link with the same archive supplied by path | 5,016 | 0 | 28 | 0 | 0 |
+
+### How MSVC folded Release
+
+The control put one 11-byte `delete this` method in each codec object. Reversing the objects also reversed the surrounding functions and left 3,714 code differences. Putting both objects in a library and extracting the frame wrapper first reproduced the 910 differences. Moving the empty Release build's `debug_dll_check.obj` before `pointeroverride.obj` moved the shared method to the right address but changed which allocator bodies LINK kept. That link differed in 1,071 code bytes.
+
+The [frame wrapper](../../../../engine/voice_codecs/frame_encoder/voice_codec_frame.h) now declares Release out of line only for Win32 x86 Speex. The [factory source](../../../../engine/voice_codecs/speex/VoiceEncoder_Speex.cpp) defines both virtual methods. MSVC 2013 Update 5 emits two adjacent COMDATs in `VoiceEncoder_Speex.obj`, each 11 bytes long with no relocations. A private `/OPT:NOICF` link kept both at RVAs `0xd270` and `0xd280`. The normal `/OPT:ICF` link folds them at `0xd160`. The vtable slots at `0x1c250` and `0x1c288` both point there. This reproduces the retail layout. The retail image alone cannot identify the original source arrangement or which symbol survived.
+
+A separate `/VERBOSE:ICF` link reported that LINK kept the frame wrapper's method and replaced the encoder's. The diagnostic switch also changed the `realloc` fold and introduced 201 code differences. The clean links used the normal VPC flags. With `BMS_WIN_SPEEX` absent, all 24 non-debug sections of the frame object matched the previous source in name, flags, contents and relocations.
+
+### Import hints and verification
+
+The [builder](../win/build.py) reads the unmodified `mp/src/lib/public/tier0.lib` from Source SDK 2013 commit `55ed12f8d1eb6887d348be03aee5573d44177ffb`. That October 2014 archive supplies retail's hints for `g_pMemAlloc`, `WriteMiniDump` and `Plat_IsInDebugSession` at 395, 378 and 327. The int12 archive supplied 431, 415 and 359. The SDK's current public archive and September 2015 MP archive also missed all three hints. Only Speex uses the older library.
+
+Run the [Speex comparison commands](#reproducing-the-speex-comparison) below with the SDK history available locally, or set `BMS_SPEEX_TIER0_LIB` to a copy of that archive. The builder checks its SHA-256 in either case. Speex now takes only interfaces and vstdlib from int12. The [probe](../win9/probe_runtime.py) requires exact raw code, writable data and relocations. It rejects the former shifted layout and the build with differing hints. Both clean builds passed the checks for CreateInterface, both Release slots, 21 direct calls, 2,851 relocations and 59 import slots. The raw whole-file comparison still returns status 1.
+
+| Input or output | SHA-256 |
+|---|---|
+| October 2014 MP tier0.lib | `75099891cbffd5b5da13d32b0c4c3f094b3ab2785d3fecf1baf7d437996f8469` |
+| Clean DLL using SDK history | `62a9d43164f9485c4355649482ded27b917f09e0bddeae565cfbd4b51fa275ec` |
+| Clean DLL using the archive path | `ac9ecf22a5877e23c421fecc3135ba1c4cde7d68d53c6eac84ff9e50fbca0463` |
+| Retail and both builds, .text | `b910d7695548a32de5070fe554026189f061f14d2c82a2d98098adccac71860d` |
+| Retail and both builds, .data | `7ab7b68cc9c802bada4e664bb821bf83cd35b433c3febc3b943272b4d7f6e784` |
+| Retail and both builds, .reloc | `2407fdfdd1ec6d8ff008e0479eee3942d45b84831016a7187295c1a4c50020be` |
+
+Both builds matched retail on 80 generated frames across five qualities, 1,712 encoded bytes and 12,800 decoded samples each. Both decoders still warn about request 4. All 43 win and win9 tests passed. A fresh Vorbis link reproduced 631 Decode differences, 466 Init and ReadMore differences, zero other code differences and all 84 import slots.
+
+The launcher still differed at nine KERNEL32 operands after a fresh build and an explicit CRT link. Resolving `GetSystemTimeAsFileTime` early increased that count to 117. InputSystem retained 118 differing code bytes. Resolving either `QueryPerformanceCounter` or `DeleteCriticalSection` early reduced that count to 39 but raised the read-only differences from 152 to 853 or 829 respectively. Neither project changed.
+
 ## Win32 Speex at `0e19429ad`
 
 Two clean builds of `bin/vaudio_speex.dll` reduced the raw code differences from 63,826 bytes to 910. All 17,408 bytes of writable data match. The DLL still differs from build 26713286. The complete ledgers remain unchanged.
@@ -12,7 +50,7 @@ Two clean builds of `bin/vaudio_speex.dll` reduced the raw code differences from
 
 The control linked the bundled Win32 Release Speex archive, six project objects and the int12 FD dependencies. Its first 45,664 bytes of code already placed the Speex functions at retail addresses. The current tier1 string helpers brought in two CUtlBuffer conversion initializers. Those initializers shifted the code that followed by 144 bytes.
 
-The [Win32 builder](../win/build.py) now evaluates the VPC with `$RETAIL` for Speex and its private string archive. This selects `/GS-`, `/OPT:ICF` and `/DYNAMICBASE`. The SDK 2013 prebuilt tier1 archive left 21,877 different code bytes with libspeex first and 42,450 with tier1 first. Compiling the SDK's strtools.cpp with its own headers and linking that archive after libspeex reduced the count to 2,106. The final build also compiles SDK interface.cpp and memoverride.cpp against this checkout's headers. It keeps the local no-argument Plat_IsInDebugSession declaration. Only the Win32 x86 Speex build indexes the supplied packet directly in [Decompress](../../../../engine/voice_codecs/frame_encoder/voice_codec_frame.cpp). The narrowband decoder reads every byte of a full packet.
+The [Win32 builder](../win/build.py) now evaluates the VPC with `$RETAIL` for Speex and its private string archive. This selects `/GS-`, `/OPT:ICF` and `/DYNAMICBASE`. The SDK 2013 prebuilt tier1 archive left 21,877 different code bytes with libspeex first and 42,450 with tier1 first. Compiling the SDK's strtools.cpp with its own headers and linking that archive after libspeex reduced the count to 2,106. The final build also compiles SDK interface.cpp and memoverride.cpp against this checkout's headers. It keeps the local no-argument Plat_IsInDebugSession declaration. Only the Win32 x86 Speex build indexes the supplied packet directly in [Decompress](../../../../engine/voice_codecs/frame_encoder/voice_codec_frame.h). The narrowband decoder reads every byte of a full packet.
 
 The linker folded the two identical Release methods at RVA `0xcdc0`. Retail chose `0xd160`. This shifts the intervening functions by 16 bytes. The [probe](../win9/probe_runtime.py) counts every raw difference before checking the correspondence. It verifies every code byte by function, including 21 direct call targets, all 2,851 relocations and their targets, all 59 import slots and CreateInterface at `0xc720`. The remaining read-only differences include vtable pointers, three tier0 import hints and build metadata. Retail has 4,800 trailing bytes beyond its last section and a zero certificate directory size.
 
@@ -20,7 +58,7 @@ Two further builds reproduced the same code hash and all 910 differences. Of tho
 
 ### Reproducing the Speex comparison
 
-Use the existing VS2013 Update 5 toolchain, int12 FD tier0, interfaces and vstdlib archives, and SDK 2013 source tree. Set `BMS_SDK2013_PUBLIC` to the SDK's public directory if it differs from `/Volumes/Storage/sco/source-sdk-2013/src/public`. Run each command separately from the checkout. Set `OUT` to the Release directory printed by the probe. The probe exits with status 1 for a whole-file difference. Each invocation uses a private null-graphics Wine prefix.
+Use the existing VS2013 Update 5 toolchain, int12 FD interfaces and vstdlib archives, and the SDK 2013 source tree. For `969c65d36` and later, use the October 2014 tier0 archive described above. Earlier builds used int12 FD tier0. Set `BMS_SDK2013_PUBLIC` to the SDK's public directory if it differs from `/Volumes/Storage/sco/source-sdk-2013/src/public`. Run each command separately from the checkout. Set `OUT` to the Release directory printed by the probe. The probe exits with status 1 for a whole-file difference. Each invocation uses a private null-graphics Wine prefix.
 
 ```sh
 /tmp/bms-build-slot.4TT41yoz/run-win mkdir -p "$PWD/.scratch"
