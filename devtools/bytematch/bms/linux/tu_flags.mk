@@ -26,6 +26,12 @@ $(OBJ_DIR)/qrc_BlackMesaUI.cpp: $(OBJ_DIR)/.source-date-epoch
 endif
 endif
 
+# Keep the workshop availability check separate from the logon check.
+ifneq ($(filter engine_linux32.mak engine_linux32_srv.mak,$(BMS_MAK)),)
+$(OBJ_DIR)/sv_steamauth.o: override GCC_ExtraCompilerFlags += -DBMS_SCOUT_WORKSHOP
+$(OBJ_DIR)/sv_steamauth.o: /tu_flags.mk
+endif
+
 # Only bsppack pulls the codec wrapper from this archive. It calls libc
 # malloc/free directly and has no opportunistic compressor.
 ifeq ($(BMS_MAK),lzma_linux32.mak)
