@@ -1,5 +1,92 @@
 # Linux raw hashes for Black Mesa 26713286
 
+## Scout shader API at `397ee2960`
+
+The [new default](linux-scout-matrix.tsv) uses the empty selection stack on Linux i386 with GCC 4.8. It restores all ten virtual addresses that blocked the earlier trial. It keeps every exact linked range, correct virtual address and matching virtual body from **both** earlier links. The library still differs from build 26713286. The full ledgers remain unchanged at **0 of 50** whole-file matches.
+
+| Shader API check | [Previous default](linux-scout-fog.tsv) | [Selection stack trial](linux-scout-selection.tsv) | New default |
+|---|---:|---:|---:|
+| Differing file bytes | 30,034 | 14,280 | 12,961 |
+| Differing `.text` bytes | 18,276 | 11,837 | 10,695 |
+| Exact linked ranges out of 2,975 | 1,281 | 2,898 | 2,903 |
+| Bytes in exact ranges | 106,451 | 721,605 | 724,030 |
+| Changed addresses out of 1,613 virtual slots | 59 | 69 | 59 |
+| Exact virtual bodies at their respective addresses | 1,056 | 1,582 | 1,587 |
+| Exact virtual bodies at the retail address | 1,019 | 1,540 | 1,550 |
+
+| Method | Address | Bytes | Thunk address |
+|---|---:|---:|---:|
+| `MultMatrixLocal` | `0x3e9c0` | 477 | `0x3eba0` |
+| `MultMatrix` | `0x3ebb0` | 477 | `0x3ed90` |
+| `PopMatrix` | `0x3eda0` | 469 | `0x3ef80` |
+| `ScaleXY` | `0x3ef90` | 501 | `0x3f190` |
+| `Translate` | `0x3f1a0` | 501 | `0x3f3a0` |
+
+All ten bodies match. The trial already had identical 13-byte thunks at these five addresses, but the slots pointed at the wrong ones. The five method bodies add 2,425 exact bytes. The new `vtable_order.py` output matches the previous default byte for byte. All 1,613 lengths agree with retail.
+
+### Finding the order
+
+I checked the saved object permutations against the slot names from `vtable_order.py`. Length alone cannot distinguish the two multiply methods or the two 501-byte methods. GCC's `-fdump-ipa-inline-details` showed that it split the methods and inlined `UpdateMatrixTransform` into the split bodies in their eventual emission order. I used those decisions to screen permutations, then compiled and linked candidates. One link reached 2,905 exact ranges but lost four correct addresses by reversing `PopMatrix` and `MultMatrix`. I discarded it.
+
+The Scout source now puts `MultMatrixLocal` after `PopMatrix`, keeps `LoadCameraToWorld` before `LoadMatrix` and puts `Ortho` and `Scale` before `Translate`. Restoring the shared color and fog order and changing the Scout stencil setter order recovered the other displaced slots. The 3,452-byte constructor at `0x47260`, its 45-byte exception table at `0xf3880`, all three 108-byte destructors and both GOT sections still match retail.
+
+### Rechecking the links
+
+I rebuilt only `materialsystem/shaderapidx9/shaderapidx8.cpp` with the previous default command, Scout 0.20221019.0 amd64, GCC 4.8.4 and the i386 assembler. I used private copies of the other 17 objects, the read-only Linux 28 focus archives and the same Scout i386 link, debug and strip commands. No selection stack define is needed. The measurement checkout retains the compile and link commands in `obj_bms/probe/normal` and `obj_bms/probe/shaderapidx9.link`.
+
+Run this from the measurement checkout with pyelftools. Each locally built library needs its own debug companion beside it. The check compares sets of matching ranges and slots, so an unrelated gain cannot hide a lost match.
+
+```bash
+L=devtools/bytematch/bms/linux
+P=/Users/yashsingh/.t3/worktrees/source-engine/t3-502c9f33-d8f162ff05920edd/obj_bms/probe
+R=/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286
+PYTHONPATH="$L" python3 - "$L/../reports" "$R" "$P" "$P/selection" obj_bms/probe <<'PY'
+import csv
+from pathlib import Path
+import sys
+from elftools.elf.elffile import ELFFile
+import raw_hashes, verify_ledger, vtable_order
+
+reports, retail, *roots = map(Path, sys.argv[1:])
+name = 'bin/shaderapidx9.so'
+ref = retail / name
+
+def ranges(path):
+    with path.open('rb') as f:
+        elf = ELFFile(f)
+        text = elf.get_section_by_name('.text')
+        start, data = text['sh_addr'], text.data()
+        frames = vtable_order.Image(elf).frames
+        return {(a, n): data[a-start:a-start+n] for a, n in frames.items()
+                if start <= a and a+n <= start+len(data)}
+
+target = ranges(ref)
+results = []
+for label, root in zip(('fog', 'selection', 'matrix'), roots):
+    path = root / 'game' / name
+    with (reports / f'linux-scout-{label}.tsv').open() as f:
+        row, = csv.DictReader(f, delimiter='\t')
+    assert row['file'] == name
+    assert list(map(str, raw_hashes.compare(path, ref))) == list(row.values())[1:8]
+    assert verify_ledger.check_pair(row, path, ref) == list(row.values())[8:10]
+    code = ranges(path)
+    assert len(code) == len(target) == 2975
+    exact = {k for k, data in code.items() if target.get(k) == data}
+    rows, names = vtable_order.compare(path, ref)
+    assert len(rows) == 1613 and all(n == m for *_, n, m in rows)
+    addresses = {(t, o) for t, o, a, b, n, m in rows if a == b}
+    bodies = {(t, o) for t, o, a, b, n, m in rows if code[a, n] == target[b, m]}
+    print(label, len(exact), sum(n for a, n in exact), len(rows)-len(addresses),
+          len(bodies), len(addresses & bodies))
+    results.append((exact, addresses, bodies))
+for previous in results[:2]:
+    for old, new in zip(previous, results[2]):
+        assert old <= new
+PY
+```
+
+I also verified both file digests with `shasum -a 256`. The Linux, win, win9 and macOS installer suites passed 16, 3, 25 and 10 tests. Clang preprocessing against `e41822dbf` preserved the Win32, macOS and Linux x86-64 tokens after expanding each revision's local shader inline files and retaining other include names. I did not build those platforms or run the game.
+
 ## Scout StudioRender at `da0db7c5b`
 
 The [two focused StudioRender links](linux-scout-studio.tsv) now have the retail `.text` size of 847,624 bytes. Both keep all 174 previously exact linked ranges and gain 336. Of the 1,839 ranges wholly inside `.text`, the 510 matches cover 98,521 bytes. The server still matches 934 of 935 named object functions, with no wrong targets or literals.
