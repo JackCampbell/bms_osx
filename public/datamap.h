@@ -154,8 +154,11 @@ DECLARE_FIELD_SIZE( FIELD_MATERIALINDEX,	sizeof(int) )
 #define DEFINE_BITFIELD(name,fieldtype,bitcount)	DEFINE_ARRAY(name,fieldtype,((bitcount+FIELD_BITS(fieldtype)-1)&~(FIELD_BITS(fieldtype)-1)) / FIELD_BITS(fieldtype) )
 #define DEFINE_INDEX(name,fieldtype)			_FIELD(name, fieldtype, 1,  FTYPEDESC_INDEX, NULL, 0 )
 
-#define DEFINE_EMBEDDED( name )						\
-	{ FIELD_EMBEDDED, #name, { (int)_hacky_datamap_offsetof(classNameTypedef, name), 0 }, 1, FTYPEDESC_SAVE, NULL, NULL, NULL, &(((classNameTypedef *)0)->name.m_DataMap), sizeof( ((classNameTypedef *)0)->name ), NULL, 0, 0.0f }
+#define DEFINE_EMBEDDED( name ) \
+	DEFINE_EMBEDDED_MAP( name, #name, (((classNameTypedef *)0)->name.m_DataMap) )
+
+#define DEFINE_EMBEDDED_MAP( name, fieldName, map ) \
+	{ FIELD_EMBEDDED, fieldName, { (int)_hacky_datamap_offsetof(classNameTypedef, name), 0 }, 1, FTYPEDESC_SAVE, NULL, NULL, NULL, &map, sizeof( ((classNameTypedef *)0)->name ), NULL, 0, 0.0f }
 
 #define DEFINE_EMBEDDED_OVERRIDE( name, overridetype )	\
 	{ FIELD_EMBEDDED, #name, { (int)_hacky_datamap_offsetof(classNameTypedef, name), 0 }, 1, FTYPEDESC_SAVE, NULL, NULL, NULL, &((overridetype *)0)->m_DataMap, sizeof( ((classNameTypedef *)0)->name ), NULL, 0, 0.0f }
@@ -315,8 +318,10 @@ struct datamap_t
 //
 // Macros used to implement datadescs
 //
-#define DECLARE_SIMPLE_DATADESC() \
-	static datamap_t m_DataMap; \
+#define DECLARE_SIMPLE_DATADESC() DECLARE_DATADESC_MEMBERS( datamap_t )
+
+#define DECLARE_DATADESC_MEMBERS( mapType ) \
+	static mapType m_DataMap; \
 	static datamap_t *GetBaseMap(); \
 	template <typename T> friend void DataMapAccess(T *, datamap_t **p); \
 	template <typename T> friend datamap_t *DataMapInit(T *);
@@ -348,7 +353,8 @@ struct datamap_t
 	BEGIN_DATADESC_GUTS( className )
 
 #define BEGIN_DATADESC_GUTS( className ) \
-	BEGIN_DATADESC_GUTS_NAMED( className, (#className) )
+	BEGIN_DATADESC_GUTS_NAMED( className, (#className) ) \
+	BEGIN_DATADESC_FIELDS( className, className::m_DataMap )
 
 #define BEGIN_DATADESC_GUTS_NAMED( className, nameArgs ) \
 	template <typename T> datamap_t *DataMapInit(T *); \
@@ -361,26 +367,30 @@ struct datamap_t
 	template <> datamap_t *DataMapInit<className>( className * ) \
 	{ \
 		typedef className classNameTypedef; \
-		static CDatadescGeneratedNameHolder nameHolder nameArgs; \
-		className::m_DataMap.baseMap = className::GetBaseMap(); \
+		static CDatadescGeneratedNameHolder nameHolder nameArgs;
+
+#define BEGIN_DATADESC_FIELDS( className, map ) \
+		map.baseMap = className::GetBaseMap(); \
 		static typedescription_t dataDesc[] = \
 		{ \
 		{ FIELD_VOID,0, {0,0},0,0,0,0,0,0}, /* so you can define "empty" tables */
 
-#define END_DATADESC() \
+#define END_DATADESC() END_DATADESC_FIELDS( classNameTypedef::m_DataMap )
+
+#define END_DATADESC_FIELDS( map ) \
 		}; \
 		\
 		if ( sizeof( dataDesc ) > sizeof( dataDesc[0] ) ) \
 		{ \
-			classNameTypedef::m_DataMap.dataNumFields = SIZE_OF_ARRAY( dataDesc ) - 1; \
-			classNameTypedef::m_DataMap.dataDesc 	  = &dataDesc[1]; \
+			map.dataNumFields = SIZE_OF_ARRAY( dataDesc ) - 1; \
+			map.dataDesc = &dataDesc[1]; \
 		} \
 		else \
 		{ \
-			classNameTypedef::m_DataMap.dataNumFields = 1; \
-			classNameTypedef::m_DataMap.dataDesc 	  = dataDesc; \
+			map.dataNumFields = 1; \
+			map.dataDesc = dataDesc; \
 		} \
-		return &classNameTypedef::m_DataMap; \
+		return &map; \
 	}
 
 // used for when there is no data description
@@ -412,6 +422,14 @@ struct datamap_t
 // Forward compatability with potential seperate byteswap datadescs
 
 #define DECLARE_BYTESWAP_DATADESC() DECLARE_SIMPLE_DATADESC()
+
+#if defined( _MSC_VER ) && defined( _M_IX86 ) && defined( MDLCACHE_DLL_EXPORT )
+// Win32 datacache owns these maps together in studiobyteswap.cpp.
+#define DECLARE_STUDIO_BYTESWAP_DATADESC() DECLARE_DATADESC_MEMBERS( datamap_t & )
+#else
+#define DECLARE_STUDIO_BYTESWAP_DATADESC() DECLARE_BYTESWAP_DATADESC()
+#endif
+
 #define BEGIN_BYTESWAP_DATADESC(name) BEGIN_SIMPLE_DATADESC(name) 
 #define BEGIN_BYTESWAP_DATADESC_(name,base) BEGIN_SIMPLE_DATADESC_(name,base) 
 #define END_BYTESWAP_DATADESC() END_DATADESC()
