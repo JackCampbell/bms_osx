@@ -431,11 +431,19 @@ void CXenGruntPod::UpdateEntityCollisionsWith( const char *pszEntityName, bool b
 {
 	IPhysicsObject *pMyPhys = VPhysicsGetObject();
 	CBaseEntity *pEntity = NULL;
+#ifdef BMS_WIN32_SERVER
+	do
+	{
+		pEntity = gEntList.FindEntityByName( pEntity, pszEntityName );
+		if ( !pEntity )
+			continue;
+#else
 	for ( ;; )
 	{
 		pEntity = gEntList.FindEntityByName( pEntity, pszEntityName );
 		if ( !pEntity )
 			break;
+#endif
 
 		IPhysicsObject *pOtherPhys = pEntity->VPhysicsGetObject();
 		if ( pMyPhys && pOtherPhys )
@@ -449,7 +457,11 @@ void CXenGruntPod::UpdateEntityCollisionsWith( const char *pszEntityName, bool b
 				PhysDisableEntityCollisions( pMyPhys, pOtherPhys );
 			}
 		}
+#ifdef BMS_WIN32_SERVER
+	} while ( pEntity );
+#else
 	}
+#endif
 
 	int nIndex = m_IgnoreCollisionWithTargetEntityNamesList.FindPredicate( [pszEntityName]( const string_t &iszName )
 	{
@@ -505,10 +517,19 @@ void CXenGruntPod::Spawn()
 
 void CXenGruntPod::ProcessEntitiesToIgnoreCollisionWith( bool bEnable )
 {
+#ifdef BMS_WIN32_SERVER
+	const string_t *p = m_IgnoreCollisionWithTargetEntityNamesList.Base();
+	const string_t *pEnd = p + m_IgnoreCollisionWithTargetEntityNamesList.Count();
+	for ( ; p != pEnd; ++p )
+	{
+		UpdateEntityCollisionsWith( STRING( *p ), bEnable );
+	}
+#else
 	for ( string_t iszName : m_IgnoreCollisionWithTargetEntityNamesList )
 	{
 		UpdateEntityCollisionsWith( STRING( iszName ), bEnable );
 	}
+#endif
 }
 
 void CXenGruntPod::InputAddTargetEntityToIgnore( inputdata_t &inputdata )

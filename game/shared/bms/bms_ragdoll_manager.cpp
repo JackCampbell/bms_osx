@@ -63,6 +63,11 @@ static const char *s_szDebugRagdollNames[] =
 	NULL,
 };
 
+#ifdef BMS_WIN32_SERVER
+// Keep the local player vector cleanup out of line in UpdateList.
+template __declspec(noinline) void CUtlVector< CBasePlayer * >::Purge();
+#endif
+
 class CBlackMesaRagdollManager : public IBlackMesaRagdollManager, public CAutoGameSystemPerFrame
 {
 public:

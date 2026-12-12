@@ -680,7 +680,11 @@ bool CBM_MP_GameRules::ArePlayersInSpawnPointPVS( CBaseEntity *pSpot )
 
 			Vector vecToSpot = pSpot->GetAbsOrigin() - pPlayer->GetAbsOrigin();
 			VectorNormalize( vecToSpot );
+#ifdef BMS_WIN32_SERVER
+			vecForward = vecForward.Normalized();
+#else
 			VectorNormalize( vecForward );
+#endif
 
 			if ( DotProduct( vecToSpot, vecForward ) <= 0.0f )
 				return true;
@@ -1018,6 +1022,16 @@ void CBM_MP_GameRules::CreateDefaultTeams( void )
 
 void CBM_MP_GameRules::SetupPreservedEntList( void )
 {
+#ifdef BMS_WIN32_SERVER
+	for ( int i = 0; i < (int)ARRAYSIZE( s_szPreserveEnts ); ++i )
+	{
+		const char *pszName = s_szPreserveEnts[i];
+		if ( !pszName[0] )
+			break;
+
+		m_PreservedEntities.Insert( CUtlConstString( pszName ) );
+	}
+#else
 	int i = 0;
 	do
 	{
@@ -1027,6 +1041,7 @@ void CBM_MP_GameRules::SetupPreservedEntList( void )
 		m_PreservedEntities.Insert( CUtlConstString( s_szPreserveEnts[i] ) );
 		i++;
 	} while ( i < ARRAYSIZE( s_szPreserveEnts ) );
+#endif
 #line 1026
 }
 

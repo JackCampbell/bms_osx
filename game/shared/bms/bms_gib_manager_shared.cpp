@@ -52,6 +52,26 @@ void CBlackMesaSharedGibManager::PruneGibList( void )
 {
 	for ( int i = 0; i < BM_GIB_TYPE_COUNT; i++ )
 	{
+#ifdef BMS_WIN32_SERVER
+		if ( (unsigned int)m_GibLists[i].Count() <= m_nIdealGibCount[i] )
+			continue;
+
+		unsigned int nRemoved = 0;
+		for ( int it = m_GibLists[i].Head(); it != m_GibLists[i].InvalidIndex(); it = m_GibLists[i].Next( it ) )
+		{
+			CHandle< CBaseAnimating > hGib = m_GibLists[i][it];
+			if ( !ShouldRemoveGib( hGib, i ) )
+				continue;
+
+			if ( hGib )
+				RemoveGib( hGib, i );
+
+			m_GibLists[i].Remove( it );
+
+			if ( ++nRemoved >= m_nPerFrameGibRemovalCount[i] )
+				break;
+		}
+#else
 		CUtlLinkedList< CHandle< CBaseAnimating >, unsigned short > &list = m_GibLists[i];
 		if ( m_nIdealGibCount[i] >= (unsigned int)list.Count() )
 			continue;
@@ -71,6 +91,7 @@ void CBlackMesaSharedGibManager::PruneGibList( void )
 			if ( ++nRemoved >= m_nPerFrameGibRemovalCount[i] )
 				break;
 		}
+#endif
 	}
 }
 
