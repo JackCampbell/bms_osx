@@ -23,6 +23,9 @@
 #include "sys.h"
 #ifdef BMS_WIN32
 #include "host_cmd.h"
+// VC12 orders the save data maps by their first declarations.
+#include "host_game_header.inl"
+#include "gl_model_private.h"
 #endif
 #include "cdll_int.h"
 #include "tmessage.h"
@@ -255,16 +258,9 @@ void SaveResetMemory()
 //-----------------------------------------------------------------------------
 // 
 //-----------------------------------------------------------------------------
-struct GAME_HEADER
-{
-	DECLARE_SIMPLE_DATADESC();
-
-	char	mapName[32];
-	char	comment[80];
-	int		mapCount;		// the number of map state files in the save file.  This is usually number of maps * 3 (.hl1, .hl2, .hl3 files)
-	char	originMapName[32];
-	char	landmark[256];	int		skillLevel;		int		skillPuzzleLevel;
-};
+#ifndef BMS_WIN32
+#include "host_game_header.inl"
+#endif
 
 struct SAVE_HEADER 
 {

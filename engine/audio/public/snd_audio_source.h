@@ -94,6 +94,12 @@ inline int CalcSampleSize( int bitsPerSample, int _channels )
 
 class CSentence;
 class CSfxTable;
+#ifdef BMS_WIN32
+// VC12 emits the flush counter before the cached type and cache pointer.
+class CAudioSourceCachedInfo;
+#include "snd_cached_info_handle.inl"
+#endif
+
 class CAudioSourceCachedInfo : public IBaseCacheInfo
 {
 public:
@@ -375,56 +381,11 @@ public:
 
 extern IAsyncWavDataCache *wavedatacache;
 
-struct CAudioSourceCachedInfoHandle_t
-{
-	CAudioSourceCachedInfoHandle_t() :
-		info( NULL ),
-		m_FlushCount( 0 )
-	{
-	}
-
-	CAudioSourceCachedInfo	*info;
-	unsigned int			m_FlushCount;
-
-	inline CAudioSourceCachedInfo *Get( int audiosourcetype, bool soundisprecached, CSfxTable *sfx, int *pcacheddatasize )
-	{
-		VPROF("CAudioSourceCachedInfoHandle_t::Get");
-
-		if ( m_FlushCount != s_nCurrentFlushCount )
-		{
-			// Reacquire
-			info = audiosourcecache->GetInfo( audiosourcetype, soundisprecached, sfx );
-
-			if ( pcacheddatasize )
-			{
-				*pcacheddatasize = info ? info->CachedDataSize() : 0;
-			}
-
-			// Tag as current
-			m_FlushCount = s_nCurrentFlushCount;
-		}
-		return info;
-	}
-
-	inline bool IsValid()
-	{
-		return !!( m_FlushCount == s_nCurrentFlushCount );
-	}
-
-	inline CAudioSourceCachedInfo *FastGet()
-	{
-		VPROF("CAudioSourceCachedInfoHandle_t::FastGet");
-
-		if ( m_FlushCount != s_nCurrentFlushCount )
-		{
-			return NULL;
-		}
-		return info;
-	}
-
-	static void				InvalidateCache();
-	static unsigned int		s_nCurrentFlushCount;
-};
+#ifdef BMS_WIN32
+#include "snd_cached_info_get.inl"
+#else
+#include "snd_cached_info_handle.inl"
+#endif
 
 
 //-----------------------------------------------------------------------------

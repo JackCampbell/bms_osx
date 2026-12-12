@@ -3973,7 +3973,7 @@ void CModelRender::StaticPropColorMeshCallback( void *pContext, const void *pDat
 			for ( int i = 0; i < numVertexes; i++ )
 			{
 #ifdef BMS_WIN32
-				nCSMNonZero += ( *(unsigned int *)( pIn + i * 16 + 12 ) != 0x80000000 );
+				nCSMNonZero += ( ( (const unsigned int *)pIn )[i * numLightingComponents + 3] != 0x80000000 );
 #else
 				if ( *(unsigned int *)( pIn + i * 16 + 12 ) != 0x80000000 )
 				{

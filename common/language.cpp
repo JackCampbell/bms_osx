@@ -8,9 +8,13 @@
 #include "tier0/dbg.h"
 #include "tier1/strtools.h"
 
-// NOTE: This has to be the last file included!
+#ifdef BMS_WIN32
+// Keep the Win32 language tables ahead of the debug allocation wrappers.
+#include "tier0/memalloc.h"
+static const int k_LanguageCount = k_Lang_MAX + 1;
+#else
 #include "tier0/memdbgon.h"
-
+#endif
 
 struct Language_t
 {	
@@ -63,6 +67,11 @@ static const Language_t s_LanguageNames[] =
 	{	"Vietnamese",			"vietnamese",	"#GameUI_Language_vietnamese",			"vi - VN",	k_Lang_Vietnamese,	1066 },
 	{	"Arabic",				"arabic",		"#GameUI_Language_arabic",				"ar - SA",	k_Lang_Arabic,	1025 },
 };	
+
+#ifdef BMS_WIN32
+#include "tier0/memdbgon.h"
+COMPILE_TIME_ASSERT( Q_ARRAYSIZE(s_LanguageNames) == k_LanguageCount );
+#endif
 
 //-----------------------------------------------------------------------------
 // Purpose: translate language enum into closests windows language code ID

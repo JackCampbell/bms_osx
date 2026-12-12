@@ -12,6 +12,24 @@ import build9
 
 
 class EngineLinkOrderTest(unittest.TestCase):
+    def test_engine_archive_directories_and_flags(self):
+        args = SimpleNamespace(no_ftol3=False, no_deps=True, no_compile=False, clean=False,
+                               files="mathlib_base.cpp,interfaces.cpp", link=False, skip_existing=False,
+                               zi=False, chunk=1, jobs=1)
+        with tempfile.TemporaryDirectory() as root, patch.object(build9, "REPO", root), \
+                patch.object(build9.B2, "REPO", root), patch.object(build9, "OUT", os.path.join(root, "out")), \
+                patch.object(build9.B, "run_in", return_value=(0, 0)) as run, redirect_stdout(StringIO()):
+            Path(root, "devtools/bytematch/bms/win9").mkdir(parents=True)
+            builder = build9.Builder9(args)
+            for name, directory, define in (("mathlib_studio", "mathlib/studio", "/DBMS_WIN_STUDIO_MATH"),
+                                            ("interfaces_engine", "interfaces/engine", "/DBMS_WIN32")):
+                run.reset_mock()
+                module = builder.build(name)
+                self.assertEqual(module["project_dir"], directory)
+                self.assertTrue(Path(root, directory, "Release").is_symlink())
+                run.assert_called_once()
+                self.assertIn(define, run.call_args.args[2])
+
     def test_session_before_demo_and_workshop_last(self):
         sources = build9.M.module("engine")["sources"]
         original = list(sources)
@@ -85,6 +103,17 @@ class DependencyTest(unittest.TestCase):
                 builder.compile(target, self.module)
                 flags = run.call_args.args[2]
                 self.assertEqual("/DBMS_WIN32" in flags, target in ("engine", "client_bms"))
+
+    def test_only_engine_uses_private_archives(self):
+        self.args.no_deps = True
+        self.args.files = "fixture.cpp"
+        for target in ("engine", "client_bms"):
+            self.module["libs"] = [{"project": "mathlib"}, {"project": "interfaces"}]
+            with patch.object(build9.B2, "resolve_module_name", return_value=target), \
+                    patch.object(build9.B, "run_in", return_value=(0, 0)), redirect_stdout(StringIO()):
+                module = build9.Builder9(self.args).build(target)
+            expected = ["mathlib_studio", "interfaces_engine"] if target == "engine" else ["mathlib", "interfaces"]
+            self.assertEqual([lib["project"] for lib in module["libs"]], expected)
 
     def test_studio_math_archive_is_private(self):
         self.args.no_compile = self.args.no_deps = True
@@ -165,13 +194,14 @@ class DependencyTest(unittest.TestCase):
         for path in directx:
             path.touch()
         self.module.update(type="dll", sources=[], link=[], link_objects=[], system_libs=[],
-                           file_libs=[dict(path=str(path)) for path in directx],
-                           libs=[dict(project="interfaces"), dict(project="dmxloader")])
+                           file_libs=[dict(path=str(path)) for path in directx])
         for output in ("engine", "client"):
             self.module["output"] = output
+            self.module["libs"] = [dict(project="interfaces"), dict(project="dmxloader")]
             builder = build9.Builder9(self.args)
             for name in ("interfaces", "dmxloader"):
-                builder.built[name] = dict(type="lib", output=name, libs=[], _lib=name + ".lib")
+                key = "interfaces_engine" if output == "engine" and name == "interfaces" else name
+                builder.built[key] = dict(type="lib", output=name, libs=[], _lib=name + ".lib")
             with self.subTest(output=output), redirect_stdout(StringIO()), \
                     patch.object(build9.B2, "resolve_module_name", side_effect=lambda x: x), \
                     patch.object(build9.B, "wineserver_kill"), patch.object(build9.B, "run_in", return_value=(0, 0)) as run:

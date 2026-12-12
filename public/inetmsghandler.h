@@ -126,6 +126,9 @@ public:
 class SVC_Print;
 class SVC_ServerInfo;
 class SVC_SendTable;
+#ifdef BMS_WIN32
+class SVC_SetPauseTimed;
+#endif
 class SVC_ClassInfo;
 class SVC_SetPause;
 class SVC_CreateStringTable;
@@ -147,7 +150,9 @@ class SVC_Menu;
 class SVC_GameEventList;
 class SVC_GetCvarValue;
 class SVC_CmdKeyValues;
+#ifndef BMS_WIN32
 class SVC_SetPauseTimed;
+#endif
 
 class IServerMessageHandler : public INetMessageHandler
 {

@@ -67,12 +67,13 @@ extern float g_ClockSyncArray[];
 extern int g_SoundClockPaintTime[];
 extern bool s_bOnLoadScreen;
 extern class CActiveChannels g_ActiveChannels;
+extern int total_channels;
+#include "snd_audio_source.h"
 #endif
 #include "snd_channels.h"
-#ifdef BMS_WIN32
-extern class IAudioSourceCache *audiosourcecache;
-#endif
+#ifndef BMS_WIN32
 #include "snd_audio_source.h"
+#endif
 #include "snd_convars.h"
 #include "snd_dev_common.h"
 #include "snd_dev_direct.h"

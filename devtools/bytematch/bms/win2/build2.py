@@ -168,11 +168,17 @@ STANDIN2_MAP = {
     "lib/common/binkw32.lib": "empty",
 }
 
+# The engine uses StudioRender's math globals and its own interface order.
+# Keep separate archive directories even when a build reuses dependencies.
+ENGINE_ARCHIVES = {"mathlib": "mathlib_studio", "interfaces": "interfaces_engine"}
+
 # Extra per-project defines needed on Windows
 EXTRA_PROJ_DEFINES = {
     "bitmap": ["NO_X360_XDK"],
     "vtf": ["NO_X360_XDK"],
     "engine": ["NO_X360_XDK", "BMS_WIN32"],
+    "mathlib_studio": [B.MATHLIB_VARIANTS["mathlib_studio"]],
+    "interfaces_engine": ["BMS_WIN32"],
     "gameui": ["NO_X360_XDK"],
     "vguimatsurface": ["NO_X360_XDK"],
     "client_bms": ["NO_X360_XDK", "BMS_WIN32"],
@@ -484,10 +490,19 @@ class Builder2(B.Builder):
         key = resolve_module_name(name)
         if key in self.built:
             return self.built[key]
-        m = M.module(key)
+        if key in ENGINE_ARCHIVES.values():
+            project, variant = key.rsplit("_", 1)
+            m = M.module(project)
+            m["project_dir"] = os.path.join(m["project_dir"], variant)
+            os.makedirs(os.path.join(REPO, m["project_dir"]), exist_ok=True)
+        else:
+            m = M.module(key)
         mod_stem = os.path.splitext(os.path.basename(key))[0] if key.endswith(".vpc") else key
         if mod_stem in OUTPUT_OVERRIDE:
             m["output"] = OUTPUT_OVERRIDE[mod_stem]
+        if mod_stem == "engine":
+            m["libs"] = [dict(lib, project=ENGINE_ARCHIVES[lib["project"]])
+                         if lib.get("project") in ENGINE_ARCHIVES else lib for lib in m["libs"]]
         have_srcs = {s["path"].lower() for s in m["sources"]}
         for es in EXTRA_SOURCES.get(mod_stem.lower(), []):
             if es["path"].lower() not in have_srcs:

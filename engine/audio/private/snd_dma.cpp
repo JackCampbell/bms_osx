@@ -6205,10 +6205,17 @@ void S_Update( const AudioState_t *pAudioState )
 	CChannelList list;
 	g_ActiveChannels.GetActiveChannels( list );
 
+#ifdef BMS_WIN32
+	int i;
+#endif
 	if (snd_spatialize_roundrobin.GetInt() == 0)
 	{
 		// spatialize each channel each time
+#ifdef BMS_WIN32
+		for ( i = 0; i < list.Count(); i++ )
+#else
 		for ( int i = 0; i < list.Count(); i++ )
+#endif
 		{
 			ch = list.GetChannel(i);
 			Assert(ch->sfx);
@@ -6228,7 +6235,11 @@ void S_Update( const AudioState_t *pAudioState )
 		unsigned int robinmask = (1 << snd_spatialize_roundrobin.GetInt()) - 1;
 
 		// now do static channels
+#ifdef BMS_WIN32
+		for ( i = 0 ; i < list.Count() ; ++i )
+#else
 		for ( int i = 0 ; i < list.Count() ; ++i )
+#endif
 		{
 			ch = list.GetChannel(i);
 			Assert(ch->sfx);

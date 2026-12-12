@@ -302,3 +302,66 @@ All 19,212 map entries retained their addresses. The check compared all 18,932 p
 The rendering range dropped from 105 to 64 raw differences. Of 241 bodies, 239 match literally and the same 239 match outside COFF relocations. All 177 JPEG bodies, five voice callbacks, 212 DSP functions and 85 mixer functions remain literal.
 
 The link emitted no LNK4206. The librarian reported LNK4221 for `newbitbuf.obj`. Compiles reported C4189 in RichText, C4355 in Workshop, C4800 in gl_lightmap and C4389 in l_studio. All 61 win9 tests passed. The edited sources retained the parent tokens and include order under Scout, Darwin and ordinary VC12 x86 defines after expanding local inline files and treating other includes as references. This check did not build those platforms. No full build or game run was performed. The full ledgers are unchanged.
+
+## Win32 engine relocation targets and three instruction matches
+
+The scoped VC12 link started at `557636591` with the preceding `final.rsp`. All 65,285 .text HIGHLOW sites now have the retail addresses and values. The 101 corrections account for all 114 differing address bytes. The remaining 95 code bytes are outside relocations. The raw .text SHA-256 is `8096296ad8b5363f545c8cfc3e7c6e2ccdc0b5da812b7122bf0669fe7f7dee2a`.
+
+| Cumulative link | Whole-file differences | Raw .text differences | Differing HIGHLOW bytes | Literal map intervals |
+|---|---:|---:|---:|---:|
+| Previous `final` | 14,718 | 261 | 114 | 19,155 |
+| `pinned`, data and declaration order | 10,976 | 147 | 0 | 19,205 |
+| `meshreal`, color mesh stride | 10,972 | 143 | 0 | 19,206 |
+| `pass2`, channel index and collision interval | 10,924 | 95 | 0 | 19,208 |
+
+### Data layout
+
+| Original differing address bytes | Source change and linked result |
+|---:|---|
+| 40 | Declare `GAME_HEADER` after `host_cmd.h` and include `gl_model_private.h` before `cdll_int.h`. The order is `decallist_t` at 0x103fb8c8, `levellist_t` at 0x103fb8e0, `saverestore` at 0x103fb8f8, `GAME_HEADER` at 0x103fb8fc and `musicsave_t` at 0x103fb914. All 68 references to `saverestore` still match. |
+| 31 | Declare the audio cache handle before the cached info and define `Get` after the cache interface. Include the source header before the channels header in the audio PCH. The 15 flush counter references at 0x103f7f68, six type references at 0x103f7f6c and 25 cache pointer references at 0x103f7f70 all match. |
+| 20 | Use the existing StudioRender math variant for the engine. `s_bMathlibInitialized` precedes `vec3_origin` at 0x109ee5a2 and 0x109ee5a4. `lastExponent` is at 0x109ee5bc and the CPU flags start at 0x109ee5c0. |
+| 11 | Declare `g_pVideo` after the network interface in the engine's interfaces archive. The video pointer is at 0x109ee058. |
+| 10 | Declare the language count before the table, check its length at compile time and include the allocation debug wrappers after the table. The supported languages and `s_LanguageNames` start at 0x1035d870 and 0x1035d8f0. |
+| 2 | Define `CTouchLinks_ClientSide` before `CTriggerMoved`. Their vtables start at 0x1036945c and 0x10369468. A forward declaration alone left both addresses wrong. |
+
+The render PCH forward declarations, the position of `SVC_SetPauseTimed` and the earlier `inetmessage.h` include in `EngineSoundServer` restored RTTI order. The private archive keys `mathlib_studio` and `interfaces_engine` keep the engine's choices out of the default math and interfaces archives.
+
+Two rejected links illustrate why the previous exact fields need separate checks. Moving the language table to an early inline file displaced it by eight bytes and moved `lightcache_maxmiss` back four bytes. A later link fixed all original targets but lost 40 previously correct fields and 26 literal intervals. Declaring `total_channels` before the audio source header recovered 18 fields in `snd_dma`. Grouping the Portal and HL2 demo flags recovered the other 22 in `cl_main`, including references to the active lights.
+
+### Instruction changes and unsuccessful trials
+
+* `StaticPropColorMeshCallback` now indexes the fourth component with the vertex's component count as the stride. This fixed four bytes. Unsigned loop counters changed the signed branches and still missed one or two bytes.
+* `S_Update` shares one signed channel index across the full and round-robin loops. This fixed two bytes in the mask calculation. Initializing it before the mask and omitting the loop initializer instead raised the difference to 29. Reordering the mask operands alone did not help.
+* `IntersectRayWithBoxBrush` gives the epsilon-expanded first exit and last entry their own scope. This fixed all 46 bytes involving XMM6 and XMM7. Reordering the initial SIMD calculations or separating the axis times alone left the registers swapped.
+
+| Remaining function | Address | Differing bytes | Evidence from disassembly and COFF probes |
+|---|---|---:|---|
+| `DrawStaticPropArrayFast` | 0x10115080 | 60 | Retail adds Y and Z before X for the first decal ambient vector and reverses the X operands. Component temporaries, vector helpers, pointer walks, loop peeling and changes to the state or index scope all tied or worsened the result. |
+| `DispInfo_ClearDecalFlags` | 0x100f11e0 | 19 | Retail uses EAX for the outer index, ECX for the decal and EDX for the sentinel and scaled offset. Moving the handle, sentinel or flag mask, changing the loop form and caching the count did not recover that allocation. |
+| `Mod_LoadVertNormals` | 0x1012a010 | 16 | Retail uses ECX for the advancing normal pointer and EAX for the rounding index. Sharing or separating the component indices, changing pointer and reference lifetimes, and factoring the rounding expression left at least 16 bytes different. |
+
+### Whole-file accounting
+
+Counts compare the unmodified files at fixed offsets, including the length difference. The unsigned DLL has 4,476,416 bytes and SHA-256 `8071f40af730c5dbc540c3eaf53b472a5eb78220ed73ece25c7d07f10fb4517f`. Retail has 4,486,760 bytes.
+
+| Region | Differing bytes | Attribution |
+|---|---:|---|
+| PE headers | 426 | The Rich build records differ. The NT headers start at 0x148 locally and 0x150 in retail. Comparing the 448 bytes from each NT signature separately leaves four timestamp bytes, three checksum bytes and four certificate directory bytes. This diagnostic does not change the raw count. |
+| .text | 95 | The three instruction sequences above. |
+| .rdata | 40 | Two debug timestamps contribute eight bytes, the RSDS GUID and age 17, and the export timestamp four. The `sys_dll2` compile date and time contribute nine. The type 12 debug record at 0x103e45e8 contributes two. Its five DWORDs are (76, 710, 698, 0, 0) locally and (76, 709, 697, 0, 0) in retail. |
+| .data | 19 | Compiler-generated anonymous namespace suffixes in RTTI names. `GripPanel` and `CaptionGripPanel` in `Frame.obj` contribute 12 bytes and `ScrollBarButton` in `ScrollBar.obj` contributes seven. |
+| .rsrc and .reloc | 0 | Both sections match literally. |
+| Retail certificate | 10,344 | The Authenticode table runs from file offset 0x444e00 to the retail end of file. There is no other overlay. |
+| Total | 10,924 | All five sections retain their virtual addresses, raw offsets, virtual and raw sizes, and characteristics. |
+
+The raw data comparison still counts the build strings, feature counters and compiler-generated type names. No other table or initialized data bytes differ. No identity fields or certificate bytes were substituted.
+
+### Repeat the scoped link and checks
+
+1. Keep the previous `final.rsp` library and object order, /DEBUG and the integration 12 FC Release flags. Recompile `mathlib_base` with /DBMS_WIN_STUDIO_MATH and `interfaces.cpp` with /DBMS_WIN32. Recreate the private libraries in logged member order, retaining the previous `vmatrix` and other math members.
+2. Use /Z7 and /DBMS_WIN32 for engine sources. Recreate the audio, client and render PCHs and their 22, 37 and 26 consumers respectively. Recompile `CBlackMesaWorkshopBase`, `EngineSoundClient`, `EngineSoundServer`, `cmodel`, `host`, `host_state`, `host_saverestore`, `language` and `world`. Keep the other objects and archives from the previous link.
+3. Compare all 19,212 map entries by symbol, object and address. All retained their addresses. The last start has no following boundary. All 19,155 prior literal intervals and all 65,184 prior exact HIGHLOW fields survived. All 432 import slots match by address, DLL and name or ordinal. The 4,576 import references and 5,889 targets in [0x10310000, 0x10320000) match.
+4. Check the channel, mixer client, engine client, Workshop, game, engine VGUI and list view tables at their previous addresses. Their 6, 4, 163, 13, 19, 46 and 237 entries match. The 528 bytes at 0x101d1bf0, eight session bodies, 177 JPEG bodies, five voice callbacks, 212 DSP and 85 mixer bodies remain literal. In [0x101054f0, 0x1011a780), 240 of 241 distinct rendering bodies match and the other has 60 differences.
+
+The link emitted no LNK4206. All 63 win9 tests passed, including the private dependency and clean archive directory checks. The changed translation units and headers retained the parent tokens and include order under Scout, Darwin and ordinary VC12 x86 defines after expanding the local inline files and treating other includes as references. No full project build, other-platform build or game run was performed. The full ledgers are unchanged.
