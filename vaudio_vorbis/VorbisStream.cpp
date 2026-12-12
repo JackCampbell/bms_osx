@@ -73,10 +73,18 @@ int CVorbisStream::GetOutputChannels() { return m_info.channels; }
 unsigned int CVorbisStream::GetPosition() { return m_position; }
 void CVorbisStream::SetPosition( unsigned int position ) { m_position = position; }
 
+#ifdef VORBIS_MSVC_X86
+// Share the checked read between header parsing and the decode loop.
+__declspec(noinline)
+#endif
 bool CVorbisStream::ReadMore( int offset )
 {
 	char *buffer = ogg_sync_buffer( &m_sync, ReadSize );
+#ifdef VORBIS_MSVC_X86
+	if ( !m_event || !buffer )
+#else
 	if ( !buffer )
+#endif
 		return false;
 	int bytes = m_event->StreamRequestData( buffer, ReadSize, offset );
 	return bytes > 0 && bytes <= ReadSize && ogg_sync_wrote( &m_sync, bytes ) == 0;
@@ -84,8 +92,10 @@ bool CVorbisStream::ReadMore( int offset )
 
 bool CVorbisStream::Init( IAudioStreamEvent *event )
 {
+#ifndef VORBIS_MSVC_X86
 	if ( !event )
 		return false;
+#endif
 	m_event = event;
 	ogg_sync_init( &m_sync );
 	m_phase = 1;
@@ -106,11 +116,12 @@ bool CVorbisStream::Init( IAudioStreamEvent *event )
 	{
 		if ( headers > 0 )
 		{
-			int page = ogg_sync_pageout( &m_sync, &m_page );
-			if ( page == 0 && !ReadMore( -1 ) )
-				return false;
-			if ( page != 1 )
-				continue;
+			int page;
+			while ( ( page = ogg_sync_pageout( &m_sync, &m_page ) ) != 1 )
+			{
+				if ( page == 0 && !ReadMore( -1 ) )
+					return false;
+			}
 			ogg_stream_pagein( &m_stream, &m_page );
 		}
 
@@ -169,23 +180,28 @@ bool CVorbisStream::Init( IAudioStreamEvent *event )
 int CVorbisStream::Decode( void *buffer, unsigned int bufferSize )
 {
 	const unsigned int frameBytes = m_info.channels * sizeof( int16_t );
+#ifdef VORBIS_MSVC_X86
+	char *output = static_cast<char *>( buffer );
+	char *const start = output;
+	int frames = 0;
+	bool reachedPosition = true;
+	if ( m_position != 0 )
+		reachedPosition = false;
+
+	// A partial frame cannot consume input. Each PCM block checks the remaining space.
+	while ( bufferSize >= frameBytes )
+#else
 	if ( bufferSize < frameBytes )
 		return 0;
 
 	char *output = static_cast<char *>( buffer );
-#ifdef VORBIS_MSVC_X86
-	char *const start = output;
-	int frames = 0;
-	// Until the requested page is found, m_position holds the seek target.
-	const ogg_int64_t &seekPosition = m_position;
-#else
 	unsigned int written = 0;
 	int frames = 0;
 	const ogg_int64_t seekPosition = m_position;
-#endif
 	bool reachedPosition = seekPosition == 0;
 
 	while ( true )
+#endif
 	{
 		if ( !m_pendingPCM )
 		{
@@ -197,7 +213,14 @@ int CVorbisStream::Decode( void *buffer, unsigned int bufferSize )
 		}
 
 		ogg_int64_t pagePosition = ogg_page_granulepos( &m_page );
+#ifdef VORBIS_MSVC_X86
+		// m_position holds the requested granule until the first matching page.
+		if ( !reachedPosition && pagePosition == m_position )
+			reachedPosition = true;
+		if ( !reachedPosition )
+#else
 		if ( !reachedPosition && pagePosition != seekPosition )
+#endif
 		{
 			// A forward seek skips pages until it sees the requested granule.
 			if ( m_pendingPCM )
@@ -207,7 +230,9 @@ int CVorbisStream::Decode( void *buffer, unsigned int bufferSize )
 			}
 			continue;
 		}
+#ifndef VORBIS_MSVC_X86
 		reachedPosition = true;
+#endif
 		m_position = pagePosition;
 		if ( !m_pendingPCM )
 			ogg_stream_pagein( &m_stream, &m_page );
@@ -262,11 +287,11 @@ int CVorbisStream::Decode( void *buffer, unsigned int bufferSize )
 #endif
 					}
 				}
+				frames += samples;
+				vorbis_synthesis_read( &m_dsp, samples );
 #ifdef VORBIS_MSVC_X86
 				const unsigned int written = output - start;
 #endif
-				frames += samples;
-				vorbis_synthesis_read( &m_dsp, samples );
 				// Retail returns a byte count for a full block and a frame count at EOF.
 				if ( bufferSize - written < ReadSize )
 				{
@@ -278,8 +303,14 @@ int CVorbisStream::Decode( void *buffer, unsigned int bufferSize )
 		}
 
 		if ( ogg_page_eos( &m_page ) )
+#ifdef VORBIS_MSVC_X86
+			break;
+	}
+	return frames;
+#else
 			return frames;
 	}
+#endif
 }
 
 class CVAudio : public IVAudio

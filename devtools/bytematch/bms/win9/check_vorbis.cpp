@@ -89,15 +89,91 @@ static int compare(IVAudio *a, IVAudio *b, const char *path, int cap, int size, 
     return result;
 }
 
+// Only the rebuild guarantees bounded reads and handles a seek with PCM left over.
+static bool checkInit(IVAudio *audio)
+{
+    class BadRead : public IAudioStreamEvent
+    {
+    public:
+        int result;
+        int StreamRequestData(void *buffer, int count, int) override
+        {
+            memset(buffer, 0, count);
+            return result;
+        }
+    } bad;
+    IAudioStream *stream = audio->CreateMP3StreamDecoder(NULL);
+    if (stream)
+    {
+        audio->DestroyMP3StreamDecoder(stream);
+        return false;
+    }
+    const int results[] = { -1, 0, 1, 4097 };
+    for (int i = 0; i < _countof(results); ++i)
+    {
+        bad.result = results[i];
+        stream = audio->CreateMP3StreamDecoder(&bad);
+        if (stream)
+        {
+            audio->DestroyMP3StreamDecoder(stream);
+            return false;
+        }
+    }
+    return true;
+}
+
+static bool checkPendingSeek(IVAudio *audio, const char *path, unsigned seek)
+{
+    Source left(path, 4096), right(path, 4096);
+    if (!left.file || !right.file) return false;
+    IAudioStream *full = audio->CreateMP3StreamDecoder(&left);
+    IAudioStream *partial = audio->CreateMP3StreamDecoder(&right);
+    bool ok = false;
+    if (full && partial)
+    {
+        unsigned char u[4112], v[4112], guard[16];
+        memset(guard, 0xa5, sizeof guard);
+        memset(v, 0xa5, sizeof v);
+        int first = full->Decode(u, 4096);
+        bool untouched = partial->Decode(v, 1) == 0 && !memcmp(v, guard, sizeof guard);
+        int prefix = partial->Decode(v, 129);
+        // Leave both decoders on the same page with different amounts of unread PCM.
+        if (untouched && prefix == 128 && first > prefix && first <= 4096 &&
+            !memcmp(u, v, prefix) && !memcmp(v + prefix, guard, sizeof guard) &&
+            full->GetPosition() == partial->GetPosition() && full->GetPosition() != seek)
+        {
+            full->SetPosition(seek);
+            partial->SetPosition(seek);
+            memset(u, 0xa5, sizeof u);
+            memset(v, 0xa5, sizeof v);
+            int m = full->Decode(u, 4096);
+            int n = partial->Decode(v, 4096);
+            ok = m > 0 && m <= 4096 && m == n && full->GetPosition() == seek &&
+                 partial->GetPosition() == seek && !memcmp(u, v, sizeof u) &&
+                 !memcmp(v + m, guard, sizeof guard);
+            printf("%s pending seek %u bytes=%d/%d\n", path, seek, m, n);
+        }
+    }
+    if (full) audio->DestroyMP3StreamDecoder(full);
+    if (partial) audio->DestroyMP3StreamDecoder(partial);
+    return ok;
+}
+
 int main(int argc, char **argv)
 {
     if (argc != 5) return 1;
     setvbuf(stdout, NULL, _IONBF, 0);
     IVAudio *a = openDecoder("original.dll"), *b = openDecoder("candidate.dll");
     if (!a || !b) { printf("factory failure %lu\n", GetLastError()); return 2; }
+    if (!checkInit(b)) { printf("invalid input accepted\n"); return 3; }
     int failed = 0;
     for (int i = 1; i <= 2; ++i)
     {
+        if (!checkPendingSeek(b, argv[i], (unsigned)strtoul(argv[i+2], NULL, 10)))
+        {
+            printf("%s pending seek failed\n", argv[i]);
+            failed = 1;
+        }
         const int sizes[] = { 129, 4096, 8193, 16384, 8192 };
         for (int j = 0; j < _countof(sizes); ++j)
         {
