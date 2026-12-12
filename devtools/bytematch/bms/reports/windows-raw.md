@@ -1,5 +1,17 @@
 # Win32 whole-file comparison for build 26713286
 
+## Partial follow-up through `aa1d2f5b2`
+
+The Win32 builds stopped on request before the final comparison. The ledger below still records `b3f2b81a5`. No new whole-file match was verified.
+
+- A separate recheck of the completed project archive build at `5b276f96a` verified all 98 retail and 77 rebuilt hashes independently. All earlier section matches held. Dmxconvert and Replay brought the raw code count to 31. Dmxconvert also raised the metadata-only count to 28. Replay still differs in the compiler feature counters.
+- In clean intermediate links, VGuiMatSurface went from 754 differing code bytes to 522 at `18e5b8f8c` and 24 at `55a6cbbbd`. ServerBrowser went from 636 to 136. A separate AdminServer trial reached 14. All remaining differing code bytes in those three trial images fall within relocated references to Panel or EditablePanel data.
+- The new serializer DLL linked against the companion data model and resolved 80 imports. An isolated Wine test checked both factories and the shared singleton. This adds a 78th working link with a different ABI from the retail pair.
+- Trial links with the SDK zlib archive reduced VRAD code differences by 189,240 bytes and increased ShaderCompile DLL differences by 348. Reconstructing project folders reduced server and client code differences by 57,422 and 11,202 bytes respectively. These trial results still need a complete clean comparison.
+- All 22 unit tests passed. The shared-source guard checks passed for Win64, Darwin and Scout. No game was launched.
+
+## Last complete ledger in this tree
+
 **0 of 98 files match the retail SHA-256.** The clean build at `b3f2b81a5` linked 77 targets. All 28 earlier raw `.text` matches and all 26 earlier metadata-only results held. VGUI2 raised those counts to 29 and 27.
 
 The [ledger](windows-raw.tsv) compares every file byte, including headers, alignment padding, certificates and overlays. Only SHA-256 equality earns `exact`. A missing, invalid or different file makes the comparison return 1.
