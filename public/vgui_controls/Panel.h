@@ -254,8 +254,8 @@ class IForceVirtualInheritancePanel
 //			This is designed as an easy-access to the vgui-functionality; for more
 //			low-level access to vgui functions use the IPanel/IClientPanel interfaces directly
 //-----------------------------------------------------------------------------
-#if defined( __linux__ ) && defined( __i386__ )
-// The virtual base is a layout marker, private in the Scout RTTI.
+#if ( defined( __linux__ ) && defined( __i386__ ) ) || ( defined( _MSC_VER ) && defined( _M_IX86 ) )
+// Both Scout and Win32 mark the virtual layout base private in RTTI.
 class Panel : public IClientPanel, virtual private IForceVirtualInheritancePanel
 #else
 class Panel : public IClientPanel, virtual public IForceVirtualInheritancePanel

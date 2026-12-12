@@ -1,5 +1,29 @@
 # Win32 whole-file comparison for build 26713286
 
+## Scoped StudioRender link at `b6f1eac97`
+
+Keeping the tangent sign integral on MSVC x86 reduced the differing code bytes in studiorender.dll from 112,034 to 110,060. The [partial results](windows-raw-partial.tsv) record 189,623 whole-file differences, down from 191,572 in the earlier project archive build. The relocation count fell from 5,822 differing bytes to 4,774. The counts rose from 763 to 771 in `.rdata` and from 41 to 42 in `.data`.
+
+Only five bytes differ across the 2,640-byte aligned span of the compressed `R_AddVertexToMesh`. They belong to four relative calls. I compared the targets at both sets of addresses. The bodies of `V_strnicmp`, `V_strncpy`, `V_FixupPathName` and `__security_check_cookie` match. The uncompressed routine starts at the retail address but leaves the next function 96 bytes early.
+
+I recompiled studiorendercontext.cpp, relinked with the existing project objects and verified all eight hashes in the partial results with `shasum -a 256`. All 25 tests passed again. The Win64, Darwin and Scout guard checks passed after accounting for the local variable rename in the tangent helper.
+
+## Scoped VGUI links at `0a26516d9`
+
+All three DLLs now match the retail `.text` and `.reloc` sections. None matches the whole-file SHA-256. The [partial results](windows-raw-partial.tsv) record the six digests separately from the last complete ledger.
+
+| DLL | Previous differing code bytes | Matching code bytes | Matching relocation bytes | Whole-file differences |
+|---|---:|---:|---:|---:|
+| VGuiMatSurface | 24 | 852,480 | 67,072 | 10,741 |
+| ServerBrowser | 136 | 670,720 | 80,896 | 10,755 |
+| AdminServer | 14 | 625,152 | 76,800 | 364 |
+
+On MSVC x86, Panel now declares the key names before the reset methods and omits the unused minidump header. This restores the order of the pooled key labels, pin names and panel messages. EditablePanel omits the unused formatting header. With the original linkage for the leaf array and index, the compiler places the factory helper 5,124 bytes later. The private virtual base restores the RTTI access flags from `0x50` to `0x5d`.
+
+Each DLL still has 19 differing bytes in `.data`. They are in the anonymous namespace names for GripPanel, CaptionGripPanel and ScrollBarButton. The 29 differing bytes in each `.rdata` section are confined to debug and export timestamps and the CodeView ID and age. The compiler feature counters match. The section classification remains `different`.
+
+I reused private copies of the earlier Win32 objects and libraries, recompiled the linked objects that emit the Panel base descriptor and linked each target separately. I checked the raw sections, verified both digests per DLL with `shasum -a 256` and checked the retail hashes against the complete ledger. All 25 tests in the win, win9 and linux suites passed. Preprocessing the changed files with Win64, Darwin and Scout definitions gave the same results as `188d545ef` after expanding the key table and leaving other includes unexpanded. I did not rebuild the other platforms or rerun all 98 targets.
+
 ## Partial follow-up through `aa1d2f5b2`
 
 The Win32 builds stopped on request before the final comparison. The ledger below still records `b3f2b81a5`. No new whole-file match was verified.
