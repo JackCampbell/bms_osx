@@ -4028,6 +4028,10 @@ int CheckEntityVelocity( Vector &v )
 	return -1;
 }
 
+#ifdef BMS_WIN32_SERVER
+Vector ClampEntityPosition( const Vector &vecPosition );
+QAngle ClampEntityRotation( const QAngle &angles, int nMaxRevolutions = 768, int nWarnRevolutions = 960 );
+#else
 static Vector GetReasonablePosition( const Vector &vecPosition )
 {
 	Vector vecReasonable = vecPosition;
@@ -4054,6 +4058,7 @@ static QAngle GetReasonableAngles( const QAngle &angles, int nMaxRevolutions = 7
 	}
 	return angReasonable;
 }
+#endif
 #line 1139
 
 //-----------------------------------------------------------------------------
@@ -4076,9 +4081,15 @@ void CBaseEntity::VPhysicsUpdate( IPhysicsObject *pPhysics )
 			pPhysics->GetPosition( &origin, &angles );
 
 			Vector vecPosition = origin;
+#ifdef BMS_WIN32_SERVER
+			origin = ClampEntityPosition( origin );
+			angles = ClampEntityRotation( angles );
+			if ( origin != vecPosition )
+#else
 			origin = GetReasonablePosition( origin );
 			angles = GetReasonableAngles( angles );
 			if ( vecPosition != origin )
+#endif
 			{
 #ifdef CLIENT_DLL
 				DevWarning( "Client-side entity detected outside valid bounds. Removing. Original Position (%f, %f, %f) vs. Reasonable (%f, %f, %f).\n",
@@ -4092,7 +4103,11 @@ void CBaseEntity::VPhysicsUpdate( IPhysicsObject *pPhysics )
 			}
 
 #ifndef CLIENT_DLL 
+#ifdef BMS_WIN32_SERVER
+			Vector prevOrigin = ClampEntityPosition( GetAbsOrigin() );
+#else
 			Vector prevOrigin = GetReasonablePosition( GetAbsOrigin() );
+#endif
 #endif
 
 			SetAbsOrigin( origin );

@@ -4037,6 +4037,7 @@ float CBasePlayer::GetFOVDistanceAdjustFactor()
 //			&tr - 
 //			iTracerType - 
 //-----------------------------------------------------------------------------
+#ifndef BMS_WIN32_SERVER
 void CBasePlayer::MakeTracer( const Vector &vecTracerSrc, const trace_t &tr, int iTracerType )
 {
 	if ( GetActiveWeapon() )
@@ -4047,6 +4048,7 @@ void CBasePlayer::MakeTracer( const Vector &vecTracerSrc, const trace_t &tr, int
 
 	BaseClass::MakeTracer( vecTracerSrc, tr, iTracerType );
 }
+#endif
 
 
 void CBasePlayer::SharedSpawn()

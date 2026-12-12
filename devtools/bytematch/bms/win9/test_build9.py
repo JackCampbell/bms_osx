@@ -56,11 +56,14 @@ class GameLinkOrderTest(unittest.TestCase):
                     cpp = [Path(s["path"]).stem.lower() for s in ordered if s["lang"] == "c++"]
                     self.assertEqual(cpp[:3], ["gamedll_replay", "sessionmanager", "achievement_saverestore"])
                     start = cpp.index("botaivision")
-                    self.assertEqual(cpp[start:start + 7], [
-                        "botaivision", "nextbotbodyinterface", "nextbotcomponentinterface",
+                    self.assertEqual(cpp[start:start + 9], [
+                        "botaivision", "groundbotai", "groundbotailocomotion",
+                        "nextbotbodyinterface", "nextbotcomponentinterface",
                         "nextbotintentioninterface", "nextbotinterface", "nextbotlocomotioninterface",
                         "nextbotvisioninterface",
                     ])
+                    start = cpp.index("usermessages")
+                    self.assertEqual(cpp[start:start + 3], ["usermessages", "bms_nav_ui", "attributetool"])
                     start = cpp.index("ai_behavior_assault_marine")
                     self.assertEqual(cpp[start:start + 6], [
                         "ai_behavior_assault_marine", "ai_behavior_assault_shared", "bms_debug_npcs",

@@ -398,8 +398,12 @@ def game_link_sources(game, sources):
             stem = Path(filename).stem
             if stem in SERVER_NPC_ORDER:
                 return "/source files/bms", len(hl2_order), "npc_hecu_marine.cpp", SERVER_NPC_ORDER.index(stem)
-            if "/nextbot/" in path and stem.startswith("nextbot") and stem.endswith("interface"):
+            # GroundBot supplies the shared locomotion RTTI before the NextBot interfaces.
+            if stem in {"groundbotai", "groundbotailocomotion"} or (
+                    "/nextbot/" in path and stem.startswith("nextbot") and stem.endswith("interface")):
                 return "/source files/bms", len(hl2_order), "botaivision.cpp", filename
+            if stem == "bms_nav_ui":
+                return "/source files/ui", len(hl2_order), ""
         return folder(path), len(hl2_order), filename
 
     return sorted(sources, key=key)

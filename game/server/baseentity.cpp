@@ -3284,6 +3284,22 @@ Vector ClampEntityPosition( const Vector &vecPosition )
 	return vecReasonable;
 }
 
+#ifdef BMS_WIN32_SERVER
+QAngle ClampEntityRotation( const QAngle &angles, int nMaxRevolutions, int nWarnRevolutions )
+{
+	float flMaxAngle = nWarnRevolutions * 360.0;
+	QAngle angReasonable = angles;
+	for ( int i = 0; i < 3; ++i )
+	{
+		const float flAngle = angReasonable[i];
+		if ( !IsFinite( flAngle ) )
+			angReasonable[i] = 0.0f;
+		else if ( fabs( flAngle ) > flMaxAngle )
+			angReasonable[i] = fmodf( flAngle, 360.0f ) + Clamp( (int)( flAngle / 360.0f ), -nMaxRevolutions, nMaxRevolutions ) * 360.0f;
+	}
+	return angReasonable;
+}
+#else
 static QAngle ClampEntityAngles( const QAngle &angles, int nMaxRevolutions, int nWarnRevolutions )
 {
 	QAngle angReasonable = angles;
@@ -3297,6 +3313,7 @@ static QAngle ClampEntityAngles( const QAngle &angles, int nMaxRevolutions, int 
 	}
 	return angReasonable;
 }
+#endif
 #else
 FORCEINLINE void ClampAbsOriginAndAngles( CBaseEntity *pEntity )
 {
@@ -3345,7 +3362,11 @@ void CBaseEntity::OnSave( IEntitySaveUtils *pUtils )
 
 #ifdef _MSC_VER
 	SetAbsOrigin( ClampEntityPosition( GetAbsOrigin() ) );
+#ifdef BMS_WIN32_SERVER
+	SetAbsAngles( ClampEntityRotation( GetAbsAngles(), 768, 960 ) );
+#else
 	SetAbsAngles( ClampEntityAngles( GetAbsAngles(), 768, 960 ) );
+#endif
 #else
 	ClampAbsOriginAndAngles( this );
 #endif
@@ -3359,7 +3380,11 @@ void CBaseEntity::OnRestore()
 {
 #ifdef _MSC_VER
 	SetAbsOrigin( ClampEntityPosition( GetAbsOrigin() ) );
+#ifdef BMS_WIN32_SERVER
+	SetAbsAngles( ClampEntityRotation( GetAbsAngles(), 768, 960 ) );
+#else
 	SetAbsAngles( ClampEntityAngles( GetAbsAngles(), 768, 960 ) );
+#endif
 #else
 	ClampAbsOriginAndAngles( this );
 #endif
@@ -6183,7 +6208,13 @@ void CBaseEntity::SetAbsVelocity( const Vector &vecAbsVelocity )
 	// Transform relative velocity into parent space
 	Vector vNew;
 	VectorIRotate( relVelocity, pMoveParent->EntityToWorldTransform(), vNew );
+#ifdef BMS_WIN32_SERVER
+	m_vecVelocity.SetX( vNew.x );
+	m_vecVelocity.SetY( vNew.y );
+	m_vecVelocity.SetZ( vNew.z );
+#else
 	m_vecVelocity = vNew;
+#endif
 }
 
 // FIXME: While we're using (dPitch, dYaw, dRoll) as our local angular velocity
@@ -6265,7 +6296,9 @@ void CBaseEntity::SetLocalAngles( const QAngle& angles )
 	//        handling things like +/-180 degrees properly. This should be revisited.
 	//QAngle angleNormalize( AngleNormalize( angles.x ), AngleNormalize( angles.y ), AngleNormalize( angles.z ) );
 
-#ifdef _MSC_VER
+#ifdef BMS_WIN32_SERVER
+	QAngle angReasonable = ClampEntityRotation( angles, 768, 960 );
+#elif defined( _MSC_VER )
 	QAngle angReasonable = ClampEntityAngles( angles, 768, 960 );
 #else
 	QAngle angReasonable = angles;
