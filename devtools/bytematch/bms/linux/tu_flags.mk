@@ -31,6 +31,19 @@ $(OBJ_DIR)/ai_allymanager.o: override GCC_ExtraCompilerFlags += -DBMS_SCOUT_ALLY
 $(OBJ_DIR)/npc_sentry_ceiling.o: override GCC_ExtraCompilerFlags += -DBMS_SCOUT_SENTRY_CEILING
 $(OBJ_DIR)/ai_allymanager.o $(OBJ_DIR)/npc_sentry_ceiling.o: /tu_flags.mk
 
+# GCC 4.8 stops one call early in ActivityList_RegisterSharedActivities.
+# Allow ACT_RUN_STEALTH to inline, keeping ACT_IDLE_AIM_RELAXED out of line.
+$(OBJ_DIR)/activitylist.o: override GCC_ExtraCompilerFlags += --param large-unit-insns=11260
+# Leave eight GetOwner calls out of line without changing Precache.
+$(OBJ_DIR)/basecombatweapon_shared.o: override GCC_ExtraCompilerFlags += --param large-unit-insns=9909
+# InitDefaultActivitySR calls AddActivityToSR for 18 more entries in Scout.
+$(OBJ_DIR)/ai_activity.o: override GCC_ExtraCompilerFlags += --param large-unit-insns=9890
+# Keep the tail call to DestroyDataObject.part in PhysicsNotifyOtherOfUntouch.
+$(OBJ_DIR)/physics_main_shared.o: override GCC_ExtraCompilerFlags += \
+    --param inline-unit-growth=29 --param large-unit-insns=12526
+$(OBJ_DIR)/activitylist.o $(OBJ_DIR)/basecombatweapon_shared.o \
+    $(OBJ_DIR)/ai_activity.o $(OBJ_DIR)/physics_main_shared.o: /tu_flags.mk
+
 BMS_SERVER_NAMES := $(patsubst achievementmgr.o,achievementmgr.o achievements_hlx.o,$(BMS_SERVER_NAMES))
 BMS_SERVER_NAMES := $(patsubst voice_gamemgr.o,voice_gamemgr.o weapon_parse.o,$(BMS_SERVER_NAMES))
 BMS_SERVER_OBJS := $(addprefix $(OBJ_DIR)/,$(BMS_SERVER_NAMES))
