@@ -1335,10 +1335,26 @@ static void SyncAnimatingWithPhysics( CBaseAnimating *pAnimating )
 	}
 }
 
-	
+#ifdef BMS_SCOUT_GAME_SERVER
+// GCC 4.8 lays out the invalid-force path differently with a named result.
+static inline Vector ClampRagdollForce( const Vector &vec, float flMaxLength )
+{
+	Vector force;
+	if ( vec.IsValid() && vec.Length() > 0.0f )
+		force = vec.Normalized() * MIN( vec.Length(), flMaxLength );
+	else
+		force = vec3_origin;
+	return force;
+}
+#endif
+
 CBaseAnimating *CreateServerRagdollSubmodel( CBaseAnimating *pOwner, const char *pModelName, const Vector &position, const QAngle &angles, int collisionGroup, const Vector &vecForce )
 {
+#ifdef BMS_SCOUT_GAME_SERVER
+	Vector vecClampedForce = ClampRagdollForce( vecForce, RandomFloat( 1024.0f, 2048.0f ) );
+#else
 	Vector vecClampedForce = ClampVectorLength( vecForce, RandomFloat( 1024.0f, 2048.0f ) );
+#endif
 
 #line 1276
 	CRagdollProp *pRagdoll = (CRagdollProp *)CBaseEntity::CreateNoSpawn( "prop_ragdoll", position, angles, pOwner );
@@ -1366,7 +1382,11 @@ CBaseAnimating *CreateServerRagdollSubmodel( CBaseAnimating *pOwner, const char 
 CBaseEntity *CreateServerRagdoll( CBaseAnimating *pAnimating, int forceBone, const CTakeDamageInfo &info, int collisionGroup, bool bUseLRURetirement )
 {
 	CTakeDamageInfo newinfo = info;
+#ifdef BMS_SCOUT_GAME_SERVER
+	newinfo.SetDamageForce( ClampRagdollForce( newinfo.GetDamageForce(), RandomFloat( 1024.0f, 2048.0f ) ) );
+#else
 	newinfo.SetDamageForce( ClampVectorLength( newinfo.GetDamageForce(), RandomFloat( 1024.0f, 2048.0f ) ) );
+#endif
 
 	if ( newinfo.GetDamageType() & DMG_CRUSH )
 #line 1298
@@ -1637,7 +1657,11 @@ void CRagdollPropAttached::InitRagdollAttached(
 
 CRagdollProp *CreateServerRagdollAttached( CBaseAnimating *pAnimating, const Vector &vecForce, int forceBone, int collisionGroup, IPhysicsObject *pAttached, CBaseAnimating *pParentEntity, int boneAttach, const Vector &originAttached, int parentBoneAttach, const Vector &boneOrigin )
 {
+#ifdef BMS_SCOUT_GAME_SERVER
+	Vector vecClampedForce = ClampRagdollForce( vecForce, RandomFloat( 1024.0f, 2048.0f ) );
+#else
 	Vector vecClampedForce = ClampVectorLength( vecForce, RandomFloat( 1024.0f, 2048.0f ) );
+#endif
 
 #line 1574
 	// Return immediately if the model doesn't have a vcollide

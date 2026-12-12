@@ -789,7 +789,11 @@ bool CTriggerHurt::HurtEntity( CBaseEntity *pOther, float damage )
 		}
 		else
 		{
+#ifdef BMS_SCOUT_GAME_SERVER
+			info.ClearDamageForce();
+#else
 			info.SetDamageForce( vec3_origin );
+#endif
 		}
 		
 		pOther->TakeDamage( info );
