@@ -580,7 +580,7 @@ class Builder2(B.Builder):
         sorted_archives = output in {"client", "engine", "gameui", "replay"}
         bundled_bitmap = sorted_archives or output == "vguimatsurface"
         sorted_references = bundled_bitmap or output in {
-            "dedicated", "gameui2", "launcher", "server", "serverbrowser", "stdshader_dbg", "vgui2",
+            "dedicated", "gameui2", "launcher", "server", "serverbrowser", "stdshader_dbg", "vaudio_vorbis", "vgui2",
         }
         project_refs = []
         for kind, val in lib_entries:
