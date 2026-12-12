@@ -1248,6 +1248,8 @@ All 272,818 HIGHLOW sites outside .text remain in place. Of 942 changed values, 
 
 The .rdata section gains 33 matching bytes and loses 65. The .data difference count stays at 186,557. The .reloc section gains 3,776 matching bytes and loses 69,389. Its 65,613 additional differences account for most of the gap between the .text improvement of 144,826 bytes and the file improvement of 79,181.
 
+Only 98 of the 2,042 relocation blocks changed contents between the two builds. Another 932 blocks moved forward 16 bytes with their contents intact. To measure the effect of that shift, pair blocks by page RVA, compare each block including its header and count any unmatched tail bytes. Against retail this gives 160,958 differing bytes in the control and 152,784 in the new link. The number of HIGHLOW sites at retail addresses rose from 400,628 to 405,834 across the DLL. These counts check locations only. The raw file comparison still counts every differing byte at its original offset.
+
 ### Reproduction
 
 Start with the 2dd4975d9 incremental link. Keep the same 796 object positions, corrected bm_params_manager.obj, ftol3.obj, libraries, stdafx.obj and server_bms.pch. The PCH creator and all 758 consumers use signature 0x1bff2443.
