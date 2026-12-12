@@ -6,6 +6,9 @@
 //=============================================================================//
 
 
+#if defined( _MSC_VER ) && defined( _M_IX86 )
+#include "tier1/utlbuffer.h"
+#endif
 #include <stdio.h>
 #include <math.h>
 
