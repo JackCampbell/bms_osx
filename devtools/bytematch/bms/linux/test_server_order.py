@@ -16,26 +16,37 @@ class ServerOrderTests(unittest.TestCase):
         self.project = ['obj/' + PureWindowsPath(f).stem + '.o' for f in files]
         self.project.insert(self.project.index('obj/studio.o') + 1, 'obj/memoverride.o')
 
-    def expand(self, objects, project=GAME, nonpic=0):
+    def expand(self, objects, project=GAME, nonpic=0, targets=()):
         makefile = f"""OBJ_DIR := obj
+SRCROOT := {HERE.parents[3]}
 OBJS := {' '.join(objects)}
 SO_File := obj/server.so
+LIB_File := obj/tier1.a
 BMS_MAK := {project}
 BMS_NONPIC := {nonpic}
+COMPILE_FILE = @echo $@ $(GCC_ExtraCompilerFlags)
+$(BMS_MAK) /tu_flags.mk: ;
+$(OBJS):
+\t$(COMPILE_FILE)
 include {HERE}/tu_flags.mk
 show:
 \t@echo $(OBJS)
 """
-        return subprocess.run(['make', '-f', '-', 'show'], cwd=SERVER, input=makefile,
-                              capture_output=True, text=True)
+        cwd = HERE.parents[3] / 'tier1' if project.startswith('tier1_') else SERVER
+        return subprocess.run(['make', '-f', '-', 'GCC_ExtraCompilerFlags=-fPIC', *(targets or ['show'])],
+                              cwd=cwd, input=makefile, capture_output=True, text=True)
 
     def test_project_order(self):
         result = self.expand(sorted(self.project))
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stdout.split(), self.project)
+        expected = self.project.copy()
+        expected.insert(expected.index('obj/achievement_saverestore.o'), 'obj/achievements_hlx.o')
+        expected.insert(expected.index('obj/weapon_proficiency.o'), 'obj/weapon_parse.o')
+        self.assertEqual(result.stdout.split(), expected)
 
     def test_mismatched_manifest(self):
-        for objects in (self.project[1:], self.project + ['obj/other.o'], self.project + self.project[:1]):
+        for objects in (self.project[1:], self.project + ['obj/other.o'], self.project + self.project[:1],
+                        self.project + ['obj/achievements_hlx.o'], self.project + ['obj/weapon_parse.o']):
             result = self.expand(objects)
             self.assertNotEqual(result.returncode, 0)
 
@@ -45,6 +56,35 @@ show:
             result = self.expand(objects, project, nonpic)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(result.stdout.split(), objects)
+
+    def test_only_pic_tier1_splits_the_pools(self):
+        objects = ['obj/stringpool.o', 'obj/strtools.o']
+        for project, nonpic, extra in [('tier1_linux32.mak', 0, ['obj/countedstringpool.o']),
+                                       ('tier1_linux32.mak', 1, []), ('tier1_linux32_srv.mak', 0, [])]:
+            result = self.expand(objects, project, nonpic)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout.split(), objects + extra)
+
+    def test_flags_stay_on_their_own_objects(self):
+        cases = [
+            (GAME, self.project, {
+                'obj/achievements_hlx.o': '-UHL2_DLL',
+                'obj/weapon_parse.o': '',
+                'obj/ai_allymanager.o': '-DBMS_SCOUT_ALLY_BEHAVIORS',
+                'obj/npc_sentry_ceiling.o': '-DBMS_SCOUT_SENTRY_CEILING',
+                'obj/achievementmgr.o': '',
+            }),
+            ('tier1_linux32.mak', ['obj/stringpool.o', 'obj/strtools.o'], {
+                'obj/stringpool.o': '-DBMS_SCOUT_STRING_POOL_ONLY',
+                'obj/countedstringpool.o': '-DBMS_SCOUT_COUNTED_POOL_ONLY',
+                'obj/strtools.o': '',
+            }),
+        ]
+        for project, objects, flags in cases:
+            result = self.expand(objects, project, targets=flags)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout.splitlines(),
+                             [f'{obj} -fPIC {flag}'.rstrip() for obj, flag in flags.items()])
 
 
 if __name__ == '__main__':

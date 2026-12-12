@@ -14,8 +14,27 @@ ifeq ($(BMS_MAK),server_linux32_bms.mak)
 ifneq ($(BMS_NONPIC),1)
 BMS_SERVER_FILES := $(shell awk '$$1 == "$$File" {gsub(/"/, "", $$2); print $$2}' server_bms.vpc)
 BMS_SERVER_NAMES := $(notdir $(subst \,/,$(BMS_SERVER_FILES)))
-BMS_SERVER_OBJS := $(addprefix $(OBJ_DIR)/,\
-    $(patsubst studio.o,studio.o memoverride.o,$(BMS_SERVER_NAMES:.cpp=.o)))
+BMS_SERVER_NAMES := $(patsubst studio.o,studio.o memoverride.o,$(BMS_SERVER_NAMES:.cpp=.o))
+
+# Both shared files still initialize cbase.h globals in the Scout server.
+# GAME_DLL excludes the client parser. Exclude HL2 achievements in this TU only.
+BMS_SERVER_SHARED := $(addprefix $(OBJ_DIR)/,achievements_hlx.o weapon_parse.o)
+$(OBJ_DIR)/achievements_hlx.o: override GCC_ExtraCompilerFlags += -UHL2_DLL
+$(BMS_SERVER_SHARED): $(OBJ_DIR)/%.o: $(abspath ../shared/%.cpp) /tu_flags.mk \
+    $(BMS_MAK) $(SRCROOT)/devtools/makefile_base_posix.mak $(OTHER_DEPENDENCIES)
+	$(PRE_COMPILE_FILE)
+	$(COMPILE_FILE) $(POST_COMPILE_FILE)
+-include $(BMS_SERVER_SHARED:.o=.P)
+
+# Scout emits the first CAI_BehaviorBase copies in the ally manager.
+$(OBJ_DIR)/ai_allymanager.o: override GCC_ExtraCompilerFlags += -DBMS_SCOUT_ALLY_BEHAVIORS
+$(OBJ_DIR)/npc_sentry_ceiling.o: override GCC_ExtraCompilerFlags += -DBMS_SCOUT_SENTRY_CEILING
+$(OBJ_DIR)/ai_allymanager.o $(OBJ_DIR)/npc_sentry_ceiling.o: /tu_flags.mk
+
+BMS_SERVER_NAMES := $(patsubst achievementmgr.o,achievementmgr.o achievements_hlx.o,$(BMS_SERVER_NAMES))
+BMS_SERVER_NAMES := $(patsubst voice_gamemgr.o,voice_gamemgr.o weapon_parse.o,$(BMS_SERVER_NAMES))
+BMS_SERVER_OBJS := $(addprefix $(OBJ_DIR)/,$(BMS_SERVER_NAMES))
+OBJS += $(BMS_SERVER_SHARED)
 ifneq ($(sort $(OBJS)),$(sort $(BMS_SERVER_OBJS)))
 $(error server_bms.vpc and $(BMS_MAK) disagree on server objects)
 endif
@@ -23,8 +42,26 @@ BMS_SERVER_COUNT := $(words $(sort $(OBJS)))
 ifneq ($(words $(OBJS)) $(words $(BMS_SERVER_OBJS)),$(BMS_SERVER_COUNT) $(BMS_SERVER_COUNT))
 $(error duplicate server object in server_bms.vpc or $(BMS_MAK))
 endif
+
 OBJS := $(BMS_SERVER_OBJS)
-$(SO_File): server_bms.vpc /tu_flags.mk
+$(SO_File): server_bms.vpc /tu_flags.mk $(BMS_SERVER_SHARED)
+endif
+endif
+
+# Let the linker pull CStringPool without the unused CCountedStringPool.
+# Keep both implementations available in the Scout PIC archive.
+ifeq ($(BMS_MAK),tier1_linux32.mak)
+ifneq ($(BMS_NONPIC),1)
+OBJS += $(OBJ_DIR)/countedstringpool.o
+$(LIB_File): $(OBJ_DIR)/countedstringpool.o
+$(OBJ_DIR)/stringpool.o: override GCC_ExtraCompilerFlags += -DBMS_SCOUT_STRING_POOL_ONLY
+$(OBJ_DIR)/stringpool.o: /tu_flags.mk
+$(OBJ_DIR)/countedstringpool.o: override GCC_ExtraCompilerFlags += -DBMS_SCOUT_COUNTED_POOL_ONLY
+$(OBJ_DIR)/countedstringpool.o: $(abspath stringpool.cpp) /tu_flags.mk \
+    $(BMS_MAK) $(SRCROOT)/devtools/makefile_base_posix.mak $(OTHER_DEPENDENCIES)
+	$(PRE_COMPILE_FILE)
+	$(COMPILE_FILE) $(POST_COMPILE_FILE)
+-include $(OBJ_DIR)/countedstringpool.P
 endif
 endif
 

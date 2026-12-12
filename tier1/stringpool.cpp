@@ -14,6 +14,9 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
+// Scout puts the two pools in separate static library members.
+#ifndef BMS_SCOUT_COUNTED_POOL_ONLY
+
 //-----------------------------------------------------------------------------
 // Purpose: Comparison function for string sorted associative data structures
 //-----------------------------------------------------------------------------
@@ -93,6 +96,9 @@ void CStringPool::FreeAll()
 	m_Strings.RemoveAll();
 }
 
+#endif
+
+#ifndef BMS_SCOUT_STRING_POOL_ONLY
 //-----------------------------------------------------------------------------
 //-----------------------------------------------------------------------------
 
@@ -308,7 +314,9 @@ void CCountedStringPool::SpewStrings()
 	Msg("\n%d total counted strings.", m_Elements.Count());
 }
 
-#ifdef _DEBUG
+#endif
+
+#if defined( _DEBUG ) && !defined( BMS_SCOUT_COUNTED_POOL_ONLY )
 CON_COMMAND( test_stringpool, "Tests the class CStringPool" )
 {
 	CStringPool pool;

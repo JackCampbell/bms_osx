@@ -27,7 +27,11 @@ ConVar sk_sentry_ceiling_motorspeed( "sk_sentry_ceiling_motorspeed", "0", 0 );
 ConVar sk_sentry_ceiling_scan_pitch( "sk_sentry_ceiling_scan_pitch", "22.5", 0 );
 
 ConVar sk_sentry_light_enable( "sk_sentry_light_enable", "1", FCVAR_CHEAT, " " );
+#ifdef BMS_SCOUT_SENTRY_CEILING
+ConVar sk_sentry_light_color( "sk_sentry_light_color", "196 24 0 255", FCVAR_CHEAT, "" );
+#else
 ConVar sk_sentry_light_color( "sk_sentry_light_color", "196 24 0 255", FCVAR_CHEAT );
+#endif
 ConVar sk_sentry_light_intensity( "sk_sentry_light_intensity", "5000", FCVAR_CHEAT, " " );
 ConVar sk_sentry_light_rad( "sk_sentry_light_rad", "512", FCVAR_CHEAT, " " );
 ConVar sk_sentry_light_style( "sk_sentry_light_style", "0", FCVAR_CHEAT, " " );
@@ -82,6 +86,16 @@ private:
 	CParticleEmitterHelper	m_MuzzleParticle;
 };
 
+#define SENTRY_CEILING_AI() \
+	AI_BEGIN_CUSTOM_NPC( npc_sentry_ceiling, CNPC_Sentry_Ceiling ) \
+		DECLARE_ACTIVITY( ACT_SENTRY_DIE ) \
+	AI_END_CUSTOM_NPC()
+
+// The Scout server constructs the AI ID spaces before the data map and factory.
+#ifdef BMS_SCOUT_SENTRY_CEILING
+SENTRY_CEILING_AI()
+#endif
+
 BEGIN_DATADESC( CNPC_Sentry_Ceiling )
 	DEFINE_FIELD( m_hLight, FIELD_EHANDLE ),
 	DEFINE_FIELD( m_hBeam, FIELD_EHANDLE ),
@@ -92,11 +106,9 @@ END_DATADESC()
 
 LINK_ENTITY_TO_CLASS( npc_sentry_ceiling, CNPC_Sentry_Ceiling );
 
-AI_BEGIN_CUSTOM_NPC( npc_sentry_ceiling, CNPC_Sentry_Ceiling )
-
-	DECLARE_ACTIVITY( ACT_SENTRY_DIE )
-
-AI_END_CUSTOM_NPC()
+#ifndef BMS_SCOUT_SENTRY_CEILING
+SENTRY_CEILING_AI()
+#endif
 
 //-----------------------------------------------------------------------------
 Activity CNPC_Sentry_Ceiling::GetDeathActivity()
