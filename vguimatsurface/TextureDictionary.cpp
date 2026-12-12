@@ -21,6 +21,10 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
+#if defined( __linux__ ) && defined( __i386__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8
+#define BMS_SCOUT_TEXTURE_ORDER
+#endif
+
 #define TEXTURE_ID_UNKNOWN	-1
 
 class CMatSystemTexture;
@@ -97,6 +101,9 @@ public:
 	uintp GetShareableHandle();
 #endif
 	uint32 CompareExchangeShareableTextureLock( uint32 nExpected, uint32 nDesired );
+#ifdef BMS_SCOUT_TEXTURE_ORDER
+	uint32 CompareExchangeShareableTextureLockInline( uint32 nExpected, uint32 nDesired );
+#endif
 	uint32 LoadShareableTextureLock();
 
 private:
@@ -409,13 +416,25 @@ uintp CMatSystemTexture::GetShareableHandle()
 	return (uintp)pTexture->GetShareableHandle();
 }
 
+#ifdef BMS_SCOUT_TEXTURE_ORDER
+// Let Scout inline the lookup before it considers the dictionary wrapper.
+inline uint32 CMatSystemTexture::CompareExchangeShareableTextureLockInline( uint32 nExpected, uint32 nDesired )
+#else
 uint32 CMatSystemTexture::CompareExchangeShareableTextureLock( uint32 nExpected, uint32 nDesired )
+#endif
 {
 	ITexture *pTexture = GetTextureValue();
 	if ( !pTexture )
 		return 0;
 	return pTexture->CompareExchangeShareableTextureLock( nExpected, nDesired );
 }
+
+#ifdef BMS_SCOUT_TEXTURE_ORDER
+uint32 CMatSystemTexture::CompareExchangeShareableTextureLock( uint32 nExpected, uint32 nDesired )
+{
+	return CompareExchangeShareableTextureLockInline( nExpected, nDesired );
+}
+#endif
 
 uint32 CMatSystemTexture::LoadShareableTextureLock()
 {
@@ -548,13 +567,20 @@ void CMatSystemTexture::SetTextureRGBA( const char *rgba, int wide, int tall, Im
 	Assert( tall <= m_iTall );
 
 	// Just replace the whole thing
+#ifdef BMS_SCOUT_TEXTURE_ORDER
+	SetSubTextureRGBAEx( 0, 0, (const unsigned char *)rgba, wide, tall, format );
+#else
 	SetSubTextureRGBAExInline( 0, 0, (const unsigned char *)rgba, wide, tall, format );
+#endif
 }
 #line 504
 
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
+#ifdef BMS_SCOUT_TEXTURE_ORDER
+__attribute__((always_inline))
+#endif
 ITexture *CMatSystemTexture::GetTextureValue( void )
 {
 	Assert( IsProcedural() );
@@ -572,6 +598,9 @@ void CMatSystemTexture::SetSubTextureRGBA( int drawX, int drawY, unsigned const 
 	SetSubTextureRGBAEx( drawX, drawY, rgba, subTextureWide, subTextureTall, IMAGE_FORMAT_RGBA8888 );
 }
 
+#ifdef BMS_SCOUT_TEXTURE_ORDER
+__attribute__((always_inline))
+#endif
 inline void CMatSystemTexture::SetSubTextureRGBAExInline( int drawX, int drawY, unsigned const char *rgba, int subTextureWide, int subTextureTall, ImageFormat format )
 {
 		ITexture *pTexture = GetTextureValue();
@@ -919,6 +948,7 @@ uint32 CTextureDictionary::LoadShareableTextureLock( int id )
 	return nResult;
 }
 #else
+#ifndef BMS_SCOUT_TEXTURE_ORDER
 uint32 CTextureDictionary::CompareExchangeShareableTextureLock( int id, uint32 nExpected, uint32 nDesired )
 {
 	if ( m_Textures.Count() <= 1 )
@@ -940,6 +970,7 @@ uint32 CTextureDictionary::LoadShareableTextureLock( int id )
 
 	return 0;
 }
+#endif
 
 uintp CTextureDictionary::GetShareableHandle( int id )
 {
@@ -1024,6 +1055,20 @@ void CTextureDictionary::SetSubTextureRGBAEx( int id, int drawX, int drawY, unsi
 	texture.SetSubTextureRGBAEx( drawX, drawY, rgba, subTextureWide, subTextureTall, format );
 }
 
+
+#ifdef BMS_SCOUT_TEXTURE_ORDER
+__attribute__((optimize("no-early-inlining")))
+uint32 CTextureDictionary::LoadShareableTextureLock( int id )
+{
+	if ( m_Textures.Count() <= 1 )
+		return 0;
+
+	if ( id != INVALID_TEXTURE_ID )
+		return m_Textures[ (unsigned short)id ].LoadShareableTextureLock();
+
+	return 0;
+}
+#endif
 
 //-----------------------------------------------------------------------------
 // Returns true if the id is valid
@@ -1136,6 +1181,20 @@ void CTextureDictionary::GetTextureTexCoords( int id, float &s0, float &t0, floa
 	s1 = m_Textures[id].m_s1;
 	t1 = m_Textures[id].m_t1;
 }
+
+#ifdef BMS_SCOUT_TEXTURE_ORDER
+__attribute__((optimize("no-early-inlining")))
+uint32 CTextureDictionary::CompareExchangeShareableTextureLock( int id, uint32 nExpected, uint32 nDesired )
+{
+	if ( m_Textures.Count() <= 1 )
+		return 0;
+
+	if ( id != INVALID_TEXTURE_ID )
+		return m_Textures[ (unsigned short)id ].CompareExchangeShareableTextureLock( nExpected, nDesired );
+
+	return 0;
+}
+#endif
 
 //-----------------------------------------------------------------------------
 // Purpose: 
