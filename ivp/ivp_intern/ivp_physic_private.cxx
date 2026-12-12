@@ -17,9 +17,10 @@
 #include <ivu_linear.hxx>
 #include <ivp_listener_object.hxx>
 #include <ivp_listener_collision.hxx>
+#endif
+// MSVC resumes preprocessing after this include when using /Yu.
 #include <ivp_physics.hxx>
-#else
-#include <ivp_physics.hxx>
+#ifndef BMS_SCOUT_CONTROLLER_IMPL
 #include <ivp_listener_object.hxx>
 #include <ivp_listener_collision.hxx>
 #endif
