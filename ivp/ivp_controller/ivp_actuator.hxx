@@ -354,6 +354,9 @@ protected:
     IVP_Actuator_Force(IVP_Environment *env, IVP_Template_Force *templ);
 public:
     virtual const char *get_controller_name() { return "sys:force_actuator"; }
+#if defined( BMS_SCOUT_IVP_IMPL ) && defined( __linux__ ) && defined( __i386__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8
+    inline __attribute__((gnu_inline))
+#endif
     IVP_DOUBLE get_force() const { return force; }
     void set_force(IVP_DOUBLE new_force);
     virtual ~IVP_Actuator_Force();

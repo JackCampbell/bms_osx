@@ -280,6 +280,9 @@ public:
 						    IVP_DOUBLE *i_a1_out, IVP_DOUBLE *i_b1_out,
 						    IVP_DOUBLE *i_a2_out, IVP_DOUBLE *i_b2_out);
 
+#if defined( BMS_SCOUT_IVP_IMPL ) && defined( __linux__ ) && defined( __i386__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8
+    __attribute__((gnu_inline))
+#endif
     static inline IVP_FLOAT clamp( IVP_FLOAT r, IVP_FLOAT mn, IVP_FLOAT mx) {
         return ((r<mn) ? mn : ((r>mx) ? mx : r));
     }

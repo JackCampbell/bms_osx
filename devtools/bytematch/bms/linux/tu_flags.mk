@@ -39,6 +39,12 @@ OBJS := $(BMS_LOCAL_CONSTRAINT) $(filter-out $(BMS_LOCAL_CONSTRAINT),$(OBJS))
 $(LIB_File): /tu_flags.mk
 endif
 
+# Only the pragma implementation units need to suppress out-of-line copies.
+ifneq ($(filter ivp_physics_linux32.mak ivp_physics_linux32_srv.mak,$(BMS_MAK)),)
+BMS_IVP_IMPL := ivp_actuator.o ivp_physic_private.o ivu_linear.o
+$(addprefix $(OBJ_DIR)/,$(BMS_IVP_IMPL)): override GCC_ExtraCompilerFlags += -DBMS_SCOUT_IVP_IMPL
+endif
+
 # Inline CrossProduct and simplexvert_t assignment in the tetrahedron solver.
 ifneq ($(filter vphysics_linux32.mak vphysics_linux32_srv.mak,$(BMS_MAK)),)
 $(OBJ_DIR)/trace.o: override GCC_ExtraCompilerFlags += --param inline-unit-growth=31
