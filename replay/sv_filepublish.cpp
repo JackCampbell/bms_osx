@@ -34,6 +34,12 @@ CBasePublishJob::CBasePublishJob( JobPriority_t nPriority/*=JP_NORMAL*/,
 {
 }
 
+#if defined( DEDICATED ) && defined( __linux__ ) && defined( __i386__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8
+#define BMS_SCOUT_PUBLISHER_ORDER
+// Inline the local delay before GCC ranks the publishers' queue cleanup calls.
+// The FTP job still calls the out-of-line definition from sv_ftp.cpp.
+__attribute__((always_inline))
+#endif
 void CBasePublishJob::SimulateDelay( int nDelay, const char *pThreadName )
 {
 	if ( nDelay > 0 )
@@ -755,6 +761,10 @@ class CLocalFileserverPublisher : public CBaseFilePublisher
 {
 	typedef CBaseFilePublisher BaseClass;
 public:
+#ifdef BMS_SCOUT_PUBLISHER_ORDER
+	~CLocalFileserverPublisher() override {}
+#endif
+
 	virtual CBasePublishJob *GetPublishJob() const
 	{
 		DBG( "Attempting to publish a file locally...\n" );
