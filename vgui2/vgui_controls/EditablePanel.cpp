@@ -37,7 +37,10 @@
 #include <vgui_controls/BitmapImagePanel.h>
 
 #include "filesystem.h"
+#if !defined( _MSC_VER ) || !defined( _M_IX86 )
+// Only the commented FileExists assertion uses CFmtStr.
 #include "fmtstr.h"
+#endif
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include <tier0/memdbgon.h>
@@ -309,14 +312,8 @@ struct leaf_t
 	leaf_t *right;
 };
 
-#if defined( _MSC_VER ) && defined( _M_IX86 )
-// The Win32 background layout scratch space belongs to this translation unit.
-static leaf_t g_Leaves[256];
-static int g_iNextLeaf;
-#else
 leaf_t g_Leaves[256];
 int g_iNextLeaf;
-#endif
 
 inline leaf_t *AllocLeaf()
 {
