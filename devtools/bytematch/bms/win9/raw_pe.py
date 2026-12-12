@@ -91,7 +91,7 @@ def compare(row, retail, build):
                   retail_size=len(ref), retail_certificate_bytes=before["certificate table"])
     if not build.is_file():
         reason = row["missing_input"]
-        return dict(result, status="missing", differences_or_missing_input=(
+        return dict(result, status="missing", section_status="unavailable", differences_or_missing_input=(
             reason if reason != "-" else "No linked image in the build directory"))
     if retail.samefile(build):
         raise ValueError(f"Build resolves to the retail file: {build}")
@@ -101,7 +101,7 @@ def compare(row, retail, build):
     try:
         after, rebuilt = describe(data)
     except pefile.PEFormatError as exc:
-        return dict(result, status="invalid", differences_or_missing_input=str(exc))
+        return dict(result, status="invalid", section_status="unavailable", differences_or_missing_input=str(exc))
     issues = [k for k in before if before[k] != after[k]]
     for name in sorted(sections.keys() | rebuilt.keys()):
         if sections.get(name) != rebuilt.get(name):

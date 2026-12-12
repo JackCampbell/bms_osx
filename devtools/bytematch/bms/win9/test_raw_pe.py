@@ -70,9 +70,13 @@ class RawTest(unittest.TestCase):
             self.assertEqual(self.compare()["section_status"], "different")
 
     def test_missing_invalid_and_same_file(self):
-        self.assertEqual(self.compare()["status"], "missing")
+        result = self.compare()
+        self.assertEqual(result["status"], "missing")
+        self.assertEqual(result["section_status"], "unavailable")
         self.build.write_bytes(b"")
-        self.assertEqual(self.compare()["status"], "invalid")
+        result = self.compare()
+        self.assertEqual(result["status"], "invalid")
+        self.assertEqual(result["section_status"], "unavailable")
         self.build.unlink()
         self.build.symlink_to(self.retail)
         with self.assertRaises(ValueError):
