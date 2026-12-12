@@ -13,6 +13,25 @@ static QMap<int, int> s_sourceEngineKeyCodesMapping;
 
 Qt::KeyboardModifier translateQtKeyToKeyboardModifier( int qtKey )
 {
+#if defined( _WIN32 ) && defined( _M_IX86 )
+	Qt::KeyboardModifier modifier = Qt::NoModifier;
+	switch ( qtKey )
+	{
+	case Qt::Key_Shift:
+		modifier = Qt::ShiftModifier;
+		break;
+	case Qt::Key_Control:
+		modifier = Qt::ControlModifier;
+		break;
+	case Qt::Key_Alt:
+		modifier = Qt::AltModifier;
+		break;
+	case Qt::Key_Meta:
+		modifier = Qt::MetaModifier;
+		break;
+	}
+	return modifier;
+#else
 	switch ( qtKey )
 	{
 	case Qt::Key_Shift:
@@ -26,6 +45,7 @@ Qt::KeyboardModifier translateQtKeyToKeyboardModifier( int qtKey )
 	default:
 		return Qt::NoModifier;
 	}
+#endif
 }
 
 void initializeSourceEngineKeyCodesMapping()

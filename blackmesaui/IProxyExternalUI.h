@@ -17,7 +17,11 @@ typedef unsigned int ShareableTextureHandle_t;
 class IProxyExternalUI
 {
 public:
+#if defined( _WIN32 ) && defined( _M_IX86 )
+	virtual ~IProxyExternalUI() = default;
+#else
 	virtual ~IProxyExternalUI() {}
+#endif
 
 	virtual void initialize( IProxyUIEngineClient *pEngineClient, int argc, const char **argv ) = 0;
 	virtual void reload() = 0;
