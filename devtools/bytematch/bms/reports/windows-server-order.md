@@ -257,3 +257,20 @@ I compared the absolute operands of those eight procedures with the control as w
 3. The old PCH includes the old player.h. Recompile baseplayer_shared, basemultiplayerplayer, player, bms_bot_temp and bms_player_shared without /Yu and /Fp. The last four objects reference the player override, including a reference in basemultiplayerplayer that the original linked map does not show. For player.cpp alone I marked the inline definition of CVProfile::IsEnabled in the private vprof.h `__declspec(noinline)`, then restored the header. Otherwise the standalone compile inlines the profiler check in PhysicsSimulate and loses two import references. The checked-in header needs no change.
 4. Verify the ten objects separately using the current headers and a fresh stdafx PCH. The normal /Yu build produces 3,435 function records. All match the scoped inputs by decorated name, raw code and COFF relocations. The standalone compiles also emit copies of _hypot, _fabsf and the array constructor helper. None wins a new code slot. VC12 rejects linking fresh /Yu objects without their matching creator with LNK2011. The scoped link keeps just the original creator.
 5. Apply the current game_link_sources order. Compare with raw_pe.difference, then read the map, PDB procedures, section contributions and startup pointers as above. The final raw .text SHA-256 is `24f684ebf2d08fff5003b82ae19a126cd3d7b237a03104e86f25674e88727e42`. The 653 client inputs retain their order. All 63 win9 and six win tests passed. I did not run a full build, launch the game, edit the ledgers or assign score credit.
+
+### Remaining groups with consistent offsets
+
+I compared the final link at `f7ef3ff55` with the integration 12 survey and the retail server. Each of the following groups contains at least 95,000 bytes of paired procedures. The signed offset is the rebuilt start minus the retail start. Both endpoints are rebuilt procedure starts.
+
+| First start | Last start | Offset in bytes | Procedures | Paired bytes |
+|---|---|---:|---:|---:|
+| 0x101440f0 | 0x101626c0 | −16 | 620 | 116,666 |
+| 0x101642e0 | 0x1017fb90 | −128 | 678 | 106,031 |
+| 0x102a6030 | 0x102ccf00 | −16 | 932 | 148,738 |
+| 0x10494e20 | 0x104b0ff0 | +16 | 474 | 110,392 |
+| 0x104b17b0 | 0x104da4f0 | −80 | 569 | 158,885 |
+| 0x104e61c0 | 0x10509c30 | −128 | 807 | 138,055 |
+
+To reproduce, index the integration 12 `server_bms.json` rows with status `exact` by lowercase object basename, `uname` and size. In ascending PDB address order, keep procedures with one survey candidate and an absolute displacement below 2,048 bytes. Group consecutive retained pairs by signed offset. Unpaired functions may lie between the listed starts. For each candidate compare the two images at the PDB length with `winmatch.pe_fields` and `winmatch.compare`.
+
+All 4,080 pairs agree after masking address fields, covering 778,767 bytes. This check leaves the actual target addresses unverified and adds no strict matches. The 932-procedure group follows CTriggerLook::Activate. The earlier 620-procedure group begins in buttons.obj after the last aligned pair at 0x101439b0.
