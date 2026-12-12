@@ -38,6 +38,10 @@
 #define _finite finite
 #endif
 
+#if defined( __linux__ ) && defined( __i386__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8
+#define BMS_SCOUT_MATERIAL_ORDER
+#endif
+
 ConVar mat_autoconfigtriggered( "mat_autoconfigtriggered", "1", FCVAR_HIDDEN, "Indicates whether auto-config was triggered" );
 
 // this is hooked into the engines convar
@@ -556,6 +560,9 @@ CMaterialSystem::CMaterialSystem() : m_ParallaxCubemapVolumes( DefLessFunc( uint
 	m_nAllocatingRenderTargets = 0;
 	m_pRenderContext.Set( &m_HardwareRenderContext );
 	m_iCurQueuedContext = 0;
+#if defined( BMS_SCOUT_MATERIAL_ORDER ) && !defined( DEDICATED )
+	m_bThreadingNotAvailable = false;
+#endif
 #if defined(DEDICATED)
 	m_bForcedSingleThreaded = true;
 	m_bAllowQueuedRendering = false;
@@ -563,7 +570,9 @@ CMaterialSystem::CMaterialSystem() : m_ParallaxCubemapVolumes( DefLessFunc( uint
 	m_bForcedSingleThreaded = false;
 	m_bAllowQueuedRendering = true;
 #endif
-	m_bThreadingNotAvailable =  false;
+#if !defined( BMS_SCOUT_MATERIAL_ORDER ) || defined( DEDICATED )
+	m_bThreadingNotAvailable = false;
+#endif
 	m_bGeneratedConfig = false;
 	m_pActiveAsyncJob = NULL;
 	m_pMatQueueThreadPool = NULL;
@@ -1389,7 +1398,14 @@ void CMaterialSystem::AddReleaseFunc( MaterialBufferReleaseFunc_t func )
 {
 	// Shouldn't have two copies in our list
 	Assert( m_ReleaseFunc.Find( func ) == -1 );
+#if defined( BMS_SCOUT_MATERIAL_ORDER ) && !defined( DEDICATED )
+	// The client reserves both callback slots with AddToTailGetPtr.
+	MaterialBufferReleaseFunc_t *pSlot = m_ReleaseFunc.AddToTailGetPtr();
+	if ( pSlot )
+		*pSlot = func;
+#else
 	m_ReleaseFunc.AddToTail( func );
+#endif
 }
 
 void CMaterialSystem::RemoveReleaseFunc( MaterialBufferReleaseFunc_t func )
@@ -1407,11 +1423,15 @@ void CMaterialSystem::AddRestoreFunc( MaterialBufferRestoreFunc_t func )
 {
 	// Shouldn't have two copies in our list
 	Assert( m_RestoreFunc.Find( func ) == -1 );
-#if defined( DEDICATED ) && defined( __linux__ ) && defined( __i386__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8
-	// Keep the same null check as CUtlVector's placement copy. Reserving
-	// the slot first lets Scout emit both callback additions together.
+#ifdef BMS_SCOUT_MATERIAL_ORDER
+	// The dedicated build indexes the new slot through the vector base.
+	// This keeps both callback additions and removals in retail order.
+#ifdef DEDICATED
 	const int slot = m_RestoreFunc.AddToTail();
 	MaterialBufferRestoreFunc_t *pSlot = m_RestoreFunc.Base() + slot;
+#else
+	MaterialBufferRestoreFunc_t *pSlot = m_RestoreFunc.AddToTailGetPtr();
+#endif
 	if ( pSlot )
 		*pSlot = func;
 #else
@@ -4409,10 +4429,6 @@ bool CMaterialSystem::SupportsFetch4( void )
 {
 	return g_pShaderAPI->SupportsFetch4();
 }
-
-#if defined( __linux__ ) && defined( __i386__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8
-#define BMS_SCOUT_MATERIAL_ORDER
-#endif
 
 // Vendor-dependent shadow depth texture format
 ImageFormat CMaterialSystem::GetShadowDepthTextureFormat( void )
