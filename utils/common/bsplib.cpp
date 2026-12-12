@@ -10,6 +10,8 @@
 // Resolve the factory and byte-swap buffer before cmdlib brings in CUtlString.
 #include "tier1/interface.h"
 #include "tier1/utlbuffer.h"
+// Declare the material types before the BSP globals on MSVC x86.
+#include "materialsystem/imaterial.h"
 #endif
 #include "cmdlib.h"
 #include "mathlib/mathlib.h"
@@ -20,7 +22,9 @@
 #include "bsptreedata.h"
 #include "cmodel.h"
 #include "gamebspfile.h"
+#if !defined( _MSC_VER ) || !defined( _M_IX86 )
 #include "materialsystem/imaterial.h"
+#endif
 #include "materialsystem/hardwareverts.h"
 #include "utlbuffer.h"
 #include "utlrbtree.h"
