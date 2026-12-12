@@ -151,3 +151,44 @@ The earlier increase from seven to nine differences in `__cenvarg` comes from th
 To repeat the link, use the preceding response file and integration 12 FC Release flags with /DBMS_WIN32. In a private engine Release directory rebuild the audio, client and render header creators and all 85 consumers, including `cl_texturelistpanel` and `shadowmgr`. Recompile `CBlackMesaWorkshopBase`, `CBlackMesaWorkshopClient`, `startupscreen`, `vengineserver_impl`, `EngineMixerClient`, `cmd`, `cvar`, `host`, `host_cmd`, `net_ws` and `sys_getmodes`. Replace these 99 objects in place. Keep the server header group together. Run the preceding byte checks and compare HIGHLOW values at the intersection of the two .text relocation sets.
 
 The final raw .text SHA-256 was `85a8fde1cd1f84b43fa60e4e62a02f83f1271b61a9bc1a52f507c5585af27d94`. All 59 win9 tests passed. With includes stripped, the changed sources preprocess to the same tokens as the parent under Linux, Darwin and ordinary VC12 x86 defines. Other platforms were not built. The full ledgers are unchanged.
+
+## Win32 engine archive refresh and global order
+
+I started from the consistent-header link at `ee277bfca` and compared scoped links with depot 362894 build 26713286. The full ledgers are unchanged. Each row includes the changes above it. The HIGHLOW byte count uses only sites in both .text relocation sets. The literal count uses map symbols through the next distinct function address.
+
+| Scoped link | Whole-file differences | Raw .text differences | Differing HIGHLOW bytes | Exact HIGHLOW fields | Literal map entries |
+|---|---:|---:|---:|---:|---:|
+| Verified baseline | 279,562 | 11,036 | 10,186 | 56,639 | 16,217 |
+| Fresh mathlib, interfaces and Panel members | 276,405 | 8,082 | 7,267 | 59,475 | 16,933 |
+| DirectSound GUID order | 133,432 | 7,405 | 6,590 | 59,985 | 17,223 |
+| Model and Steam string order | 97,615 | 5,724 | 4,909 | 61,497 | 17,779 |
+| Render globals and map filename | 96,543 | 4,677 | 3,862 | 62,464 | 18,058 |
+| Microphone clock | 96,289 | 4,423 | 3,608 | 62,616 | 18,095 |
+| Client DLL globals | 96,007 | 4,141 | 3,326 | 62,898 | 18,219 |
+| DSP IDs, effect arrays and mixer diagnostics | 95,226 | 3,360 | 2,545 | 63,267 | 18,263 |
+
+Rebuilding the existing mathlib source put `SinCosTable` at 0x109ee1a0, `vec3_origin` at 0x109ee5a4 and the private initialization flag after `vec3_angle`. I tracked the 2,364 baseline HIGHLOW sites whose values in [0x109f0000, 0x10a10000) exceeded retail by eight. All 2,428 differing bytes at those sites now match.
+
+The 160 bytes of Panel strings at 0x103c07f8 match literally. The pool begins with "=" and ends with "RequestFocus", "9" and "R". The 967-byte `__cenvarg` interval now matches, including the reference at 0x103159f6. The RTTI pointer at 0x103c0898 still differs in two bytes. The Panel table starts at 0x103c089c.
+
+Sorting `dxguid.lib` with the engine project references places the three DirectSound GUIDs at 0x103b9918, 0x103b9928 and 0x103b9938. Moving the parallax filename helper alone shifted later strings and lost literal matches. Pairing it with the Steam registration, callback and Workshop order puts `maps/%s.pcv` at 0x10345078, the Steam log prefix at 0x1034cc64 and `subscribed_file_ids.txt` at 0x1034d250.
+
+The BSP data maps precede the model loader pointer at 0x103f94c0. The map load counter, 128-byte filename and hunk flag start at 0x108ec67c, 0x108ec680 and 0x108ec700. The microphone clock at 0x1045cc70 precedes the voice codec handle at 0x104782d0. Early declarations in the client header put the factory at 0x1047ac88 and the Workshop importer at 0x1047acb8.
+
+Moving the processor ID declarations out of the audio precompiled header keeps the delay lines together. The room ID follows the automatic ID at 0x1042ed44. The five other IDs start at 0x10439d48. Declaring the chorus and amplifier arrays there places them before `dsp_room` at 0x1043b760. Making the arrays file-local instead moved the console variables and lost 371 exact HIGHLOW fields. The final link keeps external linkage. All 212 DSP and 85 mixer bodies checked match outside COFF relocations.
+
+### Client compatibility
+
+The music manager now includes `engine/IEngineMixer.h`. Its private Win32 names described the count and duration slots as sample rate and playback rate. Retail `ComputeTimeToNextMeasure` at 0x1022c8e0 checks validity at byte offset 20, reads sample count at 8 and position at 4, then multiplies absolute position divided by sample count by duration at 12. It does not read the rate at 16. Lookup by name and release use mixer client offsets 8 and 12. The client factory still requests `IEngineMixerClient001`.
+
+I compiled the two client objects before and after the change with the integration 12 FB Release flags, /DBMS_WIN32 and the same private client precompiled header. All 118 music functions and 253 client interface functions retained their raw COFF code and relocation records. Matching against retail `bms/bin/client.dll` with only the recorded relocation fields excluded gave one hit each for the measure calculation, shutdown at 0x1022d680, play at 0x1022d9f0, restore at 0x1022dd90, stop at 0x1022eb50, `CHLClient::Init` at 0x100f2770 and `OnRenderStart` at 0x100f3530. The last calls offset 0x260, one-based slot 153, through the light update wrapper. Slots 151 and 152 still jump to `Steam3Client` and return with 12 bytes of stack cleanup respectively. The client check establishes no further parameter types. I did not link a full client.
+
+### Repeat the scoped link
+
+1. Start from the preceding verified response file. In private copies of the integration 12 FC Release archives, rebuild `mathlib_base` with ordinary mathlib flags, `interfaces` and VGUI `Panel` from the checkout. Keep the logged member order and the eight earlier VGUI replacements. Keep `dsound.lib` explicit and put `dxguid.lib` between `dmxloader.lib` and `interfaces.lib`.
+2. Use /Z7 and /DBMS_WIN32 for the engine. Recreate the audio, render and client precompiled headers and compile their 22, 26 and 37 consumers respectively. Replace the creators and consumers together. Recompile `staticpropmgr` and `sv_steamauth` with their logged flags. Keep the server header group intact. Link with /DEBUG. The link had no LNK4206 warnings. The two existing DirectSound macro redefinition warnings remain.
+3. Repeat the preceding interval, shared HIGHLOW, COFF and JPEG checks. Compare the original addresses and bytes of every baseline literal interval and exact HIGHLOW site against the new DLL. Both loss counts were zero. The shared set contains 65,280 sites. The raw .text SHA-256 is `eadadb396c3ed90aac24a763d2aec9aaddd586da2389d66f9e05f64786814a67` with virtual size 3,265,402 and raw size 3,265,536.
+
+All 177 JPEG bodies and five voice callbacks match literally in place. All eight session functions match in place outside relocations with 13 raw differences. The six channel, four mixer client, 163 engine client and 13 Workshop table pointers match at their previous retail addresses. The rendering range has 119 raw differences, down from 235. Of 241 bodies, 218 match literally and 239 match outside relocations. The two remaining bodies still differ by 60 and four bytes. References into [0x10310000, 0x10320000) account for 687 of the remaining 2,545 differing HIGHLOW bytes. Another 815 differing bytes lie outside shared HIGHLOW fields.
+
+All 60 win9 tests passed. I compared preprocessed tokens under Scout, Darwin and ordinary VC12 x86 defines, expanding the new Steam includes and mixer header and omitting unrelated includes. For the client factory comparison I supplied the same mixer declarations on both sides and allowed the redundant `class` keyword on the old pointer. The tokens agreed. I did not build those platforms.

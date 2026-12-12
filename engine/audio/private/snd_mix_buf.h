@@ -90,6 +90,14 @@ extern portable_samplepair_t *g_curcenterpaintbuffer;
 
 };
 
+#ifdef BMS_WIN32
+// VC12 places the diagnostic counters after the current paint buffers.
+extern float sdebug_avg_in;
+extern float sdebug_in_count;
+extern float sdebug_avg_out;
+extern float sdebug_out_count;
+#endif
+
 // must be at least PAINTBUFFER_SIZE+1 for upsampling
 #define	PAINTBUFFER_MEM_SIZE		(PAINTBUFFER_SIZE+4)
 

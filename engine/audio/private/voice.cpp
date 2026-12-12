@@ -167,6 +167,10 @@ static bool		g_bLocalPlayerTalkingAck = false;
 static float	g_LocalPlayerTalkingTimeout = 0;
 
 
+#ifdef BMS_WIN32
+// VC12 groups the microphone clock with the channels before the file buffers.
+double g_MicStartTime;
+#endif
 CSysModule *g_hVoiceCodecDLL = 0;
 
 // Voice recorder. Can be waveIn, DSound, or whatever.
@@ -299,7 +303,9 @@ const char *g_pDecompressedDataFilename = NULL;
 char *g_pMicInputFileData = NULL;
 int g_nMicInputFileBytes = 0;
 int g_CurMicInputFileByte = 0;
+#ifndef BMS_WIN32
 double g_MicStartTime;
+#endif
 
 static ConVar voice_writevoices( "voice_writevoices", "0", 0, "Saves each speaker's voice data into separate .wav files\n" );
 class CVoiceWriterData

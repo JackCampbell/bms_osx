@@ -100,12 +100,14 @@ void CheckNewDspPresets( void );
 void DSP_Process( int idsp, portable_samplepair_t *pbfront, portable_samplepair_t *pbrear, portable_samplepair_t *pbcenter, int sampleCount );
 void DSP_ClearState();
 
+#ifndef BMS_WIN32
 extern int idsp_room;
 extern int idsp_water;
 extern int idsp_player;
 extern int idsp_facingaway;
 extern int idsp_speaker;
 extern int idsp_spatial;
+#endif
 
 extern float g_DuckScale;
 

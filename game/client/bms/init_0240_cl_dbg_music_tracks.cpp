@@ -7,6 +7,7 @@
 
 #include "cbase.h"
 #include "igamesystem.h"
+#include "engine/IEngineMixer.h"
 #include "GameEventListener.h"
 #include "c_baseplayer.h"
 #include "tier1/utlmap.h"
@@ -16,30 +17,6 @@
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
-
-abstract_class IEngineMixerChannel
-{
-public:
-	virtual ~IEngineMixerChannel() {}
-
-	virtual int GetSamplePosition() = 0;
-	virtual int GetSampleRate() = 0;
-	virtual float GetPlaybackRate() = 0;
-	virtual int GetSampleCount() = 0;
-	virtual bool IsValid() = 0;
-};
-
-abstract_class IEngineMixerClient
-{
-public:
-	virtual ~IEngineMixerClient() {}
-
-	virtual IEngineMixerChannel *GetChannel( int nChannel ) = 0;
-	virtual IEngineMixerChannel *FindChannel( const char *pszSound, int nStartChannel ) = 0;
-	virtual void ReleaseChannel( IEngineMixerChannel *pChannel ) = 0;
-};
-
-#define ENGINEMIXER_CLIENT_INTERFACE_VERSION "IEngineMixerClient001"
 
 extern IEngineMixerClient *enginemixer;
 
@@ -290,12 +267,18 @@ void CBlackMesaMusicTrackManager::UpdateOperators( float flFrameTime )
 float CBlackMesaMusicTrackManager::ComputeTimeToNextMeasure( ActiveMusicTrack_t *pActiveTrack )
 {
 	MusicTrack_t &track = m_Tracks[ pActiveTrack->m_nTrack ];
-#ifdef _MSC_VER
+#if defined( _MSC_VER ) || defined( BMS_WIN32 )
 	if ( pActiveTrack->m_pChannel && pActiveTrack->m_pChannel->IsValid() )
 	{
+#ifdef BMS_WIN32
+		int nSampleCount = pActiveTrack->m_pChannel->GetSampleCount();
+		int nPosition = abs( pActiveTrack->m_pChannel->GetPosition() );
+		float flSecondsPlayed = ( (float)nPosition / (float)nSampleCount ) * pActiveTrack->m_pChannel->GetDuration();
+#else
 		int nSampleRate = pActiveTrack->m_pChannel->GetSampleRate();
 		int nPosition = abs( pActiveTrack->m_pChannel->GetSamplePosition() );
 		float flSecondsPlayed = ( (float)nPosition / (float)nSampleRate ) * pActiveTrack->m_pChannel->GetPlaybackRate();
+#endif
 		float flMeasures = ceil( flSecondsPlayed / track.m_flMeasureLength );
 		return ( flMeasures * track.m_flMeasureLength ) - flSecondsPlayed;
 	}
@@ -384,7 +367,11 @@ void CBlackMesaMusicTrackManager::StopTrack( const char *pszTrack )
 		}
 	}
 
+#ifdef BMS_WIN32
+	enginemixer->FreeChannel( m_ActiveTracks[iActive].m_pChannel );
+#else
 	enginemixer->ReleaseChannel( m_ActiveTracks[iActive].m_pChannel );
+#endif
 	m_ActiveTracks[iActive].m_pChannel = NULL;
 
 	EmitSound_t params;
@@ -524,7 +511,11 @@ void CBlackMesaMusicTrackManager::PlayTrack( const char *pszTrack )
 	CLocalPlayerFilter filter;
 	C_BaseEntity::EmitSound( filter, 0, params, track.m_hSoundScript );
 
+#ifdef BMS_WIN32
+	activeTrack.m_pChannel = enginemixer->GetChannelByName( track.m_Params.soundname, 0 );
+#else
 	activeTrack.m_pChannel = enginemixer->FindChannel( track.m_Params.soundname, 0 );
+#endif
 	if ( !activeTrack.m_pChannel )
 	{
 		Warning( "No mixer channel found for requested track %s\n", pszTrack );
@@ -539,7 +530,11 @@ void CBlackMesaMusicTrackManager::RestoreTrack( const char *pszTrack )
 	unsigned short iTrack = m_Tracks.Find( pszTrack );
 	MusicTrack_t &track = m_Tracks[iTrack];
 
+#ifdef BMS_WIN32
+	IEngineMixerChannel *pChannel = enginemixer->GetChannelByName( track.m_Params.soundname, 0 );
+#else
 	IEngineMixerChannel *pChannel = enginemixer->FindChannel( track.m_Params.soundname, 0 );
+#endif
 	if ( pChannel )
 	{
 		if ( cl_dbg_music_tracks.GetBool() )
@@ -579,7 +574,11 @@ void CBlackMesaMusicTrackManager::LevelShutdownPostEntity()
 
 		if ( m_ActiveTracks[i].m_pChannel )
 		{
+#ifdef BMS_WIN32
+			enginemixer->FreeChannel( m_ActiveTracks[i].m_pChannel );
+#else
 			enginemixer->ReleaseChannel( m_ActiveTracks[i].m_pChannel );
+#endif
 		}
 	}
 

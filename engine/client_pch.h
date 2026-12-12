@@ -20,6 +20,25 @@
 #include "tier1/fmtstr.h"
 #include "tier1/convar.h"
 
+#ifdef BMS_WIN32
+// VC12 lays out the client DLL globals in first declaration order.
+extern bool g_bClientGameDLLGreaterThanV13;
+extern bool g_bClientLeafSystemV1;
+extern CreateInterfaceFn g_ClientFactory;
+extern CSysModule *g_ClientDLLModule;
+extern class IClientVirtualReality *g_pClientVR;
+extern class ClientClass *g_pClientClassHead;
+extern class IPrediction *g_pClientSidePrediction;
+extern class IClientEntityList *entitylist;
+extern class IOcclusionTracker *g_pOcclusionTracker;
+extern class ICenterPrint *centerprint;
+extern class IBaseClientDLL *g_ClientDLL;
+extern class IClientLeafSystemEngine *clientleafsystem;
+extern class IClientReplay *g_pClientReplay;
+extern class IClientRenderTargets *g_pClientRenderTargets;
+extern class IWorkshopImporter *g_pWorkshopImporter;
+#endif
+
 #include "common.h"
 #include "qlimits.h"
 #include "iprediction.h"

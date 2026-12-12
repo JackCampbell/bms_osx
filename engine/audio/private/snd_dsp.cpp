@@ -4561,6 +4561,21 @@ inline void EFO_Mod ( void *p, float v ) { return; }
 
 #define CCRSS		64				// max number chorus' active
 
+#ifdef BMS_WIN32
+// VC12 puts the shared processor IDs directly before the chorus
+// and amplifier arrays. The room ID belongs with the preset state below.
+extern "C"
+{
+int idsp_water;
+int idsp_player;
+int idsp_facingaway;
+int idsp_speaker;
+int idsp_spatial;
+}
+extern struct crs_t crss[];
+extern struct amp_t amps[];
+#endif
+
 struct crs_t
 {
 	bool fused;
@@ -5905,10 +5920,16 @@ int ipset_facingaway_prev;
 int ipset_speaker_prev;
 int ipset_spatial_prev;
 int ipset_automatic_prev;
+#ifdef BMS_WIN32
+int ipset_room_typeprev;
+int idsp_automatic;
+extern "C" { int idsp_room; }
+#endif
 
 // legacy room_type support
 
 ConVar dsp_room_type		( "room_type", "0", FCVAR_DEMO );
+#ifndef BMS_WIN32
 int  ipset_room_typeprev;
 
 
@@ -5921,6 +5942,7 @@ int idsp_facingaway;
 int idsp_speaker;
 int idsp_spatial;
 int idsp_automatic;
+#endif
 
 ConVar dsp_off		("dsp_off", "0", FCVAR_CHEAT | FCVAR_ALLOWED_IN_COMPETITIVE );						// set to 1 to disable all dsp processing
 ConVar dsp_slow_cpu ("dsp_slow_cpu", "0", FCVAR_ARCHIVE|FCVAR_DEMO );	// set to 1 if cpu bound - ie: does not process dsp_room fx
