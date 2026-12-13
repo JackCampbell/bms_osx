@@ -47,9 +47,6 @@ public:
 		if ( !pPhysics )
 			return;
 
-#ifdef BMS_WIN32_SERVER
-		bool bAccepted = false;
-#endif
 		if ( pPhysics->GetGameFlags() & FVPHYSICS_PLAYER_HELD )
 		{
 			CUtlVector< CBaseEntity * > list;
@@ -60,22 +57,12 @@ public:
 				if ( list[i]->AcceptInput( "ReloadTOW", this, this, variant_t(), 0 ) )
 				{
 					OnReloaded();
-#ifdef BMS_WIN32_SERVER
-					bAccepted = true;
-					break;
-#else
 					return;
-#endif
 				}
 			}
 		}
 
-#ifdef BMS_WIN32_SERVER
-		if ( !bAccepted )
-			BaseClass::Touch( pOther );
-#else
 		BaseClass::Touch( pOther );
-#endif
 	}
 
 	void TowRespawn( void );
