@@ -1209,7 +1209,16 @@ void CAI_BehaviorTreeHost<BASE_NPC>::RunAI( void )
 	this->GatherConditions();
 	this->MaintainActivity();
 
+#ifdef _MSC_VER
 	if ( !m_bScriptedOverride )
+#else
+	// GCC shares the Tick() call only when the scripted branch comes first.
+	if ( m_bScriptedOverride )
+	{
+		m_pScriptBehaviorTreeNode->Tick();
+	}
+	else
+#endif
 	{
 		if ( m_pScriptBehaviorTreeNode )
 		{
@@ -1224,10 +1233,12 @@ void CAI_BehaviorTreeHost<BASE_NPC>::RunAI( void )
 
 		m_pRootBehaviorTreeNode->Tick();
 	}
+#ifdef _MSC_VER
 	else
 	{
 		m_pScriptBehaviorTreeNode->Tick();
 	}
+#endif
 
 	this->MaintainActivity();
 	this->ForceDecisionThink();
