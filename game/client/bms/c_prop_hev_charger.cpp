@@ -521,14 +521,13 @@ void C_PropChargerBase::OnDataChanged( DataUpdateType_t updateType )
 {
 	BaseClass::OnDataChanged( updateType );
 
-	switch ( updateType )
+	if ( updateType == DATA_UPDATE_CREATED )
 	{
-	case DATA_UPDATE_CREATED:
 		Initialize();
 		SetNextClientThink( CLIENT_THINK_ALWAYS );
-		break;
-
-	case DATA_UPDATE_DATATABLE_CHANGED:
+	}
+	else if ( updateType == DATA_UPDATE_DATATABLE_CHANGED )
+	{
 		if ( m_bChargingPlayers != m_bOldChargingPlayers )
 		{
 			int iOldState = m_iState;
@@ -536,8 +535,8 @@ void C_PropChargerBase::OnDataChanged( DataUpdateType_t updateType )
 
 			if ( m_bChargingPlayers )
 			{
-				flDuration = m_flWarmUpTime;
 				m_iState = CHARGER_STATE_WARMING;
+				flDuration = m_flWarmUpTime;
 				ColorToLinear( m_CoolLightColor, m_vecStartColor );
 				ColorToLinear( m_WarmLightColor, m_vecEndColor );
 
@@ -553,8 +552,8 @@ void C_PropChargerBase::OnDataChanged( DataUpdateType_t updateType )
 			}
 			else
 			{
-				flDuration = m_flCoolDownTime;
 				m_iState = CHARGER_STATE_COOLING;
+				flDuration = m_flCoolDownTime;
 				ColorToLinear( m_WarmLightColor, m_vecStartColor );
 				ColorToLinear( m_CoolLightColor, m_vecEndColor );
 				StopChargingPlayers();
@@ -569,7 +568,7 @@ void C_PropChargerBase::OnDataChanged( DataUpdateType_t updateType )
 				( iOldState == CHARGER_STATE_COOLING && m_iState == CHARGER_STATE_WARMING ) )
 			{
 				m_vecStartColor = Lerp( 1.0f - m_flLerp, m_vecStartColor, m_vecEndColor );
-				m_flTransitionEnd = gpGlobals->curtime + flDuration * m_flLerp;
+				m_flTransitionEnd = gpGlobals->curtime + m_flLerp * flDuration;
 			}
 
 			m_flLerp = 0.0f;
@@ -579,7 +578,6 @@ void C_PropChargerBase::OnDataChanged( DataUpdateType_t updateType )
 		{
 			UpdateChargingPlayers();
 		}
-		break;
 	}
 }
 
