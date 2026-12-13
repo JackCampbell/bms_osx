@@ -947,15 +947,17 @@ bool BlackMesaUIInstance::event( QEvent *pEvent )
 	if ( pEvent->type() == UPDATE )
 	{
 		// Render at most 90 frames a second
-		if ( !m_bShuttingDown && m_bInitialized && m_pFrameTimer->nsecsElapsed() >= 1000000000 / 90 )
+		if ( !m_bShuttingDown && m_bInitialized )
 		{
-			m_pFrameTimer->start();
-			polishSyncAndRender();
+			if ( m_pFrameTimer->nsecsElapsed() >= 1000000000 / 90 )
+			{
+				m_pFrameTimer->start();
+				polishSyncAndRender();
+				return true;
+			}
 		}
-		else
-		{
-			m_bUpdateRequested = false;
-		}
+
+		m_bUpdateRequested = false;
 		return true;
 	}
 	else if ( pEvent->type() == QEvent::Close )
