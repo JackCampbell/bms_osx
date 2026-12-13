@@ -1335,7 +1335,14 @@ void CBlackMesaPlayerAnimState::DebugShowAnimStateForPlayer( bool bIsServer )
 		C_AnimationLayer *pLayer = GetBasePlayer()->GetAnimOverlay( iAnim );
 		if ( pLayer && ( pLayer->m_nOrder != CBaseAnimatingOverlay::MAX_OVERLAYS ) )
 		{
+#ifdef BMS_WIN32
+			const float flCycle = pLayer->m_flCycle;
+			const float flWeight = pLayer->m_flWeight;
+			const int nSequence = pLayer->m_nSequence;
+			Anim_StatePrintf( iLine++, "Layer %s: Weight: %.2f, Cycle: %.2f", GetSequenceName( GetBasePlayer()->GetModelPtr(), nSequence ), flWeight, flCycle );
+#else
 			Anim_StatePrintf( iLine++, "Layer %s: Weight: %.2f, Cycle: %.2f", GetSequenceName( GetBasePlayer()->GetModelPtr(), pLayer->m_nSequence ), (float)pLayer->m_flWeight, (float)pLayer->m_flCycle );
+#endif
 		}
 #else
 		CAnimationLayer *pLayer = GetBasePlayer()->GetAnimOverlay( iAnim );
