@@ -456,7 +456,6 @@ float C_NPC_Xort::GetLoveBandsFraction( void )
 void CMaterialProxyXortLoveBands::OnBind( void *pC_BaseEntity )
 {
 	C_BaseAnimating *pAnimating = BindArgToEntity( pC_BaseEntity )->GetBaseAnimating();
-#ifdef _MSC_VER
 	if ( pAnimating && FClassnameIs( pAnimating, "npc_xort" ) )
 	{
 		SetFloatResult( static_cast< C_NPC_Xort * >( pAnimating )->GetLoveBandsFraction() );
@@ -465,23 +464,6 @@ void CMaterialProxyXortLoveBands::OnBind( void *pC_BaseEntity )
 	{
 		SetFloatResult( 0.0f );
 	}
-#else
-	if ( pAnimating )
-	{
-		if ( FClassnameIs( pAnimating, "npc_xort" ) )
-		{
-			SetFloatResult( static_cast< C_NPC_Xort * >( pAnimating )->GetLoveBandsFraction() );
-		}
-		else
-		{
-			SetFloatResult( 0.0f );
-		}
-	}
-	else
-	{
-		SetFloatResult( 0.0f );
-	}
-#endif
 }
 
 EXPOSE_INTERFACE( CMaterialProxyXortLoveBands, IMaterialProxy, "XortLoveBands" IMATERIAL_PROXY_INTERFACE_VERSION );
