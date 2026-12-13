@@ -20,3 +20,19 @@ bool MacSDLWindowIsVisible( SDL_Window *pWindow, bool bFullscreen )
 		( ( [pNative styleMask] & NSWindowStyleMaskFullScreen ) ||
 		  NSEqualRects( [pNative frame], [pScreen frame] ) ) );
 }
+
+// Height of the window's title bar in points, from its style (valid while hidden, unlike SDL3's border query).
+int MacSDLWindowTitleBarHeight( SDL_Window *pWindow )
+{
+	SDL_SysWMinfo info = {};
+	SDL_VERSION( &info.version );
+	if ( !pWindow || !SDL_GetWindowWMInfo( pWindow, &info ) || info.subsystem != SDL_SYSWM_COCOA )
+		return 0;
+
+	NSWindow *pNative = info.info.cocoa.window;
+	const NSWindowStyleMask style = [pNative styleMask] & ~NSWindowStyleMaskFullScreen;
+	if ( !( style & NSWindowStyleMaskTitled ) )
+		return 0;
+	const NSRect content = NSMakeRect( 0, 0, 100, 100 );
+	return (int)ceil( NSHeight( [NSWindow frameRectForContentRect:content styleMask:style] ) - NSHeight( content ) );
+}

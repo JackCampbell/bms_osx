@@ -760,9 +760,9 @@ bool CVideoMode_Common::CreateGameWindow( int nWidth, int nHeight, bool bWindowe
 			int nPointsWide, nPointsTall, nWide, nTall;
 			SDL_GetWindowSize( pWindow, &nPointsWide, &nPointsTall );
 			MacRenderSize( pWindow, nWide, nTall );
-			m_bMacMatchDesktop = !bActualWindowed &&
-				( ( nWidth == nPointsWide && nHeight == nPointsTall ) ||
-				  ( nWidth == nWide && nHeight == nTall ) );
+			m_bMacMatchDesktop = !bActualWindowed && ( g_bMacDesktopVideoMode ||
+				( nWidth == nPointsWide && nHeight == nPointsTall ) ||
+				( nWidth == nWide && nHeight == nTall ) );
 			if ( nWide > 0 && nTall > 0 )
 			{
 				nRenderWide = bActualWindowed || m_bMacMatchDesktop ? nWide : Min( nRenderWide, nWide );
@@ -784,6 +784,18 @@ bool CVideoMode_Common::CreateGameWindow( int nWidth, int nHeight, bool bWindowe
 
 #if defined( OSX ) && defined( USE_SDL ) && !defined( SWDS )
 		SaveMacStartupVideoConfig();
+		if ( !m_bVROverride )
+		{
+			int nPointsWide, nPointsTall;
+			SDL_Window *pWindow = MacGameWindow();
+			SDL_GetWindowSize( pWindow, &nPointsWide, &nPointsTall );
+			Msg( "macOS video: startup mode on display %d: %s, window %dx%d points, backbuffer %dx%d pixels%s\n",
+				MacVideoDisplay( pWindow ), IsWindowedMode() ? ( NoWindowBorder() ? "borderless window" : "window" )
+				: "fullscreen", nPointsWide, nPointsTall, GetModeWidth(), GetModeHeight(),
+				m_bMacMatchDesktop ? " (matches the desktop)" : "" );
+		}
+#else
+#line 762
 #endif
 
 #if defined( USE_SDL ) && 0

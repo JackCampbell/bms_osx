@@ -680,6 +680,44 @@ void SaveMacStartupVideoConfig()
 	if ( !CommandLine()->FindParm( "-dxlevel" ) && !s_bVideoConfigOverriddenFromCmdLine )
 		WriteMaterialSystemConfigToRegistry( *g_pMaterialSystemConfig );
 }
+
+bool g_bMacDesktopVideoMode = false;
+
+int MacSDLWindowTitleBarHeight( SDL_Window *pWindow );	// appframework/sdlwindow_osx.mm
+
+bool MacUsableWindowArea( int nDisplay, int &x, int &y, int &nWide, int &nTall )
+{
+	SDL_Rect area;
+	if ( SDL_GetDisplayUsableBounds( nDisplay, &area ) != 0 && SDL_GetDisplayBounds( nDisplay, &area ) != 0 )
+		return false;
+
+	const int nTop = g_pLauncherMgr ? MacSDLWindowTitleBarHeight( static_cast<SDL_Window *>( g_pLauncherMgr->GetWindowRef() ) ) : 0;
+	x = area.x;
+	y = area.y + nTop;
+	nWide = area.w;
+	nTall = Max( 1, area.h - nTop );
+	return true;
+}
+
+// Nothing saved or requested: start on the selected display at its desktop size, as retail Linux does with the
+// native display mode. Fullscreen fills the Space (native pixels with mat_hidpi 1); a window fills the usable area.
+static void UseMacDesktopVideoMode( MaterialSystem_Config_t &config, int nDisplay, const SDL_Rect &bounds )
+{
+	g_bMacDesktopVideoMode = true;
+	int x, y;
+	config.m_VideoMode.m_Width = bounds.w;
+	config.m_VideoMode.m_Height = bounds.h;
+	if ( config.Windowed() )
+		MacUsableWindowArea( nDisplay, x, y, config.m_VideoMode.m_Width, config.m_VideoMode.m_Height );
+
+	SDL_DisplayMode desktop = {};
+	SDL_GetDesktopDisplayMode( nDisplay, &desktop );
+	Msg( "macOS video: no saved video mode; display %d desktop is %dx%d points (%dx%d pixels): starting %s %dx%d points\n",
+		nDisplay, bounds.w, bounds.h, desktop.w, desktop.h, config.Windowed() ? "with a window of" : "fullscreen at",
+		config.m_VideoMode.m_Width, config.m_VideoMode.m_Height );
+}
+#else
+#line 681
 #endif
 
 //-----------------------------------------------------------------------------
@@ -793,10 +831,7 @@ static void OverrideMaterialSystemConfigFromCommandLine( MaterialSystem_Config_t
 	int &nWidth = config.m_VideoMode.m_Width;
 	int &nHeight = config.m_VideoMode.m_Height;
 	if ( nWidth <= 0 || nHeight <= 0 )
-	{
-		nWidth = bounds.w;
-		nHeight = bounds.h;
-	}
+		UseMacDesktopVideoMode( config, display.GetInt(), bounds );
 	if ( config.Windowed() )
 	{
 		nWidth = Min( bounds.w, nWidth );
@@ -804,6 +839,7 @@ static void OverrideMaterialSystemConfigFromCommandLine( MaterialSystem_Config_t
 	}
 	// A fullscreen render size is in pixels. Clamp it after measuring the drawable.
 #else
+#line 805
 	MaterialVideoMode_t videoMode;
 	materials->GetDisplayMode( videoMode );
 	config.m_VideoMode.m_Width = MIN( videoMode.m_Width, config.m_VideoMode.m_Width );
