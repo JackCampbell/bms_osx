@@ -108,7 +108,7 @@ void HybridButton::OnCursorExited()
 
 void HybridButton::RemoveHandler( IEventHandler< HybridButtonListener > *pHandler )
 {
-	m_Listeners.m_Handlers.FindAndFastRemove( pHandler );
+	m_Listeners.RemoveHandler( pHandler );
 }
 
 void HybridButton::OnCursorEntered()
