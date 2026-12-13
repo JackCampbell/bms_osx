@@ -88,8 +88,8 @@ on Apple silicon even when Steam or the shell runs under Rosetta.
 For muted background tests of the Intel slice, run `../playtest/launch.sh` with
 `BMS_ARCH=x86_64`, `BMS_STEAMSTUB=1`, and a universal no-focus shim and Steam
 stub (`BMS_NOFOCUS`, `BMS_STEAMSTUB_DIR`). The script refuses a shim or stub
-without the slice it runs. Drive the game with a cfg in a private stage and
-capture frames with the game's `jpeg` command.
+without the slice it runs. [`../intel/`](../intel/README.md) has the scenario
+runner and the kit for testing on an Intel Mac.
 
 ## Optional Black Mesa.app
 
