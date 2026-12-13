@@ -760,9 +760,9 @@ bool CVideoMode_Common::CreateGameWindow( int nWidth, int nHeight, bool bWindowe
 			int nPointsWide, nPointsTall, nWide, nTall;
 			SDL_GetWindowSize( pWindow, &nPointsWide, &nPointsTall );
 			MacRenderSize( pWindow, nWide, nTall );
-			m_bMacMatchDesktop = !bActualWindowed &&
-				( ( nWidth == nPointsWide && nHeight == nPointsTall ) ||
-				  ( nWidth == nWide && nHeight == nTall ) );
+			m_bMacMatchDesktop = !bActualWindowed && ( g_bMacDesktopVideoMode ||
+				( nWidth == nPointsWide && nHeight == nPointsTall ) ||
+				( nWidth == nWide && nHeight == nTall ) );
 			if ( nWide > 0 && nTall > 0 )
 			{
 				nRenderWide = bActualWindowed || m_bMacMatchDesktop ? nWide : Min( nRenderWide, nWide );
@@ -784,6 +784,18 @@ bool CVideoMode_Common::CreateGameWindow( int nWidth, int nHeight, bool bWindowe
 
 #if defined( OSX ) && defined( USE_SDL ) && !defined( SWDS )
 		SaveMacStartupVideoConfig();
+		if ( !m_bVROverride )
+		{
+			int nPointsWide, nPointsTall;
+			SDL_Window *pWindow = MacGameWindow();
+			SDL_GetWindowSize( pWindow, &nPointsWide, &nPointsTall );
+			Msg( "macOS video: startup mode on display %d: %s, window %dx%d points, backbuffer %dx%d pixels%s\n",
+				MacVideoDisplay( pWindow ), IsWindowedMode() ? ( NoWindowBorder() ? "borderless window" : "window" )
+				: "fullscreen", nPointsWide, nPointsTall, GetModeWidth(), GetModeHeight(),
+				m_bMacMatchDesktop ? " (matches the desktop)" : "" );
+		}
+#else
+#line 762
 #endif
 
 #if defined( USE_SDL ) && 0
@@ -1716,7 +1728,28 @@ void CVideoMode_Common::CenterEngineWindow( void *hWndCenter, int width, int hei
 		return;
 	const int wide = bounds.w;
 	const int tall = bounds.h;
+
+	// A window that fits goes in the middle of the usable area, with its title bar below the menu bar.
+	// A larger one stays centered on the whole display. -x/-y and -negx/-negy count from the display's origin.
+	int nAreaX, nAreaY, nAreaWide, nAreaTall;
+	if ( width <= wide && height <= tall &&
+		MacUsableWindowArea( displayindex, nAreaX, nAreaY, nAreaWide, nAreaTall ) &&
+		width <= nAreaWide && height <= nAreaTall )
+	{
+		CenterX = nAreaX - bounds.x + ( nAreaWide - width ) / 2;
+		CenterY = nAreaY - bounds.y + ( nAreaTall - height ) / 2;
+		CenterX = CommandLine()->ParmValue( "-x", CenterX );
+		CenterY = CommandLine()->ParmValue( "-y", CenterY );
+		if ( CommandLine()->ParmValue( "-negx", 0 ) > 0 )
+			CenterX = -CommandLine()->ParmValue( "-negx", 0 );
+		if ( CommandLine()->ParmValue( "-negy", 0 ) > 0 )
+			CenterY = -CommandLine()->ParmValue( "-negy", 0 );
+		game->SetWindowXY( bounds.x + CenterX, bounds.y + CenterY );
+		g_pLauncherMgr->MoveWindow( bounds.x + CenterX, bounds.y + CenterY );
+		return;
+	}
 #else
+#line 1587
 	SDL_DisplayMode mode;
 	SDL_GetCurrentDisplayMode( displayindex, &mode );
 

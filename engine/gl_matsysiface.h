@@ -69,6 +69,11 @@ void HandleServerAllowColorCorrection();
 void InitMaterialSystemConfig( bool bInEditMode );
 #if defined( OSX ) && defined( USE_SDL ) && !defined( SWDS )
 void SaveMacStartupVideoConfig();
+// True when nothing saved or on the command line chose the startup size: fullscreen then fills the display.
+extern bool g_bMacDesktopVideoMode;
+// The display's usable area (below the menu bar, beside the Dock) less the game window's title bar:
+// the largest window content, in points, that fits on screen. Returns false if SDL has no such display.
+bool MacUsableWindowArea( int nDisplay, int &x, int &y, int &nWide, int &nTall );
 #else
 #line 70
 #endif
