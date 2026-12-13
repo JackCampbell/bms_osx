@@ -200,6 +200,13 @@ struct CMtlTex
 	// Mesa's static shadow map, which each light's later shadow updates copy from): no draw into it is skipped either.
 	int8					m_renderOnce = -1;		// -1 not looked at yet
 	uint64					m_skipFrame = ~0ull;
+	// A view the game renders and samples in the same frame (mtl_hold_targets, matched by name at its first pass: the
+	// water and reflective glass views): m_holdCopy is the image of the last frame that left no draw out of it, copied
+	// at Present (CMtlDevice::SaveHeldTargets). A frame that left a draw out of it samples that copy (HeldImage).
+	int8					m_hold = -1;			// -1 not looked at yet
+	uint64					m_holdDrawnFrame = ~0ull;	// the frame (CMtlDevice::m_presentCount) a pass last rendered into it
+	uint64					m_holdCopyFrame = 0;	// the frame whose image m_holdCopy holds
+	CMtlTex					*m_holdCopy = nullptr;
 
 	// Lazy MSAA resolve (CMtlDevice::ResolveForRead, mtl_msaa_lazy_resolve): m_resolve is older than the samples (a pass
 	// stored them without resolving); m_resolveSrgb is that pass's attachment view (an sRGB view resolves in linear
@@ -712,6 +719,8 @@ struct CMtlDevice
 	uint64						m_statPromoted = 0;			// pre-build claims a draw took over
 	uint64						m_statUrgent = 0;			// in-flight pre-build claims a draw asked for first
 	uint64						m_statIncompleteReadbacks = 0;	// readbacks of a target that had a draw left out that frame
+	std::vector<CMtlTex *>		m_holdTargets;				// mtl_hold_targets seen so far (SaveHeldTargets)
+	uint64						m_statHeldFrames = 0, m_heldCountedFrame = ~0ull;	// frames that sampled a held image (HeldImage)
 	uint						m_statAsyncBuilds = 0;		// mtl_stats: render-thread misses sent off the thread this second
 	uint						m_statPendingSkips = 0;		// draws skipped this second because their pipeline was being built
 	uint64						m_statPendingSkipsTotal = 0, m_statAsyncBuildsTotal = 0;
@@ -931,6 +940,8 @@ struct CMtlDevice
 	void TrackUploadWrite( CMtlTex *tex );	// the upload blit writes tex
 	void WaitFor( const MtlEncRef &ref, bool upload );
 	void CountFeedbackBypass( CMtlTex *tex );
+	void SaveHeldTargets();			// Present: copy the hold targets this frame rendered completely
+	CMtlTex *HeldImage( CMtlTex *tex );	// what a draw samples for tex: its held copy if this frame left a draw out of it
 	void WaitFence( id<MTLFence> fence, uint32 slot, bool upload );
 	void AddReader( CMtlTex *tex );
 	bool RefNeedsWait( const MtlEncRef &ref ) const;	// WaitFor would encode a wait in the open render pass
@@ -971,7 +982,7 @@ void MtlRemoveTree( const char *dir );						// mtlshaders.mm
 void MtlShaderCacheShutdown();							// Shutdown, after the last save: the cache's work is done, its state cleared
 void MtlShaderTakeStats( uint64 *waitUs, uint *waits, uint *inline_ );	// this frame's draw-path waits for translations
 void MtlShaderStatsLine( char *buf, int len );			// mtl_stats: translations so far
-CMtlTex *MtlNewFeedbackCopy( CMtlTex *tex );	// mtlresources.mm: a sampled-only texture tex can be copied into
+CMtlTex *MtlNewFeedbackCopy( CMtlTex *tex, const char *name = "feedback copy" );	// mtlresources.mm: a sampled-only texture tex can be copied into
 
 // IOSurface / GL interop (mtlinterop.mm)
 bool MtlInteropInit();
