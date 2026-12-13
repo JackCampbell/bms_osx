@@ -13,10 +13,9 @@ typedef unsigned long long ProxyUIUInt64;
 
 struct ProxyUIVector3D
 {
-#if defined( _WIN32 ) && defined( _M_IX86 )
 	ProxyUIVector3D() = default;
 	ProxyUIVector3D( float x, float y, float z ) : x( x ), y( y ), z( z ) {}
-#endif
+
 	float x;
 	float y;
 	float z;
