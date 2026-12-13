@@ -24,7 +24,7 @@ class CBaseCombatCharacter;
 abstract_class IPsychokinesisEventListener
 {
 public:
-	virtual ~IPsychokinesisEventListener() {}
+	virtual ~IPsychokinesisEventListener() = default;
 
 	virtual void OnPsychokinesisObjectLifted( CBaseEntity *pObject, bool bSummoned ) = 0;
 	virtual void OnPsychokinesisObjectLaunched( CBaseEntity *pObject, bool bSummoned ) = 0;
