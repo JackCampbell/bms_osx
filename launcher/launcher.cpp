@@ -643,7 +643,7 @@ void ReportDirtyDiskNoMaterialSystem()
 // macOS renderer choice: OpenGL (ToGL, shaderapidx9) or Metal (tometal, shaderapimetal).
 //   -metal / -gl on the command line decide for that launch; otherwise <install>/bms/cfg/renderer_mac.cfg
 //   ("renderer metal" or "renderer opengl", per install and shared by mods, written by mat_renderer_mac);
-//   default OpenGL.
+//   default OpenGL. Metal runs on Apple silicon only; an Intel (x86_64) launch always uses OpenGL.
 // Metal falls back to OpenGL for the launch (with the reason logged) when its module does not load, when
 // the system has no Metal device, or when the previous Metal start never reached its first frame
 // (renderer_mac.pending, which tometal removes after its first Present): then the saved choice goes back
@@ -749,6 +749,11 @@ static void MacRendererChanged( IConVar *pVar, const char *pOldValue, float flOl
 // Why Metal cannot run, or NULL.
 static const char *MacMetalUnavailable()
 {
+#if !defined( __aarch64__ ) && !defined( __arm64__ )
+	// tometal is built for Apple silicon only (build/wscript): it uses shared-storage textures, which Intel and AMD
+	// GPUs do not offer. A universal install's shaderapimetal has no Intel slice.
+	return "the Metal renderer is built for Apple silicon only";
+#else
 	static char s_reason[512];
 	char path[MAX_PATH];
 	Q_snprintf( path, sizeof( path ), "%s/bin/shaderapimetal" DLL_EXT_STRING, MacInstallDir() );
@@ -764,6 +769,7 @@ static const char *MacMetalUnavailable()
 	if ( !pCreate || !pCreate() )		// the system default device (kept: the renderer uses the same one)
 		return "the system has no Metal device";
 	return NULL;
+#endif
 }
 
 // The shader API module for this launch; logs which renderer and why.

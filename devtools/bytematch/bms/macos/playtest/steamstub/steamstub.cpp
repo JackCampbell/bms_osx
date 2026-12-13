@@ -216,6 +216,7 @@ S_API void SteamAPI_UnregisterCallResult(void *callback, SteamAPICall_t call)
 S_API void SteamAPI_SetTryCatchCallbacks(bool) {}
 S_API void SteamAPI_UseBreakpadCrashHandler(const char *, const char *, const char *, bool, void *, void *) {}
 S_API void SteamAPI_SetMiniDumpComment(const char *) {}
+S_API void SteamAPI_WriteMiniDump(uint32_t, void *, uint32_t) {}  // the x86_64 engine's `crash minidump` keeps it
 S_API void SteamAPI_SetBreakpadAppID(uint32_t) {}
 S_API void *SteamInternal_CreateInterface(const char *name) { return Find(name); }
 S_API void *SteamInternal_FindOrCreateUserInterface(HSteamUser, const char *name) { return Find(name); }

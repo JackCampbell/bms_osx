@@ -907,6 +907,15 @@ namespace
 		sample.nFrames = 0;
 		if ( thread_suspend( g_MainThread_OSX ) != KERN_SUCCESS )
 			return;
+#if defined( __x86_64__ )
+		// x86_64 has no link register: a leaf's caller is found through the frame chain like the rest.
+		x86_thread_state64_t state;
+		mach_msg_type_number_t count = x86_THREAD_STATE64_COUNT;
+		if ( thread_get_state( g_MainThread_OSX, x86_THREAD_STATE64, (thread_state_t)&state, &count ) == KERN_SUCCESS )
+		{
+			sample.pc[ sample.nFrames++ ] = (uintptr_t)state.__rip;
+			uintptr_t fp = (uintptr_t)state.__rbp;
+#else
 		arm_thread_state64_t state;
 		mach_msg_type_number_t count = ARM_THREAD_STATE64_COUNT;
 		if ( thread_get_state( g_MainThread_OSX, ARM_THREAD_STATE64, (thread_state_t)&state, &count ) == KERN_SUCCESS )
@@ -914,6 +923,7 @@ namespace
 			sample.pc[ sample.nFrames++ ] = (uintptr_t)arm_thread_state64_get_pc( state );
 			sample.pc[ sample.nFrames++ ] = (uintptr_t)arm_thread_state64_get_lr( state );
 			uintptr_t fp = (uintptr_t)arm_thread_state64_get_fp( state );
+#endif
 			while ( sample.nFrames < kStallFrames_OSX && fp >= g_MainStackLo_OSX && fp + 16 <= g_MainStackHi_OSX && !( fp & 7 ) )
 			{
 				const uintptr_t *pFrame = (const uintptr_t *)fp;

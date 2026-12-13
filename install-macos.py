@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the Apple Silicon runtime and install it alongside a Steam copy of Black Mesa."""
+"""Build the macOS runtime for this Mac (Apple silicon or Intel) and install it alongside a Steam copy of Black Mesa."""
 import argparse
 import hashlib
 import os
@@ -16,6 +16,8 @@ STEAM = Path.home() / 'Library/Application Support/Steam'
 CACHE = Path.home() / 'Library/Caches/bms-macos' / hashlib.sha256(os.fsencode(ROOT)).hexdigest()[:12]
 CRATE = 'steamworks-sys-0.9.0'
 SHA256 = '3b487041f3605bd8536079fc456c263ee6300a736b00c9bffdeec65328dbe4f3'
+# Homebrew's prefix for each architecture's dependencies.
+BREW = {'arm64': Path('/opt/homebrew/opt'), 'x86_64': Path('/usr/local/opt')}
 sys.dont_write_bytecode = True
 sys.path[:0] = [str(ROOT / 'blackmesaui'), str(MAC / 'build')]
 import extract_resources
@@ -52,22 +54,22 @@ def game_ui(game):
     raise ValueError(f'Missing BlackMesaUI.dll or BlackMesaUI.so under {game}/bin. Verify the game files.')
 
 
-def resolve_steam_api(game, cache, steam):
+def resolve_steam_api(game, cache, steam, arch='arm64'):
     installed = game / 'bin/libsteam_api.dylib'
     if os.path.lexists(installed):
         # The installer preserves this library, so it must also work at launch.
         if not installed.is_file():
             raise ValueError(f'Invalid Steam API path at {installed}. Check the file or symbolic link.')
-        stage.verify_macho(installed, 'arm64')
+        stage.verify_macho(installed, arch)
         if not steam:
             return installed.resolve()
     if steam:
-        stage.verify_macho(steam, 'arm64')
+        stage.verify_macho(steam, arch)
         return steam
     return steam_api(cache)
 
 
-def build(game, cache, jobs, steam, *, server=False):
+def build(game, cache, jobs, steam, arch, *, server=False):
     cache.mkdir(parents=True, exist_ok=True)
     if server:
         if not (game / 'bms/gameinfo.txt').is_file() or not (game / 'bms/maps/dm_crossfire.bsp').is_file():
@@ -75,20 +77,21 @@ def build(game, cache, jobs, steam, *, server=False):
         options = ['--bms-dedicated']
     else:
         extract_resources.stage_retail(game_ui(game), cache / 'ui')
-        subprocess.run(['xcrun', 'metal', '--version'], check=True)
+        if arch == 'arm64':     # the Metal renderer and its shader libraries are built for Apple silicon only
+            subprocess.run(['xcrun', 'metal', '--version'], check=True)
         options = [f'--bms-ui-resources={cache / "ui"}']
-    api = resolve_steam_api(game, cache, steam)
+    api = resolve_steam_api(game, cache, steam, arch)
     out = cache / ('server-build' if server else 'build')
     # Metal runs inside one Waf job. Keep its own compile and link pools serial.
     env = dict(os.environ, WAFLOCK='.lock-waf-bms-macos', PYTHONDONTWRITEBYTECODE='1',
                BMS_METAL_JOBS='1')
-    subprocess.run([sys.executable, 'waf', 'configure', '--bms-arch=arm64', f'--out={out}',
-                    *options, f'--bms-steam-api={api}'],
+    subprocess.run([sys.executable, 'waf', 'configure', f'--bms-arch={arch}', f'--bms-brew-opt={BREW[arch]}',
+                    f'--out={out}', *options, f'--bms-steam-api={api}'],
                    cwd=ROOT, env=env, check=True)
     subprocess.run([sys.executable, 'waf', 'build', f'-j{jobs}'], cwd=ROOT, env=env, check=True)
     with tempfile.TemporaryDirectory(dir=cache) as temp:
         runtime = Path(temp)
-        stage.stage_runtime(out, runtime, Path('/opt/homebrew/opt/qt@5'), server=server)
+        stage.stage_runtime(out, runtime, BREW[arch] / 'qt@5', server=server, arch=arch)
         stage.install(runtime, game, runtime_only=True, server=server)
     script = 'srcds_mac.sh' if server else 'bms_mac.sh'
     print(f'Installed. Launch with Steam Play or run "{game}/{script}".')
@@ -101,10 +104,13 @@ def main():
     mode.add_argument('--notproton', action='store_true', help='register the Steam Play tool for both apps')
     mode.add_argument('--server', action='store_true', help='install the separate Black Mesa Dedicated Server')
     parser.add_argument('-j', type=int, default=2, help='parallel compile jobs')
-    parser.add_argument('--steam-api', type=Path, help='use a local arm64 libsteam_api.dylib')
+    parser.add_argument('--steam-api', type=Path, help="use a local libsteam_api.dylib with this Mac's architecture")
     args = parser.parse_args()
-    if sys.platform != 'darwin' or platform.machine() != 'arm64':
-        parser.error('Use native arm64 Python on an Apple Silicon Mac.')
+    arch = platform.machine()
+    translated = subprocess.run(['/usr/sbin/sysctl', '-n', 'sysctl.proc_translated'],
+                                capture_output=True, text=True).stdout.strip() == '1'
+    if sys.platform != 'darwin' or arch not in BREW or translated:
+        parser.error('Use native Python on a Mac: arm64 Python on Apple silicon, x86_64 Python on an Intel Mac.')
     if args.notproton:
         if args.game or args.steam_api:
             parser.error('--notproton only registers the tool. Run again without it to install the game runtime.')
@@ -116,7 +122,7 @@ def main():
     game = args.game or STEAM / 'steamapps/common' / folder
     try:
         build(game.expanduser().resolve(), CACHE, args.j, args.steam_api.resolve() if args.steam_api else None,
-              server=args.server)
+              arch, server=args.server)
     except (OSError, ValueError, subprocess.CalledProcessError) as exc:
         parser.exit(1, f'{exc}\n')
 

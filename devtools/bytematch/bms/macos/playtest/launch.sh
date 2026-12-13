@@ -1,6 +1,11 @@
 #!/bin/bash
 # Background launch for tests: never activates, no sound. usage: launch.sh <stage> <args...>
 root=$1; shift
+# BMS_ARCH=x86_64 runs a universal stage's Intel slice (Rosetta on Apple silicon). exec starts the slice that matches
+# this shell, so restart the shell as that architecture first: /usr/bin/arch strips DYLD_*, which are set below.
+if [ -n "$BMS_ARCH" ] && [ "$(uname -m)" != "$BMS_ARCH" ]; then
+  exec /usr/bin/arch "-$BMS_ARCH" /bin/bash "$0" "$root" "$@"
+fi
 cd "$root" || exit 1
 # Optional (BMS_WAIT_FOR_USER_GAME=1): while a bms_osx that isn't a test stage runs (a play folder such as
 # int27/mac-game, bms-r9-fullscreen, or a Steam install), wait instead of competing with it for the GPU.
@@ -18,13 +23,19 @@ export DYLD_LIBRARY_PATH="$root/bin"
 # BMS_STEAMSTUB=0 forces the real Steam API (for Steam-specific checks). BMS_STEAMSTUB_DIR picks another build of the
 # stand-in; BMS_STEAMSTUB_UGC lists Workshop items it reports as installed (see steamstub/steamstub.cpp).
 if [ "${BMS_STEAMSTUB:-auto}" = 1 ] || { [ "${BMS_STEAMSTUB:-auto}" = auto ] && ! pgrep -x steam_osx >/dev/null; }; then
-  export DYLD_LIBRARY_PATH="${BMS_STEAMSTUB_DIR:-/Volumes/Expansion/mac-ports/blackmesa-work/playtest/steamstub}:$DYLD_LIBRARY_PATH"
+  stub="${BMS_STEAMSTUB_DIR:-/Volumes/Expansion/mac-ports/blackmesa-work/playtest/steamstub}"
+  lipo "$stub/libsteam_api.dylib" -verify_arch "$(uname -m)" || { echo "[launch.sh] $stub/libsteam_api.dylib has no $(uname -m) slice" >&2; exit 1; }
+  export DYLD_LIBRARY_PATH="$stub:$DYLD_LIBRARY_PATH"
   echo "[launch.sh] Steam client not running: using offline libsteam_api stub" >&2
 fi
 export DYLD_FRAMEWORK_PATH="$qt/lib"
 # BMS_EXTRA_INSERT_LIBRARIES adds test-only libraries after libnofocus (e.g. clipboard/libprivpb.dylib, which sends the
 # game's clipboard to a private pasteboard).
-export DYLD_INSERT_LIBRARIES=/Volumes/Expansion/mac-ports/blackmesa-work/playtest/nofocus/libnofocus.dylib${BMS_EXTRA_INSERT_LIBRARIES:+:$BMS_EXTRA_INSERT_LIBRARIES}
+# BMS_NOFOCUS picks another build of the shim (one with the slice BMS_ARCH runs). Without a matching slice dyld would
+# skip the shim and the game could take focus, so refuse to launch.
+shim="${BMS_NOFOCUS:-/Volumes/Expansion/mac-ports/blackmesa-work/playtest/nofocus/libnofocus.dylib}"
+lipo "$shim" -verify_arch "$(uname -m)" || { echo "[launch.sh] $shim has no $(uname -m) slice" >&2; exit 1; }
+export DYLD_INSERT_LIBRARIES=$shim${BMS_EXTRA_INSERT_LIBRARIES:+:$BMS_EXTRA_INSERT_LIBRARIES}
 export QT_QPA_PLATFORM_PLUGIN_PATH="$qt/plugins/platforms" QT_PLUGIN_PATH="$qt/plugins" QML2_IMPORT_PATH="$qt/qml"
 export QT_MAC_DISABLE_FOREGROUND_APPLICATION_TRANSFORM=1
 export SDL_MAC_BACKGROUND_APP=1 SDL_WINDOW_ACTIVATE_WHEN_RAISED=0 SDL_WINDOW_ACTIVATE_WHEN_SHOWN=0

@@ -52,32 +52,44 @@ Background tests inject the no-focus shim from this process and then exec `bms_o
 Build the Intel dependencies in a private prefix. The dependency script pins the
 source archives and installs under `$lane/deps`. Keep the scratch directory on
 a fast volume. With Xcode 26, the script updates Qt's macOS build spec to link
-OpenGL without the retired AGL framework.
+OpenGL without the retired AGL framework. The round 8 prefix is
+`/Volumes/Expansion/mac-ports/blackmesa-work/bms-r8-x86_64/deps`; reuse it.
 
 ```sh
 build=devtools/bytematch/bms/macos/build
-lane=/Volumes/Expansion/mac-ports/blackmesa-work/bms-r8-x86_64
-scratch=$(mktemp -d)
-"$build/build_intel_deps.sh" "$lane" "$scratch" core
+deps=/Volumes/Expansion/mac-ports/blackmesa-work/bms-r8-x86_64/deps
+"$build/build_intel_deps.sh" "$lane" "$scratch" core     # only when $deps is missing
 "$build/build_intel_deps.sh" "$lane" "$scratch" qt
 export WAFLOCK=.lock-waf-bms-x86_64
-python3 waf configure --bms-arch=x86_64 --bms-brew-opt="$lane/deps" --out="$lane/darwin-x86_64"
+python3 waf configure --bms-arch=x86_64 --bms-brew-opt="$deps" --out="$out/darwin-x86_64"
 python3 waf build -j4
 ```
 
-Pass an arm64 stage from the same source revision to `stage_intel.py`. It clones
-the game content and keeps the Qt installation for each architecture. Add
-`--universal` to combine the executables and modules with `lipo`. Both stages
-use the dependency installations at their original paths.
+The x86_64 build has no Metal renderer: `shaderapimetal` and `libtometal` are
+arm64 only, and the launcher always uses OpenGL on Intel (`-metal` and a saved
+Metal choice fall back with a logged reason).
+
+Stage each architecture with `stage.py`, then combine the two stages. `--deps`
+vendors the Intel prefix's libraries (searched before Homebrew) and its Qt.
 
 ```sh
-python3 "$build/stage_intel.py" "$arm_stage" "$lane/darwin-x86_64" "$lane/deps/qt@5" "$lane/stage-intel"
-python3 "$build/stage_intel.py" "$arm_stage" "$lane/darwin-x86_64" "$lane/deps/qt@5" "$lane/stage-universal" --universal
+python3 "$build/stage.py" "$out/darwin-arm64" "$out/stage-arm64"
+python3 "$build/stage.py" "$out/darwin-x86_64" "$out/stage-x86_64" --arch x86_64 --deps "$deps"
+python3 "$build/stage_universal.py" "$out/stage-arm64/game" "$out/stage-x86_64/game" "$out/universal"
 ```
 
-For muted background tests, use `../playtest/launch_background.sh` with the
-target architecture, a matching no-focus shim and a private stage. Drive the
-game with a cfg in that stage and capture frames with the game's `jpeg` command.
+`stage_universal.py` clones the arm64 stage and `lipo`s every Mach-O file both
+stages have, the vendored Qt and dependencies included, so one `bin/` serves
+both slices. Files only one stage has keep their slice (the Metal modules and
+a few Homebrew-only libraries on arm64). It fails when a slice needs a library
+that the stage lacks in that architecture. `bms_mac.sh` starts the arm64 slice
+on Apple silicon even when Steam or the shell runs under Rosetta.
+
+For muted background tests of the Intel slice, run `../playtest/launch.sh` with
+`BMS_ARCH=x86_64`, `BMS_STEAMSTUB=1`, and a universal no-focus shim and Steam
+stub (`BMS_NOFOCUS`, `BMS_STEAMSTUB_DIR`). The script refuses a shim or stub
+without the slice it runs. [`../intel/`](../intel/README.md) has the scenario
+runner and the kit for testing on an Intel Mac.
 
 ## Optional Black Mesa.app
 

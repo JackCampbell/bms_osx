@@ -61,6 +61,8 @@ def main():
     wrong = 0
     for mod in ('bms', 'bshift'):
         roots = [s / mod for s in sources if (s / mod).is_dir()]
+        if not roots:       # a stage without Blue Shift (no bshift_setup.py)
+            continue
         chosen, differ = {}, []
         for name in sorted({'save/' + f.name for s in roots for f in (s / 'save').glob('*') if f.is_file()}):
             present = [s for s in roots if mtime(s / name)]

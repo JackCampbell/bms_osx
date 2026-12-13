@@ -80,6 +80,33 @@ with open('result', 'w') as output:
         self.assertEqual(self.launch(*args)[2:], ['-game', 'bshift', '-steam', '-metal'])
         self.assertEqual(self.launch(*args[:-3], '-game', str(mod))[2:], ['-game', str(mod), '-steam'])
 
+    @unittest.skipUnless(sys.platform == 'darwin' and shutil.which('clang') and
+                         subprocess.run(['sysctl', '-n', 'hw.optional.arm64'], capture_output=True,
+                                        text=True).stdout.strip() == '1', 'needs Apple silicon with Rosetta and clang')
+    def test_universal_game_runs_native_slice_from_rosetta(self):
+        source = self.home / 'fixture.c'
+        source.write_text(r'''#include <stdio.h>
+#include <stdlib.h>
+int main(int argc, char **argv) {
+    FILE *f = fopen("result", "w");
+#ifdef __arm64__
+    fputs("arm64\n", f);
+#else
+    fputs("x86_64\n", f);
+#endif
+    fprintf(f, "%s\n", getenv("DYLD_LIBRARY_PATH") ? getenv("DYLD_LIBRARY_PATH") : "");
+    for (int i = 1; i < argc; i++) fprintf(f, "%s\n", argv[i]);
+    return fclose(f);
+}
+''')
+        exe = self.game / 'bms_osx'
+        subprocess.run(['clang', '-arch', 'arm64', '-arch', 'x86_64', '-o', exe, source], check=True)
+        expected = ['arm64', str(self.game / 'bin'), '-game', 'bms']
+        self.assertEqual(self.launch(self.launcher), expected)
+        self.assertEqual(self.launch('/usr/bin/arch', '-x86_64', '/bin/bash', self.launcher), expected)
+        subprocess.run(['clang', '-arch', 'x86_64', '-o', exe, source], check=True)
+        self.assertEqual(self.launch('/usr/bin/arch', '-x86_64', '/bin/bash', self.launcher)[0], 'x86_64')
+
     def test_missing_mod_does_not_start_base_game(self):
         for args in [('-game',), ('-game', 'bshift'), ('-game', '-metal')]:
             with self.assertRaises(subprocess.CalledProcessError):
