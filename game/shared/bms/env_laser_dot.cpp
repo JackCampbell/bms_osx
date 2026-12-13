@@ -92,7 +92,10 @@ END_RECV_TABLE()
 //-----------------------------------------------------------------------------
 bool C_EnvLaserDot::ShouldDraw( void )
 {
-	return !IsEffectActive( EF_NODRAW );
+	if ( IsEffectActive( EF_NODRAW ) )
+		return false;
+
+	return true;
 }
 
 //-----------------------------------------------------------------------------

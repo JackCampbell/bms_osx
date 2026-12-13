@@ -1985,19 +1985,16 @@ void C_BaseFlex::AddFlexAnimation( CSceneEventInfo *info )
 				Q_strncpy( name, "right_" ,sizeof(name));
 				Q_strncat( name, track->GetFlexControllerName(),sizeof(name), COPY_ALL_CHARACTERS );
 
-				LocalFlexController_t rightController = FindFlexController( name );
-				track->SetFlexControllerIndex( MAX( rightController, LocalFlexController_t(0) ), 0, 0 );
+				track->SetFlexControllerIndex( MAX( FindFlexController( name ), LocalFlexController_t(0) ), 0, 0 );
 
 				Q_strncpy( name, "left_" ,sizeof(name));
 				Q_strncat( name, track->GetFlexControllerName(),sizeof(name), COPY_ALL_CHARACTERS );
 
-				LocalFlexController_t leftController = FindFlexController( name );
-				track->SetFlexControllerIndex( MAX( leftController, LocalFlexController_t(0) ), 0, 1 );
+				track->SetFlexControllerIndex( MAX( FindFlexController( name ), LocalFlexController_t(0) ), 0, 1 );
 			}
 			else
 			{
-				LocalFlexController_t controller = FindFlexController( (char *)track->GetFlexControllerName() );
-				track->SetFlexControllerIndex( MAX( controller, LocalFlexController_t(0)), 0 );
+				track->SetFlexControllerIndex( MAX( FindFlexController( (char *)track->GetFlexControllerName() ), LocalFlexController_t(0)), 0 );
 			}
 		}
 
