@@ -2554,6 +2554,10 @@ bool CMDLCache::IsDataLoaded( MDLHandle_t handle, MDLCacheDataType_t type )
 	case MDLCACHE_VCOLLIDE:
 		return ( pData->m_nFlags & STUDIODATA_FLAGS_VCOLLISION_LOADED ) != 0;
 #endif
+#ifdef _MSC_VER
+// Preserve the AUTO_LOCK line numbers after the Scout-only cases above.
+#line 2535
+#endif
 
 	case MDLCACHE_ANIMBLOCK:
 		{
