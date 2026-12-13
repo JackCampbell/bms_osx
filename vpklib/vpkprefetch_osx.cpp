@@ -10,7 +10,8 @@
 //   the BSP; every VMT the BSP names (texdata strings, entity keys) and the textures those VMTs name; every model the
 //   BSP names (static props, entity keys), its .vvd/.dx90.vtx/.phy/.ani, its include models, the gib and ragdoll
 //   models its .phy's break sections name, and its materials. VMTs in the BSP's pakfile (the cubemap patches of
-//   world materials) are read from there; what they include is looked up in the VPKs.
+//   world materials) are read from there; what they include is looked up in the VPKs. Lumps and game lumps stored
+//   LZMA-compressed (Blue Shift's maps) are expanded first.
 // It turns them into the 1 MiB archive lines the engine's read cache will ask for, drops the lines already in the
 // macOS file cache (mincore) and reads the rest with a few threads (pread into a scratch buffer, runs of up to 8 MiB
 // sorted by archive and offset), in the order the load needs them: the BSP, the materials' lines, then each round
@@ -53,6 +54,7 @@
 #include "tier0/threadtools.h"
 #include "tier0/dbg.h"
 #include "tier1/strtools.h"
+#include "tier1/lzmaDecoder.h"
 #include "vpklib/packedstore.h"
 #include "packedstore_internal.h"
 #include "vpklib/vpkprefetch_osx.h"
@@ -210,6 +212,23 @@ std::string Str( const std::string &d, int64 o )
 	if ( e == std::string::npos )
 		return std::string();
 	return d.substr( (size_t)o, e - (size_t)o );
+}
+
+// A BSP lump or game lump stored LZMA-compressed (Valve's lzma_header_t, then the stream; bspzip -repack writes them:
+// Blue Shift's maps keep their entities, texture names and static props this way), expanded in place.
+bool Expand( std::string &d )
+{
+	if ( d.size() < sizeof( lzma_header_t ) || !CLZMA::IsCompressed( (unsigned char *)&d[0] ) )
+		return false;
+	lzma_header_t hdr;
+	memcpy( &hdr, d.data(), sizeof( hdr ) );
+	if ( hdr.actualSize == 0 || hdr.actualSize > ( 256u << 20 ) || (uint64)hdr.lzmaSize + sizeof( hdr ) > d.size() )
+		return false;
+	std::string out( hdr.actualSize, '\0' );
+	if ( CLZMA::Uncompress( (unsigned char *)&d[0], (unsigned char *)&out[0] ) != hdr.actualSize )
+		return false;
+	d.swap( out );
+	return true;
 }
 
 // A VMT's $parameters that have a path-like value (key, value), and its patch includes.
@@ -613,9 +632,17 @@ void CPrefetch::ParseBSP( const Located_t &bsp )
 	{
 		lumps[i].ofs = (uint32)I32( h, 8 + 16 * i );
 		lumps[i].len = (uint32)I32( h, 8 + 16 * i + 4 );
-		lumps[i].packed = I32( h, 8 + 16 * i + 12 ) != 0;	// LZMA lumps are skipped
+		lumps[i].packed = I32( h, 8 + 16 * i + 12 ) != 0;	// LZMA: the fourCC field holds the expanded size
 	}
 	Located_t at = bsp;
+	// A lump's bytes, expanded if it is stored compressed.
+	auto readLump = [&]( int i, std::string &out ) -> bool
+	{
+		Located_t l = bsp;
+		l.m_nOffset = bsp.m_nOffset + lumps[i].ofs;
+		l.m_nSize = lumps[i].len;
+		return ReadBytes( l, out ) && ( !lumps[i].packed || Expand( out ) );
+	};
 	// LUMP_PAKFILE (40): the map's own files, a zip; first, so the world's materials find their cubemap patches
 	if ( !lumps[40].packed && lumps[40].len > 22 )
 	{
@@ -624,15 +651,9 @@ void CPrefetch::ParseBSP( const Located_t &bsp )
 		ParsePak( at );
 	}
 	// LUMP_TEXDATA_STRING_DATA (43) and _TABLE (44): the world's materials
-	if ( !lumps[43].packed && !lumps[44].packed && lumps[43].len > 0 && lumps[44].len > 0 )
+	std::string data, table;
+	if ( lumps[43].len > 0 && lumps[44].len > 0 && readLump( 43, data ) && readLump( 44, table ) )
 	{
-		std::string data, table;
-		at.m_nOffset = bsp.m_nOffset + lumps[43].ofs;
-		at.m_nSize = lumps[43].len;
-		ReadBytes( at, data );
-		at.m_nOffset = bsp.m_nOffset + lumps[44].ofs;
-		at.m_nSize = lumps[44].len;
-		ReadBytes( at, table );
 		for ( size_t i = 0; i + 4 <= table.size(); i += 4 )
 			m_Materials.push_back( Str( data, I32( table, (int64)i ) ) );
 	}
@@ -648,13 +669,18 @@ void CPrefetch::ParseBSP( const Located_t &bsp )
 			for ( int i = 0; i < n && i < 64; ++i )
 			{
 				const int64 e = 4 + 16 * (int64)i;
-				if ( e + 16 > (int64)gl.size() || memcmp( gl.data() + e, "prps", 4 ) || ( I32( gl, e + 4 ) & 1 ) )
-					continue;	// not the static props, or compressed
+				if ( e + 16 > (int64)gl.size() || memcmp( gl.data() + e, "prps", 4 ) )
+					continue;	// not the static props
+				// GAMELUMPFLAG_COMPRESSED: filelen is the expanded size; the stored one runs to the next entry's
+				// offset (the compressor adds a terminal entry).
+				const bool bCompressed = ( I32( gl, e + 4 ) & 1 ) != 0;
+				if ( bCompressed && e + 32 > (int64)gl.size() )
+					continue;
 				Located_t sp = bsp;
 				sp.m_nOffset = bsp.m_nOffset + (uint32)I32( gl, e + 8 );
-				sp.m_nSize = (uint32)I32( gl, e + 12 );
+				sp.m_nSize = bCompressed ? (int64)(uint32)I32( gl, e + 24 ) - (uint32)I32( gl, e + 8 ) : (uint32)I32( gl, e + 12 );
 				std::string dict;
-				if ( !ReadBytes( sp, dict, 4 + 128 * 4096 ) )
+				if ( sp.m_nSize <= 0 || !ReadBytes( sp, dict, bCompressed ? -1 : 4 + 128 * 4096 ) || ( bCompressed && !Expand( dict ) ) )
 					continue;
 				const int nNames = I32( dict, 0 );
 				for ( int k = 0; k < nNames && 4 + 128 * ( k + 1 ) <= (int)dict.size(); ++k )
@@ -663,12 +689,10 @@ void CPrefetch::ParseBSP( const Located_t &bsp )
 		}
 	}
 	// LUMP_ENTITIES (0): every quoted value naming a model, a material or a sprite
-	if ( !lumps[0].packed && lumps[0].len > 0 )
+	if ( lumps[0].len > 0 )
 	{
 		std::string ents;
-		at.m_nOffset = bsp.m_nOffset + lumps[0].ofs;
-		at.m_nSize = lumps[0].len;
-		if ( ReadBytes( at, ents ) )
+		if ( readLump( 0, ents ) )
 		{
 			size_t i = 0;
 			std::string prev;
