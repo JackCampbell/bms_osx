@@ -3148,10 +3148,27 @@ void CMDLCacheNotify::ComputeModelFlags( model_t* pModel, MDLHandle_t handle )
 			pModel->flags |= MODELFLAG_FRAMEBUFFER_TEXTURE;
 		}
 	}
+#ifdef OSX
+	// A static prop with opaque and translucent materials but no $mostlyopaque is drawn whole in the translucent
+	// pass, sorted per leaf, so its opaque meshes can paint over translucent props in front of it (the bm_c4a3d1
+	// force-field tubes cut off by the cabinets behind them). Draw those opaque meshes in the opaque pass.
+	if ( ( pModel->flags & MODELFLAG_TRANSLUCENT ) && ( pModel->flags & MODELFLAG_STUDIOHDR_IS_STATIC_PROP ) )
+	{
+		for ( int i = 0; i < materialCount; ++i )
+		{
+			if ( pMaterials[ i ] && !pMaterials[ i ]->IsTranslucent() )
+			{
+				pModel->flags |= MODELFLAG_TRANSLUCENT_TWOPASS;
+				break;
+			}
+		}
+	}
+#endif
+#line 3097
 }
 
 //-----------------------------------------------------------------------------
-// Sets the bounds from the studiohdr 
+// Sets the bounds from the studiohdr
 //-----------------------------------------------------------------------------
 void CMDLCacheNotify::SetBoundsFromStudioHdr( model_t *pModel, MDLHandle_t handle )
 {
