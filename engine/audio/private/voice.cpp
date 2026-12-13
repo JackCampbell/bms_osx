@@ -1346,7 +1346,7 @@ int VoiceTweak_StartVoiceTweakMode()
 #else
 	if ( !g_pMixerControls && voice_enable.GetBool() )
 	{
-		Voice_ForceInit();
+		Voice_Init( "vaudio_speex" );
 	}
 #endif
 
@@ -1403,7 +1403,12 @@ void Voice_ForceInit()
 
 float VoiceTweak_GetControlFloat(VoiceTweakControl iControl)
 {
+#if defined( _MSC_VER ) && defined( _M_IX86 )
 	Voice_ForceInit();
+#else
+	if ( !g_pMixerControls && voice_enable.GetBool() )
+		Voice_Init( "vaudio_speex" );
+#endif
 
 	if(!g_pMixerControls)
 		return 0;

@@ -43,6 +43,11 @@ public:
 		m_Handlers.AddToTail( pHandler );
 	}
 
+	void RemoveHandler( IEventHandler< T > *pHandler )
+	{
+		m_Handlers.FindAndFastRemove( pHandler );
+	}
+
 	void RemoveAllHandlers()
 	{
 		int nCount = m_Handlers.Count();

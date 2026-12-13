@@ -564,7 +564,7 @@ void BlackMesaUIRenderer::render( QMutexLocker *lock )
 
 bool BlackMesaUIRenderer::event( QEvent *e )
 {
-	const QEvent::Type type = e->type();
+	const ushort type = e->type();
 	switch ( type )
 	{
 	case INITIALIZE:
