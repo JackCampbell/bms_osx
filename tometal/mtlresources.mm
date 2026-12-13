@@ -168,6 +168,7 @@ CMtlTex::~CMtlTex()
 		MtlFreeLockCopy( l );
 	free( m_sysmem );
 	delete m_feedbackCopy;
+	delete m_holdCopy;
 	if ( m_dev )
 	{
 		m_dev->Retire( m_tex );
@@ -259,12 +260,12 @@ static CMtlTex *MtlNewTex( CMtlDevice *dev, D3DRESOURCETYPE rtype, uint w, uint 
 	return tex;
 }
 
-CMtlTex *MtlNewFeedbackCopy( CMtlTex *t )
+CMtlTex *MtlNewFeedbackCopy( CMtlTex *t, const char *name )
 {
 	// Same format, size, type and mips as what draws sample (the resolved copy of an MSAA target).
 	const uint levels = t->m_resolve ? 1 : t->m_levels;
 	return MtlNewTex( t->m_dev, t->m_rtype, t->m_width, t->m_height, t->m_depth, levels, 0, t->m_fmt->d3d, D3DPOOL_DEFAULT, 1,
-		false, t->m_bDepth, false, "feedback copy" );
+		false, t->m_bDepth, false, name );
 }
 
 // Upload (face, mip, region) from D3D-layout memory to the texture, converting if needed.

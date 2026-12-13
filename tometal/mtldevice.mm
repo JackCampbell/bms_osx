@@ -168,11 +168,10 @@ static void MtlLogDraw( IDirect3DDevice9 *d, uint count )
 static ConVar mtl_render_once_targets( "mtl_render_once_targets", "_rt_gbShadowMapStaticRT", FCVAR_NONE,
 	"tometal: render targets (comma-separated names, any case) rendered once and reused: draws into them are built in the frame, never skipped for want of a pipeline" );
 
-static bool MtlRenderOnceTarget( const char *name )
+static bool MtlNameInList( const char *name, const char *list )
 {
 	if ( !name || !name[0] )
 		return false;
-	const char *list = mtl_render_once_targets.GetString();
 	const size_t n = strlen( name );
 	for ( const char *p = list; *p; )
 	{
@@ -182,14 +181,29 @@ static bool MtlRenderOnceTarget( const char *name )
 		while ( *e && *e != ',' && *e != ' ' )
 			e++;
 		if ( e > p && (size_t)( e - p ) == n && !V_strnicmp( p, name, (int)n ) )
-		{
-			MtlLog( "%s is rendered once and reused: draws into it are built in the frame\n", name );
 			return true;
-		}
 		p = e;
 	}
 	return false;
 }
+
+static bool MtlRenderOnceTarget( const char *name )
+{
+	if ( !MtlNameInList( name, mtl_render_once_targets.GetString() ) )
+		return false;
+	MtlLog( "%s is rendered once and reused: draws into it are built in the frame\n", name );
+	return true;
+}
+
+// Views the game renders and then samples in the same frame, every frame (lane bms-r17-blackfloor): the water and
+// reflective glass views. A draw left out of one for want of a pipeline (DrawRequired: an off-screen target) is a hole
+// in what the water or glass surface shows: Blue Shift's lobby floor is a reflective glass brush whose refraction view
+// is the floor itself, and a frame that left the floor out of _rt_WaterRefraction showed a black floor with only its
+// reflections. Such a frame samples the last complete image of the view instead (SaveHeldTargets, HeldImage).
+static ConVar mtl_hold_targets( "mtl_hold_targets", "_rt_WaterReflection,_rt_WaterRefraction", FCVAR_NONE,
+	"tometal: render targets (comma-separated names, any case) the game renders and samples in the same frame: a frame that leaves a draw out of one for want of a pipeline samples its last complete image instead" );
+static ConVar mtl_hold_frames( "mtl_hold_frames", "30", FCVAR_NONE,
+	"tometal: the oldest last complete image (frames) of an mtl_hold_targets view a frame samples instead of its own; older, the frame's own image is sampled", true, 0, true, 1000 );
 
 static ConVar mtl_hitch_ms( "mtl_hitch_ms", "50", FCVAR_NONE, "tometal: log frames longer than this (ms) with what the device waited for; 0 = off" );
 
@@ -556,6 +570,53 @@ void CMtlDevice::LogSession()
 		(unsigned long long)m_statBudgetHits[kReqTarget], (unsigned long long)m_statBudgetHits[kReqScene], (unsigned long long)m_statBudgetSkips[kReqQuery],
 		(unsigned long long)m_statBudgetSkips[kReqDepth], (unsigned long long)m_statBudgetSkips[kReqTarget], (unsigned long long)m_statBudgetSkips[kReqScene],
 		(unsigned long long)m_statQueriesNotAvailable, (unsigned long long)m_statDependentSkips );
+	MtlLog( "session: %llu frames sampled the last complete image of a water or glass view that had a draw left out (mtl_hold_targets)\n",
+		(unsigned long long)m_statHeldFrames );
+}
+
+void CMtlDevice::SaveHeldTargets()
+{
+	// Rendered this frame, and no draw into it was left out: the image to sample if a later frame's is not whole.
+	CMtlTex *save[8];
+	int n = 0;
+	for ( CMtlTex *t : m_holdTargets )
+	{
+		if ( n == 8 || t->m_holdDrawnFrame != m_presentCount || t->m_skipFrame == m_presentCount )
+			continue;
+		if ( !t->m_holdCopy )
+			t->m_holdCopy = MtlNewFeedbackCopy( t, "held copy" );
+		if ( !t->m_holdCopy )
+			continue;
+		ResolveForRead( t );		// (multisampled: the copy reads the resolve)
+		save[n++] = t;
+	}
+	if ( !n )
+		return;
+	id<MTLBlitCommandEncoder> blit = FrameBlit();
+	for ( int i = 0; i < n; i++ )
+	{
+		CMtlTex *t = save[i];
+		TrackRead( t );
+		TrackWrite( t->m_holdCopy );
+		[blit copyFromTexture:( t->m_resolve ? t->m_resolve : t->m_tex ) toTexture:t->m_holdCopy->m_tex];
+		t->m_holdCopyFrame = m_presentCount;
+	}
+	EndBlit( blit );
+}
+
+CMtlTex *CMtlDevice::HeldImage( CMtlTex *tex )
+{
+	// Rendered this frame with a draw left out (its pipeline still being built): the last complete image, unless it is
+	// too old to stand in for this frame's (a pipeline that never builds).
+	if ( tex->m_holdDrawnFrame != m_presentCount || tex->m_skipFrame != m_presentCount || !tex->m_holdCopy ||
+		m_presentCount - tex->m_holdCopyFrame > (uint64)mtl_hold_frames.GetInt() )
+		return tex;
+	if ( m_heldCountedFrame != m_presentCount )
+	{
+		m_heldCountedFrame = m_presentCount;
+		m_statHeldFrames++;
+	}
+	return tex->m_holdCopy;
 }
 
 void CMtlDevice::Shutdown()
@@ -1062,6 +1123,8 @@ void CMtlDevice::ResolveForRead( CMtlTex *tex )
 
 void CMtlDevice::ForgetTexture( CMtlTex *tex )
 {
+	if ( tex->m_hold > 0 )
+		m_holdTargets.erase( std::remove( m_holdTargets.begin(), m_holdTargets.end(), tex ), m_holdTargets.end() );
 	for ( size_t i = 0; i < m_resolveLearn.size(); )
 	{
 		if ( m_resolveLearn[i].tex == tex )
@@ -1730,6 +1793,14 @@ void CMtlDevice::EnsurePass( bool bForClear )
 				m_passScene = true;
 			if ( t->m_renderOnce < 0 )
 				t->m_renderOnce = MtlRenderOnceTarget( t->m_name ) ? 1 : 0;
+			if ( i < 4 && t->m_hold < 0 )
+			{
+				t->m_hold = MtlNameInList( t->m_name, mtl_hold_targets.GetString() ) ? 1 : 0;
+				if ( t->m_hold )
+					m_holdTargets.push_back( t );
+			}
+			if ( i < 4 && t->m_hold > 0 )
+				t->m_holdDrawnFrame = m_presentCount;
 			m_passReadback = m_passReadback || t->m_readBack || t->m_renderOnce > 0;
 			if ( i < 4 && t != bb )
 				m_passOffscreen = true;
@@ -1805,7 +1876,8 @@ static void SamplerKeyFromStates( const DWORD *s, bool shadow, MtlSamplerKey *k 
 //   into another off-screen target (the deferred renderer's G-buffer and light buffers, water reflection and
 //   refraction, monitors, shadow depth, post-processing), which is drawn again on the next frames. When a skipped one
 //   wrote depth, its object's later draws of the same geometry against that depth buffer are left out with it
-//   (m_skippedDepthDraws);
+//   (m_skippedDepthDraws). The frame samples the last complete image of a water or glass view it left a draw out of
+//   (mtl_hold_targets);
 // - skipped at once (no reason, -1): the rest.
 // A missing pipeline of any of them goes to the front of the build queue (GetPipeline).
 static ConVar mtl_test_skip_queries( "mtl_test_skip_queries", "0", FCVAR_CHEAT | FCVAR_HIDDEN, "tometal test: each new value leaves out every occlusion-query draw of that many frames from then on, as if its pipeline were missing" );
@@ -1830,6 +1902,7 @@ static bool MtlTestSkipQuery( uint64 presentCount )
 // draw is handled as one whose pipeline is still building: waited for within its budget (DrawRequired), then skipped.
 static ConVar mtl_test_slow_shader( "mtl_test_slow_shader", "", FCVAR_HIDDEN, "tometal test: pipelines of vertex shaders whose name contains this are treated as still building for mtl_test_slow_ms after their first draw" );
 static ConVar mtl_test_slow_ms( "mtl_test_slow_ms", "60", FCVAR_HIDDEN, "tometal test: how long mtl_test_slow_shader's pipelines stay missing (ms)" );
+static ConVar mtl_test_slow_target( "mtl_test_slow_target", "", FCVAR_HIDDEN, "tometal test: if set, mtl_test_slow_shader applies only to draws into a colour target whose name starts with this (any case)" );
 
 // True: the draw's pipeline is to be treated as missing. Waits (sleeps) within the draw's budget first, as GetPipeline
 // would for a build in flight, and charges that wait to the frame like GetPipeline's budgeted waits.
@@ -1846,6 +1919,9 @@ static bool MtlTestSlowPipeline( CMtlDevice *dev, const MtlPipelineKey &key, con
 			MtlLog( "test: pipelines of vertex shaders named *%s* are missing for %.0f ms after their first draw from now\n", name, mtl_test_slow_ms.GetFloat() );
 	}
 	if ( !name[0] || !vs || !strstr( vs->m_name.c_str(), name ) )
+		return false;
+	const char *target = mtl_test_slow_target.GetString();
+	if ( target[0] && ( !dev->m_passTex[0] || V_strnicmp( dev->m_passTex[0]->m_name, target, V_strlen( target ) ) ) )
 		return false;
 	const double now = Plat_FloatTime();
 	const double readyAt = s_first.emplace( key, now ).first->second + mtl_test_slow_ms.GetFloat() / 1000.0;
@@ -2258,6 +2334,8 @@ void CMtlDevice::FlushDrawState()
 						tex = tex->m_feedbackCopy;
 					else if ( IsPassTarget( tex ) )
 						CountFeedbackBypass( tex );		// the tile hazard the copy exists to avoid
+					else if ( tex->m_hold > 0 )
+						tex = HeldImage( tex );
 					t = tex->SampleTexture( ss[D3DSAMP_SRGBTEXTURE] != 0 );
 				}
 				TrackRead( tex );
@@ -2884,6 +2962,7 @@ void CMtlDevice::Present()
 	// The backbuffer is read (shown): its resolve, if multisampled.
 	ResolveForRead( d->m_pDefaultColorSurface ? d->m_pDefaultColorSurface->m_tex : nullptr );
 	EndPass();
+	SaveHeldTargets();
 	if ( s_logFrame )
 		MtlLog( "---- end of logged frame (%u draws)\n", s_logDraw );
 	s_logFrame = 0;
