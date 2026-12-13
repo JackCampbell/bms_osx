@@ -1728,7 +1728,28 @@ void CVideoMode_Common::CenterEngineWindow( void *hWndCenter, int width, int hei
 		return;
 	const int wide = bounds.w;
 	const int tall = bounds.h;
+
+	// A window that fits goes in the middle of the usable area, with its title bar below the menu bar.
+	// A larger one stays centered on the whole display. -x/-y and -negx/-negy count from the display's origin.
+	int nAreaX, nAreaY, nAreaWide, nAreaTall;
+	if ( width <= wide && height <= tall &&
+		MacUsableWindowArea( displayindex, nAreaX, nAreaY, nAreaWide, nAreaTall ) &&
+		width <= nAreaWide && height <= nAreaTall )
+	{
+		CenterX = nAreaX - bounds.x + ( nAreaWide - width ) / 2;
+		CenterY = nAreaY - bounds.y + ( nAreaTall - height ) / 2;
+		CenterX = CommandLine()->ParmValue( "-x", CenterX );
+		CenterY = CommandLine()->ParmValue( "-y", CenterY );
+		if ( CommandLine()->ParmValue( "-negx", 0 ) > 0 )
+			CenterX = -CommandLine()->ParmValue( "-negx", 0 );
+		if ( CommandLine()->ParmValue( "-negy", 0 ) > 0 )
+			CenterY = -CommandLine()->ParmValue( "-negy", 0 );
+		game->SetWindowXY( bounds.x + CenterX, bounds.y + CenterY );
+		g_pLauncherMgr->MoveWindow( bounds.x + CenterX, bounds.y + CenterY );
+		return;
+	}
 #else
+#line 1587
 	SDL_DisplayMode mode;
 	SDL_GetCurrentDisplayMode( displayindex, &mode );
 
