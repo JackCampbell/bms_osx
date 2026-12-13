@@ -45,6 +45,7 @@ public:
 	DECLARE_SERVERCLASS();
 
 	CEnvCrossbowTracerEffect();
+	virtual ~CEnvCrossbowTracerEffect() {}
 
 	virtual int		UpdateTransmitState( void );
 	virtual void	Spawn( void );

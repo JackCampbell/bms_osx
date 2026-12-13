@@ -17,6 +17,7 @@ class CBlackMesaNavMesh : public CNavMesh
 {
 public:
 	CBlackMesaNavMesh();
+	virtual ~CBlackMesaNavMesh() {}
 
 	virtual CNavArea *CreateArea( void ) const;
 	virtual void Update( void );
