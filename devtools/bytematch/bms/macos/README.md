@@ -7,7 +7,12 @@ The installer reads the two menu shaders from the owned Windows or Linux downloa
 Mac binaries and a launcher alongside the game. It leaves the depot launcher, saves and
 settings in place. Run the installer again after a Steam repair if any Mac files go missing.
 
-The installer reuses an existing arm64 `bin/libsteam_api.dylib` and preserves symbolic links.
+On an Intel Mac, run the installer with the Mac's own x86_64 Python and Intel Homebrew
+(`/usr/local`, the same formulae as below). It builds the x86_64 runtime, which always uses
+OpenGL: the Metal renderer is Apple silicon only. A universal stage (both slices) also installs
+on either kind of Mac, and `bms_mac.sh` starts the arm64 slice on Apple silicon.
+
+The installer reuses an existing `bin/libsteam_api.dylib` with this Mac's architecture and preserves symbolic links.
 To supply a local build input, pass `--steam-api /path/to/libsteam_api.dylib` to
 `install-macos.py`. An existing library in the game folder still takes precedence at launch.
 If neither library is available, the installer downloads the pinned steamworks-sys 0.9.0
@@ -28,7 +33,7 @@ Set the tool's Steam launch options to `+map dm_bounce -port 27030` to change th
 ## Troubleshooting
 
 The launcher writes logs to `~/Library/Logs/Black Mesa/`. To try a window, add
-`-windowed -w 1280 -h 720` to the launch command. Use `-metal` to test Metal.
+`-windowed -w 1280 -h 720` to the launch command. Use `-metal` to test Metal on Apple silicon.
 VR needs a native OpenVR library. The optional app bundle is experimental.
 
 Report bugs to the maintainer of your port build. Include the commit or build ID, Mac model and macOS version, map or save, exact steps, and relevant lines from `bms/console.log`. For a crash, include the `.ips` report from `~/Library/Logs/DiagnosticReports/`. Remove account identifiers and personal paths from attachments.

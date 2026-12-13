@@ -49,9 +49,19 @@ mkdir -p "$LOGS" || exit 1
 LOG="$LOGS/play-$(date +%m%d-%H%M%S)-$$.log"
 echo "Black Mesa log: $LOG"
 
+# bms_osx may be universal (Apple silicon and Intel). exec starts the slice that matches this shell, so a Steam or
+# terminal running under Rosetta would start the Intel slice on Apple silicon: ask for the native one there.
+# /usr/bin/arch is protected and drops DYLD_*; -e passes them on to the game.
+run=("$GAMEROOT/bms_osx")
+if [ "$(/usr/sbin/sysctl -n sysctl.proc_translated 2>/dev/null)" = 1 ] && /usr/bin/file "$GAMEROOT/bms_osx" | grep -q 'arm64$'; then
+	run=(/usr/bin/arch -arm64 -e "DYLD_LIBRARY_PATH=$DYLD_LIBRARY_PATH")
+	[ -n "$DYLD_INSERT_LIBRARIES" ] && run+=(-e "DYLD_INSERT_LIBRARIES=$DYLD_INSERT_LIBRARIES")
+	run+=("$GAMEROOT/bms_osx")
+fi
+
 STATUS=42
 while [ $STATUS -eq 42 ]; do
-	"$GAMEROOT/bms_osx" "$@" >> "$LOG" 2>&1
+	"${run[@]}" "$@" >> "$LOG" 2>&1
 	STATUS=$?
 done
 exit $STATUS
