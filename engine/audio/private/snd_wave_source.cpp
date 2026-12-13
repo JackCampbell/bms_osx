@@ -2658,6 +2658,29 @@ CAudioSourceCache::SearchPathCache *CAudioSourceCache::LookUpCacheEntry( const c
 	}
 
 	// now try to figure out which search path this corresponds to
+#if defined( OSX )
+	// A file inside "<mod>/x.vpk/" also starts with "<mod>/", the folder holding the VPK. Blue Shift's gameinfo lists its
+	// folder before its VPKs, so the first match was the folder's cache, which checks entries by file time; that is 0 for
+	// any file in a VPK, so an entry it did not already have was never built and the sound failed to load. Take the most
+	// specific search path: the VPK's own cache (checked by file size).
+	SearchPathCache *pBestCache_OSX = NULL;
+	int nBestLen_OSX = 0;
+	FOR_EACH_VEC( m_vecCaches, idx )
+	{
+		SearchPathCache *pCache = m_vecCaches[idx];
+		int nLen = V_strlen( pCache->m_szSearchPath );
+		if ( nLen > nBestLen_OSX && V_strncmp( pCache->m_szSearchPath, szAbsFilename, nLen ) == 0 )
+		{
+			pBestCache_OSX = pCache;
+			nBestLen_OSX = nLen;
+		}
+	}
+	if ( pBestCache_OSX )
+	{
+		return pBestCache_OSX;
+	}
+#else
+#line 2606
 	FOR_EACH_VEC( m_vecCaches, idx )
 	{
 		SearchPathCache *pCache = m_vecCaches[idx];
@@ -2666,6 +2689,8 @@ CAudioSourceCache::SearchPathCache *CAudioSourceCache::LookUpCacheEntry( const c
 			return pCache;
 		}
 	}
+#endif
+#line 2614
 	Warning( "Cannot figure out which search path %s came from.  Absolute path is %s\n", szRelFilename, szAbsFilename );
 
 	SearchPathCache *pCache = NULL;
