@@ -15,6 +15,7 @@
 #include "SDL.h"
 #include <dlfcn.h>
 #include <pthread.h>
+#include <sys/time.h>
 
 // SDL 2.0.12+ (the game links sdl2-compat); declared here because the tree's SDL headers predate SDL_metal.h.
 typedef void *SDL_MetalView;
@@ -196,9 +197,12 @@ static ConVar mtl_hitch_ms( "mtl_hitch_ms", "50", FCVAR_NONE, "tometal: log fram
 // Test recorder (lane bms-r13-zeropop): present-to-present times of every frame while mtl_test_frametimes is 1.
 // mtl_test_frametimes_dump <file> <label> appends "<label> <ms> <ms> ..." to <file> and clears the list; without a
 // label it only clears it. For mean and worst-1% comparisons of settings toggled in one session.
+// A third argument "t" writes "<label> <unix time of Plat_FloatTime 0> <present time>:<ms> ..." instead, so that frames
+// can be matched with the console's timestamps (lane bms-r17-coldhitch: play frames apart from level loads).
 static ConVar mtl_test_frametimes( "mtl_test_frametimes", "0", FCVAR_HIDDEN, "tometal test: record every frame's present-to-present time" );
 static std::mutex s_frameTimesMutex;
 static CUtlVector<float> s_frameTimes;
+static CUtlVector<double> s_frameStamps;
 
 CON_COMMAND_F( mtl_test_frametimes_dump, "tometal test: append the recorded frame times to <file> as <label>, then clear them", FCVAR_HIDDEN )
 {
@@ -208,14 +212,26 @@ CON_COMMAND_F( mtl_test_frametimes_dump, "tometal test: append the recorded fram
 		if ( FILE *fp = fopen( args[1], "a" ) )
 		{
 			fprintf( fp, "%s", args[2] );
-			FOR_EACH_VEC( s_frameTimes, i )
-				fprintf( fp, " %.3f", s_frameTimes[i] );
+			if ( args.ArgC() > 3 && !V_strcmp( args[3], "t" ) )
+			{
+				struct timeval tv;
+				gettimeofday( &tv, nullptr );
+				fprintf( fp, " %.3f", tv.tv_sec + tv.tv_usec / 1e6 - Plat_FloatTime() );
+				FOR_EACH_VEC( s_frameTimes, i )
+					fprintf( fp, " %.3f:%.3f", s_frameStamps[i], s_frameTimes[i] );
+			}
+			else
+			{
+				FOR_EACH_VEC( s_frameTimes, i )
+					fprintf( fp, " %.3f", s_frameTimes[i] );
+			}
 			fprintf( fp, "\n" );
 			fclose( fp );
 			Msg( "mtl_test_frametimes_dump: %d frames as %s\n", s_frameTimes.Count(), args[2] );
 		}
 	}
 	s_frameTimes.RemoveAll();
+	s_frameStamps.RemoveAll();
 }
 
 uint64 MtlTakeShaderWaitUs();
@@ -3039,7 +3055,10 @@ void CMtlDevice::Present()
 	{
 		std::lock_guard<std::mutex> lock( s_frameTimesMutex );
 		if ( s_frameTimes.Count() < 1000000 )
+		{
 			s_frameTimes.AddToTail( (float)( ( now - m_lastPresentTime ) * 1000.0 ) );
+			s_frameStamps.AddToTail( now );
+		}
 	}
 	if ( m_lastPresentTime > 0 && mtl_hitch_ms.GetFloat() > 0 )
 	{

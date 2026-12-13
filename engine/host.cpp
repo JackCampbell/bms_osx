@@ -148,14 +148,16 @@ static ConVar host_hitch_ms( "host_hitch_ms", "50", 0, "Log main-thread frames l
 static ConVar host_hitch_interval( "host_hitch_interval", "2", 0, "Log at most one hitch (the main thread's line and tometal's) per this many seconds" );
 
 // Hitch lines go out only while the game window has focus (an unfocused game sleeps between frames, so every frame
-// would count), and at most one hitch per host_hitch_interval. A hitch is the main thread's line and tometal's
+// would count; with engine_no_focus_sleep 0 it does not, and they go out unfocused too), and at most one hitch per
+// host_hitch_interval. A hitch is the main thread's line and tometal's
 // render-thread line: whichever comes first opens the hitch, and the other kind may follow within a quarter second.
 // tometal looks this up with dlsym and calls it from the render thread.
 #include <mutex>
 #include "igame.h"
 DLL_EXPORT bool HostHitchLogAllowed_OSX( int nKind )
 {
-	if ( !game || !game->IsActiveApp() )
+	static ConVarRef s_NoFocusSleep( "engine_no_focus_sleep" );
+	if ( !game || ( !game->IsActiveApp() && ( !s_NoFocusSleep.IsValid() || s_NoFocusSleep.GetInt() > 0 ) ) )
 		return false;
 	static std::mutex s_mutex;
 	static double s_flOpened = -1e9;
