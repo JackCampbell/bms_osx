@@ -8,7 +8,7 @@ dependencies included, holds both slices. A file only one stage has keeps its si
 (shaderapimetal, libtometal) is arm64 only, and the two dependency sets differ a little (Homebrew's arm64 builds pull
 in more optional libraries than the Intel prefix). The check at the end resolves every slice's @rpath and
 @loader_path dependencies within that slice's architecture, so a file one slice needs but only the other has fails
-the stage.
+the stage (gaps the thin stages already have, in Qt plugins the game never loads, are reported).
 """
 import argparse
 import os
@@ -70,7 +70,7 @@ def dependencies(path, arch):
 
 
 def unresolved(game):
-    """Dependencies of each slice that the stage has no file for in that slice's architecture."""
+    """(path, arch, dependency) for each dependency of a slice that the stage has no file for in that architecture."""
     files = {}
     for path in iter_macho(game):
         files.setdefault(path.name, []).append(path)
@@ -86,7 +86,7 @@ def unresolved(game):
                 else:
                     candidates = files.get(Path(dep).name, [])
                 if not any(c.is_file() and arch in arches(c.resolve()) for c in candidates):
-                    missing.append(f'{path.relative_to(game)} ({arch}): {dep}')
+                    missing.append((path.relative_to(game), arch, dep))
     return missing
 
 
@@ -96,6 +96,9 @@ def stage(arm_game, intel_game, dest):
     for game, arch in ((arm_game, 'arm64'), (intel_game, 'x86_64')):
         if arches(game / 'bms_osx') != [arch]:
             raise ValueError(f'{game}/bms_osx is not a thin {arch} stage')
+    # Qt plugins the game never loads can name frameworks no stage vendors (Qt 3D, QtPdf, QtSql): each thin stage
+    # already has those gaps. Only a gap the merge adds fails.
+    known = set(unresolved(arm_game)) | set(unresolved(intel_game))
     with tempfile.TemporaryDirectory(prefix='.universal-', dir=dest.parent) as tmp:
         game = Path(tmp) / 'game'
         subprocess.run(['cp', '-c', '-R', str(arm_game), str(game)], check=True)
@@ -103,13 +106,14 @@ def stage(arm_game, intel_game, dest):
         scratch.mkdir()
         merged, intel_only = merge(arm_game, intel_game, game, scratch)
         arm_only = sorted(p.relative_to(game) for p in iter_macho(game) if arches(p) == ['arm64'])
-        missing = unresolved(game)
+        missing = [m for m in unresolved(game) if m not in known]
         if missing:
-            raise ValueError('Dependencies missing for a slice:\n' + '\n'.join(missing))
+            raise ValueError('Dependencies missing for a slice:\n' + '\n'.join(f'{r} ({a}): {d}' for r, a, d in missing))
         for rel in sorted(merged + intel_only, key=lambda p: len(p.parts), reverse=True):
             adhoc_sign(game / rel)
         game.rename(dest)
-    print(f'{dest}: {len(merged)} universal Mach-O files')
+    print(f'{dest}: {len(merged)} universal Mach-O files; {len(known)} unresolved plugin dependencies, '
+          'as in the thin stages')
     for label, paths in (('arm64 only', arm_only), ('x86_64 only', intel_only)):
         print(f'  {label}: {len(paths)}')
         for rel in paths:
