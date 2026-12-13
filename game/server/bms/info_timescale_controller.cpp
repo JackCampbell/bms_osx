@@ -31,9 +31,16 @@ public:
 
 		if ( m_bActive )
 		{
-			float flTimescale = m_flActiveTimescale > 0.0f ? m_flActiveTimescale : 1.0f;
-			m_flPreviousTimescale = m_pHostTimescale->GetFloat();
-			m_pHostTimescale->SetValue( flTimescale );
+			inputdata_t inputdata;
+			if ( m_flActiveTimescale > 0.0f )
+			{
+				inputdata.value.SetFloat( m_flActiveTimescale );
+			}
+			else
+			{
+				inputdata.value.SetFloat( 1.0f );
+			}
+			InputSetTimescale( inputdata );
 		}
 	}
 
