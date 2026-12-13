@@ -227,7 +227,8 @@ void CBM_SP_GameRules::CreateStandardEntities( void )
 
 void CBM_SP_GameRules::Activate( void )
 {
-	sv_turbophysics.SetValue( !V_strncmp( STRING( gpGlobals->mapname ), "bm_c0a0", 7 ) );
+	bool bTurboPhysics = !V_strncmp( STRING( gpGlobals->mapname ), "bm_c0a0", 7 );
+	sv_turbophysics.SetValue( bTurboPhysics );
 }
 #endif
 
