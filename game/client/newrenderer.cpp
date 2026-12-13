@@ -4188,6 +4188,40 @@ void CNewRenderer::RenderShadows( const CViewSetup &view )
 						pFace->m_bRendered = true;
 					}
 				}
+#ifdef OSX
+				// UpdatePerFrame copied each face's shadow projection and atlas rect into the light's shader data before this
+				// loop recomputed them for the faces it rendered, so a moving light (the Blue Shift tram's headlights) read this
+				// frame's shadow map through last frame's projection. The depth bias hides that one-frame offset while the
+				// light moves evenly; when its interpolated step jumps (every 15 frames at 60 fps on the tram) lit surfaces are
+				// judged shadowed and go dark for that frame. Copy the projections the shadow maps were just rendered with.
+				for ( int i = 0; i < m_PointLights.Count(); i++ )
+				{
+					for ( int j = 0; j < 6; j++ )
+					{
+						m_PointLights[i]->m_ShaderData.m_matShadow[j] = m_PointLights[i]->m_Faces[j].m_matShadow;
+						m_PointLights[i]->m_ShaderData.m_vecShadowRect[j] = m_PointLights[i]->m_Faces[j].m_vecUnknown4c;
+					}
+				}
+				for ( int i = 0; i < m_PointLightList0.Count(); i++ )
+				{
+					for ( int j = 0; j < 6; j++ )
+					{
+						m_PointLightList0[i]->m_ShaderData.m_matShadow[j] = m_PointLightList0[i]->m_Faces[j].m_matShadow;
+						m_PointLightList0[i]->m_ShaderData.m_vecShadowRect[j] = m_PointLightList0[i]->m_Faces[j].m_vecUnknown4c;
+					}
+				}
+				for ( int i = 0; i < m_SpotLights.Count(); i++ )
+				{
+					m_SpotLights[i]->m_ShaderData.m_matShadow[0] = m_SpotLights[i]->m_Face.m_matShadow;
+					m_SpotLights[i]->m_ShaderData.m_vecShadowRect[0] = m_SpotLights[i]->m_Face.m_vecUnknown4c;
+				}
+				for ( int i = 0; i < m_SpotLightList0.Count(); i++ )
+				{
+					m_SpotLightList0[i]->m_ShaderData.m_matShadow[0] = m_SpotLightList0[i]->m_Face.m_matShadow;
+					m_SpotLightList0[i]->m_ShaderData.m_vecShadowRect[0] = m_SpotLightList0[i]->m_Face.m_vecUnknown4c;
+				}
+#endif
+#line 4556
 			}
 			m_ShadowUpdateQueue.RemoveAll();
 
