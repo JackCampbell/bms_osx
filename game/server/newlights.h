@@ -320,6 +320,7 @@ public:
 	DECLARE_DATADESC();
 
 	CGodRaysSettings();
+	virtual ~CGodRaysSettings() {}
 
 	virtual int UpdateTransmitState() { return SetTransmitState( FL_EDICT_DONTSEND ); }
 	virtual void Spawn()
@@ -347,6 +348,7 @@ public:
 	DECLARE_DATADESC();
 
 	CNewLightsSettings();
+	virtual ~CNewLightsSettings() {}
 
 	virtual int UpdateTransmitState() { return SetTransmitState( FL_EDICT_DONTSEND ); }
 	virtual void Spawn()
@@ -376,6 +378,7 @@ public:
 	DECLARE_DATADESC();
 
 	CNewLightsSpawner();
+	virtual ~CNewLightsSpawner() {}
 
 	virtual int UpdateTransmitState() { return SetTransmitState( FL_EDICT_CHANGED ); }
 	virtual void Spawn()
@@ -408,6 +411,7 @@ public:
 	DECLARE_DATADESC();
 
 	CNewRendererSettings();
+	virtual ~CNewRendererSettings() {}
 
 	CNetworkVar( int, m_nNerf4Ways );	// 0x368
 	CNetworkVar( int, m_nDisableGbufferOnSecondaryCams );	// 0x36c

@@ -125,6 +125,7 @@ public:
 	DECLARE_DATADESC();
 
 	CNewXogSettings();
+	virtual ~CNewXogSettings() {}
 
 	virtual int UpdateTransmitState() { return SetTransmitState( FL_EDICT_DONTSEND ); }
 	virtual void Spawn()

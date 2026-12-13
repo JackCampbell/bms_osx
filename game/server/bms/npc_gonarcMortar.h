@@ -42,6 +42,7 @@ public:
 	DECLARE_DATADESC();
 
 	CBMortar();
+	virtual ~CBMortar() {}
 
 	virtual void Spawn();
 	virtual void Precache();
@@ -108,6 +109,7 @@ public:
 	DECLARE_DATADESC();
 
 	CGonMortarArea();
+	virtual ~CGonMortarArea() {}
 
 	virtual void Spawn() {}
 
