@@ -18,6 +18,9 @@ Rules:
   - Saves and settings stay: copy_userdata.py merges the stage's into DIR, the newest file of each name winning.
   - bms_mac.sh (Steam's macOS launch entry, see appinfo.py) and play_blueshift.sh are written; steam_appid.txt is
     not installed, Steam passes the app ID.
+  - When Steam has the Blue Shift Workshop item installed, the stage's bshift/ is not installed (the Add-ons menu would
+    list Blue Shift twice); a bshift/ an older install left is removed, its saves and settings moved to the Workshop
+    copy when that has none of the same name.
 Steam must already have installed the game there (steam_real.py does the first install). Nothing runs while a Black
 Mesa game is running.
 """
@@ -38,10 +41,17 @@ RECORD = '.bms_mac_files'
 NOT_INSTALLED = {'steam_appid.txt', 'play_blueshift.sh', 'bms_mac.sh'}
 USERDATA_FILES = {'cfg/config.cfg', 'cfg/videoconfig_mac.cfg', 'cfg/renderer_mac.cfg', 'glshaders.cfg',
                   'gamestate.txt'}
+BSHIFT_WORKSHOP_ID = '2424633574'
 PLAY_BLUESHIFT = '''#!/bin/bash
-# Black Mesa: Blue Shift from this folder (Steam's Play starts Black Mesa; Blue Shift is also in its Mods menu).
-exec "$(cd "${0%/*}" && pwd)/bms_mac.sh" -game bshift "$@"
+# Black Mesa: Blue Shift (Steam's Play starts Black Mesa; Blue Shift is also in its Add-ons menu).
+exec "$(cd "${0%%/*}" && pwd)/bms_mac.sh" -game "%s" "$@"
 '''
+
+
+def workshop_bshift(dest):
+    """Steam's installed copy of the Blue Shift Workshop item, or None."""
+    folder = dest.parents[1] / 'workshop/content/362890' / BSHIFT_WORKSHOP_ID / 'bshift'
+    return folder if (folder / 'gameinfo.txt').is_file() else None
 
 _libc = ctypes.CDLL('libc.dylib', use_errno=True)
 
@@ -112,12 +122,13 @@ def plan(stage, dest):
                 rel == 'bin/offline' or rel.startswith('bin/offline/') or
                 (rel == 'bin/libsteam_api.dylib' and os.path.lexists(dest / rel)))
 
+    from_workshop = workshop_bshift(dest) is not None
     depot = depot_paths()
     store = os.path.realpath(DEPOT_STORE) + '/'
     ours, depot_named, differs = {}, 0, []
     for rel in stage_entries(stage):
         src = stage / rel
-        if keep_local(rel):
+        if keep_local(rel) or (from_workshop and rel.startswith('bshift/')):
             continue
         if os.path.islink(src) and os.path.realpath(src).startswith(store):
             depot_named += 1
@@ -172,13 +183,42 @@ def install(stage, dest, dry_run=False):
             clone(src, dst)
     for rel in stale:
         (dest / rel).unlink()
-    for name, text in (('bms_mac.sh', (HERE / 'bms_mac.sh').read_text()), ('play_blueshift.sh', PLAY_BLUESHIFT)):
-        if name == 'play_blueshift.sh' and not (dest / 'bshift/gameinfo.txt').exists():
+    workshop = workshop_bshift(dest)
+    if workshop and (dest / 'bshift').is_dir() and not os.path.lexists(dest / 'bshift/gameinfo.txt'):
+        move_to_workshop(dest / 'bshift', workshop)
+    bshift = workshop or (dest / 'bshift' if (dest / 'bshift/gameinfo.txt').exists() else None)
+    for name, text in (('bms_mac.sh', (HERE / 'bms_mac.sh').read_text()),
+                       ('play_blueshift.sh', PLAY_BLUESHIFT % (bshift or ''))):
+        if name == 'play_blueshift.sh' and not bshift:
+            if os.path.lexists(dest / name):
+                (dest / name).unlink()
             continue
         (dest / name).write_text(text)
         (dest / name).chmod(0o755)
     (dest / RECORD).write_text(''.join(r + '\n' for r in sorted(ours)))
     subprocess.run([sys.executable, str(COPY_USERDATA), str(dest), str(stage)], check=True)
+
+
+def move_to_workshop(local, workshop):
+    """The saves and settings a removed bshift/ install left: into the Workshop copy, unless it has a file of that name;
+    then the folder goes when nothing else is left in it."""
+    for path in sorted(local.rglob('*')):
+        rel = 'bshift/' + str(path.relative_to(local))
+        if path.is_file() and not path.is_symlink() and is_userdata(rel):
+            target = workshop / path.relative_to(local)
+            if target.exists():
+                print('  kept %s: the Workshop copy has its own' % rel)
+                continue
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.move(str(path), str(target))
+            print('  moved %s to the Workshop copy' % rel)
+    for folder in sorted((p for p in local.rglob('*') if p.is_dir() and not p.is_symlink()), reverse=True):
+        if not any(folder.iterdir()):
+            folder.rmdir()
+    if not any(local.iterdir()):
+        local.rmdir()
+    else:
+        print('  %s still has files we did not install, left as it is' % local)
 
 
 def main():
