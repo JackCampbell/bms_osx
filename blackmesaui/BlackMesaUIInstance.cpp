@@ -74,19 +74,29 @@ static const QEvent::Type UPDATE = QEvent::Type( QEvent::User + 4 );
 static QGuiApplication *s_guiApplicationReference;
 #ifdef Q_OS_MAC
 
-// Input only reaches QML from requestImageData, as on Linux (OSX).
+// QML sees input and hover only after the deferred deletes (OSX).
 //
-// On Linux, Qt only runs inside requestImageData's processEvents(), which comes after a flush of the deferred
-// deletes. On the Mac the Cocoa run loop also delivers Qt's posted events and timers whenever the engine pumps
-// AppKit events. A page that the router destroys (a tab change at the end of its transition, or the switch to
-// the empty route when the menu closes) loses its QML context at once, but its objects only go at the next
-// deferred delete, and BlackMesaUtils (utils.qml) still holds them as the selection and in its navigation list.
-// A key or mouse event delivered in between runs updateCurrentUISelection(), which sets the state of such an
-// item: QQuickPropertyChanges::actions() then reads qmlEngine() of the context-less object and crashes on null
-// (bm_c2a5c, 2026-12-04: QtQuick QQuickPropertyChanges::actions()+1192, address 0x10).
+// A page that the router destroys (a tab change at the end of its transition, or the switch to the empty route
+// when the menu closes) loses its QML context at once, but its objects only go at the next deferred delete.
+// BlackMesaUtils (utils.qml) can still hold them as the selection and in its navigation list. A key, mouse or hover
+// event in between runs updateCurrentUISelection(), which sets the state of such an item (an options row):
+// QQuickPropertyChanges::actions() then reads qmlEngine() of the context-less object and crashes on null
+// (QtQuick QQuickPropertyChanges::actions()+1192, address 0x10: the Video settings page on 2026-12-04, Blue Shift's
+// Options tabs on 2026-12-13).
 //
-// BlackMesaUIInputGate holds the input events that would be delivered outside requestImageData, and
-// requestImageData sends them after the deferred deletes.
+// On Linux the navigation never holds such an item: utils.qml scans only the router's current page, which it
+// finds with /^QQuickStackView/ on String(item), and Qt 5.9 names the router's class QQuickStackView_QML_<n>.
+// Qt 5.15 gives the root of every QML file a class of its own, named after the file (QtQuick.Controls'
+// StackView.qml), so here the router is StackView_QMLTYPE_<n>_QML_<n>. The scan then also takes the pages under
+// and leaving the router, and the guard in updateCurrentUISelection keeps a selection from a dying page.
+//
+// The Mac also runs Qt at other times. The Cocoa run loop delivers Qt's posted events and timers whenever the
+// engine pumps AppKit events, and inside requestImageData's processEvents() it can fire a timer (the animation
+// tick that ends a route transition and destroys the old page) before the input that is still posted and before
+// the UPDATE whose polishItems() sends Qt's synthetic hover. So:
+// - BlackMesaUIInputGate holds the input events that would be delivered outside requestImageData, and
+//   requestImageData sends them after the deferred deletes;
+// - input delivered inside requestImageData, and polishSyncAndRender, first flush the deferred deletes.
 static bool s_bDeliveringFrame = false;
 static QList<QEvent *> s_heldInputEvents;
 
@@ -99,7 +109,23 @@ protected:
 	bool eventFilter( QObject *pWatched, QEvent *pEvent ) override
 	{
 		if ( s_bDeliveringFrame )
+		{
+			switch ( pEvent->type() )
+			{
+			case QEvent::MouseMove:
+			case QEvent::MouseButtonPress:
+			case QEvent::MouseButtonRelease:
+			case QEvent::MouseButtonDblClick:
+			case QEvent::KeyPress:
+			case QEvent::KeyRelease:
+			case QEvent::Wheel:
+				QCoreApplication::sendPostedEvents( 0, QEvent::DeferredDelete );
+				break;
+			default:
+				break;
+			}
 			return QObject::eventFilter( pWatched, pEvent );
+		}
 
 		QEvent *pHeld = nullptr;
 		switch ( pEvent->type() )
@@ -508,6 +534,12 @@ BlackMesaUIInstance::BlackMesaUIInstance()
 
 void BlackMesaUIInstance::polishSyncAndRender()
 {
+#ifdef Q_OS_MAC
+	// polishItems() starts with Qt's synthetic hover (QQuickWindowPrivate::flushFrameSynchronousEvents), which runs
+	// QML hover handlers like a mouse move does (BlackMesaUIInputGate).
+	QCoreApplication::sendPostedEvents( 0, QEvent::DeferredDelete );
+#endif
+#line 387
 	m_pRenderControl->polishItems();
 
 	QMutexLocker lock( m_pRenderer->mutex() );
