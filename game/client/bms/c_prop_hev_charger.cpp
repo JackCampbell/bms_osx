@@ -521,12 +521,24 @@ void C_PropChargerBase::OnDataChanged( DataUpdateType_t updateType )
 {
 	BaseClass::OnDataChanged( updateType );
 
+	// Win32 retail tests DATA_UPDATE_CREATED first; the Linux Scout client keeps the switch.
+#ifdef _MSC_VER
 	if ( updateType == DATA_UPDATE_CREATED )
 	{
 		Initialize();
 		SetNextClientThink( CLIENT_THINK_ALWAYS );
 	}
 	else if ( updateType == DATA_UPDATE_DATATABLE_CHANGED )
+#else
+	switch ( updateType )
+	{
+	case DATA_UPDATE_CREATED:
+		Initialize();
+		SetNextClientThink( CLIENT_THINK_ALWAYS );
+		break;
+
+	case DATA_UPDATE_DATATABLE_CHANGED:
+#endif
 	{
 		if ( m_bChargingPlayers != m_bOldChargingPlayers )
 		{
@@ -579,6 +591,10 @@ void C_PropChargerBase::OnDataChanged( DataUpdateType_t updateType )
 			UpdateChargingPlayers();
 		}
 	}
+#ifndef _MSC_VER
+		break;
+	}
+#endif
 }
 
 void C_PropChargerBase::UpdateOnRemove()
