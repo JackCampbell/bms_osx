@@ -190,7 +190,7 @@ bool CWeapon_Crossbow::Has3DScope( void ) const
 
 bool CWeapon_Crossbow::Using3DScope( void ) const
 {
-	return Has3DScope();
+	return InIronsights();
 }
 #endif
 
