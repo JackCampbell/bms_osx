@@ -1,0 +1,5 @@
+move 140 530
+wait 5
+down MOUSE_LEFT
+up MOUSE_LEFT
+wait 60
