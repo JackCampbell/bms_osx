@@ -108,7 +108,7 @@ protected:
 	virtual void	AirAccelerate( Vector& wishdir, float wishspeed, float accel );
 
 	virtual void	AirMove( void );
-#if defined( CLIENT_DLL ) && defined( _MSC_VER )
+#ifdef _MSC_VER
 	virtual float	GetAirSpeedCap( void ) { return ConVarRef( "sv_airspeedcap" ).GetFloat(); }
 #else
 	virtual float	GetAirSpeedCap( void ) { ConVarRef sv_airspeedcap( "sv_airspeedcap" ); return sv_airspeedcap.GetFloat(); }
