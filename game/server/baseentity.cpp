@@ -7578,15 +7578,14 @@ void CC_Ent_Create( const CCommand& args )
 		trace_t tr;
 		Vector forward;
 		pPlayer->EyeVectors( &forward );
-		UTIL_TraceLine(pPlayer->EyePosition(),
-			pPlayer->EyePosition() + forward * MAX_TRACE_LENGTH,MASK_NPCSOLID, 
+		UTIL_TraceLine( pPlayer->EyePosition(), forward * MAX_TRACE_LENGTH + pPlayer->EyePosition(), MASK_SOLID,
 			pPlayer, COLLISION_GROUP_NONE, &tr );
 		if ( tr.fraction != 1.0 )
 		{
 			// Raise the end position a little up off the floor, place the npc and drop him down
 			tr.endpos.z += 12;
 			entity->Teleport( &tr.endpos, NULL, NULL );
-			UTIL_DropToFloor( entity, MASK_NPCSOLID );
+			UTIL_DropToFloor( entity, MASK_SOLID );
 		}
 
 		entity->Activate();
