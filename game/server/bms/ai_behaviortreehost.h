@@ -1177,9 +1177,8 @@ void CAI_BehaviorTreeHost<BASE_NPC>::RunAI( void )
 	if ( pSchedule )
 	{
 		CAI_ClassScheduleIdSpace *pIdSpace = this->GetClassScheduleIdSpace();
-		int iSchedule = pSchedule->GetId();
-		if ( !AI_IdIsLocal( iSchedule ) )
-			iSchedule = pIdSpace ? pIdSpace->ScheduleGlobalToLocal( iSchedule ) : AI_RemapFromGlobal( iSchedule );
+		int iGlobal = pSchedule->GetId();
+		int iSchedule = AI_IdIsLocal( iGlobal ) ? iGlobal : ( pIdSpace ? pIdSpace->ScheduleGlobalToLocal( iGlobal ) : AI_RemapFromGlobal( iGlobal ) );
 
 		switch ( iSchedule )
 		{
