@@ -103,7 +103,7 @@ def check_metal(binaries, unchecked):
                          '(or pass --unchecked-metal for an experiment)')
 
 
-def stage_binaries(binaries, target, qt, arch, steam_api=None):
+def stage_binaries(binaries, target, qt, arch, steam_api=None, deps=None):
     for source in binaries.rglob('*'):
         relative = source.relative_to(binaries)
         if 'thirdparty' in relative.parts:
@@ -126,18 +126,18 @@ def stage_binaries(binaries, target, qt, arch, steam_api=None):
         verify_macho(steam_source, arch)
         shutil.copy2(steam_source, steam)
         subprocess.run(['install_name_tool', '-id', '@rpath/libsteam_api.dylib', str(steam)], check=True)
-    vendor_into_game(target, qt)
+    vendor_into_game(target, qt, arch, deps)
 
 
-def stage_runtime(build, target, qt, *, server=False):
+def stage_runtime(build, target, qt, *, server=False, arch='arm64'):
     """Package only Mac files. Both Windows and Linux content installs can use them."""
     mac = Path(__file__).resolve().parent.parent
     if server:
-        stage_binaries(build / 'game', target, None, 'arm64')
+        stage_binaries(build / 'game', target, None, arch)
         copy_retail_script(mac / 'install/srcds_mac.sh', target / 'srcds_mac.sh')
         return
     binaries = game_binaries(build)
-    stage_binaries(binaries, target, qt.resolve(strict=True), 'arm64')
+    stage_binaries(binaries, target, qt.resolve(strict=True), arch)
     shutil.copy2(MAC_SHADER_CACHE, target / 'bms' / MAC_SHADER_CACHE.name)
     copy_retail_script(mac / 'install/bms_mac.sh', target / 'bms_mac.sh')
 
@@ -149,10 +149,13 @@ def stage(args):
     game = out / 'game'
     if game.exists() or game.is_symlink():
         raise ValueError(f'{game} already exists. Choose a new output directory.')
+    if args.app and args.arch != 'arm64':
+        raise ValueError('--app packages arm64 only')
     binaries = game_binaries(build)
     verify_macho(binaries / 'bms_osx', args.arch)
     check_metal(binaries / 'bin', args.unchecked_metal)
-    args.qt = args.qt.resolve(strict=True)
+    args.deps = args.deps.resolve(strict=True) if args.deps else None
+    args.qt = (args.qt or (args.deps / 'qt@5' if args.deps else Path('/opt/homebrew/opt/qt@5'))).resolve(strict=True)
     shader_cache = args.shader_cache.resolve(strict=True)
     retail_sh = args.retail_bin / 'bms.sh'
     if not retail_sh.is_file():
@@ -174,7 +177,7 @@ def stage(args):
         retail_bin = args.retail_bin / 'bin'
         if retail_bin.is_dir():
             content_links(retail_bin.resolve(), target / 'bin')
-        stage_binaries(binaries, target, args.qt, args.arch, args.steam_api)
+        stage_binaries(binaries, target, args.qt, args.arch, args.steam_api, args.deps)
         copy_retail_script(retail_sh, target / 'bms.sh')
         patch_bms_sh(target / 'bms.sh')
         (target / 'steam_appid.txt').write_text('362890\n')
@@ -266,7 +269,9 @@ def main():
     parser.add_argument('--steam-api', type=Path, help='override the built Steamworks dylib')
     parser.add_argument('--shader-cache', type=Path, default=MAC_SHADER_CACHE,
                         help='macOS factory shader cache to stage for warm-up tests')
-    parser.add_argument('--qt', type=Path, default=Path('/opt/homebrew/opt/qt@5'))
+    parser.add_argument('--qt', type=Path, help='Qt 5.15 prefix (default: --deps/qt@5, else Homebrew qt@5)')
+    parser.add_argument('--deps', type=Path,
+                        help='dependency prefix for --arch x86_64 (build_intel_deps.sh), searched before Homebrew')
     parser.add_argument('--unchecked-metal', action='store_true',
                         help='stage Metal shader libraries that fail metal/shipped.py check (experiments only)')
     parser.add_argument('--app', action='store_true',

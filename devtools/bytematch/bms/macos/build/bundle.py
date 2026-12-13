@@ -69,22 +69,23 @@ def arches(path):
     return []
 
 
-def copy_macho(src, dest):
+def copy_macho(src, dest, target='arm64'):
+    """Copy the target architecture's slice of src to dest. False when src has none."""
     dest = Path(dest)
     dest.parent.mkdir(parents=True, exist_ok=True)
     src = Path(src)
     arch = arches(src)
-    if 'arm64' not in arch:
+    if target not in arch:
         return False
     if dest.exists() and os.path.realpath(src) != os.path.realpath(dest):
         dest_arch = arches(dest) if dest.is_file() else []
-        if dest_arch == ['arm64'] and arch == ['arm64']:
+        if dest_arch == [target] and arch == [target]:
             return True
         dest.chmod(dest.stat().st_mode | 0o200)
         dest.unlink()
     if len(arch) > 1:
         tmp = dest.with_name(dest.name + '.thin')
-        run(['lipo', str(src), '-thin', 'arm64', '-output', str(tmp)])
+        run(['lipo', str(src), '-thin', target, '-output', str(tmp)])
         tmp.replace(dest)
         dest.chmod((src.stat().st_mode & 0o777) | 0o200)
     elif os.path.realpath(src) != os.path.realpath(dest):
@@ -164,7 +165,7 @@ def first_party(game):
     return [p for p in files if p.is_file() and not p.is_symlink()]
 
 
-def copy_framework(src_fw, dest):
+def copy_framework(src_fw, dest, arch='arm64'):
     if dest.exists():
         shutil.rmtree(dest)
     shutil.copytree(src_fw, dest, symlinks=True, ignore=shutil.ignore_patterns(
@@ -175,10 +176,10 @@ def copy_framework(src_fw, dest):
     if dest_bin.is_symlink():
         dest_bin = dest_bin.resolve()
     if src_bin.is_file():
-        copy_macho(src_bin, dest_bin)
+        copy_macho(src_bin, dest_bin, arch)
 
 
-def copy_qml_tree(src_qml, dest):
+def copy_qml_tree(src_qml, dest, arch='arm64'):
     dest.mkdir(parents=True, exist_ok=True)
     for name in QML_MODULES:
         src = src_qml / name
@@ -191,10 +192,10 @@ def copy_qml_tree(src_qml, dest):
             'designer', '*.qmlc', '*.jsc'))
         for binary in target.rglob('*'):
             if is_macho(binary):
-                copy_macho(binary, binary)
+                copy_macho(binary, binary, arch)
 
 
-def copy_plugins(src_plugins, dest, groups):
+def copy_plugins(src_plugins, dest, groups, arch='arm64'):
     for group in groups:
         src = src_plugins / group
         if not src.is_dir():
@@ -202,7 +203,7 @@ def copy_plugins(src_plugins, dest, groups):
         for plugin in src.glob('*.dylib'):
             if plugin.name.endswith('_debug.dylib'):
                 continue
-            copy_macho(plugin, dest / group / plugin.name)
+            copy_macho(plugin, dest / group / plugin.name, arch)
 
 
 def framework_rpath(path):
@@ -299,21 +300,21 @@ def write_qt_conf(path, prefix):
     )
 
 
-def vendor_qt(dest_qt, qt_src):
+def vendor_qt(dest_qt, qt_src, arch='arm64'):
     if dest_qt.exists():
         shutil.rmtree(dest_qt)
     copy_plugins(qt_src / 'plugins', dest_qt / 'plugins',
-                 ('platforms', 'imageformats', 'iconengines', 'styles', 'bearer'))
-    copy_qml_tree(qt_src / 'qml', dest_qt / 'qml')
+                 ('platforms', 'imageformats', 'iconengines', 'styles', 'bearer'), arch)
+    copy_qml_tree(qt_src / 'qml', dest_qt / 'qml', arch)
     lib = dest_qt / 'lib'
     lib.mkdir(parents=True, exist_ok=True)
     for fw in sorted((qt_src / 'lib').glob('Qt*.framework')):
         if fw.stem in QT_KEEP:
             print('framework', fw.name, flush=True)
-            copy_framework(fw, lib / fw.name)
+            copy_framework(fw, lib / fw.name, arch)
 
 
-def place_external(external, dest_fw, dest_libs, already):
+def place_external(external, dest_fw, dest_libs, already, arch='arm64'):
     copied_fw = {name for name in already if name.endswith('.framework')}
     names = set(already)
     for name, path in sorted(external.items()):
@@ -324,7 +325,7 @@ def place_external(external, dest_fw, dest_libs, already):
             if name in copied_fw:
                 continue
             print('framework', name, flush=True)
-            copy_framework(path, dest_fw / name)
+            copy_framework(path, dest_fw / name, arch)
             copied_fw.add(name)
             continue
         if any(part.endswith('.framework') for part in path.parts):
@@ -336,26 +337,29 @@ def place_external(external, dest_fw, dest_libs, already):
         if name.startswith('Qt') and name not in QT_KEEP:
             continue
         print('lib', name, flush=True)
-        copy_macho(path, dest_libs / name)
+        copy_macho(path, dest_libs / name, arch)
         names.add(name)
 
 
-def vendor_into_game(game, qt_src):
-    """Copy Qt and non-system dylibs into a Valve-style game root, then rewrite and sign."""
+def vendor_into_game(game, qt_src, arch='arm64', deps=None):
+    """Copy Qt and non-system dylibs into a Valve-style game root, then rewrite and sign.
+
+    deps is a prefix of per-library installs (<deps>/<name>/lib), such as the Intel dependency build
+    (build_intel_deps.sh); its libraries are found before Homebrew's."""
     if qt_src is not None:
-        vendor_qt(game / 'bin/thirdparty/qt5', qt_src)
-    external = collect_external(list(iter_macho(game)))
+        vendor_qt(game / 'bin/thirdparty/qt5', qt_src, arch)
+    external = collect_external(list(iter_macho(game)), deps)
     already = {p.name for p in iter_macho(game)}
     already.update(p.name for p in (game / 'bin/thirdparty/qt5/lib').glob('*.framework'))
-    place_external(external, game / 'bin/thirdparty/qt5/lib', game / 'bin', already)
+    place_external(external, game / 'bin/thirdparty/qt5/lib', game / 'bin', already, arch)
     # Homebrew dylibs often depend on siblings via @rpath; collect_external
     # resolves those names through the Cellar.
-    more = collect_external(list(iter_macho(game)))
+    more = collect_external(list(iter_macho(game)), deps)
     already = {p.name for p in iter_macho(game)}
     already.update(p.name for p in (game / 'bin/thirdparty/qt5/lib').glob('*.framework'))
-    place_external(more, game / 'bin/thirdparty/qt5/lib', game / 'bin', already)
+    place_external(more, game / 'bin/thirdparty/qt5/lib', game / 'bin', already, arch)
     # sdl2-compat dlopens @loader_path/libSDL3.dylib; other stubs use the same pattern.
-    brew = brew_dylib_index()
+    brew = brew_dylib_index(deps)
     dest_libs = game / 'bin'
     for path in list(iter_macho(dest_libs)):
         try:
@@ -372,7 +376,7 @@ def vendor_into_game(game, qt_src):
             if not src:
                 continue
             print('lib', name, flush=True)
-            copy_macho(src, dest_libs / name)
+            copy_macho(src, dest_libs / name, arch)
     bundled = bundled_map(game)
     for path in iter_macho(game):
         print('rewrite', path.name, flush=True)
@@ -399,10 +403,10 @@ def unresolved_dylibs(game):
     return sorted(missing)
 
 
-def brew_dylib_index():
+def brew_dylib_index(deps=None):
     index = {}
     roots = [Path('/opt/homebrew/lib'), Path('/usr/local/lib')]
-    for opt in ('/opt/homebrew/opt', '/usr/local/opt'):
+    for opt in ('/opt/homebrew/opt', '/usr/local/opt', *([deps] if deps else [])):
         base = Path(opt)
         if base.is_dir():
             roots.extend(base.glob('*/lib'))
@@ -420,11 +424,11 @@ def brew_dylib_index():
     return index
 
 
-def collect_external(paths):
+def collect_external(paths, deps=None):
     found = {}
     stack = list(paths)
     seen = set()
-    brew = brew_dylib_index()
+    brew = brew_dylib_index(deps)
     while stack:
         path = Path(stack.pop())
         if path in seen or not path.is_file():
