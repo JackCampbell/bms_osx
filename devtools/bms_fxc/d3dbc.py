@@ -32,3 +32,21 @@ def creator(code):
         return None
     size, creator_off, version, nconst, const_off, flags, target_off = struct.unpack_from("<7I", table)
     return cstr(table, creator_off), cstr(table, target_off), flags
+
+
+REGSETS = {0: "b", 1: "i", 2: "c", 3: "s"}
+CLASSES = {0: "scalar", 1: "vector", 2: "matrix_rows", 3: "matrix_columns", 4: "object", 5: "struct"}
+
+
+def constants(code):
+    """[(name, register, count, class, rows, columns, elements)] from the CTAB."""
+    table = ctab(code)
+    if table is None:
+        return []
+    _, _, _, count, offset, _, _ = struct.unpack_from("<7I", table)
+    out = []
+    for i in range(count):
+        name_off, regset, index, regcount, _, type_off, _ = struct.unpack_from("<IHHHHII", table, offset + 20 * i)
+        klass, kind, rows, columns, elements, _, _ = struct.unpack_from("<HHHHHHI", table, type_off)
+        out.append((cstr(table, name_off), f"{REGSETS[regset]}{index}", regcount, CLASSES.get(klass, klass), rows, columns, elements))
+    return out

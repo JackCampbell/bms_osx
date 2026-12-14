@@ -2,7 +2,8 @@
 import re
 from pathlib import Path
 
-PROFILES = [("ps30", "ps_3_0"), ("ps20b", "ps_2_b"), ("ps20", "ps_2_0"), ("vs30", "vs_3_0"), ("vs20", "vs_2_0")]
+PROFILES = [("ps30", "ps_3_0"), ("ps20b", "ps_2_b"), ("ps20", "ps_2_0"), ("ps14", "ps_1_4"), ("ps11", "ps_1_1"),
+            ("vs30", "vs_3_0"), ("vs20", "vs_2_0"), ("vs14", "vs_1_4"), ("vs11", "vs_1_1")]
 
 
 def profile(vcs_name):
@@ -32,9 +33,16 @@ class Expr:
     def __init__(self, text):
         self.text = text
         self.pos = 0
+        self.aborted = False
         self.tree = self.top()
-        if self.pos != len(text):
+        # A parse error truncates the text there, so the whole expression becomes false.
+        if self.aborted or self.pos != len(text):
             self.tree = ("const", 0)
+
+    def abort(self):
+        self.aborted = True
+        self.pos = len(self.text)
+        return ("const", 0)
 
     def ws(self):
         while self.pos < len(self.text) and self.text[self.pos].isspace():
@@ -52,8 +60,7 @@ class Expr:
                     self.pos += len(op)
                     break
             else:
-                self.pos = len(self.text)
-                return ("const", 0)
+                return self.abort()
             node = [op, None, self.internal()]
             last = first
             while stack:
@@ -74,22 +81,23 @@ class Expr:
         self.ws()
         t = self.text
         if self.pos >= len(t):
-            return ("const", 0)
+            return self.abort()
         if t[self.pos].isdigit():
             m = re.match(r"\d+", t[self.pos:])
             self.pos += m.end()
             return ("const", int(m.group()))
         if t.startswith("defined", self.pos):
+            # shadercompile folds this at parse time, while every known variable still holds 1.
             self.pos += 7
-            return ("defined", self.internal())
+            inner = self.internal()
+            return ("defined", inner)
         if t[self.pos] == "(":
             self.pos += 1
             inner = self.top()
             if self.pos < len(t) and t[self.pos] == ")":
                 self.pos += 1
                 return inner
-            self.pos = len(t)
-            return ("const", 0)
+            return self.abort()
         if t[self.pos] == "$":
             m = re.match(r"[A-Za-z0-9_]*", t[self.pos + 1:])
             self.pos += 1 + m.end()
@@ -97,8 +105,7 @@ class Expr:
         if t[self.pos] == "!":
             self.pos += 1
             return ("not", self.internal())
-        self.pos = len(t)
-        return ("const", 0)
+        return self.abort()
 
     def eval(self, values, node=None):
         node = self.tree if node is None else node
@@ -110,7 +117,10 @@ class Expr:
         if kind == "not":
             return int(not self.eval(values, node[1]))
         if kind == "defined":
-            return self.eval(values, node[1])
+            inner = node[1]
+            if inner[0] == "var":
+                return int(inner[1] in values)
+            return self.eval({k: 1 for k in values}, inner)
         a = self.eval(values, node[1])
         if kind == "&&":
             return int(bool(a) and bool(self.eval(values, node[2])))
@@ -129,9 +139,14 @@ def eval_array(expr, values, node=None):
         return np.int64(node[1])
     if kind == "var":
         return values.get(node[1], np.int64(0))
-    if kind in ("not", "defined"):
+    if kind == "defined":
+        inner = node[1]
+        if inner[0] == "var":
+            return np.int64(inner[1] in values)
+        return np.int64(expr.eval({k: 1 for k in values}, inner))
+    if kind == "not":
         inner = eval_array(expr, values, node[1])
-        return (inner == 0).astype(np.int64) if kind == "not" else inner
+        return (inner == 0).astype(np.int64)
     a = eval_array(expr, values, node[1])
     b = eval_array(expr, values, node[2])
     ops = {"&&": lambda: (a != 0) & (b != 0), "||": lambda: (a != 0) | (b != 0), "==": lambda: a == b,

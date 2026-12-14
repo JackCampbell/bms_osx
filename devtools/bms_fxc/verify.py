@@ -51,6 +51,60 @@ def check_layout(cfg, data, dynamic_count, keys, where):
     return problems
 
 
+def verify(name, fxc, pool, sample=0, show=3, progress=True):
+    """(ok, report lines)."""
+    started = time.time()
+    fxc = Path(fxc)
+    cfg = combos.Config(fxc, name)
+    data, dynamic_count, keys, where = retail(name)
+    problems = check_layout(cfg, data, dynamic_count, keys, where) if not sample else []
+    if problems and problems[0].startswith("layout"):
+        return False, problems
+    if sample:
+        step = max(1, len(keys) // sample)
+        keys = keys[::step][:sample]
+    root, source = fxc.resolve().parent, fxc.name
+    checked = compiled = 0
+    bad = []
+    for first in range(0, len(keys), 64):
+        work = []
+        for key, target in keys[first:first + 64]:
+            block = vcs.static_combo(data, target, *where[target], dynamic_count)
+            work += [(key * dynamic_count + d, code) for d, code in sorted(block.items())]
+        if sample:
+            groups = {i: [item] for i, item in enumerate(work)}
+        else:
+            def digest(server, item):
+                hr, text, errors = server.preprocess(root, source, cfg.profile, cfg.macros(item[0]))
+                return hashlib.blake2b(text, digest_size=16).digest() if hr == 0 else ("error", item[0])
+            groups = {}
+            for item, key in zip(work, pool.map(digest, work)):
+                groups.setdefault(key, []).append(item)
+
+        def build(server, members):
+            hr, out, errors = server.compile(root, source, cfg.profile, cfg.macros(members[0][0]))
+            return [(combo, out == code, "" if out else errors) for combo, code in members]
+
+        for results in pool.map(build, list(groups.values())):
+            compiled += 1
+            for combo, ok, errors in results:
+                checked += 1
+                if not ok:
+                    bad.append((combo, errors))
+        if progress:
+            print(f"\r{checked} combos, {compiled} compiles, {len(bad)} mismatched", end="", file=sys.stderr, flush=True)
+    if progress:
+        print(file=sys.stderr)
+    report = []
+    for combo, errors in bad[:show]:
+        report.append(f"mismatch: combo {combo} {cfg.values(combo)}" + (f"\n{errors.strip()[-600:]}" if errors.strip() else ""))
+    report += problems
+    kind = f"sample of {len(keys)} static combos" if sample else "all combos"
+    report.append(f"{name}: {checked - len(bad)}/{checked} combos match ({kind}, {compiled} compiles, "
+                  f"{time.time() - started:.0f}s)")
+    return not (bad or problems), report
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("name")
@@ -59,57 +113,13 @@ def main():
     parser.add_argument("--jobs", type=int, default=8)
     parser.add_argument("--show", type=int, default=3, help="mismatching combos to list")
     args = parser.parse_args()
-    started = time.time()
-    cfg = combos.Config(args.fxc, args.name)
-    data, dynamic_count, keys, where = retail(args.name)
-    problems = check_layout(cfg, data, dynamic_count, keys, where) if not args.sample else []
-    if problems and problems[0].startswith("layout"):
-        print("\n".join(problems))
-        return 1
-    if args.sample:
-        step = max(1, len(keys) // args.sample)
-        keys = keys[::step][:args.sample]
-    root, fxc = args.fxc.resolve().parent, args.fxc.name
     pool = fxcclient.Pool(args.jobs)
-    checked = compiled = 0
-    bad = []
     try:
-        for first in range(0, len(keys), 64):
-            work = []
-            for key, target in keys[first:first + 64]:
-                block = vcs.static_combo(data, target, *where[target], dynamic_count)
-                work += [(key * dynamic_count + d, code) for d, code in sorted(block.items())]
-            if args.sample:
-                groups = {i: [item] for i, item in enumerate(work)}
-            else:
-                def digest(server, item):
-                    hr, text, errors = server.preprocess(root, fxc, cfg.profile, cfg.macros(item[0]))
-                    return hashlib.blake2b(text, digest_size=16).digest() if hr == 0 else ("error", item[0])
-                groups = {}
-                for item, key in zip(work, pool.map(digest, work)):
-                    groups.setdefault(key, []).append(item)
-
-            def build(server, members):
-                hr, out, errors = server.compile(root, fxc, cfg.profile, cfg.macros(members[0][0]))
-                return [(combo, out == code, errors) for combo, code in members]
-
-            for results in pool.map(build, list(groups.values())):
-                compiled += 1
-                for combo, ok, errors in results:
-                    checked += 1
-                    if not ok:
-                        bad.append((combo, errors))
-            print(f"\r{checked} combos, {compiled} compiles, {len(bad)} mismatched", end="", file=sys.stderr, flush=True)
+        ok, report = verify(args.name, args.fxc, pool, args.sample, args.show)
     finally:
         pool.close()
-        print(file=sys.stderr)
-    for combo, errors in bad[:args.show]:
-        print(f"mismatch: combo {combo} {cfg.values(combo)}" + (f"\n{errors.strip()[-600:]}" if errors.strip() else ""))
-    print("\n".join(problems))
-    kind = f"sample of {len(keys)} static combos" if args.sample else "all combos"
-    print(f"{args.name}: {checked - len(bad)}/{checked} combos match ({kind}, {compiled} compiles, "
-          f"{time.time() - started:.0f}s)")
-    return int(bool(bad or problems))
+    print("\n".join(report))
+    return int(not ok)
 
 
 if __name__ == "__main__":

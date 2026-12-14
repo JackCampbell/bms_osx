@@ -23,7 +23,7 @@ def candidates(vcs_name):
     if not m:
         return []
     base, stage, ver = m.group(1).lower(), m.group(2).lower(), m.group(3).lower()
-    names = [f"{base}_{stage}{ver}.fxc", f"{base}_{stage}2x.fxc"]
+    names = [f"{base}_{stage}{ver}.fxc", f"{base}_{stage}2x.fxc", f"{base}_{stage}xx.fxc"]
     if ver == "30":
         names += [f"{base}_{stage}20b.fxc", f"{base}_{stage}20.fxc"]
     if ver == "20b":

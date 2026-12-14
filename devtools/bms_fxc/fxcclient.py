@@ -29,6 +29,9 @@ def _s(text):
 
 class Server:
     def __init__(self):
+        self.start()
+
+    def start(self):
         self.proc = subprocess.Popen([str(WINE), str(WORK / "bin/fxcserver.exe"), winpath(WORK / "bin/d3dx9_42.dll")],
                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE, env=wine_env(),
                                      stderr=subprocess.DEVNULL)
@@ -42,6 +45,16 @@ class Server:
     def request(self, op, directory, source, profile, defines):
         msg = struct.pack("<I", op) + _s(winpath(directory)) + _s(source) + _s(profile)
         msg += struct.pack("<I", len(defines)) + b"".join(_s(k) + _s(str(v)) for k, v in defines)
+        try:
+            return self._exchange(msg)
+        except (OSError, RuntimeError):
+            # The compiler crashed on this input: report it and continue with a fresh process.
+            self.proc.kill()
+            self.proc.wait()
+            self.start()
+            return 0x80004005, b"", "fxcserver crashed"
+
+    def _exchange(self, msg):
         self.proc.stdin.write(msg)
         self.proc.stdin.flush()
         hr, = struct.unpack("<I", self._read(4))
