@@ -1,0 +1,47 @@
+// STATIC: "MESH_TYPE" "0..3"
+
+const float4x4 camViewProj		: register( c14 );
+const float4 lightPos			: register( c18 );
+const float4 lightRange			: register( c19 );
+const float4x4 worldMatrix		: register( c20 );
+const float4x4 worldMatrixInv	: register( c24 );
+
+struct VS_INPUT
+{
+	float3 vPos					: POSITION;
+};
+
+struct VS_OUTPUT
+{
+	float4 projPos				: POSITION;
+#if ( MESH_TYPE >= 2 )
+	float3 vLightToWorld		: TEXCOORD0;
+	float3 vLightToWorldLocal	: TEXCOORD1;
+	float3 vLightPosLocal		: TEXCOORD2;
+#else
+	float4 vTexCoord			: TEXCOORD0;
+#endif
+};
+
+VS_OUTPUT main( const VS_INPUT v )
+{
+	VS_OUTPUT o;
+#if ( MESH_TYPE == 0 )
+	o.projPos = float4( v.vPos.xy, 1.0f, 1.0f );
+	o.vTexCoord = 1.0f;
+#elif ( MESH_TYPE == 1 )
+	float3 worldPos = v.vPos * lightRange.xyz + lightPos.xyz;
+	float4 vProjPos = mul( float4( worldPos, 1.0f ), camViewProj );
+	o.projPos = vProjPos;
+	o.vTexCoord = float4( worldPos.zz, vProjPos.zw );
+#else
+	float3 worldPos = mul( float4( v.vPos * 0.5f, 1.0f ), worldMatrix ).xyz;
+	float4 vProjPos = mul( float4( worldPos, 1.0f ), camViewProj );
+	vProjPos.z *= lightPos.w;
+	o.projPos = vProjPos;
+	o.vLightToWorld = worldPos - lightPos.xyz;
+	o.vLightToWorldLocal = mul( worldPos - lightPos.xyz, ( float3x3 )worldMatrixInv );
+	o.vLightPosLocal = mul( float4( lightPos.xyz, 1.0f ), worldMatrixInv ).xyz;
+#endif
+	return o;
+}
