@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Re-run verify.py (every combo) for each shader in recovered.tsv; exit 1 if any fails.
+"""Re-run verify.py (every combo, at the level recorded) for each shader in recovered.tsv; exit 1 if any fails.
 
     reverify.py [REGEX] [--jobs N]
 """
@@ -27,10 +27,10 @@ def main():
         for line in (HERE / "recovered.tsv").read_text().splitlines():
             if not line.strip() or line.startswith("#"):
                 continue
-            name, source = line.split("\t")[:2]
+            name, source, level = line.split("\t")[:3]
             if not re.search(args.match, name):
                 continue
-            ok, report = verify(name, REPO / source, pool, progress=False)
+            ok, report = verify(name, REPO / source, pool, progress=False, equivalent=level == "equivalent")
             print("\n".join(report), flush=True)
             if not ok:
                 failed.append(name)

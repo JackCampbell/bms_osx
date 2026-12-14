@@ -1,0 +1,179 @@
+// STATIC: "STATIC_CASCADE"	"0..1"
+// STATIC: "VIEWMODEL"			"0..1"
+// STATIC: "CASCADE_SIZE"		"0..3"
+// STATIC: "CSM_MODE"			"0..4"
+
+// SKIP: $CSM_MODE == 3
+
+#include "common_ps_fxc.h"
+
+sampler texS0					: register( s0 );
+sampler CSMDepthAtlasSampler	: register( s1 );
+
+const float4 g_vCSMTexParams					: register( c66 );
+const float4 g_vCSMTexParams2					: register( c67 );
+const float4 g_vCSMTexParams3					: register( c68 );
+const float4x4 g_matWorldToShadowTexMatrices[4]	: register( c69 );
+const float4 g_vCascadeAtlasUVOffsets[4]		: register( c85 );
+const float4 g_vCamPosition						: register( c89 );
+const float4 g_vCSMLightParams[4]				: register( c90 );
+const float4x4 g_matCSMShadowBuffer				: register( c94 );
+
+static const float2 g_vPoissonOffsets[32] =
+{
+	float2( -0.975402f, -0.0711386f ),
+	float2( -0.920347f, -0.41142f ),
+	float2( -0.883908f, 0.217872f ),
+	float2( -0.884518f, 0.568041f ),
+	float2( -0.811945f, 0.90521f ),
+	float2( -0.792474f, -0.779962f ),
+	float2( -0.614856f, 0.386578f ),
+	float2( -0.580859f, -0.208777f ),
+	float2( -0.53795f, 0.716666f ),
+	float2( -0.515427f, 0.0899991f ),
+	float2( -0.454634f, -0.707938f ),
+	float2( -0.420942f, 0.991272f ),
+	float2( -0.261147f, 0.588488f ),
+	float2( -0.211219f, 0.114841f ),
+	float2( -0.146336f, -0.259194f ),
+	float2( -0.139439f, -0.888668f ),
+	float2( 0.0116886f, 0.326395f ),
+	float2( 0.0380566f, 0.625477f ),
+	float2( 0.0625935f, -0.50853f ),
+	float2( 0.125584f, 0.0469069f ),
+	float2( 0.169469f, -0.997253f ),
+	float2( 0.320597f, 0.291055f ),
+	float2( 0.359172f, -0.633717f ),
+	float2( 0.435713f, -0.250832f ),
+	float2( 0.507797f, -0.916562f ),
+	float2( 0.545763f, 0.730216f ),
+	float2( 0.56859f, 0.11655f ),
+	float2( 0.743156f, -0.505173f ),
+	float2( 0.736442f, -0.189734f ),
+	float2( 0.843562f, 0.357036f ),
+	float2( 0.865413f, 0.763726f ),
+	float2( 0.872005f, -0.927f )
+};
+
+struct PS_INPUT
+{
+	float2 vTexCoord	: TEXCOORD0;
+};
+
+float CSMSampleShadowBuffer9Tap( float4 vPos )
+{
+	float flEpsilon = g_vCSMTexParams.x;
+
+	float4 vOneTaps;
+	vOneTaps.x = tex2Dlod( CSMDepthAtlasSampler, vPos + float4(  flEpsilon,  flEpsilon, 0.0f, 0.0f ) ).x;
+	vOneTaps.y = tex2Dlod( CSMDepthAtlasSampler, vPos + float4( -flEpsilon,  flEpsilon, 0.0f, 0.0f ) ).x;
+	vOneTaps.z = tex2Dlod( CSMDepthAtlasSampler, vPos + float4(  flEpsilon, -flEpsilon, 0.0f, 0.0f ) ).x;
+	vOneTaps.w = tex2Dlod( CSMDepthAtlasSampler, vPos + float4( -flEpsilon, -flEpsilon, 0.0f, 0.0f ) ).x;
+	float flOneTaps = dot( vOneTaps, float4( 1.0f / 16.0f, 1.0f / 16.0f, 1.0f / 16.0f, 1.0f / 16.0f ) );
+
+	float4 vTwoTaps;
+	vTwoTaps.x = tex2Dlod( CSMDepthAtlasSampler, vPos + float4(  flEpsilon, 0.0f, 0.0f, 0.0f ) ).x;
+	vTwoTaps.y = tex2Dlod( CSMDepthAtlasSampler, vPos + float4( -flEpsilon, 0.0f, 0.0f, 0.0f ) ).x;
+	vTwoTaps.z = tex2Dlod( CSMDepthAtlasSampler, vPos + float4( 0.0f, -flEpsilon, 0.0f, 0.0f ) ).x;
+	vTwoTaps.w = tex2Dlod( CSMDepthAtlasSampler, vPos + float4( 0.0f,  flEpsilon, 0.0f, 0.0f ) ).x;
+	float flTwoTaps = dot( vTwoTaps, float4( 2.0f / 16.0f, 2.0f / 16.0f, 2.0f / 16.0f, 2.0f / 16.0f ) );
+
+	float flCenterTap = tex2Dlod( CSMDepthAtlasSampler, vPos ).x * ( 4.0f / 16.0f );
+
+	return flOneTaps + flTwoTaps + flCenterTap;
+}
+
+float CSMSampleShadowBufferPoisson( float4 vPos, float flRadius )
+{
+	float flShadow = 0.0f;
+	for ( int i = 0; i < 32; i++ )
+	{
+		flShadow += tex2Dlod( CSMDepthAtlasSampler, float4( vPos.xy + g_vPoissonOffsets[i] * flRadius, vPos.zw ) ).x;
+	}
+	return flShadow / 32.0f;
+}
+
+float CSMSampleShadowBuffer( float4 vPos, int nCascade )
+{
+#if CSM_MODE == 4
+	return CSMSampleShadowBufferPoisson( vPos, g_vCSMLightParams[nCascade].z );
+#else
+	return CSMSampleShadowBuffer9Tap( vPos );
+#endif
+}
+
+float CSMComputeShadowStatic( float3 vPos )
+{
+	float4 vPosCSM = mul( float4( vPos, 1.0f ), g_matWorldToShadowTexMatrices[1] );
+	float flZ = mul( float4( vPos, 1.0f ), g_matWorldToShadowTexMatrices[0] ).z;
+
+	float2 vUV = vPosCSM.xy * 1.04166663f - 0.020833334f;
+	if ( dot( saturate( vUV ) - vUV, float2( 1.0f, 1.0f ) ) != 0.0f )
+		return 1.0f;
+
+	float4 vSamplePos = float4( saturate( vPosCSM.xy ), flZ, 0.0f );
+#if CSM_MODE == 0
+	float flShadow = tex2Dlod( CSMDepthAtlasSampler, vSamplePos ).x;
+#else
+	float flShadow = CSMSampleShadowBuffer9Tap( vSamplePos );
+#endif
+
+	float3 vDelta = vPos - g_vCamPosition.xyz;
+	float flFade = saturate( dot( vDelta, vDelta ) * g_vCSMTexParams3.y + g_vCSMTexParams3.x );
+	return lerp( flShadow, 1.0f, flFade );
+}
+
+float CSMComputeShadowCascaded( float3 vPos )
+{
+	float4 vPosWorld = float4( vPos, 1.0f );
+
+	float3 vCascade = float3( mul( vPosWorld, g_matWorldToShadowTexMatrices[0] ).xy, 0.0f );
+	if ( dot( saturate( vCascade.xy ) - vCascade.xy, float2( 1.0f, 1.0f ) ) != 0.0f )
+	{
+		vCascade = float3( mul( vPosWorld, g_matWorldToShadowTexMatrices[1] ).xy, 1.0f );
+		if ( dot( saturate( vCascade.xy ) - vCascade.xy, float2( 1.0f, 1.0f ) ) != 0.0f )
+			vCascade = float3( mul( vPosWorld, g_matWorldToShadowTexMatrices[2] ).xy, 2.0f );
+	}
+
+	int nCascade = vCascade.z;
+	float flZ = mul( vPosWorld, g_matWorldToShadowTexMatrices[0] ).z;
+
+	float2 vEdge = saturate( ( abs( vCascade.xy - 0.5f ) - g_vCSMTexParams2.z ) * g_vCSMTexParams2.w );
+	float flBlend = ( 1.0f - vEdge.x ) * ( 1.0f - vEdge.y );
+
+	float4 vSamplePos = float4( saturate( vCascade.xy ) * g_vCascadeAtlasUVOffsets[nCascade].zw + g_vCascadeAtlasUVOffsets[nCascade].xy, flZ, 0.0f );
+	float flShadow = CSMSampleShadowBuffer( vSamplePos, nCascade );
+
+	if ( flBlend < 1.0f )
+	{
+		int nNext = nCascade + 1;
+		float2 vUVNext = saturate( mul( vPosWorld, g_matWorldToShadowTexMatrices[nNext] ).xy );
+		vSamplePos.xy = vUVNext * g_vCascadeAtlasUVOffsets[nNext].zw + g_vCascadeAtlasUVOffsets[nNext].xy;
+		float flShadowNext = CSMSampleShadowBuffer( vSamplePos, nNext );
+		if ( nCascade >= 2 )
+			flShadowNext = 1.0f;
+		flShadow = lerp( flShadowNext, flShadow, flBlend );
+	}
+
+	float3 vDelta = vPos - g_vCamPosition.xyz;
+	float flFade = saturate( dot( vDelta, vDelta ) * g_vCSMTexParams3.y + g_vCSMTexParams3.x );
+	return lerp( flShadow, 1.0f, flFade );
+}
+
+float4 main( PS_INPUT i ) : COLOR
+{
+#if !STATIC_CASCADE && ( CASCADE_SIZE == 0 )
+	return 1.0f;
+#else
+	float flDepth = tex2D( texS0, i.vTexCoord ).x;
+	float4 vClipPos = float4( i.vTexCoord.x * 2.0f - 1.0f, 1.0f - i.vTexCoord.y * 2.0f, 1.0f - flDepth, 1.0f );
+	float4 vWorldPos = mul( vClipPos, g_matCSMShadowBuffer );
+	float3 vPos = vWorldPos.xyz / vWorldPos.w;
+
+#if STATIC_CASCADE || ( CSM_MODE == 0 )
+	return saturate( CSMComputeShadowStatic( vPos ) );
+#else
+	return saturate( CSMComputeShadowCascaded( vPos ) );
+#endif
+#endif
+}
