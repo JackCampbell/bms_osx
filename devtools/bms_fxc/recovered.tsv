@@ -52,6 +52,7 @@ cloak_blended_pass_vs20	materialsystem/stdshaders/cloak_blended_pass_vs20.fxc	ex
 cloak_blended_pass_vs30	materialsystem/stdshaders/cloak_blended_pass_vs20.fxc	exact
 cloak_ps20	materialsystem/stdshaders/cloak_ps2x.fxc	exact
 cloak_ps20b	materialsystem/stdshaders/cloak_ps2x.fxc	exact
+cloak_ps30	materialsystem/stdshaders/cloak_ps2x.fxc	equivalent
 cloak_vs20	materialsystem/stdshaders/cloak_vs20.fxc	exact
 cloak_vs30	materialsystem/stdshaders/cloak_vs20.fxc	exact
 cloud_ps20	materialsystem/stdshaders/cloud_ps20.fxc	exact
