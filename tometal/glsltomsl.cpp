@@ -27,6 +27,51 @@ constant bool togl_dst0 [[function_constant( 1 )]];
 constant bool togl_dst1 [[function_constant( 2 )]];
 constant bool togl_dst2 [[function_constant( 3 )]];
 constant bool togl_dst3 [[function_constant( 4 )]];
+// The vertex input layout of a specialised vertex function (tometal/DESIGN.md): attribute i (togl_vl<i>) and stream
+// stride (togl_vs<s>) as MtlVSState::attr and stride give them. Not defined: the function reads them from MtlVSState.
+constant uint togl_vl0 [[function_constant( 8 )]];
+constant uint togl_vl1 [[function_constant( 9 )]];
+constant uint togl_vl2 [[function_constant( 10 )]];
+constant uint togl_vl3 [[function_constant( 11 )]];
+constant uint togl_vl4 [[function_constant( 12 )]];
+constant uint togl_vl5 [[function_constant( 13 )]];
+constant uint togl_vl6 [[function_constant( 14 )]];
+constant uint togl_vl7 [[function_constant( 15 )]];
+constant uint togl_vl8 [[function_constant( 16 )]];
+constant uint togl_vl9 [[function_constant( 17 )]];
+constant uint togl_vl10 [[function_constant( 18 )]];
+constant uint togl_vl11 [[function_constant( 19 )]];
+constant uint togl_vl12 [[function_constant( 20 )]];
+constant uint togl_vl13 [[function_constant( 21 )]];
+constant uint togl_vl14 [[function_constant( 22 )]];
+constant uint togl_vl15 [[function_constant( 23 )]];
+constant uint togl_vs0 [[function_constant( 24 )]];
+constant uint togl_vs1 [[function_constant( 25 )]];
+constant uint togl_vs2 [[function_constant( 26 )]];
+constant uint togl_vs3 [[function_constant( 27 )]];
+constant uint togl_vs4 [[function_constant( 28 )]];
+constant bool togl_vfixed = is_function_constant_defined( togl_vs0 );
+constant uint togl_va0 = is_function_constant_defined( togl_vl0 ) ? togl_vl0 : 0u;
+constant uint togl_va1 = is_function_constant_defined( togl_vl1 ) ? togl_vl1 : 0u;
+constant uint togl_va2 = is_function_constant_defined( togl_vl2 ) ? togl_vl2 : 0u;
+constant uint togl_va3 = is_function_constant_defined( togl_vl3 ) ? togl_vl3 : 0u;
+constant uint togl_va4 = is_function_constant_defined( togl_vl4 ) ? togl_vl4 : 0u;
+constant uint togl_va5 = is_function_constant_defined( togl_vl5 ) ? togl_vl5 : 0u;
+constant uint togl_va6 = is_function_constant_defined( togl_vl6 ) ? togl_vl6 : 0u;
+constant uint togl_va7 = is_function_constant_defined( togl_vl7 ) ? togl_vl7 : 0u;
+constant uint togl_va8 = is_function_constant_defined( togl_vl8 ) ? togl_vl8 : 0u;
+constant uint togl_va9 = is_function_constant_defined( togl_vl9 ) ? togl_vl9 : 0u;
+constant uint togl_va10 = is_function_constant_defined( togl_vl10 ) ? togl_vl10 : 0u;
+constant uint togl_va11 = is_function_constant_defined( togl_vl11 ) ? togl_vl11 : 0u;
+constant uint togl_va12 = is_function_constant_defined( togl_vl12 ) ? togl_vl12 : 0u;
+constant uint togl_va13 = is_function_constant_defined( togl_vl13 ) ? togl_vl13 : 0u;
+constant uint togl_va14 = is_function_constant_defined( togl_vl14 ) ? togl_vl14 : 0u;
+constant uint togl_va15 = is_function_constant_defined( togl_vl15 ) ? togl_vl15 : 0u;
+constant uint togl_vst0 = is_function_constant_defined( togl_vs0 ) ? togl_vs0 : 0u;
+constant uint togl_vst1 = is_function_constant_defined( togl_vs1 ) ? togl_vs1 : 0u;
+constant uint togl_vst2 = is_function_constant_defined( togl_vs2 ) ? togl_vs2 : 0u;
+constant uint togl_vst3 = is_function_constant_defined( togl_vs3 ) ? togl_vs3 : 0u;
+constant uint togl_vst4 = is_function_constant_defined( togl_vs4 ) ? togl_vs4 : 0u;
 
 struct togl_VSState
 {
@@ -182,6 +227,13 @@ inline float4 togl_blend( float4 s, float4 d, uint i, constant togl_PSState &st 
 }
 
 // D3D9 vertex input, pulled from the stream buffers with the layout the draw gives (MtlVSState::attr).
+inline uint togl_vstride( uint s, constant togl_VSState &st )
+{
+	if ( !togl_vfixed )
+		return st.stride[s];
+	return s == 0u ? togl_vst0 : s == 1u ? togl_vst1 : s == 2u ? togl_vst2 : s == 3u ? togl_vst3 : togl_vst4;
+}
+
 inline float4 togl_fetch( uint a, uint vid, constant togl_VSState &st, const device uchar *s0, const device uchar *s1,
 	const device uchar *s2, const device uchar *s3, const device uchar *s4 )
 {
@@ -190,7 +242,7 @@ inline float4 togl_fetch( uint a, uint vid, constant togl_VSState &st, const dev
 		return float4( 0.0, 0.0, 0.0, 1.0 );		// not in the declaration: GL's current attribute value
 	const uint stream = a & 7u;
 	const uint size = type <= 4u ? type * 4u : 4u;
-	const uint at = ( ( a & 128u ) ? 0u : vid * st.stride[stream] ) + ( a >> 16 );
+	const uint at = ( ( a & 128u ) ? 0u : vid * togl_vstride( stream, st ) ) + ( a >> 16 );
 	if ( at + size > st.length[stream] )
 		return float4( 0.0, 0.0, 0.0, type <= 3u || type == 7u ? 1.0 : 0.0 );
 	const device uchar *b = stream == 0u ? s0 : stream == 1u ? s1 : stream == 2u ? s2 : stream == 3u ? s3 : s4;
@@ -614,8 +666,8 @@ bool GLSLToMSL( const std::string &glsl, bool vertex, std::string *msl, std::str
 		o += " )\n{\n";
 		for ( int a : attribs )
 		{
-			char buf[160];
-			snprintf( buf, sizeof( buf ), "\tfloat4 v%d = togl_fetch( togl_state.attr[%d], togl_vid, togl_state, togl_s0, togl_s1, togl_s2, togl_s3, togl_s4 );\n", a, a );
+			char buf[192];
+			snprintf( buf, sizeof( buf ), "\tfloat4 v%d = togl_fetch( togl_vfixed ? togl_va%d : togl_state.attr[%d], togl_vid, togl_state, togl_s0, togl_s1, togl_s2, togl_s3, togl_s4 );\n", a, a, a );
 			o += buf;
 		}
 		o += "\tfloat4 vcscreen = togl_state.vcscreen;\n";

@@ -2,9 +2,10 @@
 
 ## Model
 
-A render pipeline is made from five things and nothing else:
+A render pipeline is made from six things and nothing else:
 
     vertex shader x pixel shader x attachment formats (4 colour, depth, stencil) x sample count x output mode
+        x vertex input layout
 
 Every other piece of D3D9 render state is draw-time data in the state buffers (`MtlVSState`, `MtlPSState`).
 The pipelines are built ahead of play from the game's own shader-pair list. That is shaderapi's program
@@ -49,28 +50,27 @@ The boundary: programmable blending needs `[[color(n)]]`, which only Apple GPUs 
 (Intel/AMD Macs) the blend mode is fixed-function and the D3D9 blend factors go back into the key for blend
 draws only. That is the one place a pipeline still varies with blend state.
 
-## General and specialised pipelines
+## General pipelines and the draws' own
 
-On an Apple GPU the blend-mode pipeline of a pair draws *any* draw of that pair correctly. With blending off,
-`MtlPSState` carries ONE, ZERO, ADD, and the shader applies the write mask and the alpha test itself. So for
-each pair, format set and sample count in the list:
+The pair list names pairs and formats, not vertex declarations, and a draw's output mode and vertex input are only known
+at the draw. So for each pair, format set and sample count in the list:
 
-- the **general** pipeline (blend mode) is built before play, and the loading screen waits for it;
-- the **specialised** pipeline of the row's kind of draw (opaque or alpha test, with its mask) is built
-  after, in the background, at utility QoS, two at a time;
-- a draw whose specialisation is not built yet, or whose kind the row did not name, draws with the general
-  pipeline and queues the specialisation. The image is the same. Only HSR is lost, for as long as the
-  background build takes (counted: changes to a general pipeline).
+- the **general** pipeline is built before play, and the loading screen waits for it. It reads the vertex input at the
+  draw, and on an Apple GPU it is blend mode: with blending off `MtlPSState` carries ONE, ZERO, ADD and the shader
+  applies the write mask and the alpha test itself, so it draws *any* draw of the pair, the same image;
+- a draw's **own** pipeline (its output mode and vertex input layout) is queued at its first draw and built in the
+  background at utility QoS, two at a time. Until then the draw uses the general pipeline (counted: changes to a
+  general pipeline). That costs HSR and the slower vertex fetch for as long as the build takes, never a hitch.
 
-The general pipeline also covers the rows recorded without a draw state, so their alpha-test, mask-7 and
-blend draws need no build at the draw.
+Without programmable blending (Intel/AMD) the general pipeline keeps the row's mode and blend state and drops only the
+layout.
 
 ## Vertex input
 
 Vertex pulling. The vertex shader has no `[[stage_in]]`; it reads `[[vertex_id]]` and the five stream
-buffers (`buffer(2..6)`, as now). For each attribute it reads the stream, offset and type that
-`MtlVSState::attr` gives for the draw, plus the stream stride and length. That is built from the
-declaration and `SetStreamSource` at the draw, with these rules:
+buffers (`buffer(2..6)`). For each attribute it takes the stream, offset and type that `MtlVSState::attr`
+gives for the draw, plus the stream stride and length. That is built from the declaration and
+`SetStreamSource` at the draw, with these rules:
 
 - the D3D9 types and their expansion to float4: FLOAT1-4 (missing y, z = 0, w = 1), D3DCOLOR and UBYTE4N
   (normalised bytes, memory order, as ToGL), UBYTE4 (unnormalised), SHORT2 (unnormalised, (x, y, 0, 1));
@@ -78,7 +78,11 @@ declaration and `SetStreamSource` at the draw, with these rules:
 - a stream whose attributes do not fit its stride (the 4 KB zero flex stream) is read at vertex 0;
 - a read past the buffer's end reads zero.
 
-The declaration and the strides leave the key.
+Read at the draw, the fetch is a switch on the type per attribute. Apple GPUs fetch vertices in shader code anyway, and
+`stage_in` compiles to loads specialised to the layout; the switch cost about 1 ms of GPU time (+20%) on bs_c0m0c, all
+in model draws. So the layout (the attributes the shader reads, and their streams' strides) is a key field: function
+constants `togl_vl<i>` and `togl_vs<s>` specialise the vertex function to it, and the draw's own pipeline uses that.
+Lengths stay draw-time data.
 
 ## How many pipelines
 
@@ -90,7 +94,7 @@ is 1534 pair x format rows. Today's lists hold 4896 + 4167 recipes and still mis
 
 ## Deleted
 
-- `MtlPipelineKey`'s declaration hash, strides, blend state, alpha test and `rgbOnly`; `MtlPipelineRecipe`.
+- `MtlPipelineKey`'s declaration hash, and on Apple GPUs its blend state, alpha test and `rgbOnly`; `MtlPipelineRecipe`.
 - The recorded lists: `tometal_pipelines.bin`, `tometal_maprecipes.bin`, the game dir's `mtlpipelines.bin`,
   and the record and replay of them. Also siblings (`mtlsiblingaxes.h`), the MSAA recipe copies, the
   pipeline archive shards (Metal's own per-app cache keeps compiled pipelines), the shipped pipeline
@@ -98,3 +102,16 @@ is 1534 pair x format rows. Today's lists hold 4896 + 4167 recipes and still mis
 - The skip and wait for pipelines that are not ready: `DrawRequired`, the budgets, claims and promotion,
   async builds, skipped occlusion-query draws, skipped depth draws, `mtl_hold_targets`, and the test hooks
   for these.
+
+## Measured, and not done
+
+- **Dynamic combos from the retail `.vcs` files** (pairs crossed from the static combos the pair lists name). Blue
+  Shift's list has 147 static pairs; crossing their dynamic combos gives 91,362 pairs, 32,022 after pruning the
+  variables VS and PS share, and about 5,400 with the settings variables fixed as well (about 10,200 for both lists).
+  At about 130 ms of compiler time per cold pipeline that is a loading screen of over a minute. The `.vcs` files hold
+  no variable names or skip expressions. Dynamic combos leave the key only once the shader families make them
+  draw-time values (the `.fxc` sources).
+- **Metal 4** (`MTL4Compiler`, unspecialised pipeline descriptors, macOS 26). Formats, blend state and write mask can
+  be left unspecialised and filled in per draw kind; function constants, sample count, depth format and the functions
+  cannot. That would remove the format and blend fan-out on macOS 26, not the compile per function.
+

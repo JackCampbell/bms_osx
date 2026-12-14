@@ -545,10 +545,10 @@ void CMtlDevice::LogSession()
 	MtlLog( "session: %llu routine background lines went to stdout only (mtl_log_console 0)\n", (unsigned long long)g_mtlQuietLines.load() );
 	MtlLog( "session: %s; shaders %u from the shipped libraries, %u compiled here\n", line, m_shadersShipped.load(), m_shadersCompiled.load() );
 	std::lock_guard<std::mutex> lock( m_pipelineMutex );
-	MtlLog( "session: pipelines %u: %u built ahead (%u of them specializations in the background, %u failed, %.0f ms compiling), "
-		"%u built for draws, %u draws waited for an ahead build, %u changes to a general pipeline\n",
+	MtlLog( "session: pipelines %u: %u built ahead (%u of them draws' own in the background, %u failed, %.0f ms compiling), "
+		"%u built for draws, %u draws waited for an ahead build, %u changes to a general pipeline; %zu vertex input layouts\n",
 		(uint)m_pipelines.size(), m_aheadBuilt, m_laterBuilt, m_aheadFailed, m_aheadMs, m_statPlayBuilds.load(), m_statPlayWaits.load(),
-		m_statGeneralDraws.load() );
+		m_statGeneralDraws.load(), m_layouts.size() );
 }
 
 void CMtlDevice::Shutdown()
@@ -1887,6 +1887,8 @@ static uint32 MtlAttrType( BYTE type )
 	}
 }
 
+static_assert( D3D_MAX_STREAMS <= 5, "MtlVertexLayout::stride and the prelude's togl_s0..4" );
+
 static void MtlVertexInput( IDirect3DDevice9 *d, const CMtlShader *vs, uint32 *attr, uint32 *stride, uint32 *length )
 {
 	IDirect3DVertexDeclaration9 *decl = d->m_pVertDecl;
@@ -1895,7 +1897,7 @@ static void MtlVertexInput( IDirect3DDevice9 *d, const CMtlShader *vs, uint32 *a
 	{
 		const D3DStreamDesc &st = d->m_streams[s];
 		IDirect3DVertexBuffer9 *vb = st.m_vtxBuffer;
-		const uint size = ( vb && vb->m_vtxBuffer && vb->m_vtxBuffer->m_buf ) ? (uint)[vb->m_vtxBuffer->m_buf length] : 0;
+		const uint size = ( vb && vb->m_vtxBuffer && vb->m_vtxBuffer->m_buf ) ? vb->m_vtxBuffer->m_size : 0;
 		stride[s] = st.m_stride;
 		length[s] = size > st.m_offset ? size - st.m_offset : 0;
 		aligned = aligned && !( st.m_offset & 3 ) && !( st.m_stride & 3 );
@@ -1945,6 +1947,37 @@ void CMtlDevice::FlushDrawState()
 	CMtlShader *ps = d->m_pixelShader ? d->m_pixelShader->m_shader : nullptr;
 	const DWORD *rs = d->m_renderStates;
 
+	// --- the vertex input the shader pulls from the streams (MtlVSState::attr), and its layout in the pipeline key ---
+	// (SetVertexDeclaration and SetStreamSource mark the vertex buffers dirty; a shader change does not.)
+	if ( vs && ( ( d->m_nDirty & kMtlDirtyVertexBuffers ) || vs->m_serial != m_vsInputShader ) )
+	{
+		m_vsInputShader = vs->m_serial;
+		uint32 attr[16] = {}, stride[8] = {}, length[8] = {};
+		MtlVertexInput( d, vs, attr, stride, length );
+		if ( memcmp( attr, m_vsAttr, sizeof( attr ) ) || memcmp( stride, m_vsStride, sizeof( stride ) ) )
+		{
+			MtlVertexLayout layout;
+			memset( &layout, 0, sizeof( layout ) );
+			memcpy( layout.attr, attr, sizeof( layout.attr ) );
+			for ( int a = 0; a < 16; a++ )
+				if ( attr[a] )
+					layout.stride[attr[a] & 7] = stride[attr[a] & 7];
+			const uint32 id = VertexLayoutId( layout );
+			if ( id != m_vsLayout )
+			{
+				m_vsLayout = id;
+				d->m_nDirty |= kMtlDirtyPipeline;
+			}
+		}
+		if ( memcmp( attr, m_vsAttr, sizeof( attr ) ) || memcmp( stride, m_vsStride, sizeof( stride ) ) || memcmp( length, m_vsLength, sizeof( length ) ) )
+		{
+			memcpy( m_vsAttr, attr, sizeof( attr ) );
+			memcpy( m_vsStride, stride, sizeof( stride ) );
+			memcpy( m_vsLength, length, sizeof( length ) );
+			d->m_nDirty |= kMtlDirtyMiscConst;
+		}
+	}
+
 	// --- pipeline (tometal/DESIGN.md): the kind of draw picks the output mode, the values are draw-time data ---
 	if ( d->m_nDirty & kMtlDirtyPipeline )
 	{
@@ -1978,6 +2011,7 @@ void CMtlDevice::FlushDrawState()
 			key.writeMask = mask;
 		}
 		key.alphaToCoverage = ( rs[D3DRS_ADAPTIVETESS_Y] && m_passSamples > 1 ) ? 1 : 0;
+		key.layout = m_vsLayout;
 		id<MTLRenderPipelineState> pso = ( vs && ps ) ? GetPipeline( key, vs, ps ) : nil;
 		if ( pso && pso != m_encPipeline )
 		{
@@ -2073,7 +2107,7 @@ void CMtlDevice::FlushDrawState()
 		m_encScissor[2] = (int)( sr.x + sr.width ); m_encScissor[3] = (int)( sr.y + sr.height );
 	}
 
-	// --- vertex streams, and the vertex input the shader pulls from them (MtlVSState::attr) ---
+	// --- vertex streams ---
 	if ( d->m_nDirty & kMtlDirtyVertexBuffers )
 	{
 		for ( int s = 0; s < D3D_MAX_STREAMS; s++ )
@@ -2087,18 +2121,6 @@ void CMtlDevice::FlushDrawState()
 			}
 			else
 				[m_enc setVertexBuffer:m_zeroBuffer offset:0 atIndex:kMtlBufStream0 + s];
-		}
-	}
-	if ( vs && ( d->m_nDirty & ( kMtlDirtyVertexBuffers | kMtlDirtyPipeline ) ) )
-	{
-		uint32 attr[16] = {}, stride[8] = {}, length[8] = {};
-		MtlVertexInput( d, vs, attr, stride, length );
-		if ( memcmp( attr, m_vsAttr, sizeof( attr ) ) || memcmp( stride, m_vsStride, sizeof( stride ) ) || memcmp( length, m_vsLength, sizeof( length ) ) )
-		{
-			memcpy( m_vsAttr, attr, sizeof( attr ) );
-			memcpy( m_vsStride, stride, sizeof( stride ) );
-			memcpy( m_vsLength, length, sizeof( length ) );
-			d->m_nDirty |= kMtlDirtyMiscConst;
 		}
 	}
 
@@ -3011,7 +3033,7 @@ void CMtlDevice::Present()
 				later = m_aheadLater.size() + m_laterInFlight;
 				inFlight = m_aheadInFlight;
 			}
-			MtlLog( "pipelines: %zu queued ahead, %u building ahead, %zu specializations left; %u built for a draw, %u draws waited for one ahead, "
+			MtlLog( "pipelines: %zu queued ahead, %u building ahead, %zu draws' own left; %u built for a draw, %u draws waited for one ahead, "
 				"%u changes to a general pipeline (in all)\n", queued, inFlight, later, m_statPlayBuilds.load(), m_statPlayWaits.load(), m_statGeneralDraws.load() );
 		}
 		{

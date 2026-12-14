@@ -916,6 +916,53 @@ static id<MTLFunction> FragmentFunction( CMtlShader *ps, uint mode, uint dstMask
 	return ps->m_fnModes[slot];
 }
 
+// The vertex shader's function for a vertex input layout (tometal/DESIGN.md): its attributes and strides as function
+// constants, or (layout 0) none, so it reads them from MtlVSState at the draw. Made once per layout (on any thread).
+static id<MTLFunction> VertexFunction( CMtlDevice *dev, CMtlShader *vs, uint32 layoutId )
+{
+	{
+		std::lock_guard<std::mutex> lock( s_fnMutex );
+		auto it = vs->m_fnLayouts.find( layoutId );
+		if ( it != vs->m_fnLayouts.end() || !vs->m_library )
+			return it != vs->m_fnLayouts.end() ? it->second : nil;
+	}
+	MTLFunctionConstantValues *cv = [MTLFunctionConstantValues new];
+	MtlVertexLayout layout;
+	if ( layoutId && dev->VertexLayout( layoutId, &layout ) )
+	{
+		for ( uint i = 0; i < 16; i++ )
+			[cv setConstantValue:&layout.attr[i] type:MTLDataTypeUInt atIndex:8 + i];
+		for ( uint i = 0; i < 5; i++ )
+			[cv setConstantValue:&layout.stride[i] type:MTLDataTypeUInt atIndex:24 + i];
+	}
+	NSError *err = nil;
+	id<MTLFunction> fn = [vs->m_library newFunctionWithName:vs->m_entry constantValues:cv error:&err];
+	if ( !fn )
+		Warning( "tometal: vertex function %s: %s\n", vs->m_name.c_str(), [[err localizedDescription] UTF8String] );
+	std::lock_guard<std::mutex> lock( s_fnMutex );
+	return vs->m_fnLayouts.emplace( layoutId, fn ).first->second;
+}
+
+// On the render thread: its own map, so a draw takes no lock for a layout it has seen.
+uint32 CMtlDevice::VertexLayoutId( const MtlVertexLayout &layout )
+{
+	auto it = m_layoutIds.find( layout );
+	if ( it != m_layoutIds.end() )
+		return it->second;
+	std::lock_guard<std::mutex> lock( m_pipelineMutex );
+	m_layouts.push_back( layout );
+	return m_layoutIds[layout] = (uint32)m_layouts.size();
+}
+
+bool CMtlDevice::VertexLayout( uint32 id, MtlVertexLayout *layout )
+{
+	std::lock_guard<std::mutex> lock( m_pipelineMutex );
+	if ( !id || id > m_layouts.size() )
+		return false;
+	*layout = m_layouts[id - 1];
+	return true;
+}
+
 static MTLColorWriteMask MtlWriteMask( uint8 m )
 {
 	return ( ( m & D3DCOLORWRITEENABLE_RED ) ? MTLColorWriteMaskRed : 0 ) | ( ( m & D3DCOLORWRITEENABLE_GREEN ) ? MTLColorWriteMaskGreen : 0 ) |
@@ -938,7 +985,7 @@ static MTLRenderPipelineDescriptor *PipelineDescriptor( CMtlDevice *dev, const M
 	// Without programmable blending a blend draw blends fixed-function and keeps the alpha test of the alpha test mode.
 	const uint fnMode = ( k.mode == kMtlModeBlend && !programmable ) ? (uint)kMtlModeAlphaTest : k.mode;
 	MTLRenderPipelineDescriptor *desc = [MTLRenderPipelineDescriptor new];
-	desc.vertexFunction = vs->m_fn;
+	desc.vertexFunction = VertexFunction( dev, vs, k.layout );
 	desc.fragmentFunction = FragmentFunction( ps, fnMode, dstMask );
 	for ( int i = 0; i < 4; i++ )
 	{
@@ -1034,13 +1081,18 @@ void CMtlDevice::PurgeDeadShaderPipelines()
 		MtlShaderDropRef( sh );
 }
 
-// The pair's general pipeline for a key: blend mode, which draws any draw of the pair (the blend state's values, with
+// The pipeline that draws a key until the key's own is built: the pair's general pipeline. It reads the vertex input at
+// the draw, and on an Apple GPU it is blend mode, which draws any draw of the pair (the blend state's values, with
 // ONE/ZERO when blending is off, the write mask and the alpha test are draw-time data: MtlPSState).
-static MtlPipelineKey MtlGeneralKey( const MtlPipelineKey &k )
+MtlPipelineKey CMtlDevice::GeneralKey( const MtlPipelineKey &k ) const
 {
 	MtlPipelineKey g = k;
-	g.mode = kMtlModeBlend;
-	g.writeMask = g.srcBlend = g.dstBlend = g.blendOp = g.rgbOnly = 0;
+	g.layout = 0;
+	if ( m_bProgrammableBlend )
+	{
+		g.mode = kMtlModeBlend;
+		g.writeMask = g.srcBlend = g.dstBlend = g.blendOp = g.rgbOnly = 0;
+	}
 	return g;
 }
 
@@ -1048,16 +1100,16 @@ id<MTLRenderPipelineState> CMtlDevice::GetPipeline( const MtlPipelineKey &key, C
 {
 	std::unique_lock<std::mutex> lock( m_pipelineMutex );
 	auto it = m_pipelines.find( key );
-	const bool general = m_bProgrammableBlend && key.mode != kMtlModeBlend;
+	const MtlPipelineKey gk = GeneralKey( key );
+	const bool general = !( gk == key );
 	if ( it != m_pipelines.end() && !it->second.building && ( it->second.pso || !general ) )
 		return it->second.pso;
 	if ( !general )
 		return FindOrBuildLocked( lock, key, vs, ps );
-	// The specialization is not built (yet): the general pipeline draws it, the same image, and the specialization is
-	// built in the background.
+	// The draw's own pipeline is not built (yet): the general pipeline draws it, the same image, and its own is built in
+	// the background.
 	if ( it == m_pipelines.end() )
 		QueueAheadLocked( key, vs, ps, true );
-	const MtlPipelineKey gk = MtlGeneralKey( key );
 	auto g = m_pipelines.find( gk );
 	if ( g != m_pipelines.end() && !g->second.building && g->second.pso )
 	{
@@ -1136,9 +1188,9 @@ id<MTLRenderPipelineState> CMtlDevice::BuildForDraw( const MtlPipelineKey &key, 
 			pairKeys += kv.first.vs == key.vs && kv.first.ps == key.ps && !( kv.first == key );
 	}
 	// pairKeys 0: the pair is not in the pair list; otherwise the list has it for other formats or sample counts.
-	MtlLog( "pipeline built for a draw (not built ahead): %s, mode %u mask %x, formats %u %u %u %u depth %u, %ux, %.1f ms; %u other keys of the pair\n",
-		MtlPairName( vs, ps ).c_str(), key.mode, key.writeMask, key.colorFormats[0], key.colorFormats[1], key.colorFormats[2], key.colorFormats[3],
-		key.depthFormat, key.samples, ms, pairKeys );
+	MtlLog( "pipeline built for a draw (not built ahead): %s, mode %u mask %x layout %u, formats %u %u %u %u depth %u, %ux, %.1f ms; %u other keys of the pair\n",
+		MtlPairName( vs, ps ).c_str(), key.mode, key.writeMask, key.layout, key.colorFormats[0], key.colorFormats[1], key.colorFormats[2],
+		key.colorFormats[3], key.depthFormat, key.samples, ms, pairKeys );
 	return pso;
 }
 
@@ -1160,18 +1212,11 @@ void CMtlDevice::QueueAheadLocked( const MtlPipelineKey &key, CMtlShader *vs, CM
 	PumpAheadLocked();
 }
 
-// A key of the pair list: on an Apple GPU its pair's general pipeline before play and the key's specialization in the
-// background; elsewhere (fixed-function blending) the key itself, before play.
+// A key of the pair list: its general pipeline, before play. The draws' own pipelines need the vertex input layout,
+// which only the draw gives.
 void CMtlDevice::WarmKeyLocked( const MtlPipelineKey &key, CMtlShader *vs, CMtlShader *ps )
 {
-	if ( !m_bProgrammableBlend )
-	{
-		QueueAheadLocked( key, vs, ps, false );
-		return;
-	}
-	QueueAheadLocked( MtlGeneralKey( key ), vs, ps, false );
-	if ( key.mode != kMtlModeBlend )
-		QueueAheadLocked( key, vs, ps, true );
+	QueueAheadLocked( GeneralKey( key ), vs, ps, false );
 }
 
 void CMtlDevice::PumpAheadLocked()
@@ -1456,7 +1501,7 @@ void CMtlDevice::WaitAheadBuilds( const char *why )
 	std::unique_lock<std::mutex> lock( m_pipelineMutex );
 	const uint queued = (uint)m_aheadQueue.size() + m_aheadInFlight;
 	m_pipelineBuilt.wait( lock, [this] { return m_aheadQueue.empty() && !m_aheadInFlight; } );
-	MtlLog( "pipelines ahead (%s): %u queued before play, %u specializations queued after (%zu left), %u built, %u failed, %u in all "
+	MtlLog( "pipelines ahead (%s): %u queued before play, %u draws' own queued in the background (%zu left), %u built, %u failed, %u in all "
 		"(%.0f ms compiling); waited %.0f ms for %u; %u built for draws so far\n",
 		why, m_aheadQueued, m_laterQueued, m_aheadLater.size() + m_laterInFlight, m_aheadBuilt, m_aheadFailed, (uint)m_pipelines.size(), m_aheadMs,
 		( Plat_FloatTime() - t0 ) * 1000.0, queued, m_statPlayBuilds.load() );

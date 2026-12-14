@@ -257,6 +257,7 @@ struct CMtlShader
 	bool					m_bShipped = false;
 	id<MTLFunction>			m_fn = nil;
 	id<MTLFunction>			m_fnModes[2 + 16];		// PS: opaque, alpha test, blend by the targets it reads (FragmentFunction)
+	std::unordered_map<uint32, id<MTLFunction>>	m_fnLayouts;	// VS: by vertex input layout, 0 reading it at the draw (VertexFunction)
 	bool					m_bCompileFailed = false;
 	dispatch_group_t		m_compileGroup = nullptr;	// left when the asynchronous compile finished
 
@@ -314,7 +315,16 @@ struct CMtlQuery
 // pointer was (a new shader at a freed shader's address got the old shader's pipelines).
 inline uint64 MtlShaderKeyId( const CMtlShader *sh ) { return sh ? sh->m_serial : 0; }
 
-// A render pipeline (tometal/DESIGN.md): the shaders, the attachment formats, the sample count and the output mode.
+// A vertex input layout: MtlVSState::attr of the attributes the vertex shader reads, and the strides of their streams.
+struct MtlVertexLayout
+{
+	uint32	attr[16];
+	uint32	stride[5];
+	bool operator==( const MtlVertexLayout &o ) const { return memcmp( this, &o, sizeof( *this ) ) == 0; }
+};
+
+// A render pipeline (tometal/DESIGN.md): the shaders, the attachment formats, the sample count, the output mode and the
+// vertex input layout.
 // Every other piece of D3D9 state is draw-time data (MtlVSState, MtlPSState).
 enum { kMtlModeOpaque = 0, kMtlModeAlphaTest = 1, kMtlModeBlend = 2 };
 struct MtlPipelineKey
@@ -330,7 +340,7 @@ struct MtlPipelineKey
 	// Without programmable blending (not an Apple GPU) blend mode is fixed-function: the D3D9 factors and op, and bit i
 	// of rgbOnly for a colour target i without alpha (MtlRgbOnly).
 	uint8		srcBlend, dstBlend, blendOp, rgbOnly;
-	uint8		pad[4];
+	uint32		layout;			// the vertex input the vertex function is specialised to (CMtlDevice::m_layouts), 0: read at the draw
 
 	bool operator==( const MtlPipelineKey &o ) const { return memcmp( this, &o, sizeof( *this ) ) == 0; }
 };
@@ -497,21 +507,26 @@ struct CMtlDevice
 	bool						m_encFresh = true;
 
 	// Render pipelines (tometal/DESIGN.md). Built ahead, on Metal's compiler threads, for each shader pair of shaderapi's
-	// pair list (WarmShaderPair) and the attachment formats its row names: the pair's general pipeline (blend mode, any
-	// draw) before play, its specialized output mode after, in the background. A draw whose specialization is not built
-	// yet draws with the general pipeline; one that finds neither builds at once (counted: m_statPlayBuilds). A destroyed
-	// shader's pipelines are dropped at the next command buffer.
+	// pair list (WarmShaderPair) and the attachment formats its row names: the pair's general pipeline (blend mode on an
+	// Apple GPU, vertex input read at the draw) before play. A draw's own pipeline (its output mode and vertex input
+	// layout) is built in the background from its first draw, which draws with the general pipeline meanwhile; a draw
+	// that finds neither builds at once (counted: m_statPlayBuilds). A destroyed shader's pipelines are dropped at the
+	// next command buffer.
 	struct PipelineEntry { id<MTLRenderPipelineState> pso = nil; bool building = false; bool failed = false; };
 	std::mutex					m_pipelineMutex;
 	std::condition_variable		m_pipelineBuilt;		// an ahead build finished (m_pipelineMutex)
 	std::unordered_map<MtlPipelineKey, PipelineEntry, MtlKeyHash>	m_pipelines;	// (m_pipelineMutex)
+	std::vector<MtlVertexLayout>	m_layouts;			// MtlPipelineKey::layout - 1 (m_pipelineMutex)
+	std::unordered_map<MtlVertexLayout, uint32, MtlKeyHash>	m_layoutIds;	// (the render thread)
+	uint32 VertexLayoutId( const MtlVertexLayout &layout );
+	bool VertexLayout( uint32 id, MtlVertexLayout *layout );
 	std::vector<uint64>			m_deadShaders;		// serials of destroyed shaders, purged from m_pipelines (m_pipelineMutex)
 	void ForgetShader( const CMtlShader *sh );
 	void PurgeDeadShaderPipelines();
 	bool						m_bProgrammableBlend = false;	// Apple GPU: blend mode reads the colour targets ([[color(n)]])
 	struct AheadBuild { MtlPipelineKey key; CMtlShader *vs, *ps; bool later; };	// holds a reference to each shader
 	std::deque<AheadBuild>		m_aheadQueue;			// built before play (m_pipelineMutex)
-	std::deque<AheadBuild>		m_aheadLater;			// specializations, built in the background (m_pipelineMutex)
+	std::deque<AheadBuild>		m_aheadLater;			// draws' own pipelines, built in the background (m_pipelineMutex)
 	int							m_aheadInFlight = 0;	// of m_aheadQueue, handed to the Metal compiler (m_pipelineMutex)
 	int							m_laterInFlight = 0;	// of m_aheadLater (m_pipelineMutex)
 	dispatch_group_t			m_aheadGroup = nullptr;	// every ahead build; Shutdown waits for it
@@ -524,9 +539,10 @@ struct CMtlDevice
 	double						m_aheadMs = 0;			// compile time of the ahead builds, summed (m_pipelineMutex)
 	std::atomic<uint>			m_statPlayBuilds{ 0 };	// pipelines a draw had to build: none was there (or still building)
 	std::atomic<uint>			m_statPlayWaits{ 0 };	// draws that waited for an ahead build in flight
-	std::atomic<uint>			m_statGeneralDraws{ 0 };	// pipeline changes to a general pipeline, the specialization not built yet
+	std::atomic<uint>			m_statGeneralDraws{ 0 };	// pipeline changes to a general pipeline, the draw's own not built yet
 	void QueueAheadLocked( const MtlPipelineKey &key, CMtlShader *vs, CMtlShader *ps, bool later );
 	void WarmKeyLocked( const MtlPipelineKey &key, CMtlShader *vs, CMtlShader *ps );
+	MtlPipelineKey GeneralKey( const MtlPipelineKey &k ) const;
 	id<MTLRenderPipelineState> FindOrBuildLocked( std::unique_lock<std::mutex> &lock, const MtlPipelineKey &key, CMtlShader *vs, CMtlShader *ps );
 	void PumpAheadLocked();
 	void WarmPair( CMtlShader *vs, CMtlShader *ps, const char *drawState );
@@ -651,6 +667,8 @@ struct CMtlDevice
 	double						m_presentReturnTime = 0;	// IDirect3DDevice9::Present returned (the hitch line: the job's work after it)
 	id<MTLBuffer>				m_zeroBuffer = nil;
 	uint32						m_vsAttr[16] = {}, m_vsStride[8] = {}, m_vsLength[8] = {};	// vertex input last sent in MtlVSState
+	uint32						m_vsLayout = 0;			// its MtlPipelineKey::layout
+	uint64						m_vsInputShader = 0;	// and the vertex shader it was made for (serial)
 	id<MTLTexture>				m_dummyTex2D = nil, m_dummyTexCube = nil, m_dummyTex3D = nil, m_dummyDepth = nil;
 
 	// per-frame rings for constants and UP data
