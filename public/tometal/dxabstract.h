@@ -336,7 +336,7 @@ typedef ID3DXMatrixStack* LPD3DXMATRIXSTACK;
 // Dirty bits latched by the inline setters and consumed at draw time.
 enum EMtlDirty
 {
-	kMtlDirtyPipeline		= 1 << 0,		// blend, write mask, alpha test/a2c, sRGB write, shaders, decl
+	kMtlDirtyPipeline		= 1 << 0,		// blend, write mask, alpha test/a2c, sRGB write, shaders
 	kMtlDirtyDepthStencil	= 1 << 1,
 	kMtlDirtyRaster			= 1 << 2,		// cull, fill mode, depth bias
 	kMtlDirtyStencilRef		= 1 << 3,
@@ -346,7 +346,7 @@ enum EMtlDirty
 	kMtlDirtyVSConst		= 1 << 7,
 	kMtlDirtyPSConst		= 1 << 8,
 	kMtlDirtyVertexBuffers	= 1 << 9,
-	kMtlDirtyMiscConst		= 1 << 10,		// alpha ref, clip planes, vcscreen, bool/int registers
+	kMtlDirtyMiscConst		= 1 << 10,		// alpha test, blend, clip planes, vcscreen, bool/int registers
 	kMtlDirtyAll			= 0x7FF
 };
 
@@ -439,10 +439,10 @@ struct TOGL_CLASS IDirect3DDevice9 : public IUnknown
 	// POSIX only - preheating for a specific vertex/pixel shader pair (pipeline build on Metal)
 	HRESULT TOGLMETHODCALLTYPE LinkShaderPair( IDirect3DVertexShader9* vs, IDirect3DPixelShader9* ps );
 	HRESULT TOGLMETHODCALLTYPE WarmShaderPair( IDirect3DVertexShader9 *vs, IDirect3DPixelShader9 *ps, const char *drawState, bool background );
-	// A map starts loading: pre-build the pipelines recorded on it first (tometal_maprecipes.bin).
-	void PrebuildMapPipelines( const char *pMapName );
-	// The next frame is captured (the engine's screenshots): none of its draws is skipped while its pipeline builds.
-	void CaptureFrame();
+	// A row of the shader-pair list: its pipelines are built ahead, on Metal's compiler threads (tometal/DESIGN.md).
+	void WarmPipelines( IDirect3DVertexShader9 *vs, IDirect3DPixelShader9 *ps, const char *drawState );
+	// Returns once every pipeline queued ahead is built (the end of a map's loading screen).
+	void WaitPipelinesAhead( const char *pWhy );
 	bool CanStartShaderPreloadWorker() const;
 	bool StartShaderPreloadWorker();
 	bool ShaderPreloadWorkerHasCapacity();
@@ -618,12 +618,9 @@ FORCEINLINE void IDirect3DDevice9::MarkRenderStateDirty( D3DRENDERSTATETYPE Stat
 		case D3DRS_BLENDOPALPHA:
 		case D3DRS_SRGBWRITEENABLE:
 		case D3DRS_ADAPTIVETESS_Y:		// ToGL's alpha-to-coverage switch
-			m_nDirty |= kMtlDirtyPipeline;
-			break;
 		case D3DRS_ALPHATESTENABLE:
 		case D3DRS_ALPHAFUNC:
-			// Both pick the pipeline (the alpha-test function constant) and the function itself is in the
-			// per-draw state block: refresh both, or a test runs with the previous draw's function.
+			// The kind of draw picks the pipeline's output mode; the values are in the per-draw state block.
 			m_nDirty |= kMtlDirtyPipeline | kMtlDirtyMiscConst;
 			break;
 		case D3DRS_ALPHAREF:
@@ -729,8 +726,6 @@ FORCEINLINE HRESULT TOGLMETHODCALLTYPE IDirect3DDevice9::SetStreamSource(UINT St
 		Stride = 0;
 	}
 	D3DStreamDesc &s = m_streams[ StreamNumber ];
-	if ( s.m_stride != Stride )
-		m_nDirty |= kMtlDirtyPipeline;		// strides are part of the vertex descriptor
 	s.m_vtxBuffer = pStreamData;
 	s.m_offset = OffsetInBytes;
 	s.m_stride = Stride;
@@ -804,7 +799,7 @@ FORCEINLINE HRESULT IDirect3DDevice9::SetVertexDeclaration(IDirect3DVertexDeclar
 	if ( m_pVertDecl != pDecl )
 	{
 		m_pVertDecl = pDecl;
-		m_nDirty |= kMtlDirtyPipeline | kMtlDirtyVertexBuffers;
+		m_nDirty |= kMtlDirtyVertexBuffers;
 	}
 	return S_OK;
 }

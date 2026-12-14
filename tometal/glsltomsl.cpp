@@ -20,7 +20,13 @@ namespace
 // a function whose signature names an unnamed-namespace type has internal linkage, and the compiler drops it.
 const char *s_preludeHead = R"MSL(#include <metal_stdlib>
 using namespace metal;
-constant bool togl_alpha_test [[function_constant( 0 )]];
+// The pixel shader's output mode (tometal/DESIGN.md): 0 opaque, 1 alpha test, 2 blend. togl_dstN: blend mode, and
+// colour attachment N is there and written, so the shader reads it.
+constant uint togl_mode [[function_constant( 0 )]];
+constant bool togl_dst0 [[function_constant( 1 )]];
+constant bool togl_dst1 [[function_constant( 2 )]];
+constant bool togl_dst2 [[function_constant( 3 )]];
+constant bool togl_dst3 [[function_constant( 4 )]];
 
 struct togl_VSState
 {
@@ -30,6 +36,9 @@ struct togl_VSState
 	int		vb[16];
 	uint	clipMask;
 	float	zfix[3];
+	uint	attr[16];		// stream | type << 3 | read vertex 0 << 7 | offset << 16
+	uint	stride[8];
+	uint	length[8];		// bytes of the stream's buffer from its offset
 };
 
 struct togl_PSState
@@ -39,7 +48,11 @@ struct togl_PSState
 	float	alphaRef;
 	uint	alphaFunc;
 	uint	alphaSaturate;
-	uint	pad;
+	uint	blendSrc;		// D3DBLEND
+	uint	blendDst;
+	uint	blendOp;		// D3DBLENDOP
+	uint	writeMask;		// D3DCOLORWRITEENABLE
+	uint	targetFlags;	// bit i: target i is floating point; bit 4 + i: target i has no alpha
 };
 
 namespace {
@@ -127,6 +140,70 @@ inline bool togl_alpha_pass( float a, constant togl_PSState &s )
 		case 6:		return a != s.alphaRef;		// NOTEQUAL
 		case 7:		return a >= s.alphaRef;		// GREATEREQUAL
 		default:	return true;				// ALWAYS
+	}
+}
+
+// D3D9 blending as ToGL sets it up (the colour factors and op for alpha too), on one colour target.
+inline float4 togl_blend_factor( uint f, float4 s, float4 d )
+{
+	switch ( f )
+	{
+		case 1:		return float4( 0.0 );				// ZERO
+		case 3:		return s;							// SRCCOLOR
+		case 4:		return 1.0 - s;						// INVSRCCOLOR
+		case 5:		return float4( s.a );				// SRCALPHA
+		case 6:		return float4( 1.0 - s.a );			// INVSRCALPHA
+		case 7:		return float4( d.a );				// DESTALPHA
+		case 8:		return float4( 1.0 - d.a );			// INVDESTALPHA
+		case 9:		return d;							// DESTCOLOR
+		case 10:	return 1.0 - d;						// INVDESTCOLOR
+		case 11:	return float4( float3( min( s.a, 1.0 - d.a ) ), 1.0 );	// SRCALPHASAT
+		default:	return float4( 1.0 );				// ONE
+	}
+}
+
+inline float4 togl_blend( float4 s, float4 d, uint i, constant togl_PSState &st )
+{
+	if ( !( ( st.targetFlags >> i ) & 1u ) )
+		s = saturate( s );		// a fixed-point target blends the clamped colour
+	if ( ( st.targetFlags >> ( 4u + i ) ) & 1u )
+		d.a = 1.0;				// a target without alpha (X8 formats) blends with a destination alpha of 1
+	float4 r;
+	switch ( st.blendOp )
+	{
+		case 2:		r = s * togl_blend_factor( st.blendSrc, s, d ) - d * togl_blend_factor( st.blendDst, s, d ); break;	// SUBTRACT
+		case 3:		r = d * togl_blend_factor( st.blendDst, s, d ) - s * togl_blend_factor( st.blendSrc, s, d ); break;	// REVSUBTRACT
+		case 4:		r = min( s, d ); break;		// MIN
+		case 5:		r = max( s, d ); break;		// MAX
+		default:	r = s * togl_blend_factor( st.blendSrc, s, d ) + d * togl_blend_factor( st.blendDst, s, d ); break;
+	}
+	const uint m = st.writeMask;
+	return select( d, r, bool4( ( m & 1u ) != 0, ( m & 2u ) != 0, ( m & 4u ) != 0, ( m & 8u ) != 0 ) );
+}
+
+// D3D9 vertex input, pulled from the stream buffers with the layout the draw gives (MtlVSState::attr).
+inline float4 togl_fetch( uint a, uint vid, constant togl_VSState &st, const device uchar *s0, const device uchar *s1,
+	const device uchar *s2, const device uchar *s3, const device uchar *s4 )
+{
+	const uint type = ( a >> 3 ) & 15u;
+	if ( type == 0u )
+		return float4( 0.0, 0.0, 0.0, 1.0 );		// not in the declaration: GL's current attribute value
+	const uint stream = a & 7u;
+	const uint size = type <= 4u ? type * 4u : 4u;
+	const uint at = ( ( a & 128u ) ? 0u : vid * st.stride[stream] ) + ( a >> 16 );
+	if ( at + size > st.length[stream] )
+		return float4( 0.0, 0.0, 0.0, type <= 3u || type == 7u ? 1.0 : 0.0 );
+	const device uchar *b = stream == 0u ? s0 : stream == 1u ? s1 : stream == 2u ? s2 : stream == 3u ? s3 : s4;
+	const device uint *w = (const device uint *)( b + at );
+	switch ( type )
+	{
+		case 1u:	return float4( as_type<float>( w[0] ), 0.0, 0.0, 1.0 );
+		case 2u:	return float4( as_type<float>( w[0] ), as_type<float>( w[1] ), 0.0, 1.0 );
+		case 3u:	return float4( as_type<float>( w[0] ), as_type<float>( w[1] ), as_type<float>( w[2] ), 1.0 );
+		case 4u:	return float4( as_type<float>( w[0] ), as_type<float>( w[1] ), as_type<float>( w[2] ), as_type<float>( w[3] ) );
+		case 5u:	return unpack_unorm4x8_to_float( w[0] );		// D3DCOLOR, UBYTE4N: bytes in memory order
+		case 6u:	return float4( as_type<uchar4>( w[0] ) );		// UBYTE4
+		default:	return float4( float2( as_type<short2>( w[0] ) ), 0.0, 1.0 );	// SHORT2
 	}
 }
 )MSL";
@@ -507,16 +584,7 @@ bool GLSLToMSL( const std::string &glsl, bool vertex, std::string *msl, std::str
 
 	if ( vertex )
 	{
-		o += "struct togl_VSIn\n{\n";
-		for ( int a : attribs )
-		{
-			char buf[96];
-			snprintf( buf, sizeof( buf ), "\tfloat4 v%d [[attribute(%d)]];\n", a, a );
-			o += buf;
-		}
-		if ( attribs.empty() )
-			o += "\tfloat4 togl_unused [[attribute(15)]];\n";
-		o += "};\n\nstruct togl_VSOut\n{\n\tfloat4 gl_Position [[position, invariant]];\n";
+		o += "struct togl_VSOut\n{\n\tfloat4 gl_Position [[position, invariant]];\n";
 		for ( const Varying &v : varyings )
 		{
 			o += "\tfloat4 " + v.name + " [[user(" + v.name + ")]];\n";
@@ -534,7 +602,9 @@ bool GLSLToMSL( const std::string &glsl, bool vertex, std::string *msl, std::str
 		if ( info->usesClip )
 			o += "\tfloat togl_clip [[clip_distance]] [2];\n";
 		o += "};\n\n";
-		o += "vertex togl_VSOut togl_main( togl_VSIn togl_in [[stage_in]], constant float4 *vc [[buffer(0)]], constant togl_VSState &togl_state [[buffer(1)]]";
+		o += "vertex togl_VSOut togl_main( uint togl_vid [[vertex_id]], constant float4 *vc [[buffer(0)]], constant togl_VSState &togl_state [[buffer(1)]]";
+		if ( !attribs.empty() )
+			o += ", const device uchar *togl_s0 [[buffer(2)]], const device uchar *togl_s1 [[buffer(3)]], const device uchar *togl_s2 [[buffer(4)]], const device uchar *togl_s3 [[buffer(5)]], const device uchar *togl_s4 [[buffer(6)]]";
 		for ( const Sampler &s : samplers )
 		{
 			char buf[192];
@@ -544,8 +614,8 @@ bool GLSLToMSL( const std::string &glsl, bool vertex, std::string *msl, std::str
 		o += " )\n{\n";
 		for ( int a : attribs )
 		{
-			char buf[64];
-			snprintf( buf, sizeof( buf ), "\tfloat4 v%d = togl_in.v%d;\n", a, a );
+			char buf[160];
+			snprintf( buf, sizeof( buf ), "\tfloat4 v%d = togl_fetch( togl_state.attr[%d], togl_vid, togl_state, togl_s0, togl_s1, togl_s2, togl_s3, togl_s4 );\n", a, a );
 			o += buf;
 		}
 		o += "\tfloat4 vcscreen = togl_state.vcscreen;\n";
@@ -643,6 +713,17 @@ bool GLSLToMSL( const std::string &glsl, bool vertex, std::string *msl, std::str
 		o += "fragment togl_PSOut togl_main( ";
 		o += emptyIn ? "" : "togl_PSIn togl_in [[stage_in]], ";
 		o += "constant float4 *pc [[buffer(0)]], constant togl_PSState &togl_state [[buffer(1)]]";
+		// Blend mode reads the colour targets it writes (glDrawBuffers lists only those; the others keep their contents).
+		const uint32_t written = info->fragDataMask ? ( info->fragDataMask & 15u ) : 1u;
+		for ( int i = 0; i < 4; i++ )
+		{
+			if ( written & ( 1u << i ) )
+			{
+				char buf[128];
+				snprintf( buf, sizeof( buf ), ", float4 togl_d%d [[color(%d), function_constant(togl_dst%d)]]", i, i, i );
+				o += buf;
+			}
+		}
 		for ( const Sampler &s : samplers )
 		{
 			char buf[192];
@@ -682,7 +763,16 @@ bool GLSLToMSL( const std::string &glsl, bool vertex, std::string *msl, std::str
 		o += "\t{\n";
 		o += body;
 		o += "\t}\n";
-		o += "\tif ( togl_alpha_test && !togl_alpha_pass( gl_FragData[0].w, togl_state ) )\n\t\tdiscard_fragment();\n";
+		o += "\tif ( togl_mode != 0u && !togl_alpha_pass( gl_FragData[0].w, togl_state ) )\n\t\tdiscard_fragment();\n";
+		for ( int i = 0; i < 4; i++ )
+		{
+			if ( written & ( 1u << i ) )
+			{
+				char buf[160];
+				snprintf( buf, sizeof( buf ), "\tif ( togl_dst%d )\n\t\tgl_FragData[%d] = togl_blend( gl_FragData[%d], togl_d%d, %du, togl_state );\n", i, i, i, i, i );
+				o += buf;
+			}
+		}
 		o += "\ttogl_PSOut togl_out;\n";
 		for ( int i = 0; i < 4; i++ )
 		{

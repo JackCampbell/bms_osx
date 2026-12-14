@@ -166,9 +166,6 @@ static void MtlLogDraw( IDirect3DDevice9 *d, uint count )
 // Render targets the game renders once and then reuses (lane bms-metal-required): what is drawn into them is all they
 // will hold, so no draw into one is skipped for want of a pipeline. Black Mesa's static shadow map: each light's static
 // casters are rendered into it once (CNewRenderer, bStatic) and its later shadow updates copy from it.
-static ConVar mtl_render_once_targets( "mtl_render_once_targets", "_rt_gbShadowMapStaticRT", FCVAR_NONE,
-	"tometal: render targets (comma-separated names, any case) rendered once and reused: draws into them are built in the frame, never skipped for want of a pipeline" );
-
 static bool MtlNameInList( const char *name, const char *list )
 {
 	if ( !name || !name[0] )
@@ -187,24 +184,6 @@ static bool MtlNameInList( const char *name, const char *list )
 	}
 	return false;
 }
-
-static bool MtlRenderOnceTarget( const char *name )
-{
-	if ( !MtlNameInList( name, mtl_render_once_targets.GetString() ) )
-		return false;
-	MtlLog( "%s is rendered once and reused: draws into it are built in the frame\n", name );
-	return true;
-}
-
-// Views the game renders and then samples in the same frame, every frame (lane bms-r17-blackfloor): the water and
-// reflective glass views. A draw left out of one for want of a pipeline (DrawRequired: an off-screen target) is a hole
-// in what the water or glass surface shows: Blue Shift's lobby floor is a reflective glass brush whose refraction view
-// is the floor itself, and a frame that left the floor out of _rt_WaterRefraction showed a black floor with only its
-// reflections. Such a frame samples the last complete image of the view instead (SaveHeldTargets, HeldImage).
-static ConVar mtl_hold_targets( "mtl_hold_targets", "_rt_WaterReflection,_rt_WaterRefraction", FCVAR_NONE,
-	"tometal: render targets (comma-separated names, any case) the game renders and samples in the same frame: a frame that leaves a draw out of one for want of a pipeline samples its last complete image instead" );
-static ConVar mtl_hold_frames( "mtl_hold_frames", "30", FCVAR_NONE,
-	"tometal: the oldest last complete image (frames) of an mtl_hold_targets view a frame samples instead of its own; older, the frame's own image is sampled", true, 0, true, 1000 );
 
 static ConVar mtl_hitch_ms( "mtl_hitch_ms", "50", FCVAR_NONE, "tometal: log frames longer than this (ms) with what the device waited for; 0 = off" );
 
@@ -484,14 +463,9 @@ bool CMtlDevice::Init( IDirect3DDevice9 *d3d, const D3DPRESENT_PARAMETERS *pp )
 	m_uploadFence = [m_device newFence];
 	for ( uint i = 0; i < kMtlFencePool; i++ )
 		m_encFences[i] = [m_device newFence];
-	// A zero vertex stream for streams with no buffer, and GL's current attribute value (0,0,0,1) for shader
-	// attributes the declaration does not supply (ToGL disables their arrays).
+	// A zero vertex stream for streams with no buffer.
 	m_zeroBuffer = [m_device newBufferWithLength:256 options:MTLResourceStorageModeShared];
 	memset( [m_zeroBuffer contents], 0, 256 );
-	{
-		const float defaultAttrib[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
-		m_defaultAttribBuffer = [m_device newBufferWithBytes:defaultAttrib length:sizeof( defaultAttrib ) options:MTLResourceStorageModeShared];
-	}
 
 	// 1x1 textures bound for samplers with no texture: GL samples (0,0,0,1) from an unbound unit.
 	{
@@ -569,70 +543,12 @@ void CMtlDevice::LogSession()
 	char line[512];
 	MtlShaderStatsLine( line, sizeof( line ) );
 	MtlLog( "session: %llu routine background lines went to stdout only (mtl_log_console 0)\n", (unsigned long long)g_mtlQuietLines.load() );
-	MtlLog( "session: %s; shaders %u from the shipped libraries, %u compiled here; %llu frames left out draws (%llu draws) "
-		"for want of a pipeline, %llu draws skipped while one was built\n", line, m_shadersShipped.load(), m_shadersCompiled.load(),
-		(unsigned long long)m_framesWithSkips, (unsigned long long)m_skippedDrawsTotal, (unsigned long long)( m_statPendingSkipsTotal + m_statPendingSkips ) );
-	uint64 required = 0;
-	for ( uint64 n : m_statRequired )
-		required += n;
-	MtlLog( "session: %llu draws built for in the frame (stencil %llu, capture %llu, read-back or render-once target %llu; %llu waited for a build in flight), "
-		"%.1f ms in all; %llu pre-build claims taken over by draws, %llu in flight asked for first; %llu readbacks of a target with a draw left out\n",
-		(unsigned long long)required, (unsigned long long)m_statRequired[kReqStencil], (unsigned long long)m_statRequired[kReqCapture],
-		(unsigned long long)m_statRequired[kReqReadback], (unsigned long long)m_statRequiredWaits, m_statRequiredMs,
-		(unsigned long long)m_statPromoted, (unsigned long long)m_statUrgent, (unsigned long long)m_statIncompleteReadbacks );
-	MtlLog( "session: budgeted waits %.1f ms in all; pipeline ready in the wait: query %llu, depth %llu, off-screen target %llu, scene %llu; "
-		"left out after it: query %llu, depth %llu, off-screen target %llu, scene %llu; %llu queries not available, %llu colour draws left out with their depth\n",
-		m_statBudgetMs, (unsigned long long)m_statBudgetHits[kReqQuery], (unsigned long long)m_statBudgetHits[kReqDepth],
-		(unsigned long long)m_statBudgetHits[kReqTarget], (unsigned long long)m_statBudgetHits[kReqScene], (unsigned long long)m_statBudgetSkips[kReqQuery],
-		(unsigned long long)m_statBudgetSkips[kReqDepth], (unsigned long long)m_statBudgetSkips[kReqTarget], (unsigned long long)m_statBudgetSkips[kReqScene],
-		(unsigned long long)m_statQueriesNotAvailable, (unsigned long long)m_statDependentSkips );
-	MtlLog( "session: %llu frames sampled the last complete image of a water or glass view that had a draw left out (mtl_hold_targets)\n",
-		(unsigned long long)m_statHeldFrames );
-}
-
-void CMtlDevice::SaveHeldTargets()
-{
-	// Rendered this frame, and no draw into it was left out: the image to sample if a later frame's is not whole.
-	CMtlTex *save[8];
-	int n = 0;
-	for ( CMtlTex *t : m_holdTargets )
-	{
-		if ( n == 8 || t->m_holdDrawnFrame != m_presentCount || t->m_skipFrame == m_presentCount )
-			continue;
-		if ( !t->m_holdCopy )
-			t->m_holdCopy = MtlNewFeedbackCopy( t, "held copy" );
-		if ( !t->m_holdCopy )
-			continue;
-		ResolveForRead( t );		// (multisampled: the copy reads the resolve)
-		save[n++] = t;
-	}
-	if ( !n )
-		return;
-	id<MTLBlitCommandEncoder> blit = FrameBlit();
-	for ( int i = 0; i < n; i++ )
-	{
-		CMtlTex *t = save[i];
-		TrackRead( t );
-		TrackWrite( t->m_holdCopy );
-		[blit copyFromTexture:( t->m_resolve ? t->m_resolve : t->m_tex ) toTexture:t->m_holdCopy->m_tex];
-		t->m_holdCopyFrame = m_presentCount;
-	}
-	EndBlit( blit );
-}
-
-CMtlTex *CMtlDevice::HeldImage( CMtlTex *tex )
-{
-	// Rendered this frame with a draw left out (its pipeline still being built): the last complete image, unless it is
-	// too old to stand in for this frame's (a pipeline that never builds).
-	if ( tex->m_holdDrawnFrame != m_presentCount || tex->m_skipFrame != m_presentCount || !tex->m_holdCopy ||
-		m_presentCount - tex->m_holdCopyFrame > (uint64)mtl_hold_frames.GetInt() )
-		return tex;
-	if ( m_heldCountedFrame != m_presentCount )
-	{
-		m_heldCountedFrame = m_presentCount;
-		m_statHeldFrames++;
-	}
-	return tex->m_holdCopy;
+	MtlLog( "session: %s; shaders %u from the shipped libraries, %u compiled here\n", line, m_shadersShipped.load(), m_shadersCompiled.load() );
+	std::lock_guard<std::mutex> lock( m_pipelineMutex );
+	MtlLog( "session: pipelines %u: %u built ahead (%u of them specializations in the background, %u failed, %.0f ms compiling), "
+		"%u built for draws, %u draws waited for an ahead build, %u changes to a general pipeline\n",
+		(uint)m_pipelines.size(), m_aheadBuilt, m_laterBuilt, m_aheadFailed, m_aheadMs, m_statPlayBuilds.load(), m_statPlayWaits.load(),
+		m_statGeneralDraws.load() );
 }
 
 void CMtlDevice::Shutdown()
@@ -646,23 +562,26 @@ void CMtlDevice::Shutdown()
 		dispatch_semaphore_signal( m_inflight );
 	}
 	StopPresentThread();
-	// The startup pre-build holds this device in its blocks: stop it and let what is in flight finish.
-	SiblingShutdown();		// no more sibling scans (they run in m_prebuildGroup)
-	m_stopPrebuild = true;
-	if ( m_prebuildGroup )
-		dispatch_group_wait( m_prebuildGroup, DISPATCH_TIME_FOREVER );
-	if ( m_shardPrefetchGroup )
-		dispatch_group_wait( m_shardPrefetchGroup, DISPATCH_TIME_FOREVER );		// the shard opener (it stops at m_stopPrebuild)
-	if ( m_asyncGroup )
-		dispatch_group_wait( m_asyncGroup, DISPATCH_TIME_FOREVER );		// background pipeline builds (they write into the device)
+	// The ahead builds hold this device in their blocks: stop them and let what is in flight finish.
+	{
+		std::lock_guard<std::mutex> lock( m_pipelineMutex );
+		m_stopAhead = true;
+		for ( std::deque<AheadBuild> *q : { &m_aheadQueue, &m_aheadLater } )
+		{
+			for ( AheadBuild &b : *q )
+			{
+				MtlShaderDropRef( b.vs );
+				MtlShaderDropRef( b.ps );
+			}
+			q->clear();
+		}
+	}
+	if ( m_aheadGroup )
+		dispatch_group_wait( m_aheadGroup, DISPATCH_TIME_FOREVER );
 	MtlShaderWorkersStop();		// they finish the shader in hand; the queued ones stay untranslated
 	LogSession();
-	SavePipelineCache();
+	MtlShaderCacheSave( true );
 	MtlShaderCacheShutdown();
-	if ( !m_archivePrivateDir.empty() )
-		MtlRemoveTree( m_archivePrivateDir.c_str() );	// the shard clones Metal read (MtlOpenShard)
-	if ( !m_archiveGameMarker.empty() )
-		unlink( m_archiveGameMarker.c_str() );
 	ReapGraveyard();
 	if ( m_view )
 	{
@@ -1139,8 +1058,6 @@ void CMtlDevice::ResolveForRead( CMtlTex *tex )
 
 void CMtlDevice::ForgetTexture( CMtlTex *tex )
 {
-	if ( tex->m_hold > 0 )
-		m_holdTargets.erase( std::remove( m_holdTargets.begin(), m_holdTargets.end(), tex ), m_holdTargets.end() );
 	for ( size_t i = 0; i < m_resolveLearn.size(); )
 	{
 		if ( m_resolveLearn[i].tex == tex )
@@ -1788,42 +1705,6 @@ void CMtlDevice::EnsurePass( bool bForClear )
 	m_passFirstPS = nullptr;
 	m_nPassPreWaited = 0;
 	m_passHasStencil = stencil;
-	// What DrawRequired needs to know of the targets (lane bms-metal-required): an off-screen target (the G-buffer, water
-	// reflection and refraction, monitors, shadow depth, post-processing) is drawn again on later frames, so a draw into
-	// it waits a little for its pipeline and is then skipped; a target that has been read back, or that the game renders
-	// once and reuses, keeps what is drawn into it now, so no draw into it is skipped.
-	{
-		CMtlTex *bb = d->m_pDefaultColorSurface ? d->m_pDefaultColorSurface->m_tex : nullptr;
-		CMtlTex *bbDepth = d->m_pDefaultDepthStencilSurface ? d->m_pDefaultDepthStencilSurface->m_tex : nullptr;
-		bool anyColor = false;
-		m_passOffscreen = m_passReadback = m_passScene = false;
-		for ( int i = 0; i < 5; i++ )
-		{
-			CMtlTex *t = i < 4 ? colorTex[i] : depthTex;
-			if ( !t )
-				continue;
-			anyColor = anyColor || i < 4;
-			// The scene's own targets (DrawRequired's kReqScene): the backbuffer, and the deferred renderer's G-buffer
-			// (_rt_gbDepthRT with _rt_gbNormal, and their "2" copies), not its shadow maps or light buffers.
-			if ( i < 4 && ( t == bb || !V_strnicmp( t->m_name, "_rt_gbdepthrt", 13 ) || !V_strnicmp( t->m_name, "_rt_gbnormal", 12 ) ) )
-				m_passScene = true;
-			if ( t->m_renderOnce < 0 )
-				t->m_renderOnce = MtlRenderOnceTarget( t->m_name ) ? 1 : 0;
-			if ( i < 4 && t->m_hold < 0 )
-			{
-				t->m_hold = MtlNameInList( t->m_name, mtl_hold_targets.GetString() ) ? 1 : 0;
-				if ( t->m_hold )
-					m_holdTargets.push_back( t );
-			}
-			if ( i < 4 && t->m_hold > 0 )
-				t->m_holdDrawnFrame = m_presentCount;
-			m_passReadback = m_passReadback || t->m_readBack || t->m_renderOnce > 0;
-			if ( i < 4 && t != bb )
-				m_passOffscreen = true;
-		}
-		if ( !anyColor && depthTex && depthTex != bbDepth )
-			m_passOffscreen = true;		// a depth-only pass into its own depth texture (shadow depth)
-	}
 	m_passWidth = width;
 	m_passHeight = height;
 	m_passSamples = samples;
@@ -1878,88 +1759,6 @@ static void SamplerKeyFromStates( const DWORD *s, bool shadow, MtlSamplerKey *k 
 	k->border = ( s[D3DSAMP_BORDERCOLOR] & 0xFF000000 ) ? ( ( s[D3DSAMP_BORDERCOLOR] & 0x00FFFFFF ) ? 2 : 1 ) : 0;
 }
 
-// What a draw does while its pipeline is missing (lanes bms-metal-rv3 item 3, bms-metal-required), and why. Skipping is
-// right for a draw whose output is drawn again on a later frame and that nothing else depends on. bms-metal-fix3 built
-// every draw into an off-screen target not drawn in the frame before on the render thread; on a map's first frames that
-// is nearly every water or monitor view, and an unrecorded one gave 0.4-1.9 s frames (integration 30). Now:
-// - built in the frame (*pWaitMs = kMtlWaitBlock): every draw of a captured frame (a screenshot) or while the engine
-//   builds cubemaps (each face is read back), a draw into a target that is read back (CMtlTex::m_readBack: what it
-//   holds is kept), and a stencil write (later draws are masked by it);
-// - waited for at most what is left of this frame's mtl_wait_query_ms, then skipped: an occlusion query's draw. The
-//   query then reports "not available" (CMtlQuery::m_bSkippedDraw), so the material system keeps its last count and a
-//   glow keeps its brightness, instead of a count of 0 fading it out;
-// - waited for at most what is left of this frame's mtl_wait_offscreen_ms, then skipped: a depth-only draw and a draw
-//   into another off-screen target (the deferred renderer's G-buffer and light buffers, water reflection and
-//   refraction, monitors, shadow depth, post-processing), which is drawn again on the next frames. When a skipped one
-//   wrote depth, its object's later draws of the same geometry against that depth buffer are left out with it
-//   (m_skippedDepthDraws). The frame samples the last complete image of a water or glass view it left a draw out of
-//   (mtl_hold_targets);
-// - skipped at once (no reason, -1): the rest.
-// A missing pipeline of any of them goes to the front of the build queue (GetPipeline).
-static ConVar mtl_test_skip_queries( "mtl_test_skip_queries", "0", FCVAR_CHEAT | FCVAR_HIDDEN, "tometal test: each new value leaves out every occlusion-query draw of that many frames from then on, as if its pipeline were missing" );
-
-static bool MtlTestSkipQuery( uint64 presentCount )
-{
-	static int s_value = 0;
-	static uint64 s_until = 0;
-	const int v = mtl_test_skip_queries.GetInt();
-	if ( v != s_value )
-	{
-		s_value = v;
-		s_until = presentCount + (uint64)MAX( v, 0 );
-		MtlLog( "test: occlusion-query draws left out for %d frames\n", v );
-	}
-	return presentCount < s_until;
-}
-
-// Test (lane bms-r12-skyflash): pipelines whose vertex shader's name contains mtl_test_slow_shader act as if each were
-// built in the background, ready mtl_test_slow_ms after the first draw that wanted it (counted from when the name was
-// set), as a pipeline missing from the archives is (median 34 ms, at most 314 ms in a player's session). Until then the
-// draw is handled as one whose pipeline is still building: waited for within its budget (DrawRequired), then skipped.
-static ConVar mtl_test_slow_shader( "mtl_test_slow_shader", "", FCVAR_HIDDEN, "tometal test: pipelines of vertex shaders whose name contains this are treated as still building for mtl_test_slow_ms after their first draw" );
-static ConVar mtl_test_slow_ms( "mtl_test_slow_ms", "60", FCVAR_HIDDEN, "tometal test: how long mtl_test_slow_shader's pipelines stay missing (ms)" );
-static ConVar mtl_test_slow_target( "mtl_test_slow_target", "", FCVAR_HIDDEN, "tometal test: if set, mtl_test_slow_shader applies only to draws into a colour target whose name starts with this (any case)" );
-
-// True: the draw's pipeline is to be treated as missing. Waits (sleeps) within the draw's budget first, as GetPipeline
-// would for a build in flight, and charges that wait to the frame like GetPipeline's budgeted waits.
-static bool MtlTestSlowPipeline( CMtlDevice *dev, const MtlPipelineKey &key, const CMtlShader *vs, int required, double waitMs )
-{
-	static std::string s_name;
-	static std::unordered_map<MtlPipelineKey, double, MtlKeyHash> s_first;
-	const char *name = mtl_test_slow_shader.GetString();
-	if ( s_name != name )
-	{
-		s_name = name;
-		s_first.clear();
-		if ( name[0] )
-			MtlLog( "test: pipelines of vertex shaders named *%s* are missing for %.0f ms after their first draw from now\n", name, mtl_test_slow_ms.GetFloat() );
-	}
-	if ( !name[0] || !vs || !strstr( vs->m_name.c_str(), name ) )
-		return false;
-	const char *target = mtl_test_slow_target.GetString();
-	if ( target[0] && ( !dev->m_passTex[0] || V_strnicmp( dev->m_passTex[0]->m_name, target, V_strlen( target ) ) ) )
-		return false;
-	const double now = Plat_FloatTime();
-	const double readyAt = s_first.emplace( key, now ).first->second + mtl_test_slow_ms.GetFloat() / 1000.0;
-	if ( now >= readyAt )
-		return false;
-	if ( required >= 0 && waitMs != 0 )
-	{
-		const double wait = waitMs < 0 ? readyAt - now : MIN( waitMs / 1000.0, readyAt - now );
-		usleep( (useconds_t)( wait * 1e6 ) );
-		if ( waitMs > 0 )
-		{
-			dev->ChargeBudgetWait( required, ( Plat_FloatTime() - now ) * 1000.0 );
-			MtlCountPipelineWait( (uint64)( ( Plat_FloatTime() - now ) * 1e6 ) );		// the hitch line's budgeted waits
-		}
-		if ( Plat_FloatTime() >= readyAt )
-			return false;
-	}
-	return true;
-}
-
-static ConVar mtl_wait_scene_ms( "mtl_wait_scene_ms", "100", FCVAR_NONE, "tometal: the longest a frame waits in all for missing pipelines of opaque depth-writing draws into the backbuffer or the G-buffer (walls, props, characters) before it skips them; a skipped one shows what was drawn before it (the sky) in its place", true, 0, true, 1000 );
-static ConVar mtl_wait_offscreen_ms( "mtl_wait_offscreen_ms", "3", FCVAR_NONE, "tometal: the longest a frame waits in all for missing pipelines of depth-only draws and draws into off-screen targets (water, monitors, shadow depth) before it skips them", true, 0, true, 100 );
 static std::string s_probeLog;		// mtl_test_log_queries: kept in memory, printed by mtl_test_dump_queries
 void MtlProbeLog( const char *fmt, ... )
 {
@@ -1996,7 +1795,7 @@ uint MtlTestLogQueryBegin()
 
 // mtl_test_log_queries: an occlusion query's draw, with the screen box of a 36-index draw taken as the occlusion
 // tracker's unit cube through writez_vs20's cModelViewProj (c4..c7).
-static void MtlLogQueryDraw( IDirect3DDevice9 *d, CMtlDevice *m, uint count, bool skipped )
+static void MtlLogQueryDraw( IDirect3DDevice9 *d, CMtlDevice *m, uint count )
 {
 	const DWORD *rs = d->m_renderStates;
 	const float (*c)[4] = d->m_vsFloat;
@@ -2015,9 +1814,9 @@ static void MtlLogQueryDraw( IDirect3DDevice9 *d, CMtlDevice *m, uint count, boo
 			lo[k] = MIN( lo[k], s[k] ), hi[k] = MAX( hi[k], s[k] );
 	}
 	CMtlTex *dt = ( d->m_pDepthStencil ) ? d->m_pDepthStencil->m_tex : nullptr;
-	MtlProbeLog( "query %u draw (%u idx%s): screen x %.0f..%.0f y %.0f..%.0f z %.5f..%.5f wmin %.2f | cull %u clip %u z %u/%u func %u stencil %u write %x | "
+	MtlProbeLog( "query %u draw (%u idx): screen x %.0f..%.0f y %.0f..%.0f z %.5f..%.5f wmin %.2f | cull %u clip %u z %u/%u func %u stencil %u write %x | "
 		"pass %ux%u x%u depth %s (surface %s x%u) colour0 %s | viewport %u %u %u %u z %.2f..%.2f scissor %u\n",
-		m->m_activeOcclusion ? m->m_activeOcclusion->m_logId : 0, count, skipped ? " LEFT OUT" : "", lo[0], hi[0], lo[1], hi[1], lo[2], hi[2], wmin,
+		m->m_activeOcclusion ? m->m_activeOcclusion->m_logId : 0, count, lo[0], hi[0], lo[1], hi[1], lo[2], hi[2], wmin,
 		(uint)rs[D3DRS_CULLMODE], (uint)rs[D3DRS_CLIPPLANEENABLE], (uint)rs[D3DRS_ZENABLE], (uint)rs[D3DRS_ZWRITEENABLE], (uint)rs[D3DRS_ZFUNC],
 		(uint)rs[D3DRS_STENCILENABLE], (uint)rs[D3DRS_COLORWRITEENABLE],
 		m->m_passWidth, m->m_passHeight, m->m_passSamples, m->m_passDepth ? "yes" : "NONE", dt ? dt->m_name : "-", dt ? (uint)dt->m_samples : 0u,
@@ -2068,34 +1867,75 @@ void MtlTestLogQueryVariants( CMtlDevice *m, uint id )
 	}
 }
 
-static ConVar mtl_wait_query_ms( "mtl_wait_query_ms", "8", FCVAR_NONE, "tometal: the longest a frame waits in all for missing pipelines of occlusion-query draws before it skips them (the query then reports \"not available\")", true, 0, true, 100 );
-
-const char *CMtlDevice::DrawRequired( const DWORD *rs, const MtlPipelineKey &key, int *pWhy, double *pWaitMs )
+// The vertex input of a draw, pulled by the vertex shader (glsltomsl.cpp, togl_fetch): per attribute the stream, type and
+// offset the declaration gives it, per stream the stride and the bytes from the stream offset. ToGL's vertex element
+// types: D3DCOLOR is four unsigned bytes in memory order, normalized (not swizzled to RGBA); UBYTE4 unnormalized;
+// SHORT2 unnormalized.
+static uint32 MtlAttrType( BYTE type )
 {
-	static const char *const s_names[kReqCount] = { "query", "stencil", "depth", "off-screen target", "capture", "read-back or render-once target", "scene" };
-	int why = -1;
-	double wait = 0;
-	bool color = false;
-	for ( int i = 0; i < 4; i++ )
-		color = color || ( key.colorFormats[i] && key.writeMask[i] );
-	if ( m_captureFrames.load( std::memory_order_relaxed ) > 0 || m_buildingCubemaps )
-		why = kReqCapture, wait = kMtlWaitBlock;
-	else if ( m_activeOcclusion )
-		why = kReqQuery, wait = MAX( 0.0, mtl_wait_query_ms.GetFloat() - m_frameWaitMs[1] );
-	else if ( rs[D3DRS_STENCILENABLE] && m_passHasStencil && ( rs[D3DRS_STENCILWRITEMASK] & 0xFF ) &&
-		( rs[D3DRS_STENCILFAIL] > D3DSTENCILOP_KEEP || rs[D3DRS_STENCILZFAIL] > D3DSTENCILOP_KEEP || rs[D3DRS_STENCILPASS] > D3DSTENCILOP_KEEP ) )
-		why = kReqStencil, wait = kMtlWaitBlock;
-	else if ( m_passReadback )
-		why = kReqReadback, wait = kMtlWaitBlock;
-	else if ( color && m_passScene && !rs[D3DRS_ALPHABLENDENABLE] && rs[D3DRS_ZENABLE] && m_passDepth && rs[D3DRS_ZWRITEENABLE] )
-		why = kReqScene, wait = MAX( 0.0, mtl_wait_scene_ms.GetFloat() - m_frameWaitMs[2] );
-	else if ( !color && rs[D3DRS_ZENABLE] && m_passDepth && rs[D3DRS_ZWRITEENABLE] )
-		why = kReqDepth, wait = MAX( 0.0, mtl_wait_offscreen_ms.GetFloat() - m_frameWaitMs[0] );
-	else if ( m_passOffscreen )
-		why = kReqTarget, wait = MAX( 0.0, mtl_wait_offscreen_ms.GetFloat() - m_frameWaitMs[0] );
-	*pWhy = why;
-	*pWaitMs = wait;
-	return why >= 0 ? s_names[why] : nullptr;
+	switch ( type )
+	{
+		case D3DDECLTYPE_FLOAT1:	return kMtlAttrFloat1;
+		case D3DDECLTYPE_FLOAT2:	return kMtlAttrFloat2;
+		case D3DDECLTYPE_FLOAT3:	return kMtlAttrFloat3;
+		case D3DDECLTYPE_FLOAT4:	return kMtlAttrFloat4;
+		case D3DDECLTYPE_D3DCOLOR:
+		case D3DDECLTYPE_UBYTE4N:	return kMtlAttrUNorm4;
+		case D3DDECLTYPE_UBYTE4:	return kMtlAttrUByte4;
+		case D3DDECLTYPE_SHORT2:	return kMtlAttrShort2;
+		default:					return kMtlAttrNone;
+	}
+}
+
+static void MtlVertexInput( IDirect3DDevice9 *d, const CMtlShader *vs, uint32 *attr, uint32 *stride, uint32 *length )
+{
+	IDirect3DVertexDeclaration9 *decl = d->m_pVertDecl;
+	bool aligned = true;
+	for ( int s = 0; s < D3D_MAX_STREAMS; s++ )
+	{
+		const D3DStreamDesc &st = d->m_streams[s];
+		IDirect3DVertexBuffer9 *vb = st.m_vtxBuffer;
+		const uint size = ( vb && vb->m_vtxBuffer && vb->m_vtxBuffer->m_buf ) ? (uint)[vb->m_vtxBuffer->m_buf length] : 0;
+		stride[s] = st.m_stride;
+		length[s] = size > st.m_offset ? size - st.m_offset : 0;
+		aligned = aligned && !( st.m_offset & 3 ) && !( st.m_stride & 3 );
+	}
+	uint32 attrEnd[8] = {};
+	for ( int a = 0; a < 16; a++ )
+	{
+		if ( !( vs->m_attribMask & ( 1u << a ) ) )
+			continue;
+		const uint8 usage = vs->m_attribMap[a];
+		const uint8 idx = ( decl && usage != 0xBB ) ? decl->m_VertexAttribDescToStreamIndex[usage] : 0xFF;
+		const D3DVERTEXELEMENT9 *e = ( idx != 0xFF ) ? &decl->m_elements[idx] : nullptr;
+		const uint32 type = e ? MtlAttrType( e->Type ) : kMtlAttrNone;
+		if ( e && type != kMtlAttrNone && e->Stream < D3D_MAX_STREAMS && stride[e->Stream] > 0 )
+		{
+			attr[a] = e->Stream | ( type << 3 ) | ( (uint32)e->Offset << 16 );
+			attrEnd[e->Stream] = MAX( attrEnd[e->Stream], (uint32)e->Offset + ( type <= kMtlAttrFloat4 ? type * 4 : 4 ) );
+			aligned = aligned && !( e->Offset & 3 );
+		}
+		else
+		{
+			// -mtl_log_default_attribs: which shaders read an attribute the declaration does not supply.
+			static const bool s_bLogDefaults = CommandLine()->FindParm( "-mtl_log_default_attribs" ) != 0;
+			if ( s_bLogDefaults )
+				MtlLog( "default attribute: %s %s reads attribute %d (usage %d index %d), not in the declaration\n",
+					vs->m_name.c_str(), vs->m_label.c_str(), a, usage >> 4, usage & 15 );
+			attr[a] = 0;		// ToGL disables the GL attribute array: the shader reads GL's current value (0,0,0,1)
+		}
+	}
+	// A stream whose declared attributes do not fit in its stride holds no per-vertex data: shaderapi binds a 4 KB all-zero
+	// buffer at stride 4 to the flex/wrinkle stream (meshdx8.cpp) so the shader reads zeros. It is read at vertex 0.
+	for ( int a = 0; a < 16; a++ )
+		if ( attr[a] && attrEnd[attr[a] & 7] > stride[attr[a] & 7] )
+			attr[a] |= 128;
+	static bool s_bWarned = false;
+	if ( !aligned && !s_bWarned )
+	{
+		s_bWarned = true;
+		Warning( "tometal: a vertex stream or element is not 4-byte aligned (%s); its attributes read wrong\n", vs->m_name.c_str() );
+	}
 }
 
 void CMtlDevice::FlushDrawState()
@@ -2105,16 +1945,13 @@ void CMtlDevice::FlushDrawState()
 	CMtlShader *ps = d->m_pixelShader ? d->m_pixelShader->m_shader : nullptr;
 	const DWORD *rs = d->m_renderStates;
 
-	// --- pipeline ---
+	// --- pipeline (tometal/DESIGN.md): the kind of draw picks the output mode, the values are draw-time data ---
 	if ( d->m_nDirty & kMtlDirtyPipeline )
 	{
 		MtlPipelineKey key;
 		memset( &key, 0, sizeof( key ) );
 		key.vs = MtlShaderKeyId( vs );
 		key.ps = MtlShaderKeyId( ps );
-		key.declHash = d->m_pVertDecl ? d->m_pVertDecl->m_nHash : 0;
-		for ( int s = 0; s < D3D_MAX_STREAMS; s++ )
-			key.strides[s] = (uint16)d->m_streams[s].m_stride;
 		for ( int i = 0; i < 4; i++ )
 			key.colorFormats[i] = m_passColor[i] ? (uint32)m_passColor[i].pixelFormat : 0;
 		key.depthFormat = m_passDepth ? (uint32)m_passDepth.pixelFormat : 0;
@@ -2122,41 +1959,26 @@ void CMtlDevice::FlushDrawState()
 		key.samples = (uint8)m_passSamples;
 		// ToGL applies D3DRS_COLORWRITEENABLE to every draw buffer (glColorMask) and ignores 1..3.
 		const uint8 mask = (uint8)( rs[D3DRS_COLORWRITEENABLE] & 0xF );
-		for ( int i = 0; i < 4; i++ )
-			key.writeMask[i] = mask;
-		key.blendEnable = rs[D3DRS_ALPHABLENDENABLE] ? 1 : 0;
-		if ( key.blendEnable )
+		if ( rs[D3DRS_ALPHABLENDENABLE] )
 		{
-			key.srcRGB = (uint8)rs[D3DRS_SRCBLEND];
-			key.dstRGB = (uint8)rs[D3DRS_DESTBLEND];
-			key.opRGB = (uint8)rs[D3DRS_BLENDOP];
-			// ToGL ignores D3DRS_SEPARATEALPHABLENDENABLE: alpha blends with the colour factors.
-			key.srcA = key.srcRGB;
-			key.dstA = key.dstRGB;
-			key.opA = key.opRGB;
-			// Only blending reads the destination alpha.
-			key.rgbOnly = m_passRgbOnly;
+			key.mode = kMtlModeBlend;
+			if ( !m_bProgrammableBlend )
+			{
+				// ToGL ignores D3DRS_SEPARATEALPHABLENDENABLE: alpha blends with the colour factors.
+				key.writeMask = mask;
+				key.srcBlend = (uint8)rs[D3DRS_SRCBLEND];
+				key.dstBlend = (uint8)rs[D3DRS_DESTBLEND];
+				key.blendOp = (uint8)rs[D3DRS_BLENDOP];
+				key.rgbOnly = m_passRgbOnly;		// only blending reads the destination alpha
+			}
+		}
+		else
+		{
+			key.mode = ( rs[D3DRS_ALPHATESTENABLE] && rs[D3DRS_ALPHAFUNC] != D3DCMP_ALWAYS ) ? kMtlModeAlphaTest : kMtlModeOpaque;
+			key.writeMask = mask;
 		}
 		key.alphaToCoverage = ( rs[D3DRS_ADAPTIVETESS_Y] && m_passSamples > 1 ) ? 1 : 0;
-		key.alphaTest = ( rs[D3DRS_ALPHATESTENABLE] && rs[D3DRS_ALPHAFUNC] != D3DCMP_ALWAYS ) ? 1 : 0;
-
-		m_drawPipelinePending = false;
-		int required = -1;
-		double waitMs = 0;
-		DrawRequired( rs, key, &required, &waitMs );
-		m_drawReq = required;
-		id<MTLRenderPipelineState> pso = ( vs && ps ) ? GetPipeline( key, vs, ps, d->m_pVertDecl, required, waitMs ) : nil;
-		if ( required == kReqQuery && MtlTestSkipQuery( m_presentCount ) )
-		{
-			pso = nil;
-			m_drawPipelinePending = true;		// looked at again at the next draw
-		}
-		if ( pso && MtlTestSlowPipeline( this, key, vs, required, waitMs ) )
-		{
-			pso = nil;
-			m_drawPipelinePending = true;		// looked at again at the next draw
-			m_statPendingSkips++;
-		}
+		id<MTLRenderPipelineState> pso = ( vs && ps ) ? GetPipeline( key, vs, ps ) : nil;
 		if ( pso && pso != m_encPipeline )
 		{
 			[m_enc setRenderPipelineState:pso];
@@ -2251,7 +2073,7 @@ void CMtlDevice::FlushDrawState()
 		m_encScissor[2] = (int)( sr.x + sr.width ); m_encScissor[3] = (int)( sr.y + sr.height );
 	}
 
-	// --- vertex streams ---
+	// --- vertex streams, and the vertex input the shader pulls from them (MtlVSState::attr) ---
 	if ( d->m_nDirty & kMtlDirtyVertexBuffers )
 	{
 		for ( int s = 0; s < D3D_MAX_STREAMS; s++ )
@@ -2266,7 +2088,18 @@ void CMtlDevice::FlushDrawState()
 			else
 				[m_enc setVertexBuffer:m_zeroBuffer offset:0 atIndex:kMtlBufStream0 + s];
 		}
-		[m_enc setVertexBuffer:m_defaultAttribBuffer offset:0 atIndex:kMtlBufZeroAttrib];
+	}
+	if ( vs && ( d->m_nDirty & ( kMtlDirtyVertexBuffers | kMtlDirtyPipeline ) ) )
+	{
+		uint32 attr[16] = {}, stride[8] = {}, length[8] = {};
+		MtlVertexInput( d, vs, attr, stride, length );
+		if ( memcmp( attr, m_vsAttr, sizeof( attr ) ) || memcmp( stride, m_vsStride, sizeof( stride ) ) || memcmp( length, m_vsLength, sizeof( length ) ) )
+		{
+			memcpy( m_vsAttr, attr, sizeof( attr ) );
+			memcpy( m_vsStride, stride, sizeof( stride ) );
+			memcpy( m_vsLength, length, sizeof( length ) );
+			d->m_nDirty |= kMtlDirtyMiscConst;
+		}
 	}
 
 	// --- constants ---
@@ -2306,6 +2139,9 @@ void CMtlDevice::FlushDrawState()
 		memcpy( vst.zfix, m_vsZFix, sizeof( vst.zfix ) );
 		memcpy( vst.vi, d->m_vsInt, sizeof( vst.vi ) );
 		memcpy( vst.vb, d->m_vsBool, sizeof( vst.vb ) );
+		memcpy( vst.attr, m_vsAttr, sizeof( vst.attr ) );
+		memcpy( vst.stride, m_vsStride, sizeof( vst.stride ) );
+		memcpy( vst.length, m_vsLength, sizeof( vst.length ) );
 		[m_enc setVertexBytes:&vst length:sizeof( vst ) atIndex:kMtlBufVSState];
 
 		MtlPSState pst;
@@ -2313,9 +2149,24 @@ void CMtlDevice::FlushDrawState()
 		memcpy( pst.pi, d->m_psInt, sizeof( pst.pi ) );
 		memcpy( pst.pb, d->m_psBool, sizeof( pst.pb ) );
 		pst.alphaRef = ( rs[D3DRS_ALPHAREF] & 0xFF ) / 255.0f;		// ToGL: Value / 255.0f
-		pst.alphaFunc = rs[D3DRS_ALPHAFUNC];
+		// The alpha test runs in the alpha test and blend modes: off, it passes everything.
+		pst.alphaFunc = rs[D3DRS_ALPHATESTENABLE] ? rs[D3DRS_ALPHAFUNC] : D3DCMP_ALWAYS;
 		const MtlFormatInfo *rt0 = ( d->m_pRenderTargets[0] && d->m_pRenderTargets[0]->m_tex ) ? d->m_pRenderTargets[0]->m_tex->m_fmt : nullptr;
 		pst.alphaSaturate = ( rt0 && rt0->isFloat ) ? 0 : 1;		// GL clamps fixed-point colour before the alpha test
+		// Blend mode (programmable blending): ToGL's blend, the colour factors and op for alpha too, and its colour mask.
+		// Blending off (a general pipeline drawing an opaque or alpha-tested draw): ONE, ZERO, ADD writes the colour.
+		const bool blend = rs[D3DRS_ALPHABLENDENABLE] != 0;
+		pst.blendSrc = blend ? rs[D3DRS_SRCBLEND] : D3DBLEND_ONE;
+		pst.blendDst = blend ? rs[D3DRS_DESTBLEND] : D3DBLEND_ZERO;
+		pst.blendOp = blend ? rs[D3DRS_BLENDOP] : D3DBLENDOP_ADD;
+		pst.writeMask = rs[D3DRS_COLORWRITEENABLE] & 0xF;
+		for ( int i = 0; i < 4; i++ )
+		{
+			const MtlFormatInfo *rt = ( d->m_pRenderTargets[i] && d->m_pRenderTargets[i]->m_tex ) ? d->m_pRenderTargets[i]->m_tex->m_fmt : nullptr;
+			if ( rt && rt->isFloat )
+				pst.targetFlags |= 1u << i;
+		}
+		pst.targetFlags |= (uint32)m_passRgbOnly << 4;
 		[m_enc setFragmentBytes:&pst length:sizeof( pst ) atIndex:kMtlBufPSState];
 	}
 
@@ -2350,8 +2201,6 @@ void CMtlDevice::FlushDrawState()
 						tex = tex->m_feedbackCopy;
 					else if ( IsPassTarget( tex ) )
 						CountFeedbackBypass( tex );		// the tile hazard the copy exists to avoid
-					else if ( tex->m_hold > 0 )
-						tex = HeldImage( tex );
 					t = tex->SampleTexture( ss[D3DSAMP_SRGBTEXTURE] != 0 );
 				}
 				TrackRead( tex );
@@ -2383,63 +2232,14 @@ void CMtlDevice::FlushDrawState()
 		d->m_nDirtySamplers = 0;
 	}
 
-	// A pipeline still being built in the background: look again at the next draw (it may be ready by then).
-	d->m_nDirty = m_drawPipelinePending ? kMtlDirtyPipeline : 0;
+	d->m_nDirty = 0;
 }
 
 bool CMtlDevice::EncodeDraw( MTLPrimitiveType prim, uint vertexStart, uint vertexCount, id<MTLBuffer> indexBuf, uint indexOffset, MTLIndexType indexType, uint indexCount, int baseVertex )
 {
-	const D3DStreamDesc &s0 = m_d3d->m_streams[0];
-	bool skip = !m_enc || !m_encPipeline;
-	if ( skip && m_enc )
+	if ( !m_enc || !m_encPipeline )
 	{
-		if ( m_activeOcclusion )
-			m_activeOcclusion->m_bSkippedDraw = true;		// its count would be short: "not available" (GetData)
-		// A skipped draw that wrote depth (a depth-only draw, or a G-buffer draw of the deferred renderer, which draws
-		// into the main view's depth buffer before the colour pass): its object's later draws against that depth are
-		// left out too (below).
-		const DWORD *rsk = m_d3d->m_renderStates;
-		if ( ( m_drawReq == kReqDepth || ( ( m_drawReq == kReqTarget || m_drawReq == kReqScene ) && rsk[D3DRS_ZENABLE] && rsk[D3DRS_ZWRITEENABLE] && m_passDepth ) ) &&
-			m_skippedDepthDraws.size() < 256 )
-			m_skippedDepthDraws.push_back( { (__bridge void *)indexBuf, s0.m_vtxBuffer, s0.m_offset, indexOffset, indexCount, baseVertex, (__bridge void *)m_passDepth } );
-	}
-	else if ( !skip && !m_skippedDepthDraws.empty() )
-	{
-		// The colour draw of an object whose depth-writing draw was left out this frame: without that depth it would draw
-		// unmasked (depth tested but not written, or tested for equality), so it is left out as well.
-		const DWORD *rs = m_d3d->m_renderStates;
-		if ( rs[D3DRS_ZENABLE] && m_passDepth && ( !rs[D3DRS_ZWRITEENABLE] || rs[D3DRS_ZFUNC] == D3DCMP_EQUAL ) )
-		{
-			for ( const SkippedDepthDraw &k : m_skippedDepthDraws )
-			{
-				if ( k.ib == (__bridge void *)indexBuf && k.vb == s0.m_vtxBuffer && k.vbOffset == s0.m_offset && k.indexOffset == indexOffset &&
-					k.indexCount == indexCount && k.baseVertex == baseVertex && k.depth == (__bridge void *)m_passDepth )
-				{
-					skip = true;
-					m_statDependentSkips++;
-					break;
-				}
-			}
-		}
-	}
-	if ( skip )
-	{
-		static const bool bTrace = CommandLine()->FindParm( "-gl_trace_frames" ) != 0;
-		if ( bTrace && m_frameSkips.size() < 64 )
-		{
-			CMtlTex *t = m_passTex[0] ? m_passTex[0] : m_passTex[4];
-			const int why = m_encPipeline ? kReqCount : m_drawReq;		// kReqCount: left out with its depth-only draw
-			auto it = std::find_if( m_frameSkips.begin(), m_frameSkips.end(), [&]( const FrameSkip &f ) { return f.tex == t && f.why == why; } );
-			if ( it == m_frameSkips.end() )
-				m_frameSkips.push_back( { t, why, 1 } );
-			else
-				it->count++;
-		}
-		m_statNoPipeline++;
-		m_frameSkippedDraws++;
-		for ( CMtlTex *t : m_passTex )
-			if ( t )
-				t->m_skipFrame = m_presentCount;
+		m_statNoPipeline++;		// no shaders, or the pipeline failed to build
 		return false;
 	}
 	m_statDraws++;
@@ -2978,7 +2778,6 @@ void CMtlDevice::Present()
 	// The backbuffer is read (shown): its resolve, if multisampled.
 	ResolveForRead( d->m_pDefaultColorSurface ? d->m_pDefaultColorSurface->m_tex : nullptr );
 	EndPass();
-	SaveHeldTargets();
 	if ( s_logFrame )
 		MtlLog( "---- end of logged frame (%u draws)\n", s_logDraw );
 	s_logFrame = 0;
@@ -3098,12 +2897,6 @@ void CMtlDevice::Present()
 	Commit( false );
 	if ( ++m_presentCount == 1 )
 		MtlRendererStarted();
-	if ( m_captureFrames.load( std::memory_order_relaxed ) > 0 )
-		m_captureFrames--;
-	m_frameWaitMs[0] = m_frameWaitMs[1] = m_frameWaitMs[2] = 0;
-	m_skippedDepthDraws.clear();
-	static ConVarRef building_cubemaps( "building_cubemaps" );
-	m_buildingCubemaps = building_cubemaps.IsValid() && building_cubemaps.GetBool();
 	// Test harnesses (the parity tool's SDL stand-in) can count presented frames, shown or dropped, as GL's swaps.
 	static void ( *s_frameHook )( void ) = (void ( * )( void ))dlsym( RTLD_DEFAULT, "tometal_frame_hook" );
 	if ( s_frameHook )
@@ -3160,27 +2953,25 @@ void CMtlDevice::Present()
 			static HitchLogAllowedFn_t s_hitchAllowed = (HitchLogAllowedFn_t)dlsym( RTLD_DEFAULT, "HostHitchLogAllowed_OSX" );
 			if ( !s_hitchAllowed || s_hitchAllowed( 1 ) )
 			MtlLog( "hitch %.1f ms: render thread worked %.1f ms after the last present, %s %.1f ms for the main thread's frame, %.1f ms on it (present %.1f); waits: free frame %.1f, "
-				"drawable %.1f, %u readbacks %.1f, %u query or serial waits %.1f, UI snapshots %.1f, %u archive lookups %.1f; GPU %.1f ms finished since the last present "
-				"(longest command buffer %.1f); %u pipeline builds %.1f ms (shader compile waits %.1f ms), %u budgeted pipeline waits %.1f ms, "
+				"drawable %.1f, %u readbacks %.1f, %u query or serial waits %.1f, UI snapshots %.1f; GPU %.1f ms finished since the last present "
+				"(longest command buffer %.1f); %u pipeline builds %.1f ms (shader compile waits %.1f ms), %u pipeline waits %.1f ms, "
 				"%u shaders created %.1f ms, draws waited for %u translations %.1f ms (%u translated in the draw)\n",
 				frameMs, tailMs, queued ? "waited" : "(not queued) waited", idleMs, workMs, ( now - tPresentStart ) * 1000.0, m_hitchInflightUs / 1000.0,
 				drawableMs, m_hitchReadbacks, m_hitchReadbackUs / 1000.0, m_hitchSerialWaits, m_hitchSerialUs / 1000.0, g_mtlUISnapshotHitchUs / 1000.0,
-				m_hitchLookups, m_hitchLookupUs / 1000.0,
 				hitchGpuUs / 1000.0, hitchGpuMaxUs / 1000.0,
 				nBuilds, buildMs, shaderWaitMs, nWaits, waitMs, nCreates, createMs, xlatWaits, xlatWaitUs / 1000.0, xlatInline );
 		}
 	}
-	m_hitchInflightUs = m_hitchReadbackUs = m_hitchSerialUs = m_hitchLookupUs = 0;
-	m_hitchReadbacks = m_hitchSerialWaits = m_hitchLookups = 0;
+	m_hitchInflightUs = m_hitchReadbackUs = m_hitchSerialUs = 0;
+	m_hitchReadbacks = m_hitchSerialWaits = 0;
 	g_mtlUISnapshotHitchUs = 0;
 	m_lastPresentTime = now;
 
-	SiblingFlushUses();		// the pipelines drawn for the first time: their siblings to the pre-build (lane bms-r12-prebuild)
-	// Keep the pipeline list and archive on disk (the game may leave through _exit, skipping Shutdown).
+	// Keep the translated shader cache on disk (the game may leave through _exit, skipping Shutdown).
 	if ( now - m_lastCacheSave > 20.0 )
 	{
 		m_lastCacheSave = now;
-		SavePipelineCacheAsync();
+		MtlShaderCacheSave( false );
 	}
 	if ( mtl_stats.GetBool() && now - m_statLastPrint >= 1.0 )
 	{
@@ -3212,15 +3003,16 @@ void CMtlDevice::Present()
 		m_statMaxReaders = 0;
 		m_statFeedbackBypass = 0;
 		{
-			int pending;
+			size_t queued, later;
+			uint inFlight;
 			{
 				std::lock_guard<std::mutex> lock( m_pipelineMutex );
-				pending = (int)m_pendingRecipes.size();
+				queued = m_aheadQueue.size();
+				later = m_aheadLater.size() + m_laterInFlight;
+				inFlight = m_aheadInFlight;
 			}
-			MtlLog( "pipelines: %u sent to a background build, %u draws skipped waiting for one (%llu and %llu in all), %d building, %d pre-build left; shipped archive %u hits, %u misses\n",
-				m_statAsyncBuilds, m_statPendingSkips, (unsigned long long)m_statAsyncBuildsTotal, (unsigned long long)( m_statPendingSkipsTotal += m_statPendingSkips ),
-				pending, m_prebuildPending.load(), m_statShippedHits.load(), m_statShippedMisses.load() );
-			m_statAsyncBuilds = m_statPendingSkips = 0;
+			MtlLog( "pipelines: %zu queued ahead, %u building ahead, %zu specializations left; %u built for a draw, %u draws waited for one ahead, "
+				"%u changes to a general pipeline (in all)\n", queued, inFlight, later, m_statPlayBuilds.load(), m_statPlayWaits.load(), m_statGeneralDraws.load() );
 		}
 		{
 			char line[512];
@@ -4089,29 +3881,6 @@ HRESULT IDirect3DDevice9::Present( CONST RECT* pSourceRect, CONST RECT* pDestRec
 	static const bool bTraceFrames = CommandLine()->FindParm( "-gl_trace_frames" ) != 0;
 	if ( bTraceFrames )
 		printf( "GL_PRESENT %.6f\n", Plat_FloatTime() );
-	// Pop-in: frames that left out draws whose pipeline was missing (still building, or failed).
-	if ( m_mtl->m_frameSkippedDraws )
-	{
-		m_mtl->m_framesWithSkips++;
-		m_mtl->m_skippedDrawsTotal += m_mtl->m_frameSkippedDraws;
-		if ( bTraceFrames )
-		{
-			printf( "GL_SKIPPED %.6f %u\n", Plat_FloatTime(), m_mtl->m_frameSkippedDraws );
-			// Per target: name, why (DrawRequired's reason; none: skipped at once; dependent: left out with its depth),
-			// draws.
-			static const char *const s_why[] = { "query", "stencil", "depth", "offscreen", "capture", "readback", "scene", "dependent" };
-			std::string line;
-			for ( const CMtlDevice::FrameSkip &f : m_mtl->m_frameSkips )
-			{
-				const char *name = !f.tex ? "?" : f.tex == ( m_pDefaultColorSurface ? m_pDefaultColorSurface->m_tex : nullptr ) ? "backbuffer" :
-					f.tex->m_name[0] ? f.tex->m_name : "unnamed";
-				line += CFmtStr( " %s:%s:%u", name, f.why >= 0 && f.why <= CMtlDevice::kReqCount ? s_why[f.why] : "none", f.count ).Get();
-			}
-			printf( "GL_SKIPTARGETS %.6f%s\n", Plat_FloatTime(), line.c_str() );
-		}
-		m_mtl->m_frameSkippedDraws = 0;
-	}
-	m_mtl->m_frameSkips.clear();
 	return S_OK;
 }
 
@@ -4314,7 +4083,7 @@ HRESULT IDirect3DDevice9::DrawIndexedPrimitive( D3DPRIMITIVETYPE Type, INT BaseV
 	m_mtl->EncodeDraw( prim, 0, 0, ib->m_buf, startIndex * sizeof( uint16 ), MTLIndexTypeUInt16, count, BaseVertexIndex );
 	if ( m_mtl->m_activeOcclusion && m_mtl->m_activeOcclusion->m_logId )
 	{
-		MtlLogQueryDraw( this, m_mtl, count, m_mtl->m_activeOcclusion->m_bSkippedDraw );
+		MtlLogQueryDraw( this, m_mtl, count );
 		MtlTestQueryVariants( m_mtl, prim, ib->m_buf, startIndex * sizeof( uint16 ), count, BaseVertexIndex );
 	}
 	return S_OK;

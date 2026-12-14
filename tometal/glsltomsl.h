@@ -11,10 +11,12 @@
 // position fixups (z' = 2z - w, y' = -y): Metal clip space is D3D9's.
 //
 // MSL interface (must match tometal/mtlinternal.h):
-//   vertex:   [[stage_in]] attributes vN at [[attribute(N)]]; float4 vc[] at buffer(0); MtlVSState at buffer(1)
+//   vertex:   attributes vN pulled from the streams at buffer(2..6) (MtlVSState::attr); float4 vc[] at buffer(0);
+//             MtlVSState at buffer(1)
 //   fragment: float4 pc[] at buffer(0); MtlPSState at buffer(1); samplerN as texture(N) + sampler(N)
 //   varyings: [[user(<GLSL name>)]]; SM2 colours as user(gl_Color) / user(gl_SecondaryColor)
-//   alpha test: function constant 0 (bool) appends the D3D9 alpha test to colour 0
+//   output mode: function constant 0 (uint: 0 opaque, 1 alpha test, 2 blend; tometal/DESIGN.md); 1..4 (bool):
+//             blend mode reads colour target N
 //
 //==================================================================================================
 #ifndef TOMETAL_GLSLTOMSL_H

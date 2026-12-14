@@ -11,7 +11,7 @@
 //  - R8G8B8 is GL_RGB8 too: expanded to BGRA8, alpha reads 1. A4R4G4B4 is expanded to BGRA8 (exact).
 //    D24S8 is Depth32Float_Stencil8.
 //  - Formats whose alpha reads 1 (GL RGB formats) blend with a destination alpha of 1, as GL and D3D9 do for
-//    targets without alpha (MtlRgbOnly, MtlPipelineRecipe::rgbOnly).
+//    targets without alpha (MtlRgbOnly, MtlPSState::targetFlags).
 // sRGB is a view of the same texture, chosen per sampler (D3DSAMP_SRGBTEXTURE) and per draw
 // (D3DRS_SRGBWRITEENABLE), as GL_EXT_texture_sRGB_decode and GL_FRAMEBUFFER_SRGB do for ToGL.
 //
@@ -168,7 +168,6 @@ CMtlTex::~CMtlTex()
 		MtlFreeLockCopy( l );
 	free( m_sysmem );
 	delete m_feedbackCopy;
-	delete m_holdCopy;
 	if ( m_dev )
 	{
 		m_dev->Retire( m_tex );
@@ -858,20 +857,6 @@ HRESULT IDirect3DDevice9::StretchRect( IDirect3DSurface9* pSourceSurface, CONST 
 	const uint srcSlice = ( src->m_rtype == D3DRTYPE_CUBETEXTURE ) ? pSourceSurface->m_face : 0;
 	const uint dstSlice = ( dst->m_rtype == D3DRTYPE_CUBETEXTURE ) ? pDestSurface->m_face : 0;
 
-	if ( dst->m_bSysmemOnly && !src->m_readBack && ( !m_pDefaultColorSurface || src != m_pDefaultColorSurface->m_tex ) )
-	{
-		// A target read back to the CPU (lane bms-metal-required): what is drawn into it is kept, so from now on no draw
-		// into it is skipped for want of a pipeline (DrawRequired). The backbuffer's readbacks are captured frames.
-		src->m_readBack = true;
-		MtlLog( "%s is read back: draws into it are built in the frame from now on\n", src->m_name[0] ? src->m_name : "a render target" );
-	}
-	if ( src->m_skipFrame == dev->m_presentCount && dst->m_bSysmemOnly )
-	{
-		// A readback (GetRenderTargetData) of a target that had a draw left out this frame for want of a pipeline: the
-		// draws a capture reads are not skipped (DrawRequired), so this should not happen; it is counted and logged.
-		if ( dev->m_statIncompleteReadbacks++ < 5 )
-			MtlLog( "readback of %s, which had a draw left out this frame for want of a pipeline\n", src->m_name[0] ? src->m_name : "a render target" );
-	}
 	dev->BeginCommandBuffer();
 	const bool sameSize = ( sr.right - sr.left ) == ( dr.right - dr.left ) && ( sr.bottom - sr.top ) == ( dr.bottom - dr.top );
 	const bool sameFormat = srcTex.pixelFormat == dst->m_tex.pixelFormat;
@@ -1223,7 +1208,6 @@ HRESULT IDirect3DQuery9::Issue( DWORD dwIssueFlags )
 		q->m_bActive = true;
 		q->m_bDone = false;
 		q->m_bOverflow = false;
-		q->m_bSkippedDraw = false;
 		q->m_result = 0;
 		q->m_logId = MtlTestLogQueryBegin();
 		dev->m_activeOcclusion = q;
@@ -1245,8 +1229,6 @@ HRESULT IDirect3DQuery9::Issue( DWORD dwIssueFlags )
 			dev->m_activeOcclusionSlot = ~0u;
 		}
 		q->m_bActive = false;
-		if ( q->m_bSkippedDraw )
-			dev->m_statQueriesNotAvailable++;
 		dev->BeginCommandBuffer();
 		q->m_issueSerial = dev->m_frameSerial;
 		if ( !q->m_slots.empty() && !q->m_bPending )
@@ -1273,17 +1255,14 @@ HRESULT IDirect3DQuery9::GetData( void* pData, DWORD dwSize, DWORD dwGetDataFlag
 	{
 		const ThreadId_t self = ThreadGetCurrentId();
 		if ( q->m_startThread != self || q->m_endThread != self || q->m_startDraws == q->m_endDraws ||
-			q->m_startFrame != q->m_endFrame || q->m_startCreates != q->m_endCreates || q->m_bOverflow || q->m_bSkippedDraw )
+			q->m_startFrame != q->m_endFrame || q->m_startCreates != q->m_endCreates || q->m_bOverflow )
 		{
 			if ( flush && dev->m_cmd )
 				dev->Commit( false );		// ToGL glFlush()es here
-			// A query whose draw was left out for want of a pipeline (lane bms-metal-required): "not available" makes
-			// the shader API report OCCLUSION_QUERY_RESULT_ERROR, and the material system then forgets this issue and
-			// keeps the query's last count (COcclusionQueryMgr), so a glow holds its brightness rather than fading.
 			if ( q->m_logId )
-				MtlProbeLog( "query %u: not available (threads %d draws %u..%u frames %llu..%llu overflow %d skipped %d)\n", q->m_logId,
+				MtlProbeLog( "query %u: not available (threads %d draws %u..%u frames %llu..%llu overflow %d)\n", q->m_logId,
 					q->m_startThread == self && q->m_endThread == self, q->m_startDraws, q->m_endDraws,
-					(unsigned long long)q->m_startFrame, (unsigned long long)q->m_endFrame, q->m_bOverflow, q->m_bSkippedDraw );
+					(unsigned long long)q->m_startFrame, (unsigned long long)q->m_endFrame, q->m_bOverflow );
 			return D3DERR_NOTAVAILABLE;
 		}
 	}

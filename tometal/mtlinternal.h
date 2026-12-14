@@ -191,23 +191,6 @@ struct CMtlTex
 	uint64					m_feedbackPass = 0;
 	bool					m_feedbackCopyFailed = false;	// MtlNewFeedbackCopy failed: sample the texture itself
 
-	// Skipped draws (CMtlDevice::DrawRequired, lanes bms-metal-rv3 item 3 and bms-metal-required): whether the texture
-	// was ever read back to the CPU (GetRenderTargetData; the backbuffer's readbacks are captured frames instead): what
-	// is drawn into such a target is kept, so no draw into it is skipped from then on. And the frame
-	// (CMtlDevice::m_presentCount) in which a draw into it was left out (a readback in that frame logs it).
-	bool					m_readBack = false;
-	// A target the game renders once and then reuses (mtl_render_once_targets, matched by name at its first pass: Black
-	// Mesa's static shadow map, which each light's later shadow updates copy from): no draw into it is skipped either.
-	int8					m_renderOnce = -1;		// -1 not looked at yet
-	uint64					m_skipFrame = ~0ull;
-	// A view the game renders and samples in the same frame (mtl_hold_targets, matched by name at its first pass: the
-	// water and reflective glass views): m_holdCopy is the image of the last frame that left no draw out of it, copied
-	// at Present (CMtlDevice::SaveHeldTargets). A frame that left a draw out of it samples that copy (HeldImage).
-	int8					m_hold = -1;			// -1 not looked at yet
-	uint64					m_holdDrawnFrame = ~0ull;	// the frame (CMtlDevice::m_presentCount) a pass last rendered into it
-	uint64					m_holdCopyFrame = 0;	// the frame whose image m_holdCopy holds
-	CMtlTex					*m_holdCopy = nullptr;
-
 	// Lazy MSAA resolve (CMtlDevice::ResolveForRead, mtl_msaa_lazy_resolve): m_resolve is older than the samples (a pass
 	// stored them without resolving); m_resolveSrgb is that pass's attachment view (an sRGB view resolves in linear
 	// space), m_staleKeyPS its first draw's pixel shader; m_resolvedByLearnPS: resolved at a pass's end because that
@@ -273,7 +256,7 @@ struct CMtlShader
 	NSString				*m_entry = @"togl_main";	// "togl_<hash>" in the shipped metallib
 	bool					m_bShipped = false;
 	id<MTLFunction>			m_fn = nil;
-	id<MTLFunction>			m_fnAlphaTest = nil;	// PS variant with the D3D9 alpha test appended
+	id<MTLFunction>			m_fnModes[2 + 16];		// PS: opaque, alpha test, blend by the targets it reads (FragmentFunction)
 	bool					m_bCompileFailed = false;
 	dispatch_group_t		m_compileGroup = nullptr;	// left when the asynchronous compile finished
 
@@ -311,9 +294,6 @@ struct CMtlQuery
 	bool					m_bActive = false;		// between BEGIN and END
 	bool					m_bDone = false;
 	bool					m_bOverflow = false;	// ran out of visibility slots: reports D3DERR_NOTAVAILABLE
-	// A draw between BEGIN and END was left out for want of a pipeline (lane bms-metal-required): the count would be
-	// short, so the query reports D3DERR_NOTAVAILABLE and the material system keeps the query's last result.
-	bool					m_bSkippedDraw = false;
 	uint					m_logId = 0;			// mtl_test_log_queries: this query's draws and result are logged
 	uint64					m_result = 0;
 	// ToGL's bookkeeping for GetData (IDirect3DQuery9::Issue): an occlusion query whose BEGIN and END saw
@@ -334,20 +314,23 @@ struct CMtlQuery
 // pointer was (a new shader at a freed shader's address got the old shader's pipelines).
 inline uint64 MtlShaderKeyId( const CMtlShader *sh ) { return sh ? sh->m_serial : 0; }
 
+// A render pipeline (tometal/DESIGN.md): the shaders, the attachment formats, the sample count and the output mode.
+// Every other piece of D3D9 state is draw-time data (MtlVSState, MtlPSState).
+enum { kMtlModeOpaque = 0, kMtlModeAlphaTest = 1, kMtlModeBlend = 2 };
 struct MtlPipelineKey
 {
 	uint64		vs, ps;			// shader identities (MtlShaderKeyId)
-	uint32		declHash;
-	uint16		strides[D3D_MAX_STREAMS];
 	uint32		colorFormats[4];
 	uint32		depthFormat;
 	uint32		stencilFormat;
 	uint8		samples;
-	uint8		writeMask[4];
-	uint8		blendEnable, srcRGB, dstRGB, opRGB, srcA, dstA, opA;
+	uint8		mode;			// kMtlMode*
+	uint8		writeMask;		// opaque and alpha test: D3DCOLORWRITEENABLE (fixed-function, keeps hidden-surface removal)
 	uint8		alphaToCoverage;
-	uint8		alphaTest;
-	uint8		rgbOnly;		// bit i: colour target i has no alpha (MtlRgbOnly)
+	// Without programmable blending (not an Apple GPU) blend mode is fixed-function: the D3D9 factors and op, and bit i
+	// of rgbOnly for a colour target i without alpha (MtlRgbOnly).
+	uint8		srcBlend, dstBlend, blendOp, rgbOnly;
+	uint8		pad[4];
 
 	bool operator==( const MtlPipelineKey &o ) const { return memcmp( this, &o, sizeof( *this ) ) == 0; }
 };
@@ -387,26 +370,6 @@ struct MtlSamplerKey
 	bool operator==( const MtlSamplerKey &o ) const { return memcmp( this, &o, sizeof( *this ) ) == 0; }
 };
 
-// Everything a render pipeline is made from, independent of object identities: the key of the persisted
-// pipeline list (mtlpipelines.bin) and of the startup pre-build.
-struct MtlPipelineRecipe
-{
-	uint64	vsHash, psHash;
-	uint32	colorFormats[4];
-	uint32	depthFormat, stencilFormat;
-	uint32	attrFormat[16];
-	uint16	attrOffset[16];
-	uint8	attrBuffer[16];
-	uint16	layoutStride[8];
-	uint8	layoutStep[8];
-	uint8	writeMask[4];
-	uint8	alphaTest, samples, alphaToCoverage, blendEnable;
-	uint8	srcRGB, dstRGB, opRGB, srcA, dstA, opA;
-	uint8	rgbOnly;	// bit i: colour target i has no alpha (was padding: older lists read 0)
-	uint8	pad;
-	bool operator==( const MtlPipelineRecipe &o ) const { return memcmp( this, &o, sizeof( *this ) ) == 0; }
-};
-
 // Per-draw state block for the vertex stage (buffer(1)); must match glsltomsl.cpp's struct.
 struct MtlVSState
 {
@@ -416,7 +379,15 @@ struct MtlVSState
 	int		vb[16];
 	uint32	clipMask;
 	float	zfix[3];		// precise depth: A, B, tolerance (MtlPreciseDepthParams); A = 0 leaves z as the shader wrote it
+	// Vertex input, pulled by the shader (glsltomsl.cpp, togl_fetch): per attribute vN the stream (bits 0-2), the type
+	// (bits 3-6, MtlAttrType; 0: not in the declaration), read at vertex 0 (bit 7), the offset (bits 16-31); per stream
+	// the stride and the bytes of its buffer from the stream offset.
+	uint32	attr[16];
+	uint32	stride[8];
+	uint32	length[8];
 };
+
+enum MtlAttrType { kMtlAttrNone = 0, kMtlAttrFloat1, kMtlAttrFloat2, kMtlAttrFloat3, kMtlAttrFloat4, kMtlAttrUNorm4, kMtlAttrUByte4, kMtlAttrShort2 };
 
 struct MtlPSState
 {
@@ -425,7 +396,11 @@ struct MtlPSState
 	float	alphaRef;
 	uint32	alphaFunc;		// D3DCMPFUNC
 	uint32	alphaSaturate;
-	uint32	pad;
+	// blend mode (kMtlModeBlend): D3DBLEND factors and D3DBLENDOP, D3DCOLORWRITEENABLE; targetFlags bit i: colour target
+	// i is floating point (not clamped), bit 4 + i: it has no alpha (blends with a destination alpha of 1)
+	uint32	blendSrc, blendDst, blendOp;
+	uint32	writeMask;
+	uint32	targetFlags;
 };
 
 enum
@@ -433,7 +408,6 @@ enum
 	kMtlBufVSConst = 0,
 	kMtlBufVSState = 1,
 	kMtlBufStream0 = 2,		// D3D streams 0..4
-	kMtlBufZeroAttrib = 2 + D3D_MAX_STREAMS,
 	kMtlBufPSConst = 0,
 	kMtlBufPSState = 1,
 };
@@ -522,12 +496,42 @@ struct CMtlDevice
 	id<MTLSamplerState>			m_encSamplers[GLM_SAMPLER_COUNT];
 	bool						m_encFresh = true;
 
-	// caches
+	// Render pipelines (tometal/DESIGN.md). Built ahead, on Metal's compiler threads, for each shader pair of shaderapi's
+	// pair list (WarmShaderPair) and the attachment formats its row names: the pair's general pipeline (blend mode, any
+	// draw) before play, its specialized output mode after, in the background. A draw whose specialization is not built
+	// yet draws with the general pipeline; one that finds neither builds at once (counted: m_statPlayBuilds). A destroyed
+	// shader's pipelines are dropped at the next command buffer.
+	struct PipelineEntry { id<MTLRenderPipelineState> pso = nil; bool building = false; bool failed = false; };
 	std::mutex					m_pipelineMutex;
-	std::unordered_map<MtlPipelineKey, id<MTLRenderPipelineState>, MtlKeyHash>	m_pipelines;
-	std::vector<uint64>			m_deadShaders;		// serials of destroyed shaders, purged from m_pipelines (guarded by m_pipelineMutex)
+	std::condition_variable		m_pipelineBuilt;		// an ahead build finished (m_pipelineMutex)
+	std::unordered_map<MtlPipelineKey, PipelineEntry, MtlKeyHash>	m_pipelines;	// (m_pipelineMutex)
+	std::vector<uint64>			m_deadShaders;		// serials of destroyed shaders, purged from m_pipelines (m_pipelineMutex)
 	void ForgetShader( const CMtlShader *sh );
 	void PurgeDeadShaderPipelines();
+	bool						m_bProgrammableBlend = false;	// Apple GPU: blend mode reads the colour targets ([[color(n)]])
+	struct AheadBuild { MtlPipelineKey key; CMtlShader *vs, *ps; bool later; };	// holds a reference to each shader
+	std::deque<AheadBuild>		m_aheadQueue;			// built before play (m_pipelineMutex)
+	std::deque<AheadBuild>		m_aheadLater;			// specializations, built in the background (m_pipelineMutex)
+	int							m_aheadInFlight = 0;	// of m_aheadQueue, handed to the Metal compiler (m_pipelineMutex)
+	int							m_laterInFlight = 0;	// of m_aheadLater (m_pipelineMutex)
+	dispatch_group_t			m_aheadGroup = nullptr;	// every ahead build; Shutdown waits for it
+	bool						m_stopAhead = false;	// (m_pipelineMutex)
+	uint						m_backSamples = 1;		// the backbuffer's sample count (m_pipelineMutex)
+	std::vector<std::pair<CMtlShader *, CMtlShader *>>	m_backPairs;	// pairs listed for the backbuffer's formats, with a reference
+	std::vector<MtlPipelineKey>	m_backKeys;				// and their 1x keys (m_pipelineMutex)
+	uint						m_aheadQueued = 0, m_aheadBuilt = 0, m_aheadFailed = 0;	// (m_pipelineMutex)
+	uint						m_laterQueued = 0, m_laterBuilt = 0;					// (m_pipelineMutex)
+	double						m_aheadMs = 0;			// compile time of the ahead builds, summed (m_pipelineMutex)
+	std::atomic<uint>			m_statPlayBuilds{ 0 };	// pipelines a draw had to build: none was there (or still building)
+	std::atomic<uint>			m_statPlayWaits{ 0 };	// draws that waited for an ahead build in flight
+	std::atomic<uint>			m_statGeneralDraws{ 0 };	// pipeline changes to a general pipeline, the specialization not built yet
+	void QueueAheadLocked( const MtlPipelineKey &key, CMtlShader *vs, CMtlShader *ps, bool later );
+	void WarmKeyLocked( const MtlPipelineKey &key, CMtlShader *vs, CMtlShader *ps );
+	id<MTLRenderPipelineState> FindOrBuildLocked( std::unique_lock<std::mutex> &lock, const MtlPipelineKey &key, CMtlShader *vs, CMtlShader *ps );
+	void PumpAheadLocked();
+	void WarmPair( CMtlShader *vs, CMtlShader *ps, const char *drawState );
+	void SetBackbufferSamples( uint samples );
+	void WaitAheadBuilds( const char *why );	// a map's loading screen: every queued pipeline is built before play
 	std::unordered_map<MtlDepthStencilKey, id<MTLDepthStencilState>, MtlKeyHash>	m_depthStencils;
 	std::unordered_map<MtlSamplerKey, id<MTLSamplerState>, MtlKeyHash>			m_samplers;
 	std::unordered_map<uint64, id<MTLRenderPipelineState>>						m_utilPipelines;	// clear / present / blit
@@ -543,195 +547,6 @@ struct CMtlDevice
 		return it == m_shippedIndex.end() ? nil : m_shippedLibraries[it->second];
 	}
 	std::atomic<uint>			m_shadersShipped{ 0 }, m_shadersCompiled{ 0 };
-	// Compiled pipelines, persisted in the game's write path (mtlpipelines/<xx>.metalarchive): 256 small
-	// archives by recipe hash, each rewritten as a pipeline is added (ArchiveAdd), so a pipeline that makes
-	// its shard unwritable is left out without losing the rest, and no save rewrites everything.
-	struct ArchiveShard
-	{
-		id<MTLBinaryArchive>	archive = nil;
-		NSURL					*url = nil;
-		bool					opened = false;
-		std::mutex				openMutex;		// one opener per shard: a second one waits for it and takes its archive
-	};
-	ArchiveShard				m_shards[256];
-	std::mutex					m_shardMutex;
-	std::string					m_archiveDir;
-	std::string					m_archivePrivateDir;		// <m_archiveDir>/.open-<pid>: the clones Metal reads (MtlOpenShard)
-	std::atomic<uint>			m_archiveOpenSeq{ 0 };
-	std::string					m_archiveGameMarker;		// <m_archiveDir>/.game-<pid>, while this game runs
-	bool						m_archiveShared = false;	// another live game has a marker (under the directory lock)
-	double						m_archiveSharedCheck = -1e9;
-	id<MTLBinaryArchive> ArchiveFor( const MtlPipelineRecipe &r );		// opens the recipe's shard; nil without a cache
-	id<MTLBinaryArchive> ShardAt( uint index );						// opens shard index; nil without a cache
-	// Opens every shard on a background queue when the archive is set up (lane bms-r12-coldhitch): see ShardAt.
-	dispatch_group_t			m_shardPrefetchGroup = nullptr;
-	dispatch_queue_t			m_archiveQueue = nullptr;
-	std::atomic<int>			m_archiveAdds{ 0 };
-	struct ArchivePending { MtlPipelineRecipe recipe; MTLRenderPipelineDescriptor *desc; std::string what; };
-	std::vector<ArchivePending>	m_archivePending[256];		// additions waiting for their shard's drain (m_shardMutex)
-	bool						m_archiveScheduled[256] = {};	// a drain of that shard is on the archive queue (m_shardMutex)
-	std::atomic<uint>			m_archiveTotalAdds{ 0 };
-	uint						m_archiveSavedAdds = 0;
-	std::unordered_map<MtlPipelineRecipe, id<MTLRenderPipelineState>, MtlKeyHash>	m_recipePipelines;	// guarded by m_pipelineMutex
-	std::vector<MtlPipelineRecipe>	m_recipes;				// the persisted list plus this session's new ones
-	std::unordered_set<MtlPipelineRecipe, MtlKeyHash>	m_recipeSet;	// m_recipes, plus bin/tometal_pipelines.bin's
-	bool						m_recipesDirty = false;		// m_recipes has recipes the file lacks (m_pipelineMutex)
-	dispatch_queue_t			m_recipeSaveQueue = nullptr;	// SaveRecipeList's writes
-	std::atomic<int>			m_prebuildPending{ 0 };
-	uint						m_prebuildDone = 0, m_prebuildFailed = 0, m_prebuildCompiled = 0;
-	// Every block and completion handler of the startup pre-build is in this group; Shutdown stops the
-	// loop and waits for the group before the device goes away.
-	dispatch_group_t			m_prebuildGroup = nullptr;
-	std::atomic<bool>			m_stopPrebuild{ false };
-	// Per-map recipe lists (bin/tometal_maprecipes.bin, recorded with the shipped corpus). When a map starts loading
-	// (PrebuildMap, from the engine's loading plaque) the startup pre-build takes that map's recipes first, so its
-	// pipelines are built during its loading screen rather than skipped (pop-in) in its first seconds.
-	std::unordered_map<std::string, std::vector<MtlPipelineRecipe>>	m_mapRecipes;
-	std::deque<MtlPipelineRecipe>	m_prebuildFront;		// guarded by m_pipelineMutex
-	std::deque<MtlPipelineRecipe>	m_prebuildQueue;		// the recipe lists still to pre-build (m_pipelineMutex)
-	bool						m_prebuildLoopDone = true;	// the pre-build loop has no list left (m_pipelineMutex)
-	double						m_prebuildT0 = 0;			// when the running pre-build loop started (m_pipelineMutex)
-	// MSAA: the shipped lists hold 2x, 4x and 8x copies of the recipes that draw into the backbuffer
-	// (metal/msaa_variants.py). Only the backbuffer's own sample count is pre-built: its copies wait here until a
-	// backbuffer of that count is made (SetBackbufferSamples), and no other count's are built, as nothing draws them.
-	std::map<uint, std::vector<MtlPipelineRecipe>>	m_msaaRecipes;	// shipped, not queued yet, by sample count (m_pipelineMutex)
-	std::unordered_set<MtlPipelineRecipe, MtlKeyHash>	m_msaaOriginals;	// the 1x recipes those are copies of
-	uint						m_backSamples = 1;			// (m_pipelineMutex)
-	void SetBackbufferSamples( uint samples );
-	void StartPrebuildLocked();		// runs the loop over m_prebuildFront and m_prebuildQueue, unless it is running
-	void StartPrebuildLoopLocked( bool siblingLoop );	// one of them (the lists', or the siblings' beside it)
-	bool						m_sibLoopDone = true;		// the siblings' loop is not running (m_pipelineMutex)
-	// The loading map's recorded recipes that were not built when its load began (m_pipelineMutex). Each named load
-	// replaces the set (its generation, m_mapGen), so a late completion of another map's recipe only counts if this
-	// map needs that recipe too; the log says ready only if every one of them was built.
-	std::unordered_set<MtlPipelineRecipe, MtlKeyHash>	m_mapWaiting;
-	std::string					m_mapPrebuildName;
-	uint						m_mapGen = 0, m_mapTotal = 0, m_mapBuilt = 0, m_mapFailed = 0;
-	double						m_mapPrebuildT0 = 0;
-	void PrebuildMap( const char *map );
-	void MapNoteLocked( const MtlPipelineRecipe &r, bool built );	// r is done (built, failed, or not buildable ahead)
-	// Siblings (lane bms-r12-prebuild): the recorded lists hold the pipelines a test session met, but a pipeline's dynamic
-	// shader combos also follow runtime state of the view or area (water fog, cascaded shadows, the light buffer's
-	// quality, depth into dest alpha, the fast path: mtlsiblingaxes.h), and 62% of a player's misses were a recorded
-	// recipe with one of those flipped. So the recorded recipes whose shaders the game made (the startup shader preload
-	// makes nearly all of them; a map load the rest) also get their siblings along those axes pre-built, from the shipped
-	// libraries, after the lists, at most mtl_prebuild_siblings_inflight at a time and up to mtl_prebuild_siblings_max a
-	// session. A recipe a draw uses for the first time, or a loading map lists, has its siblings put first. Only shaders
-	// the game made are used (the material system makes every dynamic combo of a static combo it loads). Siblings skip the
-	// local archive: Apple's per-app Metal cache makes a repeat build cheap. mtl_prebuild_siblings 0 turns it off.
-	struct SibShader { uint16 file; int32 statik, dyn; uint32 attribMask, fragDataMask; uint8 attribMap[16]; };
-	std::mutex					m_sibMutex;				// the members below up to m_prebuildSiblings
-	std::unordered_map<uint64, SibShader>	m_sibShaders;		// shipped shaders made so far, by MSL hash
-	std::unordered_map<uint64, std::unordered_map<int32, uint64>>	m_sibStatics;	// (file << 32 | static) -> dynamic combo -> hash
-	std::unordered_set<uint64>	m_sibDirty;				// static combos registered since the last scan
-	bool						m_sibScanScheduled = false;
-	bool						m_sibStopped = false;	// Shutdown: no more scans
-	std::atomic<bool>			m_sibListsReady{ false };	// InitPipelineCache has read the lists
-	std::vector<MtlPipelineRecipe>	m_sibSources;			// recipes known (lists, map lists, this session's), indexed below
-	std::unordered_map<uint64, std::vector<uint32>>	m_sibByHash;	// shader hash -> m_sibSources indices
-	std::unordered_set<MtlPipelineRecipe, MtlKeyHash>	m_sibSourceSet;
-	bool						m_sibIndexed = false;
-	std::unordered_set<MtlPipelineRecipe, MtlKeyHash>	m_sibQueued;	// siblings generated (each once)
-	dispatch_queue_t			m_sibQueue = nullptr;
-	std::deque<MtlPipelineRecipe>	m_prebuildSiblings;		// guarded by m_pipelineMutex: after the front and the lists
-	uint						m_sibBuilt = 0, m_sibCompiled = 0, m_sibSkipped = 0, m_sibFailed = 0, m_sibTotal = 0;	// (m_pipelineMutex)
-	uint						m_sibUsed = 0;			// siblings a draw then used (m_pipelineMutex)
-	std::unordered_set<MtlPipelineRecipe, MtlKeyHash>	m_sibBuiltSet;	// built siblings not used by a draw yet (m_pipelineMutex)
-	uint						m_sibPending = 0;		// queued or building, not done (m_pipelineMutex)
-	double						m_sibT0 = 0;			// when the pending batch began (m_pipelineMutex)
-	std::atomic<int>			m_sibInFlight{ 0 };		// siblings handed to the compiler
-	void SiblingRegister( const CMtlShader *sh );			// a shipped shader's translation is done (any thread)
-	void SiblingScan();										// on m_sibQueue
-	void SiblingIndexLocked();								// m_sibSources and m_sibByHash from the lists, once (m_sibMutex held)
-	void SiblingUseLocked( const MtlPipelineRecipe &r );	// first use by a draw, or listed for a loading map (m_pipelineMutex held)
-	void SiblingFlushUses();								// Present: the uses collected go to the sibling queue
-	std::vector<MtlPipelineRecipe>	m_sibUsePending;		// (m_pipelineMutex)
-	std::unordered_set<MtlPipelineRecipe, MtlKeyHash>	m_sibUseSeen;	// (m_pipelineMutex)
-	void SiblingGenerateLocked( const MtlPipelineRecipe &r, std::vector<MtlPipelineRecipe> *out );	// m_sibMutex held
-	void SiblingQueue( std::vector<MtlPipelineRecipe> &list, const char *why );	// takes m_pipelineMutex
-	void SiblingDoneLocked( bool built, bool compiled, bool buildable, bool ours, const MtlPipelineRecipe &r );	// m_pipelineMutex held
-	void SiblingShutdown();									// before the pre-build group is waited for
-	// Pipelines the render thread found missing are built off it (mtl_async_pipelines): the draws that need one
-	// are skipped until it is ready, as GL drivers skip ahead of their own compiles, instead of the render thread
-	// waiting tens to hundreds of ms for the compiler. m_pendingRecipes also holds the pre-build's pipelines in
-	// flight, so neither builds what the other is building. Shutdown waits for m_asyncGroup.
-	// Each recipe being built has one owner, the claim's token: only the owner submits it, publishes it and ends the
-	// claim (lane bms-metal-rv3, item 5). The pre-build claims a recipe before its archive lookup and submits it to the
-	// compiler later (after a free slot); until then a draw that needs it takes the claim over and builds it itself
-	// (promotes it, item 9). A draw whose output must not be skipped (DrawRequired) waits for a submitted build.
-	struct PendingBuild
-	{
-		uint64	token = 0;
-		bool	submitted = false;	// handed to the Metal compiler
-		bool	gaveUp = false;		// a draw waited 5 s for it: later draws are skipped until it is done, not waited for
-		bool	urgent = false;		// a draw needs it (counted in m_urgentBuilds until the claim ends): the pre-build holds back
-	};
-	std::unordered_map<MtlPipelineRecipe, PendingBuild, MtlKeyHash>	m_pendingRecipes;	// guarded by m_pipelineMutex
-	uint64						m_buildTokens = 0;			// (m_pipelineMutex)
-	std::condition_variable		m_pipelineBuilt;			// a claim ended (m_pipelineMutex)
-	uint64 ClaimLocked( const MtlPipelineRecipe &r );		// a new claim (r neither built nor claimed), its token
-	bool OwnsLocked( const MtlPipelineRecipe &r, uint64 token ) const;
-	// Ends the claim with a result: a pipeline is kept unless one is there already, a failure (nil) only if nothing is
-	// (a failure never replaces a pipeline). Returns what r has now.
-	id<MTLRenderPipelineState> PublishLocked( const MtlPipelineRecipe &r, id<MTLRenderPipelineState> pso, uint64 token, bool keepRecipe );
-	void ReleaseLocked( const MtlPipelineRecipe &r, uint64 token );	// ends the claim without a result
-	void MarkUrgentLocked( PendingBuild &b );		// a draw wants it first (once per claim)
-	dispatch_group_t			m_asyncGroup = nullptr;
-	std::atomic<int>			m_urgentBuilds{ 0 };		// claims a draw is waiting on (PendingBuild::urgent): the pre-build holds back
-	bool						m_drawPipelinePending = false;	// set by GetPipeline: the draw's pipeline is still being built
-	// What a draw does while its pipeline is missing (DrawRequired, lanes bms-metal-rv3 item 3 and bms-metal-required):
-	// - built in the frame (kMtlWaitBlock): stencil writes, draws into a target that is read back or rendered once
-	//   (mtl_render_once_targets), and every draw of a captured frame (the engine's screenshots, building_cubemaps);
-	// - waited for within a per-frame budget, then skipped: occlusion-query draws (mtl_wait_query_ms; a query with a
-	//   skipped draw reports "not available"), depth-only draws and draws into other off-screen targets
-	//   (mtl_wait_offscreen_ms; these targets are drawn again on later frames), and opaque depth-writing colour draws
-	//   into the backbuffer or the G-buffer, the walls, props and characters of the scene (mtl_wait_scene_ms, lane
-	//   bms-r12-skyflash: one left out shows the sky drawn before it, or black, where a wall should be);
-	// - skipped at once (no reason): the rest (blended and other draws), as before.
-	enum { kReqQuery, kReqStencil, kReqDepth, kReqTarget, kReqCapture, kReqReadback, kReqScene, kReqCount };
-	static constexpr double kMtlWaitBlock = -1.0;
-	const char *DrawRequired( const DWORD *rs, const MtlPipelineKey &key, int *pWhy, double *pWaitMs );
-	std::atomic<int>			m_captureFrames{ 0 };		// frames still to be drawn whole (CaptureFrame)
-	bool						m_buildingCubemaps = false;	// the engine's building_cubemaps (read at each Present)
-	bool						m_passOffscreen = false;	// the open pass renders to a target other than the backbuffer
-	bool						m_passReadback = false;		// one of its targets is read back or rendered once (m_readBack, m_renderOnce)
-	bool						m_passScene = false;		// it draws the scene: into the backbuffer or the G-buffer (_rt_gbDepthRT, _rt_gbNormal)
-	int							m_drawReq = -1;				// the reason DrawRequired gave for the draw's pipeline
-	double						m_frameWaitMs[3] = {};		// this frame's budgeted waits: [0] off-screen and depth, [1] queries, [2] scene
-	static int BudgetSlot( int required ) { return required == kReqQuery ? 1 : required == kReqScene ? 2 : 0; }	// m_frameWaitMs index of a reason
-	void ChargeBudgetWait( int required, double ms ) { m_frameWaitMs[BudgetSlot( required )] += ms; m_statBudgetMs += ms; }
-	// A depth-only draw (or an off-screen draw that writes depth, such as a G-buffer draw) left out this frame: a later
-	// draw of the same geometry against the same depth buffer that tests depth without writing it (or with D3DCMP_EQUAL)
-	// would draw unmasked, so it is left out too (cleared at Present).
-	struct SkippedDepthDraw { void *ib, *vb; uint vbOffset, indexOffset, indexCount; int baseVertex; void *depth; };
-	std::vector<SkippedDepthDraw>	m_skippedDepthDraws;
-	// -gl_trace_frames: the targets of this frame's skipped draws and why (a GL_SKIPTARGETS line at Present).
-	struct FrameSkip { CMtlTex *tex; int why; uint count; };
-	std::vector<FrameSkip>		m_frameSkips;
-	uint64						m_statRequired[kReqCount] = {};	// draws built or waited for in the frame (kMtlWaitBlock), by reason
-	uint64						m_statRequiredWaits = 0;	// of those, waits for a build already in flight
-	double						m_statRequiredMs = 0;
-	uint64						m_statBudgetHits[kReqCount] = {};	// budgeted draws whose pipeline was ready within the wait
-	uint64						m_statBudgetSkips[kReqCount] = {};	// budgeted draws left out after it
-	double						m_statBudgetMs = 0;			// time spent in those waits
-	uint64						m_statQueriesNotAvailable = 0;	// queries that reported "not available" for a skipped draw
-	uint64						m_statDependentSkips = 0;	// draws left out after their depth-only draw (m_skippedDepthDraws)
-	uint64						m_statPromoted = 0;			// pre-build claims a draw took over
-	uint64						m_statUrgent = 0;			// in-flight pre-build claims a draw asked for first
-	uint64						m_statIncompleteReadbacks = 0;	// readbacks of a target that had a draw left out that frame
-	std::vector<CMtlTex *>		m_holdTargets;				// mtl_hold_targets seen so far (SaveHeldTargets)
-	uint64						m_statHeldFrames = 0, m_heldCountedFrame = ~0ull;	// frames that sampled a held image (HeldImage)
-	uint						m_statAsyncBuilds = 0;		// mtl_stats: render-thread misses sent off the thread this second
-	uint						m_statPendingSkips = 0;		// draws skipped this second because their pipeline was being built
-	uint64						m_statPendingSkipsTotal = 0, m_statAsyncBuildsTotal = 0;
-	uint						m_frameSkippedDraws = 0;	// draws left out this frame for want of a pipeline (-gl_trace_frames: GL_SKIPPED)
-	uint64						m_framesWithSkips = 0, m_skippedDrawsTotal = 0;
-	// bin/tometal_pipelines.metalarchive: the recorded pipelines compiled offline (metal-tt) for the Apple GPU
-	// families, tried before the local archive; a miss (another GPU or OS compiler) falls back to the local
-	// archive and then to a background build.
-	id<MTLBinaryArchive>		m_shippedArchive = nil;
-	std::atomic<uint>			m_statShippedHits{ 0 }, m_statShippedMisses{ 0 };
-	id<MTLRenderPipelineState> NewPipelineFromArchives( MTLRenderPipelineDescriptor *desc, id<MTLBinaryArchive> local, bool *pShipped );
 	int							m_preloadLinked = 0;		// pairs collected by StopShaderPreloadWorker, for the next Collect
 
 	// shaderapi's background shader preload (ToGL's preload worker contract): pairs whose libraries
@@ -834,10 +649,8 @@ struct CMtlDevice
 	uint64						m_hitchInflightUs = 0, m_hitchReadbackUs = 0, m_hitchSerialUs = 0;
 	uint						m_hitchReadbacks = 0, m_hitchSerialWaits = 0;
 	double						m_presentReturnTime = 0;	// IDirect3DDevice9::Present returned (the hitch line: the job's work after it)
-	uint64						m_hitchLookupUs = 0;		// GetPipeline's archive lookups (shard opens included) for new pipelines
-	uint						m_hitchLookups = 0;
 	id<MTLBuffer>				m_zeroBuffer = nil;
-	id<MTLBuffer>				m_defaultAttribBuffer = nil;	// (0,0,0,1): attributes missing from the declaration
+	uint32						m_vsAttr[16] = {}, m_vsStride[8] = {}, m_vsLength[8] = {};	// vertex input last sent in MtlVSState
 	id<MTLTexture>				m_dummyTex2D = nil, m_dummyTexCube = nil, m_dummyTex3D = nil, m_dummyDepth = nil;
 
 	// per-frame rings for constants and UP data
@@ -940,8 +753,6 @@ struct CMtlDevice
 	void TrackUploadWrite( CMtlTex *tex );	// the upload blit writes tex
 	void WaitFor( const MtlEncRef &ref, bool upload );
 	void CountFeedbackBypass( CMtlTex *tex );
-	void SaveHeldTargets();			// Present: copy the hold targets this frame rendered completely
-	CMtlTex *HeldImage( CMtlTex *tex );	// what a draw samples for tex: its held copy if this frame left a draw out of it
 	void WaitFence( id<MTLFence> fence, uint32 slot, bool upload );
 	void AddReader( CMtlTex *tex );
 	bool RefNeedsWait( const MtlEncRef &ref ) const;	// WaitFor would encode a wait in the open render pass
@@ -954,13 +765,9 @@ struct CMtlDevice
 	// mtlshaders.mm
 	void LogSession();
 	void InitPipelineCache();
-	void SavePipelineCache();
-	void SavePipelineCacheAsync();
-	void SaveRecipeList( bool wait );
-	// The pipeline for a draw; nil while it is built in the background (the draw is skipped). required >= 0 (DrawRequired's
-	// reason): waitMs kMtlWaitBlock builds it here (or waits for its build in flight); waitMs >= 0 sends it to the
-	// background first and waits that long at most for it (or for its build in flight), then skips the draw.
-	id<MTLRenderPipelineState> GetPipeline( const MtlPipelineKey &key, CMtlShader *vs, CMtlShader *ps, IDirect3DVertexDeclaration9 *decl, int required = -1, double waitMs = 0 );
+	// The pipeline for a draw: built ahead, waited for if its ahead build is in flight, else built here; nil if it fails.
+	id<MTLRenderPipelineState> GetPipeline( const MtlPipelineKey &key, CMtlShader *vs, CMtlShader *ps );
+	id<MTLRenderPipelineState> BuildForDraw( const MtlPipelineKey &key, CMtlShader *vs, CMtlShader *ps );
 	id<MTLDepthStencilState> GetDepthStencil( const MtlDepthStencilKey &key );
 	id<MTLSamplerState> GetSampler( const MtlSamplerKey &key );
 };
@@ -976,9 +783,9 @@ inline void MtlShaderReady( CMtlShader *shader )		// before anything reads the t
 }
 void MtlReleaseShader( CMtlShader *shader );			// the owner's reference (a queued translation is cancelled)
 void MtlShaderCacheInit( CMtlDevice *dev );				// the translation cache and workers (InitPipelineCache)
+void MtlShaderDropRef( CMtlShader *sh );				// a reference let go of (the last deletes the shader)
 void MtlShaderCacheSave( bool wait );					// append this session's new translations to the cache file
 void MtlShaderWorkersStop();							// Shutdown: workers finish their shader and exit
-void MtlRemoveTree( const char *dir );						// mtlshaders.mm
 void MtlShaderCacheShutdown();							// Shutdown, after the last save: the cache's work is done, its state cleared
 void MtlShaderTakeStats( uint64 *waitUs, uint *waits, uint *inline_ );	// this frame's draw-path waits for translations
 void MtlShaderStatsLine( char *buf, int len );			// mtl_stats: translations so far
