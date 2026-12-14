@@ -65,6 +65,8 @@ gblight_vs20	materialsystem/stdshaders/gblight_vs20.fxc	full
 gblight_vs30	materialsystem/stdshaders/GBLight_vs30.fxc	full
 gbteeth_gbuffer_ps30	materialsystem/stdshaders/gbteeth_gbuffer_ps30.fxc	full
 gbteeth_gbuffer_vs30	materialsystem/stdshaders/gbteeth_gbuffer_vs30.fxc	full
+gbteeth_ps30	materialsystem/stdshaders/gbteeth_ps30.fxc	full
+gbteeth_vs30	materialsystem/stdshaders/gbteeth_vs30.fxc	full
 gbxog_vs30	materialsystem/stdshaders/GBXog_vs30.fxc	full
 grblur_ps30	materialsystem/stdshaders/grblur_ps30.fxc	full
 grblur_vs20	materialsystem/stdshaders/grblur_vs20.fxc	full
