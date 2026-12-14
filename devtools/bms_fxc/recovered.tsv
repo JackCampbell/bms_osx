@@ -44,6 +44,7 @@ gbcsm_vs30	materialsystem/stdshaders/gbcsm_vs30.fxc	full
 gblight_vs20	materialsystem/stdshaders/gblight_vs20.fxc	full
 grblur_vs20	materialsystem/stdshaders/grblur_vs20.fxc	full
 grblur_vs30	materialsystem/stdshaders/grblur_vs30.fxc	full
+grfinal_ps30	materialsystem/stdshaders/grfinal_ps30.fxc	full
 grfinal_vs20	materialsystem/stdshaders/grfinal_vs20.fxc	full
 grfinal_vs30	materialsystem/stdshaders/grfinal_vs30.fxc	full
 grmask_ps20	materialsystem/stdshaders/grmask_ps2x.fxc	full
@@ -63,8 +64,12 @@ nihi_vortex_shield_vs30	materialsystem/stdshaders/nihi_vortex_shield_vs30.fxc	fu
 nihishield_ps30	materialsystem/stdshaders/nihishield_ps30.fxc	full
 nihishield_vs30	materialsystem/stdshaders/nihishield_vs30.fxc	full
 portal_refract_ps20b	materialsystem/stdshaders/portal_refract_ps2x.fxc	full
+refract_ps20	materialsystem/stdshaders/refract_ps2x.fxc	full
+refract_ps20b	materialsystem/stdshaders/refract_ps2x.fxc	full
 screenspaceeffect_vs20	materialsystem/stdshaders/screenspaceeffect_vs20.fxc	full
 screenspaceeffect_vs30	materialsystem/stdshaders/screenspaceeffect_vs20.fxc	full
+sprite_ps20	materialsystem/stdshaders/sprite_ps2x.fxc	full
+sprite_ps20b	materialsystem/stdshaders/sprite_ps2x.fxc	full
 sprite_vs20	materialsystem/stdshaders/sprite_vs20.fxc	full
 teeth_bump_vs30	materialsystem/stdshaders/teeth_bump_vs20.fxc	full
 teeth_flashlight_vs30	materialsystem/stdshaders/teeth_flashlight_vs20.fxc	full
@@ -76,6 +81,7 @@ vortwarp_vs30	materialsystem/stdshaders/vortwarp_vs20.fxc	full
 water_gbuffer_vs30	materialsystem/stdshaders/water_gbuffer_vs30.fxc	full
 watercheap_ps20	materialsystem/stdshaders/WaterCheap_ps2x.fxc	full
 watercheap_ps20b	materialsystem/stdshaders/WaterCheap_ps2x.fxc	full
+watercheap_ps30	materialsystem/stdshaders/WaterCheap_ps2x.fxc	full
 weapon_sheen_pass_vs30	materialsystem/stdshaders/weapon_sheen_pass_vs20.fxc	full
 worldtwotextureblend_ps20	materialsystem/stdshaders/worldtwotextureblend_ps2x.fxc	full
 worldtwotextureblend_ps20b	materialsystem/stdshaders/worldtwotextureblend_ps2x.fxc	full

@@ -1,0 +1,89 @@
+// STATIC: "LIGHT_TYPE" "0..3"
+// DYNAMIC: "WORLDSPACE" "0..1"
+
+#include "common_ps_fxc.h"
+
+sampler tex0 : register( s0 );
+sampler tex1 : register( s1 );
+sampler tex2 : register( s2 );
+
+const float4 _sunShaftDENSITY : register( c9 );
+const float4 _SunPosUV : register( c10 );
+const float4 _sunRaysColor : register( c11 );
+const float4 _sunDiskColorInner : register( c12 );
+const float4 _sunDiskColorOuter : register( c13 );
+const float4 shaderConst0 : register( c14 );
+const float4 shaderConst1 : register( c15 );
+const float4 shaderConst2 : register( c16 );
+const float4 gTime : register( c17 );
+
+struct PS_INPUT
+{
+	float2 texCoord : TEXCOORD0;
+};
+
+float4 main( PS_INPUT i ) : COLOR
+{
+	float4 blur = tex2D( tex1, i.texCoord );
+#if ( LIGHT_TYPE == 3 ) && ( WORLDSPACE == 0 )
+	float flMask = 1.0f - tex2D( tex2, i.texCoord ).x;
+#endif
+
+	float2 vDelta = _SunPosUV.xy - i.texCoord;
+	vDelta.x *= _SunPosUV.w;
+	float flDist = length( vDelta ) + 0.000001f;
+	float flFalloff = pow( flDist, _sunRaysColor.w );
+
+#if ( LIGHT_TYPE == 3 )
+	float2 vDir = normalize( i.texCoord - _SunPosUV.xy );
+	float flWave = sin( acos( vDir.x ) * shaderConst1.w + shaderConst1.z * gTime.x );
+	float flFlicker = shaderConst1.x + shaderConst1.y * flWave;
+#endif
+
+	float3 vDisk = float3( 0.0f, 0.0f, 0.0f );
+#if ( LIGHT_TYPE == 2 )
+	[branch] if ( flDist < _SunPosUV.z )
+	{
+		[branch] if ( flDist < _sunDiskColorInner.w )
+			vDisk = _sunDiskColorInner.rgb;
+		else
+			vDisk = _sunDiskColorOuter.rgb;
+	}
+	vDisk *= 1.0f - tex2D( tex2, i.texCoord ).x;
+#elif ( LIGHT_TYPE == 3 )
+#if ( WORLDSPACE == 0 )
+	bool bInDisk = false;
+	float flInner = ( shaderConst0.x + shaderConst0.y * flWave ) * _SunPosUV.z;
+	float flOuter = ( shaderConst0.z + shaderConst0.w * flWave ) * _SunPosUV.z * 0.5f;
+	[branch] if ( flDist < flInner )
+	{
+		vDisk = _sunDiskColorInner.rgb;
+		bInDisk = true;
+	}
+	[branch] if ( flDist < flOuter )
+	{
+		vDisk = _sunDiskColorOuter.rgb;
+		bInDisk = true;
+	}
+	vDisk *= flMask;
+#endif
+#elif ( WORLDSPACE == 0 )
+	[branch] if ( flDist < _SunPosUV.z )
+		vDisk = _sunDiskColorInner.rgb;
+	vDisk *= 1.0f - tex2D( tex2, i.texCoord ).rgb;
+#endif
+
+	float3 vRays = ( 1.0f - blur.x ) * _sunRaysColor.rgb;
+	float flRays = pow( max( 1.0f - flFalloff, 0.0f ), _sunShaftDENSITY.w );
+#if ( LIGHT_TYPE == 3 )
+	float3 vColor = vRays * flRays * flFlicker + vDisk;
+#if ( WORLDSPACE == 0 )
+	if ( bInDisk )
+		vColor = vDisk * ( 1.0f - blur.x );
+#endif
+#else
+	float3 vColor = vRays * flRays + vDisk;
+#endif
+
+	return FinalOutput( float4( vColor, 1.0f ), 0, PIXEL_FOG_TYPE_NONE, (int)shaderConst2.z );
+}

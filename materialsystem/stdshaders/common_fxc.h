@@ -188,7 +188,11 @@ float LinearToGamma( const float f1linear )
 
 float3 GammaToLinear( const float3 gamma )
 {
+#if defined( SHADER_MODEL_PS_3_0 )
+	return pow( max( gamma, 0.0f ), 2.2f );
+#else
 	return pow( abs( gamma ), 2.2f );
+#endif
 }
 
 float4 GammaToLinear( const float4 gamma )

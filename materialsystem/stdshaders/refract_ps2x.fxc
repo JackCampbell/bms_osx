@@ -57,6 +57,10 @@ const float4  g_c5					: register( c5 );
 const float4 g_FogParams				: register( PSREG_FOG_PARAMS );
 const float4 g_EyePos_SpecExponent		: register( PSREG_EYEPOS_SPEC_EXPONENT );
 
+const float4 g_EnvmapParallaxOrigin		: register( c16 );
+const float4 g_EnvmapParallaxBoxMin		: register( c17 );
+const float4 g_EnvmapParallaxBoxMax		: register( c18 );
+
 static const int g_BlurCount = BLUR;
 static const float g_BlurFraction = 1.0f / 512.0f;
 static const float g_HalfBlurFraction = 0.5 * g_BlurFraction;
@@ -151,14 +155,14 @@ float4 main( PS_INPUT i ) : COLOR
 	#if ( SHADER_SRGB_READ == 1 )
 	{
 		// Just do this once rather than after every blur step, which is wrong, but much more efficient
-		result = GammaToLinear( result );
+		result = GammaToLinear( max( 0, result ) );
 	}
 	#endif
 
 	float3 unblurredColor = tex2D(RefractSampler, vRefractTexCoordNoWarp.xy);
 	#if ( SHADER_SRGB_READ == 1 )
 	{
-		unblurredColor = GammaToLinear( unblurredColor );
+		unblurredColor = GammaToLinear( max( unblurredColor, 0 ) );
 	}
 	#endif
 
@@ -182,7 +186,7 @@ float4 main( PS_INPUT i ) : COLOR
 	#if ( SHADER_SRGB_READ == 1 )
 	{
 		// Just do this once rather than after every blur step, which is wrong, but much more efficient
-		result = GammaToLinear( result );
+		result = GammaToLinear( max( 0, result ) );
 	}
 	#endif
 
@@ -190,7 +194,7 @@ float4 main( PS_INPUT i ) : COLOR
 	float3 unblurredColor = tex2D( RefractSampler, vRefractTexCoordNoWarp.xy );
 	#if ( SHADER_SRGB_READ == 1 )
 	{
-		unblurredColor = GammaToLinear( unblurredColor );
+		unblurredColor = GammaToLinear( max( unblurredColor, 0 ) );
 	}
 	#endif
 
@@ -200,7 +204,7 @@ float4 main( PS_INPUT i ) : COLOR
 	float4 fMaskedResult = tex2D( RefractSampler, vRefractTexCoord.xy );
 	#if ( SHADER_SRGB_READ == 1 )
 	{
-		fMaskedResult = GammaToLinear( fMaskedResult );
+		fMaskedResult = GammaToLinear( float4( max( fMaskedResult.rgb, 0 ), fMaskedResult.a ) );
 	}
 	#endif
 
@@ -209,13 +213,13 @@ float4 main( PS_INPUT i ) : COLOR
 	float3 colorWarp = tex2D( RefractSampler, vRefractTexCoord.xy );
 	#if ( SHADER_SRGB_READ == 1 )
 	{
-		colorWarp = GammaToLinear( colorWarp );
+		colorWarp = GammaToLinear( max( colorWarp, 0 ) );
 	}
 	#endif
 	float3 colorNoWarp = tex2D( RefractSampler, vRefractTexCoordNoWarp.xy );
 	#if ( SHADER_SRGB_READ == 1 )
 	{
-		colorNoWarp = GammaToLinear( colorNoWarp );
+		colorNoWarp = GammaToLinear( max( colorNoWarp, 0 ) );
 	}
 	#endif
 
@@ -229,7 +233,16 @@ float4 main( PS_INPUT i ) : COLOR
 
 	float3 worldSpaceNormal = Vec3TangentToWorld( vNormal.xyz, i.vWorldNormal, i.vWorldTangent, i.vWorldBinormal );
 
-	float3 reflectVect = CalcReflectionVectorUnnormalized( worldSpaceNormal, i.vTangentVertToEyeVector );
+	float3 reflectVect = CalcReflectionVectorUnnormalized( worldSpaceNormal, g_EyePos_SpecExponent.xyz - i.worldPos_projPosZ.xyz );
+#if !defined( SHADER_MODEL_PS_2_0 )
+	float3 vInvReflect = 1.0f / reflectVect;
+	float3 vBoxPos = clamp( i.worldPos_projPosZ.xyz, g_EnvmapParallaxBoxMin.xyz, g_EnvmapParallaxBoxMax.xyz );
+	float3 vTMin = ( g_EnvmapParallaxBoxMin.xyz - vBoxPos ) * vInvReflect;
+	float3 vTMax = ( g_EnvmapParallaxBoxMax.xyz - vBoxPos ) * vInvReflect;
+	vTMax = max( vTMin, vTMax );
+	float flDist = min( vTMax.x, min( vTMax.y, vTMax.z ) );
+	reflectVect = reflectVect * flDist + vBoxPos - g_EnvmapParallaxOrigin.xyz;
+#endif
 	float3 specularLighting = texCUBE( EnvmapSampler, reflectVect );
 	specularLighting *= specularFactor;
 	specularLighting *= g_EnvmapTint;
