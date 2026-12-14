@@ -191,6 +191,7 @@ gbeyes_refract_gbuffer_vs30	materialsystem/stdshaders/GBEyes_refract_Gbuffer_vs3
 gbeyes_vs30	materialsystem/stdshaders/GBEyes_vs30.fxc	exact
 gbfast_ps30	materialsystem/stdshaders/GBFast_ps30.fxc	exact
 gbfast_vs30	materialsystem/stdshaders/GBFast_vs30.fxc	exact
+gblight_ps30	materialsystem/stdshaders/GBLight_ps30.fxc	equivalent
 gblight_vs20	materialsystem/stdshaders/gblight_vs20.fxc	exact
 gblight_vs30	materialsystem/stdshaders/GBLight_vs30.fxc	exact
 gbprop_debug_vs30	materialsystem/stdshaders/GBProp_debug_vs30.fxc	exact
