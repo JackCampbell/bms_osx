@@ -16,12 +16,19 @@ bms_godrays_combine_ps20b	materialsystem/stdshaders/bms_godrays_combine_ps2x.fxc
 bms_godrays_ps20	materialsystem/stdshaders/bms_godrays_ps2x.fxc	full
 bms_godrays_ps20b	materialsystem/stdshaders/bms_godrays_ps2x.fxc	full
 bms_godrays_vs20	materialsystem/stdshaders/bms_godrays_vs20.fxc	full
+bms_lightmapped_4wayblend_ps20b	materialsystem/stdshaders/bms_lightmapped_4wayblend_ps2x.fxc	full
+bms_lightmapped_4wayblend_vs20	materialsystem/stdshaders/bms_lightmapped_4wayblend_vs20.fxc	full
 bms_retroscanlines_ps20	materialsystem/stdshaders/bms_retroscanlines_ps2x.fxc	full
 bms_retroscanlines_ps20b	materialsystem/stdshaders/bms_retroscanlines_ps2x.fxc	full
 bms_scanlines_ps20	materialsystem/stdshaders/bms_scanlines_ps2x.fxc	full
 bms_scanlines_ps20b	materialsystem/stdshaders/bms_scanlines_ps2x.fxc	full
 cloak_blended_pass_vs30	materialsystem/stdshaders/cloak_blended_pass_vs20.fxc	full
 cloak_vs30	materialsystem/stdshaders/cloak_vs20.fxc	full
+copyshader_ps20	materialsystem/stdshaders/copyshader_ps2x.fxc	full
+copyshader_ps20b	materialsystem/stdshaders/copyshader_ps2x.fxc	full
+copyshader_ps30	materialsystem/stdshaders/copyshader_ps2x.fxc	full
+copyshader_vs20	materialsystem/stdshaders/copyshader_vs20.fxc	full
+copyshader_vs30	materialsystem/stdshaders/copyshader_vs20.fxc	full
 core_ps20	materialsystem/stdshaders/core_ps2x.fxc	full
 csmshadowbuffer_vs30	materialsystem/stdshaders/csmshadowbuffer_vs30.fxc	full
 debugshadowbuffer_ps20	materialsystem/stdshaders/debugshadowbuffer_ps2x.fxc	full
@@ -61,6 +68,7 @@ grmask_vs30	materialsystem/stdshaders/grmask_vs30.fxc	full
 grportal_ps30	materialsystem/stdshaders/grportal_ps30.fxc	full
 grportal_vs30	materialsystem/stdshaders/grportal_vs30.fxc	full
 grportalmask_ps30	materialsystem/stdshaders/grportalmask_ps30.fxc	full
+grportalmask_vs30	materialsystem/stdshaders/grportalmask_vs30.fxc	full
 hdrcombineto16bit_ps20	materialsystem/stdshaders/HDRCombineTo16Bit_ps2x.fxc	full
 hdrcombineto16bit_ps20b	materialsystem/stdshaders/HDRCombineTo16Bit_ps2x.fxc	full
 introscreenspaceeffect_ps20b	materialsystem/stdshaders/IntroScreenSpaceEffect_ps2x.fxc	full
