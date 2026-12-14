@@ -1,0 +1,30 @@
+// DYNAMIC: "DARKPASS" "0..1"
+// STATIC: "CONVERT_TO_SRGB" "0..1"	[ps20b][= g_pHardwareConfig->NeedsShaderSRGBConversion()]
+
+#include "common_ps_fxc.h"
+
+sampler BlurSampler			: register( s0 );
+sampler FBSampler			: register( s1 );
+sampler ScanSampler			: register( s2 );
+
+const float4 ScaleAndScroll	: register( c0 );
+const float4 DarkPassInput	: register( c1 );
+
+struct PS_INPUT
+{
+	float2 texCoord			: TEXCOORD0;
+};
+
+float4 main( PS_INPUT i ) : COLOR
+{
+	float3 fb = tex2D( FBSampler, i.texCoord ).rgb;
+	float3 blur = tex2D( BlurSampler, i.texCoord ).rgb;
+	float3 scan = tex2D( ScanSampler, i.texCoord * ScaleAndScroll.xy + ScaleAndScroll.z ).rgb * ScaleAndScroll.w;
+
+	float4 result;
+	result.rgb = ( fb + blur ) * scan;
+	result.rgb *= saturate( DarkPassInput.x );
+	result.a = pow( max( result.r, max( result.g, result.b ) ), DarkPassInput.y );
+	result.rgb = SRGBOutput( result.rgb );
+	return result;
+}
