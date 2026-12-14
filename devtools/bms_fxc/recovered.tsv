@@ -126,6 +126,7 @@ emissive_scroll_blended_pass_vs20	materialsystem/stdshaders/emissive_scroll_blen
 emissive_scroll_blended_pass_vs30	materialsystem/stdshaders/emissive_scroll_blended_pass_vs20.fxc	exact
 engine_post_ps20	materialsystem/stdshaders/Engine_Post_ps2x.fxc	exact
 engine_post_ps20b	materialsystem/stdshaders/Engine_Post_ps2x.fxc	exact
+engine_post_ps30	materialsystem/stdshaders/Engine_Post_ps30.fxc	equivalent
 example_model_ps20b	materialsystem/stdshaders/example_model_ps20b.fxc	exact
 example_model_vs20	materialsystem/stdshaders/example_model_vs20.fxc	exact
 eye_refract_ps20	materialsystem/stdshaders/eye_refract_ps2x.fxc	exact
