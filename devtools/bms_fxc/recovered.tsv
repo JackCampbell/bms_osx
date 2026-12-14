@@ -347,6 +347,11 @@ splinecard_vs30	materialsystem/stdshaders/splinecard_vsxx.fxc	exact
 sprite_ps20	materialsystem/stdshaders/sprite_ps2x.fxc	exact
 sprite_ps20b	materialsystem/stdshaders/sprite_ps2x.fxc	exact
 sprite_vs20	materialsystem/stdshaders/sprite_vs20.fxc	exact
+spritecard_ps20	materialsystem/stdshaders/spritecard_ps2x.fxc	exact
+spritecard_ps20b	materialsystem/stdshaders/spritecard_ps2x.fxc	equivalent
+spritecard_ps30	materialsystem/stdshaders/spritecard_ps2x.fxc	equivalent
+spritecard_vs20	materialsystem/stdshaders/spritecard_vsxx.fxc	exact
+spritecard_vs30	materialsystem/stdshaders/spritecard_vsxx.fxc	exact
 teeth_bump_ps20	materialsystem/stdshaders/teeth_bump_ps2x.fxc	exact
 teeth_bump_ps20b	materialsystem/stdshaders/teeth_bump_ps2x.fxc	exact
 teeth_bump_ps30	materialsystem/stdshaders/teeth_bump_ps2x.fxc	exact

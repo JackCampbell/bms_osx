@@ -218,7 +218,7 @@ class _Flow:
                     v = self.node("urel", name, offset, rel, ch)
                 else:
                     v = self.node("u", name, offset, ch)
-            elif kind == "v" or kind in ("vPos", "vFace"):
+            elif kind in ("v", "t", "vPos", "vFace"):
                 v = self.node("in", self.inputs.get(reg, reg), ch)
             elif kind == "r":
                 v = self.state.get((reg, ch))
