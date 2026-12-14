@@ -86,11 +86,11 @@ Lengths stay draw-time data.
 
 ## How many pipelines
 
-From the shipped recordings, 1x: 1044 pair x format keys become 1254 pipelines with the output mode
-(opaque F 738, blend 284, opaque 7 117, alpha test 7 83, alpha test F 23, other 9). There are 14
-attachment-format sets at 1x. The backbuffer set also exists at the player's MSAA count: only that one
-count is built, and a mode change rebuilds those pipelines. The game's pair list has 1491 pairs, which
-is 1534 pair x format rows. Today's lists hold 4896 + 4167 recipes and still miss state mixes.
+The Blue Shift start route (bs_c0m0a, b, c; cold Metal cache): the loading screens build 1142, 87 and 13 general
+pipelines (the first waits about 21 s cold, under 2 s warm), and 653 draws' own pipelines follow in the background
+(39 vertex input layouts in the session). 65 pipelines are built at a draw: pairs whose dynamic combos the pair lists
+do not name (gbbrush, gbskin, gbprop, gbeye, screen-space effects), 50-100 ms each cold. The backbuffer set also exists
+at the player's MSAA count: only that one count is built, and a mode change rebuilds those pipelines.
 
 ## Deleted
 
