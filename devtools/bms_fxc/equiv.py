@@ -42,6 +42,11 @@ COMMUTE = {"add", "mul", "mad", "dp3", "dp4"}
 OPERAND = re.compile(r"(-?)\b([cibs])(\d+)(\[[^\]]+\])?(_abs)?(\.[xyzw]+)?")
 
 
+def _lit(v):
+    """A literal's text, with -0 written as 0."""
+    return "0" if v.lstrip("-") in ("0", "0.0") else v
+
+
 def parse(text):
     """(ctab {reg: (name, offset)}, names {name: first reg}, literals {reg: values}, instructions)."""
     ctab, names, literals, body = {}, {}, {}, []
@@ -65,7 +70,7 @@ def parse(text):
             continue
         m = re.match(r"(def[ib]?)\s+([cib]\d+),\s*(.*)", stripped)
         if m:
-            literals[m.group(2)] = [v.strip() for v in m.group(3).split(",")]
+            literals[m.group(2)] = [_lit(v.strip()) for v in m.group(3).split(",")]
             continue
         body.append(stripped)
     return ctab, names, literals, body
@@ -106,7 +111,7 @@ def _normalise_line(line, ctab, literals):
                 else:
                     picked = [values[COMPS.index(c)] for c in swizzle]
                 if neg and not absm:
-                    picked = [v[1:] if v.startswith("-") else "-" + v for v in picked]
+                    picked = [_lit(v[1:] if v.startswith("-") else "-" + v) for v in picked]
                     neg = ""
                 return f"{neg}{{{','.join(picked)}}}{absm or ''}"
             if reg in ctab:
@@ -184,7 +189,7 @@ class _Flow:
         key = self._key(v)
         if key and key[0] == "lit":
             text = key[1]
-            return self.node("lit", text[1:] if text.startswith("-") else "-" + text)
+            return self.node("lit", _lit(text[1:] if text.startswith("-") else "-" + text))
         if key and key[0] == "neg":
             return key[1]
         return self.node("neg", v)
