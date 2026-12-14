@@ -55,6 +55,7 @@ gbcable_gbuffer_vs30	materialsystem/stdshaders/GBcable_GBuffer_vs30.fxc	full
 gbcable_ps30	materialsystem/stdshaders/GBcable_ps30.fxc	full
 gbcable_vs30	materialsystem/stdshaders/GBcable_vs30.fxc	full
 gbcsm_vs30	materialsystem/stdshaders/gbcsm_vs30.fxc	full
+gbeye_refract_vs30	materialsystem/stdshaders/GBEye_refract_vs30.fxc	full
 gbeyes_gbuffer_ps30	materialsystem/stdshaders/GBEyes_Gbuffer_ps30.fxc	full
 gbeyes_gbuffer_vs30	materialsystem/stdshaders/GBEyes_Gbuffer_vs30.fxc	full
 gbeyes_ps30	materialsystem/stdshaders/GBEyes_ps30.fxc	full
