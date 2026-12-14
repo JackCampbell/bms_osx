@@ -12,8 +12,10 @@ Two programs are equivalent when their instruction streams are identical after n
 Temporaries, swizzles, modifiers and instruction order are compared as they are.
 When the normalised streams differ, the programs are also compared as dataflow: every output
 channel (and every texkill) is rebuilt as an expression over inputs, uniforms, literals and texture
-fetches, with if/else turned into selects. Equal expressions mean the same instructions compute
-the same values and only scheduling or register allocation differs. Programs with loops skip
+fetches, with if/else turned into selects, mad read as a multiply plus an add, lrp as
+t*(a-b)+b, nrm as a multiply by rsq(dp3), and products of 0/1 cmp masks as one mask. Equal expressions mean the same operations
+compute the same values and only scheduling, register allocation or instruction fusion differs.
+rep loops are compared by their loop-carried values; programs with loop, call or predicates skip
 this step.
 
     equiv.py VCS_NAME FXC COMBO      compile one combo and print the normalised diff
@@ -172,6 +174,12 @@ class _Flow:
             keys.append(key)
         return ids[key]
 
+    def abs(self, v):
+        key = self._key(v)
+        if key and key[0] == "lit":
+            return self.node("lit", key[1].lstrip("-"))
+        return self.node("abs", v)
+
     def neg(self, v):
         key = self._key(v)
         if key and key[0] == "lit":
@@ -221,7 +229,7 @@ class _Flow:
             else:
                 raise ValueError(text)
             if absm:
-                v = self.node("abs", v)
+                v = self.abs(v)
             if neg:
                 v = self.neg(v)
             out.append(v)
@@ -236,7 +244,42 @@ class _Flow:
                 v = self.node("sat", v)
             self.state[(reg, ch)] = v
 
+    def dot(self, op, a, b, extra):
+        sa = [self.strip(x) for x in a]
+        sb = [self.strip(x) for x in b]
+        if all(f == sa[0][1] for _, f in sa) and all(f == sb[0][1] for _, f in sb):
+            parity = (sa[0][1] + sb[0][1]) % 2
+            a, b = tuple(x for x, _ in sa), tuple(x for x, _ in sb)
+        else:
+            a, b, parity = tuple(a), tuple(b), 0
+        return self.node(op, tuple(sorted((a, b))), parity, extra)
+
+    def mask_terms(self, v):
+        """The factors of a 0/1 mask (cmp between the literals 0 and 1, or a product of such), else None."""
+        key = self._key(v)
+        if key and key[0] == "mask":
+            return key[1]
+        if key and key[0] == "cmp":
+            branches = {self._key(key[2]), self._key(key[3])}
+            if branches == {("lit", "0"), ("lit", "1")}:
+                return (v,)
+        return None
+
+    def select(self, p, a, b):
+        """cmp, with cmp(p, 0, m) and cmp(p, m, 0) on a 0/1 mask m read as a product of masks."""
+        zero = self.node("lit", "0")
+        for this, other, first in ((a, b, True), (b, a, False)):
+            if this == zero and other != zero and self.mask_terms(other):
+                one = self.node("lit", "1")
+                outer = self.node("cmp", p, zero, one) if first else self.node("cmp", p, one, zero)
+                return self.product("mul", outer, other)
+        return self.node("cmp", p, a, b)
+
     def product(self, op, a, b, *rest):
+        if op == "mul" and not rest:
+            ta, tb = self.mask_terms(a), self.mask_terms(b)
+            if ta and tb:
+                return self.node("mask", tuple(sorted(ta + tb)))
         a, na = self.strip(a)
         b, nb = self.strip(b)
         pair = tuple(sorted((a, b)))
@@ -385,28 +428,28 @@ class _Flow:
                 self.write(dest, vals, sat)
                 continue
             if base == "mad":
-                self.write(dest, [self.product("mad", x, y, z) for x, y, z in zip(*srcs)], sat)
+                vals = [self.node("add", tuple(sorted((self.product("mul", x, y), z)))) for x, y, z in zip(*srcs)]
+                self.write(dest, vals, sat)
+                continue
+            if base == "lrp":
+                vals = [self.node("add", tuple(sorted((self.product("mul", t, self.node("add", tuple(sorted((a, self.neg(b)))))), b))))
+                        for t, a, b in zip(*srcs)]
+                self.write(dest, vals, sat)
+                continue
+            if base == "cmp":
+                self.write(dest, [self.select(*vs) for vs in zip(*srcs)], sat)
                 continue
             if base in PER_CHANNEL:
                 self.write(dest, [self.node(base, *vs) for vs in zip(*srcs)], sat)
                 continue
             if base in ("dp3", "dp4", "dp2add"):
                 n = {"dp3": 3, "dp4": 4, "dp2add": 2}[base]
-                a, b = tuple(srcs[0][:n]), tuple(srcs[1][:n])
-                sa = [self.strip(x) for x in a]
-                sb = [self.strip(x) for x in b]
-                if all(f == sa[0][1] for _, f in sa) and all(f == sb[0][1] for _, f in sb):
-                    parity = (sa[0][1] + sb[0][1]) % 2
-                    a, b = tuple(x for x, _ in sa), tuple(x for x, _ in sb)
-                else:
-                    parity = 0
-                pair = tuple(sorted((a, b)))
-                v = self.node(base, pair, parity, srcs[2][0] if base == "dp2add" else None)
+                v = self.dot(base, srcs[0][:n], srcs[1][:n], srcs[2][0] if base == "dp2add" else None)
                 self.write(dest, [v] * 4, sat)
                 continue
             if base == "nrm":
-                vec = tuple(srcs[0][:3])
-                self.write(dest, [self.node("nrm", vec, c) for c in COMPS], sat)
+                scale = self.node("rsq", self.dot("dp3", srcs[0][:3], srcs[0][:3], None))
+                self.write(dest, [self.product("mul", x, scale) for x in srcs[0]], sat)
                 continue
             if base == "sincos":
                 x = srcs[0][0]

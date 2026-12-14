@@ -1,0 +1,193 @@
+// STATIC: "XOG_TYPE" "0..4"
+// STATIC: "NO_PCF" "0..0"
+// DYNAMIC: "GRAD_TEX" "0..2"
+// DYNAMIC: "VOL_HEIGHT" "0..1"
+// DYNAMIC: "GBUFFER_QUALITY" "0..2"
+
+#include "common_ps_fxc.h"
+
+const float4 g_FogParams1				: register( c8 );
+const float4 g_FogParams2				: register( c9 );
+const float4 g_FogParams3				: register( c10 );
+const float4 g_FogParams4				: register( c11 );
+const float4 g_FogParams5				: register( c12 );
+const float4 g_FogParams6				: register( c13 );
+const float4 g_FogParams7				: register( c14 );
+const float4 g_FogParams8				: register( c15 );
+const float4 g_FogParams9				: register( c16 );
+const float4 g_FogParams10				: register( c17 );
+const float4 g_FogParams11				: register( c18 );
+const float4 g_FogParams12				: register( c19 );
+const float4 g_FogParams13				: register( c20 );
+const float4 gShadowRad56_AngoFF_NOff	: register( c49 );
+const float4 viewSize					: register( c50 );
+const float4 g_eyePos					: register( c51 );
+const float4x4 matCamProjToWorld		: register( c52 );
+
+#define g_vColorTop				g_FogParams1.xyz
+#define g_vColorBottom			g_FogParams2.xyz
+#define g_flAlphaTop			g_FogParams2.w
+#define g_vSkyColor				g_FogParams3.xyz
+#define g_flSkyAlpha			g_FogParams4.w
+#define g_flFogStart			g_FogParams5.x
+#define g_flFogRange			g_FogParams5.y
+#define g_flFogRangeScale		g_FogParams5.z
+#define g_flAlphaBottom			g_FogParams5.w
+#define g_flHeightFadeStart		g_FogParams6.x
+#define g_flHeightFadeRange		g_FogParams6.y
+#define g_flHeightColorStart	g_FogParams6.z
+#define g_flHeightColorRange	g_FogParams6.w
+#define g_vNoise1Scroll			g_FogParams7.xyz
+#define g_flNoiseExponent		g_FogParams7.w
+#define g_vNoise1Scale			g_FogParams8.xyz
+#define g_flNoiseScale			g_FogParams8.w
+#define g_vNoise2Scroll			g_FogParams9.xyz
+#define g_vNoise2Scale			g_FogParams10.xyz
+#define g_vBoxCenter			g_FogParams11.xyz
+#define g_vEllipsoidScale		g_FogParams12.xyz
+#define g_vBoxExtents			g_FogParams13.xyz
+#define g_flTime				gShadowRad56_AngoFF_NOff.x
+
+sampler texDepth				: register( s0 );
+sampler texNormal				: register( s1 );
+sampler texNoise3D				: register( s2 );
+sampler2D texNoise2D			: register( s3 );
+#if GRAD_TEX == 2
+samplerCUBE texGrad				: register( s4 );
+#else
+sampler2D texGrad				: register( s4 );
+#endif
+
+struct PS_INPUT
+{
+#if XOG_TYPE >= 3
+	float3 vLightToWorld		: TEXCOORD0;
+	float3 vLightToWorldLocal	: TEXCOORD1;
+	float3 vLightPosLocal		: TEXCOORD2;
+#else
+	float4 vTexCoord			: TEXCOORD0;
+#endif
+	float2 vPos					: VPOS;
+};
+
+float TriplanarNoise( float3 vPos, float3 vWeights )
+{
+	return tex2D( texNoise2D, vPos.yz * float2( 1, -1 ) ).x * vWeights.x +
+		tex2D( texNoise2D, vPos.xz * float2( 1, -1 ) ).x * vWeights.y +
+		tex2D( texNoise2D, vPos.xy * float2( 1, -1 ) ).x * vWeights.z;
+}
+
+float XogNoise( float3 vDir )
+{
+	float3 vWeights = vDir * vDir;
+	float flNoise1 = TriplanarNoise( vDir * g_vNoise1Scale + g_flTime * g_vNoise1Scroll, vWeights );
+	float flNoise2 = TriplanarNoise( vDir * g_vNoise2Scale + g_flTime * g_vNoise2Scroll, vWeights );
+	return pow( flNoise1 * flNoise2, g_flNoiseExponent ) * g_flNoiseScale;
+}
+
+float FogDistance( float flDist )
+{
+	return saturate( ( flDist - g_flFogStart ) / ( g_flFogRange * saturate( g_flFogRangeScale ) + 0.0001f ) );
+}
+
+float3 ScreenToWorld( float3 vScreen, float flZ )
+{
+	float4 vProj;
+	vProj.xyw = vScreen * float3( 2.0f, -2.0f, 0.0f ) + float3( -1.0f, 1.0f, 1.0f );
+	vProj.z = flZ;
+	float4 vWorld = mul( vProj, matCamProjToWorld );
+	return vWorld.xyz / vWorld.w;
+}
+
+float4 main( PS_INPUT i ) : COLOR
+{
+	float3 vScreen = ( i.vPos.xyx + 0.5f ) * viewSize.xyx;
+	float2 vUV = vScreen.xy;
+
+#if ( XOG_TYPE == 1 ) || ( XOG_TYPE == 2 )
+	float3 vWorldPos = ScreenToWorld( vScreen, i.vTexCoord.z / i.vTexCoord.w );
+#else
+	float flDepth = tex2D( texDepth, vUV ).x;
+#if XOG_TYPE == 0
+	clip( flDepth - 0.000001f );
+#endif
+	float3 vWorldPos = ScreenToWorld( vScreen, 1.0f - flDepth );
+#endif
+
+	float3 vEyeToWorld = vWorldPos - g_eyePos.xyz;
+
+#if XOG_TYPE == 1
+	float3 vViewDir = normalize( vEyeToWorld );
+	return float4( XogNoise( vViewDir ) * g_vSkyColor, g_flSkyAlpha );
+#else
+
+	float flSceneDist = length( vEyeToWorld );
+	float3 vViewDir = normalize( vEyeToWorld );
+
+#if XOG_TYPE == 3
+	float3 vInvDir = 1.0f / normalize( i.vLightToWorld );
+	float3 vBoxMin = g_vBoxCenter - g_vBoxExtents;
+	float3 vBoxMax = g_vBoxCenter + g_vBoxExtents;
+	float3 vPlane0 = ( vInvDir >= 0.0f ) ? vBoxMax : vBoxMin;
+	float3 vPlane1 = ( vInvDir >= 0.0f ) ? vBoxMin : vBoxMax;
+	float3 vT0 = vInvDir * ( vPlane1 - g_eyePos.xyz );
+	float3 vT1 = vInvDir * ( vPlane0 - g_eyePos.xyz );
+	float3 vTMax = max( vT0, vT1 );
+	float3 vTMin = min( vT0, vT1 );
+	float flFar = min( min( vTMax.x, vTMax.y ), vTMax.z );
+	float flNear = max( max( vTMin.x, vTMin.y ), vTMin.z );
+	flNear = ( flNear >= 0.0f ) ? flNear : 0.0f;
+	float flEnd = min( flFar, flSceneDist );
+	float flFog = FogDistance( flEnd - flNear );
+#if VOL_HEIGHT
+	vWorldPos.z = g_eyePos.z + vViewDir.z * flEnd;
+#endif
+#elif XOG_TYPE == 4
+	float flInvLen = rsqrt( dot( i.vLightToWorldLocal, i.vLightToWorldLocal ) );
+	float3 vDirLocal = i.vLightToWorldLocal * flInvLen;
+	float3 vDirWorld = i.vLightToWorld * flInvLen;
+	float flA = dot( vDirLocal, vDirLocal );
+	float flB = 2.0f * dot( vDirLocal, i.vLightPosLocal );
+	float flC = dot( i.vLightPosLocal, i.vLightPosLocal ) - 0.25f;
+	float flDisc = flB * flB - 4.0f * flA * flC;
+	clip( flDisc );
+	float flSqrtDisc = sqrt( flDisc );
+	float flT0 = max( ( -flB - flSqrtDisc ) / ( 2.0f * flA ), 0.0f );
+	float flT1 = max( ( -flB + flSqrtDisc ) / ( 2.0f * flA ), 0.0f );
+	float flNear = min( flT0, flT1 );
+	float flFar = max( flT0, flT1 );
+	float flSceneT = flSceneDist / dot( vDirWorld, g_vEllipsoidScale );
+	clip( flSceneT - flNear );
+	float flEnd = min( flFar, flSceneT );
+	float flFog = FogDistance( length( vDirWorld * ( flEnd - flNear ) ) );
+#if VOL_HEIGHT
+	vWorldPos.z = g_eyePos.z + vViewDir.z * flNear;
+#endif
+#elif XOG_TYPE == 0
+	float flFog = FogDistance( flSceneDist );
+#else
+	float flFog = 1.0f;
+#endif
+
+	float4 vResult;
+#if ( XOG_TYPE <= 2 ) || VOL_HEIGHT
+	float flHeightFade = 1.0f - saturate( ( vWorldPos.z - g_flHeightFadeStart ) / g_flHeightFadeRange );
+	float flHeightColor = saturate( ( vWorldPos.z - g_flHeightColorStart ) / g_flHeightColorRange );
+	vResult.a = saturate( flFog * flHeightFade + lerp( g_flAlphaBottom, g_flAlphaTop, flHeightColor ) );
+	float3 vColor = lerp( g_vColorBottom, g_vColorTop, flHeightColor );
+#else
+	float flHeightColor = 0.0f;
+	vResult.a = flFog;
+	float3 vColor = g_vColorTop;
+#endif
+
+#if GRAD_TEX == 1
+	vColor = tex2D( texGrad, float2( flHeightColor, 0.0f ) ).rgb;
+#elif GRAD_TEX == 2
+	vColor = texCUBE( texGrad, -normalize( g_eyePos.xyz - vWorldPos ) ).rgb;
+#endif
+
+	vResult.rgb = XogNoise( vViewDir ) * vColor * cLightScale.x;
+	return vResult;
+#endif
+}

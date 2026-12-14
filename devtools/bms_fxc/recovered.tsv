@@ -208,6 +208,7 @@ gbteeth_gbuffer_ps30	materialsystem/stdshaders/gbteeth_gbuffer_ps30.fxc	exact
 gbteeth_gbuffer_vs30	materialsystem/stdshaders/gbteeth_gbuffer_vs30.fxc	exact
 gbteeth_ps30	materialsystem/stdshaders/gbteeth_ps30.fxc	exact
 gbteeth_vs30	materialsystem/stdshaders/gbteeth_vs30.fxc	exact
+gbxog_ps30	materialsystem/stdshaders/GBXog_ps30.fxc	equivalent
 gbxog_vs30	materialsystem/stdshaders/GBXog_vs30.fxc	exact
 grblur_ps30	materialsystem/stdshaders/grblur_ps30.fxc	exact
 grblur_vs20	materialsystem/stdshaders/grblur_vs20.fxc	exact
