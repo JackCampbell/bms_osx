@@ -26,6 +26,9 @@ depthcopy_ps20	materialsystem/stdshaders/depthcopy_ps2x.fxc	full
 depthcopy_ps20b	materialsystem/stdshaders/depthcopy_ps2x.fxc	full
 depthcopy_vs20	materialsystem/stdshaders/depthcopy_vs20.fxc	full
 depthcopy_vs30	materialsystem/stdshaders/depthcopy_vs20.fxc	full
+depthwrite_ps20	materialsystem/stdshaders/depthwrite_ps2x.fxc	full
+depthwrite_ps20b	materialsystem/stdshaders/depthwrite_ps2x.fxc	full
+depthwrite_ps30	materialsystem/stdshaders/depthwrite_ps2x.fxc	full
 fxaa_vs20	materialsystem/stdshaders/fxaa_vs20.fxc	full
 fxaa_vs30	materialsystem/stdshaders/fxaa_vs20.fxc	full
 gbcable_gbuffer_vs30	materialsystem/stdshaders/gbcable_gbuffer_vs30.fxc	full
