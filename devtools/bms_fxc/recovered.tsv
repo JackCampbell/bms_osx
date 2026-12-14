@@ -326,6 +326,7 @@ showz_ps20	materialsystem/stdshaders/showz_ps2x.fxc	exact
 showz_ps20b	materialsystem/stdshaders/showz_ps2x.fxc	exact
 showz_vs20	materialsystem/stdshaders/showz_vs20.fxc	exact
 skin_vs20	materialsystem/stdshaders/skin_vs20.fxc	exact
+skin_vs30	materialsystem/stdshaders/skin_vs20.fxc	exact
 sky_hdr_compressed_ps20	materialsystem/stdshaders/sky_hdr_compressed_ps2x.fxc	exact
 sky_hdr_compressed_ps20b	materialsystem/stdshaders/sky_hdr_compressed_ps2x.fxc	exact
 sky_hdr_compressed_rgbs_ps20	materialsystem/stdshaders/sky_hdr_compressed_rgbs_ps2x.fxc	exact
@@ -391,6 +392,7 @@ water_gbuffer_ps30	materialsystem/stdshaders/water_gbuffer_ps30.fxc	exact
 water_gbuffer_vs30	materialsystem/stdshaders/water_gbuffer_vs30.fxc	exact
 water_ps20	materialsystem/stdshaders/water_ps2x.fxc	exact
 water_ps20b	materialsystem/stdshaders/water_ps2x.fxc	exact
+water_ps30	materialsystem/stdshaders/water_ps30.fxc	equivalent
 water_vs20	materialsystem/stdshaders/Water_vs20.fxc	exact
 water_vs30	materialsystem/stdshaders/Water_vs20.fxc	exact
 watercheap_ps20	materialsystem/stdshaders/WaterCheap_ps2x.fxc	exact

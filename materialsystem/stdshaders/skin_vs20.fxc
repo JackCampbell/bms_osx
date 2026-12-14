@@ -165,9 +165,15 @@ VS_OUTPUT main( const VS_INPUT v )
 	o.baseTexCoord.w = dot( v.vTexCoord0, cDetailTexCoordTransform[1] );
 
 	// Tangent space transform
+#if defined( SHADER_MODEL_VS_3_0 )
+	o.tangentSpaceTranspose[0] = worldTangentS;
+	o.tangentSpaceTranspose[1] = worldTangentT;
+	o.tangentSpaceTranspose[2] = worldNormal;
+#else
 	o.tangentSpaceTranspose[0] = float3( worldTangentS.x, worldTangentT.x, worldNormal.x );
 	o.tangentSpaceTranspose[1] = float3( worldTangentS.y, worldTangentT.y, worldNormal.y );
 	o.tangentSpaceTranspose[2] = float3( worldTangentS.z, worldTangentT.z, worldNormal.z );
+#endif
 
 	return o;
 }
