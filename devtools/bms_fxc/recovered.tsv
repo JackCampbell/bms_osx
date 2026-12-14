@@ -15,6 +15,13 @@ bms_retroscanlines_ps20	materialsystem/stdshaders/bms_retroscanlines_ps2x.fxc	fu
 bms_retroscanlines_ps20b	materialsystem/stdshaders/bms_retroscanlines_ps2x.fxc	full
 bms_scanlines_ps20	materialsystem/stdshaders/bms_scanlines_ps2x.fxc	full
 bms_scanlines_ps20b	materialsystem/stdshaders/bms_scanlines_ps2x.fxc	full
+grfinal_vs20	materialsystem/stdshaders/grfinal_vs20.fxc	full
+grfinal_vs30	materialsystem/stdshaders/grfinal_vs30.fxc	full
+grmask_ps20	materialsystem/stdshaders/grmask_ps2x.fxc	full
+grmask_ps20b	materialsystem/stdshaders/grmask_ps2x.fxc	full
+grmask_ps30	materialsystem/stdshaders/grmask_ps30.fxc	full
+grmask_vs20	materialsystem/stdshaders/grmask_vs20.fxc	full
+grmask_vs30	materialsystem/stdshaders/grmask_vs30.fxc	full
 lightmappedgeneric_vs20	materialsystem/stdshaders/lightmappedgeneric_vs20.fxc	full
 lightmappedgeneric_vs30	materialsystem/stdshaders/lightmappedgeneric_vs20.fxc	full
 screenspaceeffect_vs20	materialsystem/stdshaders/screenspaceeffect_vs20.fxc	full
