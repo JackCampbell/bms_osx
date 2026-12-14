@@ -336,6 +336,8 @@ sky_hdr_compressed_rgbs_ps20b	materialsystem/stdshaders/sky_hdr_compressed_rgbs_
 sky_ps20	materialsystem/stdshaders/sky_ps2x.fxc	exact
 sky_ps20b	materialsystem/stdshaders/sky_ps2x.fxc	exact
 sky_vs20	materialsystem/stdshaders/sky_vs20.fxc	exact
+solidenergy_ps30	materialsystem/stdshaders/solidenergy_ps30.fxc	exact
+solidenergy_vs30	materialsystem/stdshaders/solidenergy_vs30.fxc	exact
 splinecard_vs11	materialsystem/stdshaders/splinecard_vsxx.fxc	exact
 splinecard_vs20	materialsystem/stdshaders/splinecard_vsxx.fxc	exact
 splinecard_vs30	materialsystem/stdshaders/splinecard_vsxx.fxc	exact
