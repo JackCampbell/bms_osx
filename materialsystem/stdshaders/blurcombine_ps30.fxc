@@ -1,0 +1,17 @@
+// STATIC: "TAKE_AVG"		"0..1"
+
+sampler2D FBSampler		: register( s0 );
+sampler2D BloomSampler	: register( s1 );
+
+struct PS_INPUT
+{
+	float2 fbTexCoord		: TEXCOORD0;
+	float2 bloomTexCoord	: TEXCOORD2;
+};
+
+float4 main( PS_INPUT i ) : COLOR
+{
+	float3 fb = tex2D( FBSampler, i.fbTexCoord ).rgb;
+	float3 bloom = tex2D( BloomSampler, i.bloomTexCoord ).rgb;
+	return float4( ( fb + bloom ) * 0.5f, 1.0f );
+}

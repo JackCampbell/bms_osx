@@ -1,0 +1,21 @@
+sampler2D texDepth		: register( s0 );
+
+struct PS_INPUT
+{
+	float2 texCoord			: TEXCOORD0;
+};
+
+struct PS_OUTPUT
+{
+	float4 color			: COLOR0;
+	float depth				: DEPTH0;
+};
+
+PS_OUTPUT main( PS_INPUT i )
+{
+	PS_OUTPUT o;
+	float depth = tex2D( texDepth, i.texCoord ).x;
+	o.color = depth;
+	o.depth = depth;
+	return o;
+}
