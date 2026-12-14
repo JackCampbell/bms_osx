@@ -52,6 +52,7 @@ fxaa_vs30	materialsystem/stdshaders/fxaa_vs20.fxc	full
 gb4way_gbuffer_vs30	materialsystem/stdshaders/GB4way_GBuffer_vs30.fxc	full
 gb4way_vs30	materialsystem/stdshaders/GB4way_vs30.fxc	full
 gbbrush_gbuffer_vs30	materialsystem/stdshaders/GBBrush_GBuffer_vs30.fxc	full
+gbbrush_vs30	materialsystem/stdshaders/GBBrush_vs30.fxc	full
 gbcable_gbuffer_ps30	materialsystem/stdshaders/GBCable_GBuffer_ps30.fxc	full
 gbcable_gbuffer_vs30	materialsystem/stdshaders/GBcable_GBuffer_vs30.fxc	full
 gbcable_ps30	materialsystem/stdshaders/GBcable_ps30.fxc	full
