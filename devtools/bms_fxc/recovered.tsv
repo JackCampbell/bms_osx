@@ -187,6 +187,8 @@ gbfast_vs30	materialsystem/stdshaders/GBFast_vs30.fxc	exact
 gblight_vs20	materialsystem/stdshaders/gblight_vs20.fxc	exact
 gblight_vs30	materialsystem/stdshaders/GBLight_vs30.fxc	exact
 gbprop_debug_vs30	materialsystem/stdshaders/GBProp_debug_vs30.fxc	exact
+gbprop_gbuffer_ps30	materialsystem/stdshaders/GBProp_Gbuffer_ps30.fxc	equivalent
+gbprop_gbuffer_ps30_togl	materialsystem/stdshaders/GBProp_Gbuffer_ps30.fxc	equivalent
 gbprop_gbuffer_vs30	materialsystem/stdshaders/GBProp_Gbuffer_vs30.fxc	exact
 gbprop_vs30	materialsystem/stdshaders/GBProp_vs30.fxc	equivalent
 gbprop_vs30_togl	materialsystem/stdshaders/GBProp_vs30.fxc	equivalent
