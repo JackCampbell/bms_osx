@@ -2,6 +2,7 @@
 black_ps20	materialsystem/stdshaders/black_ps2x.fxc	full
 black_ps20b	materialsystem/stdshaders/black_ps2x.fxc	full
 black_vs20	materialsystem/stdshaders/black_vs20.fxc	full
+blurcombine_final_ps30	materialsystem/stdshaders/blurcombine_final_ps30.fxc	full
 blurcombine_ps30	materialsystem/stdshaders/blurcombine_ps30.fxc	full
 bms_color_mod_pass_ps20	materialsystem/stdshaders/bms_color_mod_pass_ps2x.fxc	full
 bms_color_mod_pass_ps20b	materialsystem/stdshaders/bms_color_mod_pass_ps2x.fxc	full
@@ -27,6 +28,7 @@ debugshadowbuffer_ps20	materialsystem/stdshaders/debugshadowbuffer_ps2x.fxc	full
 debugshadowbuffer_ps20b	materialsystem/stdshaders/debugshadowbuffer_ps2x.fxc	full
 depthcopy_ps20	materialsystem/stdshaders/depthcopy_ps2x.fxc	full
 depthcopy_ps20b	materialsystem/stdshaders/depthcopy_ps2x.fxc	full
+depthcopy_ps30	materialsystem/stdshaders/depthcopy_ps2x.fxc	full
 depthcopy_vs20	materialsystem/stdshaders/depthcopy_vs20.fxc	full
 depthcopy_vs30	materialsystem/stdshaders/depthcopy_vs20.fxc	full
 depthwrite_ps20	materialsystem/stdshaders/depthwrite_ps2x.fxc	full
@@ -39,9 +41,11 @@ eyes_vs30	materialsystem/stdshaders/Eyes_vs20.fxc	full
 fxaa_vs20	materialsystem/stdshaders/fxaa_vs20.fxc	full
 fxaa_vs30	materialsystem/stdshaders/fxaa_vs20.fxc	full
 gbcable_gbuffer_vs30	materialsystem/stdshaders/gbcable_gbuffer_vs30.fxc	full
+gbcable_ps30	materialsystem/stdshaders/gbcable_ps30.fxc	full
 gbcable_vs30	materialsystem/stdshaders/gbcable_vs30.fxc	full
 gbcsm_vs30	materialsystem/stdshaders/gbcsm_vs30.fxc	full
 gblight_vs20	materialsystem/stdshaders/gblight_vs20.fxc	full
+gblight_vs30	materialsystem/stdshaders/gblight_vs30.fxc	full
 grblur_vs20	materialsystem/stdshaders/grblur_vs20.fxc	full
 grblur_vs30	materialsystem/stdshaders/grblur_vs30.fxc	full
 grdisk_ps30	materialsystem/stdshaders/grdisk_ps30.fxc	full
@@ -82,6 +86,7 @@ vertexcolor_ps20	materialsystem/stdshaders/vertexcolor_ps2x.fxc	full
 vertexcolor_ps20b	materialsystem/stdshaders/vertexcolor_ps2x.fxc	full
 vertexlit_and_unlit_generic_bump_vs30	materialsystem/stdshaders/vertexlit_and_unlit_generic_bump_vs20.fxc	full
 vortwarp_vs30	materialsystem/stdshaders/vortwarp_vs20.fxc	full
+water_gbuffer_ps30	materialsystem/stdshaders/water_gbuffer_ps30.fxc	full
 water_gbuffer_vs30	materialsystem/stdshaders/water_gbuffer_vs30.fxc	full
 watercheap_ps20	materialsystem/stdshaders/WaterCheap_ps2x.fxc	full
 watercheap_ps20b	materialsystem/stdshaders/WaterCheap_ps2x.fxc	full
