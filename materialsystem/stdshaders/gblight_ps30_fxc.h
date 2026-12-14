@@ -338,7 +338,11 @@ PS_OUTPUT main( PS_INPUT i )
 	o.vColor0.rgb = vNormal * 0.5f + 0.5f;
 #endif
 #ifdef GBLIGHT_TOGL
-	o.vColor0.rgb = max( o.vColor0.rgb, 0.0f );
+	o.vColor0 = max( o.vColor0, 0.0f );
+#if LIGHTBUFFER_QUALITY > 0
+	o.vColor1 = max( o.vColor1, 0.0f );
+	o.vColor2 = max( o.vColor2, 0.0f );
+#endif
 #endif
 	return o;
 #endif
@@ -384,7 +388,11 @@ PS_OUTPUT main( PS_INPUT i )
 	o.vColor0.rgb = vNormal * 0.5f + 0.5f;
 #endif
 #ifdef GBLIGHT_TOGL
-	o.vColor0.rgb = max( o.vColor0.rgb, 0.0f );
+	o.vColor0 = max( o.vColor0, 0.0f );
+#if LIGHTBUFFER_QUALITY > 0
+	o.vColor1 = max( o.vColor1, 0.0f );
+	o.vColor2 = max( o.vColor2, 0.0f );
+#endif
 #endif
 	return o;
 }
