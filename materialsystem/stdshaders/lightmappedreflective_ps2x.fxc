@@ -15,6 +15,12 @@
 
 #include "common_ps_fxc.h"
 
+static const float3 g_vReflectiveBumpBasis[3] = {
+	float3( 0.81649661064147949f, 0.0f, OO_SQRT_3 ),
+	float3( -0.40824830532073975f, 0.70710676908493042f, OO_SQRT_3 ),
+	float3( -0.40824830532073975f, -0.70710676908493042f, OO_SQRT_3 )
+};
+
 sampler RefractSampler			: register( s0 );
 sampler BaseTextureSampler		: register( s1 );
 sampler ReflectSampler			: register( s2 );
@@ -115,9 +121,9 @@ float4 main( PS_INPUT i ) : COLOR
 	HALF3 lightmapColor3 = tex2D( LightmapSampler, bumpCoord3 );
 
 	float3 dp;
-	dp.x = saturate( dot( vNormal, bumpBasis[0] ) );
-	dp.y = saturate( dot( vNormal, bumpBasis[1] ) );
-	dp.z = saturate( dot( vNormal, bumpBasis[2] ) );
+	dp.x = saturate( dot( vNormal, g_vReflectiveBumpBasis[0] ) );
+	dp.y = saturate( dot( vNormal, g_vReflectiveBumpBasis[1] ) );
+	dp.z = saturate( dot( vNormal, g_vReflectiveBumpBasis[2] ) );
 	dp *= dp;
 	
 	float3 diffuseLighting = dp.x * lightmapColor1 +
