@@ -13,12 +13,12 @@ if [ ! -d "$stage/bin" ]; then
   cp -c -R "$base" "$stage"
 fi
 modules="bin/libtometal.dylib bin/shaderapimetal.dylib bin/launcher.dylib bin/BlackMesaUI.dylib ${STAGE_EXTRA:-}"
-# tometal's shipped shader libraries and pipeline list (shipped.py), when the build has them: only if they match
+# tometal's shipped shader libraries (shipped.py), when the build has them: only if they match
 # this tree (STAGE_UNCHECKED_METAL=1 for an experiment).
 here=$(cd "$(dirname "$0")" && pwd)
-if ls "$build"/game/bin/tometal_shaders.*.metallib >/dev/null 2>&1 || [ -f "$build/game/bin/tometal_pipelines.bin" ]; then
+if ls "$build"/game/bin/tometal_shaders.*.metallib >/dev/null 2>&1; then
   if ! python3 "$here/shipped.py" check "$here/../../../../.." "$build/game/bin" && [ "${STAGE_UNCHECKED_METAL:-0}" != 1 ]; then
-    echo "stage_metal.sh: the Metal shader libraries or pipeline list do not match this tree; rebuild them with waf" >&2
+    echo "stage_metal.sh: the Metal shader libraries do not match this tree; rebuild them with waf" >&2
     exit 1
   fi
 fi
@@ -26,17 +26,11 @@ if ls "$build"/game/bin/tometal_shaders.*.metallib >/dev/null 2>&1; then
   rm -f "$stage"/bin/tometal_shaders.*.metallib
   cp "$build"/game/bin/tometal_shaders.*.metallib "$stage/bin/"
 fi
-# The pipelines compiled offline, one archive per GPU architecture (shipped.py build): replaced as a whole.
-rm -rf "$stage/bin/tometal_pipelines"
-if [ -d "$build/game/bin/tometal_pipelines" ]; then
-  cp -R "$build/game/bin/tometal_pipelines" "$stage/bin/"
+rm -rf "$stage/bin/tometal_pipelines" "$stage/bin/tometal_pipelines.bin" "$stage/bin/tometal_maprecipes.bin"
+if [ -f "$build/game/bin/tometal_shipped.json" ]; then
+  rm -f "$stage/bin/tometal_shipped.json"
+  cp "$build/game/bin/tometal_shipped.json" "$stage/bin/"
 fi
-for f in tometal_pipelines.bin tometal_maprecipes.bin tometal_shipped.json; do
-  if [ -f "$build/game/bin/$f" ]; then
-    rm -f "$stage/bin/$f"
-    cp "$build/game/bin/$f" "$stage/bin/"
-  fi
-done
 for m in $modules; do
   src="$build/game/$m"
   [ -f "$src" ] || { echo "missing $src" >&2; exit 1; }

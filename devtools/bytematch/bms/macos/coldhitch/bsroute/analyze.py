@@ -48,7 +48,7 @@ for name, a, b in windows:
             tot["frame"] += num(r"hitch ([\d.]+) ms", x)
             tot["pipeline builds"] += num(r"pipeline builds ([\d.]+) ms", x)
             tot["shader compile waits"] += num(r"shader compile waits ([\d.]+) ms", x)
-            tot["budgeted waits"] += num(r"budgeted pipeline waits ([\d.]+) ms", x)
+            tot["pipeline waits"] += num(r"(?:budgeted )?pipeline waits ([\d.]+) ms", x)
             tot["shaders created"] += num(r"shaders created ([\d.]+) ms", x)
             tot["translations"] += num(r"translations ([\d.]+) ms", x)
             tot["archive lookups"] += num(r"archive lookups ([\d.]+)", x)
