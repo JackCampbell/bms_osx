@@ -41,6 +41,8 @@ depthcopy_vs30	materialsystem/stdshaders/depthCopy_vs20.fxc	full
 depthwrite_ps20	materialsystem/stdshaders/depthwrite_ps2x.fxc	full
 depthwrite_ps20b	materialsystem/stdshaders/depthwrite_ps2x.fxc	full
 depthwrite_ps30	materialsystem/stdshaders/depthwrite_ps2x.fxc	full
+depthwrite_vs20	materialsystem/stdshaders/depthwrite_vs20.fxc	full
+depthwrite_vs30	materialsystem/stdshaders/depthwrite_vs20.fxc	full
 emissive_scroll_blended_pass_vs30	materialsystem/stdshaders/emissive_scroll_blended_pass_vs20.fxc	full
 eye_refract_vs30	materialsystem/stdshaders/eye_refract_vs20.fxc	full
 eyes_flashlight_vs30	materialsystem/stdshaders/eyes_flashlight_vs20.fxc	full
@@ -65,6 +67,7 @@ gbeyes_vs30	materialsystem/stdshaders/GBEyes_vs30.fxc	full
 gbfast_ps30	materialsystem/stdshaders/GBFast_ps30.fxc	full
 gblight_vs20	materialsystem/stdshaders/gblight_vs20.fxc	full
 gblight_vs30	materialsystem/stdshaders/GBLight_vs30.fxc	full
+gbprop_gbuffer_vs30	materialsystem/stdshaders/GBProp_Gbuffer_vs30.fxc	full
 gbteeth_gbuffer_ps30	materialsystem/stdshaders/gbteeth_gbuffer_ps30.fxc	full
 gbteeth_gbuffer_vs30	materialsystem/stdshaders/gbteeth_gbuffer_vs30.fxc	full
 gbteeth_ps30	materialsystem/stdshaders/gbteeth_ps30.fxc	full
