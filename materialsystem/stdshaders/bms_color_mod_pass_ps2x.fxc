@@ -1,0 +1,19 @@
+// STATIC: "COLORMASKTEXTURE"		"0..1"
+
+#include "common_ps_fxc.h"
+
+sampler ColorMaskSampler		: register( s0 );
+
+const float4 g_Modulation[3]	: register( c0 );
+
+struct PS_INPUT
+{
+	float2 texCoord			: TEXCOORD0;
+};
+
+float4 main( PS_INPUT i ) : COLOR
+{
+	float4 mask = tex2D( ColorMaskSampler, i.texCoord );
+	float3 color = mask.r * g_Modulation[0].rgb + mask.g * g_Modulation[1].rgb + mask.b * g_Modulation[2].rgb;
+	return float4( color, 1.0f );
+}
