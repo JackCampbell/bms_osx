@@ -57,6 +57,15 @@ class Server:
     def preprocess(self, directory, source, profile, defines):
         return self.request(2, directory, source, profile, defines)
 
+    def disassemble(self, code):
+        self.proc.stdin.write(struct.pack("<II", 3, len(code)) + code)
+        self.proc.stdin.flush()
+        hr, = struct.unpack("<I", self._read(4))
+        n, = struct.unpack("<I", self._read(4))
+        listing = self._read(n)
+        self._read(4)
+        return listing.rstrip(b"\0").decode("latin-1")
+
     def close(self):
         self.proc.stdin.close()
         self.proc.wait()

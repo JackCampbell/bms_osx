@@ -1,0 +1,39 @@
+#include "common_ps_fxc.h"
+
+#define NUM_SAMPLES 15
+
+sampler FBSampler				: register( s0 );
+
+const float4 g_Constants1		: register( c0 );
+const float4 g_vLightPos		: register( c1 );
+
+#define g_flWeight		g_Constants1.x
+#define g_flDecay		g_Constants1.y
+#define g_flDensity		g_Constants1.z
+#define g_flExposure	g_Constants1.w
+
+struct PS_INPUT
+{
+	float2 texCoord			: TEXCOORD0;
+};
+
+float4 main( PS_INPUT i ) : COLOR
+{
+	float2 texCoord = i.texCoord;
+	float2 deltaTexCoord = ( texCoord - g_vLightPos.xy );
+	deltaTexCoord *= 1.0f / NUM_SAMPLES * g_flDensity;
+
+	float4 color = tex2D( FBSampler, texCoord );
+	float illuminationDecay = 1.0f;
+
+	for ( int s = 0; s < NUM_SAMPLES; s++ )
+	{
+		texCoord -= deltaTexCoord;
+		float4 sample = tex2D( FBSampler, texCoord );
+		sample *= illuminationDecay * g_flWeight;
+		color += sample;
+		illuminationDecay *= g_flDecay;
+	}
+
+	return color * g_flExposure;
+}

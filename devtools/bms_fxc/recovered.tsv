@@ -1,0 +1,3 @@
+# retail VCS name	source (relative to the repo root)	verified
+bms_godrays_ps20b	materialsystem/stdshaders/bms_godrays_ps20b.fxc	full
+bms_godrays_vs20	materialsystem/stdshaders/bms_godrays_vs20.fxc	full

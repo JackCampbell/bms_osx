@@ -4,7 +4,8 @@
 
    Request:  u32 op (1 compile, 2 preprocess), str include_dir, str source_name, str profile,
              u32 ndefines, ndefines * (str name, str value)      str = u32 length + bytes
-   Reply:    u32 hresult, u32 length, bytes (bytecode or preprocessed text), u32 length, errors */
+             or u32 op 3 (disassemble), str bytecode
+   Reply:    u32 hresult, u32 length, bytes (bytecode, preprocessed text or listing), u32 length, errors */
 #include <windows.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -30,6 +31,7 @@ struct Include { const IncludeVtbl *v; };
 
 typedef HRESULT (WINAPI *CompileFn)(const char *, UINT, const MACRO *, Include *, const char *, const char *,
                                     DWORD, Buffer **, Buffer **, void **);
+typedef HRESULT (WINAPI *DisassembleFn)(const DWORD *, BOOL, const char *, Buffer **);
 typedef HRESULT (WINAPI *PreprocessFn)(const char *, UINT, const MACRO *, Include *, Buffer **, Buffer **);
 
 static char g_dir[MAX_PATH];
@@ -124,10 +126,21 @@ int main(int argc, char **argv)
     if (!d3dx) { fprintf(stderr, "cannot load d3dx\n"); return 1; }
     CompileFn compile = (CompileFn)GetProcAddress(d3dx, "D3DXCompileShader");
     PreprocessFn preprocess = (PreprocessFn)GetProcAddress(d3dx, "D3DXPreprocessShader");
-    if (!compile || !preprocess) { fprintf(stderr, "missing exports\n"); return 1; }
+    DisassembleFn disassemble = (DisassembleFn)GetProcAddress(d3dx, "D3DXDisassembleShader");
+    if (!compile || !preprocess || !disassemble) { fprintf(stderr, "missing exports\n"); return 1; }
     for (;;) {
         DWORD op, count;
         if (!read_u32(&op)) break;
+        if (op == 3) {
+            char *code = read_str();
+            Buffer *listing = NULL;
+            if (!code) break;
+            write_u32((DWORD)disassemble((const DWORD *)code, FALSE, NULL, &listing));
+            write_buffer(listing);
+            write_u32(0);
+            free(code);
+            continue;
+        }
         char *dir = read_str(), *source = read_str(), *profile = read_str();
         if (!profile || !read_u32(&count)) break;
         MACRO *macros = calloc(count + 1, sizeof *macros);
