@@ -208,8 +208,12 @@ def main():
     pool = fxcclient.Pool(args.jobs)
     try:
         def preprocess(server, c):
-            hr, text, errors = server.preprocess(root, source, cfg.profile, cfg.macros(c))
-            return c, hr, h("obj", cfg.profile, text) if hr == 0 else h("pperr", c, errors)
+            for _ in range(3):
+                hr, text, errors = server.preprocess(root, source, cfg.profile, cfg.macros(c))
+                if errors != CRASHED:
+                    break
+            # A combo that fails to preprocess compiles on its own, keyed by this exact source and combo.
+            return c, hr, h("obj", cfg.profile, text) if hr == 0 else h("pp-failed", ppkey[c])
         rows = [(ppkey[c], d, hr) for c, hr, d in pool.map(preprocess, missing)]
         cache.put("pp", [(k, d) for k, d, hr in rows if hr == 0])
         digest.update({k: d for k, d, hr in rows})
