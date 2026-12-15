@@ -1,4 +1,4 @@
-# retail VCS name	source (relative to the repo root)	level: exact (byte-identical) or equivalent (equiv.py)
+# retail VCS name	source (relative to the repo root)	level: exact (byte-identical) or equivalent (equiv.py)	compiler, when not retail's d3dx9_42
 accumbuff4sample_ps20	materialsystem/stdshaders/AccumBuff4Sample_ps2x.fxc	exact
 accumbuff4sample_ps20b	materialsystem/stdshaders/AccumBuff4Sample_ps2x.fxc	exact
 accumbuff5sample_ps20	materialsystem/stdshaders/accumbuff5sample_ps2x.fxc	exact

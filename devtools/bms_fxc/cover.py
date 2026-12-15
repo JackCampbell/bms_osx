@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check an .fxc against a retail Black Mesa shader on a covering set of combos.
 
-    cover.py VCS_NAME FXC [--jobs N] [--strength T] [--seed S] [--list]
+    cover.py VCS_NAME FXC [--jobs N] [--strength T] [--seed S] [--list] [--d3dx d3dx9_31]
 
 The covering set is a small subset of retail's combos in which every combination of values of any
 T combo defines (default 3) that occurs in retail occurs at least once. Each combo in it is checked
@@ -10,7 +10,8 @@ like verify.py --equiv. The source's combo layout and skips must give exactly re
 Everything slow goes through one cache (cache.sqlite under the work directory): preprocessed-source
 digests, compiled bytecode keyed by preprocessed source, disassembly, equivalence results and
 retail's combo list. Combos whose preprocessed source is identical compile once, across runs and
-across shaders, so a rerun after an edit only compiles the combos the edit changed.
+across shaders, so a rerun after an edit only compiles the combos the edit changed. --d3dx compiles with
+another D3DX (see fxcclient.D3DX); its builds are cached apart from retail's compiler.
 """
 import argparse
 import hashlib
@@ -169,6 +170,7 @@ def main():
     ap.add_argument("--strength", type=int, default=3)
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--list", action="store_true", help="print the covering set and exit")
+    ap.add_argument("--d3dx", choices=sorted(fxcclient.D3DX), default="d3dx9_42")
     args = ap.parse_args()
     t0 = time.time()
     fxc = Path(args.fxc)
@@ -202,10 +204,11 @@ def main():
 
     root, source = fxc.resolve().parent, fxc.name
     closure = include_closure(fxc)
-    ppkey = {int(c): h("pp", closure, source, cfg.profile, cfg.macros(int(c))) for c in picked}
+    compiler = () if args.d3dx == "d3dx9_42" else (args.d3dx,)
+    ppkey = {int(c): h("pp", closure, source, cfg.profile, cfg.macros(int(c)), *compiler) for c in picked}
     digest = cache.get("pp", "digest", ppkey.values())
     missing = [c for c in ppkey if ppkey[c] not in digest]
-    pool = fxcclient.Pool(args.jobs)
+    pool = fxcclient.Pool(args.jobs, args.d3dx)
     try:
         def preprocess(server, c):
             for _ in range(3):
@@ -213,7 +216,7 @@ def main():
                 if errors != CRASHED:
                     break
             # A combo that fails to preprocess compiles on its own, keyed by this exact source and combo.
-            return c, hr, h("obj", cfg.profile, text) if hr == 0 else h("pp-failed", ppkey[c])
+            return c, hr, h("obj", cfg.profile, text, *compiler) if hr == 0 else h("pp-failed", ppkey[c])
         rows = [(ppkey[c], d, hr) for c, hr, d in pool.map(preprocess, missing)]
         cache.put("pp", [(k, d) for k, d, hr in rows if hr == 0])
         digest.update({k: d for k, d, hr in rows})

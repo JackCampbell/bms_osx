@@ -8,6 +8,7 @@ retail's set of combos, and every combo must compile to retail's bytecode. Combo
 source is identical are compiled once. With --sample N only N static combos are compiled.
 With --equiv a combo also passes when its program is equivalent to retail's (see equiv.py): the same
 instructions once uniforms are named through the CTAB and literal constants are resolved to values.
+With --d3dx d3dx9_31 the source is compiled with that older D3DX instead of retail's.
 Exit status 0 means a full match.
 """
 import argparse
@@ -127,8 +128,9 @@ def main():
     parser.add_argument("--sample", type=int, default=0)
     parser.add_argument("--jobs", type=int, default=8)
     parser.add_argument("--show", type=int, default=3, help="mismatching combos to list")
+    parser.add_argument("--d3dx", choices=sorted(fxcclient.D3DX), default="d3dx9_42")
     args = parser.parse_args()
-    pool = fxcclient.Pool(args.jobs)
+    pool = fxcclient.Pool(args.jobs, args.d3dx)
     try:
         ok, report = verify(args.name, args.fxc, pool, args.sample, args.show, equivalent=args.equiv)
     finally:
