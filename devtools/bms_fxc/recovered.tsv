@@ -336,6 +336,8 @@ shatteredglass_vs20	materialsystem/stdshaders/ShatteredGlass_vs20.fxc	exact
 showz_ps20	materialsystem/stdshaders/showz_ps2x.fxc	exact
 showz_ps20b	materialsystem/stdshaders/showz_ps2x.fxc	exact
 showz_vs20	materialsystem/stdshaders/showz_vs20.fxc	exact
+skin_ps30	materialsystem/stdshaders/skin_ps30.fxc	equivalent
+skin_ps30_togl	materialsystem/stdshaders/skin_ps30_togl.fxc	equivalent
 skin_vs20	materialsystem/stdshaders/skin_vs20.fxc	exact
 skin_vs30	materialsystem/stdshaders/skin_vs20.fxc	exact
 sky_hdr_compressed_ps20	materialsystem/stdshaders/sky_hdr_compressed_ps2x.fxc	exact
