@@ -177,6 +177,8 @@ gb4way_vs30	materialsystem/stdshaders/GB4way_vs30.fxc	exact
 gbbrush_gbuffer_ps30	materialsystem/stdshaders/GBBrush_GBuffer_ps30.fxc	equivalent
 gbbrush_gbuffer_ps30_togl	materialsystem/stdshaders/GBBrush_GBuffer_ps30.fxc	equivalent
 gbbrush_gbuffer_vs30	materialsystem/stdshaders/GBBrush_GBuffer_vs30.fxc	exact
+gbbrush_ps30	materialsystem/stdshaders/GBBrush_ps30.fxc	equivalent
+gbbrush_ps30_togl	materialsystem/stdshaders/GBBrush_ps30_togl.fxc	equivalent
 gbbrush_vs30	materialsystem/stdshaders/GBBrush_vs30.fxc	exact
 gbcable_gbuffer_ps30	materialsystem/stdshaders/GBCable_GBuffer_ps30.fxc	exact
 gbcable_gbuffer_vs30	materialsystem/stdshaders/GBcable_GBuffer_vs30.fxc	exact
