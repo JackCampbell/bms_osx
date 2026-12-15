@@ -153,6 +153,8 @@ eyes_ps20b	materialsystem/stdshaders/eyes_ps2x.fxc	exact
 eyes_ps30	materialsystem/stdshaders/eyes_ps2x.fxc	exact
 eyes_vs20	materialsystem/stdshaders/Eyes_vs20.fxc	exact
 eyes_vs30	materialsystem/stdshaders/Eyes_vs20.fxc	exact
+fade_blur_ps20	materialsystem/stdshaders/fade_blur_ps2x.fxc	equivalent
+fade_blur_ps20b	materialsystem/stdshaders/fade_blur_ps2x.fxc	equivalent
 fillrate_ps20	materialsystem/stdshaders/fillrate_ps2x.fxc	exact
 fillrate_ps20b	materialsystem/stdshaders/fillrate_ps2x.fxc	exact
 fillrate_vs20	materialsystem/stdshaders/fillrate_vs20.fxc	exact

@@ -1,0 +1,19 @@
+#include "common_ps_fxc.h"
+
+sampler g_sBase				: register( s0 );
+
+const float g_flAlpha		: register( c0 );
+const float g_flDesaturate	: register( c1 );
+
+struct PS_INPUT
+{
+	float2 vTexCoord		: TEXCOORD0;
+};
+
+float4 main( PS_INPUT i ) : COLOR
+{
+	float3 vColor = tex2D( g_sBase, i.vTexCoord ).rgb;
+	float flLuminance = dot( vColor, float3( 0.2125f, 0.7154f, 0.0721f ) );
+	vColor = lerp( vColor, flLuminance, saturate( g_flDesaturate ) );
+	return float4( vColor, g_flAlpha );
+}
