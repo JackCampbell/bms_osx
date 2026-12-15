@@ -4,6 +4,7 @@ accumbuff4sample_ps20b	materialsystem/stdshaders/AccumBuff4Sample_ps2x.fxc	exact
 accumbuff5sample_ps20	materialsystem/stdshaders/accumbuff5sample_ps2x.fxc	exact
 accumbuff5sample_ps20b	materialsystem/stdshaders/accumbuff5sample_ps2x.fxc	exact
 aftershock_ps20	materialsystem/stdshaders/aftershock_ps2x.fxc	exact
+aftershock_ps20b	materialsystem/stdshaders/aftershock_ps2x.fxc	equivalent	d3dx9_31
 aftershock_vs20	materialsystem/stdshaders/aftershock_vs20.fxc	exact
 appchooser360movie_ps20	materialsystem/stdshaders/appchooser360movie_ps2x.fxc	exact
 appchooser360movie_ps20b	materialsystem/stdshaders/appchooser360movie_ps2x.fxc	exact
@@ -80,6 +81,7 @@ copyshader_ps30	materialsystem/stdshaders/copyshader_ps2x.fxc	exact
 copyshader_vs20	materialsystem/stdshaders/copyshader_vs20.fxc	exact
 copyshader_vs30	materialsystem/stdshaders/copyshader_vs20.fxc	exact
 core_ps20	materialsystem/stdshaders/core_ps2x.fxc	exact
+core_ps20b	materialsystem/stdshaders/core_ps2x.fxc	equivalent	d3dx9_31
 core_vs20	materialsystem/stdshaders/core_vs20.fxc	exact
 csmshadowbuffer_ps30	materialsystem/stdshaders/csmshadowbuffer_ps30.fxc	equivalent
 csmshadowbuffer_vs30	materialsystem/stdshaders/csmshadowbuffer_vs30.fxc	exact
@@ -142,6 +144,8 @@ eye_refract_ps20b	materialsystem/stdshaders/eye_refract_ps2x.fxc	exact
 eye_refract_ps30	materialsystem/stdshaders/eye_refract_ps2x.fxc	exact
 eye_refract_vs20	materialsystem/stdshaders/eye_refract_vs20.fxc	exact
 eye_refract_vs30	materialsystem/stdshaders/eye_refract_vs20.fxc	exact
+eyeglint_ps20	materialsystem/stdshaders/eyeglint_ps2x.fxc	equivalent	d3dx9_31
+eyeglint_ps20b	materialsystem/stdshaders/eyeglint_ps2x.fxc	equivalent	d3dx9_31
 eyeglint_vs20	materialsystem/stdshaders/eyeglint_vs20.fxc	exact
 eyes_flashlight_ps20	materialsystem/stdshaders/eyes_flashlight_ps2x.fxc	exact
 eyes_flashlight_ps20b	materialsystem/stdshaders/eyes_flashlight_ps2x.fxc	exact
