@@ -123,6 +123,7 @@ depthwrite_ps30	materialsystem/stdshaders/depthwrite_ps2x.fxc	exact
 depthwrite_vs20	materialsystem/stdshaders/depthwrite_vs20.fxc	exact
 depthwrite_vs30	materialsystem/stdshaders/depthwrite_vs20.fxc	exact
 downsample_nohdr_ps20	materialsystem/stdshaders/Downsample_nohdr_ps2x.fxc	exact
+downsample_nohdr_ps20b	materialsystem/stdshaders/Downsample_nohdr_ps2x.fxc	exact
 downsample_nohdr_ps30	materialsystem/stdshaders/Downsample_nohdr_ps30.fxc	exact
 downsample_ps20	materialsystem/stdshaders/Downsample_ps2x.fxc	exact
 downsample_ps20b	materialsystem/stdshaders/Downsample_ps2x.fxc	exact
