@@ -1645,7 +1645,7 @@ static uint MtlDeclaredSamplers( const DWORD *p )
 
 // A family member's combo values, from shaderapi's label "<ps|vs>-file <name> <ps|vs>-index <static> <ps|vs>-combo
 // <dynamic>" (CShaderManager::GetOrCreateDynamicShader; the static index counts combos, so the combo is their sum).
-// false when the label has no combo or the combo is past the family's.
+// false when the label has no combo, the combo is past the family's, or it has a value the program does not.
 static bool MtlFamilyMember( const MtlFamilyInfo *info, const char *pLabel, const DWORD *pFunction, MtlFamilyValues *out )
 {
 	int nStatic = -1, nDynamic = -1;
@@ -1664,6 +1664,8 @@ static bool MtlFamilyMember( const MtlFamilyInfo *info, const char *pLabel, cons
 		combo /= span;
 		if ( c.slot >= 0 )
 			v.consts[c.slot / 4][c.slot % 4] = (float)value;
+		else if ( value != c.only )
+			return false;
 		if ( c.boolReg >= 0 )
 		{
 			v.boolMask |= 1u << c.boolReg;
@@ -1673,6 +1675,11 @@ static bool MtlFamilyMember( const MtlFamilyInfo *info, const char *pLabel, cons
 		{
 			v.boolMask |= 1u << c.notBoolReg;
 			v.bools |= ( value == 0 ) << c.notBoolReg;
+		}
+		if ( c.intReg >= 0 )
+		{
+			v.intMask |= 1u << c.intReg;
+			v.ints[c.intReg] = (uint8)value;
 		}
 	}
 	if ( combo )

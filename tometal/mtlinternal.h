@@ -285,6 +285,8 @@ struct MtlFamilyCombo
 	int			lo, hi;
 	int			slot;				// g_FamilyCombo element (c<reg + slot / 4>, component slot % 4), -1 for a single value
 	int			boolReg, notBoolReg;	// FB_<name> (the combo is not 0) and FB_NOT_<name> (it is 0): b<n>, or -1
+	int			intReg;				// FI_<name> (the combo, a loop count): i<n>, or -1
+	int			only;				// slot -1: the value the program has (a combo of another value is not a member)
 };
 struct MtlFamilyInfo
 {
@@ -296,6 +298,21 @@ struct MtlFamilyInfo
 	const MtlFamilyCombo	*combos;
 	uint					numCombos;
 };
+
+// A family member's bool and int registers in a draw's shader state (an int is a loop count: count, start 0, step 1).
+inline void MtlFamilyFillState( const MtlFamilyValues &f, int bools[16], int ints[16][4] )
+{
+	for ( uint m = f.boolMask; m; m &= m - 1 )
+		bools[__builtin_ctz( m )] = ( f.bools >> __builtin_ctz( m ) ) & 1;
+	for ( uint m = f.intMask; m; m &= m - 1 )
+	{
+		int *i = ints[__builtin_ctz( m )];
+		i[0] = f.ints[__builtin_ctz( m )];
+		i[1] = 0;
+		i[2] = 1;
+		i[3] = 0;
+	}
+}
 
 // The samplers a draw's pixel shader reads: a family member's are its combo's (the family program declares them all).
 inline uint MtlDrawSamplerMask( const IDirect3DPixelShader9 *ps )

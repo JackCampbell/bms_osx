@@ -673,9 +673,9 @@ bool GLSLToMSL( const std::string &glsl, bool vertex, std::string *msl, std::str
 		o += "\tfloat4 vcscreen = togl_state.vcscreen;\n";
 		for ( int i : ints )
 		{
-			// ToGL uploads i0 only (the loop count .x); others keep GLSL's zero.
+			// The device fills the register ToGL uploads (i0, the light count) and a shader family's own; the rest stay 0.
 			char buf[96];
-			snprintf( buf, sizeof( buf ), "\tint i%d = %s;\n", i, i == 0 ? "togl_state.vi[0].x" : "0" );
+			snprintf( buf, sizeof( buf ), "\tint i%d = togl_state.vi[%d].x;\n", i, i );
 			o += buf;
 		}
 		for ( int b : bools )
@@ -792,8 +792,9 @@ bool GLSLToMSL( const std::string &glsl, bool vertex, std::string *msl, std::str
 			o += "\tfloat4 gl_SecondaryColor = togl_in.gl_SecondaryColor;\n";
 		for ( int i : ints )
 		{
-			char buf[64];
-			snprintf( buf, sizeof( buf ), "\tint i%d = 0;\n", i );		// ToGL never uploads pixel shader ints
+			// ToGL uploads no pixel shader int: the device fills a shader family's own, the rest stay 0.
+			char buf[96];
+			snprintf( buf, sizeof( buf ), "\tint i%d = togl_state.pi[%d].x;\n", i, i );
 			o += buf;
 		}
 		for ( int b : bools )

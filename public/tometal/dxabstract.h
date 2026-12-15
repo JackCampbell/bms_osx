@@ -282,12 +282,14 @@ struct TOGL_CLASS IDirect3DIndexBuffer9 : public IDirect3DResource9	//was IUnkno
 };
 
 // A shader family member (tometal/DESIGN.md): its combo's values, which its draws write over the family program's
-// combo registers (float c<reg>.., bool b0..15) in the constants they upload, and the samplers its combo reads.
+// combo registers (float c<reg>.., bool b0..15, int i0..15) in the constants they upload, and the samplers its combo reads.
 struct MtlFamilyValues
 {
 	bool					member = false;
 	uint8					reg = 0, regs = 0;		// g_FamilyCombo: c<reg> .. c<reg + regs - 1>
 	uint16					boolMask = 0, bools = 0;	// the bool registers the family sets, and their values
+	uint16					intMask = 0;			// the int registers the family sets
+	uint8					ints[16] = {};			// and their values (.x, a loop count)
 	uint					samplerMask = 0;
 	float					consts[8][4] = {};
 };
