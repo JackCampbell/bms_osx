@@ -201,6 +201,8 @@ gbprop_debug_vs30	materialsystem/stdshaders/GBProp_debug_vs30.fxc	exact
 gbprop_gbuffer_ps30	materialsystem/stdshaders/GBProp_Gbuffer_ps30.fxc	equivalent
 gbprop_gbuffer_ps30_togl	materialsystem/stdshaders/GBProp_Gbuffer_ps30.fxc	equivalent
 gbprop_gbuffer_vs30	materialsystem/stdshaders/GBProp_Gbuffer_vs30.fxc	exact
+gbprop_ps30	materialsystem/stdshaders/GBProp_ps30.fxc	equivalent
+gbprop_ps30_togl	materialsystem/stdshaders/GBProp_ps30_togl.fxc	equivalent
 gbprop_vs30	materialsystem/stdshaders/GBProp_vs30.fxc	equivalent
 gbprop_vs30_togl	materialsystem/stdshaders/GBProp_vs30.fxc	equivalent
 gbskin_debug_vs30	materialsystem/stdshaders/GBSkin_debug_vs30.fxc	exact
