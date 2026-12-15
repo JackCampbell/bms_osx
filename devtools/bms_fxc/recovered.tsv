@@ -299,6 +299,8 @@ nihi_vortex_shield_ps30	materialsystem/stdshaders/nihi_vortex_shield_ps30.fxc	eq
 nihi_vortex_shield_vs30	materialsystem/stdshaders/nihi_vortex_shield_vs30.fxc	exact
 nihishield_ps30	materialsystem/stdshaders/nihishield_ps30.fxc	exact
 nihishield_vs30	materialsystem/stdshaders/nihishield_vs30.fxc	exact
+particlesphere_ps20	materialsystem/stdshaders/particlesphere_ps2x.fxc	exact
+particlesphere_ps20b	materialsystem/stdshaders/particlesphere_ps2x.fxc	equivalent
 particlesphere_vs20	materialsystem/stdshaders/particlesphere_vs20.fxc	exact
 portal_ps20	materialsystem/stdshaders/portal_ps2x.fxc	exact
 portal_ps20b	materialsystem/stdshaders/portal_ps2x.fxc	exact

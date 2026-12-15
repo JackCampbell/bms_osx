@@ -1,8 +1,8 @@
 // DYNAMIC: "PIXELFOGTYPE"		"0..1"
 
-// STATIC: "CONVERT_TO_SRGB"	"0..1"	[ps20b][= g_pHardwareConfig->NeedsShaderSRGBConversion()] [PC]
+// STATIC: "CONVERT_TO_SRGB"	"0..1"	[= g_pHardwareConfig->NeedsShaderSRGBConversion()] [PC]
 // STATIC: "CONVERT_TO_SRGB"	"0..0"	[= 0] [XBOX]
-// STATIC: "DEPTHBLEND"			"0..1"	[ps20b]
+// STATIC: "DEPTHBLEND"			"0..1"
 
 #include "shader_constant_register_map.h"
 
@@ -14,6 +14,20 @@ const float4 g_DepthFeatheringConstants : register( c0 );
 
 sampler BumpmapSampler		: register( s0 );
 sampler DepthSampler		: register( s1 );
+
+float LinearizeDepth( float flDepth )
+{
+	return 60000.0f / ( 30001.0f - flDepth * 29999.0f );
+}
+
+float DepthFeatheringLinear( sampler DepthSampler, const float2 vScreenPos, float fProjZ, float fProjW, float4 vDepthBlendConstants )
+{
+	float flSpriteDepth = LinearizeDepth( fProjZ / fProjW * 2.0f - 1.0f );
+	float flSceneDepth = tex2D( DepthSampler, vScreenPos ).x;
+	float flFeatheredAlpha = abs( LinearizeDepth( ( 1.0f - flSceneDepth ) * 2.0f - 1.0f ) - flSpriteDepth ) * vDepthBlendConstants.x;
+	flFeatheredAlpha = max( smoothstep( 0.75f, 1.0f, flSceneDepth ), flFeatheredAlpha );
+	return saturate( flFeatheredAlpha );
+}
 
 struct PS_INPUT
 {
@@ -52,11 +66,11 @@ float4 main( PS_INPUT i ) : COLOR
 	vOutput.a = baseColor.a * i.vDirLightScale.a;	
 	
 	//Soft Particles FTW
-#	if (DEPTHBLEND == 1)
+#	if (DEPTHBLEND == 1) && !defined( SHADER_MODEL_PS_2_0 )
 #		if defined( _X360 )
 			vOutput.a *= DepthFeathering( DepthSampler, i.vScreenPos_ReverseZ.xy / i.vScreenPos_ReverseZ.w, i.vScreenPos_ReverseZ.z, i.vScreenPos_ReverseZ.w, g_DepthFeatheringConstants );
 #		else
-			vOutput.a *= DepthFeathering( DepthSampler, i.vScreenPos.xy / i.vScreenPos.w, i.vScreenPos.z, i.vScreenPos.w, g_DepthFeatheringConstants );
+			vOutput.a *= DepthFeatheringLinear( DepthSampler, i.vScreenPos.xy / i.vScreenPos.w, i.vScreenPos.z, i.vScreenPos.w, g_DepthFeatheringConstants );
 #		endif
 #	endif
 	
