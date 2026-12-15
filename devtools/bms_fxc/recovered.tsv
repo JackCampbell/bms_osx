@@ -398,6 +398,8 @@ unlitgeneric_notexture_ps20b	materialsystem/stdshaders/unlitgeneric_notexture_ps
 unlitgeneric_ps20	materialsystem/stdshaders/unlitgeneric_ps2x.fxc	exact
 unlitgeneric_ps20b	materialsystem/stdshaders/unlitgeneric_ps2x.fxc	exact
 unlitgeneric_vs20	materialsystem/stdshaders/unlitgeneric_vs20.fxc	exact
+unlittwotexture_ps20	materialsystem/stdshaders/unlittwotexture_ps2x.fxc	exact
+unlittwotexture_ps20b	materialsystem/stdshaders/unlittwotexture_ps2x.fxc	exact
 unlittwotexture_vs20	materialsystem/stdshaders/unlittwotexture_vs20.fxc	exact
 vertexcolor_ps20	materialsystem/stdshaders/vertexcolor_ps2x.fxc	exact
 vertexcolor_ps20b	materialsystem/stdshaders/vertexcolor_ps2x.fxc	exact
