@@ -1166,6 +1166,16 @@ void D3DToGL::PrintParameterToString ( uint32 dwToken, uint32 dwSourceOrDest, ch
 					
 					break;
 				case D3DSPSM_NOT:							 // for predicate register: "!p0"
+#ifdef OSX
+					// if !b<n>: fxc's form of an if/else on a bool register (tometal's shader families)
+					if ( dwRegType == D3DSPR_CONSTBOOL )
+					{
+						strcat_s( pRegisterName, nBufLen, "!" );
+						break;
+					}
+#else
+#line 1169
+#endif
 					TranslationError();
 					strcat_s( pRegisterName, nBufLen, "!" );
 					break;
