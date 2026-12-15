@@ -5,6 +5,9 @@ import subprocess
 from pathlib import Path
 
 WORK = Path(os.environ.get("BMS_FXC_WORK", "/Volumes/Expansion/mac-ports/blackmesa-work/bms-r18-fxcsource"))
+# Retail's compiler, and d3dx9_31 (9.15.779) for shaders retail built with the older 5.04.00.3900, which
+# no available D3DX matches: the closest compiler gives the same programs up to scheduling.
+D3DX = {"d3dx9_42": "d3dx9_42.dll", "d3dx9_31": "d3dx9_31.dll"}
 WINE = Path.home() / "Library/Application Support/com.isaacmarovitz.Whisky/Libraries/Wine/bin/wine64"
 # No display, audio or desktop integration drivers: nothing can open a window or take focus.
 OVERRIDES = "winemac.drv=d;winex11.drv=d;wineandroid.drv=d;winecoreaudio.drv=d;winepulse.drv=d;" \
@@ -28,11 +31,12 @@ def _s(text):
 
 
 class Server:
-    def __init__(self):
+    def __init__(self, d3dx="d3dx9_42"):
+        self.dll = WORK / "bin" / D3DX[d3dx]
         self.start()
 
     def start(self):
-        self.proc = subprocess.Popen([str(WINE), str(WORK / "bin/fxcserver.exe"), winpath(WORK / "bin/d3dx9_42.dll")],
+        self.proc = subprocess.Popen([str(WINE), str(WORK / "bin/fxcserver.exe"), winpath(self.dll)],
                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE, env=wine_env(),
                                      stderr=subprocess.DEVNULL)
 
@@ -87,10 +91,10 @@ class Server:
 class Pool:
     """N compile servers fed from a thread pool: pool.map(fn, items) where fn(server, item)."""
 
-    def __init__(self, size):
+    def __init__(self, size, d3dx="d3dx9_42"):
         import queue
         self.free = queue.Queue()
-        self.servers = [Server() for _ in range(size)]
+        self.servers = [Server(d3dx) for _ in range(size)]
         for server in self.servers:
             self.free.put(server)
         from concurrent.futures import ThreadPoolExecutor

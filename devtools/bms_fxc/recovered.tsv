@@ -1,9 +1,10 @@
-# retail VCS name	source (relative to the repo root)	level: exact (byte-identical) or equivalent (equiv.py)
+# retail VCS name	source (relative to the repo root)	level: exact (byte-identical) or equivalent (equiv.py)	compiler, when not retail's d3dx9_42
 accumbuff4sample_ps20	materialsystem/stdshaders/AccumBuff4Sample_ps2x.fxc	exact
 accumbuff4sample_ps20b	materialsystem/stdshaders/AccumBuff4Sample_ps2x.fxc	exact
 accumbuff5sample_ps20	materialsystem/stdshaders/accumbuff5sample_ps2x.fxc	exact
 accumbuff5sample_ps20b	materialsystem/stdshaders/accumbuff5sample_ps2x.fxc	exact
 aftershock_ps20	materialsystem/stdshaders/aftershock_ps2x.fxc	exact
+aftershock_ps20b	materialsystem/stdshaders/aftershock_ps2x.fxc	equivalent	d3dx9_31
 aftershock_vs20	materialsystem/stdshaders/aftershock_vs20.fxc	exact
 appchooser360movie_ps20	materialsystem/stdshaders/appchooser360movie_ps2x.fxc	exact
 appchooser360movie_ps20b	materialsystem/stdshaders/appchooser360movie_ps2x.fxc	exact
@@ -20,12 +21,15 @@ bloomadd_ps20b	materialsystem/stdshaders/bloomadd_ps2x.fxc	exact
 blurcombine_final_ps30	materialsystem/stdshaders/blurcombine_final_ps30.fxc	exact
 blurcombine_ps30	materialsystem/stdshaders/blurcombine_ps30.fxc	exact
 blurfilter_ps20	materialsystem/stdshaders/BlurFilter_ps2x.fxc	exact
+blurfilter_ps20b	materialsystem/stdshaders/BlurFilter_ps2x.fxc	exact
 blurfilter_vs20	materialsystem/stdshaders/BlurFilter_vs20.fxc	exact
 bms_color_mod_pass_ps20	materialsystem/stdshaders/bms_color_mod_pass_ps2x.fxc	exact
 bms_color_mod_pass_ps20b	materialsystem/stdshaders/bms_color_mod_pass_ps2x.fxc	exact
 bms_color_mod_pass_vs20	materialsystem/stdshaders/bms_color_mod_pass_vs20.fxc	exact
 bms_flare_modulate_ps20	materialsystem/stdshaders/bms_flare_modulate_ps2x.fxc	exact
 bms_flare_modulate_ps20b	materialsystem/stdshaders/bms_flare_modulate_ps2x.fxc	exact
+bms_flare_ps20	materialsystem/stdshaders/bms_flare_ps2x.fxc	exact
+bms_flare_ps20b	materialsystem/stdshaders/bms_flare_ps2x.fxc	exact
 bms_flare_threshold_ps20	materialsystem/stdshaders/bms_flare_threshold_ps2x.fxc	exact
 bms_flare_threshold_ps20b	materialsystem/stdshaders/bms_flare_threshold_ps2x.fxc	exact
 bms_godrays_combine_ps20	materialsystem/stdshaders/bms_godrays_combine_ps2x.fxc	exact
@@ -35,6 +39,8 @@ bms_godrays_ps20b	materialsystem/stdshaders/bms_godrays_ps2x.fxc	exact
 bms_godrays_vs20	materialsystem/stdshaders/bms_godrays_vs20.fxc	exact
 bms_lightmapped_4wayblend_ps20b	materialsystem/stdshaders/bms_Lightmapped_4WayBlend_ps2x.fxc	exact
 bms_lightmapped_4wayblend_vs20	materialsystem/stdshaders/bms_Lightmapped_4WayBlend_vs20.fxc	exact
+bms_postprocess_ps20	materialsystem/stdshaders/bms_postprocess_ps2x.fxc	equivalent
+bms_postprocess_ps20b	materialsystem/stdshaders/bms_postprocess_ps2x.fxc	equivalent
 bms_retroscanlines_ps20	materialsystem/stdshaders/bms_retroscanlines_ps2x.fxc	exact
 bms_retroscanlines_ps20b	materialsystem/stdshaders/bms_retroscanlines_ps2x.fxc	exact
 bms_scanlines_ps20	materialsystem/stdshaders/bms_scanlines_ps2x.fxc	exact
@@ -75,6 +81,7 @@ copyshader_ps30	materialsystem/stdshaders/copyshader_ps2x.fxc	exact
 copyshader_vs20	materialsystem/stdshaders/copyshader_vs20.fxc	exact
 copyshader_vs30	materialsystem/stdshaders/copyshader_vs20.fxc	exact
 core_ps20	materialsystem/stdshaders/core_ps2x.fxc	exact
+core_ps20b	materialsystem/stdshaders/core_ps2x.fxc	equivalent	d3dx9_31
 core_vs20	materialsystem/stdshaders/core_vs20.fxc	exact
 csmshadowbuffer_ps30	materialsystem/stdshaders/csmshadowbuffer_ps30.fxc	equivalent
 csmshadowbuffer_vs30	materialsystem/stdshaders/csmshadowbuffer_vs30.fxc	exact
@@ -116,8 +123,12 @@ depthwrite_ps30	materialsystem/stdshaders/depthwrite_ps2x.fxc	exact
 depthwrite_vs20	materialsystem/stdshaders/depthwrite_vs20.fxc	exact
 depthwrite_vs30	materialsystem/stdshaders/depthwrite_vs20.fxc	exact
 downsample_nohdr_ps20	materialsystem/stdshaders/Downsample_nohdr_ps2x.fxc	exact
+downsample_nohdr_ps20b	materialsystem/stdshaders/Downsample_nohdr_ps2x.fxc	exact
 downsample_nohdr_ps30	materialsystem/stdshaders/Downsample_nohdr_ps30.fxc	exact
+downsample_ps20	materialsystem/stdshaders/Downsample_ps2x.fxc	exact
+downsample_ps20b	materialsystem/stdshaders/Downsample_ps2x.fxc	exact
 downsample_ps30	materialsystem/stdshaders/Downsample_ps30.fxc	exact
+downsample_vs20	materialsystem/stdshaders/Downsample_vs20.fxc	exact
 downsample_vs30	materialsystem/stdshaders/Downsample_vs30.fxc	exact
 emissive_scroll_blended_pass_ps20	materialsystem/stdshaders/emissive_scroll_blended_pass_ps2x.fxc	exact
 emissive_scroll_blended_pass_ps20b	materialsystem/stdshaders/emissive_scroll_blended_pass_ps2x.fxc	exact
@@ -134,6 +145,8 @@ eye_refract_ps20b	materialsystem/stdshaders/eye_refract_ps2x.fxc	exact
 eye_refract_ps30	materialsystem/stdshaders/eye_refract_ps2x.fxc	exact
 eye_refract_vs20	materialsystem/stdshaders/eye_refract_vs20.fxc	exact
 eye_refract_vs30	materialsystem/stdshaders/eye_refract_vs20.fxc	exact
+eyeglint_ps20	materialsystem/stdshaders/eyeglint_ps2x.fxc	equivalent	d3dx9_31
+eyeglint_ps20b	materialsystem/stdshaders/eyeglint_ps2x.fxc	equivalent	d3dx9_31
 eyeglint_vs20	materialsystem/stdshaders/eyeglint_vs20.fxc	exact
 eyes_flashlight_ps20	materialsystem/stdshaders/eyes_flashlight_ps2x.fxc	exact
 eyes_flashlight_ps20b	materialsystem/stdshaders/eyes_flashlight_ps2x.fxc	exact
@@ -145,6 +158,8 @@ eyes_ps20b	materialsystem/stdshaders/eyes_ps2x.fxc	exact
 eyes_ps30	materialsystem/stdshaders/eyes_ps2x.fxc	exact
 eyes_vs20	materialsystem/stdshaders/Eyes_vs20.fxc	exact
 eyes_vs30	materialsystem/stdshaders/Eyes_vs20.fxc	exact
+fade_blur_ps20	materialsystem/stdshaders/fade_blur_ps2x.fxc	equivalent
+fade_blur_ps20b	materialsystem/stdshaders/fade_blur_ps2x.fxc	equivalent
 fillrate_ps20	materialsystem/stdshaders/fillrate_ps2x.fxc	exact
 fillrate_ps20b	materialsystem/stdshaders/fillrate_ps2x.fxc	exact
 fillrate_vs20	materialsystem/stdshaders/fillrate_vs20.fxc	exact
@@ -200,6 +215,7 @@ gblight_ps30_togl	materialsystem/stdshaders/GBLight_ps30_togl.fxc	equivalent
 gblight_vs20	materialsystem/stdshaders/gblight_vs20.fxc	exact
 gblight_vs30	materialsystem/stdshaders/GBLight_vs30.fxc	exact
 gbprop_debug_vs30	materialsystem/stdshaders/GBProp_debug_vs30.fxc	exact
+gbprop_debug_vs30_togl	materialsystem/stdshaders/GBProp_debug_vs30_togl.fxc	exact
 gbprop_gbuffer_ps30	materialsystem/stdshaders/GBProp_Gbuffer_ps30.fxc	equivalent
 gbprop_gbuffer_ps30_togl	materialsystem/stdshaders/GBProp_Gbuffer_ps30.fxc	equivalent
 gbprop_gbuffer_vs30	materialsystem/stdshaders/GBProp_Gbuffer_vs30.fxc	exact
@@ -208,6 +224,7 @@ gbprop_ps30_togl	materialsystem/stdshaders/GBProp_ps30_togl.fxc	equivalent
 gbprop_vs30	materialsystem/stdshaders/GBProp_vs30.fxc	equivalent
 gbprop_vs30_togl	materialsystem/stdshaders/GBProp_vs30.fxc	equivalent
 gbskin_debug_vs30	materialsystem/stdshaders/GBSkin_debug_vs30.fxc	exact
+gbskin_debug_vs30_togl	materialsystem/stdshaders/GBSkin_debug_vs30_togl.fxc	exact
 gbskin_gbuffer_ps30	materialsystem/stdshaders/GBSkin_GBuffer_ps30.fxc	equivalent
 gbskin_gbuffer_ps30_togl	materialsystem/stdshaders/GBSkin_GBuffer_ps30.fxc	equivalent
 gbskin_ps30	materialsystem/stdshaders/GBSkin_ps30.fxc	equivalent
@@ -255,8 +272,10 @@ hsl_filmgrain_pass2_ps20	materialsystem/stdshaders/hsl_filmgrain_pass2_ps2x.fxc	
 hsl_filmgrain_pass2_ps20b	materialsystem/stdshaders/hsl_filmgrain_pass2_ps2x.fxc	exact
 hsv_ps20	materialsystem/stdshaders/hsv_ps2x.fxc	exact
 hsv_ps20b	materialsystem/stdshaders/hsv_ps2x.fxc	exact
+introscreenspaceeffect_ps20	materialsystem/stdshaders/IntroScreenSpaceEffect_ps2x.fxc	exact
 introscreenspaceeffect_ps20b	materialsystem/stdshaders/IntroScreenSpaceEffect_ps2x.fxc	exact
 lightmapped_4wayblend_ps30	materialsystem/stdshaders/lightmapped_4wayblend_ps30.fxc	equivalent
+lightmapped_4wayblend_vs20	materialsystem/stdshaders/lightmapped_4wayblend_vs20.fxc	exact
 lightmapped_4wayblend_vs30	materialsystem/stdshaders/lightmapped_4wayblend_vs30.fxc	exact
 lightmappedcleaned_ps30	materialsystem/stdshaders/lightmappedcleaned_ps30.fxc	equivalent
 lightmappedcleaned_vs30	materialsystem/stdshaders/lightmappedcleaned_vs30.fxc	exact
@@ -264,6 +283,8 @@ lightmappedgeneric_decal_ps20	materialsystem/stdshaders/lightmappedgeneric_decal
 lightmappedgeneric_decal_ps20b	materialsystem/stdshaders/lightmappedgeneric_decal_ps2x.fxc	exact
 lightmappedgeneric_decal_vs20	materialsystem/stdshaders/lightmappedgeneric_decal_vs20.fxc	exact
 lightmappedgeneric_flashlight_vs20	materialsystem/stdshaders/lightmappedgeneric_flashlight_vs20.fxc	exact
+lightmappedgeneric_ps20	materialsystem/stdshaders/lightmappedgeneric_ps2x.fxc	exact
+lightmappedgeneric_ps20b	materialsystem/stdshaders/lightmappedgeneric_ps2x.fxc	equivalent
 lightmappedgeneric_ps30	materialsystem/stdshaders/lightmappedgeneric_ps30.fxc	equivalent
 lightmappedgeneric_vs20	materialsystem/stdshaders/lightmappedgeneric_vs20.fxc	exact
 lightmappedgeneric_vs30	materialsystem/stdshaders/lightmappedgeneric_vs20.fxc	exact
@@ -287,9 +308,12 @@ morphweight_vs30	materialsystem/stdshaders/morphweight_vs30.fxc	exact
 motion_blur_ps20	materialsystem/stdshaders/motion_blur_ps2x.fxc	exact
 motion_blur_ps20b	materialsystem/stdshaders/motion_blur_ps2x.fxc	exact
 motion_blur_vs20	materialsystem/stdshaders/motion_blur_vs20.fxc	exact
+nihi_vortex_shield_ps30	materialsystem/stdshaders/nihi_vortex_shield_ps30.fxc	equivalent
 nihi_vortex_shield_vs30	materialsystem/stdshaders/nihi_vortex_shield_vs30.fxc	exact
 nihishield_ps30	materialsystem/stdshaders/nihishield_ps30.fxc	exact
 nihishield_vs30	materialsystem/stdshaders/nihishield_vs30.fxc	exact
+particlesphere_ps20	materialsystem/stdshaders/particlesphere_ps2x.fxc	exact
+particlesphere_ps20b	materialsystem/stdshaders/particlesphere_ps2x.fxc	equivalent
 particlesphere_vs20	materialsystem/stdshaders/particlesphere_vs20.fxc	exact
 portal_ps20	materialsystem/stdshaders/portal_ps2x.fxc	exact
 portal_ps20b	materialsystem/stdshaders/portal_ps2x.fxc	exact
@@ -332,6 +356,7 @@ shadow_ps20b	materialsystem/stdshaders/shadow_ps2x.fxc	exact
 shadow_vs20	materialsystem/stdshaders/shadow_vs20.fxc	exact
 shadowbuildtexture_ps20	materialsystem/stdshaders/shadowbuildtexture_ps2x.fxc	exact
 shadowbuildtexture_ps20b	materialsystem/stdshaders/shadowbuildtexture_ps2x.fxc	exact
+shadowmodel_ps20	materialsystem/stdshaders/shadowmodel_ps20.fxc	equivalent
 shadowmodel_vs20	materialsystem/stdshaders/shadowmodel_vs20.fxc	exact
 shatteredglass_ps20	materialsystem/stdshaders/ShatteredGlass_ps2x.fxc	exact
 shatteredglass_ps20b	materialsystem/stdshaders/ShatteredGlass_ps2x.fxc	exact
@@ -339,6 +364,7 @@ shatteredglass_vs20	materialsystem/stdshaders/ShatteredGlass_vs20.fxc	exact
 showz_ps20	materialsystem/stdshaders/showz_ps2x.fxc	exact
 showz_ps20b	materialsystem/stdshaders/showz_ps2x.fxc	exact
 showz_vs20	materialsystem/stdshaders/showz_vs20.fxc	exact
+skin_ps20b	materialsystem/stdshaders/skin_ps20b.fxc	equivalent
 skin_ps30	materialsystem/stdshaders/skin_ps30.fxc	equivalent
 skin_ps30_togl	materialsystem/stdshaders/skin_ps30_togl.fxc	equivalent
 skin_vs20	materialsystem/stdshaders/skin_vs20.fxc	exact
@@ -361,6 +387,7 @@ sprite_vs20	materialsystem/stdshaders/sprite_vs20.fxc	exact
 spritecard_ps20	materialsystem/stdshaders/spritecard_ps2x.fxc	exact
 spritecard_ps20b	materialsystem/stdshaders/spritecard_ps2x.fxc	equivalent
 spritecard_ps30	materialsystem/stdshaders/spritecard_ps2x.fxc	equivalent
+spritecard_vs11	materialsystem/stdshaders/spritecard_vsxx.fxc	exact
 spritecard_vs20	materialsystem/stdshaders/spritecard_vsxx.fxc	exact
 spritecard_vs30	materialsystem/stdshaders/spritecard_vsxx.fxc	exact
 teeth_bump_ps20	materialsystem/stdshaders/teeth_bump_ps2x.fxc	exact
@@ -386,12 +413,18 @@ unlitgeneric_notexture_ps20b	materialsystem/stdshaders/unlitgeneric_notexture_ps
 unlitgeneric_ps20	materialsystem/stdshaders/unlitgeneric_ps2x.fxc	exact
 unlitgeneric_ps20b	materialsystem/stdshaders/unlitgeneric_ps2x.fxc	exact
 unlitgeneric_vs20	materialsystem/stdshaders/unlitgeneric_vs20.fxc	exact
+unlittwotexture_ps20	materialsystem/stdshaders/unlittwotexture_ps2x.fxc	exact
+unlittwotexture_ps20b	materialsystem/stdshaders/unlittwotexture_ps2x.fxc	exact
 unlittwotexture_vs20	materialsystem/stdshaders/unlittwotexture_vs20.fxc	exact
 vertexcolor_ps20	materialsystem/stdshaders/vertexcolor_ps2x.fxc	exact
 vertexcolor_ps20b	materialsystem/stdshaders/vertexcolor_ps2x.fxc	exact
+vertexlit_and_unlit_generic_bump_ps20	materialsystem/stdshaders/vertexlit_and_unlit_generic_bump_ps2x.fxc	exact
+vertexlit_and_unlit_generic_bump_ps20b	materialsystem/stdshaders/vertexlit_and_unlit_generic_bump_ps2x.fxc	exact
 vertexlit_and_unlit_generic_bump_ps30	materialsystem/stdshaders/vertexlit_and_unlit_generic_bump_ps30.fxc	exact
 vertexlit_and_unlit_generic_bump_vs20	materialsystem/stdshaders/vertexlit_and_unlit_generic_bump_vs20.fxc	exact
 vertexlit_and_unlit_generic_bump_vs30	materialsystem/stdshaders/vertexlit_and_unlit_generic_bump_vs20.fxc	exact
+vertexlit_and_unlit_generic_ps20	materialsystem/stdshaders/vertexlit_and_unlit_generic_ps2x.fxc	exact
+vertexlit_and_unlit_generic_ps20b	materialsystem/stdshaders/vertexlit_and_unlit_generic_ps2x.fxc	exact
 vertexlit_and_unlit_generic_ps30	materialsystem/stdshaders/vertexlit_and_unlit_generic_ps30.fxc	equivalent
 vertexlit_and_unlit_generic_vs20	materialsystem/stdshaders/vertexlit_and_unlit_generic_vs20.fxc	exact
 vertexlit_and_unlit_generic_vs30	materialsystem/stdshaders/vertexlit_and_unlit_generic_vs20.fxc	equivalent

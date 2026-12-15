@@ -1,0 +1,8 @@
+//  STATIC: "SEAMLESS"					"0..1"
+
+//  DYNAMIC: "COMPRESSED_VERTS"			"0..1"
+//	DYNAMIC: "SKINNING"					"0..1"
+//  DYNAMIC: "MORPHING"					"0..1"
+//  DYNAMIC: "STATIC_LIGHTING"			"0..0"
+
+#include "gbskin_debug_vs30_fxc.h"

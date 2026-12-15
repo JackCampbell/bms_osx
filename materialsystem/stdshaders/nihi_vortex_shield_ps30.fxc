@@ -1,0 +1,66 @@
+// DYNAMIC: "SKIP_IMPACT_POINTS"	"0..1"
+
+#define NUM_IMPACT_POINTS 14
+
+sampler2D TextureSampler			: register( s0 );
+sampler2D BurnMaskSampler			: register( s1 );
+
+const float4 shieldHP				: register( c0 );
+const float4 shieldParams			: register( c1 );
+const float4 centerPos				: register( c2 );
+const float4 impactPointFactor[20]	: register( c3 );
+const float4 impactPointCols[20]	: register( c64 );
+
+struct PS_INPUT
+{
+	float2 baseTexCoord				: TEXCOORD0;
+	float3 vertexPos				: TEXCOORD3;
+};
+
+float4 main( PS_INPUT i ) : COLOR
+{
+	float4 color = tex2D( TextureSampler, i.baseTexCoord );
+
+#if SKIP_IMPACT_POINTS
+	[branch] if ( length( i.vertexPos ) < shieldParams.w )
+	{
+		color.rgb *= centerPos.rgb;
+	}
+	else
+	{
+		color.rgb *= shieldHP.rgb;
+	}
+	return color;
+#else
+	color.rgb *= shieldHP.rgb;
+
+	float flImpact[NUM_IMPACT_POINTS];
+	float flBurn[NUM_IMPACT_POINTS];
+	float flTotal = 0.0f;
+	for ( int k = 0; k < NUM_IMPACT_POINTS; k++ )
+	{
+		float2 vDelta = i.vertexPos.xz - impactPointFactor[k].xz;
+		float flDist = length( vDelta );
+		float2 vBurnUV = vDelta / shieldParams.z * float2( 0.5f, -0.5f ) + 0.5f;
+		float flScaled = flDist / impactPointFactor[k].w;
+		flImpact[k] = max( 1.0f - flScaled * flScaled, 0.0f );
+		flBurn[k] = tex2D( BurnMaskSampler, vBurnUV ).x;
+		flTotal += flImpact[k];
+	}
+	flTotal = saturate( flTotal );
+
+	if ( flTotal > 0.0001f )
+	{
+		float3 vImpactColor = 0.0f;
+		for ( int k = 0; k < NUM_IMPACT_POINTS; k++ )
+		{
+			vImpactColor += impactPointCols[k].rgb * ( ( flBurn[k] + shieldParams.y ) * flImpact[k] );
+		}
+		return float4( lerp( color.rgb, vImpactColor, flTotal + shieldParams.x ), 1.0f );
+	}
+	else
+	{
+		return color;
+	}
+#endif
+}
