@@ -1,0 +1,14 @@
+#include "common_ps_fxc.h"
+
+sampler FrameBuffer				: register( s0 );
+sampler Downsampled				: register( s1 );
+
+struct PS_INPUT
+{
+	float2 texCoord			: TEXCOORD0;
+};
+
+float4 main( PS_INPUT i ) : COLOR
+{
+	return tex2D( FrameBuffer, i.texCoord ) + tex2D( Downsampled, i.texCoord );
+}

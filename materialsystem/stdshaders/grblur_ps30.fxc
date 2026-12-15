@@ -1,0 +1,38 @@
+// DYNAMIC: "NUM_SAMPLES_COUNT_COMBO" "0..4"
+
+#if ( NUM_SAMPLES_COUNT_COMBO == 0 )
+#define NUM_SAMPLES 8
+#elif ( NUM_SAMPLES_COUNT_COMBO == 1 )
+#define NUM_SAMPLES 16
+#elif ( NUM_SAMPLES_COUNT_COMBO == 2 )
+#define NUM_SAMPLES 32
+#elif ( NUM_SAMPLES_COUNT_COMBO == 3 )
+#define NUM_SAMPLES 64
+#else
+#define NUM_SAMPLES 128
+#endif
+
+sampler2D tex0					: register( s0 );
+
+const float4 _sunShaftDENSITY	: register( c9 );
+const float4 _SunPosUV			: register( c10 );
+
+struct PS_INPUT
+{
+	float2 texCoord				: TEXCOORD0;
+};
+
+float4 main( PS_INPUT i ) : COLOR
+{
+	float2 vTexCoord = i.texCoord;
+	float2 vDelta = ( _SunPosUV.xy - vTexCoord ) * _sunShaftDENSITY.x;
+
+	float flSum = 0.0f;
+	[unroll] for ( int k = 0; k < NUM_SAMPLES; k++ )
+	{
+		vTexCoord += vDelta * ( 1.0f / NUM_SAMPLES );
+		flSum += tex2D( tex0, vTexCoord ).x;
+	}
+
+	return saturate( flSum * _sunShaftDENSITY.y * ( 1.0f / NUM_SAMPLES ) );
+}

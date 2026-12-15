@@ -1,0 +1,76 @@
+//	STATIC: "INTRO"						"0..1"
+//	DYNAMIC: "COMPRESSED_VERTS"			"0..1"
+//	DYNAMIC: "SKINNING"					"0..1"
+//	DYNAMIC: "MORPHING"					"0..1"
+
+#include "vortwarp_vs20_helper.h"
+
+static const bool g_bSkinning		= SKINNING ? true : false;
+
+const float3 g_cEyeOrigin			:  register( SHADER_SPECIFIC_CONST_0 );
+const float4 g_vIrisProjectionU		:  register( SHADER_SPECIFIC_CONST_2 );
+
+#if INTRO
+const float4 g_vConst4	:  register( SHADER_SPECIFIC_CONST_5 );
+#define g_vModelOrigin	g_vConst4.xyz
+#define g_flTime		g_vConst4.w
+#endif
+
+// NOTE: cMorphTargetTextureDim.xy = target dimensions,
+//		 cMorphTargetTextureDim.z = 4tuples/morph
+const float3 cMorphTargetTextureDim		: register( SHADER_SPECIFIC_CONST_7 );
+const float4 cMorphSubrect				: register( SHADER_SPECIFIC_CONST_8 );
+
+sampler2D morphSampler					: register( s0 );
+
+struct VS_INPUT
+{
+	float4 vPos					: POSITION;
+	float4 vBoneWeights			: BLENDWEIGHT;
+	float4 vBoneIndices			: BLENDINDICES;
+	float3 vPosFlex				: POSITION1;
+	float vVertexID				: POSITION2;
+};
+
+struct VS_OUTPUT
+{
+	float4 projPos				: POSITION;
+	float3 vWorldNormal			: TEXCOORD0;
+	float2 projPosZW			: TEXCOORD1;
+};
+
+VS_OUTPUT main( const VS_INPUT v )
+{
+	VS_OUTPUT o;
+
+	float4 vPosition = v.vPos;
+
+#if !MORPHING
+	ApplyMorph( v.vPosFlex, vPosition.xyz );
+#else
+	ApplyMorph( morphSampler, cMorphTargetTextureDim, cMorphSubrect, v.vVertexID, float3( 0, 0, 0 ), vPosition.xyz );
+#endif
+
+	// Transform the position
+	float3 vWorldPosition;
+	SkinPosition( g_bSkinning, vPosition, v.vBoneWeights, v.vBoneIndices, vWorldPosition );
+
+	float3 vEyeSocketLeftVector = normalize( -g_vIrisProjectionU.xyz );
+
+#if INTRO
+	float3 dummy = float3( 0.0f, 0.0f, 0.0f );
+	WorldSpaceVertexProcess( g_flTime, g_vModelOrigin, vWorldPosition, dummy, dummy, dummy );
+#endif
+
+	float4 vProjPos = mul( float4( vWorldPosition, 1.0f ), cViewProj );
+	o.projPos = vProjPos;
+
+	// Normal = (Pos - Eye origin)
+	float3 vWorldNormal = normalize( vWorldPosition.xyz - g_cEyeOrigin.xyz );
+
+	float vNormalDotSideVec = -dot( vWorldNormal, vEyeSocketLeftVector) * 0.5f;
+	o.vWorldNormal = normalize(vNormalDotSideVec * vEyeSocketLeftVector + vWorldNormal);
+
+	o.projPosZW = vProjPos.zw;
+	return o;
+}

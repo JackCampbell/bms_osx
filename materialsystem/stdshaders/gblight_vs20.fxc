@@ -1,0 +1,20 @@
+const float4 lightPosRange		: register( c14 );
+const float4x4 camViewProj		: register( c15 );
+
+struct VS_INPUT
+{
+	float3 vPos				: POSITION;
+};
+
+struct VS_OUTPUT
+{
+	float4 projPos			: POSITION;
+};
+
+VS_OUTPUT main( const VS_INPUT v )
+{
+	VS_OUTPUT o;
+	float3 worldPos = v.vPos * lightPosRange.w + lightPosRange.xyz;
+	o.projPos = mul( float4( worldPos, 1.0f ), camViewProj );
+	return o;
+}

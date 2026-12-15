@@ -1,0 +1,142 @@
+// STATIC: "ALPHACLIP" "0..1"
+// STATIC: "NEW_SPECMAP" "0..2"
+// STATIC: "ALPHATEST2" "0..1"
+// DYNAMIC: "POM" "0..1"
+// DYNAMIC: "GBUFFER_QUALITY" "0..3"
+// SKIP: $POM && $ALPHATEST2
+// SKIP: ( $NEW_SPECMAP != 0 ) && $ALPHATEST2
+
+#include "common_ps_fxc.h"
+
+const float4 g_vNearFarPlanes				: register( c6 );
+const float4 g_EyePos						: register( c20 );
+const float4 g_ParallaxParms				: register( c41 );
+const int2 g_ParallaxSamples				: register( c42 );
+const float4 g_SpecularColorGloss			: register( c67 );
+const int4 g_GBufferData					: register( c68 );
+
+sampler BumpmapSampler			: register( s3 );
+sampler HeightMapSampler		: register( s13 );
+
+struct PS_INPUT
+{
+	float4 baseTexCoord_detailTexCoord	: TEXCOORD0;
+	float4 worldPos						: TEXCOORD1;
+	float3 worldVertToEyeVector			: TEXCOORD2;
+	float3x3 tangentSpaceTranspose		: TEXCOORD3;
+	float4 vProjPos						: TEXCOORD6;
+};
+
+struct PS_OUTPUT
+{
+	float4 vColor0						: COLOR0;
+	float4 vColor1						: COLOR1;
+#if GBUFFER_QUALITY > 0
+	float4 vColor2						: COLOR2;
+#endif
+};
+
+#if POM
+float2 ParallaxOcclusionMap( float2 texCoord, float3 vViewTS, float3 vViewWS, float3 vNormalWS )
+{
+	float fLength = length( vViewTS );
+	float fParallaxLength = sqrt( fLength * fLength - vViewTS.z * vViewTS.z ) / vViewTS.z * g_ParallaxParms.x;
+	float2 vMaxOffset = -vViewTS.xy * fParallaxLength;
+
+	int nNumSteps = (int)lerp( g_ParallaxSamples.x, g_ParallaxSamples.y, dot( -vViewWS, vNormalWS ) );
+	float fStepSize = 1.0f / (float)nNumSteps;
+	float fCurrRayHeight = 1.0f - fStepSize;
+	float2 vTexOffsetPerStep = fStepSize * vMaxOffset;
+
+	float dx = ddx( texCoord.x );
+	float dy = ddy( texCoord.y );
+
+	float2 vCurrOffset = 0;
+	float2 vLastOffset = 0;
+	float2 vFinalOffset = 0;
+	float fLastRayHeight = 1.0f;
+	float fLastSampledHeight = 0.0f;
+
+	int nCurrSample = 0;
+	while ( nCurrSample < nNumSteps + 1 )
+	{
+		float fCurrSampledHeight = tex2Dgrad( HeightMapSampler, texCoord + vCurrOffset, dx, dy ).r;
+		if ( fCurrSampledHeight > fCurrRayHeight )
+		{
+			float fNumerator = fLastSampledHeight - fLastRayHeight;
+			float fDenominator = fLastSampledHeight - fCurrSampledHeight + fCurrRayHeight - fLastRayHeight;
+			float fRatio = 0.0f;
+			if ( fDenominator != 0.0f )
+			{
+				fRatio = fNumerator / fDenominator;
+			}
+			vFinalOffset = vLastOffset + fRatio * vTexOffsetPerStep;
+			nCurrSample = nNumSteps + 1;
+		}
+		else
+		{
+			nCurrSample++;
+			vLastOffset = vCurrOffset;
+			vCurrOffset += fStepSize * vMaxOffset;
+			fLastRayHeight = fCurrRayHeight;
+			fCurrRayHeight -= fStepSize;
+			fLastSampledHeight = fCurrSampledHeight;
+		}
+	}
+
+	return texCoord + vFinalOffset;
+}
+#endif
+
+PS_OUTPUT main( PS_INPUT i )
+{
+	PS_OUTPUT o;
+
+	float2 vBaseTexCoord = i.baseTexCoord_detailTexCoord.xy;
+	float3 vNormalWS = normalize( i.tangentSpaceTranspose[2] );
+#if POM
+	{
+		float3 vViewWS = normalize( i.worldPos.xyz - g_EyePos.xyz );
+		float3 vTangentWS = i.tangentSpaceTranspose[0];
+		float3 vBinormalWS = i.tangentSpaceTranspose[1];
+		vTangentWS = vTangentWS - dot( vNormalWS, vTangentWS ) * vNormalWS;
+		vBinormalWS = vBinormalWS - dot( vNormalWS, vBinormalWS ) * vNormalWS - dot( vTangentWS, vBinormalWS ) * vTangentWS;
+		vTangentWS = normalize( vTangentWS );
+		vBinormalWS = normalize( vBinormalWS );
+		float3 vViewTS = float3( dot( vViewWS, vTangentWS ), dot( vViewWS, vBinormalWS ), dot( vViewWS, vNormalWS ) );
+		vBaseTexCoord = ParallaxOcclusionMap( vBaseTexCoord, vViewTS, vViewWS, vNormalWS );
+	}
+#endif
+
+	float3 vTangentNormal = tex2D( BumpmapSampler, vBaseTexCoord ).xyz * 2.0f - 1.0f;
+	float3 vNormal = vNormalWS;
+	if ( g_EyePos.w != 0.0f )
+	{
+		vNormal = normalize( mul( vTangentNormal, i.tangentSpaceTranspose ) );
+	}
+
+	float flDepth = saturate( i.vProjPos.z / i.vProjPos.w );
+	o.vColor0 = float4( 1.0f - flDepth.xxx, 1.0f );
+
+#if GBUFFER_QUALITY >= 2
+	o.vColor1.xyz = vNormal * 0.5f + 0.5f;
+#else
+	float2 vXY = vNormal.xy;
+	if ( dot( vXY, vXY ) < 0.00006103515625f )
+		vXY = float2( 1.0f, 0.0f );
+	o.vColor1.xy = saturate( float2( atan2( vXY.y, vXY.x ), clamp( vNormal.z, -1.0f, 1.0f ) ) * float2( 0.15915494f, 0.5f ) + 0.5f );
+#endif
+
+#if GBUFFER_QUALITY >= 2
+	o.vColor1.w = g_SpecularColorGloss.w * ( 1.0f / 255.0f );
+#elif GBUFFER_QUALITY == 1
+	o.vColor1.zw = float2( 1.0f / 255.0f, 0.0f ) * g_SpecularColorGloss.w;
+#else
+	o.vColor1.zw = 0.0f;
+#endif
+#if GBUFFER_QUALITY > 0
+	o.vColor2 = float4( 1.0f / 255.0f, 0.0f, 0.0f, 0.0f ) * g_GBufferData.x;
+	o.vColor2.y = g_vNearFarPlanes.w * ( 1.0f / 255.0f );
+#endif
+	return o;
+}

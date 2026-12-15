@@ -1,0 +1,367 @@
+// STATIC: "BASETEXTURE"				"0..1"
+// STATIC: "MULTITEXTURE"				"0..1"
+// STATIC: "REFLECT"					"0..1"
+// STATIC: "REFRACT"					"0..1"
+// STATIC: "ABOVEWATER"					"0..1"
+// STATIC: "FLOWMAP"					"0..1"
+// STATIC: "FLOW_DEBUG"					"0..2"
+// STATIC: "BLURRY_REFRACT"				"0..1"
+// STATIC: "NORMAL_DECODE_MODE"			"0..0"
+
+// DYNAMIC: "PIXELFOGTYPE"				"0..1"
+// DYNAMIC: "WRITE_DEPTH_TO_DESTALPHA"	"0..1"
+
+// SKIP: $BASETEXTURE && $MULTITEXTURE
+// SKIP: $MULTITEXTURE && $FLOWMAP
+
+#include "common_ps_fxc.h"
+
+
+
+sampler RefractSampler			: register( s0 );
+#if BASETEXTURE
+sampler BaseTextureSampler		: register( s1 );
+#endif
+sampler ReflectSampler			: register( s2 );
+#if BASETEXTURE && !FLOWMAP
+sampler LightmapSampler			: register( s3 );
+#endif
+sampler NormalSampler			: register( s4 );
+#if FLOWMAP
+sampler FlowmapSampler			: register( s7 );
+sampler FlowNoiseSampler		: register( s8 );
+#endif
+
+const HALF4 vRefractTint			: register( c1 );
+const HALF4 vReflectTint			: register( c4 );
+const float4 g_ReflectRefractScale	: register( c5 ); // xy - reflect scale, zw - refract scale
+const HALF4 g_WaterFogColor			: register( c6 );
+const HALF4 g_WaterFogParams		: register( c7 );
+
+const float4 g_PixelFogParams		: register( c8 );
+
+#if FLOWMAP
+const float g_flTime				: register( c10 );
+
+const float4 g_vFlowParams1			: register( c13 );
+#define g_flWorldUvScale		( g_vFlowParams1.x )
+#define g_flNormalUvScale		( g_vFlowParams1.y )
+#define g_flBumpStrength		( g_vFlowParams1.z )
+#define g_flDisplaceStrength	( g_vFlowParams1.w ) // Amount to displace the color fetch based on the normals
+
+const float3 g_vFlowParams2			: register( c14 );
+#define g_flFlowTimeIntervalInSeconds	( g_vFlowParams2.x ) // Number of seconds to lerp from texture 1 to texture 2
+#define g_flFlowUvScrollDistance		( g_vFlowParams2.y ) // Distance in uv space to fetch
+#define g_flNoiseScale					( g_vFlowParams2.z )
+
+const float4 g_vColorFlowParams1	: register( c26 );
+#define g_flColorFlowUvScale				( g_vColorFlowParams1.x )
+#define g_flColorFlowTimeIntervalInSeconds	( g_vColorFlowParams1.y )
+#define g_flColorFlowUvScrollDistance		( g_vColorFlowParams1.z )
+#define g_flColorFlowLerpExp				( g_vColorFlowParams1.w )
+#endif
+
+
+#define g_WaterFogStart			g_WaterFogParams.x
+#define g_WaterFogEndMinusStart	g_WaterFogParams.y
+#define g_Reflect_OverBright	g_WaterFogParams.z
+
+static const float3 g_vWaterBumpBasis[3] = {
+	float3( 0.81649661064147949f, 0.0f, OO_SQRT_3 ),
+	float3( -0.40824830532073975f, 0.70710676908493042f, OO_SQRT_3 ),
+	float3( -0.40824830532073975f, -0.70710676908493042f, OO_SQRT_3 )
+};
+
+struct PS_INPUT
+{
+	float2 vBumpTexCoord			: TEXCOORD0;
+	half3 vTangentEyeVect			: TEXCOORD1;
+	float4 vReflectXY_vRefractYX	: TEXCOORD2;
+	float4 vWorldEyeVect_W			: TEXCOORD3;
+	float4 vProjPos					: TEXCOORD4;
+	float screenCoord				: TEXCOORD5;
+#if MULTITEXTURE
+	float4 vExtraBumpTexCoord		: TEXCOORD6;
+#endif
+#if FLOWMAP
+	float3 worldPos					: TEXCOORD6;
+#elif BASETEXTURE
+// CENTROID: TEXCOORD6
+	HALF4 lightmapTexCoord1And2		: TEXCOORD6;
+// CENTROID: TEXCOORD7
+	HALF4 lightmapTexCoord3			: TEXCOORD7;
+#endif
+
+	float4 fogFactorW				: COLOR1;
+};
+
+float4 main( PS_INPUT i ) : COLOR
+{
+	float4 vResult;
+	float flFogFactor;
+	bool bReflect = REFLECT ? true : false;
+	bool bRefract = REFRACT ? true : false;
+
+#if FLOWMAP
+	float4 vNormal;
+	float4 vFlowColor = float4( 0.0f, 0.0f, 0.0f, 0.0f );
+
+	float2 vWorldUv = i.vBumpTexCoord.xy * g_flWorldUvScale;
+	float2 vUv1 = float2( i.worldPos.x, -i.worldPos.y ) * g_flNormalUvScale;
+	float2 vUv2 = vUv1.xy;
+
+	// Noise texture is used to offset the time interval different spatially so we don't see pulsing
+	float flNoise = tex2D( FlowNoiseSampler, float2( i.worldPos.x, -i.worldPos.y ) * g_flNoiseScale ).g;
+
+	// Flow texel has a 2D flow vector in the rg channels of the texture
+	float4 vFlowTexel = tex2D( FlowmapSampler, vWorldUv.xy );
+#if ( FLOW_DEBUG == 1 ) // Flow vectors
+	return float4( pow( vFlowTexel.rgb, 2.2f ), 1.0f );
+#elif ( FLOW_DEBUG == 2 ) // Noise
+	return float4( pow( flNoise, 2.2f ).xxx, 1.0f );
+#endif
+
+	float2 vFlowVectorTs = ( vFlowTexel.rg * 2.0f ) - 1.0f;
+
+	float flTimeInIntervals = ( g_flTime / ( g_flFlowTimeIntervalInSeconds * 2.0f ) ) + flNoise;
+	float flScrollTime1 = frac( flTimeInIntervals );
+	float flScrollTime2 = frac( flTimeInIntervals + 0.5f ); // Half an interval off from texture 1
+
+	// Every interval has a unique offset so we don't see the same bump texels repeating continuously
+	float flOffset1 = floor( flTimeInIntervals ) * 0.311f;
+	float flOffset2 = floor( flTimeInIntervals + 0.5f ) * 0.311f + 0.5f; // The +0.5 is to match the phase offset
+
+	float2 vFlowUv1 = vUv1.xy + flOffset1 + ( flScrollTime1 * ( g_flFlowUvScrollDistance * vFlowVectorTs.xy ) );
+	float2 vFlowUv2 = vUv2.xy + flOffset2 + ( flScrollTime2 * ( g_flFlowUvScrollDistance * vFlowVectorTs.xy ) );
+
+	float flWeight2 = abs( ( 2.0f * frac( flTimeInIntervals ) ) - 1.0f );
+
+	float4 vNormalTexel1 = tex2D( NormalSampler, vFlowUv1.xy );
+	float4 vNormalTexel2 = tex2D( NormalSampler, vFlowUv2.xy );
+
+	// Combine both layers, scaling bump strength by the length of the flow vector
+	vNormal.xy = lerp( vNormalTexel1.xy * 2.0f - 1.0f, vNormalTexel2.xy * 2.0f - 1.0f, flWeight2 );
+	vNormal.xy *= ( ( vFlowVectorTs.x * vFlowVectorTs.x + vFlowVectorTs.y * vFlowVectorTs.y ) + 0.1f ) * g_flBumpStrength;
+	vNormal.z = sqrt( max( 1.0f - dot( vNormal.xy, vNormal.xy ), 0.0f ) );
+	vNormal.a = 1.0f;
+
+#if BASETEXTURE
+	// A base texture with flow gives a sludge layer
+	float flParallaxIntensity = lerp( vNormalTexel1.a, vNormalTexel2.a, flWeight2 ) * g_flDisplaceStrength;
+	float2 vParallaxDirWs = normalize( i.vWorldEyeVect_W.xyz ).xy - vNormal.xy;
+	float2 vColorUv = float2( i.worldPos.x, -i.worldPos.y ) * g_flColorFlowUvScale + vParallaxDirWs * flParallaxIntensity;
+
+	float flColorTimeInIntervals = ( g_flTime / ( g_flColorFlowTimeIntervalInSeconds * 2.0f ) ) + flNoise;
+	float flColorScrollTime1 = frac( flColorTimeInIntervals ) - 0.5f;
+	float flColorScrollTime2 = frac( flColorTimeInIntervals + 0.5f ) - 0.5f;
+	float flColorOffset1 = floor( flColorTimeInIntervals ) * 0.311f;
+	float flColorOffset2 = floor( flColorTimeInIntervals + 0.5f ) * 0.311f + 0.5f;
+	float2 vColorFlowUv1 = vColorUv.xy + flColorOffset1 + ( flColorScrollTime1 * ( g_flColorFlowUvScrollDistance * vFlowVectorTs.xy ) );
+	float2 vColorFlowUv2 = vColorUv.xy + flColorOffset2 + ( flColorScrollTime2 * ( g_flColorFlowUvScrollDistance * vFlowVectorTs.xy ) );
+	float flColorWeight1 = pow( abs( ( 2.0f * frac( flColorTimeInIntervals + 0.5f ) ) - 1.0f ), g_flColorFlowLerpExp );
+	float flColorWeight2 = pow( abs( ( 2.0f * frac( flColorTimeInIntervals ) ) - 1.0f ), g_flColorFlowLerpExp );
+
+	vFlowColor = tex2D( BaseTextureSampler, vColorFlowUv1.xy ) * flColorWeight1;
+	vFlowColor += tex2D( BaseTextureSampler, vColorFlowUv2.xy ) * flColorWeight2;
+	vFlowColor *= vFlowTexel.a; // Mask color flow by alpha of flowmap
+#endif
+
+#elif MULTITEXTURE
+	float4 vNormal  = tex2D( NormalSampler, i.vBumpTexCoord );
+	float4 vNormal1 = tex2D( NormalSampler, i.vExtraBumpTexCoord.xy );
+	float4 vNormal2 = tex2D( NormalSampler, i.vExtraBumpTexCoord.zw );
+	vNormal = 0.33 * ( vNormal + vNormal1 + vNormal2 );
+
+#if ( NORMAL_DECODE_MODE == NORM_DECODE_ATI2N )
+	vNormal.xy = vNormal.xy * 2.0f - 1.0f;
+	vNormal.z = sqrt( 1.0f - dot(vNormal.xy, vNormal.xy) );
+	vNormal.a = 1.0f;
+#else
+	vNormal.xyz = 2.0 * vNormal.xyz - 1.0;
+#endif
+
+#else
+	float4 vNormal = DecompressNormal( NormalSampler, i.vBumpTexCoord, NORMAL_DECODE_MODE );
+#endif
+
+	// Perform division by W only once
+	float ooW = 1.0f / i.vWorldEyeVect_W.w;
+
+	float2 unwarpedRefractTexCoord = i.vReflectXY_vRefractYX.wz * ooW;
+
+#if ABOVEWATER
+	float waterFogDepthValue = tex2D( RefractSampler, unwarpedRefractTexCoord ).a;
+#else
+	// We don't actually have valid depth values in alpha when we are underwater looking out, so 
+	// just set to farthest value.
+	float waterFogDepthValue = 1.0f;
+#endif
+	float4 reflectRefractScale = g_ReflectRefractScale;
+#if !BASETEXTURE
+#if ( BLURRY_REFRACT == 0 )
+	reflectRefractScale *= waterFogDepthValue;
+#endif
+#endif
+
+	// Compute coordinates for sampling Reflection
+	float2 vReflectTexCoord;
+	float2 vRefractTexCoord;
+
+	// vectorize the dependent UV calculations (reflect = .xy, refract = .wz)
+	float4 vN;
+	vN.xy = vNormal.xy;
+	vN.w = vNormal.x;
+	vN.z = vNormal.y;
+	float4 vDependentTexCoords = vN * vNormal.a * reflectRefractScale;
+
+	vDependentTexCoords += ( i.vReflectXY_vRefractYX * ooW );
+	vReflectTexCoord = vDependentTexCoords.xy;
+	vRefractTexCoord = vDependentTexCoords.wz;
+
+	HALF4 vReflectColor = tex2D( ReflectSampler, vReflectTexCoord );
+#if BLURRY_REFRACT
+	// Sample reflection and refraction
+	float2 ddx1=float2(0.005,0);
+	float2 ddy1=float2(0,0.005);
+	float4 vRefractColor=float4(0,0,0,0);
+
+	// NOTE: Generated by genwaterloop.pl in the stdshaders directory.
+	// Need to unroll for 360 to avoid shader compilation problems.
+	// Modified genwaterloop.pl and regenerate if you need different params
+	vRefractColor += tex2D( RefractSampler, vRefractTexCoord + -2 * ddx1 + -2 * ddy1 );
+	vRefractColor += tex2D( RefractSampler, vRefractTexCoord + -2 * ddx1 + -1 * ddy1 );
+	vRefractColor += tex2D( RefractSampler, vRefractTexCoord + -2 * ddx1 + 0 * ddy1 );
+	vRefractColor += tex2D( RefractSampler, vRefractTexCoord + -2 * ddx1 + 1 * ddy1 );
+	vRefractColor += tex2D( RefractSampler, vRefractTexCoord + -2 * ddx1 + 2 * ddy1 );
+	vRefractColor += tex2D( RefractSampler, vRefractTexCoord + -1 * ddx1 + -2 * ddy1 );
+	vRefractColor += tex2D( RefractSampler, vRefractTexCoord + -1 * ddx1 + -1 * ddy1 );
+	vRefractColor += tex2D( RefractSampler, vRefractTexCoord + -1 * ddx1 + 0 * ddy1 );
+	vRefractColor += tex2D( RefractSampler, vRefractTexCoord + -1 * ddx1 + 1 * ddy1 );
+	vRefractColor += tex2D( RefractSampler, vRefractTexCoord + -1 * ddx1 + 2 * ddy1 );
+	vRefractColor += tex2D( RefractSampler, vRefractTexCoord + 0 * ddx1 + -2 * ddy1 );
+	vRefractColor += tex2D( RefractSampler, vRefractTexCoord + 0 * ddx1 + -1 * ddy1 );
+	vRefractColor += tex2D( RefractSampler, vRefractTexCoord + 0 * ddx1 + 0 * ddy1 );
+	vRefractColor += tex2D( RefractSampler, vRefractTexCoord + 0 * ddx1 + 1 * ddy1 );
+	vRefractColor += tex2D( RefractSampler, vRefractTexCoord + 0 * ddx1 + 2 * ddy1 );
+	vRefractColor += tex2D( RefractSampler, vRefractTexCoord + 1 * ddx1 + -2 * ddy1 );
+	vRefractColor += tex2D( RefractSampler, vRefractTexCoord + 1 * ddx1 + -1 * ddy1 );
+	vRefractColor += tex2D( RefractSampler, vRefractTexCoord + 1 * ddx1 + 0 * ddy1 );
+	vRefractColor += tex2D( RefractSampler, vRefractTexCoord + 1 * ddx1 + 1 * ddy1 );
+	vRefractColor += tex2D( RefractSampler, vRefractTexCoord + 1 * ddx1 + 2 * ddy1 );
+	vRefractColor += tex2D( RefractSampler, vRefractTexCoord + 2 * ddx1 + -2 * ddy1 );
+	vRefractColor += tex2D( RefractSampler, vRefractTexCoord + 2 * ddx1 + -1 * ddy1 );
+	vRefractColor += tex2D( RefractSampler, vRefractTexCoord + 2 * ddx1 + 0 * ddy1 );
+	vRefractColor += tex2D( RefractSampler, vRefractTexCoord + 2 * ddx1 + 1 * ddy1 );
+	vRefractColor += tex2D( RefractSampler, vRefractTexCoord + 2 * ddx1 + 2 * ddy1 );
+	float sumweights = 25;
+	// NOTE: end of generated code.
+
+	vRefractColor *= (1.0/sumweights);
+	vReflectColor *= g_Reflect_OverBright;
+	vReflectColor *= vReflectTint;
+	vRefractColor *= vRefractTint;
+#	if ABOVEWATER
+		// Don't mess with this in the underwater case since we don't really have
+		// depth values there.
+		// get the blurred depth value to be used for fog.
+	waterFogDepthValue = vRefractColor.a;
+#	endif
+#else
+	vReflectColor *= vReflectTint;
+	HALF4 vRefractColor = tex2D( RefractSampler, vRefractTexCoord );
+	// get the depth value from the refracted sample to be used for fog.
+#	if ABOVEWATER
+	// Don't mess with this in the underwater case since we don't really have
+	// depth values there.
+	waterFogDepthValue = tex2D( RefractSampler, vRefractTexCoord ).a;
+#	endif
+#endif
+
+	half3 vEyeVect;
+	vEyeVect = normalize( i.vTangentEyeVect );
+
+	// Fresnel term
+	HALF fNdotV = saturate( dot( vEyeVect, vNormal ) );
+	HALF fFresnel = pow( 1.0 - fNdotV, 5 ) * 0.8f + 0.2f;
+
+#if !BASETEXTURE
+	// fFresnel == 1.0f means full reflection
+	fFresnel *= saturate( ( waterFogDepthValue - 0.05f ) * 20.0f );
+#endif
+
+
+	// blend between refraction and fog color.
+#if ABOVEWATER
+	vRefractColor = lerp( vRefractColor, g_WaterFogColor * LINEAR_LIGHT_SCALE, saturate( waterFogDepthValue - 0.05f ) );
+#else
+	float waterFogFactor = saturate( ( i.vProjPos.z - g_WaterFogStart ) / g_WaterFogEndMinusStart );
+	vRefractColor = lerp( vRefractColor, g_WaterFogColor * LINEAR_LIGHT_SCALE, waterFogFactor );
+#endif
+
+#if BASETEXTURE && FLOWMAP
+	float3 vSludge = vFlowColor.rgb;
+	float flSludgeAboveWater = smoothstep( 0.5f, 0.7f, vFlowColor.a );
+#elif BASETEXTURE
+	float4 baseSample = tex2D( BaseTextureSampler, i.vBumpTexCoord.xy );
+	HALF2 bumpCoord1;
+	HALF2 bumpCoord2;
+	HALF2 bumpCoord3;
+	ComputeBumpedLightmapCoordinates( i.lightmapTexCoord1And2, i.lightmapTexCoord3.xy,
+		bumpCoord1, bumpCoord2, bumpCoord3 );
+
+	HALF4 lightmapSample1 = tex2D( LightmapSampler, bumpCoord1 );
+	HALF3 lightmapColor1 = lightmapSample1.rgb;
+	HALF3 lightmapColor2 = tex2D( LightmapSampler, bumpCoord2 );
+	HALF3 lightmapColor3 = tex2D( LightmapSampler, bumpCoord3 );
+
+	float3 dp;
+	dp.x = saturate( dot( vNormal, g_vWaterBumpBasis[0] ) );
+	dp.y = saturate( dot( vNormal, g_vWaterBumpBasis[1] ) );
+	dp.z = saturate( dot( vNormal, g_vWaterBumpBasis[2] ) );
+	dp *= dp;
+
+	float3 diffuseLighting = dp.x * lightmapColor1 +
+		dp.y * lightmapColor2 +
+		dp.z * lightmapColor3;
+	float sum = dot( dp, float3( 1.0f, 1.0f, 1.0f ) );
+	diffuseLighting *= LIGHT_MAP_SCALE / sum;
+	HALF3 diffuseComponent = baseSample.rgb * diffuseLighting;
+#endif
+
+	if( bReflect && bRefract )
+	{
+#if BASETEXTURE && FLOWMAP
+		float3 vUnderWater = lerp( vRefractColor.rgb, vSludge.rgb, saturate( vFlowColor.a * 2.0f ) );
+		vResult.rgb = lerp( vUnderWater.rgb, vReflectColor.rgb, saturate( fFresnel * ( 1.0f - flSludgeAboveWater ) ) );
+#else
+		vResult = lerp( vRefractColor, vReflectColor, fFresnel );
+#endif
+	}
+	else if( bReflect )
+	{
+#if BASETEXTURE && FLOWMAP
+		float3 vUnderWater = lerp( g_WaterFogColor.rgb, vSludge.rgb, saturate( vFlowColor.a * 2.0f ) );
+		vResult.rgb = lerp( vUnderWater.rgb, vReflectColor.rgb, saturate( fFresnel * ( 1.0f - flSludgeAboveWater ) ) );
+#elif BASETEXTURE
+		vResult = float4( diffuseComponent, 1.0f ) + vReflectColor * fFresnel * baseSample.a;
+#else
+		vResult = vReflectColor;
+#endif
+	}
+	else if( bRefract )
+	{
+		vResult = vRefractColor;
+	}
+	else
+	{
+		vResult = float4( 0.0f, 0.0f, 0.0f, 0.0f );
+	}
+
+#if (PIXELFOGTYPE == PIXEL_FOG_TYPE_RANGE)
+	flFogFactor = CalcRangeFog( i.vProjPos.z, g_PixelFogParams.x, g_PixelFogParams.z, g_PixelFogParams.w );
+#else
+	flFogFactor = 0;
+#endif
+
+	return FinalOutput( float4( vResult.rgb, 1.0f ), flFogFactor, PIXELFOGTYPE, TONEMAP_SCALE_NONE, ( WRITE_DEPTH_TO_DESTALPHA != 0 ), i.vProjPos.z );
+}

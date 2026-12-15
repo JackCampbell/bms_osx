@@ -40,6 +40,7 @@ const float2 g_FlowScrollRate	: register( c7 );
 //const float3 g_SphereCenter		: register( c9 );
 //const float3 g_SphereRadius		: register( c10 );
 const float g_CoreColorTexCoordOffset : register( c9 );
+const float4 g_SphereData : register( c10 );
 #endif
 
 const float3 g_EyePos			: register( c8 );
@@ -126,8 +127,8 @@ float4 main( PS_INPUT i ) : COLOR
 
 #if FLOWMAP
 	// hack
-	float3 g_SphereCenter = { 2688.0f, 12139.0f, 5170.0f };
-	float g_SphereDiameter = 430.0f;
+	float3 g_SphereCenter = g_SphereData.xyz;
+	float g_SphereDiameter = g_SphereData.w;
 	float g_SphereRadius = g_SphereDiameter * 0.5f;
 
 	float3 tmp = i.worldPos_projPosZ.xyz - g_SphereCenter;

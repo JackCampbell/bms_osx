@@ -1,0 +1,11 @@
+const float4 Constant_color	: register( c0 );
+
+struct PS_INPUT
+{
+	float3 vColor			: TEXCOORD3;
+};
+
+float4 main( PS_INPUT i ) : COLOR
+{
+	return float4( i.vColor * Constant_color.rgb, 1.0f );
+}

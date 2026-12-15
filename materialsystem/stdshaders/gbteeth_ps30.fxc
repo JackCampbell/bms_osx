@@ -1,0 +1,85 @@
+// STATIC: "CONVERT_TO_SRGB"			"0..1"
+
+// DYNAMIC: "PIXELFOGTYPE"				"0..1"
+// DYNAMIC: "NUM_LIGHTS"				"0..4"
+// DYNAMIC: "AMBIENT_LIGHT"				"0..1"
+// DYNAMIC: "WRITE_DEPTH_TO_DESTALPHA"	"0..1"
+// DYNAMIC: "LIGHTBUFFER_QUALITY"		"0..2"
+
+#include "common_vertexlitgeneric_dx9.h"
+#include "shader_constant_register_map.h"
+
+const float3 cAmbientCube[6]				: register( PSREG_AMBIENT_CUBE );
+const float4 g_FogParams					: register( PSREG_FOG_PARAMS );
+const float4 g_EyePos_SpecExponent			: register( PSREG_EYEPOS_SPEC_EXPONENT );
+PixelShaderLightInfo cLightInfo[3]			: register( c13 );
+const float4 g_CamParams					: register( c22 );
+float4 g_SpecularColorGloss			: register( c67 );
+
+sampler BaseTextureSampler					: register( s0 );
+sampler BumpTextureSampler					: register( s1 );
+sampler LightBufferDiff						: register( s6 );
+sampler LightBufferSpec						: register( s7 );
+
+struct PS_INPUT
+{
+	float2 baseTexCoord						: TEXCOORD0;
+	float4 worldVertToEyeVector_Darkening	: TEXCOORD1;
+	float3 worldTangentS					: TEXCOORD2;
+	float3 worldTangentT					: TEXCOORD3;
+	float3 worldNormal						: TEXCOORD4;
+	float4 worldPos_projPosZ				: TEXCOORD5;
+	float2 lightAtten01						: TEXCOORD6;
+	float2 lightAtten23						: TEXCOORD7;
+	float2 vScreenPos						: VPOS;
+};
+
+float4 main( PS_INPUT i ) : COLOR
+{
+	bool bAmbientLight = AMBIENT_LIGHT ? true : false;
+	int nNumLights = NUM_LIGHTS;
+
+	float4 vLightAtten = float4( i.lightAtten01, i.lightAtten23 );
+	float4 baseSample = tex2D( BaseTextureSampler, i.baseTexCoord );
+
+	float fSpecExp = g_EyePos_SpecExponent.w;
+
+	float4 normalTexel = tex2D( BumpTextureSampler, i.baseTexCoord );
+	float3 tangentSpaceNormal = 2.0f * normalTexel.xyz - 1.0f;
+	float3 worldSpaceNormal = normalize( i.worldTangentS * tangentSpaceNormal.x + i.worldTangentT * tangentSpaceNormal.y + i.worldNormal * tangentSpaceNormal.z );
+
+	if ( fSpecExp == 0 )
+		fSpecExp = 1.0f * ( 1.0f - normalTexel.w ) + 150.0f * normalTexel.w;
+
+	float2 vScreenUV = i.vScreenPos * g_CamParams.xy + g_CamParams.wz;
+	float4 vLightBuffer = tex2D( LightBufferDiff, vScreenUV );
+
+	float3 vLightBufferSpec = 0;
+#if LIGHTBUFFER_QUALITY > 0
+#if LIGHTBUFFER_QUALITY == 1
+	float3 vSpecBuffer = float3( vLightBuffer.w, tex2D( LightBufferSpec, vScreenUV ).xy );
+#else
+	float3 vSpecBuffer = tex2D( LightBufferSpec, vScreenUV ).rgb;
+#endif
+	vLightBufferSpec = vSpecBuffer * g_SpecularColorGloss.rgb * ( ( g_SpecularColorGloss.w + 8.0f ) * 0.0397887342f );
+#endif
+
+	float3 diffuseLighting = PixelShaderDoLighting(	i.worldPos_projPosZ.xyz, worldSpaceNormal,
+													float3( 0.0f, 0.0f, 0.0f ), false,
+													bAmbientLight, vLightAtten,
+													cAmbientCube, BumpTextureSampler, nNumLights, cLightInfo, true,
+													false, 0, false, BumpTextureSampler );
+	diffuseLighting += vLightBuffer.rgb;
+
+	float3 vDummy, specularLighting;
+	PixelShaderDoSpecularLighting( i.worldPos_projPosZ.xyz, worldSpaceNormal, fSpecExp, normalize( i.worldVertToEyeVector_Darkening.xyz ),
+								   vLightAtten, nNumLights, cLightInfo,
+								   false, 1.0f, false, BumpTextureSampler, 1.0f, false, 1.0f,
+								   specularLighting, vDummy );
+	specularLighting += vLightBufferSpec;
+
+	float3 result = ( specularLighting * baseSample.a + baseSample.rgb * diffuseLighting ) * i.worldVertToEyeVector_Darkening.w;
+
+	float fogFactor = CalcPixelFogFactor( PIXELFOGTYPE, g_FogParams, g_EyePos_SpecExponent.z, i.worldPos_projPosZ.z, i.worldPos_projPosZ.w );
+	return FinalOutput( float4( result, 1.0f ), fogFactor, PIXELFOGTYPE, TONEMAP_SCALE_LINEAR, ( WRITE_DEPTH_TO_DESTALPHA != 0 ), i.worldPos_projPosZ.w );
+}

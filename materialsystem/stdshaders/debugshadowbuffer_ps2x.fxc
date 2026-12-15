@@ -1,0 +1,13 @@
+sampler2D TexSampler		: register( s0 );
+const float4 Constant_color	: register( c0 );
+
+struct PS_INPUT
+{
+	float2 texCoord			: TEXCOORD0;
+};
+
+float4 main( PS_INPUT i ) : COLOR
+{
+	float depth = tex2D( TexSampler, i.texCoord ).x;
+	return float4( ( depth * Constant_color.x + Constant_color.y ).xxx, 1.0f );
+}

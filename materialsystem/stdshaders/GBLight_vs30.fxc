@@ -1,0 +1,27 @@
+// STATIC: "INSIDE_TYPE" "0..2"
+
+const float4x4 camViewProj		: register( c14 );
+const float4 lightPos			: register( c18 );
+const float4 lightRange			: register( c19 );
+
+struct VS_INPUT
+{
+	float3 vPos				: POSITION;
+};
+
+struct VS_OUTPUT
+{
+	float4 projPos			: POSITION;
+};
+
+VS_OUTPUT main( const VS_INPUT v )
+{
+	VS_OUTPUT o;
+#if ( INSIDE_TYPE == 1 )
+	o.projPos = float4( v.vPos.xy, 1.0f, 1.0f );
+#else
+	float3 worldPos = v.vPos * lightRange.xyz + lightPos.xyz;
+	o.projPos = mul( float4( worldPos, 1.0f ), camViewProj );
+#endif
+	return o;
+}

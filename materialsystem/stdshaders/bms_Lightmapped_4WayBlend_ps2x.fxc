@@ -1,0 +1,69 @@
+// DYNAMIC: "PIXELFOGTYPE"				"0..1"
+
+#include "common_ps_fxc.h"
+
+sampler BaseSampler1		: register( s0 );
+sampler BaseSampler2		: register( s1 );
+sampler BaseSampler3		: register( s2 );
+sampler BaseSampler4		: register( s3 );
+sampler LightmapSampler		: register( s4 );
+
+const float4 g_Blend1_Params				: register( c2 );
+const float4 g_Blend2_Params				: register( c3 );
+const float4 g_Blend3_Params				: register( c4 );
+const float4 g_Blend4_Params				: register( c5 );
+const float3 g_EyePos						: register( c10 );
+const float4 g_FogParams					: register( c11 );
+const float4 g_TintValuesAndLightmapScale	: register( c12 );
+
+struct PS_INPUT
+{
+	float4 worldPos_projPosZ	: TEXCOORD0;
+	float4 baseTexCoord12		: TEXCOORD1;
+	float4 baseTexCoord34		: TEXCOORD2;
+	float2 lightmapTexCoord		: TEXCOORD3;
+	float4 vBlend1				: COLOR0;
+	float4 vBlend2				: COLOR1;
+	float4 vBlend3				: TEXCOORD5;
+	float4 vBlend4				: TEXCOORD6;
+};
+
+float BlendFactor( float3 vColor, float flAlpha, float4 vParams )
+{
+	float flLum = dot( vColor, float3( 0.3f, 0.59f, 0.11f ) );
+	float flBlend = smoothstep( vParams.z, vParams.w, flLum );
+	return smoothstep( vParams.x, vParams.y, flAlpha + flAlpha * flBlend );
+}
+
+float4 main( PS_INPUT i ) : COLOR
+{
+	float4 vBase1 = tex2D( BaseSampler1, i.baseTexCoord12.xy ) * float4( i.vBlend1.rgb, 1.0f );
+	float4 vBase2 = tex2D( BaseSampler2, i.baseTexCoord12.zw ) * float4( i.vBlend2.rgb, 1.0f );
+	float4 vBase3 = tex2D( BaseSampler3, i.baseTexCoord34.xy ) * float4( i.vBlend3.rgb, 1.0f );
+	float4 vBase4 = tex2D( BaseSampler4, i.baseTexCoord34.zw ) * float4( i.vBlend4.rgb, 1.0f );
+
+	float flBlend1 = saturate( BlendFactor( vBase1.rgb, i.vBlend1.a, g_Blend1_Params ) );
+	float flBlend2 = BlendFactor( vBase2.rgb, i.vBlend2.a, g_Blend2_Params );
+	float flBlend3 = BlendFactor( vBase3.rgb, i.vBlend3.a, g_Blend3_Params );
+	float flBlend4 = BlendFactor( vBase4.rgb, i.vBlend4.a, g_Blend4_Params );
+
+	float flRemaining = 1.0f - flBlend1;
+	float flWeight2 = min( flBlend2, flRemaining );
+	flRemaining -= flWeight2;
+	float flWeight3 = min( flBlend3, flRemaining );
+	flRemaining -= flWeight3;
+	float flWeight4 = min( flBlend4, flRemaining );
+	flRemaining -= flWeight4;
+	float flWeight1 = flBlend1 + flRemaining;
+
+	vBase2.rgb *= flWeight2;
+	vBase3.rgb *= flWeight3;
+	vBase4.rgb *= flWeight4;
+	float3 vAlbedo = vBase1.rgb * flWeight1 + vBase2.rgb * vBase2.a + vBase3.rgb * vBase3.a + vBase4.rgb * vBase4.a;
+
+	float3 vLightmap = tex2D( LightmapSampler, i.lightmapTexCoord ).rgb * g_TintValuesAndLightmapScale.rgb;
+	float3 vResult = vAlbedo * vLightmap;
+
+	float fogFactor = CalcPixelFogFactor( PIXELFOGTYPE, g_FogParams, g_EyePos.z, i.worldPos_projPosZ.z, i.worldPos_projPosZ.w );
+	return FinalOutput( float4( vResult, 1.0f ), fogFactor, PIXELFOGTYPE, TONEMAP_SCALE_LINEAR );
+}

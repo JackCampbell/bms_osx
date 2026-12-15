@@ -12,6 +12,9 @@
 #endif
 
 // Includes =======================================================================================
+#undef CONVERT_TO_SRGB
+#define CONVERT_TO_SRGB 0
+
 #include "common_vertexlitgeneric_dx9.h"
 
 // Texture Samplers ===============================================================================

@@ -1,0 +1,47 @@
+// STATIC: "GBUFFER_MODE" "0..1"
+// DYNAMIC: "ALPHACLIP" "0..1"
+
+sampler BaseTextureSampler		: register( s0 );
+sampler BumpmapSampler			: register( s1 );
+
+const float4 g_vNearFarPlanes	: register( c0 );
+
+struct PS_INPUT
+{
+	float4 vTexCoord_projPosZW	: TEXCOORD0;
+#if GBUFFER_MODE
+	float3 vTangentToWorld0		: TEXCOORD1;
+	float3 vTangentToWorld1		: TEXCOORD2;
+	float3 vTangentToWorld2		: TEXCOORD3;
+#else
+	float3 vWorldNormal			: TEXCOORD1;
+#endif
+};
+
+struct PS_OUTPUT
+{
+	float4 vColor0				: COLOR0;
+	float4 vColor1				: COLOR1;
+};
+
+PS_OUTPUT main( PS_INPUT i )
+{
+	PS_OUTPUT o;
+#if ALPHACLIP
+	clip( tex2D( BaseTextureSampler, i.vTexCoord_projPosZW.xy ).a - g_vNearFarPlanes.x );
+#endif
+
+	float flDepth = saturate( i.vTexCoord_projPosZW.z / i.vTexCoord_projPosZW.w );
+	o.vColor0 = float4( 1.0f - flDepth.xxx, 1.0f );
+
+#if GBUFFER_MODE
+	float3 vNormal = tex2D( BumpmapSampler, i.vTexCoord_projPosZW.xy ).xyz * 2.0f - 1.0f;
+	vNormal = normalize( float3( dot( vNormal, i.vTangentToWorld0 ), dot( vNormal, i.vTangentToWorld1 ), dot( vNormal, i.vTangentToWorld2 ) ) );
+#else
+	float3 vNormal = normalize( i.vWorldNormal );
+#endif
+
+	o.vColor1.xy = float2( atan2( vNormal.y, vNormal.x ), vNormal.z ) * float2( 0.15915494f, 0.5f ) + 0.5f;
+	o.vColor1.zw = 0.0f;
+	return o;
+}

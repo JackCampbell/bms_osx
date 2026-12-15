@@ -1,0 +1,222 @@
+// STATIC: "ALPHACLIP" "0..1"
+// STATIC: "NEW_SPECMAP" "0..2"
+// DYNAMIC: "POM" "0..1"
+// DYNAMIC: "GBUFFER_QUALITY" "0..3"
+
+#include "common_ps_fxc.h"
+
+const float4 g_vNearFarPlanes				: register( c1 );
+const float4 SeamlessA						: register( c8 );
+const float4 SeamlessB						: register( c9 );
+const float3 g_EyePos						: register( c10 );
+const float4 gShaderParamsA					: register( c11 );
+const float4 g_TintValuesAndLightmapScale	: register( c12 );
+const float4 g_ParallaxParms				: register( c41 );
+const int2 g_ParallaxSamples				: register( c42 );
+const float4 g_SpecularColorGloss			: register( c67 );
+
+sampler BaseTextureSampler		: register( s0 );
+sampler BlendModulationSampler	: register( s1 );
+sampler BumpmapSampler			: register( s2 );
+sampler BumpmapSampler2			: register( s3 );
+sampler HeightMapSampler		: register( s9 );
+sampler specMapSampler			: register( s14 );
+
+static const float3 g_vBumpBasis[3] =
+{
+	float3( 0.81649661064147949f, 0.0f, OO_SQRT_3 ),
+	float3( -0.40824830532073975f, 0.70710676908493042f, OO_SQRT_3 ),
+	float3( -0.40824830532073975f, -0.70710676908493042f, OO_SQRT_3 )
+};
+
+struct PS_INPUT
+{
+	float4 baseTexCoord					: TEXCOORD0;
+	float4 detailOrBumpTexCoord			: TEXCOORD1;
+	float2 projPosZW					: TEXCOORD2;
+	float2 blendMaskTexCoord			: TEXCOORD3;
+	float4 worldPos_projPosZ			: TEXCOORD4;
+	float3x3 tangentSpaceTranspose		: TEXCOORD5;
+	float4 vertexColor					: COLOR0;
+	float vertexBlend					: COLOR1;
+};
+
+struct PS_OUTPUT
+{
+	float4 vColor0						: COLOR0;
+	float4 vColor1						: COLOR1;
+#if GBUFFER_QUALITY > 0
+	float4 vColor2						: COLOR2;
+#endif
+};
+
+#if POM
+float2 ParallaxOcclusionMap( float2 texCoord, float3 vViewTS, float3 vViewWS, float3 vNormalWS )
+{
+	float fLength = length( vViewTS );
+	float fParallaxLength = sqrt( fLength * fLength - vViewTS.z * vViewTS.z ) / vViewTS.z;
+	float2 vMaxOffset = -vViewTS.xy * g_ParallaxParms.xy * fParallaxLength;
+
+	int nNumSteps = (int)lerp( g_ParallaxSamples.x, g_ParallaxSamples.y, dot( -vViewWS, vNormalWS ) );
+	float fStepSize = 1.0f / (float)nNumSteps;
+	float fCurrRayHeight = 1.0f - fStepSize;
+	float2 vTexOffsetPerStep = fStepSize * vMaxOffset;
+
+	float dx = ddx( texCoord.x );
+	float dy = ddy( texCoord.y );
+
+	float2 vCurrOffset = 0;
+	float2 vLastOffset = 0;
+	float2 vFinalOffset = 0;
+	float fLastRayHeight = 1.0f;
+	float fLastSampledHeight = 0.0f;
+
+	int nCurrSample = 0;
+	while ( nCurrSample < nNumSteps + 1 )
+	{
+		float fCurrSampledHeight = tex2Dgrad( HeightMapSampler, texCoord + vCurrOffset, dx, dy ).r;
+		if ( fCurrSampledHeight > fCurrRayHeight )
+		{
+			float fNumerator = fLastSampledHeight - fLastRayHeight;
+			float fDenominator = fLastSampledHeight - fCurrSampledHeight + fCurrRayHeight - fLastRayHeight;
+			float fRatio = 0.0f;
+			if ( fDenominator != 0.0f )
+			{
+				fRatio = fNumerator / fDenominator;
+			}
+			vFinalOffset = vLastOffset + fRatio * vTexOffsetPerStep;
+			nCurrSample = nNumSteps + 1;
+		}
+		else
+		{
+			nCurrSample++;
+			vLastOffset = vCurrOffset;
+			vCurrOffset += fStepSize * vMaxOffset;
+			fLastRayHeight = fCurrRayHeight;
+			fCurrRayHeight -= fStepSize;
+			fLastSampledHeight = fCurrSampledHeight;
+		}
+	}
+
+	return texCoord + vFinalOffset;
+}
+#endif
+
+PS_OUTPUT main( PS_INPUT i )
+{
+	PS_OUTPUT o;
+
+	float3 vCoord = SeamlessA.xyz * i.baseTexCoord.xyz;
+	float3 vWeights = lerp( float3( 0.0f, 0.0f, 1.0f ), i.vertexColor.xyz, SeamlessA.w );
+
+	float2 vBaseUV = i.baseTexCoord.xy;
+#if POM
+	{
+		float3 vViewWS = normalize( i.worldPos_projPosZ.xyz - g_EyePos.xyz );
+		float3 vNormalWS = normalize( i.tangentSpaceTranspose[2] );
+		float3 vTangentWS = i.tangentSpaceTranspose[0];
+		float3 vBinormalWS = i.tangentSpaceTranspose[1];
+		vTangentWS = vTangentWS - dot( vNormalWS, vTangentWS ) * vNormalWS;
+		vBinormalWS = vBinormalWS - dot( vNormalWS, vBinormalWS ) * vNormalWS - dot( vTangentWS, vBinormalWS ) * vTangentWS;
+		vTangentWS = normalize( vTangentWS );
+		vBinormalWS = normalize( vBinormalWS );
+		float3 vViewTS = float3( dot( vViewWS, vTangentWS ), dot( vViewWS, vBinormalWS ), dot( vViewWS, vNormalWS ) );
+		vBaseUV = ParallaxOcclusionMap( i.baseTexCoord.xy, vViewTS, vViewWS, vNormalWS );
+		vCoord.xy = vBaseUV;
+	}
+#endif
+
+#if ALPHACLIP
+	float2 vCoordYZ = vCoord.yz * float2( 1.0f, -1.0f );
+	float flAlphaYZ = tex2D( BaseTextureSampler, vCoordYZ ).a;
+	float3 vNormalYZ = tex2D( BumpmapSampler, vCoordYZ ).xyz;
+	float2 vCoordXZ = vCoord.xz * float2( 1.0f, -1.0f );
+	float flAlpha = vWeights.x * flAlphaYZ + vWeights.y * tex2D( BaseTextureSampler, vCoordXZ ).a;
+	float3 vNormal1 = vWeights.x * vNormalYZ + vWeights.y * tex2D( BumpmapSampler, vCoordXZ ).xyz;
+	float2 vCoordXY = vCoord.xy * float2( 1.0f, 1.0f - 2.0f * SeamlessA.w );
+	flAlpha += vWeights.z * tex2D( BaseTextureSampler, vCoordXY ).a;
+	vNormal1 += vWeights.z * tex2D( BumpmapSampler, vCoordXY ).xyz;
+#else
+	float3 vNormal1 = vWeights.x * tex2D( BumpmapSampler, vCoord.yz * float2( 1.0f, -1.0f ) ).xyz +
+					  vWeights.y * tex2D( BumpmapSampler, vCoord.xz * float2( 1.0f, -1.0f ) ).xyz +
+					  vWeights.z * tex2D( BumpmapSampler, vCoord.xy * float2( 1.0f, 1.0f - 2.0f * SeamlessA.w ) ).xyz;
+#endif
+
+	float2 vCoord2 = ( gShaderParamsA.x != 0.0f ) ? vBaseUV : i.detailOrBumpTexCoord.xy;
+
+	float flBlend;
+	if ( (int)( gShaderParamsA.w * g_vNearFarPlanes.w ) )
+	{
+		float4 vBlendModulate = tex2D( BlendModulationSampler, i.blendMaskTexCoord );
+		float minb = saturate( vBlendModulate.g - vBlendModulate.r );
+		float maxb = saturate( vBlendModulate.g + vBlendModulate.r );
+		flBlend = smoothstep( minb, maxb, i.vertexBlend );
+	}
+	else
+	{
+		flBlend = i.vertexBlend;
+	}
+	float3 vNormal2 = tex2D( BumpmapSampler2, vCoord2 ).xyz;
+
+	int nBumpMode = (int)gShaderParamsA.z;
+	if ( nBumpMode == 1 )
+	{
+		vNormal1 = vNormal1 * 2.0f - 1.0f;
+		vNormal2 = vNormal2 * 2.0f - 1.0f;
+	}
+	float3 vTangentNormal = lerp( vNormal1, vNormal2, flBlend * SeamlessB.x );
+
+#if ALPHACLIP
+	flAlpha = lerp( flAlpha, 1.0f, gShaderParamsA.y );
+	clip( flAlpha * ( g_TintValuesAndLightmapScale.w * i.vertexColor.w ) - g_vNearFarPlanes.x );
+#endif
+
+	float3 vNormal = normalize( i.tangentSpaceTranspose[2] );
+	if ( nBumpMode == 1 )
+	{
+		vNormal = mul( vTangentNormal, i.tangentSpaceTranspose );
+	}
+	if ( nBumpMode == 2 )
+	{
+		float3 vSSBump = normalize( g_vBumpBasis[0] * vTangentNormal.x + g_vBumpBasis[1] * vTangentNormal.y + g_vBumpBasis[2] * vTangentNormal.z );
+		vNormal = mul( vSSBump, i.tangentSpaceTranspose );
+	}
+
+	float flDepth = saturate( i.projPosZW.x / i.projPosZW.y );
+	o.vColor0 = float4( 1.0f - flDepth.xxx, 1.0f );
+
+#if GBUFFER_QUALITY > 0
+	float flGloss = g_SpecularColorGloss.w;
+#if NEW_SPECMAP == 1
+	flGloss = ( vWeights.x * tex2D( specMapSampler, vCoord.yz * float2( 1.0f, -1.0f ) ).x +
+				vWeights.y * tex2D( specMapSampler, vCoord.xz * float2( 1.0f, -1.0f ) ).x +
+				vWeights.z * tex2D( specMapSampler, vCoord.xy * float2( 1.0f, -1.0f ) ).x ) * flGloss;
+#elif NEW_SPECMAP == 2
+	flGloss = ( vWeights.x * tex2D( specMapSampler, vCoord.yz * float2( 1.0f, -1.0f ) ).w +
+				vWeights.y * tex2D( specMapSampler, vCoord.xz * float2( 1.0f, -1.0f ) ).w +
+				vWeights.z * tex2D( specMapSampler, vCoord.xy * float2( 1.0f, -1.0f ) ).w ) * flGloss;
+#endif
+#endif
+
+	vNormal = normalize( vNormal );
+#if GBUFFER_QUALITY >= 2
+	o.vColor1.xyz = vNormal * 0.5f + 0.5f;
+#else
+	float2 vXY = vNormal.xy;
+	if ( dot( vXY, vXY ) < 0.00006103515625f )
+		vXY = float2( 1.0f, 0.0f );
+	o.vColor1.xy = saturate( float2( atan2( vXY.y, vXY.x ), clamp( vNormal.z, -1.0f, 1.0f ) ) * float2( 0.15915494f, 0.5f ) + 0.5f );
+#endif
+
+#if GBUFFER_QUALITY >= 2
+	o.vColor1.w = flGloss * ( 1.0f / 255.0f );
+#elif GBUFFER_QUALITY == 1
+	o.vColor1.zw = float2( flGloss * ( 1.0f / 255.0f ), 0.0f );
+#else
+	o.vColor1.zw = 0.0f;
+#endif
+#if GBUFFER_QUALITY > 0
+	o.vColor2 = 0.0f;
+#endif
+	return o;
+}

@@ -1,0 +1,46 @@
+// DYNAMIC: "WRITE_DEPTH_TO_DESTALPHA"	"0..1"
+// DYNAMIC: "PIXELFOGTYPE"				"0..1"
+// DYNAMIC: "LIGHTBUFFER_QUALITY"		"0..2"
+
+#include "common_ps_fxc.h"
+#include "shader_constant_register_map.h"
+
+sampler BaseTextureSampler			: register( s0 );
+sampler IrisSampler					: register( s1 );
+sampler GlintSampler				: register( s2 );
+sampler LightBufferDiff				: register( s3 );
+
+const float4 cEyeScalars			: register( c0 );	// { Dilation, ambient, x, x }
+const float4 g_FogParams			: register( PSREG_FOG_PARAMS );
+const float4 g_EyePos_SpecExponent	: register( PSREG_EYEPOS_SPEC_EXPONENT );
+const float4 g_CamParams			: register( c22 );
+
+struct PS_INPUT
+{
+	float2 baseTexCoord				: TEXCOORD0;
+	float2 irisTexCoord				: TEXCOORD1;
+	float2 glintTexCoord			: TEXCOORD2;
+	float3 vertAtten				: TEXCOORD3;
+	float4 worldPos_projPosZ		: TEXCOORD7;		// Necessary for pixel fog
+	float2 vScreenPos				: VPOS;
+};
+
+#define fDilationFactor	cEyeScalars.x
+#define fGlintDamping	cEyeScalars.y
+
+float4 main( PS_INPUT i ) : COLOR
+{
+	float4 baseSample  = tex2D( BaseTextureSampler, i.baseTexCoord  );
+	float4 glintSample = tex2D( GlintSampler,       i.glintTexCoord );
+	float4 irisSample = tex2D( IrisSampler, i.irisTexCoord );
+	float3 vLightBuffer = tex2D( LightBufferDiff, i.vScreenPos * g_CamParams.xy + g_CamParams.wz ).rgb;
+
+	float4 result;
+	result.rgb = lerp( baseSample.rgb, irisSample.rgb, irisSample.a );
+	result.rgb *= vLightBuffer + i.vertAtten;
+	result.rgb += glintSample.rgb * fGlintDamping;
+	result.a = baseSample.a;
+
+	float fogFactor = CalcPixelFogFactor( PIXELFOGTYPE, g_FogParams, g_EyePos_SpecExponent.z, i.worldPos_projPosZ.z, i.worldPos_projPosZ.w );
+	return FinalOutput( result, fogFactor, PIXELFOGTYPE, TONEMAP_SCALE_LINEAR, ( WRITE_DEPTH_TO_DESTALPHA != 0 ), i.worldPos_projPosZ.w );
+}

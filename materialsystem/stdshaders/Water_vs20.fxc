@@ -28,7 +28,11 @@ struct VS_OUTPUT
 	float2 vBumpTexCoord			: TEXCOORD0;
 	float3 vTangentEyeVect			: TEXCOORD1;
 	float4 vReflectXY_vRefractYX	: TEXCOORD2;
+#ifdef SHADER_MODEL_VS_3_0
+	float4 vWorldEyeVect_W			: TEXCOORD3;
+#else
 	float  W						: TEXCOORD3;
+#endif
 	float4 vProjPos					: TEXCOORD4;
 	float  screenCoord				: TEXCOORD5;
 #if MULTITEXTURE
@@ -68,7 +72,11 @@ VS_OUTPUT main( const VS_INPUT v )
 
 	// Reflection transform
 	o.vReflectXY_vRefractYX = float4( vReflectPos.x, vReflectPos.y, vRefractPos.y, vRefractPos.x );
+#ifdef SHADER_MODEL_VS_3_0
+	o.vWorldEyeVect_W.w = vProjPos.w;
+#else
 	o.W = vProjPos.w;
+#endif
 	
 	o.screenCoord = vProjPos.x;
 
@@ -81,6 +89,9 @@ VS_OUTPUT main( const VS_INPUT v )
 
 	// Eye vector
 	float3 vWorldEyeVect = cEyePos - vWorldPos;
+#ifdef SHADER_MODEL_VS_3_0
+	o.vWorldEyeVect_W.xyz = vWorldEyeVect;
+#endif
 	// Transform to the tangent space
 	o.vTangentEyeVect.x = dot( vWorldEyeVect, v.vTangentS );
 	o.vTangentEyeVect.y = dot( vWorldEyeVect, v.vTangentT );

@@ -1,0 +1,49 @@
+#include "common_vs_fxc.h"
+
+struct VS_INPUT
+{
+	float4 vPos		: POSITION;
+	float2 vTexCoord0	: TEXCOORD0;
+	float2 vTexCoord1	: TEXCOORD1;
+
+	float3 vTangentS	: TANGENT;
+	float3 vTangentT	: BINORMAL;
+};
+
+struct VS_OUTPUT
+{
+	float4 vProjPos		: POSITION;
+	float4 vTexCoord0_projPosZW	: TEXCOORD0;
+	float2 vTexCoord1	: TEXCOORD1;
+	float3 tangentSpace0	: TEXCOORD2;
+	float3 tangentSpace1	: TEXCOORD3;
+	float3 tangentSpace2	: TEXCOORD4;
+};
+
+VS_OUTPUT main( const VS_INPUT v )
+{
+	VS_OUTPUT o = ( VS_OUTPUT )0;
+
+	float3 worldPos;
+	worldPos = mul( v.vPos, cModel[0] );
+	float4 vProjPos = mul( float4( worldPos, 1 ), cViewProj );
+	o.vProjPos = vProjPos;
+	vProjPos.z = dot( float4( worldPos, 1 ), cViewProjZ );
+
+	float3 r = cross( v.vTangentS, v.vTangentT );
+	float3 s = normalize( v.vTangentS );
+	r = normalize( r );
+	float3 t = cross( r, v.vTangentS );
+
+	float3 projS = mul( s, ( float3x3 )cViewProj );
+	float3 projT = mul( t, ( float3x3 )cViewProj );
+	float3 projR = mul( r, ( float3x3 )cViewProj );
+	o.tangentSpace0 = float3( projS.x, projT.x, projR.x );
+	o.tangentSpace1 = float3( projS.y, projT.y, projR.y );
+	o.tangentSpace2 = float3( projS.z, projT.z, projR.z );
+
+	o.vTexCoord0_projPosZW = float4( v.vTexCoord0, vProjPos.z, vProjPos.w );
+	o.vTexCoord1 = v.vTexCoord1;
+
+	return o;
+}

@@ -1,0 +1,60 @@
+// STATIC: "PS_MODE" "0..3"
+
+sampler texMaskMain : register( s0 );
+samplerCUBE texCubeInner : register( s1 );
+
+const float4 shaderConst0 : register( c9 );
+const float4 shaderConst1 : register( c10 );
+const float4 shaderConst2 : register( c11 );
+const float4 shaderConst3 : register( c12 );
+const float4 shaderConst4 : register( c13 );
+const float4 shaderConst5 : register( c14 );
+const float4 shaderConst6 : register( c15 );
+const float4 gTime : register( c16 );
+
+struct PS_INPUT
+{
+	float2 texCoord : TEXCOORD0;
+	float3 worldPos : TEXCOORD1;
+};
+
+float4 main( PS_INPUT i ) : COLOR
+{
+#if ( PS_MODE == 1 )
+	float3 vCube = texCUBE( texCubeInner, normalize( i.worldPos - gTime.xyz ) ).rgb;
+
+	float flDist = length( float2( 0.5f, 0.5f ) - i.texCoord ) + 0.000001f;
+	float2 vDir = normalize( i.texCoord - float2( 0.5f, 0.5f ) );
+	float flWave = sin( acos( vDir.x ) * shaderConst1.w + gTime.w * shaderConst1.z );
+
+	float flCoreWave = shaderConst0.x + shaderConst0.y * flWave;
+	float flInnerWave = shaderConst0.z + shaderConst0.w * flWave;
+	float flOuterWave = shaderConst1.x + shaderConst1.y * flWave;
+	float flCore = flCoreWave * shaderConst4.z;
+	float flInner = flInnerWave * shaderConst4.y;
+	float flOuter = flOuterWave * shaderConst4.x;
+
+	float4 result = float4( vCube, 1.0f );
+	[branch] if ( flCore < flDist )
+	{
+		float t = saturate( ( flDist - flCore ) / ( flInner - flCore ) );
+		result.a = lerp( shaderConst5.w, shaderConst6.x, t );
+		result.rgb = lerp( vCube, shaderConst2.rgb, shaderConst4.w + ( 1.0f - shaderConst4.w ) * t );
+	}
+	[branch] if ( flInner < flDist )
+	{
+		float t = saturate( ( flDist - flInner ) / ( flOuter - flInner ) );
+		result.a = lerp( shaderConst5.y, shaderConst5.z, t );
+		result.rgb = lerp( shaderConst2.rgb, shaderConst3.rgb, lerp( shaderConst5.x, 1.0f, t ) );
+	}
+	clip( flOuter - flDist );
+	return result;
+#else
+	float4 vMask = tex2D( texMaskMain, i.texCoord );
+	clip( vMask.a - 0.2f );
+	float3 vColor = vMask.r * 0.125f;
+	vColor = lerp( vColor, vMask.rgb, vMask.g );
+	vColor = lerp( vColor, vMask.rgb, vMask.b );
+	return float4( vColor, vMask.a );
+#endif
+}

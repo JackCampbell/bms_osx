@@ -1,0 +1,28 @@
+// STATIC: "WORLDSPACE" "0..1"
+
+const float4x4 matWorldSpace : register( c14 );
+const float4x4 camViewProj : register( c18 );
+
+struct VS_INPUT
+{
+	float4 vPos				: POSITION;
+	float4 vTexCoord		: TEXCOORD0;
+};
+
+struct VS_OUTPUT
+{
+	float4 projPos			: POSITION;
+	float2 texCoord			: TEXCOORD0;
+};
+
+VS_OUTPUT main( const VS_INPUT v )
+{
+	VS_OUTPUT o;
+#if WORLDSPACE
+	o.projPos = mul( mul( float4( v.vPos.xyz, 1.0f ), matWorldSpace ), camViewProj );
+#else
+	o.projPos = float4( v.vPos.xyz, 1.0f );
+#endif
+	o.texCoord = v.vTexCoord.xy;
+	return o;
+}

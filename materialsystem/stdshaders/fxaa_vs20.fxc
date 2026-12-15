@@ -1,0 +1,25 @@
+struct VS_INPUT
+{
+	float3 vPos				: POSITION;
+	float2 vTexCoord		: TEXCOORD0;
+};
+
+struct VS_OUTPUT
+{
+	float4 projPos			: POSITION;
+	float2 texCoord			: TEXCOORD0;
+#if defined( SHADER_MODEL_VS_3_0 )
+	float2 screenPos		: TEXCOORD1;
+#endif
+};
+
+VS_OUTPUT main( const VS_INPUT v )
+{
+	VS_OUTPUT o;
+	o.projPos = float4( v.vPos, 1.0f );
+	o.texCoord = v.vTexCoord;
+#if defined( SHADER_MODEL_VS_3_0 )
+	o.screenPos = v.vPos.xy;
+#endif
+	return o;
+}
