@@ -1,0 +1,175 @@
+// FAMILY: "vertexlit_and_unlit_generic_vs30" "vertexlit_and_unlit_generic_vs20.fxc" "c217"
+// FAMILY_ONLY: MORPHING=0
+// vertexlit_and_unlit_generic_vs20.fxc (vs_3_0) with every combo a draw-time value (devtools/bms_fxc/family.py): the
+// combos are uniforms in g_FamilyCombo (registers from c217: shader-specific ones this shader does not read) and each
+// #if on a combo is a uniform branch. The seamless coordinates are written as three components in every combo.
+// MORPHING is 0 (FAMILY_ONLY): tometal binds no vertex texture, so the engine never morphs on the GPU.
+
+#include "common_family_fxc.h"
+#include "common_vs_fxc.h"
+#include "common_family_fxc.h"
+
+#define g_FogType			( (int)DOWATERFOG )
+#define g_bVertexColor		( VERTEXCOLOR != 0 )
+
+const float4 cBaseTexCoordTransform[2]		:  register( SHADER_SPECIFIC_CONST_0 );
+const float cSeamlessScale					: register( SHADER_SPECIFIC_CONST_2);
+#define SEAMLESS_SCALE cSeamlessScale.x
+
+const float4 cDetailTexCoordTransform[2]	:  register( SHADER_SPECIFIC_CONST_4 );
+
+const float3 cMorphTargetTextureDim			: register( SHADER_SPECIFIC_CONST_10 );
+const float4 cMorphSubrect					: register( SHADER_SPECIFIC_CONST_11 );
+sampler2D morphSampler						: register( s0 );
+
+struct VS_INPUT
+{
+	float4 vPos				: POSITION;
+	float4 vBoneWeights		: BLENDWEIGHT;
+	float4 vBoneIndices		: BLENDINDICES;
+	float4 vNormal			: NORMAL;
+	float4 vColor			: COLOR0;
+	float4 vSpecular		: COLOR1;
+	float4 vTexCoord0		: TEXCOORD0;
+	float4 vTexCoord1		: TEXCOORD1;
+	float4 vTexCoord2		: TEXCOORD2;
+	float4 vTexCoord3		: TEXCOORD3;
+
+	float3 vPosFlex			: POSITION1;
+	float3 vNormalFlex		: NORMAL1;
+	float vVertexID			: POSITION2;
+};
+
+struct VS_OUTPUT
+{
+	float4 projPos					: POSITION;
+	HALF3 baseTexCoord				: TEXCOORD0;		// SEAMLESS_BASE: the seamless coordinate
+	HALF3 detailTexCoord			: TEXCOORD1;		// SEAMLESS_DETAIL: the seamless coordinate
+	float4 color					: TEXCOORD2;
+	float3 worldVertToEyeVector		: TEXCOORD3;		// CUBEMAP
+	float3 worldSpaceNormal			: TEXCOORD4;
+	float4 firstLight_staticLum		: TEXCOORD5;
+	float4 vProjPos					: TEXCOORD6;
+	float4 worldPos_ProjPosZ		: TEXCOORD7;
+	float4 fogFactorW				: COLOR1;
+	float3 SeamlessWeights			: COLOR0;			// SEAMLESS_DETAIL || SEAMLESS_BASE
+};
+
+VS_OUTPUT main( const VS_INPUT v )
+{
+	VS_OUTPUT o = ( VS_OUTPUT )0;
+
+	bool bDynamicLight = DYNAMIC_LIGHT ? true : false;
+	bool bStaticLight = STATIC_LIGHT_VERTEX ? true : false;
+	bool bDoLighting = !g_bVertexColor && (bDynamicLight || bStaticLight);
+
+	float4 vPosition = v.vPos;
+	float3 vNormal = 0;
+	[branch] if ( bDoLighting || FLASHLIGHT || SEAMLESS_BASE || SEAMLESS_DETAIL || LIGHTING_PREVIEW || CUBEMAP )
+	{
+		DecompressVertex_Normal( v.vNormal, vNormal );
+	}
+
+	[branch] if ( SEAMLESS_BASE || SEAMLESS_DETAIL )
+	{
+		float3 NNormal=normalize( vNormal );
+		o.SeamlessWeights.xyz = NNormal * NNormal;
+	}
+
+	ApplyMorph( v.vPosFlex, v.vNormalFlex, vPosition.xyz, vNormal );
+
+	float3 worldNormal, worldPos;
+	FamilySkinPositionAndNormal(
+		vPosition, vNormal,
+		v.vBoneWeights, v.vBoneIndices,
+		worldPos, worldNormal );
+
+	if ( !g_bVertexColor )
+	{
+		worldNormal = normalize( worldNormal );
+	}
+
+	o.worldSpaceNormal = worldNormal;
+
+	float4 vProjPos = mul( float4( worldPos, 1 ), cViewProj );
+	o.projPos = vProjPos;
+	vProjPos.z = dot( float4( worldPos, 1 ), cViewProjZ );
+
+	o.vProjPos = vProjPos;
+	o.fogFactorW.w = CalcFog( worldPos, vProjPos, g_FogType );
+	o.worldPos_ProjPosZ.xyz = worldPos.xyz;
+	o.worldPos_ProjPosZ.w = vProjPos.z;
+
+	[branch] if ( CUBEMAP )
+	{
+		o.worldVertToEyeVector.xyz = VSHADER_VECT_SCALE * (cEyePos - worldPos);
+	}
+
+	[branch] if ( g_bVertexColor )
+	{
+		o.color.rgb = ( DONT_GAMMA_CONVERT_VERTEX_COLOR ) ? v.vColor.rgb : pow( max( v.vColor.rgb, 0.0f ), 2.2f );
+		o.color.a = v.vColor.a;
+	}
+	else
+	{
+		float3 vFirstLight = 0.0f;
+		float3 linearColor = 0.0f;
+		float3 vStaticLight = 0.0f;
+		if ( bStaticLight )
+		{
+			vStaticLight = pow( max( v.vSpecular.rgb * cOverbright, 0.0f ), 2.2f );
+			linearColor = vStaticLight;
+		}
+		[branch] if ( bDynamicLight )
+		{
+			for ( int i = 0; i < g_nLightCount; i++ )
+			{
+				float3 vLight = DoLightInternal( worldPos, worldNormal, i, HALFLAMBERT != 0 );
+				if ( i == 0 && !bStaticLight )
+					vFirstLight += vLight;
+				else
+					linearColor += vLight;
+			}
+			o.firstLight_staticLum.xyz = vFirstLight;
+			linearColor += AmbientLight( worldNormal );
+		}
+		if ( !FLASHLIGHT && bStaticLight )
+		{
+			o.firstLight_staticLum.w = ( 1.0f - v.vSpecular.a ) * dot( vStaticLight, float3( 0.2125f, 0.7154f, 0.0721f ) );
+		}
+		o.color.xyz = linearColor;
+	}
+
+	[branch] if ( SEAMLESS_BASE )
+	{
+		o.baseTexCoord.xyz = SEAMLESS_SCALE * v.vPos.xyz;
+	}
+	else
+	{
+		o.baseTexCoord.x = dot( v.vTexCoord0, cBaseTexCoordTransform[0] );
+		o.baseTexCoord.y = dot( v.vTexCoord0, cBaseTexCoordTransform[1] );
+	}
+
+	[branch] if ( SEAMLESS_DETAIL )
+	{
+		o.detailTexCoord.xyz = (SEAMLESS_SCALE*cDetailTexCoordTransform[0].x) * v.vPos.xyz;
+	}
+	else
+	{
+		o.detailTexCoord.x = dot( v.vTexCoord0, cDetailTexCoordTransform[0] );
+		o.detailTexCoord.y = dot( v.vTexCoord0, cDetailTexCoordTransform[1] );
+	}
+
+	[branch] if ( SEPARATE_DETAIL_UVS )
+	{
+		o.detailTexCoord.xy = v.vTexCoord1.xy;
+	}
+
+	[branch] if ( LIGHTING_PREVIEW )
+	{
+		float dot=0.5+0.5*worldNormal*float3(0.7071,0.7071,0);
+		o.color.xyz=float3(dot,dot,dot);
+	}
+
+	return o;
+}

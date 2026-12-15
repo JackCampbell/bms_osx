@@ -4169,6 +4169,9 @@ void CShaderManager::PreloadShaderCache( double flBudgetSeconds )
 	}
 }
 
+#include "TransitionTable.h"
+extern CTransitionTable *g_pTransitionTable;
+
 void CShaderManager::EndMapLoad()
 {
 #if defined( DX_TO_METAL_ABSTRACTION ) && !defined( DYNAMIC_SHADER_COMPILE )
@@ -4213,6 +4216,32 @@ void CShaderManager::EndMapLoad()
 				device->WarmPipelines( (IDirect3DVertexShader9 *)hardwareVertexShader, (IDirect3DPixelShader9 *)hardwarePixelShader, pRow->GetString( "draw" ) );
 		}
 		pCache->deleteThis();
+	}
+	// The loaded materials' state snapshots name pairs no row of the lists may (the intro effect's). A pair whose shaders
+	// are one program each, a family's (any combo stands for all) or a static combo's only combo, is queued first.
+	for ( int nSnapshot = 0; nSnapshot < g_pTransitionTable->SnapshotCount(); ++nSnapshot )
+	{
+		const ShadowShaderState_t &state = g_pTransitionTable->GetSnapshotShader( nSnapshot );
+		// INVALID_SHADER first: the fixed lists' IsValidIndex reads the element of any index but their null one.
+		if ( state.m_VertexShader == INVALID_SHADER || state.m_PixelShader == INVALID_SHADER ||
+			!m_VertexShaderDict.IsValidIndex( state.m_VertexShader ) || !m_PixelShaderDict.IsValidIndex( state.m_PixelShader ) )
+			continue;
+		ShaderLookup_t &vsh = m_VertexShaderDict[state.m_VertexShader];
+		ShaderLookup_t &psh = m_PixelShaderDict[state.m_PixelShader];
+		const char *pVertexShaderName = m_ShaderSymbolTable.String( vsh.m_Name );
+		const char *pPixelShaderName = m_ShaderSymbolTable.String( psh.m_Name );
+		const bool bVertexOneCombo = vsh.m_ShaderStaticCombos.m_nCount == 1;
+		const bool bPixelOneCombo = psh.m_ShaderStaticCombos.m_nCount == 1;
+		const bool bVertexFamily = device->IsFamilyShader( pVertexShaderName, true );
+		const bool bPixelFamily = device->IsFamilyShader( pPixelShaderName, false );
+		if ( !vsh.m_ShaderStaticCombos.m_pHardwareShaders || !psh.m_ShaderStaticCombos.m_pHardwareShaders ||
+			!( bVertexFamily || bPixelFamily ) || !( bVertexFamily || bVertexOneCombo ) || !( bPixelFamily || bPixelOneCombo ) )
+			continue;
+		const HardwareShader_t hardwareVertexShader = GetOrCreateDynamicShader( vsh, 0, true );
+		const HardwareShader_t hardwarePixelShader = GetOrCreateDynamicShader( psh, 0, false );
+		if ( hardwareVertexShader != INVALID_HARDWARE_SHADER && hardwarePixelShader != INVALID_HARDWARE_SHADER )
+			device->WarmProgramPair( (IDirect3DVertexShader9 *)hardwareVertexShader, (IDirect3DPixelShader9 *)hardwarePixelShader,
+				bVertexOneCombo, bPixelOneCombo );
 	}
 	device->WaitPipelinesAhead( "map" );
 #endif

@@ -3,17 +3,21 @@
 
 A family source (materialsystem/stdshaders/*_family.fxc) starts with
     // FAMILY: "<vcs name>" "<the shader's .fxc>" "<first combo register>"
-    // FAMILY_BOOL: <combo> ...                 (optional)
+    // FAMILY_BOOL: <combo>|!<combo>|<combo>!=<v>|<combo>==<v> ...   (optional)
+    // FAMILY_BOOL_BASE: <n>                    (optional: the FAMILY_BOOL registers from b<n>, past the shader's own)
     // FAMILY_INT: <combo> ...                  (optional)
     // FAMILY_ONLY: <combo>=<value> ...         (optional)
 and uses the shader's combo names as values. Each combo with more than one value is an element of the float
 array g_FamilyCombo (common_family_fxc.h) from that register on, in the order shaderapi numbers combos (dynamic
 first, then static); a combo with one value is that literal. FB_<combo> is bool register b<i> for the i-th
-FAMILY_BOOL combo, true when the combo is not 0 (FB_NOT_<combo> for !<combo>, true when it is 0): ps_3_0 allows texture reads with implicit gradients at computed
+FAMILY_BOOL combo, true when the combo is not 0 (FB_NOT_<combo> for !<combo>, true when it is 0; FB_<combo>_NOT_<v> and
+FB_<combo>_IS_<v> for <combo>!=<v> and <combo>==<v>): ps_3_0 allows texture reads with implicit gradients at computed
 coordinates only under static (bool) flow control. FI_<combo> is int register i<n> holding the combo for each
 FAMILY_INT combo, for a loop count (rep / loop take one); the vertex shader's start at i1 (ToGL's light count is i0).
 A FAMILY_ONLY combo is that literal in the program: the program serves only the
-combos with that value, the others keep their own programs. The program is compiled with the retail compiler
+combos with that value, the others keep their own programs, or another program of the same source given as
+FAMILY.fxc@<combo>=<value>[,...] (more FAMILY_ONLY values: a shader whose combo changes a sampler's type is one program per
+value; tometal takes the first program a combo is a member of). The program is compiled with the retail compiler
 (fxcclient) and goes through tometal's usual D3D9 -> GLSL -> MSL path at runtime; tometal fills g_FamilyCombo
 from the static and dynamic combo index of the shader shaderapi asks for.
 
@@ -21,7 +25,7 @@ auto:<vcs name> in place of a family source converts the shader's recovered sour
 is straightforward: no texture read, and every #if on a combo inside a function body (it becomes a [branch] if) or a
 file-scope `static const` that becomes a #define; its combo registers start past every register the program uses.
 
-    family.py build OUT.h FAMILY.fxc|auto:<vcs name> ...   compile the families and write tometal's table (tometal/mtlfamilies.h)
+    family.py build OUT.h FAMILY.fxc[@<combo>=<value>,...]|auto:<vcs name> ...   compile the families and write tometal's table (tometal/mtlfamilies.h)
     family.py asm FAMILY.fxc|auto:<vcs name>                print the compiled program
 """
 import argparse
@@ -130,7 +134,12 @@ def used_registers(listing, combo):
 
 
 class Family:
+    def ident(self):
+        return self.name + self.ident_suffix
+
     def __init__(self, path):
+        path, _, variant = path.partition("@")
+        self.ident_suffix = ""
         if path.startswith("auto:"):
             self.path, self.name, self.register, lines = None, path[5:], None, [""]
             self.cfg = combos.Config(recovered_source(self.name), self.name)
@@ -143,6 +152,10 @@ class Family:
             self.name, self.register = m.group(1), int(m.group(3))
             self.cfg = combos.Config(self.path.parent / m.group(2), self.name)
         self.only = {}
+        for item in filter(None, variant.split(",")):
+            name, _, value = item.partition("=")
+            self.only[name] = int(value)
+            self.ident_suffix += f"_{name}{value}"
         for line in lines[1:]:
             m = re.match(r"^//\s*FAMILY_ONLY:\s*(.*)$", line)
             if m:
@@ -172,10 +185,24 @@ class Family:
         for name in self.only:
             if name not in names:
                 raise SystemExit(f"{path}: FAMILY_ONLY {name} is not a combo")
-        for name in self.bools:
-            if name.lstrip("!") not in names:
-                raise SystemExit(f"{path}: FAMILY_BOOL {name} is not a combo")
-        if len(self.bools) > 16:
+        # FAMILY_BOOL items: NAME (true when the combo is not 0), !NAME (it is 0), NAME!=<v>, NAME==<v>; one value per combo.
+        self.bool_tests = []	# (combo, value, equal)
+        tested = {}
+        for item in self.bools:
+            m = re.match(r"^(!?)(\w+?)(?:(==|!=)(\d+))?$", item)
+            if not m or m.group(2) not in names:
+                raise SystemExit(f"{path}: FAMILY_BOOL {item} is not a combo")
+            value = int(m.group(4)) if m.group(3) else 0
+            equal = m.group(1) == "!" or m.group(3) == "=="
+            if tested.setdefault(m.group(2), value) != value:
+                raise SystemExit(f"{path}: FAMILY_BOOL {item}: one value per combo")
+            self.bool_tests.append((m.group(2), value, equal))
+        self.bool_base = 0
+        for line in lines[1:]:
+            m = re.match(r"^//\s*FAMILY_BOOL_BASE:\s*(\d+)\s*$", line)
+            if m:
+                self.bool_base = int(m.group(1))
+        if self.bool_base + len(self.bools) > 16:
             raise SystemExit(f"{path}: more than 16 FAMILY_BOOL combos")
         self.ints = []
         for line in lines[1:]:
@@ -195,8 +222,9 @@ class Family:
         for name, lo, hi, slot in self.vars:
             value = str(self.only.get(name, lo)) if slot < 0 else f"(g_FamilyCombo[{slot // 4}].{'xyzw'[slot % 4]})"
             out.append((name, value))
-        for i, name in enumerate(self.bools):
-            out.append((("FB_NOT_" + name[1:]) if name.startswith("!") else f"FB_{name}", f"(g_FamilyBool{i})"))
+        for i, (name, value, equal) in enumerate(self.bool_tests):
+            macro = f"FB_{name}_{'IS' if equal else 'NOT'}_{value}" if value else f"FB_NOT_{name}" if equal else f"FB_{name}"
+            out.append((macro, f"(g_FamilyBool{self.bool_base + i})"))
         for i, name in enumerate(self.ints):
             out.append((f"FI_{name}", f"(g_FamilyInt{self.int_base + i})"))
         out += [("main", "main"), ("SHADER_MODEL_" + self.cfg.profile.upper(), 1)]
@@ -234,23 +262,25 @@ def table(families, codes):
              "// tometal/DESIGN.md (shader families).", ""]
     for fam, code in zip(families, codes):
         words = [int.from_bytes(code[i:i + 4], "little") for i in range(0, len(code), 4)]
-        lines.append(f"static const uint32 s_family_{fam.name}_code[] = {{")
+        lines.append(f"static const uint32 s_family_{fam.ident()}_code[] = {{")
         for i in range(0, len(words), 8):
             lines.append("\t" + ", ".join(f"0x{w:08x}" for w in words[i:i + 8]) + ",")
         lines.append("};")
-        lines.append(f"static const MtlFamilyCombo s_family_{fam.name}_combos[] = {{")
+        lines.append(f"static const MtlFamilyCombo s_family_{fam.ident()}_combos[] = {{")
         for name, lo, hi, slot in fam.vars:
-            b = fam.bools.index(name) if name in fam.bools else -1
-            nb = fam.bools.index("!" + name) if "!" + name in fam.bools else -1
+            tests = [(fam.bool_base + i, value, equal) for i, (n, value, equal) in enumerate(fam.bool_tests) if n == name]
+            value = tests[0][1] if tests else 0
+            ne = next((i for i, v, equal in tests if not equal), -1)
+            eq = next((i for i, v, equal in tests if equal), -1)
             n = fam.int_base + fam.ints.index(name) if name in fam.ints else -1
-            lines.append(f'\t{{ "{name}", {lo}, {hi}, {slot}, {b}, {nb}, {n}, {fam.only.get(name, lo)} }},')
+            lines.append(f'\t{{ "{name}", {lo}, {hi}, {slot}, {value}, {ne}, {eq}, {n}, {fam.only.get(name, lo)} }},')
         lines.append("};")
         lines.append("")
     lines.append("static const MtlFamilyInfo s_mtlFamilies[] = {")
     for fam in families:
         lines.append(f'\t{{ "{fam.name}", {"true" if fam.cfg.profile.startswith("vs") else "false"}, '
-                     f"s_family_{fam.name}_code, ARRAYSIZE( s_family_{fam.name}_code ), {fam.register}, {fam.regs}, "
-                     f"s_family_{fam.name}_combos, ARRAYSIZE( s_family_{fam.name}_combos ) }},")
+                     f"s_family_{fam.ident()}_code, ARRAYSIZE( s_family_{fam.ident()}_code ), {fam.register}, {fam.regs}, "
+                     f"s_family_{fam.ident()}_combos, ARRAYSIZE( s_family_{fam.ident()}_combos ) }},")
     lines.append("};")
     return "\n".join(lines) + "\n"
 
@@ -284,7 +314,7 @@ def main():
         for fam, code in zip(families, codes):
             listing = server.disassemble(code)
             m = re.search(r"approximately \d+ instruction slots used( \(\d+ texture, \d+ arithmetic\))?", listing)
-            print(f"{fam.name}: {len(code)} bytes, {m.group(0) if m else '?'}; combos from c{fam.register}, {fam.regs} registers")
+            print(f"{fam.ident()}: {len(code)} bytes, {m.group(0) if m else '?'}; combos from c{fam.register}, {fam.regs} registers")
     finally:
         server.close()
     return 0

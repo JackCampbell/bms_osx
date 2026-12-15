@@ -187,6 +187,11 @@ public:
 
 	// Return the current shapshot
 	int CurrentSnapshot() const { return m_CurrentSnapshotId; }
+#ifdef OSX
+	int SnapshotCount() const { return m_SnapshotList.Count(); }
+#else
+#line 189
+#endif
 
 	CurrentState_t& CurrentState() { return m_CurrentState; }
 

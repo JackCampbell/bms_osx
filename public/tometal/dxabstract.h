@@ -281,12 +281,13 @@ struct TOGL_CLASS IDirect3DIndexBuffer9 : public IDirect3DResource9	//was IUnkno
 	HRESULT					GetDesc(D3DINDEXBUFFER_DESC *pDesc);
 };
 
-// A shader family member (tometal/DESIGN.md): its combo's values, which its draws write over the family program's
-// combo registers (float c<reg>.., bool b0..15, int i0..15) in the constants they upload, and the samplers its combo reads.
+// A shader family member (tometal/DESIGN.md): its combo's values, which its draws give the family program in the
+// state buffer (g_FamilyCombo c<reg>.. as fc[], bool b0..15, int i0..15), and its combo's constant count and samplers.
 struct MtlFamilyValues
 {
 	bool					member = false;
 	uint8					reg = 0, regs = 0;		// g_FamilyCombo: c<reg> .. c<reg + regs - 1>
+	uint16					highWater = 0;			// the float constants its combo's own shader reads (ToGL's count)
 	uint16					boolMask = 0, bools = 0;	// the bool registers the family sets, and their values
 	uint16					intMask = 0;			// the int registers the family sets
 	uint8					ints[16] = {};			// and their values (.x, a loop count)
@@ -456,6 +457,9 @@ struct TOGL_CLASS IDirect3DDevice9 : public IUnknown
 	HRESULT TOGLMETHODCALLTYPE WarmShaderPair( IDirect3DVertexShader9 *vs, IDirect3DPixelShader9 *ps, const char *drawState, bool background );
 	// A row of the shader-pair list: its pipelines are built ahead, on Metal's compiler threads (tometal/DESIGN.md).
 	void WarmPipelines( IDirect3DVertexShader9 *vs, IDirect3DPixelShader9 *ps, const char *drawState );
+	// A pair a loaded material's state snapshot names, its shaders one program each (a family, or one combo).
+	void WarmProgramPair( IDirect3DVertexShader9 *vs, IDirect3DPixelShader9 *ps, bool vsOneCombo, bool psOneCombo );
+	bool IsFamilyShader( const char *pShaderName, bool vertex ) const;
 	// Returns once every pipeline queued ahead is built (the end of a map's loading screen).
 	void WaitPipelinesAhead( const char *pWhy );
 	bool CanStartShaderPreloadWorker() const;

@@ -8,6 +8,7 @@
 
 #include <ctype.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <set>
 
@@ -402,7 +403,7 @@ int ParseIndex( const std::string &name, const char *prefix )
 
 } // namespace
 
-bool GLSLToMSL( const std::string &glsl, bool vertex, std::string *msl, std::string *error, MSLShaderInfo *info )
+bool GLSLToMSL( const std::string &glsl, bool vertex, std::string *msl, std::string *error, MSLShaderInfo *info, int familyReg, int familyRegs )
 {
 	*info = MSLShaderInfo();
 	info->vertex = vertex;
@@ -552,6 +553,37 @@ bool GLSLToMSL( const std::string &glsl, bool vertex, std::string *msl, std::str
 	}
 	body = ReplaceAll( body, "discard;", "discard_fragment();" );
 
+	// A family program's combo registers (g_FamilyCombo, read directly) come from the state buffer's fc[].
+	if ( familyRegs > 0 )
+	{
+		const std::string bank = vertex ? "vc[" : "pc[";
+		std::string out;
+		out.reserve( body.size() );
+		size_t pos = 0;
+		for ( size_t at; ( at = body.find( bank, pos ) ) != std::string::npos; )
+		{
+			const size_t digits = at + bank.size();
+			size_t end = digits;
+			while ( end < body.size() && isdigit( (unsigned char)body[end] ) )
+				end++;
+			const int reg = end > digits && end < body.size() && body[end] == ']' ? atoi( body.c_str() + digits ) : -1;
+			const bool prefixOk = at == 0 || !IsIdentChar( body[at - 1] );
+			out.append( body, pos, at - pos );
+			if ( prefixOk && reg >= familyReg && reg < familyReg + familyRegs )
+			{
+				out += "togl_state.fc[" + std::to_string( reg - familyReg ) + "]";
+				pos = end + 1;
+			}
+			else
+			{
+				out += bank;
+				pos = digits;
+			}
+		}
+		out.append( body, pos, std::string::npos );
+		body.swap( out );
+	}
+
 	auto sampler = [&]( const std::string &arg, std::string *t, std::string *s ) -> bool
 	{
 		if ( ParseIndex( arg, "sampler" ) < 0 )
@@ -627,7 +659,24 @@ bool GLSLToMSL( const std::string &glsl, bool vertex, std::string *msl, std::str
 	// ---- assemble ----
 	std::string o;
 	o.reserve( header.size() + body.size() + 4096 );
-	o += s_preludeHead;
+	if ( familyRegs > 0 )
+	{
+		// A family program's state also carries its combo registers (MtlVSState::fc, MtlPSState::fc, at the end); every
+		// other shader's MSL stays as the shipped libraries have it.
+		std::string head = s_preludeHead;
+		head = ReplaceAll( head, "\tuint\tlength[8];\t\t// bytes of the stream's buffer from its offset\n};",
+			"\tuint\tlength[8];\t\t// bytes of the stream's buffer from its offset\n\tfloat4\tfc[8];\n};" );
+		head = ReplaceAll( head, "\tuint\ttargetFlags;\t// bit i: target i is floating point; bit 4 + i: target i has no alpha\n};",
+			"\tuint\ttargetFlags;\t// bit i: target i is floating point; bit 4 + i: target i has no alpha\n\tfloat4\tfc[8];\n};" );
+		if ( head.find( "fc[8]" ) == std::string::npos || head.find( "fc[8]", head.find( "fc[8]" ) + 1 ) == std::string::npos )
+		{
+			*error = "family state struct";
+			return false;
+		}
+		o += head;
+	}
+	else
+		o += s_preludeHead;
 	o += s_prelude;
 	o += keptHeader;
 	o += "\n";

@@ -2132,20 +2132,12 @@ void CMtlDevice::FlushDrawState()
 	}
 
 	// --- constants ---
+	// A family member uploads the constants its combo's own shader reads (its combo's values go in the state buffer).
 	if ( vs && ( d->m_nDirty & kMtlDirtyVSConst ) )
 	{
 		const MtlFamilyValues &f = d->m_vertexShader->m_family;
-		const uint n = MAX( 1u, MIN( (uint)kMtlFloat4Limit, MAX( vs->m_highWater, f.member ? (uint)( f.reg + f.regs ) : 0u ) ) );
-		if ( f.member )
-		{
-			// A family member: its combo's values in the family program's combo registers, never in the device's constants.
-			float c[kMtlFloat4Limit][4];
-			memcpy( c, d->m_vsFloat, n * 16 );
-			memcpy( c[f.reg], f.consts, f.regs * 16 );
-			[m_enc setVertexBytes:c length:n * 16 atIndex:kMtlBufVSConst];
-		}
-		else
-			[m_enc setVertexBytes:d->m_vsFloat length:n * 16 atIndex:kMtlBufVSConst];
+		const uint n = MAX( 1u, MIN( (uint)kMtlFloat4Limit, f.member ? (uint)f.highWater : vs->m_highWater ) );
+		[m_enc setVertexBytes:d->m_vsFloat length:n * 16 atIndex:kMtlBufVSConst];
 	}
 	if ( d->m_nDirty & kMtlDirtyVSConst )
 	{
@@ -2160,16 +2152,8 @@ void CMtlDevice::FlushDrawState()
 	if ( ps && ( d->m_nDirty & kMtlDirtyPSConst ) )
 	{
 		const MtlFamilyValues &f = d->m_pixelShader->m_family;
-		const uint n = MAX( 1u, MIN( (uint)kMtlFloat4Limit, MAX( ps->m_highWater, f.member ? (uint)( f.reg + f.regs ) : 0u ) ) );
-		if ( f.member )
-		{
-			float c[kMtlFloat4Limit][4];
-			memcpy( c, d->m_psFloat, n * 16 );
-			memcpy( c[f.reg], f.consts, f.regs * 16 );
-			[m_enc setFragmentBytes:c length:n * 16 atIndex:kMtlBufPSConst];
-		}
-		else
-			[m_enc setFragmentBytes:d->m_psFloat length:n * 16 atIndex:kMtlBufPSConst];
+		const uint n = MAX( 1u, MIN( (uint)kMtlFloat4Limit, f.member ? (uint)f.highWater : ps->m_highWater ) );
+		[m_enc setFragmentBytes:d->m_psFloat length:n * 16 atIndex:kMtlBufPSConst];
 	}
 	if ( d->m_nDirty & ( kMtlDirtyMiscConst | kMtlDirtyViewport ) )
 	{
@@ -2188,7 +2172,7 @@ void CMtlDevice::FlushDrawState()
 		memcpy( vst.vi[0], d->m_vsInt[0], sizeof( vst.vi[0] ) );		// ToGL uploads i0
 		memcpy( vst.vb, d->m_vsBool, 4 * sizeof( vst.vb[0] ) );		// ToGL uploads b0..b3
 		if ( d->m_vertexShader )
-			MtlFamilyFillState( d->m_vertexShader->m_family, vst.vb, vst.vi );
+			MtlFamilyFillState( d->m_vertexShader->m_family, vst.vb, vst.vi, vst.fc );
 		memcpy( vst.attr, m_vsAttr, sizeof( vst.attr ) );
 		memcpy( vst.stride, m_vsStride, sizeof( vst.stride ) );
 		memcpy( vst.length, m_vsLength, sizeof( vst.length ) );
@@ -2198,7 +2182,7 @@ void CMtlDevice::FlushDrawState()
 		memset( &pst, 0, sizeof( pst ) );
 		pst.pb[0] = d->m_psBool[0];		// ToGL uploads fb0 and no int
 		if ( d->m_pixelShader )
-			MtlFamilyFillState( d->m_pixelShader->m_family, pst.pb, pst.pi );
+			MtlFamilyFillState( d->m_pixelShader->m_family, pst.pb, pst.pi, pst.fc );
 		pst.alphaRef = ( rs[D3DRS_ALPHAREF] & 0xFF ) / 255.0f;		// ToGL: Value / 255.0f
 		// The alpha test runs in the alpha test and blend modes: off, it passes everything.
 		pst.alphaFunc = rs[D3DRS_ALPHATESTENABLE] ? rs[D3DRS_ALPHAFUNC] : D3DCMP_ALWAYS;

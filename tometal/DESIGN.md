@@ -97,8 +97,9 @@ at the player's MSAA count: only that one count is built, and a mode change rebu
 ## Shader families
 
 A converted shader is one Metal program for all of its combos; the combo a draw selects is draw-time data. Converted by
-hand: gbbrush, gbskin, gbprop, gbeye_refract (VS and PS each), depthwrite, the intro screen-space effect's PS. Converted
-automatically: 21 small shaders without texture reads (below).
+hand: gbbrush, gbskin, gbprop, gbeye_refract, gbprop_gbuffer, vertexlit_and_unlit_generic (VS and PS each), depthwrite,
+gbskin_gbuffer's PS, gblight's PS, the intro screen-space effect's PS. Converted automatically: 21 small shaders without
+texture reads (below).
 
 - **Source.** `materialsystem/stdshaders/<shader>_family.fxc` is the shader's `.fxc` with each `#if` on a combo turned
   into a uniform branch. `devtools/bms_fxc/family.py build tometal/mtlfamilies.h <family.fxc>...` compiles them with the
@@ -108,21 +109,28 @@ automatically: 21 small shaders without texture reads (below).
   vertex shader's from c217, past the bones; ToGL's vertex bank is c0..c227, c226 and c227 the clip planes);
   single-valued combos are literals. `FAMILY_ONLY: <combo>=<value>` makes a combo a literal: combos with another value
   are not members (the vertex families pin `MORPHING` to 0: tometal binds no vertex texture, so the engine never
-  morphs on the GPU, and a morph sampler the draw does not bind is an error).
+  morphs on the GPU, and a morph sampler the draw does not bind is an error; vertexlit's PS pins the flashlight combos,
+  which no pair list names). `<family.fxc>@<combo>=<value>` builds one program per value of a combo that changes a
+  sampler's type (gblight's `LIGHT_TYPE`: a cube or 2D cookie); a member takes the first program it belongs to.
 - **Automatic.** `auto:<shader>` converts a shader's recovered source: each `#if`/`#elif` on a combo inside a function
   becomes a `[branch] if`, a file-scope `static const` of combos a macro; the registers come from a first compile. A
   shader that reads a texture, or tests a combo anywhere else, is refused.
 - **Branches.** ps_3_0 takes implicit derivatives (`tex2D`) inside dynamic flow control only at input coordinates. A
   branch that samples at computed coordinates therefore tests a bool register: the combos on the `FAMILY_BOOL` line get
-  `FB_<name>` (not 0) or `FB_NOT_<name>` (0), and such a test is one bool alone (fxc only keeps `if (b)` static). Every
+  `FB_<name>` (not 0) or `FB_NOT_<name>` (0), or with `<name>!=<v>` / `<name>==<v>` `FB_<name>_NOT_<v>` /
+  `FB_<name>_IS_<v>`; `FAMILY_BOOL_BASE: <n>` starts them at b<n> past the shader's own. Such a test is one bool alone
+  (fxc only keeps `if (b)` static, and a bool in arithmetic fails with X4509). Every
   other branch is a `[branch] if` on a float combo; without `[branch]` fxc flattens and runs both sides. Returns move to
   the end (an early return makes everything after it dynamic).
 - **Hook.** `CreatePixelShader` and `CreateVertexShader` read the combo from shaderapi's label (`<ps|vs>-index` is the
   static combo times the dynamic count, `<ps|vs>-combo` the dynamic one: the combo is their sum). A converted shader's
   D3D9 object is a *member*: it holds a reference to the family's program and its combo's values (`MtlFamilyValues`).
   The program is translated and compiled once, at the first member (a loading screen). Members share its serial, so a
-  pipeline key names the family and never a combo. At the draw the values overwrite their constant registers in the
-  upload, and their bools the state's bool registers; the member's sampler mask is its own retail bytecode's.
+  pipeline key names the family and never a combo. The translation reads the program's combo registers from the state
+  buffer (`MtlVSState::fc`, `MtlPSState::fc`), where the draw puts the member's values with its bools and loop counts,
+  and a member uploads the constants its own combo's shader reads (counted from its retail bytecode as ToGL counts):
+  combo registers past the bones (c217) would otherwise make every draw upload 3.5 KB. The member's sampler mask is its
+  own retail bytecode's too.
 - **Bools.** ToGL uploads the pixel shader's `fb0` and the vertex shader's `b0..b3` only. The device fills those as ToGL
   does plus a member's own bool registers; the translation reads every bool a shader declares from the state (no shader
   of the shipped corpus declares another one, so no shipped function changed). fxc writes an if/else on a bool as
@@ -132,28 +140,39 @@ automatically: 21 small shaders without texture reads (below).
   bools.
 - **Pinned off.** The `_togl` programs' moss, new specmap, rimlight and `PHONG_USE_EXPONENT_FACTOR` stay literal 0, as
   in the shipped combos; their code stays in the sources under `#if`.
-- `-mtl_nofamily`: every combo its own program, as before.
+- **Built ahead.** A list row of two family programs stands for the pair at every format set the lists name: those
+  general pipelines are queued in the background at the end of a map's loading screen. A pair no row names, of one
+  family program and a one-combo shader or another family program, comes from the loaded materials' state snapshots
+  (shaderapi, `EndMapLoad`) and is queued first in the background (the intro effect: `screenspaceeffect_vs20` with its
+  family PS).
+- `-mtl_nofamily`: every combo its own program, as before; `-mtl_nofamily <name>[,<name>...]` only those shaders (A/B).
 
-Measured on the cold Blue Shift route (`coldhitch/bsroute`, uncached content, cold Metal cache):
+Measured on the Blue Shift start route (`coldhitch/bsroute`; cold: uncached content clones, cold Metal cache; machine
+load in brackets; a busy disk is the USB drive shared with other jobs):
 
-| build | built at a draw | frames > 100 ms | worst | in pipeline builds during hitches |
-|---|---|---|---|---|
-| int56 | none, but 71 draws left out in 33 frames | 47 | 383 ms | (draws left out instead) |
-| before families | 62 (4.6 s) | 18 | 1107 ms | 3.9 s |
-| gbbrush family | 40 (2.7 s) | 18 | 712 ms | 1.9 s |
-| all families, load 7 | 5 (0.8 s) | 11 | 830 ms (a 1 MB read on the main thread) | 0.1 s |
-| all families, load 14 | 5 (0.7 s) | 6 | 417 ms | 0.5 s |
+| cold route | built at a draw | frames > 100 ms | worst |
+|---|---|---|---|
+| int56, busy disk (5-6) | none, draws left out instead | 34 | 878 ms |
+| families, busy disk (5-6) | none | 8-9 | 662-700 ms |
+| int56, quiet (3-4) | none, draws left out in 26 frames | 1 | 118 ms |
+| families, quiet (3-4) | none | 0 | 51 ms |
 
-The session translates 7,240 shaders instead of 14,329: 7,110 combos are members of the 21 family programs the route uses. Built at a draw: the
-intro screen-space effect's and depthwrite's programs once each, and three shaders not converted (vertexlit_and_unlit_generic,
-gbprop_gbuffer, gblight). A third run with the machine loaded by other jobs (load 22) had 120 frames over 100 ms, all in
-the main thread's server and render work and 0.3 s in pipeline builds.
-GPU (Metal System Trace, 8 s in play, two runs each): the Black Mesa menu map 4.05 ms busy per frame against 3.77 with
-`-mtl_nofamily` (+7%, all fragment: the programs' branches and registers), bs_c0m0c's tram 6.02 against 5.85 ms; no
-compiler spill events. Images: on the Black Mesa menu map (a fixed camera) the family and `-mtl_nofamily` differ in about
-70 pixels of 921,600, on a seated character's intersecting silhouettes (the skinned vertex family's different arithmetic
-order), besides the catwalk character's face, which is chosen at random each run. The Blue Shift menu picks a random map
-and bm_c1a2a differs between any two runs, so neither compares.
+The session translates 2,812 shaders instead of 14,329 (11,546 combos are members of 29 family programs). Every worst
+frame on a busy disk is one or two 1 MB VPK read-cache lines read on the main thread (`BMS_IO_TRACE`): footstep sounds
+from `bms_sounds_misc_014`, and textures and materials loaded at their first draw. int56 reads the same files the
+same way (543 main-thread reads over 200 ms against 339). The snapshot pairs add nothing before play (114 keys queued
+first in the background).
+
+Warm route (two runs each, mean frame time / mean of the slowest 1%): families 6.12-6.19 / 10.9-15.8 ms,
+`-mtl_nofamily` 5.50-5.70 / 10.7-20.1 ms, int56 5.00-5.34 / 12.9-20.8 ms. Uploading the bank up to c217 for every
+family member's draw had cost another 0.4 ms. The rest is GPU time: on the paused bs_c0m0c tram, uncapped, families
+7.1-7.7 ms busy per frame, `-mtl_nofamily` 6.5, int56 5.9 (the `-mtl_nofamily` gap is the pipeline model above:
+general pipelines until a draw's own is built). Per family (`-mtl_nofamily <name>`), only gblight's program is above
+the noise (-0.5 ms): every light type's shadow filter, clip and spec branches with their registers, over large screen
+areas. Not done: function-constant variants of gblight's shadow filter and shadow switches.
+Images (the Black Mesa menu map, a fixed camera): the family and `-mtl_nofamily` differ in 1,634 pixels of 921,600
+(0.18%, 27 over 8 levels), on the seated characters' silhouettes (the skinned vertex family's different arithmetic
+order); two `-mtl_nofamily` runs differ in about 550. The Blue Shift menu picks a random map, so it does not compare.
 
 ## Deleted
 
