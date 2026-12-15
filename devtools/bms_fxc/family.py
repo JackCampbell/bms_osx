@@ -118,7 +118,7 @@ def main():
         args.out.write_text(table(families, codes))
         for fam, code in zip(families, codes):
             listing = server.disassemble(code)
-            m = re.search(r"approximately (\d+) instruction slots used \((\d+) texture, (\d+) arithmetic\)", listing)
+            m = re.search(r"approximately \d+ instruction slots used( \(\d+ texture, \d+ arithmetic\))?", listing)
             print(f"{fam.name}: {len(code)} bytes, {m.group(0) if m else '?'}; combos from c{fam.register}, {fam.regs} registers")
     finally:
         server.close()
