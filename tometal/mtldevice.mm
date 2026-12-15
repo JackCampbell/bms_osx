@@ -1910,7 +1910,6 @@ static void MtlVertexInput( IDirect3DDevice9 *d, const CMtlShader *vs, uint32 *a
 		length[s] = size > st.m_offset ? size - st.m_offset : 0;
 		aligned = aligned && !( st.m_offset & 3 ) && !( st.m_stride & 3 );
 	}
-	uint32 attrEnd[8] = {};
 	for ( int a = 0; a < 16; a++ )
 	{
 		if ( !( vs->m_attribMask & ( 1u << a ) ) )
@@ -1922,7 +1921,12 @@ static void MtlVertexInput( IDirect3DDevice9 *d, const CMtlShader *vs, uint32 *a
 		if ( e && type != kMtlAttrNone && e->Stream < D3D_MAX_STREAMS && stride[e->Stream] > 0 )
 		{
 			attr[a] = e->Stream | ( type << 3 ) | ( (uint32)e->Offset << 16 );
-			attrEnd[e->Stream] = MAX( attrEnd[e->Stream], (uint32)e->Offset + ( type <= kMtlAttrFloat4 ? type * 4 : 4 ) );
+			// An element that does not fit in its stream's stride is no per-vertex data: shaderapi binds a 4 KB all-zero
+			// buffer at stride 4 to the flex/wrinkle stream (meshdx8.cpp) so the shader reads zeros, and a compressed
+			// vertex's declaration keeps a tangent past the vertex's end that only a shader family reads (in the branch
+			// for uncompressed vertices). It is read at vertex 0.
+			if ( (uint32)e->Offset + ( type <= kMtlAttrFloat4 ? type * 4 : 4 ) > stride[e->Stream] )
+				attr[a] |= 128;
 			aligned = aligned && !( e->Offset & 3 );
 		}
 		else
@@ -1935,11 +1939,6 @@ static void MtlVertexInput( IDirect3DDevice9 *d, const CMtlShader *vs, uint32 *a
 			attr[a] = 0;		// ToGL disables the GL attribute array: the shader reads GL's current value (0,0,0,1)
 		}
 	}
-	// A stream whose declared attributes do not fit in its stride holds no per-vertex data: shaderapi binds a 4 KB all-zero
-	// buffer at stride 4 to the flex/wrinkle stream (meshdx8.cpp) so the shader reads zeros. It is read at vertex 0.
-	for ( int a = 0; a < 16; a++ )
-		if ( attr[a] && attrEnd[attr[a] & 7] > stride[attr[a] & 7] )
-			attr[a] |= 128;
 	static bool s_bWarned = false;
 	if ( !aligned && !s_bWarned )
 	{
@@ -2186,11 +2185,10 @@ void CMtlDevice::FlushDrawState()
 		memcpy( vst.clip, d->m_clipPlanes, sizeof( vst.clip ) );
 		vst.clipMask = rs[D3DRS_CLIPPLANEENABLE] & 3;
 		memcpy( vst.zfix, m_vsZFix, sizeof( vst.zfix ) );
-		memcpy( vst.vi, d->m_vsInt, sizeof( vst.vi ) );
+		memcpy( vst.vi[0], d->m_vsInt[0], sizeof( vst.vi[0] ) );		// ToGL uploads i0
 		memcpy( vst.vb, d->m_vsBool, 4 * sizeof( vst.vb[0] ) );		// ToGL uploads b0..b3
 		if ( d->m_vertexShader )
-			for ( uint m = d->m_vertexShader->m_family.boolMask; m; m &= m - 1 )
-				vst.vb[__builtin_ctz( m )] = ( d->m_vertexShader->m_family.bools >> __builtin_ctz( m ) ) & 1;
+			MtlFamilyFillState( d->m_vertexShader->m_family, vst.vb, vst.vi );
 		memcpy( vst.attr, m_vsAttr, sizeof( vst.attr ) );
 		memcpy( vst.stride, m_vsStride, sizeof( vst.stride ) );
 		memcpy( vst.length, m_vsLength, sizeof( vst.length ) );
@@ -2198,11 +2196,9 @@ void CMtlDevice::FlushDrawState()
 
 		MtlPSState pst;
 		memset( &pst, 0, sizeof( pst ) );
-		memcpy( pst.pi, d->m_psInt, sizeof( pst.pi ) );
-		pst.pb[0] = d->m_psBool[0];		// ToGL uploads fb0
+		pst.pb[0] = d->m_psBool[0];		// ToGL uploads fb0 and no int
 		if ( d->m_pixelShader )
-			for ( uint m = d->m_pixelShader->m_family.boolMask; m; m &= m - 1 )
-				pst.pb[__builtin_ctz( m )] = ( d->m_pixelShader->m_family.bools >> __builtin_ctz( m ) ) & 1;
+			MtlFamilyFillState( d->m_pixelShader->m_family, pst.pb, pst.pi );
 		pst.alphaRef = ( rs[D3DRS_ALPHAREF] & 0xFF ) / 255.0f;		// ToGL: Value / 255.0f
 		// The alpha test runs in the alpha test and blend modes: off, it passes everything.
 		pst.alphaFunc = rs[D3DRS_ALPHATESTENABLE] ? rs[D3DRS_ALPHAFUNC] : D3DCMP_ALWAYS;
