@@ -119,6 +119,22 @@ gbbrush (`gbbrush_vs30`, `gbbrush_ps30_togl`), the family that drew most pipelin
   of the shipped corpus declares another one, so no shipped function changed).
 - `-mtl_nofamily`: every combo its own program, as before.
 
+Measured on the cold Blue Shift route (`coldhitch/bsroute`, uncached content, cold Metal cache, load average 7-10):
+
+| build | built at a draw: gbbrush, all | frames > 100 ms | worst | in pipeline builds during hitches |
+|---|---|---|---|---|
+| int56 | none, but 71 draws left out in 33 frames | 47 | 383 ms | (draws left out instead) |
+| before families | 22 (2.1 s), 62 (4.6 s) | 18 | 1107 ms | 3.9 s |
+| gbbrush family | 0, 40 (2.7 s) | 18 | 712 ms | 1.9 s |
+
+The session translates 9,783 shaders instead of 14,329: 4,548 gbbrush combos are members. The rest of the builds at draws
+are the other families (gbskin 13, gbprop 11, gbeye_refract 5, the intro screen-space effect 5, depthwrite 3).
+GPU (Metal System Trace, 8 s in play, two runs each): the Black Mesa menu map 3.79 ms busy per frame against 3.65 with
+`-mtl_nofamily` (+4%, all fragment: the gbbrush program's branches and registers), bs_c0m0c's tram 5.98 against 5.90
+ms (within run-to-run spread); no compiler spill events. Images: on the Black Mesa menu map (a fixed camera) the family and `-mtl_nofamily` differ in about 50 pixels of 921,600
+by 1-2 levels (the uber-shader's different arithmetic order), besides an animated character's face that differs between
+any two runs.
+
 ## Deleted
 
 - `MtlPipelineKey`'s declaration hash, and on Apple GPUs its blend state, alpha test and `rgbOnly`; `MtlPipelineRecipe`.
