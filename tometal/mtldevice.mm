@@ -578,6 +578,13 @@ void CMtlDevice::Shutdown()
 	}
 	if ( m_aheadGroup )
 		dispatch_group_wait( m_aheadGroup, DISPATCH_TIME_FOREVER );
+	{
+		std::lock_guard<std::mutex> lock( m_familyMutex );
+		for ( auto &f : m_families )
+			if ( f.second )
+				MtlReleaseShader( f.second );
+		m_families.clear();
+	}
 	MtlShaderWorkersStop();		// they finish the shader in hand; the queued ones stay untranslated
 	LogSession();
 	MtlShaderCacheSave( true );
@@ -874,7 +881,7 @@ bool CMtlDevice::DrawNeedsNewPass()
 	if ( !m_enc || !ps || !m_nDrawsInPass || m_curEncMode != 1 || !mtl_fence_midpass.GetBool() )
 		return false;
 	bool restart = false;
-	for ( uint mask = ps->m_samplerMask & ( d->m_nDirtyTextures | d->m_nDirtySamplers ); mask; mask &= mask - 1 )
+	for ( uint mask = MtlDrawSamplerMask( d->m_pixelShader ) & ( d->m_nDirtyTextures | d->m_nDirtySamplers ); mask; mask &= mask - 1 )
 	{
 		IDirect3DBaseTexture9 *bt = d->m_textures[__builtin_ctz( mask )];
 		CMtlTex *tex = bt ? bt->m_tex : nullptr;
@@ -1107,7 +1114,7 @@ bool CMtlDevice::DrawSamplesPassTarget()
 	CMtlShader *ps = d->m_pixelShader ? d->m_pixelShader->m_shader : nullptr;
 	if ( !m_enc || !ps )
 		return false;
-	for ( uint mask = ps->m_samplerMask; mask; mask &= mask - 1 )
+	for ( uint mask = MtlDrawSamplerMask( d->m_pixelShader ); mask; mask &= mask - 1 )
 	{
 		IDirect3DBaseTexture9 *bt = d->m_textures[__builtin_ctz( mask )];
 		CMtlTex *tex = bt ? bt->m_tex : nullptr;
@@ -1123,7 +1130,7 @@ void CMtlDevice::RestartPassForFeedback()
 	CMtlShader *ps = d->m_pixelShader ? d->m_pixelShader->m_shader : nullptr;
 	CMtlTex *copied[16];
 	int n = 0;
-	for ( uint mask = ps ? ps->m_samplerMask : 0; mask; mask &= mask - 1 )
+	for ( uint mask = ps ? MtlDrawSamplerMask( d->m_pixelShader ) : 0; mask; mask &= mask - 1 )
 	{
 		IDirect3DBaseTexture9 *bt = d->m_textures[__builtin_ctz( mask )];
 		CMtlTex *tex = bt ? bt->m_tex : nullptr;
@@ -2127,8 +2134,18 @@ void CMtlDevice::FlushDrawState()
 	// --- constants ---
 	if ( vs && ( d->m_nDirty & kMtlDirtyVSConst ) )
 	{
-		const uint n = MAX( 1u, MIN( (uint)kMtlFloat4Limit, vs->m_highWater ) );
-		[m_enc setVertexBytes:d->m_vsFloat length:n * 16 atIndex:kMtlBufVSConst];
+		const MtlFamilyValues &f = d->m_vertexShader->m_family;
+		const uint n = MAX( 1u, MIN( (uint)kMtlFloat4Limit, MAX( vs->m_highWater, f.member ? (uint)( f.reg + f.regs ) : 0u ) ) );
+		if ( f.member )
+		{
+			// A family member: its combo's values in the family program's combo registers, never in the device's constants.
+			float c[kMtlFloat4Limit][4];
+			memcpy( c, d->m_vsFloat, n * 16 );
+			memcpy( c[f.reg], f.consts, f.regs * 16 );
+			[m_enc setVertexBytes:c length:n * 16 atIndex:kMtlBufVSConst];
+		}
+		else
+			[m_enc setVertexBytes:d->m_vsFloat length:n * 16 atIndex:kMtlBufVSConst];
 	}
 	if ( d->m_nDirty & kMtlDirtyVSConst )
 	{
@@ -2142,8 +2159,17 @@ void CMtlDevice::FlushDrawState()
 	}
 	if ( ps && ( d->m_nDirty & kMtlDirtyPSConst ) )
 	{
-		const uint n = MAX( 1u, MIN( (uint)kMtlFloat4Limit, ps->m_highWater ) );
-		[m_enc setFragmentBytes:d->m_psFloat length:n * 16 atIndex:kMtlBufPSConst];
+		const MtlFamilyValues &f = d->m_pixelShader->m_family;
+		const uint n = MAX( 1u, MIN( (uint)kMtlFloat4Limit, MAX( ps->m_highWater, f.member ? (uint)( f.reg + f.regs ) : 0u ) ) );
+		if ( f.member )
+		{
+			float c[kMtlFloat4Limit][4];
+			memcpy( c, d->m_psFloat, n * 16 );
+			memcpy( c[f.reg], f.consts, f.regs * 16 );
+			[m_enc setFragmentBytes:c length:n * 16 atIndex:kMtlBufPSConst];
+		}
+		else
+			[m_enc setFragmentBytes:d->m_psFloat length:n * 16 atIndex:kMtlBufPSConst];
 	}
 	if ( d->m_nDirty & ( kMtlDirtyMiscConst | kMtlDirtyViewport ) )
 	{
@@ -2160,7 +2186,10 @@ void CMtlDevice::FlushDrawState()
 		vst.clipMask = rs[D3DRS_CLIPPLANEENABLE] & 3;
 		memcpy( vst.zfix, m_vsZFix, sizeof( vst.zfix ) );
 		memcpy( vst.vi, d->m_vsInt, sizeof( vst.vi ) );
-		memcpy( vst.vb, d->m_vsBool, sizeof( vst.vb ) );
+		memcpy( vst.vb, d->m_vsBool, 4 * sizeof( vst.vb[0] ) );		// ToGL uploads b0..b3
+		if ( d->m_vertexShader )
+			for ( uint m = d->m_vertexShader->m_family.boolMask; m; m &= m - 1 )
+				vst.vb[__builtin_ctz( m )] = ( d->m_vertexShader->m_family.bools >> __builtin_ctz( m ) ) & 1;
 		memcpy( vst.attr, m_vsAttr, sizeof( vst.attr ) );
 		memcpy( vst.stride, m_vsStride, sizeof( vst.stride ) );
 		memcpy( vst.length, m_vsLength, sizeof( vst.length ) );
@@ -2169,7 +2198,10 @@ void CMtlDevice::FlushDrawState()
 		MtlPSState pst;
 		memset( &pst, 0, sizeof( pst ) );
 		memcpy( pst.pi, d->m_psInt, sizeof( pst.pi ) );
-		memcpy( pst.pb, d->m_psBool, sizeof( pst.pb ) );
+		pst.pb[0] = d->m_psBool[0];		// ToGL uploads fb0
+		if ( d->m_pixelShader )
+			for ( uint m = d->m_pixelShader->m_family.boolMask; m; m &= m - 1 )
+				pst.pb[__builtin_ctz( m )] = ( d->m_pixelShader->m_family.bools >> __builtin_ctz( m ) ) & 1;
 		pst.alphaRef = ( rs[D3DRS_ALPHAREF] & 0xFF ) / 255.0f;		// ToGL: Value / 255.0f
 		// The alpha test runs in the alpha test and blend modes: off, it passes everything.
 		pst.alphaFunc = rs[D3DRS_ALPHATESTENABLE] ? rs[D3DRS_ALPHAFUNC] : D3DCMP_ALWAYS;
@@ -2195,7 +2227,7 @@ void CMtlDevice::FlushDrawState()
 	// --- textures and samplers ---
 	if ( ps && ( d->m_nDirtyTextures | d->m_nDirtySamplers ) )
 	{
-		uint mask = ps->m_samplerMask & ( d->m_nDirtyTextures | d->m_nDirtySamplers );
+		uint mask = MtlDrawSamplerMask( d->m_pixelShader ) & ( d->m_nDirtyTextures | d->m_nDirtySamplers );
 		while ( mask )
 		{
 			const int i = __builtin_ctz( mask );
@@ -4062,7 +4094,7 @@ HRESULT IDirect3DDevice9::DrawIndexedPrimitive( D3DPRIMITIVETYPE Type, INT BaseV
 
 	// A multisampled texture sampled (through its resolve) whose resolve is stale (mtl_msaa_lazy_resolve): resolve it
 	// first. D3D9 cannot sample a multisampled surface, so this is not expected to happen.
-	for ( uint mask = m_pixelShader->m_shader ? m_pixelShader->m_shader->m_samplerMask : 0; mask; mask &= mask - 1 )
+	for ( uint mask = MtlDrawSamplerMask( m_pixelShader ); mask; mask &= mask - 1 )
 	{
 		IDirect3DBaseTexture9 *bt = m_textures[__builtin_ctz( mask )];
 		if ( bt && bt->m_tex && bt->m_tex->m_resolve && bt->m_tex->m_resolveStale )
@@ -4095,7 +4127,7 @@ HRESULT IDirect3DDevice9::DrawIndexedPrimitive( D3DPRIMITIVETYPE Type, INT BaseV
 			return S_OK;
 	}
 	// A pass's first draw (perhaps of a pass just restarted above): its learned waits, before it is encoded.
-	m_mtl->PreWaitForPass( m_pixelShader->m_shader );
+	m_mtl->PreWaitForPass( m_pixelShader );		// (the draw's shader as shaderapi made it: one per family member)
 	m_mtl->FlushDrawState();
 
 	CMtlBuffer *ib = m_indices.m_idxBuffer->m_idxBuffer;

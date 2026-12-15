@@ -15,6 +15,7 @@
 #include <functional>
 #include "../togl/linuxwin/dx9asmtogl2.h"
 #include "tier0/icommandline.h"
+#include "mtlfamilies.h"
 #include "tier1/utlbuffer.h"
 #include "tier1/strtools.h"
 #include "tier1/fmtstr.h"
@@ -1587,19 +1588,144 @@ id<MTLSamplerState> CMtlDevice::GetSampler( const MtlSamplerKey &k )
 }
 
 // ================================================================================================
+// Shader families (tometal/DESIGN.md)
+// ================================================================================================
+
+// The family a shader belongs to, or null: not converted yet, or -mtl_nofamily (every combo its own program).
+static const MtlFamilyInfo *MtlFamilyFor( const char *pName, bool vertex )
+{
+	static const bool s_bOff = CommandLine()->FindParm( "-mtl_nofamily" ) != 0;
+	if ( s_bOff || !pName )
+		return nullptr;
+	for ( const MtlFamilyInfo &f : s_mtlFamilies )
+		if ( f.vertex == vertex && !V_strcmp( f.name, pName ) )
+			return &f;
+	return nullptr;
+}
+
+CMtlShader *CMtlDevice::FamilyShader( const MtlFamilyInfo *info )
+{
+	std::lock_guard<std::mutex> lock( m_familyMutex );
+	auto it = m_families.find( info );
+	if ( it != m_families.end() )
+		return it->second;
+	CMtlShader *sh = MtlCreateShader( this, (const DWORD *)info->code, info->vertex, info->name, "family" );
+	if ( !sh )
+		Warning( "tometal: shader family %s failed: its combos are translated one by one\n", info->name );
+	m_families[info] = sh;
+	return sh;
+}
+
+// The samplers a D3D9 shader of model 2.0 or later declares (dcl_* s<n>).
+static uint MtlDeclaredSamplers( const DWORD *p )
+{
+	const uint32 count = MtlShaderTokenCount( p );
+	uint mask = 0;
+	for ( uint32 i = 1; i + 1 < count; )
+	{
+		const uint32 tok = p[i];
+		if ( ( tok & 0xFFFF ) == 0xFFFE )
+		{
+			i += 1 + ( ( tok >> 16 ) & 0x7FFF );
+			continue;
+		}
+		const uint32 len = ( tok >> 24 ) & 0x0F;
+		if ( ( tok & 0xFFFF ) == D3DSIO_DCL && len == 2 && i + 2 < count )
+		{
+			const uint32 reg = p[i + 2];
+			if ( ( ( ( reg >> 28 ) & 7 ) | ( ( reg >> 8 ) & 0x18 ) ) == D3DSPR_SAMPLER )
+				mask |= 1u << ( reg & 0xF );
+		}
+		i += 1 + len;
+	}
+	return mask;
+}
+
+// A family member's combo values, from shaderapi's label "<ps|vs>-file <name> <ps|vs>-index <static> <ps|vs>-combo
+// <dynamic>" (CShaderManager::GetOrCreateDynamicShader; the static index counts combos, so the combo is their sum).
+// false when the label has no combo or the combo is past the family's.
+static bool MtlFamilyMember( const MtlFamilyInfo *info, const char *pLabel, const DWORD *pFunction, MtlFamilyValues *out )
+{
+	int nStatic = -1, nDynamic = -1;
+	if ( !pLabel || sscanf( pLabel, "%*s %*s %*s %d %*s %d", &nStatic, &nDynamic ) != 2 || nStatic < 0 || nDynamic < 0 )
+		return false;
+	uint64 combo = (uint64)nStatic + (uint64)nDynamic;
+	MtlFamilyValues v;
+	v.member = true;
+	v.reg = info->reg;
+	v.regs = info->regs;
+	for ( uint i = 0; i < info->numCombos; i++ )
+	{
+		const MtlFamilyCombo &c = info->combos[i];
+		const uint64 span = (uint64)( c.hi - c.lo + 1 );
+		const int value = c.lo + (int)( combo % span );
+		combo /= span;
+		if ( c.slot >= 0 )
+			v.consts[c.slot / 4][c.slot % 4] = (float)value;
+		if ( c.boolReg >= 0 )
+		{
+			v.boolMask |= 1u << c.boolReg;
+			v.bools |= ( value != 0 ) << c.boolReg;
+		}
+		if ( c.notBoolReg >= 0 )
+		{
+			v.boolMask |= 1u << c.notBoolReg;
+			v.bools |= ( value == 0 ) << c.notBoolReg;
+		}
+	}
+	if ( combo )
+		return false;
+	v.samplerMask = info->vertex ? 0 : MtlDeclaredSamplers( pFunction );
+	*out = v;
+	return true;
+}
+
+// A member of a family takes the family's program (a reference to it) and its combo's values; any other shader is made
+// from its own tokens.
+static CMtlShader *MtlShaderOrMember( CMtlDevice *dev, const DWORD *pFunction, bool vertex, const char *pShaderName, const char *pDebugLabel, MtlFamilyValues *family )
+{
+	*family = MtlFamilyValues();
+	const MtlFamilyInfo *info = MtlFamilyFor( pShaderName, vertex );
+	if ( info && MtlFamilyMember( info, pDebugLabel, pFunction, family ) )
+	{
+		if ( CMtlShader *sh = dev->FamilyShader( info ) )
+		{
+			sh->m_refs.fetch_add( 1, std::memory_order_relaxed );
+			return sh;
+		}
+		*family = MtlFamilyValues();
+	}
+	return MtlCreateShader( dev, pFunction, vertex, pShaderName, pDebugLabel );
+}
+
+// A shader's reference let go: a member's to its family's program, which the device keeps (and its pipelines).
+static void MtlReleaseShaderOrMember( CMtlDevice *dev, CMtlShader *sh, const MtlFamilyValues &family )
+{
+	if ( family.member )
+	{
+		MtlShaderDropRef( sh );
+		return;
+	}
+	dev->ForgetShader( sh );
+	MtlReleaseShader( sh );		// cancels a queued translation, lets one in flight and a compile finish
+}
+
+// ================================================================================================
 // IDirect3DDevice9 shader methods
 // ================================================================================================
 
 HRESULT IDirect3DDevice9::CreatePixelShader( CONST DWORD* pFunction, IDirect3DPixelShader9** ppShader, const char *pShaderName, char *pDebugLabel, const uint32 *pCentroidMask )
 {
 	*ppShader = NULL;
-	CMtlShader *sh = MtlCreateShader( m_mtl, (const DWORD *)pFunction, false, pShaderName, pDebugLabel );
+	MtlFamilyValues family;
+	CMtlShader *sh = MtlShaderOrMember( m_mtl, (const DWORD *)pFunction, false, pShaderName, pDebugLabel, &family );
 	if ( !sh )
 		return D3DERR_INVALIDCALL;
 	IDirect3DPixelShader9 *ps = new IDirect3DPixelShader9;
 	ps->m_restype = (D3DRESOURCETYPE)0;
 	ps->m_device = this;
 	ps->m_shader = sh;
+	ps->m_family = family;
 	// (Copies for ToGL's interface, which nothing reads: the device reads the CMtlShader once it is translated.)
 	if ( sh->m_xlatState.load( std::memory_order_acquire ) == kMtlXlatDone )
 	{
@@ -1619,8 +1745,7 @@ IDirect3DPixelShader9::~IDirect3DPixelShader9()
 		m_device->ReleasedPixelShader( this );
 		if ( m_shader )
 		{
-			m_device->Mtl()->ForgetShader( m_shader );
-			MtlReleaseShader( m_shader );	// cancels a queued translation, lets one in flight and a compile finish
+			MtlReleaseShaderOrMember( m_device->Mtl(), m_shader, m_family );
 			m_shader = NULL;
 		}
 	}
@@ -1629,13 +1754,15 @@ IDirect3DPixelShader9::~IDirect3DPixelShader9()
 HRESULT IDirect3DDevice9::CreateVertexShader( CONST DWORD* pFunction, IDirect3DVertexShader9** ppShader, const char *pShaderName, char *pDebugLabel )
 {
 	*ppShader = NULL;
-	CMtlShader *sh = MtlCreateShader( m_mtl, (const DWORD *)pFunction, true, pShaderName, pDebugLabel );
+	MtlFamilyValues family;
+	CMtlShader *sh = MtlShaderOrMember( m_mtl, (const DWORD *)pFunction, true, pShaderName, pDebugLabel, &family );
 	if ( !sh )
 		return D3DERR_INVALIDCALL;
 	IDirect3DVertexShader9 *vs = new IDirect3DVertexShader9;
 	vs->m_restype = (D3DRESOURCETYPE)0;
 	vs->m_device = this;
 	vs->m_shader = sh;
+	vs->m_family = family;
 	// (Copies for ToGL's interface, which nothing reads: the device reads the CMtlShader once it is translated.)
 	if ( sh->m_xlatState.load( std::memory_order_acquire ) == kMtlXlatDone )
 	{
@@ -1659,8 +1786,7 @@ IDirect3DVertexShader9::~IDirect3DVertexShader9()
 		m_device->ReleasedVertexShader( this );
 		if ( m_shader )
 		{
-			m_device->Mtl()->ForgetShader( m_shader );
-			MtlReleaseShader( m_shader );
+			MtlReleaseShaderOrMember( m_device->Mtl(), m_shader, m_family );
 			m_shader = NULL;
 		}
 	}

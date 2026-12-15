@@ -277,6 +277,32 @@ struct CMtlShader
 	int						m_staticIndex = -1, m_dynamicIndex = -1;
 };
 
+// Shader families (tometal/DESIGN.md): one program for every combo of a shader (tometal/mtlfamilies.h, made by
+// devtools/bms_fxc/family.py). Its combos in shaderapi's numbering: value = lo + index % span, the first the fastest.
+struct MtlFamilyCombo
+{
+	const char	*name;
+	int			lo, hi;
+	int			slot;				// g_FamilyCombo element (c<reg + slot / 4>, component slot % 4), -1 for a single value
+	int			boolReg, notBoolReg;	// FB_<name> (the combo is not 0) and FB_NOT_<name> (it is 0): b<n>, or -1
+};
+struct MtlFamilyInfo
+{
+	const char				*name;		// shaderapi's shader name
+	bool					vertex;
+	const uint32			*code;		// the family program (D3D9 tokens)
+	uint32					count;
+	uint8					reg, regs;	// g_FamilyCombo
+	const MtlFamilyCombo	*combos;
+	uint					numCombos;
+};
+
+// The samplers a draw's pixel shader reads: a family member's are its combo's (the family program declares them all).
+inline uint MtlDrawSamplerMask( const IDirect3DPixelShader9 *ps )
+{
+	return ( !ps || !ps->m_shader ) ? 0 : ps->m_family.member ? ps->m_family.samplerMask : ps->m_shader->m_samplerMask;
+}
+
 // Queries
 uint MtlTestLogQueryBegin();
 void MtlProbeLog( const char *fmt, ... );
@@ -514,6 +540,10 @@ struct CMtlDevice
 	// next command buffer.
 	struct PipelineEntry { id<MTLRenderPipelineState> pso = nil; bool building = false; bool failed = false; };
 	std::mutex					m_pipelineMutex;
+	// Shader families: each family's program, made at its first member, with the device's reference (m_familyMutex).
+	std::mutex					m_familyMutex;
+	std::unordered_map<const MtlFamilyInfo *, CMtlShader *>	m_families;
+	CMtlShader *FamilyShader( const MtlFamilyInfo *info );
 	std::condition_variable		m_pipelineBuilt;		// an ahead build finished (m_pipelineMutex)
 	std::unordered_map<MtlPipelineKey, PipelineEntry, MtlKeyHash>	m_pipelines;	// (m_pipelineMutex)
 	std::vector<MtlVertexLayout>	m_layouts;			// MtlPipelineKey::layout - 1 (m_pipelineMutex)

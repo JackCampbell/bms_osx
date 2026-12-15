@@ -680,12 +680,9 @@ bool GLSLToMSL( const std::string &glsl, bool vertex, std::string *msl, std::str
 		}
 		for ( int b : bools )
 		{
-			// ToGL uploads b0..b3.
+			// The device fills the registers ToGL uploads (b0..b3) and a shader family's own; the rest stay 0.
 			char buf[96];
-			if ( b < 4 )
-				snprintf( buf, sizeof( buf ), "\tbool b%d = togl_state.vb[%d] != 0;\n", b, b );
-			else
-				snprintf( buf, sizeof( buf ), "\tbool b%d = false;\n", b );
+			snprintf( buf, sizeof( buf ), "\tbool b%d = togl_state.vb[%d] != 0;\n", b, b );
 			o += buf;
 		}
 		o += "\tfloat4 gl_Position = float4( 0.0 );\n";
@@ -801,12 +798,9 @@ bool GLSLToMSL( const std::string &glsl, bool vertex, std::string *msl, std::str
 		}
 		for ( int b : bools )
 		{
-			// ToGL uploads fb0 only.
+			// The device fills the register ToGL uploads (fb0) and a shader family's own; the rest stay 0.
 			char buf[96];
-			if ( b == 0 )
-				snprintf( buf, sizeof( buf ), "\tbool fb0 = togl_state.pb[0] != 0;\n" );
-			else
-				snprintf( buf, sizeof( buf ), "\tbool fb%d = false;\n", b );
+			snprintf( buf, sizeof( buf ), "\tbool fb%d = togl_state.pb[%d] != 0;\n", b, b );
 			o += buf;
 		}
 		o += "\tfloat4 gl_FragData[4] = { float4( 0.0 ), float4( 0.0 ), float4( 0.0 ), float4( 0.0 ) };\n";

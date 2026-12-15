@@ -281,9 +281,21 @@ struct TOGL_CLASS IDirect3DIndexBuffer9 : public IDirect3DResource9	//was IUnkno
 	HRESULT					GetDesc(D3DINDEXBUFFER_DESC *pDesc);
 };
 
+// A shader family member (tometal/DESIGN.md): its combo's values, which its draws write over the family program's
+// combo registers (float c<reg>.., bool b0..15) in the constants they upload, and the samplers its combo reads.
+struct MtlFamilyValues
+{
+	bool					member = false;
+	uint8					reg = 0, regs = 0;		// g_FamilyCombo: c<reg> .. c<reg + regs - 1>
+	uint16					boolMask = 0, bools = 0;	// the bool registers the family sets, and their values
+	uint					samplerMask = 0;
+	float					consts[8][4] = {};
+};
+
 struct TOGL_CLASS IDirect3DPixelShader9 : public IDirect3DResource9	//was IUnknown
 {
 	CMtlShader				*m_shader;
+	MtlFamilyValues			m_family;
 	uint					m_pixHighWater;		// count of active constant slots referenced by shader.
 	uint					m_pixSamplerMask;	// (1<<n) mask of samplers referenced by this pixel shader
 	uint					m_pixSamplerTypes;  // SAMPLER_TYPE_2D, etc.
@@ -295,6 +307,7 @@ struct TOGL_CLASS IDirect3DPixelShader9 : public IDirect3DResource9	//was IUnkno
 struct TOGL_CLASS IDirect3DVertexShader9 : public IDirect3DResource9	//was IUnknown
 {
 	CMtlShader				*m_shader;
+	MtlFamilyValues			m_family;
 	uint					m_vtxHighWater;		// count of active constant slots referenced by shader.
 	uint					m_vtxHighWaterBone;
 	unsigned char			m_vtxAttribMap[16];	// high nibble is usage, low nibble is usageindex, array position is attrib number
