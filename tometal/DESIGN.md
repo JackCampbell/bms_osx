@@ -13,8 +13,8 @@ cache, `glbaseshaders_osx.cfg` plus `glshaders.cfg`, which shaderapi walks throu
 the game starts, and again at the end of a map's loading screen (`EndMapLoad`) for the shaders the map
 loaded. A draw looks its pipeline up and never waits on a compiler. A pair the list does not name, or names
 for other formats, is built synchronously at its first draw and logged as created during play, with the
-number of other keys the pair has. The target is zero. Once the shader families are single Metal shaders (`.fxc` sources), the pair becomes the
-family, and the cache rows only name families.
+number of other keys the pair has. The target is zero. For a shader converted to a family (below) every combo is the same
+program, so one pair stands for all the family's combos.
 
 ## Output mode
 
@@ -92,6 +92,33 @@ pipelines (the first waits about 21 s cold, under 2 s warm), and 653 draws' own 
 do not name (gbbrush, gbskin, gbprop, gbeye, screen-space effects), 50-100 ms each cold. The backbuffer set also exists
 at the player's MSAA count: only that one count is built, and a mode change rebuilds those pipelines.
 
+## Shader families
+
+A converted shader is one Metal program for all of its combos; the combo a draw selects is draw-time data. Converted:
+gbbrush (`gbbrush_vs30`, `gbbrush_ps30_togl`), the family that drew most pipelines at draws on the Blue Shift route.
+
+- **Source.** `materialsystem/stdshaders/<shader>_family.fxc` is the shader's `.fxc` with each `#if` on a combo turned
+  into a uniform branch. `devtools/bms_fxc/family.py build tometal/mtlfamilies.h <family.fxc>...` compiles them with the
+  retail fxc into one ps_3_0 / vs_3_0 program each and writes the bytecode and the combo table (the retail combo order,
+  from the original `.fxc`). Each combo with more than one value is a float in `g_FamilyCombo`, registers from the
+  family's `FAMILY` line (c70 for the gbbrush PS, c61 for its VS: past every register the shader already uses, so the
+  D3D9 constant layout is unchanged); single-valued combos are literals.
+- **Branches.** ps_3_0 takes implicit derivatives (`tex2D`) inside dynamic flow control only at input coordinates. A
+  branch that samples at computed coordinates therefore tests a bool register: the combos on the `FAMILY_BOOL` line get
+  `FB_<name>` (not 0) or `FB_NOT_<name>` (0), and such a test is one bool alone (fxc only keeps `if (b)` static). Every
+  other branch is a `[branch] if` on a float combo; without `[branch]` fxc flattens and runs both sides. Returns move to
+  the end (an early return makes everything after it dynamic).
+- **Hook.** `CreatePixelShader` and `CreateVertexShader` read the combo from shaderapi's label (`<ps|vs>-index` is the
+  static combo times the dynamic count, `<ps|vs>-combo` the dynamic one: the combo is their sum). A converted shader's
+  D3D9 object is a *member*: it holds a reference to the family's program and its combo's values (`MtlFamilyValues`).
+  The program is translated and compiled once, at the first member (a loading screen). Members share its serial, so a
+  pipeline key names the family and never a combo. At the draw the values overwrite their constant registers in the
+  upload, and their bools the state's bool registers; the member's sampler mask is its own retail bytecode's.
+- **Bools.** ToGL uploads the pixel shader's `fb0` and the vertex shader's `b0..b3` only. The device fills those as ToGL
+  does plus a member's own bool registers; the translation reads every bool a shader declares from the state (no shader
+  of the shipped corpus declares another one, so no shipped function changed).
+- `-mtl_nofamily`: every combo its own program, as before.
+
 ## Deleted
 
 - `MtlPipelineKey`'s declaration hash, and on Apple GPUs its blend state, alpha test and `rgbOnly`; `MtlPipelineRecipe`.
@@ -109,8 +136,7 @@ at the player's MSAA count: only that one count is built, and a mode change rebu
   Shift's list has 147 static pairs; crossing their dynamic combos gives 91,362 pairs, 32,022 after pruning the
   variables VS and PS share, and about 5,400 with the settings variables fixed as well (about 10,200 for both lists).
   At about 130 ms of compiler time per cold pipeline that is a loading screen of over a minute. The `.vcs` files hold
-  no variable names or skip expressions. Dynamic combos leave the key only once the shader families make them
-  draw-time values (the `.fxc` sources).
+  no variable names or skip expressions. A shader family makes its combos draw-time values instead.
 - **Metal 4** (`MTL4Compiler`, unspecialised pipeline descriptors, macOS 26). Formats, blend state and write mask can
   be left unspecialised and filled in per draw kind; function constants, sample count, depth format and the functions
   cannot. That would remove the format and blend fan-out on macOS 26, not the compile per function.

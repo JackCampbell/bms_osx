@@ -543,6 +543,7 @@ struct CMtlDevice
 	// Shader families: each family's program, made at its first member, with the device's reference (m_familyMutex).
 	std::mutex					m_familyMutex;
 	std::unordered_map<const MtlFamilyInfo *, CMtlShader *>	m_families;
+	std::atomic<uint>			m_familyMembers{ 0 }, m_familyPrograms{ 0 };	// members (no program of their own); programs made
 	CMtlShader *FamilyShader( const MtlFamilyInfo *info );
 	std::condition_variable		m_pipelineBuilt;		// an ahead build finished (m_pipelineMutex)
 	std::unordered_map<MtlPipelineKey, PipelineEntry, MtlKeyHash>	m_pipelines;	// (m_pipelineMutex)

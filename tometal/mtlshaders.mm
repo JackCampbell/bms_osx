@@ -1612,6 +1612,8 @@ CMtlShader *CMtlDevice::FamilyShader( const MtlFamilyInfo *info )
 	CMtlShader *sh = MtlCreateShader( this, (const DWORD *)info->code, info->vertex, info->name, "family" );
 	if ( !sh )
 		Warning( "tometal: shader family %s failed: its combos are translated one by one\n", info->name );
+	else
+		m_familyPrograms++;
 	m_families[info] = sh;
 	return sh;
 }
@@ -1691,6 +1693,7 @@ static CMtlShader *MtlShaderOrMember( CMtlDevice *dev, const DWORD *pFunction, b
 		if ( CMtlShader *sh = dev->FamilyShader( info ) )
 		{
 			sh->m_refs.fetch_add( 1, std::memory_order_relaxed );
+			dev->m_familyMembers.fetch_add( 1, std::memory_order_relaxed );
 			return sh;
 		}
 		*family = MtlFamilyValues();

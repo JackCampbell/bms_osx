@@ -543,7 +543,8 @@ void CMtlDevice::LogSession()
 	char line[512];
 	MtlShaderStatsLine( line, sizeof( line ) );
 	MtlLog( "session: %llu routine background lines went to stdout only (mtl_log_console 0)\n", (unsigned long long)g_mtlQuietLines.load() );
-	MtlLog( "session: %s; shaders %u from the shipped libraries, %u compiled here\n", line, m_shadersShipped.load(), m_shadersCompiled.load() );
+	MtlLog( "session: %s; shaders %u from the shipped libraries, %u compiled here; %u family members (%u family programs)\n", line,
+		m_shadersShipped.load(), m_shadersCompiled.load(), m_familyMembers.load(), m_familyPrograms.load() );
 	std::lock_guard<std::mutex> lock( m_pipelineMutex );
 	MtlLog( "session: pipelines %u: %u built ahead (%u of them draws' own in the background, %u failed, %.0f ms compiling), "
 		"%u built for draws, %u draws waited for an ahead build, %u changes to a general pipeline; %zu vertex input layouts\n",
