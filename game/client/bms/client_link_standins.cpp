@@ -1,6 +1,6 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
-// Purpose: Link stand-ins (bms-client byte-match scaffolding, not retail code).
+// Purpose: Link stand-ins (byte-match scaffolding, not retail code).
 //
 // Weak definitions of symbols that retail client.so defines in translation units we have not
 // reconstructed yet (Crowbar's input, client mode and ammo TUs, Valve's steamid.cpp) or that
