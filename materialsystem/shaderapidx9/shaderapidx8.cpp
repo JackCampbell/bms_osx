@@ -1980,6 +1980,26 @@ private:
 
 	// Shareable textures locked by this process, see ReleaseInternalShareableTextureLocks
 	CUtlVector< ShaderAPITextureHandle_t > m_InternalShareableTextureLocks;
+#ifdef OSX
+	// RenderPass's check of the bound textures for shareable ones without reading each texture (a cache miss each):
+	// per sampler, the texture last checked and whether it is shareable, valid until a texture is made or deleted.
+	ShaderAPITextureHandle_t m_ShareableCheckTexture[MAX_SAMPLERS] = {};
+	int m_nShareableCheckGeneration[MAX_SAMPLERS] = {};
+	bool m_bShareableCheck[MAX_SAMPLERS] = {};
+	int m_nShareableTextureGeneration = 1;
+	bool ShareableTextureBound( int nSampler, ShaderAPITextureHandle_t hTexture )
+	{
+		if ( hTexture != m_ShareableCheckTexture[nSampler] || m_nShareableCheckGeneration[nSampler] != m_nShareableTextureGeneration )
+		{
+			m_ShareableCheckTexture[nSampler] = hTexture;
+			m_nShareableCheckGeneration[nSampler] = m_nShareableTextureGeneration;
+			m_bShareableCheck[nSampler] = GetShareableTextureHandle( hTexture ) != NULL;
+		}
+		return m_bShareableCheck[nSampler];
+	}
+#else
+#line 1958
+#endif
 };
 
 
@@ -7635,6 +7655,11 @@ void CShaderAPIDx8::CreateTextures(
 		ComputeStatsInfo( pHandles[idxFrame], isCubeMap, (depth > 1) );
 		SetupTextureGroup( pHandles[idxFrame], pTextureGroupName );
 	}
+#ifdef OSX
+	m_nShareableTextureGeneration++;		// after the textures' shareable handles are set (RenderPass)
+#else
+#line 7594
+#endif
 }
 
 void CShaderAPIDx8::SetupTextureGroup( ShaderAPITextureHandle_t hTexture, const char *pTextureGroupName )
@@ -7790,6 +7815,11 @@ void CShaderAPIDx8::UnbindTexture( ShaderAPITextureHandle_t hTexture )
 void CShaderAPIDx8::DeleteTexture( ShaderAPITextureHandle_t textureHandle )
 {
 	LOCK_SHADERAPI();
+#ifdef OSX
+	m_nShareableTextureGeneration++;
+#else
+#line 7749
+#endif
 	AssertValidTextureHandle( textureHandle );
 
 	if ( !TextureIsAllocated( textureHandle ) )
@@ -10203,6 +10233,12 @@ void CShaderAPIDx8::RenderPass( int nPass, int nPassCount )
 		for ( int i = 0; i < g_pHardwareConfig->ActualCaps().m_NumSamplers; ++i )
 		{
 			ShaderAPITextureHandle_t hTexture = SamplerState( i ).m_BoundTexture;
+#ifdef OSX
+			if ( !ShareableTextureBound( i, hTexture ) )
+				continue;
+#else
+#line 10162
+#endif
 			if ( (uintp)GetShareableTextureHandle( hTexture ) != 0 )
 			{
 				GetTexture( hTexture ).m_pShareableQuery->Issue( D3DISSUE_END );
