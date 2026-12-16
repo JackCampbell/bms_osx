@@ -8,6 +8,8 @@
 
 #include "common_ps_fxc.h"
 
+const float4 gShaderParamsA					: register( c0 );
+const float4 g_DiffuseModulation			: register( c1 );
 const float4 g_vNearFarPlanes				: register( c6 );
 const float4 g_EyePos						: register( c20 );
 const float4 g_ParallaxParms				: register( c41 );
@@ -15,7 +17,11 @@ const int2 g_ParallaxSamples				: register( c42 );
 const float4 g_SpecularColorGloss			: register( c67 );
 const int4 g_GBufferData					: register( c68 );
 
+sampler BaseTextureSampler		: register( s0 );
+sampler DetailSampler			: register( s2 );
 sampler BumpmapSampler			: register( s3 );
+sampler specMapSampler			: register( s5 );
+sampler alpha2Sampler			: register( s12 );
 sampler HeightMapSampler		: register( s13 );
 
 struct PS_INPUT
@@ -108,12 +114,42 @@ PS_OUTPUT main( PS_INPUT i )
 	}
 #endif
 
+#if ALPHACLIP
+	float flAlpha = tex2D( BaseTextureSampler, vBaseTexCoord ).a;
+	if ( gShaderParamsA.x != 0.0f )
+	{
+		float flDetailAlpha = tex2D( DetailSampler, i.baseTexCoord_detailTexCoord.zw ).a;
+		int nDetailBlendMode = (int)gShaderParamsA.y;
+		if ( nDetailBlendMode == 3 )
+			flAlpha = lerp( flAlpha, flDetailAlpha, gShaderParamsA.w );
+		if ( nDetailBlendMode == 4 )
+			flAlpha = flDetailAlpha;
+		if ( nDetailBlendMode == 8 )
+			flAlpha = lerp( flAlpha, flDetailAlpha * flAlpha, gShaderParamsA.w );
+		if ( nDetailBlendMode == 9 )
+			flAlpha = lerp( flAlpha, flDetailAlpha * flAlpha, gShaderParamsA.w );
+	}
+	flAlpha = ( gShaderParamsA.z * flAlpha + 1.0f ) - gShaderParamsA.z;
+	flAlpha *= g_DiffuseModulation.w;
+#if ALPHATEST2
+	flAlpha *= tex2D( alpha2Sampler, vBaseTexCoord ).r;
+#endif
+	clip( flAlpha - g_vNearFarPlanes.x );
+#endif
+
 	float3 vTangentNormal = tex2D( BumpmapSampler, vBaseTexCoord ).xyz * 2.0f - 1.0f;
 	float3 vNormal = vNormalWS;
 	if ( g_EyePos.w != 0.0f )
 	{
 		vNormal = normalize( mul( vTangentNormal, i.tangentSpaceTranspose ) );
 	}
+
+	float flGloss = g_SpecularColorGloss.w;
+#if NEW_SPECMAP == 1
+	flGloss = tex2D( specMapSampler, vBaseTexCoord ).r * g_SpecularColorGloss.w;
+#elif NEW_SPECMAP == 2
+	flGloss = tex2D( specMapSampler, vBaseTexCoord ).a * g_SpecularColorGloss.w;
+#endif
 
 	float flDepth = saturate( i.vProjPos.z / i.vProjPos.w );
 	o.vColor0 = float4( 1.0f - flDepth.xxx, 1.0f );
@@ -128,9 +164,14 @@ PS_OUTPUT main( PS_INPUT i )
 #endif
 
 #if GBUFFER_QUALITY >= 2
-	o.vColor1.w = g_SpecularColorGloss.w * ( 1.0f / 255.0f );
+	o.vColor1.w = flGloss * ( 1.0f / 255.0f );
 #elif GBUFFER_QUALITY == 1
-	o.vColor1.zw = float2( 1.0f / 255.0f, 0.0f ) * g_SpecularColorGloss.w;
+#if NEW_SPECMAP
+	o.vColor1.z = flGloss * ( 1.0f / 255.0f );
+	o.vColor1.w = 0.0f;
+#else
+	o.vColor1.zw = float2( 1.0f / 255.0f, 0.0f ) * flGloss;
+#endif
 #else
 	o.vColor1.zw = 0.0f;
 #endif
