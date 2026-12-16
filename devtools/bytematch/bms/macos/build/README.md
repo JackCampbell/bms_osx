@@ -33,7 +33,7 @@ The stage copies arm64 `bms_osx`, `srcds_osx`, `bin/*.dylib` and `bms/bin/*.dyli
 
 Retail `bms.sh` already picks `bms_osx` on Darwin, prepends `DYLD_LIBRARY_PATH` to `bin/`, raises `ulimit -n 2048`, and restarts on exit 42. `qt.conf` supplies the Qt plugin and QML paths that the Darwin branch of that script does not export. Set `GAMEEXE=srcds_osx` to run the dedicated launcher.
 
-The default Steam library is the Steamworks redistributable in `thirdparty/steamworks/osx` (as shipped in `steamworks-sys` 0.9.0). Its arm64 and x86_64 slices export all 24 Steam symbols the retail Black Mesa modules import, including `SteamInternal_GameServer_Init`.
+The default Steam library is the Steamworks redistributable that configure downloads from the `steamworks-sys` 0.9.0 crate and checks against its SHA-256. Its arm64 and x86_64 slices export all 24 Steam symbols the retail Black Mesa modules import, including `SteamInternal_GameServer_Init`.
 
 ## Install into a Steam Black Mesa folder
 

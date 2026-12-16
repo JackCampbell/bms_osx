@@ -10,7 +10,6 @@ import subprocess
 import sys
 import tempfile
 
-from bms_darwin import STEAMWORKS_DYLIB
 from bundle import bundle as write_app
 from bundle import vendor_into_game
 
@@ -101,10 +100,11 @@ def stage_binaries(binaries, target, qt, arch, steam_api=None, deps=None):
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source, dest)
     steam = target / 'bin/libsteam_api.dylib'
-    if steam_api or not steam.is_file():
-        steam_source = steam_api or STEAMWORKS_DYLIB
-        verify_macho(steam_source, arch)
-        shutil.copy2(steam_source, steam)
+    if not steam_api and not steam.is_file():
+        sys.exit(f'{binaries} has no bin/libsteam_api.dylib; set --steam-api')
+    if steam_api:
+        verify_macho(steam_api, arch)
+        shutil.copy2(steam_api, steam)
         subprocess.run(['install_name_tool', '-id', '@rpath/libsteam_api.dylib', str(steam)], check=True)
     vendor_into_game(target, qt, arch, deps)
 

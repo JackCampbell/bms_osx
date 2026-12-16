@@ -11,8 +11,8 @@ On an Intel Mac, build with the Mac's own x86_64 Python and Intel Homebrew (`/us
 x86_64 runtime has both renderers (Metal needs macOS 11 there). A universal stage (both slices)
 also installs on either kind of Mac, and `bms_mac.sh` starts the arm64 slice on Apple silicon.
 
-The build links the Steamworks redistributable in `thirdparty/steamworks/osx` (the one shipped in
-`steamworks-sys` 0.9.0). `--bms-steam-api` selects another library.
+Configure downloads Valve's Steamworks redistributable (from the `steamworks-sys` 0.9.0 crate on crates.io)
+and checks its SHA-256. `--bms-steam-api` selects another library.
 
 ## Host a dedicated server
 

@@ -1,13 +1,18 @@
 """Black Mesa's 64-bit Darwin configuration (--build-games=bms on macOS)."""
+import hashlib
 from pathlib import Path
 import platform
 import shutil
 import subprocess
 import sys
+import tarfile
 
 
-ROOT = Path(__file__).resolve().parents[5]
-STEAMWORKS_DYLIB = ROOT / 'thirdparty/steamworks/osx/libsteam_api.dylib'
+# Valve's Steamworks redistributable for macOS (arm64 and x86_64), as packaged in the steamworks-sys crate.
+STEAMWORKS_CRATE = 'https://static.crates.io/crates/steamworks-sys/steamworks-sys-0.9.0.crate'
+STEAMWORKS_CRATE_SHA256 = '3b487041f3605bd8536079fc456c263ee6300a736b00c9bffdeec65328dbe4f3'
+STEAMWORKS_MEMBER = 'steamworks-sys-0.9.0/lib/steam/redistributable_bin/osx/libsteam_api.dylib'
+STEAMWORKS_SHA256 = '162b0c71e1e724582a884c95f2748cb20944a003e858c017dc6bdd10c18e1536'
 FORMULAE = ('sdl2', 'freetype', 'fontconfig', 'curl', 'libogg', 'libvorbis', 'sdl2_mixer', 'qt@5',
             'openssl@3', 'libpng')
 QT_FRAMEWORKS = ('QtQuick', 'QtSvg', 'QtQml', 'QtNetwork', 'QtGui', 'QtCore')
@@ -19,9 +24,36 @@ def options(opt):
                         '--build-games=bms: this Mac\'s)')
     opt.add_option('--bms-dedicated', action='store_true', help='build only the native dedicated server')
     opt.add_option('--bms-brew-opt', help='Homebrew opt directory for the target architecture')
-    opt.add_option('--bms-steam-api', default=str(STEAMWORKS_DYLIB),
-                   help='native Steamworks or Steam bridge dylib')
+    opt.add_option('--bms-steam-api',
+                   help='native Steamworks or Steam bridge dylib (default: download the Steamworks redistributable)')
     opt.add_option('--bms-vendor-lib-dir', help='directory of native protobuf 2.6 and OpenVR libraries')
+
+
+def sha256(path):
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def fetch_steamworks(conf, folder):
+    """libsteam_api.dylib in folder, downloaded and checked the first time."""
+    dylib = folder / 'libsteam_api.dylib'
+    if dylib.is_file() and sha256(dylib) == STEAMWORKS_SHA256:
+        return dylib
+    folder.mkdir(parents=True, exist_ok=True)
+    crate = folder / 'steamworks-sys.crate'
+    conf.start_msg('Downloading the Steamworks redistributable')
+    if subprocess.run(['curl', '-fsSL', '-o', str(crate), STEAMWORKS_CRATE]).returncode != 0:
+        conf.end_msg('failed', color='RED')
+        conf.fatal(f'Could not download {STEAMWORKS_CRATE}. Check the connection, or set --bms-steam-api.')
+    if sha256(crate) != STEAMWORKS_CRATE_SHA256:
+        conf.end_msg('checksum mismatch', color='RED')
+        conf.fatal(f'{STEAMWORKS_CRATE} does not have the expected checksum')
+    with tarfile.open(crate) as archive:
+        dylib.write_bytes(archive.extractfile(STEAMWORKS_MEMBER).read())
+    crate.unlink()
+    if sha256(dylib) != STEAMWORKS_SHA256:
+        conf.fatal(f'{STEAMWORKS_MEMBER} does not have the expected checksum')
+    conf.end_msg('ok')
+    return dylib
 
 
 def default_brew(arch):
@@ -146,9 +178,12 @@ def configure(conf):
         if vendor:
             conf.env[f'LIBPATH_{key}'] = [str(Path(vendor).resolve())]
 
-    steam = Path(conf.options.bms_steam_api).resolve()
-    if not steam.is_file():
-        conf.fatal('Set --bms-steam-api to a native Steamworks or Steam bridge dylib')
+    if conf.options.bms_steam_api:
+        steam = Path(conf.options.bms_steam_api).resolve()
+        if not steam.is_file():
+            conf.fatal(f'--bms-steam-api: {steam} does not exist')
+    else:
+        steam = fetch_steamworks(conf, Path(conf.bldnode.abspath()) / 'steamworks')
     conf.env.BMS_STEAM = str(steam)
     conf.env.LIBPATH_STEAM = [str(Path(conf.bldnode.abspath()) / 'game' / 'bin')]
     conf.env.LIB_STEAM = ['steam_api']
