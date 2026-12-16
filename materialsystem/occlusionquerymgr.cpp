@@ -361,6 +361,10 @@ void COcclusionQueryMgr::BeginOcclusionQueryDrawing( OcclusionQueryObjectHandle_
 				{
 					pObject->m_LastResult = nPixels;
 				}
+				else if ( pObject->m_LastResult < 0 )
+				{
+					pObject->m_LastResult = 0;		// an error without an earlier result, as in OcclusionQuery_IssueNumPixelsRenderedQuery
+				}
 				pObject->m_bHasBeenIssued[nCurrent] = false;
 			}
 			g_pShaderAPI->BeginOcclusionQueryDrawing( hQuery );
@@ -474,6 +478,10 @@ void COcclusionQueryMgr::OcclusionQuery_IssueNumPixelsRenderedQuery( OcclusionQu
 				{
 					// In GL mode, it's possible for queries to fail (say when mat_queue_mode is toggled). In this case, just clear m_bHasBeenIssued and forget we ever issued this query.
 					pObject->m_bHasBeenIssued[nIndex] = false;
+					// Without an earlier result the caller would read "pending" for good and never issue the query again
+					// (pixel visibility: lens flares and glows stay hidden). It reads no pixels and issues it again.
+					if ( pObject->m_LastResult < 0 )
+						pObject->m_LastResult = 0;
 				}
 				else if ( nPixels >= 0 )
 				{
