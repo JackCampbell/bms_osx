@@ -33,7 +33,7 @@ Set the tool's Steam launch options to `+map dm_bounce -port 27030` to change th
 ## Troubleshooting
 
 The launcher writes logs to `~/Library/Logs/Black Mesa/`. To try a window, add
-`-windowed -w 1280 -h 720` to the launch command. Use `-metal` to test Metal on Apple silicon.
+`-windowed -w 1280 -h 720` to the launch command. Metal is the default renderer; use `-gl` to try OpenGL.
 VR needs a native OpenVR library. The optional app bundle is experimental.
 
 Report bugs to the maintainer of your port build. Include the commit or build ID, Mac model and macOS version, map or save, exact steps, and relevant lines from `bms/console.log`. For a crash, include the `.ips` report from `~/Library/Logs/DiagnosticReports/`. Remove account identifiers and personal paths from attachments.

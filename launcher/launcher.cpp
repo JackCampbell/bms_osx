@@ -643,7 +643,7 @@ void ReportDirtyDiskNoMaterialSystem()
 // macOS renderer choice: OpenGL (ToGL, shaderapidx9) or Metal (tometal, shaderapimetal).
 //   -metal / -gl on the command line decide for that launch; otherwise <install>/bms/cfg/renderer_mac.cfg
 //   ("renderer metal" or "renderer opengl", per install and shared by mods, written by mat_renderer_mac);
-//   default OpenGL. Metal needs macOS 11; on an Intel Mac tometal takes the paths of Intel and AMD GPUs.
+//   default Metal. Metal needs macOS 11; on an Intel Mac tometal takes the paths of Intel and AMD GPUs.
 // Metal falls back to OpenGL for the launch (with the reason logged) on an older macOS, when its module does not
 // load, when the system has no Metal device, or when the previous Metal start never reached its first frame
 // (renderer_mac.pending, which tometal removes after its first Present): then the saved choice goes back
@@ -698,18 +698,18 @@ static void MacRendererFile( const char *pName, char *pOut, int nOut )
 		Q_snprintf( pOut, nOut, "%s/%s/cfg/%s", MacInstallDir(), pGame, pName );
 }
 
-// 1 = Metal, 0 = OpenGL (also when there is no file or it cannot be read).
+// 1 = Metal (also when there is no file or it cannot be read), 0 = OpenGL.
 static int MacSavedRenderer()
 {
 	char path[MAX_PATH];
 	MacRendererFile( "renderer_mac.cfg", path, sizeof( path ) );
 	FILE *f = fopen( path, "r" );
 	if ( !f )
-		return 0;
+		return 1;
 	char line[128] = { 0 };
 	const bool ok = fgets( line, sizeof( line ), f ) != NULL;
 	fclose( f );
-	return ( ok && Q_stristr( line, "metal" ) ) ? 1 : 0;
+	return ( ok && Q_stristr( line, "opengl" ) ) ? 0 : 1;
 }
 
 static bool MacWriteSavedRenderer( int nMetal )
@@ -726,7 +726,7 @@ static bool MacWriteSavedRenderer( int nMetal )
 }
 
 static void MacRendererChanged( IConVar *pVar, const char *pOldValue, float flOldValue );
-static ConVar mat_renderer_mac( "mat_renderer_mac", "0", FCVAR_NONE,
+static ConVar mat_renderer_mac( "mat_renderer_mac", "1", FCVAR_NONE,
 	"macOS renderer for the next start: 0 = OpenGL, 1 = Metal (saved per install in cfg/renderer_mac.cfg; -gl / -metal override it)",
 	true, 0, true, 1, MacRendererChanged );
 static bool s_bMacRendererLoading;

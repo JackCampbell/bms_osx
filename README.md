@@ -17,11 +17,7 @@ Install the Xcode Command Line Tools (`xcode-select --install`), then the depend
 brew install python3 sdl2 sdl2_mixer freetype fontconfig curl openssl@3 libogg libvorbis libpng qt@5
 ```
 
-Black Mesa has no Mac version on Steam, so Steam starts this port as a Steam Play tool. Install [NotProton](https://github.com/NotProtonNot/NotProton), which turns Steam Play on in Steam for Mac:
-
-```sh
-brew install --cask notprotonnot/notproton/notproton
-```
+Black Mesa has no Mac version on Steam, so Steam starts this port as a Steam Play tool. Install [NotProton](https://github.com/NotProtonNot/NotProton), which turns Steam Play on in Steam for Mac.
 
 Then build and install:
 
@@ -41,8 +37,8 @@ Quit Steam and start it again with NotProton, once, so Steam finds the tool. The
 
 Press **Play** in Steam. Each launch copies the installed build into the Black Mesa folder first, so after rebuilding, run `waf install` again and press **Play**.
 
+Apple silicon and Intel Macs both build the same way. The game uses Metal on macOS 11 or later and OpenGL on older systems. To switch, choose **Options > Video > Renderer**, or add `-gl` or `-metal` to the launch options.
+
 ## Blue Shift
 
 Subscribe to [Black Mesa: Blue Shift](https://steamcommunity.com/sharedfiles/filedetails/?id=2424633574) in the Steam Workshop and wait for the download. In Black Mesa, choose **Add-ons > Games > Black Mesa: Blue Shift > Switch Game**, or set the Steam launch options to `-game bshift`.
-
-Apple silicon and Intel Macs both build the same way. To use the Metal renderer (macOS 11 or later), choose it under **Options > Video > Renderer**, or add `-metal` to the launch options.
