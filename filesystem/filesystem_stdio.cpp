@@ -36,7 +36,7 @@
 #endif
 
 #ifdef OSX
-// Mac only (lane bms-r12-playhitch): the main thread's file opens and reads, for the engine's host_hitch_ms line.
+// Mac only: the main thread's file opens and reads, for the engine's host_hitch_ms line.
 #include "filesystem_io_osx.h"
 #include "vpklib/vpkprefetch_osx.h"
 static FileSystemIO_OSX_t s_MainThreadIO;
@@ -459,7 +459,7 @@ FILE *CFileSystem_Stdio::FS_fopen( const char *filenameT, const char *options, u
 		const double flOpenMs = ( Plat_FloatTime() - flOpenStart ) * 1000.0;
 		s_MainThreadIO.flOpenMs += flOpenMs;
 		s_MainThreadIO.nOpens++;
-		// lane bms-r13-savehitch: name the file of a slow main-thread open
+		// Name the file of a slow main-thread open
 		if ( flOpenMs > 100.0 )
 			Msg( "[fs] main-thread open of %s (%s) took %.1f ms\n", filename, options, flOpenMs );
 	}

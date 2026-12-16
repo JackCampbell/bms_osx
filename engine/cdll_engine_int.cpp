@@ -564,7 +564,7 @@ public:
 
 	virtual int		GetInstancesRunningCount( );
 
-	// VEngineClient015 (Black Mesa); compile-only bodies until the engine lane recovers them
+	// VEngineClient015 (Black Mesa); compile-only bodies, the retail implementations are not recovered
 	virtual void	Key_LookupBindingList( const char *pBinding, char *pszOut, int nOutLen );
 	virtual void	Key_LookupBindingListExact( const char *pBinding, char *pszOut, int nOutLen );
 	virtual char const *GetLevelNameShort( void );
@@ -1837,7 +1837,7 @@ void InitExtraClientCmdCanExecuteVars()
 //-----------------------------------------------------------------------------
 //-----------------------------------------------------------------------------
 // VClient018: app-system connect/disconnect (CS:GO). Retail CModAppSystemGroup calls these;
-// until the engine lane places those calls, ClientDLL_Init/ClientDLL_Unload do.
+// here ClientDLL_Init/ClientDLL_Unload call them.
 //-----------------------------------------------------------------------------
 void ClientDLL_Connect( void )
 {

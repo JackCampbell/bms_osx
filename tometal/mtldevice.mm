@@ -178,7 +178,7 @@ static void MtlLogDraw( IDirect3DDevice9 *d, uint count )
 			(uint)ss[D3DSAMP_MAXANISOTROPY], (uint)ss[D3DSAMP_MAXMIPLEVEL], lodBias );
 	}
 }
-// Render targets the game renders once and then reuses (lane bms-metal-required): what is drawn into them is all they
+// Render targets the game renders once and then reuses: what is drawn into them is all they
 // will hold, so no draw into one is skipped for want of a pipeline. Black Mesa's static shadow map: each light's static
 // casters are rendered into it once (CNewRenderer, bStatic) and its later shadow updates copy from it.
 static bool MtlNameInList( const char *name, const char *list )
@@ -202,11 +202,11 @@ static bool MtlNameInList( const char *name, const char *list )
 
 static ConVar mtl_hitch_ms( "mtl_hitch_ms", "50", FCVAR_NONE, "tometal: log frames longer than this (ms) with what the device waited for; 0 = off" );
 
-// Test recorder (lane bms-r13-zeropop): present-to-present times of every frame while mtl_test_frametimes is 1.
+// Test recorder: present-to-present times of every frame while mtl_test_frametimes is 1.
 // mtl_test_frametimes_dump <file> <label> appends "<label> <ms> <ms> ..." to <file> and clears the list; without a
 // label it only clears it. For mean and worst-1% comparisons of settings toggled in one session.
 // A third argument "t" writes "<label> <unix time of Plat_FloatTime 0> <present time>:<ms> ..." instead, so that frames
-// can be matched with the console's timestamps (lane bms-r17-coldhitch: play frames apart from level loads).
+// can be matched with the console's timestamps (to tell play frames from level loads).
 static ConVar mtl_test_frametimes( "mtl_test_frametimes", "0", FCVAR_HIDDEN, "tometal test: record every frame's present-to-present time" );
 static std::mutex s_frameTimesMutex;
 static CUtlVector<float> s_frameTimes;
@@ -259,10 +259,10 @@ void MtlLog( const char *fmt, ... )
 	Msg( "[tometal] %s", buf );
 }
 
-// Routine background lines (lane bms-r12-playhitch): pipelines built in the background, pipelines left out of the archive,
+// Routine background lines: pipelines built in the background, pipelines left out of the archive,
 // the pipeline list saved. They come in bursts while new things come into view, and every line of the game's console
 // also goes to the Qt UI's console, which the main thread then waits for (BlackMesaUIInstance::polishSyncAndRender):
-// about 22 console lines a second raised the main thread's window-event time per frame from 74 to 197 ms (median).
+// about 22 console lines a second raise the main thread's window-event time per frame from 74 to 197 ms (median).
 // So by default they go to stdout only (the terminal, and test logs), not to the game's console.
 static ConVar mtl_log_console( "mtl_log_console", "0", FCVAR_NONE,
 	"tometal: 1 = routine background lines (pipelines built in the background, left out of the archive, list saved) also go to the game's console; 0 = stdout only" );
@@ -461,7 +461,7 @@ bool CMtlDevice::Init( IDirect3DDevice9 *d3d, const D3DPRESENT_PARAMETERS *pp )
 	m_queue = [m_device newCommandQueueWithMaxCommandBufferCount:64];
 	m_uploadQueue = [m_device newCommandQueue];
 	m_queue.label = @"tometal";
-	// -mtl_test_inflight <1..3> (test only, lane bms-r13-occlusion): fewer frame command buffers in flight.
+	// -mtl_test_inflight <1..3> (test only): fewer frame command buffers in flight.
 	m_maxInflight = MAX( 1, MIN( 3, CommandLine()->ParmValue( "-mtl_test_inflight", 3 ) ) );
 	m_inflight = dispatch_semaphore_create( m_maxInflight );
 
@@ -1172,8 +1172,8 @@ void CMtlDevice::RestartPassForFeedback()
 			tex->m_feedbackCopy = MtlNewFeedbackCopy( tex );
 		if ( !tex->m_feedbackCopy )
 		{
-			// Out of memory: sample the target itself (as before the copy existed) rather than restart the pass
-			// at every draw that samples it (review N2). CountFeedbackBypass reports it.
+			// Out of memory: sample the target itself rather than restart the pass at every draw that samples
+			// it. CountFeedbackBypass reports it.
 			tex->m_feedbackCopyFailed = true;
 			continue;
 		}
@@ -2722,8 +2722,8 @@ void CMtlDevice::PresentThreadMain()
 		bool committed = false;
 		@autoreleasepool
 		{
-			// Waiting here is what the render thread no longer does. The drawable is autoreleased: the pool
-			// gives it back before the next one is asked for.
+			// This thread waits for the drawable so that the render thread does not. The drawable is
+			// autoreleased: the pool gives it back before the next one is asked for.
 			const double t0 = Plat_FloatTime();
 			id<CAMetalDrawable> drawable = [m_layer nextDrawable];
 			m_presentThreadWaitUs.fetch_add( (uint64)( ( Plat_FloatTime() - t0 ) * 1e6 ), std::memory_order_relaxed );
@@ -3026,7 +3026,7 @@ void CMtlDevice::Present()
 	uint64 xlatWaitUs;
 	uint xlatWaits, xlatInline;
 	MtlShaderTakeStats( &xlatWaitUs, &xlatWaits, &xlatInline );
-	// Where the rest of a hitch went (lane bms-r12-playhitch): the render thread waiting for the main thread's frame
+	// Where the rest of a hitch went: the render thread waiting for the main thread's frame
 	// (the material system's queue, mat_queue_mode 2) or working on it, the CPU waits counted above, and the GPU time
 	// of the frame command buffers that finished since the last present.
 	extern uint64 g_mtlUISnapshotHitchUs;
@@ -3403,7 +3403,7 @@ static void MtlTestLazyResolve( IDirect3DDevice9 *d )
 	rt->Release( 0 );
 }
 
-// -mtl_test_rv4_emptypass (review probe, lane bms-metal-rv4): a read of a multisampled target whose open pass has no
+// -mtl_test_rv4_emptypass (test only): a read of a multisampled target whose open pass has no
 // encoded draw. P1 draws B into a corner and ends without a resolve (stale); P2 opens on the same target and draws
 // nothing: (1) opened directly, as DrawIndexedPrimitive opens it before a draw it then skips; (2) through a real draw
 // of a pipeline that is not built yet (skipped). A read then ends P2 through ResolveForRead's hint.
@@ -3722,7 +3722,7 @@ static void MtlTestPreWait( IDirect3DDevice9 *d )
 	ib->Release( 0 ); vb->Release( 0 ); decl->Release( 0 ); ps->Release( 0 ); vs->Release( 0 );
 }
 
-// -mtl_test_feedback (tests only): the case lane bms-metal-rv2 found by reading (S1). In one pass on target A:
+// -mtl_test_feedback (tests only). In one pass on target A:
 //  draw 1 samples A: the pass restarts and samples a copy of A (RestartPassForFeedback);
 //  draw 2 samples A and B, whose writer (an earlier pass on B) the restarted pass did not wait for: the pass
 //  restarts again for that dependency. The new pass must sample a copy of A too, never A itself.
@@ -4160,7 +4160,7 @@ HRESULT IDirect3DDevice9::DrawIndexedPrimitive( D3DPRIMITIVETYPE Type, INT BaseV
 		return S_OK;
 	// The dependency restart first: the new pass it starts has no copy of its own targets yet, so the feedback
 	// check below then copies them for it. In the other order a draw that took the copy in this pass and also
-	// needed a dependency wait sampled the live target in the restarted pass (lane bms-metal-rv2, S1).
+	// needed a dependency wait would sample the live target in the restarted pass.
 	if ( m_mtl->DrawNeedsNewPass() )
 	{
 		// Start a new pass on the same targets, waiting for the texture's writer at its start.

@@ -5,7 +5,7 @@
 //===========================================================================//
 
 #ifdef _MSC_VER
-// integration 9: keep the unsigned CUtlMemory index in this TU (see public/tier1/utlmemory.h)
+// The unsigned CUtlMemory index in this TU (see public/tier1/utlmemory.h)
 #define UTLMEMORY_UNSIGNED_INDEX
 #endif
 #include "vpklib/packedstore.h"
@@ -445,7 +445,7 @@ CPackedStore::CPackedStore( char const *pFileBasename, char *pszFName, IBaseFile
 	}
 	BuildHashTables();
 #ifdef OSX
-	VPKPrefetchRegisterStore_OSX( this );	// lane bms-r13-loadtime: the level-load prefetch looks files up in every store
+	VPKPrefetchRegisterStore_OSX( this );	// Mac: the level-load prefetch looks files up in every store
 #endif
 #line 430
 }
@@ -643,7 +643,7 @@ CPackedStoreFileHandle CPackedStore::OpenFile( char const *pFileName )
   		ret.m_pHeaderData = pHeader;
 		ret.m_pOwner = this;
 #ifdef OSX
-		// lane bms-r13-loadtime: BMS_IO_TRACE, and the level-load prefetch when this is a map's BSP
+		// BMS_IO_TRACE, and the level-load prefetch when this is a map's BSP
 		VPKPrefetchOnOpen_OSX( this, pFileName, ret.m_nFileNumber, ret.m_nFileOffset, ret.m_nFileSize );
 #endif
 #line 609
@@ -948,7 +948,7 @@ bool CPackedStoreReadCache::ReadCacheLine( FileHandleTracker_t &fHandle, CachedV
 	SetFilePointer ( fHandle.m_hFileHandle, fHandle.m_nCurOfs, NULL,  FILE_BEGIN); 
 #elif defined( OSX ) && defined( PLATFORM_64BITS )
 	// This handle belongs to the archive. Keep its cursor at the end of the read so adjacent cache fills continue without seeking.
-	const double flStart_OSX = VPKTraceOn_OSX() ? Plat_FloatTime() : 0.0; // lane bms-r13-loadtime: BMS_IO_TRACE
+	const double flStart_OSX = VPKTraceOn_OSX() ? Plat_FloatTime() : 0.0; // BMS_IO_TRACE
 	if ( cachedVPKRead.m_nFileFraction != fHandle.m_nCurOfs )
 		m_pFileSystem->Seek( fHandle.m_hFileHandle, cachedVPKRead.m_nFileFraction, FILESYSTEM_SEEK_HEAD );
 	cachedVPKRead.m_cubBuffer = m_pFileSystem->Read( cachedVPKRead.m_pubBuffer, k_cubCacheBufferSize, fHandle.m_hFileHandle );

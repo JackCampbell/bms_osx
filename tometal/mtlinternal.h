@@ -132,7 +132,7 @@ struct MtlPresentMailbox
 	uint					generation = 0;		// DrainPresentThread: frames copied before it are not shown
 	// DrainPresentThread gave up waiting for the present in flight: that command buffer may never complete, and every
 	// one behind it on the thread's queue would wait for it. The thread replaces its queue before its next present
-	// (lane bms-metal-rv3, item 4: clearing reading alone let the next present go onto the stalled queue).
+	// (clearing reading alone would let the next present go onto the stalled queue).
 	bool					replaceQueue = false;
 	bool					quit = false;
 	uint64					replaced = 0;		// finished frames a newer one replaced before the thread took them
@@ -197,9 +197,9 @@ struct CMtlTex
 	// Dependency tracking (CMtlDevice::TrackRead / TrackWrite, render thread only): the encoder that last
 	// wrote any view of this texture, and the encoders that read any view of it since, oldest first.
 	MtlEncRef				m_writer = { 0, 0 };
-	// Every reader since the last write whose command buffer has not completed: no fixed cap. With 16, a
-	// texture read by most passes overflowed ~12,800 times a second while walking, and its next writer then
-	// waited for every unfinished encoder since (lane bms-metal-rv2, S4).
+	// Every reader since the last write whose command buffer has not completed: no fixed cap. With a cap of 16,
+	// a texture read by most passes overflows ~12,800 times a second while walking, and its next writer then
+	// waits for every unfinished encoder since.
 	std::vector<MtlEncRef>	m_readers;
 
 	// A draw that samples this texture while its pass renders to it samples this copy, made when the pass was
@@ -396,8 +396,8 @@ struct CMtlQuery
 // The device
 // ------------------------------------------------------------------------------------------------
 
-// A shader's identity in pipeline keys (MtlPipelineKey::vs/ps): a serial number, never reused, where the
-// pointer was (a new shader at a freed shader's address got the old shader's pipelines).
+// A shader's identity in pipeline keys (MtlPipelineKey::vs/ps): a serial number, never reused, not the
+// pointer (a new shader at a freed shader's address would get the old shader's pipelines).
 inline uint64 MtlShaderKeyId( const CMtlShader *sh ) { return sh ? sh->m_serial : 0; }
 // A family member's own specialisation in its program (from 1; tometal/DESIGN.md), registered at its first draw.
 uint16 MtlFamilyOwnId( CMtlShader *program, const MtlFamilyValues &v );
@@ -539,8 +539,8 @@ struct MtlRing
 
 // What the command-buffer completion and drawable presented handlers write. Those run on Metal's threads and
 // can run after the device is deleted (Shutdown waits for the last frame's command buffer, not for its
-// handlers, nor for the display to release the last drawable), so they hold this, never the device
-// (lane bms-metal-rv2 S3, code review S9). The device reads it through the references below.
+// handlers, nor for the display to release the last drawable), so they hold this, never the device.
+// The device reads it through the references below.
 struct MtlHandlerState
 {
 	std::atomic<uint64>			completedSerial{ 0 };		// newest finished frame command buffer
@@ -770,8 +770,8 @@ struct CMtlDevice
 	void ForgetTexture( CMtlTex *tex );		// a texture is destroyed: drop it from the learned tables and the pass's targets
 	std::atomic<uint64>			&m_statGpuUs = m_handlerState->gpuUs;
 	uint64						m_statInflightWaitUs = 0;	// mtl_stats: render thread waiting for a free frame
-	// The hitch line (mtl_hitch_ms): what the render thread waited for on the CPU since the last present (lane
-	// bms-r12-playhitch). Free frame: a frame command buffer to finish (the GPU is behind); readbacks: a command
+	// The hitch line (mtl_hitch_ms): what the render thread waited for on the CPU since the last present.
+	// Free frame: a frame command buffer to finish (the GPU is behind); readbacks: a command
 	// buffer committed and waited for (GetRenderTargetData, texture locks of render targets); serials: occlusion
 	// query answers asked for with a flush.
 	uint64						m_hitchInflightUs = 0, m_hitchReadbackUs = 0, m_hitchSerialUs = 0;
@@ -808,11 +808,11 @@ struct CMtlDevice
 	uint						m_visNext = 0;		// next free slot in m_visBuffer[m_visIndex] (kMtlVisSlots per buffer)
 	CMtlQuery					*m_activeOcclusion = nullptr;
 	uint						m_activeOcclusionSlot = ~0u;
-	// Visibility counting on the open encoder (lane bms-r12-proppop). setVisibilityResultMode:Disabled takes an offset, and
-	// Apple GPUs (seen on an M5 Pro) write the pass's count for that offset when the pass ends: "Disabled offset:0" put a 0
-	// over slot 0, the first occlusion query of the frame, whenever a later pass ended a query. The occlusion tracker then
-	// hid whatever owned that slot (a prop or an NPC re-queried every frame stayed hidden). Counting is therefore turned off
-	// at the offset the encoder last counted into, whose count it does not change (int35/vistest/vistest3.m).
+	// Visibility counting on the open encoder. setVisibilityResultMode:Disabled takes an offset, and Apple GPUs (seen on
+	// an M5 Pro) write the pass's count for that offset when the pass ends: "Disabled offset:0" would put a 0 over slot 0,
+	// the first occlusion query of the frame, whenever a later pass ended a query, and the occlusion tracker would then
+	// hide whatever owned that slot (a prop or an NPC re-queried every frame would stay hidden). Counting is therefore
+	// turned off at the offset the encoder last counted into, whose count it does not change.
 	uint64						m_statSlotCounts[2][2] = {};	// mtl_queries: counts read from [slot 0, other slots][all, zero]
 	void CountSlot( uint slot, uint64 count ) { m_statSlotCounts[slot ? 1 : 0][0]++; if ( !count ) m_statSlotCounts[slot ? 1 : 0][1]++; }
 	uint						m_encVisOffset = ~0u;	// byte offset of the encoder's last Counting call; ~0u: none yet

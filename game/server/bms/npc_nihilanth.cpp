@@ -5879,7 +5879,7 @@ void CNPC_Nihilanth::TelekinesisThrowSelectedObjects( bool bSmash )
 		CPhysicsProp *pPhysicsProp = dynamic_cast<CPhysicsProp *>( pObject );
 		if ( pPhysicsProp )
 		{
-			// m_flPhysicsDamageScale / m_flPhysicsDamageLimit, private in CPhysicsProp (requests/cb-npc3-server-physicsprop-damage-public.patch)
+			// CPhysicsProp's m_flPhysicsDamageScale / m_flPhysicsDamageLimit; 32-bit builds write them at the retail offsets
 #ifdef PLATFORM_64BITS
 			pPhysicsProp->m_flPhysicsDamageScale = m_flTelekinesisPhysicsDamageScale;
 			pPhysicsProp->m_flPhysicsDamageLimit = m_flTelekinesisPhysicsDamageLimit;

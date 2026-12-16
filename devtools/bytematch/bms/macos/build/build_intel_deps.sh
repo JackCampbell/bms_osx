@@ -7,11 +7,11 @@ if [[ $# -ne 3 ]]; then
     exit 2
 fi
 mkdir -p "$1" "$2"
-lane=$(cd "$1" && pwd)
+work=$(cd "$1" && pwd)
 scratch=$(cd "$2" && pwd)
-prefix=$lane/deps
-downloads=$lane/downloads
-logs=$lane/logs
+prefix=$work/deps
+downloads=$work/downloads
+logs=$work/logs
 sources=$scratch/src
 build=$scratch/build
 jobs=${JOBS:-4}

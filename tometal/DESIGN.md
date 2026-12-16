@@ -19,8 +19,8 @@ program, so one pair stands for all the family's combos.
 ## Output mode
 
 On Apple GPUs a fragment function that *can* read `[[color(n)]]` or *can* discard loses hidden-surface
-removal for every draw that uses it, even when that path never runs. Measured with
-`bms-r18-pipekey/bench/pbbench.mm` (M-series, 2560x1440, 40 layers drawn back to front, depth on):
+removal for every draw that uses it, even when that path never runs. Measured with a micro-benchmark
+(M-series, 2560x1440, 40 layers drawn back to front, depth on):
 
 | fragment function | 1x | 4x |
 |---|---|---|
@@ -181,46 +181,46 @@ shaders compiled, Metal's own cache their compiled form.
   general pipelines on the Blue Shift start, as its light passes are the most expensive while the own pipelines build. A
   pixel shader member's key also carries the colour targets its own combo writes, so a light pass without the spec
   buffers leaves those targets alone as the retail combo does.
-- `-mtl_nofamily`: every combo its own program, as before; `-mtl_nofamily <name>[,<name>...]` only those shaders (A/B).
+- `-mtl_nofamily`: every combo its own program; `-mtl_nofamily <name>[,<name>...]` only those shaders (A/B).
 
-Measured on the Blue Shift start route (`coldhitch/bsroute`; cold: uncached content clones, cold Metal cache; machine
+Measured on the Blue Shift start route (cold: uncached content clones, cold Metal cache; machine
 load in brackets; a busy disk is the USB drive shared with other jobs):
 
 | cold route | built at a draw | frames > 100 ms | worst |
 |---|---|---|---|
-| int56, busy disk (5-6) | none, draws left out instead | 34 | 878 ms |
+| per-combo programs, busy disk (5-6) | none, draws left out instead | 34 | 878 ms |
 | families, busy disk (5-6) | none | 8-9 | 662-700 ms |
-| int56, quiet (3-4) | none, draws left out in 26 frames | 1 | 118 ms |
+| per-combo programs, quiet (3-4) | none, draws left out in 26 frames | 1 | 118 ms |
 | families, quiet (2-4) | none | 0 | 33 ms |
 
 In play: the frame that writes the changelevel save (`FinishAsyncSave` on the main thread, 50-110 ms) is not counted.
 
 The session translates 2,812 shaders instead of 14,329 (11,546 combos are members of 29 family programs). Every worst
 frame on a busy disk is one or two 1 MB VPK read-cache lines read on the main thread (`BMS_IO_TRACE`): footstep sounds
-from `bms_sounds_misc_014`, and textures and materials loaded at their first draw. int56 reads the same files the
+from `bms_sounds_misc_014`, and textures and materials loaded at their first draw. Per-combo programs read the same files the
 same way (543 main-thread reads over 200 ms against 339). The snapshot pairs add nothing before play (114 keys queued
 first in the background).
 
 Warm route (mean frame time / mean of the slowest 1%; bs_c0m0a and b are bound by the render thread, the queued
-material system's): families 4.72-4.88 / 9.0-9.4 ms, `-mtl_nofamily` 4.69 / 9.1 ms, int56 5.01-5.06 / 10.2-10.3 ms. On the
+material system's): families 4.72-4.88 / 9.0-9.4 ms, `-mtl_nofamily` 4.69 / 9.1 ms, per-combo programs 5.01-5.06 / 10.2-10.3 ms. On the
 paused bs_c0m0c tram, uncapped, the GPU is busy 5.88 ms per frame with families, 5.95-6.10 with `-mtl_nofamily`, 6.05
-with int56. The draw's CPU: the vertex and pixel state blocks have their own dirty bits (a stream's new buffer or offset
+with per-combo programs. The draw's CPU: the vertex and pixel state blocks have their own dirty bits (a stream's new buffer or offset
 changes only the vertex block's lengths; blend, alpha test and targets only the pixel block; a shader change only a
 family member's values), the pixel block is sent when it differs from the encoder's, a draw that changes only stream
 buffers or offsets keeps the vertex attributes, and the encoder's streams are rebound only where they differ. The vertex
-block (640 bytes against int56's 400, sent at each stream change for the lengths) still costs about 0.05 ms per frame
-more than int56. shaderapi's `RenderPass` checks the samplers' textures for shareable ones from a per-sampler cache
-(0.4-0.6 ms per frame of cache misses before). Families stay about 0.1 ms behind `-mtl_nofamily` on the render thread
+block (640 bytes against the per-combo programs' 400, sent at each stream change for the lengths) still costs about 0.05 ms per frame
+more than per-combo programs. shaderapi's `RenderPass` checks the samplers' textures for shareable ones from a per-sampler cache
+(saving 0.4-0.6 ms per frame of cache misses). Families stay about 0.1 ms behind `-mtl_nofamily` on the render thread
 (a member's values in the state blocks); the per-member specialised pipelines add nothing to that (without them, fewer
 pipeline changes and costlier draws in the driver cancel out).
 Images (the Black Mesa menu map, a fixed camera): the family and `-mtl_nofamily` differ in 1,659 pixels of 921,600
 (0.18%, 28 over 8 levels), on the seated characters' silhouettes (the skinned vertex family's different arithmetic
 order); two `-mtl_nofamily` runs differ in about 550. The Blue Shift menu picks a random map, so it does not compare.
 
-Without the per-combo libraries (Blue Shift start route against int57, same machine and load, a Wine process and
+Without the per-combo libraries (Blue Shift start route against shipped per-combo libraries, same machine and load, a Wine process and
 Steam busy beside it; warm: 4 runs each, alternating):
 
-| | int57 | families, no corpus |
+| | shipped libraries | families, no corpus |
 |---|---|---|
 | shipped Metal shader libraries | 306 MB | none (libtometal +140 KB of family table) |
 | cold route: built at a draw / frames > 100 ms / worst | 1 / 4 / 228 ms (load 6-11) | 1 / 0 / 91 ms (load 4-5) |
@@ -230,9 +230,9 @@ Steam busy beside it; warm: 4 runs each, alternating):
 | Metal cache after cold BS + BM routes | 29.5 MB | 33.1 MB (24.8 of BS's 31.0 MB built in play: draws' own pipelines) |
 
 A session translates about 1,800 shaders (0.7 s on the workers) and compiles about 140 of them; the translation cache
-file is 1.5 MB. The menu camera differs from GL in 55 pixels by more than 8 levels (int57: 120): int57's library
-function for one shader drew a distant scientist's head dark; compiled at runtime (here, or int57 with its libraries
-off) it matches GL.
+file is 1.5 MB. The menu camera differs from GL in 55 pixels by more than 8 levels (shipped libraries: 120): the shipped
+library function for one shader drew a distant scientist's head dark; compiled at runtime (here, or with the shipped
+libraries off) it matches GL.
 
 ## Other GPUs (Intel Macs)
 

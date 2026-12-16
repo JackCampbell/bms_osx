@@ -1,4 +1,4 @@
-//===== Mac only (lane bms-r13-loadtime): level-load prefetch from the VPKs, and a file I/O trace =====//
+//===== Mac only: level-load prefetch from the VPKs, and a file I/O trace =====//
 //
 // Level loads read about 1 GB from the VPK archives on the main thread: one 1 MiB read-cache line at a time
 // (CPackedStoreReadCache), in the order the loaders ask, hopping between ~100 archive files. On a hard disk each line

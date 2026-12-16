@@ -67,7 +67,7 @@ ConVar mat_supportflashlight( "mat_supportflashlight", "-1", FCVAR_HIDDEN, "0 - 
 ConVar mat_texture_reload_frame_swap_workaround( "mat_texture_reload_frame_swap_workaround", CV_FRAME_SWAP_WORKAROUND_DEFAULT, FCVAR_INTERNAL_USE,
                                                  "Workaround certain GL drivers holding unnecessary amounts of data when loading many materials by forcing synthetic frame swaps" );
 #ifdef OSX
-// Mac only (lane bms-r12-playhitch): the frame times the engine's and tometal's hitch lines report.
+// Mac only: the frame times the engine's and tometal's hitch lines report.
 #include "materialsystem/matqueuetimes_osx.h"
 static MatQueueFrameTimes_t s_MatQueueTimes;
 DLL_EXPORT MatQueueFrameTimes_t *MatQueueFrameTimes_OSX()

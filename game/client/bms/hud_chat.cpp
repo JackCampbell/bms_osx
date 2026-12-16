@@ -28,7 +28,7 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-// TU 283 (bms-ccl-world-a)
+// TU 283 (init_0283.cpp)
 extern Color g_clrBmsUIOrange;
 extern Color g_clrBmsUIBackground;
 Color BmsUI_GetTeamColorKeepAlpha( const Color &clrDefault, int iTeam );

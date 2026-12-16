@@ -880,7 +880,7 @@ void Cmd_Shutdown( void )
 // FIXME: Remove this! This is a temporary hack to deal with backward compat
 //-----------------------------------------------------------------------------
 #if defined( OSX )
-// Mac only (lane bms-r13-savehitch): a console command that holds the main thread longer than host_hitch_ms is named in
+// Mac only: a console command that holds the main thread longer than host_hitch_ms is named in
 // the log, next to the "[frame] hitch" line whose "commands" time it explains. One that holds it longer than
 // cmd_stall_stack_ms also gets the main thread's stack: a watcher thread samples it (thread_suspend, frame-pointer walk,
 // thread_resume; nothing that can lock while it is suspended) every 25 ms of the stall, and the main thread prints the

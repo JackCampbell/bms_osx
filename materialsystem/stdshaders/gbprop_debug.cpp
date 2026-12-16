@@ -1360,8 +1360,8 @@ void DrawGBProp_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 			float fVertexAlpha = bHasVertexAlpha ? 1 : 0;
 #ifdef OSX
 			// Retail DrawGBProp_DX9_Debug (stdshader_dx9.so) stores c12 as { pixel fog type, depth to dest alpha, water fog to dest
-			// alpha, vertex alpha }, the order the MSVC branch has. Rotated, height (water) fog set "depth to dest alpha" and
-			// alpha-tested props under water were tested on depth: solid cards (cattails at bm_c2a5a, lane bms-r13-blackgrass).
+			// alpha, vertex alpha }, the order the MSVC branch has. Rotated, height (water) fog would set "depth to dest alpha" and
+			// alpha-tested props under water would be tested on depth: solid cards (cattails at bm_c2a5a).
 			float vFogParams[4] = { fPixelFogType, fWriteDepthToAlpha, fWriteWaterFogToDestAlpha, fVertexAlpha };
 #else
 #line 1361

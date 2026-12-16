@@ -1,4 +1,4 @@
-//===== Mac only (lane bms-r12-playhitch): the material system's frame times for the hitch lines =====//
+//===== Mac only: the material system's frame times for the hitch lines =====//
 //
 // The engine (main thread, host_hitch_ms) and tometal (render thread, mtl_hitch_ms) log a frame that took too long
 // together with where its time went. Neither can see the other thread: the material system, which hands each

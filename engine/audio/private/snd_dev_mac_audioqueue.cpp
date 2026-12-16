@@ -25,20 +25,20 @@ extern void S_SpatializeChannel( int volume[6], int master_vol, const Vector *ps
 
 // Test-only mix dump. Off unless BMS_AUDIO_CAPTURE is set. BMS_AUDIO_MUTE=1
 // zeros the AudioQueue gain so the mix still runs but nothing hits the speakers.
-// The capture keeps the mix in memory and writes the file when the device closes: writing it from PaintEnd
-// stalled the main thread's sound update on a busy disk (lane bms-r13-soundhitch).
+// The capture keeps the mix in memory and writes the file when the device closes, so PaintEnd never writes to disk
+// on the main thread.
 
-// Lane bms-r13-soundhitch: the queue holds only 16 buffers (93 ms) ahead of the device. A main-thread frame longer
-// than that lets it run dry. PaintEnd used to answer that with AudioQueueStop( immediate ) and AudioQueueStart on
-// the main thread: synchronous calls into the audio server that wait for the device's IO cycle and, when the game
-// is the device's only client, for the output to stop and start again. Those calls took hundreds of ms, the frame
-// that made them starved the queue again, and explosions (long frames) turned into chains of second-long hitches.
-// A dry output queue keeps running and plays the next buffers as they arrive, so the queue is now only started
+// The queue holds only 16 buffers (93 ms) ahead of the device, so a main-thread frame longer than that lets it run
+// dry. Stopping and restarting the queue then (AudioQueueStop( immediate ), AudioQueueStart) would block the main
+// thread: both are synchronous calls into the audio server that wait for the device's IO cycle and, when the game is
+// the device's only client, for the output to stop and start again. They take hundreds of ms, the frame that makes
+// them starves the queue again, and explosions (long frames) turn into chains of second-long hitches.
+// A dry output queue keeps running and plays the next buffers as they arrive, so the queue is only started
 // when it isn't running (first start, unpause, or a stop by the system). Left alone, though, its timeline keeps
 // going while it is dry and it then catches up by discarding about as much of the following audio as the gap
 // lasted (the start of the explosion that caused the long frame). So the first buffer after a dry spell is
 // scheduled by host time, 5 ms ahead, and the buffers after it follow on: nothing is dropped, and nothing waits
-// for the audio server. snd_aq_restart_on_starve 1 restores the old behaviour for comparison.
+// for the audio server. snd_aq_restart_on_starve 1 stops and restarts the queue instead, for comparison.
 static ConVar snd_aq_restart_on_starve( "snd_aq_restart_on_starve", "0", 0,
 	"Mac AudioQueue: 1 = stop and restart the queue when it ran dry (the old behaviour; blocks the main thread)" );
 static ConVar snd_hitch_ms( "snd_hitch_ms", "20", 0,

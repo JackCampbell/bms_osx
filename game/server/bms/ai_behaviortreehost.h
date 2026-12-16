@@ -38,8 +38,8 @@
 // CAI_HazardousEnvironmentCombatUnitBase, 0xe68-0xeac on CAI_XontrollerBase).
 // New virtuals in retail vtable order. Bodies are stubs.
 //-----------------------------------------------------------------------------
-// integration 9: LoadMainBehaviorTreeScript (landed from win-r2 batch13, MSVC parses it lazily) names the root node
-// before its definition below; GCC needs the declaration at this point.
+// LoadMainBehaviorTreeScript names the root node before its definition below. MSVC parses the template lazily; GCC
+// needs the declaration at this point.
 template < class HOST >
 class CBehaviorTreeNodeNPCRootBase;
 
@@ -584,8 +584,8 @@ public:
 #ifdef _MSC_VER
 	CBehaviorTreeNodeNPCRootBase() : m_pOuter( NULL ) {}
 #else
-	// integration 9: bms-cb-ai-r3 landed the NULL init from win-r5 unguarded; the Linux factories
-	// (CBehaviorTreeNodeNPCRootCreate in npc_hecu_marine/npc_xen_grunt/npc_xontroller) were exact with `= default`.
+	// The NULL init matches the Windows build; the Linux factories (CBehaviorTreeNodeNPCRootCreate in
+	// npc_hecu_marine/npc_xen_grunt/npc_xontroller) match retail with `= default`.
 	CBehaviorTreeNodeNPCRootBase() = default;
 #endif
 	explicit CBehaviorTreeNodeNPCRootBase( HOST *pOuter ) : m_pOuter( pOuter ) {}

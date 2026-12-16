@@ -28,8 +28,8 @@ static ConVar r_bloomtintb_nextgen( "r_bloomtintb_nextgen", "1.0" );
 static ConVar r_bloomtintexponent_nextgen( "r_bloomtintexponent_nextgen", "0.750" );
 static ConVar r_bloom_nextgen_threshold( "r_bloom_nextgen_threshold", "0.35" );
 
-// GPU_NEXTGEN_BLOOM_t's fields (C_EnvTonemapController's custom next-gen bloom values); public/
-// declares it as int m_nData[7] until requests/render-headers-nextgenbloom.patch lands
+// GPU_NEXTGEN_BLOOM_t's fields (C_EnvTonemapController's custom next-gen bloom values, public/materialsystem/
+// imaterialsystem.h)
 struct NextGenBloomState_t
 {
 	bool m_bUseCustomBloomNextGen_Threshold;

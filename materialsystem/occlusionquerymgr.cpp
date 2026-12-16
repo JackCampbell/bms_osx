@@ -84,14 +84,14 @@ static int OcclusionQueryIndex( OcclusionQueryObjectHandle_t handle )
 
 #ifdef OSX
 //-----------------------------------------------------------------------------
-// Lookups under m_Mutex (lane bms-r12-occrace).
+// Lookups under m_Mutex.
 //
 // With 64-bit pointers an index is not the element's address: CUtlFixedMemory finds the element through a table of its
 // blocks, which Grow reallocates and extends (public/tier1/utlfixedmemory.h). In the queued modes the main thread
 // creates objects (CMatQueuedRenderContext::CreateOcclusionQueryObject calls CreateOcclusionQueryObject directly, and
 // a create that needs a new block grows the table) while the queue thread looks handles up for the queued begin/end,
-// result, reset and destroy calls. A lookup that read the table while Grow replaced it found a null block, which
-// crashed integration 33 in EndOcclusionQueryDrawing. On i386 the index is the element's address, so these lookups
+// result, reset and destroy calls. A lookup that reads the table while Grow replaces it can find a null block and crash
+// (in EndOcclusionQueryDrawing, say). On i386 the index is the element's address, so these lookups
 // never read the table.
 //
 // Every lookup takes m_Mutex, which guards every change to the list (create and remove). Elements never move, so the
@@ -544,13 +544,13 @@ int COcclusionQueryMgr::OcclusionQuery_GetNumPixelsRendered( OcclusionQueryObjec
 
 
 //-----------------------------------------------------------------------------
-// -mat_test_occrace (test hook, lane bms-r12-occrace; off unless the parameter is given).
+// -mat_test_occrace (test hook; off unless the parameter is given).
 //
-// Reproduces the race that crashed integration 33 in EndOcclusionQueryDrawing on the material system's queue thread.
+// Reproduces the lookup race above (a crash in EndOcclusionQueryDrawing on the material system's queue thread).
 // With 64-bit pointers CUtlFixedMemory finds an element through a table of its blocks, which Grow reallocates
 // (public/tier1/utlfixedmemory.h). CreateOcclusionQueryObject grows the list on the main thread while the queue thread
 // looks handles up in the same table. When realloc moves a small table, macOS zeroes the old one as it frees it, and a
-// lookup that loaded the old table's address finds a null block: the fault at 0x10 of integration 33's minidump.
+// lookup that loaded the old table's address finds a null block and faults at 0x10.
 //
 // The list gets blocks of kRaceGrowSize objects (set at the first create), so its table stays small and realloc moves
 // it now and then, as with the game's own doubling blocks. In queued mode, each frame:

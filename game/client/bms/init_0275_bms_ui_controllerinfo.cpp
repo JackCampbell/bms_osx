@@ -1489,9 +1489,9 @@ void ProxyUIEngineClient::GetAvailableMultiplayerModels( int *pCount, ProxyUIMul
 }
 
 #if defined( OSX )
-// lane bms-r13-loadtime: the UI asks for the save list twice per menu open (the count, then the entries), and each call
-// read every save's header: with 96 saves, 192 opens and 576 reads, 6.5 s of seeks when the USB disk had dropped them from
-// the file cache. An entry is reused while its file's name, time and size are unchanged.
+// The UI asks for the save list twice per menu open (the count, then the entries), and each call would read every save's
+// header: with 96 saves, 192 opens and 576 reads, 6.5 s of seeks on a slow disk whose files are not in the file cache.
+// An entry is reused while its file's name, time and size are unchanged.
 static CThreadFastMutex s_SaveEntriesMutex_OSX;
 static CUtlVector< ProxyUISaveEntry > s_SaveEntries_OSX;
 static bool ListSaveEntriesCached_OSX( const char *pFileName, unsigned int nTime, unsigned int nSize, ProxyUISaveEntry *pOut )

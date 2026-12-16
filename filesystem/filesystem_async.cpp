@@ -1013,7 +1013,7 @@ CThreadMutex g_AsyncFinishMutex;
 void CBaseFileSystem::AsyncFinishAll( int iToPriority )
 {
 #if defined( OSX )
-	// lane bms-r13-savehitch: a main-thread wait here is logged (Mac only)
+	// A main-thread wait here is logged (Mac only)
 	struct FinishTimer_OSX
 	{
 		const char *pszWhat;
@@ -1048,7 +1048,7 @@ static bool AsyncWriteJobFilter( CJob *pJob )
 void CBaseFileSystem::AsyncFinishAllWrites()
 {
 #if defined( OSX )
-	// lane bms-r13-savehitch: a main-thread wait here is logged (Mac only)
+	// A main-thread wait here is logged (Mac only)
 	struct FinishTimer_OSX
 	{
 		const char *pszWhat;

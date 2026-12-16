@@ -11,7 +11,7 @@
 #include <dlfcn.h>
 #include "openvr/openvr.h"
 
-// MACOS-TODO(int13): link a native libopenvr_api if one is ever supplied.
+// MACOS-TODO: link a native libopenvr_api if one is ever supplied.
 
 static void *OpenVRLibrary()
 {

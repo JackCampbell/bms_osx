@@ -2835,7 +2835,7 @@ void CVideoMode_MaterialSystem::UpdateMacDrawable()
 
 void VideoMode_UpdateMacDrawable()
 {
-	// Lane bms-r12-playhitch: its time goes into host.cpp's host_hitch_ms line (sys_engine.cpp).
+	// Its time goes into host.cpp's host_hitch_ms line (sys_engine.cpp).
 	extern double g_flMacDrawableMs_OSX;
 	const double flStart = Plat_FloatTime();
 	if ( videomode )

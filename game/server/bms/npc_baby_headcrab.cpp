@@ -2634,7 +2634,7 @@ void CBabyCrab::Spawn( void )
 
 	BaseClass::Spawn();
 
-	SetCollisionGroup( 22 );	// BMSCOLLISION_GROUP_BABYCRAB in requests/cb-npc1-collision-groups.patch
+	SetCollisionGroup( 22 );	// BMSCOLLISION_GROUP_BABYCRAB
 	SetDistLook( 4096.0f );
 
 	m_iHealth = sk_bebcrab_health.GetFloat();

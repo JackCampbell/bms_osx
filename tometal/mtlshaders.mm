@@ -148,10 +148,10 @@ static void DumpShader( CMtlShader *sh )
 //
 // The material system makes every dynamic combo of a static combo set when it loads the set: thousands of
 // shaders per map load, on its own thread. Translating each one there (ToGL's translator behind one mutex,
-// the MSL rewrite) was 11-13 s of loading-screen frames at a first save load. Now:
+// the MSL rewrite) would take 11-13 s of loading-screen frames at a first save load. So:
 // - Creation copies the D3D9 tokens and queues the shader. tometal's workers, one translator each, do the rest
 //   in parallel, while the map goes on loading.
-// - A draw that binds a shader no worker has reached yet translates it right there (one shader, as before);
+// - A draw that binds a shader no worker has reached yet translates it right there (that one shader only);
 //   one a worker is translating waits for it (MtlShaderReady).
 // - Each translation is kept on disk (<game write path>/mtlshadercache/<build>.bin), keyed by a hash of the tokens
 //   and of the translation's other inputs (stage, shadow and centroid masks, debug label), in a file of the
@@ -164,7 +164,7 @@ static void DumpShader( CMtlShader *sh )
 //   cache has it); the cache holds the shaders compiled. Family programs compile when made.
 //
 // -mtl_xlat_threads <n>: workers (default: performance cores - 1, 2..8); 0 translates on the creating thread,
-// as before. -mtl_noxlatcache: no translation cache. The shader dumps (-mtl_dump_shaders, mtl_dump_shaders) bypass
+// at creation. -mtl_noxlatcache: no translation cache. The shader dumps (-mtl_dump_shaders, mtl_dump_shaders) bypass
 // the cache: they need the GLSL.
 
 static CMtlShader *MtlCreateShaderImpl( CMtlDevice *dev, const DWORD *pFunction, bool vertex, const char *pShaderName, const char *pDebugLabel, const MtlFamilyInfo *family );
@@ -308,7 +308,7 @@ void MtlShaderWorkersStop()
 	for ( CMtlShader *sh : left )
 		MtlShaderDropRef( sh );
 	s_queued = 0;
-	// A device made later in this process starts new workers (a full mode change can make one: lane bms-metal-rv3, item 7).
+	// A device made later in this process starts new workers (a full mode change can make one).
 	std::lock_guard<std::mutex> lock( s_pool.mutex );
 	s_pool.stop = false;
 }
@@ -441,7 +441,7 @@ static void XlatKey( const CMtlShader *sh, const uint32 *tokens, uint32 count, u
 	*check = b;
 }
 
-// Waits for the device before this one's cache work (a second device in the process: lane bms-metal-rv3, item 7) and
+// Waits for the device before this one's cache work (a second device in the process) and
 // forgets its translations: Shutdown wrote them (MtlShaderCacheSave( true )), and the new device reads the file again.
 void MtlShaderCacheShutdown()
 {
@@ -631,7 +631,7 @@ static CMtlShader *MtlCreateShaderImpl( CMtlDevice *dev, const DWORD *pFunction,
 		sscanf( pDebugLabel, "%*s %*s %*s %d %*s %d", &sh->m_staticIndex, &sh->m_dynamicIndex );
 
 	// On a worker: the caller's tokens are copied (shaderapi frees them). A stream whose length is not known
-	// (before shader model 2.0), or no workers: translated here, as before.
+	// (before shader model 2.0), or no workers: translated here, at creation.
 	const uint32 count = MtlShaderTokenCount( pFunction );
 	if ( count && !s_pool.threads.empty() )
 	{

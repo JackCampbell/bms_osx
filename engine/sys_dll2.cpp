@@ -1324,7 +1324,7 @@ void CEngineAPI::PumpMessages()
 #endif
 
 #if defined( OSX ) && !defined( SWDS )
-	const double flPumpStart = Plat_FloatTime();	// Mac only (lane bms-r12-playhitch): host.cpp's host_hitch_ms line
+	const double flPumpStart = Plat_FloatTime();	// Mac only: host.cpp's host_hitch_ms line
 #else
 #line 1327
 #endif

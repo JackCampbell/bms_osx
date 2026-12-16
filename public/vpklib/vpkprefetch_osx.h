@@ -1,4 +1,4 @@
-//===== Mac only (lane bms-r13-loadtime): level-load file I/O trace and VPK prefetch =====//
+//===== Mac only: level-load file I/O trace and VPK prefetch =====//
 // vpklib/vpkprefetch_osx.cpp; Linux and Windows never build or include this.
 #ifndef VPKPREFETCH_OSX_H
 #define VPKPREFETCH_OSX_H

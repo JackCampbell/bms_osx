@@ -138,7 +138,7 @@ extern ConVar cl_cloud_settings;
 extern ConVar cl_logofile;
 
 #ifdef OSX
-// Mac only (lane bms-r12-playhitch): a main-thread frame longer than host_hitch_ms is logged with where its time
+// Mac only: a main-thread frame longer than host_hitch_ms is logged with where its time
 // went (CFrameTimer::MarkFrame), next to tometal's render-thread line (mtl_hitch_ms) under Metal.
 #include <dlfcn.h>
 #include "materialsystem/matqueuetimes_osx.h"

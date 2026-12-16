@@ -22,7 +22,7 @@ extern ConVar mat_chromatic_damage_enable;
 extern ConVar mat_geiger_noise_enable;
 
 #if !defined( PLATFORM_64BITS ) && !( defined( BMS_WIN32 ) && defined( CLIENT_DLL ) && defined( _M_IX86 ) )
-// Layout stand-in for ClientModeBlackMesaNormal (TU 200, bms-ccl-hud) until that class exists
+// Layout stand-in for ClientModeBlackMesaNormal (TU 200), which this tree does not define
 struct ClientModeBlackMesaPostProcess_t
 {
 #ifdef _WIN32

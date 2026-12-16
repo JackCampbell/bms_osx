@@ -548,9 +548,9 @@ void CUtlMemory<T,I>::AssumeMemory( T* pMemory, int numElements )
 }
 
 
-// integration 9: bms-win-r2 (ae59cb3f8) indexes with the signed I, which Windows server/client/engine need; the
-// MSVC vpklib/packedstore.cpp TU (filesystem_stdio, vpk) matched retail with the old (uint32) index
-// (CPackedStore::CPackedStore), so it opts back in. Not defined anywhere else; no effect on GCC.
+// MSVC indexes with the signed I, which Windows server/client/engine need; the MSVC vpklib/packedstore.cpp TU
+// (filesystem_stdio, vpk) matches retail with a uint32 index (CPackedStore::CPackedStore), so it opts in. Not defined
+// anywhere else; no effect on GCC.
 #if defined( _MSC_VER ) && defined( UTLMEMORY_UNSIGNED_INDEX )
 #define UTLMEMORY_INDEX( i ) ( (uint32)( i ) )
 #else

@@ -26,7 +26,7 @@ static ConVar r_shader_srgbread( "r_shader_srgbread", "0", 0, "1 = use shader sr
 
 static ConVar mat_force_vertexfog( "mat_force_vertexfog", "0", FCVAR_DEVELOPMENTONLY );
 
-// CS:GO's MATERIAL_VAR_VERTEXFOG; public/materialsystem/imaterial.h lacks it (requests/render-headers-vertexfog.patch)
+// CS:GO's MATERIAL_VAR_VERTEXFOG (bit 31, public/materialsystem/imaterial.h)
 static const MaterialVarFlags_t s_nMaterialVarVertexFog = ( MaterialVarFlags_t )( 1 << 31 );
 
 void InitParamsLightmapped_4WayBlend_DX9( CBaseVSShader *pShader, IMaterialVar** params, const char *pMaterialName, Lightmapped_4WayBlend_DX9_Vars_t &info )

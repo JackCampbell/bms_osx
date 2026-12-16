@@ -148,7 +148,7 @@ static bool HaveExactMap( const char *pszMapName )
 void FinishAsyncSave()
 {
 #if defined( OSX )
-	// lane bms-r13-savehitch: how long the main thread waits here for the save thread (Mac log only)
+	// How long the main thread waits here for the save thread (Mac log only)
 	const double flStart_OSX = ThreadInMainThread() ? Plat_FloatTime() : 0.0;
 	struct FinishTimer_OSX
 	{
@@ -693,8 +693,8 @@ int CSaveRestore::SaveGameSlot( const char *pSaveName, const char *pSaveComment,
 #endif
 
 #if defined( OSX )
-	// Mac (lane bms-r13-savehitch): earlier writes (the last save's screenshot, say) are finished by the save thread, queued
-	// first below, not here: here the main thread did them itself, or waited for the save thread doing them.
+	// Mac: earlier writes (the last save's screenshot, say) are finished by the save thread, queued first below, not
+	// here, where the main thread would do them itself or wait for the save thread doing them.
 	if ( !save_async.GetBool() )
 		g_pSaveRestoreFileSystem->AsyncFinishAllWrites();
 #else
@@ -901,7 +901,7 @@ int CSaveRestore::SaveGameSlot( const char *pSaveName, const char *pSaveComment,
 
 	DispatchAsyncSave();
 #if defined( OSX )
-	// lane bms-r13-savehitch: a save that holds the main thread over 20 ms is logged with its parts (Mac log only)
+	// A save that holds the main thread over 20 ms is logged with its parts (Mac log only)
 	if ( ( Plat_FloatTime() - flSaveStart_OSX ) * 1000.0 > 20.0 )
 		Msg( "[save] %s: main thread %.1f ms (waited for earlier writes %.1f, level state %.1f, header %.1f)\n", pSaveName,
 			 ( Plat_FloatTime() - flSaveStart_OSX ) * 1000.0, ( flSaveWaited_OSX - flSaveStart_OSX ) * 1000.0,
@@ -2997,11 +2997,11 @@ static void SaveGame( const CCommand &args )
 // Output : void Host_Savegame_f
 //-----------------------------------------------------------------------------
 #if defined( OSX )
-// Mac (lane bms-r13-savehitch): a save that starts while the save thread is still writing the last one held the main
-// thread until that write was done: AsyncFinishAllWrites waited for g_AsyncFinishMutex, which the save thread holds while
-// it writes, then FinishAsyncSave spun on the save thread's lock. With 11 MB saves on a busy USB disk that was 4.8-16.4 s
-// of frozen game. Such a save command (autosave, autosavedangerous, save) now waits a frame at a time instead, the game
-// running on, and saves once the last save is written; after 30 s it saves anyway, as before.
+// Mac: a save that starts while the save thread is still writing the last one would hold the main thread until that
+// write is done: AsyncFinishAllWrites waits for g_AsyncFinishMutex, which the save thread holds while it writes, then
+// FinishAsyncSave spins on the save thread's lock. With 11 MB saves on a busy USB disk that is 4.8-16.4 s of frozen
+// game. Such a save command (autosave, autosavedangerous, save) waits a frame at a time instead, the game running on,
+// and saves once the last save is written; after 30 s it saves anyway, waiting for the write.
 static double g_flSaveWaitStart_OSX = 0.0;
 
 static bool DeferSaveWhileWriting_OSX( const CCommand &args )

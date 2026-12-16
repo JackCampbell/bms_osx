@@ -302,7 +302,7 @@ inline Vector CTakeDamageInfo::GetDamageForce() const
 }
 
 #if defined( _MSC_VER ) || !defined( CLIENT_DLL )
-// integration 9: the Linux client (c_bms_clientragdoll.cpp) keeps its own static ClampVectorLength
+// The Linux client (c_bms_clientragdoll.cpp) has its own static ClampVectorLength
 inline Vector ClampVectorLength( const Vector &vec, float flMaxLength )
 {
 	return ( vec.IsValid() && vec.Length() > 0.0f ) ? ( vec.Normalized() * MIN( vec.Length(), flMaxLength ) ) : vec3_origin;

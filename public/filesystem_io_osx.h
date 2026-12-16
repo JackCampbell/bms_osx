@@ -1,4 +1,4 @@
-//===== Mac only (lane bms-r12-playhitch): the main thread's file I/O for the engine's hitch line =====//
+//===== Mac only: the main thread's file I/O for the engine's hitch line =====//
 //
 // filesystem_stdio counts the time the main thread spends opening and reading files (VPK chunks included); the
 // engine's host_hitch_ms line (engine/host.cpp) reads and clears it once per frame through

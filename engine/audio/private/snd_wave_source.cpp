@@ -1125,11 +1125,11 @@ int CAudioSourceMemWave::GetOutputData( void **pData, int samplePosition, int sa
 
 #ifdef OSX
 //-----------------------------------------------------------------------------
-// Mac only (lane bms-r13-soundhitch). A PCM memory wave with a .cache prefix starts mixing from that prefix while
+// Mac only. A PCM memory wave with a .cache prefix starts mixing from that prefix while
 // its whole data loads in the background (CacheLoad). Once the mixer reads past the prefix, GetDataPointer waits
-// for that read with AsyncFinish on the main thread; from the USB disk, behind other async reads, that took
+// for that read with AsyncFinish on the main thread; from a slow disk, behind other async reads, that takes
 // 50-1000 ms (an explosion's debris sounds, the sounds of a first gunfight). Would GetOutputData( samplePosition,
-// sampleCount ) wait like that? Only while the load is in progress: a missing or failed load still takes the old
+// sampleCount ) wait like that? Only while the load is in progress: a missing or failed load takes the normal
 // path (no wait, the sound ends).
 //-----------------------------------------------------------------------------
 bool CAudioSourceMemWave::WouldBlock_OSX( int samplePosition, int sampleCount )

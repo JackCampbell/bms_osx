@@ -15,9 +15,9 @@ class hk_Matrix3
 		inline hk_Matrix3() {}
 			//: Empty default constructor
 #if defined( _MSC_VER ) && defined( HK_MSVC_EMPTY_ROTATION_DTORS )
-		// integration 9: dropped for GCC by bms-render-r2 (0da154d3c: phantom EH pad blocks fnsplit). Of the MSVC objects,
-		// only hinge_constraint.obj (hk_Hinge_Constraint::setup_and_step_constraint, 2,514 B) is exact with it, so that
-		// TU opts in; ragdoll_constraint.obj (2,659 B) is exact without.
+		// Not for GCC (a phantom EH pad blocks fnsplit). Of the MSVC objects, only hinge_constraint.obj
+		// (hk_Hinge_Constraint::setup_and_step_constraint, 2,514 B) is exact with it, so that TU opts in;
+		// ragdoll_constraint.obj (2,659 B) is exact without.
 		inline ~hk_Matrix3() {}
 			//:: Empty default destructor
 #endif

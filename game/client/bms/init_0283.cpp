@@ -39,7 +39,7 @@ Color g_clrBmsUIBackground( 0, 0, 0, 110 );
 extern IClientMode *GetClientModeNormal();
 
 #if !defined( PLATFORM_64BITS ) && !( defined( BMS_WIN32 ) && defined( CLIENT_DLL ) && defined( _M_IX86 ) )
-// Layout stand-in for ClientModeBlackMesaNormal (TU 200, bms-ccl-hud) until that class exists
+// Layout stand-in for ClientModeBlackMesaNormal (TU 200), which this tree does not define
 struct ClientModeBlackMesaFade_t
 {
 #ifdef _WIN32

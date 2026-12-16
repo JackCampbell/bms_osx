@@ -46,7 +46,7 @@ public:
 
 		SetModel( SNARK_NEST_MODEL );
 		UTIL_SetSize( this, Vector( -2, -2, -2 ), Vector( 2, 2, 2 ) );
-		SetCollisionGroup( 25 );	// BMSCOLLISION_GROUP_GRENADE in requests/cb-npc1-collision-groups.patch
+		SetCollisionGroup( 25 );	// BMSCOLLISION_GROUP_GRENADE
 		VPhysicsInitNormal( SOLID_BBOX, 0, false );
 	}
 

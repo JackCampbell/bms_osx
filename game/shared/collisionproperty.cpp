@@ -6,10 +6,10 @@
 //=============================================================================//
 
 #include "cbase.h"
-// integration 9: this shared file is compiled by four builds that were matched by different lanes. bms-server-r2 (Linux and Windows
-// server, owner) and bms-client-r2 + bms-win-r3 (Linux and Windows client) landed the same win-r3 patches in different textual forms,
-// and merging them hunk by hunk loses exact functions in one or the other (Windows server.dll lost 9). Each side keeps its lane's
-// final file: CLIENT_DLL builds get the bms-win-r3 59eed543b text (== bms-client-r2 in most files), server builds get bms-server-r2 f76a02340.
+// This shared file has two source forms: the client builds (Linux and Windows) and the server builds match retail with
+// different textual forms of the same changes, and a merged form loses exact functions in one or the other.
+// CLIENT_DLL builds compile the first form below,
+// server builds the second.
 #ifdef CLIENT_DLL
 #line 9
 #include "collisionproperty.h"

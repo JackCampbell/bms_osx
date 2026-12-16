@@ -336,10 +336,10 @@ void CCommandLine::RemoveParm( const char *pszParm )
 	if ( !m_pszCmdLine || !pszParm || !pszParm[0] )
 		return;
 
-	// POSIX CreateCmdLine quotes every argv. Searching for "-insecure" inside
-	// "-insecure" "+map" "name" used to walk until the next '+' and steal the
-	// opening quote of "+map", so stuffcmds emitted map" name and Tokenize
-	// took args[1] as a quoted string that started with a space.
+	// POSIX CreateCmdLine quotes every argv. Removing "-insecure" from
+	// "-insecure" "+map" "name" must not walk until the next '+': that would take
+	// the opening quote of "+map", so stuffcmds would emit map" name and Tokenize
+	// would take args[1] as a quoted string that starts with a space.
 	const size_t nParmLen = strlen( pszParm );
 	char *p = m_pszCmdLine;
 	while ( *p )

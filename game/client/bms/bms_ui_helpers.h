@@ -1,7 +1,7 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
 // Purpose: Black Mesa vgui drawing helpers. Defined in the TU after the scoreboard
-//			(init_0283.cpp, ccl-world-a lane: retail 0x41ead0, 0x41eb40, 0x41eb80, 0x41ebd0,
+//			(init_0283.cpp: retail 0x41ead0, 0x41eb40, 0x41eb80, 0x41ebd0,
 //			0x41edb0, 0x41f060, 0x41f0f0); names are ours.
 //
 //=============================================================================//

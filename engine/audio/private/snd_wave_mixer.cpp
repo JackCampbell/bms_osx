@@ -608,7 +608,7 @@ int CAudioMixerWave::MixDataToDevice_( IAudioDevice *pDevice, channel_t *pChanne
 	if ( m_finished )
 		return 0;
 #ifdef OSX
-	// Mac (lane bms-r13-soundhitch): the next samples are past the sound's cached prefix and its data is still
+	// Mac: the next samples are past the sound's cached prefix and its data is still
 	// loading. Pause this channel until the data is in instead of waiting for the read on the main thread.
 	bool bWaitingForData_OSX = false;
 #else

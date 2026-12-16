@@ -188,7 +188,7 @@ id<MTLTexture> MtlSnapshotSharedTexture( CMtlDevice *dev, CMtlTex *tex, bool srg
 	{
 		// The copy goes into the upload command buffer, which is committed before the frame: the GPU
 		// orders it, and the frame's encoders that sample it wait for the upload fence (the caller).
-		// The render thread no longer waits for it.
+		// The render thread does not wait for it.
 		[dev->UploadBlit() copyFromTexture:tex->m_tex toTexture:dst];
 		dev->m_uploadBlitOps++;
 	}

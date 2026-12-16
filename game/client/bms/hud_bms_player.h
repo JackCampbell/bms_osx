@@ -1,7 +1,7 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
-// Purpose: the parts of C_BlackMesaPlayer (game/client/bms/c_bms_player.h, ccl-npc-weapons lane)
-//			that the HUD files use; replace with that header once it exists. Member offsets are
+// Purpose: the parts of C_BlackMesaPlayer (game/client/bms/c_bms_player.h)
+//			that the HUD files use. Member offsets are
 //			the retail RecvTable offsets (DT_BlackMesaPlayer and its exclusive tables).
 //
 //=============================================================================//

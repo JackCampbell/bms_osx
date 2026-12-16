@@ -6,8 +6,8 @@
 // $NoKeywords: $
 //=============================================================================//
 #include "cbase.h"
-// integration 9: bms-win-r3 (MSVC 2013) and bms-ccl-hud (Linux GCC) matched different source forms of this TU; keep both
-// measured results. The split sits after the cbase.h include because /Yu skips everything before it.
+// MSVC 2013 and Linux GCC builds match retail with different source forms of this TU, so both are kept. The split sits
+// after the cbase.h include because /Yu skips everything before it.
 #ifdef _MSC_VER
 #include "hud.h"
 #include "hudelement.h"
