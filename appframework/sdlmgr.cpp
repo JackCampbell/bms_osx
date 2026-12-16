@@ -11,6 +11,7 @@
 #include <stdlib.h>
 
 bool MacSDLWindowIsVisible( SDL_Window *pWindow, bool bFullscreen );
+int MacSDLWindowTitleBarHeight( SDL_Window *pWindow );
 #endif
 
 #include "appframework/ilaunchermgr.h"
@@ -305,6 +306,8 @@ private:
 	void UpdateWindowMouseMapping();
 	const char *CheckMacWindow( bool bFullscreen );
 	void RecoverMacWindow( int nDisplay, const char *pReason );
+	void FitMacWindowToDisplay( int nDisplay, bool bFill );
+	void SyncMacWindowState();
 	int m_nMacDisplayPreference;
 #endif
 	void handleKeyInput( const SDL_Event &event );
@@ -1731,6 +1734,54 @@ void CSDLMgr::RecoverMacWindow( int nDisplay, const char *pReason )
 	if ( const char *pFailure = CheckMacWindow( false ) )
 		Warning( "macOS video: windowed recovery failed because %s.\n", pFailure );
 }
+
+// Centre the window on a display's usable area. bFill sizes it to that area; otherwise it only shrinks to fit.
+void CSDLMgr::FitMacWindowToDisplay( int nDisplay, bool bFill )
+{
+	SDL_Rect area;
+	if ( SDL_GetDisplayUsableBounds( nDisplay, &area ) != 0 )
+		return;
+
+	const int nTitleBar = MacSDLWindowTitleBarHeight( m_Window );
+	const int nAreaTall = Max( 1, area.h - nTitleBar );
+	int nWide, nTall;
+	SDL_GetWindowSize( m_Window, &nWide, &nTall );
+	const int nNewWide = bFill ? area.w : Min( nWide, area.w );
+	const int nNewTall = bFill ? nAreaTall : Min( nTall, nAreaTall );
+	if ( nNewWide != nWide || nNewTall != nTall )
+		SDL_SetWindowSize( m_Window, nNewWide, nNewTall );
+	SDL_SetWindowPosition( m_Window, area.x + ( area.w - nNewWide ) / 2, area.y + nTitleBar + ( nAreaTall - nNewTall ) / 2 );
+}
+
+// Cocoa can change the window without the game asking: the green button, Control-Command-F and the Window menu
+// enter or leave fullscreen, and the player can drag a window to another display. Follow the window, so the
+// engine's mode (mat_setvideomode, Video options) and the chosen display (sdl_displayindex) describe what is shown.
+void CSDLMgr::SyncMacWindowState()
+{
+	if ( !m_Window || !m_WindowShownAndRaised )
+		return;
+	const Uint32 flags = SDL_GetWindowFlags( m_Window );
+	if ( flags & ( SDL_WINDOW_HIDDEN | SDL_WINDOW_MINIMIZED ) )
+		return;
+
+	const int nDisplay = SDL_GetWindowDisplayIndex( m_Window );
+	const bool bFullScreen = ( flags & SDL_WINDOW_FULLSCREEN ) != 0;
+	if ( bFullScreen != m_bFullScreen )
+	{
+		int nWide, nTall;
+		SDL_GetWindowSize( m_Window, &nWide, &nTall );
+		Msg( "macOS video: the window %s fullscreen on display %d (window %dx%d points).\n",
+			bFullScreen ? "entered" : "left", nDisplay, nWide, nTall );
+		m_bFullScreen = bFullScreen;
+		sdl_displayindex_fullscreen.SetValue( bFullScreen ? nDisplay : -1 );
+	}
+	if ( nDisplay >= 0 && m_nMacDisplayPreference >= 0 && nDisplay != m_nMacDisplayPreference )
+	{
+		Msg( "macOS video: the window moved to display %d.\n", nDisplay );
+		m_nMacDisplayPreference = nDisplay;
+		sdl_displayindex.SetValue( nDisplay );
+	}
+}
 #endif
 
 void CSDLMgr::SetWindowFullScreen( bool bFullScreen, int nWidth, int nHeight )
@@ -1763,8 +1814,7 @@ void CSDLMgr::SetWindowFullScreen( bool bFullScreen, int nWidth, int nHeight )
 	{
 		if ( SDL_GetWindowDisplayIndex( m_Window ) != nDisplay )
 		{
-			SDL_SetWindowPosition( m_Window, SDL_WINDOWPOS_CENTERED_DISPLAY( nDisplay ),
-				SDL_WINDOWPOS_CENTERED_DISPLAY( nDisplay ) );
+			FitMacWindowToDisplay( nDisplay, false );
 			SDL_PumpEvents();
 		}
 		if ( SDL_GetWindowDisplayIndex( m_Window ) == nDisplay )
@@ -1772,6 +1822,10 @@ void CSDLMgr::SetWindowFullScreen( bool bFullScreen, int nWidth, int nHeight )
 	}
 	if ( bFullScreen && !m_bFullScreen )
 	{
+		// Cocoa restores this frame when the player leaves fullscreen with the green button or Control-Command-F.
+		// A game that starts fullscreen never had one: the hidden window is still its 640x480 creation size.
+		if ( !m_WindowShownAndRaised )
+			FitMacWindowToDisplay( nDisplay, true );
 		if ( SDL_GetWindowFlags( m_Window ) & SDL_WINDOW_HIDDEN )
 		{
 			SDL_ShowWindow( m_Window );
@@ -1925,6 +1979,9 @@ void CSDLMgr::SizeWindow( int width, int tall )
 
 #ifdef OSX
 	const bool bFirstShow = !m_WindowShownAndRaised;
+	// Cocoa resizes the window too (leaving fullscreen restores its windowed frame): compare with its real size.
+	if ( !m_bFullScreen )
+		SDL_GetWindowSize( m_Window, &m_WindowWidth, &m_WindowHeight );
 #endif
 	if ( ( m_WindowWidth == width ) &&
 		 ( m_WindowHeight == tall ) &&
@@ -2202,7 +2259,10 @@ void CSDLMgr::PumpWindowsMessageLoop()
 
 #ifdef OSX
 	if ( m_Window )
+	{
+		SyncMacWindowState();
 		UpdateWindowMouseMapping();
+	}
 #endif
 	SDL_Event event;
 	int nEventsProcessed = 0;
