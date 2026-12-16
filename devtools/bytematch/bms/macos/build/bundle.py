@@ -9,7 +9,6 @@ import sys
 import tempfile
 from pathlib import Path
 
-from bms_darwin import WORK_ROOT
 
 MACHO = {bytes.fromhex(x) for x in
          ('feedface', 'cefaedfe', 'feedfacf', 'cffaedfe', 'cafebabe', 'bebafeca')}
@@ -25,6 +24,7 @@ QT_KEEP = {
     'QtXml',
 }
 BUNDLE_ID = 'com.crowbarcollective.blackmesa'
+WORK_ROOT = Path('/Volumes/Expansion/mac-ports/blackmesa-work')
 MIN_OS = '11.0'
 SKIP_MACHO_SUFFIX = {
     '.qml', '.js', '.mjs', '.png', '.jpg', '.jpeg', '.gif', '.svg', '.icns',

@@ -44,6 +44,7 @@ ValveETWProviderEvents.h
 *.so.[0-9]*
 *.so.dbg
 *.dylib
+!/thirdparty/steamworks/osx/libsteam_api.dylib
 *.dSYM/
 *.app/
 *.air

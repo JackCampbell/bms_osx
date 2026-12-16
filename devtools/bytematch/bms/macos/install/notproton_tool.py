@@ -6,7 +6,8 @@ usage: notproton_tool.py install [--tools DIR]
        notproton_tool.py status
        notproton_tool.py uninstall [--tools DIR]
 
-install    write the tool to Steam's compatibilitytools.d (Steam picks it up at its next start)
+install    write the tool, without a build, to Steam's compatibilitytools.d (Steam picks it up at its next start);
+           `waf install --destdir=<compatibilitytools.d>/blackmesa_native` writes it with the build
 map        make it Black Mesa's compatibility tool (CompatToolMapping in config/config.vdf, which needs Steam quit:
            Steam is quit and started again in the background) and turn off steam_real.py's repatch agent
 status     the tool, the mapping and NotProton
@@ -15,13 +16,13 @@ uninstall  remove the tool (and the mapping, Steam quit and started again)
 Steam for Mac has Linux Steam's compatibility-tool support, switched off; NotProton switches it on. With this tool
 chosen for Black Mesa, Steam installs the Windows release (the shared content and language depots plus 227 MB of
 Windows binaries we never use) and Play on Black Mesa's own entry runs the tool: run <verb> <bms.exe> <args>. The
-tool starts our bms_mac.sh from the install folder with Steam's arguments, minus the Windows-only ones.
+tool copies the Mac build it carries (<tool>/game) into the install folder, then starts bms_mac.sh there with
+Steam's arguments, minus the Windows-only ones. Steam leaves files that are not in its depots alone, and the copy
+is repeated at every launch, so Steam repairs and updates never remove the Mac build.
 Black Mesa Dedicated Server (346680) runs srcds_mac.sh from its own install folder. Anything else
 Steam runs through it (DirectX and VC++ installers) exits 0 at once. Achievements, Workshop, Cloud (gameinstall
 /bms/save), playtime and the overlay go through the real entry, and Valve's app info stays untouched: no appinfo.vdf
 patch, no agent, no restarts. This is how DOOM Eternal Recomp's NightSight Recomp tool works.
-
-install-macos.py puts our build in the install folder as before; it never writes Steam's depot files (Linux or Windows).
 """
 import argparse
 import re
@@ -78,13 +79,14 @@ case $verb in
 esac
 exe=${1-}
 [ $# -gt 0 ] && shift
+tool=$(cd "$(dirname "$0")" && pwd)
 # Server launch arguments may contain passwords. Log only the executable.
 echo "$(date '+%%F %%T') app ${SteamAppId-?} $verb $exe" >> "$log"
 
 # Redistributable installers and helpers are not the game.
 case $(basename "$exe" | tr '[:upper:]' '[:lower:]') in
   bms.exe) app=%(appid)s; launcher=bms_mac.sh; install_args= ;;
-  srcds.exe) app=%(server_appid)s; launcher=srcds_mac.sh; install_args=" --server" ;;
+  srcds.exe) app=%(server_appid)s; launcher=srcds_mac.sh; install_args=" (--bms-dedicated)" ;;
   *) echo "  not the game, skipped" >> "$log"; exit 0 ;;
 esac
 if [ "${SteamAppId-$app}" != "$app" ]; then
@@ -93,8 +95,15 @@ if [ "${SteamAppId-$app}" != "$app" ]; then
 fi
 
 game=${STEAM_COMPAT_INSTALL_PATH:-$(dirname "$exe")}
+# The game's Mac build travels with this tool. Copy what changed into the install folder, where the game's files are.
+if [ "$app" = %(appid)s ] && [ -x "$tool/game/bms_osx" ]; then
+  if ! rsync -rlpt "$tool/game/" "$game/" >> "$log" 2>&1; then
+    echo "  copying $tool/game to $game failed" >> "$log"
+    exit 1
+  fi
+fi
 if [ ! -x "$game/$launcher" ]; then
-  echo "  $game/$launcher missing. Run install-macos.py$install_args" >> "$log"
+  echo "  $game/$launcher missing. Install the Mac build$install_args" >> "$log"
   exit 1
 fi
 
@@ -121,14 +130,17 @@ exec "./$launcher" "$@"
 ''' % {'id': TOOL_ID, 'appid': APPID, 'server_appid': SERVER_APPID}
 
 
-def install(tools):
-    tool = tools / TOOL_ID
+def write_tool(tool):
     tool.mkdir(parents=True, exist_ok=True)
     (tool / 'compatibilitytool.vdf').write_text(DECLARATION)
     (tool / 'toolmanifest.vdf').write_text(MANIFEST)
     (tool / 'run').write_text(RUN)
     (tool / 'run').chmod(0o755)
-    print('tool written: %s (Steam lists it after its next start, with NotProton loaded)' % tool)
+
+
+def install(tools):
+    write_tool(tools / TOOL_ID)
+    print('tool written: %s (Steam lists it after its next start, with NotProton loaded)' % (tools / TOOL_ID))
 
 
 # ---- config.vdf: a targeted edit; the file has escaped strings the simple parser in steamfiles does not handle ----

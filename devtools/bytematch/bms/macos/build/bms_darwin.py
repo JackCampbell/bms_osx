@@ -1,38 +1,50 @@
-"""Black Mesa's 64-bit Darwin configuration, loaded only with --bms-arch."""
+"""Black Mesa's 64-bit Darwin configuration (--build-games=bms on macOS)."""
 from pathlib import Path
+import platform
+import shutil
+import subprocess
 import sys
 
 
-WORK_ROOT = Path('/Volumes/Expansion/mac-ports/blackmesa-work')
-STEAMWORKS_DYLIB = (WORK_ROOT / 'engine/steamworks-sys/0.9.0/steamworks-sys-0.9.0'
-                   / 'lib/steam/redistributable_bin/osx/libsteam_api.dylib')
-UI_RESOURCES = '/Volumes/Expansion/mac-ports/blackmesa-work/int12/inputs/resources'
-FORMULAE = ('sdl2', 'freetype', 'fontconfig', 'curl', 'libogg', 'libvorbis', 'sdl2_mixer', 'qt@5')
+ROOT = Path(__file__).resolve().parents[5]
+STEAMWORKS_DYLIB = ROOT / 'thirdparty/steamworks/osx/libsteam_api.dylib'
+FORMULAE = ('sdl2', 'freetype', 'fontconfig', 'curl', 'libogg', 'libvorbis', 'sdl2_mixer', 'qt@5',
+            'openssl@3', 'libpng')
 QT_FRAMEWORKS = ('QtQuick', 'QtSvg', 'QtQml', 'QtNetwork', 'QtGui', 'QtCore')
 
 
 def options(opt):
     opt.add_option('--bms-arch', choices=('arm64', 'x86_64'),
-                   help='configure the Black Mesa Darwin build')
+                   help='configure the Black Mesa Darwin build for this architecture (default with '
+                        '--build-games=bms: this Mac\'s)')
     opt.add_option('--bms-dedicated', action='store_true', help='build only the native dedicated server')
     opt.add_option('--bms-brew-opt', help='Homebrew opt directory for the target architecture')
     opt.add_option('--bms-steam-api', default=str(STEAMWORKS_DYLIB),
                    help='native Steamworks or Steam bridge dylib')
     opt.add_option('--bms-vendor-lib-dir', help='directory of native protobuf 2.6 and OpenVR libraries')
-    opt.add_option('--bms-ui-resources', default=UI_RESOURCES, help='directory containing BlackMesaUI.qrc')
+
+
+def default_brew(arch):
+    """The Homebrew opt directory for arch: brew's own prefix when it builds for arch, else the standard one."""
+    standard = {'arm64': '/opt/homebrew', 'x86_64': '/usr/local'}[arch]
+    brew = shutil.which('brew')
+    if brew and platform.machine() == arch:
+        prefix = subprocess.run([brew, '--prefix'], capture_output=True, text=True).stdout.strip()
+        if prefix:
+            return Path(prefix) / 'opt'
+    return Path(standard) / 'opt'
 
 
 def configure(conf):
     if sys.platform != 'darwin':
-        conf.fatal('--bms-arch requires macOS')
-    arch = conf.options.bms_arch
+        conf.fatal('The Black Mesa build requires macOS')
+    arch = conf.options.bms_arch or platform.machine()
+    if arch not in ('arm64', 'x86_64'):
+        conf.fatal(f'Unsupported Mac architecture {arch}')
     deployment = {'arm64': '11.0', 'x86_64': '10.15'}[arch]
     conf.env.BMS_ARCH = arch
     conf.env.BMS_MACOS_MIN = deployment
     conf.env.DEST_OS = 'darwin'
-    if not conf.options.out:
-        conf.fatal('Set --out to the directory for this architecture')
-
     conf.find_program('clang', var='CC')
     conf.find_program('clang++', var='CXX')
     conf.load('compiler_c compiler_cxx')
@@ -76,11 +88,12 @@ def configure(conf):
     brew = Path(conf.options.bms_brew_opt or
                 ('/usr/local/opt' if arch == 'x86_64' and
                  all((Path('/usr/local/opt') / name).is_dir() for name in FORMULAE)
-                 else '/opt/homebrew/opt'))
+                 else default_brew(arch)))
     conf.env.BMS_DEDICATED = conf.options.bms_dedicated
-    for formula in (('sdl2', 'curl') if conf.env.BMS_DEDICATED else FORMULAE):
-        if not (brew / formula).is_dir():
-            conf.fatal(f'{formula} is missing under {brew}')
+    needed = ('sdl2', 'curl') if conf.env.BMS_DEDICATED else FORMULAE
+    missing = [formula for formula in needed if not (brew / formula).is_dir()]
+    if missing:
+        conf.fatal(f'Missing under {brew}: {" ".join(missing)}. Install them with: brew install {" ".join(missing)}')
 
     packages = {
         'SDL': ('sdl2', 'SDL2', 'SDL2'),
@@ -115,9 +128,6 @@ def configure(conf):
         conf.env.MOCCPPPATH_ST = '-I%s'
         conf.env.MOCDEFINES_ST = '-D%s'
         conf.env.BMS_QT = str(qt)
-        conf.env.BMS_RESOURCES = str(Path(conf.options.bms_ui_resources).resolve())
-        if not Path(conf.env.BMS_RESOURCES, 'BlackMesaUI.qrc').is_file():
-            conf.fatal('BlackMesaUI.qrc missing. Set --bms-ui-resources to the extracted resources.')
 
     conf.env.LIB_ZLIB = ['z']
     conf.env.LIB_EDIT = ['edit']
