@@ -290,6 +290,9 @@ struct MtlFamilyValues
 	uint16					highWater = 0;			// the float constants its combo's own shader reads (ToGL's count)
 	uint16					boolMask = 0, bools = 0;	// the bool registers the family sets, and their values
 	uint16					intMask = 0;			// the int registers the family sets
+	uint16					variant = 0;			// its program's FAMILY_SPECIALIZE variant (MtlFamilyInfo::variants, from 1), 0: none
+	uint16					own = 0;				// of such a program, its draws' own pipelines' specialisation (MtlFamilyOwnId), 0: not drawn yet
+	uint8					colorOutputs = 0;		// PS: the colour outputs its combo's own shader writes (bit n: oC<n>)
 	uint8					ints[16] = {};			// and their values (.x, a loop count)
 	uint					samplerMask = 0;
 	float					consts[8][4] = {};

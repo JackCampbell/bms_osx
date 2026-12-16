@@ -547,9 +547,10 @@ void CMtlDevice::LogSession()
 		m_shadersShipped.load(), m_shadersCompiled.load(), m_familyMembers.load(), m_familyPrograms.load() );
 	std::lock_guard<std::mutex> lock( m_pipelineMutex );
 	MtlLog( "session: pipelines %u: %u built ahead (%u of them draws' own in the background, %u failed, %.0f ms compiling), "
-		"%u built for draws, %u draws waited for an ahead build, %u changes to a general pipeline; %zu vertex input layouts\n",
+		"%u built for draws, %u draws waited for an ahead build, %u changes to a general pipeline (%u without the draw's family "
+		"variant); %zu vertex input layouts\n",
 		(uint)m_pipelines.size(), m_aheadBuilt, m_laterBuilt, m_aheadFailed, m_aheadMs, m_statPlayBuilds.load(), m_statPlayWaits.load(),
-		m_statGeneralDraws.load(), m_layouts.size() );
+		m_statGeneralDraws.load(), m_statVariantFallbacks.load(), m_layouts.size() );
 }
 
 void CMtlDevice::Shutdown()
@@ -2001,16 +2002,14 @@ void CMtlDevice::FlushDrawState()
 		const uint8 mask = (uint8)( rs[D3DRS_COLORWRITEENABLE] & 0xF );
 		if ( rs[D3DRS_ALPHABLENDENABLE] )
 		{
+			// The draw's own pipeline blends fixed-function; the general one (GeneralKey) blends in the shader.
+			// ToGL ignores D3DRS_SEPARATEALPHABLENDENABLE: alpha blends with the colour factors.
 			key.mode = kMtlModeBlend;
-			if ( !m_bProgrammableBlend )
-			{
-				// ToGL ignores D3DRS_SEPARATEALPHABLENDENABLE: alpha blends with the colour factors.
-				key.writeMask = mask;
-				key.srcBlend = (uint8)rs[D3DRS_SRCBLEND];
-				key.dstBlend = (uint8)rs[D3DRS_DESTBLEND];
-				key.blendOp = (uint8)rs[D3DRS_BLENDOP];
-				key.rgbOnly = m_passRgbOnly;		// only blending reads the destination alpha
-			}
+			key.writeMask = mask;
+			key.srcBlend = (uint8)rs[D3DRS_SRCBLEND];
+			key.dstBlend = (uint8)rs[D3DRS_DESTBLEND];
+			key.blendOp = (uint8)rs[D3DRS_BLENDOP];
+			key.rgbOnly = m_passRgbOnly;		// only blending reads the destination alpha
 		}
 		else
 		{
@@ -2019,6 +2018,21 @@ void CMtlDevice::FlushDrawState()
 		}
 		key.alphaToCoverage = ( rs[D3DRS_ADAPTIVETESS_Y] && m_passSamples > 1 ) ? 1 : 0;
 		key.layout = m_vsLayout;
+		if ( d->m_pixelShader && d->m_pixelShader->m_family.member )
+		{
+			// The general pipeline runs the family program (of the member's variant); the draw's own is specialised to
+			// the member's combo.
+			MtlFamilyValues &family = d->m_pixelShader->m_family;
+			key.variant = family.variant;
+			if ( ps )
+			{
+				if ( !family.own )
+					family.own = MtlFamilyOwnId( ps, family );
+				key.own = family.own;
+			}
+			if ( family.colorOutputs )
+				key.outputs = 0x10 | family.colorOutputs;
+		}
 		id<MTLRenderPipelineState> pso = ( vs && ps ) ? GetPipeline( key, vs, ps ) : nil;
 		if ( pso && pso != m_encPipeline )
 		{

@@ -16,7 +16,8 @@
 //   fragment: float4 pc[] at buffer(0); MtlPSState at buffer(1); samplerN as texture(N) + sampler(N)
 //   varyings: [[user(<GLSL name>)]]; SM2 colours as user(gl_Color) / user(gl_SecondaryColor)
 //   output mode: function constant 0 (uint: 0 opaque, 1 alpha test, 2 blend; tometal/DESIGN.md); 1..4 (bool):
-//             blend mode reads colour target N
+//             blend mode reads colour target N; a shader family's variant: 32.. its combo register elements, 64.. its
+//             bools, 80.. its ints
 //
 //==================================================================================================
 #ifndef TOMETAL_GLSLTOMSL_H

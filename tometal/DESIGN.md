@@ -39,16 +39,16 @@ set of variants, chosen by the *kind* of draw and never by its values:
   alpha-test discard. Write mask stays fixed-function because it keeps HSR. Mask 0 is the depth-only draw.
 - **alpha test, mask m**: as opaque, plus the D3D9 alpha test, with its function and reference from
   `MtlPSState`.
-- **blend**: reads every colour attachment and applies everything from `MtlPSState`: the alpha test, the
-  blend factors and op, the write mask, and destination alpha = 1 for a target without alpha (`rgbOnly`).
-  One pipeline serves every blend state. Programmable blending costs the same as fixed-function, and the
-  same at 4x MSAA (no per-sample blow-up), so it is used for multisampled targets too.
+- **blend**: the general pipeline (below) reads every colour attachment and applies everything from `MtlPSState`:
+  the alpha test, the blend factors and op, the write mask, and destination alpha = 1 for a target without alpha
+  (`rgbOnly`). One pipeline serves every blend state. On one target that costs the same as fixed-function, at 4x MSAA
+  too, but a draw's own pipeline blends fixed-function with the D3D9 factors in its key: gblight's additive light pass
+  into three targets cost 0.6 ms more per frame on the bs_c0m0c tram blending in the shader.
 - **alpha to coverage** (`ADAPTIVETESS_Y` with MSAA): a bit on the opaque and alpha-test modes. Black Mesa
   reports no alpha-to-coverage support, so it should never be set.
 
 The boundary: programmable blending needs `[[color(n)]]`, which only Apple GPUs have. On other GPUs
-(Intel/AMD Macs) the blend mode is fixed-function and the D3D9 blend factors go back into the key for blend
-draws only. That is the one place a pipeline still varies with blend state.
+(Intel/AMD Macs) the general pipeline is fixed-function too and keeps the row's blend state.
 
 ## General pipelines and the draws' own
 
@@ -58,9 +58,10 @@ at the draw. So for each pair, format set and sample count in the list:
 - the **general** pipeline is built before play, and the loading screen waits for it. It reads the vertex input at the
   draw, and on an Apple GPU it is blend mode: with blending off `MtlPSState` carries ONE, ZERO, ADD and the shader
   applies the write mask and the alpha test itself, so it draws *any* draw of the pair, the same image;
-- a draw's **own** pipeline (its output mode and vertex input layout) is queued at its first draw and built in the
-  background at utility QoS, two at a time. Until then the draw uses the general pipeline (counted: changes to a
-  general pipeline). That costs HSR and the slower vertex fetch for as long as the build takes, never a hitch.
+- a draw's **own** pipeline (its output mode and vertex input layout; a family member's combo) is queued at its first
+  draw and built in the background at utility QoS, two at a time. Until then the draw uses the general pipeline
+  (counted: changes to a general pipeline). That costs HSR and the slower vertex fetch for as long as the build takes,
+  never a hitch.
 
 Without programmable blending (Intel/AMD) the general pipeline keeps the row's mode and blend state and drops only the
 layout.
@@ -145,6 +146,16 @@ texture reads (below).
   family program and a one-combo shader or another family program, comes from the loaded materials' state snapshots
   (shaderapi, `EndMapLoad`) and is queued first in the background (the intro effect: `screenspaceeffect_vs20` with its
   family PS).
+- **Specialised.** The general pipeline runs the family program; a member's draw's own pipeline (built in the background
+  at its first draw, as any draw's own) runs it with every combo, bool and int of the member as function constants (32..
+  combo register elements, 64.. bools, 80.. ints; `MtlPipelineKey::own`), so the steady state costs what the combo's own
+  shader costs. The family programs' uniform branches had cost the GPU about 0.5 ms per frame on the bs_c0m0c tram
+  (gblight's light passes most of it, the gb* and vertexlit shading in the backbuffer 0.15), enough to make the frame
+  wait for the GPU. `FAMILY_SPECIALIZE: <combo>...` gives a program's general pipelines variants too, built before play
+  for the list rows (at most 16 value sets): gblight's `LIGHTBUFFER_QUALITY` and `GBUFFER_QUALITY`, 7 per light type, 49
+  general pipelines on the Blue Shift start, as its light passes are the most expensive while the own pipelines build. A
+  pixel shader member's key also carries the colour targets its own combo writes, so a light pass without the spec
+  buffers leaves those targets alone as the retail combo does.
 - `-mtl_nofamily`: every combo its own program, as before; `-mtl_nofamily <name>[,<name>...]` only those shaders (A/B).
 
 Measured on the Blue Shift start route (`coldhitch/bsroute`; cold: uncached content clones, cold Metal cache; machine
@@ -155,7 +166,9 @@ load in brackets; a busy disk is the USB drive shared with other jobs):
 | int56, busy disk (5-6) | none, draws left out instead | 34 | 878 ms |
 | families, busy disk (5-6) | none | 8-9 | 662-700 ms |
 | int56, quiet (3-4) | none, draws left out in 26 frames | 1 | 118 ms |
-| families, quiet (3-4) | none | 0 | 51 ms |
+| families, quiet (2-4) | none | 0 | 33 ms |
+
+In play: the frame that writes the changelevel save (`FinishAsyncSave` on the main thread, 50-110 ms) is not counted.
 
 The session translates 2,812 shaders instead of 14,329 (11,546 combos are members of 29 family programs). Every worst
 frame on a busy disk is one or two 1 MB VPK read-cache lines read on the main thread (`BMS_IO_TRACE`): footstep sounds
@@ -163,20 +176,19 @@ from `bms_sounds_misc_014`, and textures and materials loaded at their first dra
 same way (543 main-thread reads over 200 ms against 339). The snapshot pairs add nothing before play (114 keys queued
 first in the background).
 
-Warm route (two runs each, mean frame time / mean of the slowest 1%): families 6.12-6.19 / 10.9-15.8 ms,
-`-mtl_nofamily` 5.50-5.70 / 10.7-20.1 ms, int56 5.00-5.34 / 12.9-20.8 ms. Uploading the bank up to c217 for every
-family member's draw had cost another 0.4 ms. The rest is GPU time: on the paused bs_c0m0c tram, uncapped, families
-7.1-7.7 ms busy per frame, `-mtl_nofamily` 6.5, int56 5.9 (the `-mtl_nofamily` gap is the pipeline model above:
-general pipelines until a draw's own is built). Per family (`-mtl_nofamily <name>`), only gblight's program is above
-the noise (-0.5 ms): every light type's shadow filter, clip and spec branches with their registers, over large screen
-areas. Not done: function-constant variants of gblight's shadow filter and shadow switches.
-Images (the Black Mesa menu map, a fixed camera): the family and `-mtl_nofamily` differ in 1,634 pixels of 921,600
-(0.18%, 27 over 8 levels), on the seated characters' silhouettes (the skinned vertex family's different arithmetic
+Warm route (mean frame time / mean of the slowest 1%; the first run after a build compiles the new specialisations,
+5.41 ms): families 5.31-5.32 / 10.9 ms, `-mtl_nofamily` 5.19-5.22 / 10.4-10.5 ms, int56 5.03-5.09 / 10.4-10.7 ms. On the
+paused bs_c0m0c tram, uncapped, the GPU is busy 5.88 ms per frame with families, 5.95-6.10 with `-mtl_nofamily`, 6.05
+with int56, and on the moving tram all three run 202-209 fps without waiting for a free frame. The rest is CPU time on
+bs_c0m0a and bs_c0m0b, where all three are CPU-bound: families about 0.1 ms behind `-mtl_nofamily` there, and
+`-mtl_nofamily` 0.15 ms behind int56 (not found).
+Images (the Black Mesa menu map, a fixed camera): the family and `-mtl_nofamily` differ in 1,659 pixels of 921,600
+(0.18%, 28 over 8 levels), on the seated characters' silhouettes (the skinned vertex family's different arithmetic
 order); two `-mtl_nofamily` runs differ in about 550. The Blue Shift menu picks a random map, so it does not compare.
 
 ## Deleted
 
-- `MtlPipelineKey`'s declaration hash, and on Apple GPUs its blend state, alpha test and `rgbOnly`; `MtlPipelineRecipe`.
+- `MtlPipelineKey`'s declaration hash; `MtlPipelineRecipe`.
 - The recorded lists: `tometal_pipelines.bin`, `tometal_maprecipes.bin`, the game dir's `mtlpipelines.bin`,
   and the record and replay of them. Also siblings (`mtlsiblingaxes.h`), the MSAA recipe copies, the
   pipeline archive shards (Metal's own per-app cache keeps compiled pipelines), the shipped pipeline

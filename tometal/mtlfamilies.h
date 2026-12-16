@@ -75,13 +75,13 @@ static const uint32 s_family_gbbrush_vs30_code[] = {
 	0xe0040007, 0x80550000, 0x02000001, 0xe0040008, 0x80aa0000, 0x0000ffff,
 };
 static const MtlFamilyCombo s_family_gbbrush_vs30_combos[] = {
-	{ "FASTPATH", 0, 1, 0, 0, -1, -1, -1, 0 },
-	{ "ENVMAP_MASK", 0, 1, 1, 0, -1, -1, -1, 0 },
-	{ "BUMPMAP", 0, 1, 2, 0, -1, -1, -1, 0 },
-	{ "DIFFUSEBUMPMAP", 0, 1, 3, 0, -1, -1, -1, 0 },
-	{ "VERTEXCOLOR", 0, 1, 4, 0, -1, -1, -1, 0 },
-	{ "SEAMLESS", 0, 1, 5, 0, -1, -1, -1, 0 },
-	{ "VERTEXALPHATEXBLENDFACTOR", 0, 1, 6, 0, -1, -1, -1, 0 },
+	{ "FASTPATH", 0, 1, 0, 0, -1, -1, -1, 0, -1 },
+	{ "ENVMAP_MASK", 0, 1, 1, 0, -1, -1, -1, 0, -1 },
+	{ "BUMPMAP", 0, 1, 2, 0, -1, -1, -1, 0, -1 },
+	{ "DIFFUSEBUMPMAP", 0, 1, 3, 0, -1, -1, -1, 0, -1 },
+	{ "VERTEXCOLOR", 0, 1, 4, 0, -1, -1, -1, 0, -1 },
+	{ "SEAMLESS", 0, 1, 5, 0, -1, -1, -1, 0, -1 },
+	{ "VERTEXALPHATEXBLENDFACTOR", 0, 1, 6, 0, -1, -1, -1, 0, -1 },
 };
 
 static const uint32 s_family_gbbrush_ps30_togl_code[] = {
@@ -395,29 +395,29 @@ static const uint32 s_family_gbbrush_ps30_togl_code[] = {
 	0x80e40004, 0x0000ffff,
 };
 static const MtlFamilyCombo s_family_gbbrush_ps30_togl_combos[] = {
-	{ "CASCADED_SHADOW_MAPPING", 0, 1, 0, 0, -1, -1, -1, 0 },
-	{ "FASTPATHENVMAPCONTRAST", 0, 1, 1, 0, -1, -1, -1, 0 },
-	{ "FASTPATH", 0, 1, 2, 0, -1, -1, -1, 0 },
-	{ "WRITEWATERFOGTODESTALPHA", 0, 1, 3, 0, -1, -1, -1, 0 },
-	{ "PIXELFOGTYPE", 0, 1, 4, 0, -1, -1, -1, 0 },
-	{ "WRITE_DEPTH_TO_DESTALPHA", 0, 1, 5, 0, -1, -1, -1, 0 },
-	{ "POM", 0, 1, 6, 0, 10, -1, -1, 0 },
-	{ "LIGHTBUFFER_QUALITY", 0, 2, 7, 0, 8, -1, -1, 0 },
-	{ "BASETEXTURE2", 0, 1, 8, 0, 2, -1, -1, 0 },
-	{ "BUMPMAP", 0, 2, 9, 0, 3, 4, -1, 0 },
-	{ "BUMPMAP2", 0, 1, 10, 0, 6, -1, -1, 0 },
-	{ "CUBEMAP", 0, 1, 11, 0, 7, -1, -1, 0 },
-	{ "ENVMAPMASK", 0, 1, 12, 0, -1, -1, -1, 0 },
-	{ "BASEALPHAENVMAPMASK", 0, 1, 13, 0, -1, -1, -1, 0 },
-	{ "SELFILLUM", 0, 1, 14, 0, -1, -1, -1, 0 },
-	{ "NORMALMAPALPHAENVMAPMASK", 0, 1, 15, 0, 5, -1, -1, 0 },
-	{ "WARPLIGHTING", 0, 1, 16, 0, 9, -1, -1, 0 },
-	{ "FANCY_BLENDING", 0, 1, 17, 0, -1, -1, -1, 0 },
-	{ "SEAMLESS", 0, 1, 18, 0, 0, 1, -1, 0 },
-	{ "DETAIL_BLEND_MODE", 0, 12, 19, 0, -1, -1, -1, 0 },
-	{ "MOSS", 0, 0, -1, 0, -1, -1, -1, 0 },
-	{ "NEW_SPECMAP", 0, 0, -1, 0, -1, -1, -1, 0 },
-	{ "SHADER_SPECIAL_MODE", 0, 1, 20, 0, -1, -1, -1, 0 },
+	{ "CASCADED_SHADOW_MAPPING", 0, 1, 0, 0, -1, -1, -1, 0, -1 },
+	{ "FASTPATHENVMAPCONTRAST", 0, 1, 1, 0, -1, -1, -1, 0, -1 },
+	{ "FASTPATH", 0, 1, 2, 0, -1, -1, -1, 0, -1 },
+	{ "WRITEWATERFOGTODESTALPHA", 0, 1, 3, 0, -1, -1, -1, 0, -1 },
+	{ "PIXELFOGTYPE", 0, 1, 4, 0, -1, -1, -1, 0, -1 },
+	{ "WRITE_DEPTH_TO_DESTALPHA", 0, 1, 5, 0, -1, -1, -1, 0, -1 },
+	{ "POM", 0, 1, 6, 0, 10, -1, -1, 0, -1 },
+	{ "LIGHTBUFFER_QUALITY", 0, 2, 7, 0, 8, -1, -1, 0, -1 },
+	{ "BASETEXTURE2", 0, 1, 8, 0, 2, -1, -1, 0, -1 },
+	{ "BUMPMAP", 0, 2, 9, 0, 3, 4, -1, 0, -1 },
+	{ "BUMPMAP2", 0, 1, 10, 0, 6, -1, -1, 0, -1 },
+	{ "CUBEMAP", 0, 1, 11, 0, 7, -1, -1, 0, -1 },
+	{ "ENVMAPMASK", 0, 1, 12, 0, -1, -1, -1, 0, -1 },
+	{ "BASEALPHAENVMAPMASK", 0, 1, 13, 0, -1, -1, -1, 0, -1 },
+	{ "SELFILLUM", 0, 1, 14, 0, -1, -1, -1, 0, -1 },
+	{ "NORMALMAPALPHAENVMAPMASK", 0, 1, 15, 0, 5, -1, -1, 0, -1 },
+	{ "WARPLIGHTING", 0, 1, 16, 0, 9, -1, -1, 0, -1 },
+	{ "FANCY_BLENDING", 0, 1, 17, 0, -1, -1, -1, 0, -1 },
+	{ "SEAMLESS", 0, 1, 18, 0, 0, 1, -1, 0, -1 },
+	{ "DETAIL_BLEND_MODE", 0, 12, 19, 0, -1, -1, -1, 0, -1 },
+	{ "MOSS", 0, 0, -1, 0, -1, -1, -1, 0, -1 },
+	{ "NEW_SPECMAP", 0, 0, -1, 0, -1, -1, -1, 0, -1 },
+	{ "SHADER_SPECIAL_MODE", 0, 1, 20, 0, -1, -1, -1, 0, -1 },
 };
 
 static const uint32 s_family_gbskin_vs30_togl_code[] = {
@@ -568,11 +568,11 @@ static const uint32 s_family_gbskin_vs30_togl_code[] = {
 	0x80e40002, 0x02000001, 0xe008000a, 0xa0000000, 0x0000ffff,
 };
 static const MtlFamilyCombo s_family_gbskin_vs30_togl_combos[] = {
-	{ "COMPRESSED_VERTS", 0, 1, 0, 0, -1, -1, -1, 0 },
-	{ "SKINNING", 0, 1, 1, 0, -1, -1, -1, 0 },
-	{ "MORPHING", 0, 1, -1, 0, -1, -1, -1, 0 },
-	{ "STATIC_LIGHTING", 0, 2, 2, 0, -1, -1, -1, 0 },
-	{ "SEAMLESS", 0, 1, 3, 0, -1, -1, -1, 0 },
+	{ "COMPRESSED_VERTS", 0, 1, 0, 0, -1, -1, -1, 0, -1 },
+	{ "SKINNING", 0, 1, 1, 0, -1, -1, -1, 0, -1 },
+	{ "MORPHING", 0, 1, -1, 0, -1, -1, -1, 0, -1 },
+	{ "STATIC_LIGHTING", 0, 2, 2, 0, -1, -1, -1, 0, -1 },
+	{ "SEAMLESS", 0, 1, 3, 0, -1, -1, -1, 0, -1 },
 };
 
 static const uint32 s_family_gbskin_ps30_togl_code[] = {
@@ -941,27 +941,27 @@ static const uint32 s_family_gbskin_ps30_togl_code[] = {
 	0x0000002a, 0x02000001, 0x80070800, 0x80f40000, 0x0000002b, 0x0000002b, 0x0000ffff,
 };
 static const MtlFamilyCombo s_family_gbskin_ps30_togl_combos[] = {
-	{ "STATIC_LIGHTING", 0, 1, 0, 0, 6, -1, -1, 0 },
-	{ "WRITEWATERFOGTODESTALPHA", 0, 1, 1, 0, -1, -1, -1, 0 },
-	{ "PIXELFOGTYPE", 0, 1, 2, 0, -1, -1, -1, 0 },
-	{ "WRITE_DEPTH_TO_DESTALPHA", 0, 1, 3, 0, -1, -1, -1, 0 },
-	{ "CASCADED_SHADOW_MAPPING", 0, 1, 4, 0, -1, -1, -1, 0 },
-	{ "PHONG_USE_EXPONENT_FACTOR", 0, 0, -1, 0, -1, -1, -1, 0 },
-	{ "LIGHTBUFFER_QUALITY", 0, 2, 5, 0, 5, -1, -1, 0 },
-	{ "CUBEMAP", 0, 1, 6, 0, 4, -1, -1, 0 },
-	{ "SELFILLUM", 0, 1, 7, 0, 9, -1, -1, 0 },
-	{ "SELFILLUMFRESNEL", 0, 1, 8, 0, 10, -1, -1, 0 },
-	{ "LIGHTWARPTEXTURE", 0, 1, 9, 0, 7, -1, -1, 0 },
-	{ "PHONGWARPTEXTURE", 0, 1, 10, 0, 8, -1, -1, 0 },
-	{ "WRINKLEMAP", 0, 1, 11, 0, 1, -1, -1, 0 },
-	{ "DETAIL_BLEND_MODE", 0, 6, 12, 0, -1, -1, -1, 0 },
-	{ "DETAILTEXTURE", 0, 1, 13, 0, 2, -1, -1, 0 },
-	{ "FASTPATH_NOBUMP", 0, 1, 14, 0, -1, 3, -1, 0 },
-	{ "RIMLIGHT", 0, 0, -1, 0, -1, -1, -1, 0 },
-	{ "BLENDTINTBYBASEALPHA", 0, 1, 15, 0, -1, -1, -1, 0 },
-	{ "MOSS", 0, 0, -1, 0, -1, -1, -1, 0 },
-	{ "WEBBURN", 0, 1, 16, 0, 11, -1, -1, 0 },
-	{ "POM", 0, 1, 17, 0, 0, -1, -1, 0 },
+	{ "STATIC_LIGHTING", 0, 1, 0, 0, 6, -1, -1, 0, -1 },
+	{ "WRITEWATERFOGTODESTALPHA", 0, 1, 1, 0, -1, -1, -1, 0, -1 },
+	{ "PIXELFOGTYPE", 0, 1, 2, 0, -1, -1, -1, 0, -1 },
+	{ "WRITE_DEPTH_TO_DESTALPHA", 0, 1, 3, 0, -1, -1, -1, 0, -1 },
+	{ "CASCADED_SHADOW_MAPPING", 0, 1, 4, 0, -1, -1, -1, 0, -1 },
+	{ "PHONG_USE_EXPONENT_FACTOR", 0, 0, -1, 0, -1, -1, -1, 0, -1 },
+	{ "LIGHTBUFFER_QUALITY", 0, 2, 5, 0, 5, -1, -1, 0, -1 },
+	{ "CUBEMAP", 0, 1, 6, 0, 4, -1, -1, 0, -1 },
+	{ "SELFILLUM", 0, 1, 7, 0, 9, -1, -1, 0, -1 },
+	{ "SELFILLUMFRESNEL", 0, 1, 8, 0, 10, -1, -1, 0, -1 },
+	{ "LIGHTWARPTEXTURE", 0, 1, 9, 0, 7, -1, -1, 0, -1 },
+	{ "PHONGWARPTEXTURE", 0, 1, 10, 0, 8, -1, -1, 0, -1 },
+	{ "WRINKLEMAP", 0, 1, 11, 0, 1, -1, -1, 0, -1 },
+	{ "DETAIL_BLEND_MODE", 0, 6, 12, 0, -1, -1, -1, 0, -1 },
+	{ "DETAILTEXTURE", 0, 1, 13, 0, 2, -1, -1, 0, -1 },
+	{ "FASTPATH_NOBUMP", 0, 1, 14, 0, -1, 3, -1, 0, -1 },
+	{ "RIMLIGHT", 0, 0, -1, 0, -1, -1, -1, 0, -1 },
+	{ "BLENDTINTBYBASEALPHA", 0, 1, 15, 0, -1, -1, -1, 0, -1 },
+	{ "MOSS", 0, 0, -1, 0, -1, -1, -1, 0, -1 },
+	{ "WEBBURN", 0, 1, 16, 0, 11, -1, -1, 0, -1 },
+	{ "POM", 0, 1, 17, 0, 0, -1, -1, 0, -1 },
 };
 
 static const uint32 s_family_gbprop_vs30_togl_code[] = {
@@ -1170,12 +1170,12 @@ static const uint32 s_family_gbprop_vs30_togl_code[] = {
 	0x02000001, 0xe008000a, 0xa0000000, 0x0000ffff,
 };
 static const MtlFamilyCombo s_family_gbprop_vs30_togl_combos[] = {
-	{ "COMPRESSED_VERTS", 0, 1, 0, 0, -1, -1, -1, 0 },
-	{ "SKINNING", 0, 1, 1, 0, -1, -1, -1, 0 },
-	{ "MORPHING", 0, 1, -1, 0, -1, -1, -1, 0 },
-	{ "STATIC_LIGHTING", 0, 2, 2, 0, -1, -1, -1, 0 },
-	{ "TREESWAY", 0, 2, 3, 0, -1, -1, -1, 0 },
-	{ "SEAMLESS", 0, 1, 4, 0, -1, -1, -1, 0 },
+	{ "COMPRESSED_VERTS", 0, 1, 0, 0, -1, -1, -1, 0, -1 },
+	{ "SKINNING", 0, 1, 1, 0, -1, -1, -1, 0, -1 },
+	{ "MORPHING", 0, 1, -1, 0, -1, -1, -1, 0, -1 },
+	{ "STATIC_LIGHTING", 0, 2, 2, 0, -1, -1, -1, 0, -1 },
+	{ "TREESWAY", 0, 2, 3, 0, -1, -1, -1, 0, -1 },
+	{ "SEAMLESS", 0, 1, 4, 0, -1, -1, -1, 0, -1 },
 };
 
 static const uint32 s_family_gbprop_ps30_togl_code[] = {
@@ -1473,26 +1473,26 @@ static const uint32 s_family_gbprop_ps30_togl_code[] = {
 	0xa000000c, 0x80e40000, 0x80e40002, 0x0000ffff,
 };
 static const MtlFamilyCombo s_family_gbprop_ps30_togl_combos[] = {
-	{ "STATIC_LIGHTING", 0, 1, 0, 0, -1, -1, -1, 0 },
-	{ "CASCADED_SHADOW_MAPPING", 0, 1, 1, 0, -1, -1, -1, 0 },
-	{ "LIGHTBUFFER_QUALITY", 0, 2, 2, 0, 5, -1, -1, 0 },
-	{ "BUMPMAP", 0, 1, 3, 0, 1, -1, -1, 0 },
-	{ "CUBEMAP", 0, 1, 4, 0, 7, -1, -1, 0 },
-	{ "LIGHTWARPTEXTURE", 0, 1, 5, 0, 6, -1, -1, 0 },
-	{ "NORMALMAPALPHAENVMAPMASK", 0, 1, 6, 0, -1, -1, -1, 0 },
-	{ "HALFLAMBERT", 0, 1, 7, 0, -1, -1, -1, 0 },
-	{ "DETAILTEXTURE", 0, 1, 8, 0, 3, -1, -1, 0 },
-	{ "DETAIL_BLEND_MODE", 0, 9, 9, 0, -1, -1, -1, 0 },
-	{ "BLENDTINTBYBASEALPHA", 0, 1, 10, 0, -1, -1, -1, 0 },
-	{ "ENVMAPMASK", 0, 1, 11, 0, 2, -1, -1, 0 },
-	{ "BASEALPHAENVMAPMASK", 0, 1, 12, 0, -1, -1, -1, 0 },
-	{ "SELFILLUM", 0, 1, 13, 0, 8, -1, -1, 0 },
-	{ "SELFILLUM_ENVMAPMASK_ALPHA", 0, 1, 14, 0, -1, -1, -1, 0 },
-	{ "SELFILLUMFRESNEL", 0, 1, 15, 0, 9, -1, -1, 0 },
-	{ "ALPHATEST2", 0, 1, 16, 0, 4, -1, -1, 0 },
-	{ "MOSS", 0, 0, -1, 0, -1, -1, -1, 0 },
-	{ "NEW_SPECMAP", 0, 0, -1, 0, -1, -1, -1, 0 },
-	{ "POM", 0, 1, 17, 0, 0, -1, -1, 0 },
+	{ "STATIC_LIGHTING", 0, 1, 0, 0, -1, -1, -1, 0, -1 },
+	{ "CASCADED_SHADOW_MAPPING", 0, 1, 1, 0, -1, -1, -1, 0, -1 },
+	{ "LIGHTBUFFER_QUALITY", 0, 2, 2, 0, 5, -1, -1, 0, -1 },
+	{ "BUMPMAP", 0, 1, 3, 0, 1, -1, -1, 0, -1 },
+	{ "CUBEMAP", 0, 1, 4, 0, 7, -1, -1, 0, -1 },
+	{ "LIGHTWARPTEXTURE", 0, 1, 5, 0, 6, -1, -1, 0, -1 },
+	{ "NORMALMAPALPHAENVMAPMASK", 0, 1, 6, 0, -1, -1, -1, 0, -1 },
+	{ "HALFLAMBERT", 0, 1, 7, 0, -1, -1, -1, 0, -1 },
+	{ "DETAILTEXTURE", 0, 1, 8, 0, 3, -1, -1, 0, -1 },
+	{ "DETAIL_BLEND_MODE", 0, 9, 9, 0, -1, -1, -1, 0, -1 },
+	{ "BLENDTINTBYBASEALPHA", 0, 1, 10, 0, -1, -1, -1, 0, -1 },
+	{ "ENVMAPMASK", 0, 1, 11, 0, 2, -1, -1, 0, -1 },
+	{ "BASEALPHAENVMAPMASK", 0, 1, 12, 0, -1, -1, -1, 0, -1 },
+	{ "SELFILLUM", 0, 1, 13, 0, 8, -1, -1, 0, -1 },
+	{ "SELFILLUM_ENVMAPMASK_ALPHA", 0, 1, 14, 0, -1, -1, -1, 0, -1 },
+	{ "SELFILLUMFRESNEL", 0, 1, 15, 0, 9, -1, -1, 0, -1 },
+	{ "ALPHATEST2", 0, 1, 16, 0, 4, -1, -1, 0, -1 },
+	{ "MOSS", 0, 0, -1, 0, -1, -1, -1, 0, -1 },
+	{ "NEW_SPECMAP", 0, 0, -1, 0, -1, -1, -1, 0, -1 },
+	{ "POM", 0, 1, 17, 0, 0, -1, -1, 0, -1 },
 };
 
 static const uint32 s_family_gbeye_refract_vs30_code[] = {
@@ -1719,17 +1719,17 @@ static const uint32 s_family_gbeye_refract_vs30_code[] = {
 	0x0000ffff,
 };
 static const MtlFamilyCombo s_family_gbeye_refract_vs30_combos[] = {
-	{ "COMPRESSED_VERTS", 0, 1, 0, 0, -1, -1, -1, 0 },
-	{ "SKINNING", 0, 1, 1, 0, -1, -1, -1, 0 },
-	{ "DOWATERFOG", 0, 1, 2, 0, -1, -1, -1, 0 },
-	{ "DYNAMIC_LIGHT", 0, 1, 3, 0, -1, -1, -1, 0 },
-	{ "STATIC_LIGHT", 0, 1, 4, 0, -1, -1, -1, 0 },
-	{ "NUM_LIGHTS", 0, 4, 5, 0, -1, -1, -1, 0 },
-	{ "MORPHING", 0, 1, -1, 0, -1, -1, -1, 0 },
-	{ "INTRO", 0, 1, 6, 0, -1, -1, -1, 0 },
-	{ "HALFLAMBERT", 0, 1, 7, 0, -1, -1, -1, 0 },
-	{ "FLASHLIGHT", 0, 0, -1, 0, -1, -1, -1, 0 },
-	{ "LIGHTWARPTEXTURE", 0, 1, 8, 0, -1, -1, -1, 0 },
+	{ "COMPRESSED_VERTS", 0, 1, 0, 0, -1, -1, -1, 0, -1 },
+	{ "SKINNING", 0, 1, 1, 0, -1, -1, -1, 0, -1 },
+	{ "DOWATERFOG", 0, 1, 2, 0, -1, -1, -1, 0, -1 },
+	{ "DYNAMIC_LIGHT", 0, 1, 3, 0, -1, -1, -1, 0, -1 },
+	{ "STATIC_LIGHT", 0, 1, 4, 0, -1, -1, -1, 0, -1 },
+	{ "NUM_LIGHTS", 0, 4, 5, 0, -1, -1, -1, 0, -1 },
+	{ "MORPHING", 0, 1, -1, 0, -1, -1, -1, 0, -1 },
+	{ "INTRO", 0, 1, 6, 0, -1, -1, -1, 0, -1 },
+	{ "HALFLAMBERT", 0, 1, 7, 0, -1, -1, -1, 0, -1 },
+	{ "FLASHLIGHT", 0, 0, -1, 0, -1, -1, -1, 0, -1 },
+	{ "LIGHTWARPTEXTURE", 0, 1, 8, 0, -1, -1, -1, 0, -1 },
 };
 
 static const uint32 s_family_gbeye_refract_ps30_code[] = {
@@ -1894,12 +1894,12 @@ static const uint32 s_family_gbeye_refract_ps30_code[] = {
 	0x80080800, 0xa0ff000d, 0x0000ffff,
 };
 static const MtlFamilyCombo s_family_gbeye_refract_ps30_combos[] = {
-	{ "NUM_LIGHTS", 0, 4, 0, 0, -1, -1, 0, 0 },
-	{ "CASCADED_SHADOW_MAPPING", 0, 1, 1, 0, -1, -1, -1, 0 },
-	{ "LIGHTBUFFER_QUALITY", 0, 2, 2, 0, -1, -1, -1, 0 },
-	{ "LIGHTWARPTEXTURE", 0, 1, 3, 0, -1, -1, -1, 0 },
-	{ "SPHERETEXKILLCOMBO", 0, 1, 4, 0, -1, -1, -1, 0 },
-	{ "RAYTRACESPHERE", 0, 1, 5, 0, -1, -1, -1, 0 },
+	{ "NUM_LIGHTS", 0, 4, 0, 0, -1, -1, 0, 0, -1 },
+	{ "CASCADED_SHADOW_MAPPING", 0, 1, 1, 0, -1, -1, -1, 0, -1 },
+	{ "LIGHTBUFFER_QUALITY", 0, 2, 2, 0, -1, -1, -1, 0, -1 },
+	{ "LIGHTWARPTEXTURE", 0, 1, 3, 0, -1, -1, -1, 0, -1 },
+	{ "SPHERETEXKILLCOMBO", 0, 1, 4, 0, -1, -1, -1, 0, -1 },
+	{ "RAYTRACESPHERE", 0, 1, 5, 0, -1, -1, -1, 0, -1 },
 };
 
 static const uint32 s_family_depthwrite_vs30_code[] = {
@@ -2004,11 +2004,11 @@ static const uint32 s_family_depthwrite_vs30_code[] = {
 	0xe00c0000, 0x80e40000, 0x02000001, 0xe00c0001, 0x80e40000, 0x0000ffff,
 };
 static const MtlFamilyCombo s_family_depthwrite_vs30_combos[] = {
-	{ "COMPRESSED_VERTS", 0, 1, 0, 0, -1, -1, -1, 0 },
-	{ "SKINNING", 0, 1, 1, 0, -1, -1, -1, 0 },
-	{ "MORPHING", 0, 1, -1, 0, -1, -1, -1, 0 },
-	{ "PROP_MODE", 0, 1, 2, 0, -1, -1, -1, 0 },
-	{ "TREESWAY", 0, 2, 3, 0, -1, -1, -1, 0 },
+	{ "COMPRESSED_VERTS", 0, 1, 0, 0, -1, -1, -1, 0, -1 },
+	{ "SKINNING", 0, 1, 1, 0, -1, -1, -1, 0, -1 },
+	{ "MORPHING", 0, 1, -1, 0, -1, -1, -1, 0, -1 },
+	{ "PROP_MODE", 0, 1, 2, 0, -1, -1, -1, 0, -1 },
+	{ "TREESWAY", 0, 2, 3, 0, -1, -1, -1, 0, -1 },
 };
 
 static const uint32 s_family_depthwrite_ps30_code[] = {
@@ -2028,8 +2028,8 @@ static const uint32 s_family_depthwrite_ps30_code[] = {
 	0x0000ffff,
 };
 static const MtlFamilyCombo s_family_depthwrite_ps30_combos[] = {
-	{ "ALPHACLIP", 0, 1, 0, 0, -1, -1, -1, 0 },
-	{ "WRITECOLOR", 0, 1, 1, 0, -1, -1, -1, 0 },
+	{ "ALPHACLIP", 0, 1, 0, 0, -1, -1, -1, 0, -1 },
+	{ "WRITECOLOR", 0, 1, 1, 0, -1, -1, -1, 0, -1 },
 };
 
 static const uint32 s_family_introscreenspaceeffect_ps20b_code[] = {
@@ -2133,9 +2133,9 @@ static const uint32 s_family_introscreenspaceeffect_ps20b_code[] = {
 	0x800f0800, 0x80e40000, 0x0000ffff,
 };
 static const MtlFamilyCombo s_family_introscreenspaceeffect_ps20b_combos[] = {
-	{ "MODE", 0, 9, 0, 0, -1, -1, -1, 0 },
-	{ "CONVERT_TO_SRGB", 0, 1, -1, 0, -1, -1, -1, 0 },
-	{ "LINEAR_TO_SRGB", 0, 1, 1, 0, -1, -1, -1, 0 },
+	{ "MODE", 0, 9, 0, 0, -1, -1, -1, 0, -1 },
+	{ "CONVERT_TO_SRGB", 0, 1, -1, 0, -1, -1, -1, 0, -1 },
+	{ "LINEAR_TO_SRGB", 0, 1, 1, 0, -1, -1, -1, 0, -1 },
 };
 
 static const uint32 s_family_gbprop_gbuffer_vs30_code[] = {
@@ -2274,10 +2274,10 @@ static const uint32 s_family_gbprop_gbuffer_vs30_code[] = {
 	0x80aa0001, 0x02000001, 0xe00b0007, 0x80e40000, 0x0000ffff,
 };
 static const MtlFamilyCombo s_family_gbprop_gbuffer_vs30_combos[] = {
-	{ "SKINNING", 0, 1, 0, 0, -1, -1, -1, 0 },
-	{ "COMPRESSED_VERTS", 0, 1, 1, 0, -1, -1, -1, 0 },
-	{ "MORPHING", 0, 1, -1, 0, -1, -1, -1, 0 },
-	{ "TREESWAY", 0, 2, 2, 0, -1, -1, -1, 0 },
+	{ "SKINNING", 0, 1, 0, 0, -1, -1, -1, 0, -1 },
+	{ "COMPRESSED_VERTS", 0, 1, 1, 0, -1, -1, -1, 0, -1 },
+	{ "MORPHING", 0, 1, -1, 0, -1, -1, -1, 0, -1 },
+	{ "TREESWAY", 0, 2, 2, 0, -1, -1, -1, 0, -1 },
 };
 
 static const uint32 s_family_gbprop_gbuffer_ps30_togl_code[] = {
@@ -2375,11 +2375,11 @@ static const uint32 s_family_gbprop_gbuffer_ps30_togl_code[] = {
 	0x02000001, 0x80080000, 0xa0ff0001, 0x03000005, 0x80020802, 0x80ff0000, 0xa0ff0006, 0x0000ffff,
 };
 static const MtlFamilyCombo s_family_gbprop_gbuffer_ps30_togl_combos[] = {
-	{ "POM", 0, 1, 0, 0, 0, -1, -1, 0 },
-	{ "GBUFFER_QUALITY", 0, 3, 1, 0, -1, -1, -1, 0 },
-	{ "ALPHACLIP", 0, 1, 2, 0, -1, -1, -1, 0 },
-	{ "NEW_SPECMAP", 0, 2, 3, 0, -1, -1, -1, 0 },
-	{ "ALPHATEST2", 0, 1, 4, 0, -1, -1, -1, 0 },
+	{ "POM", 0, 1, 0, 0, 0, -1, -1, 0, -1 },
+	{ "GBUFFER_QUALITY", 0, 3, 1, 0, -1, -1, -1, 0, -1 },
+	{ "ALPHACLIP", 0, 1, 2, 0, -1, -1, -1, 0, -1 },
+	{ "NEW_SPECMAP", 0, 2, 3, 0, -1, -1, -1, 0, -1 },
+	{ "ALPHATEST2", 0, 1, 4, 0, -1, -1, -1, 0, -1 },
 };
 
 static const uint32 s_family_gbskin_gbuffer_ps30_togl_code[] = {
@@ -2494,11 +2494,11 @@ static const uint32 s_family_gbskin_gbuffer_ps30_togl_code[] = {
 	0x02000001, 0x80080800, 0xa0550006, 0x0000ffff,
 };
 static const MtlFamilyCombo s_family_gbskin_gbuffer_ps30_togl_combos[] = {
-	{ "POM", 0, 1, 0, 0, 0, -1, -1, 0 },
-	{ "GBUFFER_QUALITY", 0, 3, 1, 0, 1, -1, -1, 0 },
-	{ "ALPHACLIP", 0, 1, 2, 0, -1, -1, -1, 0 },
-	{ "WRINKLEMAP", 0, 1, 3, 0, -1, -1, -1, 0 },
-	{ "WEBBURN", 0, 1, 4, 0, -1, -1, -1, 0 },
+	{ "POM", 0, 1, 0, 0, 0, -1, -1, 0, -1 },
+	{ "GBUFFER_QUALITY", 0, 3, 1, 0, 1, -1, -1, 0, -1 },
+	{ "ALPHACLIP", 0, 1, 2, 0, -1, -1, -1, 0, -1 },
+	{ "WRINKLEMAP", 0, 1, 3, 0, -1, -1, -1, 0, -1 },
+	{ "WEBBURN", 0, 1, 4, 0, -1, -1, -1, 0, -1 },
 };
 
 static const uint32 s_family_gblight_ps30_togl_LIGHT_TYPE0_code[] = {
@@ -2838,18 +2838,27 @@ static const uint32 s_family_gblight_ps30_togl_LIGHT_TYPE0_code[] = {
 	0x800f0802, 0xa0aa0053, 0x0000002b, 0x0000ffff,
 };
 static const MtlFamilyCombo s_family_gblight_ps30_togl_LIGHT_TYPE0_combos[] = {
-	{ "LIGHTBUFFER_QUALITY", 0, 2, 0, 0, 3, -1, -1, 0 },
-	{ "GBUFFER_QUALITY", 0, 2, 1, 0, 1, -1, -1, 0 },
-	{ "SHADOW_FILTER_QUALITY", 0, 3, 2, 0, -1, -1, -1, 0 },
-	{ "CLIP_RANGE_ENABLED", 0, 1, 3, 0, -1, -1, -1, 0 },
-	{ "CLIP_DIR_ENABLED", 0, 1, 4, 0, -1, -1, -1, 0 },
-	{ "DEBUG_NORMALS", 0, 1, 5, 0, -1, -1, -1, 0 },
-	{ "FORCE_DIFFUSE_ONLY", 0, 1, 6, 0, -1, -1, -1, 0 },
-	{ "LIGHT_TYPE", 0, 2, -1, 0, -1, -1, -1, 0 },
-	{ "SHADOW", 0, 1, 7, 0, -1, -1, -1, 0 },
-	{ "TEXTLIGHT", 0, 1, 8, 0, 2, -1, -1, 0 },
-	{ "INSIDE_TYPE", 0, 2, 9, 2, 0, -1, -1, 0 },
-	{ "DX_TO_GL_ABSTRACTION", 0, 0, -1, 0, -1, -1, -1, 0 },
+	{ "LIGHTBUFFER_QUALITY", 0, 2, 0, 0, 3, -1, -1, 0, 0 },
+	{ "GBUFFER_QUALITY", 0, 2, 1, 0, 1, -1, -1, 0, 1 },
+	{ "SHADOW_FILTER_QUALITY", 0, 3, 2, 0, -1, -1, -1, 0, -1 },
+	{ "CLIP_RANGE_ENABLED", 0, 1, 3, 0, -1, -1, -1, 0, -1 },
+	{ "CLIP_DIR_ENABLED", 0, 1, 4, 0, -1, -1, -1, 0, -1 },
+	{ "DEBUG_NORMALS", 0, 1, 5, 0, -1, -1, -1, 0, -1 },
+	{ "FORCE_DIFFUSE_ONLY", 0, 1, 6, 0, -1, -1, -1, 0, -1 },
+	{ "LIGHT_TYPE", 0, 2, -1, 0, -1, -1, -1, 0, -1 },
+	{ "SHADOW", 0, 1, 7, 0, -1, -1, -1, 0, -1 },
+	{ "TEXTLIGHT", 0, 1, 8, 0, 2, -1, -1, 0, -1 },
+	{ "INSIDE_TYPE", 0, 2, 9, 2, 0, -1, -1, 0, -1 },
+	{ "DX_TO_GL_ABSTRACTION", 0, 0, -1, 0, -1, -1, -1, 0, -1 },
+};
+static const uint8 s_family_gblight_ps30_togl_LIGHT_TYPE0_variants[] = {
+	0, 0,
+	0, 1,
+	0, 2,
+	1, 1,
+	1, 2,
+	2, 1,
+	2, 2,
 };
 
 static const uint32 s_family_gblight_ps30_togl_LIGHT_TYPE1_code[] = {
@@ -3175,18 +3184,27 @@ static const uint32 s_family_gblight_ps30_togl_LIGHT_TYPE1_code[] = {
 	0xa0aa002d, 0x02000001, 0x800f0802, 0xa0aa002d, 0x0000002b, 0x0000ffff,
 };
 static const MtlFamilyCombo s_family_gblight_ps30_togl_LIGHT_TYPE1_combos[] = {
-	{ "LIGHTBUFFER_QUALITY", 0, 2, 0, 0, 3, -1, -1, 0 },
-	{ "GBUFFER_QUALITY", 0, 2, 1, 0, 1, -1, -1, 0 },
-	{ "SHADOW_FILTER_QUALITY", 0, 3, 2, 0, -1, -1, -1, 0 },
-	{ "CLIP_RANGE_ENABLED", 0, 1, 3, 0, -1, -1, -1, 0 },
-	{ "CLIP_DIR_ENABLED", 0, 1, 4, 0, -1, -1, -1, 0 },
-	{ "DEBUG_NORMALS", 0, 1, 5, 0, -1, -1, -1, 0 },
-	{ "FORCE_DIFFUSE_ONLY", 0, 1, 6, 0, -1, -1, -1, 0 },
-	{ "LIGHT_TYPE", 0, 2, -1, 0, -1, -1, -1, 1 },
-	{ "SHADOW", 0, 1, 7, 0, -1, -1, -1, 0 },
-	{ "TEXTLIGHT", 0, 1, 8, 0, 2, -1, -1, 0 },
-	{ "INSIDE_TYPE", 0, 2, 9, 2, 0, -1, -1, 0 },
-	{ "DX_TO_GL_ABSTRACTION", 0, 0, -1, 0, -1, -1, -1, 0 },
+	{ "LIGHTBUFFER_QUALITY", 0, 2, 0, 0, 3, -1, -1, 0, 0 },
+	{ "GBUFFER_QUALITY", 0, 2, 1, 0, 1, -1, -1, 0, 1 },
+	{ "SHADOW_FILTER_QUALITY", 0, 3, 2, 0, -1, -1, -1, 0, -1 },
+	{ "CLIP_RANGE_ENABLED", 0, 1, 3, 0, -1, -1, -1, 0, -1 },
+	{ "CLIP_DIR_ENABLED", 0, 1, 4, 0, -1, -1, -1, 0, -1 },
+	{ "DEBUG_NORMALS", 0, 1, 5, 0, -1, -1, -1, 0, -1 },
+	{ "FORCE_DIFFUSE_ONLY", 0, 1, 6, 0, -1, -1, -1, 0, -1 },
+	{ "LIGHT_TYPE", 0, 2, -1, 0, -1, -1, -1, 1, -1 },
+	{ "SHADOW", 0, 1, 7, 0, -1, -1, -1, 0, -1 },
+	{ "TEXTLIGHT", 0, 1, 8, 0, 2, -1, -1, 0, -1 },
+	{ "INSIDE_TYPE", 0, 2, 9, 2, 0, -1, -1, 0, -1 },
+	{ "DX_TO_GL_ABSTRACTION", 0, 0, -1, 0, -1, -1, -1, 0, -1 },
+};
+static const uint8 s_family_gblight_ps30_togl_LIGHT_TYPE1_variants[] = {
+	0, 0,
+	0, 1,
+	0, 2,
+	1, 1,
+	1, 2,
+	2, 1,
+	2, 2,
 };
 
 static const uint32 s_family_gblight_ps30_togl_LIGHT_TYPE2_code[] = {
@@ -3516,18 +3534,27 @@ static const uint32 s_family_gblight_ps30_togl_LIGHT_TYPE2_code[] = {
 	0x0000ffff,
 };
 static const MtlFamilyCombo s_family_gblight_ps30_togl_LIGHT_TYPE2_combos[] = {
-	{ "LIGHTBUFFER_QUALITY", 0, 2, 0, 0, 3, -1, -1, 0 },
-	{ "GBUFFER_QUALITY", 0, 2, 1, 0, 1, -1, -1, 0 },
-	{ "SHADOW_FILTER_QUALITY", 0, 3, 2, 0, -1, -1, -1, 0 },
-	{ "CLIP_RANGE_ENABLED", 0, 1, 3, 0, -1, -1, -1, 0 },
-	{ "CLIP_DIR_ENABLED", 0, 1, 4, 0, -1, -1, -1, 0 },
-	{ "DEBUG_NORMALS", 0, 1, 5, 0, -1, -1, -1, 0 },
-	{ "FORCE_DIFFUSE_ONLY", 0, 1, 6, 0, -1, -1, -1, 0 },
-	{ "LIGHT_TYPE", 0, 2, -1, 0, -1, -1, -1, 2 },
-	{ "SHADOW", 0, 1, 7, 0, -1, -1, -1, 0 },
-	{ "TEXTLIGHT", 0, 1, 8, 0, 2, -1, -1, 0 },
-	{ "INSIDE_TYPE", 0, 2, 9, 2, 0, -1, -1, 0 },
-	{ "DX_TO_GL_ABSTRACTION", 0, 0, -1, 0, -1, -1, -1, 0 },
+	{ "LIGHTBUFFER_QUALITY", 0, 2, 0, 0, 3, -1, -1, 0, 0 },
+	{ "GBUFFER_QUALITY", 0, 2, 1, 0, 1, -1, -1, 0, 1 },
+	{ "SHADOW_FILTER_QUALITY", 0, 3, 2, 0, -1, -1, -1, 0, -1 },
+	{ "CLIP_RANGE_ENABLED", 0, 1, 3, 0, -1, -1, -1, 0, -1 },
+	{ "CLIP_DIR_ENABLED", 0, 1, 4, 0, -1, -1, -1, 0, -1 },
+	{ "DEBUG_NORMALS", 0, 1, 5, 0, -1, -1, -1, 0, -1 },
+	{ "FORCE_DIFFUSE_ONLY", 0, 1, 6, 0, -1, -1, -1, 0, -1 },
+	{ "LIGHT_TYPE", 0, 2, -1, 0, -1, -1, -1, 2, -1 },
+	{ "SHADOW", 0, 1, 7, 0, -1, -1, -1, 0, -1 },
+	{ "TEXTLIGHT", 0, 1, 8, 0, 2, -1, -1, 0, -1 },
+	{ "INSIDE_TYPE", 0, 2, 9, 2, 0, -1, -1, 0, -1 },
+	{ "DX_TO_GL_ABSTRACTION", 0, 0, -1, 0, -1, -1, -1, 0, -1 },
+};
+static const uint8 s_family_gblight_ps30_togl_LIGHT_TYPE2_variants[] = {
+	0, 0,
+	0, 1,
+	0, 2,
+	1, 1,
+	1, 2,
+	2, 1,
+	2, 2,
 };
 
 static const uint32 s_family_vertexlit_and_unlit_generic_vs30_code[] = {
@@ -3686,23 +3713,23 @@ static const uint32 s_family_vertexlit_and_unlit_generic_vs30_code[] = {
 	0x0000ffff,
 };
 static const MtlFamilyCombo s_family_vertexlit_and_unlit_generic_vs30_combos[] = {
-	{ "COMPRESSED_VERTS", 0, 1, 0, 0, -1, -1, -1, 0 },
-	{ "DYNAMIC_LIGHT", 0, 1, 1, 0, -1, -1, -1, 0 },
-	{ "STATIC_LIGHT_VERTEX", 0, 1, 2, 0, -1, -1, -1, 0 },
-	{ "STATIC_LIGHT_LIGHTMAP", 0, 1, 3, 0, -1, -1, -1, 0 },
-	{ "DOWATERFOG", 0, 1, 4, 0, -1, -1, -1, 0 },
-	{ "SKINNING", 0, 1, 5, 0, -1, -1, -1, 0 },
-	{ "LIGHTING_PREVIEW", 0, 1, 6, 0, -1, -1, -1, 0 },
-	{ "MORPHING", 0, 1, -1, 0, -1, -1, -1, 0 },
-	{ "VERTEXCOLOR", 0, 1, 7, 0, -1, -1, -1, 0 },
-	{ "CUBEMAP", 0, 1, 8, 0, -1, -1, -1, 0 },
-	{ "HALFLAMBERT", 0, 1, 9, 0, -1, -1, -1, 0 },
-	{ "FLASHLIGHT", 0, 1, 10, 0, -1, -1, -1, 0 },
-	{ "SEAMLESS_BASE", 0, 1, 11, 0, -1, -1, -1, 0 },
-	{ "SEAMLESS_DETAIL", 0, 1, 12, 0, -1, -1, -1, 0 },
-	{ "SEPARATE_DETAIL_UVS", 0, 1, 13, 0, -1, -1, -1, 0 },
-	{ "DECAL", 0, 1, 14, 0, -1, -1, -1, 0 },
-	{ "DONT_GAMMA_CONVERT_VERTEX_COLOR", 0, 1, 15, 0, -1, -1, -1, 0 },
+	{ "COMPRESSED_VERTS", 0, 1, 0, 0, -1, -1, -1, 0, -1 },
+	{ "DYNAMIC_LIGHT", 0, 1, 1, 0, -1, -1, -1, 0, -1 },
+	{ "STATIC_LIGHT_VERTEX", 0, 1, 2, 0, -1, -1, -1, 0, -1 },
+	{ "STATIC_LIGHT_LIGHTMAP", 0, 1, 3, 0, -1, -1, -1, 0, -1 },
+	{ "DOWATERFOG", 0, 1, 4, 0, -1, -1, -1, 0, -1 },
+	{ "SKINNING", 0, 1, 5, 0, -1, -1, -1, 0, -1 },
+	{ "LIGHTING_PREVIEW", 0, 1, 6, 0, -1, -1, -1, 0, -1 },
+	{ "MORPHING", 0, 1, -1, 0, -1, -1, -1, 0, -1 },
+	{ "VERTEXCOLOR", 0, 1, 7, 0, -1, -1, -1, 0, -1 },
+	{ "CUBEMAP", 0, 1, 8, 0, -1, -1, -1, 0, -1 },
+	{ "HALFLAMBERT", 0, 1, 9, 0, -1, -1, -1, 0, -1 },
+	{ "FLASHLIGHT", 0, 1, 10, 0, -1, -1, -1, 0, -1 },
+	{ "SEAMLESS_BASE", 0, 1, 11, 0, -1, -1, -1, 0, -1 },
+	{ "SEAMLESS_DETAIL", 0, 1, 12, 0, -1, -1, -1, 0, -1 },
+	{ "SEPARATE_DETAIL_UVS", 0, 1, 13, 0, -1, -1, -1, 0, -1 },
+	{ "DECAL", 0, 1, 14, 0, -1, -1, -1, 0, -1 },
+	{ "DONT_GAMMA_CONVERT_VERTEX_COLOR", 0, 1, 15, 0, -1, -1, -1, 0, -1 },
 };
 
 static const uint32 s_family_vertexlit_and_unlit_generic_ps30_code[] = {
@@ -3929,34 +3956,34 @@ static const uint32 s_family_vertexlit_and_unlit_generic_ps30_code[] = {
 	0xa0e4001d, 0x04000004, 0x80070800, 0x80ff0000, 0x80e40000, 0x80f90001, 0x0000002b, 0x0000ffff,
 };
 static const MtlFamilyCombo s_family_vertexlit_and_unlit_generic_ps30_combos[] = {
-	{ "LIGHTING_PREVIEW", 0, 1, 0, 0, -1, -1, -1, 0 },
-	{ "FLASHLIGHTSHADOWS", 0, 1, -1, 0, -1, -1, -1, 0 },
-	{ "STATIC_LIGHT_LIGHTMAP", 0, 1, 1, 0, 4, -1, -1, 0 },
-	{ "DEBUG_LUXELS", 0, 1, 2, 0, -1, -1, -1, 0 },
-	{ "CSM_DEFERRED", 0, 1, 3, 0, -1, -1, -1, 0 },
-	{ "CSM_MODE", 0, 0, -1, 0, -1, -1, -1, 0 },
-	{ "DETAILTEXTURE", 0, 1, 4, 0, -1, -1, -1, 0 },
-	{ "CUBEMAP", 0, 1, 5, 0, 1, -1, -1, 0 },
-	{ "DIFFUSELIGHTING", 0, 1, 6, 0, -1, -1, -1, 0 },
-	{ "ENVMAPMASK", 0, 1, 7, 0, -1, -1, -1, 0 },
-	{ "BASEALPHAENVMAPMASK", 0, 1, 8, 0, -1, -1, -1, 0 },
-	{ "SELFILLUM", 0, 1, 9, 0, -1, -1, -1, 0 },
-	{ "VERTEXCOLOR", 0, 1, 10, 0, -1, -1, -1, 0 },
-	{ "FLASHLIGHT", 0, 1, -1, 0, -1, -1, -1, 0 },
-	{ "SELFILLUM_ENVMAPMASK_ALPHA", 0, 1, 11, 0, -1, -1, -1, 0 },
-	{ "DETAIL_BLEND_MODE", 0, 9, 12, 0, -1, -1, -1, 0 },
-	{ "DISTANCEALPHA", 0, 1, 13, 0, -1, -1, -1, 0 },
-	{ "SEAMLESS_BASE", 0, 0, -1, 0, -1, -1, -1, 0 },
-	{ "SEAMLESS_DETAIL", 0, 0, -1, 0, -1, -1, -1, 0 },
-	{ "DISTANCEALPHAFROMDETAIL", 0, 1, 14, 0, -1, -1, -1, 0 },
-	{ "SOFT_MASK", 0, 1, 15, 0, -1, -1, -1, 0 },
-	{ "OUTLINE", 0, 1, 16, 0, -1, -1, -1, 0 },
-	{ "OUTER_GLOW", 0, 1, 17, 0, 3, -1, -1, 0 },
-	{ "FLASHLIGHTDEPTHFILTERMODE", 0, 2, -1, 0, -1, -1, -1, 0 },
-	{ "DEPTHBLEND", 0, 1, 18, 0, 2, -1, -1, 0 },
-	{ "BLENDTINTBYBASEALPHA", 0, 1, 19, 0, -1, -1, -1, 0 },
-	{ "CUBEMAP_SPHERE_LEGACY", 0, 1, -1, 0, -1, -1, -1, 0 },
-	{ "CASCADED_SHADOW_MAPPING", 0, 1, 20, 0, -1, -1, -1, 0 },
+	{ "LIGHTING_PREVIEW", 0, 1, 0, 0, -1, -1, -1, 0, -1 },
+	{ "FLASHLIGHTSHADOWS", 0, 1, -1, 0, -1, -1, -1, 0, -1 },
+	{ "STATIC_LIGHT_LIGHTMAP", 0, 1, 1, 0, 4, -1, -1, 0, -1 },
+	{ "DEBUG_LUXELS", 0, 1, 2, 0, -1, -1, -1, 0, -1 },
+	{ "CSM_DEFERRED", 0, 1, 3, 0, -1, -1, -1, 0, -1 },
+	{ "CSM_MODE", 0, 0, -1, 0, -1, -1, -1, 0, -1 },
+	{ "DETAILTEXTURE", 0, 1, 4, 0, -1, -1, -1, 0, -1 },
+	{ "CUBEMAP", 0, 1, 5, 0, 1, -1, -1, 0, -1 },
+	{ "DIFFUSELIGHTING", 0, 1, 6, 0, -1, -1, -1, 0, -1 },
+	{ "ENVMAPMASK", 0, 1, 7, 0, -1, -1, -1, 0, -1 },
+	{ "BASEALPHAENVMAPMASK", 0, 1, 8, 0, -1, -1, -1, 0, -1 },
+	{ "SELFILLUM", 0, 1, 9, 0, -1, -1, -1, 0, -1 },
+	{ "VERTEXCOLOR", 0, 1, 10, 0, -1, -1, -1, 0, -1 },
+	{ "FLASHLIGHT", 0, 1, -1, 0, -1, -1, -1, 0, -1 },
+	{ "SELFILLUM_ENVMAPMASK_ALPHA", 0, 1, 11, 0, -1, -1, -1, 0, -1 },
+	{ "DETAIL_BLEND_MODE", 0, 9, 12, 0, -1, -1, -1, 0, -1 },
+	{ "DISTANCEALPHA", 0, 1, 13, 0, -1, -1, -1, 0, -1 },
+	{ "SEAMLESS_BASE", 0, 0, -1, 0, -1, -1, -1, 0, -1 },
+	{ "SEAMLESS_DETAIL", 0, 0, -1, 0, -1, -1, -1, 0, -1 },
+	{ "DISTANCEALPHAFROMDETAIL", 0, 1, 14, 0, -1, -1, -1, 0, -1 },
+	{ "SOFT_MASK", 0, 1, 15, 0, -1, -1, -1, 0, -1 },
+	{ "OUTLINE", 0, 1, 16, 0, -1, -1, -1, 0, -1 },
+	{ "OUTER_GLOW", 0, 1, 17, 0, 3, -1, -1, 0, -1 },
+	{ "FLASHLIGHTDEPTHFILTERMODE", 0, 2, -1, 0, -1, -1, -1, 0, -1 },
+	{ "DEPTHBLEND", 0, 1, 18, 0, 2, -1, -1, 0, -1 },
+	{ "BLENDTINTBYBASEALPHA", 0, 1, 19, 0, -1, -1, -1, 0, -1 },
+	{ "CUBEMAP_SPHERE_LEGACY", 0, 1, -1, 0, -1, -1, -1, 0, -1 },
+	{ "CASCADED_SHADOW_MAPPING", 0, 1, 20, 0, -1, -1, -1, 0, -1 },
 };
 
 static const uint32 s_family_aftershock_vs20_code[] = {
@@ -4031,8 +4058,8 @@ static const uint32 s_family_aftershock_vs20_code[] = {
 	0xe00b0006, 0x80e40001, 0xa0ea0005, 0x0000ffff,
 };
 static const MtlFamilyCombo s_family_aftershock_vs20_combos[] = {
-	{ "COMPRESSED_VERTS", 0, 1, 0, 0, -1, -1, -1, 0 },
-	{ "SKINNING", 0, 1, 1, 0, -1, -1, -1, 0 },
+	{ "COMPRESSED_VERTS", 0, 1, 0, 0, -1, -1, -1, 0, -1 },
+	{ "SKINNING", 0, 1, 1, 0, -1, -1, -1, 0, -1 },
 };
 
 static const uint32 s_family_black_vs20_code[] = {
@@ -4063,7 +4090,7 @@ static const uint32 s_family_black_vs20_code[] = {
 	0xa0e4000a, 0x03000009, 0xc0080000, 0x80e40003, 0xa0e4000b, 0x0000ffff,
 };
 static const MtlFamilyCombo s_family_black_vs20_combos[] = {
-	{ "SKINNING", 0, 1, 0, 0, -1, -1, -1, 0 },
+	{ "SKINNING", 0, 1, 0, 0, -1, -1, -1, 0, -1 },
 };
 
 static const uint32 s_family_bms_color_mod_pass_vs20_code[] = {
@@ -4100,8 +4127,8 @@ static const uint32 s_family_bms_color_mod_pass_vs20_code[] = {
 	0xa0e40031, 0x03000002, 0xe0020000, 0x80550000, 0x80000000, 0x0000ffff,
 };
 static const MtlFamilyCombo s_family_bms_color_mod_pass_vs20_combos[] = {
-	{ "SKINNING", 0, 1, 0, 0, -1, -1, -1, 0 },
-	{ "COMPRESSED_VERTS", 0, 1, 1, 0, -1, -1, -1, 0 },
+	{ "SKINNING", 0, 1, 0, 0, -1, -1, -1, 0, -1 },
+	{ "COMPRESSED_VERTS", 0, 1, 1, 0, -1, -1, -1, 0, -1 },
 };
 
 static const uint32 s_family_copyshader_vs30_code[] = {
@@ -4119,7 +4146,7 @@ static const uint32 s_family_copyshader_vs30_code[] = {
 	0xe00f0000, 0x90240000, 0xa0400000, 0xa0150000, 0x0000ffff,
 };
 static const MtlFamilyCombo s_family_copyshader_vs30_combos[] = {
-	{ "COPY_PARTIAL", 0, 1, 0, 0, -1, -1, -1, 0 },
+	{ "COPY_PARTIAL", 0, 1, 0, 0, -1, -1, -1, 0, -1 },
 };
 
 static const uint32 s_family_debugdrawdepth_vs20_code[] = {
@@ -4155,8 +4182,8 @@ static const uint32 s_family_debugdrawdepth_vs20_code[] = {
 	0x80040000, 0xa0000030, 0x03000005, 0xe0030000, 0x80aa0000, 0x80e40000, 0x0000ffff,
 };
 static const MtlFamilyCombo s_family_debugdrawdepth_vs20_combos[] = {
-	{ "COMPRESSED_VERTS", 0, 1, 0, 0, -1, -1, -1, 0 },
-	{ "SKINNING", 0, 1, 1, 0, -1, -1, -1, 0 },
+	{ "COMPRESSED_VERTS", 0, 1, 0, 0, -1, -1, -1, 0, -1 },
+	{ "SKINNING", 0, 1, 1, 0, -1, -1, -1, 0, -1 },
 };
 
 static const uint32 s_family_debugdrawenvmapmask_vs20_code[] = {
@@ -4192,8 +4219,8 @@ static const uint32 s_family_debugdrawenvmapmask_vs20_code[] = {
 	0xa0e40030, 0x03000009, 0xe0020000, 0x90e40003, 0xa0e40031, 0x0000ffff,
 };
 static const MtlFamilyCombo s_family_debugdrawenvmapmask_vs20_combos[] = {
-	{ "COMPRESSED_VERTS", 0, 1, 0, 0, -1, -1, -1, 0 },
-	{ "SKINNING", 0, 1, 1, 0, -1, -1, -1, 0 },
+	{ "COMPRESSED_VERTS", 0, 1, 0, 0, -1, -1, -1, 0, -1 },
+	{ "SKINNING", 0, 1, 1, 0, -1, -1, -1, 0, -1 },
 };
 
 static const uint32 s_family_debugtextureview_vs20_code[] = {
@@ -4207,7 +4234,7 @@ static const uint32 s_family_debugtextureview_vs20_code[] = {
 	0xc0080000, 0x90e40000, 0xa0e40007, 0x02000001, 0xe0030000, 0x90e40001, 0x0000ffff,
 };
 static const MtlFamilyCombo s_family_debugtextureview_vs20_combos[] = {
-	{ "COMPRESSED_VERTS", 0, 1, 0, 0, -1, -1, -1, 0 },
+	{ "COMPRESSED_VERTS", 0, 1, 0, 0, -1, -1, -1, 0, -1 },
 };
 
 static const uint32 s_family_emissive_scroll_blended_pass_vs20_code[] = {
@@ -4243,8 +4270,8 @@ static const uint32 s_family_emissive_scroll_blended_pass_vs20_code[] = {
 	0xa0e4000b, 0x02000001, 0xe0030000, 0x90e40003, 0x0000ffff,
 };
 static const MtlFamilyCombo s_family_emissive_scroll_blended_pass_vs20_combos[] = {
-	{ "COMPRESSED_VERTS", 0, 1, 0, 0, -1, -1, -1, 0 },
-	{ "SKINNING", 0, 1, 1, 0, -1, -1, -1, 0 },
+	{ "COMPRESSED_VERTS", 0, 1, 0, 0, -1, -1, -1, 0, -1 },
+	{ "SKINNING", 0, 1, 1, 0, -1, -1, -1, 0, -1 },
 };
 
 static const uint32 s_family_fillrate_vs20_code[] = {
@@ -4275,8 +4302,8 @@ static const uint32 s_family_fillrate_vs20_code[] = {
 	0xa0e4000a, 0x03000009, 0xc0080000, 0x80e40003, 0xa0e4000b, 0x0000ffff,
 };
 static const MtlFamilyCombo s_family_fillrate_vs20_combos[] = {
-	{ "DOWATERFOG", 0, 1, 0, 0, -1, -1, -1, 0 },
-	{ "SKINNING", 0, 1, 1, 0, -1, -1, -1, 0 },
+	{ "DOWATERFOG", 0, 1, 0, 0, -1, -1, -1, 0, -1 },
+	{ "SKINNING", 0, 1, 1, 0, -1, -1, -1, 0, -1 },
 };
 
 static const uint32 s_family_gblight_vs30_code[] = {
@@ -4298,7 +4325,7 @@ static const uint32 s_family_gblight_vs30_code[] = {
 	0x03000009, 0xe0080000, 0x80e40000, 0xa0e40011, 0x0000002b, 0x0000ffff,
 };
 static const MtlFamilyCombo s_family_gblight_vs30_combos[] = {
-	{ "INSIDE_TYPE", 0, 2, 0, 0, -1, -1, -1, 0 },
+	{ "INSIDE_TYPE", 0, 2, 0, 0, -1, -1, -1, 0, -1 },
 };
 
 static const uint32 s_family_grdisk_ps30_code[] = {
@@ -4343,7 +4370,7 @@ static const uint32 s_family_grdisk_ps30_code[] = {
 	0x800f0801, 0xa0000001, 0x0000ffff,
 };
 static const MtlFamilyCombo s_family_grdisk_ps30_combos[] = {
-	{ "LIGHT_TYPE", 0, 1, 0, 0, -1, -1, -1, 0 },
+	{ "LIGHT_TYPE", 0, 1, 0, 0, -1, -1, -1, 0, -1 },
 };
 
 static const uint32 s_family_grdisk_vs30_code[] = {
@@ -4366,7 +4393,7 @@ static const uint32 s_family_grdisk_vs30_code[] = {
 	0x90e40001, 0x0000ffff,
 };
 static const MtlFamilyCombo s_family_grdisk_vs30_combos[] = {
-	{ "WORLDSPACE", 0, 1, 0, 0, -1, -1, -1, 0 },
+	{ "WORLDSPACE", 0, 1, 0, 0, -1, -1, -1, 0, -1 },
 };
 
 static const uint32 s_family_grportal_vs30_code[] = {
@@ -4403,9 +4430,9 @@ static const uint32 s_family_grportal_vs30_code[] = {
 	0x02000001, 0xe0070002, 0x80e40001, 0x02000001, 0xe0080002, 0xa0000000, 0x0000ffff,
 };
 static const MtlFamilyCombo s_family_grportal_vs30_combos[] = {
-	{ "COMPRESSED_VERTS", 0, 1, 0, 0, -1, -1, -1, 0 },
-	{ "SKINNING", 0, 1, 1, 0, -1, -1, -1, 0 },
-	{ "MODEL", 0, 1, 2, 0, -1, -1, -1, 0 },
+	{ "COMPRESSED_VERTS", 0, 1, 0, 0, -1, -1, -1, 0, -1 },
+	{ "SKINNING", 0, 1, 1, 0, -1, -1, -1, 0, -1 },
+	{ "MODEL", 0, 1, 2, 0, -1, -1, -1, 0, -1 },
 };
 
 static const uint32 s_family_grportalmask_vs30_code[] = {
@@ -4439,9 +4466,9 @@ static const uint32 s_family_grportalmask_vs30_code[] = {
 	0xe0040000, 0x80e40001, 0xa0e4000a, 0x03000009, 0xe0080000, 0x80e40001, 0xa0e4000b, 0x0000ffff,
 };
 static const MtlFamilyCombo s_family_grportalmask_vs30_combos[] = {
-	{ "COMPRESSED_VERTS", 0, 1, 0, 0, -1, -1, -1, 0 },
-	{ "SKINNING", 0, 1, 1, 0, -1, -1, -1, 0 },
-	{ "MODEL", 0, 1, 2, 0, -1, -1, -1, 0 },
+	{ "COMPRESSED_VERTS", 0, 1, 0, 0, -1, -1, -1, 0, -1 },
+	{ "SKINNING", 0, 1, 1, 0, -1, -1, -1, 0, -1 },
+	{ "MODEL", 0, 1, 2, 0, -1, -1, -1, 0, -1 },
 };
 
 static const uint32 s_family_nihi_vortex_shield_vs30_code[] = {
@@ -4478,10 +4505,10 @@ static const uint32 s_family_nihi_vortex_shield_vs30_code[] = {
 	0x0000ffff,
 };
 static const MtlFamilyCombo s_family_nihi_vortex_shield_vs30_combos[] = {
-	{ "COMPRESSED_VERTS", 0, 1, 0, 0, -1, -1, -1, 0 },
-	{ "DOWATERFOG", 0, 0, -1, 0, -1, -1, -1, 0 },
-	{ "SKINNING", 0, 0, -1, 0, -1, -1, -1, 0 },
-	{ "VERTEXCOLOR", 0, 0, -1, 0, -1, -1, -1, 0 },
+	{ "COMPRESSED_VERTS", 0, 1, 0, 0, -1, -1, -1, 0, -1 },
+	{ "DOWATERFOG", 0, 0, -1, 0, -1, -1, -1, 0, -1 },
+	{ "SKINNING", 0, 0, -1, 0, -1, -1, -1, 0, -1 },
+	{ "VERTEXCOLOR", 0, 0, -1, 0, -1, -1, -1, 0, -1 },
 };
 
 static const uint32 s_family_nihishield_vs30_code[] = {
@@ -4514,10 +4541,10 @@ static const uint32 s_family_nihishield_vs30_code[] = {
 	0x0000ffff,
 };
 static const MtlFamilyCombo s_family_nihishield_vs30_combos[] = {
-	{ "COMPRESSED_VERTS", 0, 1, 0, 0, -1, -1, -1, 0 },
-	{ "DOWATERFOG", 0, 0, -1, 0, -1, -1, -1, 0 },
-	{ "SKINNING", 0, 0, -1, 0, -1, -1, -1, 0 },
-	{ "VERTEXCOLOR", 0, 0, -1, 0, -1, -1, -1, 0 },
+	{ "COMPRESSED_VERTS", 0, 1, 0, 0, -1, -1, -1, 0, -1 },
+	{ "DOWATERFOG", 0, 0, -1, 0, -1, -1, -1, 0, -1 },
+	{ "SKINNING", 0, 0, -1, 0, -1, -1, -1, 0, -1 },
+	{ "VERTEXCOLOR", 0, 0, -1, 0, -1, -1, -1, 0, -1 },
 };
 
 static const uint32 s_family_portal_refract_vs20_code[] = {
@@ -4561,7 +4588,7 @@ static const uint32 s_family_portal_refract_vs20_code[] = {
 	0x80aa0001, 0x02000001, 0xe0040004, 0x80ff0001, 0x0000ffff,
 };
 static const MtlFamilyCombo s_family_portal_refract_vs20_combos[] = {
-	{ "STAGE", 0, 2, 0, 0, -1, -1, -1, 0 },
+	{ "STAGE", 0, 2, 0, 0, -1, -1, -1, 0, -1 },
 };
 
 static const uint32 s_family_portalstaticoverlay_vs20_code[] = {
@@ -4601,8 +4628,8 @@ static const uint32 s_family_portalstaticoverlay_vs20_code[] = {
 	0x90e40003, 0x02000001, 0xe0030001, 0x90e40003, 0x0000ffff,
 };
 static const MtlFamilyCombo s_family_portalstaticoverlay_vs20_combos[] = {
-	{ "SKINNING", 0, 1, 0, 0, -1, -1, -1, 0 },
-	{ "MODEL", 0, 1, 1, 0, -1, -1, -1, 0 },
+	{ "SKINNING", 0, 1, 0, 0, -1, -1, -1, 0, -1 },
+	{ "MODEL", 0, 1, 1, 0, -1, -1, -1, 0, -1 },
 };
 
 static const uint32 s_family_volume_clouds_vs20_code[] = {
@@ -4685,8 +4712,8 @@ static const uint32 s_family_volume_clouds_vs20_code[] = {
 	0x03000002, 0xe0020002, 0x80aa0000, 0x80550000, 0x0000ffff,
 };
 static const MtlFamilyCombo s_family_volume_clouds_vs20_combos[] = {
-	{ "COMPRESSED_VERTS", 0, 1, 0, 0, -1, -1, -1, 0 },
-	{ "SKINNING", 0, 1, 1, 0, -1, -1, -1, 0 },
+	{ "COMPRESSED_VERTS", 0, 1, 0, 0, -1, -1, -1, 0, -1 },
+	{ "SKINNING", 0, 1, 1, 0, -1, -1, -1, 0, -1 },
 };
 
 static const uint32 s_family_watercheap_vs30_code[] = {
@@ -4729,7 +4756,7 @@ static const uint32 s_family_watercheap_vs30_code[] = {
 	0x80e40003, 0x02000001, 0xe00f0009, 0x80e40004, 0x0000ffff,
 };
 static const MtlFamilyCombo s_family_watercheap_vs30_combos[] = {
-	{ "BLEND", 0, 1, 0, 0, -1, -1, -1, 0 },
+	{ "BLEND", 0, 1, 0, 0, -1, -1, -1, 0, -1 },
 };
 
 static const uint32 s_family_writez_vs20_code[] = {
@@ -4743,49 +4770,49 @@ static const uint32 s_family_writez_vs20_code[] = {
 	0x0000ffff,
 };
 static const MtlFamilyCombo s_family_writez_vs20_combos[] = {
-	{ "COMPRESSED_VERTS", 0, 1, 0, 0, -1, -1, -1, 0 },
-	{ "DOWATERFOG", 0, 1, 1, 0, -1, -1, -1, 0 },
+	{ "COMPRESSED_VERTS", 0, 1, 0, 0, -1, -1, -1, 0, -1 },
+	{ "DOWATERFOG", 0, 1, 1, 0, -1, -1, -1, 0, -1 },
 };
 
 static const MtlFamilyInfo s_mtlFamilies[] = {
-	{ "gbbrush_vs30", true, s_family_gbbrush_vs30_code, ARRAYSIZE( s_family_gbbrush_vs30_code ), 61, 2, s_family_gbbrush_vs30_combos, ARRAYSIZE( s_family_gbbrush_vs30_combos ) },
-	{ "gbbrush_ps30_togl", false, s_family_gbbrush_ps30_togl_code, ARRAYSIZE( s_family_gbbrush_ps30_togl_code ), 70, 6, s_family_gbbrush_ps30_togl_combos, ARRAYSIZE( s_family_gbbrush_ps30_togl_combos ) },
-	{ "gbskin_vs30_togl", true, s_family_gbskin_vs30_togl_code, ARRAYSIZE( s_family_gbskin_vs30_togl_code ), 217, 1, s_family_gbskin_vs30_togl_combos, ARRAYSIZE( s_family_gbskin_vs30_togl_combos ) },
-	{ "gbskin_ps30_togl", false, s_family_gbskin_ps30_togl_code, ARRAYSIZE( s_family_gbskin_ps30_togl_code ), 70, 5, s_family_gbskin_ps30_togl_combos, ARRAYSIZE( s_family_gbskin_ps30_togl_combos ) },
-	{ "gbprop_vs30_togl", true, s_family_gbprop_vs30_togl_code, ARRAYSIZE( s_family_gbprop_vs30_togl_code ), 217, 2, s_family_gbprop_vs30_togl_combos, ARRAYSIZE( s_family_gbprop_vs30_togl_combos ) },
-	{ "gbprop_ps30_togl", false, s_family_gbprop_ps30_togl_code, ARRAYSIZE( s_family_gbprop_ps30_togl_code ), 70, 5, s_family_gbprop_ps30_togl_combos, ARRAYSIZE( s_family_gbprop_ps30_togl_combos ) },
-	{ "gbeye_refract_vs30", true, s_family_gbeye_refract_vs30_code, ARRAYSIZE( s_family_gbeye_refract_vs30_code ), 217, 3, s_family_gbeye_refract_vs30_combos, ARRAYSIZE( s_family_gbeye_refract_vs30_combos ) },
-	{ "gbeye_refract_ps30", false, s_family_gbeye_refract_ps30_code, ARRAYSIZE( s_family_gbeye_refract_ps30_code ), 70, 2, s_family_gbeye_refract_ps30_combos, ARRAYSIZE( s_family_gbeye_refract_ps30_combos ) },
-	{ "depthwrite_vs30", true, s_family_depthwrite_vs30_code, ARRAYSIZE( s_family_depthwrite_vs30_code ), 217, 1, s_family_depthwrite_vs30_combos, ARRAYSIZE( s_family_depthwrite_vs30_combos ) },
-	{ "depthwrite_ps30", false, s_family_depthwrite_ps30_code, ARRAYSIZE( s_family_depthwrite_ps30_code ), 1, 1, s_family_depthwrite_ps30_combos, ARRAYSIZE( s_family_depthwrite_ps30_combos ) },
-	{ "introscreenspaceeffect_ps20b", false, s_family_introscreenspaceeffect_ps20b_code, ARRAYSIZE( s_family_introscreenspaceeffect_ps20b_code ), 1, 1, s_family_introscreenspaceeffect_ps20b_combos, ARRAYSIZE( s_family_introscreenspaceeffect_ps20b_combos ) },
-	{ "gbprop_gbuffer_vs30", true, s_family_gbprop_gbuffer_vs30_code, ARRAYSIZE( s_family_gbprop_gbuffer_vs30_code ), 217, 1, s_family_gbprop_gbuffer_vs30_combos, ARRAYSIZE( s_family_gbprop_gbuffer_vs30_combos ) },
-	{ "gbprop_gbuffer_ps30_togl", false, s_family_gbprop_gbuffer_ps30_togl_code, ARRAYSIZE( s_family_gbprop_gbuffer_ps30_togl_code ), 70, 2, s_family_gbprop_gbuffer_ps30_togl_combos, ARRAYSIZE( s_family_gbprop_gbuffer_ps30_togl_combos ) },
-	{ "gbskin_gbuffer_ps30_togl", false, s_family_gbskin_gbuffer_ps30_togl_code, ARRAYSIZE( s_family_gbskin_gbuffer_ps30_togl_code ), 70, 2, s_family_gbskin_gbuffer_ps30_togl_combos, ARRAYSIZE( s_family_gbskin_gbuffer_ps30_togl_combos ) },
-	{ "gblight_ps30_togl", false, s_family_gblight_ps30_togl_LIGHT_TYPE0_code, ARRAYSIZE( s_family_gblight_ps30_togl_LIGHT_TYPE0_code ), 60, 3, s_family_gblight_ps30_togl_LIGHT_TYPE0_combos, ARRAYSIZE( s_family_gblight_ps30_togl_LIGHT_TYPE0_combos ) },
-	{ "gblight_ps30_togl", false, s_family_gblight_ps30_togl_LIGHT_TYPE1_code, ARRAYSIZE( s_family_gblight_ps30_togl_LIGHT_TYPE1_code ), 60, 3, s_family_gblight_ps30_togl_LIGHT_TYPE1_combos, ARRAYSIZE( s_family_gblight_ps30_togl_LIGHT_TYPE1_combos ) },
-	{ "gblight_ps30_togl", false, s_family_gblight_ps30_togl_LIGHT_TYPE2_code, ARRAYSIZE( s_family_gblight_ps30_togl_LIGHT_TYPE2_code ), 60, 3, s_family_gblight_ps30_togl_LIGHT_TYPE2_combos, ARRAYSIZE( s_family_gblight_ps30_togl_LIGHT_TYPE2_combos ) },
-	{ "vertexlit_and_unlit_generic_vs30", true, s_family_vertexlit_and_unlit_generic_vs30_code, ARRAYSIZE( s_family_vertexlit_and_unlit_generic_vs30_code ), 217, 4, s_family_vertexlit_and_unlit_generic_vs30_combos, ARRAYSIZE( s_family_vertexlit_and_unlit_generic_vs30_combos ) },
-	{ "vertexlit_and_unlit_generic_ps30", false, s_family_vertexlit_and_unlit_generic_ps30_code, ARRAYSIZE( s_family_vertexlit_and_unlit_generic_ps30_code ), 100, 6, s_family_vertexlit_and_unlit_generic_ps30_combos, ARRAYSIZE( s_family_vertexlit_and_unlit_generic_ps30_combos ) },
-	{ "aftershock_vs20", true, s_family_aftershock_vs20_code, ARRAYSIZE( s_family_aftershock_vs20_code ), 217, 1, s_family_aftershock_vs20_combos, ARRAYSIZE( s_family_aftershock_vs20_combos ) },
-	{ "black_vs20", true, s_family_black_vs20_code, ARRAYSIZE( s_family_black_vs20_code ), 217, 1, s_family_black_vs20_combos, ARRAYSIZE( s_family_black_vs20_combos ) },
-	{ "bms_color_mod_pass_vs20", true, s_family_bms_color_mod_pass_vs20_code, ARRAYSIZE( s_family_bms_color_mod_pass_vs20_code ), 217, 1, s_family_bms_color_mod_pass_vs20_combos, ARRAYSIZE( s_family_bms_color_mod_pass_vs20_combos ) },
-	{ "copyshader_vs30", true, s_family_copyshader_vs30_code, ARRAYSIZE( s_family_copyshader_vs30_code ), 11, 1, s_family_copyshader_vs30_combos, ARRAYSIZE( s_family_copyshader_vs30_combos ) },
-	{ "debugdrawdepth_vs20", true, s_family_debugdrawdepth_vs20_code, ARRAYSIZE( s_family_debugdrawdepth_vs20_code ), 217, 1, s_family_debugdrawdepth_vs20_combos, ARRAYSIZE( s_family_debugdrawdepth_vs20_combos ) },
-	{ "debugdrawenvmapmask_vs20", true, s_family_debugdrawenvmapmask_vs20_code, ARRAYSIZE( s_family_debugdrawenvmapmask_vs20_code ), 217, 1, s_family_debugdrawenvmapmask_vs20_combos, ARRAYSIZE( s_family_debugdrawenvmapmask_vs20_combos ) },
-	{ "debugtextureview_vs20", true, s_family_debugtextureview_vs20_code, ARRAYSIZE( s_family_debugtextureview_vs20_code ), 8, 1, s_family_debugtextureview_vs20_combos, ARRAYSIZE( s_family_debugtextureview_vs20_combos ) },
-	{ "emissive_scroll_blended_pass_vs20", true, s_family_emissive_scroll_blended_pass_vs20_code, ARRAYSIZE( s_family_emissive_scroll_blended_pass_vs20_code ), 217, 1, s_family_emissive_scroll_blended_pass_vs20_combos, ARRAYSIZE( s_family_emissive_scroll_blended_pass_vs20_combos ) },
-	{ "fillrate_vs20", true, s_family_fillrate_vs20_code, ARRAYSIZE( s_family_fillrate_vs20_code ), 217, 1, s_family_fillrate_vs20_combos, ARRAYSIZE( s_family_fillrate_vs20_combos ) },
-	{ "gblight_vs30", true, s_family_gblight_vs30_code, ARRAYSIZE( s_family_gblight_vs30_code ), 20, 1, s_family_gblight_vs30_combos, ARRAYSIZE( s_family_gblight_vs30_combos ) },
-	{ "grdisk_ps30", false, s_family_grdisk_ps30_code, ARRAYSIZE( s_family_grdisk_ps30_code ), 31, 1, s_family_grdisk_ps30_combos, ARRAYSIZE( s_family_grdisk_ps30_combos ) },
-	{ "grdisk_vs30", true, s_family_grdisk_vs30_code, ARRAYSIZE( s_family_grdisk_vs30_code ), 22, 1, s_family_grdisk_vs30_combos, ARRAYSIZE( s_family_grdisk_vs30_combos ) },
-	{ "grportal_vs30", true, s_family_grportal_vs30_code, ARRAYSIZE( s_family_grportal_vs30_code ), 217, 1, s_family_grportal_vs30_combos, ARRAYSIZE( s_family_grportal_vs30_combos ) },
-	{ "grportalmask_vs30", true, s_family_grportalmask_vs30_code, ARRAYSIZE( s_family_grportalmask_vs30_code ), 217, 1, s_family_grportalmask_vs30_combos, ARRAYSIZE( s_family_grportalmask_vs30_combos ) },
-	{ "nihi_vortex_shield_vs30", true, s_family_nihi_vortex_shield_vs30_code, ARRAYSIZE( s_family_nihi_vortex_shield_vs30_code ), 61, 1, s_family_nihi_vortex_shield_vs30_combos, ARRAYSIZE( s_family_nihi_vortex_shield_vs30_combos ) },
-	{ "nihishield_vs30", true, s_family_nihishield_vs30_code, ARRAYSIZE( s_family_nihishield_vs30_code ), 61, 1, s_family_nihishield_vs30_combos, ARRAYSIZE( s_family_nihishield_vs30_combos ) },
-	{ "portal_refract_vs20", true, s_family_portal_refract_vs20_code, ARRAYSIZE( s_family_portal_refract_vs20_code ), 61, 1, s_family_portal_refract_vs20_combos, ARRAYSIZE( s_family_portal_refract_vs20_combos ) },
-	{ "portalstaticoverlay_vs20", true, s_family_portalstaticoverlay_vs20_code, ARRAYSIZE( s_family_portalstaticoverlay_vs20_code ), 217, 1, s_family_portalstaticoverlay_vs20_combos, ARRAYSIZE( s_family_portalstaticoverlay_vs20_combos ) },
-	{ "volume_clouds_vs20", true, s_family_volume_clouds_vs20_code, ARRAYSIZE( s_family_volume_clouds_vs20_code ), 217, 1, s_family_volume_clouds_vs20_combos, ARRAYSIZE( s_family_volume_clouds_vs20_combos ) },
-	{ "watercheap_vs30", true, s_family_watercheap_vs30_code, ARRAYSIZE( s_family_watercheap_vs30_code ), 61, 1, s_family_watercheap_vs30_combos, ARRAYSIZE( s_family_watercheap_vs30_combos ) },
-	{ "writez_vs20", true, s_family_writez_vs20_code, ARRAYSIZE( s_family_writez_vs20_code ), 8, 1, s_family_writez_vs20_combos, ARRAYSIZE( s_family_writez_vs20_combos ) },
+	{ "gbbrush_vs30", true, s_family_gbbrush_vs30_code, ARRAYSIZE( s_family_gbbrush_vs30_code ), 61, 2, s_family_gbbrush_vs30_combos, ARRAYSIZE( s_family_gbbrush_vs30_combos ), nullptr, 0, 0 },
+	{ "gbbrush_ps30_togl", false, s_family_gbbrush_ps30_togl_code, ARRAYSIZE( s_family_gbbrush_ps30_togl_code ), 70, 6, s_family_gbbrush_ps30_togl_combos, ARRAYSIZE( s_family_gbbrush_ps30_togl_combos ), nullptr, 0, 0 },
+	{ "gbskin_vs30_togl", true, s_family_gbskin_vs30_togl_code, ARRAYSIZE( s_family_gbskin_vs30_togl_code ), 217, 1, s_family_gbskin_vs30_togl_combos, ARRAYSIZE( s_family_gbskin_vs30_togl_combos ), nullptr, 0, 0 },
+	{ "gbskin_ps30_togl", false, s_family_gbskin_ps30_togl_code, ARRAYSIZE( s_family_gbskin_ps30_togl_code ), 70, 5, s_family_gbskin_ps30_togl_combos, ARRAYSIZE( s_family_gbskin_ps30_togl_combos ), nullptr, 0, 0 },
+	{ "gbprop_vs30_togl", true, s_family_gbprop_vs30_togl_code, ARRAYSIZE( s_family_gbprop_vs30_togl_code ), 217, 2, s_family_gbprop_vs30_togl_combos, ARRAYSIZE( s_family_gbprop_vs30_togl_combos ), nullptr, 0, 0 },
+	{ "gbprop_ps30_togl", false, s_family_gbprop_ps30_togl_code, ARRAYSIZE( s_family_gbprop_ps30_togl_code ), 70, 5, s_family_gbprop_ps30_togl_combos, ARRAYSIZE( s_family_gbprop_ps30_togl_combos ), nullptr, 0, 0 },
+	{ "gbeye_refract_vs30", true, s_family_gbeye_refract_vs30_code, ARRAYSIZE( s_family_gbeye_refract_vs30_code ), 217, 3, s_family_gbeye_refract_vs30_combos, ARRAYSIZE( s_family_gbeye_refract_vs30_combos ), nullptr, 0, 0 },
+	{ "gbeye_refract_ps30", false, s_family_gbeye_refract_ps30_code, ARRAYSIZE( s_family_gbeye_refract_ps30_code ), 70, 2, s_family_gbeye_refract_ps30_combos, ARRAYSIZE( s_family_gbeye_refract_ps30_combos ), nullptr, 0, 0 },
+	{ "depthwrite_vs30", true, s_family_depthwrite_vs30_code, ARRAYSIZE( s_family_depthwrite_vs30_code ), 217, 1, s_family_depthwrite_vs30_combos, ARRAYSIZE( s_family_depthwrite_vs30_combos ), nullptr, 0, 0 },
+	{ "depthwrite_ps30", false, s_family_depthwrite_ps30_code, ARRAYSIZE( s_family_depthwrite_ps30_code ), 1, 1, s_family_depthwrite_ps30_combos, ARRAYSIZE( s_family_depthwrite_ps30_combos ), nullptr, 0, 0 },
+	{ "introscreenspaceeffect_ps20b", false, s_family_introscreenspaceeffect_ps20b_code, ARRAYSIZE( s_family_introscreenspaceeffect_ps20b_code ), 1, 1, s_family_introscreenspaceeffect_ps20b_combos, ARRAYSIZE( s_family_introscreenspaceeffect_ps20b_combos ), nullptr, 0, 0 },
+	{ "gbprop_gbuffer_vs30", true, s_family_gbprop_gbuffer_vs30_code, ARRAYSIZE( s_family_gbprop_gbuffer_vs30_code ), 217, 1, s_family_gbprop_gbuffer_vs30_combos, ARRAYSIZE( s_family_gbprop_gbuffer_vs30_combos ), nullptr, 0, 0 },
+	{ "gbprop_gbuffer_ps30_togl", false, s_family_gbprop_gbuffer_ps30_togl_code, ARRAYSIZE( s_family_gbprop_gbuffer_ps30_togl_code ), 70, 2, s_family_gbprop_gbuffer_ps30_togl_combos, ARRAYSIZE( s_family_gbprop_gbuffer_ps30_togl_combos ), nullptr, 0, 0 },
+	{ "gbskin_gbuffer_ps30_togl", false, s_family_gbskin_gbuffer_ps30_togl_code, ARRAYSIZE( s_family_gbskin_gbuffer_ps30_togl_code ), 70, 2, s_family_gbskin_gbuffer_ps30_togl_combos, ARRAYSIZE( s_family_gbskin_gbuffer_ps30_togl_combos ), nullptr, 0, 0 },
+	{ "gblight_ps30_togl", false, s_family_gblight_ps30_togl_LIGHT_TYPE0_code, ARRAYSIZE( s_family_gblight_ps30_togl_LIGHT_TYPE0_code ), 60, 3, s_family_gblight_ps30_togl_LIGHT_TYPE0_combos, ARRAYSIZE( s_family_gblight_ps30_togl_LIGHT_TYPE0_combos ), s_family_gblight_ps30_togl_LIGHT_TYPE0_variants, 7, 2 },
+	{ "gblight_ps30_togl", false, s_family_gblight_ps30_togl_LIGHT_TYPE1_code, ARRAYSIZE( s_family_gblight_ps30_togl_LIGHT_TYPE1_code ), 60, 3, s_family_gblight_ps30_togl_LIGHT_TYPE1_combos, ARRAYSIZE( s_family_gblight_ps30_togl_LIGHT_TYPE1_combos ), s_family_gblight_ps30_togl_LIGHT_TYPE1_variants, 7, 2 },
+	{ "gblight_ps30_togl", false, s_family_gblight_ps30_togl_LIGHT_TYPE2_code, ARRAYSIZE( s_family_gblight_ps30_togl_LIGHT_TYPE2_code ), 60, 3, s_family_gblight_ps30_togl_LIGHT_TYPE2_combos, ARRAYSIZE( s_family_gblight_ps30_togl_LIGHT_TYPE2_combos ), s_family_gblight_ps30_togl_LIGHT_TYPE2_variants, 7, 2 },
+	{ "vertexlit_and_unlit_generic_vs30", true, s_family_vertexlit_and_unlit_generic_vs30_code, ARRAYSIZE( s_family_vertexlit_and_unlit_generic_vs30_code ), 217, 4, s_family_vertexlit_and_unlit_generic_vs30_combos, ARRAYSIZE( s_family_vertexlit_and_unlit_generic_vs30_combos ), nullptr, 0, 0 },
+	{ "vertexlit_and_unlit_generic_ps30", false, s_family_vertexlit_and_unlit_generic_ps30_code, ARRAYSIZE( s_family_vertexlit_and_unlit_generic_ps30_code ), 100, 6, s_family_vertexlit_and_unlit_generic_ps30_combos, ARRAYSIZE( s_family_vertexlit_and_unlit_generic_ps30_combos ), nullptr, 0, 0 },
+	{ "aftershock_vs20", true, s_family_aftershock_vs20_code, ARRAYSIZE( s_family_aftershock_vs20_code ), 217, 1, s_family_aftershock_vs20_combos, ARRAYSIZE( s_family_aftershock_vs20_combos ), nullptr, 0, 0 },
+	{ "black_vs20", true, s_family_black_vs20_code, ARRAYSIZE( s_family_black_vs20_code ), 217, 1, s_family_black_vs20_combos, ARRAYSIZE( s_family_black_vs20_combos ), nullptr, 0, 0 },
+	{ "bms_color_mod_pass_vs20", true, s_family_bms_color_mod_pass_vs20_code, ARRAYSIZE( s_family_bms_color_mod_pass_vs20_code ), 217, 1, s_family_bms_color_mod_pass_vs20_combos, ARRAYSIZE( s_family_bms_color_mod_pass_vs20_combos ), nullptr, 0, 0 },
+	{ "copyshader_vs30", true, s_family_copyshader_vs30_code, ARRAYSIZE( s_family_copyshader_vs30_code ), 11, 1, s_family_copyshader_vs30_combos, ARRAYSIZE( s_family_copyshader_vs30_combos ), nullptr, 0, 0 },
+	{ "debugdrawdepth_vs20", true, s_family_debugdrawdepth_vs20_code, ARRAYSIZE( s_family_debugdrawdepth_vs20_code ), 217, 1, s_family_debugdrawdepth_vs20_combos, ARRAYSIZE( s_family_debugdrawdepth_vs20_combos ), nullptr, 0, 0 },
+	{ "debugdrawenvmapmask_vs20", true, s_family_debugdrawenvmapmask_vs20_code, ARRAYSIZE( s_family_debugdrawenvmapmask_vs20_code ), 217, 1, s_family_debugdrawenvmapmask_vs20_combos, ARRAYSIZE( s_family_debugdrawenvmapmask_vs20_combos ), nullptr, 0, 0 },
+	{ "debugtextureview_vs20", true, s_family_debugtextureview_vs20_code, ARRAYSIZE( s_family_debugtextureview_vs20_code ), 8, 1, s_family_debugtextureview_vs20_combos, ARRAYSIZE( s_family_debugtextureview_vs20_combos ), nullptr, 0, 0 },
+	{ "emissive_scroll_blended_pass_vs20", true, s_family_emissive_scroll_blended_pass_vs20_code, ARRAYSIZE( s_family_emissive_scroll_blended_pass_vs20_code ), 217, 1, s_family_emissive_scroll_blended_pass_vs20_combos, ARRAYSIZE( s_family_emissive_scroll_blended_pass_vs20_combos ), nullptr, 0, 0 },
+	{ "fillrate_vs20", true, s_family_fillrate_vs20_code, ARRAYSIZE( s_family_fillrate_vs20_code ), 217, 1, s_family_fillrate_vs20_combos, ARRAYSIZE( s_family_fillrate_vs20_combos ), nullptr, 0, 0 },
+	{ "gblight_vs30", true, s_family_gblight_vs30_code, ARRAYSIZE( s_family_gblight_vs30_code ), 20, 1, s_family_gblight_vs30_combos, ARRAYSIZE( s_family_gblight_vs30_combos ), nullptr, 0, 0 },
+	{ "grdisk_ps30", false, s_family_grdisk_ps30_code, ARRAYSIZE( s_family_grdisk_ps30_code ), 31, 1, s_family_grdisk_ps30_combos, ARRAYSIZE( s_family_grdisk_ps30_combos ), nullptr, 0, 0 },
+	{ "grdisk_vs30", true, s_family_grdisk_vs30_code, ARRAYSIZE( s_family_grdisk_vs30_code ), 22, 1, s_family_grdisk_vs30_combos, ARRAYSIZE( s_family_grdisk_vs30_combos ), nullptr, 0, 0 },
+	{ "grportal_vs30", true, s_family_grportal_vs30_code, ARRAYSIZE( s_family_grportal_vs30_code ), 217, 1, s_family_grportal_vs30_combos, ARRAYSIZE( s_family_grportal_vs30_combos ), nullptr, 0, 0 },
+	{ "grportalmask_vs30", true, s_family_grportalmask_vs30_code, ARRAYSIZE( s_family_grportalmask_vs30_code ), 217, 1, s_family_grportalmask_vs30_combos, ARRAYSIZE( s_family_grportalmask_vs30_combos ), nullptr, 0, 0 },
+	{ "nihi_vortex_shield_vs30", true, s_family_nihi_vortex_shield_vs30_code, ARRAYSIZE( s_family_nihi_vortex_shield_vs30_code ), 61, 1, s_family_nihi_vortex_shield_vs30_combos, ARRAYSIZE( s_family_nihi_vortex_shield_vs30_combos ), nullptr, 0, 0 },
+	{ "nihishield_vs30", true, s_family_nihishield_vs30_code, ARRAYSIZE( s_family_nihishield_vs30_code ), 61, 1, s_family_nihishield_vs30_combos, ARRAYSIZE( s_family_nihishield_vs30_combos ), nullptr, 0, 0 },
+	{ "portal_refract_vs20", true, s_family_portal_refract_vs20_code, ARRAYSIZE( s_family_portal_refract_vs20_code ), 61, 1, s_family_portal_refract_vs20_combos, ARRAYSIZE( s_family_portal_refract_vs20_combos ), nullptr, 0, 0 },
+	{ "portalstaticoverlay_vs20", true, s_family_portalstaticoverlay_vs20_code, ARRAYSIZE( s_family_portalstaticoverlay_vs20_code ), 217, 1, s_family_portalstaticoverlay_vs20_combos, ARRAYSIZE( s_family_portalstaticoverlay_vs20_combos ), nullptr, 0, 0 },
+	{ "volume_clouds_vs20", true, s_family_volume_clouds_vs20_code, ARRAYSIZE( s_family_volume_clouds_vs20_code ), 217, 1, s_family_volume_clouds_vs20_combos, ARRAYSIZE( s_family_volume_clouds_vs20_combos ), nullptr, 0, 0 },
+	{ "watercheap_vs30", true, s_family_watercheap_vs30_code, ARRAYSIZE( s_family_watercheap_vs30_code ), 61, 1, s_family_watercheap_vs30_combos, ARRAYSIZE( s_family_watercheap_vs30_combos ), nullptr, 0, 0 },
+	{ "writez_vs20", true, s_family_writez_vs20_code, ARRAYSIZE( s_family_writez_vs20_code ), 8, 1, s_family_writez_vs20_combos, ARRAYSIZE( s_family_writez_vs20_combos ), nullptr, 0, 0 },
 };

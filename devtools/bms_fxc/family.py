@@ -7,6 +7,7 @@ A family source (materialsystem/stdshaders/*_family.fxc) starts with
     // FAMILY_BOOL_BASE: <n>                    (optional: the FAMILY_BOOL registers from b<n>, past the shader's own)
     // FAMILY_INT: <combo> ...                  (optional)
     // FAMILY_ONLY: <combo>=<value> ...         (optional)
+    // FAMILY_SPECIALIZE: <combo> ...           (optional)
 and uses the shader's combo names as values. Each combo with more than one value is an element of the float
 array g_FamilyCombo (common_family_fxc.h) from that register on, in the order shaderapi numbers combos (dynamic
 first, then static); a combo with one value is that literal. FB_<combo> is bool register b<i> for the i-th
@@ -19,7 +20,9 @@ combos with that value, the others keep their own programs, or another program o
 FAMILY.fxc@<combo>=<value>[,...] (more FAMILY_ONLY values: a shader whose combo changes a sampler's type is one program per
 value; tometal takes the first program a combo is a member of). The program is compiled with the retail compiler
 (fxcclient) and goes through tometal's usual D3D9 -> GLSL -> MSL path at runtime; tometal fills g_FamilyCombo
-from the static and dynamic combo index of the shader shaderapi asks for.
+from the static and dynamic combo index of the shader shaderapi asks for. FAMILY_SPECIALIZE combos are also function
+constants: tometal builds the program's general pipelines ahead for each set of their values that a kept combo has (the
+table's variants) and a draw takes the one its combo's values select.
 
 auto:<vcs name> in place of a family source converts the shader's recovered source (recovered.tsv) by itself, when that
 is straightforward: no texture read, and every #if on a combo inside a function body (it becomes a [branch] if) or a
@@ -42,6 +45,8 @@ REPO = Path(__file__).resolve().parents[2]
 TEXTURE_READ = re.compile(r"\btex(1D|2D|3D|CUBE)\w*\s*\(")
 # ToGL translates vertex constants c0..c227 and keeps c226 and c227 for the clip planes (DXABSTRACT_VS_PARAM_SLOTS).
 CONSTANT_LIMIT = {"vs": 226, "ps_3_0": 224, "ps": 32}
+# Pipelines built ahead for each variant of a FAMILY_SPECIALIZE program: keep it a handful.
+MAX_VARIANTS = 16
 
 
 class NotStraightforward(Exception):
@@ -215,6 +220,27 @@ class Family:
         self.int_base = 1 if self.cfg.profile.startswith("vs") else 0
         if self.int_base + len(self.ints) > 16:
             raise SystemExit(f"{path}: too many FAMILY_INT combos")
+        self.spec = []
+        for line in lines[1:]:
+            m = re.match(r"^//\s*FAMILY_SPECIALIZE:\s*(.*)$", line)
+            if m:
+                self.spec += m.group(1).split()
+        for name in self.spec:
+            if next((v[3] for v in self.vars if v[0] == name), -1) < 0:
+                raise SystemExit(f"{path}: FAMILY_SPECIALIZE {name} is not a combo with more than one value")
+        self.variants = self.spec_variants() if self.spec else []
+        if len(self.variants) > MAX_VARIANTS:
+            raise SystemExit(f"{path}: FAMILY_SPECIALIZE gives {len(self.variants)} variants, more than {MAX_VARIANTS}")
+
+    def spec_variants(self):
+        """The values of the FAMILY_SPECIALIZE combos that the program's kept combos have, sorted."""
+        found = set()
+        for index in self.cfg.kept():
+            for combo in index.tolist():
+                values = self.cfg.values(combo)
+                if all(values[name] == value for name, value in self.only.items()):
+                    found.add(tuple(values[name] for name in self.spec))
+        return sorted(found)
 
     def macros(self):
         out = [("FAMILY_COMBO_REG", f"c{self.register}"), ("FAMILY_COMBO_REGS", self.regs),
@@ -273,14 +299,21 @@ def table(families, codes):
             ne = next((i for i, v, equal in tests if not equal), -1)
             eq = next((i for i, v, equal in tests if equal), -1)
             n = fam.int_base + fam.ints.index(name) if name in fam.ints else -1
-            lines.append(f'\t{{ "{name}", {lo}, {hi}, {slot}, {value}, {ne}, {eq}, {n}, {fam.only.get(name, lo)} }},')
+            spec = fam.spec.index(name) if name in fam.spec else -1
+            lines.append(f'\t{{ "{name}", {lo}, {hi}, {slot}, {value}, {ne}, {eq}, {n}, {fam.only.get(name, lo)}, {spec} }},')
         lines.append("};")
+        if fam.variants:
+            lines.append(f"static const uint8 s_family_{fam.ident()}_variants[] = {{")
+            for v in fam.variants:
+                lines.append("\t" + ", ".join(str(x) for x in v) + ",")
+            lines.append("};")
         lines.append("")
     lines.append("static const MtlFamilyInfo s_mtlFamilies[] = {")
     for fam in families:
         lines.append(f'\t{{ "{fam.name}", {"true" if fam.cfg.profile.startswith("vs") else "false"}, '
                      f"s_family_{fam.ident()}_code, ARRAYSIZE( s_family_{fam.ident()}_code ), {fam.register}, {fam.regs}, "
-                     f"s_family_{fam.ident()}_combos, ARRAYSIZE( s_family_{fam.ident()}_combos ) }},")
+                     f"s_family_{fam.ident()}_combos, ARRAYSIZE( s_family_{fam.ident()}_combos ), " +
+                     (f"s_family_{fam.ident()}_variants, {len(fam.variants)}, {len(fam.spec)} }}," if fam.variants else "nullptr, 0, 0 },"))
     lines.append("};")
     return "\n".join(lines) + "\n"
 

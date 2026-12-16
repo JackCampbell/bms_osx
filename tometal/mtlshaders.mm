@@ -903,16 +903,94 @@ uint64 MtlTakeShaderWaitUs()
 	return s_shaderWaitUs.exchange( 0 );
 }
 
-// The pixel shader's function for an output mode (tometal/DESIGN.md): opaque, alpha test, or blend reading the colour
-// targets in dstMask. Made from the library once per variant (on any thread).
+// A family program's variant (from 1) as function constants: its FAMILY_SPECIALIZE combos' elements of g_FamilyCombo
+// (32 + element), and the bool (64 + n) and int registers (80 + n) the family derives from them (glsltomsl.cpp).
+static void MtlFamilyVariantConstants( const MtlFamilyInfo *info, uint variant, MTLFunctionConstantValues *cv )
+{
+	const uint8 *row = info->variants + ( variant - 1 ) * info->specCombos;
+	for ( uint i = 0; i < info->numCombos; i++ )
+	{
+		const MtlFamilyCombo &c = info->combos[i];
+		if ( c.spec < 0 )
+			continue;
+		const int value = row[c.spec];
+		const float f = (float)value;
+		[cv setConstantValue:&f type:MTLDataTypeFloat atIndex:32 + c.slot];
+		if ( c.neBoolReg >= 0 )
+		{
+			const bool b = value != c.boolValue;
+			[cv setConstantValue:&b type:MTLDataTypeBool atIndex:64 + c.neBoolReg];
+		}
+		if ( c.eqBoolReg >= 0 )
+		{
+			const bool b = value == c.boolValue;
+			[cv setConstantValue:&b type:MTLDataTypeBool atIndex:64 + c.eqBoolReg];
+		}
+		if ( c.intReg >= 0 )
+			[cv setConstantValue:&value type:MTLDataTypeInt atIndex:80 + c.intReg];
+	}
+}
+
+// A family member's combos, bools and ints as function constants: its draws' own pipelines run the program
+// specialised to its combo, as its own shader would.
+static void MtlFamilyOwnConstants( const MtlFamilyInfo *info, const MtlFamilyValues &v, MTLFunctionConstantValues *cv )
+{
+	for ( uint i = 0; i < info->numCombos; i++ )
+	{
+		const int slot = info->combos[i].slot;
+		if ( slot >= 0 )
+			[cv setConstantValue:&v.consts[slot / 4][slot % 4] type:MTLDataTypeFloat atIndex:32 + slot];
+	}
+	for ( uint n = 0; n < 16; n++ )
+	{
+		if ( ( v.boolMask >> n ) & 1 )
+		{
+			const bool b = ( v.bools >> n ) & 1;
+			[cv setConstantValue:&b type:MTLDataTypeBool atIndex:64 + n];
+		}
+		if ( ( v.intMask >> n ) & 1 )
+		{
+			const int value = v.ints[n];
+			[cv setConstantValue:&value type:MTLDataTypeInt atIndex:80 + n];
+		}
+	}
+}
+
 static std::mutex s_fnMutex;
-static id<MTLFunction> FragmentFunction( CMtlShader *ps, uint mode, uint dstMask )
+
+uint16 MtlFamilyOwnId( CMtlShader *program, const MtlFamilyValues &v )
+{
+	std::lock_guard<std::mutex> lock( s_fnMutex );
+	if ( program->m_ownValues.size() >= 0x7FFF )
+		return 0;
+	program->m_ownValues.push_back( v );
+	return (uint16)program->m_ownValues.size();
+}
+
+// The pixel shader's function for an output mode (tometal/DESIGN.md): opaque, alpha test, or blend reading the colour
+// targets in dstMask; for a family program, of a variant or a member's own specialisation (0: none). Made from the
+// library once each (on any thread).
+static id<MTLFunction> FragmentFunction( CMtlShader *ps, uint mode, uint dstMask, uint variant, uint own )
 {
 	const uint slot = mode == kMtlModeBlend ? 2 + dstMask : mode;
+	const bool varies = ps->m_familyInfo && ( own || ( variant && variant <= ps->m_familyInfo->numVariants ) );
+	const uint32 fnKey = ( own ? ( 0x10000u | own ) : variant ) << 8 | slot;
+	MtlFamilyValues ownValues;
 	{
 		std::lock_guard<std::mutex> lock( s_fnMutex );
-		if ( ps->m_fnModes[slot] || !ps->m_library )
+		if ( !ps->m_library )
+			return nil;
+		if ( !varies && ps->m_fnModes[slot] )
 			return ps->m_fnModes[slot];
+		auto it = varies ? ps->m_fnVariants.find( fnKey ) : ps->m_fnVariants.end();
+		if ( it != ps->m_fnVariants.end() )
+			return it->second;
+		if ( own )
+		{
+			if ( own > ps->m_ownValues.size() )
+				return nil;
+			ownValues = ps->m_ownValues[own - 1];
+		}
 	}
 	MTLFunctionConstantValues *cv = [MTLFunctionConstantValues new];
 	const uint32 m = mode;
@@ -922,11 +1000,17 @@ static id<MTLFunction> FragmentFunction( CMtlShader *ps, uint mode, uint dstMask
 		const bool reads = ( dstMask >> i ) & 1;
 		[cv setConstantValue:&reads type:MTLDataTypeBool atIndex:1 + i];
 	}
+	if ( own )
+		MtlFamilyOwnConstants( ps->m_familyInfo, ownValues, cv );
+	else if ( varies )
+		MtlFamilyVariantConstants( ps->m_familyInfo, variant, cv );
 	NSError *err = nil;
 	id<MTLFunction> fn = [ps->m_library newFunctionWithName:ps->m_entry constantValues:cv error:&err];
 	if ( !fn )
 		Warning( "tometal: fragment function %s: %s\n", ps->m_name.c_str(), [[err localizedDescription] UTF8String] );
 	std::lock_guard<std::mutex> lock( s_fnMutex );
+	if ( varies )
+		return ps->m_fnVariants.emplace( fnKey, fn ).first->second;
 	if ( !ps->m_fnModes[slot] )
 		ps->m_fnModes[slot] = fn;
 	return ps->m_fnModes[slot];
@@ -991,9 +1075,17 @@ static bool MtlWritesTarget( const CMtlShader *ps, int i )
 	return ( ps->m_fragDataMask & ( 1u << i ) ) || ( !ps->m_fragDataMask && i == 0 );
 }
 
+// A draw's colour targets: those its pixel shader writes, and of a family member's draw those its combo's own shader
+// writes (the program writes every output any combo has).
+static bool MtlDrawWritesTarget( const MtlPipelineKey &k, const CMtlShader *ps, int i )
+{
+	return MtlWritesTarget( ps, i ) && ( !( k.outputs & 0x10 ) || ( ( k.outputs >> i ) & 1 ) );
+}
+
 static MTLRenderPipelineDescriptor *PipelineDescriptor( CMtlDevice *dev, const MtlPipelineKey &k, CMtlShader *vs, CMtlShader *ps )
 {
-	const bool programmable = k.mode == kMtlModeBlend && dev->m_bProgrammableBlend;
+	// Blend mode without blend factors is the general pipeline (GeneralKey): it blends in the shader.
+	const bool programmable = k.mode == kMtlModeBlend && !k.srcBlend && dev->m_bProgrammableBlend;
 	uint dstMask = 0;
 	for ( int i = 0; i < 4; i++ )
 		if ( programmable && k.colorFormats[i] && MtlWritesTarget( ps, i ) )
@@ -1002,14 +1094,14 @@ static MTLRenderPipelineDescriptor *PipelineDescriptor( CMtlDevice *dev, const M
 	const uint fnMode = ( k.mode == kMtlModeBlend && !programmable ) ? (uint)kMtlModeAlphaTest : k.mode;
 	MTLRenderPipelineDescriptor *desc = [MTLRenderPipelineDescriptor new];
 	desc.vertexFunction = VertexFunction( dev, vs, k.layout );
-	desc.fragmentFunction = FragmentFunction( ps, fnMode, dstMask );
+	desc.fragmentFunction = FragmentFunction( ps, fnMode, dstMask, k.variant, k.own );
 	for ( int i = 0; i < 4; i++ )
 	{
 		if ( !k.colorFormats[i] )
 			continue;
 		MTLRenderPipelineColorAttachmentDescriptor *ca = desc.colorAttachments[i];
 		ca.pixelFormat = (MTLPixelFormat)k.colorFormats[i];
-		ca.writeMask = !MtlWritesTarget( ps, i ) ? MTLColorWriteMaskNone : programmable ? MTLColorWriteMaskAll : MtlWriteMask( k.writeMask );
+		ca.writeMask = !MtlDrawWritesTarget( k, ps, i ) ? MTLColorWriteMaskNone : programmable ? MTLColorWriteMaskAll : MtlWriteMask( k.writeMask );
 		if ( k.mode == kMtlModeBlend && !programmable )
 		{
 			// A target without alpha in GL (GL_RGB8 for X8R8G8B8 and R8G8B8) blends with a destination alpha of 1,
@@ -1098,12 +1190,14 @@ void CMtlDevice::PurgeDeadShaderPipelines()
 }
 
 // The pipeline that draws a key until the key's own is built: the pair's general pipeline. It reads the vertex input at
-// the draw, and on an Apple GPU it is blend mode, which draws any draw of the pair (the blend state's values, with
-// ONE/ZERO when blending is off, the write mask and the alpha test are draw-time data: MtlPSState).
+// the draw, and on an Apple GPU it is blend mode without blend factors, which draws any draw of the pair (the blend
+// state's values, with ONE/ZERO when blending is off, the write mask and the alpha test are draw-time data: MtlPSState).
 MtlPipelineKey CMtlDevice::GeneralKey( const MtlPipelineKey &k ) const
 {
 	MtlPipelineKey g = k;
 	g.layout = 0;
+	g.outputs = 0;
+	g.own = 0;
 	if ( m_bProgrammableBlend )
 	{
 		g.mode = kMtlModeBlend;
@@ -1116,26 +1210,36 @@ id<MTLRenderPipelineState> CMtlDevice::GetPipeline( const MtlPipelineKey &key, C
 {
 	std::unique_lock<std::mutex> lock( m_pipelineMutex );
 	auto it = m_pipelines.find( key );
+	// The pair's general pipeline of the draw's family variant, and the general pipeline of the program (variant 0).
 	const MtlPipelineKey gk = GeneralKey( key );
-	const bool general = !( gk == key );
-	if ( it != m_pipelines.end() && !it->second.building && ( it->second.pso || !general ) )
+	MtlPipelineKey base = gk;
+	base.variant = 0;
+	if ( it != m_pipelines.end() && !it->second.building && ( it->second.pso || key == base ) )
 		return it->second.pso;
-	if ( !general )
+	if ( key == base )
 		return FindOrBuildLocked( lock, key, vs, ps );
-	// The draw's own pipeline is not built (yet): the general pipeline draws it, the same image, and its own is built in
-	// the background.
+	// The draw's own pipeline (or its variant's general one) is not built (yet): a general pipeline draws it, the same
+	// image, and the missing ones are built in the background.
 	if ( it == m_pipelines.end() )
 		QueueAheadLocked( key, vs, ps, true );
-	auto g = m_pipelines.find( gk );
-	if ( g != m_pipelines.end() && !g->second.building && g->second.pso )
+	if ( !( gk == key ) && !( gk == base ) && !m_pipelines.count( gk ) )
+		QueueAheadLocked( gk, vs, ps, true );
+	for ( const MtlPipelineKey *k : { &gk, (const MtlPipelineKey *)&base } )
 	{
-		m_statGeneralDraws++;
-		return g->second.pso;
+		auto g = *k == key ? m_pipelines.end() : m_pipelines.find( *k );
+		if ( g != m_pipelines.end() && !g->second.building && g->second.pso )
+		{
+			m_statGeneralDraws++;
+			m_statVariantFallbacks += key.variant && k == &base;
+			return g->second.pso;
+		}
 	}
+	auto g = m_pipelines.find( base );
 	if ( g != m_pipelines.end() && !g->second.building )
 		return FindOrBuildLocked( lock, key, vs, ps );		// the general pipeline failed
 	m_statGeneralDraws++;
-	return FindOrBuildLocked( lock, gk, vs, ps );
+	m_statVariantFallbacks += key.variant != 0;
+	return FindOrBuildLocked( lock, base, vs, ps );
 }
 
 // A pipeline the draw cannot do without: built, or waited for if its ahead build is on the compiler.
@@ -1204,8 +1308,8 @@ id<MTLRenderPipelineState> CMtlDevice::BuildForDraw( const MtlPipelineKey &key, 
 			pairKeys += kv.first.vs == key.vs && kv.first.ps == key.ps && !( kv.first == key );
 	}
 	// pairKeys 0: the pair is not in the pair list; otherwise the list has it for other formats or sample counts.
-	MtlLog( "pipeline built for a draw (not built ahead): %s, mode %u mask %x layout %u, formats %u %u %u %u depth %u, %ux, %.1f ms; %u other keys of the pair\n",
-		MtlPairName( vs, ps ).c_str(), key.mode, key.writeMask, key.layout, key.colorFormats[0], key.colorFormats[1], key.colorFormats[2],
+	MtlLog( "pipeline built for a draw (not built ahead): %s, mode %u mask %x layout %u variant %u own %u, formats %u %u %u %u depth %u, %ux, %.1f ms; %u other keys of the pair\n",
+		MtlPairName( vs, ps ).c_str(), key.mode, key.writeMask, key.layout, key.variant, key.own, key.colorFormats[0], key.colorFormats[1], key.colorFormats[2],
 		key.colorFormats[3], key.depthFormat, key.samples, ms, pairKeys );
 	return pso;
 }
@@ -1229,6 +1333,20 @@ void CMtlDevice::QueueAheadLocked( const MtlPipelineKey &key, CMtlShader *vs, CM
 	else
 		q.push_back( { key, vs, ps, later } );
 	( later ? m_laterQueued : m_aheadQueued )++;
+	// A family program's general pipeline that a row of the pair list names (built before play): its variants' general
+	// pipelines too (tometal/DESIGN.md). Other format sets build a variant in the background at its first draw.
+	if ( !later && !key.variant && ps->m_familyInfo && GeneralKey( key ) == key )
+	{
+		for ( uint v = 1; v <= ps->m_familyInfo->numVariants; v++ )
+		{
+			MtlPipelineKey vk = key;
+			vk.variant = v;
+			if ( m_pipelines.count( vk ) )
+				continue;
+			QueueAheadLocked( vk, vs, ps, later, false );
+			m_variantKeys++;
+		}
+	}
 	PumpAheadLocked();
 }
 
@@ -1581,9 +1699,10 @@ void CMtlDevice::WaitAheadBuilds( const char *why )
 	CrossFamilyPairsLocked();
 	const uint queued = (uint)m_aheadQueue.size() + m_aheadInFlight;
 	m_pipelineBuilt.wait( lock, [this] { return m_aheadQueue.empty() && !m_aheadInFlight; } );
-	MtlLog( "pipelines ahead (%s): %u queued before play, %u queued in the background, %u for snapshot pairs (%zu left), %u built, "
-		"%u failed, %u in all (%.0f ms compiling); waited %.0f ms for %u; %u built for draws so far\n",
-		why, m_aheadQueued, m_laterQueued, m_programPairKeys, m_aheadLater.size() + m_laterInFlight, m_aheadBuilt, m_aheadFailed, (uint)m_pipelines.size(), m_aheadMs,
+	MtlLog( "pipelines ahead (%s): %u queued before play, %u queued in the background, %u for snapshot pairs (%zu left), %u family variants, "
+		"%u built, %u failed, %u in all (%.0f ms compiling); waited %.0f ms for %u; %u built for draws so far\n",
+		why, m_aheadQueued, m_laterQueued, m_programPairKeys, m_aheadLater.size() + m_laterInFlight, m_variantKeys, m_aheadBuilt, m_aheadFailed,
+		(uint)m_pipelines.size(), m_aheadMs,
 		( Plat_FloatTime() - t0 ) * 1000.0, queued, m_statPlayBuilds.load() );
 }
 
@@ -1712,6 +1831,7 @@ CMtlShader *CMtlDevice::FamilyShader( const MtlFamilyInfo *info )
 	else
 	{
 		sh->m_bFamily = true;
+		sh->m_familyInfo = info;
 		m_familyPrograms++;
 	}
 	m_families[info] = sh;
@@ -1763,6 +1883,36 @@ static uint MtlConstantHighWater( const DWORD *p, bool vertex )
 	return MAX( highest, 1u );
 }
 
+// The colour outputs a D3D9 pixel shader of model 2.0 or later writes (oC<n>; ToGL's glDrawBuffers lists those).
+static uint MtlWrittenColors( const DWORD *p )
+{
+	const uint32 count = MtlShaderTokenCount( p );
+	uint mask = 0;
+	for ( uint32 i = 1; i + 1 < count; )
+	{
+		const uint32 tok = p[i];
+		if ( ( tok & 0xFFFF ) == 0xFFFE )
+		{
+			i += 1 + ( ( tok >> 16 ) & 0x7FFF );
+			continue;
+		}
+		const uint32 op = tok & 0xFFFF, len = ( tok >> 24 ) & 0x0F;
+		if ( op != D3DSIO_DCL && op != D3DSIO_DEF && op != D3DSIO_DEFI && op != D3DSIO_DEFB )
+		{
+			for ( uint32 k = i + 1; k <= i + len && k < count; k++ )
+			{
+				const uint32 param = p[k];
+				if ( ( ( ( param >> 28 ) & 7 ) | ( ( param >> 8 ) & 0x18 ) ) == D3DSPR_COLOROUT )
+					mask |= 1u << ( param & 3 );
+				if ( param & D3DSHADER_ADDRESSMODE_MASK )
+					k++;		// its relative address token
+			}
+		}
+		i += 1 + len;
+	}
+	return mask;
+}
+
 // The samplers a D3D9 shader of model 2.0 or later declares (dcl_* s<n>).
 static uint MtlDeclaredSamplers( const DWORD *p )
 {
@@ -1799,6 +1949,7 @@ static bool MtlFamilyMember( const MtlFamilyInfo *info, const char *pLabel, cons
 	uint64 combo = (uint64)nStatic + (uint64)nDynamic;
 	MtlFamilyValues v;
 	v.member = true;
+	uint8 specValues[16] = {};
 	v.reg = info->reg;
 	v.regs = info->regs;
 	for ( uint i = 0; i < info->numCombos; i++ )
@@ -1811,6 +1962,8 @@ static bool MtlFamilyMember( const MtlFamilyInfo *info, const char *pLabel, cons
 			v.consts[c.slot / 4][c.slot % 4] = (float)value;
 		else if ( value != c.only )
 			return false;
+		if ( c.spec >= 0 && c.spec < (int)ARRAYSIZE( specValues ) )
+			specValues[c.spec] = (uint8)value;
 		if ( c.neBoolReg >= 0 )
 		{
 			v.boolMask |= 1u << c.neBoolReg;
@@ -1829,7 +1982,16 @@ static bool MtlFamilyMember( const MtlFamilyInfo *info, const char *pLabel, cons
 	}
 	if ( combo || info->regs > ARRAYSIZE( v.consts ) )
 		return false;
+	for ( uint i = 0; i < info->numVariants && info->specCombos <= ARRAYSIZE( specValues ); i++ )
+	{
+		if ( !memcmp( info->variants + i * info->specCombos, specValues, info->specCombos ) )
+		{
+			v.variant = (uint16)( i + 1 );
+			break;
+		}
+	}
 	v.samplerMask = info->vertex ? 0 : MtlDeclaredSamplers( pFunction );
+	v.colorOutputs = info->vertex ? 0 : (uint8)MtlWrittenColors( pFunction );
 	v.highWater = (uint16)MtlConstantHighWater( pFunction, info->vertex );
 	*out = v;
 	return true;

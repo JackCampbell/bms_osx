@@ -401,6 +401,47 @@ int ParseIndex( const std::string &name, const char *prefix )
 	return atoi( p );
 }
 
+// A shader family's variant (tometal/DESIGN.md): function constants that replace its combo register elements (32 + the
+// element), bool registers (64 + n) and int registers (80 + n) where the pipeline defines them; the others are read
+// from the state buffer.
+std::string FamilyVariantConstants( int familyRegs )
+{
+	std::string o;
+	char buf[256];
+	for ( int i = 0; i < familyRegs * 4; i++ )
+	{
+		snprintf( buf, sizeof( buf ), "constant float togl_fs%d [[function_constant( %d )]];\nconstant bool togl_fd%d = is_function_constant_defined( togl_fs%d );\n"
+			"constant float togl_fv%d = togl_fd%d ? togl_fs%d : 0.0;\n", i, 32 + i, i, i, i, i, i );
+		o += buf;
+	}
+	for ( int i = 0; i < 16; i++ )
+	{
+		snprintf( buf, sizeof( buf ), "constant bool togl_bs%d [[function_constant( %d )]];\nconstant bool togl_bd%d = is_function_constant_defined( togl_bs%d );\n"
+			"constant bool togl_bv%d = togl_bd%d ? togl_bs%d : false;\n", i, 64 + i, i, i, i, i, i );
+		o += buf;
+		snprintf( buf, sizeof( buf ), "constant int togl_is%d [[function_constant( %d )]];\nconstant bool togl_id%d = is_function_constant_defined( togl_is%d );\n"
+			"constant int togl_iv%d = togl_id%d ? togl_is%d : 0;\n", i, 80 + i, i, i, i, i, i );
+		o += buf;
+	}
+	return o;
+}
+
+// The family program's combo registers at the start of its function: togl_fc<k> for c<familyReg + k>.
+std::string FamilyComboRegisters( int familyRegs )
+{
+	std::string o;
+	char buf[320];
+	for ( int k = 0; k < familyRegs; k++ )
+	{
+		const int e = 4 * k;
+		snprintf( buf, sizeof( buf ), "\tconst float4 togl_fc%d = float4( togl_fd%d ? togl_fv%d : togl_state.fc[%d].x, togl_fd%d ? togl_fv%d : togl_state.fc[%d].y, "
+			"togl_fd%d ? togl_fv%d : togl_state.fc[%d].z, togl_fd%d ? togl_fv%d : togl_state.fc[%d].w );\n",
+			k, e, e, k, e + 1, e + 1, k, e + 2, e + 2, k, e + 3, e + 3, k );
+		o += buf;
+	}
+	return o;
+}
+
 } // namespace
 
 bool GLSLToMSL( const std::string &glsl, bool vertex, std::string *msl, std::string *error, MSLShaderInfo *info, int familyReg, int familyRegs )
@@ -553,7 +594,8 @@ bool GLSLToMSL( const std::string &glsl, bool vertex, std::string *msl, std::str
 	}
 	body = ReplaceAll( body, "discard;", "discard_fragment();" );
 
-	// A family program's combo registers (g_FamilyCombo, read directly) come from the state buffer's fc[].
+	// A family program's combo registers (g_FamilyCombo, read directly) are togl_fc<k>: the state buffer's fc[], or a
+	// variant's function constants.
 	if ( familyRegs > 0 )
 	{
 		const std::string bank = vertex ? "vc[" : "pc[";
@@ -571,7 +613,7 @@ bool GLSLToMSL( const std::string &glsl, bool vertex, std::string *msl, std::str
 			out.append( body, pos, at - pos );
 			if ( prefixOk && reg >= familyReg && reg < familyReg + familyRegs )
 			{
-				out += "togl_state.fc[" + std::to_string( reg - familyReg ) + "]";
+				out += "togl_fc" + std::to_string( reg - familyReg );
 				pos = end + 1;
 			}
 			else
@@ -674,6 +716,7 @@ bool GLSLToMSL( const std::string &glsl, bool vertex, std::string *msl, std::str
 			return false;
 		}
 		o += head;
+		o += FamilyVariantConstants( familyRegs );
 	}
 	else
 		o += s_preludeHead;
@@ -723,17 +766,24 @@ bool GLSLToMSL( const std::string &glsl, bool vertex, std::string *msl, std::str
 		for ( int i : ints )
 		{
 			// The device fills the register ToGL uploads (i0, the light count) and a shader family's own; the rest stay 0.
-			char buf[96];
-			snprintf( buf, sizeof( buf ), "\tint i%d = togl_state.vi[%d].x;\n", i, i );
+			char buf[160];
+			if ( familyRegs > 0 )
+				snprintf( buf, sizeof( buf ), "\tint i%d = togl_id%d ? togl_iv%d : togl_state.vi[%d].x;\n", i, i, i, i );
+			else
+				snprintf( buf, sizeof( buf ), "\tint i%d = togl_state.vi[%d].x;\n", i, i );
 			o += buf;
 		}
 		for ( int b : bools )
 		{
 			// The device fills the registers ToGL uploads (b0..b3) and a shader family's own; the rest stay 0.
-			char buf[96];
-			snprintf( buf, sizeof( buf ), "\tbool b%d = togl_state.vb[%d] != 0;\n", b, b );
+			char buf[160];
+			if ( familyRegs > 0 )
+				snprintf( buf, sizeof( buf ), "\tbool b%d = togl_bd%d ? togl_bv%d : togl_state.vb[%d] != 0;\n", b, b, b, b );
+			else
+				snprintf( buf, sizeof( buf ), "\tbool b%d = togl_state.vb[%d] != 0;\n", b, b );
 			o += buf;
 		}
+		o += FamilyComboRegisters( familyRegs );
 		o += "\tfloat4 gl_Position = float4( 0.0 );\n";
 		for ( const Varying &v : varyings )
 			o += "\tfloat4 " + v.name + " = float4( 0.0 );\n";
@@ -842,17 +892,24 @@ bool GLSLToMSL( const std::string &glsl, bool vertex, std::string *msl, std::str
 		for ( int i : ints )
 		{
 			// ToGL uploads no pixel shader int: the device fills a shader family's own, the rest stay 0.
-			char buf[96];
-			snprintf( buf, sizeof( buf ), "\tint i%d = togl_state.pi[%d].x;\n", i, i );
+			char buf[160];
+			if ( familyRegs > 0 )
+				snprintf( buf, sizeof( buf ), "\tint i%d = togl_id%d ? togl_iv%d : togl_state.pi[%d].x;\n", i, i, i, i );
+			else
+				snprintf( buf, sizeof( buf ), "\tint i%d = togl_state.pi[%d].x;\n", i, i );
 			o += buf;
 		}
 		for ( int b : bools )
 		{
 			// The device fills the register ToGL uploads (fb0) and a shader family's own; the rest stay 0.
-			char buf[96];
-			snprintf( buf, sizeof( buf ), "\tbool fb%d = togl_state.pb[%d] != 0;\n", b, b );
+			char buf[160];
+			if ( familyRegs > 0 )
+				snprintf( buf, sizeof( buf ), "\tbool fb%d = togl_bd%d ? togl_bv%d : togl_state.pb[%d] != 0;\n", b, b, b, b );
+			else
+				snprintf( buf, sizeof( buf ), "\tbool fb%d = togl_state.pb[%d] != 0;\n", b, b );
 			o += buf;
 		}
+		o += FamilyComboRegisters( familyRegs );
 		o += "\tfloat4 gl_FragData[4] = { float4( 0.0 ), float4( 0.0 ), float4( 0.0 ), float4( 0.0 ) };\n";
 		if ( info->writesDepth )
 			o += "\tfloat gl_FragDepth = gl_FragCoord.z;\n";

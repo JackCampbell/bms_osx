@@ -256,8 +256,12 @@ struct CMtlShader
 	NSString				*m_entry = @"togl_main";	// "togl_<hash>" in the shipped metallib
 	bool					m_bShipped = false;
 	bool					m_bFamily = false;		// a shader family's program: every combo of its shader
+	const struct MtlFamilyInfo	*m_familyInfo = nullptr;
 	id<MTLFunction>			m_fn = nil;
 	id<MTLFunction>			m_fnModes[2 + 16];		// PS: opaque, alpha test, blend by the targets it reads (FragmentFunction)
+	std::unordered_map<uint32, id<MTLFunction>>	m_fnVariants;	// PS: the same for a family variant (variant << 8 | mode slot) or own
+															// specialisation ((0x10000 | own) << 8 | mode slot)
+	std::vector<MtlFamilyValues>	m_ownValues;		// PS family program: its members' values by own specialisation (from 1)
 	std::unordered_map<uint32, id<MTLFunction>>	m_fnLayouts;	// VS: by vertex input layout, 0 reading it at the draw (VertexFunction)
 	bool					m_bCompileFailed = false;
 	dispatch_group_t		m_compileGroup = nullptr;	// left when the asynchronous compile finished
@@ -289,6 +293,7 @@ struct MtlFamilyCombo
 	int			neBoolReg, eqBoolReg;	// true when the combo is not boolValue (FB_<name>, FB_<name>_NOT_<v>) and when it is: b<n>, or -1
 	int			intReg;				// FI_<name> (the combo, a loop count): i<n>, or -1
 	int			only;				// slot -1: the value the program has (a combo of another value is not a member)
+	int			spec;				// FAMILY_SPECIALIZE: its column in MtlFamilyInfo::variants, or -1
 };
 struct MtlFamilyInfo
 {
@@ -299,6 +304,8 @@ struct MtlFamilyInfo
 	uint8					reg, regs;	// g_FamilyCombo
 	const MtlFamilyCombo	*combos;
 	uint					numCombos;
+	const uint8				*variants;	// the FAMILY_SPECIALIZE combos' values of each variant (numVariants rows of specCombos)
+	uint					numVariants, specCombos;
 };
 
 // A family member's combo values, bool and int registers in a draw's shader state (an int is a loop count: count,
@@ -362,6 +369,8 @@ struct CMtlQuery
 // A shader's identity in pipeline keys (MtlPipelineKey::vs/ps): a serial number, never reused, where the
 // pointer was (a new shader at a freed shader's address got the old shader's pipelines).
 inline uint64 MtlShaderKeyId( const CMtlShader *sh ) { return sh ? sh->m_serial : 0; }
+// A family member's own specialisation in its program (from 1; tometal/DESIGN.md), registered at its first draw.
+uint16 MtlFamilyOwnId( CMtlShader *program, const MtlFamilyValues &v );
 
 // A vertex input layout: MtlVSState::attr of the attributes the vertex shader reads, and the strides of their streams.
 struct MtlVertexLayout
@@ -385,10 +394,16 @@ struct MtlPipelineKey
 	uint8		mode;			// kMtlMode*
 	uint8		writeMask;		// opaque and alpha test: D3DCOLORWRITEENABLE (fixed-function, keeps hidden-surface removal)
 	uint8		alphaToCoverage;
-	// Without programmable blending (not an Apple GPU) blend mode is fixed-function: the D3D9 factors and op, and bit i
-	// of rgbOnly for a colour target i without alpha (MtlRgbOnly).
+	// Blend mode with factors is fixed-function: the D3D9 factors and op, and bit i of rgbOnly for a colour target i
+	// without alpha (MtlRgbOnly). Without them (an Apple GPU's general pipeline) it blends in the shader.
 	uint8		srcBlend, dstBlend, blendOp, rgbOnly;
 	uint32		layout;			// the vertex input the vertex function is specialised to (CMtlDevice::m_layouts), 0: read at the draw
+	uint16		variant;		// a family pixel shader's variant (MtlFamilyInfo::variants, from 1), 0: none
+	uint16		own;			// a family pixel shader member's own pipeline: every combo its member's (MtlFamilyOwnId), 0: none
+	// A family member's draw: 0x10 | the colour targets its combo's own shader writes (MtlFamilyValues::colorOutputs);
+	// 0: those its pixel shader writes.
+	uint8		outputs;
+	uint8		pad[3];
 
 	bool operator==( const MtlPipelineKey &o ) const { return memcmp( this, &o, sizeof( *this ) ) == 0; }
 };
@@ -580,7 +595,7 @@ struct CMtlDevice
 	std::vector<uint64>			m_deadShaders;		// serials of destroyed shaders, purged from m_pipelines (m_pipelineMutex)
 	void ForgetShader( const CMtlShader *sh );
 	void PurgeDeadShaderPipelines();
-	bool						m_bProgrammableBlend = false;	// Apple GPU: blend mode reads the colour targets ([[color(n)]])
+	bool						m_bProgrammableBlend = false;	// Apple GPU: the general pipeline blends in the shader ([[color(n)]])
 	struct AheadBuild { MtlPipelineKey key; CMtlShader *vs, *ps; bool later; };	// holds a reference to each shader
 	std::deque<AheadBuild>		m_aheadQueue;			// built before play (m_pipelineMutex)
 	std::deque<AheadBuild>		m_aheadLater;			// draws' own pipelines, built in the background (m_pipelineMutex)
@@ -598,12 +613,14 @@ struct CMtlDevice
 	std::vector<std::pair<CMtlShader *, CMtlShader *>>	m_familyPairs;
 	void CrossFamilyPairsLocked();
 	uint						m_programPairKeys = 0;	// queued by WarmProgramPair (m_pipelineMutex)
+	uint						m_variantKeys = 0;		// family variants' general pipelines queued (m_pipelineMutex)
 	uint						m_aheadQueued = 0, m_aheadBuilt = 0, m_aheadFailed = 0;	// (m_pipelineMutex)
 	uint						m_laterQueued = 0, m_laterBuilt = 0;					// (m_pipelineMutex)
 	double						m_aheadMs = 0;			// compile time of the ahead builds, summed (m_pipelineMutex)
 	std::atomic<uint>			m_statPlayBuilds{ 0 };	// pipelines a draw had to build: none was there (or still building)
 	std::atomic<uint>			m_statPlayWaits{ 0 };	// draws that waited for an ahead build in flight
 	std::atomic<uint>			m_statGeneralDraws{ 0 };	// pipeline changes to a general pipeline, the draw's own not built yet
+	std::atomic<uint>			m_statVariantFallbacks{ 0 };	// of those, to the family program's without the draw's variant
 	void QueueAheadLocked( const MtlPipelineKey &key, CMtlShader *vs, CMtlShader *ps, bool later, bool first = false );
 	void WarmKeyLocked( const MtlPipelineKey &key, CMtlShader *vs, CMtlShader *ps );
 	MtlPipelineKey GeneralKey( const MtlPipelineKey &k ) const;

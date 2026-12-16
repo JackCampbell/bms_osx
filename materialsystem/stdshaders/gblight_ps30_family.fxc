@@ -1,5 +1,6 @@
 // FAMILY: "gblight_ps30_togl" "GBLight_ps30_togl.fxc" "c60"
 // FAMILY_BOOL: INSIDE_TYPE!=2 GBUFFER_QUALITY TEXTLIGHT LIGHTBUFFER_QUALITY
+// FAMILY_SPECIALIZE: LIGHTBUFFER_QUALITY GBUFFER_QUALITY
 // gblight_ps30_fxc.h (GBLIGHT_TOGL) with every combo a draw-time value (devtools/bms_fxc/family.py): the combos are
 // uniforms in g_FamilyCombo (registers from c60) and each #if on a combo is a uniform branch. A branch that samples a
 // texture at computed coordinates tests a FAMILY_BOOL combo (ps_3_0 takes implicit gradients only under static flow
