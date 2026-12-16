@@ -137,13 +137,8 @@ def metal_projects(projects):
     return {'libtometal': tometal, 'shaderapimetal': shaderapimetal}
 
 
-def install_runtime(here, bld):
-    """waf install --destdir=DIR.
-
-    The game goes into a Steam Play tool at DIR (Steam's compatibilitytools.d/blackmesa_native): the runtime in
-    DIR/game, which the tool copies into Black Mesa's install folder at each launch. The dedicated server
-    (--bms-dedicated) goes straight into the Black Mesa Dedicated Server folder at DIR.
-    """
+def install_target(bld):
+    """The --destdir (and --prefix) of waf install, checked before anything builds."""
     destdir = Options.options.destdir
     if not destdir:
         raise Errors.WafError('Set --destdir to Steam\'s compatibilitytools.d/blackmesa_native folder')
@@ -151,6 +146,16 @@ def install_runtime(here, bld):
     if not bld.env.BMS_DEDICATED and (target / 'bms/gameinfo.txt').exists():
         raise Errors.WafError(f'{target} is the game folder. Set --destdir to Steam\'s '
                               'compatibilitytools.d/blackmesa_native folder')
+    return target
+
+
+def install_runtime(here, target, bld):
+    """waf install --destdir=DIR.
+
+    The game goes into a Steam Play tool at DIR (Steam's compatibilitytools.d/blackmesa_native): the runtime in
+    DIR/game, which the tool copies into Black Mesa's install folder at each launch. The dedicated server
+    (--bms-dedicated) goes straight into the Black Mesa Dedicated Server folder at DIR.
+    """
     sys.path[:0] = [str(here), str(here.parent / 'install')]
     import stage
     import notproton_tool
@@ -171,7 +176,7 @@ def install_runtime(here, bld):
 def build(bld):
     bld.jobs = min(bld.jobs, 4)
     if bld.cmd == 'install':
-        bld.add_post_fun(partial(install_runtime, Path(bld.path.abspath())))
+        bld.add_post_fun(partial(install_runtime, Path(bld.path.abspath()), install_target(bld)))
     if not bld.env.BMS_DEDICATED:
         # Register Qt's moc and rcc tasks without switching the non-Qt TUs to qxx.
         extensions = TaskGen.task_gen.mappings.copy()
