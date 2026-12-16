@@ -7,8 +7,8 @@ This branch is a native macOS port of [Black Mesa](https://store.steampowered.co
 Clone the repository with its submodules and run every command below from inside it:
 
 ```sh
-git clone --recursive --branch bms-xengine https://github.com/Yash-Singh1/source-engine-anniversary.git
-cd source-engine-anniversary
+git clone --recursive https://github.com/Yash-Singh1/bms_osx.git
+cd bms_osx
 ```
 
 Install the Xcode Command Line Tools (`xcode-select --install`), then the dependencies with [Homebrew](https://brew.sh):
