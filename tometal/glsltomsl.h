@@ -17,7 +17,8 @@
 //   varyings: [[user(<GLSL name>)]]; SM2 colours as user(gl_Color) / user(gl_SecondaryColor)
 //   output mode: function constant 0 (uint: 0 opaque, 1 alpha test, 2 blend; tometal/DESIGN.md); 1..4 (bool):
 //             blend mode reads colour target N; a shader family's variant: 32.. its combo register elements, 64.. its
-//             bools, 80.. its ints
+//             bools, 80.. its ints; 96 + its varyingMask bit: a family program's varying input (false: the vertex function
+//             does not write it, read as 0)
 //
 //==================================================================================================
 #ifndef TOMETAL_GLSLTOMSL_H
@@ -37,6 +38,7 @@ struct MSLShaderInfo
 	bool		writesDepth = false;
 	bool		usesClip = false;
 	std::vector<std::string>	varyings;	// VS outputs / PS inputs (user names)
+	uint32_t	varyingMask = 0;		// the same: oT<n> bit n, ocT<n> bit 16 + n
 };
 
 // familyReg, familyRegs: a shader family's program (tometal/DESIGN.md) reads those float constants from the state

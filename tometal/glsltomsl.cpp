@@ -15,9 +15,7 @@
 namespace
 {
 
-// The prelude and helpers go into an anonymous namespace, so the build step can link many translated
-// shaders into one metallib (their helpers have the same names); only the entry point, renamed per shader
-// there, is external. The types in the entry point's signature (state blocks, stage structs) stay outside:
+// The prelude and helpers go into an anonymous namespace; only the entry point is external. The types in the entry point's signature (state blocks, stage structs) stay outside:
 // a function whose signature names an unnamed-namespace type has internal linkage, and the compiler drops it.
 const char *s_preludeHead = R"MSL(#include <metal_stdlib>
 using namespace metal;
@@ -426,6 +424,19 @@ std::string FamilyVariantConstants( int familyRegs )
 	return o;
 }
 
+// A varying's bit in MSLShaderInfo::varyingMask: oT<n> n, ocT<n> 16 + n; -1 for the colours, which every vertex
+// function writes.
+int VaryingSlot( const std::string &name )
+{
+	int n = -1;
+	char tail;
+	if ( sscanf( name.c_str(), "oT%d%c", &n, &tail ) == 1 && n >= 0 && n < 16 )
+		return n;
+	if ( sscanf( name.c_str(), "ocT%d%c", &n, &tail ) == 1 && n >= 0 && n < 8 )
+		return 16 + n;
+	return -1;
+}
+
 // The family program's combo registers at the start of its function: togl_fc<k> for c<familyReg + k>.
 std::string FamilyComboRegisters( int familyRegs )
 {
@@ -703,8 +714,7 @@ bool GLSLToMSL( const std::string &glsl, bool vertex, std::string *msl, std::str
 	o.reserve( header.size() + body.size() + 4096 );
 	if ( familyRegs > 0 )
 	{
-		// A family program's state also carries its combo registers (MtlVSState::fc, MtlPSState::fc, at the end); every
-		// other shader's MSL stays as the shipped libraries have it.
+		// A family program's state also carries its combo registers (MtlVSState::fc, MtlPSState::fc, at the end).
 		std::string head = s_preludeHead;
 		head = ReplaceAll( head, "\tuint\tlength[8];\t\t// bytes of the stream's buffer from its offset\n};",
 			"\tuint\tlength[8];\t\t// bytes of the stream's buffer from its offset\n\tfloat4\tfc[8];\n};" );
@@ -733,6 +743,8 @@ bool GLSLToMSL( const std::string &glsl, bool vertex, std::string *msl, std::str
 		{
 			o += "\tfloat4 " + v.name + " [[user(" + v.name + ")]];\n";
 			info->varyings.push_back( v.name );
+			if ( VaryingSlot( v.name ) >= 0 )
+				info->varyingMask |= 1u << VaryingSlot( v.name );
 		}
 		// SM2 colours always go out (a PS reading gl_Color must find them, as GL's built-in varyings do).
 		o += "\tfloat4 gl_FrontColor [[user(gl_Color)]];\n\tfloat4 gl_FrontSecondaryColor [[user(gl_SecondaryColor)]];\n";
@@ -822,6 +834,21 @@ bool GLSLToMSL( const std::string &glsl, bool vertex, std::string *msl, std::str
 	}
 	else
 	{
+		// A family program reads every varying any of its combos reads; a pipeline whose vertex function does not write
+		// one (its combo never reads it) leaves it out: function constant 96 + its slot false.
+		if ( familyRegs > 0 )
+		{
+			for ( const Varying &v : varyings )
+			{
+				const int slot = VaryingSlot( v.name );
+				if ( slot < 0 )
+					continue;
+				char buf[256];
+				snprintf( buf, sizeof( buf ), "constant bool togl_hv%d [[function_constant( %d )]];\nconstant bool togl_in%d = is_function_constant_defined( togl_hv%d ) ? togl_hv%d : true;\n",
+					slot, 96 + slot, slot, slot, slot );
+				o += buf;
+			}
+		}
 		o += "struct togl_PSIn\n{\n";
 		if ( usesFragCoord || info->writesDepth )
 			o += "\tfloat4 togl_FragCoord [[position]];\n";
@@ -829,8 +856,12 @@ bool GLSLToMSL( const std::string &glsl, bool vertex, std::string *msl, std::str
 			o += "\tbool togl_FrontFacing [[front_facing]];\n";
 		for ( const Varying &v : varyings )
 		{
-			o += "\tfloat4 " + v.name + " [[user(" + v.name + ")" + ( v.centroid ? ", centroid_perspective" : "" ) + "]];\n";
+			const int slot = VaryingSlot( v.name );
+			const std::string gate = familyRegs > 0 && slot >= 0 ? ", function_constant( togl_in" + std::to_string( slot ) + " )" : "";
+			o += "\tfloat4 " + v.name + " [[user(" + v.name + ")" + ( v.centroid ? ", centroid_perspective" : "" ) + gate + "]];\n";
 			info->varyings.push_back( v.name );
+			if ( slot >= 0 )
+				info->varyingMask |= 1u << slot;
 		}
 		if ( usesColor )
 		{
@@ -884,7 +915,13 @@ bool GLSLToMSL( const std::string &glsl, bool vertex, std::string *msl, std::str
 		if ( usesFrontFacing )
 			o += "\tbool gl_FrontFacing = togl_in.togl_FrontFacing;\n";
 		for ( const Varying &v : varyings )
-			o += "\tfloat4 " + v.name + " = togl_in." + v.name + ";\n";
+		{
+			const int slot = VaryingSlot( v.name );
+			if ( familyRegs > 0 && slot >= 0 )
+				o += "\tfloat4 " + v.name + " = togl_in" + std::to_string( slot ) + " ? togl_in." + v.name + " : float4( 0.0 );\n";
+			else
+				o += "\tfloat4 " + v.name + " = togl_in." + v.name + ";\n";
+		}
 		if ( usesColor )
 			o += "\tfloat4 gl_Color = togl_in.gl_Color;\n";
 		if ( usesSecondaryColor )

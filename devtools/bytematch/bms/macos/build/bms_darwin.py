@@ -20,7 +20,6 @@ def options(opt):
                    help='native Steamworks or Steam bridge dylib')
     opt.add_option('--bms-vendor-lib-dir', help='directory of native protobuf 2.6 and OpenVR libraries')
     opt.add_option('--bms-ui-resources', default=UI_RESOURCES, help='directory containing BlackMesaUI.qrc')
-    opt.add_option('--bms-metal-corpus', help='MSL recorded by tometal (-mtl_dump_shaders) to build the tometal_shaders.*.metallib libraries from')
 
 
 def configure(conf):
@@ -29,7 +28,7 @@ def configure(conf):
     arch = conf.options.bms_arch
     deployment = {'arm64': '11.0', 'x86_64': '10.15'}[arch]
     conf.env.BMS_ARCH = arch
-    conf.env.BMS_MACOS_MIN = deployment     # also the shipped Metal shader libraries' target (build_metallib.py)
+    conf.env.BMS_MACOS_MIN = deployment
     conf.env.DEST_OS = 'darwin'
     if not conf.options.out:
         conf.fatal('Set --out to the directory for this architecture')
@@ -141,8 +140,6 @@ def configure(conf):
     if not steam.is_file():
         conf.fatal('Set --bms-steam-api to a native Steamworks or Steam bridge dylib')
     conf.env.BMS_STEAM = str(steam)
-    if conf.options.bms_metal_corpus:
-        conf.env.BMS_METAL_CORPUS = str(Path(conf.options.bms_metal_corpus).resolve())
     conf.env.LIBPATH_STEAM = [str(Path(conf.bldnode.abspath()) / 'game' / 'bin')]
     conf.env.LIB_STEAM = ['steam_api']
     conf.msg('Black Mesa Darwin target', f'{arch}, macOS {deployment}, dependencies under {brew}')

@@ -42,8 +42,8 @@ struct Record					// followed by mslLen bytes of MSL
 {
 	uint64_t	key, check;		// two hashes of the tokens and the translation inputs
 	uint64_t	mslHash;		// CMtlShader::m_hash
-	uint32_t	mslLen;			// 0: not stored (the shipped libraries had it)
-	uint32_t	flags;			// 1 vertex, 2 writes depth, 4 uses the clip vertex
+	uint32_t	mslLen;
+	uint32_t	flags;			// 1 vertex, 2 writes depth, 4 uses the clip vertex; bits 8..31 the varying mask
 	uint32_t	highWater, highWaterBone, samplerMask, samplerTypes, fragDataMask, attribMask;
 	uint8_t		attribMap[16];
 	uint64_t	sum;			// RecordSum of the fields above and the MSL

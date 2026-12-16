@@ -543,8 +543,8 @@ void CMtlDevice::LogSession()
 	char line[512];
 	MtlShaderStatsLine( line, sizeof( line ) );
 	MtlLog( "session: %llu routine background lines went to stdout only (mtl_log_console 0)\n", (unsigned long long)g_mtlQuietLines.load() );
-	MtlLog( "session: %s; shaders %u from the shipped libraries, %u compiled here; %u family members (%u family programs)\n", line,
-		m_shadersShipped.load(), m_shadersCompiled.load(), m_familyMembers.load(), m_familyPrograms.load() );
+	MtlLog( "session: %s; shaders %u compiled; %u family members (%u family programs)\n", line,
+		m_shadersCompiled.load(), m_familyMembers.load(), m_familyPrograms.load() );
 	std::lock_guard<std::mutex> lock( m_pipelineMutex );
 	MtlLog( "session: pipelines %u: %u built ahead (%u of them draws' own in the background, %u failed, %.0f ms compiling), "
 		"%u built for draws, %u draws waited for an ahead build, %u changes to a general pipeline (%u without the draw's family "
@@ -4273,9 +4273,10 @@ CON_COMMAND( mtl_mem, "tometal: memory held (texture lock copies, staging rings,
 		std::lock_guard<std::mutex> lock( dev->m_pipelineMutex );
 		pipelines = dev->m_pipelines.size();
 	}
-	MtlLog( "texture lock copies held: %.1f MB; shader source text freed after creation: %.1f MB; staging rings %.1f MB; "
-		"%u pipeline keys; Metal device allocations %.1f MB\n",
-		g_mtlLockCopyBytes.load() / 1048576.0, g_mtlShaderTextBytes.load() / 1048576.0, ringBytes / 1048576.0, (uint)pipelines,
+	MtlLog( "texture lock copies held: %.1f MB; shader source text freed after creation: %.1f MB; tokens held for compiles not "
+		"started: %.1f MB; staging rings %.1f MB; %u pipeline keys; Metal device allocations %.1f MB\n",
+		g_mtlLockCopyBytes.load() / 1048576.0, g_mtlShaderTextBytes.load() / 1048576.0, g_mtlShaderTokensHeld.load() / 1048576.0,
+		ringBytes / 1048576.0, (uint)pipelines,
 		dev ? [dev->m_device currentAllocatedSize] / 1048576.0 : 0.0 );
 	if ( dev )
 	{
