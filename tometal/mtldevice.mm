@@ -69,6 +69,21 @@ static ConVar mtl_present_thread( "mtl_present_thread", "1", FCVAR_NONE, "tometa
 // blob in water_expensive) in 1 of 2 capture runs. 2 never did but serialises every pass (~18 us each).
 static ConVar mtl_fence( "mtl_fence", "1", FCVAR_NONE, "tometal: ordering between encoders: 0 = Metal's own hazard tracking only, 1 = per-texture dependency fences (an encoder waits only for those that wrote what it reads, or used what it writes), 2 = one fence ordering every encoder", true, 0, true, 2 );
 int MtlFenceMode() { return mtl_fence.GetInt(); }
+
+const MtlGpuCaps &MtlGpu()
+{
+	static const MtlGpuCaps s_caps = []
+	{
+		MtlGpuCaps caps = {};
+		caps.emulated = CommandLine()->FindParm( "-mtl_emulate_nonapple" ) != 0;
+		id<MTLDevice> device = MTLCreateSystemDefaultDevice();
+		caps.apple = device && [device supportsFamily:MTLGPUFamilyApple1] && !caps.emulated;
+		caps.unifiedMemory = device && device.hasUnifiedMemory && !caps.emulated;
+		return caps;
+	}();
+	return s_caps;
+}
+
 static ConVar mtl_ui_snapshot( "mtl_ui_snapshot", "1", FCVAR_NONE, "tometal: the Qt UI's IOSurface is copied once per frame: 1 = by the GPU in the upload command buffer, ordered by a fence; 0 = on its own queue, the render thread waiting for it", true, 0, true, 1 );
 bool MtlUISnapshotOnQueue() { return mtl_ui_snapshot.GetBool(); }
 static ConVar mtl_fence_stage( "mtl_fence_stage", "0", FCVAR_NONE, "tometal: render passes wait for the fences they need before 0 = their vertex stage, 1 = their fragment stage (diagnostic: textures and attachments are only touched there, but only 0 has been checked for hazards)", true, 0, true, 1 );
@@ -532,7 +547,9 @@ bool CMtlDevice::Init( IDirect3DDevice9 *d3d, const D3DPRESENT_PARAMETERS *pp )
 	s_testStuckPresent = CommandLine()->ParmValue( "-mtl_test_stuckpresent", 0 );
 	s_testStuckDrain = CommandLine()->FindParm( "-mtl_test_stuckdrain" ) != 0;
 	s_testLateHandler = CommandLine()->FindParm( "-mtl_test_latehandler" ) != 0;
-	MtlLog( "device %s, layer drawable %.0fx%.0f, backbuffer %ux%u, %u samples\n", [[m_device name] UTF8String],
+	MtlLog( "device %s (%s%s, %s memory, %s blending), layer drawable %.0fx%.0f, backbuffer %ux%u, %u samples\n", [[m_device name] UTF8String],
+		MtlGpu().apple ? "Apple GPU" : "Mac2 GPU", MtlGpu().emulated ? " emulated by -mtl_emulate_nonapple" : "",
+		MtlGpu().unifiedMemory ? "unified" : "discrete", m_bProgrammableBlend ? "programmable" : "fixed-function",
 		m_layer.drawableSize.width, m_layer.drawableSize.height, pp->BackBufferWidth, pp->BackBufferHeight, pp->MultiSampleType ? pp->MultiSampleType : 1 );
 	return true;
 }

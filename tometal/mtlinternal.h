@@ -49,6 +49,12 @@ enum EMtlUploadConversion
 	kMtlConvV8U8,				// D3DFMT_V8U8 -> RG8Snorm (same bytes, as ToGL hands GL signed bytes)
 	kMtlConvD24S8,				// D3DFMT_D24S8 / D24X8 / D32 locks: ToGL-style 24.8 integers <-> Depth32Float
 	kMtlConvD16,
+	kMtlConv4444ToBGRA8,		// D3DFMT_A4R4G4B4 -> BGRA8 (exact)
+	// Mac2 GPUs (Intel, AMD) have no packed 16-bit formats and no R8 / RG8 sRGB: expanded to BGRA8 (MtlGpuCaps::apple).
+	kMtlConv1555ToBGRA8,		// D3DFMT_A1R5G5B5 / X1R5G5B5
+	kMtlConv565ToBGRA8,			// D3DFMT_R5G6B5
+	kMtlConvL8ToBGRA8,			// D3DFMT_L8 -> (L, L, L, 255)
+	kMtlConvA8L8ToBGRA8,		// D3DFMT_A8L8 -> (L, L, L, A)
 };
 
 struct MtlFormatInfo
@@ -68,6 +74,17 @@ struct MtlFormatInfo
 };
 
 const MtlFormatInfo *MtlGetFormatInfo( D3DFORMAT format );
+
+// What the system's Metal device offers beyond the Mac2 family, the GPUs of Intel Macs (Intel and AMD: immediate-mode,
+// no tile memory). -mtl_emulate_nonapple takes every Mac2 path on an Apple GPU too.
+struct MtlGpuCaps
+{
+	bool	apple;			// Apple GPU family: colour attachment reads (programmable blending), packed 16-bit and R8 / RG8 sRGB
+							// formats, shared-storage textures
+	bool	unifiedMemory;	// no (a discrete GPU): static vertex and index buffers are managed, flushed at unlock
+	bool	emulated;		// -mtl_emulate_nonapple
+};
+const MtlGpuCaps &MtlGpu();
 int MtlFenceMode();		// mtl_fence: 0 off, 1 per-texture dependency fences (default), 2 one fence ordering every encoder
 
 // ToGL's GL texture for this format has no alpha (GL_RGB8, GL_RGB5, ...): sampling reads alpha 1 and, as a
@@ -221,6 +238,7 @@ struct CMtlBuffer
 	uint					m_size = 0;
 	bool					m_bDynamic = false;
 	bool					m_bIndex = false;
+	bool					m_bManaged = false;		// MtlGpuCaps::unifiedMemory false and not dynamic: didModifyRange at unlock
 	MTLIndexType			m_indexType = MTLIndexTypeUInt16;
 	std::atomic<uint64>		m_lastUseSerial{ 0 };
 	uint					m_nRevision = 0;
@@ -607,7 +625,7 @@ struct CMtlDevice
 	std::vector<uint64>			m_deadShaders;		// serials of destroyed shaders, purged from m_pipelines (m_pipelineMutex)
 	void ForgetShader( const CMtlShader *sh );
 	void PurgeDeadShaderPipelines();
-	bool						m_bProgrammableBlend = false;	// Apple GPU: the general pipeline blends in the shader ([[color(n)]])
+	bool						m_bProgrammableBlend = false;	// Apple GPU: the general pipeline blends in the shader ([[color(n)]], TOGL_FBFETCH)
 	struct AheadBuild { MtlPipelineKey key; CMtlShader *vs, *ps; bool later; };	// holds a reference to each shader
 	std::deque<AheadBuild>		m_aheadQueue;			// built before play (m_pipelineMutex)
 	std::deque<AheadBuild>		m_aheadLater;			// draws' own pipelines, built in the background (m_pipelineMutex)

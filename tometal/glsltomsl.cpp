@@ -26,6 +26,11 @@ constant bool togl_dst0 [[function_constant( 1 )]];
 constant bool togl_dst1 [[function_constant( 2 )]];
 constant bool togl_dst2 [[function_constant( 3 )]];
 constant bool togl_dst3 [[function_constant( 4 )]];
+// TOGL_FBFETCH 0 (tometal's compile option on a GPU without programmable blending, MtlGpuCaps): the shader has no colour
+// attachment inputs, which only Apple GPUs take.
+#ifndef TOGL_FBFETCH
+#define TOGL_FBFETCH 1
+#endif
 // The vertex input layout of a specialised vertex function (tometal/DESIGN.md): attribute i (togl_vl<i>) and stream
 // stride (togl_vs<s>) as MtlVSState::attr and stride give them. Not defined: the function reads them from MtlVSState.
 constant uint togl_vl0 [[function_constant( 8 )]];
@@ -894,6 +899,7 @@ bool GLSLToMSL( const std::string &glsl, bool vertex, std::string *msl, std::str
 		o += "constant float4 *pc [[buffer(0)]], constant togl_PSState &togl_state [[buffer(1)]]";
 		// Blend mode reads the colour targets it writes (glDrawBuffers lists only those; the others keep their contents).
 		const uint32_t written = info->fragDataMask ? ( info->fragDataMask & 15u ) : 1u;
+		o += "\n#if TOGL_FBFETCH\n";
 		for ( int i = 0; i < 4; i++ )
 		{
 			if ( written & ( 1u << i ) )
@@ -903,6 +909,7 @@ bool GLSLToMSL( const std::string &glsl, bool vertex, std::string *msl, std::str
 				o += buf;
 			}
 		}
+		o += "\n#endif\n";
 		for ( const Sampler &s : samplers )
 		{
 			char buf[192];
@@ -954,6 +961,7 @@ bool GLSLToMSL( const std::string &glsl, bool vertex, std::string *msl, std::str
 		o += body;
 		o += "\t}\n";
 		o += "\tif ( togl_mode != 0u && !togl_alpha_pass( gl_FragData[0].w, togl_state ) )\n\t\tdiscard_fragment();\n";
+		o += "#if TOGL_FBFETCH\n";
 		for ( int i = 0; i < 4; i++ )
 		{
 			if ( written & ( 1u << i ) )
@@ -963,6 +971,7 @@ bool GLSLToMSL( const std::string &glsl, bool vertex, std::string *msl, std::str
 				o += buf;
 			}
 		}
+		o += "#endif\n";
 		o += "\ttogl_PSOut togl_out;\n";
 		for ( int i = 0; i < 4; i++ )
 		{

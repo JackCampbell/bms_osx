@@ -94,7 +94,8 @@ bool MtlCreateSharedTexture( CMtlDevice *dev, CMtlTex *tex )
 		return false;
 
 	MTLTextureDescriptor *td = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatBGRA8Unorm width:tex->m_width height:tex->m_height mipmapped:NO];
-	td.storageMode = MTLStorageModeShared;
+	// Only Apple GPUs take shared-storage textures; an Intel or AMD GPU's IOSurface texture is managed.
+	td.storageMode = MtlGpu().apple ? MTLStorageModeShared : MTLStorageModeManaged;
 	td.usage = MTLTextureUsageShaderRead;
 	tex->m_tex = [dev->m_device newTextureWithDescriptor:td iosurface:tex->m_ioSurface plane:0];
 
