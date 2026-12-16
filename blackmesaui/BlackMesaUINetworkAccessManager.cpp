@@ -168,6 +168,71 @@ static bool InsertMacRendererRow( QByteArray &source )
 	return true;
 }
 
+// Display (sdl_displayindex; MacDisplays, BlackMesaUIMacDisplays.h), before Resolution: the display that fullscreen
+// fills and a window opens on. Choosing one lists that display's resolutions; Apply sets the mode there, and
+// mat_savechanges keeps the choice (ScreenDisplayIndex).
+static bool InsertMacDisplayRow( QByteArray &source )
+{
+	if ( source.contains( "key: \"video_display_mac\"" ) )
+		return false;
+	static const char s_reset[] = "onSettingsReset: {}\n";
+	static const char s_change[] = "onRequestSettingsChange: {\n";
+	static const char s_applied[] = "if (changes.video_resolution !== undefined || changes.video_displayMode !== undefined) {";
+	const int resolutionLabel = source.indexOf( "label: labels.video_resolution," );
+	const int row = resolutionLabel >= 0 ? source.lastIndexOf( "append({", resolutionLabel ) : -1;
+	if ( row < 0 || source.count( s_reset ) != 1 || source.count( s_change ) != 1 || source.count( s_applied ) != 1 )
+	{
+		qWarning( "Video options: the Resolution row or its handlers were not found; the Display row is left out" );
+		return false;
+	}
+
+	source.insert( row, R"QML(append({
+                    label: "Display",
+                    type: "select",
+                    valueType: "int",
+                    value: "",
+                    key: "video_display_mac",
+                    cvar: "sdl_displayindex",
+                    options: MacDisplays.listDisplays(),
+                    description_main: "The display Black Mesa uses: fullscreen fills it and a window opens on it. Resolution lists this display's sizes."
+                });
+
+                )QML" );
+	const int applied = source.indexOf( s_applied );
+	source.insert( applied + sizeof( s_applied ) - 4, " || changes.video_display_mac !== undefined" );
+	const int change = source.indexOf( s_change );
+	source.insert( change + sizeof( s_change ) - 1, R"QML(            if (model.key === "video_display_mac")
+                macListDisplayModes(value);
+)QML" );
+	const int reset = source.indexOf( s_reset );
+	source.replace( reset, sizeof( s_reset ) - 1, R"QML(onSettingsReset: macListDisplayModes(models.video_display_mac.value)
+
+        // macOS port: Resolution lists the sizes of the display chosen in the Display row.
+        function macListDisplayModes(display) {
+            var resolution = models.video_resolution;
+            var modes = String(display) === String(BlackMesaEngine.getConsoleVariableAsInt("sdl_displayindex"))
+                ? BlackMesaEngine.listVideoModes() : MacDisplays.listVideoModes(parseInt(display));
+            var keep = "", largest = "";
+            resolution.options.clear();
+            modes.forEach(function (mode) {
+                if (mode.width >= 800 && mode.height >= 600) {
+                    var size = mode.width + "x" + mode.height;
+                    resolution.options.append({ label: mode.width + " x " + mode.height, value: size });
+                    largest = size;
+                    if (size === resolution.value)
+                        keep = size;
+                }
+            });
+            var chosen = keep || largest;
+            // The selector looks up its index when the value changes, so change it even when the size stays.
+            if (resolution.options.count > 1)
+                resolution.value = resolution.options.get(resolution.options.get(0).value === chosen ? 1 : 0).value;
+            setValue(resolution, chosen);
+        }
+)QML" );
+	return true;
+}
+
 // utils.qml (BlackMesaUtils) scans only the router's current page for keyboard and controller navigation. It finds
 // the router by its class name, which Qt 5.9 gives as QQuickStackView_QML_<n> and Qt 5.15 as
 // StackView_QMLTYPE_<n>_QML_<n>. Without the second name the scan walks every page in the router, and navigation
@@ -213,6 +278,7 @@ void BlackMesaUINetworkReply::serveMacSource( const QString &path )
 	{
 		bChanged = InsertMacRetinaRow( source );
 		bChanged = InsertMacRendererRow( source ) || bChanged;
+		bChanged = InsertMacDisplayRow( source ) || bChanged;
 	}
 	if ( !bChanged )
 	{

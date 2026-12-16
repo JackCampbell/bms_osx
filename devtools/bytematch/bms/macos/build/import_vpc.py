@@ -102,9 +102,10 @@ def graph(source):
             else:
                 raise ValueError(f'{makefile}: unmapped link input {item}')
         if name == 'BlackMesaUI':
-            # The Cocoa replacement for the GLX context bridge.
-            project['sources'] = [*project['sources'], 'cocoa_gl_context.mm']
-            packages += ['QT5']
+            # The Cocoa replacement for the GLX context bridge, and the Video options' Display row (SDL).
+            project['sources'] = [*project['sources'], 'cocoa_gl_context.mm',
+                                  'BlackMesaUIMacDisplays.cpp', 'moc_BlackMesaUIMacDisplays.cpp']
+            packages += ['QT5', 'SDL']
             defines += ['NDEBUG', '_REENTRANT', 'QT_NO_DEBUG',
                         *('QT_' + lib + '_LIB' for lib in ('QUICK', 'SVG', 'QML', 'NETWORK', 'GUI', 'CORE'))]
             includes += ['.']

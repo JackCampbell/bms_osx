@@ -146,6 +146,13 @@ CON_COMMAND_F( mat_mac_test_recreate_device, "macOS tests: destroys the renderin
 		materials->ReloadMaterials();
 	Msg( "mat_mac_test_recreate_device: %s\n", bOk ? "done" : "failed" );
 }
+
+// Tests: moves the window the way a drag does, outside the game's mode code (onto another display, for instance).
+CON_COMMAND_F( mat_mac_test_movewindow, "macOS tests: moves the game window to x y (SDL global points)", FCVAR_CHEAT | FCVAR_HIDDEN )
+{
+	if ( args.ArgC() == 3 )
+		SDL_SetWindowPosition( MacGameWindow(), Q_atoi( args[1] ), Q_atoi( args[2] ) );
+}
 #else
 #line 126
 #endif
@@ -2655,6 +2662,7 @@ bool CVideoMode_MaterialSystem::SetMode( int nWidth, int nHeight, bool bWindowed
 		if ( bWindowed )
 		{
 			// Move first so the conversion uses the destination display's backing scale.
+			const int nOldDisplay = SDL_GetWindowDisplayIndex( pWindow );
 			g_pLauncherMgr->SetWindowFullScreen( false, nWidth, nHeight );
 			if ( g_pLauncherMgr->IsWindowFullScreen() )
 				return false;
@@ -2663,7 +2671,21 @@ bool CVideoMode_MaterialSystem::SetMode( int nWidth, int nHeight, bool bWindowed
 
 			SDL_SetWindowBordered( pWindow, ( bNoWindowBorder || CommandLine()->FindParm( "-noborder" ) )
 				? SDL_FALSE : SDL_TRUE );
-			g_pLauncherMgr->SizeWindow( nPointsWide, nPointsTall );
+			// A window the chosen display took over fits in its usable area and is centred there.
+			const int nDisplay = SDL_GetWindowDisplayIndex( pWindow );
+			int nAreaX, nAreaY, nAreaWide, nAreaTall;
+			const bool bMoved = nDisplay != nOldDisplay;
+			if ( bMoved && MacUsableWindowArea( nDisplay, nAreaX, nAreaY, nAreaWide, nAreaTall ) )
+			{
+				nPointsWide = Min( nPointsWide, nAreaWide );
+				nPointsTall = Min( nPointsTall, nAreaTall );
+				g_pLauncherMgr->SizeWindow( nPointsWide, nPointsTall );
+				const int x = nAreaX + ( nAreaWide - nPointsWide ) / 2, y = nAreaY + ( nAreaTall - nPointsTall ) / 2;
+				game->SetWindowXY( x, y );
+				g_pLauncherMgr->MoveWindow( x, y );
+			}
+			else
+				g_pLauncherMgr->SizeWindow( nPointsWide, nPointsTall );
 			MacRenderSize( pWindow, nWidth, nHeight );
 			m_bMacMatchDesktop = false;
 		}
@@ -2771,7 +2793,18 @@ void CVideoMode_MaterialSystem::UpdateMacDrawable()
 	RefreshMacVideoModes( MacVideoDisplay( pWindow ) );
 
 	MaterialSystem_Config_t config = *g_pMaterialSystemConfig;
-	if ( !config.Windowed() && !m_bMacMatchDesktop )
+	// The launcher follows fullscreen changes Cocoa makes on its own (green button, Control-Command-F). Take its
+	// mode, so a window is not reported or saved as fullscreen, and its backbuffer follows the new drawable.
+	const bool bWindowed = !g_pLauncherMgr->IsWindowFullScreen();
+	const bool bModeChanged = bWindowed != config.Windowed();
+	if ( bModeChanged )
+	{
+		config.SetFlag( MATSYS_VIDCFG_FLAGS_WINDOWED, bWindowed );
+		config.SetFlag( MATSYS_VIDCFG_FLAGS_NO_WINDOW_BORDER,
+			bWindowed && ( SDL_GetWindowFlags( pWindow ) & SDL_WINDOW_BORDERLESS ) != 0 );
+		m_bMacMatchDesktop = !bWindowed;
+	}
+	else if ( !config.Windowed() && !m_bMacMatchDesktop )
 		return;
 
 	int nWide, nTall;
@@ -2779,7 +2812,10 @@ void CVideoMode_MaterialSystem::UpdateMacDrawable()
 	if ( nWide <= 0 || nTall <= 0 )
 		return;
 
-	if ( nWide == config.m_VideoMode.m_Width && nTall == config.m_VideoMode.m_Height )
+	if ( bModeChanged )
+		Msg( "macOS video: now %s on display %d, backbuffer %dx%d pixels\n", bWindowed ? "windowed" : "fullscreen",
+			MacVideoDisplay( pWindow ), nWide, nTall );
+	else if ( nWide == config.m_VideoMode.m_Width && nTall == config.m_VideoMode.m_Height )
 	{
 		// A window can change its point size without changing the backbuffer.
 		// Refresh fixed-size VGUI fonts even though there is no mode-change callback.

@@ -5632,7 +5632,7 @@
     "defines": ["NDEBUG", "_REENTRANT", "QT_NO_DEBUG", "QT_QUICK_LIB", "QT_SVG_LIB", "QT_QML_LIB", "QT_NETWORK_LIB", "QT_GUI_LIB", "QT_CORE_LIB"],
     "includes": ["."],
     "links": [],
-    "packages": ["QT5"],
+    "packages": ["QT5", "SDL"],
     "frameworks": ["OpenGL", "AppKit"],
     "flags": [],
     "sources": [
@@ -5648,7 +5648,9 @@
       "moc_BlackMesaUIRenderer.cpp",
       "moc_BlackMesaUINetworkAccessManager.cpp",
       "qrc_BlackMesaUI.cpp",
-      "cocoa_gl_context.mm"
+      "cocoa_gl_context.mm",
+      "BlackMesaUIMacDisplays.cpp",
+      "moc_BlackMesaUIMacDisplays.cpp"
     ]
   },
   "vaudio_vorbis": {
