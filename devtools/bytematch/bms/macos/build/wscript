@@ -137,7 +137,7 @@ def metal_projects(projects):
     return {'libtometal': tometal, 'shaderapimetal': shaderapimetal}
 
 
-def install_runtime(bld):
+def install_runtime(here, bld):
     """waf install --destdir=DIR.
 
     The game goes into a Steam Play tool at DIR (Steam's compatibilitytools.d/blackmesa_native): the runtime in
@@ -151,7 +151,6 @@ def install_runtime(bld):
     if not bld.env.BMS_DEDICATED and (target / 'bms/gameinfo.txt').exists():
         raise Errors.WafError(f'{target} is the game folder. Set --destdir to Steam\'s '
                               'compatibilitytools.d/blackmesa_native folder')
-    here = Path(bld.path.abspath())
     sys.path[:0] = [str(here), str(here.parent / 'install')]
     import stage
     import notproton_tool
@@ -172,7 +171,7 @@ def install_runtime(bld):
 def build(bld):
     bld.jobs = min(bld.jobs, 4)
     if bld.cmd == 'install':
-        bld.add_post_fun(install_runtime)
+        bld.add_post_fun(partial(install_runtime, Path(bld.path.abspath())))
     if not bld.env.BMS_DEDICATED:
         # Register Qt's moc and rcc tasks without switching the non-Qt TUs to qxx.
         extensions = TaskGen.task_gen.mappings.copy()

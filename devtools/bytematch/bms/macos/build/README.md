@@ -17,7 +17,7 @@ done
 
 Waf writes objects, archives and executables under the selected output directory. The `game` subdirectory contains the runtime binaries. Each project's task logs record the compiler command and diagnostics, and `status.py` writes `first-errors.tsv` with the first diagnostic and its source owner.
 
-The arm64 target uses macOS 11.0. The x86_64 target uses macOS 10.15 and can compile with Homebrew's arm64 headers on an Apple Silicon host. Use `--bms-brew-opt` and `--bms-steam-api` with Intel or universal libraries to link the Intel modules. `--bms-vendor-lib-dir` adds a link path for compatible native Crypto++, protobuf 2.6 and OpenVR libraries. `--bms-ui-resources` selects the directory containing the extracted `BlackMesaUI.qrc` and its GLSL files.
+The arm64 target uses macOS 11.0. The x86_64 target uses macOS 10.15 and can compile with Homebrew's arm64 headers on an Apple Silicon host. Use `--bms-brew-opt` and `--bms-steam-api` with Intel or universal libraries to link the Intel modules. `--bms-vendor-lib-dir` adds a link path for compatible native Crypto++, protobuf 2.6 and OpenVR libraries.
 
 `projects.json` starts with the release graph from integration 12. To regenerate it, run the Linux `gen_makefiles.sh` with `GAME=hl2mp` and then `GAME=bms` in an exported source tree. Pass that directory to `import_vpc.py`. The importer preserves each project's source order, deduplicates repeated VPC file entries and maps Linux link inputs to native targets and libraries. Darwin additions are listed in the importer beside the project that uses them. The generator reads the Linux makefiles without editing them.
 
@@ -33,7 +33,7 @@ The stage copies arm64 `bms_osx`, `srcds_osx`, `bin/*.dylib` and `bms/bin/*.dyli
 
 Retail `bms.sh` already picks `bms_osx` on Darwin, prepends `DYLD_LIBRARY_PATH` to `bin/`, raises `ulimit -n 2048`, and restarts on exit 42. `qt.conf` supplies the Qt plugin and QML paths that the Darwin branch of that script does not export. Set `GAMEEXE=srcds_osx` to run the dedicated launcher.
 
-The default Steam library is the local Steamworks redistributable from the `steamworks-sys` 0.9.0 cache. Its arm64 and x86_64 slices export all 24 Steam symbols the retail Black Mesa modules import, including `SteamInternal_GameServer_Init`.
+The default Steam library is the Steamworks redistributable in `thirdparty/steamworks/osx` (as shipped in `steamworks-sys` 0.9.0). Its arm64 and x86_64 slices export all 24 Steam symbols the retail Black Mesa modules import, including `SteamInternal_GameServer_Init`.
 
 ## Install into a Steam Black Mesa folder
 
