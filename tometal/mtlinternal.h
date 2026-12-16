@@ -238,33 +238,37 @@ struct CMtlBuffer
 // translation workers, or finds it in the translation cache. Everything below "translator output" is valid
 // once m_xlatState is kMtlXlatDone: the draw path makes sure of that (MtlShaderReady) before it reads any of it.
 enum { kMtlXlatQueued = 0, kMtlXlatRunning = 1, kMtlXlatDone = 2, kMtlXlatCancelled = 3 };
+// A shader's MSL compiles once something needs it (wanted) and it has the MSL (ready): whichever comes second starts it.
+enum { kMtlCompileWanted = 1, kMtlCompileReady = 2, kMtlCompileStarted = 4 };
 
 struct CMtlShader
 {
 	bool					m_bVertex = false;
 	std::atomic<int>		m_xlatState{ kMtlXlatDone };
 	std::atomic<int>		m_refs{ 1 };			// the owner's, plus one while the translation queue holds it
-	std::vector<uint32>		m_tokens;				// the D3D9 tokens until translated
+	std::vector<uint32>		m_tokens;				// the D3D9 tokens until its compile starts (translated again then)
 	bool					m_bXlatFailed = false;	// translation or rewrite failed: its draws are skipped
 	std::string				m_name;					// shader name from shaderapi
 	std::string				m_label;				// debug label (static/dynamic combo)
 	std::string				m_glsl;					// translator output
-	std::string				m_msl;					// rewritten
+	std::string				m_msl;					// rewritten (until FinishShader)
+	uint64					m_xlatKey = 0, m_xlatCheck = 0;	// its translation cache entry (XlatKey)
+	bool					m_bCacheable = false;
 	uint64					m_hash = 0;				// hash of m_msl
 	uint64					m_serial = 0;			// creation order (from 1): its identity in pipeline keys
 	id<MTLLibrary>			m_library = nil;
-	NSString				*m_entry = @"togl_main";	// "togl_<hash>" in the shipped metallib
-	bool					m_bShipped = false;
 	bool					m_bFamily = false;		// a shader family's program: every combo of its shader
 	const struct MtlFamilyInfo	*m_familyInfo = nullptr;
 	id<MTLFunction>			m_fn = nil;
 	id<MTLFunction>			m_fnModes[2 + 16];		// PS: opaque, alpha test, blend by the targets it reads (FragmentFunction)
-	std::unordered_map<uint32, id<MTLFunction>>	m_fnVariants;	// PS: the same for a family variant (variant << 8 | mode slot) or own
-															// specialisation ((0x10000 | own) << 8 | mode slot)
+	std::unordered_map<uint64, id<MTLFunction>>	m_fnVariants;	// PS: the same for a family variant (variant << 8 | mode slot) or own
+															// specialisation ((0x10000 | own) << 8 | mode slot), and inputs
+															// the vertex function does not write (<< 32)
 	std::vector<MtlFamilyValues>	m_ownValues;		// PS family program: its members' values by own specialisation (from 1)
 	std::unordered_map<uint32, id<MTLFunction>>	m_fnLayouts;	// VS: by vertex input layout, 0 reading it at the draw (VertexFunction)
 	bool					m_bCompileFailed = false;
-	dispatch_group_t		m_compileGroup = nullptr;	// left when the asynchronous compile finished
+	dispatch_group_t		m_compileGroup = nullptr;	// made with its MSL: left when the asynchronous compile finished
+	std::atomic<uint8>		m_compileState{ 0 };		// kMtlCompile* bits
 
 	// translator metadata
 	uint					m_highWater = 0;
@@ -276,7 +280,7 @@ struct CMtlShader
 	uint					m_centroidMask = 0;
 	int						m_shadowSamplerMask = 0;
 	uint					m_attribMask = 0;		// VS: which attribute indices are declared
-	uint					m_outputMask = 0;		// VS: varyings written; PS: varyings read (see glsltomsl.h)
+	uint					m_varyingMask = 0;		// VS: varyings written; PS: varyings read (MSLShaderInfo::varyingMask)
 	bool					m_bWritesDepth = false;
 	bool					m_bUsesClip = false;
 	int						m_staticIndex = -1, m_dynamicIndex = -1;
@@ -289,11 +293,16 @@ struct MtlFamilyCombo
 	const char	*name;
 	int			lo, hi;
 	int			slot;				// g_FamilyCombo element (c<reg + slot / 4>, component slot % 4), -1 for a single value
-	int			boolValue;			// the value the bool registers test
-	int			neBoolReg, eqBoolReg;	// true when the combo is not boolValue (FB_<name>, FB_<name>_NOT_<v>) and when it is: b<n>, or -1
 	int			intReg;				// FI_<name> (the combo, a loop count): i<n>, or -1
 	int			only;				// slot -1: the value the program has (a combo of another value is not a member)
 	int			spec;				// FAMILY_SPECIALIZE: its column in MtlFamilyInfo::variants, or -1
+};
+// A bool register the family program tests: true when its combo expression (the source's #if, postfix (op, argument)
+// pairs in MtlFamilyInfo::boolcode, ops as devtools/bms_fxc/family.py's OPS) is not 0.
+struct MtlFamilyBool
+{
+	uint8		reg;
+	uint16		first, len;		// boolcode[first], len pairs
 };
 struct MtlFamilyInfo
 {
@@ -304,6 +313,9 @@ struct MtlFamilyInfo
 	uint8					reg, regs;	// g_FamilyCombo
 	const MtlFamilyCombo	*combos;
 	uint					numCombos;
+	const MtlFamilyBool		*bools;
+	uint					numBools;
+	const int16				*boolcode;
 	const uint8				*variants;	// the FAMILY_SPECIALIZE combos' values of each variant (numVariants rows of specCombos)
 	uint					numVariants, specCombos;
 };
@@ -635,16 +647,7 @@ struct CMtlDevice
 	std::unordered_map<uint64, id<MTLRenderPipelineState>>						m_utilPipelines;	// clear / present / blit
 
 	id<MTLLibrary>				m_utilLibrary = nil;
-	// bin/tometal_shaders.<x>.metallib: shaders recorded ahead of time, sharded by the first hex digit of
-	// their MSL hash (one library of all of them takes the linker over 15 GB), entry points togl_<hash>.
-	std::vector<id<MTLLibrary>>	m_shippedLibraries;
-	std::unordered_map<uint64, uint16>	m_shippedIndex;	// MSL hash -> m_shippedLibraries index
-	id<MTLLibrary> ShippedLibrary( uint64 hash ) const
-	{
-		auto it = m_shippedIndex.find( hash );
-		return it == m_shippedIndex.end() ? nil : m_shippedLibraries[it->second];
-	}
-	std::atomic<uint>			m_shadersShipped{ 0 }, m_shadersCompiled{ 0 };
+	std::atomic<uint>			m_shadersCompiled{ 0 };
 	int							m_preloadLinked = 0;		// pairs collected by StopShaderPreloadWorker, for the next Collect
 
 	// shaderapi's background shader preload (ToGL's preload worker contract): pairs whose libraries
@@ -879,7 +882,8 @@ struct CMtlDevice
 };
 
 // shader compile helpers (mtlshaders.mm)
-bool MtlCompileShader( CMtlDevice *dev, CMtlShader *shader );
+bool MtlCompileShader( CMtlDevice *dev, CMtlShader *shader );	// waits for its library (starts its compile if need be)
+void MtlWantShader( CMtlShader *shader );						// starts its compile, now or once it is translated
 bool MtlShaderCompileDone( CMtlShader *shader );		// no wait: false while its library is still compiling
 void MtlShaderWaitReady( CMtlShader *shader );			// translates it here if no worker has started it, else waits
 inline void MtlShaderReady( CMtlShader *shader )		// before anything reads the translator's output
@@ -908,6 +912,7 @@ void MtlRendererStarted();		// first frame presented: clears the launcher's Meta
 void MtlRendererDeviceReady();	// device and layer up: a normal quit from now on is not a failed start
 extern std::atomic<int64> g_mtlLockCopyBytes;		// texture lock copies held (mtl_mem)
 extern std::atomic<int64> g_mtlShaderTextBytes;		// shader source text freed after creation (mtl_mem)
+extern std::atomic<int64> g_mtlShaderTokensHeld;	// D3D9 tokens of shaders not compiled yet (mtl_mem)
 void MtlTestPipelineKey( CMtlDevice *dev, IDirect3DDevice9 *d3d );	// -mtl_test_pipelinekey
 
 // Logging

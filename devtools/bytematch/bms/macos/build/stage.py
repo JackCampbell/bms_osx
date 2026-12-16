@@ -89,30 +89,10 @@ def patch_bms_sh(path):
     path.write_text(text)
 
 
-def check_metal(binaries, unchecked):
-    """tometal's shipped libraries must come from git and match this tree (metal/shipped.py)."""
-    if not any(binaries.glob('tometal_shaders.*.metallib')):
-        return
-    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'metal'))
-    import shipped
-    problems = shipped.check(Path(__file__).resolve().parents[5], binaries)
-    for problem in problems:
-        print(f'stage.py: Metal: {problem}', file=sys.stderr)
-    if problems and not unchecked:
-        raise ValueError('The Metal shader libraries do not match this tree; rebuild them with waf '
-                         '(or pass --unchecked-metal for an experiment)')
-
-
 def stage_binaries(binaries, target, qt, arch, steam_api=None, deps=None):
     for source in binaries.rglob('*'):
         relative = source.relative_to(binaries)
         if 'thirdparty' in relative.parts:
-            continue
-        if source.is_file() and (source.suffix == '.metallib' or source.name == 'tometal_shipped.json'):
-            # tometal's prebuilt shaders (-metal), see build/wscript.
-            dest = target / relative
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(source, dest)
             continue
         if not source.is_file() or (source.suffix != '.dylib' and source.name not in ('bms_osx', 'srcds_osx')):
             continue
@@ -153,7 +133,6 @@ def stage(args):
         raise ValueError('--app packages arm64 only')
     binaries = game_binaries(build)
     verify_macho(binaries / 'bms_osx', args.arch)
-    check_metal(binaries / 'bin', args.unchecked_metal)
     args.deps = args.deps.resolve(strict=True) if args.deps else None
     args.qt = (args.qt or (args.deps / 'qt@5' if args.deps else Path('/opt/homebrew/opt/qt@5'))).resolve(strict=True)
     shader_cache = args.shader_cache.resolve(strict=True)
@@ -192,11 +171,10 @@ def stage(args):
         ))
 
 
-def install(staged, destination, unchecked_metal=False, *, runtime_only=False, server=False):
+def install(staged, destination, *, runtime_only=False, server=False):
     source = staged.resolve(strict=True)
     if not server:
         source = game_binaries(source).resolve()
-        check_metal(source / 'bin', unchecked_metal)
     game = destination.resolve(strict=True)
     if source == game or source in game.parents or game in source.parents:
         raise ValueError('The stage and install folder must be separate')
@@ -237,12 +215,16 @@ def install(staged, destination, unchecked_metal=False, *, runtime_only=False, s
     api = Path('bin/libsteam_api.dylib')
     if os.path.lexists(game / api) and api in files:
         files.remove(api)
-    # Metal (-metal or the Renderer option): shipped shader libraries, pipeline list. BlackMesaUI adds the Video
+    # Metal (-metal or the Renderer option): pipeline list; per-combo shader libraries an older install left are no
+    # longer read. BlackMesaUI adds the Video
     # options' Renderer row to the retail page as it loads it; earlier stages installed a frozen copy of that page
     # with the row, which would hide Steam's updates to it: remove that copy (only ours: it names the row's cvar).
     if not server:
         files.append(qt)
         files.extend(path.relative_to(source) for path in (source / 'bin').glob('tometal_*') if path.is_file())
+        for old in [*(game / 'bin').glob('tometal_shaders.*.metallib'), game / 'bin/tometal_shipped.json']:
+            if old.is_file() and not old.is_symlink():
+                old.unlink()
         old_override = game / 'bms/custom/zz_macport/ui/themes/default/routeview-video.qml'
         if old_override.is_file() and not old_override.is_symlink() and 'mat_renderer_mac' in old_override.read_text(errors='replace'):
             old_override.unlink()
@@ -272,8 +254,6 @@ def main():
     parser.add_argument('--qt', type=Path, help='Qt 5.15 prefix (default: --deps/qt@5, else Homebrew qt@5)')
     parser.add_argument('--deps', type=Path,
                         help='dependency prefix for --arch x86_64 (build_intel_deps.sh), searched before Homebrew')
-    parser.add_argument('--unchecked-metal', action='store_true',
-                        help='stage Metal shader libraries that fail metal/shipped.py check (experiments only)')
     parser.add_argument('--app', action='store_true',
                         help='also write Black Mesa.app next to the game (optional, untested beyond building)')
     args = parser.parse_args()
@@ -281,7 +261,7 @@ def main():
         parser.error('provide either a staging output directory or --install BLACK_MESA')
     try:
         if args.install is not None:
-            install(args.build, args.install, args.unchecked_metal)
+            install(args.build, args.install)
         else:
             stage(args)
     except (OSError, ValueError, subprocess.CalledProcessError) as error:

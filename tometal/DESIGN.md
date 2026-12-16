@@ -99,8 +99,16 @@ at the player's MSAA count: only that one count is built, and a mode change rebu
 
 A converted shader is one Metal program for all of its combos; the combo a draw selects is draw-time data. Converted by
 hand: gbbrush, gbskin, gbprop, gbeye_refract, gbprop_gbuffer, vertexlit_and_unlit_generic (VS and PS each), depthwrite,
-gbskin_gbuffer's PS, gblight's PS, the intro screen-space effect's PS. Converted automatically: 21 small shaders without
-texture reads (below).
+gbskin_gbuffer's PS, gblight's PS, the intro screen-space effect's PS. Converted automatically (below): 66 more programs, among
+them gb4way, lightmappedcleaned, gbbrush_gbuffer's PS, gbxog's PS, gbteeth, gbeyes, gbcable, water, refract, sky,
+shadow, the post-process chain (engine_post, bms_postprocess, blurfilter, downsample_nohdr, motion_blur, grfinal) and
+spritecard's VS. Of the 1,320 combos the two pair lists name, 75 are not members: mostly one-combo shaders, plus
+spritecard's and sprite's PS, a few VS (gbxog, gbfast, vertexlit_and_unlit_generic_vs20) and the pinned-off combos.
+
+There is no per-combo shader corpus. Every shader that is not a family member is translated when shaderapi makes it,
+as any mod's shader is, and compiled only once a pipeline, a pair-list row or shaderapi's preload needs it: most combos
+a material load makes are never drawn. Until then it keeps only its D3D9 tokens; the translation cache keeps the
+shaders compiled, Metal's own cache their compiled form.
 
 - **Source.** `materialsystem/stdshaders/<shader>_family.fxc` is the shader's `.fxc` with each `#if` on a combo turned
   into a uniform branch. `devtools/bms_fxc/family.py build tometal/mtlfamilies.h <family.fxc>...` compiles them with the
@@ -113,16 +121,21 @@ texture reads (below).
   morphs on the GPU, and a morph sampler the draw does not bind is an error; vertexlit's PS pins the flashlight combos,
   which no pair list names). `<family.fxc>@<combo>=<value>` builds one program per value of a combo that changes a
   sampler's type (gblight's `LIGHT_TYPE`: a cube or 2D cookie); a member takes the first program it belongs to.
-- **Automatic.** `auto:<shader>` converts a shader's recovered source: each `#if`/`#elif` on a combo inside a function
-  becomes a `[branch] if`, a file-scope `static const` of combos a macro; the registers come from a first compile. A
-  shader that reads a texture, or tests a combo anywhere else, is refused.
+- **Automatic.** `auto:<shader>[@<combo>=<value>,...]` converts a shader's recovered source: each `#if`/`#elif` on a
+  combo inside a function becomes a branch (below), a file-scope `static const` of combos a macro; declarations under
+  file-scope `#if`s on combos become one each (renamed, selected by a macro), samplers sharing a register one sampler;
+  the registers come from a first compile. A shader it cannot convert keeps its combos. `family.py check` compiles
+  each member combo from the family source with literal values and compares it with the retail bytecode (dataflow
+  equivalence): every automatic family passes on the combos the pair lists name and on samples of the rest.
 - **Branches.** ps_3_0 takes implicit derivatives (`tex2D`) inside dynamic flow control only at input coordinates. A
-  branch that samples at computed coordinates therefore tests a bool register: the combos on the `FAMILY_BOOL` line get
+  branch that samples or returns therefore tests a bool register: the hand families' `FAMILY_BOOL` combos get
   `FB_<name>` (not 0) or `FB_NOT_<name>` (0), or with `<name>!=<v>` / `<name>==<v>` `FB_<name>_NOT_<v>` /
-  `FB_<name>_IS_<v>`; `FAMILY_BOOL_BASE: <n>` starts them at b<n> past the shader's own. Such a test is one bool alone
-  (fxc only keeps `if (b)` static, and a bool in arithmetic fails with X4509). Every
-  other branch is a `[branch] if` on a float combo; without `[branch]` fxc flattens and runs both sides. Returns move to
-  the end (an early return makes everything after it dynamic).
+  `FB_<name>_IS_<v>`; an automatic family one bool per distinct `#if` expression. `FAMILY_BOOL_BASE: <n>` starts them
+  at b<n> past the shader's own. The table gives each bool its expression over the combos (`MtlFamilyBool`, postfix);
+  the device evaluates it for a member. Such a test is one bool alone (fxc only keeps `if (b)` static, and a bool in
+  arithmetic fails with X4509). Every other branch is a `[branch] if` on a float combo; without `[branch]` fxc flattens
+  and runs both sides; ps_2_x and vs_2_0 programs (no flow control) select with `if` on the float. Returns move to the
+  end (an early return makes everything after it dynamic).
 - **Hook.** `CreatePixelShader` and `CreateVertexShader` read the combo from shaderapi's label (`<ps|vs>-index` is the
   static combo times the dynamic count, `<ps|vs>-combo` the dynamic one: the combo is their sum). A converted shader's
   D3D9 object is a *member*: it holds a reference to the family's program and its combo's values (`MtlFamilyValues`).
@@ -133,14 +146,16 @@ texture reads (below).
   combo registers past the bones (c217) would otherwise make every draw upload 3.5 KB. The member's sampler mask is its
   own retail bytecode's too.
 - **Bools.** ToGL uploads the pixel shader's `fb0` and the vertex shader's `b0..b3` only. The device fills those as ToGL
-  does plus a member's own bool registers; the translation reads every bool a shader declares from the state (no shader
-  of the shipped corpus declares another one, so no shipped function changed). fxc writes an if/else on a bool as
-  `if !b<n>`, which ToGL's translator takes on the Mac (no shipped shader has it).
+  does plus a member's own bool registers; the translation reads every bool a shader declares from the state. fxc
+  writes an if/else on a bool as `if !b<n>`, which ToGL's translator takes on the Mac.
 - **Loop counts.** A light loop's count is an int register (`FAMILY_INT` → `FI_<name>`, `[loop]` so fxc emits `rep`):
   from i0 in a PS, i1 in a VS (ToGL uploads the VS's i0, the light count, and no PS int). The device fills them like the
   bools.
-- **Pinned off.** The `_togl` programs' moss, new specmap, rimlight and `PHONG_USE_EXPONENT_FACTOR` stay literal 0, as
-  in the shipped combos; their code stays in the sources under `#if`.
+- **Pinned off.** The `_togl` programs' moss, new specmap, rimlight and `PHONG_USE_EXPONENT_FACTOR` stay literal 0 (a
+  combo with one of them on is not a member); their code stays in the sources under `#if`.
+- **Varyings.** A family PS program reads every varying any of its combos reads; Metal refuses a pipeline whose vertex
+  function does not write one. Each such input is gated by a function constant (96 + its slot), set false for a pair
+  whose vertex shader does not write it (a non-member VS, or a VS family with a combo pinned): the combo never reads it.
 - **Built ahead.** A list row of two family programs stands for the pair at every format set the lists name: those
   general pipelines are queued in the background at the end of a map's loading screen. A pair no row names, of one
   family program and a one-combo shader or another family program, comes from the loaded materials' state snapshots
@@ -192,9 +207,28 @@ Images (the Black Mesa menu map, a fixed camera): the family and `-mtl_nofamily`
 (0.18%, 28 over 8 levels), on the seated characters' silhouettes (the skinned vertex family's different arithmetic
 order); two `-mtl_nofamily` runs differ in about 550. The Blue Shift menu picks a random map, so it does not compare.
 
+Without the per-combo libraries (Blue Shift start route against int57, same machine and load, a Wine process and
+Steam busy beside it; warm: 4 runs each, alternating):
+
+| | int57 | families, no corpus |
+|---|---|---|
+| shipped Metal shader libraries | 306 MB | none (libtometal +140 KB of family table) |
+| cold route: built at a draw / frames > 100 ms / worst | 1 / 4 / 228 ms (load 6-11) | 1 / 0 / 91 ms (load 4-5) |
+| cold launch to play / changelevels | 66 s / 3.0, 2.7 s | 63 s / 2.9, 2.6 s |
+| warm launch to play / changelevels | 8.9-9.3 s / 2.5-2.8 s | 9.1 s / 2.7 s |
+| warm mean / slowest 1% | 4.85-5.13 / 9.7-11.7 ms | 4.90-5.15 / 9.4-13.4 ms |
+| Metal cache after cold BS + BM routes | 29.5 MB | 33.1 MB (24.8 of BS's 31.0 MB built in play: draws' own pipelines) |
+
+A session translates about 1,800 shaders (0.7 s on the workers) and compiles about 140 of them; the translation cache
+file is 1.5 MB. The menu camera differs from GL in 55 pixels by more than 8 levels (int57: 120): int57's library
+function for one shader drew a distant scientist's head dark; compiled at runtime (here, or int57 with its libraries
+off) it matches GL.
+
 ## Deleted
 
 - `MtlPipelineKey`'s declaration hash; `MtlPipelineRecipe`.
+- The per-combo shader libraries (`tometal_shaders.*.metallib`, 22,632 functions, 306 MB) and their build from a
+  recorded GLSL corpus (`metal/shipped.py`, `build_metallib.py`, `shipped/corpus.tar.xz`).
 - The recorded lists: `tometal_pipelines.bin`, `tometal_maprecipes.bin`, the game dir's `mtlpipelines.bin`,
   and the record and replay of them. Also siblings (`mtlsiblingaxes.h`), the MSAA recipe copies, the
   pipeline archive shards (Metal's own per-app cache keeps compiled pipelines), the shipped pipeline

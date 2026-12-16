@@ -47,7 +47,7 @@ size_t ParseRecords( const char *data, size_t size, size_t pos, std::unordered_m
 	{
 		Record r;
 		memcpy( &r, data + pos, sizeof( r ) );
-		if ( r.mslLen > kMaxMsl || pos + sizeof( Record ) + r.mslLen > size || ( r.flags & ~7u ) != 0 )
+		if ( r.mslLen > kMaxMsl || pos + sizeof( Record ) + r.mslLen > size || ( r.flags & 0xF8u ) != 0 )
 			break;
 		const char *msl = data + pos + sizeof( Record );
 		if ( RecordSum( r, msl, r.mslLen ) != r.sum )

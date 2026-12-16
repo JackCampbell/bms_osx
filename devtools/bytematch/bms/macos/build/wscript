@@ -146,38 +146,6 @@ def build(bld):
         projects = {name: spec for name, spec in projects.items() if spec['dedicated']}
     elif bld.env.BMS_ARCH == 'arm64':
         projects.update(metal_projects(projects))
-        metal_dir = bld.srcnode.find_dir('devtools/bytematch/bms/macos/metal')
-        if not bld.env.BMS_METAL_CORPUS:
-            # The shipped shader libraries, from inputs in git (metal/shipped.py): the recorded GLSL corpus goes
-            # through this tree's MSL rewriter, so the libraries always match it, and a change to
-            # tometal/glsltomsl.cpp rebuilds them. shipped.py check (stage.py) verifies them.
-            bin_dir = bld.bldnode.make_node('game/bin')
-            inputs = [metal_dir.find_resource(n) for n in (
-                'shipped.py', 'build_metallib.py', 'glsltomsl_cli.cpp', 'shipped/corpus.tar.xz')]
-            inputs += [bld.srcnode.find_resource(n) for n in ('tometal/glsltomsl.cpp', 'tometal/glsltomsl.h')]
-            if None in inputs:
-                Logs.warn('tometal: metal/shipped/ inputs missing: no shader libraries built')
-            else:
-                bld(name='tometal_shipped', source=inputs,
-                    target=[bin_dir.make_node('tometal_shaders.%x.metallib' % i) for i in range(16)] +
-                           [bin_dir.make_node('tometal_shipped.json')],
-                    rule='python3 ${SRC[0].abspath()} build %s %s %s --min-macos %s' % (
-                        bld.srcnode.abspath(), bin_dir.abspath(), bld.bldnode.make_node('tometal_shipped').abspath(),
-                        bld.env.BMS_MACOS_MIN or '11.0'),
-                    install_path=None)
-        if bld.env.BMS_METAL_CORPUS:
-            # Experiments only (--bms-metal-corpus): libraries from an MSL directory. They have no manifest, so
-            # stage.py refuses them unless told --unchecked-metal.
-            # Shaders known ahead of time, compiled into the libraries tometal loads at startup.
-            corpus = bld.root.find_dir(bld.env.BMS_METAL_CORPUS)
-            tool = bld.srcnode.find_resource('devtools/bytematch/bms/macos/metal/build_metallib.py')
-            bin_dir = bld.bldnode.make_node('game/bin')
-            bld(name='tometal_shaders', source=[tool] + corpus.ant_glob('*.metal'),
-                target=[bin_dir.make_node('tometal_shaders.%x.metallib' % i) for i in range(16)],
-                rule='python3 ${SRC[0].abspath()} %s %s --cache %s --min-macos %s' % (
-                    corpus.abspath(), bin_dir.abspath(), bld.bldnode.make_node('tometal_air').abspath(),
-                    bld.env.BMS_MACOS_MIN or '11.0'),
-                install_path=None)
     # common/crypto.cpp includes the vendored 5.6.1 headers. Newer packaged
     # releases changed class layouts, so build that release for both targets.
     cryptopp = bld.srcnode.find_dir('external/crypto++-5.61')
