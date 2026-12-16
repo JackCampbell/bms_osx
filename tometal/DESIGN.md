@@ -207,6 +207,23 @@ Images (the Black Mesa menu map, a fixed camera): the family and `-mtl_nofamily`
 (0.18%, 28 over 8 levels), on the seated characters' silhouettes (the skinned vertex family's different arithmetic
 order); two `-mtl_nofamily` runs differ in about 550. The Blue Shift menu picks a random map, so it does not compare.
 
+Without the per-combo libraries (Blue Shift start route against int57, same machine and load, a Wine process and
+Steam busy beside it; warm: 4 runs each, alternating):
+
+| | int57 | families, no corpus |
+|---|---|---|
+| shipped Metal shader libraries | 306 MB | none (libtometal +140 KB of family table) |
+| cold route: built at a draw / frames > 100 ms / worst | 1 / 4 / 228 ms (load 6-11) | 1 / 0 / 91 ms (load 4-5) |
+| cold launch to play / changelevels | 66 s / 3.0, 2.7 s | 63 s / 2.9, 2.6 s |
+| warm launch to play / changelevels | 8.9-9.3 s / 2.5-2.8 s | 9.1 s / 2.7 s |
+| warm mean / slowest 1% | 4.85-5.13 / 9.7-11.7 ms | 4.90-5.15 / 9.4-13.4 ms |
+| Metal cache after cold BS + BM routes | 29.5 MB | 33.1 MB (24.8 of BS's 31.0 MB built in play: draws' own pipelines) |
+
+A session translates about 1,800 shaders (0.7 s on the workers) and compiles about 140 of them; the translation cache
+file is 1.5 MB. The menu camera differs from GL in 55 pixels by more than 8 levels (int57: 120): int57's library
+function for one shader drew a distant scientist's head dark; compiled at runtime (here, or int57 with its libraries
+off) it matches GL.
+
 ## Deleted
 
 - `MtlPipelineKey`'s declaration hash; `MtlPipelineRecipe`.
