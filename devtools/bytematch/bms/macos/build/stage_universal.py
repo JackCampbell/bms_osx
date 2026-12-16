@@ -4,9 +4,8 @@
 usage: stage_universal.py <arm64 game> <x86_64 game> <new universal game>
 
 The result is an APFS clone of the arm64 stage in which every Mach-O file that both stages have, the vendored Qt and
-dependencies included, holds both slices. A file only one stage has keeps its single slice: the Metal renderer
-(shaderapimetal, libtometal) is arm64 only, and the two dependency sets differ a little (Homebrew's arm64 builds pull
-in more optional libraries than the Intel prefix). The check at the end resolves every slice's @rpath and
+dependencies included, holds both slices. A file only one stage has keeps its single slice: the two dependency sets differ
+a little (Homebrew's arm64 builds pull in more optional libraries than the Intel prefix). The check at the end resolves every slice's @rpath and
 @loader_path dependencies within that slice's architecture, so a file one slice needs but only the other has fails
 the stage (gaps the thin stages already have, in Qt plugins the game never loads, are reported).
 """

@@ -77,14 +77,10 @@ def build(game, cache, jobs, steam, arch, *, server=False):
         options = ['--bms-dedicated']
     else:
         extract_resources.stage_retail(game_ui(game), cache / 'ui')
-        if arch == 'arm64':     # the Metal renderer and its shader libraries are built for Apple silicon only
-            subprocess.run(['xcrun', 'metal', '--version'], check=True)
         options = [f'--bms-ui-resources={cache / "ui"}']
     api = resolve_steam_api(game, cache, steam, arch)
     out = cache / ('server-build' if server else 'build')
-    # Metal runs inside one Waf job. Keep its own compile and link pools serial.
-    env = dict(os.environ, WAFLOCK='.lock-waf-bms-macos', PYTHONDONTWRITEBYTECODE='1',
-               BMS_METAL_JOBS='1')
+    env = dict(os.environ, WAFLOCK='.lock-waf-bms-macos', PYTHONDONTWRITEBYTECODE='1')
     subprocess.run([sys.executable, 'waf', 'configure', f'--bms-arch={arch}', f'--bms-brew-opt={BREW[arch]}',
                     f'--out={out}', *options, f'--bms-steam-api={api}'],
                    cwd=ROOT, env=env, check=True)

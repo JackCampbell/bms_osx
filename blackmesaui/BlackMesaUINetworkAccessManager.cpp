@@ -133,9 +133,8 @@ static bool InsertMacRetinaRow( QByteArray &source )
 	return true;
 }
 
-#if defined( __aarch64__ ) || defined( __arm64__ )
 // OpenGL or Metal (launcher.cpp: mat_renderer_mac, saved per install, applies at the next start), first under
-// Advanced Settings. The Metal renderer is built for Apple silicon only.
+// Advanced Settings.
 static bool InsertMacRendererRow( QByteArray &source )
 {
 	if ( source.contains( "key: \"video_renderer_mac\"" ) )
@@ -168,7 +167,6 @@ static bool InsertMacRendererRow( QByteArray &source )
 )QML" );
 	return true;
 }
-#endif
 
 void BlackMesaUINetworkReply::addMacVideoOptions()
 {
@@ -186,9 +184,7 @@ void BlackMesaUINetworkReply::addMacVideoOptions()
 	}
 
 	bool bChanged = InsertMacRetinaRow( source );
-#if defined( __aarch64__ ) || defined( __arm64__ )
 	bChanged = InsertMacRendererRow( source ) || bChanged;
-#endif
 	if ( !bChanged )
 	{
 		pEngineClient->SeekFile( m_hFile, 0, SEEK_SET );
