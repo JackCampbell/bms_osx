@@ -98,12 +98,13 @@ at the player's MSAA count: only that one count is built, and a mode change rebu
 ## Shader families
 
 A converted shader is one Metal program for all of its combos; the combo a draw selects is draw-time data. Converted by
-hand: gbbrush, gbskin, gbprop, gbeye_refract, gbprop_gbuffer, vertexlit_and_unlit_generic (VS and PS each), depthwrite,
-gbskin_gbuffer's PS, gblight's PS, the intro screen-space effect's PS. Converted automatically (below): 66 more programs, among
-them gb4way, lightmappedcleaned, gbbrush_gbuffer's PS, gbxog's PS, gbteeth, gbeyes, gbcable, water, refract, sky,
-shadow, the post-process chain (engine_post, bms_postprocess, blurfilter, downsample_nohdr, motion_blur, grfinal) and
-spritecard's VS. Of the 1,320 combos the two pair lists name, 75 are not members: mostly one-combo shaders, plus
-spritecard's and sprite's PS, a few VS (gbxog, gbfast, vertexlit_and_unlit_generic_vs20) and the pinned-off combos.
+hand: gbbrush's, gbskin's and gbprop's VS, gbeye_refract, gbprop_gbuffer, vertexlit_and_unlit_generic (VS and PS each),
+depthwrite, gbskin_gbuffer's PS, gblight's PS, the intro screen-space effect's PS. Converted automatically (below): 69
+more programs, among them gbbrush's, gbskin's, gbprop's and gb4way's PS, gb4way's VS, lightmappedcleaned,
+gbbrush_gbuffer's PS, gbxog's PS, gbteeth, gbeyes, gbcable, water, refract, sky, shadow, the post-process chain
+(engine_post, bms_postprocess, blurfilter, downsample_nohdr, motion_blur, grfinal) and spritecard's VS. The combos the
+pair lists name that are not members are mostly one-combo shaders, plus spritecard's and sprite's PS, a few VS (gbxog,
+gbfast, vertexlit_and_unlit_generic_vs20) and gb4way_gbuffer's single-bump and new-specmap combos.
 
 There is no per-combo shader corpus. Every shader that is not a family member is translated when shaderapi makes it,
 as any mod's shader is, and compiled only once a pipeline, a pair-list row or shaderapi's preload needs it: most combos
@@ -151,8 +152,15 @@ shaders compiled, Metal's own cache their compiled form.
 - **Loop counts.** A light loop's count is an int register (`FAMILY_INT` → `FI_<name>`, `[loop]` so fxc emits `rep`):
   from i0 in a PS, i1 in a VS (ToGL uploads the VS's i0, the light count, and no PS int). The device fills them like the
   bools.
-- **Pinned off.** The `_togl` programs' moss, new specmap, rimlight and `PHONG_USE_EXPONENT_FACTOR` stay literal 0 (a
-  combo with one of them on is not a member); their code stays in the sources under `#if`.
+- **Windows builds.** Six forward pixel shaders ship twice: Windows' build and ToGL's `_togl` one. gbbrush, gbprop,
+  gbskin and gb4way's `_togl` builds lack moss and the new specmap, gbskin's and skin's rim light and
+  `PHONG_USE_EXPONENT_FACTOR`, and gblight's clamps its outputs at 0. Metal draws the Windows builds, as Windows does
+  (stdshader `MacMetalShaders`: the launcher's `-macrenderer_metal`); OpenGL draws the `_togl` builds, as Linux does.
+  Their families are the Windows builds (`family.py check` against the Windows bytecode). A pair-list row names the
+  build of the renderer that recorded it; shaderapi reads it as the running renderer's build (`MacRendererShaderBuild`,
+  the combo indices moved between the two builds' orders) and drops a row whose combo the `_togl` build lacks. The
+  gbuffer passes and the vertex shaders are the same bytecode in both builds and stay `_togl`. gb4way_gbuffer's
+  recovered source lacks the new specmap, so those combos are not members.
 - **Varyings.** A family PS program reads every varying any of its combos reads; Metal refuses a pipeline whose vertex
   function does not write one. Each such input is gated by a function constant (96 + its slot), set false for a pair
   whose vertex shader does not write it (a non-member VS, or a VS family with a combo pinned): the combo never reads it.
