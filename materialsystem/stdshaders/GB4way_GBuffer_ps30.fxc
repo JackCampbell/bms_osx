@@ -1,0 +1,160 @@
+// STATIC: "MINIMAL_MODE" "0..1"
+// STATIC: "FORCE_SINLGE_BUMP" "0..1"
+// STATIC: "SEAMLESS" "0..1"
+// STATIC: "NEW_SPECMAP" "0..2"
+// DYNAMIC: "GBUFFER_QUALITY" "0..3"
+// SKIP: $MINIMAL_MODE && $FORCE_SINLGE_BUMP
+// SKIP: $MINIMAL_MODE && ( $NEW_SPECMAP != 0 )
+
+#include "common_ps_fxc.h"
+
+const float4 g_uvScales23					: register( c0 );
+const float4 g_BlendStartEnd4_uvScales4		: register( c1 );
+const float4 g_LumStartEnd12				: register( c2 );
+const float4 g_LumStartEnd34				: register( c3 );
+const float4 g_LumBlends					: register( c4 );
+const float4 g_BlendStartEnd23				: register( c5 );
+const float4 ShaderParamA					: register( c6 );
+const float4 g_SpecularColorGloss			: register( c7 );
+
+sampler BumpmapSampler			: register( s0 );
+sampler normalMap2				: register( s1 );
+sampler normalMap3				: register( s2 );
+sampler normalMap4				: register( s3 );
+sampler BaseTextureSampler		: register( s4 );
+sampler BaseTextureSampler2		: register( s5 );
+sampler BaseTextureSampler3		: register( s6 );
+sampler BaseTextureSampler4		: register( s7 );
+
+static const float3 g_vBumpBasis[3] =
+{
+	float3( 0.81649661064147949f, 0.0f, OO_SQRT_3 ),
+	float3( -0.40824830532073975f, 0.70710676908493042f, OO_SQRT_3 ),
+	float3( -0.40824830532073975f, -0.70710676908493042f, OO_SQRT_3 )
+};
+
+struct PS_INPUT
+{
+	float4 worldPos_projPosZ			: TEXCOORD0;
+	float3x3 tangentSpaceTranspose		: TEXCOORD1;
+	float4 baseTexCoord_projPosW		: TEXCOORD4;
+#if !MINIMAL_MODE
+	float3 vWorldNormalSquared			: COLOR0;
+#if !FORCE_SINLGE_BUMP
+	float4 vBlendColor					: COLOR1;
+#endif
+#endif
+};
+
+struct PS_OUTPUT
+{
+	float4 vColor0						: COLOR0;
+	float4 vColor1						: COLOR1;
+#if GBUFFER_QUALITY > 0
+	float4 vColor2						: COLOR2;
+#endif
+};
+
+PS_OUTPUT main( PS_INPUT i )
+{
+	PS_OUTPUT o;
+
+	float3 vTangentNormal = float3( 0.0f, 0.0f, 1.0f );
+#if !MINIMAL_MODE
+	float2 vBaseTexCoord = i.baseTexCoord_projPosW.xy;
+#if FORCE_SINLGE_BUMP
+	vTangentNormal = normalize( tex2D( BumpmapSampler, vBaseTexCoord ) ).xyz;
+#else
+#if SEAMLESS
+	float3 vWeights = i.vWorldNormalSquared;
+	float2 vCoordYZ = i.baseTexCoord_projPosW.yz * float2( 1.0f, -1.0f );
+	float2 vCoordXZ = i.baseTexCoord_projPosW.xz * float2( 1.0f, -1.0f );
+	float2 vCoordXY = i.baseTexCoord_projPosW.xy * float2( 1.0f, -1.0f );
+	float3 vBase1 = vWeights.x * tex2D( BaseTextureSampler, vCoordYZ ).rgb + vWeights.y * tex2D( BaseTextureSampler, vCoordXZ ).rgb + vWeights.z * tex2D( BaseTextureSampler, vCoordXY ).rgb;
+	float3 vBase2 = vWeights.x * tex2D( BaseTextureSampler2, vCoordYZ * g_uvScales23.xy ).rgb + vWeights.y * tex2D( BaseTextureSampler2, vCoordXZ * g_uvScales23.xy ).rgb + vWeights.z * tex2D( BaseTextureSampler2, vCoordXY * g_uvScales23.xy ).rgb;
+	float3 vBase3 = vWeights.x * tex2D( BaseTextureSampler3, vCoordYZ * g_uvScales23.zw ).rgb + vWeights.y * tex2D( BaseTextureSampler3, vCoordXZ * g_uvScales23.zw ).rgb + vWeights.z * tex2D( BaseTextureSampler3, vCoordXY * g_uvScales23.zw ).rgb;
+	float3 vBase4 = vWeights.x * tex2D( BaseTextureSampler4, vCoordYZ * g_BlendStartEnd4_uvScales4.zw ).rgb + vWeights.y * tex2D( BaseTextureSampler4, vCoordXZ * g_BlendStartEnd4_uvScales4.zw ).rgb + vWeights.z * tex2D( BaseTextureSampler4, vCoordXY * g_BlendStartEnd4_uvScales4.zw ).rgb;
+	float3 vNormal1 = vWeights.x * tex2D( BumpmapSampler, vCoordYZ ).xyz + vWeights.y * tex2D( BumpmapSampler, vCoordXZ ).xyz + vWeights.z * tex2D( BumpmapSampler, vCoordXY ).xyz;
+	float3 vNormal2 = vWeights.x * tex2D( normalMap2, vCoordYZ * g_uvScales23.xy ).xyz + vWeights.y * tex2D( normalMap2, vCoordXZ * g_uvScales23.xy ).xyz + vWeights.z * tex2D( normalMap2, vCoordXY * g_uvScales23.xy ).xyz;
+	float3 vNormal3 = vWeights.x * tex2D( normalMap3, vCoordYZ * g_uvScales23.zw ).xyz + vWeights.y * tex2D( normalMap3, vCoordXZ * g_uvScales23.zw ).xyz + vWeights.z * tex2D( normalMap3, vCoordXY * g_uvScales23.zw ).xyz;
+	float3 vNormal4 = vWeights.x * tex2D( normalMap4, vCoordYZ * g_BlendStartEnd4_uvScales4.zw ).xyz + vWeights.y * tex2D( normalMap4, vCoordXZ * g_BlendStartEnd4_uvScales4.zw ).xyz + vWeights.z * tex2D( normalMap4, vCoordXY * g_BlendStartEnd4_uvScales4.zw ).xyz;
+#else
+	float3 vBase1 = tex2D( BaseTextureSampler, vBaseTexCoord ).rgb;
+	float3 vBase2 = tex2D( BaseTextureSampler2, vBaseTexCoord * g_uvScales23.xy ).rgb;
+	float3 vBase3 = tex2D( BaseTextureSampler3, vBaseTexCoord * g_uvScales23.zw ).rgb;
+	float3 vBase4 = tex2D( BaseTextureSampler4, vBaseTexCoord * g_BlendStartEnd4_uvScales4.zw ).rgb;
+	float3 vNormal1 = tex2D( BumpmapSampler, vBaseTexCoord ).xyz;
+	float3 vNormal2 = tex2D( normalMap2, vBaseTexCoord * g_uvScales23.xy ).xyz;
+	float3 vNormal3 = tex2D( normalMap3, vBaseTexCoord * g_uvScales23.zw ).xyz;
+	float3 vNormal4 = tex2D( normalMap4, vBaseTexCoord * g_BlendStartEnd4_uvScales4.zw ).xyz;
+#endif
+	[branch] if ( ShaderParamA.x == 1.0f )
+	{
+		vNormal1 = normalize( vNormal1 * 2.0f - 1.0f );
+		vNormal2 = normalize( vNormal2 * 2.0f - 1.0f );
+		vNormal3 = normalize( vNormal3 * 2.0f - 1.0f );
+		vNormal4 = normalize( vNormal4 * 2.0f - 1.0f );
+	}
+
+	float3 vLumCoefficients = float3( 0.2125f, 0.7154f, 0.0721f );
+	float flLum1 = smoothstep( g_LumStartEnd12.x, g_LumStartEnd12.y, dot( vBase1, vLumCoefficients ) );
+	float flLum2 = smoothstep( g_LumStartEnd12.z, g_LumStartEnd12.w, dot( vBase2, vLumCoefficients ) );
+	float flLum3 = smoothstep( g_LumStartEnd34.x, g_LumStartEnd34.y, dot( vBase3, vLumCoefficients ) );
+	float flLum4 = smoothstep( g_LumStartEnd34.z, g_LumStartEnd34.w, dot( vBase4, vLumCoefficients ) );
+
+	float flBlend2 = i.vBlendColor.y + i.vBlendColor.y * lerp( 1.0f - flLum1, flLum2, g_LumBlends.x );
+	flBlend2 = smoothstep( g_BlendStartEnd23.x, g_BlendStartEnd23.y, flBlend2 );
+	float flLum = lerp( flLum1, flLum2, flBlend2 );
+
+	float flBlend3 = i.vBlendColor.z + i.vBlendColor.z * lerp( 1.0f - flLum, flLum3, g_LumBlends.y );
+	flBlend3 = smoothstep( g_BlendStartEnd23.z, g_BlendStartEnd23.w, flBlend3 );
+	flLum = lerp( flLum, flLum3, flBlend3 );
+
+	float flBlend4 = i.vBlendColor.w + i.vBlendColor.w * lerp( 1.0f - flLum, flLum4, g_LumBlends.z );
+	flBlend4 = smoothstep( g_BlendStartEnd4_uvScales4.x, g_BlendStartEnd4_uvScales4.y, flBlend4 );
+
+	vTangentNormal = lerp( vNormal1, vNormal2, flBlend2 );
+	vTangentNormal = lerp( vTangentNormal, vNormal3, flBlend3 );
+	vTangentNormal = lerp( vTangentNormal, vNormal4, flBlend4 );
+#endif
+	[branch] if ( ShaderParamA.x == 2.0f )
+	{
+		vTangentNormal = g_vBumpBasis[0] * vTangentNormal.x + g_vBumpBasis[1] * vTangentNormal.y + g_vBumpBasis[2] * vTangentNormal.z;
+	}
+#endif
+
+	float3 vNormal;
+	[branch] if ( ShaderParamA.x != 0.0f )
+	{
+		vNormal = mul( normalize( vTangentNormal ), i.tangentSpaceTranspose );
+	}
+	else
+	{
+		vNormal = i.tangentSpaceTranspose[2];
+	}
+
+	float flDepth = saturate( i.worldPos_projPosZ.w / i.baseTexCoord_projPosW.w );
+	o.vColor0 = float4( 1.0f - flDepth.xxx, 1.0f );
+
+	vNormal = normalize( vNormal );
+#if GBUFFER_QUALITY >= 2
+	o.vColor1.xyz = vNormal * 0.5f + 0.5f;
+#else
+	float2 vXY = vNormal.xy;
+	if ( dot( vXY, vXY ) < 0.00006103515625f )
+		vXY = float2( 1.0f, 0.0f );
+	o.vColor1.xy = saturate( float2( atan2( vXY.y, vXY.x ), clamp( vNormal.z, -1.0f, 1.0f ) ) * float2( 0.15915494f, 0.5f ) + 0.5f );
+#endif
+
+#if GBUFFER_QUALITY >= 2
+	o.vColor1.w = g_SpecularColorGloss.w * ( 1.0f / 255.0f );
+#elif GBUFFER_QUALITY == 1
+	o.vColor1.zw = g_SpecularColorGloss.w * float2( 1.0f / 255.0f, 0.0f );
+#else
+	o.vColor1.zw = 0.0f;
+#endif
+#if GBUFFER_QUALITY > 0
+	o.vColor2 = 0.0f;
+#endif
+	return o;
+}

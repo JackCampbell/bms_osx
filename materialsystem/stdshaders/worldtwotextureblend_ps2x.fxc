@@ -40,6 +40,9 @@
 
 
 #define HDRTYPE HDR_TYPE_NONE
+#undef CONVERT_TO_SRGB
+#define CONVERT_TO_SRGB 0
+
 #include "common_flashlight_fxc.h"
 #include "common_ps_fxc.h"
 

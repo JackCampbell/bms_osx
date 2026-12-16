@@ -1,0 +1,26 @@
+#include "common_ps_fxc.h"
+
+sampler BaseSampler				: register( s0 );
+sampler BloomSampler			: register( s1 );
+sampler ScanSampler				: register( s2 );
+
+const float2 g_ScanLineUVScale		: register( c0 );
+const float g_flBloomAmount			: register( c1 );
+const float2 g_flScanlineInfluence	: register( c2 );
+
+struct PS_INPUT
+{
+	float2 texCoord			: TEXCOORD0;
+};
+
+float4 main( PS_INPUT i ) : COLOR
+{
+	float3 base = tex2D( BaseSampler, i.texCoord ).rgb;
+	float3 bloom = tex2D( BloomSampler, i.texCoord ).rgb;
+	float scan = tex2D( ScanSampler, i.texCoord * g_ScanLineUVScale ).r;
+	bloom *= g_flBloomAmount;
+
+	float3 result = lerp( bloom, bloom * scan, saturate( g_flScanlineInfluence.y ) );
+	result += base * ( scan * saturate( g_flScanlineInfluence.x ) );
+	return float4( result, 1.0f );
+}

@@ -1,0 +1,55 @@
+// DYNAMIC: "GBUFFER_QUALITY" "0..3"
+
+sampler BumpmapSampler				: register( s1 );
+
+const float4 g_SpecularColorGloss	: register( c67 );
+const int4 g_GBufferData			: register( c68 );
+
+struct PS_INPUT
+{
+	float2 vTexCoord				: TEXCOORD0;
+	float3 vTangentToWorld0			: TEXCOORD1;
+	float3 vTangentToWorld1			: TEXCOORD2;
+	float3 vTangentToWorld2			: TEXCOORD3;
+	float4 vProjPos					: TEXCOORD4;
+};
+
+struct PS_OUTPUT
+{
+	float4 vColor0					: COLOR0;
+	float4 vColor1					: COLOR1;
+#if GBUFFER_QUALITY > 0
+	float4 vColor2					: COLOR2;
+#endif
+};
+
+PS_OUTPUT main( PS_INPUT i )
+{
+	PS_OUTPUT o;
+	float3 vNormal = tex2D( BumpmapSampler, i.vTexCoord ).xyz * 2.0f - 1.0f;
+	vNormal = normalize( float3( dot( vNormal, i.vTangentToWorld0 ), dot( vNormal, i.vTangentToWorld1 ), dot( vNormal, i.vTangentToWorld2 ) ) );
+
+	float flDepth = saturate( i.vProjPos.z / i.vProjPos.w );
+	o.vColor0 = float4( 1.0f - flDepth.xxx, 1.0f );
+
+#if GBUFFER_QUALITY >= 2
+	o.vColor1.xyz = vNormal * 0.5f + 0.5f;
+	o.vColor1.w = g_SpecularColorGloss.w / 255.0f;
+#else
+	float flGloss = g_SpecularColorGloss.w / 255.0f;
+	float2 vXY = vNormal.xy;
+	if ( dot( vXY, vXY ) < 0.00006103515625f )
+		vXY = float2( 1.0f, 0.0f );
+	o.vColor1.xy = saturate( float2( atan2( vXY.y, vXY.x ), clamp( vNormal.z, -1.0f, 1.0f ) ) * float2( 0.15915494f, 0.5f ) + 0.5f );
+#if GBUFFER_QUALITY == 1
+	o.vColor1.zw = float2( flGloss, 0.0f );
+#else
+	o.vColor1.zw = 0.0f;
+#endif
+#endif
+
+#if GBUFFER_QUALITY > 0
+	o.vColor2 = float4( g_GBufferData.x / 255.0f, 0, 0, 0 );
+#endif
+	return o;
+}

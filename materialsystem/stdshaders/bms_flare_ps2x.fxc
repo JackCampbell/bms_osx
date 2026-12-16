@@ -1,0 +1,39 @@
+// STATIC: "CONVERT_TO_SRGB" "0..1"	[ps20b][= g_pHardwareConfig->NeedsShaderSRGBConversion()]
+// STATIC: "NSAMPLES" "0..10"	[ps20b]
+// STATIC: "NSAMPLES" "0..6"	[ps20]
+
+#include "common_ps_fxc.h"
+
+sampler TextureSampler				: register( s0 );
+
+const float4 FlareProperties		: register( c0 );
+const float4 FLARE_CHROMA_DISTORTION	: register( c1 );
+
+struct PS_INPUT
+{
+	float2 texCoord			: TEXCOORD0;
+};
+
+float3 TextureDistorted( sampler s, float2 vTexCoord, float2 vDirection, float3 vDistortion )
+{
+	return float3( tex2D( s, vTexCoord + vDirection * vDistortion.r ).r,
+				   tex2D( s, vTexCoord + vDirection * vDistortion.g ).g,
+				   tex2D( s, vTexCoord + vDirection * vDistortion.b ).b );
+}
+
+float4 main( PS_INPUT i ) : COLOR
+{
+	float2 vTexCoord = -i.texCoord + 1.0f;
+	float2 vGhost = ( 0.5f - vTexCoord ) * FlareProperties.x;
+	float2 vHalo = normalize( vGhost ) * FlareProperties.y;
+
+	float3 result = TextureDistorted( TextureSampler, vTexCoord + vHalo, vHalo, FLARE_CHROMA_DISTORTION.rgb );
+	for ( int k = 0; k < NSAMPLES; k++ )
+	{
+		float2 vOffset = vGhost * k;
+		result += TextureDistorted( TextureSampler, vTexCoord + vOffset, vOffset, FLARE_CHROMA_DISTORTION.rgb );
+	}
+
+	result = SRGBOutput( result );
+	return float4( result, 1.0f );
+}

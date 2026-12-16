@@ -53,7 +53,7 @@ float4 main( PS_INPUT i ) : COLOR
 
 	// On Posix, we're being forced through a linear-to-gamma curve but don't want it, so we do the opposite here first
 #if SRGB_OUTPUT_ADAPTER
-	result = GammaToLinear( result );
+	result = GammaToLinear( float4( max( result.rgb, 0 ), result.a ) );
 #endif
 
 	return result;

@@ -1,0 +1,172 @@
+// FAMILY: "gbbrush_vs30" "GBBrush_vs30.fxc" "c61"
+// GBBrush_vs30.fxc with every combo a draw-time value (devtools/bms_fxc/family.py): the combos are uniforms in
+// g_FamilyCombo (registers from c61) and each #if on a combo is a uniform branch.
+
+#include "common_vs_fxc.h"
+#include "common_family_fxc.h"
+
+// SEAMLESS: SeamlessScale is SHADER_SPECIFIC_CONST_0, where the texture transforms are otherwise.
+const float4 cBaseTexCoordTransform[2]			:  register( SHADER_SPECIFIC_CONST_0 );
+const float4 cDetailOrBumpTexCoordTransform[2]	:  register( SHADER_SPECIFIC_CONST_2 );
+#define SEAMLESS_SCALE (cBaseTexCoordTransform[0].x)
+const float4 cEnvmapMaskTexCoordTransform[2]	:  register( SHADER_SPECIFIC_CONST_4 );
+const float4 cBlendMaskTexCoordTransform[2]     :  register( SHADER_SPECIFIC_CONST_10 );
+
+struct VS_INPUT
+{
+	float3 vPos							: POSITION;
+	float4 vNormal						: NORMAL;
+	float2 vBaseTexCoord				: TEXCOORD0;
+	float2 vLightmapTexCoord			: TEXCOORD1;
+	float2 vLightmapTexCoordOffset		: TEXCOORD2;
+	float3 vTangentS					: TANGENT;
+	float3 vTangentT					: BINORMAL;
+	float4 vColor						: COLOR0;
+};
+
+struct VS_OUTPUT
+{
+	float4 projPos					: POSITION;
+	float4 baseTexCoord_projPosZW	: TEXCOORD0;	// SEAMLESS: the seamless coordinates and projPos.z / w
+	float4 detailOrBumpAndEnvmapMaskTexCoord : TEXCOORD1;
+	float4 lightmapTexCoord1And2	: TEXCOORD2;
+	float4 lightmapTexCoord3		: TEXCOORD3;
+	float4 worldPos_projPosZ		: TEXCOORD4;
+	float3 tangentSpaceTranspose0	: TEXCOORD5;
+	float3 tangentSpaceTranspose1	: TEXCOORD6;
+	float3 tangentSpaceTranspose2	: TEXCOORD7;
+	float4 vertexColor				: COLOR;
+	float  vertexBlendX				: COLOR1;
+};
+
+VS_OUTPUT main( const VS_INPUT v )
+{
+	VS_OUTPUT o = ( VS_OUTPUT )0;
+
+	float3 vObjNormal;
+	DecompressVertex_Normal( v.vNormal, vObjNormal );
+
+	float3 worldPos = mul( float4( v.vPos, 1 ), cModel[0] );
+
+	float4 vProjPos = mul( float4( v.vPos, 1 ), cModelViewProj );
+	o.projPos = vProjPos;
+	[branch] if ( !SEAMLESS )
+	{
+		o.baseTexCoord_projPosZW.zw = vProjPos.zw;
+	}
+	vProjPos.z = dot( float4( v.vPos, 1 ), cModelViewProjZ );
+
+	o.worldPos_projPosZ = float4( worldPos, vProjPos.z );
+
+	float3 worldNormal = mul( vObjNormal, ( float3x3 )cModel[0] );
+	float3 worldTangentS = mul( v.vTangentS, ( const float3x3 )cModel[0] );
+	float3 worldTangentT = mul( v.vTangentT, ( const float3x3 )cModel[0] );
+
+	o.tangentSpaceTranspose0 = float3( worldTangentS.x, worldTangentT.x, worldNormal.x );
+	o.tangentSpaceTranspose1 = float3( worldTangentS.y, worldTangentT.y, worldNormal.y );
+	o.tangentSpaceTranspose2 = float3( worldTangentS.z, worldTangentT.z, worldNormal.z );
+
+	[branch] if ( SEAMLESS )
+	{
+		o.baseTexCoord_projPosZW.xyz = SEAMLESS_SCALE * worldPos;
+		o.baseTexCoord_projPosZW.w = o.projPos.z / o.projPos.w;
+	}
+	else
+	{
+		[branch] if ( FASTPATH )
+		{
+			o.baseTexCoord_projPosZW.xy = v.vBaseTexCoord;
+		}
+		else
+		{
+			o.baseTexCoord_projPosZW.x = dot( v.vBaseTexCoord, cBaseTexCoordTransform[0] ) + cBaseTexCoordTransform[0].w;
+			o.baseTexCoord_projPosZW.y = dot( v.vBaseTexCoord, cBaseTexCoordTransform[1] ) + cBaseTexCoordTransform[1].w;
+		}
+
+		[branch] if ( FASTPATH )
+			o.detailOrBumpAndEnvmapMaskTexCoord.xy = v.vBaseTexCoord.xy;
+		else
+		{
+			o.detailOrBumpAndEnvmapMaskTexCoord.x = dot( v.vBaseTexCoord, cDetailOrBumpTexCoordTransform[0] ) + cDetailOrBumpTexCoordTransform[0].w;
+			o.detailOrBumpAndEnvmapMaskTexCoord.y = dot( v.vBaseTexCoord, cDetailOrBumpTexCoordTransform[1] ) + cDetailOrBumpTexCoordTransform[1].w;
+		}
+	}
+	[branch] if ( FASTPATH )
+	{
+		o.lightmapTexCoord3.zw = v.vBaseTexCoord;
+	}
+	else
+	{
+		o.lightmapTexCoord3.z = dot( v.vBaseTexCoord, cBlendMaskTexCoordTransform[0] ) + cBlendMaskTexCoordTransform[0].w;
+		o.lightmapTexCoord3.w = dot( v.vBaseTexCoord, cBlendMaskTexCoordTransform[1] ) + cBlendMaskTexCoordTransform[1].w;
+	}
+
+	[branch] if ( BUMPMAP && DIFFUSEBUMPMAP )
+	{
+		o.lightmapTexCoord1And2.xy = v.vLightmapTexCoord + v.vLightmapTexCoordOffset;
+
+		float2 lightmapTexCoord2 = o.lightmapTexCoord1And2.xy + v.vLightmapTexCoordOffset;
+		float2 lightmapTexCoord3 = lightmapTexCoord2 + v.vLightmapTexCoordOffset;
+
+		// reversed component order
+		o.lightmapTexCoord1And2.w = lightmapTexCoord2.x;
+		o.lightmapTexCoord1And2.z = lightmapTexCoord2.y;
+
+		o.lightmapTexCoord3.xy = lightmapTexCoord3;
+	}
+	else
+	{
+		o.lightmapTexCoord1And2.xy = v.vLightmapTexCoord;
+	}
+
+	[branch] if ( ENVMAP_MASK )
+	{
+		// reversed component order
+		[branch] if ( FASTPATH )
+		{
+			o.detailOrBumpAndEnvmapMaskTexCoord.wz = v.vBaseTexCoord.xy;
+		}
+		else
+		{
+			o.detailOrBumpAndEnvmapMaskTexCoord.w = dot( v.vBaseTexCoord, cEnvmapMaskTexCoordTransform[0] ) + cEnvmapMaskTexCoordTransform[0].w;
+			o.detailOrBumpAndEnvmapMaskTexCoord.z = dot( v.vBaseTexCoord, cEnvmapMaskTexCoordTransform[1] ) + cEnvmapMaskTexCoordTransform[1].w;
+		}
+	}
+
+	[branch] if ( !VERTEXCOLOR )
+	{
+		o.vertexColor = float4( 1.0f, 1.0f, 1.0f, cModulationColor.a );
+	}
+	else
+	{
+		[branch] if ( FASTPATH )
+		{
+			o.vertexColor = v.vColor;
+		}
+		else
+		{
+			[branch] if ( VERTEXALPHATEXBLENDFACTOR )
+			{
+				o.vertexColor.rgb = v.vColor.rgb;
+				o.vertexColor.a = cModulationColor.a;
+			}
+			else
+			{
+				o.vertexColor = v.vColor;
+				o.vertexColor.a *= cModulationColor.a;
+			}
+		}
+	}
+	[branch] if ( SEAMLESS )
+	{
+		float3 vNormal = normalize( worldNormal );
+		o.vertexColor.xyz = vNormal * vNormal;
+	}
+
+	[branch] if ( VERTEXALPHATEXBLENDFACTOR )
+	{
+		o.vertexBlendX = v.vColor.a;
+	}
+
+	return o;
+}

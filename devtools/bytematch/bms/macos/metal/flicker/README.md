@@ -16,5 +16,4 @@ int30's game, int31's libtometal, the user's cfgs and saves).
   after).
 - `scenes/fast_aa8.json`: the deterministic before/after (parity `capture.sh --scene-file`): 100 ms game frames, a fast
   turn by walls with the flashlight on, 8x MSAA. `fl8.json`: the frozen flashlight scene (identity check).
-- `recipes.py`, `variants.py`: decode a `mtlpipelines.bin`; how many of its MSAA recipes are shipped 1x recipes.
 - `linux_proof.sh` / `linux_run.sh`: `newrenderer.o` against integration 22 (bms-r12-msaa's script, PCHs kept warm).

@@ -1,0 +1,73 @@
+// STATIC: "CONVERT_TO_SRGB" "0..1"	[ps20b][= g_pHardwareConfig->NeedsShaderSRGBConversion()]
+// DYNAMIC: "CHROMATIC_ENABLED" "0..1"
+// DYNAMIC: "CHROMATIC_DISPERTION" "0..1"
+// DYNAMIC: "CHROMATIC_CUBIC_DISTORTION" "0..1"
+// DYNAMIC: "NOISE_ENABLE" "0..1"
+
+#include "common_ps_fxc.h"
+
+sampler FBTextureSampler			: register( s0 );
+sampler NoiseSampler				: register( s1 );
+
+const float4 ChromaticProperties1	: register( c0 );
+const float4 ChromaticProperties2	: register( c1 );
+const float4 NoiseProperties1		: register( c2 );
+
+#define g_flLensDistortion		ChromaticProperties1.x
+#define g_flCubicDistortion		ChromaticProperties1.y
+#define g_flDispertionRC		ChromaticProperties1.z
+#define g_flDispertionBY		ChromaticProperties1.w
+#define g_flChromaticScale		ChromaticProperties2.x
+#define g_flChromaticStrength	ChromaticProperties2.y
+#define g_flNoiseStrength		NoiseProperties1.x
+#define g_flNoiseRange			NoiseProperties1.y
+#define g_flNoiseLuminanceWeight	NoiseProperties1.z
+#define g_flTime				NoiseProperties1.w
+
+struct PS_INPUT
+{
+	float2 texCoord			: TEXCOORD0;
+};
+
+float4 main( PS_INPUT i ) : COLOR
+{
+	float3 color = tex2D( FBTextureSampler, i.texCoord ).rgb;
+
+#if CHROMATIC_ENABLED
+	float2 h = i.texCoord - 0.5f;
+	float r2 = h.x * h.x + h.y * h.y;
+#if CHROMATIC_CUBIC_DISTORTION
+	float f = 1.0f + r2 * ( g_flLensDistortion + g_flCubicDistortion * sqrt( r2 ) );
+#else
+	float f = 1.0f + r2 * g_flLensDistortion;
+#endif
+
+#if CHROMATIC_DISPERTION
+	float3 vEtaRC = float3( 1.0f + g_flDispertionRC * 0.09f, 1.0f + g_flDispertionRC * 0.06f, 1.0f + g_flDispertionRC * 0.03f );
+	float3 vEtaBY = float3( 1.0f + g_flDispertionBY * 0.06f, 1.0f + g_flDispertionBY * 0.06f, 1.0f + g_flDispertionBY * 0.03f );
+	float2 rCoords = ( f * vEtaRC.r * vEtaBY.r ) * g_flChromaticScale * h + 0.5f;
+	float2 gCoords = ( f * vEtaRC.g * vEtaBY.g ) * g_flChromaticScale * h + 0.5f;
+	float2 bCoords = ( f * vEtaRC.b * vEtaBY.b ) * g_flChromaticScale * h + 0.5f;
+	float3 vDistorted;
+	vDistorted.r = tex2D( FBTextureSampler, rCoords ).r;
+	vDistorted.g = tex2D( FBTextureSampler, gCoords ).g;
+	vDistorted.b = tex2D( FBTextureSampler, bCoords ).b;
+#else
+	float2 vCoords;
+	vCoords.x = f * g_flChromaticScale * h.x + 0.5f;
+	vCoords.y = f * g_flChromaticScale * h.y + 0.5f;
+	float3 vDistorted = tex2D( FBTextureSampler, vCoords ).rgb;
+#endif
+	color = lerp( color, vDistorted, g_flChromaticStrength );
+#endif
+
+#if NOISE_ENABLE
+	float flRand = frac( sin( dot( i.texCoord, float2( 12.9898f, 78.233f ) + g_flTime ) ) * 43758.5453f );
+	float flLuminance = saturate( color.r * 0.2125f + color.g * 0.7154f + color.b * 0.0721f );
+	float flWeight = g_flNoiseLuminanceWeight + ( g_flNoiseLuminanceWeight - 1.0f ) * pow( 1.0f - flLuminance, 32.0f );
+	float flNoise = ( tex2D( NoiseSampler, float2( flRand, flRand ) ).b * 2.0f - 1.0f ) * g_flNoiseRange * g_flNoiseStrength;
+	color += flNoise * flWeight;
+#endif
+
+	return float4( SRGBOutput( color ), 1.0f );
+}

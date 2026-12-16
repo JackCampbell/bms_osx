@@ -1,4 +1,4 @@
-// STATIC: "CONVERT_TO_SRGB"		"0..1"	[ps20b][= g_pHardwareConfig->NeedsShaderSRGBConversion()] [PC]
+// STATIC: "CONVERT_TO_SRGB"		"0..1"	[ps20] [ps20b] [ps30] [= g_pHardwareConfig->NeedsShaderSRGBConversion()] [PC]
 // STATIC: "CONVERT_TO_SRGB"		"0..0"	[= 0] [XBOX]
 // STATIC: "DUALSEQUENCE"			"0..1"
 // STATIC: "SEQUENCE_BLEND_MODE"	"0..2"
@@ -9,7 +9,7 @@
 // STATIC: "COLORRAMP"				"0..1"
 // STATIC: "ANIMBLEND"				"0..1"
 // STATIC: "ADDSELF"				"0..1"
-// STATIC: "DEPTHBLEND"				"0..1"	[ps20b]
+// STATIC: "DEPTHBLEND"				"0..1"
 
 #define COMBINE_MODE_AVERAGE							0
 #define COMBINE_MODE_USE_FIRST_AS_ALPHA_MASK_ON_SECOND	1
@@ -53,6 +53,20 @@ struct PS_INPUT
 sampler BaseTextureSampler	: register( s0 );
 sampler ColorRampSampler	: register( s1 );
 sampler DepthSampler		: register( s2 );
+
+float LinearizeDepth( float flDepth )
+{
+	return 60000.0f / ( 30001.0f - flDepth * 29999.0f );
+}
+
+float DepthFeatheringLinear( sampler DepthSampler, const float2 vScreenPos, float fProjZ, float fProjW, float4 vDepthBlendConstants )
+{
+	float flSpriteDepth = LinearizeDepth( fProjZ / fProjW * 2.0f - 1.0f );
+	float flSceneDepth = tex2D( DepthSampler, vScreenPos ).x;
+	float flFeatheredAlpha = abs( LinearizeDepth( ( 1.0f - flSceneDepth ) * 2.0f - 1.0f ) - flSpriteDepth ) * vDepthBlendConstants.x;
+	flFeatheredAlpha = max( smoothstep( 0.75f, 1.0f, flSceneDepth ), flFeatheredAlpha );
+	return saturate( flFeatheredAlpha );
+}
 
 float4 main( PS_INPUT i ) : COLOR
 {
@@ -144,11 +158,11 @@ float4 main( PS_INPUT i ) : COLOR
 	blended_rgb.rgb *= fOverbrightFactor;
 
 	//Soft Particles FTW
-#	if (DEPTHBLEND == 1)
+#	if (DEPTHBLEND == 1) && !defined( SHADER_MODEL_PS_2_0 )
 #		if defined( _X360 )
 			float fDepthBlend = DepthFeathering( DepthSampler, i.vScreenPos_ReverseZ.xy / i.vScreenPos_ReverseZ.w, i.vScreenPos_ReverseZ.z, i.vScreenPos_ReverseZ.w, g_DepthFeatheringConstants );
 #		else
-			float fDepthBlend = DepthFeathering( DepthSampler, i.vScreenPos.xy / i.vScreenPos.w, i.vScreenPos.z, i.vScreenPos.w, g_DepthFeatheringConstants );
+			float fDepthBlend = DepthFeatheringLinear( DepthSampler, i.vScreenPos.xy / i.vScreenPos.w, i.vScreenPos.z, i.vScreenPos.w, g_DepthFeatheringConstants );
 #		endif
 		i.argbcolor.a *= fDepthBlend;
 #	endif

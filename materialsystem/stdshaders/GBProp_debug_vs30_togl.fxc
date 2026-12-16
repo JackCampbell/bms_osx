@@ -1,0 +1,11 @@
+//  STATIC: "TREESWAY"					"0..2"
+//  STATIC: "SEAMLESS"					"0..1"
+
+//  DYNAMIC: "COMPRESSED_VERTS"			"0..1"
+//	DYNAMIC: "SKINNING"					"0..1"
+//  DYNAMIC: "MORPHING"					"0..1"
+//  DYNAMIC: "STATIC_LIGHTING"			"0..0"
+
+//  SKIP: $MORPHING && ( $TREESWAY != 0 )
+
+#include "gbprop_debug_vs30_fxc.h"

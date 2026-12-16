@@ -1,0 +1,23 @@
+sampler2D texScene		: register( s0 );
+sampler2D texStencil	: register( s1 );
+sampler2D texDistort	: register( s2 );
+
+const float4 uvOffsets	: register( c10 );
+
+struct PS_INPUT
+{
+	float2 texCoord			: TEXCOORD0;
+};
+
+float4 main( PS_INPUT i ) : COLOR
+{
+	float2 maskUV = saturate( ( i.texCoord - uvOffsets.xy ) / uvOffsets.zw );
+	float4 stencil = tex2D( texStencil, maskUV );
+	float4 distortSample = tex2D( texDistort, maskUV );
+	clip( stencil.y - 0.7f );
+	float2 distort = distortSample.xy * 2.0f - 1.0f;
+	distort = normalize( distort );
+	float3 distorted = tex2D( texScene, i.texCoord + distort * 0.1f ).rgb;
+	float3 scene = tex2D( texScene, i.texCoord ).rgb;
+	return float4( lerp( scene, distorted, stencil.x ), 1.0f );
+}

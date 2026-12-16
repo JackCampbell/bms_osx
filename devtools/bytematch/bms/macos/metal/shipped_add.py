@@ -1,24 +1,14 @@
 #!/usr/bin/env python3
-"""Add recorded shaders and pipeline recipes to the shipped inputs (shipped/corpus.tar.xz, shipped/recipes.tsv).
+"""Add recorded shaders to the shipped corpus (shipped/corpus.tar.xz).
 
-usage: shipped_add.py <source root> <work dir> [--shaders <dump dir> ...] [--recipes <mtlpipelines.bin> ...]
+usage: shipped_add.py <dump dir> [...]
 
-`shipped.py import` rebuilds both inputs from recordings alone; this keeps everything already in them (with
-the shader labels of the index) and adds:
-  --shaders  <hash>_<vs|ps>.glsl files from -mtl_dump_new_shaders (or -mtl_dump_shaders) dump directories,
-             labelled from the .metal file next to each;
-  --recipes  pipeline lists a game wrote (bms/mtlpipelines.bin), in the MSL hashes of this tree's rewriter;
-             a recipe naming a shader the corpus does not have is left out (counted).
-  --map-recipes MAP[,MAP...]=LIST
-             a list recorded on those maps: added as --recipes, and to shipped/maprecipes.tsv under each map
-             (tometal pre-builds a map's recipes first while its loading screen shows).
-Run --shaders first and rebuild (waf), then record the recipes on the new libraries (a game keeps only the
-recipes of shaders in its shipped libraries) and run --recipes. Then run msaa_variants.py (the 2x, 4x and 8x copies
-of the new backbuffer recipes) and rebuild.
+`shipped.py import` rebuilds the corpus from recordings alone; this keeps everything already in it (with the
+shader labels of the index) and adds the <hash>_<vs|ps>.glsl files of -mtl_dump_new_shaders (or
+-mtl_dump_shaders) dump directories, labelled from the .metal file next to each. Rebuild (waf) afterwards.
 """
 import argparse
 import io
-import struct
 import sys
 import tarfile
 from pathlib import Path
@@ -63,70 +53,10 @@ def add_shaders(dirs):
     print(f"corpus.tar.xz: {len(files)} shaders ({len(files) - before} added), {len(buf.getvalue())} bytes")
 
 
-def add_recipes(root, work, lists, maps=None):
-    """lists: recipe list files; maps: {list index: [map names]} for --map-recipes (also written to maprecipes.tsv)."""
-    maps = maps or {}
-    path = shipped.SHIPPED / "recipes.tsv"
-    text = path.read_text()
-    size, recs = shipped.read_recipes_tsv(path)
-    have = {(vs, ps, rest) for vs, ps, rest in recs}
-    mapping = shipped.translate(shipped.rewriter_cli(root, work), *shipped.extract_corpus(work), None)
-    by_msl = {}
-    for g, (m, _) in mapping.items():
-        by_msl.setdefault(m, int(g, 16) if isinstance(g, str) else g)
-    added, dropped, lines = 0, 0, []
-    mpath = shipped.SHIPPED / "maprecipes.tsv"
-    mtext = mpath.read_text() if mpath.exists() else ""
-    mhave = set()
-    for line in mtext.splitlines():
-        if line and not line.startswith("#"):
-            name, vs, ps, rest = line.split()
-            mhave.add((name, int(vs, 16), int(ps, 16), bytes.fromhex(rest)))
-    mlines = []
-    for i, lst in enumerate(lists):
-        rsize, rrecs = shipped.read_recipes_bin(Path(lst))
-        if rsize != size:
-            sys.exit(f"{lst}: {rsize}-byte records, recipes.tsv has {size}")
-        for r in rrecs:
-            vs, ps = struct.unpack_from("<QQ", r)
-            if vs not in by_msl or ps not in by_msl:
-                dropped += 1
-                continue
-            key = (by_msl[vs], by_msl[ps], r[16:])
-            for name in maps.get(i, []):
-                if (name,) + key not in mhave:
-                    mhave.add((name,) + key)
-                    mlines.append(f"{name} {key[0]:016x} {key[1]:016x} {key[2].hex()}")
-            if key in have:
-                continue
-            have.add(key)
-            lines.append(f"{key[0]:016x} {key[1]:016x} {key[2].hex()}")
-            added += 1
-    path.write_text(text.rstrip("\n") + "\n" + "".join(l + "\n" for l in lines))
-    print(f"recipes.tsv: {len(have)} recipes ({added} added, {dropped} name shaders the corpus lacks)")
-    if maps:
-        mpath.write_text(mtext.rstrip("\n") + "\n" + "".join(l + "\n" for l in mlines))
-        print(f"maprecipes.tsv: {len(mhave)} map recipes ({len(mlines)} added) for {len({m[0] for m in mhave})} maps")
-
-
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("root", type=Path)
-    ap.add_argument("work", type=Path)
-    ap.add_argument("--shaders", nargs="*", default=[])
-    ap.add_argument("--recipes", nargs="*", default=[])
-    ap.add_argument("--map-recipes", nargs="*", default=[], metavar="MAP[,MAP...]=LIST",
-                    help="a recipe list recorded on those maps: added as --recipes, and as their per-map lists")
-    a = ap.parse_args()
-    if a.shaders:
-        add_shaders(a.shaders)
-    lists, maps = list(a.recipes), {}
-    for item in a.map_recipes:
-        names, lst = item.split("=", 1)
-        maps[len(lists)] = [n for n in names.split(",") if n]
-        lists.append(lst)
-    if lists:
-        add_recipes(a.root.resolve(), a.work.resolve(), lists, maps)
+    ap.add_argument("dirs", nargs="+", type=Path)
+    add_shaders(ap.parse_args().dirs)
 
 
 if __name__ == "__main__":

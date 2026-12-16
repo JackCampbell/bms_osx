@@ -1,0 +1,28 @@
+// FAMILY: "depthwrite_ps30" "depthwrite_ps2x.fxc" "c1"
+// depthwrite_ps2x.fxc (ps_3_0) with every combo a draw-time value (devtools/bms_fxc/family.py): the combos are uniforms
+// in g_FamilyCombo (c1) and each #if on a combo is a uniform branch.
+
+#include "common_family_fxc.h"
+
+const float4 g_vNearFarPlanes	: register( c0 );
+#define g_flAlphaThreshold	g_vNearFarPlanes.x
+
+struct PS_INPUT
+{
+	float4 vTexCoord0_projPosZW	: TEXCOORD0;
+};
+
+sampler BaseTextureSampler	: register( s0 );
+
+float4 main( PS_INPUT i ) : COLOR
+{
+	[branch] if ( ALPHACLIP )
+	{
+		float4 color = tex2D( BaseTextureSampler, i.vTexCoord0_projPosZW.xy );
+		clip( color.a - g_flAlphaThreshold );
+	}
+
+	float flDepth = saturate( i.vTexCoord0_projPosZW.z / i.vTexCoord0_projPosZW.w );
+
+	return float4( flDepth, flDepth, flDepth, 1.0f );
+}

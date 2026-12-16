@@ -602,8 +602,7 @@ public:
 	bool						HasPendingShaderPreload() const override;
 	void						PreloadShaderCache( double flBudgetSeconds ) override;
 	bool						StopBackgroundShaderPreload() override;
-	void						BeginMapLoad( const char *pMapName ) override;
-	void						BeginCaptureFrame() override;
+	void						EndMapLoad() override;
 #else
 #line 605
 #endif
@@ -4170,21 +4169,81 @@ void CShaderManager::PreloadShaderCache( double flBudgetSeconds )
 	}
 }
 
-void CShaderManager::BeginMapLoad( const char *pMapName )
-{
-#ifdef DX_TO_METAL_ABSTRACTION
-	// Metal: the pipelines recorded on this map are pre-built first, while its loading screen shows.
-	if ( auto *device = Dx9Device() )
-		device->PrebuildMapPipelines( pMapName );
-#endif
-}
+#include "TransitionTable.h"
+extern CTransitionTable *g_pTransitionTable;
 
-void CShaderManager::BeginCaptureFrame()
+void CShaderManager::EndMapLoad()
 {
-#ifdef DX_TO_METAL_ABSTRACTION
-	// Metal: no draw of the captured frame is left out while its pipeline builds.
-	if ( auto *device = Dx9Device() )
-		device->CaptureFrame();
+#if defined( DX_TO_METAL_ABSTRACTION ) && !defined( DYNAMIC_SHADER_COMPILE )
+	// Metal: the pipelines of the pair list's rows whose shaders this map loaded are built before play starts.
+	auto *device = Dx9Device();
+	if ( !device || !mat_autoload_glshaders.GetInt() )
+		return;
+	static const char *const s_CacheNames[] = { "glbaseshaders_osx.cfg", "glshaders.cfg" };
+	for ( int nFile = 0; nFile < ARRAYSIZE( s_CacheNames ); ++nFile )
+	{
+		KeyValues *pCache = ReadShaderCache( s_CacheNames[nFile], nFile == 0 );
+		if ( !pCache )
+			continue;
+		FOR_EACH_SUBKEY( pCache, pRow )
+		{
+			const char *pVertexShaderName = pRow->GetString( "vs" );
+			const char *pPixelShaderName = pRow->GetString( "ps" );
+			const int nVertexShaderDynamicIndex = pRow->GetInt( "vs_dynamic", -1 );
+			const int nPixelShaderDynamicIndex = pRow->GetInt( "ps_dynamic", -1 );
+			if ( !IsCacheableShaderName( pVertexShaderName ) || !IsCacheableShaderName( pPixelShaderName ) ||
+				nVertexShaderDynamicIndex < 0 || nPixelShaderDynamicIndex < 0 )
+				continue;
+			ShaderLookup_t vshLookup;
+			vshLookup.m_Name = m_ShaderSymbolTable.AddString( pVertexShaderName );
+			vshLookup.m_nStaticIndex = pRow->GetInt( "vs_static", -1 );
+			ShaderLookup_t pshLookup;
+			pshLookup.m_Name = m_ShaderSymbolTable.AddString( pPixelShaderName );
+			pshLookup.m_nStaticIndex = pRow->GetInt( "ps_static", -1 );
+			// Only the static combos the game loaded (this map's materials, and what was loaded before).
+			const VertexShader_t vertexShader = m_VertexShaderDict.Find( vshLookup );
+			const PixelShader_t pixelShader = m_PixelShaderDict.Find( pshLookup );
+			if ( vertexShader == m_VertexShaderDict.InvalidIndex() || pixelShader == m_PixelShaderDict.InvalidIndex() )
+				continue;
+			ShaderLookup_t &vsh = m_VertexShaderDict[vertexShader];
+			ShaderLookup_t &psh = m_PixelShaderDict[pixelShader];
+			if ( !vsh.m_ShaderStaticCombos.m_pHardwareShaders || !psh.m_ShaderStaticCombos.m_pHardwareShaders ||
+				nVertexShaderDynamicIndex >= vsh.m_ShaderStaticCombos.m_nCount || nPixelShaderDynamicIndex >= psh.m_ShaderStaticCombos.m_nCount )
+				continue;
+			const HardwareShader_t hardwareVertexShader = GetOrCreateDynamicShader( vsh, nVertexShaderDynamicIndex, true );
+			const HardwareShader_t hardwarePixelShader = GetOrCreateDynamicShader( psh, nPixelShaderDynamicIndex, false );
+			if ( hardwareVertexShader != INVALID_HARDWARE_SHADER && hardwarePixelShader != INVALID_HARDWARE_SHADER )
+				device->WarmPipelines( (IDirect3DVertexShader9 *)hardwareVertexShader, (IDirect3DPixelShader9 *)hardwarePixelShader, pRow->GetString( "draw" ) );
+		}
+		pCache->deleteThis();
+	}
+	// The loaded materials' state snapshots name pairs no row of the lists may (the intro effect's). A pair whose shaders
+	// are one program each, a family's (any combo stands for all) or a static combo's only combo, is queued first.
+	for ( int nSnapshot = 0; nSnapshot < g_pTransitionTable->SnapshotCount(); ++nSnapshot )
+	{
+		const ShadowShaderState_t &state = g_pTransitionTable->GetSnapshotShader( nSnapshot );
+		// INVALID_SHADER first: the fixed lists' IsValidIndex reads the element of any index but their null one.
+		if ( state.m_VertexShader == INVALID_SHADER || state.m_PixelShader == INVALID_SHADER ||
+			!m_VertexShaderDict.IsValidIndex( state.m_VertexShader ) || !m_PixelShaderDict.IsValidIndex( state.m_PixelShader ) )
+			continue;
+		ShaderLookup_t &vsh = m_VertexShaderDict[state.m_VertexShader];
+		ShaderLookup_t &psh = m_PixelShaderDict[state.m_PixelShader];
+		const char *pVertexShaderName = m_ShaderSymbolTable.String( vsh.m_Name );
+		const char *pPixelShaderName = m_ShaderSymbolTable.String( psh.m_Name );
+		const bool bVertexOneCombo = vsh.m_ShaderStaticCombos.m_nCount == 1;
+		const bool bPixelOneCombo = psh.m_ShaderStaticCombos.m_nCount == 1;
+		const bool bVertexFamily = device->IsFamilyShader( pVertexShaderName, true );
+		const bool bPixelFamily = device->IsFamilyShader( pPixelShaderName, false );
+		if ( !vsh.m_ShaderStaticCombos.m_pHardwareShaders || !psh.m_ShaderStaticCombos.m_pHardwareShaders ||
+			!( bVertexFamily || bPixelFamily ) || !( bVertexFamily || bVertexOneCombo ) || !( bPixelFamily || bPixelOneCombo ) )
+			continue;
+		const HardwareShader_t hardwareVertexShader = GetOrCreateDynamicShader( vsh, 0, true );
+		const HardwareShader_t hardwarePixelShader = GetOrCreateDynamicShader( psh, 0, false );
+		if ( hardwareVertexShader != INVALID_HARDWARE_SHADER && hardwarePixelShader != INVALID_HARDWARE_SHADER )
+			device->WarmProgramPair( (IDirect3DVertexShader9 *)hardwareVertexShader, (IDirect3DPixelShader9 *)hardwarePixelShader,
+				bVertexOneCombo, bPixelOneCombo );
+	}
+	device->WaitPipelinesAhead( "map" );
 #endif
 }
 #else

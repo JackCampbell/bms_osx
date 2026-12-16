@@ -1,0 +1,210 @@
+// FAMILY: "introscreenspaceeffect_ps20b" "IntroScreenSpaceEffect_ps2x.fxc" "c1"
+// FAMILY_ONLY: CONVERT_TO_SRGB=0
+// IntroScreenSpaceEffect_ps2x.fxc with every combo a draw-time value (devtools/bms_fxc/family.py): the combos are
+// uniforms in g_FamilyCombo (c1). ps_2_b has no dynamic flow control, so the program computes every MODE and keeps
+// the one the draw selects. CONVERT_TO_SRGB is tested with #if in common_ps_fxc.h: the program serves its 0 (the Mac's).
+
+#define HDRTYPE HDR_TYPE_NONE
+#include "common_ps_fxc.h"
+#include "common_family_fxc.h"
+
+const float g_Alpha : register( c0 );
+
+sampler BaseTextureSampler	: register( s0 );
+sampler BaseTextureSampler2	: register( s1 );
+
+struct PS_INPUT
+{
+	float2 baseTexCoord				: TEXCOORD0;
+};
+	   
+float3 RGBtoHSV( in float3 rgb )
+{
+	float3 hsv;
+	float fmin, fmax, delta;
+	fmin = min( min( rgb.r, rgb.g ), rgb.b );
+	fmax = max( max( rgb.r, rgb.g) , rgb.b );
+	hsv.b = fmax;				// v
+	delta = fmax - fmin;
+	if( delta != 0 )
+	{
+		hsv.g = delta / fmax;		// s
+		if( rgb.r == fmax )
+			hsv.r = ( rgb.g - rgb.b ) / delta;		// between yellow & magenta
+		else if( rgb.g == fmax )
+			hsv.r = 2 + ( rgb.b - rgb.r ) / delta;	// between cyan & yellow
+		else
+			hsv.r = 4 + ( rgb.r - rgb.g ) / delta;	// between magenta & cyan
+		hsv.r *= 60;				// degrees
+		if( hsv.r < 0 )
+			hsv.r += 360;
+	}
+	else 
+	{
+		// r = g = b = 0		// s = 0, v is undefined
+		hsv.g = 0;
+		hsv.r = -1;
+	}
+	return hsv;
+}
+
+float3 HSVtoRGB( in float3 hsv )
+{
+	int i;
+	float3 rgb;
+	float h = hsv.r;
+	float s = hsv.g;
+	float v = hsv.b;
+	float f, p, q, t;
+	if( s == 0 ) 
+	{
+		// achromatic (grey)
+		rgb.rgb = v;
+	}
+	else
+	{
+		h /= 60;			// sector 0 to 5
+		i = floor( h );
+		f = h - i;			// factorial part of h
+		p = v * ( 1 - s );
+		q = v * ( 1 - s * f );
+		t = v * ( 1 - s * ( 1 - f ) );
+		if( h < 1)
+		{
+			rgb.r = v;
+			rgb.g = t;
+			rgb.b = p;
+		}
+		else if( h >= 1 && h < 2 )
+		{
+			rgb.r = q;
+			rgb.g = v;
+			rgb.b = p;
+		}
+		else if( h >= 2 && h < 3 )
+		{
+			rgb.r = p;
+			rgb.g = v;
+			rgb.b = t;
+		}
+		else if( h >= 3 && h < 4 )
+		{
+			rgb.r = p;
+			rgb.g = q;
+			rgb.b = v;
+		}
+		else if( h >= 4 && h < 5 )
+		{
+			rgb.r = t;
+			rgb.g = p;
+			rgb.b = v;
+		}
+		else // if ( h >= 5 )
+		{
+			rgb.r = v;
+			rgb.g = p;
+			rgb.b = q;
+		}
+	}
+	return rgb;
+}
+
+// We have to run through this input converter on OpenGL if the
+// rest of the shader code is expecting sRGB values
+float3 SampleTexture( sampler texSampler, float2 tc )
+{
+	float3 c = tex2D( texSampler, tc ).xyz;
+	return LINEAR_TO_SRGB ? LinearToGamma( c ) : c;
+}
+
+// We have to run through this output converter on OpenGL if we
+// expect to be writing out sRGB values (since sRGB will be forced on)
+float3 OutputColor( float3 result )
+{
+	return LINEAR_TO_SRGB ? GammaToLinear( result ) : result;
+}
+
+float4 main( PS_INPUT i ) : COLOR
+{
+	float3 scene = SampleTexture( BaseTextureSampler, i.baseTexCoord );
+	float3 gman = SampleTexture( BaseTextureSampler2, i.baseTexCoord );
+	float scale = 1.0f / 3.0f;
+	float gmanLum = dot( float3( scale, scale, scale ), gman );
+	float sceneGrey = dot( float3( scale, scale, scale ), scene );
+	float3 result;
+
+	// MODE 0: negative greyscale of scene * gman
+	result = ( float3( 1, 1, 1 ) - sceneGrey ) * gman;
+
+	if ( MODE == 1 )
+	{
+		if( gmanLum < 0.3 )
+			result = float3( 1, 1, 1 ) - gman;
+		else
+			result = ( float3( 1, 1, 1 ) - gman ) * sceneGrey;
+	}
+
+	if ( MODE == 2 )
+		result = min( gmanLum.xxx, scene );
+
+	if ( MODE == 3 || MODE == 4 )
+	{
+		float a = 0.0f;
+		float b = 0.4f;
+		float c = 0.7f;
+		float d = 1.0f;
+		float blend;
+		if( gmanLum < b )
+		{
+			blend = ( gmanLum - a ) / ( b - a );
+		}
+		else if( gmanLum > c )
+		{
+			blend = 1.0f - ( ( gmanLum - c) / ( d - c ) );
+		}
+		else
+		{
+			blend = 1.0f;
+		}
+		blend = saturate( blend );
+		float3 vOver = ( MODE == 3 ) ? gmanLum.xxx : gman;
+		result = vOver * ( float3( 1, 1, 1 ) - blend.xxx ) + scene * blend.xxx;
+	}
+
+	if ( MODE == 5 )
+	{
+		float sceneLum = scene.r;
+		if( sceneLum > 0.0f )
+		{
+			result = scene;
+		}
+		else
+		{
+			float3 hsv = RGBtoHSV( gman );
+			float blend = hsv.b - .5;
+			hsv.b *= 1.0f + blend;
+			hsv.g *= 1.0f - blend;
+			result = HSVtoRGB( hsv );
+		}
+	}
+
+	if ( MODE == 6 )
+		result = scene + gman;
+
+	if ( MODE == 7 )
+		result = scene;
+
+	if ( MODE == 8 )
+		result = gman;
+
+	if ( MODE == 9 )
+	{
+		float3 cLayer1 = scene;
+		float3 cLayer2 = gman;
+		float flLayer1Brightness = saturate( dot( cLayer1.rgb, float3( 0.333f, 0.334f, 0.333f ) ) );
+		cLayer1.rgb = saturate( cLayer1.rgb * cLayer1.rgb * 2.0f );
+		result = cLayer1.rgb + cLayer2.rgb * saturate( 1.0f - flLayer1Brightness * 2.0f );
+	}
+
+	return FinalOutput( float4( OutputColor( result ), g_Alpha ), 0, PIXEL_FOG_TYPE_NONE, TONEMAP_SCALE_NONE );
+}

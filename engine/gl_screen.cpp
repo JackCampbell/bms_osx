@@ -75,19 +75,6 @@ void SCR_Shutdown( void )
 //-----------------------------------------------------------------------------
 void SCR_BeginLoadingPlaque( const char *levelName, bool bBackgroundLevel, bool bLocalLoad )
 {
-#ifdef OSX
-	// Every load that names its map, also a save's restore (whose plaque is already up when Host_NewGame names it)
-	// and a level change: Metal pre-builds the map's recorded pipelines first, during its loading screen.
-	if ( levelName && levelName[0] )
-	{
-		IGLShaderPreload *pMapPreload = static_cast<IGLShaderPreload *>(
-			materials->QueryInterface( GL_SHADER_PRELOAD_INTERFACE_VERSION ) );
-		if ( pMapPreload )
-			pMapPreload->BeginMapLoad( levelName );
-	}
-#else
-#line 77
-#endif
 	if ( !scr_drawloading )
 	{
 		// make sure game UI is allowed to show (gets disabled if chat window is up)
@@ -172,6 +159,19 @@ void SCR_EndLoadingPlaque( void )
 {
 	if ( scr_drawloading )
 	{
+#ifdef OSX
+		// Metal: the pipelines of the map's shader pairs are built before play, while the loading screen still shows.
+		IGLShaderPreload *pMapPreload = static_cast<IGLShaderPreload *>(
+			materials->QueryInterface( GL_SHADER_PRELOAD_INTERFACE_VERSION ) );
+		if ( pMapPreload )
+		{
+			MaterialLock_t hLock = materials->Lock();
+			pMapPreload->EndMapLoad();
+			materials->Unlock( hLock );
+		}
+#else
+#line 162
+#endif
 		// let the UI know we're finished
 		EngineVGui()->OnLevelLoadingFinished();
 		S_OnLoadScreen( false );

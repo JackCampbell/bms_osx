@@ -1,0 +1,165 @@
+// FAMILY: "gbskin_gbuffer_ps30_togl" "GBSkin_GBuffer_ps30.fxc" "c70"
+// FAMILY_BOOL: POM GBUFFER_QUALITY
+// GBSkin_GBuffer_ps30.fxc with every combo a draw-time value (devtools/bms_fxc/family.py): the combos are uniforms in
+// g_FamilyCombo (registers from c70) and each #if on a combo is a uniform branch. POM moves the coordinates the maps
+// are sampled at, so POM and the specular exponent map's GBUFFER_QUALITY are FAMILY_BOOL combos (ps_3_0 takes implicit
+// gradients only under static flow control). The third target is written at every quality; a draw at quality 0 binds
+// two.
+
+#include "common_family_fxc.h"
+#include "common_ps_fxc.h"
+#include "common_vertexlitgeneric_dx9.h"
+#include "common_family_fxc.h"
+
+const float4 gShaderParamsA					: register( c4 );
+const float4 g_EyePos_SpecExponent			: register( c11 );
+const float4 g_vNearFarPlanes				: register( c15 );
+const float4 g_FresnelSpecParams			: register( c19 );
+const float4 g_SpecularRimParams			: register( c26 );
+const float4 g_ShaderControls				: register( c27 );
+const float4 g_ParallaxParms				: register( c41 );
+const int2 g_ParallaxSamples				: register( c42 );
+const int4 g_GBufferData					: register( c99 );
+
+sampler NormalMapSampler		: register( s3 );
+sampler SpecExponentSampler		: register( s7 );
+sampler HeightMapSampler		: register( s9 );
+
+struct PS_INPUT
+{
+	float2 baseTexCoord					: TEXCOORD0;
+	float3 worldPos						: TEXCOORD1;
+	float3 worldVertToEyeVector			: TEXCOORD2;
+	float3x3 tangentSpaceTranspose		: TEXCOORD3;
+	float4 vProjPos						: TEXCOORD6;
+};
+
+struct PS_OUTPUT
+{
+	float4 vColor0						: COLOR0;
+	float4 vColor1						: COLOR1;
+	float4 vColor2						: COLOR2;
+};
+
+float2 ParallaxOcclusionMap( float2 texCoord, float3 vViewTS, float3 vViewWS, float3 vNormalWS )
+{
+	float fLength = length( vViewTS );
+	float fParallaxLength = sqrt( fLength * fLength - vViewTS.z * vViewTS.z ) / vViewTS.z * g_ParallaxParms.x;
+	float2 vMaxOffset = -vViewTS.xy * fParallaxLength;
+
+	int nNumSteps = (int)lerp( g_ParallaxSamples.x, g_ParallaxSamples.y, dot( -vViewWS, vNormalWS ) );
+	float fStepSize = 1.0f / (float)nNumSteps;
+	float fCurrRayHeight = 1.0f - fStepSize;
+	float2 vTexOffsetPerStep = fStepSize * vMaxOffset;
+
+	float dx = ddx( texCoord.x );
+	float dy = ddy( texCoord.y );
+
+	float2 vCurrOffset = 0;
+	float2 vLastOffset = 0;
+	float2 vFinalOffset = 0;
+	float fLastRayHeight = 1.0f;
+	float fLastSampledHeight = 0.0f;
+
+	int nCurrSample = 0;
+	while ( nCurrSample < nNumSteps + 1 )
+	{
+		float fCurrSampledHeight = tex2Dgrad( HeightMapSampler, texCoord + vCurrOffset, dx, dy ).r;
+		if ( fCurrSampledHeight > fCurrRayHeight )
+		{
+			float fNumerator = fLastSampledHeight - fLastRayHeight;
+			float fDenominator = fLastSampledHeight - fCurrSampledHeight + fCurrRayHeight - fLastRayHeight;
+			float fRatio = 0.0f;
+			if ( fDenominator != 0.0f )
+			{
+				fRatio = fNumerator / fDenominator;
+			}
+			vFinalOffset = vLastOffset + fRatio * vTexOffsetPerStep;
+			nCurrSample = nNumSteps + 1;
+		}
+		else
+		{
+			nCurrSample++;
+			vLastOffset = vCurrOffset;
+			vCurrOffset += fStepSize * vMaxOffset;
+			fLastRayHeight = fCurrRayHeight;
+			fCurrRayHeight -= fStepSize;
+			fLastSampledHeight = fCurrSampledHeight;
+		}
+	}
+
+	return texCoord + vFinalOffset;
+}
+
+PS_OUTPUT main( PS_INPUT i )
+{
+	PS_OUTPUT o;
+
+	float2 vBaseTexCoord = i.baseTexCoord;
+	float3 vNormalWS = normalize( i.tangentSpaceTranspose[2] );
+	[branch] if ( FB_POM )
+	{
+		float3 vViewWS = normalize( i.worldPos - g_EyePos_SpecExponent.xyz );
+		float3 vViewTS = mul( i.tangentSpaceTranspose, vViewWS );
+		vBaseTexCoord = ParallaxOcclusionMap( vBaseTexCoord, vViewTS, vViewWS, vNormalWS );
+	}
+
+	float3 vTangentNormal = tex2D( NormalMapSampler, vBaseTexCoord ).xyz * 2.0f - 1.0f;
+	vTangentNormal = lerp( vTangentNormal, float3( 0.0f, 0.0f, 1.0f ), g_ShaderControls.x );
+	float3 vNormal = vNormalWS;
+	if ( gShaderParamsA.w != 0.0f )
+	{
+		vNormal = normalize( mul( vTangentNormal, i.tangentSpaceTranspose ) );
+	}
+
+	float fFresnelRanges = 0.0f, fSpecExp = 0.0f;
+	[branch] if ( FB_GBUFFER_QUALITY )
+	{
+		fFresnelRanges = Fresnel( vNormal, normalize( i.worldVertToEyeVector ), g_FresnelSpecParams.xyz );
+
+		float4 vSpecExpMap = tex2D( SpecExponentSampler, vBaseTexCoord );
+		if ( gShaderParamsA.z != 0.0f )
+			fSpecExp = 1.0f + g_EyePos_SpecExponent.w * vSpecExpMap.r;
+		else
+			fSpecExp = ( g_EyePos_SpecExponent.w >= 0.0 ) ? g_EyePos_SpecExponent.w : ( 1.0f + 149.0f * vSpecExpMap.r );
+	}
+
+	float flDepth = saturate( i.vProjPos.z / i.vProjPos.w );
+	o.vColor0 = float4( 1.0f - flDepth.xxx, 1.0f );
+
+	vNormal = normalize( vNormal );
+	o.vColor1 = 0.0f;
+	[branch] if ( GBUFFER_QUALITY >= 2 )
+	{
+		o.vColor1.xyz = vNormal * 0.5f + 0.5f;
+	}
+	else
+	{
+	float2 vXY = vNormal.xy;
+	if ( dot( vXY, vXY ) < 0.00006103515625f )
+		vXY = float2( 1.0f, 0.0f );
+	o.vColor1.xy = saturate( float2( atan2( vXY.y, vXY.x ), clamp( vNormal.z, -1.0f, 1.0f ) ) * float2( 0.15915494f, 0.5f ) + 0.5f );
+	}
+
+	[branch] if ( GBUFFER_QUALITY >= 2 )
+	{
+		o.vColor1.w = fSpecExp * ( 1.0f / 255.0f );
+	}
+	else [branch] if ( GBUFFER_QUALITY == 1 )
+	{
+		o.vColor1.z = fSpecExp * ( 1.0f / 255.0f );
+		o.vColor1.w = g_SpecularRimParams.w * ( 1.0f / 255.0f );
+	}
+	else
+	{
+		o.vColor1.zw = 0.0f;
+	}
+	o.vColor2 = float4( 1.0f / 255.0f, 0.0f, 0.0f, 0.0f ) * g_GBufferData.x;
+	o.vColor2.y = (int)( g_GBufferData.y + g_vNearFarPlanes.w ) * ( 1.0f / 255.0f );
+	o.vColor2.z = fFresnelRanges;
+	[branch] if ( GBUFFER_QUALITY >= 2 )
+	{
+		o.vColor2.w = g_SpecularRimParams.w * ( 1.0f / 255.0f );
+	}
+	return o;
+}

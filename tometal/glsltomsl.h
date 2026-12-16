@@ -11,10 +11,13 @@
 // position fixups (z' = 2z - w, y' = -y): Metal clip space is D3D9's.
 //
 // MSL interface (must match tometal/mtlinternal.h):
-//   vertex:   [[stage_in]] attributes vN at [[attribute(N)]]; float4 vc[] at buffer(0); MtlVSState at buffer(1)
+//   vertex:   attributes vN pulled from the streams at buffer(2..6) (MtlVSState::attr); float4 vc[] at buffer(0);
+//             MtlVSState at buffer(1) (a shader family's combo registers: its fc[]; PS likewise)
 //   fragment: float4 pc[] at buffer(0); MtlPSState at buffer(1); samplerN as texture(N) + sampler(N)
 //   varyings: [[user(<GLSL name>)]]; SM2 colours as user(gl_Color) / user(gl_SecondaryColor)
-//   alpha test: function constant 0 (bool) appends the D3D9 alpha test to colour 0
+//   output mode: function constant 0 (uint: 0 opaque, 1 alpha test, 2 blend; tometal/DESIGN.md); 1..4 (bool):
+//             blend mode reads colour target N; a shader family's variant: 32.. its combo register elements, 64.. its
+//             bools, 80.. its ints
 //
 //==================================================================================================
 #ifndef TOMETAL_GLSLTOMSL_H
@@ -36,7 +39,9 @@ struct MSLShaderInfo
 	std::vector<std::string>	varyings;	// VS outputs / PS inputs (user names)
 };
 
-// shadowSamplerMask: ToGL's ShadowDepthSamplerMaskFromName (samplers declared sampler2DShadow).
-bool GLSLToMSL( const std::string &glsl, bool vertex, std::string *msl, std::string *error, MSLShaderInfo *info );
+// familyReg, familyRegs: a shader family's program (tometal/DESIGN.md) reads those float constants from the state
+// buffer's fc[] (MtlVSState / MtlPSState).
+bool GLSLToMSL( const std::string &glsl, bool vertex, std::string *msl, std::string *error, MSLShaderInfo *info,
+	int familyReg = -1, int familyRegs = 0 );
 
 #endif // TOMETAL_GLSLTOMSL_H

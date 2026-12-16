@@ -1,0 +1,98 @@
+// FAMILY: "depthwrite_vs30" "depthwrite_vs20.fxc" "c217"
+// FAMILY_ONLY: MORPHING=0
+// depthwrite_vs20.fxc (vs_3_0) with every combo a draw-time value (devtools/bms_fxc/family.py): the combos are uniforms
+// in g_FamilyCombo (registers from c217: shader-specific ones this shader does not read) and each #if on a combo is
+// a uniform branch.
+// MORPHING is 0 (FAMILY_ONLY): tometal binds no vertex texture, so the engine never morphs on the GPU.
+
+#include "common_family_fxc.h"
+#include "common_vs_fxc.h"
+#include "common_family_fxc.h"
+
+const float4 cBaseTexCoordTransform[2]		: register( SHADER_SPECIFIC_CONST_0 );
+
+const float3 cMorphTargetTextureDim			: register( SHADER_SPECIFIC_CONST_6 );
+const float4 cMorphSubrect					: register( SHADER_SPECIFIC_CONST_7 );
+
+sampler2D morphSampler : register( s0 );
+
+const float4 g_vTreeSwayParams0				: register( SHADER_SPECIFIC_CONST_2 );
+const float4 g_vTreeSwayParams1				: register( SHADER_SPECIFIC_CONST_3 );
+const float4 g_vTreeSwayParams2				: register( SHADER_SPECIFIC_CONST_4 );
+const float4 g_vTreeSwayParams3				: register( SHADER_SPECIFIC_CONST_5 );
+const float4 g_vTreeSwayParams4				: register( SHADER_SPECIFIC_CONST_9 );
+
+#define g_flTime					g_vTreeSwayParams0.x
+#define g_vWindDir					g_vTreeSwayParams0.yz
+
+#define g_flScrumbleFalloffCurve	g_vTreeSwayParams1.x
+#define g_flSwayFalloffCurve		g_vTreeSwayParams1.y
+#define g_flScrumbleSpeed			g_vTreeSwayParams1.z
+#define g_flFastSwaySpeedScale		g_vTreeSwayParams1.w
+
+#define g_flHeight					g_vTreeSwayParams2.x
+#define g_flStartHeight				g_vTreeSwayParams2.y
+#define g_flRadius					g_vTreeSwayParams2.z
+#define g_flStartRadius				g_vTreeSwayParams2.w
+
+#define g_flSwaySpeed				g_vTreeSwayParams3.x
+#define g_flSwayIntensity			g_vTreeSwayParams3.y
+#define g_flScrumbleWaveCount		g_vTreeSwayParams3.z
+#define g_flScrumbleIntensity		g_vTreeSwayParams3.w
+
+#define g_flWindSpeedLerpStart		g_vTreeSwayParams4.x
+#define g_flWindSpeedLerpEnd		g_vTreeSwayParams4.y
+
+#include "common_family_fxc.h"
+
+struct VS_INPUT
+{
+	float4 vPos					: POSITION;
+	float4 vTexCoord			: TEXCOORD0;
+	float4 vBoneWeights			: BLENDWEIGHT;
+	float4 vBoneIndices			: BLENDINDICES;
+	float3 vPosFlex				: POSITION1;
+	float vVertexID				: POSITION2;
+};
+
+struct VS_OUTPUT
+{
+	float4 vProjPos				: POSITION;
+	float4 texCoord_projPosZW	: TEXCOORD0;
+};
+
+VS_OUTPUT main( const VS_INPUT v )
+{
+	VS_OUTPUT o = ( VS_OUTPUT )0;
+	float3 vWorldPos;
+
+	[branch] if ( PROP_MODE )
+	{
+		float4 vPosition = v.vPos;
+#if !MORPHING
+		ApplyMorph( v.vPosFlex, vPosition.xyz );
+#else
+		ApplyMorph( morphSampler, cMorphTargetTextureDim, cMorphSubrect, v.vVertexID, float3( 0, 0, 0 ), vPosition.xyz );
+#endif
+
+		[branch] if ( TREESWAY )
+		{
+			vPosition.xyz = FamilyComputeTreeSway( vPosition.xyz, g_flTime );
+		}
+
+		FamilySkinPosition( vPosition, v.vBoneWeights, v.vBoneIndices, vWorldPos );
+	}
+	else
+	{
+		vWorldPos = mul( float4( v.vPos.xyz, 1 ), cModel[0] );
+	}
+
+	float4 vProjPos = mul( float4( vWorldPos, 1.0f ), cViewProj );
+	o.vProjPos = vProjPos;
+
+	o.texCoord_projPosZW.x = dot( v.vTexCoord.xy, cBaseTexCoordTransform[0].xy ) + cBaseTexCoordTransform[0].w;
+	o.texCoord_projPosZW.y = dot( v.vTexCoord.xy, cBaseTexCoordTransform[1].xy ) + cBaseTexCoordTransform[1].w;
+	o.texCoord_projPosZW.zw = vProjPos.zw;
+
+	return o;
+}

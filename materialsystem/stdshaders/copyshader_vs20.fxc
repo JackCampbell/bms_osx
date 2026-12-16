@@ -1,0 +1,27 @@
+// STATIC: "COPY_PARTIAL" "0..1"
+
+const float4 uvOffsets		: register( c10 );
+
+struct VS_INPUT
+{
+	float3 vPos				: POSITION;
+	float2 vTexCoord		: TEXCOORD0;
+};
+
+struct VS_OUTPUT
+{
+	float4 projPos			: POSITION;
+	float2 texCoord			: TEXCOORD0;
+};
+
+VS_OUTPUT main( const VS_INPUT v )
+{
+	VS_OUTPUT o;
+	o.projPos = float4( v.vPos, 1.0f );
+#if COPY_PARTIAL
+	o.texCoord = lerp( uvOffsets.xy, uvOffsets.zw, v.vTexCoord );
+#else
+	o.texCoord = v.vTexCoord;
+#endif
+	return o;
+}

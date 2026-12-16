@@ -1,0 +1,42 @@
+#include "common_ps_fxc.h"
+
+sampler2D FBSampler		: register( s0 );
+sampler2D BloomSampler	: register( s1 );
+
+const float4 settings	: register( c0 );
+const float4 settings2	: register( c1 );
+
+#define SHARPNESS				settings.x
+#define BLOOMAMOUNT				settings.z
+#define ALPHASHARPENFACTOR		settings.w
+#define BLOOMEXPONENT			settings2.x
+#define VIGNETTE_MIN_BRIGHT		settings2.y
+#define VIGNETTE_POWER			settings2.z
+#define EDGE_SOFTNESS			settings2.w
+
+struct PS_INPUT
+{
+	float2 fbTexCoord		: TEXCOORD0;
+	float2 bloomTexCoord	: TEXCOORD2;
+};
+
+float4 main( PS_INPUT i ) : COLOR
+{
+	float2 vScreenPos = ( i.fbTexCoord - 0.5f ) * 2.0f;
+	float flVignette = pow( 1.0f - dot( vScreenPos, vScreenPos ) * 0.5f, VIGNETTE_POWER );
+	float flEdgeBlur = ( 1.0f - flVignette ) * EDGE_SOFTNESS;
+
+	float4 fb = tex2D( FBSampler, i.fbTexCoord );
+	float4 bloom = tex2D( BloomSampler, i.bloomTexCoord );
+
+	float4 vColor = lerp( fb, bloom, flEdgeBlur );
+	vColor = lerp( bloom, vColor, SHARPNESS + vColor.a * ALPHASHARPENFACTOR * EDGE_SOFTNESS );
+	vColor.rgb *= cLightScale.rgb;
+
+	float4 vBloom = bloom;
+	vBloom.rgb = min( bloom.rgb * sqrt( cLightScale.x ), 1.0f );
+	vColor += pow( dot( vBloom.rgb, float3( 0.3f, 0.59f, 0.11f ) ), BLOOMEXPONENT ) * BLOOMAMOUNT * vBloom;
+
+	vColor.rgb *= max( VIGNETTE_MIN_BRIGHT, flVignette );
+	return vColor;
+}

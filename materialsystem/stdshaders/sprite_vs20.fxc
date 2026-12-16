@@ -50,7 +50,7 @@ VS_OUTPUT main( const VS_INPUT v )
 	{
 		// Assume that this is unlitgeneric if you are using vertex color.
 #if SRGB
-		o.color.rgba = GammaToLinear( v.vColor.rgba );
+		o.color.rgba = float4( GammaToLinear( max( v.vColor.rgb, 0 ) ), v.vColor.a );
 #else
 		o.color.rgba = v.vColor.rgba;
 #endif

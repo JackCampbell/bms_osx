@@ -90,8 +90,8 @@ def patch_bms_sh(path):
 
 
 def check_metal(binaries, unchecked):
-    """tometal's shipped libraries and pipeline list must come from git and match this tree (metal/shipped.py)."""
-    if not any(binaries.glob('tometal_shaders.*.metallib')) and not (binaries / 'tometal_pipelines.bin').exists():
+    """tometal's shipped libraries must come from git and match this tree (metal/shipped.py)."""
+    if not any(binaries.glob('tometal_shaders.*.metallib')):
         return
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'metal'))
     import shipped
@@ -99,7 +99,7 @@ def check_metal(binaries, unchecked):
     for problem in problems:
         print(f'stage.py: Metal: {problem}', file=sys.stderr)
     if problems and not unchecked:
-        raise ValueError('The Metal shader libraries or pipeline list do not match this tree; rebuild them with waf '
+        raise ValueError('The Metal shader libraries do not match this tree; rebuild them with waf '
                          '(or pass --unchecked-metal for an experiment)')
 
 
@@ -108,8 +108,8 @@ def stage_binaries(binaries, target, qt, arch, steam_api=None, deps=None):
         relative = source.relative_to(binaries)
         if 'thirdparty' in relative.parts:
             continue
-        if source.is_file() and (source.suffix in ('.metallib', '.metalarchive') or source.name in ('tometal_pipelines.bin', 'tometal_maprecipes.bin', 'tometal_shipped.json')):
-            # tometal's prebuilt shaders and pipeline list (-metal), see build/wscript.
+        if source.is_file() and (source.suffix == '.metallib' or source.name == 'tometal_shipped.json'):
+            # tometal's prebuilt shaders (-metal), see build/wscript.
             dest = target / relative
             dest.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(source, dest)

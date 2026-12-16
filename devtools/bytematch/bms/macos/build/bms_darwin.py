@@ -21,7 +21,6 @@ def options(opt):
     opt.add_option('--bms-vendor-lib-dir', help='directory of native protobuf 2.6 and OpenVR libraries')
     opt.add_option('--bms-ui-resources', default=UI_RESOURCES, help='directory containing BlackMesaUI.qrc')
     opt.add_option('--bms-metal-corpus', help='MSL recorded by tometal (-mtl_dump_shaders) to build the tometal_shaders.*.metallib libraries from')
-    opt.add_option('--bms-metal-recipes', help='pipeline recipe list (merge_recipes.py) shipped as bin/tometal_pipelines.bin')
 
 
 def configure(conf):
@@ -144,8 +143,6 @@ def configure(conf):
     conf.env.BMS_STEAM = str(steam)
     if conf.options.bms_metal_corpus:
         conf.env.BMS_METAL_CORPUS = str(Path(conf.options.bms_metal_corpus).resolve())
-    if conf.options.bms_metal_recipes:
-        conf.env.BMS_METAL_RECIPES = str(Path(conf.options.bms_metal_recipes).resolve())
     conf.env.LIBPATH_STEAM = [str(Path(conf.bldnode.abspath()) / 'game' / 'bin')]
     conf.env.LIB_STEAM = ['steam_api']
     conf.msg('Black Mesa Darwin target', f'{arch}, macOS {deployment}, dependencies under {brew}')

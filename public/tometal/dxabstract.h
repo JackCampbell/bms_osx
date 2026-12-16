@@ -281,9 +281,30 @@ struct TOGL_CLASS IDirect3DIndexBuffer9 : public IDirect3DResource9	//was IUnkno
 	HRESULT					GetDesc(D3DINDEXBUFFER_DESC *pDesc);
 };
 
+// A shader family member (tometal/DESIGN.md): its combo's values, which its draws give the family program in the
+// state buffer (g_FamilyCombo c<reg>.. as fc[], bool b0..15, int i0..15), and its combo's constant count and samplers.
+struct MtlFamilyValues
+{
+	bool					member = false;
+	uint8					reg = 0, regs = 0;		// g_FamilyCombo: c<reg> .. c<reg + regs - 1>
+	uint16					highWater = 0;			// the float constants its combo's own shader reads (ToGL's count)
+	uint16					boolMask = 0, bools = 0;	// the bool registers the family sets, and their values
+	uint16					intMask = 0;			// the int registers the family sets
+	uint16					variant = 0;			// its program's FAMILY_SPECIALIZE variant (MtlFamilyInfo::variants, from 1), 0: none
+	uint16					own = 0;				// of such a program, its draws' own pipelines' specialisation (MtlFamilyOwnId), 0: not drawn yet
+	uint8					colorOutputs = 0;		// PS: the colour outputs its combo's own shader writes (bit n: oC<n>)
+	uint8					ints[16] = {};			// and their values (.x, a loop count)
+	uint					samplerMask = 0;
+	float					consts[8][4] = {};
+};
+
+// Whether a shader's draws put family values in the state block (a member, or a shader with family bools or ints).
+inline bool MtlHasFamilyState( const MtlFamilyValues &f ) { return f.member || f.boolMask || f.intMask; }
+
 struct TOGL_CLASS IDirect3DPixelShader9 : public IDirect3DResource9	//was IUnknown
 {
 	CMtlShader				*m_shader;
+	MtlFamilyValues			m_family;
 	uint					m_pixHighWater;		// count of active constant slots referenced by shader.
 	uint					m_pixSamplerMask;	// (1<<n) mask of samplers referenced by this pixel shader
 	uint					m_pixSamplerTypes;  // SAMPLER_TYPE_2D, etc.
@@ -295,6 +316,7 @@ struct TOGL_CLASS IDirect3DPixelShader9 : public IDirect3DResource9	//was IUnkno
 struct TOGL_CLASS IDirect3DVertexShader9 : public IDirect3DResource9	//was IUnknown
 {
 	CMtlShader				*m_shader;
+	MtlFamilyValues			m_family;
 	uint					m_vtxHighWater;		// count of active constant slots referenced by shader.
 	uint					m_vtxHighWaterBone;
 	unsigned char			m_vtxAttribMap[16];	// high nibble is usage, low nibble is usageindex, array position is attrib number
@@ -336,7 +358,7 @@ typedef ID3DXMatrixStack* LPD3DXMATRIXSTACK;
 // Dirty bits latched by the inline setters and consumed at draw time.
 enum EMtlDirty
 {
-	kMtlDirtyPipeline		= 1 << 0,		// blend, write mask, alpha test/a2c, sRGB write, shaders, decl
+	kMtlDirtyPipeline		= 1 << 0,		// blend, write mask, alpha test/a2c, sRGB write, shaders
 	kMtlDirtyDepthStencil	= 1 << 1,
 	kMtlDirtyRaster			= 1 << 2,		// cull, fill mode, depth bias
 	kMtlDirtyStencilRef		= 1 << 3,
@@ -346,8 +368,9 @@ enum EMtlDirty
 	kMtlDirtyVSConst		= 1 << 7,
 	kMtlDirtyPSConst		= 1 << 8,
 	kMtlDirtyVertexBuffers	= 1 << 9,
-	kMtlDirtyMiscConst		= 1 << 10,		// alpha ref, clip planes, vcscreen, bool/int registers
-	kMtlDirtyAll			= 0x7FF
+	kMtlDirtyVSState		= 1 << 10,		// MtlVSState: clip planes, bool/int registers, the vertex input
+	kMtlDirtyPSState		= 1 << 11,		// MtlPSState: alpha test, blend, the render targets' formats, bool/int registers
+	kMtlDirtyAll			= 0xFFF
 };
 
 #define	kMtlRenderStateCount	256
@@ -439,10 +462,13 @@ struct TOGL_CLASS IDirect3DDevice9 : public IUnknown
 	// POSIX only - preheating for a specific vertex/pixel shader pair (pipeline build on Metal)
 	HRESULT TOGLMETHODCALLTYPE LinkShaderPair( IDirect3DVertexShader9* vs, IDirect3DPixelShader9* ps );
 	HRESULT TOGLMETHODCALLTYPE WarmShaderPair( IDirect3DVertexShader9 *vs, IDirect3DPixelShader9 *ps, const char *drawState, bool background );
-	// A map starts loading: pre-build the pipelines recorded on it first (tometal_maprecipes.bin).
-	void PrebuildMapPipelines( const char *pMapName );
-	// The next frame is captured (the engine's screenshots): none of its draws is skipped while its pipeline builds.
-	void CaptureFrame();
+	// A row of the shader-pair list: its pipelines are built ahead, on Metal's compiler threads (tometal/DESIGN.md).
+	void WarmPipelines( IDirect3DVertexShader9 *vs, IDirect3DPixelShader9 *ps, const char *drawState );
+	// A pair a loaded material's state snapshot names, its shaders one program each (a family, or one combo).
+	void WarmProgramPair( IDirect3DVertexShader9 *vs, IDirect3DPixelShader9 *ps, bool vsOneCombo, bool psOneCombo );
+	bool IsFamilyShader( const char *pShaderName, bool vertex ) const;
+	// Returns once every pipeline queued ahead is built (the end of a map's loading screen).
+	void WaitPipelinesAhead( const char *pWhy );
 	bool CanStartShaderPreloadWorker() const;
 	bool StartShaderPreloadWorker();
 	bool ShaderPreloadWorkerHasCapacity();
@@ -618,17 +644,16 @@ FORCEINLINE void IDirect3DDevice9::MarkRenderStateDirty( D3DRENDERSTATETYPE Stat
 		case D3DRS_BLENDOPALPHA:
 		case D3DRS_SRGBWRITEENABLE:
 		case D3DRS_ADAPTIVETESS_Y:		// ToGL's alpha-to-coverage switch
-			m_nDirty |= kMtlDirtyPipeline;
-			break;
 		case D3DRS_ALPHATESTENABLE:
 		case D3DRS_ALPHAFUNC:
-			// Both pick the pipeline (the alpha-test function constant) and the function itself is in the
-			// per-draw state block: refresh both, or a test runs with the previous draw's function.
-			m_nDirty |= kMtlDirtyPipeline | kMtlDirtyMiscConst;
+			// The kind of draw picks the pipeline's output mode; the values are in the per-draw state block.
+			m_nDirty |= kMtlDirtyPipeline | kMtlDirtyPSState;
 			break;
 		case D3DRS_ALPHAREF:
+			m_nDirty |= kMtlDirtyPSState;
+			break;
 		case D3DRS_CLIPPLANEENABLE:
-			m_nDirty |= kMtlDirtyMiscConst;
+			m_nDirty |= kMtlDirtyVSState;
 			break;
 		case D3DRS_CULLMODE:
 		case D3DRS_FILLMODE:
@@ -729,8 +754,6 @@ FORCEINLINE HRESULT TOGLMETHODCALLTYPE IDirect3DDevice9::SetStreamSource(UINT St
 		Stride = 0;
 	}
 	D3DStreamDesc &s = m_streams[ StreamNumber ];
-	if ( s.m_stride != Stride )
-		m_nDirty |= kMtlDirtyPipeline;		// strides are part of the vertex descriptor
 	s.m_vtxBuffer = pStreamData;
 	s.m_offset = OffsetInBytes;
 	s.m_stride = Stride;
@@ -752,7 +775,7 @@ FORCEINLINE HRESULT TOGLMETHODCALLTYPE IDirect3DDevice9::SetVertexShaderConstant
 	Assert( GetCurrentOwnerThreadId() == ThreadGetCurrentId() );
 	Assert( StartRegister + BoolCount <= kMtlBoolLimit );
 	memcpy( &m_vsBool[StartRegister], pConstantData, BoolCount * sizeof( int ) );
-	m_nDirty |= kMtlDirtyMiscConst;
+	m_nDirty |= kMtlDirtyVSState;
 	return S_OK;
 }
 
@@ -761,7 +784,7 @@ FORCEINLINE HRESULT IDirect3DDevice9::SetVertexShaderConstantI(UINT StartRegiste
 	Assert( GetCurrentOwnerThreadId() == ThreadGetCurrentId() );
 	Assert( StartRegister + Vector4iCount <= kMtlInt4Limit );
 	memcpy( m_vsInt[StartRegister], pConstantData, Vector4iCount * 4 * sizeof( int ) );
-	m_nDirty |= kMtlDirtyMiscConst;
+	m_nDirty |= kMtlDirtyVSState;
 	return S_OK;
 }
 
@@ -779,8 +802,11 @@ FORCEINLINE HRESULT TOGLMETHODCALLTYPE IDirect3DDevice9::SetVertexShader(IDirect
 	Assert( GetCurrentOwnerThreadId() == ThreadGetCurrentId() );
 	if ( m_vertexShader != pShader )
 	{
+		// The state block changes with a shader only for its family values (the vertex input is checked at the draw).
+		if ( ( pShader && MtlHasFamilyState( pShader->m_family ) ) || ( m_vertexShader && MtlHasFamilyState( m_vertexShader->m_family ) ) )
+			m_nDirty |= kMtlDirtyVSState;
 		m_vertexShader = pShader;
-		m_nDirty |= kMtlDirtyPipeline | kMtlDirtyVSConst | kMtlDirtyMiscConst;
+		m_nDirty |= kMtlDirtyPipeline | kMtlDirtyVSConst;
 	}
 	return S_OK;
 }
@@ -790,8 +816,10 @@ FORCEINLINE HRESULT TOGLMETHODCALLTYPE IDirect3DDevice9::SetPixelShader(IDirect3
 	Assert( GetCurrentOwnerThreadId() == ThreadGetCurrentId() );
 	if ( m_pixelShader != pShader )
 	{
+		if ( ( pShader && MtlHasFamilyState( pShader->m_family ) ) || ( m_pixelShader && MtlHasFamilyState( m_pixelShader->m_family ) ) )
+			m_nDirty |= kMtlDirtyPSState;
 		m_pixelShader = pShader;
-		m_nDirty |= kMtlDirtyPipeline | kMtlDirtyPSConst | kMtlDirtyMiscConst;
+		m_nDirty |= kMtlDirtyPipeline | kMtlDirtyPSConst;
 		m_nDirtyTextures = ~0u;
 		m_nDirtySamplers = ~0u;
 	}
@@ -804,7 +832,7 @@ FORCEINLINE HRESULT IDirect3DDevice9::SetVertexDeclaration(IDirect3DVertexDeclar
 	if ( m_pVertDecl != pDecl )
 	{
 		m_pVertDecl = pDecl;
-		m_nDirty |= kMtlDirtyPipeline | kMtlDirtyVertexBuffers;
+		m_nDirty |= kMtlDirtyVertexBuffers;
 	}
 	return S_OK;
 }

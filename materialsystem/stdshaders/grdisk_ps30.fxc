@@ -1,0 +1,44 @@
+// STATIC: "LIGHT_TYPE" "0..1"
+
+#include "common_ps_fxc.h"
+
+const float4 _sunDiskColorInner : register( c12 );
+const float4 _sunDiskColorOuter : register( c13 );
+const float4 shaderConst0 : register( c14 );
+const float4 shaderConst1 : register( c15 );
+const float4 shaderConst2 : register( c16 );
+const float4 gTime : register( c17 );
+
+struct PS_INPUT
+{
+	float2 texCoord : TEXCOORD0;
+};
+
+struct PS_OUTPUT
+{
+	float4 color : COLOR0;
+	float4 mask : COLOR1;
+};
+
+PS_OUTPUT main( PS_INPUT i )
+{
+	float flDist = length( float2( 0.5f, 0.5f ) - i.texCoord ) + 0.000001f;
+
+	float2 vDir = normalize( i.texCoord - float2( 0.5f, 0.5f ) );
+	float flWave = sin( acos( vDir.x ) * shaderConst1.w - shaderConst1.z * gTime.x );
+
+	float flInner = ( shaderConst0.x + shaderConst0.y * flWave ) * _sunDiskColorInner.w;
+	float flOuter = shaderConst0.z + shaderConst0.w * flWave;
+	clip( flOuter * 0.5f - flDist );
+
+	float3 vColor;
+	[branch] if ( flDist < flInner )
+		vColor = _sunDiskColorInner.rgb;
+	else
+		vColor = _sunDiskColorOuter.rgb;
+
+	PS_OUTPUT o;
+	o.color = FinalOutput( float4( vColor, 1.0f ), 0, PIXEL_FOG_TYPE_NONE, (int)shaderConst2.w );
+	o.mask = float4( 1.0f, 1.0f, 1.0f, 1.0f );
+	return o;
+}

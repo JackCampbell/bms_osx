@@ -1,0 +1,142 @@
+// STATIC: "GBUFFER_MODE"			"0..2"
+// STATIC: "PROP_MODE"				"0..1"
+// STATIC: "TREESWAY"				"0..2"
+// DYNAMIC: "COMPRESSED_VERTS"		"0..1"
+// DYNAMIC: "SKINNING"				"0..1"
+// DYNAMIC: "MORPHING"				"0..1"
+
+// SKIP: !$PROP_MODE && ( $COMPRESSED_VERTS || $SKINNING || $MORPHING )
+// SKIP: !$PROP_MODE && $TREESWAY
+// SKIP: $GBUFFER_MODE == 2
+
+#include "common_vs_fxc.h"
+
+static const bool g_bSkinning = SKINNING ? true : false;
+
+const float3 cMorphTargetTextureDim			: register( SHADER_SPECIFIC_CONST_6 );
+const float4 cMorphSubrect					: register( SHADER_SPECIFIC_CONST_7 );
+
+sampler2D morphSampler : register( s0 );
+
+#if TREESWAY
+const float4 g_vTreeSwayParams0				: register( SHADER_SPECIFIC_CONST_2 );
+const float4 g_vTreeSwayParams1				: register( SHADER_SPECIFIC_CONST_3 );
+const float4 g_vTreeSwayParams2				: register( SHADER_SPECIFIC_CONST_4 );
+const float4 g_vTreeSwayParams3				: register( SHADER_SPECIFIC_CONST_5 );
+const float4 g_vTreeSwayParams4				: register( SHADER_SPECIFIC_CONST_9 );
+
+#define g_flTime					g_vTreeSwayParams0.x
+#define g_vWindDir					g_vTreeSwayParams0.yz
+
+#define g_flScrumbleFalloffCurve	g_vTreeSwayParams1.x
+#define g_flSwayFalloffCurve		g_vTreeSwayParams1.y
+#define g_flScrumbleSpeed			g_vTreeSwayParams1.z
+#define g_flFastSwaySpeedScale		g_vTreeSwayParams1.w
+
+#define g_flHeight					g_vTreeSwayParams2.x
+#define g_flStartHeight				g_vTreeSwayParams2.y
+#define g_flRadius					g_vTreeSwayParams2.z
+#define g_flStartRadius				g_vTreeSwayParams2.w
+
+#define g_flSwaySpeed				g_vTreeSwayParams3.x
+#define g_flSwayIntensity			g_vTreeSwayParams3.y
+#define g_flScrumbleWaveCount		g_vTreeSwayParams3.z
+#define g_flScrumbleIntensity		g_vTreeSwayParams3.w
+
+#define g_flWindSpeedLerpStart		g_vTreeSwayParams4.x
+#define g_flWindSpeedLerpEnd		g_vTreeSwayParams4.y
+
+#include "tree_sway.h"
+#endif
+
+struct VS_INPUT
+{
+	float4 vPos					: POSITION;
+	float4 vNormal				: NORMAL;
+	float4 vTexCoord			: TEXCOORD0;
+	float4 vTangentS			: TANGENT;
+	float3 vTangentT			: BINORMAL;
+	float4 vBoneWeights			: BLENDWEIGHT;
+	float4 vBoneIndices			: BLENDINDICES;
+	float3 vPosFlex				: POSITION1;
+	float3 vNormalFlex			: NORMAL1;
+	float vVertexID				: POSITION2;
+};
+
+struct VS_OUTPUT
+{
+	float4 vProjPos				: POSITION;
+	float4 vTexCoord_projPosZW	: TEXCOORD0;
+#if GBUFFER_MODE
+	float3 vTangentToWorld0		: TEXCOORD1;
+	float3 vTangentToWorld1		: TEXCOORD2;
+	float3 vTangentToWorld2		: TEXCOORD3;
+#else
+	float3 vWorldNormal			: TEXCOORD1;
+#endif
+};
+
+VS_OUTPUT main( const VS_INPUT v )
+{
+	VS_OUTPUT o = ( VS_OUTPUT )0;
+	float3 vWorldPos, vWorldNormal;
+#if GBUFFER_MODE
+	float3 vWorldTangentS, vWorldTangentT;
+#endif
+
+#if PROP_MODE
+	float4 vPosition = v.vPos;
+	float3 vNormal;
+#if GBUFFER_MODE
+	float4 vTangent;
+	DecompressVertex_NormalTangent( v.vNormal, v.vTangentS, vNormal, vTangent );
+#else
+	DecompressVertex_Normal( v.vNormal, vNormal );
+#endif
+
+#if !MORPHING
+	ApplyMorph( v.vPosFlex, v.vNormalFlex, vPosition.xyz, vNormal );
+#elif GBUFFER_MODE
+	ApplyMorph( morphSampler, cMorphTargetTextureDim, cMorphSubrect, v.vVertexID, float3( 0, 0, 0 ), vPosition.xyz, vNormal, vTangent.xyz );
+#else
+	ApplyMorph( morphSampler, cMorphTargetTextureDim, cMorphSubrect, v.vVertexID, float3( 0, 0, 0 ), vPosition.xyz, vNormal );
+#endif
+
+#if TREESWAY && !GBUFFER_MODE
+	vPosition.xyz = ComputeTreeSway( vPosition.xyz, g_flTime );
+#endif
+
+#if GBUFFER_MODE
+	SkinPositionNormalAndTangentSpace( g_bSkinning, vPosition, vNormal, vTangent,
+		v.vBoneWeights, v.vBoneIndices, vWorldPos,
+		vWorldNormal, vWorldTangentS, vWorldTangentT );
+	vWorldNormal = normalize( vWorldNormal );
+	vWorldTangentS = normalize( vWorldTangentS );
+	vWorldTangentT = normalize( vWorldTangentT );
+#else
+	SkinPositionAndNormal( g_bSkinning, vPosition, vNormal, v.vBoneWeights, v.vBoneIndices, vWorldPos, vWorldNormal );
+#endif
+#else
+	vWorldPos = mul( float4( v.vPos.xyz, 1 ), cModel[0] );
+#if GBUFFER_MODE
+	vWorldTangentS = mul( v.vTangentS.xyz, ( float3x3 )cModel[0] );
+	vWorldTangentT = mul( v.vTangentT.xyz, ( float3x3 )cModel[0] );
+#endif
+	vWorldNormal = mul( v.vNormal.xyz, ( float3x3 )cModel[0] );
+#endif
+
+	float4 vProjPos = mul( float4( vWorldPos, 1.0f ), cViewProj );
+	o.vProjPos = vProjPos;
+	o.vTexCoord_projPosZW.xy = v.vTexCoord.xy;
+	o.vTexCoord_projPosZW.zw = vProjPos.zw;
+
+#if GBUFFER_MODE
+	o.vTangentToWorld0 = float3( vWorldTangentS.x, vWorldTangentT.x, vWorldNormal.x );
+	o.vTangentToWorld1 = float3( vWorldTangentS.y, vWorldTangentT.y, vWorldNormal.y );
+	o.vTangentToWorld2 = float3( vWorldTangentS.z, vWorldTangentT.z, vWorldNormal.z );
+#else
+	o.vWorldNormal = vWorldNormal;
+#endif
+
+	return o;
+}

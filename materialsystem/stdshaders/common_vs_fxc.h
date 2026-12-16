@@ -17,7 +17,7 @@
 // so these aren't used on the wrong shaders!
 // --------------------------------------------------------------------------------
 // Ditch all fastpath attemps if we are doing LIGHTING_PREVIEW.
-//	SKIP: defined $LIGHTING_PREVIEW && defined $FASTPATH && $LIGHTING_PREVIEW && $FASTPATH
+//	SKIP: defined $LIGHTING_PREVIEW && defined $FASTPATH && $LIGHTING_PREVIEW && $FASTPATH	[vs30]
 // --------------------------------------------------------------------------------
 
 
