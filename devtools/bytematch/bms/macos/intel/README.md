@@ -1,39 +1,45 @@
 # Intel (x86_64) tests
 
-The Intel build always renders with OpenGL. The Metal renderer is built for Apple silicon only (see
-`launcher/launcher.cpp`, `MacMetalUnavailable`). Build and stage the x86_64 slice as described in
+The Intel build has both renderers. Metal needs macOS 11; tometal takes the paths of Intel and AMD GPUs (no colour
+attachment reads, no packed 16-bit formats, managed IOSurface textures and static buffers on discrete GPUs) from the
+device at run time (`tometal/DESIGN.md`, Other GPUs). Build and stage the x86_64 slice as described in
 [the build notes](../build/README.md#intel-and-universal-stages).
 
-## Rosetta on Apple silicon
+## Scenarios
 
-`intel_probe.py` runs short cfg-driven checks of one slice of a stage. Each check runs in the background
-through `playtest/launch.sh`: no focus, muted, windowed, the offline Steam stub, and app 480. Each run gets
-a private clone of the stage with its own bundle identifier.
+`intel_probe.py <arch> <stage game> <scenario>...` runs each scenario as one background game in a private clone of
+the stage with its own bundle identifier, through `playtest/launch.sh`: hidden, unfocused, muted, windowed, the
+offline Steam stub, app 480. The cfg chain is run from `skill_manifest.cfg` at each map load; frames are taken with the
+engine's `jpeg`. A scenario is `<route>-<renderer>`:
+
+| Route | |
+| --- | --- |
+| `menu` | The main menu and its background map. |
+| `bm` | The menu, then `bm_c1a0a` (the tram), two frames 900 frames apart. |
+| `bs` | Blue Shift's `bs_c0m0a` (needs the stage's `bshift` folder; skipped without it). |
+| `saveload` | `bm_c1a0a`: save, load the save, the frame after the restore. |
+
+Renderers: `gl`, `metal`, `emu` (`-metal -mtl_emulate_nonapple`: the Intel and AMD paths on an Apple GPU). A scenario
+passes on exit 0, every frame written, the expected renderer and no Black Mesa focus event. Results:
+`$INTEL_LANE/evidence/<arch>-<scenario>/` (frames, logs, `result.json` with tometal's device line).
+
+`$INTEL_LANE/tools` needs universal builds of the no-focus shim (`tools/nofocus/libnofocus.dylib`) and the Steam stub
+(`tools/steamstub/libsteam_api.dylib`); `launch.sh` refuses to start a slice that one of them lacks.
 
 ```sh
-INTEL_LANE=$lane python3 intel_probe.py x86_64 "$lane/universal" menu-metal saveload transition
+INTEL_LANE=$lane python3 intel_probe.py x86_64 "$lane/universal" menu-metal bm-metal bm-emu bs-metal   # Rosetta
+INTEL_LANE=$lane python3 intel_probe.py arm64 "$lane/universal" bm-metal bm-emu
 ```
-
-`$lane/tools` needs universal builds of the no-focus shim (`tools/nofocus/libnofocus.dylib`) and the Steam stub
-(`tools/steamstub/libsteam_api.dylib`). `launch.sh` refuses to start a slice that one of them lacks.
-
-| Scenario | Checks |
-| --- | --- |
-| `menu-metal` | The menu with `-metal`. The launcher must log why Metal is unavailable and run OpenGL. |
-| `saveload` | `bm_c1a0a`: save, load the save, frame after the restore. |
-| `transition` | `bm_c1a0a` to `bm_c1a0b` through the map's own `trigger_changelevel` and landmark, with the player at the end of the lift ride. |
-
-Every scenario ends with `quit` and passes only on exit 0, all frames written, and no Black Mesa
-focus event.
 
 ## An Intel Mac
 
 ```sh
-./make_kit.sh "$lane/stage-x86_64/game" "$lane/intel-kit"        # about 180 MB, no game content
-rsync -a "$lane/intel-kit/" intel-mac:bms-intel-kit/
-ssh intel-mac 'bms-intel-kit/run_test.sh "$HOME/Library/Application Support/Steam/steamapps/common/Black Mesa"'
+./intel_mac_test.sh "$lane/universal" "$lane/intel-mac-results"
 ```
 
-`run_test.sh` links that Mac's own Black Mesa install into a private stage under the kit. The install is only
-read. The script records `sw_vers` and `system_profiler SPDisplaysDataType` in `machine.txt`, then runs the
-three scenarios. Results are in `evidence/`.
+It packs the kit (`make_kit.sh`: the x86_64 runtime and the tools, no game content), copies it to the Intel Mac
+(`INTEL_HOST`, default `wikiwoo@192.168.1.120`) and runs `run_test.sh` there over ssh, then copies `evidence/` and
+`machine.txt` (`sw_vers`, CPU, `system_profiler SPDisplaysDataType`) back. `run_test.sh` links that Mac's own Black
+Mesa install (`INTEL_CONTENT`, default Steam's) and Blue Shift's Workshop folder into a private stage; both are only
+read. It refuses to start while a Black Mesa game runs there. Default scenarios: `menu-gl menu-metal bm-gl bm-metal
+bs-gl bs-metal saveload-metal`.

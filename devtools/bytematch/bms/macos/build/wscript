@@ -108,14 +108,18 @@ TOMETAL_SOURCES = [
 ]
 
 
-def metal_projects(projects):
+def metal_projects(projects, arch):
     """The -metal renderer: libtometal (D3D9 on Metal) and shaderapimetal.
 
     shaderapimetal is the shaderapidx9 project compiled a second time with
     DX_TO_METAL_ABSTRACTION, so public/togl/rendermechanism.h gives it the
     tometal headers, and linked against libtometal instead of libtogl. The GL
-    projects are left exactly as projects.json describes them.
+    projects are left exactly as projects.json describes them. On x86_64 the
+    two modules need macOS 11 (the rest of the Intel build runs on 10.15; the
+    launcher uses OpenGL there).
     """
+    minimum = ['-mmacosx-version-min=11.0'] if arch == 'x86_64' else []
+
     def renamed(defines, dll):
         return [('DLLNAME=' + dll) if d.startswith('DLLNAME=') else d for d in defines]
 
@@ -125,12 +129,12 @@ def metal_projects(projects):
                    frameworks=['AppKit', 'Metal', 'QuartzCore', 'IOSurface', 'OpenGL',
                                'CoreGraphics', 'CoreVideo'],
                    defines=renamed(togl['defines'], 'tometal') + ['DX_TO_METAL_ABSTRACTION'],
-                   cxxflags=['-fobjc-arc'])
+                   flags=togl['flags'] + minimum, cxxflags=['-fobjc-arc'], linkflags=minimum)
     api = projects['shaderapidx9']
     shaderapimetal = dict(api, makefile=None, target='game/bin/shaderapimetal',
                           defines=renamed(api['defines'], 'shaderapimetal') + ['DX_TO_METAL_ABSTRACTION'],
                           links=['libtometal' if link == 'libtogl' else link for link in api['links']],
-                          frameworks=[])
+                          frameworks=[], flags=api['flags'] + minimum, linkflags=minimum)
     return {'libtometal': tometal, 'shaderapimetal': shaderapimetal}
 
 
@@ -144,8 +148,8 @@ def build(bld):
     projects = json.loads(bld.path.find_resource('projects.json').read())
     if bld.env.BMS_DEDICATED:
         projects = {name: spec for name, spec in projects.items() if spec['dedicated']}
-    elif bld.env.BMS_ARCH == 'arm64':
-        projects.update(metal_projects(projects))
+    else:
+        projects.update(metal_projects(projects, bld.env.BMS_ARCH))
     # common/crypto.cpp includes the vendored 5.6.1 headers. Newer packaged
     # releases changed class layouts, so build that release for both targets.
     cryptopp = bld.srcnode.find_dir('external/crypto++-5.61')
@@ -180,6 +184,7 @@ def build(bld):
                 options['linkflags'] += ['-Wl,-rpath,@loader_path/../../bin']
             if kind == 'shlib':
                 options['linkflags'] += ['-Wl,-install_name,@rpath/' + Path(target).name + '.dylib']
+            options['linkflags'] += spec.get('linkflags', [])
         flags = list(spec['flags'])
         includes = [project.make_node(path) for path in spec['includes']]
         packages = list(spec['packages'])

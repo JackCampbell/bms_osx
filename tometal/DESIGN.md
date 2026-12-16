@@ -50,7 +50,7 @@ set of variants, chosen by the *kind* of draw and never by its values:
   reports no alpha-to-coverage support, so it should never be set.
 
 The boundary: programmable blending needs `[[color(n)]]`, which only Apple GPUs have. On other GPUs
-(Intel/AMD Macs) the general pipeline is fixed-function too and keeps the row's blend state.
+(Intel/AMD Macs) the general pipeline is fixed-function too and keeps the row's blend state (below, Other GPUs).
 
 ## General pipelines and the draws' own
 
@@ -233,6 +233,26 @@ A session translates about 1,800 shaders (0.7 s on the workers) and compiles abo
 file is 1.5 MB. The menu camera differs from GL in 55 pixels by more than 8 levels (int57: 120): int57's library
 function for one shader drew a distant scientist's head dark; compiled at runtime (here, or int57 with its libraries
 off) it matches GL.
+
+## Other GPUs (Intel Macs)
+
+Intel Macs have Intel or AMD GPUs: the Mac2 family, immediate-mode, no tile memory. `MtlGpu()` reads the device once
+(`supportsFamily:MTLGPUFamilyApple1`, `hasUnifiedMemory`) and every difference is taken from it at run time, never from
+the architecture; `-mtl_emulate_nonapple` takes all of these paths on an Apple GPU (the device log line says which):
+
+- **Colour attachment reads.** No programmable blending: the shaders are compiled with `TOGL_FBFETCH` 0, which drops
+  their `[[color(n)]]` inputs, and every blend draw blends fixed-function. The general pipeline keeps the draw kind and
+  blend state, so a pair-list row with blending is built ahead with its GL blend factors and equation mapped back to
+  D3D9's (rows record them); those blend states are not crossed with the family pairs.
+- **Formats.** No packed 16-bit formats (`B5G6R5`, `BGR5A1`) and no `R8` / `RG8` sRGB: X1R5G5B5, A1R5G5B5, R5G6B5, L8
+  and A8L8 are expanded to BGRA8 at upload (and packed back at a lock's readback), as R8G8B8 and A4R4G4B4 are everywhere.
+- **Storage.** No shared-storage textures: the Qt UI's IOSurface texture is managed. On a discrete GPU (no unified
+  memory) static vertex and index buffers are managed and flushed with `didModifyRange` at unlock; dynamic buffers and
+  the per-frame rings stay shared.
+- Everything else tometal uses is in Mac2: BC formats, `Depth32Float_Stencil8`, texture swizzles and views, deferred
+  MSAA store actions, function constants, `[[vertex_id]]` pulling, fences. Sample counts come from
+  `supportsTextureSampleCount`. There is no tile shading, imageblock, raster order group, memoryless target, argument
+  buffer or compute. libtometal and shaderapimetal need macOS 11 (`build/wscript`); the launcher uses OpenGL before that.
 
 ## Deleted
 

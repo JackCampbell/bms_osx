@@ -65,9 +65,10 @@ python3 waf configure --bms-arch=x86_64 --bms-brew-opt="$deps" --out="$out/darwi
 python3 waf build -j4
 ```
 
-The x86_64 build has no Metal renderer: `shaderapimetal` and `libtometal` are
-arm64 only, and the launcher always uses OpenGL on Intel (`-metal` and a saved
-Metal choice fall back with a logged reason).
+Both targets build the Metal renderer (`shaderapimetal`, `libtometal`). On x86_64
+those two modules need macOS 11, and the launcher uses OpenGL on 10.15 with a logged
+reason. tometal picks the paths of Intel and AMD GPUs from the device at run time
+(`tometal/DESIGN.md`, Other GPUs); `-mtl_emulate_nonapple` takes them on Apple silicon.
 
 Stage each architecture with `stage.py`, then combine the two stages. `--deps`
 vendors the Intel prefix's libraries (searched before Homebrew) and its Qt.
@@ -80,8 +81,8 @@ python3 "$build/stage_universal.py" "$out/stage-arm64/game" "$out/stage-x86_64/g
 
 `stage_universal.py` clones the arm64 stage and `lipo`s every Mach-O file both
 stages have, the vendored Qt and dependencies included, so one `bin/` serves
-both slices. Files only one stage has keep their slice (the Metal modules and
-a few Homebrew-only libraries on arm64). It fails when a slice needs a library
+both slices. Files only one stage has keep their slice (a few Homebrew-only
+libraries on arm64). It fails when a slice needs a library
 that the stage lacks in that architecture. `bms_mac.sh` starts the arm64 slice
 on Apple silicon even when Steam or the shell runs under Rosetta.
 

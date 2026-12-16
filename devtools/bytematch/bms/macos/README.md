@@ -8,9 +8,9 @@ Mac binaries and a launcher alongside the game. It leaves the depot launcher, sa
 settings in place. Run the installer again after a Steam repair if any Mac files go missing.
 
 On an Intel Mac, run the installer with the Mac's own x86_64 Python and Intel Homebrew
-(`/usr/local`, the same formulae as below). It builds the x86_64 runtime, which always uses
-OpenGL: the Metal renderer is Apple silicon only. A universal stage (both slices) also installs
-on either kind of Mac, and `bms_mac.sh` starts the arm64 slice on Apple silicon.
+(`/usr/local`, the same formulae as below). It builds the x86_64 runtime with both renderers
+(Metal needs macOS 11 there). A universal stage (both slices) also installs on either kind of
+Mac, and `bms_mac.sh` starts the arm64 slice on Apple silicon.
 
 The installer reuses an existing `bin/libsteam_api.dylib` with this Mac's architecture and preserves symbolic links.
 To supply a local build input, pass `--steam-api /path/to/libsteam_api.dylib` to

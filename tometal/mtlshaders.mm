@@ -893,6 +893,8 @@ static void MtlStartCompile( CMtlShader *sh, const std::string &msl, bool fromCa
 			static const bool s_bSafeMath = CommandLine()->FindParm( "-mtl_safe_math" ) != 0;
 			if ( s_bSafeMath )
 				opts.fastMathEnabled = NO;
+			if ( !dev->m_bProgrammableBlend )
+				opts.preprocessorMacros = @{ @"TOGL_FBFETCH" : @0 };
 			[dev->m_device newLibraryWithSource:[NSString stringWithUTF8String:source.c_str()] options:opts completionHandler:^( id<MTLLibrary> lib, NSError *err )
 			{
 				if ( !lib )
@@ -1503,7 +1505,9 @@ void CMtlDevice::PumpAheadLocked()
 				auto finish = [dev, b, t0]( id<MTLRenderPipelineState> pso, NSError *err )
 				{
 					if ( !pso )
-						Warning( "tometal: pipeline %s failed: %s\n", MtlPairName( b.vs, b.ps ).c_str(), err ? [[err localizedDescription] UTF8String] : "no function" );
+						Warning( "tometal: pipeline %s (mode %u, formats %u %u %u %u depth %u, %ux%s) failed: %s\n", MtlPairName( b.vs, b.ps ).c_str(),
+							b.key.mode, b.key.colorFormats[0], b.key.colorFormats[1], b.key.colorFormats[2], b.key.colorFormats[3], b.key.depthFormat,
+							b.key.samples, b.later ? ", in the background" : "", err ? [[err localizedDescription] UTF8String] : "no function" );
 					{
 						std::lock_guard<std::mutex> lock( dev->m_pipelineMutex );
 						auto it = dev->m_pipelines.find( b.key );
@@ -1604,7 +1608,7 @@ void MtlRendererStarted()
 void CMtlDevice::InitPipelineCache()
 {
 	m_aheadGroup = dispatch_group_create();
-	m_bProgrammableBlend = [m_device supportsFamily:MTLGPUFamilyApple1] && !CommandLine()->FindParm( "-mtl_noprogrammableblend" );
+	m_bProgrammableBlend = MtlGpu().apple && !CommandLine()->FindParm( "-mtl_noprogrammableblend" );
 
 	// The translation cache and workers.
 	MtlShaderCacheInit( this );
@@ -1635,6 +1639,39 @@ static uint32 MtlFormatFromGL( uint gl, bool srgb )
 		case 0x88F0:	return (uint32)MTLPixelFormatDepth32Float_Stencil8;		// GL_DEPTH24_STENCIL8
 		case 0x81A5:	return (uint32)MTLPixelFormatDepth16Unorm;				// GL_DEPTH_COMPONENT16
 		default:		return ~0u;
+	}
+}
+
+// ToGL's D3D9 -> GL blend factor and equation (D3DBlendFactorToGL, D3DBlendOperationToGL) backwards; 0: none.
+static uint8 MtlD3DBlendFromGL( uint gl )
+{
+	switch ( gl )
+	{
+		case 0:			return D3DBLEND_ZERO;
+		case 1:			return D3DBLEND_ONE;
+		case 0x300:		return D3DBLEND_SRCCOLOR;
+		case 0x301:		return D3DBLEND_INVSRCCOLOR;
+		case 0x302:		return D3DBLEND_SRCALPHA;
+		case 0x303:		return D3DBLEND_INVSRCALPHA;
+		case 0x304:		return D3DBLEND_DESTALPHA;
+		case 0x305:		return D3DBLEND_INVDESTALPHA;
+		case 0x306:		return D3DBLEND_DESTCOLOR;
+		case 0x307:		return D3DBLEND_INVDESTCOLOR;
+		case 0x308:		return D3DBLEND_SRCALPHASAT;
+		default:		return 0;
+	}
+}
+
+static uint8 MtlD3DBlendOpFromGL( uint gl )
+{
+	switch ( gl )
+	{
+		case 0x8006:	return D3DBLENDOP_ADD;
+		case 0x800A:	return D3DBLENDOP_SUBTRACT;
+		case 0x800B:	return D3DBLENDOP_REVSUBTRACT;
+		case 0x8007:	return D3DBLENDOP_MIN;
+		case 0x8008:	return D3DBLENDOP_MAX;
+		default:		return 0;
 	}
 }
 
@@ -1680,7 +1717,17 @@ void CMtlDevice::WarmPair( CMtlShader *vs, CMtlShader *ps, const char *drawState
 		key.writeMask = blend && m_bProgrammableBlend ? 0 : (uint8)( f[8] & 0xF );
 		key.writeMasks123 = blend && m_bProgrammableBlend ? 0 : kMtlWriteMasks123All;
 		if ( blend && !m_bProgrammableBlend )
-			return;		// fixed-function blending: its factors are not in the row (GL enums); built at its draw
+		{
+			// Fixed-function blending: the row's GL factors and equation as the draw's D3D9 ones (ToGL's mapping back).
+			key.srcBlend = MtlD3DBlendFromGL( f[9] );
+			key.dstBlend = MtlD3DBlendFromGL( f[10] );
+			key.blendOp = MtlD3DBlendOpFromGL( f[11] );
+			if ( !key.srcBlend || !key.dstBlend || !key.blendOp )
+				return;
+			for ( int i = 0; i < 4; i++ )
+				if ( f[1 + i] == 0x8051 || f[1 + i] == 0x8C41 )		// GL_RGB8, GL_SRGB8: X8R8G8B8 targets (MtlRgbOnly)
+					key.rgbOnly |= (uint8)( 1u << i );
+		}
 	}
 	else
 	{
@@ -1693,7 +1740,8 @@ void CMtlDevice::WarmPair( CMtlShader *vs, CMtlShader *ps, const char *drawState
 	WarmKeyLocked( key, vs, ps );
 	MtlPipelineKey formats = GeneralKey( key );
 	formats.vs = formats.ps = 0;
-	if ( std::find( m_listFormats.begin(), m_listFormats.end(), formats ) == m_listFormats.end() )
+	// A fixed-function blend state is one draw's, not a format set to cross the family pairs with.
+	if ( !formats.srcBlend && std::find( m_listFormats.begin(), m_listFormats.end(), formats ) == m_listFormats.end() )
 		m_listFormats.push_back( formats );
 	if ( vs->m_bFamily && ps->m_bFamily &&
 		std::find( m_familyPairs.begin(), m_familyPairs.end(), std::make_pair( vs, ps ) ) == m_familyPairs.end() )

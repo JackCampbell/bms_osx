@@ -5,6 +5,8 @@
 // Formats: each D3D9 format maps to the Metal format that holds what ToGL's GL texture holds
 // (togl/linuxwin/cglmtex.cpp g_formatDescTable), so sampling returns the same values:
 //  - L8 / A8L8 are GL luminance formats: R8 / RG8 with an (R,R,R,1) / (R,R,R,G) swizzle.
+//  - Intel and AMD GPUs (Mac2, MtlGpuCaps) have no packed 16-bit formats and no R8 / RG8 sRGB: those, and L8 / A8L8,
+//    are expanded to BGRA8 there.
 //  - X8R8G8B8 is GL_RGB8: alpha reads 1 (swizzle A = 1).
 //  - DXT1 is GL_COMPRESSED_RGB_S3TC_DXT1: alpha reads 1 (swizzle A = 1).
 //  - A2R10G10B10 / A2B10G10R10 keep ToGL's channel order (GL_RGBA / GL_BGRA with _2_10_10_10_REV).
@@ -37,7 +39,7 @@ static const MtlFormatInfo s_formats[] =
 	{ D3DFMT_D24S8,			MTLPixelFormatDepth32Float_Stencil8, MTLPixelFormatInvalid,		NOSWZ,						false,	1,		4,		8,			kMtlConvD24S8,			true,	true,	false },
 	{ D3DFMT_D32,			MTLPixelFormatDepth32Float,		MTLPixelFormatInvalid,			NOSWZ,						false,	1,		4,		4,			kMtlConvD24S8,			true,	false,	false },
 	{ D3DFMT_A8R8G8B8,		MTLPixelFormatBGRA8Unorm,		MTLPixelFormatBGRA8Unorm_sRGB,	NOSWZ,						false,	1,		4,		4,			kMtlConvNone,			false,	false,	false },
-	{ D3DFMT_A4R4G4B4,		MTLPixelFormatBGRA8Unorm,		MTLPixelFormatInvalid,			NOSWZ,						false,	1,		2,		4,			kMtlConvNone,			false,	false,	false },
+	{ D3DFMT_A4R4G4B4,		MTLPixelFormatBGRA8Unorm,		MTLPixelFormatInvalid,			NOSWZ,						false,	1,		2,		4,			kMtlConv4444ToBGRA8,	false,	false,	false },
 	{ D3DFMT_X8R8G8B8,		MTLPixelFormatBGRA8Unorm,		MTLPixelFormatBGRA8Unorm_sRGB,	SWZ( Red, Green, Blue, One ),	true,	1,		4,		4,			kMtlConvNone,			false,	false,	false },
 	{ D3DFMT_X1R5G5B5,		MTLPixelFormatBGR5A1Unorm,		MTLPixelFormatInvalid,			SWZ( Red, Green, Blue, One ),	true,	1,		2,		2,			kMtlConvNone,			false,	false,	false },
 	{ D3DFMT_A1R5G5B5,		MTLPixelFormatBGR5A1Unorm,		MTLPixelFormatInvalid,			NOSWZ,						false,	1,		2,		2,			kMtlConvNone,			false,	false,	false },
@@ -62,8 +64,24 @@ static const MtlFormatInfo s_formats[] =
 	{ D3DFMT_A2B10G10R10,	MTLPixelFormatBGR10A2Unorm,		MTLPixelFormatInvalid,			NOSWZ,						false,	1,		4,		4,			kMtlConvNone,			false,	false,	false },
 };
 
+// The Mac2 family's (Intel and AMD GPUs) replacements for Apple-only formats: the same texels in BGRA8.
+static const MtlFormatInfo s_formatsMac2[] =
+{
+	{ D3DFMT_X1R5G5B5,		MTLPixelFormatBGRA8Unorm,		MTLPixelFormatInvalid,			SWZ( Red, Green, Blue, One ),	true,	1,		2,		4,			kMtlConv1555ToBGRA8,	false,	false,	false },
+	{ D3DFMT_A1R5G5B5,		MTLPixelFormatBGRA8Unorm,		MTLPixelFormatInvalid,			NOSWZ,						false,	1,		2,		4,			kMtlConv1555ToBGRA8,	false,	false,	false },
+	{ D3DFMT_R5G6B5,		MTLPixelFormatBGRA8Unorm,		MTLPixelFormatInvalid,			NOSWZ,						false,	1,		2,		4,			kMtlConv565ToBGRA8,		false,	false,	false },
+	{ D3DFMT_L8,			MTLPixelFormatBGRA8Unorm,		MTLPixelFormatBGRA8Unorm_sRGB,	NOSWZ,						false,	1,		1,		4,			kMtlConvL8ToBGRA8,		false,	false,	false },
+	{ D3DFMT_A8L8,			MTLPixelFormatBGRA8Unorm,		MTLPixelFormatBGRA8Unorm_sRGB,	NOSWZ,						false,	1,		2,		4,			kMtlConvA8L8ToBGRA8,	false,	false,	false },
+};
+
 const MtlFormatInfo *MtlGetFormatInfo( D3DFORMAT format )
 {
+	if ( !MtlGpu().apple )
+	{
+		for ( size_t i = 0; i < ARRAYSIZE( s_formatsMac2 ); i++ )
+			if ( s_formatsMac2[i].d3d == format )
+				return &s_formatsMac2[i];
+	}
 	for ( size_t i = 0; i < ARRAYSIZE( s_formats ); i++ )
 		if ( s_formats[i].d3d == format )
 			return &s_formats[i];
@@ -83,7 +101,116 @@ void MtlFreeLockCopy( CMtlTex::LockState &l )
 }
 
 // A4R4G4B4 has no exact Metal equivalent with the same bit order; 4-bit to 8-bit by x*17 is exact.
-static inline bool IsExpand4444( const MtlFormatInfo *f ) { return f->d3d == D3DFMT_A4R4G4B4; }
+static inline uint8 Expand5( uint v ) { return (uint8)( ( v << 3 ) | ( v >> 2 ) ); }
+static inline uint8 Expand6( uint v ) { return (uint8)( ( v << 2 ) | ( v >> 4 ) ); }
+
+// One row of w texels from D3D layout (s) to the Metal texture's (o).
+static void MtlRowToMetal( const MtlFormatInfo *f, const uint8 *s, uint8 *o, uint w, uint blocksW )
+{
+	const uint16 *p = (const uint16 *)s;
+	switch ( f->conv )
+	{
+		case kMtlConvRGB8ToBGRA8:
+			for ( uint i = 0; i < w; i++ )
+			{
+				o[i * 4 + 0] = s[i * 3 + 0];
+				o[i * 4 + 1] = s[i * 3 + 1];
+				o[i * 4 + 2] = s[i * 3 + 2];
+				o[i * 4 + 3] = 255;
+			}
+			break;
+		case kMtlConv4444ToBGRA8:
+			for ( uint i = 0; i < w; i++ )
+			{
+				const uint16 v = p[i];
+				o[i * 4 + 0] = ( v & 0xF ) * 17;			// B
+				o[i * 4 + 1] = ( ( v >> 4 ) & 0xF ) * 17;	// G
+				o[i * 4 + 2] = ( ( v >> 8 ) & 0xF ) * 17;	// R
+				o[i * 4 + 3] = ( ( v >> 12 ) & 0xF ) * 17;	// A
+			}
+			break;
+		case kMtlConv1555ToBGRA8:
+			for ( uint i = 0; i < w; i++ )
+			{
+				const uint16 v = p[i];
+				o[i * 4 + 0] = Expand5( v & 0x1F );
+				o[i * 4 + 1] = Expand5( ( v >> 5 ) & 0x1F );
+				o[i * 4 + 2] = Expand5( ( v >> 10 ) & 0x1F );
+				o[i * 4 + 3] = ( v & 0x8000 ) ? 255 : 0;
+			}
+			break;
+		case kMtlConv565ToBGRA8:
+			for ( uint i = 0; i < w; i++ )
+			{
+				const uint16 v = p[i];
+				o[i * 4 + 0] = Expand5( v & 0x1F );
+				o[i * 4 + 1] = Expand6( ( v >> 5 ) & 0x3F );
+				o[i * 4 + 2] = Expand5( ( v >> 11 ) & 0x1F );
+				o[i * 4 + 3] = 255;
+			}
+			break;
+		case kMtlConvL8ToBGRA8:
+			for ( uint i = 0; i < w; i++ )
+			{
+				o[i * 4 + 0] = o[i * 4 + 1] = o[i * 4 + 2] = s[i];
+				o[i * 4 + 3] = 255;
+			}
+			break;
+		case kMtlConvA8L8ToBGRA8:
+			for ( uint i = 0; i < w; i++ )
+			{
+				o[i * 4 + 0] = o[i * 4 + 1] = o[i * 4 + 2] = s[i * 2 + 0];
+				o[i * 4 + 3] = s[i * 2 + 1];
+			}
+			break;
+		default:
+			memcpy( o, s, blocksW * f->bytesPerBlock );
+			break;
+	}
+}
+
+// One row back from the Metal texture's layout (in) to D3D's (out); copy: the bytes of an unconverted row.
+static void MtlRowFromMetal( const MtlFormatInfo *f, const uint8 *in, uint8 *out, uint w, uint copy )
+{
+	uint16 *p = (uint16 *)out;
+	switch ( f->conv )
+	{
+		case kMtlConvRGB8ToBGRA8:
+			for ( uint i = 0; i < w; i++ )
+			{
+				out[i * 3 + 0] = in[i * 4 + 0];
+				out[i * 3 + 1] = in[i * 4 + 1];
+				out[i * 3 + 2] = in[i * 4 + 2];
+			}
+			break;
+		case kMtlConv4444ToBGRA8:
+			for ( uint i = 0; i < w; i++ )
+				p[i] = (uint16)( ( in[i * 4 + 0] / 17 ) | ( ( in[i * 4 + 1] / 17 ) << 4 ) | ( ( in[i * 4 + 2] / 17 ) << 8 ) | ( ( in[i * 4 + 3] / 17 ) << 12 ) );
+			break;
+		case kMtlConv1555ToBGRA8:
+			for ( uint i = 0; i < w; i++ )
+				p[i] = (uint16)( ( in[i * 4 + 0] >> 3 ) | ( ( in[i * 4 + 1] >> 3 ) << 5 ) | ( ( in[i * 4 + 2] >> 3 ) << 10 ) | ( in[i * 4 + 3] >= 128 ? 0x8000 : 0 ) );
+			break;
+		case kMtlConv565ToBGRA8:
+			for ( uint i = 0; i < w; i++ )
+				p[i] = (uint16)( ( in[i * 4 + 0] >> 3 ) | ( ( in[i * 4 + 1] >> 2 ) << 5 ) | ( ( in[i * 4 + 2] >> 3 ) << 11 ) );
+			break;
+		case kMtlConvL8ToBGRA8:
+			for ( uint i = 0; i < w; i++ )
+				out[i] = in[i * 4 + 2];
+			break;
+		case kMtlConvA8L8ToBGRA8:
+			for ( uint i = 0; i < w; i++ )
+			{
+				out[i * 2 + 0] = in[i * 4 + 2];
+				out[i * 2 + 1] = in[i * 4 + 3];
+			}
+			break;
+		default:
+			memcpy( out, in, copy );
+			break;
+	}
+}
 
 // ------------------------------------------------------------------------------------------------
 // CMtlTex
@@ -298,30 +425,7 @@ static void MtlUploadRegion( CMtlDevice *dev, CMtlTex *tex, uint face, uint mip,
 		{
 			const uint8 *s = src + zz * srcSlicePitch + row * srcPitch;
 			uint8 *o = dst + zz * dstSlice + row * dstPitch;
-			if ( f->conv == kMtlConvRGB8ToBGRA8 )
-			{
-				for ( uint i = 0; i < w; i++ )
-				{
-					o[i * 4 + 0] = s[i * 3 + 0];
-					o[i * 4 + 1] = s[i * 3 + 1];
-					o[i * 4 + 2] = s[i * 3 + 2];
-					o[i * 4 + 3] = 255;
-				}
-			}
-			else if ( IsExpand4444( f ) )
-			{
-				const uint16 *p = (const uint16 *)s;
-				for ( uint i = 0; i < w; i++ )
-				{
-					const uint16 v = p[i];
-					o[i * 4 + 0] = ( v & 0xF ) * 17;			// B
-					o[i * 4 + 1] = ( ( v >> 4 ) & 0xF ) * 17;	// G
-					o[i * 4 + 2] = ( ( v >> 8 ) & 0xF ) * 17;	// R
-					o[i * 4 + 3] = ( ( v >> 12 ) & 0xF ) * 17;	// A
-				}
-			}
-			else
-				memcpy( o, s, blocksW * f->bytesPerBlock );
+			MtlRowToMetal( f, s, o, w, blocksW );
 		}
 	}
 
@@ -381,23 +485,7 @@ static void MtlReadback( CMtlDevice *dev, CMtlTex *tex, uint face, uint mip, uin
 	{
 		const uint8 *in = s + row * mtlPitch;
 		uint8 *out = dst + row * dstPitch;
-		if ( f->conv == kMtlConvRGB8ToBGRA8 )
-		{
-			for ( uint i = 0; i < w; i++ )
-			{
-				out[i * 3 + 0] = in[i * 4 + 0];
-				out[i * 3 + 1] = in[i * 4 + 1];
-				out[i * 3 + 2] = in[i * 4 + 2];
-			}
-		}
-		else if ( IsExpand4444( f ) )
-		{
-			uint16 *p = (uint16 *)out;
-			for ( uint i = 0; i < w; i++ )
-				p[i] = (uint16)( ( in[i * 4 + 0] / 17 ) | ( ( in[i * 4 + 1] / 17 ) << 4 ) | ( ( in[i * 4 + 2] / 17 ) << 8 ) | ( ( in[i * 4 + 3] / 17 ) << 12 ) );
-		}
-		else
-			memcpy( out, in, MIN( dstPitch, mtlPitch ) );
+		MtlRowFromMetal( f, in, out, w, MIN( dstPitch, mtlPitch ) );
 	}
 }
 
@@ -920,6 +1008,18 @@ HRESULT IDirect3DDevice9::StretchRect( IDirect3DSurface9* pSourceSurface, CONST 
 // Buffers
 // ------------------------------------------------------------------------------------------------
 
+static MTLResourceOptions MtlBufferOptions( const CMtlBuffer *b )
+{
+	return ( b->m_bManaged ? MTLResourceStorageModeManaged : MTLResourceStorageModeShared ) | MTLResourceCPUCacheModeWriteCombined;
+}
+
+static void MtlUnlockBuffer( CMtlBuffer *b )
+{
+	if ( b->m_bManaged && b->m_bLocked && b->m_lockOffset < b->m_size )
+		[b->m_buf didModifyRange:NSMakeRange( b->m_lockOffset, MIN( b->m_lockSize, b->m_size - b->m_lockOffset ) )];
+	b->m_bLocked = false;
+}
+
 static CMtlBuffer *MtlNewBuffer( CMtlDevice *dev, uint size, DWORD usage, bool index, const char *name )
 {
 	CMtlBuffer *b = new CMtlBuffer;
@@ -927,7 +1027,9 @@ static CMtlBuffer *MtlNewBuffer( CMtlDevice *dev, uint size, DWORD usage, bool i
 	b->m_size = MAX( 4u, size );
 	b->m_bDynamic = ( usage & D3DUSAGE_DYNAMIC ) != 0;
 	b->m_bIndex = index;
-	b->m_buf = [dev->m_device newBufferWithLength:b->m_size options:MTLResourceStorageModeShared | MTLResourceCPUCacheModeWriteCombined];
+	// A discrete GPU reads shared buffers over the bus at every draw: static data lives in its memory (managed).
+	b->m_bManaged = !b->m_bDynamic && !MtlGpu().unifiedMemory;
+	b->m_buf = [dev->m_device newBufferWithLength:b->m_size options:MtlBufferOptions( b )];
 	V_strncpy( b->m_name, name, sizeof( b->m_name ) );
 	return b;
 }
@@ -941,9 +1043,13 @@ static void *MtlLockBuffer( CMtlBuffer *b, uint offset, uint size, DWORD flags )
 	const bool busy = lastUse != 0 && lastUse > dev->CompletedSerial();
 	if ( busy && !( flags & D3DLOCK_NOOVERWRITE ) )
 	{
-		id<MTLBuffer> fresh = [dev->m_device newBufferWithLength:b->m_size options:MTLResourceStorageModeShared | MTLResourceCPUCacheModeWriteCombined];
+		id<MTLBuffer> fresh = [dev->m_device newBufferWithLength:b->m_size options:MtlBufferOptions( b )];
 		if ( !( flags & D3DLOCK_DISCARD ) )
+		{
 			memcpy( [fresh contents], [b->m_buf contents], b->m_size );
+			if ( b->m_bManaged )
+				[fresh didModifyRange:NSMakeRange( 0, b->m_size )];
+		}
 		dev->Retire( b->m_buf );
 		b->m_buf = fresh;
 		b->m_lastUseSerial.store( 0, std::memory_order_relaxed );
@@ -992,7 +1098,7 @@ HRESULT IDirect3DVertexBuffer9::Lock( UINT OffsetToLock, UINT SizeToLock, void**
 
 HRESULT IDirect3DVertexBuffer9::Unlock()
 {
-	m_vtxBuffer->m_bLocked = false;
+	MtlUnlockBuffer( m_vtxBuffer );
 	return S_OK;
 }
 
@@ -1000,7 +1106,7 @@ void IDirect3DVertexBuffer9::UnlockActualSize( uint nActualSize, const void *pAc
 {
 	if ( pActualData && nActualSize )
 		memcpy( m_vtxBuffer->Contents() + m_vtxBuffer->m_lockOffset, pActualData, MIN( nActualSize, m_vtxBuffer->m_size - m_vtxBuffer->m_lockOffset ) );
-	m_vtxBuffer->m_bLocked = false;
+	MtlUnlockBuffer( m_vtxBuffer );
 }
 
 HRESULT IDirect3DDevice9::CreateIndexBuffer( UINT Length, DWORD Usage, D3DFORMAT Format, D3DPOOL Pool, IDirect3DIndexBuffer9** ppIndexBuffer, VD3DHANDLE* pSharedHandle )
@@ -1041,7 +1147,7 @@ HRESULT IDirect3DIndexBuffer9::Lock( UINT OffsetToLock, UINT SizeToLock, void** 
 
 HRESULT IDirect3DIndexBuffer9::Unlock()
 {
-	m_idxBuffer->m_bLocked = false;
+	MtlUnlockBuffer( m_idxBuffer );
 	return S_OK;
 }
 
@@ -1049,7 +1155,7 @@ void IDirect3DIndexBuffer9::UnlockActualSize( uint nActualSize, const void *pAct
 {
 	if ( pActualData && nActualSize )
 		memcpy( m_idxBuffer->Contents() + m_idxBuffer->m_lockOffset, pActualData, MIN( nActualSize, m_idxBuffer->m_size - m_idxBuffer->m_lockOffset ) );
-	m_idxBuffer->m_bLocked = false;
+	MtlUnlockBuffer( m_idxBuffer );
 }
 
 HRESULT IDirect3DIndexBuffer9::GetDesc( D3DINDEXBUFFER_DESC *pDesc )
