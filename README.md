@@ -1,6 +1,6 @@
 # Source Engine - Black Mesa for macOS
 
-This branch is a native macOS port of [Black Mesa](https://store.steampowered.com/app/362890/Black_Mesa/), built from this Source Engine tree. It runs the Black Mesa you own on Steam, which must have English audio installed.
+This branch is a native macOS port of [Black Mesa](https://store.steampowered.com/app/362890/Black_Mesa/), built from this Source Engine tree. It runs the Black Mesa you own on Steam.
 
 ## Building & Installing
 
