@@ -108,6 +108,28 @@ BEGIN_VS_SHADER( GBLight, "Help for GBLight" )
 			SET_STATIC_VERTEX_SHADER_COMBO( INSIDE_TYPE, nInsideType );
 			SET_STATIC_VERTEX_SHADER( gblight_vs30 );
 
+#ifdef OSX
+			if ( MacMetalShaders() )
+			{
+				DECLARE_STATIC_PIXEL_SHADER( gblight_ps30 );
+				SET_STATIC_PIXEL_SHADER_COMBO( LIGHT_TYPE, nLightType );
+				SET_STATIC_PIXEL_SHADER_COMBO( SHADOW, nShadowType );
+				SET_STATIC_PIXEL_SHADER_COMBO( TEXTLIGHT, nTexLight );
+				SET_STATIC_PIXEL_SHADER_COMBO( INSIDE_TYPE, nInsideType );
+				SET_STATIC_PIXEL_SHADER( gblight_ps30 );
+			}
+			else
+			{
+				DECLARE_STATIC_PIXEL_SHADER( gblight_ps30_togl );
+				SET_STATIC_PIXEL_SHADER_COMBO( LIGHT_TYPE, nLightType );
+				SET_STATIC_PIXEL_SHADER_COMBO( SHADOW, nShadowType );
+				SET_STATIC_PIXEL_SHADER_COMBO( TEXTLIGHT, nTexLight );
+				SET_STATIC_PIXEL_SHADER_COMBO( INSIDE_TYPE, nInsideType );
+				int psh_forgot_to_set_static_DX_TO_GL_ABSTRACTION = 0;
+				SET_STATIC_PIXEL_SHADER( gblight_ps30_togl );
+			}
+#else
+#line 111
 #if defined( DX_TO_GL_ABSTRACTION )
 			DECLARE_STATIC_PIXEL_SHADER( gblight_ps30_togl );
 #else
@@ -125,6 +147,8 @@ BEGIN_VS_SHADER( GBLight, "Help for GBLight" )
 #else
 			SET_STATIC_PIXEL_SHADER( gblight_ps30 );
 #endif
+#endif
+#line 128
 		}
 		DYNAMIC_STATE
 		{

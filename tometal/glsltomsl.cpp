@@ -95,7 +95,7 @@ struct togl_PSState
 	uint	blendSrc;		// D3DBLEND
 	uint	blendDst;
 	uint	blendOp;		// D3DBLENDOP
-	uint	writeMask;		// D3DCOLORWRITEENABLE
+	uint	writeMask;		// bits 4i..4i+3: colour target i's D3DCOLORWRITEENABLE (1..3: D3DRS_COLORWRITEENABLE1..3)
 	uint	targetFlags;	// bit i: target i is floating point; bit 4 + i: target i has no alpha
 };
 
@@ -221,7 +221,7 @@ inline float4 togl_blend( float4 s, float4 d, uint i, constant togl_PSState &st 
 		case 5:		r = max( s, d ); break;		// MAX
 		default:	r = s * togl_blend_factor( st.blendSrc, s, d ) + d * togl_blend_factor( st.blendDst, s, d ); break;
 	}
-	const uint m = st.writeMask;
+	const uint m = st.writeMask >> ( 4u * i );
 	return select( d, r, bool4( ( m & 1u ) != 0, ( m & 2u ) != 0, ( m & 4u ) != 0, ( m & 8u ) != 0 ) );
 }
 

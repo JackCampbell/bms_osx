@@ -512,4 +512,16 @@ inline void ClampDetailBlendModeAndWarn( int &nDetailBlendMode, int nMin, int nM
 	}
 }
 
+#ifdef OSX
+#include "tier0/icommandline.h"
+// The Metal renderer draws the Windows builds of gbbrush, gbprop, gbskin, gb4way, skin and gblight (moss, new specmap,
+// rim light, the phong exponent factor); OpenGL draws their _togl builds, as the Linux build does.
+inline bool MacMetalShaders()
+{
+	static const bool s_bMetal = CommandLine()->FindParm( "-macrenderer_metal" ) != 0;
+	return s_bMetal;
+}
+#endif
+#line 514
+
 #endif // BASEVSSHADER_H

@@ -31,7 +31,8 @@ its includes inlined) by itself:
     samples a texture, takes a gradient or returns (ps_3_0), else a [branch] if on the float combos (vs_3_0, ps_3_0) or a
     plain if that fxc flattens (the 2.x profiles have no dynamic branches);
   - an #elif in such a chain that only pinned combos decide is left out when false and is the chain's else when true;
-  - a variable declared inside such a block is declared before it (zero) and assigned inside;
+  - a variable declared inside such a block (or several, `float3 a, b;`) is declared before it (zero) and assigned
+    inside;
   - an #if on combos outside functions keeps every branch's declarations; a macro it defines differently per branch
     becomes a select of the branches' values, and a file-scope `static const` of combos a macro;
   - a combo that bounds a for loop is an int register (FAMILY_INT).
@@ -238,6 +239,7 @@ def inline_includes(text, directory):
 
 
 DECL = re.compile(r"^(\s*)(?:const\s+)?([A-Za-z_]\w*)\s+([A-Za-z_]\w*)\s*(\[[^\]]*\])?\s*(=|;)")
+NAMES_DECL = re.compile(r"^\s*(?:const\s+)?([A-Za-z_]\w*)\s+([A-Za-z_]\w*(?:\s*,\s*[A-Za-z_]\w*)+)\s*;")
 NOT_TYPES = {"return", "else", "if", "for", "while", "do", "case", "goto", "typedef", "in", "out", "inout", "uniform",
              "static", "discard", "break", "continue", "struct", "register", "clip"}
 SAMPLER_TYPES = re.compile(r"^sampler")
@@ -599,6 +601,19 @@ class Converter:
                         line = re.sub(r"\bfor\s*\(", "[loop] for (", line, count=1)
                     c = code_part(line)
             target = next((ch for ch in chains if ch["combo"] is True and ch["depth"] == depth_at[i]), None)
+            nm = NAMES_DECL.match(c)
+            if target and nm and nm.group(1) not in NOT_TYPES and not SAMPLER_TYPES.match(nm.group(1)):
+                typ = nm.group(1)
+                for name in re.split(r"\s*,\s*", nm.group(2)):
+                    key = (open_at[i], name)
+                    if key in hoisted:
+                        if not self.base_types(hoisted[key]) & self.base_types(typ):
+                            raise NotStraightforward(f"{name} declared with two types under #if")
+                    else:
+                        hoisted[key] = typ
+                        inserts.append((target["out"], f"{typ} {name} = ({typ})0;"))
+                out.append("")
+                continue
             dm = DECL.match(c)
             if target and dm and dm.group(2) not in NOT_TYPES and not c.strip().startswith("#"):
                 indent, typ, name, array, eq = dm.groups()

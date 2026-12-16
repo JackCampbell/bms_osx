@@ -564,6 +564,45 @@ void DrawGB4Way( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynamicAP
 				SET_STATIC_VERTEX_SHADER_COMBO( SEAMLESS, bSeamlessMapping );
 				SET_STATIC_VERTEX_SHADER( gb4way_vs30 );
 
+#ifdef OSX
+				if ( MacMetalShaders() )
+				{
+					DECLARE_STATIC_PIXEL_SHADER( gb4way_ps30 );
+					int nMossMode = GetIntParam( info.m_nMossEnable, params );
+					int nSpecMode = GetIntParam( info.m_nSpecmapMode, params );
+					SET_STATIC_PIXEL_SHADER_COMBO( MOSS, bHasMoss ? nMossMode : 0 );
+					SET_STATIC_PIXEL_SHADER_COMBO( NEW_SPECMAP, bHasSpecMap ? nSpecMode : 0 );
+					SET_STATIC_PIXEL_SHADER_COMBO( BUMPMAP, bumpmap_variant );
+					SET_STATIC_PIXEL_SHADER_COMBO( BUMPMAP_COUNT, bumpCount );
+					SET_STATIC_PIXEL_SHADER_COMBO( TEXTURE3_BLENDMODE, nTexture3BlendMode );
+					SET_STATIC_PIXEL_SHADER_COMBO( TEXTURE4_BLENDMODE, nTexture4BlendMode );
+					SET_STATIC_PIXEL_SHADER_COMBO( CUBEMAP, hasEnvmap );
+					SET_STATIC_PIXEL_SHADER_COMBO( BASEALPHAENVMAPMASK, hasBaseAlphaEnvmapMask );
+					SET_STATIC_PIXEL_SHADER_COMBO( SEAMLESS, bSeamlessMapping );
+					SET_STATIC_PIXEL_SHADER_COMBO( DETAIL_BLEND_MODE, nDetailBlendMode );
+					SET_STATIC_PIXEL_SHADER_COMBO( USE_FAST_NORMALS, hasBump && pContextData->m_bFastnormalHack );
+					SET_STATIC_PIXEL_SHADER_COMBO( SHADER_SPECIAL_MODE, pContextData->m_bTexturedPolys );
+					SET_STATIC_PIXEL_SHADER( gb4way_ps30 );
+				}
+				else
+				{
+					DECLARE_STATIC_PIXEL_SHADER( gb4way_ps30_togl );
+					SET_STATIC_PIXEL_SHADER_COMBO( BUMPMAP, bumpmap_variant );
+					SET_STATIC_PIXEL_SHADER_COMBO( BUMPMAP_COUNT, bumpCount );
+					SET_STATIC_PIXEL_SHADER_COMBO( TEXTURE3_BLENDMODE, nTexture3BlendMode );
+					SET_STATIC_PIXEL_SHADER_COMBO( TEXTURE4_BLENDMODE, nTexture4BlendMode );
+					SET_STATIC_PIXEL_SHADER_COMBO( CUBEMAP, hasEnvmap );
+					SET_STATIC_PIXEL_SHADER_COMBO( BASEALPHAENVMAPMASK, hasBaseAlphaEnvmapMask );
+					SET_STATIC_PIXEL_SHADER_COMBO( SEAMLESS, bSeamlessMapping );
+					SET_STATIC_PIXEL_SHADER_COMBO( DETAIL_BLEND_MODE, nDetailBlendMode );
+					SET_STATIC_PIXEL_SHADER_COMBO( USE_FAST_NORMALS, hasBump && pContextData->m_bFastnormalHack );
+					SET_STATIC_PIXEL_SHADER_COMBO( SHADER_SPECIAL_MODE, pContextData->m_bTexturedPolys );
+					int psh_forgot_to_set_static_MOSS = 0;
+					int psh_forgot_to_set_static_NEW_SPECMAP = 0;
+					SET_STATIC_PIXEL_SHADER( gb4way_ps30_togl );
+				}
+#else
+#line 567
 #if defined( DX_TO_GL_ABSTRACTION )
 				DECLARE_STATIC_PIXEL_SHADER( gb4way_ps30_togl );
 #ifdef _MSC_VER
@@ -596,6 +635,8 @@ void DrawGB4Way( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynamicAP
 #else
 				SET_STATIC_PIXEL_SHADER( gb4way_ps30 );
 #endif
+#endif
+#line 599
 
 				pShaderShadow->EnableAlphaWrites( true );
 				pShaderShadow->EnableSRGBWrite( true );

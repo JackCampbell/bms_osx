@@ -906,6 +906,55 @@ void DrawGBProp_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 			SET_STATIC_VERTEX_SHADER( gbprop_vs30 );
 #endif
 
+#ifdef OSX
+			if ( MacMetalShaders() )
+			{
+				DECLARE_STATIC_PIXEL_SHADER( gbprop_ps30 );
+				SET_STATIC_PIXEL_SHADER_COMBO( MOSS, bHasMoss ? nMossMode : 0 );
+				SET_STATIC_PIXEL_SHADER_COMBO( NEW_SPECMAP, bHasSpecMap ? nSpecMode : 0 );
+				SET_STATIC_PIXEL_SHADER_COMBO( POM, bPom );
+				SET_STATIC_PIXEL_SHADER_COMBO( BUMPMAP, bHasBump );
+				SET_STATIC_PIXEL_SHADER_COMBO( CUBEMAP, bHasEnvmap );
+				SET_STATIC_PIXEL_SHADER_COMBO( LIGHTWARPTEXTURE, bHasDiffuseWarp && !bHasSelfIllumFresnel );
+				SET_STATIC_PIXEL_SHADER_COMBO( NORMALMAPALPHAENVMAPMASK, bHasBump && hasNormalMapAlphaEnvmapMask && bHasEnvmap );
+				SET_STATIC_PIXEL_SHADER_COMBO( HALFLAMBERT, bHalfLambert );
+				SET_STATIC_PIXEL_SHADER_COMBO( DETAILTEXTURE, bHasDetailTexture );
+				ClampDetailBlendModeAndWarn( nDetailBlendMode, 0, bHasBump ? 6 : 9 );
+				SET_STATIC_PIXEL_SHADER_COMBO( DETAIL_BLEND_MODE, nDetailBlendMode );
+				SET_STATIC_PIXEL_SHADER_COMBO( BLENDTINTBYBASEALPHA, bBlendTintByBaseAlpha );
+				SET_STATIC_PIXEL_SHADER_COMBO( ENVMAPMASK, !bHasBump && bHasEnvmapMask );
+				SET_STATIC_PIXEL_SHADER_COMBO( BASEALPHAENVMAPMASK, hasBaseAlphaEnvmapMask && bHasEnvmap );
+				SET_STATIC_PIXEL_SHADER_COMBO( SELFILLUM, bHasSelfIllum );
+				SET_STATIC_PIXEL_SHADER_COMBO( SELFILLUM_ENVMAPMASK_ALPHA, ( hasSelfIllumInEnvMapMask && ( bHasEnvmapMask ) ) );
+				SET_STATIC_PIXEL_SHADER_COMBO( SELFILLUMFRESNEL, bHasSelfIllumFresnel );
+				SET_STATIC_PIXEL_SHADER_COMBO( ALPHATEST2, bHasAlpha2Map );
+				SET_STATIC_PIXEL_SHADER( gbprop_ps30 );
+			}
+			else
+			{
+				DECLARE_STATIC_PIXEL_SHADER( gbprop_ps30_togl );
+				SET_STATIC_PIXEL_SHADER_COMBO( POM, bPom );
+				SET_STATIC_PIXEL_SHADER_COMBO( BUMPMAP, bHasBump );
+				SET_STATIC_PIXEL_SHADER_COMBO( CUBEMAP, bHasEnvmap );
+				SET_STATIC_PIXEL_SHADER_COMBO( LIGHTWARPTEXTURE, bHasDiffuseWarp && !bHasSelfIllumFresnel );
+				SET_STATIC_PIXEL_SHADER_COMBO( NORMALMAPALPHAENVMAPMASK, bHasBump && hasNormalMapAlphaEnvmapMask && bHasEnvmap );
+				SET_STATIC_PIXEL_SHADER_COMBO( HALFLAMBERT, bHalfLambert );
+				SET_STATIC_PIXEL_SHADER_COMBO( DETAILTEXTURE, bHasDetailTexture );
+				ClampDetailBlendModeAndWarn( nDetailBlendMode, 0, bHasBump ? 6 : 9 );
+				SET_STATIC_PIXEL_SHADER_COMBO( DETAIL_BLEND_MODE, nDetailBlendMode );
+				SET_STATIC_PIXEL_SHADER_COMBO( BLENDTINTBYBASEALPHA, bBlendTintByBaseAlpha );
+				SET_STATIC_PIXEL_SHADER_COMBO( ENVMAPMASK, !bHasBump && bHasEnvmapMask );
+				SET_STATIC_PIXEL_SHADER_COMBO( BASEALPHAENVMAPMASK, hasBaseAlphaEnvmapMask && bHasEnvmap );
+				SET_STATIC_PIXEL_SHADER_COMBO( SELFILLUM, bHasSelfIllum );
+				SET_STATIC_PIXEL_SHADER_COMBO( SELFILLUM_ENVMAPMASK_ALPHA, ( hasSelfIllumInEnvMapMask && ( bHasEnvmapMask ) ) );
+				SET_STATIC_PIXEL_SHADER_COMBO( SELFILLUMFRESNEL, bHasSelfIllumFresnel );
+				SET_STATIC_PIXEL_SHADER_COMBO( ALPHATEST2, bHasAlpha2Map );
+				int psh_forgot_to_set_static_MOSS = 0;
+				int psh_forgot_to_set_static_NEW_SPECMAP = 0;
+				SET_STATIC_PIXEL_SHADER( gbprop_ps30_togl );
+			}
+#else
+#line 909
 #if defined( DX_TO_GL_ABSTRACTION )
 			DECLARE_STATIC_PIXEL_SHADER( gbprop_ps30_togl );
 #else
@@ -936,6 +985,8 @@ void DrawGBProp_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 #else
 			SET_STATIC_PIXEL_SHADER( gbprop_ps30 );
 #endif
+#endif
+#line 939
 
 			pShader->DefaultFog();
 

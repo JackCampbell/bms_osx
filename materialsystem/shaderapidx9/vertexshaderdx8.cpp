@@ -3166,6 +3166,185 @@ void	CShaderManager::SaveShaderCache( char *cacheName )
 
 #ifdef DX_TO_GL_ABSTRACTION
 #ifdef OSX
+// A forward pixel shader of Black Mesa's has two builds: Windows' and ToGL's (_togl, without moss, new specmap, rim light
+// and the phong exponent factor). Metal draws the Windows build and OpenGL the _togl one (stdshader MacMetalShaders), and a
+// pair list row names the build of the renderer that recorded it: the factory list ToGL's, glshaders.cfg either. A row is
+// read as this renderer's build, its combo indices moved to that build's (a combo the _togl build lacks is 0 there).
+struct MacShaderBuilds_t
+{
+	const char *pWindows, *pToGL;
+};
+static const MacShaderBuilds_t s_MacShaderBuilds[] = {
+	{ "gbbrush_ps30", "gbbrush_ps30_togl" },
+	{ "gbprop_ps30", "gbprop_ps30_togl" },
+	{ "gbskin_ps30", "gbskin_ps30_togl" },
+	{ "gb4way_ps30", "gb4way_ps30_togl" },
+	{ "gblight_ps30", "gblight_ps30_togl" },
+	{ "skin_ps30", "skin_ps30_togl" },
+};
+struct MacShaderCombo_t
+{
+	uint8 nBuild;
+	bool bStatic;
+	int nWindowsScale, nWindowsCount, nToGLScale, nToGLCount;
+};
+static const MacShaderCombo_t s_MacShaderCombos[] = {
+	{ 0, true, 384, 2, 384, 2 },	// BASETEXTURE2
+	{ 0, true, 768, 3, 768, 3 },	// BUMPMAP
+	{ 0, true, 2304, 2, 2304, 2 },	// BUMPMAP2
+	{ 0, true, 4608, 2, 4608, 2 },	// CUBEMAP
+	{ 0, true, 9216, 2, 9216, 2 },	// ENVMAPMASK
+	{ 0, true, 18432, 2, 18432, 2 },	// BASEALPHAENVMAPMASK
+	{ 0, true, 36864, 2, 36864, 2 },	// SELFILLUM
+	{ 0, true, 73728, 2, 73728, 2 },	// NORMALMAPALPHAENVMAPMASK
+	{ 0, true, 147456, 2, 147456, 2 },	// WARPLIGHTING
+	{ 0, true, 294912, 2, 294912, 2 },	// FANCY_BLENDING
+	{ 0, true, 589824, 2, 589824, 2 },	// SEAMLESS
+	{ 0, true, 1179648, 13, 1179648, 13 },	// DETAIL_BLEND_MODE
+	{ 0, true, 15335424, 2, 15335424, 1 },	// MOSS
+	{ 0, true, 30670848, 3, 15335424, 1 },	// NEW_SPECMAP
+	{ 0, true, 92012544, 2, 15335424, 2 },	// SHADER_SPECIAL_MODE
+	{ 0, false, 1, 2, 1, 2 },	// CASCADED_SHADOW_MAPPING
+	{ 0, false, 2, 2, 2, 2 },	// FASTPATHENVMAPCONTRAST
+	{ 0, false, 4, 2, 4, 2 },	// FASTPATH
+	{ 0, false, 8, 2, 8, 2 },	// WRITEWATERFOGTODESTALPHA
+	{ 0, false, 16, 2, 16, 2 },	// PIXELFOGTYPE
+	{ 0, false, 32, 2, 32, 2 },	// WRITE_DEPTH_TO_DESTALPHA
+	{ 0, false, 64, 2, 64, 2 },	// POM
+	{ 0, false, 128, 3, 128, 3 },	// LIGHTBUFFER_QUALITY
+	{ 1, true, 12, 2, 12, 2 },	// BUMPMAP
+	{ 1, true, 24, 2, 24, 2 },	// CUBEMAP
+	{ 1, true, 48, 2, 48, 2 },	// LIGHTWARPTEXTURE
+	{ 1, true, 96, 2, 96, 2 },	// NORMALMAPALPHAENVMAPMASK
+	{ 1, true, 192, 2, 192, 2 },	// HALFLAMBERT
+	{ 1, true, 384, 2, 384, 2 },	// DETAILTEXTURE
+	{ 1, true, 768, 10, 768, 10 },	// DETAIL_BLEND_MODE
+	{ 1, true, 7680, 2, 7680, 2 },	// BLENDTINTBYBASEALPHA
+	{ 1, true, 15360, 2, 15360, 2 },	// ENVMAPMASK
+	{ 1, true, 30720, 2, 30720, 2 },	// BASEALPHAENVMAPMASK
+	{ 1, true, 61440, 2, 61440, 2 },	// SELFILLUM
+	{ 1, true, 122880, 2, 122880, 2 },	// SELFILLUM_ENVMAPMASK_ALPHA
+	{ 1, true, 245760, 2, 245760, 2 },	// SELFILLUMFRESNEL
+	{ 1, true, 491520, 3, 491520, 1 },	// MOSS
+	{ 1, true, 1474560, 3, 491520, 1 },	// NEW_SPECMAP
+	{ 1, true, 4423680, 2, 491520, 2 },	// ALPHATEST2
+	{ 1, true, 8847360, 2, 983040, 2 },	// POM
+	{ 1, false, 1, 2, 1, 2 },	// STATIC_LIGHTING
+	{ 1, false, 2, 2, 2, 2 },	// CASCADED_SHADOW_MAPPING
+	{ 1, false, 4, 3, 4, 3 },	// LIGHTBUFFER_QUALITY
+	{ 2, true, 192, 2, 96, 2 },	// CUBEMAP
+	{ 2, true, 384, 2, 192, 2 },	// SELFILLUM
+	{ 2, true, 768, 2, 384, 2 },	// SELFILLUMFRESNEL
+	{ 2, true, 1536, 2, 768, 2 },	// LIGHTWARPTEXTURE
+	{ 2, true, 3072, 2, 1536, 2 },	// PHONGWARPTEXTURE
+	{ 2, true, 6144, 2, 3072, 2 },	// WRINKLEMAP
+	{ 2, true, 12288, 7, 6144, 7 },	// DETAIL_BLEND_MODE
+	{ 2, true, 86016, 2, 43008, 2 },	// DETAILTEXTURE
+	{ 2, true, 172032, 2, 86016, 1 },	// RIMLIGHT
+	{ 2, true, 344064, 2, 86016, 2 },	// FASTPATH_NOBUMP
+	{ 2, true, 688128, 2, 172032, 2 },	// BLENDTINTBYBASEALPHA
+	{ 2, true, 1376256, 3, 344064, 1 },	// MOSS
+	{ 2, true, 4128768, 2, 344064, 2 },	// WEBBURN
+	{ 2, true, 8257536, 2, 688128, 2 },	// POM
+	{ 2, false, 1, 2, 1, 2 },	// STATIC_LIGHTING
+	{ 2, false, 2, 2, 2, 2 },	// WRITEWATERFOGTODESTALPHA
+	{ 2, false, 4, 2, 4, 2 },	// PIXELFOGTYPE
+	{ 2, false, 8, 2, 8, 2 },	// WRITE_DEPTH_TO_DESTALPHA
+	{ 2, false, 16, 2, 16, 1 },	// PHONG_USE_EXPONENT_FACTOR
+	{ 2, false, 32, 2, 16, 2 },	// CASCADED_SHADOW_MAPPING
+	{ 2, false, 64, 3, 32, 3 },	// LIGHTBUFFER_QUALITY
+	{ 3, true, 192, 5, 192, 5 },	// BUMPMAP_COUNT
+	{ 3, true, 960, 3, 960, 3 },	// BUMPMAP
+	{ 3, true, 2880, 2, 2880, 2 },	// CUBEMAP
+	{ 3, true, 5760, 2, 5760, 2 },	// BASEALPHAENVMAPMASK
+	{ 3, true, 11520, 2, 11520, 2 },	// SEAMLESS
+	{ 3, true, 23040, 2, 23040, 2 },	// TEXTURE3_BLENDMODE
+	{ 3, true, 46080, 2, 46080, 2 },	// TEXTURE4_BLENDMODE
+	{ 3, true, 92160, 13, 92160, 13 },	// DETAIL_BLEND_MODE
+	{ 3, true, 1198080, 2, 1198080, 1 },	// MOSS
+	{ 3, true, 2396160, 3, 1198080, 1 },	// NEW_SPECMAP
+	{ 3, true, 7188480, 2, 1198080, 2 },	// SHADER_SPECIAL_MODE
+	{ 3, true, 14376960, 2, 2396160, 2 },	// USE_FAST_NORMALS
+	{ 3, false, 1, 2, 1, 2 },	// FASTPATHENVMAPCONTRAST
+	{ 3, false, 2, 2, 2, 2 },	// FASTPATH
+	{ 3, false, 4, 2, 4, 2 },	// WRITEWATERFOGTODESTALPHA
+	{ 3, false, 8, 2, 8, 2 },	// WRITE_DEPTH_TO_DESTALPHA
+	{ 3, false, 16, 2, 16, 2 },	// CASCADED_SHADOW_MAPPING
+	{ 3, false, 32, 2, 32, 2 },	// PIXELFOGTYPE
+	{ 3, false, 64, 3, 64, 3 },	// LIGHTBUFFER_QUALITY
+	{ 4, true, 576, 3, 576, 3 },	// LIGHT_TYPE
+	{ 4, true, 1728, 2, 1728, 2 },	// SHADOW
+	{ 4, true, 3456, 2, 3456, 2 },	// TEXTLIGHT
+	{ 4, true, 6912, 3, 6912, 3 },	// INSIDE_TYPE
+	{ 4, true, 0, 1, 20736, 1 },	// DX_TO_GL_ABSTRACTION
+	{ 4, false, 1, 3, 1, 3 },	// LIGHTBUFFER_QUALITY
+	{ 4, false, 3, 3, 3, 3 },	// GBUFFER_QUALITY
+	{ 4, false, 9, 4, 9, 4 },	// SHADOW_FILTER_QUALITY
+	{ 4, false, 36, 2, 36, 2 },	// CLIP_RANGE_ENABLED
+	{ 4, false, 72, 2, 72, 2 },	// CLIP_DIR_ENABLED
+	{ 4, false, 144, 2, 144, 2 },	// DEBUG_NORMALS
+	{ 4, false, 288, 2, 288, 2 },	// FORCE_DIFFUSE_ONLY
+	{ 5, true, 2560, 2, 1280, 2 },	// CUBEMAP
+	{ 5, true, 2560, 1, 1280, 1 },	// CONVERT_TO_SRGB
+	{ 5, true, 5120, 2, 2560, 2 },	// SELFILLUM
+	{ 5, true, 10240, 2, 5120, 2 },	// SELFILLUMFRESNEL
+	{ 5, true, 20480, 2, 10240, 2 },	// FLASHLIGHT
+	{ 5, true, 40960, 2, 20480, 2 },	// LIGHTWARPTEXTURE
+	{ 5, true, 81920, 2, 40960, 2 },	// PHONGWARPTEXTURE
+	{ 5, true, 163840, 2, 81920, 2 },	// WRINKLEMAP
+	{ 5, true, 327680, 7, 163840, 7 },	// DETAIL_BLEND_MODE
+	{ 5, true, 2293760, 2, 1146880, 2 },	// DETAILTEXTURE
+	{ 5, true, 4587520, 2, 2293760, 1 },	// RIMLIGHT
+	{ 5, true, 9175040, 3, 2293760, 3 },	// FLASHLIGHTDEPTHFILTERMODE
+	{ 5, true, 27525120, 2, 6881280, 2 },	// FASTPATH_NOBUMP
+	{ 5, true, 55050240, 2, 13762560, 2 },	// BLENDTINTBYBASEALPHA
+	{ 5, true, 110100480, 2, 27525120, 2 },	// CASCADED_SHADOW_MAPPING
+	{ 5, false, 1, 2, 1, 2 },	// WRITEWATERFOGTODESTALPHA
+	{ 5, false, 2, 2, 2, 2 },	// PIXELFOGTYPE
+	{ 5, false, 4, 5, 4, 5 },	// NUM_LIGHTS
+	{ 5, false, 20, 2, 20, 2 },	// WRITE_DEPTH_TO_DESTALPHA
+	{ 5, false, 40, 2, 40, 2 },	// FLASHLIGHTSHADOWS
+	{ 5, false, 80, 2, 80, 1 },	// PHONG_USE_EXPONENT_FACTOR
+	{ 5, false, 160, 4, 80, 4 },	// CSM_MODE
+	{ 5, false, 640, 2, 320, 2 },	// CSM_DEFERRED
+	{ 5, false, 1280, 2, 640, 2 },	// POM
+};
+
+// False when the row's combo has no build for this renderer.
+static bool MacRendererShaderBuild( const char *&pName, int &nStatic, int &nDynamic )
+{
+#ifdef DX_TO_METAL_ABSTRACTION
+	const bool bToWindows = true;
+#else
+	const bool bToWindows = false;
+#endif
+	for ( int nBuild = 0; nBuild < ARRAYSIZE( s_MacShaderBuilds ); ++nBuild )
+	{
+		const MacShaderBuilds_t &build = s_MacShaderBuilds[nBuild];
+		if ( V_stricmp( pName, bToWindows ? build.pToGL : build.pWindows ) )
+			continue;
+		int nNewStatic = 0, nNewDynamic = 0;
+		for ( const MacShaderCombo_t &combo : s_MacShaderCombos )
+		{
+			if ( combo.nBuild != nBuild )
+				continue;
+			const int nFromScale = bToWindows ? combo.nToGLScale : combo.nWindowsScale;
+			const int nFromCount = bToWindows ? combo.nToGLCount : combo.nWindowsCount;
+			const int nToScale = bToWindows ? combo.nWindowsScale : combo.nToGLScale;
+			const int nToCount = bToWindows ? combo.nWindowsCount : combo.nToGLCount;
+			const int nValue = nFromCount > 1 ? ( ( combo.bStatic ? nStatic : nDynamic ) / nFromScale ) % nFromCount : 0;
+			if ( nValue >= nToCount )
+				return false;
+			( combo.bStatic ? nNewStatic : nNewDynamic ) += nValue * nToScale;
+		}
+		pName = bToWindows ? build.pWindows : build.pToGL;
+		nStatic = nNewStatic;
+		nDynamic = nNewDynamic;
+		return true;
+	}
+	return true;
+}
+
 KeyValues *CShaderManager::ReadShaderCache( const char *cacheName, bool bBaseCache, bool bForSave )
 {
 	KeyValues *pProgramCache = new KeyValues( "" );
@@ -3187,6 +3366,32 @@ KeyValues *CShaderManager::ReadShaderCache( const char *cacheName, bool bBaseCac
 	{
 		Warning( "The auto-configuration has been activated, and the shader cache will be disregarded\n" );
 		return NULL;
+	}
+
+	if ( !bForSave )
+	{
+		for ( KeyValues *pRow = pProgramCache->GetFirstSubKey(), *pNext; pRow; pRow = pNext )
+		{
+			pNext = pRow->GetNextKey();
+			const char *pPixelShaderName = pRow->GetString( "ps" );
+			int nStatic = pRow->GetInt( "ps_static", -1 ), nDynamic = pRow->GetInt( "ps_dynamic", -1 );
+			const char *pName = pPixelShaderName;
+			if ( nStatic < 0 || nDynamic < 0 || !MacRendererShaderBuild( pName, nStatic, nDynamic ) )
+			{
+				if ( nStatic >= 0 && nDynamic >= 0 )
+				{
+					pProgramCache->RemoveSubKey( pRow );
+					pRow->deleteThis();
+				}
+				continue;
+			}
+			if ( pName != pPixelShaderName )
+			{
+				pRow->SetString( "ps", pName );
+				pRow->SetInt( "ps_static", nStatic );
+				pRow->SetInt( "ps_dynamic", nDynamic );
+			}
+		}
 	}
 
 	deleteProgramCache.Assign( NULL );

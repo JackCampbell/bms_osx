@@ -9,8 +9,12 @@
 #include "common_ps_fxc.h"
 #include "common_vertexlitgeneric_dx9.h"
 
+const float4 g_SelfIllumTint_and_DetailBlendFactor	: register( c0 );
+const float4 g_DiffuseModulation			: register( c1 );
 const float4 gShaderParamsA					: register( c4 );
+const float4 gShaderParamsB					: register( c5 );
 const float4 g_EyePos_SpecExponent			: register( c11 );
+const float4 g_FlashlightAttenuationFactors_RimMask	: register( c13 );
 const float4 g_vNearFarPlanes				: register( c15 );
 const float4 g_FresnelSpecParams			: register( c19 );
 const float4 g_SpecularRimParams			: register( c26 );
@@ -19,14 +23,19 @@ const float4 g_ParallaxParms				: register( c41 );
 const int2 g_ParallaxSamples				: register( c42 );
 const int4 g_GBufferData					: register( c99 );
 
+sampler BaseTextureSampler		: register( s0 );
 sampler NormalMapSampler		: register( s3 );
 sampler SpecExponentSampler		: register( s7 );
 sampler HeightMapSampler		: register( s9 );
+sampler NormalWrinkleSampler	: register( s11 );
+sampler WebBurnMaskSampler		: register( s11 );
+sampler NormalStretchSampler	: register( s12 );
+sampler DetailSampler			: register( s13 );
 
 struct PS_INPUT
 {
-	float2 baseTexCoord					: TEXCOORD0;
-	float3 worldPos						: TEXCOORD1;
+	float4 baseTexCoord_detailTexCoord	: TEXCOORD0;
+	float4 worldPos_wrinkleWeight		: TEXCOORD1;
 	float3 worldVertToEyeVector			: TEXCOORD2;
 	float3x3 tangentSpaceTranspose		: TEXCOORD3;
 	float4 vProjPos						: TEXCOORD6;
@@ -97,17 +106,49 @@ PS_OUTPUT main( PS_INPUT i )
 {
 	PS_OUTPUT o;
 
-	float2 vBaseTexCoord = i.baseTexCoord;
+	float2 vBaseTexCoord = i.baseTexCoord_detailTexCoord.xy;
 	float3 vNormalWS = normalize( i.tangentSpaceTranspose[2] );
 #if POM
 	{
-		float3 vViewWS = normalize( i.worldPos - g_EyePos_SpecExponent.xyz );
+		float3 vViewWS = normalize( i.worldPos_wrinkleWeight.xyz - g_EyePos_SpecExponent.xyz );
 		float3 vViewTS = mul( i.tangentSpaceTranspose, vViewWS );
 		vBaseTexCoord = ParallaxOcclusionMap( vBaseTexCoord, vViewTS, vViewWS, vNormalWS );
 	}
 #endif
 
+#if ALPHACLIP
+	float flAlpha = tex2D( BaseTextureSampler, vBaseTexCoord ).a;
+	if ( gShaderParamsA.x != 0.0f )
+	{
+		float flDetailAlpha = tex2D( DetailSampler, i.baseTexCoord_detailTexCoord.zw ).a;
+		int nDetailBlendMode = (int)gShaderParamsA.y;
+		if ( nDetailBlendMode == 3 )
+			flAlpha = lerp( flAlpha, flDetailAlpha, g_SelfIllumTint_and_DetailBlendFactor.w );
+		if ( nDetailBlendMode == 4 )
+			flAlpha = flDetailAlpha;
+		if ( nDetailBlendMode == 8 )
+			flAlpha = lerp( flAlpha, flDetailAlpha * flAlpha, g_SelfIllumTint_and_DetailBlendFactor.w );
+		if ( nDetailBlendMode == 9 )
+			flAlpha = lerp( flAlpha, flDetailAlpha * flAlpha, g_SelfIllumTint_and_DetailBlendFactor.w );
+	}
+	flAlpha = g_DiffuseModulation.w * flAlpha + ( g_DiffuseModulation.w - g_DiffuseModulation.w * flAlpha ) * ( gShaderParamsB.x * g_ShaderControls.x );
+#if WEBBURN
+	flAlpha *= ( tex2D( WebBurnMaskSampler, vBaseTexCoord ).r + 1.0f ) * 0.5f - g_FlashlightAttenuationFactors_RimMask.y;
+#endif
+	clip( flAlpha - g_vNearFarPlanes.x );
+#endif
+
+#if WRINKLEMAP
+	float flWrinkleAmount = saturate( -i.worldPos_wrinkleWeight.w );
+	float flStretchAmount = saturate( i.worldPos_wrinkleWeight.w );
+	float flTextureAmount = 1.0f - flWrinkleAmount - flStretchAmount;
+	float3 vTangentNormal = flTextureAmount * tex2D( NormalMapSampler, vBaseTexCoord ).xyz +
+							flWrinkleAmount * tex2D( NormalWrinkleSampler, vBaseTexCoord ).xyz +
+							flStretchAmount * tex2D( NormalStretchSampler, vBaseTexCoord ).xyz;
+	vTangentNormal = vTangentNormal * 2.0f - 1.0f;
+#else
 	float3 vTangentNormal = tex2D( NormalMapSampler, vBaseTexCoord ).xyz * 2.0f - 1.0f;
+#endif
 	vTangentNormal = lerp( vTangentNormal, float3( 0.0f, 0.0f, 1.0f ), g_ShaderControls.x );
 	float3 vNormal = vNormalWS;
 	if ( gShaderParamsA.w != 0.0f )

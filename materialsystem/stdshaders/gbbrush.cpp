@@ -699,6 +699,53 @@ void DrawGBBrush_DX9( CBaseVSShader *pShader, IMaterialVar** params, bool hasFla
 				SET_STATIC_VERTEX_SHADER_COMBO( SEAMLESS, bSeamlessMapping );
 				SET_STATIC_VERTEX_SHADER( gbbrush_vs30 );
 
+#ifdef OSX
+				if ( MacMetalShaders() )
+				{
+					DECLARE_STATIC_PIXEL_SHADER( gbbrush_ps30 );
+					int nMossMode = GetIntParam( info.m_nMossEnable, params );
+					int nSpecMode = GetIntParam( info.m_nSpecMapMode, params );
+					SET_STATIC_PIXEL_SHADER_COMBO( MOSS, bHasMoss ? nMossMode : 0 );
+					SET_STATIC_PIXEL_SHADER_COMBO( NEW_SPECMAP, bHasSpecMap ? nSpecMode : 0 );
+					SET_STATIC_PIXEL_SHADER_COMBO( BASETEXTURE2, hasBaseTexture2 );
+					SET_STATIC_PIXEL_SHADER_COMBO( BUMPMAP, bumpmap_variant );
+					SET_STATIC_PIXEL_SHADER_COMBO( BUMPMAP2, hasBump2 );
+					SET_STATIC_PIXEL_SHADER_COMBO( CUBEMAP, hasEnvmap );
+					SET_STATIC_PIXEL_SHADER_COMBO( ENVMAPMASK, hasEnvmapMask );
+					SET_STATIC_PIXEL_SHADER_COMBO( BASEALPHAENVMAPMASK, hasBaseAlphaEnvmapMask );
+					SET_STATIC_PIXEL_SHADER_COMBO( SELFILLUM, hasSelfIllum );
+					SET_STATIC_PIXEL_SHADER_COMBO( NORMALMAPALPHAENVMAPMASK, hasNormalMapAlphaEnvmapMask );
+					SET_STATIC_PIXEL_SHADER_COMBO( WARPLIGHTING, hasLightWarpTexture );
+					SET_STATIC_PIXEL_SHADER_COMBO( FANCY_BLENDING, bHasBlendModulateTexture );
+					SET_STATIC_PIXEL_SHADER_COMBO( SEAMLESS, bSeamlessMapping );
+					ClampDetailBlendModeAndWarn( nDetailBlendMode, 0, 12 );
+					SET_STATIC_PIXEL_SHADER_COMBO( DETAIL_BLEND_MODE, nDetailBlendMode );
+					SET_STATIC_PIXEL_SHADER_COMBO( SHADER_SPECIAL_MODE, pContextData->m_bTexturedPolys );
+					SET_STATIC_PIXEL_SHADER( gbbrush_ps30 );
+				}
+				else
+				{
+					DECLARE_STATIC_PIXEL_SHADER( gbbrush_ps30_togl );
+					SET_STATIC_PIXEL_SHADER_COMBO( BASETEXTURE2, hasBaseTexture2 );
+					SET_STATIC_PIXEL_SHADER_COMBO( BUMPMAP, bumpmap_variant );
+					SET_STATIC_PIXEL_SHADER_COMBO( BUMPMAP2, hasBump2 );
+					SET_STATIC_PIXEL_SHADER_COMBO( CUBEMAP, hasEnvmap );
+					SET_STATIC_PIXEL_SHADER_COMBO( ENVMAPMASK, hasEnvmapMask );
+					SET_STATIC_PIXEL_SHADER_COMBO( BASEALPHAENVMAPMASK, hasBaseAlphaEnvmapMask );
+					SET_STATIC_PIXEL_SHADER_COMBO( SELFILLUM, hasSelfIllum );
+					SET_STATIC_PIXEL_SHADER_COMBO( NORMALMAPALPHAENVMAPMASK, hasNormalMapAlphaEnvmapMask );
+					SET_STATIC_PIXEL_SHADER_COMBO( WARPLIGHTING, hasLightWarpTexture );
+					SET_STATIC_PIXEL_SHADER_COMBO( FANCY_BLENDING, bHasBlendModulateTexture );
+					SET_STATIC_PIXEL_SHADER_COMBO( SEAMLESS, bSeamlessMapping );
+					ClampDetailBlendModeAndWarn( nDetailBlendMode, 0, 12 );
+					SET_STATIC_PIXEL_SHADER_COMBO( DETAIL_BLEND_MODE, nDetailBlendMode );
+					SET_STATIC_PIXEL_SHADER_COMBO( SHADER_SPECIAL_MODE, pContextData->m_bTexturedPolys );
+					int psh_forgot_to_set_static_MOSS = 0;
+					int psh_forgot_to_set_static_NEW_SPECMAP = 0;
+					SET_STATIC_PIXEL_SHADER( gbbrush_ps30_togl );
+				}
+#else
+#line 702
 #if defined( DX_TO_GL_ABSTRACTION )
 				DECLARE_STATIC_PIXEL_SHADER( gbbrush_ps30_togl );
 #ifdef _MSC_VER
@@ -735,6 +782,8 @@ void DrawGBBrush_DX9( CBaseVSShader *pShader, IMaterialVar** params, bool hasFla
 #else
 				SET_STATIC_PIXEL_SHADER( gbbrush_ps30 );
 #endif
+#endif
+#line 738
 
 				pShaderShadow->EnableAlphaWrites( true );
 				pShaderShadow->EnableSRGBWrite( true );

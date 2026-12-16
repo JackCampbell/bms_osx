@@ -1,14 +1,17 @@
 // FAMILY: "gbprop_gbuffer_ps30_togl" "GBProp_Gbuffer_ps30.fxc" "c70"
-// FAMILY_BOOL: POM
+// FAMILY_BOOL: POM ALPHACLIP ALPHATEST2 NEW_SPECMAP
 // GBProp_Gbuffer_ps30.fxc with every combo a draw-time value (devtools/bms_fxc/family.py): the combos are uniforms in
 // g_FamilyCombo (registers from c70) and each #if on a combo is a uniform branch. POM moves the coordinates the bump map
-// is sampled at, so it is a FAMILY_BOOL combo (ps_3_0 takes implicit gradients only under static flow control). The third
-// target is written at every quality; a draw at quality 0 binds two.
+// is sampled at, so it and the combos that sample at those coordinates are FAMILY_BOOL combos (ps_3_0 takes implicit
+// gradients only under static flow control). The third target is written at every quality; a draw at quality 0 binds
+// two.
 
 #include "common_family_fxc.h"
 #include "common_ps_fxc.h"
 #include "common_family_fxc.h"
 
+const float4 gShaderParamsA					: register( c0 );
+const float4 g_DiffuseModulation			: register( c1 );
 const float4 g_vNearFarPlanes				: register( c6 );
 const float4 g_EyePos						: register( c20 );
 const float4 g_ParallaxParms				: register( c41 );
@@ -16,7 +19,11 @@ const int2 g_ParallaxSamples				: register( c42 );
 const float4 g_SpecularColorGloss			: register( c67 );
 const int4 g_GBufferData					: register( c68 );
 
+sampler BaseTextureSampler		: register( s0 );
+sampler DetailSampler			: register( s2 );
 sampler BumpmapSampler			: register( s3 );
+sampler specMapSampler			: register( s5 );
+sampler alpha2Sampler			: register( s12 );
 sampler HeightMapSampler		: register( s13 );
 
 struct PS_INPUT
@@ -104,11 +111,50 @@ PS_OUTPUT main( PS_INPUT i )
 		vBaseTexCoord = ParallaxOcclusionMap( vBaseTexCoord, vViewTS, vViewWS, vNormalWS );
 	}
 
+	[branch] if ( FB_ALPHACLIP )
+	{
+		float flAlpha = tex2D( BaseTextureSampler, vBaseTexCoord ).a;
+		if ( gShaderParamsA.x != 0.0f )
+		{
+			float flDetailAlpha = tex2D( DetailSampler, i.baseTexCoord_detailTexCoord.zw ).a;
+			int nDetailBlendMode = (int)gShaderParamsA.y;
+			if ( nDetailBlendMode == 3 )
+				flAlpha = lerp( flAlpha, flDetailAlpha, gShaderParamsA.w );
+			if ( nDetailBlendMode == 4 )
+				flAlpha = flDetailAlpha;
+			if ( nDetailBlendMode == 8 )
+				flAlpha = lerp( flAlpha, flDetailAlpha * flAlpha, gShaderParamsA.w );
+			if ( nDetailBlendMode == 9 )
+				flAlpha = lerp( flAlpha, flDetailAlpha * flAlpha, gShaderParamsA.w );
+		}
+		flAlpha = ( gShaderParamsA.z * flAlpha + 1.0f ) - gShaderParamsA.z;
+		flAlpha *= g_DiffuseModulation.w;
+		[branch] if ( FB_ALPHATEST2 )
+		{
+			flAlpha *= tex2D( alpha2Sampler, vBaseTexCoord ).r;
+		}
+		clip( flAlpha - g_vNearFarPlanes.x );
+	}
+
 	float3 vTangentNormal = tex2D( BumpmapSampler, vBaseTexCoord ).xyz * 2.0f - 1.0f;
 	float3 vNormal = vNormalWS;
 	if ( g_EyePos.w != 0.0f )
 	{
 		vNormal = normalize( mul( vTangentNormal, i.tangentSpaceTranspose ) );
+	}
+
+	float flGloss = g_SpecularColorGloss.w;
+	[branch] if ( FB_NEW_SPECMAP )
+	{
+		float4 vSpecMap = tex2D( specMapSampler, vBaseTexCoord );
+		[branch] if ( NEW_SPECMAP == 1 )
+		{
+			flGloss = vSpecMap.r * g_SpecularColorGloss.w;
+		}
+		else
+		{
+			flGloss = vSpecMap.a * g_SpecularColorGloss.w;
+		}
 	}
 
 	float flDepth = saturate( i.vProjPos.z / i.vProjPos.w );
@@ -129,11 +175,19 @@ PS_OUTPUT main( PS_INPUT i )
 
 	[branch] if ( GBUFFER_QUALITY >= 2 )
 	{
-		o.vColor1.w = g_SpecularColorGloss.w * ( 1.0f / 255.0f );
+		o.vColor1.w = flGloss * ( 1.0f / 255.0f );
 	}
 	else [branch] if ( GBUFFER_QUALITY == 1 )
 	{
-		o.vColor1.zw = float2( 1.0f / 255.0f, 0.0f ) * g_SpecularColorGloss.w;
+		[branch] if ( NEW_SPECMAP != 0 )
+		{
+			o.vColor1.z = flGloss * ( 1.0f / 255.0f );
+			o.vColor1.w = 0.0f;
+		}
+		else
+		{
+			o.vColor1.zw = float2( 1.0f / 255.0f, 0.0f ) * flGloss;
+		}
 	}
 	else
 	{

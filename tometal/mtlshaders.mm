@@ -1222,7 +1222,8 @@ static MTLRenderPipelineDescriptor *PipelineDescriptor( CMtlDevice *dev, const M
 			continue;
 		MTLRenderPipelineColorAttachmentDescriptor *ca = desc.colorAttachments[i];
 		ca.pixelFormat = (MTLPixelFormat)k.colorFormats[i];
-		ca.writeMask = !MtlDrawWritesTarget( k, ps, i ) ? MTLColorWriteMaskNone : programmable ? MTLColorWriteMaskAll : MtlWriteMask( k.writeMask );
+		const uint8 mask = i == 0 ? k.writeMask : (uint8)( ( k.writeMasks123 >> ( 4 * ( i - 1 ) ) ) & 0xF );
+		ca.writeMask = !MtlDrawWritesTarget( k, ps, i ) ? MTLColorWriteMaskNone : programmable ? MTLColorWriteMaskAll : MtlWriteMask( mask );
 		if ( k.mode == kMtlModeBlend && !programmable )
 		{
 			// A target without alpha in GL (GL_RGB8 for X8R8G8B8 and R8G8B8) blends with a destination alpha of 1,
@@ -1323,6 +1324,7 @@ MtlPipelineKey CMtlDevice::GeneralKey( const MtlPipelineKey &k ) const
 	{
 		g.mode = kMtlModeBlend;
 		g.writeMask = g.srcBlend = g.dstBlend = g.blendOp = g.rgbOnly = 0;
+		g.writeMasks123 = 0;
 	}
 	return g;
 }
@@ -1676,6 +1678,7 @@ void CMtlDevice::WarmPair( CMtlShader *vs, CMtlShader *ps, const char *drawState
 		const bool alphaTest = f[15] != 0 && f[15] != 0x207;		// GL_ALWAYS
 		key.mode = blend ? kMtlModeBlend : alphaTest ? kMtlModeAlphaTest : kMtlModeOpaque;
 		key.writeMask = blend && m_bProgrammableBlend ? 0 : (uint8)( f[8] & 0xF );
+		key.writeMasks123 = blend && m_bProgrammableBlend ? 0 : kMtlWriteMasks123All;
 		if ( blend && !m_bProgrammableBlend )
 			return;		// fixed-function blending: its factors are not in the row (GL enums); built at its draw
 	}
@@ -1684,6 +1687,7 @@ void CMtlDevice::WarmPair( CMtlShader *vs, CMtlShader *ps, const char *drawState
 		key.colorFormats[0] = (uint32)MTLPixelFormatBGRA8Unorm_sRGB;
 		key.depthFormat = key.stencilFormat = (uint32)MTLPixelFormatDepth32Float_Stencil8;
 		key.writeMask = 0xF;
+		key.writeMasks123 = kMtlWriteMasks123All;
 	}
 	std::lock_guard<std::mutex> lock( m_pipelineMutex );
 	WarmKeyLocked( key, vs, ps );
@@ -2328,6 +2332,7 @@ void MtlTestPipelineKey( CMtlDevice *dev, IDirect3DDevice9 *d3d )
 	key.colorFormats[0] = (uint32)MTLPixelFormatBGRA8Unorm;
 	key.samples = 1;
 	key.writeMask = 0xF;
+	key.writeMasks123 = kMtlWriteMasks123All;
 	MtlShaderReady( vs->m_shader );
 	MtlShaderReady( psA->m_shader );
 	key.vs = MtlShaderKeyId( vs->m_shader );
