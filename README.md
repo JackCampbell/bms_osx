@@ -1,43 +1,48 @@
-# Black Mesa on Apple Silicon
+# Source Engine - Black Mesa for macOS
 
-This unofficial Mac port needs an owned copy of [Black Mesa](https://store.steampowered.com/app/362890/Black_Mesa/) with English audio. Tested on macOS 26.
+This branch is a native macOS port of [Black Mesa](https://store.steampowered.com/app/362890/Black_Mesa/), built from this Source Engine tree. It runs the Black Mesa you own on Steam, which must have English audio installed.
 
-## Set up
+## Building & Installing
 
-Install Xcode and [Homebrew](https://brew.sh). Open Xcode once, then run these commands from the repository folder.
-
-```sh
-xcodebuild -downloadComponent MetalToolchain
-brew install python@3.11 sdl2 sdl3 sdl2_mixer freetype fontconfig curl openssl@3 libogg libvorbis libpng qt@5
-```
-
-## Play through Steam with NotProton
-
-1. Install [NotProton](https://github.com/NotProtonNot/NotProton). Run `python3.11 install-macos.py --notproton`.
-2. Restart Steam through NotProton. Open **Black Mesa > Properties > Compatibility**. Force **Black Mesa (native macOS)** and install the game.
-3. Run `python3.11 install-macos.py`. When it finishes, click **Play** in Steam.
-
-If you use another Steam library, pass the game folder in step 3 as shown below.
-
-For multiplayer, click **Play** and choose **Multiplayer** in Black Mesa. To join a specific server, set Steam's launch options to `+connect HOST:PORT`. [Hosting a dedicated server](devtools/bytematch/bms/macos/README.md#host-a-dedicated-server) is optional.
-
-For [Blue Shift](https://steamcommunity.com/sharedfiles/filedetails/?id=2424633574), subscribe in Steam and wait for the download. Choose **Add-ons > Games > Black Mesa: Blue Shift > Switch Game** in Black Mesa, or set the Steam launch options to `-game bshift`. Clear that option to launch Black Mesa again.
-
-## Play standalone
-
-Copy your Windows or Linux Black Mesa folder to your Mac. Replace the path below with your copy.
+Clone the repository with its submodules and run every command below from inside it:
 
 ```sh
-game="$HOME/Games/Black Mesa"
-python3.11 install-macos.py "$game"
+git clone --recursive --branch bms-xengine https://github.com/Yash-Singh1/source-engine-anniversary.git
+cd source-engine-anniversary
 ```
 
-Start the game with Steam open.
+Install the Xcode Command Line Tools (`xcode-select --install`), then the dependencies with [Homebrew](https://brew.sh):
 
 ```sh
-"$game/bms_mac.sh"
+brew install python3 sdl2 sdl2_mixer freetype fontconfig curl openssl@3 libogg libvorbis libpng qt@5
 ```
 
-The installer leaves existing Steam API files and settings in place. The Mac game needs an arm64 `libsteam_api.dylib`.
+Black Mesa has no Mac version on Steam, so Steam starts this port as a Steam Play tool. Install [NotProton](https://github.com/NotProtonNot/NotProton), which turns Steam Play on in Steam for Mac:
 
-[Build notes and troubleshooting](devtools/bytematch/bms/macos/README.md)
+```sh
+brew install --cask notprotonnot/notproton/notproton
+```
+
+Then build and install:
+
+```sh
+python3 ./waf configure -T release --prefix='' --build-games=bms
+python3 ./waf build
+python3 ./waf install --destdir="$HOME/Library/Application Support/Steam/compatibilitytools.d/blackmesa_native"
+```
+
+Quit Steam and start it again with NotProton, once, so Steam finds the tool. Then, in Steam:
+
+1. Right-click **Black Mesa** and open **Properties > Compatibility**.
+2. Tick **Force the use of a specific Steam Play compatibility tool** and choose **Black Mesa (native macOS)**.
+3. Install Black Mesa. Steam downloads the Windows version, whose game files this port uses.
+
+## Launching
+
+Press **Play** in Steam. Each launch copies the installed build into the Black Mesa folder first, so after rebuilding, run `waf install` again and press **Play**.
+
+## Blue Shift
+
+Subscribe to [Black Mesa: Blue Shift](https://steamcommunity.com/sharedfiles/filedetails/?id=2424633574) in the Steam Workshop and wait for the download. In Black Mesa, choose **Add-ons > Games > Black Mesa: Blue Shift > Switch Game**, or set the Steam launch options to `-game bshift`.
+
+Apple silicon and Intel Macs both build the same way. To use the Metal renderer (macOS 11 or later), choose it under **Options > Video > Renderer**, or add `-metal` to the launch options.

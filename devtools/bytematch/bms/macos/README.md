@@ -2,31 +2,31 @@
 
 ## Install and launch
 
-Follow the [player instructions](../../../../README.md) for NotProton or standalone play.
-The installer reads the two menu shaders from the owned Windows or Linux download. It adds
-Mac binaries and a launcher alongside the game. It leaves the depot launcher, saves and
-settings in place. Run the installer again after a Steam repair if any Mac files go missing.
+Follow the [player instructions](../../../../README.md). `waf install` writes the Steam Play tool
+`blackmesa_native` with the Mac build in its `game` folder. Each Play copies that build into Black
+Mesa's install folder, next to the Windows files, and starts `bms_mac.sh` there. Steam repairs and
+updates leave those extra files alone.
 
-On an Intel Mac, run the installer with the Mac's own x86_64 Python and Intel Homebrew
-(`/usr/local`, the same formulae as below). It builds the x86_64 runtime with both renderers
-(Metal needs macOS 11 there). A universal stage (both slices) also installs on either kind of
-Mac, and `bms_mac.sh` starts the arm64 slice on Apple silicon.
+On an Intel Mac, build with the Mac's own x86_64 Python and Intel Homebrew (`/usr/local`). The
+x86_64 runtime has both renderers (Metal needs macOS 11 there). A universal stage (both slices)
+also installs on either kind of Mac, and `bms_mac.sh` starts the arm64 slice on Apple silicon.
 
-The installer reuses an existing `bin/libsteam_api.dylib` with this Mac's architecture and preserves symbolic links.
-To supply a local build input, pass `--steam-api /path/to/libsteam_api.dylib` to
-`install-macos.py`. An existing library in the game folder still takes precedence at launch.
-If neither library is available, the installer downloads the pinned steamworks-sys 0.9.0
-archive and checks its SHA-256 before extracting the Mac library. Windows and Linux Steam
-files and settings stay in place.
+The build links the Steamworks redistributable in `thirdparty/steamworks/osx` (the one shipped in
+`steamworks-sys` 0.9.0). `--bms-steam-api` selects another library.
 
 ## Host a dedicated server
 
 The normal game includes the multiplayer client, server browser and listen server. To run a separate server without opening the game, use Steam's **Black Mesa Dedicated Server** tool.
 
-1. Run `python3.11 install-macos.py --notproton` and restart Steam through NotProton. This updates the launcher for both apps.
-2. In the Steam Library, show **Tools**, select **Black Mesa Dedicated Server**, and force **Black Mesa (native macOS)** under **Properties > Compatibility**. Install the tool.
-3. Run `python3.11 install-macos.py --server`. For another Steam library, append the full path to its `Black Mesa Dedicated Server` folder in quotes.
-4. Launch the tool in Steam. It starts a LAN match on `dm_crossfire` without a window. The latest `server-*.log` in `~/Library/Logs/Black Mesa/` shows the address and port. Use Steam's **Stop** button to close it.
+1. In the Steam Library, show **Tools**, select **Black Mesa Dedicated Server**, and force **Black Mesa (native macOS)** under **Properties > Compatibility**. Install the tool.
+2. Build the server in its own output folder, with its own Waf lock, and install it into the tool's install folder (in another Steam library, use that library's `steamapps/common/Black Mesa Dedicated Server`):
+   ```sh
+   export WAFLOCK=.lock-waf-bms-server
+   python3 ./waf configure -T release --prefix='' --build-games=bms --bms-dedicated --out=build-server
+   python3 ./waf build
+   python3 ./waf install --destdir="$HOME/Library/Application Support/Steam/steamapps/common/Black Mesa Dedicated Server"
+   ```
+3. Launch the tool in Steam. It starts a LAN match on `dm_crossfire` without a window. The latest `server-*.log` in `~/Library/Logs/Black Mesa/` shows the address and port. Use Steam's **Stop** button to close it.
 
 Set the tool's Steam launch options to `+map dm_bounce -port 27030` to change the map and port. Use the normal game's launch options to join, for example `+connect 127.0.0.1:27030` on the same Mac. Remove the connection option to return to the menu.
 
@@ -40,7 +40,7 @@ Report bugs to the maintainer of your port build. Include the commit or build ID
 
 ## Manual Linux depot build for developers
 
-Use Xcode with the Metal toolchain, native arm64 Homebrew, and Python 3.9 or later with `pyelftools` for resource extraction. The tested build used Apple Clang 21.0.0, SDK 26.5 and Python 3.11.3. Install these Homebrew packages. The versions are the ones used for verification.
+Use the Xcode Command Line Tools, native arm64 Homebrew, and Python 3.9 or later. The tested build used Apple Clang 21.0.0, SDK 26.5 and Python 3.11.3. Install these Homebrew packages. The versions are the ones used for verification.
 
 | Formula | Version |
 | --- | --- |
@@ -51,16 +51,14 @@ Use Xcode with the Metal toolchain, native arm64 Homebrew, and Python 3.9 or lat
 | `libogg` / `libvorbis` / `libpng` | 1.3.6 / 1.3.7 / 1.6.59 |
 | `qt@5` | 5.15.16 |
 
-Waf builds Crypto++ 5.6.1 from `external/crypto++-5.61`. Set `steam_api` to an arm64-capable Steamworks `libsteam_api.dylib`. The verified build used the redistributable in `steamworks-sys` 0.9.0. Set `content` to the owned content root with English audio and `retail_bin` to the Linux root with `bms.sh` and `bin/BlackMesaUI.so`. Both variables can point to the same complete Linux Steam install.
+Waf builds Crypto++ 5.6.1 from `external/crypto++-5.61`. Set `content` to the owned content root with English audio and `retail_bin` to the Linux root with `bms.sh`. Both variables can point to the same complete Linux Steam install.
 
 Run from the repo root. Set `lane` to your own directory under `/Volumes/Expansion/mac-ports/blackmesa-work/`. Use a unique `WAFLOCK` for concurrent builds in one checkout.
 
 ```sh
 mkdir -p "$lane"
 export TMPDIR="$lane" PYTHONDONTWRITEBYTECODE=1 WAFLOCK=.lock-waf-bms-arm64
-python3 blackmesaui/extract_resources.py "$retail_bin/bin/BlackMesaUI.so" "$lane/ui"
-python3 waf configure --bms-arch=arm64 --out="$lane/darwin-arm64" \
-    --bms-ui-resources="$lane/ui" --bms-steam-api="$steam_api"
+python3 waf configure --bms-arch=arm64 --out="$lane/darwin-arm64"
 python3 waf build -j4
 python3 devtools/bytematch/bms/macos/build/stage.py "$lane/darwin-arm64" "$lane/staged" \
     --content "$content" --retail-bin "$retail_bin" --qt "$(brew --prefix qt@5)"

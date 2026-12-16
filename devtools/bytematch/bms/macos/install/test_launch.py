@@ -10,7 +10,8 @@ import unittest
 from unittest.mock import patch
 
 HERE = Path(__file__).resolve().parent
-installer = runpy.run_path(str(HERE.parents[4] / 'install-macos.py'))
+sys.path[:0] = [str(HERE.parent / 'build')]
+import stage  # noqa: E402
 tool = runpy.run_path(str(HERE / 'notproton_tool.py'))
 
 
@@ -37,29 +38,6 @@ with open('result', 'w') as output:
     def launch(self, *args):
         subprocess.run(args, env=self.env, cwd=self.home, check=True, capture_output=True)
         return self.output.read_text().splitlines()
-
-    def test_local_steam_api_avoids_download_and_preserves_link(self):
-        resolve = installer['resolve_steam_api']
-        installed = self.game / 'bin/libsteam_api.dylib'
-        installed.parent.mkdir()
-        local = self.home / 'existing steam library'
-        installed.symlink_to(local)
-        with patch.dict(resolve.__globals__, steam_api=lambda _: self.fail('unexpected download')), \
-                patch.object(installer['stage'], 'verify_macho') as verify:
-            with self.assertRaisesRegex(ValueError, 'symbolic link'):
-                resolve(self.game, self.home, None)
-            local.touch()
-            self.assertEqual(resolve(self.game, self.home, None), local)
-            verify.assert_called_once_with(installed, 'arm64')
-            override = self.home / 'another.dylib'
-            override.touch()
-            self.assertEqual(resolve(self.game, self.home, override), override)
-            self.assertTrue(installed.is_symlink())
-
-    def test_steam_api_download_for_first_install(self):
-        resolve = installer['resolve_steam_api']
-        with patch.dict(resolve.__globals__, steam_api=lambda cache: cache / 'downloaded'):
-            self.assertEqual(resolve(self.game, self.home, None), self.home / 'downloaded')
 
     def test_steam_default_and_mod(self):
         self.assertEqual(self.launch(self.launcher), [str(self.game / 'bin'), '362890', '-game', 'bms'])
@@ -120,6 +98,23 @@ int main(int argc, char **argv) {
                                      '-disabledxvk', '-forceuid3d9', '-windowed'),
                          [str(self.game / 'bin'), '362890', '-game', 'bms', '-windowed'])
 
+    def test_steam_play_copies_the_tool_build(self):
+        build = self.home / 'tools/blackmesa_native/game'
+        (build / 'bin').mkdir(parents=True)
+        shutil.copy2(self.game / 'bms_osx', build / 'bms_osx')
+        shutil.copy2(self.launcher, build / 'bms_mac.sh')
+        (build / 'bin/client.dylib').write_text('new')
+        (self.game / 'bms/save').mkdir(parents=True)
+        (self.game / 'bms/save/slot.sav').write_text('save')
+        self.launcher.unlink()
+        tool['write_tool'](build.parent)
+        self.env.update(SteamAppId='362890', STEAM_COMPAT_INSTALL_PATH=str(self.game))
+        self.assertEqual(self.launch(build.parent / 'run', 'waitforexitandrun', self.game / 'bms.exe'),
+                         [str(self.game / 'bin'), '362890', '-game', 'bms'])
+        self.assertEqual((self.game / 'bin/client.dylib').read_text(), 'new')
+        self.assertEqual((self.game / 'bms/save/slot.sav').read_text(), 'save')
+        self.assertTrue(os.access(self.launcher, os.X_OK))
+
     def test_multiplayer_invite(self):
         tool['install'](self.home / 'tools')
         run = self.home / 'tools/blackmesa_native/run'
@@ -169,7 +164,7 @@ int main(int argc, char **argv) {
             path = runtime / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(name)
-        installer['stage'].install(runtime, self.game, server=True)
+        stage.install(runtime, self.game, server=True)
         for name in originals:
             self.assertEqual((self.game / name).read_text(), 'original')
         self.assertTrue((self.game / 'bms/bin/server_srv.dylib').is_file())
@@ -212,7 +207,7 @@ int main(int argc, char **argv) {
             path.write_text(name)
         api = self.game / 'bin/libsteam_api.dylib'
         for attempt in range(3):
-            installer['stage'].install(runtime, self.game, runtime_only=True)
+            stage.install(runtime, self.game, runtime_only=True)
             for name in originals:
                 self.assertEqual((self.game / name).read_text(), 'original')
             self.assertFalse((self.game / 'bin/offline').exists())

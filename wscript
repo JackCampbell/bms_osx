@@ -440,7 +440,7 @@ def check_deps(conf):
 		# conf.multicheck(*a, run_all_tests = True, mandatory = True)
 
 def configure(conf):
-	if conf.options.bms_arch:
+	if conf.options.bms_arch or (sys.platform == 'darwin' and conf.options.GAMES == 'bms'):
 		conf.load('bms_darwin', tooldir='devtools/bytematch/bms/macos/build')
 		return
 
