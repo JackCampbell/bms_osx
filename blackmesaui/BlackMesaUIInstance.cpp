@@ -31,6 +31,9 @@
 #include "BlackMesaUINetworkAccessManager.h"
 #include "BlackMesaEngineKeyCodes.h"
 #include "IProxyUIEngineClient.h"
+#ifdef Q_OS_MAC
+#include "BlackMesaUIMacDisplays.h"
+#endif
 
 #include <QGuiApplication>
 #if defined( Q_OS_WIN ) && !defined( _WIN64 )
@@ -800,6 +803,10 @@ bool BlackMesaUIInstance::constructInstance( int argc, const char **argv )
 		}
 
 		qmlRegisterSingletonType<BlackMesaUIEngineClient>( "CrowbarCollective", 1, 0, "BlackMesaEngine", BlackMesaEngineSingletonTypeProvider );
+#ifdef Q_OS_MAC
+		qmlRegisterSingletonType<BlackMesaUIMacDisplays>( "CrowbarCollective", 1, 0, "MacDisplays",
+			[]( QQmlEngine *, QJSEngine * ) -> QObject * { return new BlackMesaUIMacDisplays; } );
+#endif
 
 #ifdef Q_OS_MAC
 		// The engine owns the AppKit delegate and menus. Qt renders QML offscreen.
