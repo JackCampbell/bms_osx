@@ -1,2 +1,0 @@
-game/client/hl2mp/hud_deathnotice.cpp	# link 296, stub None, 62 fns, 22088 B; moved from bms-client-r2 2026-11-19 09:02
-game/client/hl2/hud_health.cpp	# link 299, stub None, 43 fns, 11216 B; moved from bms-client-r2 2026-11-19 09:02

@@ -13,7 +13,6 @@ import tempfile
 from bundle import bundle as write_app
 from bundle import vendor_into_game
 
-DEPOTS = Path('/Volumes/Expansion/mac-ports/blackmesa-depot/depots')
 MAC_SHADER_CACHE = Path(__file__).with_name('glbaseshaders_osx.cfg')
 BINARY_EXT = re.compile(r'\.(?:so|dll|dylib|exe|a|o|dbg)(?:\.|$)', re.I)
 MACHO = {bytes.fromhex(x) for x in
@@ -245,9 +244,8 @@ def main():
     parser.add_argument('--install', metavar='BLACK_MESA', type=Path,
                         help='install from a staged game into an existing Black Mesa folder')
     parser.add_argument('--arch', default='arm64', choices=('arm64', 'x86_64'))
-    parser.add_argument('--content', type=Path, default=DEPOTS / '362891/26768221')
-    parser.add_argument('--retail-bin', type=Path, default=DEPOTS / '362892/26713286',
-                        help='depot that contains retail bms.sh and loose bin files')
+    parser.add_argument('--content', type=Path, help='Black Mesa content root (holds bms/, hl2/ and platform/)')
+    parser.add_argument('--retail-bin', type=Path, help='Linux Black Mesa root that holds retail bms.sh and loose bin files')
     parser.add_argument('--steam-api', type=Path, help='override the built Steamworks dylib')
     parser.add_argument('--shader-cache', type=Path, default=MAC_SHADER_CACHE,
                         help='macOS factory shader cache to stage for warm-up tests')
@@ -259,6 +257,8 @@ def main():
     args = parser.parse_args()
     if (args.out is None) == (args.install is None):
         parser.error('provide either a staging output directory or --install BLACK_MESA')
+    if args.out is not None and (args.content is None or args.retail_bin is None):
+        parser.error('staging needs --content and --retail-bin')
     try:
         if args.install is not None:
             install(args.build, args.install)

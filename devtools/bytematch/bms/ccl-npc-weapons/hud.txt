@@ -1,1 +1,0 @@
-game/client/hl2/hud_weaponselection.cpp	# link 307, 56 fns, 20928 B (manifest); 0x4558d0 (1945 B) is TU 308's HudAmmoBootUp, excluded; 0x450cb0 (214 B, HudWeaponSelectionBootUp) added from TU 306's list  [owned from 2026-11-19 05:28]

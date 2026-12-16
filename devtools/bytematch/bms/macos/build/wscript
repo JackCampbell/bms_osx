@@ -242,7 +242,7 @@ def build(bld):
         sources = [] if qt else [project.find_resource(path) for path in spec['sources']]
         if qt:
             options.update(qt_sources=spec['sources'], qt_project=project)
-        # These platform implementations may arrive in the engine/render lanes.
+        # Darwin sources a project lists that the tree does not have yet are skipped.
         for source in spec.get('darwin_additions', []):
             node = project.find_resource(source)
             if node is not None:

@@ -42,8 +42,6 @@ across #if lines) is refused; @<combo>=<value> pins such a combo, one program pe
     family.py build OUT.h FAMILY.fxc[@<combo>=<value>,...]|auto:<vcs name>[@...] ...   compile the families, write tometal's table
     family.py asm FAMILY.fxc|auto:<vcs name>                                          print the compiled program
     family.py source auto:<vcs name>                                                  print the converted source
-    family.py check [--list LIST]...  [--sample N] FAMILY.fxc|auto:<vcs name> ...      each member combo (the pair lists'
-        drawn combos, or N kept combos) compiled from the family source with its values as literals against retail's program
 """
 import argparse
 import re
@@ -1067,110 +1065,6 @@ def table(families, codes):
     return "\n".join(lines) + "\n"
 
 
-def drawn_combos(lists):
-    """{shader name: combos} the pair lists name (glshaders.cfg: the static index counts combos, so a combo is the sum)."""
-    out = {}
-    for path in lists:
-        text = Path(path).read_text(errors="replace")
-        for block in re.findall(r'"\d+"\s*\{(.*?)\}', text, re.S):
-            kv = dict(re.findall(r'"(\w+)"\s+"([^"]*)"', block))
-            for st in ("vs", "ps"):
-                if st in kv:
-                    out.setdefault(kv[st], set()).add(int(kv[st + "_static"]) + int(kv[st + "_dynamic"]))
-    return out
-
-
-OUTPUT = re.compile(r"^\s*(?:dcl_\w+\s+)?(?:mov|dcl_\w+)\s+(o(?:_[\w+]+|\d+|T\d|D\d|C\d|Fog|Pts|Depth))\b")
-
-
-def outputs_by_semantic(listing):
-    """A vs_3_0 listing with its output registers named by their semantics (ToGL links varyings by semantic, and fxc
-    numbers the registers of a family's larger output struct differently)."""
-    names = {}
-    for sem, reg in re.findall(r"^\s*dcl_(\w+)\s+o(\d+)", listing, re.M):
-        names.setdefault(reg, []).append(sem)
-    if not names:
-        return listing
-    return re.sub(r"\bo(\d+)\b", lambda m: "o_" + "+".join(names.get(m.group(1), [m.group(1)])), listing)
-
-
-def extra_outputs_out(retail, family):
-    """The family listing without the outputs retail's program does not write (the members of an output struct that
-    other combos' branches write; zero here, and tometal binds a member's own outputs only)."""
-    written = {m.group(1) for m in map(OUTPUT.match, retail.splitlines()) if m}
-    written |= set(re.findall(r"\b(o(?:_[\w+]+|\d+|T\d|D\d|C\d|Fog|Pts|Depth))\b", retail))
-    family = re.sub(r"__f\d+\b", "", family)		# a name declared under more than one condition (Converter.merged)
-    return "\n".join(l for l in family.splitlines() if not ((m := OUTPUT.match(l)) and m.group(1) not in written))
-
-
-def samplers_by_register(listing):
-    """A listing with its samplers named by register (a family may name a sampler as another combo's source does)."""
-    for name, reg in re.findall(r"^//\s+(\w+)\s+(s\d+)\s+1\s*$", listing, re.M):
-        listing = re.sub(rf"\b{name}\b", f"sampler_{reg}", listing)
-    return listing
-
-
-def check(families, lists, sample, jobs, diff=False):
-    """Each member combo compiled from the family source with literal values, against retail's program."""
-    import equiv
-    import vcs
-    from verify import retail
-    drawn = drawn_combos(lists) if lists else {}
-    pool = fxcclient.Pool(jobs)
-    bad_total = 0
-    try:
-        server = pool.servers[0]
-        for fam in families:
-            try:
-                fam.first_compile(server)
-            except NotStraightforward as e:
-                print(f"{fam.ident()}: no automatic family: {e}")
-                bad_total += 1
-                continue
-            if lists:
-                want = sorted(c for c in drawn.get(fam.name, ()) if all(fam.cfg.values(c)[n] == v for n, v in fam.only.items()))
-            else:
-                members = list(fam.members())
-                step = max(1, len(members) // sample) if sample else 1
-                want = members[::step][:sample] if sample else members
-            data, dynamic_count, keys, where = retail(fam.name)
-            targets = dict(keys)
-
-            def one(server, combo):
-                key = combo // dynamic_count
-                if key not in targets:
-                    return combo, "not in retail"
-                block = vcs.static_combo(data, targets[key], *where[targets[key]], dynamic_count)
-                code = block.get(combo % dynamic_count)
-                if code is None:
-                    return combo, "not in retail"
-                directory, source = fam.source()
-                hr, out, errors = server.compile(directory, source, fam.cfg.profile, fam.macros(fam.cfg.values(combo)))
-                if hr:
-                    return combo, "compile failed: " + errors.strip()[-300:]
-                if out == code:
-                    return combo, None
-                a = outputs_by_semantic(server.disassemble(code))
-                b = extra_outputs_out(a, outputs_by_semantic(server.disassemble(out)))
-                a, b = samplers_by_register(a), samplers_by_register(b)
-                same, reason = equiv.compare(a, b)
-                if not same and diff:
-                    import difflib
-                    reason += "\n" + "\n".join(difflib.unified_diff(equiv.normalise(a)[0], equiv.normalise(b)[0], "retail",
-                                                                      "family", lineterm="", n=1))
-                return combo, None if same else reason
-
-            results = list(pool.map(one, want))
-            bad = [(c, r) for c, r in results if r]
-            bad_total += len(bad)
-            print(f"{fam.ident()}: {len(results) - len(bad)}/{len(results)} combos equivalent to retail")
-            for c, r in bad[:1 if diff else 4]:
-                print(f"    combo {c} {fam.cfg.values(c)}: {r}")
-    finally:
-        pool.close()
-    return 1 if bad_total else 0
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -1181,15 +1075,7 @@ def main():
     a.add_argument("source")
     s = sub.add_parser("source")
     s.add_argument("source")
-    c = sub.add_parser("check")
-    c.add_argument("sources", nargs="+")
-    c.add_argument("--list", dest="lists", action="append", default=[])
-    c.add_argument("--sample", type=int, default=0)
-    c.add_argument("--jobs", type=int, default=6)
-    c.add_argument("--diff", action="store_true", help="print the normalised difference of a mismatching combo")
     args = parser.parse_args()
-    if args.cmd == "check":
-        return check([Family(s) for s in args.sources], args.lists, args.sample, args.jobs, args.diff)
     if args.cmd == "source":
         fam = Family(args.source)
         try:

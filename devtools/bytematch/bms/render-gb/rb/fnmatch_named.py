@@ -1,1 +1,0 @@
-../../linux/fnmatch_named.py

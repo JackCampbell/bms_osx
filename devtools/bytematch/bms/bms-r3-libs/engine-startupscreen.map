@@ -1,9 +1,0 @@
-# Black Mesa build 26713286, Linux engine.so
-# Addresses follow the startup-screen audit in lane-engine-r3.md; sizes are retail .eh_frame FDE ranges.
-0x001e21d0	_GLOBAL__sub_I_startupscreen.cpp	257	0.99	startup-fde	startup-screen initializer
-0x004df300	_ZL16GetLayerPositionP9KeyValuesiifiiPiS1_	409	0.99	startup-fde	layer anchor position helper
-0x004df5f0	_ZL13DrawTextLayerP9KeyValuesmiif	1854	0.99	startup-fde	text wrapping and drawing
-0x004dfd30	_ZL27StartupScreen_HasLooseFilesP9KeyValues	773	0.99	startup-fde	loose startup screen file check
-0x004e1400	_ZN10CUtlVectorIm10CUtlMemoryImiEED1Ev	108	0.99	startup-fde	font vector complete destructor
-0x004e1400	_ZN10CUtlVectorIm10CUtlMemoryImiEED2Ev	108	0.99	startup-fde	font vector base destructor
-0x004e1470	_ZN10CUtlMemoryImiE4GrowEi	191	0.99	startup-fde	font vector allocation helper

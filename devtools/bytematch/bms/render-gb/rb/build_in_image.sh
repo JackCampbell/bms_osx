@@ -1,1 +1,0 @@
-../../linux/build_in_image.sh

@@ -1,7 +1,0 @@
-[
- {"name": "base", "settle": 200, "shots": 1},
- {"name": "norefract", "cmd": "r_WaterDrawRefraction 0", "settle": 30, "shots": 1},
- {"name": "nowaterfog", "cmd": "r_WaterDrawRefraction 1; fog_enable_water_fog 0", "settle": 30, "shots": 1},
- {"name": "noredirect", "cmd": "fog_enable_water_fog 1; r_vertexlit_disable_redirect_to_New 1", "settle": 30, "shots": 1},
- {"name": "nowater", "cmd": "r_vertexlit_disable_redirect_to_New 0; r_drawwater 0", "settle": 30, "shots": 1}
-]

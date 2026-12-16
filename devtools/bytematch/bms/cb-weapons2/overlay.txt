@@ -1,3 +1,0 @@
-Working-tree overlays (other owners' files; never commit them on bms-cb-weapons2): none.
-(server-r2-networkvar-flags.patch landed through bms-headers-r2 71ae94b4 / bms-server-r2 8c936992, merged at the start of the
-second session; cb-weapons-overlay-824428b8.patch was dropped after merging integration 2.)

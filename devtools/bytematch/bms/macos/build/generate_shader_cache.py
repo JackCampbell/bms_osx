@@ -192,7 +192,7 @@ class ShaderFiles:
 
 # Draw state fields that Apple's GL renderer leaves out of a Metal render pipeline: the primitive
 # type, depth test and write, stencil test and culling (measured with -gl_trace_draw_states and
-# libmtlspy, lane bms-r11-warmvariants). States that differ only in these share a pipeline.
+# libmtlspy). States that differ only in these share a pipeline.
 DYNAMIC_FIELDS = (0, 12, 13, 14, 17)
 STATE_FIELDS = 34
 

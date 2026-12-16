@@ -1,9 +1,0 @@
-#!/bin/bash
-# PATH shim: names every `docker run` that lacks --name as tier-<TIER_TAG>-<pid> (COMMON.md: lane-prefixed
-# containers only). usage: PATH=<this dir>:$PATH TIER_TAG=<tag> <script that calls docker run ...>
-real=$(PATH=$(echo "$PATH" | tr ':' '\n' | grep -v -F "$(cd "$(dirname "$0")" && pwd)" | paste -sd: -) command -v docker)
-if [ "$1" = run ] && ! printf '%s\n' "$@" | grep -q -- '^--name'; then
-  shift
-  exec "$real" run --name "tier-${TIER_TAG:-b}-$$" "$@"
-fi
-exec "$real" "$@"

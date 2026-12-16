@@ -1,2 +1,0 @@
-exact 10009 / 10978 -> 10010 / 10978: +1 -0 (net +1)
-+ spatialpartition.o _GLOBAL__sub_I_spatialpartition.cpp

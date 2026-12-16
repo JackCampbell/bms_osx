@@ -4,7 +4,7 @@ common/Half-Life 2: Steam owns the depot files, we add ours next to them, and St
 
 usage: install.py <staged game dir> [--dest DIR] [--dry-run]
 
-  <staged game dir>  a stage's game folder, such as intNN/mac-game/game
+  <staged game dir>  a stage's game folder (stage.py's <out>/game)
   --dest DIR         the Steam install folder (default: /Volumes/Expansion/SteamLibrary/steamapps/common/Black Mesa)
   --dry-run          print what would change, change nothing
 
@@ -35,7 +35,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 DEFAULT_DEST = Path('/Volumes/Expansion/SteamLibrary/steamapps/common/Black Mesa')
 DEPOT_STORE = Path('/Volumes/Expansion/mac-ports/blackmesa-depot')
-COPY_USERDATA = HERE.parents[1] / 'integration/int33/copy_userdata.py'
+COPY_USERDATA = HERE / 'copy_userdata.py'
 DEPOTS = ('362891', '362892', '362894', '362895')  # content, Linux, Windows, language
 RECORD = '.bms_mac_files'
 NOT_INSTALLED = {'steam_appid.txt', 'play_blueshift.sh', 'bms_mac.sh'}

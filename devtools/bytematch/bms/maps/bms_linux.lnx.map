@@ -1,3 +1,0 @@
-# Linux 26713286 launcher. main has an ELF symbol.
-0x08048740	_ZL19InitDefaultFPUStatev	231	0.99	init_array	Second constructor, x87 and MXCSR diagnostics use InitDefaultFPUState
-0x08048b10	_ZL17IsDebuggerPresenti.constprop.1	343	0.99	call	main at 0x8048906, -wait_for_debugger and /proc/self/status

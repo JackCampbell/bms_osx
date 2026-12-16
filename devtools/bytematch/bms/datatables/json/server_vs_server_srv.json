@@ -1,9 +1,0 @@
-{
-"sendtables": {"only_stripped":[],"only_twin":[],"changed":[],"same":303},
-"recvtables": {"only_stripped":[],"only_twin":[],"changed":[],"same":0},
-"datamaps": {"only_stripped":[],"only_twin":[],"changed":[],"same":740},
-"convars": {"only_stripped":["building_parallaxcubemapvolumes","buildparallaxcubemapvolumes"],"only_twin":["_ZZ24TeleProp_ProjectileSpeedP11CBaseEntityRK6VectorS1_fE23nihi_tp_magicmultiplier","_ZZN14CTestTraceline4SpinEvE14traceline_spin","_ZZN20CBasePlayerAnimState17CalcSequenceIndexEPKczE4dict","_ZZN20CXenShieldController21ShieldControllerThinkEvE31sk_nihi_newshield_rotation_nerf"],"changed":[],"same":2550},
-"factories": {"only_stripped":[],"only_twin":[],"changed":[],"same":624},
-"serverclasses": {"only_stripped":[],"only_twin":[],"changed":[],"same":267},
-"clientclasses": {"only_stripped":[],"only_twin":[],"changed":[],"same":0}
-}

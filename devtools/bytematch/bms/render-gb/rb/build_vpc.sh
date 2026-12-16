@@ -1,1 +1,0 @@
-../../linux/build_vpc.sh

@@ -1,14 +1,17 @@
 """Drive fxcserver.exe (d3dx9_42 under Wine, headless) from Python."""
 import os
+import shutil
 import struct
 import subprocess
 from pathlib import Path
 
-WORK = Path(os.environ.get("BMS_FXC_WORK", "/Volumes/Expansion/mac-ports/blackmesa-work/bms-r18-fxcsource"))
+# BMS_FXC_WORK: the folder setup.sh filled (bin/ with fxcserver.exe and the D3DX DLLs, prefix/ the Wine prefix).
+WORK = Path(os.environ.get("BMS_FXC_WORK", Path.home() / ".cache/bms_fxc"))
 # Retail's compiler, and d3dx9_31 (9.15.779) for shaders retail built with the older 5.04.00.3900, which
 # no available D3DX matches: the closest compiler gives the same programs up to scheduling.
 D3DX = {"d3dx9_42": "d3dx9_42.dll", "d3dx9_31": "d3dx9_31.dll"}
-WINE = Path.home() / "Library/Application Support/com.isaacmarovitz.Whisky/Libraries/Wine/bin/wine64"
+# BMS_FXC_WINE: a 64-bit Wine (wine64, or wine from Wine 9+); default: wine64 on PATH.
+WINE = Path(os.environ.get("BMS_FXC_WINE") or shutil.which("wine64") or "wine64")
 # No display, audio or desktop integration drivers: nothing can open a window or take focus.
 OVERRIDES = "winemac.drv=d;winex11.drv=d;wineandroid.drv=d;winecoreaudio.drv=d;winepulse.drv=d;" \
             "mscoree=d;mshtml=d;winemenubuilder.exe=d;explorer.exe=d;d3dx9_42=n;d3dcompiler_42=n"
@@ -87,30 +90,3 @@ class Server:
         self.proc.stdin.close()
         self.proc.wait()
 
-
-class Pool:
-    """N compile servers fed from a thread pool: pool.map(fn, items) where fn(server, item)."""
-
-    def __init__(self, size, d3dx="d3dx9_42"):
-        import queue
-        self.free = queue.Queue()
-        self.servers = [Server(d3dx) for _ in range(size)]
-        for server in self.servers:
-            self.free.put(server)
-        from concurrent.futures import ThreadPoolExecutor
-        self.executor = ThreadPoolExecutor(size)
-
-    def _run(self, fn, item):
-        server = self.free.get()
-        try:
-            return fn(server, item)
-        finally:
-            self.free.put(server)
-
-    def map(self, fn, items):
-        return self.executor.map(lambda item: self._run(fn, item), items)
-
-    def close(self):
-        self.executor.shutdown()
-        for server in self.servers:
-            server.close()

@@ -1,4 +1,0 @@
-# LINK OBJ: objects of files without static initializers that the client manifest folds into LINK.
-# The UI message builder and JSON parser (RapidJSON 1.1.0) follow ProxyGameUI's COMDATs (IGameUI dtors at
-# 0x40d940), so they are their own TU between links 278 and 280.
-278 bms_proxyuimessage.o

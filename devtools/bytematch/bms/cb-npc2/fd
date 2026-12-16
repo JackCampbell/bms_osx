@@ -1,6 +1,0 @@
-#!/bin/bash
-# fd <tu> <symbol-regex> [fdiff args]: fdiff.py on game/server/obj_npc2/<tu>.o
-HERE=$(cd "$(dirname "$0")" && pwd)
-PY=${PY:-/Users/yashsingh/.t3/worktrees/source-engine/t3-41e39ccd-5d351e312cfae4a8/devtools/bytematch/.venv-bms/bin/python}
-t=$1; shift
-exec "$PY" "$HERE/fdiff.py" "$HERE/../../../../game/server/obj_npc2/$t.o" "$@"

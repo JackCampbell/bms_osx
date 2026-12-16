@@ -24,7 +24,6 @@ QT_KEEP = {
     'QtXml',
 }
 BUNDLE_ID = 'com.crowbarcollective.blackmesa'
-WORK_ROOT = Path('/Volumes/Expansion/mac-ports/blackmesa-work')
 MIN_OS = '11.0'
 SKIP_MACHO_SUFFIX = {
     '.qml', '.js', '.mjs', '.png', '.jpg', '.jpeg', '.gif', '.svg', '.icns',
@@ -128,7 +127,6 @@ def make_icns(bmp, dest):
 
 
 def extract_game_icon(content_bms, dest_bmp):
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'playtest'))
     from content import Content
     dest_bmp.write_bytes(Content(content_bms).read('resource/game-icon.bmp'))
 
@@ -471,8 +469,6 @@ def compile_wrapper(dest):
 def bundle(args):
     arm_game = args.arm_game.resolve(strict=True)
     out = args.out.resolve()
-    if not out.is_relative_to(WORK_ROOT.resolve()):
-        raise ValueError(f'Bundle only under {WORK_ROOT}')
     app = out / 'Black Mesa.app'
     if app.exists():
         raise ValueError(f'{app} already exists')
@@ -577,8 +573,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--arm-game', type=Path, required=True)
     parser.add_argument('--qt-arm', type=Path, default=Path('/opt/homebrew/opt/qt@5'))
-    parser.add_argument('--content', type=Path,
-                        default=Path('/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362891/26768221'))
+    parser.add_argument('--content', type=Path, required=True, help='Black Mesa content root (holds bms/)')
     parser.add_argument('--out', type=Path, required=True,
                         help='directory that will contain Black Mesa.app')
     args = parser.parse_args()

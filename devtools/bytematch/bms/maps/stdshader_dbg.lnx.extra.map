@@ -1,2 +1,0 @@
-# Linux 26713286. First .text FDE and first project initializer in the Scout link.
-0x000030d0	_GLOBAL__sub_I_BaseVSShader.cpp	847	0.98	order+masked	BaseVSShader.o startup

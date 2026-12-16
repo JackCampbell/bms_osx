@@ -3,7 +3,7 @@
 set -euo pipefail
 
 if [[ $# -ne 3 ]]; then
-    echo "usage: $0 <lane-directory> <scratch-directory> <core|qt>" >&2
+    echo "usage: $0 <prefix-directory> <scratch-directory> <core|qt>" >&2
     exit 2
 fi
 mkdir -p "$1" "$2"

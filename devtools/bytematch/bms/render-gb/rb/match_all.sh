@@ -1,1 +1,0 @@
-../../linux/match_all.sh

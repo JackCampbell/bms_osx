@@ -1,4 +1,0 @@
-[
- {"name": "save", "settle": 200, "shots": 1},
- {"name": "yaw", "sweep": {"from": [10, 0, 0], "to": [10, 315, 0], "steps": 7, "settle": 60, "frames": 40}}
-]

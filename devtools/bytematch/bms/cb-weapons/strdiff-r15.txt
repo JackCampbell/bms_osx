@@ -1,3 +1,0 @@
-== game/shared/bms/bm_mp_gamerules.cpp
-  CBM_MP_GameRules::SetupPreservedEntList()
-    + 'ai_hint'

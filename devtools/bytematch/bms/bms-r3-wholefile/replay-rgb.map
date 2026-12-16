@@ -1,4 +1,0 @@
-# Black Mesa 26713286 Linux replay.so. Function names inferred from the
-# adjacent imageutils functions and verified against the rebuilt RGB bodies.
-0x22b90 _Z22ImgUtl_StretchRGBImagePKhiiPhii 700
-0x22e50 _Z18ImgUtl_PadRGBImagePKhiiPhii 362

@@ -1,1 +1,0 @@
-../../linux/build_batch.sh

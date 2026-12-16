@@ -1,8 +1,0 @@
-exact 709 / 722 -> 712 / 724: +5 -2 (net +3)
-+ studiobyteswap.o _GLOBAL__sub_I_studiobyteswap.cpp
-+ studiobyteswap.o _ZN14OptimizedModel11DataMapInitINS_16OriginalVertex_tEEEP9datamap_tPT_
-+ studiobyteswap.o _ZN14OptimizedModel16OriginalVertex_t10GetBaseMapEv
-+ studiobyteswap.o _ZN14StudioByteSwap11ByteswapVTXEPvPKvi
-+ studiobyteswap.o _ZN14StudioByteSwap15ByteswapANIFileEP11studiohdr_tPvPKvi
-- studiobyteswap.o _ZN14StudioByteSwap11ByteswapVVDEPvPKvi
-- studiobyteswap.o _ZN14StudioByteSwap15ByteswapIKRulesERP11studiohdr_tiiRPhS4_Rii

@@ -1,6 +1,0 @@
-wait 120
-dump
-js (function(){var o=BlackMesaUtils.optionItems.filter(function(i){return i.text==="Options"})[0]; BlackMesaUtils.selectElement(o); return "sel"})()
-tap ENTER
-wait 150
-dump

@@ -4,7 +4,7 @@
 # the older 5.04.00.3900 compiler.
 set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
-WORK=${BMS_FXC_WORK:-/Volumes/Expansion/mac-ports/blackmesa-work/bms-r18-fxcsource}
+WORK=${BMS_FXC_WORK:-$HOME/.cache/bms_fxc}
 REDIST=${BMS_DX_REDIST:-"$HOME/Library/Application Support/Steam/steamapps/common/Steamworks Shared/_CommonRedist/DirectX/Jun2010"}
 mkdir -p "$WORK/bin" "$WORK/redist"
 for cab in Aug2009_d3dx9_42_x86 Aug2009_D3DCompiler_42_x86 OCT2006_d3dx9_31_x86; do

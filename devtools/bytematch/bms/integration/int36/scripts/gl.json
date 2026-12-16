@@ -1,4 +1,0 @@
-[
- {"cmd": "echo SMOKE_GL; getpos", "settle": 300},
- {"cmd": "jpeg", "settle": 30}
-]
