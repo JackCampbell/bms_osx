@@ -2022,8 +2022,8 @@ void CMtlDevice::FlushDrawState()
 		key.depthFormat = m_passDepth ? (uint32)m_passDepth.pixelFormat : 0;
 		key.stencilFormat = m_passHasStencil ? key.depthFormat : 0;
 		key.samples = (uint8)m_passSamples;
-		// ToGL applies D3DRS_COLORWRITEENABLE to every draw buffer (glColorMask) and ignores 1..3.
 		const uint8 mask = (uint8)( rs[D3DRS_COLORWRITEENABLE] & 0xF );
+		key.writeMasks123 = MtlWriteMasks123( rs );
 		if ( rs[D3DRS_ALPHABLENDENABLE] )
 		{
 			// The draw's own pipeline blends fixed-function; the general one (GeneralKey) blends in the shader.
@@ -2246,7 +2246,7 @@ void CMtlDevice::FlushDrawState()
 		pst.blendSrc = blend ? rs[D3DRS_SRCBLEND] : D3DBLEND_ONE;
 		pst.blendDst = blend ? rs[D3DRS_DESTBLEND] : D3DBLEND_ZERO;
 		pst.blendOp = blend ? rs[D3DRS_BLENDOP] : D3DBLENDOP_ADD;
-		pst.writeMask = rs[D3DRS_COLORWRITEENABLE] & 0xF;
+		pst.writeMask = ( rs[D3DRS_COLORWRITEENABLE] & 0xF ) | ( (uint32)MtlWriteMasks123( rs ) << 4 );
 		for ( int i = 0; i < 4; i++ )
 		{
 			const MtlFormatInfo *rt = ( d->m_pRenderTargets[i] && d->m_pRenderTargets[i]->m_tex ) ? d->m_pRenderTargets[i]->m_tex->m_fmt : nullptr;
@@ -3313,7 +3313,7 @@ static void InitD3DStates( IDirect3DDevice9 *d )
 	rs[D3DRS_STENCILREF] = 0;
 	rs[D3DRS_STENCILMASK] = 0xFFFFFFFF;
 	rs[D3DRS_STENCILWRITEMASK] = 0xFFFFFFFF;
-	rs[D3DRS_COLORWRITEENABLE] = 0xF;
+	rs[D3DRS_COLORWRITEENABLE] = rs[D3DRS_COLORWRITEENABLE1] = rs[D3DRS_COLORWRITEENABLE2] = rs[D3DRS_COLORWRITEENABLE3] = 0xF;
 	rs[D3DRS_SCISSORTESTENABLE] = TRUE;			// ToGL Create: scissor enabled, full backbuffer box
 	rs[D3DRS_SRGBWRITEENABLE] = FALSE;
 	rs[D3DRS_CLIPPLANEENABLE] = 0;

@@ -415,10 +415,19 @@ struct MtlPipelineKey
 	// A family member's draw: 0x10 | the colour targets its combo's own shader writes (MtlFamilyValues::colorOutputs);
 	// 0: those its pixel shader writes.
 	uint8		outputs;
-	uint8		pad[3];
+	uint8		pad;
+	uint16		writeMasks123;	// with writeMask: D3DCOLORWRITEENABLE1..3 for colour targets 1..3, four bits each (MtlWriteMasks123)
 
 	bool operator==( const MtlPipelineKey &o ) const { return memcmp( this, &o, sizeof( *this ) ) == 0; }
 };
+
+// D3D9 masks colour targets 1..3 with D3DRS_COLORWRITEENABLE1..3 (D3DPMISCCAPS_INDEPENDENTWRITEMASKS), not with
+// D3DRS_COLORWRITEENABLE as ToGL's glColorMask does. The shader API keeps them at 0xF.
+inline uint16 MtlWriteMasks123( const DWORD *rs )
+{
+	return (uint16)( ( rs[D3DRS_COLORWRITEENABLE1] & 0xF ) | ( ( rs[D3DRS_COLORWRITEENABLE2] & 0xF ) << 4 ) | ( ( rs[D3DRS_COLORWRITEENABLE3] & 0xF ) << 8 ) );
+}
+static const uint16 kMtlWriteMasks123All = 0xFFF;
 
 struct MtlKeyHash
 {
@@ -486,7 +495,7 @@ struct MtlPSState
 	// blend mode (kMtlModeBlend): D3DBLEND factors and D3DBLENDOP, D3DCOLORWRITEENABLE; targetFlags bit i: colour target
 	// i is floating point (not clamped), bit 4 + i: it has no alpha (blends with a destination alpha of 1)
 	uint32	blendSrc, blendDst, blendOp;
-	uint32	writeMask;
+	uint32	writeMask;		// bits 4i..4i+3: colour target i's D3DCOLORWRITEENABLE (MtlWriteMasks123 for 1..3)
 	uint32	targetFlags;
 	float	fc[8][4];		// a family member's g_FamilyCombo (MtlFamilyValues::consts)
 };

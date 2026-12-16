@@ -37,6 +37,8 @@ set of variants, chosen by the *kind* of draw and never by its values:
 
 - **opaque, mask m** (m = the 4-bit `COLORWRITEENABLE`; Black Mesa uses F, 7, 8 and 0): no colour read, no
   alpha-test discard. Write mask stays fixed-function because it keeps HSR. Mask 0 is the depth-only draw.
+  Colour targets 1..3 take `COLORWRITEENABLE1..3`, as D3D9 does (ToGL masks every target with the first's); the
+  shader API keeps those at F, so the viewmodel's G-buffer pass writes its rim exponent into the normal target's alpha.
 - **alpha test, mask m**: as opaque, plus the D3D9 alpha test, with its function and reference from
   `MtlPSState`.
 - **blend**: the general pipeline (below) reads every colour attachment and applies everything from `MtlPSState`:
