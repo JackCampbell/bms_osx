@@ -2,8 +2,7 @@
 # Build the static Linux i386 codec libraries from the unpacked Xiph releases.
 # Run inside the i386 Scout SDK with writable source directories and the stock Ubuntu 12.04
 # gcc-4.6 (4.6.3-1ubuntu5) in place of the Steam Runtime rebuild: retail's codec objects carry the
-# stock compiler's tag. devtools/bytematch/bms/linux/toolchains.sh stages it; pass its MOUNTS_GCC463
-# to docker run. Both compilers emit the same code for these sources.
+# stock compiler's tag; mount it into the container. Both compilers emit the same code for these sources.
 set -euo pipefail
 sources=$(cd "${1:?usage: build_xiph.sh XIPH_SOURCE_DIR PREFIX}" && pwd)
 mkdir -p "${2:?missing installation prefix}"

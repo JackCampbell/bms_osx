@@ -60,7 +60,7 @@ BEGIN_VS_SHADER_FLAGS( Downsample_nohdr, "Help for Downsample_nohdr", SHADER_NOT
 			pShaderShadow->EnableAlphaWrites( true );
 			pShaderShadow->EnableTexture( SHADER_SAMPLER0, true );
 
-			// Only togl/osx pegs render targets as sRGB; the 64-bit port uses togl/linuxwin, as Linux does
+			// Only Valve's older macOS ToGL pegs render targets as sRGB; the 64-bit port uses togl/linuxwin, as Linux does
 			bool bForceSRGBReadAndWrite = IsOSX() && !IsPlatform64Bits() && g_pHardwareConfig->CanDoSRGBReadFromRTs();
 			pShaderShadow->EnableSRGBRead( SHADER_SAMPLER0, bForceSRGBReadAndWrite );
 			pShaderShadow->EnableSRGBWrite( bForceSRGBReadAndWrite );

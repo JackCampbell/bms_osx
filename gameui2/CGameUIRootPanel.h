@@ -1,4 +1,4 @@
-// CGameUIRootPanel: GameUI2.so (build 26713286) skeleton from devtools/bytematch/bms/ui/gameui2_skeleton.py
+// CGameUIRootPanel: GameUI2.so (build 26713286) skeleton
 // origin: crowbar-or-other ; sizeof 968 (operator new)
 
 class CGameUIRootPanel : public vgui::EditablePanel

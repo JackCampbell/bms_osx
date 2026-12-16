@@ -1,4 +1,4 @@
-// CGameUI: GameUI2.so (build 26713286) skeleton from devtools/bytematch/bms/ui/gameui2_skeleton.py
+// CGameUI: GameUI2.so (build 26713286) skeleton
 // origin: gameui GameUI_Interface.o; sizeof 196 (operator new)
 
 class CGameUI : public IGameUI

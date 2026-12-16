@@ -1,4 +1,4 @@
-// CVGuiSystemModuleLoader: GameUI2.so (build 26713286) skeleton from devtools/bytematch/bms/ui/gameui2_skeleton.py
+// CVGuiSystemModuleLoader: GameUI2.so (build 26713286) skeleton
 // origin: gameui VGuiSystemModuleLoader.o; sizeof 40 (operator new)
 
 class CVGuiSystemModuleLoader : public IVGuiModuleLoader

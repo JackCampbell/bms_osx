@@ -1,5 +1,5 @@
-// BlackMesaQuickImageProvider: skeleton generated from retail BlackMesaUI.so (build 26713286) by
-// devtools/bytematch/bms/ui/bmui_skeleton.py. Return types are unknown (Itanium names omit them).
+// BlackMesaQuickImageProvider: skeleton generated from retail BlackMesaUI.so (build 26713286) .
+// Return types are unknown (Itanium names omit them).
 // sizeof 36 (operator new), bases: QQuickImageProvider @0
 
 class BlackMesaQuickImageProvider : public QQuickImageProvider

@@ -1,4 +1,4 @@
-// IConfirmationCallback: GameUI2.so (build 26713286) skeleton from devtools/bytematch/bms/ui/gameui2_skeleton.py
+// IConfirmationCallback: GameUI2.so (build 26713286) skeleton
 // origin: crowbar-or-other ; sizeof 16 (operator new)
 
 class IConfirmationCallback

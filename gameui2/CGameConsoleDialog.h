@@ -1,4 +1,4 @@
-// CGameConsoleDialog: GameUI2.so (build 26713286) skeleton from devtools/bytematch/bms/ui/gameui2_skeleton.py
+// CGameConsoleDialog: GameUI2.so (build 26713286) skeleton
 // origin: gameui GameConsoleDialog.o; sizeof 1140 (operator new)
 
 class CGameConsoleDialog : public vgui::CConsoleDialog

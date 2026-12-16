@@ -1324,8 +1324,7 @@ void *CMtlDevice::RingAlloc( uint size, uint align, id<MTLBuffer> *pBuf, uint *p
 }
 
 // -mtl_pass_labels: name each render encoder after its first target, with its size and load actions, its first pixel
-// shader, draw count and why it started, so a Metal System Trace shows GPU time per pass
-// (devtools/bytematch/bms/macos/metal/profile).
+// shader, draw count and why it started, so a Metal System Trace shows GPU time per pass.
 static bool MtlPassLabels()
 {
 	static const bool s_bPassLabels = CommandLine()->FindParm( "-mtl_pass_labels" ) != 0;

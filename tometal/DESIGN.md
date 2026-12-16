@@ -127,9 +127,9 @@ shaders compiled, Metal's own cache their compiled form.
 - **Automatic.** `auto:<shader>[@<combo>=<value>,...]` converts a shader's recovered source: each `#if`/`#elif` on a
   combo inside a function becomes a branch (below), a file-scope `static const` of combos a macro; declarations under
   file-scope `#if`s on combos become one each (renamed, selected by a macro), samplers sharing a register one sampler;
-  the registers come from a first compile. A shader it cannot convert keeps its combos. `family.py check` compiles
-  each member combo from the family source with literal values and compares it with the retail bytecode (dataflow
-  equivalence): every automatic family passes on the combos the pair lists name and on samples of the rest.
+  the registers come from a first compile. A shader it cannot convert keeps its combos. Each member combo, compiled
+  from the family source with literal values, is dataflow-equivalent to the retail bytecode for every automatic family,
+  on the combos the pair lists name and on samples of the rest.
 - **Branches.** ps_3_0 takes implicit derivatives (`tex2D`) inside dynamic flow control only at input coordinates. A
   branch that samples or returns therefore tests a bool register: the hand families' `FAMILY_BOOL` combos get
   `FB_<name>` (not 0) or `FB_NOT_<name>` (0), or with `<name>!=<v>` / `<name>==<v>` `FB_<name>_NOT_<v>` /
@@ -158,7 +158,7 @@ shaders compiled, Metal's own cache their compiled form.
   gbskin and gb4way's `_togl` builds lack moss and the new specmap, gbskin's and skin's rim light and
   `PHONG_USE_EXPONENT_FACTOR`, and gblight's clamps its outputs at 0. Metal draws the Windows builds, as Windows does
   (stdshader `MacMetalShaders`: the launcher's `-macrenderer_metal`); OpenGL draws the `_togl` builds, as Linux does.
-  Their families are the Windows builds (`family.py check` against the Windows bytecode). A pair-list row names the
+  Their families are the Windows builds (equivalent to the Windows bytecode). A pair-list row names the
   build of the renderer that recorded it; shaderapi reads it as the running renderer's build (`MacRendererShaderBuild`,
   the combo indices moved between the two builds' orders) and drops a row whose combo the `_togl` build lacks. The
   gbuffer passes and the vertex shaders are the same bytecode in both builds and stay `_togl`. gb4way_gbuffer's

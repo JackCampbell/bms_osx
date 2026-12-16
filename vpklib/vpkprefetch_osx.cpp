@@ -21,7 +21,7 @@
 //
 // BMS_PREFETCH=0 turns it off; BMS_PREFETCH_THREADS (default 3) sets the reader threads.
 //
-// BMS_IO_TRACE=<file> writes one tab-separated line per event, for devtools/bytematch/bms/macos/loadtime/iotrace.py:
+// BMS_IO_TRACE=<file> writes one tab-separated line per event:
 //   V  ms thread store file archive offset size   a file opened inside a VPK (CPackedStore::OpenFile)
 //   L  ms thread store archive line bytes ms      a 1 MiB VPK read-cache line read through the engine (ReadCacheLine)
 //   O  ms thread handle path ms                   a loose or archive file opened by filesystem_stdio (handle 0: failed)

@@ -2,15 +2,14 @@
 //
 // mtlxlatcache.h: the translation cache's file (tometal, macOS only).
 //
-// One file per libtometal build, <dir>/<LC_UUID>.bin, so a game of another build can never add records to it (lane
-// bms-metal-rv3, blocker 1). Every read, append, repair and rewrite of any file in <dir> holds an flock on <dir>/.lock,
-// a file that is never renamed or deleted, so the lock is the same object for every process. Each record carries a
-// checksum, and a reader stops at the first record that fails it; a writer that finds such a tail truncates it
-// before appending. An append that fails is truncated away and reported, so the caller keeps its records and tries
-// again later (lane bms-metal-rv3, item 2).
+// One file per libtometal build, <dir>/<LC_UUID>.bin, so a game of another build can never add records to it. Every
+// read, append, repair and rewrite of any file in <dir> holds an flock on <dir>/.lock, a file that is never renamed or
+// deleted, so the lock is the same object for every process. Each record carries a checksum, and a reader stops at the
+// first record that fails it; a writer that finds such a tail truncates it before appending. An append that fails is
+// truncated away and reported, so the caller keeps its records and tries again later.
 //
-// Plain C++ and POSIX, no engine headers: devtools/bytematch/bms/macos/metal/tests/xlatcache_test.cpp builds it on
-// its own and runs several processes against one directory.
+// Plain C++ and POSIX, no engine headers, so a test can build it on its own and run several processes against one
+// directory.
 //
 //==================================================================================================
 

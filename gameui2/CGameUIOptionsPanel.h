@@ -1,4 +1,4 @@
-// CGameUIOptionsPanel: GameUI2.so (build 26713286) skeleton from devtools/bytematch/bms/ui/gameui2_skeleton.py
+// CGameUIOptionsPanel: GameUI2.so (build 26713286) skeleton
 // origin: crowbar-or-other ; sizeof 1152 (operator new)
 
 class CGameUIOptionsPanel : public CGameUIBasePanel

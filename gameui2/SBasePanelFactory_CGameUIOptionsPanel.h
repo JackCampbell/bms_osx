@@ -1,4 +1,4 @@
-// SBasePanelFactory<CGameUIOptionsPanel>: GameUI2.so (build 26713286) skeleton from devtools/bytematch/bms/ui/gameui2_skeleton.py
+// SBasePanelFactory<CGameUIOptionsPanel>: GameUI2.so (build 26713286) skeleton
 // origin: crowbar-or-other ; sizeof 20 (operator new)
 
 class SBasePanelFactory<CGameUIOptionsPanel> : public IBasePanelFactory

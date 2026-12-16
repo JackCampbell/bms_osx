@@ -81,8 +81,7 @@
 #include "soundflags.h"
 #include "networkvar.h"
 
-// Fallbacks while public/ lacks CS:GO's networkvar_vector.h and three-argument SENDINFO_STRUCTELEM
-// (devtools/bytematch/bms/requests/server-r2-networkvar-flags.patch); remove once it lands.
+// Fallbacks for CS:GO's networkvar_vector.h macros and three-argument SENDINFO_STRUCTELEM, which public/ lacks.
 #ifndef CNetworkVectorXYZ
 #define CNetworkVectorXYZ( name )					CNetworkVector( name )
 #define CNetworkVectorXY_SeparateZ( name )			CNetworkVector( name )

@@ -43,7 +43,7 @@ BEGIN_VS_SHADER_FLAGS( BlurFilterX, "Help for BlurFilterX", SHADER_NOT_EDITABLE 
 			pShaderShadow->EnableTexture( SHADER_SAMPLER0, true );
 			pShaderShadow->VertexShaderVertexFormat( VERTEX_POSITION, 1, 0, 0 );
 
-			// Only togl/osx pegs render targets as sRGB; the 64-bit port uses togl/linuxwin, as Linux does
+			// Only Valve's older macOS ToGL pegs render targets as sRGB; the 64-bit port uses togl/linuxwin, as Linux does
 			bool bForceSRGBReadAndWrite = IsOSX() && !IsPlatform64Bits() && g_pHardwareConfig->CanDoSRGBReadFromRTs();
 			pShaderShadow->EnableSRGBRead( SHADER_SAMPLER0, bForceSRGBReadAndWrite );
 			pShaderShadow->EnableSRGBWrite( bForceSRGBReadAndWrite );

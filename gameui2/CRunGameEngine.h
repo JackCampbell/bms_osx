@@ -1,4 +1,4 @@
-// CRunGameEngine: GameUI2.so (build 26713286) skeleton from devtools/bytematch/bms/ui/gameui2_skeleton.py
+// CRunGameEngine: GameUI2.so (build 26713286) skeleton
 // origin: gameui RunGameEngine.o; sizeof 72 (operator new)
 
 class CRunGameEngine : public IRunGameEngine
