@@ -30,8 +30,8 @@ void BlackMesaUINetworkReply::abort()
 qint64 BlackMesaUINetworkReply::readData( char *data, qint64 maxSize )
 {
 #ifdef Q_OS_MAC
-	if ( m_videoOptions.isOpen() )
-		return m_videoOptions.atEnd() ? -1 : m_videoOptions.read( data, maxSize );
+	if ( m_macSource.isOpen() )
+		return m_macSource.atEnd() ? -1 : m_macSource.read( data, maxSize );
 #endif
 	IProxyUIEngineClient *pEngineClient = m_pInstance->engineUIClient();
 	if ( !m_hFile )
@@ -87,9 +87,9 @@ BlackMesaUINetworkReply::BlackMesaUINetworkReply( const QNetworkRequest &request
 	{
 		m_nSize = pEngineClient->SizeFile( m_hFile );
 #ifdef Q_OS_MAC
-		if ( path == QLatin1String( "ui/themes/default/routeview-video.qml" ) )
-			addMacVideoOptions();
+		serveMacSource( path );
 #endif
+#line 93
 		setHeader( QNetworkRequest::ContentLengthHeader, QVariant( m_nSize ) );
 		QMetaObject::invokeMethod( this, "metaDataChanged", Qt::QueuedConnection );
 		QMetaObject::invokeMethod( this, "downloadProgress", Qt::QueuedConnection, Q_ARG( qint64, m_nSize ), Q_ARG( qint64, m_nSize ) );
@@ -170,10 +170,33 @@ static bool InsertMacRendererRow( QByteArray &source )
 }
 #endif
 
-void BlackMesaUINetworkReply::addMacVideoOptions()
+// utils.qml (BlackMesaUtils) scans only the router's current page for keyboard and controller navigation. It finds
+// the router by its class name, which Qt 5.9 gives as QQuickStackView_QML_<n> and Qt 5.15 as
+// StackView_QMLTYPE_<n>_QML_<n>. Without the second name the scan walks every page in the router, and navigation
+// reaches the items of pages that are hidden or leaving.
+static bool MatchMacStackView( QByteArray &source )
 {
-	// The default theme lives in the game VPK. Insert the platform options
-	// without writing an override into the game content.
+	static const char s_retail[] = "new RegExp(/^QQuickStackView.*$/)";
+	const int index = source.indexOf( s_retail );
+	if ( index < 0 )
+	{
+		qWarning( "BlackMesaUtils: the router's class pattern was not found; navigation may reach hidden pages" );
+		return false;
+	}
+
+	source.replace( index, sizeof( s_retail ) - 1, "new RegExp(/^(QQuickStackView|StackView_QMLTYPE_).*$/)" );
+	return true;
+}
+
+void BlackMesaUINetworkReply::serveMacSource( const QString &path )
+{
+	// The default theme lives in the game VPK. Change its pages as they are read, without writing an override into
+	// the game content.
+	const bool bVideo = path == QLatin1String( "ui/themes/default/routeview-video.qml" );
+	const bool bUtils = path == QLatin1String( "ui/themes/default/utils.qml" );
+	if ( !bVideo && !bUtils )
+		return;
+
 	IProxyUIEngineClient *pEngineClient = m_pInstance->engineUIClient();
 	if ( m_nSize <= 0 || m_nSize > INT_MAX )
 		return;
@@ -185,10 +208,16 @@ void BlackMesaUINetworkReply::addMacVideoOptions()
 		return;
 	}
 
-	bool bChanged = InsertMacRetinaRow( source );
+	bool bChanged = false;
+	if ( bUtils )
+		bChanged = MatchMacStackView( source );
+	else
+	{
+		bChanged = InsertMacRetinaRow( source );
 #if defined( __aarch64__ ) || defined( __arm64__ )
-	bChanged = InsertMacRendererRow( source ) || bChanged;
+		bChanged = InsertMacRendererRow( source ) || bChanged;
 #endif
+	}
 	if ( !bChanged )
 	{
 		pEngineClient->SeekFile( m_hFile, 0, SEEK_SET );
@@ -197,8 +226,8 @@ void BlackMesaUINetworkReply::addMacVideoOptions()
 
 	pEngineClient->CloseFile( m_hFile );
 	m_hFile = NULL;
-	m_videoOptions.setData( source );
-	m_videoOptions.open( QIODevice::ReadOnly );
+	m_macSource.setData( source );
+	m_macSource.open( QIODevice::ReadOnly );
 	m_nSize = source.size();
 	setAttribute( QNetworkRequest::HttpStatusCodeAttribute, 200 );
 	setAttribute( QNetworkRequest::HttpReasonPhraseAttribute, QLatin1String( "OK" ) );
@@ -226,7 +255,7 @@ void BlackMesaUINetworkReply::close()
 	IProxyUIEngineClient *pEngineClient = m_pInstance->engineUIClient();
 	QNetworkReply::close();
 #ifdef Q_OS_MAC
-	m_videoOptions.close();
+	m_macSource.close();
 #endif
 	if ( m_hFile )
 	{
@@ -238,8 +267,8 @@ void BlackMesaUINetworkReply::close()
 qint64 BlackMesaUINetworkReply::bytesAvailable() const
 {
 #ifdef Q_OS_MAC
-	if ( m_videoOptions.isOpen() )
-		return m_videoOptions.bytesAvailable() + QIODevice::bytesAvailable();
+	if ( m_macSource.isOpen() )
+		return m_macSource.bytesAvailable() + QIODevice::bytesAvailable();
 #endif
 	IProxyUIEngineClient *pEngineClient = m_pInstance->engineUIClient();
 #if defined( Q_OS_WIN ) && !defined( _WIN64 )

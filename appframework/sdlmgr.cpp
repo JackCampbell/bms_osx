@@ -1366,6 +1366,15 @@ void CSDLMgr::OnFrameRendered()
 #endif
 
 		SDL_bool bWindowGrab = !m_bCursorVisible ? SDL_TRUE : SDL_FALSE;
+#ifdef OSX
+		// While another app is active (Command-Tab, or the game hidden or minimised) leave the mouse to it: a grab
+		// would trap the cursor, and raising the window below would bring the game back in front. Focus regained
+		// applies the game's cursor state again.
+		const bool bReleaseMouse = !m_bHasFocus;
+		if ( bReleaseMouse )
+			bWindowGrab = SDL_FALSE;
+#endif
+#line 1377
 		SDL_bool bRelativeMouseMode = bWindowGrab;
 
 		if ( !m_bRawInput )
@@ -1392,7 +1401,13 @@ void CSDLMgr::OnFrameRendered()
 		SDL_SetWindowGrab( m_Window, bWindowGrab );
 		SDL_SetRelativeMouseMode( bRelativeMouseMode );
 
+#ifdef OSX
+		SDL_ShowCursor( ( m_bCursorVisible || bReleaseMouse ) ? 1 : 0 );
+#else
+#line 1403
 		SDL_ShowCursor( m_bCursorVisible ? 1 : 0 );
+#endif
+#line 1404
 
 		// force non-fullscreen windows to the foreground if grabbed, so you can't get your mouse locked to something in the background.
 		if ( bWindowGrab && !m_bFullScreen )
@@ -1967,6 +1982,33 @@ void CSDLMgr::SizeWindow( int width, int tall )
 }
 
 
+#ifdef OSX
+// Keys pressed as application or window shortcuts, kept from the game until their key-up.
+static bool s_bMacShortcutDown[ SDL_NUM_SCANCODES ];
+
+// The app menu's and the system's application and window shortcuts: Command-Q (quit), Command-H and Option-Command-H
+// (hide), Command-M (minimise), Control-Command-F (full screen), Command-` (cycle windows), Command-Tab (switch apps).
+// Text editing shortcuts such as Command-C and Command-V still reach the game's text fields.
+static bool IsMacAppShortcut( const SDL_Keysym &keysym )
+{
+	if ( !( keysym.mod & KMOD_GUI ) || keysym.scancode >= SDL_NUM_SCANCODES )
+		return false;
+
+	switch ( keysym.sym )
+	{
+	case SDLK_q:
+	case SDLK_h:
+	case SDLK_m:
+	case SDLK_TAB:
+		return true;
+	case SDLK_f:
+		return ( keysym.mod & KMOD_CTRL ) != 0;
+	default:
+		return keysym.scancode == SDL_SCANCODE_GRAVE;
+	}
+}
+#endif
+#line 1978
 // key input handler
 void CSDLMgr::handleKeyInput( const SDL_Event &event )
 {
@@ -1975,27 +2017,47 @@ void CSDLMgr::handleKeyInput( const SDL_Event &event )
 	Assert( ( event.type == SDL_KEYDOWN ) || ( event.type == SDL_KEYUP ) );
 
 #ifdef OSX
-	// Cocoa normally handles Command-Q via its menu. Handle the key event too
-	// when SDL delivers it directly to the game window.
-	if ( event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_q &&
-		( event.key.keysym.mod & KMOD_GUI ) &&
-		!( event.key.keysym.mod & ( KMOD_SHIFT | KMOD_CTRL | KMOD_ALT ) ) )
+	// SDL hands every key to the game before Cocoa runs the menu's key equivalents, so the application and window
+	// shortcuts would also press their letter in the game (Command-M the "m" bind, Control-Command-F the flashlight,
+	// Command-` the console). Keep those keys from the game, key-up included: the app can be hidden or minimised before
+	// the key-up arrives, so the key-up of a key the game never saw pressed is dropped too.
+	const SDL_Scancode scancode = event.key.keysym.scancode;
+	if ( event.type == SDL_KEYUP )
 	{
-		CCocoaEvent quitEvent = {};
-		quitEvent.m_EventType = CocoaEvent_AppQuit;
-		PostEvent( quitEvent );
+		if ( scancode < SDL_NUM_SCANCODES && s_bMacShortcutDown[ scancode ] )
+		{
+			s_bMacShortcutDown[ scancode ] = false;
+			return;
+		}
+	}
+	else if ( IsMacAppShortcut( event.key.keysym ) )
+	{
+		s_bMacShortcutDown[ scancode ] = true;
+		if ( event.key.repeat )
+			return;
+
+		// Cocoa normally handles Command-Q via its menu. Handle the key event too
+		// when SDL delivers it directly to the game window.
+		if ( event.key.keysym.sym == SDLK_q && !( event.key.keysym.mod & ( KMOD_SHIFT | KMOD_CTRL | KMOD_ALT ) ) )
+		{
+			CCocoaEvent quitEvent = {};
+			quitEvent.m_EventType = CocoaEvent_AppQuit;
+			PostEvent( quitEvent );
+		}
+		else if ( event.key.keysym.sym == SDLK_TAB && !IsSDLTestInputEnabled() && CommandLine()->FindParm( "-exclusivefs" ) )
+		{
+			// If we're in exclusive fullscreen mode, and they command-tab, handle
+			// that by forcing minimization of the window.
+			SDL_MinimizeWindow( m_Window );
+		}
 		return;
 	}
-
-	if ( event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_TAB &&
-	     ( event.key.keysym.mod & KMOD_GUI ) && !IsSDLTestInputEnabled() &&
-	     CommandLine()->FindParm( "-exclusivefs" ) )
+	else if ( scancode < SDL_NUM_SCANCODES )
 	{
-		// If we're in exclusive fullscreen mode, and they command-tab, handle
-		// that by forcing minimization of the window.
-		SDL_MinimizeWindow( m_Window );
+		s_bMacShortcutDown[ scancode ] = false;
 	}
 #endif
+#line 2007
 
 	const bool bPressed = ( event.type == SDL_KEYDOWN );
 
@@ -2361,8 +2423,11 @@ void CSDLMgr::PumpWindowsMessageLoop()
 #endif
 						m_bHasFocus = true;
 #ifdef OSX
+						// Grab, relative mode and the hidden cursor were released with the focus (OnFrameRendered).
+						m_bSetMouseVisibleCalled = true;
 						if ( !bTestInput )
 #endif
+#line 2374
 							SDL_ShowCursor( m_bCursorVisible ? 1 : 0 );
 						CCocoaEvent theEvent;
 						theEvent.m_EventType = CocoaEvent_AppActivate;
@@ -2387,8 +2452,11 @@ void CSDLMgr::PumpWindowsMessageLoop()
 						m_bGotMouseButtonDown = false;
 						m_nMouseXDelta = m_nMouseYDelta = 0;
 						m_bExpectSyntheticMouseMotion = false;
+						// Releases grab and relative mode (OnFrameRendered).
+						m_bSetMouseVisibleCalled = true;
 						if ( !bTestInput )
 #endif
+#line 2400
 							SDL_ShowCursor( 1 );
 						CCocoaEvent theEvent;
 						theEvent.m_EventType = CocoaEvent_AppActivate;

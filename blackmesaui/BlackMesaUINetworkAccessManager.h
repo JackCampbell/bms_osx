@@ -29,8 +29,8 @@ protected:
 private:
 	void doFinished();
 #ifdef Q_OS_MAC
-	void addMacVideoOptions();
-	QBuffer m_videoOptions;
+	void serveMacSource( const QString &path );
+	QBuffer m_macSource;
 #endif
 
 	void *m_hFile;
