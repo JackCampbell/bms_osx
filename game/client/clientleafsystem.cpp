@@ -244,6 +244,10 @@ private:
 		RENDER_FLAGS_STUDIO_MODEL	= 0x08,
 		RENDER_FLAGS_HASCHANGED		= 0x10,
 		RENDER_FLAGS_ALTERNATE_SORTING = 0x20,
+#ifdef OSX
+		RENDER_FLAGS_TWOPASS_NO_SHADOW_DEPTH = 0x40,
+#endif
+#line 242
 	};
 
 	// All the information associated with a particular handle
@@ -679,6 +683,17 @@ void CClientLeafSystem::CreateRenderableHandle( IClientRenderable* pRenderable, 
 	if (bTwoPass)
 	{
 		flags |= RENDER_FLAGS_TWOPASS;
+#ifdef OSX
+		// The engine makes mixed opaque/translucent static props two-pass on macOS so their opaque meshes write
+		// depth before translucent props in front of them. Without $translucenttwopass they stay out of shadow
+		// depth maps, as on other platforms.
+		const studiohdr_t *pStudioHdr = bIsStaticProp ? modelinfo->GetStudiomodel( pRenderable->GetModel() ) : NULL;
+		if ( pStudioHdr && !( pStudioHdr->flags & STUDIOHDR_FLAGS_TRANSLUCENT_TWOPASS ) )
+		{
+			flags |= RENDER_FLAGS_TWOPASS_NO_SHADOW_DEPTH;
+		}
+#endif
+#line 677
 	}
 
 	NewRenderable( pRenderable, group, flags );
@@ -1726,6 +1741,13 @@ void CClientLeafSystem::CollateRenderablesInLeaf( int leaf, int worldListLeafInd
 		else
 		{
 			bool bTwoPass = ((renderable.m_Flags & RENDER_FLAGS_TWOPASS) != 0) && ( nAlpha == 255 );	// Two pass?
+#ifdef OSX
+			if ( ( renderable.m_Flags & RENDER_FLAGS_TWOPASS_NO_SHADOW_DEPTH ) && ( info.m_bCSMView || !info.m_bDrawTranslucentObjects ) )
+			{
+				bTwoPass = false;
+			}
+#endif
+#line 1699
 
 			// Add to appropriate list if drawing translucent objects (shadow depth mapping will skip this)
 			if ( info.m_bDrawTranslucentObjects ) 
