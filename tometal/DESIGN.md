@@ -176,12 +176,18 @@ from `bms_sounds_misc_014`, and textures and materials loaded at their first dra
 same way (543 main-thread reads over 200 ms against 339). The snapshot pairs add nothing before play (114 keys queued
 first in the background).
 
-Warm route (mean frame time / mean of the slowest 1%; the first run after a build compiles the new specialisations,
-5.41 ms): families 5.31-5.32 / 10.9 ms, `-mtl_nofamily` 5.19-5.22 / 10.4-10.5 ms, int56 5.03-5.09 / 10.4-10.7 ms. On the
+Warm route (mean frame time / mean of the slowest 1%; bs_c0m0a and b are bound by the render thread, the queued
+material system's): families 4.72-4.88 / 9.0-9.4 ms, `-mtl_nofamily` 4.69 / 9.1 ms, int56 5.01-5.06 / 10.2-10.3 ms. On the
 paused bs_c0m0c tram, uncapped, the GPU is busy 5.88 ms per frame with families, 5.95-6.10 with `-mtl_nofamily`, 6.05
-with int56, and on the moving tram all three run 202-209 fps without waiting for a free frame. The rest is CPU time on
-bs_c0m0a and bs_c0m0b, where all three are CPU-bound: families about 0.1 ms behind `-mtl_nofamily` there, and
-`-mtl_nofamily` 0.15 ms behind int56 (not found).
+with int56. The draw's CPU: the vertex and pixel state blocks have their own dirty bits (a stream's new buffer or offset
+changes only the vertex block's lengths; blend, alpha test and targets only the pixel block; a shader change only a
+family member's values), the pixel block is sent when it differs from the encoder's, a draw that changes only stream
+buffers or offsets keeps the vertex attributes, and the encoder's streams are rebound only where they differ. The vertex
+block (640 bytes against int56's 400, sent at each stream change for the lengths) still costs about 0.05 ms per frame
+more than int56. shaderapi's `RenderPass` checks the samplers' textures for shareable ones from a per-sampler cache
+(0.4-0.6 ms per frame of cache misses before). Families stay about 0.1 ms behind `-mtl_nofamily` on the render thread
+(a member's values in the state blocks); the per-member specialised pipelines add nothing to that (without them, fewer
+pipeline changes and costlier draws in the driver cancel out).
 Images (the Black Mesa menu map, a fixed camera): the family and `-mtl_nofamily` differ in 1,659 pixels of 921,600
 (0.18%, 28 over 8 levels), on the seated characters' silhouettes (the skinned vertex family's different arithmetic
 order); two `-mtl_nofamily` runs differ in about 550. The Blue Shift menu picks a random map, so it does not compare.
