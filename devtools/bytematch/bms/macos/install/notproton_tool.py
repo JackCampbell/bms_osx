@@ -9,7 +9,7 @@ usage: notproton_tool.py install [--tools DIR]
 install    write the tool, without a build, to Steam's compatibilitytools.d (Steam picks it up at its next start);
            `waf install --destdir=<compatibilitytools.d>/blackmesa_native` writes it with the build
 map        make it Black Mesa's compatibility tool (CompatToolMapping in config/config.vdf, which needs Steam quit:
-           Steam is quit and started again in the background) and turn off steam_real.py's repatch agent
+           Steam is quit and started again in the background)
 status     the tool, the mapping and NotProton
 uninstall  remove the tool (and the mapping, Steam quit and started again)
 
@@ -21,8 +21,7 @@ Steam's arguments, minus the Windows-only ones. Steam leaves files that are not 
 is repeated at every launch, so Steam repairs and updates never remove the Mac build.
 Black Mesa Dedicated Server (346680) runs srcds_mac.sh from its own install folder. Anything else
 Steam runs through it (DirectX and VC++ installers) exits 0 at once. Achievements, Workshop, Cloud (gameinstall
-/bms/save), playtime and the overlay go through the real entry, and Valve's app info stays untouched: no appinfo.vdf
-patch, no agent, no restarts. This is how DOOM Eternal Recomp's NightSight Recomp tool works.
+/bms/save), playtime and the overlay go through the real entry, and Valve's app info stays untouched. This is how DOOM Eternal Recomp's NightSight Recomp tool works.
 """
 import argparse
 import re
@@ -32,7 +31,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from steamfiles import STEAM, steam_running  # noqa: E402
+from steamfiles import STEAM, preflight, quit_steam, start_steam, steam_running  # noqa: E402
 
 APPID = '362890'
 SERVER_APPID = '346680'
@@ -120,7 +119,7 @@ while [ $n -gt 0 ]; do
     *) set -- "$@" "$a" ;;
   esac
 done
-# Older Mac launchers rely on the tool to select the base game.
+# A launcher that does not pass -game itself gets the base game.
 if [ "$has_game" = false ]; then
   set -- -game bms "$@"
 fi
@@ -227,14 +226,12 @@ def mapped(text):
 
 
 def with_steam_quit(change):
-    import steam_real
-    paths = steam_real.Paths(None)
-    steam_real.preflight()
+    preflight()
     was_running = steam_running()
-    steam_real.quit_steam(paths)
+    quit_steam()
     change()
     if was_running:
-        steam_real.start_steam(paths)
+        start_steam()
 
 
 def remap(on):
@@ -252,9 +249,6 @@ def cmd_map(_args):
     if not (TOOLS / TOOL_ID / 'run').exists():
         install(TOOLS)
     remap(True)
-    import subprocess
-    subprocess.run([sys.executable, str(HERE / 'steam_real.py'), 'agent', 'off'], check=False)
-    print('the appinfo.vdf patch is no longer needed; Steam drops it at Valve\'s next app info change')
 
 
 def cmd_status(_args):

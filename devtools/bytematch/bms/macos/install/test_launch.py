@@ -7,7 +7,6 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parent / 'build')]
@@ -125,7 +124,7 @@ int main(int argc, char **argv) {
         log = (self.home / 'Library/Logs/blackmesa_native.log').read_text()
         self.assertNotIn('test password', log)
 
-    def test_legacy_launcher_gets_one_game(self):
+    def test_launcher_without_game_gets_base_game(self):
         tool['install'](self.home / 'tools')
         run = self.home / 'tools/blackmesa_native/run'
         self.launcher.write_text('#!/bin/sh\nprintf "%s\\n" "$@" > result\n')
@@ -169,23 +168,6 @@ int main(int argc, char **argv) {
             self.assertEqual((self.game / name).read_text(), 'original')
         self.assertTrue((self.game / 'bms/bin/server_srv.dylib').is_file())
         self.assertFalse((self.game / 'bin/thirdparty').exists())
-
-    @unittest.skipUnless(sys.platform == 'darwin', 'developer installer uses macOS clonefile')
-    def test_developer_upgrade_keeps_local_steam_files(self):
-        stage = self.home / 'old-stage'
-        paths = ['bin/libsteam_api.dylib', 'bin/offline/libsteam_api.dylib', 'steam_appid.txt']
-        for rel in paths:
-            for folder in (self.game, stage):
-                (folder / rel).parent.mkdir(parents=True, exist_ok=True)
-                (folder / rel).write_text(folder.name)
-        (self.game / '.bms_mac_files').write_text('\n'.join(paths))
-        with patch.object(sys, 'path', [str(HERE), *sys.path]):
-            plan = runpy.run_path(str(HERE / 'install.py'))['plan']
-            with patch.dict(plan.__globals__, depot_paths=lambda: {}):
-                self.assertEqual(plan(stage, self.game)[:3], ({}, [], []))
-                for rel in paths:
-                    (stage / rel).unlink()
-                self.assertEqual(plan(stage, self.game)[:3], ({}, [], []))
 
     def test_preserve_depot_and_saves(self):
         for directory in ('bms/save', 'hl2', 'platform', 'bin'):

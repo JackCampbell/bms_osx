@@ -1,125 +1,25 @@
-"""Steam's file formats used by the macOS install tools: appinfo.vdf (v29), text VDF (.acf, libraryfolders.vdf),
-depot manifests (DepotDownloader's .manifest files), plus the Steam paths and process checks.
+"""Steam's paths, its processes and text VDF files (libraryfolders.vdf, .acf), and quitting and starting Steam: what
+notproton_tool.py needs to edit Steam's config.vdf while Steam is not running.
 """
-import hashlib
 import os
-import struct
+import re
 import subprocess
+import sys
+import time
 from pathlib import Path
 
 STEAM = Path.home() / 'Library/Application Support/Steam'
-APPINFO = STEAM / 'appcache/appinfo.vdf'
-APPINFO_MAGIC = 0x07564429  # v29: keys are indices into a string table at the end of the file
+STEAM_APP = Path('/Applications/Steam.app')
+LIBRARY_FOLDERS = STEAM / 'steamapps/libraryfolders.vdf'
+# EAppState bits that mean Steam is working on an app's files
+BUSY = 256 | 1024 | 131072 | 262144 | 524288 | 1048576 | 2097152 | 4194304
 
-# Binary VDF value types
-MAP, STRING, INT32, FLOAT32, UINT64, END, INT64 = 0, 1, 2, 3, 7, 8, 10
-_FIXED = {INT32: '<i', FLOAT32: '<f', UINT64: '<Q', INT64: '<q'}
+# Text VDF item types
+MAP, STRING = 0, 1
 
 
-class AppInfo:
-    """appinfo.vdf as a list of apps; each app keeps its header fields and its key/value tree.
-
-    A tree is a list of [type, key, value] where value is a list (MAP), str (STRING) or a number. Unchanged apps
-    are written back from their original bytes.
-    """
-
-    def __init__(self, data):
-        magic, self.universe, table = struct.unpack_from('<IIq', data, 0)
-        if magic != APPINFO_MAGIC:
-            raise ValueError('appinfo.vdf version %#x, expected %#x' % (magic, APPINFO_MAGIC))
-        count, = struct.unpack_from('<I', data, table)
-        self.strings, i = [], table + 4
-        for _ in range(count):
-            end = data.index(b'\0', i)
-            self.strings.append(data[i:end].decode('utf-8', 'surrogateescape'))
-            i = end + 1
-        if i != len(data):
-            raise ValueError('appinfo.vdf: %d bytes after the string table' % (len(data) - i))
-        self.apps, i = [], 16
-        while True:
-            appid, = struct.unpack_from('<I', data, i)
-            if appid == 0:
-                break
-            size, = struct.unpack_from('<I', data, i + 4)
-            start, end = i + 8, i + 8 + size
-            body = data[start + 60:end]
-            if hashlib.sha1(body).digest() != data[start + 40:start + 60]:
-                raise ValueError('appinfo.vdf: app %d has a wrong binary SHA-1' % appid)
-            tree, j = self._read(data, start + 60)
-            if j != end:
-                raise ValueError('appinfo.vdf: app %d ends at %d, its size says %d' % (appid, j, end))
-            self.apps.append({'appid': appid, 'header': data[start:start + 60], 'raw': body, 'tree': tree})
-            i = end
-        if i + 4 != table:
-            raise ValueError('appinfo.vdf: string table at %d, apps end at %d' % (table, i + 4))
-
-    @classmethod
-    def load(cls, path):
-        return cls(Path(path).read_bytes())
-
-    def _read(self, data, i):
-        items = []
-        while True:
-            kind = data[i]
-            i += 1
-            if kind == END:
-                return items, i
-            key = self.strings[struct.unpack_from('<I', data, i)[0]]
-            i += 4
-            if kind == MAP:
-                value, i = self._read(data, i)
-            elif kind == STRING:
-                end = data.index(b'\0', i)
-                value = data[i:end].decode('utf-8', 'surrogateescape')
-                i = end + 1
-            elif kind in _FIXED:
-                value, = struct.unpack_from(_FIXED[kind], data, i)
-                i += struct.calcsize(_FIXED[kind])
-            else:
-                raise ValueError('appinfo.vdf: value type %d at %d' % (kind, i))
-            items.append([kind, key, value])
-
-    def _write(self, items, index):
-        out = bytearray()
-        for kind, key, value in items:
-            if key not in index:
-                index[key] = len(self.strings)
-                self.strings.append(key)
-            out += bytes([kind]) + struct.pack('<I', index[key])
-            if kind == MAP:
-                out += self._write(value, index)
-            elif kind == STRING:
-                out += value.encode('utf-8', 'surrogateescape') + b'\0'
-            else:
-                out += struct.pack(_FIXED[kind], value)
-        return bytes(out + bytes([END]))
-
-    def app(self, appid):
-        return next((a for a in self.apps if a['appid'] == appid), None)
-
-    def encode_tree(self, tree):
-        index = {s: n for n, s in reversed(list(enumerate(self.strings)))}
-        return self._write(tree, index)
-
-    def set_tree(self, app, tree):
-        """Replace an app's tree: new binary body, size, binary SHA-1 and text SHA-1 (the header keeps the change
-        number, token, state and update time)."""
-        body = self.encode_tree(tree)
-        header = bytearray(app['header'])
-        header[16:36] = hashlib.sha1(text_vdf(tree, escape=True).encode('utf-8', 'surrogateescape')).digest()
-        header[40:60] = hashlib.sha1(body).digest()
-        app.update(header=bytes(header), raw=body, tree=tree)
-
-    def dump(self):
-        out = bytearray(struct.pack('<IIq', APPINFO_MAGIC, self.universe, 0))
-        for app in self.apps:
-            out += struct.pack('<II', app['appid'], 60 + len(app['raw'])) + app['header'] + app['raw']
-        out += struct.pack('<I', 0)
-        struct.pack_into('<q', out, 8, len(out))
-        out += struct.pack('<I', len(self.strings))
-        for s in self.strings:
-            out += s.encode('utf-8', 'surrogateescape') + b'\0'
-        return bytes(out)
+def log(msg):
+    print('[%s] %s' % (time.strftime('%H:%M:%S'), msg), flush=True)
 
 
 def find(tree, *path):
@@ -133,24 +33,6 @@ def find(tree, *path):
         if entry is None:
             return None
     return entry
-
-
-def text_vdf(items, depth=0, escape=False):
-    """Valve's text KeyValues layout: tabs, '"key"\\t\\t"value"' lines, braces on their own lines."""
-    out = []
-    pad = '\t' * depth
-    for item in items:
-        kind, key, value = item[0], item[1], item[2]
-        if escape:
-            key = key.replace('\\', '\\\\').replace('"', '\\"')
-        if kind == MAP:
-            out.append('%s"%s"\n%s{\n%s%s}\n' % (pad, key, pad, text_vdf(value, depth + 1, escape), pad))
-        else:
-            value = str(value)
-            if escape:
-                value = value.replace('\\', '\\\\').replace('"', '\\"')
-            out.append('%s"%s"\t\t"%s"\n' % (pad, key, value))
-    return ''.join(out)
 
 
 def parse_text_vdf(text):
@@ -184,62 +66,6 @@ def parse_text_vdf(text):
     return block(0)[0]
 
 
-def manifest_files(path):
-    """Files of a depot manifest saved by DepotDownloader (Valve's binary format, decrypted names):
-    {relative path: (size, sha1 hex)}; directories are left out."""
-    data = Path(path).read_bytes()
-    magic, length = struct.unpack_from('<II', data, 0)
-    if magic != 0x71F617D0:
-        raise ValueError('%s: not a depot manifest' % path)
-    files = {}
-    for field, mapping in _protobuf(data[8:8 + length]):
-        if field != 1:
-            continue
-        entry = dict(_protobuf(mapping))
-        if entry.get(3, 0) & 64:  # directory
-            continue
-        name = entry[1].decode('utf-8', 'surrogateescape').replace('\\', '/')
-        files[name] = (entry.get(2, 0), entry.get(5, b'').hex())
-    return files
-
-
-def _protobuf(data):
-    i = 0
-    while i < len(data):
-        key, i = _varint(data, i)
-        field, wire = key >> 3, key & 7
-        if wire == 0:
-            value, i = _varint(data, i)
-        elif wire == 2:
-            n, i = _varint(data, i)
-            value, i = data[i:i + n], i + n
-        elif wire in (1, 5):
-            n = 8 if wire == 1 else 4
-            value, i = data[i:i + n], i + n
-        else:
-            raise ValueError('protobuf wire type %d' % wire)
-        yield field, value
-
-
-def _varint(data, i):
-    value = shift = 0
-    while True:
-        byte = data[i]
-        i += 1
-        value |= (byte & 0x7f) << shift
-        shift += 7
-        if byte < 0x80:
-            return value, i
-
-
-def sha1_file(path):
-    h = hashlib.sha1()
-    with open(path, 'rb') as stream:
-        for block in iter(lambda: stream.read(1 << 20), b''):
-            h.update(block)
-    return h.hexdigest()
-
-
 def steam_processes():
     """(pid, executable) of steam_osx and every process it started."""
     rows = {}
@@ -260,3 +86,81 @@ def steam_processes():
 
 def steam_running():
     return any(os.path.basename(exe) == 'steam_osx' for _, exe in steam_processes())
+
+
+def game_running():
+    """The player's Black Mesa games (test games run with -nobreakpad and do not count)."""
+    running = []
+    out = subprocess.run(['ps', '-axo', 'pid=,comm='], capture_output=True, text=True).stdout
+    for pid, _, exe in (line.strip().partition(' ') for line in out.splitlines()):
+        if os.path.basename(exe.strip()) in ('bms_osx', 'srcds_osx'):
+            command = subprocess.run(['ps', '-o', 'command=', '-p', pid], capture_output=True, text=True).stdout
+            if '-nobreakpad' not in command:
+                running.append('%s %s' % (pid, command.strip()))
+    return running
+
+
+def steam_games():
+    """Processes Steam started that are not Steam itself (games, their scripts)."""
+    own = (str(STEAM), str(STEAM_APP))
+    return ['%s %s' % (pid, exe) for pid, exe in steam_processes() if not exe.startswith(own)]
+
+
+def libraries():
+    data = parse_text_vdf(LIBRARY_FOLDERS.read_text(errors='replace'))
+    return [Path(find(lib[2], 'path')[2]) for lib in data[0][2] if find(lib[2], 'path')]
+
+
+def busy_apps():
+    out = []
+    for lib in libraries():
+        try:
+            acfs = [(acf, acf.read_text(errors='replace')) for acf in (lib / 'steamapps').glob('appmanifest_*.acf')]
+        except OSError as e:
+            log('cannot read %s (%s); not checked for downloads' % (lib, e))
+            continue
+        for acf, text in acfs:
+            flags = re.search(r'"StateFlags"\s+"(\d+)"', text)
+            if flags and int(flags.group(1)) & BUSY:
+                out.append('%s (StateFlags %s)' % (acf.name, flags.group(1)))
+    return out
+
+
+def preflight():
+    """Exit, changing nothing, while a Black Mesa game or any game Steam started is running, or while Steam is
+    downloading or verifying."""
+    problems = ['Black Mesa running: ' + g for g in game_running()]
+    problems += ['game started by Steam running: ' + g for g in steam_games()]
+    problems += ['Steam download or verify in progress: ' + a for a in busy_apps()]
+    for p in problems:
+        log(p)
+    if problems:
+        sys.exit('nothing changed')
+
+
+def quit_steam(timeout=180):
+    if not steam_running() and not steam_processes():
+        return
+    log('quitting Steam')
+    subprocess.run(['osascript', '-e', 'if application id "com.valvesoftware.steam" is running then '
+                    'tell application id "com.valvesoftware.steam" to quit'], capture_output=True)
+    deadline, nudged = time.time() + timeout, False
+    while steam_processes() and time.time() < deadline:
+        if not nudged and time.time() > deadline - timeout / 2:
+            nudged = True
+            subprocess.run(['open', '-g', 'steam://exit'], capture_output=True)
+        time.sleep(2)
+    if steam_processes():
+        sys.exit('Steam did not quit within %d s; nothing more done' % timeout)
+    log('Steam has quit')
+
+
+def start_steam():
+    """Start Steam in the background, without its window."""
+    subprocess.run(['open', '-g', '-a', str(STEAM_APP), '--args', '-silent'], check=True)
+    deadline = time.time() + 120
+    while not steam_running() and time.time() < deadline:
+        time.sleep(2)
+    if not steam_running():
+        sys.exit('Steam did not start')
+    log('Steam started in the background')
