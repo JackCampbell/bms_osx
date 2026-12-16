@@ -750,7 +750,13 @@ struct CMtlDevice
 	id<MTLBuffer>				m_zeroBuffer = nil;
 	uint32						m_vsAttr[16] = {}, m_vsStride[8] = {}, m_vsLength[8] = {};	// vertex input last sent in MtlVSState
 	uint32						m_vsLayout = 0;			// its MtlPipelineKey::layout
-	uint64						m_vsInputShader = 0;	// and the vertex shader it was made for (serial)
+	uint64						m_vsInputShader = 0;	// and the vertex shader and declaration it was made for (serial; pointer and hash)
+	IDirect3DVertexDeclaration9	*m_vsInputDecl = nullptr;
+	uint32						m_vsInputDeclHash = 0;
+	MtlPSState					m_encPSState;			// the encoder's pixel state block, and its vertex streams (the command
+	bool						m_encPSStateSet = false;	// buffer keeps those alive)
+	__unsafe_unretained id<MTLBuffer>	m_encStreams[D3D_MAX_STREAMS] = {};
+	uint						m_encStreamOffsets[D3D_MAX_STREAMS] = {};
 	id<MTLTexture>				m_dummyTex2D = nil, m_dummyTexCube = nil, m_dummyTex3D = nil, m_dummyDepth = nil;
 
 	// per-frame rings for constants and UP data

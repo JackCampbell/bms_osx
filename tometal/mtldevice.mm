@@ -1732,6 +1732,9 @@ void CMtlDevice::EnsurePass( bool bForClear )
 	}
 	m_encFresh = true;
 	m_encVisOffset = ~0u;
+	m_encPSStateSet = false;
+	for ( int s = 0; s < D3D_MAX_STREAMS; s++ )
+		m_encStreams[s] = nil;
 	d->m_nDirty |= kMtlDirtyAll;
 	d->m_nDirtyTextures = ~0u;
 	d->m_nDirtySamplers = ~0u;
@@ -1898,9 +1901,9 @@ static uint32 MtlAttrType( BYTE type )
 
 static_assert( D3D_MAX_STREAMS <= 5, "MtlVertexLayout::stride and the prelude's togl_s0..4" );
 
-static void MtlVertexInput( IDirect3DDevice9 *d, const CMtlShader *vs, uint32 *attr, uint32 *stride, uint32 *length )
+// The streams' strides and the bytes of their buffers from the stream offsets; false: one is not 4-byte aligned.
+static bool MtlStreamInput( IDirect3DDevice9 *d, uint32 *stride, uint32 *length )
 {
-	IDirect3DVertexDeclaration9 *decl = d->m_pVertDecl;
 	bool aligned = true;
 	for ( int s = 0; s < D3D_MAX_STREAMS; s++ )
 	{
@@ -1911,6 +1914,15 @@ static void MtlVertexInput( IDirect3DDevice9 *d, const CMtlShader *vs, uint32 *a
 		length[s] = size > st.m_offset ? size - st.m_offset : 0;
 		aligned = aligned && !( st.m_offset & 3 ) && !( st.m_stride & 3 );
 	}
+	return aligned;
+}
+
+// The attributes the vertex shader reads, from the declaration and the strides (MtlVSState::attr); false: an element is
+// not 4-byte aligned.
+static bool MtlVertexAttribs( IDirect3DDevice9 *d, const CMtlShader *vs, const uint32 *stride, uint32 *attr )
+{
+	IDirect3DVertexDeclaration9 *decl = d->m_pVertDecl;
+	bool aligned = true;
 	for ( int a = 0; a < 16; a++ )
 	{
 		if ( !( vs->m_attribMask & ( 1u << a ) ) )
@@ -1940,12 +1952,7 @@ static void MtlVertexInput( IDirect3DDevice9 *d, const CMtlShader *vs, uint32 *a
 			attr[a] = 0;		// ToGL disables the GL attribute array: the shader reads GL's current value (0,0,0,1)
 		}
 	}
-	static bool s_bWarned = false;
-	if ( !aligned && !s_bWarned )
-	{
-		s_bWarned = true;
-		Warning( "tometal: a vertex stream or element is not 4-byte aligned (%s); its attributes read wrong\n", vs->m_name.c_str() );
-	}
+	return aligned;
 }
 
 void CMtlDevice::FlushDrawState()
@@ -1959,30 +1966,47 @@ void CMtlDevice::FlushDrawState()
 	// (SetVertexDeclaration and SetStreamSource mark the vertex buffers dirty; a shader change does not.)
 	if ( vs && ( ( d->m_nDirty & kMtlDirtyVertexBuffers ) || vs->m_serial != m_vsInputShader ) )
 	{
-		m_vsInputShader = vs->m_serial;
-		uint32 attr[16] = {}, stride[8] = {}, length[8] = {};
-		MtlVertexInput( d, vs, attr, stride, length );
-		if ( memcmp( attr, m_vsAttr, sizeof( attr ) ) || memcmp( stride, m_vsStride, sizeof( stride ) ) )
+		uint32 stride[8] = {}, length[8] = {};
+		bool aligned = MtlStreamInput( d, stride, length );
+		// The attributes follow the shader, the declaration and the strides: most draws change only buffers or offsets.
+		IDirect3DVertexDeclaration9 *decl = d->m_pVertDecl;
+		const uint32 declHash = decl ? decl->m_nHash : 0;
+		if ( vs->m_serial != m_vsInputShader || decl != m_vsInputDecl || declHash != m_vsInputDeclHash || memcmp( stride, m_vsStride, sizeof( stride ) ) )
 		{
-			MtlVertexLayout layout;
-			memset( &layout, 0, sizeof( layout ) );
-			memcpy( layout.attr, attr, sizeof( layout.attr ) );
-			for ( int a = 0; a < 16; a++ )
-				if ( attr[a] )
-					layout.stride[attr[a] & 7] = stride[attr[a] & 7];
-			const uint32 id = VertexLayoutId( layout );
-			if ( id != m_vsLayout )
+			m_vsInputShader = vs->m_serial;
+			m_vsInputDecl = decl;
+			m_vsInputDeclHash = declHash;
+			uint32 attr[16] = {};
+			aligned = MtlVertexAttribs( d, vs, stride, attr ) && aligned;
+			if ( memcmp( attr, m_vsAttr, sizeof( attr ) ) || memcmp( stride, m_vsStride, sizeof( stride ) ) )
 			{
-				m_vsLayout = id;
-				d->m_nDirty |= kMtlDirtyPipeline;
+				MtlVertexLayout layout;
+				memset( &layout, 0, sizeof( layout ) );
+				memcpy( layout.attr, attr, sizeof( layout.attr ) );
+				for ( int a = 0; a < 16; a++ )
+					if ( attr[a] )
+						layout.stride[attr[a] & 7] = stride[attr[a] & 7];
+				const uint32 id = VertexLayoutId( layout );
+				if ( id != m_vsLayout )
+				{
+					m_vsLayout = id;
+					d->m_nDirty |= kMtlDirtyPipeline;
+				}
+				memcpy( m_vsAttr, attr, sizeof( attr ) );
+				memcpy( m_vsStride, stride, sizeof( stride ) );
+				d->m_nDirty |= kMtlDirtyVSState;
 			}
 		}
-		if ( memcmp( attr, m_vsAttr, sizeof( attr ) ) || memcmp( stride, m_vsStride, sizeof( stride ) ) || memcmp( length, m_vsLength, sizeof( length ) ) )
+		if ( memcmp( length, m_vsLength, sizeof( length ) ) )
 		{
-			memcpy( m_vsAttr, attr, sizeof( attr ) );
-			memcpy( m_vsStride, stride, sizeof( stride ) );
 			memcpy( m_vsLength, length, sizeof( length ) );
-			d->m_nDirty |= kMtlDirtyMiscConst;
+			d->m_nDirty |= kMtlDirtyVSState;
+		}
+		static bool s_bWarned = false;
+		if ( !aligned && !s_bWarned )
+		{
+			s_bWarned = true;
+			Warning( "tometal: a vertex stream or element is not 4-byte aligned (%s); its attributes read wrong\n", vs->m_name.c_str() );
 		}
 	}
 
@@ -2128,20 +2152,32 @@ void CMtlDevice::FlushDrawState()
 		m_encScissor[2] = (int)( sr.x + sr.width ); m_encScissor[3] = (int)( sr.y + sr.height );
 	}
 
-	// --- vertex streams ---
+	// --- vertex streams (the encoder's binding changed only where it differs: most draws change one stream) ---
 	if ( d->m_nDirty & kMtlDirtyVertexBuffers )
 	{
 		for ( int s = 0; s < D3D_MAX_STREAMS; s++ )
 		{
 			IDirect3DVertexBuffer9 *vb = d->m_streams[s].m_vtxBuffer;
+			__unsafe_unretained id<MTLBuffer> buf = m_zeroBuffer;
+			uint offset = 0;
 			if ( vb && vb->m_vtxBuffer )
 			{
 				CMtlBuffer *b = vb->m_vtxBuffer;
 				b->m_lastUseSerial.store( m_frameSerial, std::memory_order_relaxed );
-				[m_enc setVertexBuffer:b->m_buf offset:d->m_streams[s].m_offset atIndex:kMtlBufStream0 + s];
+				buf = b->m_buf;
+				offset = d->m_streams[s].m_offset;
 			}
-			else
-				[m_enc setVertexBuffer:m_zeroBuffer offset:0 atIndex:kMtlBufStream0 + s];
+			if ( buf != m_encStreams[s] )
+			{
+				[m_enc setVertexBuffer:buf offset:offset atIndex:kMtlBufStream0 + s];
+				m_encStreams[s] = buf;
+				m_encStreamOffsets[s] = offset;
+			}
+			else if ( offset != m_encStreamOffsets[s] )
+			{
+				[m_enc setVertexBufferOffset:offset atIndex:kMtlBufStream0 + s];
+				m_encStreamOffsets[s] = offset;
+			}
 		}
 	}
 
@@ -2160,7 +2196,7 @@ void CMtlDevice::FlushDrawState()
 		if ( memcmp( zfix, m_vsZFix, sizeof( zfix ) ) )
 		{
 			memcpy( m_vsZFix, zfix, sizeof( zfix ) );
-			d->m_nDirty |= kMtlDirtyMiscConst;
+			d->m_nDirty |= kMtlDirtyVSState;
 		}
 	}
 	if ( ps && ( d->m_nDirty & kMtlDirtyPSConst ) )
@@ -2169,7 +2205,7 @@ void CMtlDevice::FlushDrawState()
 		const uint n = MAX( 1u, MIN( (uint)kMtlFloat4Limit, f.member ? (uint)f.highWater : ps->m_highWater ) );
 		[m_enc setFragmentBytes:d->m_psFloat length:n * 16 atIndex:kMtlBufPSConst];
 	}
-	if ( d->m_nDirty & ( kMtlDirtyMiscConst | kMtlDirtyViewport ) )
+	if ( d->m_nDirty & ( kMtlDirtyVSState | kMtlDirtyViewport ) )
 	{
 		MtlVSState vst;
 		memset( &vst, 0, sizeof( vst ) );
@@ -2191,7 +2227,9 @@ void CMtlDevice::FlushDrawState()
 		memcpy( vst.stride, m_vsStride, sizeof( vst.stride ) );
 		memcpy( vst.length, m_vsLength, sizeof( vst.length ) );
 		[m_enc setVertexBytes:&vst length:sizeof( vst ) atIndex:kMtlBufVSState];
-
+	}
+	if ( d->m_nDirty & kMtlDirtyPSState )
+	{
 		MtlPSState pst;
 		memset( &pst, 0, sizeof( pst ) );
 		pst.pb[0] = d->m_psBool[0];		// ToGL uploads fb0 and no int
@@ -2216,7 +2254,13 @@ void CMtlDevice::FlushDrawState()
 				pst.targetFlags |= 1u << i;
 		}
 		pst.targetFlags |= (uint32)m_passRgbOnly << 4;
-		[m_enc setFragmentBytes:&pst length:sizeof( pst ) atIndex:kMtlBufPSState];
+		// Sent when it differs from the encoder's (render state changes that leave it alone are common).
+		if ( !m_encPSStateSet || memcmp( &pst, &m_encPSState, sizeof( pst ) ) )
+		{
+			[m_enc setFragmentBytes:&pst length:sizeof( pst ) atIndex:kMtlBufPSState];
+			m_encPSState = pst;
+			m_encPSStateSet = true;
+		}
 	}
 
 	// --- textures and samplers ---
@@ -3944,7 +3988,7 @@ HRESULT IDirect3DDevice9::SetRenderTarget( DWORD RenderTargetIndex, IDirect3DSur
 		m_pRenderTargets[RenderTargetIndex]->Release( 1 );
 	m_pRenderTargets[RenderTargetIndex] = pRenderTarget;
 	m_bRenderTargetsDirty = true;
-	m_nDirty |= kMtlDirtyPipeline | kMtlDirtyMiscConst;
+	m_nDirty |= kMtlDirtyPipeline | kMtlDirtyPSState;
 	return S_OK;
 }
 
@@ -4030,7 +4074,7 @@ HRESULT IDirect3DDevice9::SetPixelShaderConstantB( UINT StartRegister, CONST BOO
 {
 	Assert( StartRegister + BoolCount <= kMtlBoolLimit );
 	memcpy( &m_psBool[StartRegister], pConstantData, BoolCount * sizeof( int ) );
-	m_nDirty |= kMtlDirtyMiscConst;
+	m_nDirty |= kMtlDirtyPSState;
 	return S_OK;
 }
 
@@ -4038,7 +4082,7 @@ HRESULT IDirect3DDevice9::SetPixelShaderConstantI( UINT StartRegister, CONST int
 {
 	Assert( StartRegister + Vector4iCount <= kMtlInt4Limit );
 	memcpy( m_psInt[StartRegister], pConstantData, Vector4iCount * 4 * sizeof( int ) );
-	m_nDirty |= kMtlDirtyMiscConst;
+	m_nDirty |= kMtlDirtyPSState;
 	return S_OK;
 }
 
@@ -4182,7 +4226,7 @@ HRESULT IDirect3DDevice9::SetClipPlane( DWORD Index, CONST float* pPlane )
 	// D3D9 clip planes with shaders are in clip space, as ToGL feeds gl_ClipVertex; Metal's
 	// [[clip_distance]] is computed from the same clip-space position.
 	memcpy( m_clipPlanes[Index], pPlane, 4 * sizeof( float ) );
-	m_nDirty |= kMtlDirtyMiscConst;
+	m_nDirty |= kMtlDirtyVSState;
 	return S_OK;
 }
 
