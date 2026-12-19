@@ -228,6 +228,12 @@ bool ProxyGameUI::IsMainMenuVisible( void )
 	return GetProxyUIRootPanel()->IsVisible();
 }
 
+bool ProxyGameUI::HandlesEscape() const
+{
+	return m_pData && m_pData->m_pExternalUI && m_pData->m_bHandlesEscape &&
+		m_pData->m_pEngineVGui->IsGameUIVisible();
+}
+
 void ProxyGameUI::Initialize( CreateInterfaceFn appFactory )
 {
 	ConnectTier1Libraries( &appFactory, 1 );
@@ -274,6 +280,15 @@ void ProxyGameUI::Initialize( CreateInterfaceFn appFactory )
 	pLocalize->AddFile( "resource/bms_%language%.txt", "GAME", true );
 	pLocalize->AddFile( "resource/crowbarcollective_%language%.txt", "GAME", true );
 	pLocalize->AddFile( "resource/valve_%language%.txt", "GAME", true );
+
+	// The December menu routes Escape through the same back action as B.
+	// Earlier menus ignore Escape and rely on the engine to close them.
+	CUtlBuffer utils;
+	if ( pFileSystem->ReadFile( "ui/themes/default/utils.qml", "GAME", utils ) )
+	{
+		utils.PutChar( 0 );
+		m_pData->m_bHandlesEscape = V_strstr( (const char *)utils.Base(), "function processBack()" ) != NULL;
+	}
 
 	m_pData->m_pExternalUIModule = Sys_LoadModule( "BlackMesaUI" );
 	m_pData->m_ExternalUIFactory = Sys_GetFactory( m_pData->m_pExternalUIModule );
@@ -636,6 +651,7 @@ ProxyGameUIData::ProxyGameUIData( ProxyGameUI *pOwner ) :
 	m_flLastFrameTime( 0.0f ),
 	m_bShouldUpdateProgressBar( false ),
 	m_bRootPanelVisible( true ),
+	m_bHandlesEscape( false ),
 	m_bLevelLoading( false ),
 	m_bTeamSelectionRequested( false ),
 	m_bLevelLoadingFinishedPending( false ),
