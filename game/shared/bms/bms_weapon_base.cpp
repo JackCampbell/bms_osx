@@ -1132,24 +1132,10 @@ void CBlackMesaBaseWeapon::UpdateButtons( void )
 	if ( !pPlayer )
 		return;
 
-#ifdef CLIENT_DLL
 	m_bReleasedAttack1Button = m_bReleasedAttack1Button || !( pPlayer->m_nButtons & IN_ATTACK );
 	m_bReleasedAttack2Button = m_bReleasedAttack2Button || !( pPlayer->m_nButtons & IN_ATTACK2 );
 	m_bHoldingAttack1Button = m_bHoldingAttack1Button && ( pPlayer->m_nButtons & IN_ATTACK );
 	m_bHoldingAttack2Button = m_bHoldingAttack2Button && ( pPlayer->m_nButtons & IN_ATTACK2 );
-#else
-	if ( !m_bReleasedAttack1Button && !( pPlayer->m_nButtons & IN_ATTACK ) )
-		m_bReleasedAttack1Button = true;
-
-	if ( !m_bReleasedAttack2Button && !( pPlayer->m_nButtons & IN_ATTACK2 ) )
-		m_bReleasedAttack2Button = true;
-
-	if ( m_bHoldingAttack1Button && !( pPlayer->m_nButtons & IN_ATTACK ) )
-		m_bHoldingAttack1Button = false;
-
-	if ( m_bHoldingAttack2Button && !( pPlayer->m_nButtons & IN_ATTACK2 ) )
-		m_bHoldingAttack2Button = false;
-#endif
 }
 
 void CBlackMesaBaseWeapon::SendWeaponAnimResetAttack( Activity activity, float flRate )
