@@ -202,39 +202,34 @@ CBaseEntity *CGameRules::GetPlayerSpawnSpot( CBasePlayer *pPlayer )
 bool CGameRules::IsSpawnPointValid( CBaseEntity *pSpot, CBasePlayer *pPlayer, bool bCheckPVS )
 {
 	bool bValid = pSpot->IsTriggered( pPlayer );
-	if ( bValid )
+	if ( !bValid )
+		return bValid;
+
+	Vector vecMins = pSpot->GetAbsOrigin() + pPlayer->GetCollideable()->OBBMins() * 1.25f;
+	Vector vecMaxs = pSpot->GetAbsOrigin() + pPlayer->GetCollideable()->OBBMaxs() * 1.25f;
+
+	if ( bCheckPVS )
 	{
-#ifdef BMS_WIN32_SERVER
-		Vector vecMins = pSpot->GetAbsOrigin() + pPlayer->GetCollideable()->OBBMins() * 1.25f;
-		Vector vecMaxs = pSpot->GetAbsOrigin() + pPlayer->GetCollideable()->OBBMaxs() * 1.25f;
-#else
-		Vector vecMins = pPlayer->GetCollideable()->OBBMins() * 1.25f + pSpot->GetAbsOrigin();
-		Vector vecMaxs = pPlayer->GetCollideable()->OBBMaxs() * 1.25f + pSpot->GetAbsOrigin();
-#endif
-
-		if ( bCheckPVS )
+		CBaseEntity *ent = NULL;
+		while ( ( ent = UTIL_EntitiesInPVS( pSpot, ent ) ) != NULL )
 		{
-			CBaseEntity *ent = NULL;
-			while ( ( ent = UTIL_EntitiesInPVS( pSpot, ent ) ) != NULL )
-			{
-				// if ent is a client, don't spawn in its view
-				if ( ent->IsPlayer() && ent->entindex() != pPlayer->entindex() )
-					return false;
-			}
-		}
-
-		CBaseEntity *pList[32];
-		CFlaggedEntitiesEnum boxEnum( pList, ARRAYSIZE( pList ), FL_CLIENT | FL_FAKECLIENT );
-		int count = UTIL_EntitiesInBox( vecMins, vecMaxs, &boxEnum );
-		for ( int i = 0; i < count; i++ )
-		{
-			// if ent is a client, don't spawn on 'em
-			if ( pList[i]->IsPlayer() && pList[i]->entindex() != pPlayer->entindex() )
+			// if ent is a client, don't spawn in its view
+			if ( ent->IsPlayer() && ent->entindex() != pPlayer->entindex() )
 				return false;
 		}
 	}
 
-	return bValid;
+	CBaseEntity *pList[32];
+	CFlaggedEntitiesEnum boxEnum( pList, ARRAYSIZE( pList ), FL_CLIENT | FL_FAKECLIENT );
+	int count = UTIL_EntitiesInBox( vecMins, vecMaxs, &boxEnum );
+	for ( int i = 0; i < count; i++ )
+	{
+		// if ent is a client, don't spawn on 'em
+		if ( pList[i]->IsPlayer() && pList[i]->entindex() != pPlayer->entindex() )
+			return false;
+	}
+
+	return true;
 #line 220
 }
 
