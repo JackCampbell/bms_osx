@@ -5094,7 +5094,6 @@ bool C_BaseAnimating::GetRagdollInitBoneArrays( matrix3x4_t *pDeltaBones0, matri
 
 void C_BaseAnimating::CopyRagdollAnimationLayers( C_BaseAnimating *pSource )
 {
-#ifdef _MSC_VER
 	m_SequenceTransitioner.m_animationQueue.RemoveAll();
 	int nCount = pSource->m_SequenceTransitioner.m_animationQueue.Count();
 	m_SequenceTransitioner.m_animationQueue.EnsureCount( nCount );
@@ -5102,18 +5101,6 @@ void C_BaseAnimating::CopyRagdollAnimationLayers( C_BaseAnimating *pSource )
 	{
 		m_SequenceTransitioner.m_animationQueue[i] = pSource->m_SequenceTransitioner.m_animationQueue[i];
 	}
-#else
-	CUtlVector< C_AnimationLayer > &layers = m_SequenceTransitioner.m_animationQueue;
-	layers.RemoveAll();
-	int nCount = pSource->m_SequenceTransitioner.m_animationQueue.Count();
-	if ( nCount <= 0 )
-		return;
-	layers.SetCount( nCount );
-	for ( int i = 0; i < nCount; i++ )
-	{
-		layers[i] = pSource->m_SequenceTransitioner.m_animationQueue[i];
-	}
-#endif
 }
 
 C_BaseAnimating *C_BaseAnimating::CreateRagdollCopy( const SClientRagdollParams &params, bool bHideSelf )
