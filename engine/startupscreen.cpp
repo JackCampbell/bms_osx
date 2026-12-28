@@ -490,12 +490,7 @@ bool StartupScreen_Draw( int nWidth, int nHeight )
 	CUtlVector< vgui::HFont > fonts;
 	for ( KeyValues *pLayer = pKV->GetFirstTrueSubKey(); pLayer; pLayer = pLayer->GetNextTrueSubKey() )
 	{
-		vgui::HFont hFont;
-		if ( !V_stricmp( pLayer->GetString( "type", "" ), "text" ) )
-			hFont = CreateLayerFont( pLayer, flScale );
-		else
-			hFont = 0;
-		fonts.AddToTail( hFont );
+		fonts.AddToTail( !V_stricmp( pLayer->GetString( "type", "" ), "text" ) ? CreateLayerFont( pLayer, flScale ) : 0 );
 	}
 
 	CMatRenderContextPtr pRenderContext( g_pMaterialSystem );
@@ -514,9 +509,9 @@ bool StartupScreen_Draw( int nWidth, int nHeight )
 		g_pMaterialSystem->SwapBuffers();
 	}
 
-	for ( int i = 0; i < s_StartupScreenTextures.MaxElement(); i++ )
+	FOR_EACH_DICT_FAST( s_StartupScreenTextures, i )
 	{
-		if ( s_StartupScreenTextures.IsValidIndex( i ) && s_StartupScreenTextures[i] != -1 )
+		if ( s_StartupScreenTextures[i] != -1 )
 		{
 			g_pMatSystemSurface->DestroyTextureID( s_StartupScreenTextures[i] );
 		}
