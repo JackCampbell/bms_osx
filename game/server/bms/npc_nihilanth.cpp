@@ -5040,6 +5040,9 @@ bool CNPC_Nihilanth::TelePropProcessSpawnQueue( bool bForce )
 		flForceStart = sk_nihi_teloported_junk_launch_force_starting_p4.GetFloat();
 		flForceEnd = sk_nihi_teloported_junk_launch_force_ending_p4.GetFloat();
 		break;
+
+	default:
+		break;
 	}
 
 	for ( int i = 0; i < nSpawn; i++ )
