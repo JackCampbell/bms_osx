@@ -69,7 +69,7 @@ void DrawGBBrush_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params,
 		{
 			bool bSeamlessMapping = ( ( info.m_nSeamlessMappingScale != -1 ) && 
 									  ( params[info.m_nSeamlessMappingScale]->GetFloatValue() != 0.0 ) );
-			int nSpecMode = !pContextData->m_bForceMinimal ? GetIntParam( info.m_nSpecMapMode, params ) : 0;
+			int nSpecMode = ( !pContextData->m_bForceMinimal && info.m_nSpecMapMode != -1 ) ? params[info.m_nSpecMapMode]->GetIntValue() : 0;
 #else
 		if ( bNeedRegenStaticCmds || pShaderShadow )
 		{
@@ -504,9 +504,9 @@ void DrawGBBrush_DX9( CBaseVSShader *pShader, IMaterialVar** params, bool hasFla
 									  ( params[info.m_nSeamlessMappingScale]->GetFloatValue() != 0.0 ) );
 
 #ifdef _MSC_VER
-			int nSpecMode = !pContextData->m_bForceMinimal ? GetIntParam( info.m_nSpecMapMode, params ) : 0;
+			int nSpecMode = ( !pContextData->m_bForceMinimal && info.m_nSpecMapMode != -1 ) ? params[info.m_nSpecMapMode]->GetIntValue() : 0;
 			bool bHasSpecMap = !hasSelfIllum && nSpecMode && IsTextureSet( info.m_nSpecMapTexture, params );
-			int nMossMode = !pContextData->m_bForceMinimal ? GetIntParam( info.m_nMossEnable, params ) : 0;
+			int nMossMode = ( !pContextData->m_bForceMinimal && info.m_nMossEnable != -1 ) ? params[info.m_nMossEnable]->GetIntValue() : 0;
 			bool bHasMoss = !hasSelfIllum && nMossMode && IsTextureSet( info.m_nMossTexture, params );
 #else
 			bool bHasSpecMap = !pContextData->m_bForceMinimal && !hasSelfIllum && GetIntParam( info.m_nSpecMapMode, params ) && IsTextureSet( info.m_nSpecMapTexture, params );
@@ -935,7 +935,7 @@ void DrawGBBrush_DX9( CBaseVSShader *pShader, IMaterialVar** params, bool hasFla
 					pContextData->m_SemiStaticCmdsOut.BindTexture( pShader, SHADER_SAMPLER7, info.m_nBaseTexture2, info.m_nBaseTexture2Frame );
 			}
 
-			if( hasNormalMapAlphaEnvmapMask || hasBump )
+			if( hasBump || hasNormalMapAlphaEnvmapMask )
 			{
 				if( !g_pConfig->m_bFastNoBump && !pContextData->m_bOnePixelTextures )
 				{
@@ -1001,9 +1001,9 @@ void DrawGBBrush_DX9( CBaseVSShader *pShader, IMaterialVar** params, bool hasFla
 			}
 
 #ifdef _MSC_VER
-			int nSpecMode = !pContextData->m_bForceMinimal ? GetIntParam( info.m_nSpecMapMode, params ) : 0;
+			int nSpecMode = ( !pContextData->m_bForceMinimal && info.m_nSpecMapMode != -1 ) ? params[info.m_nSpecMapMode]->GetIntValue() : 0;
 			bool bHasSpecMap = !hasSelfIllum && nSpecMode && IsTextureSet( info.m_nSpecMapTexture, params );
-			int nMossMode = !pContextData->m_bForceMinimal ? GetIntParam( info.m_nMossEnable, params ) : 0;
+			int nMossMode = ( !pContextData->m_bForceMinimal && info.m_nMossEnable != -1 ) ? params[info.m_nMossEnable]->GetIntValue() : 0;
 			bool bHasMoss = !hasSelfIllum && nMossMode && IsTextureSet( info.m_nMossTexture, params );
 #else
 			bool bHasSpecMap = !pContextData->m_bForceMinimal && !hasSelfIllum && GetIntParam( info.m_nSpecMapMode, params ) && IsTextureSet( info.m_nSpecMapTexture, params );

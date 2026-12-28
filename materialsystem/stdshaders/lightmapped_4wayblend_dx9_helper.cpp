@@ -527,8 +527,8 @@ void DrawLightmapped_4WayBlend_DX9( CBaseVSShader *pShader, IMaterialVar** param
 				int bumpmap_variant=(hasSSBump) ? 2 : hasBump;
 
 				bool bCSMStaticEnabled = g_pHardwareConfig->SupportsCascadedShadowMapping() && !g_pConfig->bEditMode && !pShader->CanUseEditorMaterials();
-				if ( pShaderAPI )
-					bCSMStaticEnabled = bCSMStaticEnabled && pShaderAPI->IsCascadedShadowMapping();
+				if ( pShaderAPI && bCSMStaticEnabled )
+					bCSMStaticEnabled = pShaderAPI->IsCascadedShadowMapping();
 
 				DECLARE_STATIC_VERTEX_SHADER( lightmapped_4wayblend_vs30 );
 				SET_STATIC_VERTEX_SHADER_COMBO( ENVMAP_MASK,  hasEnvmapMask );
@@ -824,18 +824,25 @@ void DrawLightmapped_4WayBlend_DX9( CBaseVSShader *pShader, IMaterialVar** param
 
 		float envmapContrast = params[info.m_nEnvmapContrast]->GetFloatValue();
 
-		bool bCSMEnabled = false;
-		if ( !hasFlashlight && pShaderAPI->IsCascadedShadowMapping() && g_pHardwareConfig->SupportsCascadedShadowMapping() && !g_pConfig->bEditMode && !pShader->CanUseEditorMaterials() )
+		bool bCSMEnabled;
+		if ( !hasFlashlight )
+			bCSMEnabled = pShaderAPI->IsCascadedShadowMapping() && g_pHardwareConfig->SupportsCascadedShadowMapping() && !g_pConfig->bEditMode && !pShader->CanUseEditorMaterials();
+		else
+			bCSMEnabled = false;
+		if ( bCSMEnabled )
 		{
 			ITexture *pDepthTextureAtlas = NULL;
 			const CascadedShadowMappingState_t &cascadeState = pShaderAPI->GetCascadedShadowMappingState( &pDepthTextureAtlas, true );
 			if ( pDepthTextureAtlas )
 			{
-				bCSMEnabled = true;
 				DynamicCmdsOut.BindTexture( pShader, SHADER_SAMPLER15, pDepthTextureAtlas, 0 );
 				Vector4D vCascadeParams( cascadeState.m_flData0, cascadeState.m_flData1, 0.0f, 0.0f );
 				DynamicCmdsOut.SetPixelShaderConstant( 64, cascadeState.m_vLightColor.Base(), 2 );
 				DynamicCmdsOut.SetPixelShaderConstant( 66, vCascadeParams.Base(), 1 );
+			}
+			else
+			{
+				bCSMEnabled = false;
 			}
 		}
 
