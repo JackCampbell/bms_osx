@@ -590,7 +590,10 @@ bool CNPC_Apache::CanFireRocketsAtTarget()
 	if ( DotProduct( vecToTarget, vecForward ) <= sk_apache_rocket_min_rocket_dot.GetFloat() )
 		return false;
 
-	return !HasCondition( COND_ENEMY_OCCLUDED ) || m_bBlindfire;
+	if ( !HasCondition( COND_ENEMY_OCCLUDED ) )
+		return true;
+
+	return m_bBlindfire;
 }
 
 void CNPC_Apache::AttemptToFireRockets()

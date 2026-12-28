@@ -2755,38 +2755,36 @@ int CNPC_Xort::SelectSchedule( void )
 
 		sk_xort_state_override.SetValue( -1 );
 
-		if ( m_nXortState != XORT_STATE_POSSESSED && m_hXontrollerOwner )
+		if ( m_nXortState != XORT_STATE_POSSESSED )
 			m_hXontrollerOwner = NULL;
 	}
 
-	if ( m_NPCState != NPC_STATE_COMBAT )
+	if ( m_NPCState == NPC_STATE_COMBAT )
+		return SelectCombatSchedule();
+
+	if ( m_bHasFearNodes && m_bAfraidOfControllers && m_nFearLevel > -2 )
 	{
-		if ( m_bHasFearNodes && m_bAfraidOfControllers && m_nFearLevel >= -1 )
-		{
-			m_failSchedule = SCHED_XORT_TAKE_COVER;
-			return SCHED_XORT_RUN_TO_FEAR_HINT_NODE_LOOPED;
-		}
-
-		if ( HasCondition( COND_XORT_CAN_SEARCH_FOR_HEAL ) )
-			return SCHED_XORT_RUN_TO_HEAL_NODE;
-
-		if ( m_nXortState == XORT_STATE_NEUTRAL )
-		{
-			if ( HasCondition( COND_XORT_SEARCH_FEAR_NODE ) && !HasCondition( COND_CAN_MELEE_ATTACK1 ) )
-			{
-				m_failSchedule = SCHED_CHASE_ENEMY;
-				return SCHED_TAKE_COVER_FROM_ENEMY;
-			}
-
-			if ( !m_bMakeThemStationary && HasCondition( COND_GIVE_WAY ) )
-				return SCHED_MOVE_AWAY;
-		}
-
-		BehaviorSelectSchedule();
-		return BaseClass::SelectSchedule();
+		m_failSchedule = SCHED_XORT_TAKE_COVER;
+		return SCHED_XORT_RUN_TO_FEAR_HINT_NODE_LOOPED;
 	}
 
-	return SelectCombatSchedule();
+	if ( HasCondition( COND_XORT_CAN_SEARCH_FOR_HEAL ) )
+		return SCHED_XORT_RUN_TO_HEAL_NODE;
+
+	if ( m_nXortState == XORT_STATE_NEUTRAL )
+	{
+		if ( HasCondition( COND_XORT_SEARCH_FEAR_NODE ) && !HasCondition( COND_CAN_MELEE_ATTACK1 ) )
+		{
+			m_failSchedule = SCHED_CHASE_ENEMY;
+			return SCHED_TAKE_COVER_FROM_ENEMY;
+		}
+
+		if ( !m_bMakeThemStationary && HasCondition( COND_GIVE_WAY ) )
+			return SCHED_MOVE_AWAY;
+	}
+
+	BehaviorSelectSchedule();
+	return BaseClass::SelectSchedule();
 }
 
 void CNPC_Xort::OnScheduleChange( void )
