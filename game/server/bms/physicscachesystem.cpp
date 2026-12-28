@@ -66,7 +66,10 @@ CBaseEntity *CPhysicsCacheSystem::FindTargetsInRadiusSqr( CBaseEntity *pStartEnt
 
 		for ( ; i != m_Entities.InvalidIndex(); i = m_Entities.Next( i ) )
 		{
-			if ( m_Entities[i] && m_Entities[i]->GetAbsOrigin().DistToSqr( vecOrigin ) < flRadiusSqr )
+			if ( !m_Entities[i] )
+				continue;
+
+			if ( m_Entities[i]->GetAbsOrigin().DistToSqr( vecOrigin ) < flRadiusSqr )
 				return m_Entities[i];
 		}
 	}

@@ -59,16 +59,13 @@ void CPsychokinesisProjectile::HomingThink()
 	Vector vecDir = pTarget->GetAbsOrigin() - GetAbsOrigin();
 	float flDist = VectorNormalize( vecDir );
 
-	float flTime = flCurTime + 1.0f - m_flSpawnTime;
-	float flSpeed = flTime * flTime * 1024.0f;
-	flSpeed = MIN( flSpeed, 8192.0f );
+	float flSpeed = MIN( powf( flCurTime - m_flSpawnTime + 1.0f, 2.0f ) * 1024.0f, 8192.0f );
 	if ( flDist < 128.0f )
 	{
 		flSpeed = flDist * 8.0f;
 	}
 
-	vecDir *= flSpeed;
-	SetAbsVelocity( vecDir );
+	SetAbsVelocity( vecDir * flSpeed );
 
 	if ( flDist < 64.0f )
 	{

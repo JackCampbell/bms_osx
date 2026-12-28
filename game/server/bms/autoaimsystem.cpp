@@ -368,10 +368,7 @@ bool CAutoAimGameSystem::ShouldAddEntity( CBaseEntity *pEntity ) const
 	if ( !( pEntity->GetFlags() & FL_AIMTARGET ) )
 		return false;
 
-	if ( pEntity->IsNPC() && !pEntity->IsAlive() )
-		return false;
-
-	if ( !pEntity->edict() )
+	if ( ( pEntity->IsNPC() && !pEntity->IsAlive() ) || !pEntity->edict() )
 		return false;
 
 	if ( pEntity->IsMarkedForDeletion() )

@@ -1992,8 +1992,8 @@ void CBaseEntity::PhysicsStepRunTimestep( float timestep )
 	//   swimming monsters who are in the water
 	inwater = PhysicsCheckWater();
 
-	float fFallingSpeed = GetAbsVelocity()[2];
 	bool isfalling = false;
+	float fFallingSpeed = GetAbsVelocity()[2];
 
 	if ( !wasonground )
 	{

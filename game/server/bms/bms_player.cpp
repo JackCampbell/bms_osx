@@ -1632,7 +1632,7 @@ bool CBlackMesaPlayer::WantsLagCompensationOnEntity( const CBaseEntity *pEntity,
 
 	// get max distance player could have moved within max lag compensation time, 
 	// multiply by 1.5 to to avoid "dead zones"  (sqrt(2) would be the exact value)
-	float flMaxSpeed = pEntity->IsPlayer() ? ToBasePlayer( const_cast< CBaseEntity * >( pEntity ) )->MaxSpeed() : bm_lagcompensation_default_maxspeed.GetFloat();
+	float flMaxSpeed = ToBasePlayer( const_cast< CBaseEntity * >( pEntity ) ) ? ToBasePlayer( const_cast< CBaseEntity * >( pEntity ) )->MaxSpeed() : bm_lagcompensation_default_maxspeed.GetFloat();
 
 	float flMaxDistance = bm_lagcompensation_speedmult.GetFloat() * flMaxSpeed * sv_maxunlag.GetFloat();
 	if ( bm_lagcompensation_playerdist.GetFloat() > 0.0f )
@@ -1641,7 +1641,7 @@ bool CBlackMesaPlayer::WantsLagCompensationOnEntity( const CBaseEntity *pEntity,
 	}
 
 	// If the player is within this distance, lag compensate them in case they're running past us.
-	if ( VectorLength( vHisOrigin - vMyOrigin ) < flMaxDistance )
+	if ( ( vHisOrigin - vMyOrigin ).Length() < flMaxDistance )
 		return true;
 
 	// If their origin is not within a 45 degree cone in front of us, no need to lag compensate.
@@ -1652,7 +1652,7 @@ bool CBlackMesaPlayer::WantsLagCompensationOnEntity( const CBaseEntity *pEntity,
 	VectorNormalize( vDiff );
 
 	float flCosAngle = 0.707107f;	// 45 degree angle
-	if ( DotProduct( vDiff, vForward ) < flCosAngle )
+	if ( vForward.Dot( vDiff ) < flCosAngle )
 		return false;
 
 	return true;

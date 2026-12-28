@@ -44,26 +44,26 @@ bool CDirectorAIBotSpawner::Init( KeyValues *pKeyValues )
 //-----------------------------------------------------------------------------
 IDirectorSpawner *DirectorSpawner::ParseSpawner( KeyValues *pKeyValues )
 {
-	if ( !pKeyValues )
-		return NULL;
-
-	const char *pszName = pKeyValues->GetName();
-	if ( !pszName )
-		return NULL;
-
-	if ( !V_stricmp( pszName, "AIBot" ) )
+	if ( pKeyValues )
 	{
-		CDirectorAIBotSpawner *pSpawner = new CDirectorAIBotSpawner();
-		if ( !pSpawner->Init( pKeyValues ) )
+		const char *pszName = pKeyValues->GetName();
+		if ( pszName )
 		{
-			delete pSpawner;
+			if ( !V_stricmp( pszName, "AIBot" ) )
+			{
+				CDirectorAIBotSpawner *pSpawner = new CDirectorAIBotSpawner();
+				if ( !pSpawner->Init( pKeyValues ) )
+				{
+					delete pSpawner;
 #ifdef BMS_WIN32_SERVER
-			return NULL;
+					return NULL;
 #else
-			pSpawner = NULL;
+					pSpawner = NULL;
 #endif
+				}
+				return pSpawner;
+			}
 		}
-		return pSpawner;
 	}
 
 	return NULL;

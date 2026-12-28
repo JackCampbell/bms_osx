@@ -155,12 +155,15 @@ void CGameSystemAutoMapLoader::StartAutoMapLoading( void )
 		{
 			// strip carriage returns and spaces
 			char *pszOut = m_MapList[i];
-			for ( char *pszIn = m_MapList[i]; *pszIn; pszIn++ )
+			char *pszIn = pszOut;
+			while ( *pszIn )
 			{
 				if ( *pszIn != ' ' && *pszIn != '\r' )
 				{
-					*pszOut++ = *pszIn;
+					*pszOut = *pszIn;
+					pszOut++;
 				}
+				pszIn++;
 			}
 			*pszOut = '\0';
 
@@ -172,14 +175,14 @@ void CGameSystemAutoMapLoader::StartAutoMapLoading( void )
 			}
 		}
 
-		if ( m_MapList.Count() > 0 )
+		if ( m_MapList.Count() < 1 )
 		{
-			m_bActive = true;
-			LoadNextMap();
+			Warning( "BENCHMARK FAILED NO MAPS Found \n" );
 			return;
 		}
 
-		Warning( "BENCHMARK FAILED NO MAPS Found \n" );
+		m_bActive = true;
+		LoadNextMap();
 	}
 }
 

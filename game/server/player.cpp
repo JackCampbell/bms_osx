@@ -770,7 +770,7 @@ bool CBasePlayer::WantsLagCompensationOnEntity( const CBaseEntity *pEntity, cons
 
 	// get max distance player could have moved within max lag compensation time, 
 	// multiply by 1.5 to to avoid "dead zones"  (sqrt(2) would be the exact value)
-	float maxDistance = ( pEntity->IsPlayer() ? ToBasePlayer( (CBaseEntity*)pEntity )->MaxSpeed() : 300.0f ) * 1.5f * sv_maxunlag.GetFloat();
+	float maxDistance = 1.5 * ( ToBasePlayer( (CBaseEntity*)pEntity ) ? ToBasePlayer( (CBaseEntity*)pEntity )->MaxSpeed() : 300.0f ) * sv_maxunlag.GetFloat();
 #line 775
 
 	// If the player is within this distance, lag compensate them in case they're running past us.
@@ -9197,10 +9197,11 @@ bool CUserMessageThrottleMgr::ShouldThrottle( CBasePlayer *pPlayer, const char *
 		return false;
 
 	int nBit = pPlayer->entindex() - 1;
-	if ( m_Throttle[idx].IsBitSet( nBit ) )
+	CBitVec< ABSOLUTE_PLAYER_LIMIT > &bits = m_Throttle[idx];
+	if ( bits.IsBitSet( nBit ) )
 		return true;
 
-	m_Throttle[idx].Set( nBit );
+	bits.Set( nBit );
 	return false;
 }
 

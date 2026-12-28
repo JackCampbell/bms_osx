@@ -151,8 +151,8 @@ class CAchievementEthicallyQuestionable : public CBaseAchievement
 			"BMS_EQ_CES_TEST",
 			"BMS_EQ_PRIMELASER_TEST",
 		};
-		m_iNumComponents = ARRAYSIZE( pszComponentNames );
 		m_pszComponentNames = pszComponentNames;
+		m_iNumComponents = ARRAYSIZE( pszComponentNames );
 		SetFlags( ACH_LISTEN_COMPONENT_EVENTS | ACH_HAS_COMPONENTS | ACH_SAVE_GLOBAL );
 		SetGoal( m_iNumComponents );
 		SetComponentPrefix( "BMS_EQ_" );
@@ -551,8 +551,8 @@ class CAchievementProfilicPopper : public CBaseAchievement
 			"BMS_PROFILIC_62",
 			"BMS_PROFILIC_63",
 		};
-		m_iNumComponents = ARRAYSIZE( pszComponentNames );
 		m_pszComponentNames = pszComponentNames;
+		m_iNumComponents = ARRAYSIZE( pszComponentNames );
 		SetFlags( ACH_LISTEN_COMPONENT_EVENTS | ACH_HAS_COMPONENTS | ACH_SAVE_GLOBAL );
 		SetGoal( m_iNumComponents );
 		SetComponentPrefix( "BMS_PROFILIC_" );
@@ -575,8 +575,8 @@ class CAchievementPhdPacifism : public CBaseAchievement
 			"BMS_PHD_c4a3c1",
 			"BMS_PHD_c4a3c2",
 		};
-		m_iNumComponents = ARRAYSIZE( pszComponentNames );
 		m_pszComponentNames = pszComponentNames;
+		m_iNumComponents = ARRAYSIZE( pszComponentNames );
 		SetFlags( ACH_LISTEN_COMPONENT_EVENTS | ACH_HAS_COMPONENTS | ACH_SAVE_GLOBAL );
 		SetGoal( m_iNumComponents );
 		SetComponentPrefix( "BMS_PHD_" );
@@ -711,8 +711,8 @@ class CAchievementPostMortem : public CBaseAchievement
 			"BMS_PM_6",
 			"BMS_PM_7",
 		};
-		m_iNumComponents = ARRAYSIZE( pszComponentNames );
 		m_pszComponentNames = pszComponentNames;
+		m_iNumComponents = ARRAYSIZE( pszComponentNames );
 		SetFlags( ACH_LISTEN_MAP_EVENTS | ACH_LISTEN_COMPONENT_EVENTS | ACH_HAS_COMPONENTS | ACH_SAVE_GLOBAL );
 		SetGoal( m_iNumComponents );
 		SetComponentPrefix( "BMS_PM_" );

@@ -86,7 +86,8 @@ void CBlackMesaHeatMap::Serialize( const char *pszFileName )
 	char szFileName[MAX_PATH];
 	if ( !pszFileName )
 	{
-		V_sprintf_safe( szFileName, "heatmaps/%s.%lf.hm", STRING( gpGlobals->mapname ), Plat_FloatTime() );
+		double flTime = Plat_FloatTime();
+		V_sprintf_safe( szFileName, "heatmaps/%s.%lf.hm", STRING( gpGlobals->mapname ), flTime );
 	}
 	else
 	{
@@ -94,20 +95,22 @@ void CBlackMesaHeatMap::Serialize( const char *pszFileName )
 	}
 
 	FileHandle_t hFile = filesystem->Open( szFileName, "w" );
-	if ( !hFile )
+	if ( hFile )
+	{
+		for ( int i = 0; i < m_DeathInfo.Count(); i++ )
+		{
+			char szLine[1024];
+			const Vector &vecPos = m_DeathInfo[i].vecPos;
+			V_sprintf_safe( szLine, "%4.3f;%4.3f;%4.3f;\n", vecPos.x, vecPos.y, vecPos.z );
+			filesystem->Write( szLine, strlen( szLine ), hFile );
+		}
+
+		filesystem->Close( hFile );
+	}
+	else
 	{
 		Warning( "Could not open a file handle to %s! Heatmaps not written.\n", szFileName );
-		return;
 	}
-
-	for ( int i = 0; i < m_DeathInfo.Count(); i++ )
-	{
-		char szLine[1024];
-		V_sprintf_safe( szLine, "%4.3f;%4.3f;%4.3f;\n", m_DeathInfo[i].vecPos.x, m_DeathInfo[i].vecPos.y, m_DeathInfo[i].vecPos.z );
-		filesystem->Write( szLine, strlen( szLine ), hFile );
-	}
-
-	filesystem->Close( hFile );
 }
 
 CON_COMMAND( bm_heatmap_unserialize, "Reads heatmap data in." )

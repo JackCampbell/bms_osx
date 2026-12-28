@@ -83,7 +83,10 @@ void CGameSystemTacticalAwareness::UpdateTacticalAwareness( int iFirstNode, int 
 //-----------------------------------------------------------------------------
 void CGameSystemTacticalAwareness::FrameUpdatePostEntityThink()
 {
-	if ( !ai_tactical_awareness_enable.GetBool() || !g_pBigAINet )
+	if ( !ai_tactical_awareness_enable.GetBool() )
+		return;
+
+	if ( !g_pBigAINet )
 		return;
 
 	int nNodes = g_pBigAINet->NumNodes();
