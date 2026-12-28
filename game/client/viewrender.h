@@ -206,22 +206,22 @@ FrustumCache_t *FrustumCache( void );
 //-----------------------------------------------------------------------------
 struct WorldViewFlags_t
 {
-	bool m_bUnknown0;
-	bool m_bUnknown1;
-	bool m_bUnknown2;
-	bool m_bUnknown3;
-	bool m_bUnknown4;
-	bool m_bUnknown5;
-	bool m_bUnknown6;
-	bool m_bUnknown7;
-	bool m_bUnknown8;
-	bool m_bUnknown9;
-	bool m_bUnknown10;
-	bool m_bUnknown11;
-	bool m_bUnknown12;
-	bool m_bUnknown13;
-	bool m_bUnknown14;
-	bool m_bUnknown15;
+	bool m_bUnknown0 = false;
+	bool m_bUnknown1 = false;
+	bool m_bUnknown2 = false;
+	bool m_bUnknown3 = false;
+	bool m_bUnknown4 = false;
+	bool m_bUnknown5 = false;
+	bool m_bUnknown6 = false;
+	bool m_bUnknown7 = false;
+	bool m_bUnknown8 = false;
+	bool m_bUnknown9 = false;
+	bool m_bUnknown10 = false;
+	bool m_bUnknown11 = false;
+	bool m_bUnknown12 = false;
+	bool m_bUnknown13 = false;
+	bool m_bUnknown14 = false;
+	bool m_bUnknown15 = false;
 };
 
 

@@ -2879,18 +2879,8 @@ void CViewRender::DrawWorldAndEntities( bool bDrawSkybox, const CViewSetup &view
 
 	WaterRenderInfo_t info;
 	DetermineWaterRenderInfo( fogVolumeInfo, info );
+	static const WorldViewFlags_t s_NoViewFlags;
 
-#ifdef _MSC_VER
-	struct EmptyGBufferFlags_t
-	{
-		int m_nData[4];
-		EmptyGBufferFlags_t() { m_nData[0] = 0; m_nData[1] = 0; m_nData[2] = 0; m_nData[3] = 0; }
-	};
-	static EmptyGBufferFlags_t s_EmptyGBufferFlags;
-#define CLEAR_GBUFFER_FLAGS( arr ) ( *reinterpret_cast< EmptyGBufferFlags_t * >( &(arr) ) = s_EmptyGBufferFlags )
-#else
-#define CLEAR_GBUFFER_FLAGS( arr ) V_memset( &(arr), 0, sizeof( arr ) )
-#endif
 
 	bool bMonitorView = ( CurrentViewID() & VIEW_MONITOR ) != 0;
 
@@ -2910,7 +2900,7 @@ void CViewRender::DrawWorldAndEntities( bool bDrawSkybox, const CViewSetup &view
 			}
 			else
 			{
-				CLEAR_GBUFFER_FLAGS( pGlassReflectionView->m_ViewFlags );
+				pGlassReflectionView->m_ViewFlags = s_NoViewFlags;
 			}
 			AddViewToScene( pGlassReflectionView );
 
@@ -2924,7 +2914,7 @@ void CViewRender::DrawWorldAndEntities( bool bDrawSkybox, const CViewSetup &view
 			}
 			else
 			{
-				CLEAR_GBUFFER_FLAGS( pGlassRefractionView->m_ViewFlags );
+				pGlassRefractionView->m_ViewFlags = s_NoViewFlags;
 			}
 			AddViewToScene( pGlassRefractionView );
 		}
@@ -2942,9 +2932,8 @@ void CViewRender::DrawWorldAndEntities( bool bDrawSkybox, const CViewSetup &view
 		}
 		else
 		{
-			CLEAR_GBUFFER_FLAGS( pNoWaterView->m_ViewFlags );
+			pNoWaterView->m_ViewFlags = s_NoViewFlags;
 		}
-#undef CLEAR_GBUFFER_FLAGS
 		AddViewToScene( pNoWaterView );
 		return;
 	}
@@ -3660,14 +3649,6 @@ CRendering3dView::CRendering3dView(CViewRender *pMainView) :
 	m_DrawFlags( 0 ),
 	m_ClearFlags( 0 )
 {
-#ifdef _MSC_VER
-	( (int *)&m_ViewFlags )[0] = 0;
-	( (int *)&m_ViewFlags )[1] = 0;
-	( (int *)&m_ViewFlags )[2] = 0;
-	( (int *)&m_ViewFlags )[3] = 0;
-#else
-	V_memset( &m_ViewFlags, 0, sizeof( m_ViewFlags ) );
-#endif
 }
 
 
@@ -7397,18 +7378,8 @@ void CAboveWaterView::Draw()
 	// eye is outside of water
 	
 	CMatRenderContextPtr pRenderContext( materials );
+	static const WorldViewFlags_t s_NoViewFlags;
 
-#ifdef _MSC_VER
-	struct EmptyGBufferFlags_t
-	{
-		int m_nData[4];
-		EmptyGBufferFlags_t() { m_nData[0] = 0; m_nData[1] = 0; m_nData[2] = 0; m_nData[3] = 0; }
-	};
-	static EmptyGBufferFlags_t s_EmptyGBufferFlags;
-#define CLEAR_GBUFFER_FLAGS( arr ) ( *reinterpret_cast< EmptyGBufferFlags_t * >( &(arr) ) = s_EmptyGBufferFlags )
-#else
-#define CLEAR_GBUFFER_FLAGS( arr ) V_memset( &(arr), 0, sizeof( arr ) )
-#endif
 	
 	// render the reflection
 	if( m_waterInfo.m_bReflect )
@@ -7422,7 +7393,7 @@ void CAboveWaterView::Draw()
 		}
 		else
 		{
-			CLEAR_GBUFFER_FLAGS( m_ReflectionView.m_ViewFlags );
+			m_ReflectionView.m_ViewFlags = s_NoViewFlags;
 		}
 		m_pMainView->AddViewToScene( &m_ReflectionView );
 	}
@@ -7443,7 +7414,7 @@ void CAboveWaterView::Draw()
 		}
 		else
 		{
-			CLEAR_GBUFFER_FLAGS( m_RefractionView.m_ViewFlags );
+			m_RefractionView.m_ViewFlags = s_NoViewFlags;
 		}
 		m_pMainView->AddViewToScene( &m_RefractionView );
 
@@ -7485,7 +7456,7 @@ void CAboveWaterView::Draw()
 	{
 		if ( bMonitorView )
 		{
-			CLEAR_GBUFFER_FLAGS( m_ViewFlags );
+			m_ViewFlags = s_NoViewFlags;
 		}
 		else
 		{
@@ -7494,7 +7465,6 @@ void CAboveWaterView::Draw()
 			m_ViewFlags.m_bUnknown4 = true;
 		}
 	}
-#undef CLEAR_GBUFFER_FLAGS
 
 	// render the world
 	DrawSetup( pRenderContext, m_waterHeight, m_DrawFlags, m_waterZAdjust );
@@ -7722,18 +7692,8 @@ void CUnderWaterView::Draw()
 	bool bMonitorView = ( CurrentViewID() & VIEW_MONITOR ) != 0;
 
 	CMatRenderContextPtr pRenderContext( materials );
+	static const WorldViewFlags_t s_NoViewFlags;
 
-#ifdef _MSC_VER
-	struct EmptyGBufferFlags_t
-	{
-		int m_nData[4];
-		EmptyGBufferFlags_t() { m_nData[0] = 0; m_nData[1] = 0; m_nData[2] = 0; m_nData[3] = 0; }
-	};
-	static EmptyGBufferFlags_t s_EmptyGBufferFlags;
-#define CLEAR_GBUFFER_FLAGS( arr ) ( *reinterpret_cast< EmptyGBufferFlags_t * >( &(arr) ) = s_EmptyGBufferFlags )
-#else
-#define CLEAR_GBUFFER_FLAGS( arr ) V_memset( &(arr), 0, sizeof( arr ) )
-#endif
 
 	// render refraction (out of water)
 	if ( m_waterInfo.m_bRefract )
@@ -7748,7 +7708,7 @@ void CUnderWaterView::Draw()
 		}
 		else
 		{
-			CLEAR_GBUFFER_FLAGS( m_RefractionView.m_ViewFlags );
+			m_RefractionView.m_ViewFlags = s_NoViewFlags;
 		}
 		m_pMainView->AddViewToScene( &m_RefractionView );
 	}
@@ -7784,9 +7744,8 @@ void CUnderWaterView::Draw()
 	}
 	else
 	{
-		CLEAR_GBUFFER_FLAGS( m_ViewFlags );
+		m_ViewFlags = s_NoViewFlags;
 	}
-#undef CLEAR_GBUFFER_FLAGS
 
 	DrawSetup( pRenderContext, m_waterHeight, m_DrawFlags, m_waterZAdjust );
 	SetFogVolumeState( m_fogInfo, false );
