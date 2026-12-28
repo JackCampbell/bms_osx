@@ -709,7 +709,8 @@ private:
 	public: \
 		static inline void NetworkStateChanged( void *pNetworkVar, void *pChangedPtr ) \
 		{ \
-			CHECK_USENETWORKVARS ((ThisClass*)(((char*)pNetworkVar) - MyOffsetOf(ThisClass,networkVarName)))->stateChangedFn( pChangedPtr ); \
+			ThisClass *pThis = (ThisClass*)(((char*)pNetworkVar) - MyOffsetOf(ThisClass,networkVarName)); \
+			CHECK_USENETWORKVARS pThis->stateChangedFn( pChangedPtr ); \
 		} \
 		static inline void NetworkStateChanged( void *pNetworkVar ) \
 		{ \
