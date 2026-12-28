@@ -2835,14 +2835,10 @@ int CNPC_XortEB::TranslateSchedule( int scheduleType )
 		return SCHED_XORTEB_RANGE_ATTACK;
 
 	case SCHED_CHASE_ENEMY:
-		if ( m_pSquad && GetEnemy() && FVisible( GetEnemy(), MASK_BLOCKLOS ) )
+		if ( m_pSquad && GetEnemy() && FVisible( GetEnemy(), MASK_BLOCKLOS ) && ( GetEnemy()->GetAbsOrigin() - GetAbsOrigin() ).Length() > 256 )
 		{
-			float flDist = ( GetEnemy()->GetAbsOrigin() - GetAbsOrigin() ).Length();
-			if ( flDist > 256 )
-			{
-				if ( !OccupyStrategySlotRange( SQUAD_SLOT_ATTACK1, ( m_pSquad->GetVisibleSquadMembers( this ) > 2 ) ) )
-					return SCHED_TAKE_COVER_FROM_ENEMY;
-			}
+			if ( !OccupyStrategySlotRange( SQUAD_SLOT_ATTACK1, ( m_pSquad->GetVisibleSquadMembers( this ) > 2 ) ) )
+				return SCHED_TAKE_COVER_FROM_ENEMY;
 		}
 		return SCHED_XORTEB_CHASE_ENEMY;
 
