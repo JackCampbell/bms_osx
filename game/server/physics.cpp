@@ -688,12 +688,7 @@ bool CCollisionEvent::ShouldFreezeObject( IPhysicsObject *pObject )
 		Vector contactPos;
 		Vector force;
 		// find the contact with the moveable object applying the most contact force
-#ifdef BMS_SCOUT_PHYSICS
-		if ( !FindMaxContact( pObject, pObject->GetMass() * 10, &pOtherObject, &contactPos, &force ) )
-			return true;
-#else
 		if ( FindMaxContact( pObject, pObject->GetMass() * 10, &pOtherObject, &contactPos, &force ) )
-#endif
 		{
 			CBaseEntity *pOther = static_cast<CBaseEntity *>(pOtherObject->GetGameData());
 			// this object can take damage, crush it

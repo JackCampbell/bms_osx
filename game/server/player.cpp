@@ -9197,10 +9197,11 @@ bool CUserMessageThrottleMgr::ShouldThrottle( CBasePlayer *pPlayer, const char *
 		return false;
 
 	int nBit = pPlayer->entindex() - 1;
-	if ( m_Throttle[idx].IsBitSet( nBit ) )
+	CBitVec< ABSOLUTE_PLAYER_LIMIT > &bits = m_Throttle[idx];
+	if ( bits.IsBitSet( nBit ) )
 		return true;
 
-	m_Throttle[idx].Set( nBit );
+	bits.Set( nBit );
 	return false;
 }
 
