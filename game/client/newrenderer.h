@@ -106,55 +106,64 @@ struct newLightShadowFace_t
 		switch ( m_nShadowType )
 		{
 		case NEWLIGHT_SHADOW_STATIC:
-			m_bState[0] = false;
-			m_bState[1] = true;
-			m_bState[2] = false;
-			m_bState[3] = true;
-			m_bState[4] = false;
+			m_bState0 = false;
+			m_bState1 = true;
+			m_bState2 = false;
+			m_bState3 = true;
+			m_bState4 = false;
 			break;
 		case NEWLIGHT_SHADOW_STATIONARY:
-			m_bState[0] = true;
-			m_bState[1] = true;
-			m_bState[2] = false;
-			m_bState[3] = true;
-			m_bState[4] = false;
+			m_bState0 = true;
+			m_bState1 = true;
+			m_bState2 = false;
+			m_bState3 = true;
+			m_bState4 = false;
 			break;
 		case NEWLIGHT_SHADOW_DYNAMIC:
-			m_bState[0] = false;
-			m_bState[1] = true;
-			m_bState[2] = false;
-			m_bState[3] = true;
-			m_bState[4] = true;
+			m_bState0 = false;
+			m_bState1 = true;
+			m_bState2 = false;
+			m_bState3 = true;
+			m_bState4 = true;
 			break;
 		default:
-			m_bState[0] = false;
-			m_bState[1] = false;
-			m_bState[2] = false;
-			m_bState[3] = false;
-			m_bState[4] = false;
+			m_bState0 = false;
+			m_bState1 = false;
+			m_bState2 = false;
+			m_bState3 = false;
+			m_bState4 = false;
 			break;
 		}
 	}
 
 	int			m_nShadowType;				// NEWLIGHT_SHADOW_*
-	union
-	{
-		int		m_nShadowRes;				// NEWLIGHT_SHADOWRES_*: shadow atlas slot size
-		float	m_flParams[7];				// [1] depth bias [2] slope bias [3] normal bias [4] near plane, [5] far plane, [6] FOV
-	};
+	int			m_nShadowRes;				// NEWLIGHT_SHADOWRES_*: shadow atlas slot size
+	float		m_flDepthBias;
+	float		m_flSlopeBias;
+	float		m_flNormalBias;
+	float		m_flNearZ;
+	float		m_flFarZ;
+	float		m_flFOV;
 	QAngle		m_angAngles;
 	Vector		m_vecOrigin;
 	float		m_flShadowRadius;			// < 0: the slot size's default
 	struct newLightPoint_t *m_pPointLight;	// owner (CNewRenderer::AddPointLight/AddCodeLight)
 	struct newLightSpot_t *m_pSpotLight;	// owner (CNewRenderer::AddSpotLight/AddCodeSpotLight)
-	bool		m_bFlags[4];
+	bool		m_bSRO_Brush;				// what the shadow map renders
+	bool		m_bSRO_StaticProp;
+	bool		m_bSRO_DynProps;
+	bool		m_bSRO_Trans;
 	int			m_nIndex;					// shadow atlas slot, -1: none
 	Vector4D	m_vecUnknown4c;
 	VMatrix		m_matShadow;
 	bool		m_bNeedsUpdate;
 	bool		m_bRendered;
 	int			m_nUpdateCount;
-	bool		m_bState[5];
+	bool		m_bState0;					// CNewRenderer::RenderShadowFace arguments
+	bool		m_bState1;
+	bool		m_bState2;
+	bool		m_bState3;
+	bool		m_bState4;
 };
 
 // What the deferred light shaders read (point lights: one shadow map per cube face; spot lights: [0])
@@ -221,9 +230,9 @@ struct newLightPoint_t
 #else
 			face.m_nShadowType = m_bFaceEnabled[i] ? m_nUnknown34[1] + 1 : 0;
 #endif
-			face.m_flParams[4] = 10.0f;
-			face.m_flParams[5] = m_flRange;
-			face.m_flParams[6] = 90.0f;
+			face.m_flNearZ = 10.0f;
+			face.m_flFarZ = m_flRange;
+			face.m_flFOV = 90.0f;
 			m_bFaceEnabled[i] = m_Faces[i].m_nShadowType > 0;
 		}
 	}
@@ -268,10 +277,10 @@ struct newLightSpot_t
 		newLightShadowFace_t &face = m_Face;
 		face.m_vecOrigin = m_vecOrigin;
 		int nShadowType = m_nUnknown60 + 1;
-		face.m_flParams[5] = m_flRange;
+		face.m_flFarZ = m_flRange;
 		face.m_nShadowType = nShadowType;
-		face.m_flParams[4] = 1.0f;
-		face.m_flParams[6] = 90.0f;
+		face.m_flNearZ = 1.0f;
+		face.m_flFOV = 90.0f;
 	}
 
 	void SetOriginAngles( Vector vecOrigin, QAngle angles )
@@ -362,13 +371,13 @@ inline void newLightPoint_t::Reset()
 
 		newLightShadowFace_t &face = m_Faces[i];
 		face.m_nShadowType = 0;
-		face.m_flParams[0] = 0.0f;
-		face.m_flParams[1] = 0.0002f;
-		face.m_flParams[2] = 2.0f;
-		face.m_flParams[3] = 1.0f;
-		face.m_flParams[4] = 0.0f;
-		face.m_flParams[5] = 0.1f;
-		face.m_flParams[6] = 90.0f;
+		face.m_nShadowRes = 0;
+		face.m_flDepthBias = 0.0002f;
+		face.m_flSlopeBias = 2.0f;
+		face.m_flNormalBias = 1.0f;
+		face.m_flNearZ = 0.0f;
+		face.m_flFarZ = 0.1f;
+		face.m_flFOV = 90.0f;
 		face.m_angAngles.Init();
 		face.m_vecOrigin.Init();
 		face.m_flShadowRadius = -1.0f;
@@ -378,15 +387,15 @@ inline void newLightPoint_t::Reset()
 		face.m_bNeedsUpdate = false;
 		face.m_bRendered = false;
 		face.m_nUpdateCount = 100;
-		face.m_bState[0] = false;
-		face.m_bState[1] = false;
-		face.m_bState[2] = false;
-		face.m_bState[3] = false;
-		face.m_bState[4] = false;
-		face.m_bFlags[0] = true;
-		face.m_bFlags[1] = true;
-		face.m_bFlags[2] = true;
-		face.m_bFlags[3] = true;
+		face.m_bState0 = false;
+		face.m_bState1 = false;
+		face.m_bState2 = false;
+		face.m_bState3 = false;
+		face.m_bState4 = false;
+		face.m_bSRO_Brush = true;
+		face.m_bSRO_StaticProp = true;
+		face.m_bSRO_DynProps = true;
+		face.m_bSRO_Trans = true;
 	}
 
 	m_bHasCookie = false;
@@ -426,13 +435,13 @@ inline void newLightSpot_t::Reset()
 
 	newLightShadowFace_t &face = m_Face;
 	face.m_nShadowType = 0;
-	face.m_flParams[0] = 0.0f;
-	face.m_flParams[1] = 0.0002f;
-	face.m_flParams[2] = 2.0f;
-	face.m_flParams[3] = 1.0f;
-	face.m_flParams[4] = 0.0f;
-	face.m_flParams[5] = 0.1f;
-	face.m_flParams[6] = 90.0f;
+	face.m_nShadowRes = 0;
+	face.m_flDepthBias = 0.0002f;
+	face.m_flSlopeBias = 2.0f;
+	face.m_flNormalBias = 1.0f;
+	face.m_flNearZ = 0.0f;
+	face.m_flFarZ = 0.1f;
+	face.m_flFOV = 90.0f;
 	face.m_angAngles.Init();
 	face.m_vecOrigin.Init();
 	face.m_flShadowRadius = -1.0f;
@@ -442,15 +451,15 @@ inline void newLightSpot_t::Reset()
 	face.m_bNeedsUpdate = false;
 	face.m_bRendered = false;
 	face.m_nUpdateCount = 100;
-	face.m_bState[0] = false;
-	face.m_bState[1] = false;
-	face.m_bState[2] = false;
-	face.m_bState[3] = false;
-	face.m_bState[4] = false;
-	face.m_bFlags[0] = true;
-	face.m_bFlags[1] = true;
-	face.m_bFlags[2] = true;
-	face.m_bFlags[3] = true;
+	face.m_bState0 = false;
+	face.m_bState1 = false;
+	face.m_bState2 = false;
+	face.m_bState3 = false;
+	face.m_bState4 = false;
+	face.m_bSRO_Brush = true;
+	face.m_bSRO_StaticProp = true;
+	face.m_bSRO_DynProps = true;
+	face.m_bSRO_Trans = true;
 
 	m_bHasCookie = false;
 	m_CookieTexture.Shutdown( false );

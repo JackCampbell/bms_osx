@@ -183,7 +183,7 @@ void C_XenGruntPod::CreateLightEffects( void )
 		CodeLightEnableShadows( m_pLight );
 		for ( int i = 0; i < 6; i++ )
 		{
-			m_pLight->m_Faces[i].m_flParams[4] = cl_agruntpod_dlights_nearZ.GetFloat();
+			m_pLight->m_Faces[i].m_flNearZ = cl_agruntpod_dlights_nearZ.GetFloat();
 			m_pLight->m_Faces[i].m_nShadowRes = nHigh;
 		}
 	}
@@ -227,7 +227,7 @@ void C_DynamicXenGruntPod::CreateLightEffects( void )
 		CodeLightEnableShadows( m_pLight );
 		for ( int i = 0; i < 6; i++ )
 		{
-			m_pLight->m_Faces[i].m_flParams[4] = cl_agruntpod_dlights_nearZ.GetFloat();
+			m_pLight->m_Faces[i].m_flNearZ = cl_agruntpod_dlights_nearZ.GetFloat();
 			m_pLight->m_Faces[i].m_nShadowRes = nHigh;
 		}
 	}

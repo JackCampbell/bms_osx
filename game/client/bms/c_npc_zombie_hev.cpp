@@ -103,7 +103,7 @@ void C_NPC_Zombie_Hev::ClientThink( void )
 			if ( m_nEnableFlashLightShadows && sk_zombie_hev_flashlight_shadow.GetInt() > 0 )
 			{
 				CodeSpotLightEnableShadow( m_pSpotLight );
-				m_pSpotLight->m_Face.m_flParams[4] = 10.0f;
+				m_pSpotLight->m_Face.m_flNearZ = 10.0f;
 			}
 
 			g_NewRenderer.AddCodeSpotLight( m_pSpotLight );

@@ -573,11 +573,11 @@ void CNewRenderer::SetupRendererCaps()
 	for ( int i = 0; i < 6; i++ )
 	{
 		m_PointLight47c.m_bFaceEnabled[i] = true;
-		m_PointLight47c.m_Faces[i].m_flParams[1] = nr_shadow_biasdepth.GetFloat();
-		m_PointLight47c.m_Faces[i].m_flParams[2] = nr_shadow_biasslope.GetFloat();
-		m_PointLight47c.m_Faces[i].m_flParams[4] = 1.0f;
-		m_PointLight47c.m_Faces[i].m_flParams[5] = m_PointLight47c.m_flRange;
-		m_PointLight47c.m_Faces[i].m_flParams[6] = 90.0f;
+		m_PointLight47c.m_Faces[i].m_flDepthBias = nr_shadow_biasdepth.GetFloat();
+		m_PointLight47c.m_Faces[i].m_flSlopeBias = nr_shadow_biasslope.GetFloat();
+		m_PointLight47c.m_Faces[i].m_flNearZ = 1.0f;
+		m_PointLight47c.m_Faces[i].m_flFarZ = m_PointLight47c.m_flRange;
+		m_PointLight47c.m_Faces[i].m_flFOV = 90.0f;
 		m_PointLight47c.m_Faces[i].m_vecOrigin = m_PointLight47c.m_vecOrigin;
 		m_PointLight47c.m_Faces[i].m_angAngles = GetCubeFaceAngles( i );
 		m_PointLight47c.m_Faces[i].m_nIndex = i;
@@ -597,11 +597,11 @@ void CNewRenderer::SetupRendererCaps()
 	spot.m_flUnknown4c = 2.0f;
 	spot.m_nUnknown60 = 2;
 	spot.m_bHasCookie = false;
-	spot.m_Face.m_flParams[1] = nr_shadow_biasdepth.GetFloat();
-	spot.m_Face.m_flParams[2] = nr_shadow_biasslope.GetFloat();
-	spot.m_Face.m_flParams[4] = 1.0f;
-	spot.m_Face.m_flParams[5] = spot.m_flRange;
-	spot.m_Face.m_flParams[6] = RAD2DEG( spot.m_flOuterAngle );
+	spot.m_Face.m_flDepthBias = nr_shadow_biasdepth.GetFloat();
+	spot.m_Face.m_flSlopeBias = nr_shadow_biasslope.GetFloat();
+	spot.m_Face.m_flNearZ = 1.0f;
+	spot.m_Face.m_flFarZ = spot.m_flRange;
+	spot.m_Face.m_flFOV = RAD2DEG( spot.m_flOuterAngle );
 	spot.m_Face.m_vecOrigin = spot.m_vecOrigin;
 	spot.m_Face.m_angAngles = vec3_angle;
 	spot.m_Face.m_nShadowType = NEWLIGHT_SHADOW_DYNAMIC;
@@ -1980,32 +1980,32 @@ void CNewRenderer::AddPointLight( newLightPoint_t *pLight )
 		switch ( face.m_nShadowType )
 		{
 		case NEWLIGHT_SHADOW_STATIC:
-			face.m_bState[0] = false;
-			face.m_bState[1] = true;
-			face.m_bState[2] = false;
-			face.m_bState[3] = true;
-			face.m_bState[4] = false;
+			face.m_bState0 = false;
+			face.m_bState1 = true;
+			face.m_bState2 = false;
+			face.m_bState3 = true;
+			face.m_bState4 = false;
 			break;
 		case NEWLIGHT_SHADOW_STATIONARY:
-			face.m_bState[0] = true;
-			face.m_bState[1] = true;
-			face.m_bState[2] = false;
-			face.m_bState[3] = true;
-			face.m_bState[4] = false;
+			face.m_bState0 = true;
+			face.m_bState1 = true;
+			face.m_bState2 = false;
+			face.m_bState3 = true;
+			face.m_bState4 = false;
 			break;
 		case NEWLIGHT_SHADOW_DYNAMIC:
-			face.m_bState[0] = false;
-			face.m_bState[1] = true;
-			face.m_bState[2] = false;
-			face.m_bState[3] = true;
-			face.m_bState[4] = true;
+			face.m_bState0 = false;
+			face.m_bState1 = true;
+			face.m_bState2 = false;
+			face.m_bState3 = true;
+			face.m_bState4 = true;
 			break;
 		default:
-			face.m_bState[0] = false;
-			face.m_bState[1] = false;
-			face.m_bState[2] = false;
-			face.m_bState[3] = false;
-			face.m_bState[4] = false;
+			face.m_bState0 = false;
+			face.m_bState1 = false;
+			face.m_bState2 = false;
+			face.m_bState3 = false;
+			face.m_bState4 = false;
 			break;
 		}
 	}
@@ -2137,64 +2137,64 @@ void CNewRenderer::AddCodeLight( newCodeLight_Point_t *pLight )
 		switch ( face.m_nShadowType )
 		{
 		case NEWLIGHT_SHADOW_STATIC:
-			face.m_bState[1] = true;
-			face.m_bState[0] = false;
-			face.m_bState[2] = false;
-			face.m_bState[3] = true;
-			face.m_bState[4] = false;
+			face.m_bState1 = true;
+			face.m_bState0 = false;
+			face.m_bState2 = false;
+			face.m_bState3 = true;
+			face.m_bState4 = false;
 			break;
 		case NEWLIGHT_SHADOW_STATIONARY:
-			face.m_bState[1] = true;
-			face.m_bState[0] = true;
-			face.m_bState[2] = false;
-			face.m_bState[3] = true;
-			face.m_bState[4] = false;
+			face.m_bState1 = true;
+			face.m_bState0 = true;
+			face.m_bState2 = false;
+			face.m_bState3 = true;
+			face.m_bState4 = false;
 			break;
 		case NEWLIGHT_SHADOW_DYNAMIC:
-			face.m_bState[1] = true;
-			face.m_bState[0] = false;
-			face.m_bState[2] = false;
-			face.m_bState[3] = true;
-			face.m_bState[4] = true;
+			face.m_bState1 = true;
+			face.m_bState0 = false;
+			face.m_bState2 = false;
+			face.m_bState3 = true;
+			face.m_bState4 = true;
 			break;
 		default:
-			face.m_bState[1] = false;
-			face.m_bState[0] = false;
-			face.m_bState[2] = false;
-			face.m_bState[3] = false;
-			face.m_bState[4] = false;
+			face.m_bState1 = false;
+			face.m_bState0 = false;
+			face.m_bState2 = false;
+			face.m_bState3 = false;
+			face.m_bState4 = false;
 			break;
 		}
 #else
 		if ( face.m_nShadowType == NEWLIGHT_SHADOW_STATIONARY )
 		{
-			face.m_bState[0] = true;
+			face.m_bState0 = true;
 		stationary_tail:
-			face.m_bState[1] = true;
-			face.m_bState[2] = false;
-			face.m_bState[3] = true;
-			face.m_bState[4] = false;
+			face.m_bState1 = true;
+			face.m_bState2 = false;
+			face.m_bState3 = true;
+			face.m_bState4 = false;
 		}
 		else if ( face.m_nShadowType == NEWLIGHT_SHADOW_DYNAMIC )
 		{
-			face.m_bState[0] = false;
-			face.m_bState[1] = true;
-			face.m_bState[2] = false;
-			face.m_bState[3] = true;
-			face.m_bState[4] = true;
+			face.m_bState0 = false;
+			face.m_bState1 = true;
+			face.m_bState2 = false;
+			face.m_bState3 = true;
+			face.m_bState4 = true;
 		}
 		else if ( face.m_nShadowType == NEWLIGHT_SHADOW_STATIC )
 		{
-			face.m_bState[0] = false;
+			face.m_bState0 = false;
 			goto stationary_tail;
 		}
 		else
 		{
-			face.m_bState[0] = false;
-			face.m_bState[1] = false;
-			face.m_bState[2] = false;
-			face.m_bState[3] = false;
-			face.m_bState[4] = false;
+			face.m_bState0 = false;
+			face.m_bState1 = false;
+			face.m_bState2 = false;
+			face.m_bState3 = false;
+			face.m_bState4 = false;
 		}
 #endif
 	}
@@ -2287,36 +2287,36 @@ void CNewRenderer::AddSpotLight( newLightSpot_t *pLight )
 	switch ( face.m_nShadowType )
 	{
 	case NEWLIGHT_SHADOW_STATIONARY:
-		face.m_bState[0] = true;
-		face.m_bState[1] = true;
-		face.m_bState[2] = false;
-		face.m_bState[3] = true;
-		face.m_bState[4] = false;
+		face.m_bState0 = true;
+		face.m_bState1 = true;
+		face.m_bState2 = false;
+		face.m_bState3 = true;
+		face.m_bState4 = false;
 		break;
 	case NEWLIGHT_SHADOW_DYNAMIC:
-		face.m_bState[0] = false;
-		face.m_bState[1] = true;
-		face.m_bState[2] = false;
-		face.m_bState[3] = true;
-		face.m_bState[4] = true;
+		face.m_bState0 = false;
+		face.m_bState1 = true;
+		face.m_bState2 = false;
+		face.m_bState3 = true;
+		face.m_bState4 = true;
 		break;
 	case NEWLIGHT_SHADOW_STATIC:
-		face.m_bState[0] = false;
-		face.m_bState[1] = true;
-		face.m_bState[2] = false;
-		face.m_bState[3] = true;
-		face.m_bState[4] = false;
+		face.m_bState0 = false;
+		face.m_bState1 = true;
+		face.m_bState2 = false;
+		face.m_bState3 = true;
+		face.m_bState4 = false;
 		break;
 	default:
-		face.m_bState[0] = false;
-		face.m_bState[1] = false;
-		face.m_bState[2] = false;
-		face.m_bState[3] = false;
-		face.m_bState[4] = false;
+		face.m_bState0 = false;
+		face.m_bState1 = false;
+		face.m_bState2 = false;
+		face.m_bState3 = false;
+		face.m_bState4 = false;
 		break;
 	}
 
-	if ( face.m_nShadowType != NEWLIGHT_SHADOW_NONE )
+	if ( pLight->m_Face.m_nShadowType != NEWLIGHT_SHADOW_NONE )
 	{
 		pLight->m_bShadowSlotsAssigned = AllocSpotShadowSlot( &face );
 		if ( nr_debug_shadow_print_indices_assignment.GetBool() )
@@ -2396,36 +2396,36 @@ void CNewRenderer::AddCodeSpotLight( newCodeLight_Spot_t *pLight )
 	switch ( face.m_nShadowType )
 	{
 	case NEWLIGHT_SHADOW_STATIONARY:
-		face.m_bState[0] = true;
-		face.m_bState[1] = true;
-		face.m_bState[2] = false;
-		face.m_bState[3] = true;
-		face.m_bState[4] = false;
+		face.m_bState0 = true;
+		face.m_bState1 = true;
+		face.m_bState2 = false;
+		face.m_bState3 = true;
+		face.m_bState4 = false;
 		break;
 	case NEWLIGHT_SHADOW_DYNAMIC:
-		face.m_bState[0] = false;
-		face.m_bState[1] = true;
-		face.m_bState[2] = false;
-		face.m_bState[3] = true;
-		face.m_bState[4] = true;
+		face.m_bState0 = false;
+		face.m_bState1 = true;
+		face.m_bState2 = false;
+		face.m_bState3 = true;
+		face.m_bState4 = true;
 		break;
 	case NEWLIGHT_SHADOW_STATIC:
-		face.m_bState[0] = false;
-		face.m_bState[1] = true;
-		face.m_bState[2] = false;
-		face.m_bState[3] = true;
-		face.m_bState[4] = false;
+		face.m_bState0 = false;
+		face.m_bState1 = true;
+		face.m_bState2 = false;
+		face.m_bState3 = true;
+		face.m_bState4 = false;
 		break;
 	default:
-		face.m_bState[0] = false;
-		face.m_bState[1] = false;
-		face.m_bState[2] = false;
-		face.m_bState[3] = false;
-		face.m_bState[4] = false;
+		face.m_bState0 = false;
+		face.m_bState1 = false;
+		face.m_bState2 = false;
+		face.m_bState3 = false;
+		face.m_bState4 = false;
 		break;
 	}
 
-	if ( face.m_nShadowType != NEWLIGHT_SHADOW_NONE )
+	if ( pLight->m_Face.m_nShadowType != NEWLIGHT_SHADOW_NONE )
 	{
 		pLight->m_bShadowSlotsAssigned = AllocSpotShadowSlot( &face );
 		if ( nr_debug_shadow_print_indices_assignment.GetBool() )
@@ -2750,10 +2750,10 @@ void CNewRenderer::UpdatePointLights( const CViewSetup &view )
 		{
 			newLightShadowFace_t &face = light.m_Faces[i];
 			light.m_bFaceEnabled[i] = bShadow;
-			face.m_flParams[1] = gb_point_shadow_biasdepth.GetFloat();
-			face.m_flParams[2] = gb_point_shadow_bias_slope.GetFloat();
-			face.m_flParams[4] = gb_point_shadow_nearZ.GetFloat();
-			face.m_flParams[5] = light.m_flRange;
+			face.m_flDepthBias = gb_point_shadow_biasdepth.GetFloat();
+			face.m_flSlopeBias = gb_point_shadow_bias_slope.GetFloat();
+			face.m_flNearZ = gb_point_shadow_nearZ.GetFloat();
+			face.m_flFarZ = light.m_flRange;
 			face.m_nShadowRes = clamp( gb_point_shadow_lod.GetInt(), 0, 2 );
 			face.m_nIndex = i;
 			face.m_flShadowRadius = m_flDefaultShadowRadius[face.m_nShadowRes];
@@ -2823,7 +2823,7 @@ void CNewRenderer::UpdatePointLights( const CViewSetup &view )
 		m_PointLights[i]->m_ShaderData.m_flSpecMul = *(float *)&m_PointLights[i]->m_nUnknown34[0];
 		m_PointLights[i]->m_ShaderData.m_vecAmbient = m_PointLights[i]->m_vecUnknown18;
 		m_PointLights[i]->m_ShaderData.m_vecUnknown60.Init();
-		m_PointLights[i]->m_ShaderData.m_flNormalBias = nr_shadow_biasoverwrite.GetBool() ? nr_shadow_biasnormaloffset.GetFloat() : m_PointLights[i]->m_Faces[0].m_flParams[3];
+		m_PointLights[i]->m_ShaderData.m_flNormalBias = nr_shadow_biasoverwrite.GetBool() ? nr_shadow_biasnormaloffset.GetFloat() : m_PointLights[i]->m_Faces[0].m_flNormalBias;
 		m_PointLights[i]->m_ShaderData.m_matCookie = m_PointLights[i]->m_matCookie;
 		for ( int j = 0; j < 6; j++ )
 		{
@@ -2875,7 +2875,7 @@ void CNewRenderer::UpdatePointLights( const CViewSetup &view )
 		m_PointLightList0[i]->m_ShaderData.m_flSpecMul = *(float *)&m_PointLightList0[i]->m_nUnknown34[0];
 		m_PointLightList0[i]->m_ShaderData.m_vecAmbient = m_PointLightList0[i]->m_vecUnknown18;
 		m_PointLightList0[i]->m_ShaderData.m_vecUnknown60.Init();
-		m_PointLightList0[i]->m_ShaderData.m_flNormalBias = nr_shadow_biasoverwrite.GetBool() ? nr_shadow_biasnormaloffset.GetFloat() : m_PointLightList0[i]->m_Faces[0].m_flParams[3];
+		m_PointLightList0[i]->m_ShaderData.m_flNormalBias = nr_shadow_biasoverwrite.GetBool() ? nr_shadow_biasnormaloffset.GetFloat() : m_PointLightList0[i]->m_Faces[0].m_flNormalBias;
 		m_PointLightList0[i]->m_ShaderData.m_matCookie = m_PointLightList0[i]->m_matCookie;
 		for ( int j = 0; j < 6; j++ )
 		{
@@ -2969,11 +2969,11 @@ void CNewRenderer::UpdateSpotLights( const CViewSetup &view )
 		light.m_flUnknown58 = 0.0f;
 		light.m_flUnknown5c = 0.0f;
 
-		face.m_flParams[1] = gb_spot_shadow_biasdepth.GetFloat();
-		face.m_flParams[2] = gb_spot_shadow_bias_slope.GetFloat();
-		face.m_flParams[4] = gb_spot_shadow_nearZ.GetFloat();
-		face.m_flParams[5] = light.m_flRange;
-		face.m_flParams[6] = gb_spot_shadow_fov.GetFloat() > 0.0f ? gb_spot_shadow_fov.GetFloat() : gb_spot_phi.GetFloat();
+		face.m_flDepthBias = gb_spot_shadow_biasdepth.GetFloat();
+		face.m_flSlopeBias = gb_spot_shadow_bias_slope.GetFloat();
+		face.m_flNearZ = gb_spot_shadow_nearZ.GetFloat();
+		face.m_flFarZ = light.m_flRange;
+		face.m_flFOV = gb_spot_shadow_fov.GetFloat() > 0.0f ? gb_spot_shadow_fov.GetFloat() : gb_spot_phi.GetFloat();
 		face.m_nShadowRes = clamp( gb_spot_shadow_lod.GetInt(), 0, 2 );
 		face.m_nIndex = 6;
 		face.m_flShadowRadius = m_flDefaultShadowRadius[face.m_nShadowRes];
@@ -3051,7 +3051,7 @@ void CNewRenderer::UpdateSpotLights( const CViewSetup &view )
 		{
 			VMatrix matView, matProj, matViewProj;
 			ComputeViewMatrix( &matView, face.m_vecOrigin, face.m_angAngles );
-			MatrixBuildPerspectiveX( matProj, face.m_flParams[6], 1.0f, face.m_flParams[4], face.m_flParams[5] );
+			MatrixBuildPerspectiveX( matProj, face.m_flFOV, 1.0f, face.m_flNearZ, face.m_flFarZ );
 			MatrixMultiply( matProj, matView, matViewProj );
 			face.m_matShadow = matViewProj;
 		}
@@ -3070,7 +3070,7 @@ void CNewRenderer::UpdateSpotLights( const CViewSetup &view )
 		MatrixSetIdentity( matProj );
 		MatrixSetIdentity( matViewProj );
 		ComputeViewMatrix( &matView, face.m_vecOrigin, face.m_angAngles );
-		MatrixBuildPerspectiveX( matProj, face.m_flParams[6], 1.0f, face.m_flParams[4], face.m_flParams[5] );
+		MatrixBuildPerspectiveX( matProj, face.m_flFOV, 1.0f, face.m_flNearZ, face.m_flFarZ );
 		MatrixMultiply( matProj, matView, matViewProj );
 		face.m_matShadow = matViewProj;
 	}
@@ -3131,7 +3131,7 @@ void CNewRenderer::UpdateSpotLights( const CViewSetup &view )
 		m_SpotLights[i]->m_ShaderData.m_flCosOuter = cosf( m_SpotLights[i]->m_flOuterAngle * 0.5f );
 		m_SpotLights[i]->m_ShaderData.m_vecUnknown60.Init();
 		m_SpotLights[i]->m_ShaderData.m_flAngularFalloff = m_SpotLights[i]->m_flUnknown4c;
-		m_SpotLights[i]->m_ShaderData.m_flNormalBias = nr_shadow_biasoverwrite.GetBool() ? nr_shadow_biasnormaloffset.GetFloat() : m_SpotLights[i]->m_Face.m_flParams[3];
+		m_SpotLights[i]->m_ShaderData.m_flNormalBias = nr_shadow_biasoverwrite.GetBool() ? nr_shadow_biasnormaloffset.GetFloat() : m_SpotLights[i]->m_Face.m_flNormalBias;
 		m_SpotLights[i]->m_ShaderData.m_matCookie = m_SpotLights[i]->m_matCookie;
 		m_SpotLights[i]->m_ShaderData.m_matShadow[0] = m_SpotLights[i]->m_Face.m_matShadow;
 		m_SpotLights[i]->m_ShaderData.m_vecShadowRect[0] = m_SpotLights[i]->m_Face.m_vecUnknown4c;
@@ -3203,7 +3203,7 @@ void CNewRenderer::UpdateSpotLights( const CViewSetup &view )
 		m_SpotLightList0[i]->m_ShaderData.m_flCosOuter = cosf( m_SpotLightList0[i]->m_flOuterAngle * 0.5f );
 		m_SpotLightList0[i]->m_ShaderData.m_vecUnknown60.Init();
 		m_SpotLightList0[i]->m_ShaderData.m_flAngularFalloff = m_SpotLightList0[i]->m_flUnknown4c;
-		m_SpotLightList0[i]->m_ShaderData.m_flNormalBias = nr_shadow_biasoverwrite.GetBool() ? nr_shadow_biasnormaloffset.GetFloat() : m_SpotLightList0[i]->m_Face.m_flParams[3];
+		m_SpotLightList0[i]->m_ShaderData.m_flNormalBias = nr_shadow_biasoverwrite.GetBool() ? nr_shadow_biasnormaloffset.GetFloat() : m_SpotLightList0[i]->m_Face.m_flNormalBias;
 		m_SpotLightList0[i]->m_ShaderData.m_matCookie = m_SpotLightList0[i]->m_matCookie;
 		m_SpotLightList0[i]->m_ShaderData.m_matShadow[0] = m_SpotLightList0[i]->m_Face.m_matShadow;
 		m_SpotLightList0[i]->m_ShaderData.m_vecShadowRect[0] = m_SpotLightList0[i]->m_Face.m_vecUnknown4c;
@@ -3445,13 +3445,13 @@ void CNewRenderer::RenderFlashlightShadowMap()
 	shadowView.m_bRenderToSubrectOfLargerScreen = false;
 	shadowView.origin = face.m_vecOrigin;
 	shadowView.angles = face.m_angAngles;
-	shadowView.fov = face.m_flParams[6];
-	shadowView.zNear = face.m_flParams[4];
-	shadowView.zFar = face.m_flParams[5];
+	shadowView.fov = face.m_flFOV;
+	shadowView.zNear = face.m_flNearZ;
+	shadowView.zFar = face.m_flFarZ;
 	shadowView.m_bDoBloomAndToneMapping = false;
 
-	float flDepthBias = face.m_flParams[1];
-	float flSlopeBias = face.m_flParams[2];
+	float flDepthBias = face.m_flDepthBias;
+	float flSlopeBias = face.m_flSlopeBias;
 	if ( nr_shadow_biasoverwrite.GetInt() )
 	{
 		flDepthBias = nr_shadow_biasdepth.GetFloat();
@@ -3494,10 +3494,10 @@ void CNewRenderer::UpdateDebugLights()
 	light.m_flUnknown58 = gb_flashlight_oldfalloff_linear.GetFloat();
 	light.m_flUnknown5c = gb_flashlight_oldfalloff_const.GetFloat();
 
-	face.m_flParams[1] = gb_flashlight_shadow_biasdepth.GetFloat();
-	face.m_flParams[2] = gb_flashlight_shadow_bias_slope.GetFloat();
-	face.m_flParams[5] = light.m_flRange;
-	face.m_flParams[6] = gb_flashlight_shadow_fov.GetFloat() > 0.0f ? gb_flashlight_shadow_fov.GetFloat() : gb_flashlight_phi.GetFloat();
+	face.m_flDepthBias = gb_flashlight_shadow_biasdepth.GetFloat();
+	face.m_flSlopeBias = gb_flashlight_shadow_bias_slope.GetFloat();
+	face.m_flFarZ = light.m_flRange;
+	face.m_flFOV = gb_flashlight_shadow_fov.GetFloat() > 0.0f ? gb_flashlight_shadow_fov.GetFloat() : gb_flashlight_phi.GetFloat();
 	face.m_flShadowRadius = gb_flashlight_shadow_radius.GetFloat() / m_nShadowAtlasWidth;
 	face.m_nShadowType = NEWLIGHT_SHADOW_DYNAMIC;
 	face.UpdateState();
@@ -3658,7 +3658,7 @@ void CNewRenderer::UpdateFlashlight( const Vector &vecPos, C_BasePlayer *pPlayer
 		light.m_vecDirection.NormalizeInPlace();
 	}
 
-	face.m_flParams[4] = gb_flashlight_shadow_nearZ.GetFloat();
+	face.m_flNearZ = gb_flashlight_shadow_nearZ.GetFloat();
 }
 
 void CNewRenderer::DrawPointLights( const CViewSetup &view, CMatRenderContextPtr &pRenderContext )
@@ -4018,9 +4018,9 @@ void CNewRenderer::RenderShadowFace( newLightShadowFace_t *pFace, bool bStatic, 
 	shadowView.m_bRenderToSubrectOfLargerScreen = true;
 	shadowView.origin = pFace->m_vecOrigin;
 	shadowView.angles = pFace->m_angAngles;
-	shadowView.fov = nr_shadow_fov_overrite.GetFloat() < 0.0f ? pFace->m_flParams[6] : nr_shadow_fov_overrite.GetFloat();
-	shadowView.zNear = nr_shadow_nearz_overrite.GetFloat() < 0.0f ? pFace->m_flParams[4] : nr_shadow_nearz_overrite.GetFloat();
-	shadowView.zFar = nr_shadow_farz_overrite.GetFloat() < 0.0f ? pFace->m_flParams[5] : nr_shadow_farz_overrite.GetFloat();
+	shadowView.fov = nr_shadow_fov_overrite.GetFloat() < 0.0f ? pFace->m_flFOV : nr_shadow_fov_overrite.GetFloat();
+	shadowView.zNear = nr_shadow_nearz_overrite.GetFloat() < 0.0f ? pFace->m_flNearZ : nr_shadow_nearz_overrite.GetFloat();
+	shadowView.zFar = nr_shadow_farz_overrite.GetFloat() < 0.0f ? pFace->m_flFarZ : nr_shadow_farz_overrite.GetFloat();
 	VMatrix matView, matProj, matViewProj;
 	shadowView.m_bDoBloomAndToneMapping = false;
 	MatrixSetIdentity( matView );
@@ -4029,18 +4029,18 @@ void CNewRenderer::RenderShadowFace( newLightShadowFace_t *pFace, bool bStatic, 
 	shadowView.ComputeViewMatrices( &matView, &matProj, &matViewProj );
 	pFace->m_matShadow = matViewProj;
 
-	float flDepthBias = pFace->m_flParams[1];
-	float flSlopeBias = pFace->m_flParams[2];
+	float flDepthBias = pFace->m_flDepthBias;
+	float flSlopeBias = pFace->m_flSlopeBias;
 	if ( nr_shadow_biasoverwrite.GetInt() )
 	{
 		flDepthBias = nr_shadow_biasdepth.GetFloat();
 		flSlopeBias = nr_shadow_biasslope.GetFloat();
 	}
 
-	bool bFlag0 = bFlags01 && pFace->m_bFlags[0];
-	bool bFlag1 = m_bUnknownd8b64 && bFlags01 && pFace->m_bFlags[1];
-	bool bFlag2Face = m_bUnknownd8b65 && bFlag2 && pFace->m_bFlags[2];
-	bool bFlag4 = pFace->m_bFlags[3];
+	bool bFlag0 = bFlags01 && pFace->m_bSRO_Brush;
+	bool bFlag1 = m_bUnknownd8b64 && bFlags01 && pFace->m_bSRO_StaticProp;
+	bool bFlag2Face = m_bUnknownd8b65 && bFlag2 && pFace->m_bSRO_DynProps;
+	bool bFlag4 = pFace->m_bSRO_Trans;
 
 	if ( bClear )
 	{
@@ -4127,7 +4127,7 @@ void CNewRenderer::RenderShadows( const CViewSetup &view )
 				for ( int i = 0; i < nMaxPasses; i++ )
 				{
 					newLightShadowFace_t *pFace = m_ShadowUpdateQueue[i];
-					RenderShadowFace( pFace, pFace->m_bState[0], pFace->m_bState[1], pFace->m_bState[2], pFace->m_bState[3], pFace->m_bState[4] );
+					RenderShadowFace( pFace, pFace->m_bState0, pFace->m_bState1, pFace->m_bState2, pFace->m_bState3, pFace->m_bState4 );
 
 					pFace = m_ShadowUpdateQueue[i];
 					pFace->m_bNeedsUpdate = false;
@@ -4136,19 +4136,19 @@ void CNewRenderer::RenderShadows( const CViewSetup &view )
 					{
 						if ( pFace->m_nShadowType == NEWLIGHT_SHADOW_STATIONARY )
 						{
-							pFace->m_bState[0] = false;
-							pFace->m_bState[1] = false;
-							pFace->m_bState[2] = true;
-							pFace->m_bState[3] = false;
-							pFace->m_bState[4] = true;
+							pFace->m_bState0 = false;
+							pFace->m_bState1 = false;
+							pFace->m_bState2 = true;
+							pFace->m_bState3 = false;
+							pFace->m_bState4 = true;
 						}
 						if ( pFace->m_nShadowType == NEWLIGHT_SHADOW_STATIC )
 						{
-							pFace->m_bState[0] = false;
-							pFace->m_bState[1] = false;
-							pFace->m_bState[2] = false;
-							pFace->m_bState[3] = false;
-							pFace->m_bState[4] = false;
+							pFace->m_bState0 = false;
+							pFace->m_bState1 = false;
+							pFace->m_bState2 = false;
+							pFace->m_bState3 = false;
+							pFace->m_bState4 = false;
 						}
 						pFace->m_bRendered = true;
 					}
@@ -4257,11 +4257,11 @@ static void gb_point_spawn100( const CCommand &args )
 					s_pSpawnedLights[nIdx]->m_bFaceEnabled[f] = true;
 					s_pSpawnedLights[nIdx]->m_Faces[f].m_nShadowType = NEWLIGHT_SHADOW_DYNAMIC;
 					s_pSpawnedLights[nIdx]->m_Faces[f].m_nShadowRes = NEWLIGHT_SHADOWRES_HIGH;
-					s_pSpawnedLights[nIdx]->m_Faces[f].m_flParams[1] = nr_shadow_biasdepth.GetFloat();
-					s_pSpawnedLights[nIdx]->m_Faces[f].m_flParams[2] = nr_shadow_biasslope.GetFloat();
-					s_pSpawnedLights[nIdx]->m_Faces[f].m_flParams[4] = 1.0f;
-					s_pSpawnedLights[nIdx]->m_Faces[f].m_flParams[5] = s_pSpawnedLights[nIdx]->m_flRange;
-					s_pSpawnedLights[nIdx]->m_Faces[f].m_flParams[6] = 90.0f;
+					s_pSpawnedLights[nIdx]->m_Faces[f].m_flDepthBias = nr_shadow_biasdepth.GetFloat();
+					s_pSpawnedLights[nIdx]->m_Faces[f].m_flSlopeBias = nr_shadow_biasslope.GetFloat();
+					s_pSpawnedLights[nIdx]->m_Faces[f].m_flNearZ = 1.0f;
+					s_pSpawnedLights[nIdx]->m_Faces[f].m_flFarZ = s_pSpawnedLights[nIdx]->m_flRange;
+					s_pSpawnedLights[nIdx]->m_Faces[f].m_flFOV = 90.0f;
 					s_pSpawnedLights[nIdx]->m_Faces[f].m_vecOrigin = s_pSpawnedLights[nIdx]->m_vecOrigin;
 				}
 			}
@@ -4272,11 +4272,11 @@ static void gb_point_spawn100( const CCommand &args )
 					s_pSpawnedLights[nIdx]->m_bFaceEnabled[f] = true;
 					s_pSpawnedLights[nIdx]->m_Faces[f].m_nShadowType = NEWLIGHT_SHADOW_DYNAMIC;
 					s_pSpawnedLights[nIdx]->m_Faces[f].m_nShadowRes = NEWLIGHT_SHADOWRES_MEDIUM;
-					s_pSpawnedLights[nIdx]->m_Faces[f].m_flParams[1] = nr_shadow_biasdepth.GetFloat();
-					s_pSpawnedLights[nIdx]->m_Faces[f].m_flParams[2] = nr_shadow_biasslope.GetFloat();
-					s_pSpawnedLights[nIdx]->m_Faces[f].m_flParams[4] = 1.0f;
-					s_pSpawnedLights[nIdx]->m_Faces[f].m_flParams[5] = s_pSpawnedLights[nIdx]->m_flRange;
-					s_pSpawnedLights[nIdx]->m_Faces[f].m_flParams[6] = 90.0f;
+					s_pSpawnedLights[nIdx]->m_Faces[f].m_flDepthBias = nr_shadow_biasdepth.GetFloat();
+					s_pSpawnedLights[nIdx]->m_Faces[f].m_flSlopeBias = nr_shadow_biasslope.GetFloat();
+					s_pSpawnedLights[nIdx]->m_Faces[f].m_flNearZ = 1.0f;
+					s_pSpawnedLights[nIdx]->m_Faces[f].m_flFarZ = s_pSpawnedLights[nIdx]->m_flRange;
+					s_pSpawnedLights[nIdx]->m_Faces[f].m_flFOV = 90.0f;
 					s_pSpawnedLights[nIdx]->m_Faces[f].m_vecOrigin = s_pSpawnedLights[nIdx]->m_vecOrigin;
 				}
 			}
@@ -4287,11 +4287,11 @@ static void gb_point_spawn100( const CCommand &args )
 					s_pSpawnedLights[nIdx]->m_bFaceEnabled[f] = true;
 					s_pSpawnedLights[nIdx]->m_Faces[f].m_nShadowType = NEWLIGHT_SHADOW_DYNAMIC;
 					s_pSpawnedLights[nIdx]->m_Faces[f].m_nShadowRes = NEWLIGHT_SHADOWRES_LOW;
-					s_pSpawnedLights[nIdx]->m_Faces[f].m_flParams[1] = nr_shadow_biasdepth.GetFloat();
-					s_pSpawnedLights[nIdx]->m_Faces[f].m_flParams[2] = nr_shadow_biasslope.GetFloat();
-					s_pSpawnedLights[nIdx]->m_Faces[f].m_flParams[4] = 1.0f;
-					s_pSpawnedLights[nIdx]->m_Faces[f].m_flParams[5] = s_pSpawnedLights[nIdx]->m_flRange;
-					s_pSpawnedLights[nIdx]->m_Faces[f].m_flParams[6] = 90.0f;
+					s_pSpawnedLights[nIdx]->m_Faces[f].m_flDepthBias = nr_shadow_biasdepth.GetFloat();
+					s_pSpawnedLights[nIdx]->m_Faces[f].m_flSlopeBias = nr_shadow_biasslope.GetFloat();
+					s_pSpawnedLights[nIdx]->m_Faces[f].m_flNearZ = 1.0f;
+					s_pSpawnedLights[nIdx]->m_Faces[f].m_flFarZ = s_pSpawnedLights[nIdx]->m_flRange;
+					s_pSpawnedLights[nIdx]->m_Faces[f].m_flFOV = 90.0f;
 					s_pSpawnedLights[nIdx]->m_Faces[f].m_vecOrigin = s_pSpawnedLights[nIdx]->m_vecOrigin;
 				}
 			}
