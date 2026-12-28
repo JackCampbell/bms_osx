@@ -1439,7 +1439,7 @@ int CNPC_Gonarch::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 
 	CTakeDamageInfo dInfo = info;
 
-	if ( ( dInfo.GetDamageType() & DMG_BLAST ) && dInfo.GetInflictor() )
+	if ( dInfo.GetDamageType() & DMG_BLAST )
 	{
 		CBlackMesaBaseDetonator *pDetonator = dynamic_cast<CBlackMesaBaseDetonator *>( dInfo.GetInflictor() );
 		if ( pDetonator && pDetonator->GetDetenatorID() == DETENATOR_RPG )
@@ -1467,13 +1467,13 @@ int CNPC_Gonarch::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 	// Hack to make the gonarch harder in HARD
 	if ( g_pGameRules->IsSkillLevel(SKILL_HARD) && !(info.GetDamageType() & DMG_CRUSH) )
 	{
-		if ( m_tGSState == GONARCHSTATE_FINAL_ARENA )
+		if ( m_tGSState != GONARCHSTATE_FINAL_ARENA )
 		{
-			dInfo.SetDamage( dInfo.GetDamage() * 0.85 );
+			dInfo.ScaleDamage( 0.75f );
 		}
 		else
 		{
-			dInfo.ScaleDamage( 0.75f );
+			dInfo.SetDamage( dInfo.GetDamage() * 0.85 );
 		}
 	}
 
@@ -1500,13 +1500,8 @@ int CNPC_Gonarch::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 
 		CEffectData data;
 		data.m_vOrigin = dInfo.GetDamagePosition();
-#ifdef BMS_WIN32_SERVER
-		Vector vecNormal = -dInfo.GetDamageForce();
-		VectorNormalize( vecNormal );
-		data.m_vNormal = vecNormal;
-#else
-		data.m_vNormal = ( -dInfo.GetDamageForce() ).Normalized();
-#endif
+		data.m_vNormal = -dInfo.GetDamageForce();
+		VectorNormalize( data.m_vNormal );
 		DispatchEffect( "HunterDamage", data );
 
 		// Play a sound for a physics impact
@@ -1557,78 +1552,71 @@ int CNPC_Gonarch::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 		}
 	}
 
-	if ( GetHealth() < 100 )
+	if ( GetHealth() < 100 && !m_bUnknown7677 )
 	{
-		if ( !m_bUnknown7677 )
+		m_iHealth = 100;
+		nDamageTaken = 0;
+		m_bUnknown7677 = true;
+
+		switch ( m_tGSState )
 		{
-			m_iHealth = 100;
-			m_bUnknown7677 = true;
+		case GONARCHSTATE_PHASE1_MAPA:
+			m_OnGonarchDeathPhase1.FireOutput( this, this );
+			return 0;
 
-			switch ( m_tGSState )
+		case GONARCHSTATE_PHASE2_CHASEMAP:
+			m_OnGonarchDeathPhase2.FireOutput( this, this );
+			break;
+
+		case GONARCHSTATE_FINAL_ARENA:
+			m_OnGonarchDeathPhase3.FireOutput( this, this );
+			break;
+
+		case GONARCHSTATE_FINAL_ARENA_3:
+			m_OnGonarchDeathPhase3.FireOutput( this, this );
+			if ( info.GetInflictor() && FClassnameIs( info.GetInflictor(), "weapon_crowbar" ) )
 			{
-			case GONARCHSTATE_PHASE1_MAPA:
-				m_OnGonarchDeathPhase1.FireOutput( this, this );
-				return 0;
-
-			case GONARCHSTATE_PHASE2_CHASEMAP:
-				m_OnGonarchDeathPhase2.FireOutput( this, this );
-				break;
-
-			case GONARCHSTATE_FINAL_ARENA:
-				m_OnGonarchDeathPhase3.FireOutput( this, this );
-				break;
-
-			case GONARCHSTATE_FINAL_ARENA_3:
-				m_OnGonarchDeathPhase3.FireOutput( this, this );
-				if ( info.GetInflictor() && FClassnameIs( info.GetInflictor(), "weapon_crowbar" ) )
+				CAchievementMgr *pAchievementMgr = dynamic_cast<CAchievementMgr *>( engine->GetAchievementMgr() );
+				if ( pAchievementMgr )
 				{
-					IAchievementMgr *pMgr = engine->GetAchievementMgr();
-					if ( pMgr )
-					{
-						CAchievementMgr *pAchievementMgr = dynamic_cast<CAchievementMgr *>( pMgr );
-						if ( pAchievementMgr )
-						{
-							pAchievementMgr->OnAchievementEvent( 37, 1 );
-						}
-					}
-					m_fShoveAttackPitFallTimeLimit = 0;
+					pAchievementMgr->OnAchievementEvent( 37, 1 );
 				}
-				break;
+				m_fShoveAttackPitFallTimeLimit = 0;
 			}
-
-			nDamageTaken = 0;
+			break;
 		}
+	}
 #if defined( OSX )
-		// After OnGonarchDeathPhase3, bm_c4a2c's death_relay (queued, so it runs later in the tick) gives her god mode
-		// and starts script_burnout, whose end breaks her and the lair floor. Another hit in the same tick killed her
-		// first: a ragdoll, no script, the floor never opened. Hold her at 100 as in phases 1 and 4.
-		else if ( m_tGSState == GONARCHSTATE_PHASE1_MAPA || m_tGSState == GONARCHSTATE_FINAL_ARENA || m_tGSState == GONARCHSTATE_FINAL_ARENA_3 )
+	// After OnGonarchDeathPhase3, bm_c4a2c's death_relay (queued, so it runs later in the tick) gives her god mode
+	// and starts script_burnout, whose end breaks her and the lair floor. Another hit in the same tick killed her
+	// first: a ragdoll, no script, the floor never opened. Hold her at 100 as in phases 1 and 4.
+	else if ( GetHealth() < 100 && ( m_tGSState == GONARCHSTATE_PHASE1_MAPA || m_tGSState == GONARCHSTATE_FINAL_ARENA || m_tGSState == GONARCHSTATE_FINAL_ARENA_3 ) )
 #else
-		else if ( m_tGSState == GONARCHSTATE_PHASE1_MAPA || m_tGSState == GONARCHSTATE_FINAL_ARENA )
+	else if ( GetHealth() < 100 && ( m_tGSState == GONARCHSTATE_PHASE1_MAPA || m_tGSState == GONARCHSTATE_FINAL_ARENA ) )
 #endif
 #line 1591
-		{
-			m_iHealth = 100;
-			nDamageTaken = 0;
-		}
+	{
+		m_iHealth = 100;
+		nDamageTaken = 0;
 	}
 
 	if ( myParams.m_bHeavyDmgInterruptDisable )
 	{
-		if ( myParams.m_bUnknown35 )
+		if ( !myParams.m_bUnknown35 )
+		{
+			myParams.m_bHeavyDmgInterruptDisable = false;
+		}
+		else
 		{
 			ClearCondition( COND_HEAVY_DAMAGE );
 			ClearCondition( COND_GONARCH_FLINCH );
 			myParams.m_flHPLost = 0;
 		}
-		else
-		{
-			myParams.m_bHeavyDmgInterruptDisable = false;
-		}
 	}
 
 	bool bHurt = GetHealth() < GetMaxHealth() * 0.6f || g_pGameRules->IsSkillLevel( SKILL_HARD );
 	bool bHeavy = HasCondition( COND_HEAVY_DAMAGE ) || g_pGameRules->IsSkillLevel( SKILL_EASY );
+	bool bInterrupted = false;
 
 	if ( g_pGameRules->IsSkillLevel( SKILL_EASY ) )
 	{
@@ -1648,22 +1636,18 @@ int CNPC_Gonarch::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 	}
 	if ( m_tGSState != GONARCHSTATE_PHASE1_MAPA )
 	{
-		flInterruptChance *= ( !bHurt ? 1.0f : 0.7f );
+		flInterruptChance *= ( bHurt ? 0.7f : 1.0f );
 	}
 
-	bool bReact = bHeavy;
-	bool bInterrupted = false;
 	if ( myParams.m_flHPLost > sk_gonarch_hp_tracker_threashold.GetFloat() )
 	{
-		float flChaseRange = ( m_tGSState == GONARCHSTATE_PHASE1_MAPA ) ? 2000.0f : 1500.0f;
+		float flChaseRange = ( m_tGSState == GONARCHSTATE_PHASE1_MAPA ) ? 2000 : 1500;
 		if ( myParams.m_flEnemyDist < flChaseRange && ( IsCurSchedule( SCHED_GONARCH_CHASE_ENEMY ) || IsCurSchedule( SCHED_GONARCH_CHASE_ENEMY_TOLERANCE ) ) )
 		{
-			bReact = true;
 			bInterrupted = true;
 		}
 		else if ( RandomInt( 0, 100 ) < flInterruptChance )
 		{
-			bReact = true;
 			bInterrupted = true;
 		}
 
@@ -1673,30 +1657,68 @@ int CNPC_Gonarch::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 		}
 	}
 
-	if ( bReact && myParams.m_bUnknown35 && m_tGSState != GONARCHSTATE_CHASE_MAPC )
+	if ( ( bHeavy || bInterrupted ) && myParams.m_bUnknown35 && m_tGSState != GONARCHSTATE_CHASE_MAPC )
 	{
 		int nRandom = RandomInt( 0, 100 );
 
 		if ( IsCurSchedule( SCHED_GONARCH_CHARGE ) )
 		{
-			bool bStopping = ( GetActivity() == ACT_GONARCH_CHARGE_STOP || GetActivity() == ACT_GONARCH_CHARGE_CRASH || GetActivity() == ACT_GONARCH_CHARGE_CRASH_QUICK ) && !bHurt;
+			bool bStopping = false;
+			if ( GetActivity() == ACT_GONARCH_CHARGE_STOP || GetActivity() == ACT_GONARCH_CHARGE_CRASH || GetActivity() == ACT_GONARCH_CHARGE_CRASH_QUICK )
+			{
+				bStopping = true;
+			}
+			if ( bHurt )
+			{
+				bStopping = false;
+			}
 
 			ClearCondition( COND_GONARCH_CONTINUE_CHARGE_QUICK );
 
-			if ( m_tGSState != GONARCHSTATE_FINAL_ARENA && m_tGSState != GONARCHSTATE_CUSTOM_AI )
+			switch ( m_tGSState )
 			{
+			case GONARCHSTATE_FINAL_ARENA:
+			case GONARCHSTATE_CUSTOM_AI:
+				if ( myParams.m_iZone <= ( bHurt ? 2 : 3 ) && ( bHeavy || !bInterrupted || myParams.m_iZone <= 0 ) )
+				{
+					float flChance = ( !bHurt && bHeavy ) ? 60 : 90;
+					if ( g_pGameRules->IsSkillLevel( SKILL_EASY ) )
+						flChance = 50.0f;
+
+					if ( nRandom < flChance && myParams.m_iZone > 1 )
+					{
+						ClearCondition( COND_GONARCH_FLINCH );
+						SetCondition( COND_GONARCH_CONTINUE_CHARGE_QUICK );
+					}
+				}
+				else if ( g_pGameRules->IsSkillLevel( SKILL_HARD ) && nRandom > 80 && ( !bHeavy || !bInterrupted ) )
+				{
+					ClearCondition( COND_HEAVY_DAMAGE );
+				}
+				else
+				{
+					float flChance = ( bHurt && myParams.m_iZone > 1 ) ? 5 : 15;
+					if ( nRandom > flChance || ( !bHeavy && myParams.m_iZone > 1 ) )
+					{
+						ClearCondition( COND_GONARCH_FLINCH );
+						SetCondition( COND_GONARCH_CONTINUE_CHARGE_QUICK );
+					}
+				}
+				break;
+
+			default:
 				if ( !bStopping )
 				{
-					if ( myParams.m_iZone > ( bHurt ? 2 : 3 ) || ( bInterrupted && !bHeavy && myParams.m_iZone > 1 ) )
+					if ( myParams.m_iZone > ( bHurt ? 2 : 3 ) || ( !bHeavy && bInterrupted && myParams.m_iZone > 1 ) )
 					{
-						if ( nRandom > 90 && ( !bInterrupted || !bHeavy ) )
+						if ( nRandom > 90 && ( !bHeavy || !bInterrupted ) )
 						{
 							ClearCondition( COND_HEAVY_DAMAGE );
 						}
 						else
 						{
-							float flChance = ( bHurt && myParams.m_iZone >= 2 ) ? 10.0f : 20.0f;
-							if ( nRandom > flChance || ( !bHeavy && myParams.m_iZone >= 2 ) )
+							float flChance = ( bHurt && myParams.m_iZone > 1 ) ? 10 : 20;
+							if ( nRandom > flChance || ( !bHeavy && myParams.m_iZone > 1 ) )
 							{
 								ClearCondition( COND_GONARCH_FLINCH );
 								SetCondition( COND_GONARCH_CONTINUE_CHARGE_QUICK );
@@ -1705,51 +1727,24 @@ int CNPC_Gonarch::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 					}
 					else
 					{
-						float flChance = ( !bHurt && bHeavy ) ? 50.0f : 80.0f;
-						if ( nRandom < flChance && myParams.m_iZone >= 2 )
+						float flChance = ( !bHurt && bHeavy ) ? 50 : 80;
+						if ( nRandom < flChance && myParams.m_iZone > 1 )
 						{
 							ClearCondition( COND_GONARCH_FLINCH );
 							SetCondition( COND_GONARCH_CONTINUE_CHARGE_QUICK );
 						}
 					}
 				}
-			}
-			else
-			{
-				if ( myParams.m_iZone <= ( bHurt ? 2 : 3 ) && ( !bInterrupted || bHeavy || myParams.m_iZone < 1 ) )
-				{
-					float flChance = ( !bHurt && bHeavy ) ? 60.0f : 90.0f;
-					if ( g_pGameRules->IsSkillLevel( SKILL_EASY ) )
-						flChance = 50.0f;
-
-					if ( nRandom < flChance && myParams.m_iZone >= 2 )
-					{
-						ClearCondition( COND_GONARCH_FLINCH );
-						SetCondition( COND_GONARCH_CONTINUE_CHARGE_QUICK );
-					}
-				}
-				else if ( g_pGameRules->IsSkillLevel( SKILL_HARD ) && nRandom > 80 && ( !bInterrupted || !bHeavy ) )
-				{
-					ClearCondition( COND_HEAVY_DAMAGE );
-				}
-				else
-				{
-					float flChance = ( bHurt && myParams.m_iZone >= 2 ) ? 5.0f : 15.0f;
-					if ( nRandom > flChance || ( !bHeavy && myParams.m_iZone >= 2 ) )
-					{
-						ClearCondition( COND_GONARCH_FLINCH );
-						SetCondition( COND_GONARCH_CONTINUE_CHARGE_QUICK );
-					}
-				}
+				break;
 			}
 		}
 		else if ( IsCurSchedule( SCHED_GONARCH_CHASE_ENEMY ) || IsCurSchedule( SCHED_GONARCH_CHASE_ENEMY_TOLERANCE ) )
 		{
-			float flChance = bHurt ? 50.0f : 70.0f;
+			float flChance = bHurt ? 50 : 70;
 			if ( m_tGSState == GONARCHSTATE_PHASE1_MAPA || g_pGameRules->IsSkillLevel( SKILL_EASY ) )
 			{
-				flChance = bHurt ? 55.0f : 75.0f;
-				if ( myParams.m_iZone < 2 )
+				flChance = bHurt ? 55 : 75;
+				if ( myParams.m_iZone <= 1 )
 					flChance = 0;
 			}
 			else
@@ -1757,7 +1752,7 @@ int CNPC_Gonarch::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 				if ( bHurt && !bHeavy )
 					flChance *= 0.5f;
 
-				if ( myParams.m_iZone < 2 && ( !bHurt || bHeavy ) )
+				if ( myParams.m_iZone <= 1 && ( !bHurt || bHeavy ) )
 					flChance = 0;
 			}
 
@@ -1773,19 +1768,24 @@ int CNPC_Gonarch::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 		}
 		else
 		{
-			if ( g_pGameRules->IsSkillLevel( SKILL_EASY ) || ( myParams.m_iZone < 3 && bHeavy && m_tGSState == GONARCHSTATE_PHASE1_MAPA ) )
+			if ( !g_pGameRules->IsSkillLevel( SKILL_EASY ) && ( myParams.m_iZone > 2 || !bHeavy || m_tGSState != GONARCHSTATE_PHASE1_MAPA ) )
 			{
-				int nMinZone = ( GetHealth() >= GetMaxHealth() * 0.7f ) ? 1 : 0;
-				if ( ( !bInterrupted || !bHeavy ) && nRandom > 50 && nMinZone < myParams.m_iZone )
+				ClearCondition( COND_HEAVY_DAMAGE );
+				ClearCondition( COND_GONARCH_FLINCH );
+			}
+			else
+			{
+				if ( bHeavy && bInterrupted )
+				{
+					nRandom = 0;
+				}
+
+				bool bLowHealth = GetHealth() < GetMaxHealth() * 0.7f;
+				if ( nRandom > 50 && myParams.m_iZone > ( bLowHealth ? 0 : 1 ) )
 				{
 					ClearCondition( COND_HEAVY_DAMAGE );
 					ClearCondition( COND_GONARCH_FLINCH );
 				}
-			}
-			else
-			{
-				ClearCondition( COND_HEAVY_DAMAGE );
-				ClearCondition( COND_GONARCH_FLINCH );
 			}
 		}
 	}
