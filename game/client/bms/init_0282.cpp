@@ -352,6 +352,13 @@ void DrawScoreboardTextRight( vgui::HFont font, int x, int y, const Color &clr, 
 	BmsUI_DrawText( font, x - BmsUI_GetTextWide( font, pszText ), y, clrText, pszText );
 }
 
+static inline Color FadeScoreboardColor( const Color &clr )
+{
+	if ( BmsUI_IsFading() )
+		return Color( clr.r(), clr.g(), clr.b(), clr.a() * 0.5f );
+	return clr;
+}
+
 FORCEINLINE void DrawScoreboardHeaderText( vgui::HFont font, int x, int y, const Color &clr, const wchar_t *pszText, bool bRightAlign = false )
 {
 	if ( bRightAlign )
@@ -359,8 +366,7 @@ FORCEINLINE void DrawScoreboardHeaderText( vgui::HFont font, int x, int y, const
 		DrawScoreboardTextRight( font, x, y, clr, pszText );
 		return;
 	}
-	Color clrText = BmsUI_IsFading() ? Color( clr.r(), clr.g(), clr.b(), clr.a() * 0.5f ) : clr;
-	BmsUI_DrawText( font, x, y, clrText, pszText );
+	BmsUI_DrawText( font, x, y, FadeScoreboardColor( clr ), pszText );
 }
 
 inline void DrawScoreboardText( vgui::HFont font, int x, int y, const Color &clr, const wchar_t *pszText, bool bRightAlign = false )
@@ -620,7 +626,7 @@ void CBlackMesaScoreboardDialog::Paint()
 	ScoreboardColumns_t cols;
 	GetColumns( wide, cols );
 
-	ScoreboardLabel_t labels[] =
+	const ScoreboardLabel_t labels[] =
 	{
 		{ "#PlayerName", L"Name", cols.m_iName, false },
 		{ "#PlayerScore", L"Score", cols.m_iScore, true },
@@ -631,29 +637,16 @@ void CBlackMesaScoreboardDialog::Paint()
 	for ( int i = 0; i < ARRAYSIZE( labels ); i++ )
 	{
 		wchar_t szLabel[64];
-#ifdef _MSC_VER
 		const wchar_t *pszDefault = labels[i].m_pszDefault;
 		const wchar_t *pszLabel = g_pVGuiLocalize->Find( labels[i].m_pszToken );
 		V_wcsncpy( szLabel, pszLabel ? pszLabel : pszDefault, sizeof( szLabel ) );
 		for ( wchar_t *p = szLabel; *p; p++ )
 			*p = towupper( *p );
 
-		vgui::HFont labelFont = m_hLabelFont;
-		if ( labels[i].m_bRightAlign )
-			BmsUI_DrawText( labelFont, labels[i].m_x - BmsUI_GetTextWide( labelFont, szLabel ), labelY, BmsUI_FadeColor( s_clrTextFaint ), szLabel );
-		else
-			BmsUI_DrawText( labelFont, labels[i].m_x, labelY, BmsUI_FadeColor( s_clrTextFaint ), szLabel );
-#else
-		const wchar_t *pszLabel = g_pVGuiLocalize->Find( labels[i].m_pszToken );
-		V_wcsncpy( szLabel, pszLabel ? pszLabel : labels[i].m_pszDefault, sizeof( szLabel ) );
-		for ( wchar_t *p = szLabel; *p; p++ )
-			*p = towupper( *p );
-
 		if ( labels[i].m_bRightAlign )
 			DrawScoreboardText( m_hLabelFont, labels[i].m_x, labelY, s_clrTextFaint, szLabel, true );
 		else
-			DrawScoreboardText( m_hLabelFont, labels[i].m_x, labelY, s_clrTextFaint, szLabel, false );
-#endif
+			DrawScoreboardText( m_hLabelFont, labels[i].m_x, labelY, s_clrTextFaint, szLabel );
 	}
 
 #ifdef _MSC_VER
