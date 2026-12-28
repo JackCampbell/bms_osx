@@ -424,9 +424,9 @@ static void CopySanitizedString( const char *pIn, char *pOut, size_t nOutSize )
 		return;
 
 	size_t nMax = nOutSize - 1;
-	bool bStarted = false;
 	char *pDest = pOut;
 	size_t nLen = 0;
+	bool bStarted = false;
 
 	while ( *pIn )
 	{
@@ -442,13 +442,7 @@ static void CopySanitizedString( const char *pIn, char *pOut, size_t nOutSize )
 
 		unsigned char c = (unsigned char)*pIn;
 		nSeqLen = 0;
-		if ( !GetUtf8CharLength( c, &nSeqLen ) )
-		{
-			++pIn;
-			continue;
-		}
-
-		if ( nSeqLen > nMax - nLen )
+		if ( !GetUtf8CharLength( c, &nSeqLen ) || nSeqLen > nMax - nLen )
 		{
 			++pIn;
 			continue;
@@ -497,10 +491,9 @@ static void CopySanitizedString( const char *pIn, char *pOut, size_t nOutSize )
 	*pDest = 0;
 	while ( nLen > 0 )
 	{
-		char ch = pOut[nLen - 1];
+		char ch = pOut[--nLen];
 		if ( ch != ' ' && ch != '\n' && ch != '\t' )
 			break;
-		--nLen;
 		pOut[nLen] = 0;
 	}
 }
