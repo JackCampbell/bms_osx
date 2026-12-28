@@ -1052,36 +1052,16 @@ void DrawGBSkin_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 			bWriteWaterFogToAlpha = ( fogType == MATERIAL_FOG_LINEAR_BELOW_FOG_Z );
 		}
 
-#ifdef _MSC_VER
 		bool bIsRenderingViewModels = false;
 		int nLightBufferQuality = ( nGBufferMode == 2 ) ? 0 : pShaderAPI->GetGLightBuffer_qualityLevel();
 		bool bCSMEnabled = ( nGBufferMode != 2 ) && g_pHardwareConfig->SupportsCascadedShadowMapping() && pShaderAPI->IsCascadedShadowMapping();
-#else
-		int nLightBufferQuality = 0;
-		bool bCSMEnabled = false;
-		if ( nGBufferMode != 2 )
-		{
-			nLightBufferQuality = pShaderAPI->GetGLightBuffer_qualityLevel();
-			bCSMEnabled = g_pHardwareConfig->SupportsCascadedShadowMapping() && pShaderAPI->IsCascadedShadowMapping();
-		}
-#endif
 
 		pShader->SetHWMorphVertexShaderState( VERTEX_SHADER_SHADER_SPECIFIC_CONST_6, VERTEX_SHADER_SHADER_SPECIFIC_CONST_7, SHADER_VERTEXTEXTURE_SAMPLER0, bIsDecal );
 
 		static ConVarRef r_bakedvertexlit_streams( "r_bakedvertexlit_streams", true );
 		static ConVarRef r_bakedvertexlit_version( "r_bakedvertexlit_version", true );
 
-#ifdef _MSC_VER
 		int nVertexShaderStaticLightingVariant = lightState.m_bStaticLightVertex ? ( ( r_bakedvertexlit_streams.GetInt() == 4 ) ? 2 : 1 ) : 0;
-#else
-		int nVertexShaderStaticLightingVariant = 0;
-		if ( lightState.m_bStaticLightVertex )
-		{
-			nVertexShaderStaticLightingVariant = ( r_bakedvertexlit_streams.GetInt() == 4 ) ? 2 : 1;
-		}
-
-		bool bIsRenderingViewModels = false;
-#endif
 
 		if ( bCSMEnabled )
 		{
