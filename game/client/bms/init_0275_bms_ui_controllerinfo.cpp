@@ -2329,14 +2329,10 @@ void ProxyUIEngineClient::ListModEntries( int *pCount, ProxyUIModEntry *pEntries
 	if ( pSteamUGC )
 	{
 		uint32 nItems = pSteamUGC->GetNumSubscribedItems();
-		if ( nItems )
+		if ( nItems > 0 )
 		{
 			CUtlVector< PublishedFileId_t > items;
-#ifdef _MSC_VER
-			items.SetCountNonDestructively( nItems );
-#else
 			items.SetCount( nItems );
-#endif
 			nItems = pSteamUGC->GetSubscribedItems( items.Base(), nItems );
 			for ( uint32 i = 0; i < nItems; i++ )
 			{
