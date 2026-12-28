@@ -1943,10 +1943,10 @@ void C_BlackMesaPlayer::BuildTransformations( CStudioHdr *pStudioHdr, Vector *po
 
 	if ( !GetGroundEntity() )
 	{
-		Vector vecHullMin = VEC_HULL_MIN_SCALED( this );
-		Vector vecHullMax = VEC_HULL_MAX_SCALED( this );
-		Vector vecDuckHullMin = VEC_DUCK_HULL_MIN_SCALED( this );
-		Vector vecDuckHullMax = VEC_DUCK_HULL_MAX_SCALED( this );
+		Vector vecHullSize, vecDuckHullSize;
+		vecHullSize = VEC_HULL_MAX_SCALED( this ) - VEC_HULL_MIN_SCALED( this );
+		vecDuckHullSize = VEC_DUCK_HULL_MAX_SCALED( this ) - VEC_DUCK_HULL_MIN_SCALED( this );
+		Vector vecSizeDelta = vecHullSize - vecDuckHullSize;
 
 		if ( GetFlags() & FL_DUCKING )
 		{
@@ -1957,11 +1957,11 @@ void C_BlackMesaPlayer::BuildTransformations( CStudioHdr *pStudioHdr, Vector *po
 
 			m_bDuckJumping = true;
 			m_flDuckJumpTime = gpGlobals->curtime;
-			m_flDuckJumpFraction = 1.0f - MIN( gpGlobals->curtime - m_flDuckJumpStartTime, 0.15f ) / 0.15f;
+			m_flDuckJumpFraction = 1.0f - MIN( 0.15f, gpGlobals->curtime - m_flDuckJumpStartTime ) / 0.15f;
 		}
 		else if ( m_bDuckJumping )
 		{
-			m_flDuckJumpFraction = MIN( gpGlobals->curtime - m_flDuckJumpTime, 0.15f ) / 0.15f - 1.0f;
+			m_flDuckJumpFraction = -( 1.0f - MIN( 0.15f, gpGlobals->curtime - m_flDuckJumpTime ) / 0.15f );
 			if ( m_flDuckJumpFraction == 0.0f )
 			{
 				m_bDuckJumping = false;
@@ -1970,7 +1970,7 @@ void C_BlackMesaPlayer::BuildTransformations( CStudioHdr *pStudioHdr, Vector *po
 
 		if ( m_bDuckJumping && m_flDuckJumpFraction != 0.0f )
 		{
-			Vector vecOffset = ( ( vecHullMax - vecHullMin ) - ( vecDuckHullMax - vecDuckHullMin ) ) * m_flDuckJumpFraction;
+			vecSizeDelta *= m_flDuckJumpFraction;
 			for ( int i = 0; i < pStudioHdr->numbones(); i++ )
 			{
 				if ( !( pStudioHdr->boneFlags( i ) & boneMask ) )
@@ -1979,7 +1979,7 @@ void C_BlackMesaPlayer::BuildTransformations( CStudioHdr *pStudioHdr, Vector *po
 				matrix3x4_t &bone = GetBoneForWrite( i );
 				Vector vecBonePos;
 				MatrixGetColumn( bone, 3, vecBonePos );
-				MatrixSetColumn( vecBonePos - vecOffset, 3, bone );
+				MatrixSetColumn( vecBonePos - vecSizeDelta, 3, bone );
 			}
 		}
 	}
