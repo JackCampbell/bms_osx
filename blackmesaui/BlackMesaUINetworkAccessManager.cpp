@@ -12,6 +12,11 @@
 #include <QVariant>
 #include <QDebug>
 
+void BlackMesaUINetworkReply::abort()
+{
+	close();
+}
+
 qint64 BlackMesaUINetworkReply::size() const
 {
 	return m_nSize;
@@ -20,11 +25,6 @@ qint64 BlackMesaUINetworkReply::size() const
 bool BlackMesaUINetworkReply::isSequential() const
 {
 	return true;
-}
-
-void BlackMesaUINetworkReply::abort()
-{
-	close();
 }
 
 qint64 BlackMesaUINetworkReply::readData( char *data, qint64 maxSize )
@@ -78,10 +78,8 @@ BlackMesaUINetworkReply::BlackMesaUINetworkReply( const QNetworkRequest &request
 		setError( QNetworkReply::ContentNotFoundError, QString( "VFS, Error Opening %1" ).arg( path ) );
 		QMetaObject::invokeMethod( this, "error", Qt::QueuedConnection, Q_ARG( QNetworkReply::NetworkError, QNetworkReply::ContentNotFoundError ) );
 		qDebug() << errorString().toUtf8().constData();
-#if defined( Q_OS_WIN ) && !defined( _WIN64 )
 		doFinished();
 		return;
-#endif
 	}
 	else
 	{
@@ -333,34 +331,20 @@ qint64 BlackMesaUINetworkReply::bytesAvailable() const
 		return m_macSource.bytesAvailable() + QIODevice::bytesAvailable();
 #endif
 	IProxyUIEngineClient *pEngineClient = m_pInstance->engineUIClient();
-#if defined( Q_OS_WIN ) && !defined( _WIN64 )
 	if ( !m_hFile )
 		return QIODevice::bytesAvailable();
 
 	return ( m_nSize - pEngineClient->TellFile( m_hFile ) ) + QIODevice::bytesAvailable();
-#else
-	if ( m_hFile )
-		return ( m_nSize - pEngineClient->TellFile( m_hFile ) ) + QIODevice::bytesAvailable();
-
-	return QIODevice::bytesAvailable();
-#endif
 }
 
 QNetworkReply *BlackMesaUINetworkAccessManager::createRequest( Operation op, const QNetworkRequest &request, QIODevice *outgoingData )
 {
-#if defined( Q_OS_WIN ) && !defined( _WIN64 )
+#ifdef Q_OS_MAC
+	if ( request.url().scheme() != "vfs" && request.url().scheme() != "bmsfile" )
+#else
 	if ( request.url().scheme() != "vfs" )
+#endif
 		return QNetworkAccessManager::createRequest( op, request, outgoingData );
 
 	return new BlackMesaUINetworkReply( request, m_pInstance );
-#else
-#ifdef Q_OS_MAC
-	if ( request.url().scheme() == "vfs" || request.url().scheme() == "bmsfile" )
-#else
-	if ( request.url().scheme() == "vfs" )
-#endif
-		return new BlackMesaUINetworkReply( request, m_pInstance );
-
-	return QNetworkAccessManager::createRequest( op, request, outgoingData );
-#endif
 }

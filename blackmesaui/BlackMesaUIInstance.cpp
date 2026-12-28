@@ -202,7 +202,7 @@ void BlackMesaUIInstance::requestUpdate()
 	}
 }
 
-bool BlackMesaUIInstance::requestImageData()
+const void *BlackMesaUIInstance::requestImageData()
 {
 #ifdef Q_OS_MAC
 	// Saved and restored, so a nested call (a handler that paints the UI) doesn't open the gate early.
@@ -224,14 +224,14 @@ bool BlackMesaUIInstance::requestImageData()
 	QCoreApplication::processEvents();
 	QCoreApplication::sendPostedEvents( 0, QEvent::DeferredDelete );
 	s_bDeliveringFrame = bWasDeliveringFrame;
-	return false;
+	return nullptr;
 #else
 #line 77
 	QCoreApplication::sendPostedEvents( 0, QEvent::DeferredDelete );
 	requestUpdate();
 	QCoreApplication::processEvents();
 	QCoreApplication::sendPostedEvents( 0, QEvent::DeferredDelete );
-	return false;
+	return nullptr;
 #endif
 #line 82
 }
