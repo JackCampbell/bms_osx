@@ -188,7 +188,7 @@ const CKnownEntity *CBotAI::SelectMoreDangerousThreat( const CBaseCombatCharacte
 		return threat1;
 
 	if ( !isImmediateThreat1 && isImmediateThreat2 )
-		return threat2;
+		closerThreat = threat2;
 
 	return closerThreat;
 }

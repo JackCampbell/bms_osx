@@ -17,6 +17,8 @@ struct MarionettistPuppetData
 {
 	DECLARE_SIMPLE_DATADESC();
 
+	MarionettistPuppetData() : destinationIndex( 0 ), originalMoveType( 0 ), originalMoveCollide( 0 ) {}
+
 	int destinationIndex;
 	int originalMoveType;
 	int originalMoveCollide;
@@ -100,9 +102,11 @@ void CMiscMarionettist::Activate( void )
 	if ( m_iszSoundScriptEnd != NULL_STRING )
 		PrecacheScriptSound( STRING( m_iszSoundScriptEnd ) );
 
-	for ( int i = m_dataPayloadPerPuppet.Count() - 1; i >= 0; i-- )
+	int nCount = m_dataPayloadPerPuppet.Count();
+	for ( int i = nCount - 1; i >= 0; i-- )
 	{
-		CBaseEntity *pPuppet = m_dataPayloadPerPuppet.Key( i );
+		EHANDLE hPuppet = m_dataPayloadPerPuppet.Key( i );
+		CBaseEntity *pPuppet = hPuppet;
 		if ( m_iszSoundScriptLoop != NULL_STRING )
 			pPuppet->EmitSound( STRING( m_iszSoundScriptLoop ) );
 	}
@@ -335,21 +339,19 @@ void CMiscMarionettist::MarionettistThink( void )
 	for ( int i = nCount - 1; i >= 0; i-- )
 	{
 		EHANDLE hPuppet = m_dataPayloadPerPuppet.Key( i );
-#ifdef BMS_WIN32_SERVER
-		// Retail removes an empty key separately from a stale entity handle.
 		if ( !hPuppet.IsValid() )
-		{
-			m_dataPayloadPerPuppet.RemoveAt( i );
-			continue;
-		}
-#endif
-		if ( !hPuppet )
 		{
 			m_dataPayloadPerPuppet.RemoveAt( i );
 			continue;
 		}
 
 		CBaseEntity *pPuppet = hPuppet;
+		if ( !pPuppet )
+		{
+			m_dataPayloadPerPuppet.RemoveAt( i );
+			continue;
+		}
+
 		MarionettistPuppetData &data = m_dataPayloadPerPuppet[i];
 		CBaseEntity *pDestination = m_destinationsList[data.destinationIndex];
 
@@ -384,12 +386,7 @@ void CMiscMarionettist::MarionettistThink( void )
 			continue;
 		}
 
-#ifdef BMS_WIN32_SERVER
 		Vector vecDir = ( vecDestination - vecPuppet ).Normalized();
-#else
-		Vector vecDir = vecDestination - vecPuppet;
-		VectorNormalize( vecDir );
-#endif
 
 		float flSpeed = RemapValClamped( flDist, flInnerRadius, flOuterRadius, flInnerSpeed, flOuterSpeed );
 		Vector vecVelocity = vecDir * flSpeed;

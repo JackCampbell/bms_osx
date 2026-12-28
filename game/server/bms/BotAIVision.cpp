@@ -45,7 +45,10 @@ bool CBotAIVision::IsIgnored( CBaseEntity *subject ) const
 	if ( !me->IsEnemy( subject ) )
 		return false;
 
-	return subject->IsEffectActive( EF_NODRAW );
+	if ( subject->IsEffectActive( EF_NODRAW ) )
+		return true;
+
+	return false;
 }
 
 bool CBotAIVision::IsVisibleEntityNoticed( CBaseEntity *subject ) const
