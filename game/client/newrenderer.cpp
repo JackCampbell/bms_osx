@@ -690,10 +690,9 @@ CNewRenderer::CNewRenderer() : CAutoGameSystem( NULL ),
 	m_nUnknown42c = 0;
 	m_nUnknown430 = 0;
 	memset( &m_GBufferState, 0, sizeof( m_GBufferState ) );
-	for ( int i = 0; i < 3; i++ )
-	{
-		m_ShadowSlotRects[i][0].Init( 0.0f, 0.0f, 0.0f, 0.0f );
-	}
+	memset( &m_ShadowSlotRects[0][0], 0, sizeof( m_ShadowSlotRects[0][0] ) );
+	memset( &m_ShadowSlotRects[1][0], 0, sizeof( m_ShadowSlotRects[1][0] ) );
+	memset( &m_ShadowSlotRects[2][0], 0, sizeof( m_ShadowSlotRects[2][0] ) );
 	m_pLightMesh0 = NULL;
 	m_pLightMesh1 = NULL;
 	for ( int i = 0; i < 4; i++ )
@@ -3523,11 +3522,7 @@ void CNewRenderer::UpdateDebugLights()
 	face.m_flParams[6] = gb_flashlight_shadow_fov.GetFloat() > 0.0f ? gb_flashlight_shadow_fov.GetFloat() : gb_flashlight_phi.GetFloat();
 	face.m_flShadowRadius = gb_flashlight_shadow_radius.GetFloat() / m_nShadowAtlasWidth;
 	face.m_nShadowType = NEWLIGHT_SHADOW_DYNAMIC;
-	face.m_bState[0] = false;
-	face.m_bState[1] = true;
-	face.m_bState[2] = false;
-	face.m_bState[3] = true;
-	face.m_bState[4] = true;
+	face.UpdateState();
 }
 
 class CTraceFilterSkipPlayerAndViewModelNew : public CTraceFilter
@@ -3579,15 +3574,7 @@ void CNewRenderer::UpdateFlashlight( const Vector &vecPos, C_BasePlayer *pPlayer
 	if ( flAxesDelta >= m_FlashlightAxesUpdate.m_flInterval )
 	{
 		m_FlashlightAxesPrev = m_FlashlightAxesTarget;
-		Vector vecDir;
-		int nRandX = rand();
-		int nRandY = rand();
-		int nRandZ = rand();
-		vecDir.x = vecForward.x + ( nRandX * ( 2.0f / VALVE_RAND_MAX ) - 1.0f ) * ( 3.0f / 2048.0f );
-		vecDir.y = vecForward.y + ( nRandY * ( 2.0f / VALVE_RAND_MAX ) - 1.0f ) * ( 3.0f / 2048.0f );
-		vecDir.z = vecForward.z + ( nRandZ * ( 2.0f / VALVE_RAND_MAX ) - 1.0f ) * ( 3.0f / 2048.0f );
-		VectorNormalize( vecDir );
-		m_FlashlightAxesTarget.m_vecForward = vecDir;
+		m_FlashlightAxesTarget.m_vecForward = ( vecForward + RandomVector( -1.0f, 1.0f ) * ( 3.0f / 2048.0f ) ).Normalized();
 		m_FlashlightAxesTarget.m_vecRight = vecRight;
 		m_FlashlightAxesTarget.m_vecUp = vecUp;
 		m_FlashlightAxesUpdate.m_flLastTime = flCurTime;
@@ -3600,10 +3587,9 @@ void CNewRenderer::UpdateFlashlight( const Vector &vecPos, C_BasePlayer *pPlayer
 	}
 	float flAxesFrac = flAxesDelta / m_FlashlightAxesUpdate.m_flInterval;
 	flAxesFrac -= floor( flAxesFrac );
-	Vector vecFwd, vecRt, vecUpAxis;
-	VectorLerp( m_FlashlightAxesPrev.m_vecForward, m_FlashlightAxesTarget.m_vecForward, flAxesFrac, vecFwd );
-	VectorLerp( m_FlashlightAxesPrev.m_vecRight, m_FlashlightAxesTarget.m_vecRight, flAxesFrac, vecRt );
-	VectorLerp( m_FlashlightAxesPrev.m_vecUp, m_FlashlightAxesTarget.m_vecUp, flAxesFrac, vecUpAxis );
+	Vector vecFwd = Lerp( flAxesFrac, m_FlashlightAxesPrev.m_vecForward, m_FlashlightAxesTarget.m_vecForward );
+	Vector vecRt = Lerp( flAxesFrac, m_FlashlightAxesPrev.m_vecRight, m_FlashlightAxesTarget.m_vecRight );
+	Vector vecUpAxis = Lerp( flAxesFrac, m_FlashlightAxesPrev.m_vecUp, m_FlashlightAxesTarget.m_vecUp );
 
 	float flSpeedDelta = flCurTime - m_FlashlightSpeedUpdate.m_flLastTime;
 	if ( flSpeedDelta >= m_FlashlightSpeedUpdate.m_flInterval )
@@ -3631,65 +3617,67 @@ void CNewRenderer::UpdateFlashlight( const Vector &vecPos, C_BasePlayer *pPlayer
 		vecOffset = vecUpAxis * gb_flashlight_PosY.GetFloat() + vecRt * gb_flashlight_PosX.GetFloat() + vecFwd * gb_flashlight_PosZ.GetFloat();
 
 	CTraceFilterSkipPlayerAndViewModelNew traceFilter( pPlayer, true );
-	Vector vecOrigin = vecPos;
+	Vector vecOrigin = vecPos + vecOffset;
 	if ( pPlayer->GetMoveType() != MOVETYPE_LADDER )
 	{
-		vecOrigin = vecPos + vecOffset;
 		trace_t tr;
 		UTIL_TraceHull( pPlayer->GetRenderOrigin() + pPlayer->GetViewOffset(), vecOrigin, Vector( -2, -2, -2 ), Vector( 2, 2, 2 ), MASK_SOLID, &traceFilter, &tr );
 		if ( tr.fraction < 1.0f || tr.allsolid || tr.startsolid )
 			vecOrigin = tr.endpos;
 	}
+	else
+	{
+		vecOrigin = vecPos;
+	}
 
-	float flSpeedScale = Min( flSpeed * ( 1.0f / 320.0f ), 1.0f );
-	double flSpeedScaleSq = (double)flSpeedScale * (double)flSpeedScale;
-	float flBobScale = FastSqrt( flSpeedScale * 0.31640625f );
+	float flSpeedScale = Min( flSpeed / 320.0f, 1.0f );
+	float flBobScale = sqrt( flSpeedScale * 0.31640625f );
+	float flPow = pow( flSpeedScale, 2.0f );
 	float flBreath = sin( flCurTime * 2.0f ) * 0.09375f;
-	float flBobUp = ( flBreath + 2.0f ) + Lerp( (float)flSpeedScaleSq, (float)abs( cos( flCurTime * 0.25f ) ) - 0.5f, (float)abs( cos( flCurTime * 8.75f ) ) - 0.5f ) * flBobScale;
-	float flBobRight = (float)( Lerp( flSpeedScaleSq, sin( flCurTime * 0.25f ), sin( flCurTime * 8.75f ) ) * flBobScale ) + 0.5f;
+	float flBobUp = flBreath + 2.0f + Lerp( flPow, abs( cos( flCurTime * 0.25f ) ) - 0.5f, abs( cos( flCurTime * 8.75f ) ) - 0.5f ) * flBobScale;
+	float flBobRight = Lerp( flPow, sin( flCurTime * 0.25f ), sin( flCurTime * 8.75f ) ) * flBobScale;
+	flBobRight += 0.5f;
 
 	newLightSpot_t &light = m_SpotLight1068;
 	newLightShadowFace_t &face = light.m_Face;
-	Vector vecDir = vecFwd * 8.0f + vecRt * flBobRight + vecUpAxis * flBobUp;
+	Vector vecTarget = vecOrigin + vecFwd * 8.0f + vecRt * flBobRight + vecUpAxis * flBobUp;
 	light.m_vecOrigin = vecOrigin;
-	face.m_vecOrigin = vecOrigin;
-	VectorNormalize( vecDir );
-	light.m_vecDirection = vecDir;
-	{
-		QAngle angles;
-		VectorAngles( vecDir, angles );
-		face.m_angAngles = angles;
-	}
+	light.m_vecDirection = ( vecTarget - vecOrigin ).Normalized();
+	face.m_vecOrigin = light.m_vecOrigin;
+	QAngle angles;
+	VectorAngles( Vector( light.m_vecDirection.x, light.m_vecDirection.y, light.m_vecDirection.z ), angles );
+	face.m_angAngles = angles;
 
+	float vec[3];
 	if ( gb_flashlight_debug_mode.GetInt() > 1 )
 	{
-		Vector vecTemp;
-		UTIL_StringToFloatArray( vecTemp.Base(), 3, gb_flashlight_pos.GetString() );
-		light.m_vecOrigin = vecTemp;
-		face.m_vecOrigin = vecTemp;
+		UTIL_StringToFloatArray( vec, 3, gb_flashlight_pos.GetString() );
+		light.m_vecOrigin.x = vec[0];
+		light.m_vecOrigin.y = vec[1];
+		light.m_vecOrigin.z = vec[2];
+		face.m_vecOrigin = light.m_vecOrigin;
 	}
 
 	if ( gb_flashlight_angles_override.GetInt() == 1 )
 	{
-		Vector vecTemp;
-		UTIL_StringToFloatArray( vecTemp.Base(), 3, gb_flashlight_angles.GetString() );
-		VectorNormalize( vecTemp );
-		light.m_vecDirection = vecTemp;
-		QAngle angles;
-		VectorAngles( vecTemp, angles );
+		UTIL_StringToFloatArray( vec, 3, gb_flashlight_angles.GetString() );
+		light.m_vecDirection.x = vec[0];
+		light.m_vecDirection.y = vec[1];
+		light.m_vecDirection.z = vec[2];
+		light.m_vecDirection.NormalizeInPlace();
+		VectorAngles( Vector( light.m_vecDirection.x, light.m_vecDirection.y, light.m_vecDirection.z ), angles );
 		face.m_angAngles = angles;
 	}
 	else if ( gb_flashlight_angles_override.GetInt() == 2 )
 	{
-		Vector vecTemp;
-		UTIL_StringToFloatArray( vecTemp.Base(), 3, gb_flashlight_angles.GetString() );
-		face.m_angAngles.x = vecTemp.x;
-		face.m_angAngles.y = vecTemp.y;
-		face.m_angAngles.z = vecTemp.z;
+		UTIL_StringToFloatArray( vec, 3, gb_flashlight_angles.GetString() );
+		face.m_angAngles.x = vec[0];
+		face.m_angAngles.y = vec[1];
+		face.m_angAngles.z = vec[2];
 		Vector vecDebugDir;
 		AngleVectors( QAngle( face.m_angAngles ), &vecDebugDir );
-		vecDebugDir.NormalizeInPlace();
 		light.m_vecDirection = vecDebugDir.Normalized();
+		light.m_vecDirection.NormalizeInPlace();
 	}
 
 	face.m_flParams[4] = gb_flashlight_shadow_nearZ.GetFloat();

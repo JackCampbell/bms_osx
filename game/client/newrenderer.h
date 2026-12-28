@@ -101,6 +101,41 @@ enum
 
 struct newLightShadowFace_t
 {
+	void UpdateState()
+	{
+		switch ( m_nShadowType )
+		{
+		case NEWLIGHT_SHADOW_STATIC:
+			m_bState[0] = false;
+			m_bState[1] = true;
+			m_bState[2] = false;
+			m_bState[3] = true;
+			m_bState[4] = false;
+			break;
+		case NEWLIGHT_SHADOW_STATIONARY:
+			m_bState[0] = true;
+			m_bState[1] = true;
+			m_bState[2] = false;
+			m_bState[3] = true;
+			m_bState[4] = false;
+			break;
+		case NEWLIGHT_SHADOW_DYNAMIC:
+			m_bState[0] = false;
+			m_bState[1] = true;
+			m_bState[2] = false;
+			m_bState[3] = true;
+			m_bState[4] = true;
+			break;
+		default:
+			m_bState[0] = false;
+			m_bState[1] = false;
+			m_bState[2] = false;
+			m_bState[3] = false;
+			m_bState[4] = false;
+			break;
+		}
+	}
+
 	int			m_nShadowType;				// NEWLIGHT_SHADOW_*
 	union
 	{
