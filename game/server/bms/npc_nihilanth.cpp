@@ -5249,9 +5249,6 @@ void CNPC_Nihilanth::LaunchSummon( void )
 
 	m_SummonData.Reset();
 
-	float flSteps;
-	float flTimeBetweenSpawns;
-
 	switch ( nState )
 	{
 	case NH_STATE_PHASE1:
@@ -5259,25 +5256,21 @@ void CNPC_Nihilanth::LaunchSummon( void )
 		{
 			int arrCount[5];
 			int arrNodes[5];
-			float flMaxRad = 500.0f;
 			int nTotalNodes = 5;
+			float flMaxRad = 500.0f;
 			int nTypes = m_SummonData.m_listSummonTypes.Count();
 			for ( int i = 0; i < nTypes; i++ )
 			{
 				const NIHI_SUMMON_NPC_TYPE_t &type = m_SummonData.m_listSummonTypes[i];
-				int nCount = RandomInt( type.nMin, type.nMax ) * 1.0f;
-				arrCount[i] = nCount;
-				if ( m_listPylons.Count() > 3 || m_listPylons.Count() == 1 )
+				arrCount[i] = RandomInt( type.nMin, type.nMax ) * 1.0f;
+				if ( m_listPylons.Count() >= 4 || m_listPylons.Count() == 1 )
 				{
-					if ( nCount < 2 )
-						nCount = 2;
-					arrCount[i] = nCount;
+					arrCount[i] = std::max( arrCount[i], 2 );
 				}
-
-				flMaxRad = Max( flMaxRad, type.fRadMax );
 
 				arrNodes[i] = ceil( (float)arrCount[i] / (float)type.nPerNode );
 				nTotalNodes += arrNodes[i];
+				flMaxRad = std::max( flMaxRad, type.fRadMax );
 			}
 
 			SummonGatherNodes( nTotalNodes, flMaxRad );
@@ -5292,8 +5285,13 @@ void CNPC_Nihilanth::LaunchSummon( void )
 			}
 
 			float flTotal = sk_nihi_summon_time_total.GetFloat();
-			flTimeBetweenSpawns = sk_nihi_summon_time_between_spawns.GetFloat();
-			flSteps = ceil( flTotal / flTimeBetweenSpawns );
+			float flTimeBetweenSpawns = sk_nihi_summon_time_between_spawns.GetFloat();
+			int nSteps = ceil( flTotal / flTimeBetweenSpawns ) - 1.0;
+
+			m_SummonData.m_fSummonNextSpawnTime = 0;
+			m_SummonData.m_fSummonTimeBetweenSpawns = flTimeBetweenSpawns;
+			m_SummonData.m_nSummonSpawnSteps = nSteps;
+			m_SummonData.m_nSummonPerSpawn = ceil( m_SummonData.m_listSummonSpawnQueue.Count() / nSteps );
 		}
 		break;
 
@@ -5304,17 +5302,15 @@ void CNPC_Nihilanth::LaunchSummon( void )
 		{
 			int arrCount[5];
 			int arrNodes[5];
-			float flMaxRad = 500.0f;
 			int nTotalNodes = 5;
+			float flMaxRad = 500.0f;
 			for ( int i = 0; i < m_SummonData.m_listSummonTypes.Count(); i++ )
 			{
 				const NIHI_SUMMON_NPC_TYPE_t &type = m_SummonData.m_listSummonTypes[i];
 				arrCount[i] = RandomInt( type.nMin, type.nMax );
-
-				flMaxRad = Max( flMaxRad, type.fRadMax );
-
 				arrNodes[i] = ceil( (float)arrCount[i] / (float)type.nPerNode );
 				nTotalNodes += arrNodes[i];
+				flMaxRad = std::max( flMaxRad, type.fRadMax );
 			}
 
 			SummonGatherNodes( nTotalNodes, flMaxRad );
@@ -5329,8 +5325,13 @@ void CNPC_Nihilanth::LaunchSummon( void )
 			}
 
 			float flTotal = sk_nihi_summon_time_total.GetFloat();
-			flTimeBetweenSpawns = sk_nihi_summon_time_between_spawns.GetFloat();
-			flSteps = ceil( flTotal / flTimeBetweenSpawns );
+			float flTimeBetweenSpawns = sk_nihi_summon_time_between_spawns.GetFloat();
+			int nSteps = ceil( flTotal / flTimeBetweenSpawns ) - 1.0;
+
+			m_SummonData.m_fSummonNextSpawnTime = 0;
+			m_SummonData.m_fSummonTimeBetweenSpawns = flTimeBetweenSpawns;
+			m_SummonData.m_nSummonSpawnSteps = nSteps;
+			m_SummonData.m_nSummonPerSpawn = ceil( m_SummonData.m_listSummonSpawnQueue.Count() / nSteps );
 		}
 		break;
 
@@ -5338,11 +5339,6 @@ void CNPC_Nihilanth::LaunchSummon( void )
 		return;
 	}
 
-	int nSteps = flSteps - 1.0;
-	m_SummonData.m_fSummonNextSpawnTime = 0;
-	m_SummonData.m_fSummonTimeBetweenSpawns = flTimeBetweenSpawns;
-	m_SummonData.m_nSummonSpawnSteps = nSteps;
-	m_SummonData.m_nSummonPerSpawn = m_SummonData.m_listSummonSpawnQueue.Count() / nSteps;
 }
 
 bool CNPC_Nihilanth::SummonProcessSpawnQueue( void )
