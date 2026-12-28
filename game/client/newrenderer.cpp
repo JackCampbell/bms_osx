@@ -447,6 +447,16 @@ void GetNewStyleAttenuation( float fFiftyPercentDistance, float fZeroPercentDist
 	*pAttenuation0=c;
 }
 
+#ifdef _WIN32
+#define NR_QUALITY_MIN		0
+#define NR_QUALITY_MAX		6
+#define NR_SECONDARY_MIN	-1
+#else
+#define NR_QUALITY_MIN		2
+#define NR_QUALITY_MAX		5
+#define NR_SECONDARY_MIN	2
+#endif
+
 void CNewRenderer::SetupRendererCaps()
 {
 	m_FlashlightAxesUpdate = Throttle_t( 0.0625f );
@@ -465,68 +475,61 @@ void CNewRenderer::SetupRendererCaps()
 	m_bShadowsEnabled = m_bUnknown40c && ( nr_shadow_active.GetInt() == 666 );
 	m_bUnknown416 = false;
 
-	int nQuality = nr_lights_quality.GetInt();
-	if ( nQuality < 2 )
-		nQuality = 2;
-	if ( nQuality > 5 )
-		nQuality = 5;
+	int nQuality = clamp( nr_lights_quality.GetInt(), NR_QUALITY_MIN, NR_QUALITY_MAX );
 	if ( !nr_dev_lights_quality_override.GetBool() )
 	{
-		if ( nQuality == 2 )
+		if ( nQuality <= 2 )
 		{
-			nr_dev_gb_debug_type.SetValue( 3 );
+			nr_dev_gb_debug_type.SetValue( nQuality + 1 );
 			nr_dev_gb_quality.SetValue( 0 );
 			nr_dev_lb_quality.SetValue( 0 );
 		}
 		else
 		{
 			nr_dev_gb_debug_type.SetValue( 4 );
-			switch ( nQuality )
+			if ( nQuality == 3 )
 			{
-			case 3:
 				nr_dev_gb_quality.SetValue( 1 );
 				nr_dev_lb_quality.SetValue( 1 );
-				break;
-			case 4:
-			case 5:
-			default:
+			}
+			else if ( nQuality < 6 )
+			{
 				nr_dev_gb_quality.SetValue( 1 );
 				nr_dev_lb_quality.SetValue( 1 );
-				break;
+			}
+			else
+			{
+				nr_dev_gb_quality.SetValue( 2 );
+				nr_dev_lb_quality.SetValue( 2 );
 			}
 		}
 	}
 
-	int nDebugType = nr_dev_gb_debug_type.GetInt();
-	m_nGBufferQuality = MAX( 0, MIN( nDebugType, 4 ) );
-	int nGBQuality = nr_dev_gb_quality.GetInt();
-	m_nUnknown41c = MAX( 0, MIN( nGBQuality, 2 ) );
-	int nLBQuality = nr_dev_lb_quality.GetInt();
-	m_nUnknown420 = MAX( 0, MIN( nLBQuality, 2 ) );
+	m_nGBufferQuality = clamp( nr_dev_gb_debug_type.GetInt(), 0, 4 );
+	m_nUnknown41c = clamp( nr_dev_gb_quality.GetInt(), 0, 2 );
+	m_nUnknown420 = clamp( nr_dev_lb_quality.GetInt(), 0, 2 );
 
-	int nSecondary;
-	if ( nr_gbuffer_for_secondary_cams_enabled.GetBool() )
-	{
-		m_bUnknown424 = true;
-		nSecondary = nQuality;
-	}
-	else
-	{
-		m_bUnknown424 = false;
-		nSecondary = 0;
-	}
-	if ( nQuality == 2 )
+	m_bUnknown424 = nQuality > 1 && nr_gbuffer_for_secondary_cams_enabled.GetBool();
+	int nSecondary = m_bUnknown424 ? nQuality : 0;
+	if ( nQuality < 3 )
 		nSecondary--;
 	if ( nr_gbuffer_for_secondary_cams_quality.GetInt() >= 0 )
 		nSecondary = nr_gbuffer_for_secondary_cams_quality.GetInt();
-
-	if ( nSecondary < 2 )
-		nSecondary = 2;
-	else if ( nSecondary > 5 )
-		nSecondary = 5;
+	nSecondary = clamp( nSecondary, NR_SECONDARY_MIN, NR_QUALITY_MAX );
 
 	switch ( nSecondary )
 	{
+	case 0:
+		m_bUnknown424 = false;
+		m_nSecondaryGBufferQuality = 1;
+		m_nUnknown42c = 0;
+		m_nUnknown430 = 0;
+		break;
+	case 1:
+		m_nSecondaryGBufferQuality = 1;
+		m_nUnknown42c = 0;
+		m_nUnknown430 = 0;
+		break;
 	case 2:
 		m_bUnknown424 = true;
 		m_nSecondaryGBufferQuality = 1;
@@ -553,7 +556,6 @@ void CNewRenderer::SetupRendererCaps()
 		m_nUnknown430 = m_nUnknown420;
 		break;
 	default:
-		m_bUnknown424 = true;
 		m_nSecondaryGBufferQuality = 1;
 		m_nUnknown42c = 0;
 		m_nUnknown430 = 0;
@@ -595,8 +597,8 @@ void CNewRenderer::SetupRendererCaps()
 	spot.m_vecColor.Init( 1.0f, 1.0f, 0.0f );
 	spot.m_flMaxDist = 5000.0f;
 	spot.m_vecDirection.Init( 1.0f, 1.0f, -1.0f );
-	spot.m_flOuterAngle = DEG2RAD( 60.0f );
 	spot.m_flInnerAngle = DEG2RAD( 30.0f );
+	spot.m_flOuterAngle = DEG2RAD( 60.0f );
 	spot.m_flUnknown4c = 2.0f;
 	spot.m_nUnknown60 = 2;
 	spot.m_bHasCookie = false;
@@ -614,18 +616,14 @@ void CNewRenderer::SetupRendererCaps()
 
 	UpdateDebugLights();
 
-	m_ShadowSlotRects[0][0].Init( 0.0f, 0.0f, 0.0f, 0.0f );
-	m_ShadowSlotRects[1][0].Init( 0.0f, 0.0f, 0.0f, 0.0f );
-	m_ShadowSlotRects[2][0].Init( 0.0f, 0.0f, 0.0f, 0.0f );
+	memset( &m_ShadowSlotRects[0][0], 0, sizeof( m_ShadowSlotRects[0][0] ) );
+	memset( &m_ShadowSlotRects[1][0], 0, sizeof( m_ShadowSlotRects[1][0] ) );
+	memset( &m_ShadowSlotRects[2][0], 0, sizeof( m_ShadowSlotRects[2][0] ) );
 	m_nShadowAtlasWidth = 0;
 	m_nShadowAtlasHeight = 0;
 	memset( m_vecShadowTexelOffset, 0, sizeof( m_vecShadowTexelOffset ) );
-	m_flShadowSlotSize[0] = 0.0f;
-	m_flShadowSlotSize[1] = 0.0f;
-	m_flShadowSlotSize[2] = 0.0f;
-	m_flShadowSlotUV[0] = 0.0f;
-	m_flShadowSlotUV[1] = 0.0f;
-	m_flShadowSlotUV[2] = 0.0f;
+	memset( m_flShadowSlotSize, 0, sizeof( m_flShadowSlotSize ) );
+	memset( m_flShadowSlotUV, 0, sizeof( m_flShadowSlotUV ) );
 	m_pLightMesh0 = NULL;
 	m_pLightMesh1 = NULL;
 	for ( int i = 0; i < 4; i++ )
