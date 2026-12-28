@@ -2921,7 +2921,8 @@ void CViewRender::DrawWorldAndEntities( bool bDrawSkybox, const CViewSetup &view
 
 		CRefPtr<CSimpleWorldView> pNoWaterView = new CSimpleWorldView( this );
 		pNoWaterView->Setup( viewIn, nClearFlags, bDrawSkybox, fogVolumeInfo, info, pCustomVisibility );
-		if ( !bMonitorView || g_NewRenderer.m_bUnknown425 )
+		bool bGBuffer = !bMonitorView || g_NewRenderer.m_bUnknown425;
+		if ( bGBuffer )
 		{
 			pNoWaterView->EnableGBuffer();
 			pNoWaterView->m_ViewFlags.m_bUnknown5 = true;
