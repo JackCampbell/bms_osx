@@ -1101,11 +1101,7 @@ void SetupCurrentView( const Vector &vecOrigin, const QAngle &angles, view_id_t 
 		pRenderContext->SetIntRenderingParameter( INT_RENDERPARM_WRITE_DEPTH_TO_DESTALPHA, ((viewID == VIEW_MAIN) || (viewID == VIEW_3DSKY)) ? 1 : 0 );
 	}
 #else
-#ifdef _MSC_VER
 	pRenderContext->SetIntRenderingParameter( INT_RENDERPARM_WRITE_DEPTH_TO_DESTALPHA, ((viewID == VIEW_MAIN) || (viewID == VIEW_BMS_9) || (viewID == VIEW_3DSKY)) ? 1 : 0 );
-#else
-	pRenderContext->SetIntRenderingParameter( INT_RENDERPARM_WRITE_DEPTH_TO_DESTALPHA, ((viewID == VIEW_MAIN) || (viewID == VIEW_3DSKY) || (viewID == VIEW_BMS_9)) ? 1 : 0 );
-#endif
 #endif
 }
 
@@ -2920,7 +2916,6 @@ void CViewRender::DrawWorldAndEntities( bool bDrawSkybox, const CViewSetup &view
 
 			CRefPtr<CRefractiveGlassView> pGlassRefractionView = new CRefractiveGlassView( this );
 			pGlassRefractionView->Setup( viewIn, VIEW_CLEAR_DEPTH | VIEW_CLEAR_COLOR, bDrawSkybox, fogVolumeInfo, info, glassReflectionPlane );
-#ifdef _MSC_VER
 			if ( g_NewRenderer.m_bUnknown427 )
 			{
 				pGlassRefractionView->EnableGBuffer();
@@ -2931,18 +2926,6 @@ void CViewRender::DrawWorldAndEntities( bool bDrawSkybox, const CViewSetup &view
 			{
 				CLEAR_GBUFFER_FLAGS( pGlassRefractionView->m_ViewFlags );
 			}
-#else
-			if ( !g_NewRenderer.m_bUnknown427 )
-			{
-				CLEAR_GBUFFER_FLAGS( pGlassRefractionView->m_ViewFlags );
-			}
-			else
-			{
-				pGlassRefractionView->EnableGBuffer();
-				pGlassRefractionView->m_ViewFlags.m_bUnknown11 = !nrdf_pp_disable_rays_2ndcam.GetBool();
-				pGlassRefractionView->m_ViewFlags.m_bUnknown12 = !nrdf_pp_disable_rays_2ndcam.GetBool();
-			}
-#endif
 			AddViewToScene( pGlassRefractionView );
 		}
 
@@ -2954,21 +2937,8 @@ void CViewRender::DrawWorldAndEntities( bool bDrawSkybox, const CViewSetup &view
 			pNoWaterView->m_ViewFlags.m_bUnknown5 = true;
 			pNoWaterView->m_ViewFlags.m_bUnknown0 = !bMonitorView;
 			pNoWaterView->m_ViewFlags.m_bUnknown4 = !bMonitorView;
-#ifdef _MSC_VER
 			pNoWaterView->m_ViewFlags.m_bUnknown11 = !bMonitorView || !nrdf_pp_disable_rays_2ndcam.GetBool();
 			pNoWaterView->m_ViewFlags.m_bUnknown12 = !bMonitorView || !nrdf_pp_disable_rays_2ndcam.GetBool();
-#else
-			if ( !bMonitorView )
-			{
-				pNoWaterView->m_ViewFlags.m_bUnknown11 = true;
-				pNoWaterView->m_ViewFlags.m_bUnknown12 = true;
-			}
-			else
-			{
-				pNoWaterView->m_ViewFlags.m_bUnknown11 = !nrdf_pp_disable_rays_2ndcam.GetBool();
-				pNoWaterView->m_ViewFlags.m_bUnknown12 = !nrdf_pp_disable_rays_2ndcam.GetBool();
-			}
-#endif
 		}
 		else
 		{
@@ -4601,7 +4571,6 @@ void CRendering3dView::DrawOpaqueRenderables( ERenderDepthMode DepthMode, bool b
 		else
 #endif
 
-#ifdef _MSC_VER
 		if ( bDrawBrushesAndProps )
 		{
 			if ( bDrawEntities )
@@ -4627,15 +4596,6 @@ void CRendering3dView::DrawOpaqueRenderables( ERenderDepthMode DepthMode, bool b
 				DrawOpaqueRenderables_Range( pEnts[bucket][0], pEnts[bucket][1], DepthMode );
 			}
 		}
-#else
-		for ( int bucket = 0; bucket < RENDER_GROUP_CFG_NUM_OPAQUE_ENT_BUCKETS; ++ bucket )
-		{
-			if ( bDrawEntities )
-				DrawOpaqueRenderables_Range( pEnts[bucket][0], pEnts[bucket][1], DepthMode );
-			if ( bDrawBrushesAndProps )
-				DrawOpaqueRenderables_DrawStaticProps( pProps[bucket][0], pProps[bucket][1], DepthMode );
-		}
-#endif
 
 
 	}	
@@ -5068,13 +5028,7 @@ void CRendering3dView::DrawTranslucentRenderables( bool bInSkybox )
 		int iCurTranslucentEntity = m_pRenderablesList->m_RenderGroupCounts[RENDER_GROUP_TRANSLUCENT_ENTITY] - 1;
 
 		bool bRenderingWaterRenderTargets = m_DrawFlags & ( DF_RENDER_REFRACTION | DF_RENDER_REFLECTION );
-#ifdef _MSC_VER
 		bool bDelayRefracts = !nrdf_delay_refracts_disable.GetBool() && m_ViewFlags.m_bUnknown6;
-#else
-		bool bDelayRefracts = false;
-		if ( !nrdf_delay_refracts_disable.GetBool() )
-			bDelayRefracts = m_ViewFlags.m_bUnknown6;
-#endif
 
 		while( iCurTranslucentEntity >= 0 )
 		{
@@ -5749,11 +5703,7 @@ void CShadowCSMDepthView::Draw()
 	MDLCACHE_CRITICAL_SECTION();
 
 	unsigned int nViewKey = ( ( (unsigned int)x >> 6 ) & 0xff ) | ( ( ( (unsigned int)y >> 6 ) & 0xff ) << 8 ) | ( ( ( (unsigned int)width >> 6 ) & 0xff ) << 16 ) | ( ( (unsigned int)height >> 6 ) << 24 );
-#ifdef _MSC_VER
 	OcclusionTrackerBeginView( 3, nViewKey, GetFrustum()[FRUSTUM_NEARZ], true );
-#else
-	OcclusionTracker()->BeginView( 3, nViewKey, GetFrustum()[FRUSTUM_NEARZ], true );
-#endif
 
 	bool bRenderWorld = m_bRenderWorld && cl_csm_world_shadows.GetBool() && cl_csm_shadows.GetBool();
 
@@ -6488,16 +6438,9 @@ void CBaseWorldView::DrawGBufferDepthPrepass( float waterHeight, int viewID, flo
 
 	engine->Sound_ExtraUpdate();
 
-#ifdef _MSC_VER
 	m_DrawFlags |= DF_SSAO_DEPTH_PASS;
 
 	if ( m_DrawFlags & DF_DRAW_ENTITITES )
-#else
-	int nSavedDrawFlags = m_DrawFlags;
-	m_DrawFlags |= DF_SSAO_DEPTH_PASS;
-
-	if ( nSavedDrawFlags & DF_DRAW_ENTITITES )
-#endif
 	{
 		{
 			VPROF_BUDGET( "DrawWorld", "GBUFFER" );
@@ -6619,7 +6562,6 @@ void CBaseWorldView::DrawGBufferFastPass( float waterHeight, int viewID, float w
 
 	m_DrawFlags |= nFlags;
 
-#ifdef _MSC_VER
 	if ( viewID == VIEW_MAIN || viewID == VIEW_REFLECTION || viewID == VIEW_REFRACTION )
 	{
 		int nViewType = 0;
@@ -6639,14 +6581,6 @@ void CBaseWorldView::DrawGBufferFastPass( float waterHeight, int viewID, float w
 		}
 		OcclusionTrackerBeginView( nViewType, nViewId, GetFrustum()[FRUSTUM_NEARZ], true );
 	}
-#else
-	if ( viewID == VIEW_REFLECTION || viewID == VIEW_MAIN || viewID == VIEW_REFRACTION )
-	{
-		int nViewType = ( viewID == VIEW_REFLECTION ) ? 1 : ( ( viewID == VIEW_REFRACTION ) ? 2 : 0 );
-		int nViewId = s_bRefractiveGlassClip ? 2 : s_bReflectiveGlassClip;
-		OcclusionTrackerBeginView( nViewType, nViewId, GetFrustum()[FRUSTUM_NEARZ], true );
-	}
-#endif
 
 	if ( m_DrawFlags & DF_DRAW_ENTITITES )
 	{
@@ -6673,11 +6607,7 @@ void CBaseWorldView::DrawGBufferFastPass( float waterHeight, int viewID, float w
 
 	modelrender->ForcedMaterialOverride( NULL );
 
-#ifdef _MSC_VER
 	if ( viewID == VIEW_MAIN || viewID == VIEW_REFLECTION || viewID == VIEW_REFRACTION )
-#else
-	if ( viewID == VIEW_REFLECTION || viewID == VIEW_MAIN || viewID == VIEW_REFRACTION )
-#endif
 		OcclusionTracker()->EndView();
 
 	pRenderContext->SetRenderTargetEx( 1, NULL );
@@ -7020,7 +6950,6 @@ void CBaseWorldView::DrawExecute( float waterHeight, view_id_t viewID, float wat
 		pRenderContext->SetFrameBufferCopyTexture( GetPowerOfTwoFrameBufferTexture() );
 	}
 
-#ifdef _MSC_VER
 	bool bPostProcessed = false;
 	if ( viewID == VIEW_MAIN || viewID == VIEW_REFLECTION || viewID == VIEW_REFRACTION )
 	{
@@ -7036,15 +6965,6 @@ void CBaseWorldView::DrawExecute( float waterHeight, view_id_t viewID, float wat
 		}
 		OcclusionTrackerBeginView( nViewType, 0, GetFrustum()[FRUSTUM_NEARZ], false );
 	}
-#else
-	if ( ( ( viewID == VIEW_REFLECTION ) | ( viewID == VIEW_MAIN ) ) || viewID == VIEW_REFRACTION )
-	{
-		int nViewType = ( viewID == VIEW_REFLECTION ) ? 1 : ( ( viewID == VIEW_REFRACTION ) ? 2 : 0 );
-		OcclusionTrackerBeginView( nViewType, 0, GetFrustum()[FRUSTUM_NEARZ], false );
-	}
-
-	bool bPostProcessed = false;
-#endif
 
 	if ( m_DrawFlags & DF_DRAW_ENTITITES )
 	{
@@ -7062,18 +6982,13 @@ void CBaseWorldView::DrawExecute( float waterHeight, view_id_t viewID, float wat
 			// Frame-buffer readers were queued: post-process now so they draw over its result
 			if ( m_DelayedRefracts.Count() > 0 )
 			{
-#ifdef _MSC_VER
 				bPostProcessed = true;
-#endif
 				if ( m_ViewFlags.m_bUnknown6 )
 				{
 					if ( m_ViewFlags.m_bUnknown9 )
 						g_NewPostProcess.DrawLensflares( *this );
 					g_NewPostProcess.Render( *this, &m_ViewFlags.m_bUnknown0 );
 				}
-#ifndef _MSC_VER
-				bPostProcessed = true;
-#endif
 			}
 
 			DrawDelayedRefractRenderables();
@@ -7088,11 +7003,7 @@ void CBaseWorldView::DrawExecute( float waterHeight, view_id_t viewID, float wat
 		DrawTranslucentWorldInLeaves( pRenderContext, false );
 	}
 
-#ifdef _MSC_VER
 	if ( viewID == VIEW_MAIN || viewID == VIEW_REFLECTION || viewID == VIEW_REFRACTION )
-#else
-	if ( ( ( viewID == VIEW_REFLECTION ) | ( viewID == VIEW_MAIN ) ) || viewID == VIEW_REFRACTION )
-#endif
 		OcclusionTracker()->EndView();
 
 	if ( !bPostProcessed )
@@ -7113,7 +7024,6 @@ void CBaseWorldView::DrawExecute( float waterHeight, view_id_t viewID, float wat
 
 	if ( nrdf_pp_debug.GetBool() )
 	{
-#ifdef _MSC_VER
 		switch ( viewID )
 		{
 		case VIEW_NONE:
@@ -7129,23 +7039,6 @@ void CBaseWorldView::DrawExecute( float waterHeight, view_id_t viewID, float wat
 			pRenderContext->ClearBuffers( true, true, true );
 			break;
 		}
-#else
-		if ( viewID == VIEW_MAIN )
-		{
-			pRenderContext->ClearColor4ub( 255, 0, 0, 127 );
-			pRenderContext->ClearBuffers( true, true, true );
-		}
-		else if ( viewID == VIEW_REFRACTION )
-		{
-			pRenderContext->ClearColor4ub( 0, 0, 255, 128 );
-			pRenderContext->ClearBuffers( true, true, true );
-		}
-		else if ( viewID == VIEW_NONE )
-		{
-			pRenderContext->ClearColor4ub( 0, 255, 0, 127 );
-			pRenderContext->ClearBuffers( true, true, true );
-		}
-#endif
 		pRenderContext->Flush();
 	}
 
@@ -7578,7 +7471,6 @@ void CAboveWaterView::Draw()
 		m_DrawFlags |= DF_CLIP_Z | DF_CLIP_BELOW;
 	}
 
-#ifdef _MSC_VER
 	bool bDrawIntersection = ( !nrdf_intersect_view_disable.GetBool() ) & (bool)m_waterInfo.m_bRefract & bViewIntersectsWater;
 	if ( g_NewRenderer.m_bUnknown425 )
 	{
@@ -7602,41 +7494,6 @@ void CAboveWaterView::Draw()
 			m_ViewFlags.m_bUnknown4 = true;
 		}
 	}
-#else
-	bool bRefract = m_waterInfo.m_bRefract;
-	bool bIntersectViewDisabled = nrdf_intersect_view_disable.GetBool();
-	if ( g_NewRenderer.m_bUnknown425 )
-	{
-		EnableGBuffer();
-		m_ViewFlags.m_bUnknown3 = true;
-		bool bDrawIntersection = bRefract & bViewIntersectsWater & !bIntersectViewDisabled;
-		m_ViewFlags.m_bUnknown0 = !bMonitorView;
-		m_ViewFlags.m_bUnknown4 = !bMonitorView;
-		if ( !bMonitorView )
-		{
-			m_ViewFlags.m_bUnknown11 = true;
-			m_ViewFlags.m_bUnknown12 = bDrawIntersection ? false : true;
-		}
-		else
-		{
-			m_ViewFlags.m_bUnknown11 = !nrdf_pp_disable_rays_2ndcam.GetBool();
-			m_ViewFlags.m_bUnknown12 = bDrawIntersection ? false : !nrdf_pp_disable_rays_2ndcam.GetBool();
-		}
-	}
-	else
-	{
-		if ( !bMonitorView )
-		{
-			EnableGBuffer();
-			m_ViewFlags.m_bUnknown0 = true;
-			m_ViewFlags.m_bUnknown4 = true;
-		}
-		else
-		{
-			CLEAR_GBUFFER_FLAGS( m_ViewFlags );
-		}
-	}
-#endif
 #undef CLEAR_GBUFFER_FLAGS
 
 	// render the world
@@ -7660,14 +7517,8 @@ void CAboveWaterView::Draw()
 				m_IntersectionView.m_ViewFlags.m_bUnknown3 = false;
 				m_IntersectionView.m_ViewFlags.m_bUnknown2 = true;
 				m_IntersectionView.m_ViewFlags.m_bUnknown11 = false;
-#ifdef _MSC_VER
 				m_IntersectionView.m_ViewFlags.m_bUnknown12 = !bMonitorView || !nrdf_pp_disable_rays_2ndcam.GetBool();
 				m_IntersectionView.m_ViewFlags.m_bUnknown8 = m_IntersectionView.m_ViewFlags.m_bUnknown12;
-#else
-				bool bRays = bMonitorView ? !nrdf_pp_disable_rays_2ndcam.GetBool() : true;
-				m_IntersectionView.m_ViewFlags.m_bUnknown12 = bRays;
-				m_IntersectionView.m_ViewFlags.m_bUnknown8 = bRays;
-#endif
 				m_IntersectionView.m_ViewFlags.m_bUnknown9 = false;
 				m_IntersectionView.m_ViewFlags.m_bUnknown13 = false;
 				m_IntersectionView.m_ViewFlags.m_bUnknown14 = !nrdf_intersect_view_disable_pp.GetBool();
@@ -7892,21 +7743,8 @@ void CUnderWaterView::Draw()
 		{
 			m_RefractionView.EnableGBuffer();
 			m_RefractionView.m_ViewFlags.m_bUnknown0 = !bMonitorView;
-#ifdef _MSC_VER
 			m_RefractionView.m_ViewFlags.m_bUnknown11 = !bMonitorView || !nrdf_pp_disable_rays_2ndcam.GetBool();
 			m_RefractionView.m_ViewFlags.m_bUnknown12 = !bMonitorView || !nrdf_pp_disable_rays_2ndcam.GetBool();
-#else
-			if ( !bMonitorView )
-			{
-				m_RefractionView.m_ViewFlags.m_bUnknown11 = true;
-				m_RefractionView.m_ViewFlags.m_bUnknown12 = true;
-			}
-			else
-			{
-				m_RefractionView.m_ViewFlags.m_bUnknown11 = !nrdf_pp_disable_rays_2ndcam.GetBool();
-				m_RefractionView.m_ViewFlags.m_bUnknown12 = !nrdf_pp_disable_rays_2ndcam.GetBool();
-			}
-#endif
 		}
 		else
 		{
@@ -7923,7 +7761,6 @@ void CUnderWaterView::Draw()
 		pRenderContext->ClearColor4ub( ucFogColor[0], ucFogColor[1], ucFogColor[2], 255 );
 	}
 
-#ifdef _MSC_VER
 	if ( !bMonitorView || g_NewRenderer.m_bUnknown425 )
 	{
 		EnableGBuffer();
@@ -7949,33 +7786,6 @@ void CUnderWaterView::Draw()
 	{
 		CLEAR_GBUFFER_FLAGS( m_ViewFlags );
 	}
-#else
-	if ( bMonitorView && !g_NewRenderer.m_bUnknown425 )
-	{
-		CLEAR_GBUFFER_FLAGS( m_ViewFlags );
-	}
-	else
-	{
-		EnableGBuffer();
-		m_ViewFlags.m_bUnknown0 = !bMonitorView;
-		m_ViewFlags.m_bUnknown4 = !bMonitorView;
-		m_ViewFlags.m_bUnknown5 = true;
-		m_ViewFlags.m_bUnknown11 = false;
-		m_ViewFlags.m_bUnknown12 = bMonitorView ? !nrdf_pp_disable_rays_2ndcam.GetBool() : true;
-		m_ViewFlags.m_bUnknown8 = true;
-		m_ViewFlags.m_bUnknown13 = false;
-		if ( !nrdf_pp_uw_disable.GetBool() )
-		{
-			m_ViewFlags.m_bUnknown14 = true;
-			m_ViewFlags.m_bUnknown7 = nrdf_pp_uw_clip_disable.GetBool();
-		}
-		else
-		{
-			m_ViewFlags.m_bUnknown14 = false;
-			m_ViewFlags.m_bUnknown7 = false;
-		}
-	}
-#endif
 #undef CLEAR_GBUFFER_FLAGS
 
 	DrawSetup( pRenderContext, m_waterHeight, m_DrawFlags, m_waterZAdjust );
