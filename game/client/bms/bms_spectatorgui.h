@@ -29,6 +29,23 @@ struct SpectatorHint_t
 	const wchar_t	*m_pwszLabel;
 };
 
+inline const char *GetSpectatorModeToken( int iMode )
+{
+	switch ( iMode )
+	{
+	case OBS_MODE_FIXED:
+		return "#Spec_Mode2";
+	case OBS_MODE_IN_EYE:
+		return "#Spec_Mode3";
+	case OBS_MODE_CHASE:
+		return "#Spec_Mode4";
+	case OBS_MODE_ROAMING:
+		return "#Spec_Mode5";
+	default:
+		return NULL;
+	}
+}
+
 class CBlackMesaSpectatorGUI : public CSpectatorGUI
 {
 	DECLARE_CLASS_SIMPLE( CBlackMesaSpectatorGUI, CSpectatorGUI );
