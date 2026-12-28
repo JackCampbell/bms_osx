@@ -27,31 +27,33 @@ inline int ParseStyleInt( IScheme *pScheme, const char *pszName, int nDefault )
 
 inline Color ParseStyleColor( IScheme *pScheme, const char *pszName, Color defaultColor )
 {
+	Color color = defaultColor;
 	const char *pszColor = pScheme->GetResourceString( pszName );
 	if ( pszColor && pszColor[0] )
 	{
 		int r, g, b, a;
 		if ( sscanf( pszColor, "%i %i %i %i", &r, &g, &b, &a ) == 4 )
 		{
-			defaultColor.SetColor( r, g, b, a );
+			color.SetColor( r, g, b, a );
 		}
 		else
 		{
-			defaultColor = pScheme->GetColor( pszColor, defaultColor );
+			color = pScheme->GetColor( pszColor, defaultColor );
 		}
 	}
-	return defaultColor;
+	return color;
 }
 
 inline const char *HybridButtonStateName( int nState )
 {
 	switch ( nState )
 	{
+	case HybridButton::STATE_ENABLED:			return "Enabled";
 	case HybridButton::STATE_DISABLED:			return "Disabled";
 	case HybridButton::STATE_FOCUS:				return "Focus";
 	case HybridButton::STATE_FOCUS_DISABLED:	return "FocusDisabled";
 	}
-	return "Enabled";
+	return "";
 }
 
 void HybridButton::ApplySchemeSettings( IScheme *pScheme )
@@ -61,37 +63,38 @@ void HybridButton::ApplySchemeSettings( IScheme *pScheme )
 
 void HybridButton::NavigateTo()
 {
-	if ( IsEnabled() )
+	if ( !IsEnabled() )
 	{
-		BaseClass::NavigateTo();
-		return;
-	}
-
-	// skip disabled buttons in the direction we came from
-	Panel *pPanel = this;
-	if ( GetLastNavDirection() == ND_UP )
-	{
-		do
+		// skip disabled buttons in the direction we came from
+		Panel *pPanel = this;
+		if ( GetLastNavDirection() == ND_UP )
 		{
-			pPanel = pPanel->GetNavUp();
-			if ( !pPanel )
-				return;
-		} while ( !( pPanel->IsEnabled() && pPanel->IsVisible() ) && pPanel != this );
+			do
+			{
+				pPanel = pPanel->GetNavUp();
+				if ( !pPanel || ( pPanel->IsEnabled() && pPanel->IsVisible() ) )
+					break;
+			} while ( pPanel != this );
+		}
+		else
+		{
+			do
+			{
+				pPanel = pPanel->GetNavDown();
+				if ( !pPanel || ( pPanel->IsEnabled() && pPanel->IsVisible() ) )
+					break;
+			} while ( pPanel != this );
+		}
+
+		if ( pPanel )
+		{
+			NavigateFrom();
+			pPanel->NavigateTo();
+		}
 	}
 	else
 	{
-		do
-		{
-			pPanel = pPanel->GetNavDown();
-			if ( !pPanel )
-				return;
-		} while ( !( pPanel->IsEnabled() && pPanel->IsVisible() ) && pPanel != this );
-	}
-
-	if ( pPanel )
-	{
-		NavigateFrom();
-		pPanel->NavigateTo();
+		BaseClass::NavigateTo();
 	}
 }
 
@@ -140,7 +143,7 @@ HybridButton::~HybridButton()
 {
 }
 
-inline void HybridButton::GetTextPos( int wide, int tall, int textWide, int textTall, int &x, int &y )
+inline void HybridButton::GetTextPos( int textWide, int textTall, int wide, int tall, int &x, int &y )
 {
 	x = 0;
 	switch ( m_eTextAlignment )
@@ -193,7 +196,7 @@ void HybridButton::Paint()
 	surface()->GetTextSize( m_hTextFont, szText, textWide, textTall );
 
 	int x, y;
-	GetTextPos( wide, tall, textWide, textTall, x, y );
+	GetTextPos( textWide, textTall, wide, tall, x, y );
 
 	surface()->DrawSetTextColor( m_TextColor[nState] );
 	surface()->DrawSetTextFont( m_hTextFont );
@@ -208,8 +211,8 @@ void HybridButton::Paint()
 
 	// clip with an ellipsis
 	nAvailable -= surface()->GetCharacterWidth( m_hTextFont, '.' ) * 3;
-	int nEnd = x + nAvailable;
 	int nLength = wcslen( szText );
+	int nEnd = x + nAvailable;
 	for ( int i = 0; i < nLength; i++ )
 	{
 		surface()->DrawUnicodeChar( szText[i] );

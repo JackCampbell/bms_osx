@@ -26,7 +26,7 @@ inline int MainMenuVisibleFlagIndex( const char *pszFlag )
 	if ( !pszFlag[0] )
 		return MAINMENU_FLAG_INVALID;
 
-	if ( !V_stricmp( pszFlag, "InGame" ) )
+	if ( !V_stricmp( "InGame", pszFlag ) )
 		return MAINMENU_FLAG_INGAME;
 
 	return MAINMENU_FLAG_INVALID;
@@ -283,9 +283,9 @@ void CGameUIMainMenu::SetActiveSlot( int nSlot, bool bInstant )
 		}
 
 		int wide, tall;
-		if ( i == nSlot )
+		if ( nSlot == i )
 		{
-			wide = MAX( buttonWide, contentWide );
+			wide = max( buttonWide, contentWide );
 			tall = buttonTall + contentTall;
 		}
 		else
@@ -315,27 +315,14 @@ void CGameUIMainMenu::SetActiveSlot( int nSlot, bool bInstant )
 
 		if ( pSlot->m_pContent )
 		{
-			if ( i == nSlot )
+			int nAlpha = nSlot == i ? 255 : 0;
+			if ( bInstant )
 			{
-				if ( bInstant )
-				{
-					pSlot->m_pContent->SetAlpha( 255 );
-				}
-				else
-				{
-					GetAnimationController()->QueueAnimationCommand( pSlot->m_pContent, "alpha", 255.0f, 0.0f, MAINMENU_ANIM_TIME, AnimationController::INTERPOLATOR_ACCEL );
-				}
+				pSlot->m_pContent->SetAlpha( nAlpha );
 			}
 			else
 			{
-				if ( bInstant )
-				{
-					pSlot->m_pContent->SetAlpha( 0 );
-				}
-				else
-				{
-					GetAnimationController()->QueueAnimationCommand( pSlot->m_pContent, "alpha", 0.0f, 0.0f, MAINMENU_ANIM_TIME, AnimationController::INTERPOLATOR_DEACCEL );
-				}
+				GetAnimationController()->QueueAnimationCommand( pSlot->m_pContent, "alpha", nAlpha, 0.0f, MAINMENU_ANIM_TIME, nSlot == i ? AnimationController::INTERPOLATOR_ACCEL : AnimationController::INTERPOLATOR_DEACCEL );
 			}
 		}
 
