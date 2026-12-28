@@ -782,6 +782,8 @@ void CNewRenderer::InitCustomRenderTargets( IMaterialSystem *pMaterialSystem )
 	if ( !m_bUnknown40c )
 		return;
 
+	bool bFailed = false;
+
 	for ( int i = 0; i < 4; i++ )
 	{
 		if ( i > 0 && !m_bShadowsEnabled )
@@ -840,10 +842,7 @@ void CNewRenderer::InitCustomRenderTargets( IMaterialSystem *pMaterialSystem )
 
 	pKeyValues = new KeyValues( "GBLight" );
 	pKeyValues->SetInt( "$LightType", 2 );
-	bool bFlashlightShadows = false;
-	if ( gb_flashlight_shadow_enabled.GetBool() )
-		bFlashlightShadows = m_bShadowsEnabled;
-	pKeyValues->SetInt( "$ShadowType", bFlashlightShadows );
+	pKeyValues->SetInt( "$ShadowType", gb_flashlight_shadow_enabled.GetBool() && m_bShadowsEnabled );
 	pKeyValues->SetInt( "$TexLight", m_bShadowsEnabled );
 	pKeyValues->SetString( "$WarpAtlas", "models/effects/lightwarp_atlas" );
 	pKeyValues->SetString( "$NOISE", "dev/poisonnoise" );
@@ -858,6 +857,19 @@ void CNewRenderer::InitCustomRenderTargets( IMaterialSystem *pMaterialSystem )
 	m_pDepthCopyMaterial = g_pMaterialSystem->FindProceduralMaterial( "__depthCopy0", TEXTURE_GROUP_OTHER, pKeyValues );
 	m_pDepthCopyMaterial->IncrementReferenceCount();
 
+	ImageFormat fmtDepth = IMAGE_FORMAT_UNKNOWN;
+	ImageFormat fmtNormal = IMAGE_FORMAT_UNKNOWN;
+	ImageFormat fmtWarp = IMAGE_FORMAT_UNKNOWN;
+	ImageFormat fmtDiff = IMAGE_FORMAT_UNKNOWN;
+	ImageFormat fmtSpec = IMAGE_FORMAT_UNKNOWN;
+	ImageFormat fmtRim = IMAGE_FORMAT_UNKNOWN;
+	ImageFormat fmtDepth2 = IMAGE_FORMAT_UNKNOWN;
+	ImageFormat fmtNormal2 = IMAGE_FORMAT_UNKNOWN;
+	ImageFormat fmtWarp2 = IMAGE_FORMAT_UNKNOWN;
+	ImageFormat fmtDiff2 = IMAGE_FORMAT_UNKNOWN;
+	ImageFormat fmtSpec2 = IMAGE_FORMAT_UNKNOWN;
+	ImageFormat fmtRim2 = IMAGE_FORMAT_UNKNOWN;
+
 	ImageFormat fmtDepth16 = pMaterialSystem->GetGbuffer_DepthRT_16();
 	ImageFormat fmtDepth32 = pMaterialSystem->GetGbuffer_DepthRT_32();
 	ImageFormat fmtNormal32 = pMaterialSystem->GetGbuffer_Normal_32();
@@ -868,9 +880,8 @@ void CNewRenderer::InitCustomRenderTargets( IMaterialSystem *pMaterialSystem )
 	ImageFormat fmtDiff10 = pMaterialSystem->GetGbuffer_Diff_RGB10();
 	ImageFormat fmtDiff16 = pMaterialSystem->GetGbuffer_Diff_RGB16();
 
-	int nQuality = clamp( nr_lights_quality.GetInt(), 2, 5 );
+	int nQuality = clamp( nr_lights_quality.GetInt(), NR_QUALITY_MIN, NR_QUALITY_MAX );
 
-	ImageFormat fmtDepth, fmtNormal, fmtWarp, fmtDiff, fmtSpec, fmtRim;
 	switch ( m_nGBufferQuality )
 	{
 	case 0:
@@ -925,27 +936,18 @@ void CNewRenderer::InitCustomRenderTargets( IMaterialSystem *pMaterialSystem )
 			fmtSpec = fmtNormal32;
 			fmtRim = fmtDiff16;
 			break;
-		default:
-			fmtDepth = IMAGE_FORMAT_UNKNOWN;
-			fmtNormal = IMAGE_FORMAT_UNKNOWN;
-			fmtWarp = IMAGE_FORMAT_UNKNOWN;
-			fmtDiff = IMAGE_FORMAT_UNKNOWN;
-			fmtSpec = IMAGE_FORMAT_UNKNOWN;
-			fmtRim = IMAGE_FORMAT_UNKNOWN;
+		case 6:
+			fmtDepth = fmtDepth32;
+			fmtNormal = fmtNormal64;
+			fmtWarp = fmtWarpARGB;
+			fmtDiff = fmtDiff16;
+			fmtSpec = fmtDiff16;
+			fmtRim = fmtDiff16;
 			break;
 		}
 		break;
-	default:
-		fmtDepth = IMAGE_FORMAT_UNKNOWN;
-		fmtNormal = IMAGE_FORMAT_UNKNOWN;
-		fmtWarp = IMAGE_FORMAT_UNKNOWN;
-		fmtDiff = IMAGE_FORMAT_UNKNOWN;
-		fmtSpec = IMAGE_FORMAT_UNKNOWN;
-		fmtRim = IMAGE_FORMAT_UNKNOWN;
-		break;
 	}
 
-	ImageFormat fmtDepth2, fmtNormal2, fmtWarp2, fmtDiff2, fmtSpec2, fmtRim2;
 	switch ( m_nSecondaryGBufferQuality )
 	{
 	case 0:
@@ -981,17 +983,8 @@ void CNewRenderer::InitCustomRenderTargets( IMaterialSystem *pMaterialSystem )
 		fmtSpec2 = fmtSpec;
 		fmtRim2 = fmtRim;
 		break;
-	default:
-		fmtDepth2 = IMAGE_FORMAT_UNKNOWN;
-		fmtNormal2 = IMAGE_FORMAT_UNKNOWN;
-		fmtWarp2 = IMAGE_FORMAT_UNKNOWN;
-		fmtDiff2 = IMAGE_FORMAT_UNKNOWN;
-		fmtSpec2 = IMAGE_FORMAT_UNKNOWN;
-		fmtRim2 = IMAGE_FORMAT_UNKNOWN;
-		break;
 	}
 
-	bool bFailed = false;
 	if ( fmtDepth == IMAGE_FORMAT_UNKNOWN )
 	{
 		bFailed = true;
