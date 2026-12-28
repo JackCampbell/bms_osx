@@ -270,10 +270,10 @@ bool CAttackComponentPsychokinesis::ForgetSharedPsychokinesisObject( CBaseEntity
 
 bool CAttackComponentPsychokinesis::IsPsychokinesisObjectValid( const CBaseEntity *pObject )
 {
-	if ( pObject && !const_cast< CBaseEntity * >( pObject )->IsMarkedForDeletion() && pObject->VPhysicsGetObject() )
-		return true;
+	if ( !pObject || const_cast< CBaseEntity * >( pObject )->IsMarkedForDeletion() || !pObject->VPhysicsGetObject() )
+		return false;
 
-	return false;
+	return true;
 }
 
 bool CAttackComponentPsychokinesis::ContainsSharedPsychokinesisObject( const CBaseEntity *pObject )
@@ -726,11 +726,8 @@ bool CAttackComponentPsychokinesis::FindAndSelectPsychokinesisObjectsByName( con
 				{
 					if ( pEntity->GetAbsOrigin().DistTo( vecOrigin ) <= flRadius )
 					{
-						if ( bRequireVisibility )
-						{
-							if ( !IsMassCenterOfPhysicsObjectVisibleAtOffset( pEntity, Vector( 0, 0, 0 ) ) )
-								continue;
-						}
+						if ( bRequireVisibility && !IsMassCenterOfPhysicsObjectVisibleAtOffset( pEntity, Vector( 0, 0, 0 ) ) )
+							continue;
 
 						if ( IsPsychokinesisObjectValid( pEntity ) )
 						{
@@ -806,21 +803,33 @@ void CPsychokinesisObjectController::Tick( float flFrameTime )
 		break;
 
 	case STATE_LAUNCH:
-		if ( !bTimeUp )
 		{
-			CBaseEntity *pObject = m_hPsychokinesisObject.Get();
-			if ( pObject && !pObject->IsMarkedForDeletion() )
+			if ( bTimeUp )
 			{
-				IPhysicsObject *pPhysicsObject = pObject->VPhysicsGetObject();
-				if ( pPhysicsObject )
-				{
-					Vector vecContactPoint;
-					if ( !pPhysicsObject->GetContactPoint( &vecContactPoint, NULL ) )
-						break;
-				}
+				GotoState( STATE_FINISHED );
+				break;
+			}
+
+			CBaseEntity *pObject = m_hPsychokinesisObject.Get();
+			if ( !pObject || pObject->IsMarkedForDeletion() )
+			{
+				GotoState( STATE_FINISHED );
+				break;
+			}
+
+			IPhysicsObject *pPhysicsObject = pObject->VPhysicsGetObject();
+			if ( !pPhysicsObject )
+			{
+				GotoState( STATE_FINISHED );
+				break;
+			}
+
+			Vector vecContactPoint;
+			if ( pPhysicsObject->GetContactPoint( &vecContactPoint, NULL ) )
+			{
+				GotoState( STATE_FINISHED );
 			}
 		}
-		GotoState( STATE_FINISHED );
 		break;
 
 	default:

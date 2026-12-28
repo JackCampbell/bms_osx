@@ -93,7 +93,7 @@ public:
 	DECLARE_CLASS_NOBASE( CPsychokinesisObjectController );
 	DECLARE_DATADESC();
 
-	enum State
+	enum State : int
 	{
 		STATE_INIT = 0,
 		STATE_DELAY,
