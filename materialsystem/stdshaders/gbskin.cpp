@@ -1037,7 +1037,7 @@ void DrawGBSkin_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 			DynamicCmdsOut.BindTexture( pShader, SHADER_SAMPLER8, info.m_nEnvmap, info.m_nEnvmapFrame );
 		}
 
-		LightState_t lightState = { 0 };
+		LightState_t lightState = { 0, false, false };
 		pShaderAPI->GetDX9LightState( &lightState );
 
 		bool bHasEnvmap = params[info.m_nEnvmap]->IsTexture();
@@ -1054,18 +1054,8 @@ void DrawGBSkin_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 
 #ifdef _MSC_VER
 		bool bIsRenderingViewModels = false;
-		int nLightBufferQuality;
-		bool bCSMEnabled;
-		if ( nGBufferMode == 2 )
-		{
-			nLightBufferQuality = 0;
-			bCSMEnabled = false;
-		}
-		else
-		{
-			nLightBufferQuality = pShaderAPI->GetGLightBuffer_qualityLevel();
-			bCSMEnabled = g_pHardwareConfig->SupportsCascadedShadowMapping() && pShaderAPI->IsCascadedShadowMapping();
-		}
+		int nLightBufferQuality = ( nGBufferMode == 2 ) ? 0 : pShaderAPI->GetGLightBuffer_qualityLevel();
+		bool bCSMEnabled = ( nGBufferMode != 2 ) && g_pHardwareConfig->SupportsCascadedShadowMapping() && pShaderAPI->IsCascadedShadowMapping();
 #else
 		int nLightBufferQuality = 0;
 		bool bCSMEnabled = false;
@@ -1442,7 +1432,11 @@ void DrawGBSkin_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 		{
 			vRimMaskControl[1] = ( dev_web_burn_test_factor.GetFloat() < 0.0f ) ? GetFloatParam( info.m_nWebBurnFactor, params, 0.0f ) : dev_web_burn_test_factor.GetFloat();
 			vRimMaskControl[2] = ( dev_web_glow_threshold.GetFloat() < 0.0f ) ? GetFloatParam( info.m_nWebGlowThreshold, params, 0.0f ) : dev_web_glow_threshold.GetFloat();
-			params[info.m_nWebGlowColor]->GetVecValue( vRimBoost, 3 );
+			const float *pWebGlowColor = params[info.m_nWebGlowColor]->GetVecValue();
+			Vector vWebGlowColor( pWebGlowColor[0], pWebGlowColor[1], pWebGlowColor[2] );
+			vRimBoost[0] = vWebGlowColor.x;
+			vRimBoost[1] = vWebGlowColor.y;
+			vRimBoost[2] = vWebGlowColor.z;
 		}
 
 		// Rim mask...if this is true, use alpha channel of spec exponent texture to mask the rim term
