@@ -893,14 +893,32 @@ bool CNPC_AlienController::MovementCost( int moveType, const Vector &vecStart, c
 bool CNPC_AlienController::OverrideMove( float flInterval )
 {
 #ifdef BMS_WIN32_SERVER
-	if ( !BaseClass::OverrideMove( flInterval ) )
+	if ( BaseClass::OverrideMove( flInterval ) )
 	{
-		CSoundEnt::InsertSound( SOUND_DANGER, GetAbsOrigin(), 128, flInterval, this );
-		return false;
+		if ( GetSquad() && GetEnemy() )
+		{
+			AISquadIter_t iter;
+			for ( CAI_BaseNPC *pMember = GetSquad()->GetFirstMember( &iter ); pMember; pMember = GetSquad()->GetNextMember( &iter ) )
+			{
+				if ( pMember->IsAlive() && pMember != this )
+				{
+					GetLocalNavigator()->AddObstacle( pMember->GetAbsOrigin() + pMember->GetAbsVelocity() * flInterval, m_flNearAttackDistance, AIMST_AVOID_OBJECT );
+				}
+			}
+		}
+
+		if ( GetCurrentTarget() && GetCurrentTarget()->VPhysicsGetObject() )
+		{
+			GetLocalNavigator()->AddObstacle( GetCurrentTarget()->GetAbsOrigin(), sk_controller_enemy_avoidance_distance.GetFloat(), AIMST_AVOID_OBJECT );
+		}
+
+		return true;
 	}
+
+	CSoundEnt::InsertSound( SOUND_DANGER, GetAbsOrigin(), 128, flInterval, this );
+	return false;
 #else
 	BaseClass::OverrideMove( flInterval );
-#endif
 
 	if ( GetSquad() && GetEnemy() )
 	{
@@ -920,6 +938,7 @@ bool CNPC_AlienController::OverrideMove( float flInterval )
 	}
 
 	return true;
+#endif
 }
 
 int CNPC_AlienController::RangeAttack1Conditions( float flDot, float flDist )
