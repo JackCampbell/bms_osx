@@ -3953,17 +3953,10 @@ void CModelRender::StaticPropColorMeshCallback( void *pContext, const void *pDat
 					int nAvg = 0;
 					for ( int c = 0; c < numLightingComponents; c++ )
 					{
-#ifdef BMS_WIN32
 						nAvg += pIn[3];
 						pIn += 4;
-#else
-						nAvg += pIn[( c << 2 ) + 3];
-#endif
 					}
 					nCSMNonZero += nAvg / numLightingComponents;
-#ifndef BMS_WIN32
-					pIn += numLightingComponents << 2;
-#endif
 				}
 			}
 			else
