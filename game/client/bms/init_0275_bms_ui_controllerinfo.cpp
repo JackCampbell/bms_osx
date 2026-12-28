@@ -1559,9 +1559,14 @@ void ProxyUIEngineClient::ListSaveEntries( int *pCount, ProxyUISaveEntry *pEntri
 			continue;
 
 		SaveFileHeader_t header;
+#ifdef PLATFORM_64BITS
 		if ( pFileSystem->Read( &header, sizeof( header ), hFile ) == (int)sizeof( header ) &&
 			header.version == 0x766 && !V_strncmp( header.id, "JSAV", 4 ) &&
 			header.nBytesSymbols > 0 && header.nBytesData > 0 && header.nSymbols > 0 )
+#else
+		pFileSystem->Read( &header, sizeof( header ), hFile );
+		if ( header.version == 0x766 && !V_strncmp( header.id, "JSAV", 4 ) )
+#endif
 		{
 			CUtlBuffer symbols;
 			symbols.EnsureCapacity( header.nBytesSymbols );
@@ -1577,6 +1582,7 @@ void ProxyUIEngineClient::ListSaveEntries( int *pCount, ProxyUISaveEntry *pEntri
 #else
 			tokens.AddMultipleToTail( header.nSymbols );
 #endif
+#ifdef PLATFORM_64BITS
 			int nBytesSymbolsRead = symbols.TellPut();
 			int nOffset = 0;
 			bool bSymbolsValid = true;
@@ -1605,6 +1611,18 @@ void ProxyUIEngineClient::ListSaveEntries( int *pCount, ProxyUISaveEntry *pEntri
 				nHeaderToken = data.GetShort();
 			}
 			if ( nHeaderToken >= 0 && nHeaderToken < tokens.Count() && !V_stricmp( tokens[nHeaderToken], "GameHeader" ) && data.GetBytesRemaining() >= 4 )
+#else
+			int nOffset = 0;
+			for ( int i = 0; i < tokens.Count(); i++ )
+			{
+				const char *pToken = (const char *)symbols.Base() + nOffset;
+				nOffset += strlen( pToken ) + 1;
+				tokens[i] = pToken;
+			}
+
+			data.GetShort();
+			if ( !V_stricmp( tokens[data.GetShort()], "GameHeader" ) )
+#endif
 			{
 				ProxyUISaveEntry save = {};
 				V_strncpy( save.fileName, pFileName, sizeof( save.fileName ) );
@@ -1612,6 +1630,7 @@ void ProxyUIEngineClient::ListSaveEntries( int *pCount, ProxyUISaveEntry *pEntri
 				save.fileSize = pFileSystem->Size( hFile );
 
 				int nFields = data.GetInt();
+#ifdef PLATFORM_64BITS
 				for ( int i = 0; i < nFields && data.GetBytesRemaining() >= 4; i++ )
 				{
 					short nFieldSize = data.GetShort();
@@ -1638,6 +1657,27 @@ void ProxyUIEngineClient::ListSaveEntries( int *pCount, ProxyUISaveEntry *pEntri
 						int nFieldEnd = data.TellGet() + nFieldSize;
 						data.GetStringManualCharCount( szValue, Min( (size_t)nFieldSize, sizeof( szValue ) ) );
 						data.SeekGet( CUtlBuffer::SEEK_HEAD, nFieldEnd );
+#else
+				for ( int i = 0; i < nFields; i++ )
+				{
+					short nFieldSize = data.GetShort();
+					const char *pFieldName = tokens[data.GetShort()];
+					if ( !V_stricmp( pFieldName, "comment" ) )
+					{
+						char szValue[4096];
+						data.GetStringManualCharCount( szValue, nFieldSize );
+						data.SeekGet( CUtlBuffer::SEEK_CURRENT, nFieldSize - V_strlen( szValue ) - 1 );
+						V_strncpy( save.comment, szValue, sizeof( save.comment ) );
+						int nMinutes, nSeconds;
+						sscanf( szValue, "%s %d:%d", save.chapter, &nMinutes, &nSeconds );
+						save.elapsedSeconds = nMinutes * 60 + nSeconds;
+					}
+					else if ( !V_stricmp( pFieldName, "mapName" ) )
+					{
+						char szValue[4096];
+						data.GetStringManualCharCount( szValue, nFieldSize );
+						data.SeekGet( CUtlBuffer::SEEK_CURRENT, nFieldSize - V_strlen( szValue ) - 1 );
+#endif
 						V_strncpy( save.map, szValue, sizeof( save.map ) );
 					}
 					else if ( !V_stricmp( pFieldName, "skillLevel" ) && nFieldSize == 4 )
@@ -1669,6 +1709,9 @@ void ProxyUIEngineClient::ListSaveEntries( int *pCount, ProxyUISaveEntry *pEntri
 	int nCount = saves.Count();
 	if ( pEntries )
 	{
+#ifndef PLATFORM_64BITS
+		memcpy( pEntries, saves.Base(), saves.Count() * sizeof( ProxyUISaveEntry ) );
+#endif
 		nCount = Min( Max( *pCount, 0 ), saves.Count() );
 		if ( nCount > 0 )
 			memcpy( pEntries, saves.Base(), nCount * sizeof( ProxyUISaveEntry ) );

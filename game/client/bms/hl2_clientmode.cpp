@@ -16,7 +16,9 @@
 #include "spectatorgui.h"
 #include "viewport_panel_names.h"
 #include "c_bms_player.h"
+#ifdef PLATFORM_64BITS
 #include "bms_weapon_base.h"
+#endif
 #include "cdll_bounded_cvars.h"
 #include "materialsystem/imaterialsystemhardwareconfig.h"
 #include <vgui/IInput.h>
@@ -72,6 +74,20 @@ private:
 	byte	m_Data[0x200 - 0x1b0];
 #endif
 };
+#endif
+
+#ifndef PLATFORM_64BITS
+// C_BaseCombatWeapon::GetWeaponFov() by its retail vtable slot; including bms_weapon_base.h changes this file's code
+FORCEINLINE float BmsGetWeaponFov( C_BlackMesaBaseWeapon *pWeapon )
+{
+#ifdef _MSC_VER
+	typedef float ( __thiscall *GetWeaponFovFn_t )( C_BlackMesaBaseWeapon * );
+	return ( *(GetWeaponFovFn_t **)pWeapon )[348]( pWeapon );
+#else
+	typedef float ( *GetWeaponFovFn_t )( C_BlackMesaBaseWeapon * );
+	return ( *(GetWeaponFovFn_t **)pWeapon )[413]( pWeapon );
+#endif
+}
 #endif
 
 //-----------------------------------------------------------------------------
@@ -173,7 +189,11 @@ float ClientModeBlackMesaNormal::GetViewModelFOV( void )
 	{
 		C_BlackMesaBaseWeapon *pWeapon = pPlayer->GetActiveBlackMesaWeapon();
 		if ( pWeapon )
+#ifdef PLATFORM_64BITS
 			return pWeapon->GetWeaponFov();
+#else
+			return BmsGetWeaponFov( pWeapon );
+#endif
 	}
 
 	return 75.0f;

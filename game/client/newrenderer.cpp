@@ -2084,6 +2084,7 @@ void CNewRenderer::AddPointLight( newLightPoint_t *pLight )
 
 void CNewRenderer::RemovePointLight( newLightPoint_t *pLight )
 {
+#ifdef PLATFORM_64BITS
 	for ( int i = 0; i < 6; i++ )
 	{
 		if ( pLight->m_Faces[i].m_nShadowType != NEWLIGHT_SHADOW_NONE )
@@ -2092,6 +2093,10 @@ void CNewRenderer::RemovePointLight( newLightPoint_t *pLight )
 			break;
 		}
 	}
+#else
+	if ( pLight->m_Faces[0].m_nShadowType != NEWLIGHT_SHADOW_NONE )
+		FreePointShadowSlots( pLight );
+#endif
 
 	m_PointLights.FindAndFastRemove( pLight );
 	pLight->m_bRegistered = false;
@@ -2279,6 +2284,7 @@ void CNewRenderer::RemoveCodeLight( newCodeLight_Point_t *pLight )
 		return;
 	}
 
+#ifdef PLATFORM_64BITS
 	for ( int i = 0; i < 6; i++ )
 	{
 		if ( pLight->m_Faces[i].m_nShadowType != NEWLIGHT_SHADOW_NONE )
@@ -2287,6 +2293,10 @@ void CNewRenderer::RemoveCodeLight( newCodeLight_Point_t *pLight )
 			break;
 		}
 	}
+#else
+	if ( pLight->m_Faces[0].m_nShadowType != NEWLIGHT_SHADOW_NONE )
+		FreePointShadowSlots( pLight );
+#endif
 
 	m_PointLightList0.FindAndFastRemove( pLight );
 	m_PointLightList1.FindAndFastRemove( pLight );
@@ -3133,11 +3143,22 @@ void CNewRenderer::UpdateSpotLights( const CViewSetup &view )
 		FreeCodeSpotLight( s_pExpiredLights[i] );
 	}
 
+#ifdef PLATFORM_64BITS
 	for ( int i = 0; i < m_SpotLightList2.Count(); i++ )
 	{
 		newCodeLight_Spot_t *pLight = m_SpotLightList2[i];
 		pLight->m_vecOrigin = pLight->m_pAttachEntity->GetAbsOrigin() + *reinterpret_cast< Vector * >( pLight->m_nUnknown494 );
 		pLight->m_Face.m_vecOrigin = pLight->m_vecOrigin;
+#else
+	for ( int i = 0; i < m_PointLightList2.Count(); i++ )
+	{
+		newCodeLight_Point_t *pLight = m_PointLightList2[i];
+		pLight->m_vecOrigin = pLight->m_pAttachEntity->GetAbsOrigin() + *reinterpret_cast< Vector * >( pLight->m_nUnknown7a0 );
+		for ( int j = 0; j < 6; j++ )
+		{
+			pLight->m_Faces[j].m_vecOrigin = pLight->m_vecOrigin;
+		}
+#endif
 	}
 
 	for ( int i = 0; i < 4; i++ )
@@ -4134,7 +4155,11 @@ void CNewRenderer::RenderShadows( const CViewSetup &view )
 		pRenderContext->ClearColor4ub( 255, 255, 255, 255 );
 		pRenderContext->ClearBuffers( true, true );
 		pRenderContext->PopRenderTargetAndViewport();
+#ifdef PLATFORM_64BITS
 		pRenderContext->PushRenderTargetAndViewport( m_ShadowMapFlashlightRT, m_ShadowMapFlashlight, 0, 0, m_ShadowMapFlashlightRT->GetActualWidth(), m_ShadowMapFlashlightRT->GetActualHeight() );
+#else
+		pRenderContext->PushRenderTargetAndViewport( m_ShadowMapFlashlightRT, m_ShadowMapFlashlight, 0, 0, m_nShadowAtlasWidth, m_nShadowAtlasHeight );
+#endif
 		pRenderContext->ClearColor4ub( 255, 255, 255, 255 );
 		pRenderContext->ClearBuffers( true, true );
 		pRenderContext->PopRenderTargetAndViewport();

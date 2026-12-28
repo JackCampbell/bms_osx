@@ -3498,7 +3498,11 @@ void CBaseEntity::FunctionCheck( inputfunc_t function, const char *name )
 	// Note, if you crash here and your class is using multiple inheritance, it is
 	// probably the case that CBaseEntity (or a descendant) is not the first
 	// class in your list of ancestors, which it must be.
+#ifdef PLATFORM_64BITS
 	if ( function && !UTIL_FunctionToName( GetDataDescMap(), function ) )
+#else
+	if ( function && !UTIL_FunctionToName( GetDataDescMap(), *(inputfunc_t **)&function ) )
+#endif
 	{
 		void *pFn = NULL;
 		Q_memcpy( &pFn, &function, sizeof( pFn ) < sizeof( function ) ? sizeof( pFn ) : sizeof( function ) );

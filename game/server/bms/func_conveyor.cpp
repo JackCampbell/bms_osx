@@ -106,10 +106,14 @@ void CFuncConveyor::Spawn( void )
 
 void CFuncConveyor::StartTouch( CBaseEntity *pOther )
 {
+#ifdef PLATFORM_64BITS
 	if ( !pOther )
 		return;
 
 	if ( !pOther->IsPlayer() )
+#else
+	if ( !pOther || !pOther->IsPlayer() )
+#endif
 	{
 		IPhysicsObject *pPhysics = pOther->VPhysicsGetObject();
 		if ( pPhysics )

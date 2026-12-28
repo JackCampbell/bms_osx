@@ -70,6 +70,7 @@ bool CBMSPostProcessProxy::Init( IMaterial *pMaterial, KeyValues *pKeyValues )
 {
 	bool bFound = false;
 
+#ifdef PLATFORM_64BITS
 	m_pChromaticEnable = pMaterial->FindVar( "$CHROMATIC_ENABLE", &bFound, false );
 	if ( bFound )
 	{
@@ -90,6 +91,24 @@ bool CBMSPostProcessProxy::Init( IMaterial *pMaterial, KeyValues *pKeyValues )
 						{
 							m_pNoiseLuminanceWeight = pMaterial->FindVar( "$NOISE_LUMINANCE_WEIGHT", &bFound, false );
 						}
+#else
+	m_pChromaticCubicDistortion = pMaterial->FindVar( "$CHROMATIC_CUBIC_DISTORTION", &bFound, false );
+	if ( bFound )
+	{
+		m_pChromaticLensDistortion = pMaterial->FindVar( "$CHROMATIC_LENS_DISTORTION", &bFound, false );
+		if ( bFound )
+		{
+			m_pChromaticStrength = pMaterial->FindVar( "$CHROMATIC_STRENGTH", &bFound, false );
+			if ( bFound )
+			{
+				m_pNoiseEnable = pMaterial->FindVar( "$NOISE_ENABLE", &bFound, false );
+				if ( bFound )
+				{
+					m_pNoiseStrength = pMaterial->FindVar( "$NOISE_STRENGTH", &bFound, false );
+					if ( bFound )
+					{
+						m_pNoiseLuminanceWeight = pMaterial->FindVar( "$NOISE_LUMINANCE_WEIGHT", &bFound, false );
+#endif
 					}
 				}
 			}

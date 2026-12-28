@@ -981,7 +981,11 @@ QJsonArray BlackMesaUIEngineClient::listCampaignEntries()
 		items.append( campaigns.at( i ) );
 	std::sort( items.begin(), items.end(), []( const QJsonValue &a, const QJsonValue &b )
 	{
+#ifdef PLATFORM_64BITS
 		return a.toObject()["isOfficial"].toBool() && !b.toObject()["isOfficial"].toBool();
+#else
+		return a.toObject()["isOfficial"].toBool();
+#endif
 	} );
 	QJsonArray sorted;
 	for ( const QJsonValue &v : items )
