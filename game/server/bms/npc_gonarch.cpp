@@ -4283,11 +4283,7 @@ int CNPC_Gonarch::SelectScheduleFinalArena()
 
 	CBaseEntity *pTarget = NULL;
 
-	if ( m_NPCState != NPC_STATE_COMBAT || !GetEnemy() )
-	{
-		iWeights[GON_ATK_7] += dev_gnwt_fa_Patrol_Chase.GetInt();
-	}
-	else
+	if ( m_NPCState == NPC_STATE_COMBAT && GetEnemy() )
 	{
 		ClearHintGroup();
 
@@ -4380,14 +4376,13 @@ int CNPC_Gonarch::SelectScheduleFinalArena()
 			if ( HasCondition( COND_ENEMY_OCCLUDED ) && ( pOccluder = GetEnemyOccluder() ) != NULL && FClassnameIs( pOccluder, "prop_physics" ) )
 			{
 				m_hPhysicsTarget = pOccluder;
+				pTarget = pOccluder;
 
 				iWeights[GON_ATK_PHYSATTACK] += dev_gnwt_fa_PhysAttackOcc.GetInt();
 				if ( myParams.m_iZone < 2 )
 					iWeights[GON_ATK_PHYSATTACK] += dev_gnwt_fa_PhysAttackOcc.GetInt();
 				if ( myParams.m_iZone < 1 )
 					iWeights[GON_ATK_PHYSATTACK] += dev_gnwt_fa_PhysAttackOcc.GetInt() * 2;
-
-				pTarget = pOccluder;
 				bHasAttack = true;
 			}
 			if ( !bHasAttack )
@@ -4417,7 +4412,7 @@ int CNPC_Gonarch::SelectScheduleFinalArena()
 				else
 				{
 					nWeight = dev_gnwt_fa_Summon.GetInt() * 1.0f;
-					if ( myParams.m_iZone > 1 && m_iNumLiveCrabs < 2 )
+					if ( myParams.m_iZone >= 2 && m_iNumLiveCrabs < 2 )
 						nWeight += dev_gnwt_fa_Summon.GetInt() * ( myParams.m_iZone - 1 );
 				}
 				iWeights[GON_ATK_SUMMON] += nWeight;
@@ -4454,7 +4449,9 @@ int CNPC_Gonarch::SelectScheduleFinalArena()
 			if ( HasCondition( COND_GONARCH_BALLSPIT_WAVE ) && tempNCurrAtk_Ranged < 1 )
 			{
 				int nWeight = 0;
-				if ( myParams.m_iZone > 2 )
+				if ( myParams.m_iZone < 3 )
+					nWeight = 0;
+				else
 					nWeight = dev_gnwt_fa_BallspitWave.GetInt() + dev_gnwt_fa_BallspitWave.GetInt() * ( myParams.m_iZone - 3 );
 				iWeights[GON_ATK_BALLSPITWAVE] += nWeight;
 			}
@@ -4489,7 +4486,7 @@ int CNPC_Gonarch::SelectScheduleFinalArena()
 
 			if ( myParams.m_AttackTimers[GON_ATK_CHASE].CanAttack() && !IsCurSchedule( SCHED_GONARCH_CHASE_ENEMY ) && !IsCurSchedule( SCHED_GONARCH_CHASE_ENEMY_TOLERANCE ) )
 			{
-				bool bSecondHalf = m_iHealth < GetMaxHealth() * 0.6f || g_pGameRules->IsSkillLevel( SKILL_HARD );
+				bool bSecondHalf = GetHealth() < GetMaxHealth() * 0.6f || g_pGameRules->IsSkillLevel( SKILL_HARD );
 
 				if ( IsCurSchedule( SCHED_GONARCH_SUMMON ) && myParams.m_iZone > 2 && RandomInt( 0, 100 ) < 30 )
 				{
@@ -4504,6 +4501,10 @@ int CNPC_Gonarch::SelectScheduleFinalArena()
 					iWeights[GON_ATK_CHASE] += dev_gnwt_fa_Chase.GetInt();
 			}
 		}
+	}
+	else
+	{
+		iWeights[GON_ATK_7] += dev_gnwt_fa_Patrol_Chase.GetInt();
 	}
 
 	int iCumulative[GON_ATK_COUNT];
@@ -4563,6 +4564,11 @@ int CNPC_Gonarch::SelectScheduleFinalArena()
 		tempNCurrAtk_Ranged = 0;
 		return SCHED_GONARCH_PATROL_RUN;
 
+	case GON_ATK_3:
+		myParams.m_AttackTimers[GON_ATK_CHASE].DoAttack( 0 );
+		tempNCurrAtk_Ranged = 0;
+		return SCHED_GONARCH_CHASE_ENEMY_TOLERANCE;
+
 	case GON_ATK_CHASE:
 		myParams.m_AttackTimers[GON_ATK_CHASE].DoAttack( 0 );
 		tempNCurrAtk_Ranged = 0;
@@ -4580,15 +4586,11 @@ int CNPC_Gonarch::SelectScheduleFinalArena()
 		tempNCurrAtk_Ranged++;
 		return SCHED_GONARCH_SPIT_BALLSACK_WAVE;
 
-	case GON_ATK_3:
-	case GON_ATK_4:
-	case GON_ATK_8:
-		break;
+	default:
+		myParams.m_AttackTimers[GON_ATK_CHASE].DoAttack( 0 );
+		tempNCurrAtk_Ranged = 0;
+		return SCHED_GONARCH_CHASE_ENEMY_TOLERANCE;
 	}
-
-	myParams.m_AttackTimers[GON_ATK_CHASE].DoAttack( 0 );
-	tempNCurrAtk_Ranged = 0;
-	return SCHED_GONARCH_CHASE_ENEMY_TOLERANCE;
 }
 
 int CNPC_Gonarch::SelectScheduleFinalArena2()
