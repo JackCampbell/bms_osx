@@ -377,19 +377,17 @@ void BmsUI_RequestDeveloperGroup()
 
 bool BmsUI_IsDeveloper( int iPlayerIndex )
 {
-	if ( !steamapicontext || !steamapicontext->SteamFriends() || !steamapicontext->SteamUtils() )
-		return false;
-
 	player_info_t pi;
-	if ( !engine->GetPlayerInfo( iPlayerIndex, &pi ) || !pi.friendsID )
+	if ( !steamapicontext || !steamapicontext->SteamFriends() || !steamapicontext->SteamUtils() || !engine->GetPlayerInfo( iPlayerIndex, &pi ) || !pi.friendsID )
 		return false;
 
 	CSteamID steamID( pi.friendsID, 1, steamapicontext->SteamUtils()->GetConnectedUniverse(), k_EAccountTypeIndividual );
 	ISteamFriends *pFriends = steamapicontext->SteamFriends();
-	int nOfficers = pFriends->GetClanOfficerCount( BMS_DEVELOPER_GROUP );
+	CSteamID groupID( BMS_DEVELOPER_GROUP );
+	int nOfficers = pFriends->GetClanOfficerCount( groupID );
 	for ( int i = 0; i < nOfficers; i++ )
 	{
-		if ( pFriends->GetClanOfficerByIndex( BMS_DEVELOPER_GROUP, i ).GetStaticAccountKey() == steamID.GetStaticAccountKey() )
+		if ( pFriends->GetClanOfficerByIndex( groupID, i ).GetStaticAccountKey() == steamID.GetStaticAccountKey() )
 			return true;
 	}
 
