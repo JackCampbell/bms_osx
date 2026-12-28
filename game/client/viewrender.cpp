@@ -4305,10 +4305,8 @@ static void DrawOpaqueRenderables_DrawBrushModels( CClientRenderablesList::CEntr
 
 static void DrawOpaqueRenderables_DrawStaticProps( CClientRenderablesList::CEntry *pEntitiesBegin, CClientRenderablesList::CEntry *pEntitiesEnd, ERenderDepthMode DepthMode )
 {
-#ifdef _MSC_VER
 	if ( pEntitiesEnd == pEntitiesBegin )
 		return;
-#endif
 
 	float one[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
 	render->SetColorModulation(	one );
@@ -4553,22 +4551,19 @@ void CRendering3dView::DrawOpaqueRenderables( ERenderDepthMode DepthMode, bool b
 		else
 #endif
 
-		if ( bDrawBrushesAndProps )
+		if ( bDrawBrushesAndProps && bDrawEntities )
 		{
-			if ( bDrawEntities )
+			for ( int bucket = 0; bucket < RENDER_GROUP_CFG_NUM_OPAQUE_ENT_BUCKETS; ++ bucket )
 			{
-				for ( int bucket = 0; bucket < RENDER_GROUP_CFG_NUM_OPAQUE_ENT_BUCKETS; ++ bucket )
-				{
-					DrawOpaqueRenderables_Range( pEnts[bucket][0], pEnts[bucket][1], DepthMode );
-					DrawOpaqueRenderables_DrawStaticProps( pProps[bucket][0], pProps[bucket][1], DepthMode );
-				}
+				DrawOpaqueRenderables_Range( pEnts[bucket][0], pEnts[bucket][1], DepthMode );
+				DrawOpaqueRenderables_DrawStaticProps( pProps[bucket][0], pProps[bucket][1], DepthMode );
 			}
-			else
+		}
+		else if ( bDrawBrushesAndProps )
+		{
+			for ( int bucket = 0; bucket < RENDER_GROUP_CFG_NUM_OPAQUE_ENT_BUCKETS; ++ bucket )
 			{
-				for ( int bucket = 0; bucket < RENDER_GROUP_CFG_NUM_OPAQUE_ENT_BUCKETS; ++ bucket )
-				{
-					DrawOpaqueRenderables_DrawStaticProps( pProps[bucket][0], pProps[bucket][1], DepthMode );
-				}
+				DrawOpaqueRenderables_DrawStaticProps( pProps[bucket][0], pProps[bucket][1], DepthMode );
 			}
 		}
 		else if ( bDrawEntities )
@@ -4593,8 +4588,8 @@ void CRendering3dView::DrawOpaqueRenderables( ERenderDepthMode DepthMode, bool b
 	//
 	extern ConVar cl_csm_rope_shadows;
 	extern ConVar cl_csm_shadows;
-	if ( bDrawEntities && ( DepthMode == DEPTH_MODE_NORMAL || DepthMode == DEPTH_MODE_GBUFFER || !m_bCSMView ||
-		( g_CascadeLightManager.GetCSMQualityMode() >= CSMQUALITY_MEDIUM && cl_csm_rope_shadows.GetBool() && cl_csm_shadows.GetBool() ) ) )
+	if ( ( bDrawEntities && DepthMode == DEPTH_MODE_NORMAL ) || ( bDrawEntities && ( DepthMode == DEPTH_MODE_GBUFFER || !m_bCSMView ||
+		( g_CascadeLightManager.GetCSMQualityMode() >= CSMQUALITY_MEDIUM && cl_csm_rope_shadows.GetBool() && cl_csm_shadows.GetBool() ) ) ) )
 	{
 		RopeManager()->DrawRenderCache( DepthMode == DEPTH_MODE_SHADOW );
 	}
