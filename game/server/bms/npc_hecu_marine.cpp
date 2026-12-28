@@ -517,7 +517,7 @@ bool CNPC_HazardousEnvironmentCombatUnit::OverrideMove( float flInterval )
 void CNPC_HazardousEnvironmentCombatUnit::LocalNavigatorCheckForObstacles( float flInterval )
 {
 	float flCurTime = gpGlobals->curtime;
-	if ( m_flNextObstacleCheckTime >= flCurTime )
+	if ( flCurTime <= m_flNextObstacleCheckTime )
 		return;
 
 	m_flNextObstacleCheckTime = flCurTime + RandomFloat( 0.125f, 0.5f );
