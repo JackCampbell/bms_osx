@@ -1803,7 +1803,7 @@ void CPhysMagnet::DoMagnetSuck( CBaseEntity *pOther )
 			{
 				// Pull it towards the magnet
 				Vector vecVelocity = (vecSuckPoint - pEntity->GetAbsOrigin());
-				vecVelocity.NormalizeInPlace();
+				VectorNormalize(vecVelocity);
 				vecVelocity *= 5 * pPhys->GetMass();
 				pPhys->AddVelocity( &vecVelocity, NULL );
 			}
