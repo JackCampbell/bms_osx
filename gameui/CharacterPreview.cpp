@@ -41,7 +41,12 @@ public:
 		m_bDone = false;
 	}
 
-		void Start( const Vector &vecOffset, const QAngle &angles, int nFOV, float flDuration = 0.5f );
+	void Start( const Vector &vecOffset, const QAngle &angles, int nFOV, float flDuration = 0.5f );
+
+	bool IsPlaying()
+	{
+		return Plat_FloatTime() < m_flStartTime + m_flDuration;
+	}
 
 	bool IsDone()
 	{
@@ -64,43 +69,25 @@ public:
 		return false;
 	}
 
-	Vector GetOffset()
+	float GetFraction()
 	{
-		if ( Plat_FloatTime() >= m_flStartTime + m_flDuration )
-			return m_vecEndOffset;
-
 		float t = 1.0f - (float)( ( Plat_FloatTime() - m_flStartTime ) / m_flDuration );
-		t = 1.0f - t * t;
-		return ( m_vecEndOffset - m_vecStartOffset ) * t + m_vecStartOffset;
+		return 1.0f - t * t;
 	}
 
-	QAngle GetAngles()
+	template <class T>
+	T Interpolate( const T &start, const T &end )
 	{
-		if ( Plat_FloatTime() >= m_flStartTime + m_flDuration )
-			return m_angEnd;
+		if ( !IsPlaying() )
+			return end;
 
-		float t = 1.0f - (float)( ( Plat_FloatTime() - m_flStartTime ) / m_flDuration );
-		if ( m_angStart == m_angEnd )
-			return m_angStart;
-
-		Quaternion qStart, qEnd, q;
-		AngleQuaternion( m_angStart, qStart );
-		AngleQuaternion( m_angEnd, qEnd );
-		QuaternionSlerp( qStart, qEnd, 1.0f - t * t, q );
-
-		QAngle angles;
-		QuaternionAngles( q, angles );
-		return angles;
+		float flFraction = GetFraction();
+		return Lerp( flFraction, start, end );
 	}
 
-	float GetFOV()
-	{
-		if ( Plat_FloatTime() >= m_flStartTime + m_flDuration )
-			return m_flEndFOV;
-
-		float t = 1.0f - (float)( ( Plat_FloatTime() - m_flStartTime ) / m_flDuration );
-		return ( 1.0f - t * t ) * ( m_flEndFOV - m_flStartFOV ) + m_flStartFOV;
-	}
+	Vector GetOffset() { return Interpolate( m_vecStartOffset, m_vecEndOffset ); }
+	QAngle GetAngles() { return Interpolate( m_angStart, m_angEnd ); }
+	float GetFOV() { return Interpolate( m_flStartFOV, m_flEndFOV ); }
 
 	Vector m_vecStartOffset;
 	Vector m_vecEndOffset;
@@ -225,10 +212,12 @@ void CCharacterPreview::SetColor( unsigned int nIndex, const Color &color )
 
 void CCharacterPreview::UpdateCamera()
 {
-	if ( !m_pCameraTween->IsDone() )
+	if ( m_pCameraTween->IsPlaying() || !m_pCameraTween->IsDone() )
 	{
-		SetCameraOffset( m_pCameraTween->GetOffset() );
-		SetCameraPositionAndAngles( vec3_origin, m_pCameraTween->GetAngles(), true );
+		Vector vecOffset = m_pCameraTween->GetOffset();
+		SetCameraOffset( vecOffset );
+		QAngle angles = m_pCameraTween->GetAngles();
+		SetCameraPositionAndAngles( vec3_origin, angles, true );
 		SetCameraFOV( m_pCameraTween->GetFOV() );
 	}
 }
@@ -305,7 +294,8 @@ void CCharacterPreview::UpdateMaterialColors()
 			IMaterialVar *pVar = m_pMaterials[i]->FindVar( pszColorVars[j], &bFound, false );
 			if ( bFound )
 			{
-				pVar->SetVecValue( flColors[j][0], flColors[j][1], flColors[j][2], flColors[j][3] );
+				const float *pColor = flColors[j];
+				pVar->SetVecValue( pColor[0], pColor[1], pColor[2], pColor[3] );
 			}
 		}
 	}
