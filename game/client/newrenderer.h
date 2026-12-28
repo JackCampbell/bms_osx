@@ -136,6 +136,9 @@ struct newLightShadowFace_t
 		}
 	}
 
+	bool NeedsUpdate() const { return m_bNeedsUpdate; }
+	bool HasShadow() const { return m_nShadowType > NEWLIGHT_SHADOW_NONE; }
+
 	int			m_nShadowType;				// NEWLIGHT_SHADOW_*
 	int			m_nShadowRes;				// NEWLIGHT_SHADOWRES_*: shadow atlas slot size
 	float		m_flDepthBias;
@@ -202,12 +205,15 @@ struct newLightPoint_t
 		m_vecOrigin = vecOrigin;
 		for ( int i = 0; i < 6; i++ )
 		{
-#ifdef PLATFORM_64BITS
 			m_Faces[i].m_vecOrigin = m_vecOrigin;
-#else
-			*reinterpret_cast< Vector * >( reinterpret_cast< byte * >( this ) + 0x70 + i * sizeof( newLightShadowFace_t ) ) = m_vecOrigin;
-#endif
 		}
+	}
+
+	// Bounding box of the light's range (m_vecUnknown498/m_vecUnknown4a4)
+	void ComputeBounds()
+	{
+		m_vecUnknown498 = m_vecOrigin + Vector( -m_flRange, -m_flRange, -m_flRange );
+		m_vecUnknown4a4 = m_vecOrigin + Vector( m_flRange, m_flRange, m_flRange );
 	}
 
 	void EnableShadows()
@@ -536,6 +542,12 @@ struct newCodeLight_Point_t : public newLightPoint_t
 	newCodeLight_Point_t() { Reset(); m_pAttachEntity = NULL; m_nPoolIndex = -1; }
 
 	virtual void Reset();
+
+	// Moves the light with the entity it is attached to
+	void FollowAttachEntity()
+	{
+		SetOrigin( m_pAttachEntity->GetAbsOrigin() + *reinterpret_cast< Vector * >( m_nUnknown7a0 ) );
+	}
 
 	float		m_flDieTime;		// the renderer frees the light after this time (-1: never)
 	newCodeLightFade_t m_Fades[2];
