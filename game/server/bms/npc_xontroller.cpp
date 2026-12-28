@@ -751,48 +751,30 @@ bool CNPC_Xontroller::CanTakeOwnershipOverSelectedPawn( CNPC_Xort *pPawn ) const
 //-----------------------------------------------------------------------------
 bool CNPC_Xontroller::IsMassCenterOfPhysicsObjectVisibleAtOffset( const CBaseEntity *pViewer, const CBaseEntity *pObject, Vector vecOffset ) const
 {
-#ifdef BMS_WIN32_SERVER
 	if ( !pViewer )
 		return false;
 	if ( !pObject )
-#else
-	if ( !pViewer || !pObject )
-#endif
 		return false;
 
 	IPhysicsObject *pPhysics = pObject->VPhysicsGetObject();
 	if ( !pPhysics )
 		return false;
 
-	Vector vecEye = pViewer->GetViewOffset() + pViewer->GetAbsOrigin();
+	Vector vecEye = pViewer->GetAbsOrigin() + pViewer->GetViewOffset();
 
 	Vector vecMassCenter;
 	pPhysics->LocalToWorld( &vecMassCenter, pPhysics->GetMassCenterLocalSpace() );
 
 	Vector vecDir = vecMassCenter - vecEye;
-#ifdef BMS_WIN32_SERVER
 	trace_t tr;
 	UTIL_TraceLine( vecEye, vecEye + vecDir.Normalized() * 65536.0f, MASK_VISIBLE_AND_NPCS, pViewer, COLLISION_GROUP_NONE, &tr );
-	if ( tr.m_pEnt == pObject )
-	{
-		tr.endpos += vecOffset;
-		trace_t trBack;
-		UTIL_TraceLine( tr.endpos, tr.startpos, MASK_VISIBLE_AND_NPCS, pObject, COLLISION_GROUP_NONE, &trBack );
-		return trBack.m_pEnt == pViewer;
-	}
-	return false;
-#else
-	VectorNormalize( vecDir );
-
-	trace_t tr;
-	UTIL_TraceLine( vecEye, vecEye + vecDir * 65536.0f, MASK_VISIBLE_AND_NPCS, pViewer, COLLISION_GROUP_NONE, &tr );
 	if ( tr.m_pEnt != pObject )
 		return false;
 
+	tr.endpos += vecOffset;
 	trace_t trBack;
-	UTIL_TraceLine( tr.endpos + vecOffset, tr.startpos, MASK_VISIBLE_AND_NPCS, pObject, COLLISION_GROUP_NONE, &trBack );
+	UTIL_TraceLine( tr.endpos, tr.startpos, MASK_VISIBLE_AND_NPCS, pObject, COLLISION_GROUP_NONE, &trBack );
 	return trBack.m_pEnt == pViewer;
-#endif
 }
 
 //-----------------------------------------------------------------------------
@@ -1137,32 +1119,18 @@ void CNPC_Xontroller::NotifyAboutTelekinesisObject( const CBaseEntity *pObject, 
 //-----------------------------------------------------------------------------
 void CNPC_Xontroller::UpdateTelekinesisAvoidanceBroadcast( void )
 {
-#ifdef _MSC_VER
 	float flCurTime = gpGlobals->curtime;
 	if ( m_flNextTelekinesisAvoidanceCheckTime > flCurTime + m_flTelekinesisAvoidanceCheckSpan )
 		return;
 
 	int iThrowLayer = FindGestureLayer( (Activity)ACT_XONTROLLER_TELEKINESIS_THROW );
 	int iSmashLayer = FindGestureLayer( (Activity)ACT_XONTROLLER_TELEKINESIS_SMASH );
-	int iLayer = IsValidLayer( iThrowLayer ) ? iThrowLayer : iSmashLayer;
+	const int iLayer = IsValidLayer( iThrowLayer ) ? iThrowLayer : iSmashLayer;
 
 	if ( !IsValidLayer( iLayer ) )
 		return;
 
 	m_flNextTelekinesisAvoidanceCheckTime = flCurTime;
-#else
-	if ( m_flNextTelekinesisAvoidanceCheckTime > gpGlobals->curtime + m_flTelekinesisAvoidanceCheckSpan )
-		return;
-
-	int iThrowLayer = FindGestureLayer( (Activity)ACT_XONTROLLER_TELEKINESIS_THROW );
-	int iSmashLayer = FindGestureLayer( (Activity)ACT_XONTROLLER_TELEKINESIS_SMASH );
-	int iLayer = !IsValidLayer( iThrowLayer ) ? iSmashLayer : iThrowLayer;
-
-	if ( !IsValidLayer( iLayer ) )
-		return;
-
-	m_flNextTelekinesisAvoidanceCheckTime = gpGlobals->curtime;
-#endif
 
 	Vector vecTarget = GetTelekinesisTargetPosition();
 	for ( int i = m_selectedTelekinesisObjectsList.Count() - 1; i >= 0; i-- )
@@ -1174,15 +1142,10 @@ void CNPC_Xontroller::UpdateTelekinesisAvoidanceBroadcast( void )
 		Vector vecOrigin = pObject->GetAbsOrigin();
 		Vector vecMins, vecMaxs;
 		pObject->CollisionProp()->WorldSpaceSurroundingBounds( &vecMins, &vecMaxs );
-#ifdef _MSC_VER
 		vecMins -= vecOrigin;
 		vecMaxs -= vecOrigin;
 		vecMins -= Vector( 24.0f, 24.0f, 24.0f );
 		vecMaxs += Vector( 24.0f, 24.0f, 24.0f );
-#else
-		vecMins = vecMins - vecOrigin - Vector( 24.0f, 24.0f, 24.0f );
-		vecMaxs = vecMaxs + Vector( 24.0f, 24.0f, 24.0f ) - vecOrigin;
-#endif
 
 		trace_t tr;
 		UTIL_TraceHull( vecOrigin, vecTarget, vecMins, vecMaxs, MASK_VISIBLE_AND_NPCS, pObject, COLLISION_GROUP_NONE, &tr );
@@ -1939,11 +1902,16 @@ bool CNPC_Xontroller::TelekinesisSelectObjectsByName( const string_t &strName, C
 	if ( strName != NULL_STRING )
 	{
 		CBaseEntity *pEntity = NULL;
-		while ( ( pEntity = gEntList.FindEntityByName( pEntity, strName, this, pActivator, pCaller ) ) != NULL )
+		while ( true )
 		{
-			if ( pEntity->GetMoveType() == MOVETYPE_VPHYSICS && pEntity->VPhysicsGetObject() )
+			pEntity = gEntList.FindEntityByName( pEntity, strName, this, pActivator, pCaller );
+			if ( !pEntity )
+				break;
+
+			if ( pEntity->GetMoveType() == MOVETYPE_VPHYSICS )
 			{
-				objects.AddToTail( pEntity );
+				if ( pEntity->VPhysicsGetObject() )
+					objects.AddToTail( pEntity );
 			}
 		}
 	}
