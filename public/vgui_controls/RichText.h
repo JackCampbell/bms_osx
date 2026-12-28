@@ -108,11 +108,7 @@ public:
 		if ( m_bResetFades || !m_FormatStream.IsValidIndex( i ) || m_FormatStream[i].fade.flFadeLength == -1.0f )
 			return 1.0f;
 		float frac = ( m_FormatStream[i].fade.flFadeStartTime - flTime ) / m_FormatStream[i].fade.flFadeLength;
-		if ( frac >= 1.0f )
-			frac = 1.0f;
-		if ( frac <= 0.0f )
-			frac = 0.0f;
-		return frac;
+		return Clamp( frac, 0.0f, 1.0f );
 	}
 
 	/* CUSTOM MESSAGE HANDLING

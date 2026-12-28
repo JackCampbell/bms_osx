@@ -698,25 +698,26 @@ struct SClientRagdollParams
 		}
 	}
 
-	SClientRagdollParams( int _ragdollType, int _gibType, float _health, int _deathFlags = 0 )
+	SClientRagdollParams( int _ragdollType, int _gibType, float _health, int _deathFlags = 0, const color32 *pColors = NULL )
 	{
 		ragdollType = _ragdollType;
 		gibType = _gibType;
 		health = _health;
 		deathFlags = _deathFlags;
-		for ( int i = 0; i < 3; i++ )
+		if ( pColors )
 		{
-			unknown10[i][0] = unknown10[i][1] = unknown10[i][2] = unknown10[i][3] = 255;
+			for ( int i = 0; i < 3; i++ )
+			{
+				( (color32 *)unknown10 )[i] = pColors[i];
+			}
 		}
-	}
-
-	SClientRagdollParams( int _ragdollType, int _gibType, float _health, int _deathFlags, const color32 *pColors )
-	{
-		ragdollType = _ragdollType;
-		gibType = _gibType;
-		health = _health;
-		deathFlags = _deathFlags;
-		memcpy( unknown10, pColors, sizeof( unknown10 ) );
+		else
+		{
+			for ( int i = 0; i < 3; i++ )
+			{
+				unknown10[i][0] = unknown10[i][1] = unknown10[i][2] = unknown10[i][3] = 255;
+			}
+		}
 	}
 
 	int ragdollType;

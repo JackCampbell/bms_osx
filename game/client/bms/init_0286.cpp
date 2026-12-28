@@ -343,12 +343,14 @@ void CBlackMesaDeathmatchMenu::OnThink()
 	UpdateButtons();
 	m_pGametypeLabel->SetText( "DEATHMATCH" );
 
-	if ( gpGlobals->curtime - m_flStartTime < GetLoadFadeTime() )
+	const float flTime = gpGlobals->curtime;
+	if ( flTime - m_flStartTime < GetLoadFadeTime() )
 	{
+		const float flNow = gpGlobals->curtime;
 #ifdef _MSC_VER
-		int alpha = 255.0f - ( ( gpGlobals->curtime - m_flStartTime ) / GetLoadFadeTime() ) * 255.0f;
+		int alpha = 255.0f - ( ( flNow - m_flStartTime ) / GetLoadFadeTime() ) * 255.0f;
 #else
-		float flElapsed = gpGlobals->curtime - m_flStartTime;
+		float flElapsed = flNow - m_flStartTime;
 		int alpha = ( 1.0f - flElapsed / GetLoadFadeTime() ) * 255.0f;
 #endif
 		m_pMapImage->SetAlpha( alpha );

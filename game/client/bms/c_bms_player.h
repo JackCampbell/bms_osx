@@ -201,8 +201,8 @@ public:
 
 #ifdef PLATFORM_64BITS
 	// Used by the HUD units, which include this header through hud_bms_player.h.
-	bool IsPlayerDominated( int iPlayerIndex ) { if ( iPlayerIndex < 1 || iPlayerIndex > MAX_PLAYERS ) return false; return m_bPlayerDominated[iPlayerIndex]; }
-	bool IsPlayerDominatingMe( int iPlayerIndex ) { if ( iPlayerIndex < 1 || iPlayerIndex > MAX_PLAYERS ) return false; return m_bPlayerDominatingMe[iPlayerIndex]; }
+	bool IsPlayerDominated( int iPlayerIndex ) { return ( iPlayerIndex >= 1 && iPlayerIndex <= MAX_PLAYERS ) ? m_bPlayerDominated[iPlayerIndex] : false; }
+	bool IsPlayerDominatingMe( int iPlayerIndex ) { return ( iPlayerIndex >= 1 && iPlayerIndex <= MAX_PLAYERS ) ? m_bPlayerDominatingMe[iPlayerIndex] : false; }
 #endif
 
 private:

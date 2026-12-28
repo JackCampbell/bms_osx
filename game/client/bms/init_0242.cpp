@@ -209,7 +209,7 @@ bool C_EnvDecalTrailSystem::GetLastPoint( VPlane &plane, Vector &vecPos )
 	return false;
 }
 
-static C_EnvDecalTrailSystem *CreateDecalTrail( trace_t &tr, const DecalTrailParams_t &params )
+static inline C_EnvDecalTrailSystem *CreateDecalTrail( trace_t &tr, const DecalTrailParams_t &params )
 {
 	C_EnvDecalTrailSystem *pTrail = new C_EnvDecalTrailSystem;
 	if ( pTrail )
@@ -276,6 +276,7 @@ void CDecalTrail::AddTrace( trace_t &tr )
 		return;
 	}
 
+	C_EnvDecalTrailSystem *pCurrent = pTrail;
 	CTraceFilterWorldAndPropsOnly filter;
 	float flSteps = ceilf( flDist );
 	for ( float t = 2.0f; t < flSteps; t += 2.0f )
@@ -289,27 +290,27 @@ void CDecalTrail::AddTrace( trace_t &tr )
 		if ( IsStaticSurface( trSurface ) == true )
 		{
 			bool bBehind = plane.DistTo( trSurface.startpos ) < -0.01f;
-			if ( pTrail && !bBehind )
+			if ( pCurrent && !bBehind )
 			{
-				pTrail->AddPoint( trSurface );
+				pCurrent->AddPoint( trSurface );
 			}
 			else
 			{
-				pTrail = CreateDecalTrail( trSurface, m_Params );
-				if ( pTrail )
+				pCurrent = CreateDecalTrail( trSurface, m_Params );
+				if ( pCurrent )
 				{
 					Vector vecUnused;
-					pTrail->GetLastPoint( plane, vecUnused );
+					pCurrent->GetLastPoint( plane, vecUnused );
 				}
 			}
 		}
 		else
 		{
-			pTrail = NULL;
+			pCurrent = NULL;
 		}
 	}
 
-	m_hTrail = pTrail;
+	m_hTrail = pCurrent;
 
 	if ( RandomInt( 0, 4 ) == 0 )
 	{

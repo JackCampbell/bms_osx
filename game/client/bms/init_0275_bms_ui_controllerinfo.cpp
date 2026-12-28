@@ -641,14 +641,9 @@ void ProxyUI_SendTeamState()
 	}
 }
 
-struct ProxyUICurrentServer_t
-{
-	uint16 m_usQueryPort;
-	uint16 m_usConnectionPort;
-	uint32 m_unIP;
-};
-
-static ProxyUICurrentServer_t s_CurrentServer;
+static uint32 s_unServerIP;
+static uint16 s_usServerConnectionPort;
+static uint16 s_usServerQueryPort;
 
 static AppId_t GetSteamAppID()
 {
@@ -662,23 +657,23 @@ void ProxyUI_OnConnectToServer( uint32 unIP, int nConnectionPort, int nQueryPort
 	if ( !unIP || !nQueryPort || !pNetChannel || pNetChannel->IsLoopback() )
 		return;
 
-	s_CurrentServer.m_unIP = DWordSwap( unIP );
-	s_CurrentServer.m_usConnectionPort = nConnectionPort;
-	s_CurrentServer.m_usQueryPort = nQueryPort;
+	s_unServerIP = DWordSwap( unIP );
+	s_usServerConnectionPort = nConnectionPort;
+	s_usServerQueryPort = nQueryPort;
 #ifdef _MSC_VER
 	ISteamMatchmaking *pMatchmaking = steamapicontext ? steamapicontext->SteamMatchmaking() : NULL;
 	if ( pMatchmaking )
 	{
 		int64 tNow = _time64( NULL );
 		pMatchmaking->AddFavoriteGame( GetSteamAppID(),
-			s_CurrentServer.m_unIP, s_CurrentServer.m_usConnectionPort, s_CurrentServer.m_usQueryPort, k_unFavoriteFlagHistory, tNow );
+			s_unServerIP, s_usServerConnectionPort, s_usServerQueryPort, k_unFavoriteFlagHistory, tNow );
 	}
 #else
 	if ( steamapicontext )
 	{
 		if ( steamapicontext->SteamMatchmaking() )
 			steamapicontext->SteamMatchmaking()->AddFavoriteGame( GetSteamAppID(),
-				s_CurrentServer.m_unIP, s_CurrentServer.m_usConnectionPort, s_CurrentServer.m_usQueryPort, k_unFavoriteFlagHistory, time( NULL ) );
+				s_unServerIP, s_usServerConnectionPort, s_usServerQueryPort, k_unFavoriteFlagHistory, time( NULL ) );
 	}
 #endif
 	s_bServerHistoryChanged = true;
@@ -686,11 +681,11 @@ void ProxyUI_OnConnectToServer( uint32 unIP, int nConnectionPort, int nQueryPort
 
 void ProxyUI_OnDisconnectFromServer()
 {
-	if ( s_CurrentServer.m_unIP )
+	if ( s_unServerIP )
 	{
-		s_CurrentServer.m_unIP = 0;
-		s_CurrentServer.m_usConnectionPort = 0;
-		s_CurrentServer.m_usQueryPort = 0;
+		s_unServerIP = 0;
+		s_usServerConnectionPort = 0;
+		s_usServerQueryPort = 0;
 		s_bServerHistoryChanged = true;
 	}
 }
@@ -709,32 +704,32 @@ __declspec(noinline)
 EInputActionOrigin GetActionOrigin( ISteamInput *pSteamInput, InputHandle_t hController, const char *pszActionSet, const char *pszAction, bool bAnalog )
 {
 	InputActionSetHandle_t hActionSet = pSteamInput->GetActionSetHandle( pszActionSet );
-	if ( hActionSet )
+	if ( !hActionSet )
+		return k_EInputActionOrigin_None;
+
+	EInputActionOrigin origins[STEAM_INPUT_MAX_ORIGINS];
+	int nCount = 0;
+	if ( bAnalog )
 	{
-		EInputActionOrigin origins[STEAM_INPUT_MAX_ORIGINS];
-		int nCount;
-		if ( bAnalog )
-		{
-			InputAnalogActionHandle_t hAction = pSteamInput->GetAnalogActionHandle( pszAction );
-			if ( !hAction )
-				return k_EInputActionOrigin_None;
+		InputAnalogActionHandle_t hAction = pSteamInput->GetAnalogActionHandle( pszAction );
+		if ( hAction )
 			nCount = pSteamInput->GetAnalogActionOrigins( hController, hActionSet, hAction, origins );
-		}
-		else
-		{
-			InputDigitalActionHandle_t hAction = pSteamInput->GetDigitalActionHandle( pszAction );
-			if ( !hAction )
-				return k_EInputActionOrigin_None;
-			nCount = pSteamInput->GetDigitalActionOrigins( hController, hActionSet, hAction, origins );
-		}
-		if ( nCount > 0 )
-			return origins[0];
 	}
+	else
+	{
+		InputDigitalActionHandle_t hAction = pSteamInput->GetDigitalActionHandle( pszAction );
+		if ( hAction )
+			nCount = pSteamInput->GetDigitalActionOrigins( hController, hActionSet, hAction, origins );
+	}
+	if ( nCount > 0 )
+		return origins[0];
+
 	return k_EInputActionOrigin_None;
 }
 
 static FORCEINLINE EInputActionOrigin GetDigitalActionOriginInline( ISteamInput *pSteamInput, InputHandle_t hController, const char *pszActionSet, const char *pszAction )
 {
+#ifdef _MSC_VER
 	InputActionSetHandle_t hActionSet = pSteamInput->GetActionSetHandle( pszActionSet );
 	if ( hActionSet )
 	{
@@ -747,6 +742,9 @@ static FORCEINLINE EInputActionOrigin GetDigitalActionOriginInline( ISteamInput 
 		}
 	}
 	return k_EInputActionOrigin_None;
+#else
+	return GetActionOrigin( pSteamInput, hController, pszActionSet, pszAction, false );
+#endif
 }
 
 
@@ -872,11 +870,11 @@ void ProxyUI_UpdateServerHistory()
 	}
 	message.EndArray();
 
-	if ( s_CurrentServer.m_unIP )
+	if ( s_unServerIP )
 	{
 		message.BeginObject( "currentServer" );
-		message.AddString( "address", FormatServerAddress( s_CurrentServer.m_unIP, s_CurrentServer.m_usConnectionPort ).Get() );
-		message.AddInt( "queryPort", s_CurrentServer.m_usQueryPort );
+		message.AddString( "address", FormatServerAddress( s_unServerIP, s_usServerConnectionPort ).Get() );
+		message.AddInt( "queryPort", s_usServerQueryPort );
 		message.EndObject();
 	}
 
@@ -1577,11 +1575,7 @@ void ProxyUIEngineClient::ListSaveEntries( int *pCount, ProxyUISaveEntry *pEntri
 			data.SeekPut( CUtlBuffer::SEEK_HEAD, pFileSystem->Read( data.Base(), header.nBytesData, hFile ) );
 
 			CUtlVector< const char * > tokens;
-#ifdef _MSC_VER
 			tokens.SetCount( header.nSymbols );
-#else
-			tokens.AddMultipleToTail( header.nSymbols );
-#endif
 #ifdef PLATFORM_64BITS
 			int nBytesSymbolsRead = symbols.TellPut();
 			int nOffset = 0;
@@ -1706,19 +1700,20 @@ void ProxyUIEngineClient::ListSaveEntries( int *pCount, ProxyUISaveEntry *pEntri
 	if ( hFind != FILESYSTEM_INVALID_FIND_HANDLE )
 		pFileSystem->FindClose( hFind );
 
-	int nCount = saves.Count();
 	if ( pEntries )
 	{
 #ifndef PLATFORM_64BITS
 		memcpy( pEntries, saves.Base(), saves.Count() * sizeof( ProxyUISaveEntry ) );
 #endif
-		nCount = Min( Max( *pCount, 0 ), saves.Count() );
+		int nCount = Min( Max( *pCount, 0 ), saves.Count() );
 		if ( nCount > 0 )
 			memcpy( pEntries, saves.Base(), nCount * sizeof( ProxyUISaveEntry ) );
 		*pCount = nCount;
 	}
 	else
-		*pCount = nCount;
+	{
+		*pCount = saves.Count();
+	}
 }
 
 class IWorkshop
@@ -1860,9 +1855,9 @@ static bool IsWorkshopItemMounted( PublishedFileId_t nPublishedFileId )
 			return HasVPKFiles( pFileSystem, szFolder );
 		}
 	}
-	else if ( bIsBaseGame && ( nState & k_EItemStateLegacyItem ) )
+	else if ( bIsBaseGame )
 	{
-		if ( pFileSystem->FileExists( szFolder ) )
+		if ( ( nState & k_EItemStateLegacyItem ) && pFileSystem->FileExists( szFolder ) )
 			return true;
 	}
 #endif
@@ -2326,14 +2321,10 @@ void ProxyUIEngineClient::ListModEntries( int *pCount, ProxyUIModEntry *pEntries
 	if ( pSteamUGC )
 	{
 		uint32 nItems = pSteamUGC->GetNumSubscribedItems();
-		if ( nItems )
+		if ( nItems > 0 )
 		{
 			CUtlVector< PublishedFileId_t > items;
-#ifdef _MSC_VER
-			items.SetCountNonDestructively( nItems );
-#else
 			items.SetCount( nItems );
-#endif
 			nItems = pSteamUGC->GetSubscribedItems( items.Base(), nItems );
 			for ( uint32 i = 0; i < nItems; i++ )
 			{
