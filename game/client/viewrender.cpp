@@ -6242,7 +6242,8 @@ void CBaseWorldView::DrawGBufferSlowPass( float waterHeight, int viewID, float w
 	m_DrawFlags |= m_pMainView->GetBaseDrawFlags();
 	if ( m_ViewFlags.m_bUnknown3 )
 	{
-		m_DrawFlags = ( m_DrawFlags & ~( DF_CLIP_Z | DF_CLIP_BELOW ) ) | DF_RENDER_UNDERWATER | DF_RENDER_ABOVEWATER;
+		m_DrawFlags &= ~( DF_CLIP_Z | DF_CLIP_BELOW );
+		m_DrawFlags |= DF_RENDER_UNDERWATER | DF_RENDER_ABOVEWATER;
 		pRenderContext->SetHeightClipMode( MATERIAL_HEIGHTCLIPMODE_DISABLE );
 	}
 
@@ -6285,8 +6286,10 @@ void CBaseWorldView::DrawGBufferSlowPass( float waterHeight, int viewID, float w
 
 	if ( viewID == VIEW_MAIN || viewID == VIEW_REFLECTION || viewID == VIEW_REFRACTION )
 	{
+		int nViewId = s_bReflectiveGlassClip;
+		if ( s_bRefractiveGlassClip )
+			nViewId = 2;
 		int nViewType = ( viewID == VIEW_REFLECTION ) ? 1 : ( ( viewID == VIEW_REFRACTION ) ? 2 : 0 );
-		int nViewId = s_bRefractiveGlassClip ? 2 : s_bReflectiveGlassClip;
 		OcclusionTrackerBeginView( nViewType, nViewId, GetFrustum()[FRUSTUM_NEARZ], true );
 	}
 
@@ -6321,7 +6324,8 @@ void CBaseWorldView::DrawGBufferSlowPass( float waterHeight, int viewID, float w
 
 	render->PopView( pRenderContext, GetFrustum() );
 
-	if ( viewID == VIEW_MAIN && m_ViewFlags.m_bUnknown4 && g_NewRenderer.m_bUnknownd8bc4 )
+	bool bDrawViewModels = viewID == VIEW_MAIN && m_ViewFlags.m_bUnknown4 && g_NewRenderer.m_bUnknownd8bc4;
+	if ( bDrawViewModels )
 	{
 		g_NewRenderer.EnableGBuffer();
 		pRenderContext->MatrixMode( MATERIAL_PROJECTION );
@@ -6444,7 +6448,8 @@ void CBaseWorldView::DrawGBufferDepthPrepass( float waterHeight, int viewID, flo
 
 	render->PopView( pRenderContext, GetFrustum() );
 
-	if ( viewID == VIEW_MAIN && m_ViewFlags.m_bUnknown4 && g_NewRenderer.m_bUnknownd8bc4 )
+	bool bDrawViewModels = viewID == VIEW_MAIN && m_ViewFlags.m_bUnknown4 && g_NewRenderer.m_bUnknownd8bc4;
+	if ( bDrawViewModels )
 	{
 		g_NewRenderer.EnableGBuffer();
 		pRenderContext->MatrixMode( MATERIAL_PROJECTION );
@@ -6593,7 +6598,8 @@ void CBaseWorldView::DrawGBufferFastPass( float waterHeight, int viewID, float w
 
 	render->PopView( pRenderContext, GetFrustum() );
 
-	if ( m_ViewFlags.m_bUnknown4 && g_NewRenderer.m_bUnknownd8bc4 )
+	bool bDrawViewModels = m_ViewFlags.m_bUnknown4 && g_NewRenderer.m_bUnknownd8bc4;
+	if ( bDrawViewModels )
 	{
 		g_NewRenderer.EnableGBuffer();
 		pRenderContext->MatrixMode( MATERIAL_PROJECTION );
