@@ -1348,14 +1348,7 @@ void CGameMovement::DecayPunchAngle( void )
 		{
 			damping = 0;
 		}
-#ifdef BMS_WIN32_SERVER
-		player->m_Local.m_vecPunchAngleVel.Init(
-			player->m_Local.m_vecPunchAngleVel->x * damping,
-			player->m_Local.m_vecPunchAngleVel->y * damping,
-			player->m_Local.m_vecPunchAngleVel->z * damping );
-#else
 		player->m_Local.m_vecPunchAngleVel *= damping;
-#endif
 		 
 		// torsional spring
 		// UNDONE: Per-axis spring constant?
@@ -4535,7 +4528,9 @@ void CGameMovement::FinishDuck( void )
 	CategorizePosition();
 
 #ifndef CLIENT_DLL
-	ToBlackMesaPlayer( player )->OnFinishDuck();
+	CBasePlayer *pPlayer = player;
+	CBlackMesaPlayer *pBMPlayer = ToBlackMesaPlayer( pPlayer );
+	pBMPlayer->OnFinishDuck();
 #endif
 #line 4390
 }
