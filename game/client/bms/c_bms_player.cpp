@@ -179,12 +179,10 @@ static void cl_charactertype_changed( IConVar *pConVar, const char *pOldValue, f
 
 static void RecvProxy_RagdollForce( const CRecvProxyData *pData, void *pStruct, void *pOut )
 {
-	float flMultiplier = cl_ragdoll_force_multiplier.GetFloat();
 	CRecvProxyData *pScaled = const_cast< CRecvProxyData * >( pData );
-	pScaled->m_Value.m_Vector[0] *= flMultiplier;
-	pScaled->m_Value.m_Vector[1] *= flMultiplier;
-	pScaled->m_Value.m_Vector[2] *= flMultiplier;
-	RecvProxy_VectorToVector( pData, pStruct, pOut );
+	Vector &vecForce = *reinterpret_cast< Vector * >( pScaled->m_Value.m_Vector );
+	vecForce *= cl_ragdoll_force_multiplier.GetFloat();
+	RecvProxy_VectorToVector( pScaled, pStruct, pOut );
 }
 
 IMPLEMENT_CLIENTCLASS_DT_NOBASE( C_BlackMesaRagdoll, DT_BlackMesaRagdoll, CBlackMesaRagdoll )
@@ -1869,7 +1867,7 @@ void C_BlackMesaPlayer::PreThink( void )
 {
 	BaseClass::PreThink();
 
-	if ( m_lifeState <= LIFE_ALIVE )
+	if ( m_lifeState < LIFE_DYING )
 	{
 		SimulateSprint();
 		SimulateRecoil();

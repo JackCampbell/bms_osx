@@ -352,7 +352,7 @@ void ClientModeBlackMesaNormal::UpdatePostProcess( void )
 		return;
 	}
 
-	float flFrameTime = fpmax( gpGlobals->frametime, 1e-6f );
+	float flFrameTime = MAX( 1e-6f, gpGlobals->frametime );
 	UpdateGeiger( flFrameTime );
 	m_PostProcess.Update( flFrameTime );
 }

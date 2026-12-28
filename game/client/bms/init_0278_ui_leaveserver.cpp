@@ -505,7 +505,7 @@ ProxyGameUI::~ProxyGameUI()
 
 CON_COMMAND( ui_leaveserver, "Disconnects, resets maxplayers to 1 once the local server has shut down, then runs the given commands (one quoted argument)." )
 {
-	BMSGameUI()->LeaveServer( args.Arg( 1 ) );
+	BMSGameUI()->LeaveServer( args.ArgC() > 1 ? args[1] : "" );
 }
 
 #ifdef _MSC_VER
