@@ -47,22 +47,6 @@ END_RECV_TABLE()
 
 LINK_ENTITY_TO_CLASS( prop_nihi_shield, C_PropNihilanthShield );
 
-//-----------------------------------------------------------------------------
-// Purpose: 
-//-----------------------------------------------------------------------------
-void CMaterialProxyWebBurnFactor::OnBind( void *pC_BaseEntity )
-{
-	C_BaseAnimating *pAnimating = BindArgToEntity( pC_BaseEntity )->GetBaseAnimating();
-	if ( pAnimating )
-	{
-		if ( FClassnameIs( pAnimating, "prop_nihi_shield" ) )
-		{
-			return;
-		}
-	}
-	SetFloatResult( 0.0f );
-}
-
 EXPOSE_INTERFACE( CMaterialProxyWebBurnFactor, IMaterialProxy, "ShieldBurnFactorProxy" IMATERIAL_PROXY_INTERFACE_VERSION );
 
 //-----------------------------------------------------------------------------

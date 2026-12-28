@@ -15,7 +15,14 @@
 class CMaterialProxyWebBurnFactor : public CResultProxy
 {
 public:
-	virtual void OnBind( void *pC_BaseEntity );
+	virtual void OnBind( void *pC_BaseEntity )
+	{
+		C_BaseAnimating *pAnimating = BindArgToEntity( pC_BaseEntity )->GetBaseAnimating();
+		if ( pAnimating && FClassnameIs( pAnimating, "prop_nihi_shield" ) )
+			return;
+
+		SetFloatResult( 0.0f );
+	}
 };
 
 #endif // C_PROP_XEN_WEB_BURNING_H
