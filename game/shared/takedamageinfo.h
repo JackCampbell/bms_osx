@@ -303,32 +303,18 @@ inline Vector CTakeDamageInfo::GetDamageForce() const
 
 #if defined( _MSC_VER ) || !defined( CLIENT_DLL )
 // The Linux client (c_bms_clientragdoll.cpp) has its own static ClampVectorLength
-inline Vector ClampVectorLength( const Vector &vec, float flMaxLength )
-{
-	return ( vec.IsValid() && vec.Length() > 0.0f ) ? ( vec.Normalized() * MIN( vec.Length(), flMaxLength ) ) : vec3_origin;
-}
+#define ClampDamageForce ClampVectorLength
 #endif
+inline Vector ClampDamageForce( const Vector &vec, float flMaxLength )
+{
+	float flLength = vec.IsValid() ? vec.Length() : 0.0f;
+	return ( flLength > 0.0f ) ? ( vec.Normalized() * MIN( flLength, flMaxLength ) ) : vec3_origin;
+}
 
-#ifdef _MSC_VER
 inline void CTakeDamageInfo::SetDamageForce( const Vector &damageForce )
 {
-	m_vecDamageForce = ClampVectorLength( damageForce, 65536.0f );
+	m_vecDamageForce = ClampDamageForce( damageForce, 65536.0f );
 }
-#else
-inline void CTakeDamageInfo::SetDamageForce( const Vector &damageForce )
-{
-	Vector vecForce = damageForce;
-	if ( vecForce.IsValid() && vecForce.Length() > 0.0f )
-	{
-		vecForce = vecForce.Normalized() * MIN( vecForce.Length(), 65536.0f );
-	}
-	else
-	{
-		vecForce = vec3_origin;
-	}
-	m_vecDamageForce = vecForce;
-}
-#endif
 
 #ifdef BMS_SCOUT_GAME_SERVER
 // Scout clamps vec3_origin directly in InputImpact and HurtEntity.
