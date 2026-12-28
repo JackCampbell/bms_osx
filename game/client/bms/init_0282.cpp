@@ -354,9 +354,7 @@ void DrawScoreboardTextRight( vgui::HFont font, int x, int y, const Color &clr, 
 
 static inline Color FadeScoreboardColor( const Color &clr )
 {
-	if ( BmsUI_IsFading() )
-		return Color( clr.r(), clr.g(), clr.b(), clr.a() * 0.5f );
-	return clr;
+	return BmsUI_IsFading() ? Color( clr.r(), clr.g(), clr.b(), clr.a() * 0.5f ) : clr;
 }
 
 FORCEINLINE void DrawScoreboardHeaderText( vgui::HFont font, int x, int y, const Color &clr, const wchar_t *pszText, bool bRightAlign = false )
@@ -522,9 +520,8 @@ void CBlackMesaScoreboardDialog::Paint()
 	TruncateScoreboardText( m_hTitleFont, szTitle, sizeof( szTitle ), right - left );
 	DrawScoreboardHeaderText( m_hTitleFont, left, y, s_clrHighlight, szTitle );
 
-	int step = surface()->GetFontTall( m_hTitleFont );
-	step += BmsUI_YRes( 2 );
-	y += step;
+	int titleTall = surface()->GetFontTall( m_hTitleFont );
+	int subtitleY = BmsUI_YRes( 2 ) + titleTall + y;
 
 	wchar_t szSubtitle[256];
 	szSubtitle[0] = 0;
@@ -539,7 +536,7 @@ void CBlackMesaScoreboardDialog::Paint()
 	TruncateScoreboardText( m_hTitleFont, szTitle, ARRAYSIZE( szTitle ), right - left );
 	DrawScoreboardHeaderText( m_hTitleFont, left, y, s_clrHighlight, szTitle );
 
-	y = y + surface()->GetFontTall( m_hTitleFont ) + BmsUI_YRes( 2 );
+	int subtitleY = y + surface()->GetFontTall( m_hTitleFont ) + BmsUI_YRes( 2 );
 
 	wchar_t szSubtitle[256];
 	szSubtitle[0] = 0;
@@ -577,8 +574,8 @@ void CBlackMesaScoreboardDialog::Paint()
 		const wchar_t *pszNextMap = L"Next map: ";
 		int mapWide = BmsUI_GetTextWide( m_hSubtitleFont, m_wszMapName );
 		int nextMapWide = mapWide + BmsUI_GetTextWide( m_hSubtitleFont, pszNextMap );
-		DrawScoreboardTextRight( m_hSubtitleFont, right - mapWide, y, s_clrRowLocal, pszNextMap );
-		DrawScoreboardTextRight( m_hSubtitleFont, right, y, s_clrHighlight, m_wszMapName );
+		DrawScoreboardTextRight( m_hSubtitleFont, right - mapWide, subtitleY, s_clrRowLocal, pszNextMap );
+		DrawScoreboardTextRight( m_hSubtitleFont, right, subtitleY, s_clrHighlight, m_wszMapName );
 		subtitleRight = right - nextMapWide - BmsUI_YRes( 32 );
 	}
 
@@ -590,8 +587,8 @@ void CBlackMesaScoreboardDialog::Paint()
 		const wchar_t *pszNextMap = L"Next map: ";
 		int mapWide = BmsUI_GetTextWide( m_hSubtitleFont, m_wszMapName );
 		int nextMapWide = mapWide + BmsUI_GetTextWide( m_hSubtitleFont, pszNextMap );
-		DrawScoreboardHeaderText( m_hSubtitleFont, right - mapWide, y, s_clrRowLocal, pszNextMap, true );
-		DrawScoreboardHeaderText( m_hSubtitleFont, right, y, s_clrHighlight, m_wszMapName, true );
+		DrawScoreboardHeaderText( m_hSubtitleFont, right - mapWide, subtitleY, s_clrRowLocal, pszNextMap, true );
+		DrawScoreboardHeaderText( m_hSubtitleFont, right, subtitleY, s_clrHighlight, m_wszMapName, true );
 		subtitleRight = right - nextMapWide - BmsUI_YRes( 32 );
 	}
 
@@ -611,16 +608,16 @@ void CBlackMesaScoreboardDialog::Paint()
 		wchar_t szSegment[256];
 		V_wcsncpy( szSegment, p, ( pEnd - p + 1 ) * sizeof( wchar_t ) );
 
-		DrawScoreboardHeaderText( m_hSubtitleFont, x, y, bSeparator ? s_clrRowLocal : s_clrHighlight, szSegment );
+		DrawScoreboardHeaderText( m_hSubtitleFont, x, subtitleY, bSeparator ? s_clrRowLocal : s_clrHighlight, szSegment );
 		x += BmsUI_GetTextWide( m_hSubtitleFont, szSegment );
 		p = pEnd;
 	}
 
 #ifdef _MSC_VER
 	int subtitleTall = surface()->GetFontTall( m_hSubtitleFont );
-	int labelY = ( BmsUI_YRes( 22 ) + subtitleTall ) + y;
+	int labelY = ( BmsUI_YRes( 22 ) + subtitleTall ) + subtitleY;
 #else
-	int labelY = y + surface()->GetFontTall( m_hSubtitleFont ) + BmsUI_YRes( 22 );
+	int labelY = subtitleY + surface()->GetFontTall( m_hSubtitleFont ) + BmsUI_YRes( 22 );
 #endif
 
 	ScoreboardColumns_t cols;
@@ -643,10 +640,18 @@ void CBlackMesaScoreboardDialog::Paint()
 		for ( wchar_t *p = szLabel; *p; p++ )
 			*p = towupper( *p );
 
+#ifdef _MSC_VER
+		vgui::HFont hFont = m_hLabelFont;
+		if ( labels[i].m_bRightAlign )
+			BmsUI_DrawText( hFont, labels[i].m_x - BmsUI_GetTextWide( hFont, szLabel ), labelY, BmsUI_FadeColor( s_clrTextFaint ), szLabel );
+		else
+			BmsUI_DrawText( hFont, labels[i].m_x, labelY, BmsUI_FadeColor( s_clrTextFaint ), szLabel );
+#else
 		if ( labels[i].m_bRightAlign )
 			DrawScoreboardText( m_hLabelFont, labels[i].m_x, labelY, s_clrTextFaint, szLabel, true );
 		else
 			DrawScoreboardText( m_hLabelFont, labels[i].m_x, labelY, s_clrTextFaint, szLabel );
+#endif
 	}
 
 #ifdef _MSC_VER
@@ -666,10 +671,13 @@ int CBlackMesaScoreboardDialog::GetHeaderTall()
 {
 #ifdef _MSC_VER
 	int y = BmsUI_YRes( 22 );
-	y += surface()->GetFontTall( m_hTitleFont ) + BmsUI_YRes( 2 );
-	y += surface()->GetFontTall( m_hSubtitleFont ) + BmsUI_YRes( 22 ) + 1;
-	y += surface()->GetFontTall( m_hLabelFont ) + BmsUI_YRes( 8 );
-	return y;
+	int titleTall = surface()->GetFontTall( m_hTitleFont );
+	int subtitleY = BmsUI_YRes( 2 ) + titleTall + y;
+	int subtitleTall = surface()->GetFontTall( m_hSubtitleFont );
+	int labelY = BmsUI_YRes( 22 ) + subtitleTall + subtitleY;
+	int labelTall = surface()->GetFontTall( m_hLabelFont );
+	int lineY = BmsUI_YRes( 8 ) + labelTall + labelY;
+	return lineY + 1;
 #else
 	return BmsUI_YRes( 22 ) + surface()->GetFontTall( m_hTitleFont ) + BmsUI_YRes( 2 ) + surface()->GetFontTall( m_hSubtitleFont )
 		+ BmsUI_YRes( 22 ) + surface()->GetFontTall( m_hLabelFont ) + BmsUI_YRes( 8 ) + 1;
@@ -692,11 +700,14 @@ int CBlackMesaScoreboardDialog::PaintSpectators( bool bPaint, int y, int wide, S
 
 	int left = BmsUI_YRes( 32 );
 	int right = wide - BmsUI_YRes( 32 );
-	int lineTall = surface()->GetFontTall( m_hSmallFont ) + BmsUI_YRes( 4 );
 #ifdef _MSC_VER
+	vgui::HFont hSmallFont = m_hSmallFont;
+	int smallTall = surface()->GetFontTall( hSmallFont );
+	int lineTall = BmsUI_YRes( 4 ) + smallTall;
 	int startY = y;
 	y += BmsUI_YRes( 18 );
 #else
+	int lineTall = surface()->GetFontTall( m_hSmallFont ) + BmsUI_YRes( 4 );
 	int labelY = y + BmsUI_YRes( 18 );
 #endif
 
@@ -718,8 +729,8 @@ int CBlackMesaScoreboardDialog::PaintSpectators( bool bPaint, int y, int wide, S
 	if ( bPaint )
 		DrawScoreboardText( m_hLabelFont, left, y, s_clrTextFaint, szLabel );
 
-	int labelStep = surface()->GetFontTall( m_hLabelFont ) + BmsUI_YRes( 4 );
-	y += labelStep;
+	int labelTall = surface()->GetFontTall( m_hLabelFont );
+	y += BmsUI_YRes( 4 ) + labelTall;
 #else
 	if ( bPaint )
 		DrawScoreboardText( m_hLabelFont, left, labelY, s_clrTextFaint, szLabel );
@@ -760,7 +771,10 @@ int CBlackMesaScoreboardDialog::PaintSpectators( bool bPaint, int y, int wide, S
 			Color clr = gr->IsLocalPlayer( m_Spectators[i] ) ? s_clrHighlight : s_clrTextDim;
 			DrawScoreboardText( m_hSmallFont, x, y, clr, wszName );
 			if ( !bLast )
-				BmsUI_DrawText( m_hSmallFont, x + nameWide, y, BmsUI_FadeColor( s_clrTextFaint ), pszSeparator );
+			{
+				vgui::HFont hFont = m_hSmallFont;
+				BmsUI_DrawText( hFont, x + nameWide, y, BmsUI_FadeColor( s_clrTextFaint ), pszSeparator );
+			}
 		}
 #else
 		if ( bPaint && nameY + lineTall >= 0 && nameY <= m_pPlayerList->GetTall() )
