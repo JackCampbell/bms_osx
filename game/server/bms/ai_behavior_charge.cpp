@@ -217,10 +217,9 @@ void CAI_ChargeBehavior::RunTask( const Task_t *pTask )
 				}
 				else
 				{
-					CBaseEntity *pTarget = moveTrace.pObstruction;
-					if ( pTarget )
-					if ( AI_GetSinglePlayer() )
+					if ( moveTrace.pObstruction && AI_GetSinglePlayer() )
 					{
+						CBaseEntity *pTarget = moveTrace.pObstruction;
 						if ( pTarget->IsWorld() )
 						{
 							UTIL_ScreenShake( GetAbsOrigin(), 5.0f, 4.0f, 1.0f, 600.0f, SHAKE_START );
@@ -233,8 +232,7 @@ void CAI_ChargeBehavior::RunTask( const Task_t *pTask )
 							pTarget = AI_GetSinglePlayer();
 						}
 
-						Vector vecMyOrigin;
-						vecMyOrigin = GetOuter()->WorldSpaceCenter();
+						Vector vecMyOrigin = GetOuter()->WorldSpaceCenter();
 						Vector vecHitDir = pTarget->WorldSpaceCenter() - vecMyOrigin;
 						VectorNormalize( vecHitDir );
 

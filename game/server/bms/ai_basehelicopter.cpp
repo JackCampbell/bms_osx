@@ -382,6 +382,17 @@ bool CAI_BaseHelicopter::OverrideMove( float flInterval )
 	return true;
 }
 
+static FORCEINLINE int GetHealthStep( CBaseEntity *pEntity, int iHealth, float flSteps )
+{
+	return (int)( (float)iHealth / pEntity->GetMaxHealth() * flSteps );
+}
+
+static inline bool HealthStepChanged( CBaseEntity *pEntity, int iOldHealth, float flSteps )
+{
+	int iOldStep = GetHealthStep( pEntity, iOldHealth, flSteps );
+	return GetHealthStep( pEntity, pEntity->m_iHealth, flSteps ) != iOldStep;
+}
+
 int CAI_BaseHelicopter::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 {
 	int iOldHealth = m_iHealth;
@@ -389,25 +400,21 @@ int CAI_BaseHelicopter::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 
 	if ( iOldHealth != m_iHealth )
 	{
-		auto checkThreshold = [&]( float flSteps ) -> bool
-		{
-			return (int)( (float)iOldHealth / GetMaxHealth() * flSteps ) != (int)( (float)m_iHealth / GetMaxHealth() * flSteps );
-		};
-
 		if ( info.GetDamageType() & DMG_ENERGYBEAM )
 		{
-			if ( checkThreshold( 5.0f ) )
+			if ( HealthStepChanged( this, iOldHealth, 5.0f ) )
 				CreateExplosion( true, Vector( 0, 0, 0 ) );
-			return nResult;
 		}
-		if ( info.GetAmmoType() == 13 )
+		else if ( info.GetAmmoType() == 13 )
 		{
-			if ( checkThreshold( 3.0f ) )
+			if ( HealthStepChanged( this, iOldHealth, 3.0f ) )
 				CreateExplosion( true, Vector( 0, 0, 0 ) );
-			return nResult;
 		}
-		if ( checkThreshold( 15.0f ) )
-			CreateExplosion( true, info.GetDamagePosition() );
+		else
+		{
+			if ( HealthStepChanged( this, iOldHealth, 15.0f ) )
+				CreateExplosion( true, info.GetDamagePosition() );
+		}
 	}
 
 	return nResult;
