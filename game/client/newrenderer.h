@@ -778,7 +778,8 @@ public:
 	};
 	struct Throttle_t
 	{
-		Throttle_t( float flInterval ) : m_flLastTime( -86400.0f ), m_flInterval( flInterval ) {}
+		Throttle_t( float flInterval ) { Init( flInterval ); }
+		void Init( float flInterval ) { m_flLastTime = -86400.0f; m_flInterval = flInterval; }
 		float	m_flLastTime;
 		float	m_flInterval;
 	};

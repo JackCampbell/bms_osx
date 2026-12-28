@@ -459,10 +459,10 @@ void GetNewStyleAttenuation( float fFiftyPercentDistance, float fZeroPercentDist
 
 void CNewRenderer::SetupRendererCaps()
 {
-	m_FlashlightAxesUpdate = Throttle_t( 0.0625f );
+	m_FlashlightAxesUpdate.Init( 0.0625f );
 	m_flFlashlightSpeedPrev = 0;
 	m_flFlashlightSpeedTarget = 0;
-	m_FlashlightSpeedUpdate = Throttle_t( 0.25f );
+	m_FlashlightSpeedUpdate.Init( 0.25f );
 	m_pLightPresets = NULL;
 	m_bUnknownd8bc4 = true;
 	memset( &m_GBufferState, 0, sizeof( m_GBufferState ) );
@@ -472,7 +472,7 @@ void CNewRenderer::SetupRendererCaps()
 	m_bLightMeshesReady = false;
 	m_bUnknown40c = ( nr_lights_active.GetInt() == 847 );
 	m_bShadowRenderTargetsReady = false;
-	m_bShadowsEnabled = m_bUnknown40c && ( nr_shadow_active.GetInt() == 666 );
+	m_bShadowsEnabled = m_bUnknown40c ? ( nr_shadow_active.GetInt() == 666 ) : false;
 	m_bUnknown416 = false;
 
 	int nQuality = clamp( nr_lights_quality.GetInt(), NR_QUALITY_MIN, NR_QUALITY_MAX );
@@ -509,7 +509,7 @@ void CNewRenderer::SetupRendererCaps()
 	m_nUnknown41c = clamp( nr_dev_gb_quality.GetInt(), 0, 2 );
 	m_nUnknown420 = clamp( nr_dev_lb_quality.GetInt(), 0, 2 );
 
-	m_bUnknown424 = nQuality > 1 && nr_gbuffer_for_secondary_cams_enabled.GetBool();
+	m_bUnknown424 = ( nQuality > 1 && nr_gbuffer_for_secondary_cams_enabled.GetBool() ) ? true : false;
 	int nSecondary = m_bUnknown424 ? nQuality : 0;
 	if ( nQuality < 3 )
 		nSecondary--;
@@ -519,17 +519,6 @@ void CNewRenderer::SetupRendererCaps()
 
 	switch ( nSecondary )
 	{
-	case 0:
-		m_bUnknown424 = false;
-		m_nSecondaryGBufferQuality = 1;
-		m_nUnknown42c = 0;
-		m_nUnknown430 = 0;
-		break;
-	case 1:
-		m_nSecondaryGBufferQuality = 1;
-		m_nUnknown42c = 0;
-		m_nUnknown430 = 0;
-		break;
 	case 2:
 		m_bUnknown424 = true;
 		m_nSecondaryGBufferQuality = 1;
@@ -554,6 +543,12 @@ void CNewRenderer::SetupRendererCaps()
 		m_nSecondaryGBufferQuality = m_nGBufferQuality;
 		m_nUnknown42c = m_nUnknown41c;
 		m_nUnknown430 = m_nUnknown420;
+		break;
+	case 0:
+		m_bUnknown424 = false;
+		m_nSecondaryGBufferQuality = 1;
+		m_nUnknown42c = 0;
+		m_nUnknown430 = 0;
 		break;
 	default:
 		m_nSecondaryGBufferQuality = 1;
@@ -606,12 +601,12 @@ void CNewRenderer::SetupRendererCaps()
 	spot.m_Face.m_flParams[2] = nr_shadow_biasslope.GetFloat();
 	spot.m_Face.m_flParams[4] = 1.0f;
 	spot.m_Face.m_flParams[5] = spot.m_flRange;
-	spot.m_Face.m_nShadowType = NEWLIGHT_SHADOW_DYNAMIC;
-	spot.m_Face.m_nShadowRes = NEWLIGHT_SHADOWRES_HIGH;
-	spot.m_Face.m_nIndex = 6;
 	spot.m_Face.m_flParams[6] = RAD2DEG( spot.m_flOuterAngle );
 	spot.m_Face.m_vecOrigin = spot.m_vecOrigin;
 	spot.m_Face.m_angAngles = vec3_angle;
+	spot.m_Face.m_nShadowType = NEWLIGHT_SHADOW_DYNAMIC;
+	spot.m_Face.m_nShadowRes = NEWLIGHT_SHADOWRES_HIGH;
+	spot.m_Face.m_nIndex = 6;
 	spot.m_Face.m_flShadowRadius = m_flDefaultShadowRadius[2];
 
 	UpdateDebugLights();
