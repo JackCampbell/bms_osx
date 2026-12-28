@@ -762,43 +762,7 @@ void C_NewLightSpot::UpdateLight( void )
 	m_Light.m_flInnerAngle = DEG2RAD( theta );
 	m_Light.m_flUnknown4c = angularFallOff;
 
-	float flRange = m_Light.m_flRange;
-	float flRadius = flRange;
-	if ( !nr_debug_light_mesh_volumesize_large.GetBool() )
-	{
-		float flHalfAngle = m_Light.m_flOuterAngle * 0.5f;
-		if ( !( flHalfAngle > DEG2RAD( 88.0f ) && flHalfAngle < DEG2RAD( 92.0f ) ) )
-		{
-			float flAngle = flHalfAngle + DEG2RAD( 1.0f );
-			flRadius = ( flRange / ( fabsf( cosf( flAngle ) ) + FLT_MIN ) ) * fabsf( sinf( flAngle ) ) + 1.0f;
-		}
-	}
-
-	Vector &vecMins = m_Light.m_vecUnknown188;
-	vecMins = m_Light.m_vecOrigin;
-	Vector &vecMaxs = m_Light.m_vecUnknown194;
-	vecMaxs = m_Light.m_vecOrigin;
-
-	Vector vecEnd;
-	Vector vecDir = m_Light.m_vecDirection;
-	vecDir.NormalizeInPlace();
-	Vector vecRight = CrossProduct( Vector( 0.0f, 0.0f, 1.0f ), vecDir );
-	VectorNormalize( vecRight );
-	VectorNormalize( vecRight );
-	Vector vecUp = CrossProduct( vecDir, vecRight );
-	vecEnd = m_Light.m_vecOrigin + vecDir * flRange;
-
-	AddPointToBounds( vecEnd + m_Light.m_vecOrigin, vecMins, vecMaxs );
-	vecUp *= flRadius;
-	vecRight *= flRadius;
-	AddPointToBounds( m_Light.m_vecOrigin + vecRight + vecUp, vecMins, vecMaxs );
-	AddPointToBounds( m_Light.m_vecOrigin + vecRight - vecUp, vecMins, vecMaxs );
-	AddPointToBounds( m_Light.m_vecOrigin - vecRight + vecUp, vecMins, vecMaxs );
-	AddPointToBounds( m_Light.m_vecOrigin - vecRight - vecUp, vecMins, vecMaxs );
-	AddPointToBounds( vecEnd + vecRight + vecUp, vecMins, vecMaxs );
-	AddPointToBounds( vecEnd + vecRight - vecUp, vecMins, vecMaxs );
-	AddPointToBounds( vecEnd - vecRight + vecUp, vecMins, vecMaxs );
-	AddPointToBounds( vecEnd - vecRight - vecUp, vecMins, vecMaxs );
+	m_Light.ComputeBounds();
 
 	m_Light.m_Face.m_flFarZ = m_fRange;
 	m_Light.m_Face.m_flFOV = ( m_fShadowFOV > 0.001f ) ? m_fShadowFOV : phi;

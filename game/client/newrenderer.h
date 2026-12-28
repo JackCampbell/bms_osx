@@ -267,7 +267,7 @@ struct newLightSpot_t
 
 	virtual void Reset();
 
-	void	ComputeBounds();
+	FORCEINLINE void	ComputeBounds();
 
 #ifdef _MSC_VER
 	__declspec(noinline)
@@ -489,42 +489,45 @@ inline void newLightSpot_t::Reset()
 extern ConVar nr_debug_light_mesh_volumesize_large;
 
 // Bounding box of the cone (m_vecUnknown188/m_vecUnknown194)
-inline void newLightSpot_t::ComputeBounds()
+FORCEINLINE void newLightSpot_t::ComputeBounds()
 {
 	float flRange = m_flRange;
 	float flRadius = flRange;
 	if ( !nr_debug_light_mesh_volumesize_large.GetBool() )
 	{
 		float flHalfAngle = m_flOuterAngle * 0.5f;
-		if ( flHalfAngle <= DEG2RAD( 88.0f ) || flHalfAngle >= DEG2RAD( 92.0f ) )
+		if ( !( flHalfAngle > DEG2RAD( 88.0f ) && flHalfAngle < DEG2RAD( 92.0f ) ) )
 		{
 			float flAngle = flHalfAngle + DEG2RAD( 1.0f );
 			flRadius = ( flRange / ( fabsf( cosf( flAngle ) ) + FLT_MIN ) ) * fabsf( sinf( flAngle ) ) + 1.0f;
 		}
 	}
 
-	m_vecUnknown188 = m_vecOrigin;
-	m_vecUnknown194 = m_vecOrigin;
+	Vector &vecMins = m_vecUnknown188;
+	vecMins = m_vecOrigin;
+	Vector &vecMaxs = m_vecUnknown194;
+	vecMaxs = m_vecOrigin;
 
+	Vector vecEnd;
 	Vector vecDir = m_vecDirection;
 	vecDir.NormalizeInPlace();
-	Vector vecRight( -vecDir.y, vecDir.x, 0.0f );
+	Vector vecRight = CrossProduct( Vector( 0.0f, 0.0f, 1.0f ), vecDir );
 	VectorNormalize( vecRight );
 	VectorNormalize( vecRight );
 	Vector vecUp = CrossProduct( vecDir, vecRight );
-	Vector vecEnd = m_vecOrigin + vecDir * flRange;
+	vecEnd = m_vecOrigin + vecDir * flRange;
 
-	AddPointToBounds( vecEnd + m_vecOrigin, m_vecUnknown188, m_vecUnknown194 );
-	vecRight *= flRadius;
+	AddPointToBounds( vecEnd + m_vecOrigin, vecMins, vecMaxs );
 	vecUp *= flRadius;
-	AddPointToBounds( m_vecOrigin + vecRight + vecUp, m_vecUnknown188, m_vecUnknown194 );
-	AddPointToBounds( m_vecOrigin + vecRight - vecUp, m_vecUnknown188, m_vecUnknown194 );
-	AddPointToBounds( m_vecOrigin - vecRight + vecUp, m_vecUnknown188, m_vecUnknown194 );
-	AddPointToBounds( m_vecOrigin - vecRight - vecUp, m_vecUnknown188, m_vecUnknown194 );
-	AddPointToBounds( vecEnd + vecRight + vecUp, m_vecUnknown188, m_vecUnknown194 );
-	AddPointToBounds( vecEnd + vecRight - vecUp, m_vecUnknown188, m_vecUnknown194 );
-	AddPointToBounds( vecEnd - vecRight + vecUp, m_vecUnknown188, m_vecUnknown194 );
-	AddPointToBounds( vecEnd - vecRight - vecUp, m_vecUnknown188, m_vecUnknown194 );
+	vecRight *= flRadius;
+	AddPointToBounds( m_vecOrigin + vecRight + vecUp, vecMins, vecMaxs );
+	AddPointToBounds( m_vecOrigin + vecRight - vecUp, vecMins, vecMaxs );
+	AddPointToBounds( m_vecOrigin - vecRight + vecUp, vecMins, vecMaxs );
+	AddPointToBounds( m_vecOrigin - vecRight - vecUp, vecMins, vecMaxs );
+	AddPointToBounds( vecEnd + vecRight + vecUp, vecMins, vecMaxs );
+	AddPointToBounds( vecEnd + vecRight - vecUp, vecMins, vecMaxs );
+	AddPointToBounds( vecEnd - vecRight + vecUp, vecMins, vecMaxs );
+	AddPointToBounds( vecEnd - vecRight - vecUp, vecMins, vecMaxs );
 }
 
 // Pool entries handed out by CNewRenderer::CreateCodePointLight/CreateCodeSpotLight.
