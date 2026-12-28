@@ -402,7 +402,8 @@ bool CNPC_Xontroller::OverrideMove( float flInterval )
 //-----------------------------------------------------------------------------
 int CNPC_Xontroller::OnTakeDamage( const CTakeDamageInfo &info )
 {
-	if ( dynamic_cast<CNPC_Xontroller *>( info.GetAttacker() ) )
+	CNPC_Xontroller *pAttacker = dynamic_cast<CNPC_Xontroller *>( info.GetAttacker() );
+	if ( pAttacker )
 		return 0;
 
 	CTakeDamageInfo newInfo = info;
@@ -585,13 +586,12 @@ void CNPC_Xontroller::UpdateMovementGesture( Activity activity, float flWeight )
 //-----------------------------------------------------------------------------
 void CNPC_Xontroller::UpdateMovementGestureWeights( void )
 {
-#ifdef _MSC_VER
 	float flCurTime = gpGlobals->curtime;
 	if ( flCurTime < m_flFlightWeightNextTimeUpdate )
 		return;
 
-	m_flFlightWeightNextTimeUpdate = m_flFlightWeightInterpolationDurationTime + flCurTime;
 	m_flFlightWeightStartingTimeUpdate = flCurTime;
+	m_flFlightWeightNextTimeUpdate = m_flFlightWeightInterpolationDurationTime + flCurTime;
 	m_flFlightForwardWeightPrevious = m_flFlightForwardWeightTarget;
 	m_flFlightUpWeightPrevious = m_flFlightUpWeightTarget;
 
@@ -624,47 +624,11 @@ void CNPC_Xontroller::UpdateMovementGestureWeights( void )
 	Vector vecForward, vecRight, vecUp;
 	GetVectors( &vecForward, &vecRight, &vecUp );
 
-	m_flFlightForwardWeightTarget = clamp( fabs( DotProduct( vecVelocity, vecForward ) ) - fabs( DotProduct( vecVelocity, vecRight ) ) * 0.5f, 0.0f, 1.0f );
-	m_flFlightUpWeightTarget = fabs( DotProduct( vecVelocity, vecUp ) );
-#else
-	if ( gpGlobals->curtime < m_flFlightWeightNextTimeUpdate )
-		return;
-
-	m_flFlightWeightStartingTimeUpdate = gpGlobals->curtime;
-	m_flFlightWeightNextTimeUpdate = m_flFlightWeightInterpolationDurationTime + gpGlobals->curtime;
-	m_flFlightForwardWeightPrevious = m_flFlightForwardWeightTarget;
-	m_flFlightUpWeightPrevious = m_flFlightUpWeightTarget;
-
-	bool bAttacking = IsPlayingGesture( (Activity)ACT_XONTROLLER_ATTACK_HANDS ) ||
-		IsPlayingGesture( (Activity)ACT_XONTROLLER_ATTACK_HEAD ) ||
-		IsPlayingGesture( (Activity)ACT_XONTROLLER_TELEKINESIS_THROW ) ||
-		IsPlayingGesture( (Activity)ACT_XONTROLLER_TELEKINESIS_SMASH ) ||
-		IsPlayingGesture( (Activity)ACT_XONTROLLER_MIND_CONTROL );
-
-	switch ( GetActivity() )
-	{
-	case ACT_IDLE:
-	case ACT_WALK:
-	case ACT_RUN:
-	case ACT_FLY:
-		if ( !bAttacking )
-			break;
-
-	default:
-		m_flFlightForwardWeightTarget = 0.0f;
-		m_flFlightUpWeightTarget = 0.0f;
-		return;
-	}
-
-	Vector vecVelocity = GetAbsVelocity();
-	vecVelocity.NormalizeInPlace();
-
-	Vector vecForward, vecRight, vecUp;
-	GetVectors( &vecForward, &vecRight, &vecUp );
-
-	m_flFlightUpWeightTarget = fabs( DotProduct( vecVelocity, vecUp ) );
-	m_flFlightForwardWeightTarget = clamp( fabs( DotProduct( vecVelocity, vecForward ) ) - fabs( DotProduct( vecVelocity, vecRight ) ) * 0.5f, 0.0f, 1.0f );
-#endif
+	float flForward = fabs( DotProduct( vecVelocity, vecForward ) );
+	float flRight = fabs( DotProduct( vecVelocity, vecRight ) );
+	float flUp = fabs( DotProduct( vecVelocity, vecUp ) );
+	m_flFlightForwardWeightTarget = clamp( flForward - flRight * 0.5f, 0.0f, 1.0f );
+	m_flFlightUpWeightTarget = flUp;
 }
 
 //-----------------------------------------------------------------------------

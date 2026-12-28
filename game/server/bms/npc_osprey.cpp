@@ -532,9 +532,10 @@ void CNPC_Osprey::SetPoses( const float &flInterval )
 	SetPoseParameter( m_poseGear, GetPoseParameter( m_poseGear ) * 0.65f + m_flGearLevel * 0.35f );
 
 	float flNacelle = 0;
-	if ( ( m_iOspreyState == OSPREY_STATE_DEPLOYING || m_iOspreyState == OSPREY_STATE_RETREATING ) && GetAbsVelocity().Length() / GetMaxSpeed() > 0.6f )
+	if ( m_iOspreyState == OSPREY_STATE_DEPLOYING || m_iOspreyState == OSPREY_STATE_RETREATING )
 	{
-		flNacelle = 45;
+		if ( GetAbsVelocity().Length() / GetMaxSpeed() > 0.6f )
+			flNacelle = 45;
 	}
 
 	SetPoseParameter( m_poseNacelleL, GetPoseParameter( m_poseNacelleL ) * 0.85f + flNacelle * 0.15f );
