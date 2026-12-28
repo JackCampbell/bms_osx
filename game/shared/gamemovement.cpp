@@ -4528,9 +4528,7 @@ void CGameMovement::FinishDuck( void )
 	CategorizePosition();
 
 #ifndef CLIENT_DLL
-	CBasePlayer *pPlayer = player;
-	CBlackMesaPlayer *pBMPlayer = ToBlackMesaPlayer( pPlayer );
-	pBMPlayer->OnFinishDuck();
+	ToBlackMesaPlayer( player )->OnFinishDuck();
 #endif
 #line 4390
 }
