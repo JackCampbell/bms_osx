@@ -255,9 +255,12 @@ void CAI_BaseColleague::PrecacheModelComponents()
 		for ( int j = 0; j < seqdesc.numevents; j++ )
 		{
 			mstudioevent_t *pEvent = seqdesc.pEvent( j );
-			if ( ( pEvent->type & AE_TYPE_NEWEVENTSYSTEM ) && StudioEventIndex( pEvent ) == AE_NPC_ITEM_ATTACH )
+			if ( pEvent->type & AE_TYPE_NEWEVENTSYSTEM )
 			{
-				UTIL_PrecacheOther( pEvent->pszOptions() );
+				if ( StudioEventIndex( pEvent ) == AE_NPC_ITEM_ATTACH )
+				{
+					UTIL_PrecacheOther( pEvent->pszOptions() );
+				}
 			}
 		}
 	}

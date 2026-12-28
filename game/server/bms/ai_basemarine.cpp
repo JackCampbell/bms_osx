@@ -486,7 +486,8 @@ bool CAI_BaseMarine::MovementCost( int moveType, const Vector &vecStart, const V
 					flFacing = ( pEntry->m_flDot + 1.0f ) * 0.5f;
 
 				float flPenalty = ( 512.0f - flDistance ) / 512.0f * flFacing;
-				flCost += ( IsFinite( pEntry->m_flDot ) ? 1.0f : 0.0f ) * flPenalty * 512.0f;
+				float flVisible = IsFinite( pEntry->m_flDot ) ? 1.0 : 0.0;
+				flCost += flVisible * flPenalty * 512.0f;
 			}
 		}
 	}
@@ -506,11 +507,11 @@ bool CAI_BaseMarine::MovementCost( int moveType, const Vector &vecStart, const V
 		float flDistance = Clamp( pEntry->m_flDistance, 0.0f, 4096.0f );
 		float flFacing = 0.0f;
 		if ( IsFinite( pEntry->m_flDot ) )
-			flFacing = powf( MAX( 0.0f, pEntry->m_flDot ), 0.5f );
+			flFacing = powf( MAX( flFacing, pEntry->m_flDot ), 0.5f );
 
-		float flPenalty = ( 4096.0f - flDistance ) / 4096.0f * flFacing;
-		flPenalty = ( IsFinite( pEntry->m_flDot ) ? 1.0f : 0.0f ) * flPenalty * 4096.0f;
-
+		float flWeight = ( 4096.0f - flDistance ) / 4096.0f * flFacing;
+		float flVisible = IsFinite( pEntry->m_flDot ) ? 1.0 : 0.0;
+		float flPenalty = flVisible * flWeight * 4096.0f;
 		flCost += ( pEnemy == GetEnemy() ? 1.0f : 0.375f ) * flPenalty;
 
 		if ( flPenalty > 3072.0f )

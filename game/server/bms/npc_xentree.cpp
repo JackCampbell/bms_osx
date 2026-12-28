@@ -296,7 +296,10 @@ bool CNPCXenTree::IsAimedAtTarget( void )
 {
 	float flCur = GetPoseParameter( m_iPoseAim );
 	float flPose = Studio_GetPoseParameter( GetModelPtr(), m_iPoseAim, flCur );
-	return fabs( m_iPoseAim - flPose ) <= 0.006f;
+	if ( fabs( m_iPoseAim - flPose ) <= 0.006f )
+		return true;
+
+	return false;
 }
 
 void CNPCXenTree::UpdateAimPose( void )
