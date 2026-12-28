@@ -473,7 +473,7 @@ bool CAI_BaseMarine::MovementCost( int moveType, const Vector &vecStart, const V
 		AISquadIter_t iter;
 		for ( CAI_BaseNPC *pSquadmate = m_pSquad->GetFirstMember( &iter ); pSquadmate; pSquadmate = m_pSquad->GetNextMember( &iter ) )
 		{
-			if ( !pSquadmate->IsAlive() || pSquadmate == this )
+			if ( !pSquadmate || !pSquadmate->IsAlive() || pSquadmate == this )
 				continue;
 
 			int iEntry = GameSystemTacticalAwareness()->FindTacticalAwarenessEntryIndex( pSquadmate );

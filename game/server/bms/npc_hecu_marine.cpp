@@ -527,7 +527,7 @@ void CNPC_HazardousEnvironmentCombatUnit::LocalNavigatorCheckForObstacles( float
 		AISquadIter_t iter;
 		for ( CAI_BaseNPC *pMember = GetSquad()->GetFirstMember( &iter ); pMember; pMember = GetSquad()->GetNextMember( &iter ) )
 		{
-			if ( !pMember->IsAlive() || pMember == this )
+			if ( !pMember || !pMember->IsAlive() || pMember == this )
 				continue;
 
 			float flRadius = pMember->CollisionProp()->BoundingRadius() * 1.25f;

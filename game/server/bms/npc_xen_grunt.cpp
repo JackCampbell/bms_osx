@@ -766,7 +766,7 @@ void CNPC_XenGrunt::LocalNavigatorCheckForObstacles( float flInterval )
 		AISquadIter_t iter;
 		for ( CAI_BaseNPC *pMember = GetSquad()->GetFirstMember( &iter ); pMember; pMember = GetSquad()->GetNextMember( &iter ) )
 		{
-			if ( !pMember->IsAlive() || pMember == this )
+			if ( !pMember || !pMember->IsAlive() || pMember == this )
 				continue;
 
 			float flRadius = pMember->CollisionProp()->BoundingRadius() * 1.125f;

@@ -900,7 +900,7 @@ bool CNPC_AlienController::OverrideMove( float flInterval )
 			AISquadIter_t iter;
 			for ( CAI_BaseNPC *pMember = GetSquad()->GetFirstMember( &iter ); pMember; pMember = GetSquad()->GetNextMember( &iter ) )
 			{
-				if ( pMember->IsAlive() && pMember != this )
+				if ( pMember && pMember->IsAlive() && pMember != this )
 				{
 					GetLocalNavigator()->AddObstacle( pMember->GetAbsOrigin() + pMember->GetAbsVelocity() * flInterval, m_flNearAttackDistance, AIMST_AVOID_OBJECT );
 				}
@@ -925,7 +925,7 @@ bool CNPC_AlienController::OverrideMove( float flInterval )
 		AISquadIter_t iter;
 		for ( CAI_BaseNPC *pMember = GetSquad()->GetFirstMember( &iter ); pMember; pMember = GetSquad()->GetNextMember( &iter ) )
 		{
-			if ( pMember->IsAlive() && pMember != this )
+			if ( pMember && pMember->IsAlive() && pMember != this )
 			{
 				GetLocalNavigator()->AddObstacle( pMember->GetAbsOrigin() + pMember->GetAbsVelocity() * flInterval, m_flNearAttackDistance, AIMST_AVOID_OBJECT );
 			}

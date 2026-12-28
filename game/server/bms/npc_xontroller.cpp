@@ -373,7 +373,7 @@ bool CNPC_Xontroller::OverrideMove( float flInterval )
 				AISquadIter_t iter;
 				for ( CAI_BaseNPC *pMember = GetSquad()->GetFirstMember( &iter ); pMember; pMember = GetSquad()->GetNextMember( &iter ) )
 				{
-					if ( pMember->IsAlive() && pMember != this )
+					if ( pMember && pMember->IsAlive() && pMember != this )
 					{
 						float flRadius = pMember->CollisionProp()->BoundingRadius() * 1.125f;
 						GetLocalNavigator()->AddObstacle( pMember->GetAbsOrigin() + pMember->GetAbsVelocity() * flInterval, flRadius, AIMST_AVOID_NPC );
