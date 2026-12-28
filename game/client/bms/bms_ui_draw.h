@@ -23,9 +23,9 @@ namespace vgui
 	class IScheme;
 }
 
-extern Color g_clrBmsUIOrange;
-extern Color g_clrBmsUIWhite;
-extern Color g_clrBmsUIBackground;
+extern const Color g_clrBmsUIOrange;
+extern const Color g_clrBmsUIWhite;
+extern const Color g_clrBmsUIBackground;
 
 // Fonts and colours of the multiplayer info panels
 struct BmsUIStyle_t

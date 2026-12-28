@@ -29,8 +29,8 @@
 #include "tier0/memdbgon.h"
 
 // TU 283 (init_0283.cpp)
-extern Color g_clrBmsUIOrange;
-extern Color g_clrBmsUIBackground;
+extern const Color g_clrBmsUIOrange;
+extern const Color g_clrBmsUIBackground;
 Color BmsUI_GetTeamColorKeepAlpha( const Color &clrDefault, int iTeam );
 
 DECLARE_HUDELEMENT( CHudChat );

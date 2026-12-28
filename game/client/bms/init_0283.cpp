@@ -27,9 +27,9 @@
 
 using namespace vgui;
 
-Color g_clrBmsUIOrange( 255, 176, 0, 255 );
-Color g_clrBmsUIWhite( 255, 255, 255, 255 );
-Color g_clrBmsUIBackground( 0, 0, 0, 110 );
+const Color g_clrBmsUIOrange( 255, 176, 0, 255 );
+const Color g_clrBmsUIWhite( 255, 255, 255, 255 );
+const Color g_clrBmsUIBackground( 0, 0, 0, 110 );
 
 #define BMS_DEVELOPER_GROUP		CSteamID( (uint64)0x017000000000365cULL )
 
