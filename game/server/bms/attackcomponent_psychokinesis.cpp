@@ -316,17 +316,15 @@ bool CAttackComponentPsychokinesis::IsMassCenterOfPhysicsObjectVisibleAtOffset( 
 	pPhysicsObject->LocalToWorld( &vecMassCenter, pPhysicsObject->GetMassCenterLocalSpace() );
 
 	Vector vecDirection = vecMassCenter - vecEyePosition;
-	VectorNormalize( vecDirection );
 
 	trace_t tr;
-	UTIL_TraceLine( vecEyePosition, vecEyePosition + vecDirection * 65536.0f, MASK_VISIBLE_AND_NPCS, pParent, COLLISION_GROUP_NONE, &tr );
+	UTIL_TraceLine( vecEyePosition, vecEyePosition + vecDirection.Normalized() * 65536.0f, MASK_VISIBLE_AND_NPCS, pParent, COLLISION_GROUP_NONE, &tr );
 	if ( tr.m_pEnt == pObject )
 	{
 		tr.endpos += vecOffset;
 		trace_t trBack;
 		UTIL_TraceLine( tr.endpos, tr.startpos, MASK_VISIBLE_AND_NPCS, pObject, COLLISION_GROUP_NONE, &trBack );
-		if ( trBack.m_pEnt == pParent )
-			return true;
+		return trBack.m_pEnt == pParent;
 	}
 
 	return false;
