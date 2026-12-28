@@ -655,7 +655,7 @@ bool COcclusionTracker::IsBoxVisible( short nType, int nId, const Vector &mins, 
 
 	Vector vecExtents = ( maxs - mins ) * 0.5f;
 	Vector vecCenter = ( mins + maxs ) * 0.5f;
-	float flRadius = VectorLength( vecExtents );
+	float flRadius = FastSqrt( vecExtents.Dot( vecExtents ) );
 	if ( flRadius < 16.0f || flRadius > 4096.0f )
 		return true;
 
