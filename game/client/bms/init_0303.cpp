@@ -209,7 +209,11 @@ void CHudLongJump::Paint()
 
 	const float flThird = 100.0f / 3.0f;
 	const float flFull = flThird - 0.01f;
-	float flCharge3 = ( flCharge > 2.0f * flThird ) ? ( flCharge - 2.0f * flThird ) : 0.0f;
+	float flCharge3 = 0.0f;
+	if ( flCharge > 2.0f * flThird )
+	{
+		flCharge3 = flCharge - 2.0f * flThird;
+	}
 	float flCharge2 = 0.0f;
 	if ( flCharge > flThird )
 	{
