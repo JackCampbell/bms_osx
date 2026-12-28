@@ -197,12 +197,19 @@ void C_Weapon_Gluon::OnDataChanged( DataUpdateType_t updateType )
 inline Vector GluonBeamPoint( const Vector &vecStart, const Vector &vecControl, const Vector &vecEnd, float t )
 {
 	float u = 1.0f - t;
-	return vecEnd * ( u * u ) + vecControl * ( 2.0f * t * u ) + vecStart * ( t * t );
+	float tt = t * t;
+	float uu = u * u;
+	Vector vecPoint = vecEnd * uu;
+	vecPoint += vecControl * ( 2.0f * u * t );
+	vecPoint += vecStart * tt;
+	return vecPoint;
 }
 
-inline void AddGluonBeamNoise( Vector &vecPoint, float t, float flLength, const Vector &vecRight, const Vector &vecUp )
+inline void C_GluonBeamFx::AddGlobalNoise( const Vector &vecForward, const Vector &vecRight, const Vector &vecUp, float flLength, float t, Vector &vecPoint )
 {
-	float flNoise = GluonNoise( RoundFloatToInt( ( gpGlobals->curtime * cl_gluon_global_noise_scroll.GetFloat() - t * flLength / cl_gluon_global_noise_scroll_distance.GetFloat() ) * 65536.0f ) ) * M_PI;
+	float flScroll = gpGlobals->curtime * cl_gluon_global_noise_scroll.GetFloat();
+	float flDist = flLength * t;
+	float flNoise = GluonNoise( RoundFloatToInt( ( flScroll - flDist / cl_gluon_global_noise_scroll_distance.GetFloat() ) * 65536.0f ) ) * M_PI;
 	float flRadius = cl_gluon_global_noise_radius.GetFloat() * TableSin( t * M_PI );
 	vecPoint += ( vecRight * TableCos( flNoise ) + vecUp * TableSin( flNoise ) ) * flRadius;
 }
@@ -240,7 +247,7 @@ int C_GluonBeamFx::DrawModel( int flags )
 	{
 		float t = (float)i / (float)nSegs;
 		seg.m_vPos = GluonBeamPoint( m_vecStart, m_vecControl, m_vecEnd, t );
-		AddGluonBeamNoise( seg.m_vPos, t, flLength, vecRight, vecUp );
+		AddGlobalNoise( vecDir, vecRight, vecUp, flLength, t, seg.m_vPos );
 		beamDraw.NextSeg( &seg );
 	}
 
@@ -265,7 +272,7 @@ int C_GluonBeamFx::DrawModel( int flags )
 	{
 		float t = (float)i / (float)nSpiralSegs;
 		spiralSeg.m_vPos = GluonBeamPoint( m_vecStart, m_vecControl, m_vecEnd, t );
-		AddGluonBeamNoise( spiralSeg.m_vPos, t, flLength, vecRight, vecUp );
+		AddGlobalNoise( vecDir, vecRight, vecUp, flLength, t, spiralSeg.m_vPos );
 
 		float flRadius = cl_gluon_spiral_beam_spiral_radius.GetFloat() * Bias( t, 0.85f );
 		flTheta += cl_gluon_spiral_beam_spiral_theta_step.GetFloat();
@@ -289,7 +296,7 @@ int C_GluonBeamFx::DrawModel( int flags )
 	{
 		float t = (float)i / (float)nGlows;
 		Vector vecPos = GluonBeamPoint( m_vecStart, m_vecControl, m_vecEnd, t );
-		AddGluonBeamNoise( vecPos, t, flLength, vecRight, vecUp );
+		AddGlobalNoise( vecDir, vecRight, vecUp, flLength, t, vecPos );
 
 		float flSize = RandomFloat( cl_gluon_glow_size_min.GetFloat(), cl_gluon_glow_size_max.GetFloat() );
 		color32 color = { 0, 128, 245, (byte)RandomInt( cl_gluon_glow_alpha_min.GetInt(), cl_gluon_glow_alpha_max.GetInt() ) };
@@ -425,8 +432,7 @@ void C_Weapon_Gluon::ClientThink( void )
 	QAngle angStart;
 	pEntity->GetAttachment( iAttachment, vecStart, angStart );
 
-	Vector vecDir = tr.endpos - vecStart;
-	vecDir.NormalizeInPlace();
+	Vector vecDir = ( tr.endpos - vecStart ).Normalized();
 	vecStart += vecDir;
 
 	Vector vecControl = vecStart + ( tr.endpos - vecStart ) * 0.5f;
@@ -437,8 +443,8 @@ void C_Weapon_Gluon::ClientThink( void )
 	pPlayer->GetAimAngles( angAim );
 	Vector vecRight, vecUp;
 	AngleVectors( angAim, NULL, &vecRight, &vecUp );
-	vecControl += vecRight * ( flNoiseX * cl_gluon_noise_middle_amplitude.GetFloat() );
-	vecControl += vecUp * ( flNoiseY * cl_gluon_noise_middle_amplitude.GetFloat() );
+	VectorMA( vecControl, flNoiseX * cl_gluon_noise_middle_amplitude.GetFloat(), vecRight, vecControl );
+	VectorMA( vecControl, flNoiseY * cl_gluon_noise_middle_amplitude.GetFloat(), vecUp, vecControl );
 
 	if ( m_bFiringStateChanged )
 	{
