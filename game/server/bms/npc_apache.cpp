@@ -486,8 +486,7 @@ int CNPC_Apache::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 		Vector vecRight;
 		GetVectors( NULL, &vecRight, NULL );
 
-		Vector vecForce = dmgInfo.GetDamageForce();
-		VectorNormalize( vecForce );
+		Vector vecForce = dmgInfo.GetDamageForce().Normalized();
 		m_flGoalRollDmg = random->RandomFloat( 10, 30 );
 	}
 
