@@ -7443,7 +7443,7 @@ void CAboveWaterView::Draw()
 		m_DrawFlags |= DF_CLIP_Z | DF_CLIP_BELOW;
 	}
 
-	bool bDrawIntersection = ( !nrdf_intersect_view_disable.GetBool() ) & (bool)m_waterInfo.m_bRefract & bViewIntersectsWater;
+	bool bDrawIntersection = (bool)m_waterInfo.m_bRefract & ( !nrdf_intersect_view_disable.GetBool() ) & bViewIntersectsWater;
 	if ( g_NewRenderer.m_bUnknown425 )
 	{
 		EnableGBuffer();
@@ -7483,7 +7483,8 @@ void CAboveWaterView::Draw()
 		{
 			m_IntersectionView.Setup();
 			m_IntersectionView.m_ViewFlags = m_ViewFlags;
-			if ( g_NewRenderer.m_bUnknown425 || !bMonitorView )
+			bool bGBuffer = g_NewRenderer.m_bUnknown425 || !bMonitorView;
+			if ( bGBuffer )
 			{
 				m_IntersectionView.m_ViewFlags.m_bUnknown3 = false;
 				m_IntersectionView.m_ViewFlags.m_bUnknown2 = true;
