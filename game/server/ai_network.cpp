@@ -35,7 +35,7 @@ CAI_Network*		g_pBigAINet;
 
 CNodeListFilterSimple::CNodeListFilterSimple( const Vector &pos ) : m_vecPos( pos ) {}
 
-bool CNodeListFilterSimple::NodeIsValid( CAI_Node &node ) { return node.GetType() != NODE_DELETED; }
+bool CNodeListFilterSimple::NodeIsValid( CAI_Node &node ) { if ( node.GetType() == NODE_DELETED ) return false; return true; }
 
 float CNodeListFilterSimple::NodeDistanceSqr( CAI_Node &node ) { return ( node.GetOrigin() - m_vecPos ).LengthSqr(); }
 

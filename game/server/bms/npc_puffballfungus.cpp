@@ -54,7 +54,7 @@ enum
 };
 
 //=============================================================================
-class CNPCPuffballFungus : public CAI_BaseNPC
+class CNPCPuffballFungus final : public CAI_BaseNPC
 {
 	DECLARE_CLASS( CNPCPuffballFungus, CAI_BaseNPC );
 	DECLARE_DATADESC();
@@ -135,8 +135,8 @@ void CNPCPuffballFungus::Spawn( void )
 	SetHullType( HULL_MEDIUM );
 	SetHullSizeNormal();
 
-	Vector vecMaxs = CollisionProp()->OBBMaxs();
-	Vector vecMins = CollisionProp()->OBBMins();
+	Vector vecMaxs = GetCollideable()->OBBMaxs();
+	Vector vecMins = GetCollideable()->OBBMins();
 	SetSize( vecMins, vecMaxs );
 
 	CollisionProp()->SetSolid( SOLID_BBOX );

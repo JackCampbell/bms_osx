@@ -402,9 +402,6 @@ bool CAI_Squad::SquadIsMember( CBaseEntity *pMember )
 
 bool CAI_Squad::IsLeader( CAI_BaseNPC *pNPC )
 {
-	if ( !pNPC )
-		return false;
-
 	if ( IsSilentMember( pNPC ) )
 		return false;
 
