@@ -215,15 +215,15 @@ Vector VecCheckSplatToss2( CBaseEntity *pEnt, const Vector &vecSpot1, Vector vec
 	Vector vecToss = vecSpot2 - vecSpot1;
 	float flGravity = sv_gravity.GetFloat();
 
-	vecToss.z = 0;
-	float flSpeed = vecToss.Length() / flTime;
+	Vector vecDir = vecToss;
+	vecDir.z = 0;
+	float flSpeed = vecDir.Length() / flTime;
 
-	Vector vecVelocity;
 	float flApex = vecSpot1.z + flHeight;
+	float flRise = flApex - vecSpot1.z;
 	float flFall = flApex - vecSpot2.z;
 	if ( flFall > 0 && vecSpot2.z < vecSpot1.z )
 	{
-		float flRise = flApex - vecSpot1.z;
 		float flFallTime = sqrt( flFall / flGravity );
 		float flVelZ;
 		if ( flTime > flFallTime )
@@ -233,20 +233,16 @@ Vector VecCheckSplatToss2( CBaseEntity *pEnt, const Vector &vecSpot1, Vector vec
 		}
 		else
 		{
-			flVelZ = flRise / flTime - flTime * 0.5f * flGravity;
+			flVelZ = flRise / flTime - flGravity * 0.5f * flTime;
 		}
 
-		VectorNormalize( vecToss );
-		vecVelocity.x = vecToss.x * flSpeed;
-		vecVelocity.y = vecToss.y * flSpeed;
+		Vector vecVelocity = vecDir.Normalized() * flSpeed;
 		vecVelocity.z = flVelZ;
 		return vecVelocity;
 	}
 
-	VectorNormalize( vecToss );
-	vecVelocity.x = vecToss.x * flSpeed;
-	vecVelocity.y = vecToss.y * flSpeed;
-	vecVelocity.z = flTime * 0.5f * flGravity + ( vecSpot2.z - vecSpot1.z ) / flTime;
+	Vector vecVelocity = vecDir.Normalized() * flSpeed;
+	vecVelocity.z = ( vecSpot2.z - vecSpot1.z ) / flTime + flGravity * 0.5f * flTime;
 	return vecVelocity;
 }
 
@@ -446,7 +442,7 @@ void CBMortar::Touch( CBaseEntity *pOther )
 	{
 	case MORTAR_TYPE_INSTANT:
 		EmitSound( "NPC_BigMomma.SpitTouch1" );
-		if ( RandomInt( 0, 100 ) >= 50 )
+		if ( RandomInt( 0, 100 ) > 49 )
 			EmitSound( "NPC_BigMomma.SpitHit1" );
 		else
 			EmitSound( "NPC_BigMomma.SpitHit2" );
@@ -456,7 +452,7 @@ void CBMortar::Touch( CBaseEntity *pOther )
 
 	case MORTAR_TYPE_DELAYED:
 		EmitSound( "NPC_BigMomma.SpitTouch1" );
-		if ( RandomInt( 0, 100 ) >= 50 )
+		if ( RandomInt( 0, 100 ) > 49 )
 			EmitSound( "NPC_BigMomma.SpitHit1" );
 		else
 			EmitSound( "NPC_BigMomma.SpitHit2" );
@@ -471,7 +467,7 @@ void CBMortar::Touch( CBaseEntity *pOther )
 
 	case MORTAR_TYPE_ACID:
 		EmitSound( "NPC_BigMomma.SpitTouch1" );
-		if ( RandomInt( 0, 100 ) >= 50 )
+		if ( RandomInt( 0, 100 ) > 49 )
 			EmitSound( "NPC_BigMomma.SpitHit1" );
 		else
 			EmitSound( "NPC_BigMomma.SpitHit2" );

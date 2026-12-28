@@ -176,16 +176,16 @@ public:
 	{
 		switch ( scheduleType )
 		{
+		case SCHED_RANGE_ATTACK1:
+			if ( ShouldBackAwayFromEnemy() )
+				return GetEnemy() ? SCHED_BACK_AWAY_FROM_ENEMY : SCHED_MOVE_AWAY;
+			return SCHED_RANGE_ATTACK1;
+
 		case SCHED_HIDE_AND_RELOAD:
 		case SCHED_RELOAD:
 			if ( ShouldBackAwayFromEnemy() )
 				return SCHED_BACK_AWAY_AND_RELOAD;
 			return BaseClass::TranslateSchedule( scheduleType );
-
-		case SCHED_RANGE_ATTACK1:
-			if ( ShouldBackAwayFromEnemy() )
-				return GetEnemy() ? SCHED_BACK_AWAY_FROM_ENEMY : SCHED_MOVE_AWAY;
-			return SCHED_RANGE_ATTACK1;
 		}
 
 		return BaseClass::TranslateSchedule( scheduleType );
@@ -346,9 +346,11 @@ inline
 #endif
 bool CNPC_Human_Security::ShouldBackAwayFromEnemy()
 {
-	if ( GetEnemy() && GetAbsOrigin().z - GetEnemy()->GetAbsOrigin().z <= 16.0f )
-	{
+	if ( !GetEnemy() )
+		return false;
+
+	if ( GetAbsOrigin().z - GetEnemy()->GetAbsOrigin().z <= 16.0f )
 		return ( GetAbsOrigin() - GetEnemy()->GetAbsOrigin() ).Length() <= 128.0f;
-	}
+
 	return false;
 }

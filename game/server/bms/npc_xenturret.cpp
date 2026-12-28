@@ -174,7 +174,7 @@ void CNPC_XenTurret::Spawn( void )
 	PrecacheScriptSound( "sfx.xen.turret_chargeup" );
 	PrecacheModel( XENTURRET_MODEL );
 	PrecacheModel( XENTURRET_DESTROYED_MODEL );
-	PrecacheParticleSystem( "turret_explode" );
+	PrecacheParticleSystem( XENTURRET_EXPLODE_PARTICLE );
 	BaseClass::Precache();
 
 	SetModel( XENTURRET_MODEL );
@@ -197,17 +197,17 @@ void CNPC_XenTurret::Spawn( void )
 		m_hBeam->PointsInit( GetAbsOrigin(), vec3_origin );
 
 		int iAttachment = LookupAttachment( "muzzle" );
-		if ( !iAttachment )
-		{
-			m_hBeam->SetLocalOrigin( GetAbsOrigin() );
-		}
-		else
+		if ( iAttachment )
 		{
 			Vector vecOrigin;
 			QAngle angAngles;
 			GetAttachment( iAttachment, vecOrigin, angAngles );
 			m_hBeam->SetLocalOrigin( vecOrigin );
 			m_hBeam->SetStartAttachment( iAttachment );
+		}
+		else
+		{
+			m_hBeam->SetLocalOrigin( GetAbsOrigin() );
 		}
 
 		m_hBeam->SetNoise( 8 );

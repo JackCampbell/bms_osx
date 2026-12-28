@@ -53,7 +53,7 @@ void CAI_FragEvadeBehavior::BuildScheduleTestBitsNotActive( void )
 		CSound *pSound = GetOuter()->GetBestSound( SOUND_DANGER );
 		if ( pSound && pSound->FIsSound() && ( pSound->m_iType & SOUND_CONTEXT_PLAYER_VEHICLE ) )
 		{
-			if ( dynamic_cast< CBlackMesaBaseGrenade * >( pSound->m_hOwner.Get() ) )
+			if ( dynamic_cast< CBlackMesaBaseGrenade * >( (CBaseEntity *)pSound->m_hOwner ) )
 			{
 				GetOuter()->SetCustomInterruptCondition( COND_SEE_FEAR );
 			}
@@ -71,7 +71,7 @@ int CAI_FragEvadeBehavior::SelectSchedule( void )
 		{
 			if ( pSound->FIsSound() && ( pSound->m_iType & SOUND_CONTEXT_PLAYER_VEHICLE ) )
 			{
-				CBlackMesaBaseGrenade *pGrenade = dynamic_cast< CBlackMesaBaseGrenade * >( pSound->m_hOwner.Get() );
+				CBlackMesaBaseGrenade *pGrenade = dynamic_cast< CBlackMesaBaseGrenade * >( (CBaseEntity *)pSound->m_hOwner );
 				if ( pGrenade )
 				{
 					if ( !pGrenade->GetOwnerEntity() || GetOuter()->IRelationType( pGrenade->GetOwnerEntity() ) == D_LI )
@@ -143,8 +143,12 @@ bool CAI_FragEvadeBehavior::FindGrenadeCover( CSound *pSound, Vector &vecCover )
 		vecGrenadeVel = pSound->m_hOwner->GetAbsVelocity();
 	}
 
-	float flHullWidth = NAI_Hull::Width( GetOuter()->GetHullType() );
-	int iVolume = pSound->Volume();
+	float flHullWidth = NAI_Hull::Width( GetOuter()->GetHullType() ) * 2;
+	float flMinDist = pSound->Volume() + flHullWidth;
+	float flMaxDist = flMinDist * 1.5f;
+
+	Vector vecToGrenade = vecGrenadePos - vecMyPos;
+	VectorNormalize( vecToGrenade );
 
 	int iMyNode = GetOuter()->GetPathfinder()->NearestNodeToNPC();
 	if ( iMyNode == NO_NODE )
@@ -159,9 +163,6 @@ bool CAI_FragEvadeBehavior::FindGrenadeCover( CSound *pSound, Vector &vecCover )
 
 	wasVisited.Set( iMyNode );
 	list.Insert( AI_NearNode_t( iMyNode, 0 ) );
-
-	float flMinDist = iVolume + flHullWidth + flHullWidth;
-	float flMaxDist = flMinDist * 1.5f;
 
 	static int nSearchRandomizer = 0;
 
