@@ -1550,7 +1550,8 @@ void C_BlackMesaPlayer::PerformClientSideObstacleAvoidance( CUserCmd *pCmd )
 		{
 			// This NPC is moving. First try deflecting the player left or right relative to the NPC's velocity.
 			// Start with whatever side they're on relative to the NPC's velocity.
-			Vector vecNPCTrajectoryRight = CrossProduct( vecNPCVelocity, Vector( 0, 0, 1) );
+			Vector vecNPCTrajectoryRight;
+			vecNPCTrajectoryRight = CrossProduct( vecNPCVelocity, Vector( 0, 0, 1 ) );
 			int iDirection = ( vecNPCTrajectoryRight.Dot( dirToObject ) > 0 ) ? 1 : -1;
 			for ( int nTries = 0; nTries < 2; nTries++ )
 			{
