@@ -1883,9 +1883,9 @@ void CNPC_Gonarch::GatherConditions()
 
 	if ( m_tGSState == GONARCHSTATE_FINAL_ARENA_3 || m_bPlayerInHealingPool )
 	{
+		flSpitRangeMin = 1.0f;
 		SetEnemy( UTIL_GetLocalPlayer() );
 		pEnemy = UTIL_GetLocalPlayer();
-		flSpitRangeMin = 1.0f;
 	}
 
 	if ( pEnemy )
@@ -1921,6 +1921,7 @@ void CNPC_Gonarch::GatherConditions()
 		}
 		else
 		{
+			myParams.m_iZone = 4;
 			if ( myParams.m_flEnemyDist < dev_gn_zone4.GetFloat() )
 			{
 				myParams.m_iZone = 3;
@@ -1939,7 +1940,7 @@ void CNPC_Gonarch::GatherConditions()
 			}
 		}
 
-		if ( iOldZone != myParams.m_iZone )
+		if ( myParams.m_iZone != iOldZone )
 		{
 			SetCondition( COND_GONARCH_ZONE_CHANGED );
 		}
@@ -1949,7 +1950,7 @@ void CNPC_Gonarch::GatherConditions()
 		{
 			flShockWaveRange = sk_gonarch_shockwave_range_fa.GetFloat();
 		}
-		if ( m_tGSState == GONARCHSTATE_CRYSTALCAVE_MAPC || m_tGSState == GONARCHSTATE_CHASE_MAPC )
+		if ( m_tGSState == GONARCHSTATE_CHASE_MAPC || m_tGSState == GONARCHSTATE_CRYSTALCAVE_MAPC )
 		{
 			flShockWaveRange = sk_gonarch_shockwave_range_mapc_chase.GetFloat();
 		}
@@ -1973,13 +1974,7 @@ void CNPC_Gonarch::GatherConditions()
 			bool bSpit;
 			if ( m_tGSState == GONARCHSTATE_MAPB_CLIFF )
 			{
-#ifdef BMS_WIN32_SERVER
-				Vector vecOffset = pEnemy->GetAbsOrigin() - GetAbsOrigin();
-				VectorNormalize( vecOffset );
-				bSpit = CalculateSpitLocationOffset( idMortar, pEnemy->GetAbsOrigin(), vecOffset * -200.0f, m_vecUnknown75a4[0], m_vecUnknown75ec[0], m_vSpitVelocity[0] );
-#else
 				bSpit = CalculateSpitLocationOffset( idMortar, pEnemy->GetAbsOrigin(), ( pEnemy->GetAbsOrigin() - GetAbsOrigin() ).Normalized() * -200.0f, m_vecUnknown75a4[0], m_vecUnknown75ec[0], m_vSpitVelocity[0] );
-#endif
 			}
 			else
 			{
@@ -2111,7 +2106,11 @@ void CNPC_Gonarch::GatherConditions()
 
 	if ( m_tGSState == GONARCHSTATE_GONA_RUN_TO_CAVE )
 	{
-		bool bAttack = HasCondition( COND_CAN_MELEE_ATTACK1 );
+		bool bAttack = false;
+		if ( HasCondition( COND_CAN_MELEE_ATTACK1 ) )
+		{
+			bAttack = true;
+		}
 
 		if ( gpGlobals->curtime > m_fTimeSinceChaseStarted )
 		{
@@ -2131,8 +2130,8 @@ void CNPC_Gonarch::GatherConditions()
 				bAttack = RandomInt( 0, 100 ) > 80;
 			}
 
-			Vector vecEnemyPos = pEnemy->GetAbsOrigin();
-			Vector vecDelta = vecEnemyPos - GetAbsOrigin();
+			Vector vecDelta = pEnemy->GetAbsOrigin();
+			vecDelta -= GetAbsOrigin();
 			vecDelta.z = 0;
 			float flDist = vecDelta.Length();
 			if ( flDist < dev_gn_mapA_force_attack_dist.GetFloat() )
@@ -2140,17 +2139,14 @@ void CNPC_Gonarch::GatherConditions()
 				bAttack = true;
 			}
 
-#ifdef BMS_WIN32_SERVER
-			vecDelta = vecDelta.Normalized();
-#else
 			VectorNormalize( vecDelta );
-#endif
 
 			Vector vecForward;
 			GetVectors( &vecForward, NULL, NULL );
 			VectorNormalize( vecForward );
 
-			if ( DotProduct( vecForward, vecDelta ) > 0.70710678f )
+			static float flAttackCone = cos( DEG2RAD( 45.0f ) );
+			if ( DotProduct( vecForward, vecDelta ) > flAttackCone )
 			{
 				if ( flDist < dev_gn_mapA_force_attack_dist_max.GetFloat() )
 				{
@@ -5446,6 +5442,7 @@ int CNPC_Gonarch::SelectScheduleMapACaveRun()
 		return SCHED_GONARCH_TAUNT;
 	}
 
+	int nTotal = 0;
 	int iWeights[GON_ATK_COUNT];
 	for ( int i = 0; i < GON_ATK_COUNT; i++ )
 	{
@@ -5464,7 +5461,6 @@ int CNPC_Gonarch::SelectScheduleMapACaveRun()
 	}
 
 	int iCumulative[GON_ATK_COUNT];
-	int nTotal = 0;
 	for ( int i = 0; i < GON_ATK_COUNT; i++ )
 	{
 		nTotal += iWeights[i];
@@ -5850,8 +5846,7 @@ void CNPC_Gonarch::LaunchMortar( void )
 
 		vecOffset = m_Positions7724[0];
 		m_Positions7724.Remove( 0 );
-		if ( bResult )
-			bResult = CalculateSpitLocationOffset( idMortar, vecTarget, vecOffset, m_vecUnknown75a4[1], m_vecUnknown75ec[1], m_vSpitVelocity[1] );
+		bResult = bResult && CalculateSpitLocationOffset( idMortar, vecTarget, vecOffset, m_vecUnknown75a4[1], m_vecUnknown75ec[1], m_vSpitVelocity[1] );
 
 		vecOffset = m_Positions7724[0];
 		m_Positions7724.Remove( 0 );
@@ -7382,12 +7377,7 @@ void CNPC_Gonarch::ChargeLookAhead( void )
 	trace_t	tr;
 	Vector vecForward;
 	GetVectors( &vecForward, NULL, NULL );
-#ifdef BMS_WIN32_SERVER
-	Vector vecTestPos = vecForward * m_flGroundSpeed * 0.75f;
-	vecTestPos = GetAbsOrigin() + vecTestPos;
-#else
 	Vector vecTestPos = GetAbsOrigin() + ( vecForward * m_flGroundSpeed * 0.75 );
-#endif
 	Vector testHullMins = GetHullMins();
 	Vector testHullMaxs = GetHullMaxs();
 	testHullMins.z += StepHeight();
@@ -8499,10 +8489,10 @@ void CNPC_Gonarch::ChargeDamage( CBaseEntity *pTarget )
 
 		Vector	dir = pPlayer->WorldSpaceCenter() - WorldSpaceCenter();
 		VectorNormalize( dir );
-		dir.z = 0.0f;
 		
 		Vector vecNewVelocity = dir * 250.0f;
-		vecNewVelocity[2] += 128.0f;
+		vecNewVelocity.z = 0;
+		vecNewVelocity += Vector( 0, 0, 128.0f );
 		pPlayer->SetAbsVelocity( vecNewVelocity );
 
 		color32 red = {128,0,0,128};
