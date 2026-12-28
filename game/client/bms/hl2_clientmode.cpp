@@ -156,7 +156,11 @@ void ClientModeBlackMesaNormal::SetMapName( wchar_t *name )
 
 void ClientModeBlackMesaNormal::InitViewport()
 {
+#ifdef PLATFORM_64BITS
 	m_pViewport = new CHudViewport();
+#else
+	m_pViewport = new CHudViewport;
+#endif
 	m_pViewport->Start( gameuifuncs, gameeventmanager );
 }
 

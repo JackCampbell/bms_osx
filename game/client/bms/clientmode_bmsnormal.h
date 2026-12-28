@@ -87,10 +87,13 @@ private:
 		PostProcessChannel_t()
 		{
 			m_Values.SetLessFunc( DefLessFunc( int ) );
-#if defined( BMS_WIN32 ) && defined( CLIENT_DLL ) && defined( _M_IX86 )
+			Clear();
+		}
+
+		void Clear( void )
+		{
 			m_Fades.RemoveAll();
 			m_Values.RemoveAll();
-#endif
 		}
 
 		float	m_flValue;
@@ -115,7 +118,7 @@ private:
 #if defined( BMS_WIN32 ) && defined( CLIENT_DLL ) && defined( _M_IX86 )
 		__declspec(noinline) PostProcessMgr_t()
 #else
-		FORCEINLINE PostProcessMgr_t()
+		PostProcessMgr_t()
 #endif
 		{
 			Clear();
@@ -125,8 +128,7 @@ private:
 		{
 			for ( int i = BMS_POSTPROCESS_COUNT - 1; i >= 0; i-- )
 			{
-				m_Channels[i].m_Fades.RemoveAll();
-				m_Channels[i].m_Values.RemoveAll();
+				m_Channels[i].Clear();
 			}
 		}
 
