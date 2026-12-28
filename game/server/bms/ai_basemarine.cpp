@@ -480,14 +480,13 @@ bool CAI_BaseMarine::MovementCost( int moveType, const Vector &vecStart, const V
 			const TacticalAwarenessEntry_t *pEntry = GameSystemTacticalAwareness()->GetTacticalAwarenessEntryByIndex( iDestNode, iEntry );
 			if ( pEntry )
 			{
-				float flDistance = pEntry->m_flDistance;
-				float flPenalty = 0.0f;
+				float flDistance = Clamp( pEntry->m_flDistance, 0.0f, 512.0f );
+				float flFacing = 0.0f;
 				if ( IsFinite( pEntry->m_flDot ) )
-				{
-					flDistance = Clamp( flDistance, 0.0f, 512.0f );
-					flPenalty = ( pEntry->m_flDot + 1.0f ) * 0.5f * ( 512.0f - flDistance );
-				}
-				flCost += flPenalty;
+					flFacing = ( pEntry->m_flDot + 1.0f ) * 0.5f;
+
+				float flPenalty = ( 512.0f - flDistance ) / 512.0f * flFacing;
+				flCost += ( IsFinite( pEntry->m_flDot ) ? 1.0f : 0.0f ) * flPenalty * 512.0f;
 			}
 		}
 	}
@@ -504,19 +503,18 @@ bool CAI_BaseMarine::MovementCost( int moveType, const Vector &vecStart, const V
 		if ( !pEntry )
 			continue;
 
-		float flDistance = pEntry->m_flDistance;
-		float flPenalty = 0.0f;
+		float flDistance = Clamp( pEntry->m_flDistance, 0.0f, 4096.0f );
+		float flFacing = 0.0f;
 		if ( IsFinite( pEntry->m_flDot ) )
-		{
-			flDistance = Clamp( flDistance, 0.0f, 4096.0f );
-			float flDot = MAX( pEntry->m_flDot, 0.0f );
-			flPenalty = sqrtf( flDot ) * ( 4096.0f - flDistance );
-		}
+			flFacing = powf( MAX( 0.0f, pEntry->m_flDot ), 0.5f );
+
+		float flPenalty = ( 4096.0f - flDistance ) / 4096.0f * flFacing;
+		flPenalty = ( IsFinite( pEntry->m_flDot ) ? 1.0f : 0.0f ) * flPenalty * 4096.0f;
 
 		flCost += ( pEnemy == GetEnemy() ? 1.0f : 0.375f ) * flPenalty;
 
 		if ( flPenalty > 3072.0f )
-		if ( RandomFloat( 0.0f, 1.0f ) < ( flPenalty - 4097.0f ) * ( 3.5f / 4096.0f ) + 1.0f )
+		if ( RandomFloat( 0.0f, 1.0f ) < 1.0f - ( 4096.0f - flPenalty + 1.0f ) / 1024.0f * 0.875f )
 		{
 			flCost = FLT_MAX;
 			break;
@@ -1064,7 +1062,7 @@ bool CAI_BaseMarine::PickTacticalLookTarget( AILookTargetArgs_t *pArgs )
 {
 	CBaseEntity *pEnemy = GetEnemy();
 	Vector vecSuppressionPoint = GetSuppressionPoint();
-	bool bEnemyIsValidHeadTarget = ( pEnemy && ValidHeadTarget( pEnemy->EyePosition() ) );
+	unsigned char bEnemyIsValidHeadTarget = ( pEnemy && ValidHeadTarget( pEnemy->EyePosition() ) );
 
 	if ( bEnemyIsValidHeadTarget && FVisible( pEnemy ) )
 	{
@@ -2066,17 +2064,17 @@ int CAI_BaseMarine::TranslateSchedule( int scheduleType )
 {
 	switch( scheduleType )
 	{
-	case SCHED_TAKE_COVER_FROM_ENEMY:
-	case SCHED_STANDOFF:
-		{
-			return SCHED_MARINE_PLAY_CAT_AND_MOUSE;
-		}
 	case SCHED_MELEE_ATTACK1:
 		{
 			if ( RandomFloat( 0.0f, 1.0f ) < 0.5f )
 				return SCHED_MARINE_PLAY_CAT_AND_MOUSE;
 		}
 		break;
+	case SCHED_TAKE_COVER_FROM_ENEMY:
+	case SCHED_STANDOFF:
+		{
+			return SCHED_MARINE_PLAY_CAT_AND_MOUSE;
+		}
 	case SCHED_TAKE_COVER_FROM_BEST_SOUND:
 		{
 			return SCHED_MARINE_TAKE_COVER_FROM_BEST_SOUND;
@@ -2138,35 +2136,35 @@ int CAI_BaseMarine::TranslateSchedule( int scheduleType )
 			}
 
 			CBaseEntity *pEnemy = GetEnemy();
-			float flDist = pEnemy ? ( EyePosition() - pEnemy->EyePosition() ).Length() : MAX_TRACE_LENGTH;
-			int nCloseBonus = ( flDist < 192.0f ) ? g_pGameRules->GetSkillLevel() * 9 : 0;
-			int nRoll = RandomInt( 0, 100 );
-			int nSkill = g_pGameRules->GetSkillLevel();
+			float flDist = pEnemy ? EyePosition().DistTo( pEnemy->EyePosition() ) : MAX_TRACE_LENGTH;
+			int nCloseBonus = ( pEnemy && flDist < 192.0f ) ? g_pGameRules->GetSkillLevel() * 9 : 0;
+			bool bThrowGrenade = RandomInt( 0, 100 ) < 35 + ( g_pGameRules->GetSkillLevel() - 1 ) * 7 + nCloseBonus;
 
-			if ( IsGrenadier() && CanGrenadeEnemy() && OccupyStrategySlot( SQUAD_SLOT_GRENADE1 ) && nRoll < nCloseBonus + 35 + ( nSkill - 1 ) * 7 )
+			if ( IsGrenadier() && CanGrenadeEnemy() && OccupyStrategySlot( SQUAD_SLOT_GRENADE1 ) && bThrowGrenade )
 				return SCHED_MARINE_RANGE_ATTACK2;
 
-			float flRange = RandomFloat( 256.0f, 768.0f );
-			float flVisibility = ( pEnemy && FVisible( pEnemy ) ) ? 1.0f : 0.25f;
-			float flFraction = Clamp( flDist / ( flVisibility * flRange ), 0.0f, 1.0f );
+			float flRange = RandomFloat( 256.0f, 768.0f ) * ( ( pEnemy && FVisible( pEnemy ) ) ? 1.0f : 0.25f );
+			float flCloseness = 1.0f - Clamp( flDist / flRange, 0.0f, 1.0f );
 
-			if ( RandomFloat( 0.0f, 1.0f ) < 1.0f - flFraction )
+			if ( RandomFloat( 0.0f, 1.0f ) < flCloseness )
 				return SCHED_MARINE_PLAY_CAT_AND_MOUSE;
 
-			if ( RandomFloat( 0.0f, 1.0f ) < flFraction * 0.25f )
+			if ( RandomFloat( 0.0f, 1.0f ) < ( 1.0f - flCloseness ) * 0.25f )
 				return SCHED_MARINE_SUPPRESSION_PROTOCOL_ELOF_ENEMY;
 
-			return ( RandomFloat( 0.0f, 1.0f ) < 0.5f ) ? SCHED_MARINE_SUPPRESSION_PROTOCOL_ELOF_FLANK_ARC_TO_ENEMY_LOS : SCHED_MARINE_SUPPRESSION_PROTOCOL_ELOF_FLANK_RADIUS_TO_ENEMY_LOS;
+			if ( RandomFloat( 0.0f, 1.0f ) < 0.5f )
+				return SCHED_MARINE_SUPPRESSION_PROTOCOL_ELOF_FLANK_ARC_TO_ENEMY_LOS;
+
+			return SCHED_MARINE_SUPPRESSION_PROTOCOL_ELOF_FLANK_RADIUS_TO_ENEMY_LOS;
 		}
 		break;
 	case SCHED_HIDE_AND_RELOAD:
 		{
 			CBaseEntity *pEnemy = GetEnemy();
-			int nCloseBonus = ( pEnemy && ( EyePosition() - pEnemy->EyePosition() ).LengthSqr() < Square( 192.0f ) ) ? g_pGameRules->GetSkillLevel() * 9 : 0;
-			int nRoll = RandomInt( 0, 100 );
-			int nSkill = g_pGameRules->GetSkillLevel();
+			int nCloseBonus = ( pEnemy && EyePosition().DistToSqr( pEnemy->EyePosition() ) < Square( 192.0f ) ) ? g_pGameRules->GetSkillLevel() * 9 : 0;
+			bool bThrowGrenade = RandomInt( 0, 100 ) < 35 + ( g_pGameRules->GetSkillLevel() - 1 ) * 7 + nCloseBonus;
 
-			if( CanGrenadeEnemy() && OccupyStrategySlot( SQUAD_SLOT_GRENADE1 ) && nRoll < nCloseBonus + 35 + ( nSkill - 1 ) * 7 )
+			if( CanGrenadeEnemy() && OccupyStrategySlot( SQUAD_SLOT_GRENADE1 ) && bThrowGrenade )
 			{
 				// If I COULD throw a grenade and I need to reload, I might throw a grenade before I hide to reload.
 				return SCHED_MARINE_GRENADE_AND_RELOAD;
@@ -2193,12 +2191,11 @@ int CAI_BaseMarine::TranslateSchedule( int scheduleType )
 			}
 
 			CBaseEntity *pEnemy = GetEnemy();
-			float flDist = pEnemy ? ( EyePosition() - pEnemy->EyePosition() ).Length() : MAX_TRACE_LENGTH;
-			int nCloseBonus = ( flDist < 192.0f ) ? g_pGameRules->GetSkillLevel() * 9 : 0;
-			int nRoll = RandomInt( 0, 100 );
-			int nSkill = g_pGameRules->GetSkillLevel();
+			float flDist = pEnemy ? EyePosition().DistTo( pEnemy->EyePosition() ) : MAX_TRACE_LENGTH;
+			int nCloseBonus = ( pEnemy && flDist < 192.0f ) ? g_pGameRules->GetSkillLevel() * 9 : 0;
+			bool bThrowGrenade = RandomInt( 0, 100 ) < 35 + ( g_pGameRules->GetSkillLevel() - 1 ) * 7 + nCloseBonus;
 
-			if ( IsGrenadier() && CanGrenadeEnemy() && OccupyStrategySlot( SQUAD_SLOT_GRENADE1 ) && nRoll < nCloseBonus + 35 + ( nSkill - 1 ) * 7 )
+			if ( IsGrenadier() && CanGrenadeEnemy() && OccupyStrategySlot( SQUAD_SLOT_GRENADE1 ) && bThrowGrenade )
 				return SCHED_MARINE_RANGE_ATTACK2;
 
 			if ( IsCrouching() || ( CrouchIsDesired() && !HasCondition( COND_HEAVY_DAMAGE ) ) )
@@ -2230,17 +2227,17 @@ int CAI_BaseMarine::TranslateSchedule( int scheduleType )
 				Stand();
 			}
 
-			float flRange = RandomFloat( 256.0f, 768.0f );
-			float flVisibility = ( pEnemy && FVisible( pEnemy ) ) ? 1.0f : 0.25f;
-			float flFraction = Clamp( flDist / ( flVisibility * flRange ), 0.0f, 1.0f );
-
-			if ( RandomFloat( 0.0f, 1.0f ) < 1.0f - flFraction )
+			float flRange = RandomFloat( 256.0f, 768.0f ) * ( ( pEnemy && FVisible( pEnemy ) ) ? 1.0f : 0.25f );
+			if ( RandomFloat( 0.0f, 1.0f ) < 1.0f - Clamp( flDist / flRange, 0.0f, 1.0f ) )
 				return SCHED_MARINE_PLAY_CAT_AND_MOUSE;
 
 			if ( ( CapabilitiesGet() & bits_CAP_MOVE_SHOOT ) && RandomFloat( 0.0f, 1.0f ) < ( ( g_pGameRules->GetSkillLevel() - 1 ) + 1.0f ) * 0.15625f )
 				return TranslateSchedule( SCHED_ESTABLISH_LINE_OF_FIRE );
 
-			return ( RandomFloat( 0.0f, 1.0f ) < 0.5f ) ? SCHED_MARINE_RANGE_ATTACK1_MOVE_RANDOM_NODE : SCHED_MARINE_RANGE_ATTACK1_MOVE_COVER_FROM_ORIGIN;
+			if ( RandomFloat( 0.0f, 1.0f ) < 0.5f )
+				return SCHED_MARINE_RANGE_ATTACK1_MOVE_RANDOM_NODE;
+
+			return SCHED_MARINE_RANGE_ATTACK1_MOVE_COVER_FROM_ORIGIN;
 		}
 	case SCHED_RANGE_ATTACK2:
 		{
