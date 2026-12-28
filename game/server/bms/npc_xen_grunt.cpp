@@ -834,27 +834,21 @@ void CNPC_XenGrunt::GatherAvoidanceConditions( const Vector &vecThreatDir )
 	Vector vecForward, vecRight, vecUp;
 	AngleVectors( GetAbsAngles(), &vecForward, &vecRight, &vecUp );
 
-	Vector vecThreatFlat( vecThreatDir.x, vecThreatDir.y, 0 );
-	vecThreatFlat.NormalizeInPlace();
-#ifdef BMS_WIN32_SERVER
+	Vector vecThreatFlat = Vector( vecThreatDir.x, vecThreatDir.y, 0 ).Normalized();
 	Vector vecForwardFlat = Vector( vecForward.x, vecForward.y, 0 ).Normalized();
-#else
-	Vector vecForwardFlat( vecForward.x, vecForward.y, 0 );
-	vecForwardFlat.NormalizeInPlace();
-#endif
 
 	if ( abs( DotProduct( vecThreatFlat, vecForwardFlat ) ) < 0.5f )
 		return;
 
 	CAI_MoveProbe *pMoveProbe = GetMoveProbe();
 
-	Vector vecTestPos = GetAbsOrigin() + vecUp * 16.0f - vecRight * flLedgeDist;
+	Vector vecTestPos = GetAbsOrigin() - vecRight * flLedgeDist + vecUp * 16.0f;
 	if ( pMoveProbe->TestGroundMove( GetAbsOrigin(), vecTestPos, MASK_NPCWORLDSTATIC, 100.0f, AITGM_IGNORE_INITIAL_STAND_POS, NULL ) )
 	{
 		SetCondition( COND_XEN_GRUNT_WANT_DODGE_LEFT );
 	}
 
-	vecTestPos = GetAbsOrigin() + vecUp * 16.0f + vecRight * flLedgeDist;
+	vecTestPos = GetAbsOrigin() + vecRight * flLedgeDist + vecUp * 16.0f;
 	if ( pMoveProbe->TestGroundMove( GetAbsOrigin(), vecTestPos, MASK_NPCWORLDSTATIC, 100.0f, AITGM_IGNORE_INITIAL_STAND_POS, NULL ) )
 	{
 		SetCondition( COND_XEN_GRUNT_WANT_DODGE_RIGHT );
