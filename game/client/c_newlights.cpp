@@ -535,14 +535,15 @@ void C_NewLightPoint::UpdateVisibility()
 int C_NewLightPoint::DrawModel( int flags )
 {
 	m_Light.m_bDrawnThisFrame = true;
-	newLightShadowFace_t *pFaces = m_Light.m_Faces;
 	for ( int i = 0; i < 6; i++ )
 	{
-		newLightShadowFace_t &face = pFaces[i];
-		if ( face.m_nShadowType > 0 && ( face.m_nShadowType != 1 || !face.m_bRendered ) )
+		newLightShadowFace_t &face = m_Light.m_Faces[i];
+		if ( m_Light.m_Faces[i].HasShadow() )
 		{
-			face.m_nUpdateCount++;
+			if ( face.m_nShadowType == NEWLIGHT_SHADOW_STATIC && face.m_bRendered )
+				continue;
 			face.m_bNeedsUpdate = true;
+			face.m_nUpdateCount++;
 		}
 	}
 	return 0;
