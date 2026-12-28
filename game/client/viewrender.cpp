@@ -6765,7 +6765,7 @@ void CBaseWorldView::DrawSetup( IMatRenderContext *pRenderContext, float waterHe
 			else if( m_DrawFlags & DF_RENDER_REFLECTION )
 			{
 				bool bSoftwareUserClipPlane = g_pMaterialSystemHardwareConfig->UseFastClipping();
-				if( bSoftwareUserClipPlane && ( ( waterHeight - origin[2] ) < r_eyewaterepsilon.GetFloat() ) )
+				if( bSoftwareUserClipPlane && ( origin[2] > waterHeight - r_eyewaterepsilon.GetFloat() ) )
 				{
 					waterHeight = origin[2] + r_eyewaterepsilon.GetFloat();
 				}
