@@ -111,20 +111,6 @@ Vector ClampVectorCoords( const Vector &vec )
 	return out;
 }
 
-#ifndef _MSC_VER
-static inline Vector ClampVectorLength( const Vector &vec, float flMaxLength )
-{
-	if ( !IsReasonableVector( vec ) )
-		return vec3_origin;
-
-	float flLength = vec.Length();
-	if ( flLength <= 0.0f )
-		return vec3_origin;
-
-	return vec.Normalized() * Min( flLength, flMaxLength );
-}
-#endif
-
 void C_BlackMesaClientRagdoll::OnRestore( void )
 {
 	if ( !m_pRagdoll )

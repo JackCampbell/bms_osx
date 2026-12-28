@@ -1669,10 +1669,13 @@ void CBaseEntity::InvalidatePhysicsRecursive( int nChangeFlags )
 #ifdef CLIENT_DLL
 	if ( nChangeFlags & SEQUENCE_CHANGED )
 	{
-		if ( !bDirtyBounds && CollisionProp()->GetSurroundingBoundsType() == USE_ROTATION_EXPANDED_SEQUENCE_BOUNDS )
+		if ( !bDirtyBounds )
 		{
-			CollisionProp()->MarkSurroundingBoundsDirty();
-			bDirtyBounds = true;
+			if ( CollisionProp()->GetSurroundingBoundsType() == USE_ROTATION_EXPANDED_SEQUENCE_BOUNDS )
+			{
+				CollisionProp()->MarkSurroundingBoundsDirty();
+				bDirtyBounds = true;
+			}
 		}
 		nChangeFlags &= ~SEQUENCE_CHANGED;
 		g_pClientShadowMgr->MarkRenderToTextureShadowDirty( GetShadowHandle() );
@@ -4246,9 +4249,12 @@ void CBaseEntity::VPhysicsSetObject( IPhysicsObject *pPhysics )
 	m_pPhysicsObject = pPhysics;
 #ifndef CLIENT_DLL
 	RemoveSolidFlags( FSOLID_NOT_MOVEABLE );
-	if ( m_pPhysicsObject && m_pPhysicsObject->IsStatic() )
+	if ( m_pPhysicsObject )
 	{
-		AddSolidFlags( FSOLID_NOT_MOVEABLE );
+		if ( m_pPhysicsObject->IsStatic() )
+		{
+			AddSolidFlags( FSOLID_NOT_MOVEABLE );
+		}
 	}
 #endif
 	if ( bNew )

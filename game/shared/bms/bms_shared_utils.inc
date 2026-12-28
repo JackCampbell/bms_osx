@@ -275,40 +275,42 @@ CBaseAnimating *CreateWeaponTracedBoneMergeEntity( const char *pszClassname, CBa
 	if ( pOwner )
 	{
 		CBaseEntity *pEntity = CreateEntityByName( pszClassname );
-		if ( pEntity )
+		CBaseAnimating *pAnimating = pEntity ? pEntity->GetBaseAnimating() : NULL;
+		if ( pAnimating )
 		{
-			CBaseAnimating *pAnimating = pEntity->GetBaseAnimating();
-			if ( pAnimating )
-			{
-				pAnimating->SetOwnerEntity( pOwner );
-				pAnimating->SetAbsOrigin( pOwner->GetAbsOrigin() );
-				pAnimating->SetAbsAngles( pOwner->GetAbsAngles() );
-				DispatchSpawn( pAnimating );
+			pAnimating->SetOwnerEntity( pOwner );
+			pAnimating->SetAbsOrigin( pOwner->GetAbsOrigin() );
+			pAnimating->SetAbsAngles( pOwner->GetAbsAngles() );
+			DispatchSpawn( pAnimating );
 
-				QAngle angAngles;
-				Vector vecOrigin;
-				if ( GenerateWeaponTracedBoneMergePosition( pAnimating, vecOrigin, angAngles, pOwner ) )
+			QAngle angAngles;
+			Vector vecOrigin;
+			if ( GenerateWeaponTracedBoneMergePosition( pAnimating, vecOrigin, angAngles, pOwner ) )
+			{
+				if ( pAnimating->VPhysicsGetObject() )
 				{
-					if ( pAnimating->VPhysicsGetObject() )
-					{
-						pAnimating->VPhysicsGetObject()->SetPosition( vecOrigin, angAngles, true );
-					}
-					else
-					{
-						pAnimating->SetAbsOrigin( vecOrigin );
-						pAnimating->SetAbsAngles( angAngles );
-					}
+					pAnimating->VPhysicsGetObject()->SetPosition( vecOrigin, angAngles, true );
 				}
 				else
 				{
-					UTIL_RemoveImmediate( pAnimating );
-					pAnimating = NULL;
+					pAnimating->SetAbsOrigin( vecOrigin );
+					pAnimating->SetAbsAngles( angAngles );
 				}
-				return pAnimating;
 			}
+			else
+			{
+				UTIL_RemoveImmediate( pAnimating );
+				pAnimating = NULL;
+			}
+			return pAnimating;
+		}
+
+		if ( pEntity )
+		{
 			UTIL_RemoveImmediate( pEntity );
 		}
 	}
+
 	return NULL;
 #line 690
 }

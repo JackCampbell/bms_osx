@@ -288,7 +288,8 @@ void CBlackMesaPlayer::CalcPlayerView( Vector& eyeOrigin, QAngle& eyeAngles, flo
 	}
 
 	VectorCopy( EyePosition(), eyeOrigin );
-	VectorCopy( EyeAngles(), eyeAngles );
+	const QAngle &angEyes = EyeAngles();
+	VectorCopy( angEyes, eyeAngles );
 
 	if ( !prediction->InPrediction() )
 	{
@@ -299,14 +300,17 @@ void CBlackMesaPlayer::CalcPlayerView( Vector& eyeOrigin, QAngle& eyeAngles, flo
 
 	CalcViewRoll( eyeAngles );
 
-	eyeAngles += m_Local.m_vecPunchAngle;
+	const QAngle &angPunch = m_Local.m_vecPunchAngle;
+	eyeAngles += angPunch;
 	eyeAngles += m_recoilPunchAngles;
 
 	if ( fabs( m_recoilPositionOffset->LengthSqr() ) > 0.001f )
 	{
 		Vector vecForward, vecRight, vecUp;
 		AngleVectors( angRecoil, &vecForward, &vecRight, &vecUp );
-		eyeOrigin += vecForward * m_recoilPositionOffset.GetX() + vecRight * m_recoilPositionOffset.GetY() + vecUp * m_recoilPositionOffset.GetZ();
+		const Vector &vecRecoil = m_recoilPositionOffset;
+		Vector vecOffset = vecForward * vecRecoil.x + vecRight * vecRecoil.y + vecUp * vecRecoil.z;
+		eyeOrigin += vecOffset;
 	}
 
 	if ( !prediction->InPrediction() )
@@ -345,14 +349,16 @@ void CBlackMesaPlayer::CalcPlayerView( Vector& eyeOrigin, QAngle& eyeAngles, flo
 
 	CalcViewRoll( eyeAngles );
 
-	eyeAngles += m_Local.m_vecPunchAngle;
+	const QAngle &angPunch = m_Local.m_vecPunchAngle;
+	eyeAngles += angPunch;
 	eyeAngles += m_recoilPunchAngles;
 
 	if ( fabs( m_recoilPositionOffset->LengthSqr() ) > 0.001f )
 	{
 		Vector vecForward, vecRight, vecUp;
 		AngleVectors( angRecoil, &vecForward, &vecRight, &vecUp );
-		eyeOrigin += vecForward * m_recoilPositionOffset.GetX() + vecRight * m_recoilPositionOffset.GetY() + vecUp * m_recoilPositionOffset.GetZ();
+		Vector vecOffset = vecForward * m_recoilPositionOffset.GetX() + vecRight * m_recoilPositionOffset.GetY() + vecUp * m_recoilPositionOffset.GetZ();
+		eyeOrigin += vecOffset;
 	}
 
 	fov = GetFOV();
@@ -979,7 +985,8 @@ CBlackMesaPlayer::CBlackMesaPlayer() : BaseClass(),
 	m_bIronSightsSticky = false;
 	m_bAutoCrouchJump = false;
 
-	SetViewOffset( VEC_VIEW_SCALED( this ) );
+	const float flScale = GetModelScale();
+	SetViewOffset( g_pGameRules->GetViewVectors()->m_vView * flScale );
 
 	for ( int i = 0; i < m_flCharacterFlexData.Count(); i++ )
 	{

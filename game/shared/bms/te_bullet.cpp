@@ -345,9 +345,11 @@ void WeaponBulletImpactEffects( WeaponBulletInfo_t &info, WeaponBulletPath_t &pa
 
 	trace_t &tr = path.tr.trace;
 
-	bool bValidSurface = ( tr.surface.flags & ( SURF_SKY | SURF_HINT | SURF_SKIP ) ) == 0;
 	// Don't decal nodraw surfaces, except windows
-	if ( ( ( tr.surface.flags & SURF_NODRAW ) && !( tr.contents & CONTENTS_WINDOW ) ) || !bValidSurface )
+	if ( ( tr.surface.flags & SURF_NODRAW ) && !( tr.contents & CONTENTS_WINDOW ) )
+		return;
+
+	if ( tr.surface.flags & ( SURF_SKY | SURF_HINT | SURF_SKIP ) )
 		return;
 
 	if ( path.bHitWater && path.bInWater == info.bStartInWater &&
@@ -488,16 +490,11 @@ void FireWeaponBullets( CBaseCombatCharacter *pShooter, const Vector &vOrigin, c
 
 	TE_FireWeaponBullets( pShooter, vOrigin, vAngles, iWeaponID, iMode, iSeed );
 
-	CBlackMesaPlayer *pPlayer;
-	if ( pShooter->IsPlayer() )
+	CBlackMesaPlayer *pPlayer = ToBlackMesaPlayer( pShooter );
+	if ( pPlayer )
 	{
-		pPlayer = static_cast< CBlackMesaPlayer * >( pShooter );
 		pPlayer->NoteWeaponFired();
 		lagcompensation->StartLagCompensation( pPlayer, LAG_COMPENSATE_HITBOXES_ALONG_RAY );
-	}
-	else
-	{
-		pPlayer = NULL;
 	}
 
 	pShooter->FireWeaponBullets( vOrigin, vAngles, iWeaponID, iMode, iSeed );
@@ -1041,7 +1038,6 @@ void CBaseCombatCharacter::FireWeaponBullets( const Vector &vecOrigin, const QAn
 	filterShooter.AddEntityToIgnore( this );
 
 	WeaponBulletInfo_t info;
-	info.pShooter = this;
 	info.pWeaponInfo = pWeaponInfo;
 	if ( pPlayer )
 		info.pBullet = &pWeaponInfo->m_Attacks[iMode].m_Bullet;
@@ -1069,17 +1065,17 @@ void CBaseCombatCharacter::FireWeaponBullets( const Vector &vecOrigin, const QAn
 	}
 	else
 	{
-		bool bHaveMuzzle = false;
 		CBaseCombatWeapon *pWeapon = GetActiveWeapon();
 		if ( pWeapon && pWeapon->IsBaseCombatWeapon() )
 		{
 			int iAttachment = static_cast< CBlackMesaBaseWeapon * >( pWeapon )->GetMuzzleAttachmentIndex();
-			if ( iAttachment != -1 && pWeapon->GetAttachment( iAttachment, info.vecTracerSrc ) )
-				bHaveMuzzle = true;
+			if ( iAttachment == -1 || !pWeapon->GetAttachment( iAttachment, info.vecTracerSrc ) )
+				info.vecTracerSrc = vecOrigin;
 		}
-
-		if ( !bHaveMuzzle )
+		else
+		{
 			info.vecTracerSrc = vecOrigin;
+		}
 	}
 
 	info.iDamageType = iDamageType;
@@ -1105,6 +1101,7 @@ void CBaseCombatCharacter::FireWeaponBullets( const Vector &vecOrigin, const QAn
 	Vector vecForward, vecRight, vecUp;
 	AngleVectors( vecAngles, &vecForward, &vecRight, &vecUp );
 
+	const bulletParams_t *pBullet = info.pBullet;
 	float flMoveScale = 1.0f;
 #ifndef CLIENT_DLL
 	CBaseCombatCharacter *pShooter = this;
@@ -1120,8 +1117,8 @@ void CBaseCombatCharacter::FireWeaponBullets( const Vector &vecOrigin, const QAn
 #endif
 
 	ConVarRef skill( "skill" );
-	float flSkillPenalty = ( skill.GetFloat() - 2.0f ) * info.pBullet->m_flSkillInaccuracyPenaltyDelta;
-	flSkillPenalty = ( flSkillPenalty < 0.0f ) ? 0.0f : ( ( flSkillPenalty > 1.0f ) ? 1.0f : flSkillPenalty );
+	float flSkillDelta = ( skill.GetFloat() - 2.0f ) * info.pBullet->m_flSkillInaccuracyPenaltyDelta;
+	float flSkillPenalty = ( flSkillDelta < 0.0f ) ? 0.0f : ( ( flSkillDelta > 1.0f ) ? 1.0f : flSkillDelta );
 	float flSpreadScale = ( 1.0f - flSkillPenalty ) * flMoveScale;
 
 	for ( int iShot = 0; iShot < nShots; iShot++ )
@@ -1133,17 +1130,10 @@ void CBaseCombatCharacter::FireWeaponBullets( const Vector &vecOrigin, const QAn
 		float flRadiusSqrt = sqrtf( flRadius );
 		float flBias = IsPlayer() ? 1.0f : RandomFloat( 0.0f, 0.5f );
 
-#ifdef _MSC_VER
-		float flSin, flCos;
-		SinCos( flAngle, &flSin, &flCos );
-#else
-		float flSin = sinf( flAngle );
-		float flCos = cosf( flAngle );
-#endif
-
 		float flScale = Lerp( flBias, flRadiusSqrt, flRadius );
-		float x = flCos * flScale * flSpreadScale * info.pBullet->m_vecSpread.x;
-		float y = flSin * flScale * flSpreadScale * info.pBullet->m_vecSpread.y;
+		Vector2D vecCircle( cosf( flAngle ), sinf( flAngle ) );
+		float x = vecCircle.x * flScale * flSpreadScale * pBullet->m_vecSpread.x;
+		float y = vecCircle.y * flScale * flSpreadScale * pBullet->m_vecSpread.y;
 
 		Vector vecDir = vecForward + x * vecRight + y * vecUp;
 		VectorNormalizeFast( vecDir );

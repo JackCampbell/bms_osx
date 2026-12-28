@@ -530,36 +530,46 @@ void CBlackMesaBaseWeapon::OnSprintLeaved( void )
 }
 
 #ifndef CLIENT_DLL
-bool CBlackMesaBaseWeapon::CanPlayPickupAnimation( void ) const
+// The Windows build marks the data as changed before it asks for the weapon ID, the Linux build after.
+static inline bool HasPlayedWeaponPickup( PlayerPersistentData_t &data, int iWeaponID )
 {
-	CBaseEntity *pOwner = GetOwner();
-	if ( pOwner && pOwner->IsPlayer() )
-	{
-		CBlackMesaPlayer *pPlayer = static_cast< CBlackMesaPlayer * >( pOwner );
-		if ( pPlayer->GetForcedWeaponDeployID() == GetWeaponID() )
-			return true;
-
-		if ( !m_bFirstDeploy )
-			return false;
-
-		if ( !g_pGameRules->IsMultiplayer() && !gEvilImpulse101 )
-		{
-			PlayerPersistentData_t &data = pPlayer->m_persistentData;
-			data.NetworkStateChanged();
-			int iWeaponID = GetWeaponID();
-			bool bPlayed = ( iWeaponID >= 0 && iWeaponID < WEAPON_MAX ) ? data.m_bPlayedWeaponPickup[iWeaponID] : false;
-			if ( bPlayed )
-				return false;
-
-			if ( GetWeaponID() != WEAPON_HIVEHAND )
-				return true;
-
-			if ( V_strnicmp( STRING( gpGlobals->mapname ), "bm_c2a5e", 8 ) == 0 )
-				return true;
-		}
-	}
+#ifndef _MSC_VER
+	data.NetworkStateChanged();
+#endif
+	if ( iWeaponID >= 0 && iWeaponID < WEAPON_MAX )
+		return data.m_bPlayedWeaponPickup[iWeaponID];
 
 	return false;
+}
+
+bool CBlackMesaBaseWeapon::CanPlayPickupAnimation( void ) const
+{
+	CBlackMesaPlayer *pPlayer = ToBlackMesaPlayer( GetOwner() );
+	if ( !pPlayer )
+		return false;
+
+	if ( pPlayer->GetForcedWeaponDeployID() == GetWeaponID() )
+		return true;
+
+	if ( !m_bFirstDeploy )
+		return false;
+
+	if ( g_pGameRules->IsMultiplayer() || gEvilImpulse101 )
+		return false;
+
+#ifdef _MSC_VER
+	pPlayer->m_persistentData.NetworkStateChanged();
+#endif
+	if ( HasPlayedWeaponPickup( pPlayer->m_persistentData, GetWeaponID() ) )
+		return false;
+
+	if ( GetWeaponID() == WEAPON_HIVEHAND )
+	{
+		if ( V_strnicmp( STRING( gpGlobals->mapname ), "bm_c2a5e", 8 ) != 0 )
+			return false;
+	}
+
+	return true;
 #line 545
 }
 #endif
@@ -587,6 +597,11 @@ bool CBlackMesaBaseWeapon::Lower( void )
 	return false;
 }
 
+static inline float RandomKick( float flMax, float flMin, const char *pszName )
+{
+	return SharedRandomFloat( pszName, flMin, flMax );
+}
+
 void CBlackMesaBaseWeapon::AddViewKick( WeaponAttackMode_t mode, float flScale )
 {
 	CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
@@ -598,19 +613,19 @@ void CBlackMesaBaseWeapon::AddViewKick( WeaponAttackMode_t mode, float flScale )
 	const Vector *pPunch = &GetBlackMesaWpnData().m_Attacks[mode].m_Recoil.m_vecMinPunchAngles;
 
 	QAngle angPunch;
-	angPunch.x = SharedRandomFloat( "PunchPitch", pPunch[0].x, pPunch[1].x ) * flScale;
-	angPunch.y = SharedRandomFloat( "PunchYaw", pPunch[0].y, pPunch[1].y ) * flScale;
-	angPunch.z = SharedRandomFloat( "PunchRoll", pPunch[0].z, pPunch[1].z ) * flScale;
+	angPunch.x = RandomKick( pPunch[1].x, pPunch[0].x, "PunchPitch" ) * flScale;
+	angPunch.y = RandomKick( pPunch[1].y, pPunch[0].y, "PunchYaw" ) * flScale;
+	angPunch.z = RandomKick( pPunch[1].z, pPunch[0].z, "PunchRoll" ) * flScale;
 
 	QAngle angSnap;
-	angSnap.x = SharedRandomFloat( "SnapPitch", pSnap[0].x, pSnap[1].x ) * flScale;
-	angSnap.y = SharedRandomFloat( "SnapYaw", pSnap[0].y, pSnap[1].y ) * flScale;
+	angSnap.x = RandomKick( pSnap[1].x, pSnap[0].x, "SnapPitch" ) * flScale;
+	angSnap.y = RandomKick( pSnap[1].y, pSnap[0].y, "SnapYaw" ) * flScale;
 	angSnap.z = 0.0f;
 
 	Vector vecOffset;
-	vecOffset.x = SharedRandomFloat( "OffsetForward", pOffset[0].x, pOffset[1].x ) * flScale;
-	vecOffset.y = SharedRandomFloat( "OffsetRight", pOffset[0].y, pOffset[1].y ) * flScale;
-	vecOffset.z = SharedRandomFloat( "OffsetUp", pOffset[0].z, pOffset[1].z ) * flScale;
+	vecOffset.x = RandomKick( pOffset[1].x, pOffset[0].x, "OffsetForward" ) * flScale;
+	vecOffset.y = RandomKick( pOffset[1].y, pOffset[0].y, "OffsetRight" ) * flScale;
+	vecOffset.z = RandomKick( pOffset[1].z, pOffset[0].z, "OffsetUp" ) * flScale;
 
 	pPlayer->IncrementRecoil( angPunch, angSnap, vecOffset );
 }
@@ -1117,24 +1132,10 @@ void CBlackMesaBaseWeapon::UpdateButtons( void )
 	if ( !pPlayer )
 		return;
 
-#ifdef CLIENT_DLL
 	m_bReleasedAttack1Button = m_bReleasedAttack1Button || !( pPlayer->m_nButtons & IN_ATTACK );
 	m_bReleasedAttack2Button = m_bReleasedAttack2Button || !( pPlayer->m_nButtons & IN_ATTACK2 );
 	m_bHoldingAttack1Button = m_bHoldingAttack1Button && ( pPlayer->m_nButtons & IN_ATTACK );
 	m_bHoldingAttack2Button = m_bHoldingAttack2Button && ( pPlayer->m_nButtons & IN_ATTACK2 );
-#else
-	if ( !m_bReleasedAttack1Button && !( pPlayer->m_nButtons & IN_ATTACK ) )
-		m_bReleasedAttack1Button = true;
-
-	if ( !m_bReleasedAttack2Button && !( pPlayer->m_nButtons & IN_ATTACK2 ) )
-		m_bReleasedAttack2Button = true;
-
-	if ( m_bHoldingAttack1Button && !( pPlayer->m_nButtons & IN_ATTACK ) )
-		m_bHoldingAttack1Button = false;
-
-	if ( m_bHoldingAttack2Button && !( pPlayer->m_nButtons & IN_ATTACK2 ) )
-		m_bHoldingAttack2Button = false;
-#endif
 }
 
 void CBlackMesaBaseWeapon::SendWeaponAnimResetAttack( Activity activity, float flRate )
@@ -1241,12 +1242,8 @@ void CBlackMesaBaseWeapon::MakeTracer( const Vector &vecTracerSrc, const trace_t
 #line 1161
 #else
 	Vector vecStart = vecTracerSrc;
-#ifdef _MSC_VER
-	UTIL_ParticleTracer( GetBlackMesaWpnData().m_szTracer, vecStart, tr.endpos, entindex(), m_iMuzzleAttachment, true );
-#else
 	int iEntIndex = entindex();
-	UTIL_ParticleTracer( GetBlackMesaWpnData().m_szTracer, vecStart, tr.endpos, iEntIndex, m_iMuzzleAttachment, true );
-#endif
+	UTIL_ParticleTracer( ( (const weaponParams_t *)&GetWpnData() )->m_szTracer, vecStart, tr.endpos, iEntIndex, m_iMuzzleAttachment, true );
 #endif
 }
 
@@ -1431,18 +1428,12 @@ void CBlackMesaBaseWeapon::Operator_HandleAnimEvent( animevent_t *pEvent, CBaseC
 				}
 				return;
 			}
-		default:
-			BaseClass::Operator_HandleAnimEvent( pEvent, pOperator );
-			return;
 		}
 	}
 	else
 	{
 		switch ( pEvent->event )
 		{
-		default:
-			BaseClass::Operator_HandleAnimEvent( pEvent, pOperator );
-			break;
 		case 3110:
 			if ( sv_reload_point_enabled.GetBool() )
 			{
@@ -1469,9 +1460,11 @@ void CBlackMesaBaseWeapon::Operator_HandleAnimEvent( animevent_t *pEvent, CBaseC
 					pPlayer->SetNextAttack( gpGlobals->curtime );
 				}
 			}
-			break;
+			return;
 		}
 	}
+
+	BaseClass::Operator_HandleAnimEvent( pEvent, pOperator );
 #line 1375
 }
 #endif

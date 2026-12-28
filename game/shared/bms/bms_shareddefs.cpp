@@ -229,7 +229,9 @@ bool BlackMesaGlobalShouldCollide( int collisionGroup0, int collisionGroup1 )
 	if ( collisionGroup0 > collisionGroup1 )
 	{
 		// swap so that lowest is always first
-		::V_swap( collisionGroup0, collisionGroup1 );
+		int tmp = collisionGroup0;
+		collisionGroup0 = collisionGroup1;
+		collisionGroup1 = tmp;
 	}
 
 	if ( ( collisionGroup0 == BMSCOLLISION_GROUP_GONARCH || collisionGroup0 == BMSCOLLISION_GROUP_21 ) &&

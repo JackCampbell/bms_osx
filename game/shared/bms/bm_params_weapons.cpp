@@ -5,9 +5,7 @@
 //=============================================================================//
 
 #include "cbase.h"
-#ifdef BMS_WIN32_SERVER
 #include <algorithm>
-#endif
 #include "bm_params_weapons.h"
 #include "bms_shareddefs.h"
 #include "ammodef.h"
@@ -177,7 +175,6 @@ bool weaponParams_t::ValidateParams( void )
 	m_nPrimaryAmmoType = GetAmmoDef()->Index( m_szPrimaryAmmo );
 	m_nSecondaryAmmoType = GetAmmoDef()->Index( m_szSecondaryAmmo );
 
-#ifdef BMS_WIN32_SERVER
 	if ( m_nDefaultClip < 0 )
 	{
 		m_nDefaultClip = std::max( 0, m_nClipSize );
@@ -193,15 +190,15 @@ bool weaponParams_t::ValidateParams( void )
 	setShotCount( m_Attacks[WEAPON_ATTACK_SECONDARY].m_Bullet.m_nShotCount );
 	setShotCount( m_NPCAttack.m_Bullet.m_nShotCount );
 
-	auto setSpread = []( Vector &spread )
-	{
-		spread.x = sinf( spread.x * ( M_PI_F / 360.0f ) );
-		spread.y = sinf( spread.y * ( M_PI_F / 360.0f ) );
-		spread.z = 0.0f;
-	};
-	setSpread( m_Attacks[WEAPON_ATTACK_PRIMARY].m_Bullet.m_vecSpread );
-	setSpread( m_Attacks[WEAPON_ATTACK_SECONDARY].m_Bullet.m_vecSpread );
-	setSpread( m_NPCAttack.m_Bullet.m_vecSpread );
+	m_Attacks[WEAPON_ATTACK_PRIMARY].m_Bullet.m_vecSpread.x = sinf( DEG2RAD( m_Attacks[WEAPON_ATTACK_PRIMARY].m_Bullet.m_vecSpread.x * 0.5f ) );
+	m_Attacks[WEAPON_ATTACK_PRIMARY].m_Bullet.m_vecSpread.y = sinf( DEG2RAD( m_Attacks[WEAPON_ATTACK_PRIMARY].m_Bullet.m_vecSpread.y * 0.5f ) );
+	m_Attacks[WEAPON_ATTACK_PRIMARY].m_Bullet.m_vecSpread.z = 0.0f;
+	m_Attacks[WEAPON_ATTACK_SECONDARY].m_Bullet.m_vecSpread.x = sinf( DEG2RAD( m_Attacks[WEAPON_ATTACK_SECONDARY].m_Bullet.m_vecSpread.x * 0.5f ) );
+	m_Attacks[WEAPON_ATTACK_SECONDARY].m_Bullet.m_vecSpread.y = sinf( DEG2RAD( m_Attacks[WEAPON_ATTACK_SECONDARY].m_Bullet.m_vecSpread.y * 0.5f ) );
+	m_Attacks[WEAPON_ATTACK_SECONDARY].m_Bullet.m_vecSpread.z = 0.0f;
+	m_NPCAttack.m_Bullet.m_vecSpread.x = sinf( DEG2RAD( m_NPCAttack.m_Bullet.m_vecSpread.x * 0.5f ) );
+	m_NPCAttack.m_Bullet.m_vecSpread.y = sinf( DEG2RAD( m_NPCAttack.m_Bullet.m_vecSpread.y * 0.5f ) );
+	m_NPCAttack.m_Bullet.m_vecSpread.z = 0.0f;
 
 	auto setRange = []( float &range )
 	{
@@ -211,51 +208,6 @@ bool weaponParams_t::ValidateParams( void )
 	setRange( m_Attacks[WEAPON_ATTACK_PRIMARY].m_Bullet.m_flRangeMax );
 	setRange( m_Attacks[WEAPON_ATTACK_SECONDARY].m_Bullet.m_flRangeMax );
 	setRange( m_NPCAttack.m_Bullet.m_flRangeMax );
-#else
-	if ( m_nDefaultClip < 0 )
-	{
-		m_nDefaultClip = MAX( m_nClipSize, 0 );
-	}
-
-	if ( m_nDefaultClip2 < 0 )
-	{
-		m_nDefaultClip2 = MAX( m_nClip2Size, 0 );
-	}
-
-	bulletParams_t &primary = m_Attacks[WEAPON_ATTACK_PRIMARY].m_Bullet;
-	bulletParams_t &secondary = m_Attacks[WEAPON_ATTACK_SECONDARY].m_Bullet;
-	bulletParams_t &npc = m_NPCAttack.m_Bullet;
-
-	primary.m_nShotCount = MAX( primary.m_nShotCount, 1 );
-	secondary.m_nShotCount = MAX( secondary.m_nShotCount, 1 );
-	npc.m_nShotCount = MAX( npc.m_nShotCount, 1 );
-
-	// Spread is given as a cone angle in degrees
-	primary.m_vecSpread.x = sinf( primary.m_vecSpread.x * ( M_PI_F / 360.0f ) );
-	primary.m_vecSpread.y = sinf( primary.m_vecSpread.y * ( M_PI_F / 360.0f ) );
-	primary.m_vecSpread.z = 0.0f;
-	secondary.m_vecSpread.x = sinf( secondary.m_vecSpread.x * ( M_PI_F / 360.0f ) );
-	secondary.m_vecSpread.y = sinf( secondary.m_vecSpread.y * ( M_PI_F / 360.0f ) );
-	secondary.m_vecSpread.z = 0.0f;
-	npc.m_vecSpread.x = sinf( npc.m_vecSpread.x * ( M_PI_F / 360.0f ) );
-	npc.m_vecSpread.y = sinf( npc.m_vecSpread.y * ( M_PI_F / 360.0f ) );
-	npc.m_vecSpread.z = 0.0f;
-
-	if ( primary.m_flRangeMax <= FLT_EPSILON )
-	{
-		primary.m_flRangeMax = MAX_TRACE_LENGTH;
-	}
-
-	if ( secondary.m_flRangeMax <= FLT_EPSILON )
-	{
-		secondary.m_flRangeMax = MAX_TRACE_LENGTH;
-	}
-
-	if ( npc.m_flRangeMax <= FLT_EPSILON )
-	{
-		npc.m_flRangeMax = MAX_TRACE_LENGTH;
-	}
-#endif
 
 	return true;
 }
