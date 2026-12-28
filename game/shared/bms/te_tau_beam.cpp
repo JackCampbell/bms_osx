@@ -299,7 +299,8 @@ bool CTauBeam::ShouldPenetrate( const trace_t &tr, const Vector &vecDir, float f
 
 			float flMaxDepth = sk_weapon_tau_beam_penetration_depth.GetFloat();
 #ifdef _MSC_VER
-			float flDepth = floor( VectorLength( tr.endpos - trExit.startpos ) );
+			const Vector &vecExit = trExit.startpos;
+			float flDepth = floor( VectorLength( tr.endpos - vecExit ) );
 #else
 			float flDepth = floor( tr.endpos.DistTo( trExit.startpos ) );
 #endif
