@@ -462,41 +462,45 @@ void CBlackMesaBaseDetonator::Init( const Vector &vecVelocity, const Vector &vec
 
 CBlackMesaBaseDetonator *CBlackMesaBaseDetonator::Create( BMDetenatorID iID, const Vector &vecTarget, const Vector &vecOrigin, float flSpeed, CBaseCombatCharacter *pOwner, CBaseAnimating *pLauncher )
 {
-	if ( iID >= 0 && iID < DETENATOR_MAX )
+#ifdef BMS_WIN32_SERVER
+	if ( static_cast< unsigned int >( iID ) > DETENATOR_MAX - 1 )
+#else
+	if ( iID < 0 || iID >= DETENATOR_MAX )
+#endif
+		return NULL;
+
+	const char *pszClassname = DetenatorIDToClassname( iID );
+	if ( !pszClassname || !pszClassname[0] )
+		return NULL;
+
+	CBlackMesaBaseDetonator *pDetonator = static_cast< CBlackMesaBaseDetonator * >( CreateEntityByName( pszClassname ) );
+	if ( pDetonator )
 	{
-		const char *pszClassname = DetenatorIDToClassname( iID );
-		if ( pszClassname && pszClassname[0] )
+		pDetonator->SetOwnerEntity( pOwner );
+		pDetonator->m_nDetenatorID = iID;
+		pDetonator->Precache();
+		pDetonator->SelectModel();
+		pDetonator->SetTargetPos( vecTarget );
+
+		Vector vecDir = vecTarget - vecOrigin;
+		if ( vecDir.IsValid() )
 		{
-			CBlackMesaBaseDetonator *pDetonator = static_cast< CBlackMesaBaseDetonator * >( CreateEntityByName( pszClassname ) );
-			if ( pDetonator )
-			{
-				pDetonator->SetOwnerEntity( pOwner );
-				pDetonator->m_nDetenatorID = iID;
-				pDetonator->Precache();
-				pDetonator->SelectModel();
-				pDetonator->SetTargetPos( vecTarget );
+			QAngle angAngles;
+			VectorAngles( vecDir, angAngles );
 
-				Vector vecDir = vecTarget - vecOrigin;
-				if ( vecDir.IsValid() )
-				{
-					QAngle angAngles;
-					VectorAngles( vecDir, angAngles );
+			pDetonator->SetAbsOrigin( vecOrigin );
+			pDetonator->SetAbsAngles( angAngles );
+			DispatchSpawn( pDetonator );
 
-					pDetonator->SetAbsOrigin( vecOrigin );
-					pDetonator->SetAbsAngles( angAngles );
-					DispatchSpawn( pDetonator );
-
-					Vector vecForward;
-					AngleVectors( angAngles, &vecForward );
-					vecForward *= flSpeed;
-					pDetonator->Init( vecForward, AngularImpulse( 0, 0, 0 ), pOwner );
-					pDetonator->Activate();
-					return pDetonator;
-				}
-
-				UTIL_RemoveImmediate( pDetonator );
-			}
+			Vector vecForward;
+			AngleVectors( angAngles, &vecForward );
+			vecForward *= flSpeed;
+			pDetonator->Init( vecForward, AngularImpulse( 0, 0, 0 ), pOwner );
+			pDetonator->Activate();
+			return pDetonator;
 		}
+
+		UTIL_RemoveImmediate( pDetonator );
 	}
 
 	return NULL;

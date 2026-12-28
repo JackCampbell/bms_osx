@@ -144,12 +144,20 @@ public:
 		switch ( pEvent->Event() )
 		{
 		case EVENT_WEAPON_THROW:
-			ThrowSnark( pOperator, sk_weapon_snark_throw_fspeed.GetFloat(), sk_weapon_snark_throw_uspeed.GetFloat() );
-			break;
+			{
+				float flForwardSpeed = sk_weapon_snark_throw_fspeed.GetFloat();
+				float flUpSpeed = sk_weapon_snark_throw_uspeed.GetFloat();
+				ThrowSnark( pOperator, flForwardSpeed, flUpSpeed );
+				break;
+			}
 
 		case EVENT_WEAPON_THROW2:
-			ThrowSnark( pOperator, sk_weapon_snark_lob_fspeed.GetFloat(), sk_weapon_snark_lob_uspeed.GetFloat() );
-			break;
+			{
+				float flForwardSpeed = sk_weapon_snark_lob_fspeed.GetFloat();
+				float flUpSpeed = sk_weapon_snark_lob_uspeed.GetFloat();
+				ThrowSnark( pOperator, flForwardSpeed, flUpSpeed );
+				break;
+			}
 
 		default:
 			BaseClass::Operator_HandleAnimEvent( pEvent, pOperator );
