@@ -709,32 +709,32 @@ __declspec(noinline)
 EInputActionOrigin GetActionOrigin( ISteamInput *pSteamInput, InputHandle_t hController, const char *pszActionSet, const char *pszAction, bool bAnalog )
 {
 	InputActionSetHandle_t hActionSet = pSteamInput->GetActionSetHandle( pszActionSet );
-	if ( hActionSet )
+	if ( !hActionSet )
+		return k_EInputActionOrigin_None;
+
+	EInputActionOrigin origins[STEAM_INPUT_MAX_ORIGINS];
+	int nCount = 0;
+	if ( bAnalog )
 	{
-		EInputActionOrigin origins[STEAM_INPUT_MAX_ORIGINS];
-		int nCount;
-		if ( bAnalog )
-		{
-			InputAnalogActionHandle_t hAction = pSteamInput->GetAnalogActionHandle( pszAction );
-			if ( !hAction )
-				return k_EInputActionOrigin_None;
+		InputAnalogActionHandle_t hAction = pSteamInput->GetAnalogActionHandle( pszAction );
+		if ( hAction )
 			nCount = pSteamInput->GetAnalogActionOrigins( hController, hActionSet, hAction, origins );
-		}
-		else
-		{
-			InputDigitalActionHandle_t hAction = pSteamInput->GetDigitalActionHandle( pszAction );
-			if ( !hAction )
-				return k_EInputActionOrigin_None;
-			nCount = pSteamInput->GetDigitalActionOrigins( hController, hActionSet, hAction, origins );
-		}
-		if ( nCount > 0 )
-			return origins[0];
 	}
+	else
+	{
+		InputDigitalActionHandle_t hAction = pSteamInput->GetDigitalActionHandle( pszAction );
+		if ( hAction )
+			nCount = pSteamInput->GetDigitalActionOrigins( hController, hActionSet, hAction, origins );
+	}
+	if ( nCount > 0 )
+		return origins[0];
+
 	return k_EInputActionOrigin_None;
 }
 
 static FORCEINLINE EInputActionOrigin GetDigitalActionOriginInline( ISteamInput *pSteamInput, InputHandle_t hController, const char *pszActionSet, const char *pszAction )
 {
+#ifdef _MSC_VER
 	InputActionSetHandle_t hActionSet = pSteamInput->GetActionSetHandle( pszActionSet );
 	if ( hActionSet )
 	{
@@ -747,6 +747,9 @@ static FORCEINLINE EInputActionOrigin GetDigitalActionOriginInline( ISteamInput 
 		}
 	}
 	return k_EInputActionOrigin_None;
+#else
+	return GetActionOrigin( pSteamInput, hController, pszActionSet, pszAction, false );
+#endif
 }
 
 
@@ -1860,9 +1863,9 @@ static bool IsWorkshopItemMounted( PublishedFileId_t nPublishedFileId )
 			return HasVPKFiles( pFileSystem, szFolder );
 		}
 	}
-	else if ( bIsBaseGame && ( nState & k_EItemStateLegacyItem ) )
+	else if ( bIsBaseGame )
 	{
-		if ( pFileSystem->FileExists( szFolder ) )
+		if ( ( nState & k_EItemStateLegacyItem ) && pFileSystem->FileExists( szFolder ) )
 			return true;
 	}
 #endif
