@@ -517,34 +517,34 @@ bool CNPC_HazardousEnvironmentCombatUnit::OverrideMove( float flInterval )
 void CNPC_HazardousEnvironmentCombatUnit::LocalNavigatorCheckForObstacles( float flInterval )
 {
 	float flCurTime = gpGlobals->curtime;
-	if ( flCurTime <= m_flNextObstacleCheckTime )
-		return;
-
-	m_flNextObstacleCheckTime = flCurTime + RandomFloat( 0.125f, 0.5f );
-
-	if ( GetSquad() )
+	if ( flCurTime > m_flNextObstacleCheckTime )
 	{
-		AISquadIter_t iter;
-		for ( CAI_BaseNPC *pMember = GetSquad()->GetFirstMember( &iter ); pMember; pMember = GetSquad()->GetNextMember( &iter ) )
+		m_flNextObstacleCheckTime = flCurTime + RandomFloat( 0.125f, 0.5f );
+
+		if ( GetSquad() )
 		{
-			if ( !pMember || !pMember->IsAlive() || pMember == this )
+			AISquadIter_t iter;
+			for ( CAI_BaseNPC *pMember = GetSquad()->GetFirstMember( &iter ); pMember; pMember = GetSquad()->GetNextMember( &iter ) )
+			{
+				if ( !pMember || !pMember->IsAlive() || pMember == this )
+					continue;
+
+				float flRadius = pMember->CollisionProp()->BoundingRadius() * 1.25f;
+				GetLocalNavigator()->AddObstacle( pMember->GetAbsOrigin() + pMember->GetAbsVelocity() * flInterval, flRadius, AIMST_AVOID_NPC );
+			}
+		}
+
+		CBaseEntity *pEntity;
+		for ( CEntitySphereQuery sphere( GetAbsOrigin(), 256.0f, FL_CLIENT | FL_FAKECLIENT | FL_NPC, PARTITION_ENGINE_SOLID_EDICTS ); ( pEntity = sphere.GetCurrentEntity() ) != NULL; sphere.NextEntity() )
+		{
+			CBaseCombatCharacter *pBCC = dynamic_cast<CBaseCombatCharacter *>( pEntity );
+			if ( !pBCC || pBCC == this || pBCC->IsMarkedForDeletion() || IRelationType( pBCC ) == D_HT )
 				continue;
 
-			float flRadius = pMember->CollisionProp()->BoundingRadius() * 1.25f;
-			GetLocalNavigator()->AddObstacle( pMember->GetAbsOrigin() + pMember->GetAbsVelocity() * flInterval, flRadius, AIMST_AVOID_NPC );
+			float flRadius = pBCC->CollisionProp()->BoundingRadius() * 1.25f;
+			Vector vecPos = pBCC->GetAbsOrigin() + pBCC->GetAbsVelocity() * flInterval;
+			GetLocalNavigator()->AddObstacle( vecPos, flRadius, AIMST_AVOID_NPC );
 		}
-	}
-
-	CBaseEntity *pEntity;
-	for ( CEntitySphereQuery sphere( GetAbsOrigin(), 256.0f, FL_CLIENT | FL_FAKECLIENT | FL_NPC, PARTITION_ENGINE_SOLID_EDICTS ); ( pEntity = sphere.GetCurrentEntity() ) != NULL; sphere.NextEntity() )
-	{
-		CBaseCombatCharacter *pBCC = dynamic_cast<CBaseCombatCharacter *>( pEntity );
-		if ( !pBCC || pBCC == this || pBCC->IsMarkedForDeletion() || IRelationType( pBCC ) == D_HT )
-			continue;
-
-		float flRadius = pBCC->CollisionProp()->BoundingRadius() * 1.25f;
-		Vector vecPos = pBCC->GetAbsOrigin() + pBCC->GetAbsVelocity() * flInterval;
-		GetLocalNavigator()->AddObstacle( vecPos, flRadius, AIMST_AVOID_NPC );
 	}
 }
 
