@@ -232,33 +232,27 @@ int C_PropNihilanthShield::DrawModel( int flags )
 	memset( &state, 0, sizeof( state ) );
 
 	float flHP = m_fHPFactorShield;
-	float flHigh = clamp( ( flHP - 0.5f ) * 2.0f, 0.0f, 1.0f );
-	float r, g, b;
+	Vector4D vecRed( 1.0f, 0.0f, 0.0f, 1.0f );
+	Vector4D vecYellow( 1.0f, 1.0f, 0.0f, 1.0f );
+	Vector4D vecBlue( 0.0f, 0.0f, 1.0f, 1.0f );
+	Vector4D vecColor = Lerp( clamp( ( flHP - 0.5f ) * 2.0f, 0.0f, 1.0f ), vecYellow, vecBlue );
 	if ( flHP < 0.5f )
-	{
-		r = 1.0f;
-		g = clamp( flHP * 2.0f, 0.0f, 1.0f );
-		b = 0.0f;
-	}
-	else
-	{
-		r = 1.0f - flHigh;
-		g = 1.0f - flHigh;
-		b = flHigh;
-	}
-	state.m_vecData0.Init( r, g, b, 1.0f );
+		vecColor = Lerp( clamp( flHP * 2.0f, 0.0f, 1.0f ), vecRed, vecYellow );
+	state.m_vecData0 = vecColor;
 
 	Vector &vecOrigin = state.m_vecParams;
 	vecOrigin = GetAbsOrigin();
 
+	state.m_vecData1.x = flCosThreshold;
 	int nCount = m_nImpactCount;
 	for ( int i = 0; i < nCount; i++ )
 	{
 		Vector vecPoint = m_arrImpactPoints[i];
-		state.m_vecData2[i].Init( vecPoint.y, -vecPoint.x, vecPoint.z, m_arrImpactFactor[i] );
+		Vector vecDir = m_arrImpactPoints[i];
+		VectorNormalize( vecDir );
+		state.m_vecData2[i] = Vector4D( vecPoint.y, -vecPoint.x, vecPoint.z, m_arrImpactFactor[i] );
 	}
 	state.m_vecData1.w = nCount;
-	state.m_vecData1.x = flCosThreshold;
 
 	pRenderContext->SetNihiShieldState( state );
 	return BaseClass::DrawModel( flags );
@@ -274,13 +268,13 @@ int C_Nihilanth_Shield_Front::DrawModel( int flags )
 	memset( &state, 0, sizeof( state ) );
 
 	state.bSkipImpactPoints = m_bPrepToFire;
-	state.m_vecData0.Init( m_tShieldColor.r / 255.0f, m_tShieldColor.g / 255.0f, m_tShieldColor.b / 255.0f, m_tShieldColor.a / 255.0f );
+	state.m_vecData0 = Vector4D( m_tShieldColor.r / 255.0f, m_tShieldColor.g / 255.0f, m_tShieldColor.b / 255.0f, m_tShieldColor.a / 255.0f );
 	state.m_vecData1.z = sk_nihi_vs_impact_max_rad.GetFloat();
 	state.m_vecData1.w = m_fPrepToFireRadius;
 
 	state.m_vecParams = Vector( m_tShieldColorFire.r / 255.0f, m_tShieldColorFire.g / 255.0f, m_tShieldColorFire.b / 255.0f ) * 2.0f;
 	state.m_flParamsW = m_tShieldColorFire.a / 255.0f;
-	int nCount = MIN( m_nImpactCount, 20 );
+	int nCount = m_nImpactCount > 20 ? 20 : m_nImpactCount;
 
 	color32 colFire;
 	UTIL_StringToColor32( &colFire, sk_nihi_vs_col_fire.GetString() );
@@ -293,7 +287,13 @@ int C_Nihilanth_Shield_Front::DrawModel( int flags )
 	for ( int i = 0; i < nCount; i++ )
 	{
 		Vector vecPoint = m_arrImpactPoints[i];
+		Vector vecDir = m_arrImpactPoints[i];
+		VectorNormalize( vecDir );
+#ifdef _MSC_VER
 		state.m_vecData2[i] = Vector4D( vecPoint.y, -vecPoint.x, vecPoint.z, m_arrImpactFactor[i] * sk_nihi_vs_impact_max_rad.GetFloat() );
+#else
+		state.m_vecData2[i].Init( vecPoint.y, -vecPoint.x, vecPoint.z, m_arrImpactFactor[i] * sk_nihi_vs_impact_max_rad.GetFloat() );
+#endif
 		state.m_vecData3[i] = ( m_arrImpactDmgType[i] == 0 ) ? vecFire : vecShock;
 	}
 
