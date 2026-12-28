@@ -484,6 +484,8 @@ void CHudChat::PaintScrollBar( float flAlpha, const Color &clrHighlight )
 	int nScrollX = hx + sx;
 	int nScrollY = hy + sy;
 	int cx = nScrollX + pScrollBar->GetWide() / 2;
+	int px, py;
+	int nMin, nMax;
 
 	for ( int i = 0; i < 2; i++ )
 	{
@@ -510,23 +512,20 @@ void CHudChat::PaintScrollBar( float flAlpha, const Color &clrHighlight )
 	vgui::ScrollBarSlider *pSlider = pScrollBar->GetSlider();
 	if ( pSlider )
 	{
-		int px, py;
 		pSlider->GetPos( px, py );
 		int y = nScrollY + py;
 
-		int nTrackWide = BmsUI_YRes( 2 );
+		int nHalfWide = BmsUI_YRes( 2 ) / 2;
 		pSurface->DrawSetColor( ScaleAlpha( s_clrChatScrollTrack, flAlpha ) );
-		int x = cx - nTrackWide / 2;
-		pSurface->DrawFilledRect( x, y, x + BmsUI_YRes( 2 ), y + pSlider->GetTall() );
+		pSurface->DrawFilledRect( cx - nHalfWide, y, cx - nHalfWide + BmsUI_YRes( 2 ), y + pSlider->GetTall() );
 
 		if ( pSlider->IsSliderVisible() )
 		{
-			int nMin, nMax;
 			pSlider->GetNobPos( nMin, nMax );
 			int nNobWide = BmsUI_YRes( 4 );
-			x = cx - nNobWide / 2;
+			int nNobX = cx - nNobWide / 2;
 			pSurface->DrawSetColor( ScaleAlpha( clrHighlight, flAlpha ) );
-			pSurface->DrawFilledRect( x, y + nMin, x + nNobWide, y + nMax );
+			pSurface->DrawFilledRect( nNobX, y + nMin, nNobX + nNobWide, y + nMax );
 		}
 	}
 }
