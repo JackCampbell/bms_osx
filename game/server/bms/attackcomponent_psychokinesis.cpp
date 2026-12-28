@@ -726,8 +726,12 @@ bool CAttackComponentPsychokinesis::FindAndSelectPsychokinesisObjectsByName( con
 				{
 					if ( pEntity->GetAbsOrigin().DistTo( vecOrigin ) <= flRadius )
 					{
-						if ( bRequireVisibility && !IsMassCenterOfPhysicsObjectVisibleAtOffset( pEntity, Vector( 0, 0, 0 ) ) )
-							continue;
+						if ( bRequireVisibility )
+						{
+							Vector vecOffset( 0, 0, 0 );
+							if ( !IsMassCenterOfPhysicsObjectVisibleAtOffset( pEntity, vecOffset ) )
+								continue;
+						}
 
 						if ( IsPsychokinesisObjectValid( pEntity ) )
 						{
@@ -846,9 +850,7 @@ void CAttackComponentPsychokinesis::Tick( float flFrameTime )
 		if ( controller.IsFinished() )
 		{
 			CBaseEntity *pObject = controller.GetPsychokinesisObject();
-			int iLaunched = m_LaunchedPsychokinesisObjectsList.Find( pObject );
-			if ( iLaunched != -1 )
-				m_LaunchedPsychokinesisObjectsList.Remove( iLaunched );
+			m_LaunchedPsychokinesisObjectsList.FindAndRemove( pObject );
 			int iShared = s_SharedQueuedPsychokinesisObjectsList.Find( pObject );
 			if ( iShared != -1 )
 				s_SharedQueuedPsychokinesisObjectsList.Remove( iShared );
