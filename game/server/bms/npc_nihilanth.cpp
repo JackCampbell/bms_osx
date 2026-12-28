@@ -4231,14 +4231,10 @@ void CNPC_Nihilanth::LaunchEnergyBall( int iAttachment, BMDetenatorID iID )
 		DevMsg( "Attachment point %d missing for npc_nihilanth!\n", iAttachment );
 	}
 
-	float flAngularSpeed;
+	float flAngularSpeed = 720.0f;
 	if ( iID == DETENATOR_ELECTRIC_BALL_LARGE_2 || iID == DETENATOR_ELECTRIC_BALL_LARGE )
 	{
 		flAngularSpeed = 750.0f;
-	}
-	else
-	{
-		flAngularSpeed = 720.0f;
 	}
 
 	Vector vecPredicted, vecEnemyPredicted;
@@ -4247,8 +4243,8 @@ void CNPC_Nihilanth::LaunchEnergyBall( int iAttachment, BMDetenatorID iID )
 
 	if ( GetEnemy() )
 	{
-		Vector vecLead = vecEnemyPredicted - GetEnemy()->GetAbsOrigin();
-		Vector vecDir = GetEnemy()->BodyTarget( vecPredicted, true ) + vecLead - vecSrc;
+		Vector vecDir;
+		vecDir = GetEnemy()->BodyTarget( vecPredicted, true ) + ( vecEnemyPredicted - GetEnemy()->GetAbsOrigin() ) - vecSrc;
 		VectorNormalize( vecDir );
 		vecDir += RandomVector( -5.0625f, 5.0625f );
 
@@ -4270,11 +4266,7 @@ void CNPC_Nihilanth::LaunchEnergyBall( int iAttachment, BMDetenatorID iID )
 			value.SetEntity( GetEnemy() );
 			pBall->AcceptInput( "SetTarget", this, this, value, 0 );
 			pBall->SetCollisionGroup( BMSCOLLISION_GROUP_NIHILANTH );
-#ifdef PLATFORM_64BITS
 			pBall->m_flTrackDrag = 0.4f;
-#else
-			*(float *)( (byte *)pBall + 0x4dc ) = 0.4f;	// m_flTrackDrag, protected in CBlackMesaBaseDetonator
-#endif
 		}
 
 		myParams.arrAtks[NIHI_WT_BALLZ].DoAttack( 3.0f );
@@ -5012,19 +5004,21 @@ bool CNPC_Nihilanth::TelePropWave( int nCount, int nMax, float flRadius, NIHI_TE
 
 	return true;
 }
+// Share of the activation time a teleported prop spends hovering
+static float s_flTelePropHoverRatio = 0.5f;
+
 bool CNPC_Nihilanth::TelePropProcessSpawnQueue( bool bForce )
 {
 	if ( m_TelePropData.fNextSpawnTime > gpGlobals->curtime && !bForce )
 		return true;
 
-	int nSpawn = m_TelePropData.listSpawnQueue.Count();
-	int nOne = ( nSpawn > 0 ) ? 1 : 0;
-	if ( !bForce )
-		nSpawn = nOne;
+	int nSpawn = ( m_TelePropData.listSpawnQueue.Count() > 0 ) ? 1 : 0;
+	if ( bForce )
+		nSpawn = m_TelePropData.listSpawnQueue.Count();
 
-	float flTimeToActivate = m_TelePropData.fTimeToActivate;
-	float flHalfTime = flTimeToActivate * 0.5f;
-	float flTimeToLive = sk_nihi_teleprop_time_to_live.GetFloat() + flTimeToActivate;
+	float flHoverTime = m_TelePropData.fTimeToActivate * s_flTelePropHoverRatio;
+	float flSpawnTime = m_TelePropData.fTimeToActivate * ( 1.0f - s_flTelePropHoverRatio );
+	float flTimeToLive = flSpawnTime + flHoverTime + sk_nihi_teleprop_time_to_live.GetFloat();
 	float flForceStart = sk_nihi_teloported_junk_launch_force_starting_p1.GetFloat();
 	float flForceEnd = sk_nihi_teloported_junk_launch_force_ending_p1.GetFloat();
 
@@ -5051,7 +5045,7 @@ bool CNPC_Nihilanth::TelePropProcessSpawnQueue( bool bForce )
 	for ( int i = 0; i < nSpawn; i++ )
 	{
 		NIHI_TELEPROP_SPAWN_t spawn = m_TelePropData.listSpawnQueue[i];
-		CNihiPortalsTeleProp::Shoot( this, spawn.vecPos, GetEnemy(), spawn.variant, flHalfTime, flTimeToLive, flHalfTime, spawn.fForceScale * flForceStart, flForceEnd * spawn.fForceScale );
+		CNihiPortalsTeleProp::Shoot( this, spawn.vecPos, GetEnemy(), spawn.variant, flSpawnTime, flTimeToLive, flHoverTime, spawn.fForceScale * flForceStart, flForceEnd * spawn.fForceScale );
 	}
 
 	m_TelePropData.listSpawnQueue.RemoveMultipleFromHead( nSpawn );
@@ -5580,10 +5574,11 @@ void CNPC_Nihilanth::LaunchMortars( void )
 
 			if ( sk_nihi_mortar_p3_spawn_3x.GetBool() )
 			{
-				Vector vecLeftDir = vecDir - Vector( 1, 1, 0 ).Normalized();
-				Vector vecLeft = GetAbsOrigin() + vecLeftDir * sk_nihi_mortar_spawn_pos_push_dist.GetFloat();
-				Vector vecRightDir = vecDir + Vector( 1, 1, 0 ).Normalized();
-				Vector vecRight = GetAbsOrigin() + vecRightDir * sk_nihi_mortar_spawn_pos_push_dist.GetFloat();
+				Vector vecRight;
+				Vector vecOffset = vecDir - Vector( 1, 1, 0 ).Normalized();
+				Vector vecLeft = GetAbsOrigin() + vecOffset * sk_nihi_mortar_spawn_pos_push_dist.GetFloat();
+				vecOffset = vecDir + Vector( 1, 1, 0 ).Normalized();
+				vecRight = GetAbsOrigin() + vecOffset * sk_nihi_mortar_spawn_pos_push_dist.GetFloat();
 
 				config.m_vecOrigin = vecLeft;
 				m_AttackBlastRain.LaunchBlastRainOnPoints( listMortarOffsetsFinal, config, 1, vec3_origin, ( m_tNHState == NH_STATE_PHASE3 || m_tNHState == NH_STATE_PHASE4 ) ? this : NULL, true );
