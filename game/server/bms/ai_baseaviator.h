@@ -14,6 +14,16 @@
 #include "ai_basenpc.h"
 #include "ai_navigator.h"
 
+#ifdef _MSC_VER
+// clamp() for operands evaluated from right to left
+FORCEINLINE float ClampRange( float const &val, float const &minVal, float const &maxVal )
+{
+	return clamp( val, minVal, maxVal );
+}
+#else
+#define ClampRange clamp
+#endif
+
 //-----------------------------------------------------------------------------
 // Retail layout: 0x2c bytes after BASE_NPC (0xe38-0xe64 on CAI_BaseNPC,
 // 0xed8-0xf04 on CAI_TrackPather). New virtuals in retail vtable order.
@@ -230,9 +240,9 @@ inline void CAI_BaseAviator<BASE_NPC>::ComputeLinearAcceleration( Vector &vecAcc
 	Vector vecForward, vecRight, vecUp;
 	this->GetVectors( &vecForward, &vecRight, &vecUp );
 
-	vecAccel.x = clamp( DotProduct( vecIdealAccel, vecForward ), -GetLinearAccel().x, GetLinearAccel().x );
-	vecAccel.y = clamp( DotProduct( vecIdealAccel, vecRight ), -GetLinearAccel().y, GetLinearAccel().y );
-	vecAccel.z = clamp( DotProduct( vecIdealAccel, vecUp ), -GetLinearAccel().z, GetLinearAccel().z );
+	vecAccel.x = ClampRange( DotProduct( vecIdealAccel, vecForward ), -GetLinearAccel().x, GetLinearAccel().x );
+	vecAccel.y = ClampRange( DotProduct( vecIdealAccel, vecRight ), -GetLinearAccel().y, GetLinearAccel().y );
+	vecAccel.z = ClampRange( DotProduct( vecIdealAccel, vecUp ), -GetLinearAccel().z, GetLinearAccel().z );
 }
 
 //-----------------------------------------------------------------------------
@@ -279,7 +289,7 @@ void CAI_BaseAviator<BASE_NPC>::ApplyVelocity( Vector &vecVelocity )
 
 	if ( tr.fraction < 1.0f )
 	{
-		if ( tr.DidHitWorld() || ( tr.m_pEnt && ( tr.m_pEnt != this->GetEnemy() || this->m_flNextAttack >= gpGlobals->curtime ) ) )
+		if ( tr.DidHitWorld() || ( tr.m_pEnt && !( tr.m_pEnt == this->GetEnemy() && gpGlobals->curtime > this->m_flNextAttack ) ) )
 		{
 			Vector vecNormal;
 			if ( !tr.DidHitWorld() )
@@ -293,7 +303,7 @@ void CAI_BaseAviator<BASE_NPC>::ApplyVelocity( Vector &vecVelocity )
 			}
 
 			float flFraction = clamp( tr.fraction, 0.1f, 1.0f );
-			vecVelocity += vecNormal * GetLinearAccel() * ( 1.0f - flFraction );
+			VectorAdd( vecVelocity, vecNormal * GetLinearAccel() * ( 1.0f - flFraction ), vecVelocity );
 		}
 	}
 

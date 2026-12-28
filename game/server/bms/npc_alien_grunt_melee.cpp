@@ -731,13 +731,14 @@ void CNPC_AlienGrunt_Melee::RunTask( Task_t const* pTask )
 					// Crash unless we're trying to stop already
 					if ( eActivity != ACT_MGRUNT_CHARGE_STOP )
 					{
-						if ( ( moveTrace.fStatus != AIMR_BLOCKED_WORLD || moveTrace.vHitNormal != vec3_origin ) && RandomInt( 0, 100 ) >= 10 )
+						if ( ( moveTrace.fStatus == AIMR_BLOCKED_WORLD && moveTrace.vHitNormal == vec3_origin ) || RandomInt( 0, 100 ) < 10 )
+						{
+							SetActivity( (Activity) ACT_MGRUNT_CHARGE_STOP );
+						}
+						else
 						{
 							SetActivity( (Activity) ACT_MGRUNT_CHARGE_CRASH );
-							return;
 						}
-
-						SetActivity( (Activity) ACT_MGRUNT_CHARGE_STOP );
 					}
 				}
 				else if ( moveTrace.pObstruction )
