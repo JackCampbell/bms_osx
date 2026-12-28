@@ -461,7 +461,7 @@ vgui::ScrollBar *CHudChat::GetScrollBar( void )
 static void DrawChatArrow( int cx, int cy, int nHalfWidth, bool bUp )
 {
 	int nHeight = nHalfWidth + 1;
-	int y = cy - nHeight / 2;
+	const int y = cy - nHeight / 2;
 	for ( int j = 0; j < nHeight; j++ )
 	{
 		int hw = bUp ? j : ( nHeight - 1 - j );
