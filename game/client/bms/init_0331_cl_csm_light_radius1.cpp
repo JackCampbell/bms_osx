@@ -489,7 +489,7 @@ void CCSMParallelSplit::CalculateShadowFrustaParallelSplits(
 	shadowWorldToViewRight.NormalizeInPlace();
 
 	Vector shadowWorldToViewUp( CrossProduct( shadowWorldToViewAt, shadowWorldToViewRight ) );
-	shadowWorldToViewUp.NormalizeInPlace();
+	VectorNormalize( shadowWorldToViewUp );
 
 	VMatrix shadowWorldToViewRot;
 	
