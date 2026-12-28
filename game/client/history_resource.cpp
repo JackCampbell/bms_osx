@@ -334,6 +334,12 @@ void CHudHistoryResource::Paint( void )
 
 			switch ( m_PickupHistory[i].type )
 			{
+			case HISTSLOT_AMMO:
+				{
+					iAmount = m_PickupHistory[i].iCount;
+				}
+				break;
+
 			case HISTSLOT_AMMODENIED:
 				{
 					itemIcon = gWR.GetAmmoIconFromWeapon( m_PickupHistory[i].iId );
