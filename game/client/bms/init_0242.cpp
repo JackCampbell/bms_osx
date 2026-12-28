@@ -209,7 +209,7 @@ bool C_EnvDecalTrailSystem::GetLastPoint( VPlane &plane, Vector &vecPos )
 	return false;
 }
 
-static C_EnvDecalTrailSystem *CreateDecalTrail( trace_t &tr, const DecalTrailParams_t &params )
+static inline C_EnvDecalTrailSystem *CreateDecalTrail( trace_t &tr, const DecalTrailParams_t &params )
 {
 	C_EnvDecalTrailSystem *pTrail = new C_EnvDecalTrailSystem;
 	if ( pTrail )
