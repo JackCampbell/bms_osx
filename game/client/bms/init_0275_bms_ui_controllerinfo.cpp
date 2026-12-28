@@ -1580,11 +1580,7 @@ void ProxyUIEngineClient::ListSaveEntries( int *pCount, ProxyUISaveEntry *pEntri
 			data.SeekPut( CUtlBuffer::SEEK_HEAD, pFileSystem->Read( data.Base(), header.nBytesData, hFile ) );
 
 			CUtlVector< const char * > tokens;
-#ifdef _MSC_VER
 			tokens.SetCount( header.nSymbols );
-#else
-			tokens.AddMultipleToTail( header.nSymbols );
-#endif
 #ifdef PLATFORM_64BITS
 			int nBytesSymbolsRead = symbols.TellPut();
 			int nOffset = 0;
@@ -1709,19 +1705,20 @@ void ProxyUIEngineClient::ListSaveEntries( int *pCount, ProxyUISaveEntry *pEntri
 	if ( hFind != FILESYSTEM_INVALID_FIND_HANDLE )
 		pFileSystem->FindClose( hFind );
 
-	int nCount = saves.Count();
 	if ( pEntries )
 	{
 #ifndef PLATFORM_64BITS
 		memcpy( pEntries, saves.Base(), saves.Count() * sizeof( ProxyUISaveEntry ) );
 #endif
-		nCount = Min( Max( *pCount, 0 ), saves.Count() );
+		int nCount = Min( Max( *pCount, 0 ), saves.Count() );
 		if ( nCount > 0 )
 			memcpy( pEntries, saves.Base(), nCount * sizeof( ProxyUISaveEntry ) );
 		*pCount = nCount;
 	}
 	else
-		*pCount = nCount;
+	{
+		*pCount = saves.Count();
+	}
 }
 
 class IWorkshop
