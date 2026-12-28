@@ -377,7 +377,7 @@ static inline void spinWait( unsigned int &spinCount )
 #if defined( _MSC_VER )
 	_mm_pause();
 #elif defined( __i386__ ) || defined( __x86_64__ )
-	__builtin_ia32_pause();
+	__asm__ __volatile__( "pause" );
 #elif defined( __aarch64__ )
 	__asm__ __volatile__( "yield" );
 #endif
