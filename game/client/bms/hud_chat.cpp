@@ -481,9 +481,9 @@ void CHudChat::PaintScrollBar( float flAlpha, const Color &clrHighlight )
 	GetChatHistory()->GetPos( hx, hy );
 	int sx, sy;
 	pScrollBar->GetPos( sx, sy );
-	int nScrollX = hx + sx;
-	int nScrollY = hy + sy;
-	int cx = nScrollX + pScrollBar->GetWide() / 2;
+	const int nScrollX = hx + sx;
+	const int nScrollY = hy + sy;
+	const int cx = nScrollX + pScrollBar->GetWide() / 2;
 	int px, py;
 	int nMin, nMax;
 
@@ -510,24 +510,24 @@ void CHudChat::PaintScrollBar( float flAlpha, const Color &clrHighlight )
 	}
 
 	vgui::ScrollBarSlider *pSlider = pScrollBar->GetSlider();
-	if ( pSlider )
-	{
-		pSlider->GetPos( px, py );
-		int y = nScrollY + py;
+	if ( !pSlider )
+		return;
 
-		int nHalfWide = BmsUI_YRes( 2 ) / 2;
-		pSurface->DrawSetColor( ScaleAlpha( s_clrChatScrollTrack, flAlpha ) );
-		pSurface->DrawFilledRect( cx - nHalfWide, y, cx - nHalfWide + BmsUI_YRes( 2 ), y + pSlider->GetTall() );
+	pSlider->GetPos( px, py );
+	int y = nScrollY + py;
 
-		if ( pSlider->IsSliderVisible() )
-		{
-			pSlider->GetNobPos( nMin, nMax );
-			int nNobWide = BmsUI_YRes( 4 );
-			int nNobX = cx - nNobWide / 2;
-			pSurface->DrawSetColor( ScaleAlpha( clrHighlight, flAlpha ) );
-			pSurface->DrawFilledRect( nNobX, y + nMin, nNobX + nNobWide, y + nMax );
-		}
-	}
+	int nHalfWide = BmsUI_YRes( 2 ) / 2;
+	pSurface->DrawSetColor( ScaleAlpha( s_clrChatScrollTrack, flAlpha ) );
+	pSurface->DrawFilledRect( cx - nHalfWide, y, cx - nHalfWide + BmsUI_YRes( 2 ), y + pSlider->GetTall() );
+
+	if ( !pSlider->IsSliderVisible() )
+		return;
+
+	pSlider->GetNobPos( nMin, nMax );
+	int nNobWide = BmsUI_YRes( 4 );
+	int nNobX = cx - nNobWide / 2;
+	pSurface->DrawSetColor( ScaleAlpha( clrHighlight, flAlpha ) );
+	pSurface->DrawFilledRect( nNobX, y + nMin, nNobX + nNobWide, y + nMax );
 }
 
 CHudChat::CHudChat( const char *pElementName ) : BaseClass( pElementName )
