@@ -41,7 +41,7 @@ enum ESystemNotify
 //-----------------------------------------------------------------------------
 // Purpose: contains all the functions that the GameUI dll exports
 //-----------------------------------------------------------------------------
-abstract_class IGameUI
+class NO_VTABLE IGameUI
 {
 public:
 	virtual ~IGameUI() {}

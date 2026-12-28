@@ -101,7 +101,7 @@ IGameTypes *g_pGameTypes = NULL;
 static CSteamAPIContext g_SteamAPIContext;
 CSteamAPIContext *steamapicontext = &g_SteamAPIContext;
 
-static CBasePanel *staticPanel = NULL;
+CBasePanel *staticPanel = NULL;
 
 class CGameUI;
 CGameUI *g_pGameUI = NULL;
