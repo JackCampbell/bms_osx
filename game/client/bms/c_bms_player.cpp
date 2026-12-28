@@ -212,12 +212,8 @@ C_BlackMesaPlayer *C_BlackMesaPlayer::GetLocalBlackMesaPlayer( void )
 	return ToBlackMesaPlayer( C_BasePlayer::GetLocalPlayer() );
 }
 
-//-----------------------------------------------------------------------------
-// Purpose: The local player, or the player it is spectating in first person.
-//-----------------------------------------------------------------------------
-C_BasePlayer *GetLocalOrObservedPlayer( void )
+FORCEINLINE C_BasePlayer *GetPlayerOrObserved( C_BasePlayer *pPlayer )
 {
-	C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
 	if ( pPlayer && pPlayer->GetObserverMode() == OBS_MODE_IN_EYE )
 	{
 		C_BaseEntity *pTarget = pPlayer->GetObserverTarget();
@@ -226,6 +222,29 @@ C_BasePlayer *GetLocalOrObservedPlayer( void )
 	}
 
 	return pPlayer;
+}
+
+FORCEINLINE C_BasePlayer *GetPlayerIfObserving( C_BasePlayer *pPlayer, C_BasePlayer *pTarget )
+{
+	if ( pPlayer && ( pPlayer->GetObserverMode() == OBS_MODE_IN_EYE || pPlayer->GetObserverMode() == OBS_MODE_CHASE ) )
+	{
+		C_BaseEntity *pObserved = pPlayer->GetObserverTarget();
+		if ( !pObserved || !pObserved->IsPlayer() )
+			pObserved = NULL;
+
+		if ( pTarget == pObserved )
+			return pPlayer;
+	}
+
+	return pTarget;
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: The local player, or the player it is spectating in first person.
+//-----------------------------------------------------------------------------
+C_BasePlayer *GetLocalOrObservedPlayer( void )
+{
+	return GetPlayerOrObserved( C_BasePlayer::GetLocalPlayer() );
 }
 
 //-----------------------------------------------------------------------------
@@ -246,19 +265,13 @@ C_BasePlayer *GetLocalOrObservedOrChasedPlayer( void )
 
 C_BaseEntity *GetLocalPlayerIfObserved( C_BaseEntity *pEntity )
 {
-	C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
-	if ( pPlayer && ( pPlayer->GetObserverMode() == OBS_MODE_IN_EYE || pPlayer->GetObserverMode() == OBS_MODE_CHASE ) )
-	{
-		if ( pEntity == ToBasePlayer( pPlayer->GetObserverTarget() ) )
-			return pPlayer;
-	}
-
-	return pEntity;
+	return GetPlayerIfObserving( C_BasePlayer::GetLocalPlayer(), static_cast< C_BasePlayer * >( pEntity ) );
 }
 
 bool IsLocalPlayerEntity( const C_BaseEntity *pEntity )
 {
-	return pEntity == C_BasePlayer::GetLocalPlayer();
+	const C_BasePlayer *pPlayer = static_cast< const C_BasePlayer * >( pEntity );
+	return pPlayer == C_BasePlayer::GetLocalPlayer();
 }
 
 bool IsLocalOrObservedPlayer( const C_BaseEntity *pEntity )
