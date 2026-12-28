@@ -4951,65 +4951,66 @@ bool CNPC_Nihilanth::TelePropWave( int nCount, int nMax, float flRadius, NIHI_TE
 	bool bFound = TelePropGetNodesForCurrentAttack( GetEnemy()->GetAbsOrigin(), flRadius, nMax, listNodes );
 	bool bFoundOnFace = TelePropGetNodesForCurrentAttackOnFace( GetEnemy()->GetAbsOrigin(), flRadius, nMax, listNodesOnFace );
 
-	bool bResult = false;
 	if ( !bFound )
 	{
 		Warning( "ERROR!! Nihilanth:TelePropWave -> Ccouldn't find any TeleProp points! \n" );
+		return false;
 	}
-	else
+
+	if ( !bFoundOnFace )
 	{
-		if ( !bFoundOnFace )
-		{
-			Warning( "ERROR!! Nihilanth:TelePropWave -> Ccouldn't find any TeleProp points in Close Range! \n" );
-		}
-
-		int nSpawn = MIN( nMax, listNodes.Count() );
-		int nOnFace = ceil( nSpawn * m_TelePropData.fCountOnFaceRatio );
-		if ( listNodesOnFace.Count() < nOnFace )
-		{
-			DevMsg( "\n NIHI Num of TeleSpawns for CloseRange (%d) is less than required (%d)", listNodesOnFace.Count(), nOnFace );
-			nOnFace = listNodesOnFace.Count();
-		}
-
-		Vector vecEnemy = GetEnemy()->GetAbsOrigin();
-
-		int iOnFace = 0;
-		for ( int i = 0; i < nSpawn; i++ )
-		{
-			int nRand = RandomInt( 0, 100 );
-
-			int iVariant;
-			int nWeight = 0;
-			for ( iVariant = 0; iVariant < data.listVariants.Count() - 1; iVariant++ )
-			{
-				nWeight += data.listVariants[iVariant].fWeight;
-				if ( !( nRand < nWeight ) )
-					continue;
-				break;
-			}
-			const NIHI_TELEPROP_PROP_VARIANT_t &variant = data.listVariants[iVariant];
-
-			Vector vecPos = listNodes[i];
-			float flForceScale = 1.0f;
-			if ( nOnFace > 0 )
-			{
-				nOnFace--;
-				flForceScale = 0.75f;
-				vecPos = listNodesOnFace[iOnFace];
-				iOnFace++;
-			}
-
-			NIHI_TELEPROP_SPAWN_t spawn;
-			spawn.vecPos = vecPos;
-			spawn.variant = variant;
-			spawn.fForceScale = flForceScale;
-			data.listSpawnQueue.AddToTail( spawn );
-		}
-
-		bResult = true;
+		Warning( "ERROR!! Nihilanth:TelePropWave -> Ccouldn't find any TeleProp points in Close Range! \n" );
 	}
 
-	return bResult;
+	int nNodes = listNodes.Count();
+	int nSpawn = nMax;
+	nSpawn = std::min( nSpawn, nNodes );
+	int nOnFace = ceil( nSpawn * m_TelePropData.fCountOnFaceRatio );
+	if ( listNodesOnFace.Count() < nOnFace )
+	{
+		DevMsg( "\n NIHI Num of TeleSpawns for CloseRange (%d) is less than required (%d)", listNodesOnFace.Count(), nOnFace );
+		nOnFace = listNodesOnFace.Count();
+	}
+
+	Vector vecEnemy = GetEnemy()->GetAbsOrigin();
+
+	int iOnFace = 0;
+	for ( int i = 0; i < nSpawn; i++ )
+	{
+		int nRand = RandomInt( 0, 100 );
+
+		int iVariant;
+		int nWeight = 0;
+		for ( iVariant = 0; iVariant < data.listVariants.Count() - 1; iVariant++ )
+		{
+			nWeight += data.listVariants[iVariant].fWeight;
+			if ( !( nRand < nWeight ) )
+				continue;
+			break;
+		}
+
+		Vector vecPos = listNodes[i];
+		float flForceScale;
+		if ( nOnFace > 0 )
+		{
+			vecPos = listNodesOnFace[iOnFace];
+			iOnFace++;
+			nOnFace--;
+			flForceScale = 0.75f;
+		}
+		else
+		{
+			flForceScale = 1.0f;
+		}
+
+		NIHI_TELEPROP_SPAWN_t spawn;
+		spawn.vecPos = vecPos;
+		spawn.variant = data.listVariants[iVariant];
+		spawn.fForceScale = flForceScale;
+		data.listSpawnQueue.AddToTail( spawn );
+	}
+
+	return true;
 }
 bool CNPC_Nihilanth::TelePropProcessSpawnQueue( bool bForce )
 {
@@ -5522,13 +5523,14 @@ void CNPC_Nihilanth::LaunchMortars( void )
 
 			config.m_vecOrigin = GetAbsOrigin();
 
-			Vector vecDir;
 			int nMode = sk_nihi_mortar_spawn_pos_mode.GetInt();
+			Vector vecDir = vec3_origin;
 			switch ( nMode )
 			{
 			case 0:
 				config.m_vecOrigin = GetEnemy() ? GetEnemy()->GetAbsOrigin() : GetAbsOrigin();
-				vecDir = ( config.m_vecOrigin - GetAbsOrigin() ).Normalized();
+				vecDir = config.m_vecOrigin - GetAbsOrigin();
+				vecDir.NormalizeInPlace();
 				break;
 
 			case 1:
@@ -5537,11 +5539,7 @@ void CNPC_Nihilanth::LaunchMortars( void )
 				UTIL_PredictedPosition( GetEnemy(), sk_nihi_mortar_spawn_pos_prediction.GetFloat(), &vecPredicted );
 				config.m_vecOrigin = vecPredicted;
 				vecDir = config.m_vecOrigin - GetAbsOrigin();
-#ifdef BMS_WIN32_SERVER
-				VectorNormalize( vecDir );
-#else
-				vecDir = vecDir.Normalized();
-#endif
+				vecDir.NormalizeInPlace();
 			}
 				break;
 
@@ -5549,7 +5547,7 @@ void CNPC_Nihilanth::LaunchMortars( void )
 			{
 				vecDir = GetEnemy() ? GetEnemy()->GetAbsOrigin() : GetAbsOrigin();
 				vecDir -= GetAbsOrigin();
-				VectorNormalize( vecDir );
+				vecDir.NormalizeInPlace();
 				config.m_vecOrigin = GetAbsOrigin() + vecDir * sk_nihi_mortar_spawn_pos_push_dist.GetFloat();
 				float flPushDist = sk_nihi_mortar_spawn_pos_push_dist.GetFloat();
 			}
@@ -5561,11 +5559,7 @@ void CNPC_Nihilanth::LaunchMortars( void )
 				UTIL_PredictedPosition( GetEnemy(), sk_nihi_mortar_spawn_pos_prediction.GetFloat(), &vecPredicted );
 				vecDir = vecPredicted;
 				vecDir -= GetAbsOrigin();
-#ifdef BMS_WIN32_SERVER
-				VectorNormalize( vecDir );
-#else
-				vecDir = vecDir.Normalized();
-#endif
+				vecDir.NormalizeInPlace();
 				float flPushDist = sk_nihi_mortar_spawn_pos_push_dist.GetFloat();
 				config.m_vecOrigin = GetAbsOrigin() + vecDir * sk_nihi_mortar_spawn_pos_push_dist.GetFloat();
 			}
@@ -5586,11 +5580,9 @@ void CNPC_Nihilanth::LaunchMortars( void )
 
 			if ( sk_nihi_mortar_p3_spawn_3x.GetBool() )
 			{
-				Vector vecSide( 1, 1, 0 );
-				VectorNormalize( vecSide );
-				Vector vecLeftDir = vecDir - vecSide;
+				Vector vecLeftDir = vecDir - Vector( 1, 1, 0 ).Normalized();
 				Vector vecLeft = GetAbsOrigin() + vecLeftDir * sk_nihi_mortar_spawn_pos_push_dist.GetFloat();
-				Vector vecRightDir = vecDir + vecSide;
+				Vector vecRightDir = vecDir + Vector( 1, 1, 0 ).Normalized();
 				Vector vecRight = GetAbsOrigin() + vecRightDir * sk_nihi_mortar_spawn_pos_push_dist.GetFloat();
 
 				config.m_vecOrigin = vecLeft;

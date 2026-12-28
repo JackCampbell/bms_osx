@@ -254,7 +254,7 @@ struct NIHIParams_t
 // One kind of prop the Nihilanth teleports in
 struct NIHI_TELEPROP_PROP_VARIANT_t
 {
-	NIHI_TELEPROP_PROP_VARIANT_t() {}
+	NIHI_TELEPROP_PROP_VARIANT_t() { fWeight = 0.0f; }
 	NIHI_TELEPROP_PROP_VARIANT_t( const NIHI_TELEPROP_PROP_VARIANT_t &src ) { fWeight = src.fWeight; iszModel = src.iszModel; iszPortalModel = src.iszPortalModel; fPortalScale = src.fPortalScale; }
 
 	float		fWeight;
