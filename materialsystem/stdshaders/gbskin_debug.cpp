@@ -228,7 +228,7 @@ void DrawGBSkin_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
 			}
 
 			{
-				float vParams[4] = { ( float )( int )( !bBlendTintByBaseAlpha && !bHasSelfIllum ), 0.0f, 0.0f, 0.0f };
+				float vParams[4] = { ( float )( int )( !bHasSelfIllum && !bBlendTintByBaseAlpha ), 0.0f, 0.0f, 0.0f };
 				pContextData->m_SemiStaticCmdsOut.SetPixelShaderConstant( 5, vParams, 1 );
 			}
 
@@ -579,7 +579,7 @@ void DrawGBSkin_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 
 		pContextData->m_bFullyOpaque = (nBlendType != BT_BLENDADD) && (nBlendType != BT_BLEND) && !bIsAlphaTested; //dest alpha is free for special use
 
-		int nMossMode = !pContextData->m_bForceMinimal ? GetIntParam( info.m_nMossEnable, params ) : 0;
+		int nMossMode = ( !pContextData->m_bForceMinimal && ( info.m_nMossEnable != -1 ) ) ? params[info.m_nMossEnable]->GetIntValue() : 0;
 		bool bHasMoss = !bPom && !pContextData->m_bHasWebShader && !bHasSelfIllum && nMossMode && IsTextureSet( info.m_nMossTexture, params );
 		bool bSeamless = !pContextData->m_bForceMinimal && bHasMoss && ( info.m_nSeamlessScale != -1 ) && ( params[info.m_nSeamlessScale]->GetFloatValue() > 0.0f );
 #ifdef _MSC_VER
