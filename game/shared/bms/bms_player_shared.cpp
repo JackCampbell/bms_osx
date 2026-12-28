@@ -306,7 +306,8 @@ void CBlackMesaPlayer::CalcPlayerView( Vector& eyeOrigin, QAngle& eyeAngles, flo
 	{
 		Vector vecForward, vecRight, vecUp;
 		AngleVectors( angRecoil, &vecForward, &vecRight, &vecUp );
-		eyeOrigin += vecForward * m_recoilPositionOffset.GetX() + vecRight * m_recoilPositionOffset.GetY() + vecUp * m_recoilPositionOffset.GetZ();
+		Vector vecOffset = vecForward * m_recoilPositionOffset.GetX() + vecRight * m_recoilPositionOffset.GetY() + vecUp * m_recoilPositionOffset.GetZ();
+		eyeOrigin += vecOffset;
 	}
 
 	if ( !prediction->InPrediction() )
@@ -352,7 +353,8 @@ void CBlackMesaPlayer::CalcPlayerView( Vector& eyeOrigin, QAngle& eyeAngles, flo
 	{
 		Vector vecForward, vecRight, vecUp;
 		AngleVectors( angRecoil, &vecForward, &vecRight, &vecUp );
-		eyeOrigin += vecForward * m_recoilPositionOffset.GetX() + vecRight * m_recoilPositionOffset.GetY() + vecUp * m_recoilPositionOffset.GetZ();
+		Vector vecOffset = vecForward * m_recoilPositionOffset.GetX() + vecRight * m_recoilPositionOffset.GetY() + vecUp * m_recoilPositionOffset.GetZ();
+		eyeOrigin += vecOffset;
 	}
 
 	fov = GetFOV();

@@ -476,7 +476,7 @@ bool CBlackMesaGameMovement::DidNormalJump( float flGroundFactor, bool bDucked )
 
 bool CBlackMesaGameMovement::DidAirBoostJump( float flGroundFactor, bool bDucked )
 {
-#ifdef BMS_WIN32_SERVER
+#ifdef _MSC_VER
 	if ( !m_pBlackMesaPlayer->m_JumpData.m_bCanAirBoost )
 		return false;
 	if ( !bDucked )
