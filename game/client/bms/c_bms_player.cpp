@@ -112,9 +112,6 @@ public:
 		return SHADOWS_NONE;
 	}
 
-#ifdef _MSC_VER
-	__declspec(noinline)
-#endif
 	void CreateClientRagdoll( void )
 	{
 		C_BaseEntity *pPlayer = m_hPlayer.Get();
@@ -125,7 +122,7 @@ public:
 				C_BaseAnimating *pAnimating = static_cast< C_BaseAnimating * >( pPlayer );
 
 				SClientRagdollParams params( 2, 2, pPlayer->GetMaxHealth(), m_nDeathFlags, m_ModulationColors );
-				m_hClientRagdoll = pAnimating->C_BaseAnimating::BecomeRagdollOnClient( params );
+				m_hClientRagdoll.Set( pAnimating->C_BaseAnimating::BecomeRagdollOnClient( params ) );
 				CopyRagdollAnimationLayers( pAnimating );
 			}
 		}
