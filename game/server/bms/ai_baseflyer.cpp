@@ -142,7 +142,7 @@ bool CAI_BaseFlyer::MovementCost( int moveType, const Vector &vecStart, const Ve
 		AISquadIter_t iter;
 		for ( CAI_BaseNPC *pMember = GetSquad()->GetFirstMember( &iter ); pMember != NULL; pMember = GetSquad()->GetNextMember( &iter ) )
 		{
-			if ( pMember->IsAlive() && pMember != this )
+			if ( pMember && pMember->IsAlive() && pMember != this )
 			{
 				// Avoid crossing the paths of other flying squad members
 				Vector vecVelocity = pMember->GetAbsVelocity().Normalized();

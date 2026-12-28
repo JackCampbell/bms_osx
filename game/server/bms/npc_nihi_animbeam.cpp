@@ -13,6 +13,9 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
+static float s_flTrackingInterval = 0.01f;
+static float s_flDamageBeamInterval = 0.01f;
+
 #define ANIMBEAM_MODEL	"models/props_xen/c4a4/nihilanth_ff_damage_Beam.mdl"
 
 LINK_ENTITY_TO_CLASS( nihianimbeam, CNihiAnimeBeam );
@@ -138,14 +141,9 @@ void CNihiAnimeBeam::UpdateDirectionFromTarget( CBaseEntity *pTarget, bool bSmoo
 		if ( bSmooth )
 		{
 			Vector vecDelta = vecDir - vecForward;
-			float flDist = vecDelta.Length();
-			float flStep = sk_nihi_ff_tracking_speed.GetFloat() * 0.01f;
-			if ( flDist <= flStep )
-				flStep = flDist;
-
-			VectorNormalize( vecDelta );
-			vecDir = vecForward + vecDelta * flStep;
-			VectorNormalize( vecDir );
+			float flStep = std::min( s_flTrackingInterval * sk_nihi_ff_tracking_speed.GetFloat(), vecDelta.Length() );
+			vecDelta = vecForward + vecDelta.Normalized() * flStep;
+			vecDir = vecDelta.Normalized();
 		}
 
 		QAngle angDir;
@@ -168,8 +166,7 @@ void CNihiAnimeBeam::UpdateDirectionFromTarget( CBaseEntity *pTarget, bool bSmoo
 			VectorNormalize( vecForward );
 		}
 
-		Vector vecEyes = pTarget->EyePosition();
-		m_pBeamTracker->SetEndPos( vecEyes - Vector( 0, 0, 20 ) );
+		m_pBeamTracker->SetEndPos( pTarget->EyePosition() - Vector( 0, 0, 20 ) );
 		m_pBeamTracker->RelinkBeam();
 	}
 }
@@ -219,7 +216,7 @@ void CNihiAnimeBeam::MyThink( void )
 			m_pBeamTracker = NULL;
 		}
 
-		m_fChargeUpFactor = ( gpGlobals->curtime - m_fTimeToSpawnDmgBeam ) / m_fTTLChargeUp + 1.0f;
+		m_fChargeUpFactor = 1.0f - ( m_fTimeToSpawnDmgBeam - gpGlobals->curtime ) / m_fTTLChargeUp;
 		float flFactor = m_fChargeUpFactor;
 
 		if ( flFactor < sk_nihi_ff_chargeup_delay_2.GetFloat() )
@@ -285,38 +282,36 @@ void CNihiAnimeBeam::MyThink( void )
 				return;
 			}
 
-			m_fDamageLength = m_fDamageLength + sk_nihi_ff_damagebeam_speed.GetFloat() * 0.01f;
-			m_fRadiusMdlZ = m_fDamageLength * 0.01f;
+			float flLength = m_fDamageLength + sk_nihi_ff_damagebeam_speed.GetFloat() * s_flDamageBeamInterval;
+			m_fDamageLength = flLength;
+			m_fRadiusMdlZ = flLength * 0.01f;
 
-#ifdef BMS_WIN32_SERVER
-			Vector vecForward;
-			AngleVectors( GetAbsAngles(), &vecForward, NULL, NULL );
-			VectorNormalize( vecForward );
-#else
 			QAngle angles = GetAbsAngles();
 			Vector vecForward, vecUp, vecRight;
 			AngleVectors( angles, &vecForward, &vecRight, &vecUp );
-			VectorNormalize( vecForward );
-			VectorNormalize( vecRight );
-			VectorNormalize( vecUp );
-#endif
+			vecForward.NormalizeInPlace();
+			vecRight.NormalizeInPlace();
+			vecUp.NormalizeInPlace();
 
 			Vector vecOrigin = GetAbsOrigin();
 			Vector vecEnd = vecOrigin + vecForward * m_fDamageLength;
 			float flRadius = sk_nihi_ff_damagebeam_rad.GetFloat();
 
+			Vector vecMins( 0, -flRadius, -flRadius );
+			Vector vecMaxs( m_fDamageLength, flRadius, flRadius );
 			Ray_t ray;
-			ray.Init( vecOrigin, vecEnd, Vector( 0, -flRadius, -flRadius ), Vector( m_fDamageLength, flRadius, flRadius ) );
+			ray.Init( vecOrigin, vecEnd, vecMins, vecMaxs );
 
 			CBaseEntity *pList[256];
 			int nCount = UTIL_EntitiesAlongRay( pList, 256, ray, FL_CLIENT );
+			flRadius *= flRadius;
 			for ( int i = 0; i < nCount; i++ )
 			{
 				if ( !pList[i] )
 					continue;
 
 				Vector vecDelta = pList[i]->GetAbsOrigin() - GetAbsOrigin();
-				if ( vecDelta.Length2DSqr() < flRadius * flRadius )
+				if ( vecDelta.Length2DSqr() < flRadius )
 					continue;
 
 				CTakeDamageInfo info( this, this, sk_nihi_ff_damagebeam_dmg.GetFloat(), DMG_BURN );

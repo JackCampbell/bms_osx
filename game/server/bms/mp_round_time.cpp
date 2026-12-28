@@ -10,22 +10,9 @@
 #endif
 #include "GameEventListener.h"
 #include "bm_mp_gamerules.h"
-#include "mp_round_time.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
-
-bool CTraceFilterTargetName::ShouldHitEntity( IHandleEntity *pHandleEntity, int contentsMask )
-{
-	CBaseEntity *pEntity = EntityFromEntityHandle( pHandleEntity );
-	if ( !pEntity )
-		return false;
-
-	if ( pEntity->NameMatches( m_pszTargetName ) )
-		return false;
-
-	return CTraceFilterSimple::ShouldHitEntity( pHandleEntity, contentsMask );
-}
 
 class CRoundTime : public CPointEntity, private IGameEventListener2
 {

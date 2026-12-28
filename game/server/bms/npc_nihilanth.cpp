@@ -4231,14 +4231,10 @@ void CNPC_Nihilanth::LaunchEnergyBall( int iAttachment, BMDetenatorID iID )
 		DevMsg( "Attachment point %d missing for npc_nihilanth!\n", iAttachment );
 	}
 
-	float flAngularSpeed;
+	float flAngularSpeed = 720.0f;
 	if ( iID == DETENATOR_ELECTRIC_BALL_LARGE_2 || iID == DETENATOR_ELECTRIC_BALL_LARGE )
 	{
 		flAngularSpeed = 750.0f;
-	}
-	else
-	{
-		flAngularSpeed = 720.0f;
 	}
 
 	Vector vecPredicted, vecEnemyPredicted;
@@ -4247,8 +4243,8 @@ void CNPC_Nihilanth::LaunchEnergyBall( int iAttachment, BMDetenatorID iID )
 
 	if ( GetEnemy() )
 	{
-		Vector vecLead = vecEnemyPredicted - GetEnemy()->GetAbsOrigin();
-		Vector vecDir = GetEnemy()->BodyTarget( vecPredicted, true ) + vecLead - vecSrc;
+		Vector vecDir;
+		vecDir = GetEnemy()->BodyTarget( vecPredicted, true ) + ( vecEnemyPredicted - GetEnemy()->GetAbsOrigin() ) - vecSrc;
 		VectorNormalize( vecDir );
 		vecDir += RandomVector( -5.0625f, 5.0625f );
 
@@ -4270,11 +4266,7 @@ void CNPC_Nihilanth::LaunchEnergyBall( int iAttachment, BMDetenatorID iID )
 			value.SetEntity( GetEnemy() );
 			pBall->AcceptInput( "SetTarget", this, this, value, 0 );
 			pBall->SetCollisionGroup( BMSCOLLISION_GROUP_NIHILANTH );
-#ifdef PLATFORM_64BITS
 			pBall->m_flTrackDrag = 0.4f;
-#else
-			*(float *)( (byte *)pBall + 0x4dc ) = 0.4f;	// m_flTrackDrag, protected in CBlackMesaBaseDetonator
-#endif
 		}
 
 		myParams.arrAtks[NIHI_WT_BALLZ].DoAttack( 3.0f );
@@ -4951,79 +4943,82 @@ bool CNPC_Nihilanth::TelePropWave( int nCount, int nMax, float flRadius, NIHI_TE
 	bool bFound = TelePropGetNodesForCurrentAttack( GetEnemy()->GetAbsOrigin(), flRadius, nMax, listNodes );
 	bool bFoundOnFace = TelePropGetNodesForCurrentAttackOnFace( GetEnemy()->GetAbsOrigin(), flRadius, nMax, listNodesOnFace );
 
-	bool bResult = false;
 	if ( !bFound )
 	{
 		Warning( "ERROR!! Nihilanth:TelePropWave -> Ccouldn't find any TeleProp points! \n" );
+		return false;
 	}
-	else
+
+	if ( !bFoundOnFace )
 	{
-		if ( !bFoundOnFace )
-		{
-			Warning( "ERROR!! Nihilanth:TelePropWave -> Ccouldn't find any TeleProp points in Close Range! \n" );
-		}
-
-		int nSpawn = MIN( nMax, listNodes.Count() );
-		int nOnFace = ceil( nSpawn * m_TelePropData.fCountOnFaceRatio );
-		if ( listNodesOnFace.Count() < nOnFace )
-		{
-			DevMsg( "\n NIHI Num of TeleSpawns for CloseRange (%d) is less than required (%d)", listNodesOnFace.Count(), nOnFace );
-			nOnFace = listNodesOnFace.Count();
-		}
-
-		Vector vecEnemy = GetEnemy()->GetAbsOrigin();
-
-		int iOnFace = 0;
-		for ( int i = 0; i < nSpawn; i++ )
-		{
-			int nRand = RandomInt( 0, 100 );
-
-			int iVariant;
-			int nWeight = 0;
-			for ( iVariant = 0; iVariant < data.listVariants.Count() - 1; iVariant++ )
-			{
-				nWeight += data.listVariants[iVariant].fWeight;
-				if ( !( nRand < nWeight ) )
-					continue;
-				break;
-			}
-			const NIHI_TELEPROP_PROP_VARIANT_t &variant = data.listVariants[iVariant];
-
-			Vector vecPos = listNodes[i];
-			float flForceScale = 1.0f;
-			if ( nOnFace > 0 )
-			{
-				nOnFace--;
-				flForceScale = 0.75f;
-				vecPos = listNodesOnFace[iOnFace];
-				iOnFace++;
-			}
-
-			NIHI_TELEPROP_SPAWN_t spawn;
-			spawn.vecPos = vecPos;
-			spawn.variant = variant;
-			spawn.fForceScale = flForceScale;
-			data.listSpawnQueue.AddToTail( spawn );
-		}
-
-		bResult = true;
+		Warning( "ERROR!! Nihilanth:TelePropWave -> Ccouldn't find any TeleProp points in Close Range! \n" );
 	}
 
-	return bResult;
+	int nNodes = listNodes.Count();
+	int nSpawn = nMax;
+	nSpawn = std::min( nSpawn, nNodes );
+	int nOnFace = ceil( nSpawn * m_TelePropData.fCountOnFaceRatio );
+	if ( listNodesOnFace.Count() < nOnFace )
+	{
+		DevMsg( "\n NIHI Num of TeleSpawns for CloseRange (%d) is less than required (%d)", listNodesOnFace.Count(), nOnFace );
+		nOnFace = listNodesOnFace.Count();
+	}
+
+	Vector vecEnemy = GetEnemy()->GetAbsOrigin();
+
+	int iOnFace = 0;
+	for ( int i = 0; i < nSpawn; i++ )
+	{
+		int nRand = RandomInt( 0, 100 );
+
+		int iVariant;
+		int nWeight = 0;
+		for ( iVariant = 0; iVariant < data.listVariants.Count() - 1; iVariant++ )
+		{
+			nWeight += data.listVariants[iVariant].fWeight;
+			if ( !( nRand < nWeight ) )
+				continue;
+			break;
+		}
+
+		Vector vecPos = listNodes[i];
+		float flForceScale;
+		if ( nOnFace > 0 )
+		{
+			vecPos = listNodesOnFace[iOnFace];
+			iOnFace++;
+			nOnFace--;
+			flForceScale = 0.75f;
+		}
+		else
+		{
+			flForceScale = 1.0f;
+		}
+
+		NIHI_TELEPROP_SPAWN_t spawn;
+		spawn.vecPos = vecPos;
+		spawn.variant = data.listVariants[iVariant];
+		spawn.fForceScale = flForceScale;
+		data.listSpawnQueue.AddToTail( spawn );
+	}
+
+	return true;
 }
+// Share of the activation time a teleported prop spends hovering
+static float s_flTelePropHoverRatio = 0.5f;
+
 bool CNPC_Nihilanth::TelePropProcessSpawnQueue( bool bForce )
 {
 	if ( m_TelePropData.fNextSpawnTime > gpGlobals->curtime && !bForce )
 		return true;
 
-	int nSpawn = m_TelePropData.listSpawnQueue.Count();
-	int nOne = ( nSpawn > 0 ) ? 1 : 0;
-	if ( !bForce )
-		nSpawn = nOne;
+	int nSpawn = ( m_TelePropData.listSpawnQueue.Count() > 0 ) ? 1 : 0;
+	if ( bForce )
+		nSpawn = m_TelePropData.listSpawnQueue.Count();
 
-	float flTimeToActivate = m_TelePropData.fTimeToActivate;
-	float flHalfTime = flTimeToActivate * 0.5f;
-	float flTimeToLive = sk_nihi_teleprop_time_to_live.GetFloat() + flTimeToActivate;
+	float flHoverTime = m_TelePropData.fTimeToActivate * s_flTelePropHoverRatio;
+	float flSpawnTime = m_TelePropData.fTimeToActivate * ( 1.0f - s_flTelePropHoverRatio );
+	float flTimeToLive = flSpawnTime + flHoverTime + sk_nihi_teleprop_time_to_live.GetFloat();
 	float flForceStart = sk_nihi_teloported_junk_launch_force_starting_p1.GetFloat();
 	float flForceEnd = sk_nihi_teloported_junk_launch_force_ending_p1.GetFloat();
 
@@ -5045,12 +5040,15 @@ bool CNPC_Nihilanth::TelePropProcessSpawnQueue( bool bForce )
 		flForceStart = sk_nihi_teloported_junk_launch_force_starting_p4.GetFloat();
 		flForceEnd = sk_nihi_teloported_junk_launch_force_ending_p4.GetFloat();
 		break;
+
+	default:
+		break;
 	}
 
 	for ( int i = 0; i < nSpawn; i++ )
 	{
 		NIHI_TELEPROP_SPAWN_t spawn = m_TelePropData.listSpawnQueue[i];
-		CNihiPortalsTeleProp::Shoot( this, spawn.vecPos, GetEnemy(), spawn.variant, flHalfTime, flTimeToLive, flHalfTime, spawn.fForceScale * flForceStart, flForceEnd * spawn.fForceScale );
+		CNihiPortalsTeleProp::Shoot( this, spawn.vecPos, GetEnemy(), spawn.variant, flSpawnTime, flTimeToLive, flHoverTime, spawn.fForceScale * flForceStart, flForceEnd * spawn.fForceScale );
 	}
 
 	m_TelePropData.listSpawnQueue.RemoveMultipleFromHead( nSpawn );
@@ -5249,9 +5247,6 @@ void CNPC_Nihilanth::LaunchSummon( void )
 
 	m_SummonData.Reset();
 
-	float flSteps;
-	float flTimeBetweenSpawns;
-
 	switch ( nState )
 	{
 	case NH_STATE_PHASE1:
@@ -5259,25 +5254,21 @@ void CNPC_Nihilanth::LaunchSummon( void )
 		{
 			int arrCount[5];
 			int arrNodes[5];
-			float flMaxRad = 500.0f;
 			int nTotalNodes = 5;
+			float flMaxRad = 500.0f;
 			int nTypes = m_SummonData.m_listSummonTypes.Count();
 			for ( int i = 0; i < nTypes; i++ )
 			{
 				const NIHI_SUMMON_NPC_TYPE_t &type = m_SummonData.m_listSummonTypes[i];
-				int nCount = RandomInt( type.nMin, type.nMax ) * 1.0f;
-				arrCount[i] = nCount;
-				if ( m_listPylons.Count() > 3 || m_listPylons.Count() == 1 )
+				arrCount[i] = RandomInt( type.nMin, type.nMax ) * 1.0f;
+				if ( m_listPylons.Count() >= 4 || m_listPylons.Count() == 1 )
 				{
-					if ( nCount < 2 )
-						nCount = 2;
-					arrCount[i] = nCount;
+					arrCount[i] = std::max( arrCount[i], 2 );
 				}
-
-				flMaxRad = Max( flMaxRad, type.fRadMax );
 
 				arrNodes[i] = ceil( (float)arrCount[i] / (float)type.nPerNode );
 				nTotalNodes += arrNodes[i];
+				flMaxRad = std::max( flMaxRad, type.fRadMax );
 			}
 
 			SummonGatherNodes( nTotalNodes, flMaxRad );
@@ -5292,8 +5283,13 @@ void CNPC_Nihilanth::LaunchSummon( void )
 			}
 
 			float flTotal = sk_nihi_summon_time_total.GetFloat();
-			flTimeBetweenSpawns = sk_nihi_summon_time_between_spawns.GetFloat();
-			flSteps = ceil( flTotal / flTimeBetweenSpawns );
+			float flTimeBetweenSpawns = sk_nihi_summon_time_between_spawns.GetFloat();
+			int nSteps = ceil( flTotal / flTimeBetweenSpawns ) - 1.0;
+
+			m_SummonData.m_fSummonNextSpawnTime = 0;
+			m_SummonData.m_fSummonTimeBetweenSpawns = flTimeBetweenSpawns;
+			m_SummonData.m_nSummonSpawnSteps = nSteps;
+			m_SummonData.m_nSummonPerSpawn = ceil( m_SummonData.m_listSummonSpawnQueue.Count() / nSteps );
 		}
 		break;
 
@@ -5304,17 +5300,15 @@ void CNPC_Nihilanth::LaunchSummon( void )
 		{
 			int arrCount[5];
 			int arrNodes[5];
-			float flMaxRad = 500.0f;
 			int nTotalNodes = 5;
+			float flMaxRad = 500.0f;
 			for ( int i = 0; i < m_SummonData.m_listSummonTypes.Count(); i++ )
 			{
 				const NIHI_SUMMON_NPC_TYPE_t &type = m_SummonData.m_listSummonTypes[i];
 				arrCount[i] = RandomInt( type.nMin, type.nMax );
-
-				flMaxRad = Max( flMaxRad, type.fRadMax );
-
 				arrNodes[i] = ceil( (float)arrCount[i] / (float)type.nPerNode );
 				nTotalNodes += arrNodes[i];
+				flMaxRad = std::max( flMaxRad, type.fRadMax );
 			}
 
 			SummonGatherNodes( nTotalNodes, flMaxRad );
@@ -5329,8 +5323,13 @@ void CNPC_Nihilanth::LaunchSummon( void )
 			}
 
 			float flTotal = sk_nihi_summon_time_total.GetFloat();
-			flTimeBetweenSpawns = sk_nihi_summon_time_between_spawns.GetFloat();
-			flSteps = ceil( flTotal / flTimeBetweenSpawns );
+			float flTimeBetweenSpawns = sk_nihi_summon_time_between_spawns.GetFloat();
+			int nSteps = ceil( flTotal / flTimeBetweenSpawns ) - 1.0;
+
+			m_SummonData.m_fSummonNextSpawnTime = 0;
+			m_SummonData.m_fSummonTimeBetweenSpawns = flTimeBetweenSpawns;
+			m_SummonData.m_nSummonSpawnSteps = nSteps;
+			m_SummonData.m_nSummonPerSpawn = ceil( m_SummonData.m_listSummonSpawnQueue.Count() / nSteps );
 		}
 		break;
 
@@ -5338,11 +5337,6 @@ void CNPC_Nihilanth::LaunchSummon( void )
 		return;
 	}
 
-	int nSteps = flSteps - 1.0;
-	m_SummonData.m_fSummonNextSpawnTime = 0;
-	m_SummonData.m_fSummonTimeBetweenSpawns = flTimeBetweenSpawns;
-	m_SummonData.m_nSummonSpawnSteps = nSteps;
-	m_SummonData.m_nSummonPerSpawn = m_SummonData.m_listSummonSpawnQueue.Count() / nSteps;
 }
 
 bool CNPC_Nihilanth::SummonProcessSpawnQueue( void )
@@ -5526,13 +5520,14 @@ void CNPC_Nihilanth::LaunchMortars( void )
 
 			config.m_vecOrigin = GetAbsOrigin();
 
-			Vector vecDir;
 			int nMode = sk_nihi_mortar_spawn_pos_mode.GetInt();
+			Vector vecDir = vec3_origin;
 			switch ( nMode )
 			{
 			case 0:
 				config.m_vecOrigin = GetEnemy() ? GetEnemy()->GetAbsOrigin() : GetAbsOrigin();
-				vecDir = ( config.m_vecOrigin - GetAbsOrigin() ).Normalized();
+				vecDir = config.m_vecOrigin - GetAbsOrigin();
+				vecDir.NormalizeInPlace();
 				break;
 
 			case 1:
@@ -5541,11 +5536,7 @@ void CNPC_Nihilanth::LaunchMortars( void )
 				UTIL_PredictedPosition( GetEnemy(), sk_nihi_mortar_spawn_pos_prediction.GetFloat(), &vecPredicted );
 				config.m_vecOrigin = vecPredicted;
 				vecDir = config.m_vecOrigin - GetAbsOrigin();
-#ifdef BMS_WIN32_SERVER
-				VectorNormalize( vecDir );
-#else
-				vecDir = vecDir.Normalized();
-#endif
+				vecDir.NormalizeInPlace();
 			}
 				break;
 
@@ -5553,7 +5544,7 @@ void CNPC_Nihilanth::LaunchMortars( void )
 			{
 				vecDir = GetEnemy() ? GetEnemy()->GetAbsOrigin() : GetAbsOrigin();
 				vecDir -= GetAbsOrigin();
-				VectorNormalize( vecDir );
+				vecDir.NormalizeInPlace();
 				config.m_vecOrigin = GetAbsOrigin() + vecDir * sk_nihi_mortar_spawn_pos_push_dist.GetFloat();
 				float flPushDist = sk_nihi_mortar_spawn_pos_push_dist.GetFloat();
 			}
@@ -5565,11 +5556,7 @@ void CNPC_Nihilanth::LaunchMortars( void )
 				UTIL_PredictedPosition( GetEnemy(), sk_nihi_mortar_spawn_pos_prediction.GetFloat(), &vecPredicted );
 				vecDir = vecPredicted;
 				vecDir -= GetAbsOrigin();
-#ifdef BMS_WIN32_SERVER
-				VectorNormalize( vecDir );
-#else
-				vecDir = vecDir.Normalized();
-#endif
+				vecDir.NormalizeInPlace();
 				float flPushDist = sk_nihi_mortar_spawn_pos_push_dist.GetFloat();
 				config.m_vecOrigin = GetAbsOrigin() + vecDir * sk_nihi_mortar_spawn_pos_push_dist.GetFloat();
 			}
@@ -5590,12 +5577,11 @@ void CNPC_Nihilanth::LaunchMortars( void )
 
 			if ( sk_nihi_mortar_p3_spawn_3x.GetBool() )
 			{
-				Vector vecSide( 1, 1, 0 );
-				VectorNormalize( vecSide );
-				Vector vecLeftDir = vecDir - vecSide;
-				Vector vecLeft = GetAbsOrigin() + vecLeftDir * sk_nihi_mortar_spawn_pos_push_dist.GetFloat();
-				Vector vecRightDir = vecDir + vecSide;
-				Vector vecRight = GetAbsOrigin() + vecRightDir * sk_nihi_mortar_spawn_pos_push_dist.GetFloat();
+				Vector vecRight;
+				Vector vecOffset = vecDir - Vector( 1, 1, 0 ).Normalized();
+				Vector vecLeft = GetAbsOrigin() + vecOffset * sk_nihi_mortar_spawn_pos_push_dist.GetFloat();
+				vecOffset = vecDir + Vector( 1, 1, 0 ).Normalized();
+				vecRight = GetAbsOrigin() + vecOffset * sk_nihi_mortar_spawn_pos_push_dist.GetFloat();
 
 				config.m_vecOrigin = vecLeft;
 				m_AttackBlastRain.LaunchBlastRainOnPoints( listMortarOffsetsFinal, config, 1, vec3_origin, ( m_tNHState == NH_STATE_PHASE3 || m_tNHState == NH_STATE_PHASE4 ) ? this : NULL, true );

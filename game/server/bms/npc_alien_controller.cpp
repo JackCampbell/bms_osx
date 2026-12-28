@@ -892,34 +892,33 @@ bool CNPC_AlienController::MovementCost( int moveType, const Vector &vecStart, c
 
 bool CNPC_AlienController::OverrideMove( float flInterval )
 {
-#ifdef BMS_WIN32_SERVER
-	if ( !BaseClass::OverrideMove( flInterval ) )
+	if ( BaseClass::OverrideMove( flInterval ) )
 	{
-		CSoundEnt::InsertSound( SOUND_DANGER, GetAbsOrigin(), 128, flInterval, this );
-		return false;
-	}
-#else
-	BaseClass::OverrideMove( flInterval );
-#endif
-
-	if ( GetSquad() && GetEnemy() )
-	{
-		AISquadIter_t iter;
-		for ( CAI_BaseNPC *pMember = GetSquad()->GetFirstMember( &iter ); pMember; pMember = GetSquad()->GetNextMember( &iter ) )
+		if ( GetSquad() && GetEnemy() )
 		{
-			if ( pMember->IsAlive() && pMember != this )
+			AISquadIter_t iter;
+			for ( CAI_BaseNPC *pMember = GetSquad()->GetFirstMember( &iter ); pMember; pMember = GetSquad()->GetNextMember( &iter ) )
 			{
-				GetLocalNavigator()->AddObstacle( pMember->GetAbsOrigin() + pMember->GetAbsVelocity() * flInterval, m_flNearAttackDistance, AIMST_AVOID_OBJECT );
+				if ( pMember && pMember->IsAlive() && pMember != this )
+				{
+					GetLocalNavigator()->AddObstacle( pMember->GetAbsOrigin() + pMember->GetAbsVelocity() * flInterval, m_flNearAttackDistance, AIMST_AVOID_OBJECT );
+				}
 			}
 		}
+
+		if ( GetCurrentTarget() )
+		{
+			if ( GetCurrentTarget()->VPhysicsGetObject() )
+			{
+				GetLocalNavigator()->AddObstacle( GetCurrentTarget()->GetAbsOrigin(), sk_controller_enemy_avoidance_distance.GetFloat(), AIMST_AVOID_OBJECT );
+			}
+		}
+
+		return true;
 	}
 
-	if ( GetCurrentTarget() && GetCurrentTarget()->VPhysicsGetObject() )
-	{
-		GetLocalNavigator()->AddObstacle( GetCurrentTarget()->GetAbsOrigin(), sk_controller_enemy_avoidance_distance.GetFloat(), AIMST_AVOID_OBJECT );
-	}
-
-	return true;
+	CSoundEnt::InsertSound( SOUND_DANGER, GetAbsOrigin(), 128, flInterval, this );
+	return false;
 }
 
 int CNPC_AlienController::RangeAttack1Conditions( float flDot, float flDist )
@@ -943,7 +942,7 @@ void CNPC_AlienController::ValidateGoalPosition( Vector &vecGoal )
 		Vector vecDir = vecGoal - GetCurrentTarget()->GetAbsOrigin();
 		vecDir.z = 0;
 		VectorNormalize( vecDir );
-		vecGoal += vecDir * ( random->RandomInt( -1, 1 ) * flDist );
+		VectorMA( vecGoal, random->RandomInt( -1, 1 ) * flDist, vecDir, vecGoal );
 		vecGoal.z += m_flNearAttackDistance;
 	}
 
@@ -954,7 +953,7 @@ void CNPC_AlienController::ValidateGoalPosition( Vector &vecGoal )
 		Vector vecDir = vecGoal - GetCurrentTarget()->GetAbsOrigin();
 		vecDir.z = 0;
 		VectorNormalize( vecDir );
-		vecGoal += vecDir * ( random->RandomInt( -1, 0 ) * flDist );
+		VectorMA( vecGoal, random->RandomInt( -1, 0 ) * flDist, vecDir, vecGoal );
 		vecGoal.z += GetCurrentTarget()->GetAbsOrigin().z + 150.0f;
 	}
 	BaseClass::ValidateGoalPosition( vecGoal );
@@ -992,12 +991,11 @@ void CNPC_AlienController::ComputeLinearVelocity( const float &flInterval )
 	BaseClass::ComputeLinearVelocity( vecAccel, flInterval, vecVelocity );
 
 	trace_t tr;
-	UTIL_TraceHull( GetAbsOrigin(), GetAbsOrigin() + vecVelocity, NAI_Hull::Mins( GetHullType() ), NAI_Hull::Maxs( GetHullType() ), MASK_NPCSOLID, this, COLLISION_GROUP_NONE, &tr );
+	UTIL_TraceHull( GetAbsOrigin(), GetAbsOrigin() + vecVelocity, GetHullMins(), GetHullMaxs(), MASK_NPCSOLID, this, COLLISION_GROUP_NONE, &tr );
 	if ( tr.fraction < 1.0f )
 	{
-		float flRem = ( vecVelocity * ( 1.0f - tr.fraction ) * flInterval ).Length();
-		Vector vecPush = tr.plane.normal / flInterval;
-		vecPush *= flRem;
+		float flRem = ( vecVelocity * flInterval * ( 1.0f - tr.fraction ) ).Length();
+		Vector vecPush = tr.plane.normal * flRem / flInterval;
 		if ( vecPush.z < 0.0f )
 		{
 			float flFloor = GetFloorZ( GetAbsOrigin() );
@@ -1005,13 +1003,10 @@ void CNPC_AlienController::ComputeLinearVelocity( const float &flInterval )
 				vecPush.z = 0.0f;
 		}
 
-#ifdef BMS_WIN32_SERVER
-		Vector vecDir = -vecPush.Normalized();
-#else
 		VectorNormalize( vecPush );
 		Vector vecDir = -vecPush;
-#endif
-		Vector vecReflect = ( tr.plane.normal * 2.0f ) * ( -DotProduct( vecDir, tr.plane.normal ) ) + vecDir;
+		float flDot = -DotProduct( vecDir, tr.plane.normal );
+		Vector vecReflect = tr.plane.normal * 2.0f * flDot + vecDir;
 		vecVelocity += vecReflect * clamp( vecVelocity.Length(), 100.0f, 400.0f );
 	}
 

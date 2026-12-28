@@ -361,55 +361,49 @@ void CNPC_Xontroller::PainSound( const CTakeDamageInfo &info )
 //-----------------------------------------------------------------------------
 bool CNPC_Xontroller::OverrideMove( float flInterval )
 {
-	if ( !BaseClass::OverrideMove( flInterval ) )
-		return false;
-
-	if ( gpGlobals->curtime > m_flNextObstacleCheckTime )
+	if ( BaseClass::OverrideMove( flInterval ) )
 	{
-		m_flNextObstacleCheckTime = gpGlobals->curtime + RandomFloat( 0.125f, 0.5f );
-
-		if ( GetSquad() )
+		float flCurTime = gpGlobals->curtime;
+		if ( flCurTime > m_flNextObstacleCheckTime )
 		{
-			AISquadIter_t iter;
-			for ( CAI_BaseNPC *pMember = GetSquad()->GetFirstMember( &iter ); pMember; pMember = GetSquad()->GetNextMember( &iter ) )
+			m_flNextObstacleCheckTime = flCurTime + RandomFloat( 0.125f, 0.5f );
+
+			if ( GetSquad() )
 			{
-				if ( pMember->IsAlive() && pMember != this )
+				AISquadIter_t iter;
+				for ( CAI_BaseNPC *pMember = GetSquad()->GetFirstMember( &iter ); pMember; pMember = GetSquad()->GetNextMember( &iter ) )
 				{
-#ifdef BMS_WIN32_SERVER
-					float flRadius = pMember->CollisionProp()->BoundingRadius() * 1.125f;
-					GetLocalNavigator()->AddObstacle( pMember->GetAbsOrigin() + pMember->GetAbsVelocity() * flInterval, flRadius, AIMST_AVOID_OBJECT );
-#else
-					float flRadius = pMember->CollisionProp()->BoundingRadius();
-					GetLocalNavigator()->AddObstacle( pMember->GetAbsVelocity() * flInterval + pMember->GetAbsOrigin(), flRadius * 1.125f, AIMST_AVOID_OBJECT );
-#endif
+					if ( pMember && pMember->IsAlive() && pMember != this )
+					{
+						float flRadius = pMember->CollisionProp()->BoundingRadius() * 1.125f;
+						GetLocalNavigator()->AddObstacle( pMember->GetAbsOrigin() + pMember->GetAbsVelocity() * flInterval, flRadius, AIMST_AVOID_NPC );
+					}
+				}
+			}
+
+			CBaseEntity *pEntity;
+			for ( CEntitySphereQuery sphere( GetAbsOrigin(), 256.0f, FL_NPC | FL_FAKECLIENT | FL_CLIENT, PARTITION_ENGINE_SOLID_EDICTS ); ( pEntity = sphere.GetCurrentEntity() ) != NULL; sphere.NextEntity() )
+			{
+				CBaseCombatCharacter *pBCC = dynamic_cast<CBaseCombatCharacter *>( pEntity );
+				if ( pBCC && pBCC != this && !pBCC->IsMarkedForDeletion() && IRelationType( pBCC ) != D_HT )
+				{
+					float flRadius = pBCC->CollisionProp()->BoundingRadius() * 1.125f;
+					GetLocalNavigator()->AddObstacle( pBCC->GetAbsOrigin() + pBCC->GetAbsVelocity() * flInterval, flRadius, AIMST_AVOID_NPC );
 				}
 			}
 		}
 
-		CBaseEntity *pEntity;
-		for ( CEntitySphereQuery sphere( GetAbsOrigin(), 256.0f, FL_NPC | FL_FAKECLIENT | FL_CLIENT, PARTITION_ENGINE_SOLID_EDICTS ); ( pEntity = sphere.GetCurrentEntity() ) != NULL; sphere.NextEntity() )
-		{
-			CBaseCombatCharacter *pBCC = dynamic_cast<CBaseCombatCharacter *>( pEntity );
-			if ( pBCC && pBCC != this && !pBCC->IsMarkedForDeletion() && IRelationType( pBCC ) != D_HT )
-			{
-#ifdef BMS_WIN32_SERVER
-				float flRadius = pBCC->CollisionProp()->BoundingRadius() * 1.125f;
-				GetLocalNavigator()->AddObstacle( pBCC->GetAbsOrigin() + pBCC->GetAbsVelocity() * flInterval, flRadius, AIMST_AVOID_OBJECT );
-#else
-				float flRadius = pBCC->CollisionProp()->BoundingRadius();
-				GetLocalNavigator()->AddObstacle( pBCC->GetAbsVelocity() * flInterval + pBCC->GetAbsOrigin(), flRadius * 1.125f, AIMST_AVOID_OBJECT );
-#endif
-			}
-		}
+		return true;
 	}
 
-	return true;
+	return false;
 }
 
 //-----------------------------------------------------------------------------
 int CNPC_Xontroller::OnTakeDamage( const CTakeDamageInfo &info )
 {
-	if ( dynamic_cast<CNPC_Xontroller *>( info.GetAttacker() ) )
+	CNPC_Xontroller *pAttacker = dynamic_cast<CNPC_Xontroller *>( info.GetAttacker() );
+	if ( pAttacker )
 		return 0;
 
 	CTakeDamageInfo newInfo = info;
@@ -592,13 +586,12 @@ void CNPC_Xontroller::UpdateMovementGesture( Activity activity, float flWeight )
 //-----------------------------------------------------------------------------
 void CNPC_Xontroller::UpdateMovementGestureWeights( void )
 {
-#ifdef _MSC_VER
 	float flCurTime = gpGlobals->curtime;
 	if ( flCurTime < m_flFlightWeightNextTimeUpdate )
 		return;
 
-	m_flFlightWeightNextTimeUpdate = m_flFlightWeightInterpolationDurationTime + flCurTime;
 	m_flFlightWeightStartingTimeUpdate = flCurTime;
+	m_flFlightWeightNextTimeUpdate = m_flFlightWeightInterpolationDurationTime + flCurTime;
 	m_flFlightForwardWeightPrevious = m_flFlightForwardWeightTarget;
 	m_flFlightUpWeightPrevious = m_flFlightUpWeightTarget;
 
@@ -631,47 +624,11 @@ void CNPC_Xontroller::UpdateMovementGestureWeights( void )
 	Vector vecForward, vecRight, vecUp;
 	GetVectors( &vecForward, &vecRight, &vecUp );
 
-	m_flFlightForwardWeightTarget = clamp( fabs( DotProduct( vecVelocity, vecForward ) ) - fabs( DotProduct( vecVelocity, vecRight ) ) * 0.5f, 0.0f, 1.0f );
-	m_flFlightUpWeightTarget = fabs( DotProduct( vecVelocity, vecUp ) );
-#else
-	if ( gpGlobals->curtime < m_flFlightWeightNextTimeUpdate )
-		return;
-
-	m_flFlightWeightStartingTimeUpdate = gpGlobals->curtime;
-	m_flFlightWeightNextTimeUpdate = m_flFlightWeightInterpolationDurationTime + gpGlobals->curtime;
-	m_flFlightForwardWeightPrevious = m_flFlightForwardWeightTarget;
-	m_flFlightUpWeightPrevious = m_flFlightUpWeightTarget;
-
-	bool bAttacking = IsPlayingGesture( (Activity)ACT_XONTROLLER_ATTACK_HANDS ) ||
-		IsPlayingGesture( (Activity)ACT_XONTROLLER_ATTACK_HEAD ) ||
-		IsPlayingGesture( (Activity)ACT_XONTROLLER_TELEKINESIS_THROW ) ||
-		IsPlayingGesture( (Activity)ACT_XONTROLLER_TELEKINESIS_SMASH ) ||
-		IsPlayingGesture( (Activity)ACT_XONTROLLER_MIND_CONTROL );
-
-	switch ( GetActivity() )
-	{
-	case ACT_IDLE:
-	case ACT_WALK:
-	case ACT_RUN:
-	case ACT_FLY:
-		if ( !bAttacking )
-			break;
-
-	default:
-		m_flFlightForwardWeightTarget = 0.0f;
-		m_flFlightUpWeightTarget = 0.0f;
-		return;
-	}
-
-	Vector vecVelocity = GetAbsVelocity();
-	vecVelocity.NormalizeInPlace();
-
-	Vector vecForward, vecRight, vecUp;
-	GetVectors( &vecForward, &vecRight, &vecUp );
-
-	m_flFlightUpWeightTarget = fabs( DotProduct( vecVelocity, vecUp ) );
-	m_flFlightForwardWeightTarget = clamp( fabs( DotProduct( vecVelocity, vecForward ) ) - fabs( DotProduct( vecVelocity, vecRight ) ) * 0.5f, 0.0f, 1.0f );
-#endif
+	float flForward = fabs( DotProduct( vecVelocity, vecForward ) );
+	float flRight = fabs( DotProduct( vecVelocity, vecRight ) );
+	float flUp = fabs( DotProduct( vecVelocity, vecUp ) );
+	m_flFlightForwardWeightTarget = clamp( flForward - flRight * 0.5f, 0.0f, 1.0f );
+	m_flFlightUpWeightTarget = flUp;
 }
 
 //-----------------------------------------------------------------------------
@@ -794,48 +751,30 @@ bool CNPC_Xontroller::CanTakeOwnershipOverSelectedPawn( CNPC_Xort *pPawn ) const
 //-----------------------------------------------------------------------------
 bool CNPC_Xontroller::IsMassCenterOfPhysicsObjectVisibleAtOffset( const CBaseEntity *pViewer, const CBaseEntity *pObject, Vector vecOffset ) const
 {
-#ifdef BMS_WIN32_SERVER
 	if ( !pViewer )
 		return false;
 	if ( !pObject )
-#else
-	if ( !pViewer || !pObject )
-#endif
 		return false;
 
 	IPhysicsObject *pPhysics = pObject->VPhysicsGetObject();
 	if ( !pPhysics )
 		return false;
 
-	Vector vecEye = pViewer->GetViewOffset() + pViewer->GetAbsOrigin();
+	Vector vecEye = pViewer->GetAbsOrigin() + pViewer->GetViewOffset();
 
 	Vector vecMassCenter;
 	pPhysics->LocalToWorld( &vecMassCenter, pPhysics->GetMassCenterLocalSpace() );
 
 	Vector vecDir = vecMassCenter - vecEye;
-#ifdef BMS_WIN32_SERVER
 	trace_t tr;
 	UTIL_TraceLine( vecEye, vecEye + vecDir.Normalized() * 65536.0f, MASK_VISIBLE_AND_NPCS, pViewer, COLLISION_GROUP_NONE, &tr );
-	if ( tr.m_pEnt == pObject )
-	{
-		tr.endpos += vecOffset;
-		trace_t trBack;
-		UTIL_TraceLine( tr.endpos, tr.startpos, MASK_VISIBLE_AND_NPCS, pObject, COLLISION_GROUP_NONE, &trBack );
-		return trBack.m_pEnt == pViewer;
-	}
-	return false;
-#else
-	VectorNormalize( vecDir );
-
-	trace_t tr;
-	UTIL_TraceLine( vecEye, vecEye + vecDir * 65536.0f, MASK_VISIBLE_AND_NPCS, pViewer, COLLISION_GROUP_NONE, &tr );
 	if ( tr.m_pEnt != pObject )
 		return false;
 
+	tr.endpos += vecOffset;
 	trace_t trBack;
-	UTIL_TraceLine( tr.endpos + vecOffset, tr.startpos, MASK_VISIBLE_AND_NPCS, pObject, COLLISION_GROUP_NONE, &trBack );
+	UTIL_TraceLine( tr.endpos, tr.startpos, MASK_VISIBLE_AND_NPCS, pObject, COLLISION_GROUP_NONE, &trBack );
 	return trBack.m_pEnt == pViewer;
-#endif
 }
 
 //-----------------------------------------------------------------------------
@@ -1050,23 +989,20 @@ void CNPC_Xontroller::TelekinesisThrowSelectedObjects( bool bSmash )
 //-----------------------------------------------------------------------------
 void CNPC_Xontroller::ExecuteAvoidanceInDirection( const Vector &vecDirection )
 {
-	if ( gpGlobals->curtime < m_flNextDodgeAvailableTime )
+	float flCurTime = gpGlobals->curtime;
+	if ( flCurTime < m_flNextDodgeAvailableTime )
 		return;
 
-	m_flNextDodgeAvailableTime = gpGlobals->curtime + sk_xontroller_dodge_span_abosolute_minimum.GetFloat();
+	m_flNextDodgeAvailableTime = flCurTime + sk_xontroller_dodge_span_abosolute_minimum.GetFloat();
 
 	Vector vecDir = ( vecDirection + m_vecLastAvoidanceDirection * 0.5f ).Normalized();
 	m_vecLastAvoidanceDirection = vecDir;
 
-	vecDir *= ( GetMaxSpeed() * 1.5f );
+	float flSpeed = GetMaxSpeed() * 1.5f;
+	vecDir *= flSpeed;
 	ApplyAbsVelocityImpulse( vecDir );
 
-#ifdef BMS_WIN32_SERVER
-	QAngle angVelocity = GetLocalAngularVelocity();
-	angVelocity += QAngle( vecDir.y, vecDir.z, vecDir.x );
-#else
 	QAngle angVelocity = GetLocalAngularVelocity() + QAngle( vecDir.y, vecDir.z, vecDir.x );
-#endif
 	Vector2D vecPitchLimit = GetThetaPitchLimit();
 	Vector2D vecRollLimit = GetThetaRollLimit();
 	angVelocity.x = Clamp( angVelocity.x, vecPitchLimit.x, vecPitchLimit.y );
@@ -1175,12 +1111,7 @@ void CNPC_Xontroller::NotifyAboutTelekinesisObject( const CBaseEntity *pObject, 
 	AngleVectors( angObject, NULL, &vecRight, &vecUp );
 
 	Vector vecSide = ( vecRight * RandomFloat( -1.0f, 1.0f ) + vecUp * RandomFloat( -1.0f, 1.0f ) ).Normalized();
-#ifdef BMS_WIN32_SERVER
-	Vector vecAway = vecToMe - vecObjectDir;
-	VectorNormalize( vecAway );
-#else
 	Vector vecAway = ( vecToMe - vecObjectDir ).Normalized();
-#endif
 
 	ExecuteAvoidanceInDirection( RandomFloat( 0.0f, 1.0f ) < 0.5f ? vecAway : vecSide );
 }
@@ -1188,32 +1119,18 @@ void CNPC_Xontroller::NotifyAboutTelekinesisObject( const CBaseEntity *pObject, 
 //-----------------------------------------------------------------------------
 void CNPC_Xontroller::UpdateTelekinesisAvoidanceBroadcast( void )
 {
-#ifdef _MSC_VER
 	float flCurTime = gpGlobals->curtime;
 	if ( m_flNextTelekinesisAvoidanceCheckTime > flCurTime + m_flTelekinesisAvoidanceCheckSpan )
 		return;
 
 	int iThrowLayer = FindGestureLayer( (Activity)ACT_XONTROLLER_TELEKINESIS_THROW );
 	int iSmashLayer = FindGestureLayer( (Activity)ACT_XONTROLLER_TELEKINESIS_SMASH );
-	int iLayer = IsValidLayer( iThrowLayer ) ? iThrowLayer : iSmashLayer;
+	const int iLayer = IsValidLayer( iThrowLayer ) ? iThrowLayer : iSmashLayer;
 
 	if ( !IsValidLayer( iLayer ) )
 		return;
 
 	m_flNextTelekinesisAvoidanceCheckTime = flCurTime;
-#else
-	if ( m_flNextTelekinesisAvoidanceCheckTime > gpGlobals->curtime + m_flTelekinesisAvoidanceCheckSpan )
-		return;
-
-	int iThrowLayer = FindGestureLayer( (Activity)ACT_XONTROLLER_TELEKINESIS_THROW );
-	int iSmashLayer = FindGestureLayer( (Activity)ACT_XONTROLLER_TELEKINESIS_SMASH );
-	int iLayer = !IsValidLayer( iThrowLayer ) ? iSmashLayer : iThrowLayer;
-
-	if ( !IsValidLayer( iLayer ) )
-		return;
-
-	m_flNextTelekinesisAvoidanceCheckTime = gpGlobals->curtime;
-#endif
 
 	Vector vecTarget = GetTelekinesisTargetPosition();
 	for ( int i = m_selectedTelekinesisObjectsList.Count() - 1; i >= 0; i-- )
@@ -1225,15 +1142,10 @@ void CNPC_Xontroller::UpdateTelekinesisAvoidanceBroadcast( void )
 		Vector vecOrigin = pObject->GetAbsOrigin();
 		Vector vecMins, vecMaxs;
 		pObject->CollisionProp()->WorldSpaceSurroundingBounds( &vecMins, &vecMaxs );
-#ifdef _MSC_VER
 		vecMins -= vecOrigin;
 		vecMaxs -= vecOrigin;
 		vecMins -= Vector( 24.0f, 24.0f, 24.0f );
 		vecMaxs += Vector( 24.0f, 24.0f, 24.0f );
-#else
-		vecMins = vecMins - vecOrigin - Vector( 24.0f, 24.0f, 24.0f );
-		vecMaxs = vecMaxs + Vector( 24.0f, 24.0f, 24.0f ) - vecOrigin;
-#endif
 
 		trace_t tr;
 		UTIL_TraceHull( vecOrigin, vecTarget, vecMins, vecMaxs, MASK_VISIBLE_AND_NPCS, pObject, COLLISION_GROUP_NONE, &tr );
@@ -1990,11 +1902,16 @@ bool CNPC_Xontroller::TelekinesisSelectObjectsByName( const string_t &strName, C
 	if ( strName != NULL_STRING )
 	{
 		CBaseEntity *pEntity = NULL;
-		while ( ( pEntity = gEntList.FindEntityByName( pEntity, strName, this, pActivator, pCaller ) ) != NULL )
+		while ( true )
 		{
-			if ( pEntity->GetMoveType() == MOVETYPE_VPHYSICS && pEntity->VPhysicsGetObject() )
+			pEntity = gEntList.FindEntityByName( pEntity, strName, this, pActivator, pCaller );
+			if ( !pEntity )
+				break;
+
+			if ( pEntity->GetMoveType() == MOVETYPE_VPHYSICS )
 			{
-				objects.AddToTail( pEntity );
+				if ( pEntity->VPhysicsGetObject() )
+					objects.AddToTail( pEntity );
 			}
 		}
 	}
