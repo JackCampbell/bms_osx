@@ -31,30 +31,13 @@
 #include <QJsonValue>
 #include <algorithm>
 
-#if defined( _WIN32 ) && defined( _M_IX86 )
-static __forceinline void swapJsonValues( QJsonValueRef left, QJsonValueRef right )
+#ifndef Q_OS_MAC
+// QJsonArray::iterator dereferences to a QJsonValueRef proxy, which std::swap can't take
+inline void swap( QJsonValueRef left, QJsonValueRef right )
 {
-	QJsonValue value = left;
+	QJsonValue value( left );
 	left = QJsonValue( right );
 	right = value;
-}
-#endif
-
-#ifndef Q_OS_MAC
-namespace std
-{
-	// QJsonArray::iterator dereferences to a QJsonValueRef proxy, which std::swap can't take
-	template<>
-	inline void iter_swap( QJsonArray::iterator a, QJsonArray::iterator b )
-	{
-#if defined( _WIN32 ) && defined( _M_IX86 )
-		swapJsonValues( *a, *b );
-#else
-		QJsonValue value = *a;
-		*a = QJsonValue( *b );
-		*b = value;
-#endif
-	}
 }
 #endif
 
@@ -411,12 +394,7 @@ QString BlackMesaUIEngineClient::readAllText( const QString &fileName, const QSt
 	m_pEngineClient->ReadFile( fileData.data(), fileData.size(), hFile );
 	m_pEngineClient->CloseFile( hFile );
 
-#if defined( _WIN32 ) && defined( _M_IX86 )
 	return QTextCodec::codecForUtfText( fileData, QTextCodec::codecForName( "UTF-8" ) )->toUnicode( fileData );
-#else
-	QTextCodec *pDefaultCodec = QTextCodec::codecForName( "UTF-8" );
-	return QTextCodec::codecForUtfText( fileData, pDefaultCodec )->toUnicode( fileData );
-#endif
 }
 
 void BlackMesaUIEngineClient::updateInitializationProperties()
@@ -477,18 +455,8 @@ void BlackMesaUIEngineClient::updateComplexProperties()
 
 QString BlackMesaUIEngineClient::workshopPreviewSource( unsigned long long publishedFileId )
 {
-#if defined( _WIN32 ) && defined( _M_IX86 )
 	const QStringList entries = listDirectoryEntries( QString( "addons/preview/previewfile_%1.*" ).arg( publishedFileId ), "MOD" );
 	return entries.isEmpty() ? QString() : "image://game/" + entries.first();
-#else
-	QStringList entries = listDirectoryEntries( QString( "addons/preview/previewfile_%1.*" ).arg( publishedFileId ), "MOD" );
-	if ( entries.isEmpty() )
-		return QString();
-
-	QString source = QString::fromUtf8( "image://game/" );
-	source.append( entries.at( 0 ) );
-	return source;
-#endif
 }
 
 BlackMesaUIEngineClient::~BlackMesaUIEngineClient()
@@ -541,7 +509,6 @@ BlackMesaUIEngineClient::BlackMesaUIEngineClient( IProxyUIEngineClient *pEngineC
 		m_pEngineClient->SetRootPanelVisibility( value );
 	} );
 
-#if defined( _WIN32 ) && defined( _M_IX86 )
 	CONNECT_PROPERTY( currentSceneNameChanged, [this]( const QString &sceneName )
 	{
 		QString scenePath = QString( "ui/themes/%1/main.qml" ).arg( sceneName );
@@ -555,22 +522,6 @@ BlackMesaUIEngineClient::BlackMesaUIEngineClient( IProxyUIEngineClient *pEngineC
 		m_pEngineClient->CloseFile( hFile );
 		setCurrentScenePath( QString( "vfs:///%1" ).arg( scenePath ) );
 	} );
-#else
-	CONNECT_PROPERTY( currentSceneNameChanged, [this]( const QString &sceneName )
-	{
-		QString scenePath = QString( "ui/themes/%1/main.qml" ).arg( sceneName );
-		void *hFile = m_pEngineClient->OpenFile( scenePath.toLatin1().constData(), "rb", "GAME" );
-		if ( hFile )
-		{
-			m_pEngineClient->CloseFile( hFile );
-			setCurrentScenePath( QString( "vfs:///%1" ).arg( scenePath ) );
-		}
-		else
-		{
-			setCurrentScenePath( "vfs:///ui/themes/default/main.qml" );
-		}
-	} );
-#endif
 #undef CONNECT_PROPERTY
 
 	m_pSimplePropertiesTimer = new QTimer();
@@ -757,137 +708,6 @@ void BlackMesaUIEngineClient::printConsoleMessage( const QColor &color, const QS
 	}
 }
 
-QVariantList BlackMesaUIEngineClient::listModEntries()
-{
-	int nCount = 0;
-	m_pEngineClient->ListModEntries( &nCount, NULL );
-	QVector<ProxyUIModEntry> entries( nCount );
-	m_pEngineClient->ListModEntries( &nCount, entries.data() );
-
-	QVariantList list;
-	for ( const ProxyUIModEntry &entry : entries )
-	{
-		QVariantMap map;
-		map["workshopId"] = QString::number( entry.workshopId );
-		map["title"] = QString::fromUtf8( entry.title );
-		map["developer"] = QString::fromUtf8( entry.developer );
-		map["gameDirectory"] = QString::fromUtf8( entry.gameDirectory );
-		map["isLocal"] = entry.isLocal;
-		map["isActive"] = entry.isActive;
-		list.append( QVariant::fromValue( map ) );
-	}
-	return list;
-}
-
-QVariantList BlackMesaUIEngineClient::listWorkshopItems()
-{
-	int nCount = 0;
-	m_pEngineClient->ListWorkshopItems( &nCount, NULL );
-	QVector<ProxyUIWorkshopItem> items( nCount );
-	if ( nCount > 0 )
-	{
-		m_pEngineClient->ListWorkshopItems( &nCount, items.data() );
-		items.resize( nCount );
-	}
-
-	QSet<quint64> campaignItems;
-#if defined( _WIN32 ) && defined( _M_IX86 )
-	for ( const QString &campaignFile : listDirectoryEntries( "campaigns/*.json", "GAME" ) )
-#else
-	QStringList campaignFiles = listDirectoryEntries( "campaigns/*.json", "GAME" );
-	for ( const QString &campaignFile : campaignFiles )
-#endif
-	{
-#if defined( _WIN32 ) && defined( _M_IX86 )
-		if ( campaignFile == "campaigns/blackmesa.json" || isDirectory( campaignFile, "GAME" ) )
-#else
-		if ( campaignFile == "campaigns/blackmesa.json" )
-			continue;
-
-		if ( isDirectory( campaignFile, "GAME" ) )
-#endif
-			continue;
-
-		quint64 workshopItemId = m_pEngineClient->GetWorkshopItemIdForFile( campaignFile.toLatin1().constData(), "GAME" );
-		if ( workshopItemId )
-			campaignItems.insert( workshopItemId );
-	}
-
-	QVariantList list;
-	for ( const ProxyUIWorkshopItem &item : items )
-	{
-		if ( !item.id )
-			continue;
-
-		if ( campaignItems.contains( item.id ) )
-			continue;
-
-		QString title = QString::fromUtf8( item.title, qstrnlen( item.title, sizeof( item.title ) ) ).trimmed();
-
-		QVariantMap map;
-		map["id"] = QString::number( item.id );
-		map["title"] = title.isEmpty() ? QString::number( item.id ) : title;
-		map["imageSource"] = workshopPreviewSource( item.id );
-		map["isMounted"] = item.isMounted;
-		list.append( QVariant::fromValue( map ) );
-	}
-
-	std::sort( list.begin(), list.end(), []( const QVariant &a, const QVariant &b )
-	{
-		return a.toMap()["title"].toString().localeAwareCompare( b.toMap()["title"].toString() ) < 0;
-	} );
-	return list;
-}
-
-QVariantList BlackMesaUIEngineClient::listWorkshopMaps()
-{
-	QVariantList list;
-	QSet<QString> mapNames;
-#if defined( _WIN32 ) && defined( _M_IX86 )
-	for ( const QString &mapFile : listDirectoryEntries( "maps/*.bsp", "GAME" ) )
-#else
-	QStringList mapFiles = listDirectoryEntries( "maps/*.bsp", "GAME" );
-	for ( const QString &mapFile : mapFiles )
-#endif
-	{
-		QString mapName = QFileInfo( mapFile ).completeBaseName();
-#if defined( _WIN32 ) && defined( _M_IX86 )
-		const bool isDeathmatch = mapName.startsWith( "dm_", Qt::CaseInsensitive ) || mapName.startsWith( "tdm_", Qt::CaseInsensitive );
-		if ( !isDeathmatch || mapNames.contains( mapName.toLower() ) )
-#else
-		if ( !mapName.startsWith( "dm_" ) && !mapName.startsWith( "tdm_" ) )
-			continue;
-
-		if ( mapNames.contains( mapName.toLower() ) )
-#endif
-			continue;
-
-		quint64 workshopItemId = m_pEngineClient->GetWorkshopItemIdForFile( mapFile.toLatin1().constData(), "GAME" );
-		if ( !workshopItemId )
-			continue;
-
-		mapNames.insert( mapName.toLower() );
-
-		QString imagePath = QString( "materials/vgui/multiplayer/map_backgrounds/%1_0_widescreen_16_10.vtf" ).arg( mapName );
-
-		QVariantMap map;
-		map["name"] = mapName;
-#if defined( _WIN32 ) && defined( _M_IX86 )
-		map["imageSource"] = fileExists( imagePath, "GAME" ) ? "image://game/" + imagePath : workshopPreviewSource( workshopItemId );
-#else
-		map["imageSource"] = fileExists( imagePath, "GAME" ) ? QString::fromUtf8( "image://game/" ).append( imagePath ) : workshopPreviewSource( workshopItemId );
-#endif
-		map["workshopItemId"] = QString::number( workshopItemId );
-		list.append( QVariant::fromValue( map ) );
-	}
-
-	std::sort( list.begin(), list.end(), []( const QVariant &a, const QVariant &b )
-	{
-		return a.toMap()["name"].toString().compare( b.toMap()["name"].toString(), Qt::CaseInsensitive ) < 0;
-	} );
-	return list;
-}
-
 QJsonArray BlackMesaUIEngineClient::listCampaignEntries()
 {
 	QJsonArray campaigns;
@@ -906,25 +726,18 @@ QJsonArray BlackMesaUIEngineClient::listCampaignEntries()
 		{
 			QJsonObject campaign = campaignDocument.object();
 			bool isOfficial = campaignFile == "campaigns/blackmesa.json";
-#if defined( _WIN32 ) && defined( _M_IX86 )
 			campaign.insert( "isOfficial", QJsonValue( isOfficial ) );
-#else
-			campaign.insert( "isOfficial", isOfficial );
-#endif
 
 			static const QString gameImagePrefix = "image://game/";
 
-#if defined( _WIN32 ) && defined( _M_IX86 )
 			auto hasGameImage = [this]( const QString &source )
 			{
 				return source.startsWith( gameImagePrefix ) && fileExists( source.mid( gameImagePrefix.length() ), "GAME" );
 			};
-#endif
 
 			QJsonArray chapters = campaign["chapters"].toArray();
 			QString chapterImageSource = chapters.size() == 1 ? chapters.first().toObject()[QString( "imageSource" )].toString() : QString();
 
-#if defined( _WIN32 ) && defined( _M_IX86 )
 			bool hasImage = true;
 			if ( !isOfficial && hasGameImage( chapterImageSource ) )
 				campaign.insert( "imageSource", QJsonValue( chapterImageSource ) );
@@ -934,46 +747,14 @@ QJsonArray BlackMesaUIEngineClient::listCampaignEntries()
 			const quint64 workshopItemId = !isOfficial && !hasImage
 				? m_pEngineClient->GetWorkshopItemIdForFile( campaignFile.toLatin1().constData(), "GAME" ) : 0;
 			QString workshopImageSource = workshopItemId ? workshopPreviewSource( workshopItemId ) : QString();
-#else
-			QString workshopImageSource;
-			if ( !isOfficial && chapterImageSource.startsWith( gameImagePrefix ) && fileExists( chapterImageSource.mid( gameImagePrefix.length() ), "GAME" ) )
-			{
-				campaign.insert( "imageSource", chapterImageSource );
-			}
-			else
-			{
-				QString imageSource = campaign["imageSource"].toString();
-				bool isImageMissing = true;
-				if ( imageSource.startsWith( gameImagePrefix ) )
-					isImageMissing = !fileExists( imageSource.mid( gameImagePrefix.length() ), "GAME" );
-
-				if ( isImageMissing && !isOfficial )
-				{
-					quint64 workshopItemId = m_pEngineClient->GetWorkshopItemIdForFile( campaignFile.toLatin1().constData(), "GAME" );
-					if ( workshopItemId )
-						workshopImageSource = workshopPreviewSource( workshopItemId );
-				}
-			}
-#endif
 
 			if ( !workshopImageSource.isEmpty() )
-#if defined( _WIN32 ) && defined( _M_IX86 )
 				campaign.insert( "imageSource", QJsonValue( workshopImageSource ) );
-#else
-				campaign.insert( "imageSource", workshopImageSource );
-#endif
 
 			campaigns.append( campaign );
 		}
 	}
 
-#if !defined( _WIN32 ) || !defined( _M_IX86 )
-	auto sortByTitle = []( const QJsonValue &a, const QJsonValue &b )
-	{
-		return a.toObject()["title"].toString() < b.toObject()["title"].toString();
-	};
-	(void)sortByTitle;
-#endif
 
 #ifdef Q_OS_MAC
 	QList<QJsonValue> items;
@@ -998,4 +779,104 @@ QJsonArray BlackMesaUIEngineClient::listCampaignEntries()
 	} );
 	return campaigns;
 #endif
+}
+
+QVariantList BlackMesaUIEngineClient::listWorkshopItems()
+{
+	int nCount = 0;
+	m_pEngineClient->ListWorkshopItems( &nCount, NULL );
+	QVector<ProxyUIWorkshopItem> items( nCount );
+	if ( nCount > 0 )
+	{
+		m_pEngineClient->ListWorkshopItems( &nCount, items.data() );
+		items.resize( nCount );
+	}
+
+	QSet<quint64> campaignItems;
+	for ( const QString &campaignFile : listDirectoryEntries( "campaigns/*.json", "GAME" ) )
+	{
+		if ( campaignFile == "campaigns/blackmesa.json" || isDirectory( campaignFile, "GAME" ) )
+			continue;
+
+		quint64 workshopItemId = m_pEngineClient->GetWorkshopItemIdForFile( campaignFile.toLatin1().constData(), "GAME" );
+		if ( workshopItemId )
+			campaignItems.insert( workshopItemId );
+	}
+
+	QVariantList list;
+	for ( const ProxyUIWorkshopItem &item : items )
+	{
+		if ( !item.id || campaignItems.contains( item.id ) )
+			continue;
+
+		QString title = QString::fromUtf8( item.title, qstrnlen( item.title, sizeof( item.title ) ) ).trimmed();
+
+		QVariantMap map;
+		map["id"] = QString::number( item.id );
+		map["title"] = title.isEmpty() ? QString::number( item.id ) : title;
+		map["imageSource"] = workshopPreviewSource( item.id );
+		map["isMounted"] = item.isMounted;
+		list.append( QVariant::fromValue( map ) );
+	}
+
+	std::sort( list.begin(), list.end(), []( const QVariant &a, const QVariant &b )
+	{
+		return a.toMap()["title"].toString().localeAwareCompare( b.toMap()["title"].toString() ) < 0;
+	} );
+	return list;
+}
+
+QVariantList BlackMesaUIEngineClient::listWorkshopMaps()
+{
+	QVariantList list;
+	QSet<QString> mapNames;
+	for ( const QString &mapFile : listDirectoryEntries( "maps/*.bsp", "GAME" ) )
+	{
+		QString mapName = QFileInfo( mapFile ).completeBaseName();
+		const bool isDeathmatch = mapName.startsWith( "dm_", Qt::CaseInsensitive ) || mapName.startsWith( "tdm_", Qt::CaseInsensitive );
+		if ( !isDeathmatch || mapNames.contains( mapName.toLower() ) )
+			continue;
+
+		quint64 workshopItemId = m_pEngineClient->GetWorkshopItemIdForFile( mapFile.toLatin1().constData(), "GAME" );
+		if ( !workshopItemId )
+			continue;
+
+		mapNames.insert( mapName.toLower() );
+
+		QString imagePath = QString( "materials/vgui/multiplayer/map_backgrounds/%1_0_widescreen_16_10.vtf" ).arg( mapName );
+
+		QVariantMap map;
+		map["name"] = mapName;
+		map["imageSource"] = fileExists( imagePath, "GAME" ) ? "image://game/" + imagePath : workshopPreviewSource( workshopItemId );
+		map["workshopItemId"] = QString::number( workshopItemId );
+		list.append( QVariant::fromValue( map ) );
+	}
+
+	std::sort( list.begin(), list.end(), []( const QVariant &a, const QVariant &b )
+	{
+		return a.toMap()["name"].toString().compare( b.toMap()["name"].toString(), Qt::CaseInsensitive ) < 0;
+	} );
+	return list;
+}
+
+QVariantList BlackMesaUIEngineClient::listModEntries()
+{
+	int nCount = 0;
+	m_pEngineClient->ListModEntries( &nCount, NULL );
+	QVector<ProxyUIModEntry> entries( nCount );
+	m_pEngineClient->ListModEntries( &nCount, entries.data() );
+
+	QVariantList list;
+	for ( const ProxyUIModEntry &entry : entries )
+	{
+		QVariantMap map;
+		map["workshopId"] = QString::number( entry.workshopId );
+		map["title"] = QString::fromUtf8( entry.title );
+		map["developer"] = QString::fromUtf8( entry.developer );
+		map["gameDirectory"] = QString::fromUtf8( entry.gameDirectory );
+		map["isLocal"] = entry.isLocal;
+		map["isActive"] = entry.isActive;
+		list.append( QVariant::fromValue( map ) );
+	}
+	return list;
 }

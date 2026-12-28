@@ -13,7 +13,6 @@
 #include <QSvgRenderer>
 #include <string.h>
 
-#if defined( _WIN32 ) && defined( _M_IX86 )
 static QImage RenderSvg( const QByteArray &data, QSize *size, const QSize &requestedSize )
 {
 	QSvgRenderer renderer( data );
@@ -43,16 +42,11 @@ static QImage RenderSvg( const QByteArray &data, QSize *size, const QSize &reque
 	painter.end();
 	return image;
 }
-#endif
 
 static QImage ScaleToRequestedSize( const QImage &image, const QSize &requestedSize )
 {
-#if defined( _WIN32 ) && defined( _M_IX86 )
 	if ( image.isNull() )
 		return image;
-#else
-	if ( !image.isNull() )
-#endif
 	{
 		QSize scaledSize = image.size();
 		if ( requestedSize.width() > 0 && requestedSize.height() > 0 )
@@ -109,13 +103,9 @@ void BlackMesaQuickImageProvider::setParentInstance( BlackMesaUIInstance *pParen
 
 QImage BlackMesaQuickImageProvider::requestImage( const QString &id, QSize *size, const QSize &requestedSize )
 {
-#if defined( _WIN32 ) && defined( _M_IX86 )
 	if ( !m_pParentInstance )
 		return QImage();
 	if ( !m_pParentInstance->engineUIClient() )
-#else
-	if ( !m_pParentInstance || !m_pParentInstance->engineUIClient() )
-#endif
 		return QImage();
 
 	IProxyUIEngineClient *pEngineClient = m_pParentInstance->engineUIClient();
@@ -136,41 +126,7 @@ QImage BlackMesaQuickImageProvider::requestImage( const QString &id, QSize *size
 		if ( !ReadGameFile( pEngineClient, id, &data ) )
 			return QImage();
 
-#if defined( _WIN32 ) && defined( _M_IX86 )
 		return RenderSvg( data, size, requestedSize );
-#else
-		QSvgRenderer renderer( data );
-		if ( !renderer.isValid() )
-			return QImage();
-
-		QSize imageSize = renderer.defaultSize();
-		if ( size )
-			*size = imageSize;
-
-		QSize scaledSize = imageSize;
-		if ( requestedSize.width() > 0 )
-		{
-			if ( requestedSize.height() > 0 )
-				scaledSize = requestedSize;
-			else if ( imageSize.width() > 0 )
-				scaledSize = QSize( requestedSize.width(), qRound( qreal( imageSize.height() * requestedSize.width() ) / imageSize.width() ) );
-		}
-		else if ( requestedSize.height() > 0 && imageSize.height() > 0 )
-		{
-			scaledSize = QSize( qRound( qreal( imageSize.width() * requestedSize.height() ) / imageSize.height() ), requestedSize.height() );
-		}
-
-		if ( scaledSize.isEmpty() )
-			return QImage();
-
-		QImage image( scaledSize, QImage::Format_ARGB32_Premultiplied );
-		image.fill( Qt::transparent );
-		QPainter painter( &image );
-		painter.setRenderHint( QPainter::Antialiasing, true );
-		renderer.render( &painter );
-		painter.end();
-		return image;
-#endif
 	}
 	else if ( !format.isEmpty() )
 	{
@@ -208,9 +164,7 @@ QImage BlackMesaQuickImageProvider::requestImage( const QString &id, QSize *size
 			*size = image.size();
 			return ScaleToRequestedSize( image, requestedSize );
 		}
-#if defined( _WIN32 ) && defined( _M_IX86 )
 		return QImage();
-#endif
 	}
 
 	return QImage();
