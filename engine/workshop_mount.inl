@@ -27,14 +27,13 @@ bool CBlackMesaWorkshopClient::MountAddon( uint32 nItemState, const char *pszFol
 				for ( KeyValues *pKey = pAddonInfo->GetFirstSubKey(); pKey; pKey = pKey->GetNextKey() )
 				{
 					const char *pszSubFolder = pKey->GetString( szGameName, NULL );
-					int nLen;
-					bool bValid = pszSubFolder &&
-						( nLen = V_strlen( pszSubFolder ) ) > 0 &&
+					int nLen = pszSubFolder ? V_strlen( pszSubFolder ) : 0;
+					bool bValid = nLen > 0 &&
 						pszSubFolder[0] != '.' &&
 						!V_strnchr( pszSubFolder, '\\', nLen ) &&
 						!V_strnchr( pszSubFolder, '/', nLen ) &&
 						!V_strnchr( pszSubFolder, ':', nLen ) &&
-						( nLen + 2 + V_strlen( pszFolder ) <= MAX_PATH );
+						nLen + V_strlen( pszFolder ) + 2 <= MAX_PATH;
 					if ( bValid != false )
 					{
 						char szSubFolder[MAX_PATH];
@@ -42,7 +41,11 @@ bool CBlackMesaWorkshopClient::MountAddon( uint32 nItemState, const char *pszFol
 						if ( !g_pFullFileSystem->IsDirectory( szSubFolder ) )
 							continue;
 
+#ifdef _MSC_VER
 						bMounted = MountVPKsInPath( szSubFolder ) || bMounted;
+#else
+						bMounted |= MountVPKsInPath( szSubFolder );
+#endif
 					}
 				}
 			}
@@ -63,6 +66,7 @@ bool CBlackMesaWorkshopClient::MountAddon( uint32 nItemState, const char *pszFol
 					return true;
 
 				DebugMessage( BLACKMESA_WORKSHOP_MESSAGE_DEBUG, "\tWarning: Workshop Item %llu has no VPKs for \"%s\"! Nothing Mounted.\n", nPublishedFileId, szGameName );
+				return false;
 			}
 		}
 		else if ( bIsBlackMesa )
@@ -71,12 +75,18 @@ bool CBlackMesaWorkshopClient::MountAddon( uint32 nItemState, const char *pszFol
 				return true;
 
 			DebugMessage( BLACKMESA_WORKSHOP_MESSAGE_DEBUG, "\tWarning: Workshop Item %llu has no VPKs! Nothing Mounted.\n", nPublishedFileId );
+			return false;
 		}
+
+		return false;
 	}
-	else if ( bIsBlackMesa && ( nItemState & k_EItemStateLegacyItem ) && g_pFullFileSystem->FileExists( pszFolder ) )
+	else if ( bIsBlackMesa )
 	{
-		AddVPKSearchPath( pszFolder );
-		return true;
+		if ( ( nItemState & k_EItemStateLegacyItem ) && g_pFullFileSystem->FileExists( pszFolder ) )
+		{
+			AddVPKSearchPath( pszFolder );
+			return true;
+		}
 	}
 
 	return false;

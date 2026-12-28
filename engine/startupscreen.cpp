@@ -325,7 +325,9 @@ static void DrawTextLayer( KeyValues *pLayer, vgui::HFont hFont, int nScreenWide
 	g_pMatSystemSurface->DrawSetTextColor( GetLayerColor( pLayer ) );
 	for ( int i = 0; i < nLines; i++ )
 	{
-		g_pMatSystemSurface->DrawSetTextPos( x + RoundFloatToInt( ( nMaxWide - lines[i].m_nWide ) * flAlign ), y + RoundFloatToInt( i * flLineHeight ) );
+		int nLineX = x + RoundFloatToInt( ( nMaxWide - lines[i].m_nWide ) * flAlign );
+		int nLineY = y + RoundFloatToInt( i * flLineHeight );
+		g_pMatSystemSurface->DrawSetTextPos( nLineX, nLineY );
 		g_pMatSystemSurface->DrawPrintText( &szText[lines[i].m_nStart], lines[i].m_nLength );
 	}
 	g_pMatSystemSurface->DrawFlushText();
@@ -490,12 +492,7 @@ bool StartupScreen_Draw( int nWidth, int nHeight )
 	CUtlVector< vgui::HFont > fonts;
 	for ( KeyValues *pLayer = pKV->GetFirstTrueSubKey(); pLayer; pLayer = pLayer->GetNextTrueSubKey() )
 	{
-		vgui::HFont hFont;
-		if ( !V_stricmp( pLayer->GetString( "type", "" ), "text" ) )
-			hFont = CreateLayerFont( pLayer, flScale );
-		else
-			hFont = 0;
-		fonts.AddToTail( hFont );
+		fonts.AddToTail( !V_stricmp( pLayer->GetString( "type", "" ), "text" ) ? CreateLayerFont( pLayer, flScale ) : 0 );
 	}
 
 	CMatRenderContextPtr pRenderContext( g_pMaterialSystem );
@@ -514,9 +511,9 @@ bool StartupScreen_Draw( int nWidth, int nHeight )
 		g_pMaterialSystem->SwapBuffers();
 	}
 
-	for ( int i = 0; i < s_StartupScreenTextures.MaxElement(); i++ )
+	FOR_EACH_DICT_FAST( s_StartupScreenTextures, i )
 	{
-		if ( s_StartupScreenTextures.IsValidIndex( i ) && s_StartupScreenTextures[i] != -1 )
+		if ( s_StartupScreenTextures[i] != -1 )
 		{
 			g_pMatSystemSurface->DestroyTextureID( s_StartupScreenTextures[i] );
 		}

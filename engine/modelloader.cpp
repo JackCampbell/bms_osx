@@ -4890,12 +4890,12 @@ void CModelLoader::Map_LoadModel( model_t *mod )
 		}
 		for ( int i = 0; i < m_worldBrushData.numworldlights; i++ )
 		{
-			dworldlight_t *pLight = &m_worldBrushData.worldlights[i];
-			if ( pLight->type == emit_skyambient )
+			dworldlight_t &light = m_worldBrushData.worldlights[i];
+			if ( light.type == emit_skyambient )
 			{
 				for ( int j = 0; j < 6; j++ )
 				{
-					m_worldBrushData.m_SkyAmbientCube[j] = pLight->intensity;
+					m_worldBrushData.m_SkyAmbientCube[j] = light.intensity;
 				}
 				break;
 			}

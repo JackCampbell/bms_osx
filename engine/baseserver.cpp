@@ -2314,10 +2314,11 @@ void CBaseServer::WriteTempEntities( CBaseClient *client, CFrameSnapshot *pCurre
 	CUtlRBTree< CEventInfo * >	sorted( 0, ev_max, CEventInfo_LessFunc );
 
 	// Build list of events sorted by send table classID (makes the delta work better in cases with a lot of the same message type )
-	for ( int nSnapShotIndex = 0; 
-		 nSnapShotIndex < snapshotlist.m_vecSnapshots.Count() && ((int)sorted.Count() < ev_max); 
-		 ++nSnapShotIndex )
+	for ( int nSnapShotIndex = 0; nSnapShotIndex < snapshotlist.m_vecSnapshots.Count(); ++nSnapShotIndex )
 	{
+		if ( (int)sorted.Count() >= ev_max )
+			break;
+
 		CFrameSnapshot *pSnapshot = snapshotlist.m_vecSnapshots[ nSnapShotIndex ];
 
 		for( int i = 0; i < pSnapshot->m_nTempEntities; ++i )
