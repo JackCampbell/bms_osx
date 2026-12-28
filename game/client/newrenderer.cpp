@@ -1522,31 +1522,16 @@ void CNewRenderer::SetupShadowAtlas()
 
 	if ( m_bShadowsEnabled )
 	{
-		float flScale = powf( 0.5f, (float)nr_shadow_res.GetInt() );
-		int nAtlasSize;
-		float flLow, flMedium, flHigh;
-		if ( nr_shadow_res_dkvk.GetBool() )
-		{
-			flHigh = 2048.0f;
-			nAtlasSize = 16384;
-			flMedium = 1024.0f;
-			flLow = 512.0f;
-		}
-		else
-		{
-			flLow = flScale * 256.0f;
-			nAtlasSize = (int)( flScale * 8192.0f );
-			flMedium = flScale * 512.0f;
-			flHigh = flScale * 1024.0f;
-		}
-		m_nShadowAtlasWidth = nAtlasSize;
-		m_nShadowAtlasHeight = nAtlasSize;
-		m_flShadowSlotUV[0] = 0.03125f;
-		m_flShadowSlotUV[1] = 0.0625f;
-		m_flShadowSlotUV[2] = 0.125f;
-		m_flShadowSlotSize[0] = flLow;
-		m_flShadowSlotSize[1] = flMedium;
-		m_flShadowSlotSize[2] = flHigh;
+		float flScale = powf( 0.5f, nr_shadow_res.GetInt() );
+		flScale = nr_shadow_res_dkvk.GetBool() ? 2.0f : flScale;
+
+		m_nShadowAtlasWidth = (int)( flScale * 8192.0f );
+		m_nShadowAtlasHeight = m_nShadowAtlasWidth;
+		for ( int i = 0; i < 3; i++ )
+			m_flShadowSlotUV[i] = powf( 0.5f, 2 - i ) * 0.125f;
+		m_flShadowSlotSize[0] = flScale * 256.0f;
+		m_flShadowSlotSize[1] = flScale * 512.0f;
+		m_flShadowSlotSize[2] = flScale * 1024.0f;
 		m_flDefaultShadowRadius[0] = nr_shadow_rad_Low.GetFloat() / m_nShadowAtlasWidth;
 		m_flDefaultShadowRadius[1] = nr_shadow_rad_Med.GetFloat() / m_nShadowAtlasWidth;
 		m_flDefaultShadowRadius[2] = nr_shadow_rad_High.GetFloat() / m_nShadowAtlasWidth;
