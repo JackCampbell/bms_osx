@@ -1622,46 +1622,16 @@ void DrawGBProp_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 			pShader->SetModulationPixelShaderDynamicState_LinearColorSpace( 1 );
 		}
 
-#ifdef _MSC_VER
 		float vEyePos_SpecExponent[4];
 		pShaderAPI->GetWorldSpaceCameraPosition( vEyePos_SpecExponent );
 		DynamicCmdsOut.SetPixelShaderConstant( 20, vEyePos_SpecExponent );
 
-		int nPixelFogType = pShaderAPI->GetPixelFogCombo() == 1 ? 1 : 0;
-		int nWriteDepthToAlpha = bWriteDepthToAlpha ? 1 : 0;
-		int nWriteWaterFogToDestAlpha = ( pShaderAPI->GetPixelFogCombo() == 1 && bWriteWaterFogToAlpha ) ? 1 : 0;
-		int nVertexAlpha = bHasVertexAlpha ? 1 : 0;
-		float vFogParams[4];
-		vFogParams[0] = ( float )nPixelFogType;
-		vFogParams[1] = ( float )nWriteDepthToAlpha;
-		vFogParams[2] = ( float )nWriteWaterFogToDestAlpha;
-		vFogParams[3] = ( float )nVertexAlpha;
+		float fPixelFogType = pShaderAPI->GetPixelFogCombo() == 1 ? 1 : 0;
+		float fWriteDepthToAlpha = bWriteDepthToAlpha ? 1 : 0;
+		float fWriteWaterFogToDestAlpha = ( pShaderAPI->GetPixelFogCombo() == 1 && bWriteWaterFogToAlpha ) ? 1 : 0;
+		float fVertexAlpha = bHasVertexAlpha ? 1 : 0;
+		float vFogParams[4] = { fPixelFogType, fWriteDepthToAlpha, fWriteWaterFogToDestAlpha, fVertexAlpha };
 		DynamicCmdsOut.SetPixelShaderConstant( 12, vFogParams, 1 );
-#else
-		{
-			float vEyePos_SpecExponent[4];
-			pShaderAPI->GetWorldSpaceCameraPosition( vEyePos_SpecExponent );
-			DynamicCmdsOut.SetPixelShaderConstant( 20, vEyePos_SpecExponent );
-		}
-
-		{
-			float fPixelFogType = pShaderAPI->GetPixelFogCombo() == 1 ? 1 : 0;
-			float fWriteDepthToAlpha = bWriteDepthToAlpha ? 1 : 0;
-			float fWriteWaterFogToDestAlpha = ( pShaderAPI->GetPixelFogCombo() == 1 && bWriteWaterFogToAlpha ) ? 1 : 0;
-			float fVertexAlpha = bHasVertexAlpha ? 1 : 0;
-#ifdef OSX
-			// Retail DrawGBProp_DX9 (stdshader_dx9.so) stores c12 as { pixel fog type, depth to dest alpha, water fog to dest
-			// alpha, vertex alpha }, the order the MSVC branch has. Rotated, height (water) fog would set "depth to dest alpha" and
-			// alpha-tested props under water would be tested on depth: solid cards (cattails at bm_c2a5a).
-			float vFogParams[4] = { fPixelFogType, fWriteDepthToAlpha, fWriteWaterFogToDestAlpha, fVertexAlpha };
-#else
-#line 1610
-			float vFogParams[4] = { fVertexAlpha, fPixelFogType, fWriteDepthToAlpha, fWriteWaterFogToDestAlpha };
-#endif
-#line 1611
-			DynamicCmdsOut.SetPixelShaderConstant( 12, vFogParams, 1 );
-		}
-#endif
 
 		DynamicCmdsOut.End();
 		pShaderAPI->ExecuteCommandBuffer( DynamicCmdsOut.Base() );
