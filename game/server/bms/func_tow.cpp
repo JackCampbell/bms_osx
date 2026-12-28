@@ -71,28 +71,28 @@ private:
 
 	void UpdateLaserDot()
 	{
-		if ( !m_hDynamicProp )
-			return;
-
-		if ( !m_hLaserDot )
-			return;
-
-		Vector vecOrigin, vecForward;
-		if ( m_hDynamicProp->GetAttachment( m_hDynamicProp->LookupAttachment( "laser" ), vecOrigin, &vecForward, NULL, NULL ) )
+		if ( m_hDynamicProp )
 		{
-			trace_t tr;
-			CTraceFilterSkipTwoEntities filter( m_hDynamicProp, this, COLLISION_GROUP_NONE );
-			UTIL_TraceLine( vecOrigin, vecOrigin + vecForward * MAX_TRACE_LENGTH, MASK_SOLID, &filter, &tr );
-
-			CBaseEntity *pTarget = NULL;
-			if ( tr.DidHitNonWorldEntity() )
+			if ( m_hLaserDot )
 			{
-				pTarget = tr.m_pEnt;
-				if ( !pTarget || pTarget->m_takedamage == DAMAGE_NO )
-					pTarget = NULL;
-			}
+				Vector vecOrigin, vecForward;
+				if ( m_hDynamicProp->GetAttachment( m_hDynamicProp->LookupAttachment( "laser" ), vecOrigin, &vecForward, NULL, NULL ) )
+				{
+					trace_t tr;
+					CTraceFilterSkipTwoEntities filter( m_hDynamicProp, this, COLLISION_GROUP_NONE );
+					UTIL_TraceLine( vecOrigin, vecOrigin + vecForward * MAX_TRACE_LENGTH, MASK_SOLID, &filter, &tr );
 
-			m_hLaserDot->Update( pTarget, tr.endpos, tr.plane.normal );
+					CBaseEntity *pTarget = NULL;
+					if ( tr.DidHitNonWorldEntity() )
+					{
+						pTarget = tr.m_pEnt;
+						if ( !pTarget || pTarget->m_takedamage == DAMAGE_NO )
+							pTarget = NULL;
+					}
+
+					m_hLaserDot->Update( pTarget, tr.endpos, tr.plane.normal );
+				}
+			}
 		}
 	}
 
