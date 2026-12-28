@@ -43,9 +43,7 @@ public:
 	virtual bool			PredictionErrorShouldResetLatchedForAllPredictables( void ) { return false; }
 	virtual bool			ShouldPredict( void ) { return m_bPullingPrey; }
 
-#ifdef _MSC_VER
 	float					GetChargeAmount( void );
-#endif
 
 private:
 	bool					m_bIsGlowing;
@@ -100,7 +98,6 @@ void C_NPC_Beneathticle::OnDataChanged( DataUpdateType_t updateType )
 	}
 }
 
-#ifdef _MSC_VER
 float C_NPC_Beneathticle::GetChargeAmount( void )
 {
 	float flMin = IsAlive() ? 0.0625f : 0.0f;
@@ -114,7 +111,6 @@ float C_NPC_Beneathticle::GetChargeAmount( void )
 	flFraction *= ( 1.0f / BENEATHTICLE_GLOW_FADE_TIME );
 	return Clamp( flFraction, flMin, 1.0f );
 }
-#endif
 
 //-----------------------------------------------------------------------------
 // Purpose: Glow of the beneathticle's lure while it pulls
@@ -128,30 +124,10 @@ public:
 void CMaterialProxyBeneathticleCharge::OnBind( void *pC_BaseEntity )
 {
 	C_BaseAnimating *pAnimating = BindArgToEntity( pC_BaseEntity )->GetBaseAnimating();
-	if ( pAnimating )
+	if ( pAnimating && FClassnameIs( pAnimating, "npc_beneathticle" ) )
 	{
-		if ( FClassnameIs( pAnimating, "npc_beneathticle" ) )
-		{
-			C_NPC_Beneathticle *pBeneathticle = static_cast< C_NPC_Beneathticle * >( pAnimating );
-#ifdef _MSC_VER
-			SetFloatResult( pBeneathticle->GetChargeAmount() );
-#else
-			float flMin = pBeneathticle->IsAlive() ? 0.0625f : 0.0f;
-			float flCurTime = gpGlobals->curtime;
-			float flFraction;
-			if ( pBeneathticle->m_bIsGlowing )
-				flFraction = flCurTime - pBeneathticle->m_flGlowChangeTime;
-			else
-				flFraction = ( pBeneathticle->m_flGlowChangeTime + BENEATHTICLE_GLOW_FADE_TIME ) - flCurTime;
-			flFraction /= BENEATHTICLE_GLOW_FADE_TIME;
-			if ( flFraction < flMin )
-				flFraction = flMin;
-			else if ( flFraction > 1.0f )
-				flFraction = 1.0f;
-			SetFloatResult( flFraction );
-#endif
-			return;
-		}
+		SetFloatResult( static_cast< C_NPC_Beneathticle * >( pAnimating )->GetChargeAmount() );
+		return;
 	}
 	SetFloatResult( 0.0f );
 }
