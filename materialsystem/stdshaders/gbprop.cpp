@@ -1317,18 +1317,8 @@ void DrawGBProp_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 		}
 
 		bool bIsRenderingViewModels = false;
-		int nLightBufferQuality;
-		bool bCSMEnabled;
-		if ( nGBufferMode == 2 )
-		{
-			nLightBufferQuality = 0;
-			bCSMEnabled = false;
-		}
-		else
-		{
-			nLightBufferQuality = pShaderAPI->GetGLightBuffer_qualityLevel();
-			bCSMEnabled = g_pHardwareConfig->SupportsCascadedShadowMapping() && pShaderAPI->IsCascadedShadowMapping() && !bDisableCSMLookup;
-		}
+		int nLightBufferQuality = ( nGBufferMode == 2 ) ? 0 : pShaderAPI->GetGLightBuffer_qualityLevel();
+		bool bCSMEnabled = ( nGBufferMode != 2 ) && g_pHardwareConfig->SupportsCascadedShadowMapping() && pShaderAPI->IsCascadedShadowMapping() && !bDisableCSMLookup;
 
 		if ( bMorphing )
 		{
@@ -1338,10 +1328,10 @@ void DrawGBProp_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 		if ( bAmbientOnly )	// Override optimal light state
 		{
 			lightState.m_bAmbientLight = true;
-			bCSMEnabled = false;
 			lightState.m_bStaticLightVertex = false;
 			lightState.m_bStaticLight = false;
 			lightState.m_nNumLights = 0;
+			bCSMEnabled = false;
 		}
 
 		static ConVarRef r_bakedvertexlit_streams( "r_bakedvertexlit_streams", false );
@@ -1415,7 +1405,8 @@ void DrawGBProp_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 #endif
 				if ( flMax > 4.0f && nVertexShaderStaticLightingVariant != 2 )
 				{
-					vLightColor.AsVector3D() /= ( flMax / 4.0f );
+					float flScale = 1.0f / ( flMax / 4.0f );
+					vLightColor.AsVector3D() *= flScale;
 				}
 				DynamicCmdsOut.SetPixelShaderConstant( 64, vLightColor.Base(), 1 );
 			}
