@@ -444,6 +444,11 @@ void CHudMultiplayer::GetPlaceString( int nPlace, wchar_t *pszOut, int nOutSize 
 		*pszOut = towupper( *pszOut );
 }
 
+static inline Color ScaleAlpha( const Color &clr, float flScale )
+{
+	return Color( clr.r(), clr.g(), clr.b(), clr.a() * flScale );
+}
+
 void CHudMultiplayer::DrawPlace( bool bRightAlign, int x, int y, float flAlpha, int nPlace )
 {
 	if ( nPlace <= 0 )
@@ -462,111 +467,87 @@ void CHudMultiplayer::DrawPlace( bool bRightAlign, int x, int y, float flAlpha, 
 		wchar_t wszPlace[16];
 		GetPlaceString( nPlace, wszPlace, sizeof( wszPlace ) );
 		const int xPos = bRightAlign ? x - BmsUI_GetTextWide( m_hScoreFont, wszPlace ) : x;
-		const int tall = surface()->GetFontTall( m_hScoreFont );
-		BmsUI_DrawText( m_hScoreFont, xPos, y + ( size - tall ) / 2, Color( m_Style.m_clrOrange.r(), m_Style.m_clrOrange.g(), m_Style.m_clrOrange.b(), m_Style.m_clrOrange.a() * flAlpha ), wszPlace );
+		const int yPos = y + ( size - surface()->GetFontTall( m_hScoreFont ) ) / 2;
+		BmsUI_DrawText( m_hScoreFont, xPos, yPos, ScaleAlpha( m_Style.m_clrOrange, flAlpha ), wszPlace );
 	}
 }
 
 void CHudMultiplayer::DrawScore( bool bRightAlign, int x, int y, int iTeam, int nScore, float flAlpha, int iBar, int nPlace )
 {
 	CBM_MP_GameRules *pRules = BlackMesaMPGameRules();
-	int nFragLimit = pRules ? pRules->GetFragLimit() : 0;
-	bool bFading = BmsUI_IsFading();
-	Color clrTeam = BmsUI_GetTeamColor( iTeam, g_clrBmsUIOrange );
+	const int nFragLimit = pRules ? pRules->GetFragLimit() : 0;
+	const bool bFading = BmsUI_IsFading();
+	const Color clrTeam = BmsUI_GetTeamColor( iTeam, g_clrBmsUIOrange );
 
-	int tall = BmsUI_YRes( 40 );
-	int xPos = bRightAlign ? x - tall : x;
+	const int tall = BmsUI_YRes( 40 );
+	const int xPos = bRightAlign ? x - tall : x;
 
 	wchar_t wszScore[16];
 	V_snwprintf( wszScore, ARRAYSIZE( wszScore ), L"%d", nScore );
 	wchar_t wszLimit[16];
 	V_snwprintf( wszLimit, ARRAYSIZE( wszLimit ), L"%d", nFragLimit );
 
-	int pad = BmsUI_YRes( 9 );
-	int digitWide = surface()->GetCharacterWidth( m_hScoreFont, '0' );
-	int nLength = wcslen( wszScore );
-	int nDigits = max( nLength, 2 );
-	if ( nFragLimit > 0 )
-	{
-		int nLimitLen = wcslen( wszLimit );
-		if ( nLimitLen > nDigits )
-			nDigits = nLimitLen;
-	}
-	int textWide = nDigits * digitWide;
+	const int pad = BmsUI_YRes( 9 );
+	const int digitWide = surface()->GetCharacterWidth( m_hScoreFont, '0' );
+	const int nLength = wcslen( wszScore );
+	const int nDigits = MAX( MAX( nLength, 2 ), nFragLimit > 0 ? (int)wcslen( wszLimit ) : 0 );
+	const int textWide = nDigits * digitWide;
 
-	int boxLeft, boxRight, textX;
-	if ( bRightAlign )
-	{
-		textX = xPos - textWide;
-		boxLeft = textX - pad;
-		boxRight = xPos + tall;
-		surface()->DrawSetColor( g_clrBmsUIBackground );
-		surface()->DrawFilledRect( boxLeft, y, boxRight, y + tall );
-	}
-	else
-	{
-		boxLeft = xPos;
-		textX = xPos + tall;
-		boxRight = textX + textWide + pad;
-		surface()->DrawSetColor( g_clrBmsUIBackground );
-		surface()->DrawFilledRect( boxLeft, y, boxRight, y + tall );
-	}
+	const int boxLeft = bRightAlign ? xPos - textWide - pad : xPos;
+	const int boxRight = bRightAlign ? xPos + tall : xPos + tall + textWide + pad;
+	surface()->DrawSetColor( g_clrBmsUIBackground );
+	surface()->DrawFilledRect( boxLeft, y, boxRight, y + tall );
 
-	int textY = y + ( tall - surface()->GetFontTall( m_hScoreFont ) ) / 2;
-	Color clrTeamFg = BmsUI_GetTeamColorKeepAlpha( m_Style.m_clrOrange, iTeam );
-	Color clrFg( clrTeamFg.r(), clrTeamFg.g(), clrTeamFg.b(), clrTeamFg.a() * flAlpha );
-	Color clrTeamBg = BmsUI_GetTeamColorKeepAlpha( m_Style.m_clrOrangeDark, iTeam );
-	Color clrBg( clrTeamBg.r(), clrTeamBg.g(), clrTeamBg.b(), clrTeamBg.a() * flAlpha );
+	const int textX = bRightAlign ? boxLeft + pad : xPos + tall;
+	const int textY = y + ( tall - surface()->GetFontTall( m_hScoreFont ) ) / 2;
+	const Color clrFg = ScaleAlpha( BmsUI_GetTeamColorKeepAlpha( m_Style.m_clrOrange, iTeam ), flAlpha );
+	const Color clrBg = ScaleAlpha( BmsUI_GetTeamColorKeepAlpha( m_Style.m_clrOrangeDark, iTeam ), flAlpha );
 
 	surface()->DrawSetTextFont( m_hScoreFont );
 	for ( int i = bFading ? 0 : 1; i < 2; i++ )
 	{
-		surface()->DrawSetTextColor( i ? clrFg : clrBg );
-		bool bForeground = i & 1;
-
-		int cx = textX;
-		for ( int k = 0; k < nDigits; k++, cx += digitWide )
+		surface()->DrawSetTextColor( i == 0 ? clrBg : clrFg );
+		for ( int k = 0; k < nDigits; k++ )
 		{
-			int iChar = nLength - nDigits + k;
-			if ( iChar < 0 && bForeground )
+			const int iChar = nLength - nDigits + k;
+			if ( i == 1 && iChar < 0 )
 				continue;
 
-			wchar_t ch = i ? wszScore[iChar] : L'0';
-			int charWide = surface()->GetCharacterWidth( m_hScoreFont, ch );
-			surface()->DrawSetTextPos( cx + ( digitWide - charWide ) / 2, textY );
+			const wchar_t ch = i == 0 ? L'0' : wszScore[iChar];
+			const int charWide = surface()->GetCharacterWidth( m_hScoreFont, ch );
+			surface()->DrawSetTextPos( textX + k * digitWide + ( digitWide - charWide ) / 2, textY );
 			surface()->DrawUnicodeChar( ch );
 		}
 	}
 
-	int iconSize = BmsUI_YRes( 26 );
-	int iconY = y + ( tall - iconSize ) / 2;
-	int iconX = bRightAlign ? boxLeft - BmsUI_YRes( 8 ) : boxRight + BmsUI_YRes( 8 );
+	const int iconSize = BmsUI_YRes( 26 );
+	const int iconY = y + ( tall - iconSize ) / 2;
+	const int iconX = bRightAlign ? boxLeft - BmsUI_YRes( 8 ) : boxRight + BmsUI_YRes( 8 );
 	DrawPlace( bRightAlign, iconX, iconY, flAlpha, nPlace );
 
 	if ( nFragLimit <= 0 )
 		return;
 
-	float flFraction = clamp( (float)nScore / (float)nFragLimit, 0.0f, 1.0f );
+	const float flFraction = clamp( (float)nScore / (float)nFragLimit, 0.0f, 1.0f );
 	float &flBar = m_flScoreFraction[iBar];
 	if ( flBar < 0.0f )
 		flBar = flFraction;
 	else if ( !bFading )
 		flBar = Approach( flFraction, flBar, gpGlobals->frametime * 1.5f );
 
-	int boxWide = boxRight - boxLeft;
-	int barTop = y + tall + BmsUI_YRes( 3 );
-	int barBottom = barTop + BmsUI_YRes( 4 );
-	int fillWide = boxWide * flBar + 0.5f;
+	const int boxWide = boxRight - boxLeft;
+	const int barTop = y + tall + BmsUI_YRes( 3 );
+	const int barBottom = barTop + BmsUI_YRes( 4 );
+	const int fillWide = boxWide * flBar + 0.5f;
 
-	int fillLeft = bRightAlign ? ( boxRight - fillWide ) : boxLeft;
-	int fillRight = fillLeft + fillWide;
-	int restLeft = bRightAlign ? boxLeft : fillRight;
-	int restRight = bRightAlign ? fillLeft : boxRight;
+	const int fillLeft = bRightAlign ? ( boxRight - fillWide ) : boxLeft;
+	const int fillRight = fillLeft + fillWide;
+	const int restLeft = bRightAlign ? boxLeft : fillRight;
+	const int restRight = bRightAlign ? fillLeft : boxRight;
 
 	if ( fillWide > 0 )
 	{
-		unsigned char alpha = bFading ? 30 : 160;
-		surface()->DrawSetColor( Color( clrTeam.r(), clrTeam.g(), clrTeam.b(), alpha * flAlpha ) );
+		surface()->DrawSetColor( ScaleAlpha( Color( clrTeam.r(), clrTeam.g(), clrTeam.b(), bFading ? 30 : 160 ), flAlpha ) );
 		surface()->DrawFilledRect( fillLeft, barTop, fillRight, barBottom );
 	}
 
