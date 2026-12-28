@@ -15,8 +15,6 @@ public:
 	DECLARE_CLASS( C_AnimatedFollower, C_BaseAnimating );
 	DECLARE_CLIENTCLASS();
 
-	virtual ~C_AnimatedFollower() {}
-
 	virtual void GetAimEntOrigin( IClientEntity *pAttachedTo, Vector *pAbsOrigin, QAngle *pAbsAngles );
 
 private:
