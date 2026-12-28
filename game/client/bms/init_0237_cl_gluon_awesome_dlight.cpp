@@ -360,7 +360,7 @@ void C_Weapon_Gluon::DispatchGluonEffect( const char *pszName, ParticleAttachmen
 	DispatchParticleEffect( strName.Get(), iAttachType, pEntity, iAttachment );
 }
 
-void C_Weapon_Gluon::StartupEffects( C_BaseAnimating *pEntity, int iAttachment, int nUnused )
+void C_Weapon_Gluon::StartupEffects( C_BaseAnimating *pEntity, int iAttachment, const Vector &vecStart )
 {
 	m_bSuperchargeEffects = m_bIsChargedByRadiation;
 	DispatchGluonEffect( "gluon_beam_burst", PATTACH_POINT_FOLLOW, pEntity, iAttachment );
@@ -451,7 +451,7 @@ void C_Weapon_Gluon::ClientThink( void )
 		switch ( m_iFiringState )
 		{
 		case GLUON_FIRE_STARTUP:
-			StartupEffects( pEntity, iAttachment );
+			StartupEffects( pEntity, iAttachment, vecStart );
 			break;
 		case GLUON_FIRE_CHARGING:
 			CreateBeamEndEffect( pEntity, iAttachment, vecStart, tr.endpos );
@@ -468,7 +468,8 @@ void C_Weapon_Gluon::ClientThink( void )
 
 		if ( cl_gluon_awesome_dlight.GetBool() )
 		{
-			Vector vecLight = tr.endpos + tr.plane.normal * 8.0f;
+			Vector vecLight = tr.endpos;
+			vecLight += tr.plane.normal * 8.0f;
 			newCodeLight_Point_t *pLight = g_NewRenderer.CreateCodePointLight( 1 );
 			if ( pLight )
 			{

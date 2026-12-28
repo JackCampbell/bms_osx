@@ -172,7 +172,7 @@ public:
 	void			KillEffect( CNewParticleEffect **ppEffect );
 	void			CreateBeamEndEffect( C_BaseAnimating *pEntity, int iAttachment, const Vector &vecStart, const Vector &vecEnd );
 	void			DispatchGluonEffect( const char *pszName, ParticleAttachment_t iAttachType, C_BaseEntity *pEntity, int iAttachment );
-	void			StartupEffects( C_BaseAnimating *pEntity, int iAttachment, int nUnused = 0 );
+	void			StartupEffects( C_BaseAnimating *pEntity, int iAttachment, const Vector &vecStart );
 	CNewParticleEffect *CreateGluonEffect( CParticleProperty *pParticleProp, const char *pszName, ParticleAttachment_t iAttachType );
 	void			StopGluonEffect( CParticleProperty *pParticleProp, const char *pszName );
 	void			StopGluonEffects( C_BaseEntity *pEntity );
