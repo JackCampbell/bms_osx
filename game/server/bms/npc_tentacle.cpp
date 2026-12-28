@@ -164,16 +164,13 @@ int CNPC_Tentacle::SelectSchedule( void )
 	if ( HasCondition( COND_HEAR_PLAYER ) || HasCondition( COND_HEAR_DANGER ) || HasCondition( COND_HEAR_COMBAT ) || HasCondition( COND_HEAR_WORLD ) )
 		return SCHED_TENTACLE_REACT_TO_SOUND;
 
-	if ( gpGlobals->maxClients <= 1 )
+	CBasePlayer *pPlayer = AI_GetSinglePlayer();
+	if ( pPlayer )
 	{
-		CBasePlayer *pPlayer = UTIL_GetLocalPlayer();
-		if ( pPlayer )
-		{
-			if ( pPlayer->GetAbsOrigin().AsVector2D().DistTo( GetAbsOrigin().AsVector2D() ) > 600.0f )
-				return SCHED_TENTACLE_IDLE;
+		if ( pPlayer->GetAbsOrigin().AsVector2D().DistTo( GetAbsOrigin().AsVector2D() ) > 600.0f )
+			return SCHED_TENTACLE_IDLE;
 
-			return SCHED_TENTACLE_ATTACK_RANDOM;
-		}
+		return SCHED_TENTACLE_ATTACK_RANDOM;
 	}
 
 	return SCHED_TENTACLE_IDLE;
