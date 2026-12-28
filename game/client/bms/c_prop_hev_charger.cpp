@@ -37,9 +37,9 @@ enum
 };
 
 #define CHARGER_NUM_PARTICLES	6
+#define CHARGER_NUM_ATTACHMENTS	1
 
 class C_PropChargerBase;
-static void CreateColorCorrection( C_PropChargerBase *pCharger );
 
 class C_PropChargerBase : public C_BaseAnimating
 {
@@ -88,7 +88,6 @@ public:
 	virtual void AddChargingPlayer( EHANDLE &hPlayer );
 	virtual void RemoveChargingPlayer( EHANDLE &hPlayer );
 
-	friend void CreateColorCorrection( C_PropChargerBase *pCharger );
 
 private:
 	newCodeLight_Point_t *m_pLight;
@@ -117,6 +116,7 @@ private:
 	float				m_flCCWeight;
 
 	void ColorToLinear( const color32 &clr, Vector &vecOut );
+	bool SetupAttachments();
 };
 
 void C_PropChargerBase::ColorToLinear( const color32 &clr, Vector &vecOut )
@@ -203,18 +203,6 @@ const char **C_PropRadiationCharger::GetParticleEffects()
 	return s_pszRadiationChargerParticles;
 }
 
-static void CreateColorCorrection( C_PropChargerBase *pCharger )
-{
-	const char *pszFile = pCharger->GetColorCorrectionFile();
-	if ( pszFile )
-	{
-		char filename[MAX_PATH];
-		Q_strncpy( filename, pszFile, MAX_PATH );
-
-		pCharger->m_CCHandle = g_pColorCorrectionMgr->AddColorCorrection( filename );
-		pCharger->SetNextClientThink( ( pCharger->m_CCHandle != INVALID_CLIENT_CCHANDLE ) ? CLIENT_THINK_ALWAYS : CLIENT_THINK_NEVER );
-	}
-}
 
 bool C_PropChargerBase::DestroyDynamicLight()
 {
@@ -476,22 +464,31 @@ void C_PropChargerBase::RemoveChargingPlayer( EHANDLE &hPlayer )
 	}
 }
 
-void C_PropChargerBase::Initialize()
+bool C_PropChargerBase::SetupAttachments()
 {
-	static const char *s_pszAttachments[] = { "beam" };
-	for ( int i = 0; i < ARRAYSIZE( s_pszAttachments ); i++ )
+	static const char *s_pszAttachments[CHARGER_NUM_ATTACHMENTS] = { "beam" };
+	for ( int i = 0; i < CHARGER_NUM_ATTACHMENTS; i++ )
 	{
-		int iAttachment = LookupAttachment( s_pszAttachments[i] );
-		if ( iAttachment != -1 )
+		const char *pszAttachment = s_pszAttachments[i];
+		if ( !pszAttachment )
+			continue;
+
+		int iAttachment = LookupAttachment( pszAttachment );
+		if ( iAttachment == -1 )
 		{
-			m_Attachments.Insert( i, iAttachment );
+			Warning( "Could not find attachment %s for charger.\n", pszAttachment );
+			return false;
 		}
-		else
-		{
-			Warning( "Could not find attachment %s for charger.\n", s_pszAttachments[i] );
-		}
+
+		m_Attachments.Insert( i, iAttachment );
 	}
 
+	return true;
+}
+
+void C_PropChargerBase::Initialize()
+{
+	SetupAttachments();
 	CreateDynamicLight();
 	CreateParticles();
 
@@ -504,7 +501,15 @@ void C_PropChargerBase::Initialize()
 
 		if ( !m_CCHandle )
 		{
-			CreateColorCorrection( this );
+			const char *pszFile = GetColorCorrectionFile();
+			if ( pszFile )
+			{
+				char filename[MAX_PATH];
+				Q_strncpy( filename, pszFile, MAX_PATH );
+
+				m_CCHandle = g_pColorCorrectionMgr->AddColorCorrection( filename );
+				SetNextClientThink( ( m_CCHandle != INVALID_CLIENT_CCHANDLE ) ? CLIENT_THINK_ALWAYS : CLIENT_THINK_NEVER );
+			}
 		}
 	}
 }
