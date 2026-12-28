@@ -787,18 +787,14 @@ void CStudioRenderContext::R_StudioBuildMeshGroup( const char *pModelName, bool 
 			{
 				OptimizedModel::StripHeader_t *pStrip = pStripGroup->pStrip( nStrip );
 				bool bIsTriStrip = ( pStrip->flags & OptimizedModel::STRIP_IS_TRISTRIP ) != 0;
-#if defined( _MSC_VER ) && defined( _M_IX86 )
-				const int nIndexLimit = pStrip->numIndices - ( bIsTriStrip ? 2 : 0 );
-				for ( int j = 0; j < nIndexLimit; j += ( bIsTriStrip ? 1 : 3 ) )
-#else
 				for ( int j = 0; j < pStrip->numIndices - ( bIsTriStrip ? 2 : 0 ); j += ( bIsTriStrip ? 1 : 3 ) )
-#endif
 				{
 					for ( int k = 0; k < 3; ++k )
 					{
 						int idx = pStripGroup->GetOrigMeshVertID( *pStripGroup->pIndex( j + k ) );
 #ifdef _MSC_VER
-						Vector vecNormal = vertData->Vertex( idx )->m_vecNormal;
+						const mstudiovertex_t &vert = *vertData->Vertex( idx );
+						Vector vecNormal = vert.m_vecNormal;
 						bRebuildNormals = bRebuildNormals || ( vecNormal.Length() < 0.25f );
 						if ( bHasTangentData )
 						{
@@ -822,18 +818,19 @@ void CStudioRenderContext::R_StudioBuildMeshGroup( const char *pModelName, bool 
 				}
 			}
 
-#if defined( __linux__ ) && defined( __i386__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8
 			// Changing the normal also invalidates the tangent basis.
-			bRebuildTangents |= bRebuildNormals;
-#else
-			if ( bRebuildTangents || bRebuildNormals )
+			bRebuildTangents = bRebuildTangents || bRebuildNormals;
+#if !( defined( __linux__ ) && defined( __i386__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8 )
+			if ( bRebuildTangents )
 			{
 #endif
 				if ( bRebuildNormals )
 				{
 					for ( i = 0; i < pStripGroup->numVerts; ++i )
 					{
-						vertData->Vertex( pStripGroup->GetOrigMeshVertID( i ) )->m_vecNormal = vec3_origin;
+						int idx = pStripGroup->GetOrigMeshVertID( i );
+						mstudiovertex_t &vert = *vertData->Vertex( idx );
+						vert.m_vecNormal = vec3_origin;
 					}
 				}
 
@@ -847,9 +844,10 @@ void CStudioRenderContext::R_StudioBuildMeshGroup( const char *pModelName, bool 
 				{
 					for ( i = 0; i < pStripGroup->numVerts; ++i )
 					{
-						Vector4D *pTangent = vertData->TangentS( pStripGroup->GetOrigMeshVertID( i ) );
-						pTangent->AsVector3D() = vec3_origin;
-						pTangent->w = 0.0f;
+						int idx = pStripGroup->GetOrigMeshVertID( i );
+						Vector4D &tangent = *vertData->TangentS( idx );
+						tangent.AsVector3D() = vec3_origin;
+						tangent.w = 0.0f;
 					}
 				}
 
@@ -935,8 +933,9 @@ void CStudioRenderContext::R_StudioBuildMeshGroup( const char *pModelName, bool 
 							float flHandedness = ( DotProduct( CrossProduct( vecTangentS, vecTangentT ), vecVertNormal ) < 0.0f ) ? -1.0f : 1.0f;
 							Vector vecBinormal = ( CrossProduct( vecVertNormal, vecTangentS ) * flHandedness ).Normalized();
 							Vector vecTangent = ( CrossProduct( vecBinormal, vecVertNormal ) * flHandedness ).Normalized();
-							pTangents[k]->AsVector3D() += vecTangent;
-							pTangents[k]->w += flHandedness;
+							Vector4D &tangent = *pTangents[k];
+							VectorAdd( vecTangent, tangent.AsVector3D(), tangent.AsVector3D() );
+							tangent.w += flHandedness;
 						}
 					}
 				}
@@ -944,16 +943,19 @@ void CStudioRenderContext::R_StudioBuildMeshGroup( const char *pModelName, bool 
 
 			for ( i = 0; i < pStripGroup->numVerts; ++i )
 			{
-				VectorNormalize( vertData->Vertex( pStripGroup->GetOrigMeshVertID( i ) )->m_vecNormal );
+				int idx = pStripGroup->GetOrigMeshVertID( i );
+				mstudiovertex_t &vert = *vertData->Vertex( idx );
+				VectorNormalize( vert.m_vecNormal );
 			}
 
 			if ( bHasTangentData )
 			{
 				for ( i = 0; i < pStripGroup->numVerts; ++i )
 				{
-					Vector4D *pTangent = vertData->TangentS( pStripGroup->GetOrigMeshVertID( i ) );
-					VectorNormalize( pTangent->AsVector3D() );
-					pTangent->w = ( pTangent->w > 0.0f ) ? 1.0f : -1.0f;
+					int idx = pStripGroup->GetOrigMeshVertID( i );
+					Vector4D &tangent = *vertData->TangentS( idx );
+					VectorNormalize( tangent.AsVector3D() );
+					tangent.w = ( tangent.w > 0.0f ) ? 1.0f : -1.0f;
 				}
 			}
 		}
