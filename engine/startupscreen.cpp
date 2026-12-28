@@ -325,7 +325,9 @@ static void DrawTextLayer( KeyValues *pLayer, vgui::HFont hFont, int nScreenWide
 	g_pMatSystemSurface->DrawSetTextColor( GetLayerColor( pLayer ) );
 	for ( int i = 0; i < nLines; i++ )
 	{
-		g_pMatSystemSurface->DrawSetTextPos( x + RoundFloatToInt( ( nMaxWide - lines[i].m_nWide ) * flAlign ), y + RoundFloatToInt( i * flLineHeight ) );
+		int nLineX = x + RoundFloatToInt( ( nMaxWide - lines[i].m_nWide ) * flAlign );
+		int nLineY = y + RoundFloatToInt( i * flLineHeight );
+		g_pMatSystemSurface->DrawSetTextPos( nLineX, nLineY );
 		g_pMatSystemSurface->DrawPrintText( &szText[lines[i].m_nStart], lines[i].m_nLength );
 	}
 	g_pMatSystemSurface->DrawFlushText();
