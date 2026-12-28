@@ -2897,10 +2897,8 @@ void CNPC_XortEB::GatherConditions( void )
 	{
 		m_flDistToEnemy = EnemyDistance( GetEnemy() );
 
-		if ( m_DodgeMain_bCanDo && sk_xorteb_dodge_main_enabled.GetBool() )
+		if ( m_DodgeMain_bCanDo && sk_xorteb_dodge_main_enabled.GetBool() && ( GetEnemy()->IsPlayer() || sk_xorteb_dodge_main_enabled_npc.GetBool() ) )
 		{
-			if ( GetEnemy()->IsPlayer() || sk_xorteb_dodge_main_enabled_npc.GetBool() )
-			{
 				float flCurTime = gpGlobals->curtime;
 				int i = 0;
 				for ( ; i < m_DodgeMain_Slots.Count(); i++ )
@@ -2935,7 +2933,6 @@ void CNPC_XortEB::GatherConditions( void )
 						}
 					}
 				}
-			}
 		}
 
 		if ( !HasCondition( COND_CAN_MELEE_ATTACK2 ) )
@@ -2955,14 +2952,7 @@ void CNPC_XortEB::GatherConditions( void )
 			if ( nEnemies >= sk_xorteb_dispel_evil_forced_num_enemy_threshold.GetInt() )
 			{
 				int nHalf = nEnemies / 2;
-				if ( IsCurSchedule( SCHED_MELEE_ATTACK2 ) || IsCurSchedule( SCHED_XORTEB_DISPEL_ATTACK ) || IsCurSchedule( SCHED_XORTEB_DISPEL_ATTACK_NOFACING ) )
-				{
-					if ( nHalf >= sk_xorteb_dispel_evil_forced_num_enemy_threshold.GetInt() )
-					{
-						SetCondition( COND_XORTEB_FORCE_DISPEL );
-					}
-				}
-				else
+				if ( !( IsCurSchedule( SCHED_MELEE_ATTACK2 ) || IsCurSchedule( SCHED_XORTEB_DISPEL_ATTACK ) || IsCurSchedule( SCHED_XORTEB_DISPEL_ATTACK_NOFACING ) ) || nHalf >= sk_xorteb_dispel_evil_forced_num_enemy_threshold.GetInt() )
 				{
 					SetCondition( COND_XORTEB_FORCE_DISPEL );
 				}
