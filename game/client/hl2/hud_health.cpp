@@ -176,6 +176,14 @@ private:
 		m_cNormalTextBGColor.SetColor( clr.r(), clr.g(), clr.b(), m_cNormalTextBGColor.a() );
 	}
 
+	int GetPlayerHealth()
+	{
+		C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
+		if ( !pPlayer )
+			return m_iHealth;
+		return pPlayer->GetHealth();
+	}
+
 	void UpdateHealth( int nHealth, bool bForce = false )
 	{
 #ifdef _MSC_VER
@@ -242,11 +250,7 @@ void CHudHealth::Reset()
 	if ( g_pGameRules && g_pGameRules->IsMultiplayer() )
 		return;
 
-	C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
-	if ( pPlayer )
-		UpdateHealth( pPlayer->GetHealth(), true );
-	else
-		UpdateHealth( m_iHealth, true );
+	UpdateHealth( GetPlayerHealth(), true );
 }
 
 void CHudHealth::BootUp()
