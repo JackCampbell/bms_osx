@@ -228,7 +228,7 @@ void CHudArmor::Paint()
 
 	surface()->DrawSetTextColor( GetFgColor() );
 	wchar_t wszValue[16];
-	_snwprintf( wszValue, ARRAYSIZE( wszValue ), L"%d", m_iArmor );
+	_snwprintf( wszValue, ARRAYSIZE( wszValue ), L"%i", m_iArmor );
 #ifdef _MSC_VER
 	int nTall, nWide;
 #else
