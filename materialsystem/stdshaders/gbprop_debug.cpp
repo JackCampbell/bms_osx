@@ -511,7 +511,7 @@ void DrawGBProp_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 		pContextData->m_bHasAlpha2Map = !pContextData->m_bTexturedPolys && bHasAlpha2Map && IsTextureSet( info.m_nAlphaTest2Texture, params );
 #else
 		pContextData->m_bHasAlpha2Map = bHasSelfIllum && bVertexLitGeneric && ( info.m_nAlphaTest2 != -1 ) && ( params[info.m_nAlphaTest2]->GetIntValue() > 0 ) &&
-										IsTextureSet( info.m_nAlphaTest2Texture, params );
+										( info.m_nAlphaTest2Texture != -1 ) && params[info.m_nAlphaTest2Texture]->IsTexture();
 #endif
 		pContextData->m_bHasBump = !pContextData->m_bForceMinimal && !pContextData->m_bHasAlpha2Map && IsTextureSet( info.m_nBumpmap, params );
 		bool bIsAlphaTested = IS_FLAG_SET( MATERIAL_VAR_ALPHATEST ) != 0;
@@ -549,7 +549,7 @@ void DrawGBProp_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 		float fTintReplaceFactor = GetFloatParam( info.m_nTintReplacesBaseColor, params, 0.0 );
 
 		BlendType_t nBlendType;
-		bool bHasBaseTexture = IsTextureSet( info.m_nBaseTexture, params );
+		bool bHasBaseTexture = ( info.m_nBaseTexture != -1 ) && params[info.m_nBaseTexture]->IsTexture();
 		if ( bHasBaseTexture )
 		{
 			// if base alpha is used for tinting, ignore the base texture for computing translucency
