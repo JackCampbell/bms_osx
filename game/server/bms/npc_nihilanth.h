@@ -324,7 +324,17 @@ struct NIHI_SUMMON_NPC_TYPE_t
 		nMax = 0;
 		nPerNode = 0;
 	}
-	NIHI_SUMMON_NPC_TYPE_t( const NIHI_SUMMON_NPC_TYPE_t &src ) { *this = src; }
+	NIHI_SUMMON_NPC_TYPE_t( const NIHI_SUMMON_NPC_TYPE_t &src )
+	{
+		listClasses = src.listClasses;
+		fMultiPushDist = src.fMultiPushDist;
+		bAir = src.bAir;
+		fRadMin = src.fRadMin;
+		fRadMax = src.fRadMax;
+		nMin = src.nMin;
+		nMax = src.nMax;
+		nPerNode = src.nPerNode;
+	}
 
 	CUtlVectorFixed<NIHI_SUMMON_NPC_CLASS_t, 5> listClasses;
 	float		fMultiPushDist;
