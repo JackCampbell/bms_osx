@@ -3823,7 +3823,11 @@ void CRendering3dView::PruneWorldListInfo()
 	pNewInfo->m_LeafCount = 0;
 
 	// Not drawing anything? Then don't bother with renderable lists
+#ifdef _MSC_VER
 	if ( nWaterDrawFlags != 0 )
+#else
+	if ( nWaterDrawFlags != 0 && m_pWorldListInfo->m_LeafCount > 0 )
+#endif
 	{
 		// Create a sub-list based on the actual leaves being rendered
 		bool bRenderingUnderwater = (nWaterDrawFlags & DF_RENDER_UNDERWATER) != 0;
