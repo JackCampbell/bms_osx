@@ -141,7 +141,7 @@ void CGrenade_ApacheRPG::OnRestore( void )
 	{
 		Vector vecForward;
 		AngleVectors( GetAbsAngles(), &vecForward );
-		m_vecLastKnownTargetPosition = GetAbsOrigin() + vecForward * 65536.0f;
+		m_vecLastKnownTargetPosition = GetAbsOrigin() + 65536.0f * vecForward;
 	}
 
 	DispatchParticleEffect( "grenade_apache_rpg_trail", PATTACH_ABSORIGIN_FOLLOW, this );

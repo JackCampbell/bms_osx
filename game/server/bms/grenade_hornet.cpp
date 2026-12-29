@@ -418,7 +418,7 @@ void CGrenade_Hornet::HornetTouch( CBaseEntity *pOther )
 					Vector vecDir;
 					VectorMA( vecVelocity, flBounce, vecNormal, vecDir );
 
-					vecDir += RandomVector( -0.2f, 0.2f );
+					VectorAdd( RandomVector( -0.2f, 0.2f ), vecDir, vecDir );
 					VectorNormalize( vecDir );
 
 					SetAbsOrigin( GetAbsOrigin() + vecNormal * 4.0f );
