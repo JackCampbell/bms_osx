@@ -1877,26 +1877,6 @@ float CBasePlayer::GetFOVDistanceAdjustFactor()
 
 }
 
-//-----------------------------------------------------------------------------
-// Purpose: 
-// Input  : &vecTracerSrc - 
-//			&tr - 
-//			iTracerType - 
-//-----------------------------------------------------------------------------
-void CBasePlayer::MakeTracer( const Vector &vecTracerSrc, const trace_t &tr, int iTracerType )
-{
-	if ( GetActiveWeapon() )
-	{
-		GetActiveWeapon()->MakeTracer( vecTracerSrc, tr, iTracerType );
-		return;
-	}
-
-#if !defined( CLIENT_DLL ) || !defined( _MSC_VER )
-	BaseClass::MakeTracer( vecTracerSrc, tr, iTracerType );
-#endif
-}
-
-
 void CBasePlayer::SharedSpawn()
 {
 	SetMoveType( MOVETYPE_WALK );
@@ -4026,26 +4006,6 @@ float CBasePlayer::GetFOVDistanceAdjustFactor()
 	return localFOV / defaultFOV;
 
 }
-
-//-----------------------------------------------------------------------------
-// Purpose: 
-// Input  : &vecTracerSrc - 
-//			&tr - 
-//			iTracerType - 
-//-----------------------------------------------------------------------------
-#ifndef BMS_WIN32_SERVER
-void CBasePlayer::MakeTracer( const Vector &vecTracerSrc, const trace_t &tr, int iTracerType )
-{
-	if ( GetActiveWeapon() )
-	{
-		GetActiveWeapon()->MakeTracer( vecTracerSrc, tr, iTracerType );
-		return;
-	}
-
-	BaseClass::MakeTracer( vecTracerSrc, tr, iTracerType );
-}
-#endif
-
 
 void CBasePlayer::SharedSpawn()
 {

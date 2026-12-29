@@ -26,7 +26,7 @@ public:
 	virtual void		DecalColorShoot			( int textureIndex, int entity, const model_t *model, const Vector& model_origin, const QAngle& model_angles, const Vector& position, const Vector *saxis, int flags, const color32 &rgbaColor);
 	virtual void		PlayerDecalShoot		( IMaterial *material, void *userdata, int entity, const model_t *model, const Vector& model_origin, const QAngle& model_angles, 
 													const Vector& position, const Vector *saxis, int flags, const color32 &rgbaColor );
-#ifndef BMS_WIN32
+#if !defined( BMS_WIN32 ) && ( !defined( LINUX ) || defined( PLATFORM_64BITS ) )
 	virtual dlight_t	*CL_AllocDlight			( int key );
 	virtual dlight_t	*CL_AllocElight			( int key );
 #endif

@@ -47,8 +47,8 @@ void CC_NewXog_Picker_print_Selection()
 void CC_NewXog_Picker_selection_Lock_Global()
 {
 #ifdef _MSC_VER
-	CBaseEntity::m_bNewXogEditorSelect_Lock = false;
 	CBaseEntity::m_bNewXogEditorSelect = false;
+	CBaseEntity::m_bNewXogEditorSelect_Lock = false;
 	selectedNewXogEntity = NULL;
 #else
 	selectedNewXogEntity = NULL;
@@ -77,8 +77,8 @@ void CC_NewXog_Picker_selection_Lock_Global()
 void CC_NewXog_Picker_selection_Lock_SkyOnly()
 {
 #ifdef _MSC_VER
-	CBaseEntity::m_bNewXogEditorSelect_Lock = false;
 	CBaseEntity::m_bNewXogEditorSelect = false;
+	CBaseEntity::m_bNewXogEditorSelect_Lock = false;
 	selectedNewXogEntity = NULL;
 #else
 	selectedNewXogEntity = NULL;

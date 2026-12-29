@@ -53,8 +53,8 @@ public:
 	// Given an elight key, find it. Does not search ordinary dlights. May return NULL.
 	virtual dlight_t   *GetElightByKey( int key ) = 0;
 
-#ifndef BMS_WIN32
-	// The Black Mesa Win32 effects interface ends at GetElightByKey.
+#if !defined( BMS_WIN32 ) && ( !defined( LINUX ) || defined( PLATFORM_64BITS ) )
+	// The 32-bit Black Mesa effects interface ends at GetElightByKey.
 	// Allocate a dynamic world light ( key is the entity to whom it is associated )
 	virtual	dlight_t	*CL_AllocDlight			( int key ) = 0;
 

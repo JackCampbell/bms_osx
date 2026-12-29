@@ -669,7 +669,7 @@ public:
 			if ( !static_cast< ClientModeBlackMesaNormal * >( GetClientModeNormal() )->IsFading() )
 			{
 				wchar_t szSlot[2];
-				swprintf( szSlot, ARRAYSIZE( szSlot ), L"%i", i + 1 );
+				_snwprintf( szSlot, ARRAYSIZE( szSlot ), L"%i", i + 1 );
 
 				int tw, th;
 				vgui::surface()->GetTextSize( m_hSlotFont, szSlot, tw, th );

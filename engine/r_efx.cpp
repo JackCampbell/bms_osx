@@ -96,7 +96,7 @@ void CVEfx::PlayerDecalShoot( IMaterial *material, void *userdata, int entity, c
 	R_PlayerDecalShoot( material, userdata, entity, model, position, saxis, flags, rgbaColor );
 }
 
-#ifndef BMS_WIN32
+#if !defined( BMS_WIN32 ) && ( !defined( LINUX ) || defined( PLATFORM_64BITS ) )
 //-----------------------------------------------------------------------------
 // Purpose: 
 // Input  : key - 
@@ -125,7 +125,7 @@ int CVEfx::CL_GetActiveDLights( dlight_t *pList[MAX_DLIGHTS] )
 }
 
 
-#ifndef BMS_WIN32
+#if !defined( BMS_WIN32 ) && ( !defined( LINUX ) || defined( PLATFORM_64BITS ) )
 //-----------------------------------------------------------------------------
 // Purpose: 
 // Input  : key - 

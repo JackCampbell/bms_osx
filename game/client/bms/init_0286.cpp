@@ -318,7 +318,7 @@ CBlackMesaDeathmatchMenu::~CBlackMesaDeathmatchMenu()
 
 void CBlackMesaDeathmatchMenu::UpdateButtons()
 {
-	ConVar *pAllowSpectators = g_pCVar->FindVar( "mp_allowspectators" );
+	ConVar *pAllowSpectators = cvar->FindVar( "mp_allowspectators" );
 	C_BlackMesaPlayer *pPlayer = C_BlackMesaPlayer::GetLocalBlackMesaPlayer();
 
 	if ( !m_bFadeStarted )

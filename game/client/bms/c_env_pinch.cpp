@@ -62,7 +62,7 @@ int C_Env_Pinch::DrawModel( int flags )
 	float scaleY = ( sin1 * sin2 ) * m_flEndSize * 1.1f;
 	float scaleX = ( sin2 * sin2 ) * m_flEndSize * 1.1f;
 
-	static color32 white = { 255, 255, 255, 255 };
+	static color32 white = { 255, 255, 255, 180 };
 	DrawSpriteTangentSpace( GetAbsOrigin(), scale + scaleX, scale + scaleY, white );
 
 	return 1;

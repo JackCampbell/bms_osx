@@ -186,7 +186,7 @@ static IVoiceCodec  *g_pEncodeCodec = NULL;
 
 static bool			g_bVoiceRecording = false;	// Are we recording at the moment?
 static bool			g_bVoiceRecordStopping = false;	// Are we waiting to stop?
-#ifdef BMS_WIN32
+#if defined( BMS_WIN32 ) || defined( LINUX )
 bool g_bUsingSteamVoice = true;
 #else
 bool				g_bUsingSteamVoice = false;

@@ -27,8 +27,8 @@ public:
 
 	C_BaseAnimatingOverlay();
 
-	virtual CStudioHdr *OnNewModel();
 	virtual bool Interpolate( float currentTime );
+	virtual CStudioHdr *OnNewModel();
 #ifndef _MSC_VER
 	void CheckForLayerPhysicsChanges();
 #endif

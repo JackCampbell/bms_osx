@@ -197,3 +197,8 @@ BEGIN_PREDICTION_DATA( C_BaseCombatCharacter )
 	DEFINE_PRED_ARRAY( m_hMyWeapons, FIELD_EHANDLE, MAX_WEAPONS, FTYPEDESC_INSENDTABLE ),
 
 END_PREDICTION_DATA()
+
+int C_BaseCombatCharacter::GetMaxHealth() const
+{
+	return m_iMaxHealth;
+}

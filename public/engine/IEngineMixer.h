@@ -23,6 +23,11 @@ public:
 	virtual int GetSampleCount() = 0;
 	virtual float GetDuration() = 0;
 	virtual int GetSampleRate() = 0;
+#elif defined( POSIX )
+	virtual int GetSamplePosition() = 0;
+	virtual int GetSampleCount() = 0;
+	virtual float GetPlaybackRate() = 0;
+	virtual int GetSampleRate() = 0;
 #else
 	virtual int GetSamplePosition() = 0;
 	virtual int GetSampleRate() = 0;

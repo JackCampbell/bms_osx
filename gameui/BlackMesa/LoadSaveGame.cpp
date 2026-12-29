@@ -6,6 +6,7 @@
 
 #include <time.h>
 #include "LoadSaveGame.h"
+#include "HybridButton.h"
 #include "BlackMesaBasePanel.h"
 #include "GenericPanelList.h"
 #include "EngineInterface.h"
@@ -964,8 +965,8 @@ void LoadSaveGame::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
 	BaseClass::ApplySchemeSettings( pScheme );
 
-	m_pBtnLoad = dynamic_cast< vgui::Button * >( FindChildByName( "BtnLoad" ) );
-	m_pBtnDelete = dynamic_cast< vgui::Button * >( FindChildByName( "BtnDelete" ) );
+	m_pBtnLoad = dynamic_cast< HybridButton * >( FindChildByName( "BtnLoad" ) );
+	m_pBtnDelete = dynamic_cast< HybridButton * >( FindChildByName( "BtnDelete" ) );
 
 	SetSaveGameImage( INVALID_SAVE_GAME_INDEX );
 

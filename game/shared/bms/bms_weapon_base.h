@@ -60,7 +60,9 @@ public:
 	virtual float	GetMaxRestTime( void ) const;
 	virtual int		GetRandomBurst( void ) const;
 	virtual void	WeaponSound( WeaponSound_t sound_type, float soundtime = 0.0f, bool bSkipPrediction = false );
+#ifndef CLIENT_DLL
 	virtual void	OnPickedUp( CBaseCombatCharacter *pNewOwner );
+#endif
 	virtual void	AddViewmodelBob( CBaseViewModel *viewmodel, Vector &origin, QAngle &angles );
 	virtual float	CalcViewmodelBob( void );
 	virtual bool	ForceWeaponSwitch( void ) const;

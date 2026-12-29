@@ -62,6 +62,15 @@ public:
 		m_bTriggered = false;
 	}
 
+	virtual void ApplySchemeSettings( IScheme *pScheme )
+	{
+		vgui::Panel::ApplySchemeSettings( pScheme );
+		HScheme hClientScheme = scheme()->GetScheme( "ClientScheme" );
+	IScheme *pClientScheme = scheme()->GetIScheme( hClientScheme );
+		m_hFont = pClientScheme->GetFont( "Default" );
+		m_clrText = GetSchemeColor( "OrangeBright", m_clrText, pClientScheme );
+	}
+
 	virtual void Paint()
 	{
 		int alpha = RemapVal( gpGlobals->curtime, m_flStartTime + m_flDuration, m_flStartTime, 0.0f, 255.0f );
@@ -71,15 +80,6 @@ public:
 		const wchar_t *pwszHint = g_pVGuiLocalize->Find( "#BMS_Hint_LandingJets" );
 		if ( pwszHint )
 			surface()->DrawUnicodeString( pwszHint );
-	}
-
-	virtual void ApplySchemeSettings( IScheme *pScheme )
-	{
-		vgui::Panel::ApplySchemeSettings( pScheme );
-		HScheme hClientScheme = scheme()->GetScheme( "ClientScheme" );
-	IScheme *pClientScheme = scheme()->GetIScheme( hClientScheme );
-		m_hFont = pClientScheme->GetFont( "Default" );
-		m_clrText = GetSchemeColor( "OrangeBright", m_clrText, pClientScheme );
 	}
 
 	virtual bool ShouldDraw()
@@ -114,8 +114,6 @@ public:
 	float		m_flDuration;
 };
 
-DECLARE_HUDELEMENT( CHudLongJumpImpactCompensation );
-
 class CHudLongJump : public CHudElement, public vgui::Panel
 {
 	DECLARE_CLASS_SIMPLE( CHudLongJump, CHudElement );
@@ -141,6 +139,7 @@ private:
 };
 
 DECLARE_HUDELEMENT( CHudLongJump );
+DECLARE_HUDELEMENT( CHudLongJumpImpactCompensation );
 
 void CHudLongJump::ApplySchemeSettings( IScheme *pScheme )
 {

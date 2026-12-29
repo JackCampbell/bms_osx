@@ -97,7 +97,7 @@ public:
 
 	virtual void	AddEntity( void );
 
-	virtual void	MakeTracer( const Vector &vecTracerSrc, const trace_t &tr, int iTracerType );
+	virtual C_BasePlayer *GetPredictionOwner( void );
 
 	virtual void	GetToolRecordingState( KeyValues *msg );
 

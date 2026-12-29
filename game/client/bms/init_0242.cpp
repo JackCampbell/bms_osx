@@ -324,7 +324,7 @@ void C_EnvDecalTrailSystem::DrawTrail()
 	if ( nCount < 2 )
 		return;
 
-	CMatRenderContextPtr pRenderContext( materials );
+	CMatRenderContextPtr pRenderContext( g_pMaterialSystem );
 	IMesh *pMesh = pRenderContext->GetDynamicMesh( true, NULL, NULL, m_Material );
 
 	CMeshBuilder meshBuilder;

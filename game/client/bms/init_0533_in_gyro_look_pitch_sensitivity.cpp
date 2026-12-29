@@ -107,11 +107,11 @@ static bool GetAnalogActionData( int nAction, InputAnalogActionData_t &data )
 
 	bool bGotData = false;
 	float flBestLengthSqr = -1.0f;
-	int nControllers = inputsystem->GetNumSteamControllersConnected();
+	int nControllers = g_pInputSystem->GetNumSteamControllersConnected();
 	for ( int i = 0; i < nControllers; ++i )
 	{
 		InputAnalogActionData_t controllerData;
-		if ( !inputsystem->GetAnalogActionData( i, nAction, &controllerData ) )
+		if ( !g_pInputSystem->GetAnalogActionData( i, nAction, &controllerData ) )
 			continue;
 
 		bGotData = true;
@@ -132,11 +132,11 @@ static bool GetSummedAnalogActionData( int nAction, InputAnalogActionData_t &dat
 	V_memset( &data, 0, sizeof( data ) );
 
 	bool bGotData = false;
-	int nControllers = inputsystem->GetNumSteamControllersConnected();
+	int nControllers = g_pInputSystem->GetNumSteamControllersConnected();
 	for ( int i = 0; i < nControllers; ++i )
 	{
 		InputAnalogActionData_t controllerData;
-		if ( !inputsystem->GetAnalogActionData( i, nAction, &controllerData ) )
+		if ( !g_pInputSystem->GetAnalogActionData( i, nAction, &controllerData ) )
 			continue;
 
 		bGotData = true;
@@ -161,11 +161,11 @@ static bool GetCombinedDigitalActionData( int nAction, InputDigitalActionData_t 
 	V_memset( &data, 0, sizeof( data ) );
 
 	bool bGotData = false;
-	int nControllers = inputsystem->GetNumSteamControllersConnected();
+	int nControllers = g_pInputSystem->GetNumSteamControllersConnected();
 	for ( int i = 0; i < nControllers; ++i )
 	{
 		InputDigitalActionData_t controllerData;
-		if ( !inputsystem->GetDigitalActionData( i, nAction, &controllerData ) )
+		if ( !g_pInputSystem->GetDigitalActionData( i, nAction, &controllerData ) )
 			continue;
 
 		bGotData = true;
@@ -342,7 +342,7 @@ void CInput::SteamControllerGyroLook( float frametime, QAngle &viewangles, CUser
 
 bool CInput::InitializeSteamControllerGameActionSets()
 {
-	if ( !inputsystem->IsSteamInputAvailable() )
+	if ( !g_pInputSystem->IsSteamInputAvailable() )
 		return false;
 
 	V_memset( g_ControllerDigitalActionState, 0, sizeof( g_ControllerDigitalActionState ) );
@@ -350,22 +350,22 @@ bool CInput::InitializeSteamControllerGameActionSets()
 	bool bGotHandle = true;
 	for ( int i = 0; i < ARRAYSIZE( g_ControllerDigitalGameActions ); ++i )
 	{
-		int handle = inputsystem->RegisterDigitalAction( g_ControllerDigitalGameActions[i].action );
+		int handle = g_pInputSystem->RegisterDigitalAction( g_ControllerDigitalGameActions[i].action );
 		if ( handle == -1 )
 			bGotHandle = false;
 		else
 			g_ControllerDigitalGameActions[i].handle = handle;
 	}
 
-	g_ControllerMoveHandle = inputsystem->RegisterAnalogAction( "Move" );
+	g_ControllerMoveHandle = g_pInputSystem->RegisterAnalogAction( "Move" );
 	if ( g_ControllerMoveHandle == -1 )
 		bGotHandle = false;
 
-	g_ControllerCameraHandle = inputsystem->RegisterAnalogAction( "Camera" );
+	g_ControllerCameraHandle = g_pInputSystem->RegisterAnalogAction( "Camera" );
 	if ( g_ControllerCameraHandle == -1 )
 		bGotHandle = false;
 
-	g_ControllerJoystickCameraHandle = inputsystem->RegisterAnalogAction( "JoystickCamera" );
+	g_ControllerJoystickCameraHandle = g_pInputSystem->RegisterAnalogAction( "JoystickCamera" );
 	if ( g_ControllerJoystickCameraHandle == -1 )
 		bGotHandle = false;
 
@@ -389,7 +389,7 @@ void CInput::SteamControllerMove( float frametime, CUserCmd *cmd )
 	}
 
 	// Pause the game when a controller goes away
-	int nControllers = inputsystem->GetNumSteamControllersConnected();
+	int nControllers = g_pInputSystem->GetNumSteamControllersConnected();
 	if ( nControllers < s_nLastSteamControllerCount && !engine->IsDrawingLoadingImage() && !engine->IsLevelMainMenuBackground() && !enginevgui->IsGameUIVisible() )
 	{
 		engine->ClientCmd_Unrestricted( "pause" );
@@ -400,9 +400,9 @@ void CInput::SteamControllerMove( float frametime, CUserCmd *cmd )
 	}
 	s_nLastSteamControllerCount = nControllers;
 
-	if ( !inputsystem->IsSteamInputActive() )
+	if ( !g_pInputSystem->IsSteamInputActive() )
 		return;
-	if ( !inputsystem->IsSteamControllerActive() )
+	if ( !g_pInputSystem->IsSteamControllerActive() )
 		return;
 
 	// Initialize action handles if we haven't successfully done so already.
@@ -412,16 +412,16 @@ void CInput::SteamControllerMove( float frametime, CUserCmd *cmd )
 		if ( !m_bSteamControllerGameActionsInitialized )
 			return;
 #ifndef _MSC_VER
-		inputsystem->ActivateSteamControllerActionSet( m_PreferredGameActionSet );
+		g_pInputSystem->ActivateSteamControllerActionSet( m_PreferredGameActionSet );
 	}
 	else
 	{
-		inputsystem->ActivateSteamControllerActionSet( m_PreferredGameActionSet );
+		g_pInputSystem->ActivateSteamControllerActionSet( m_PreferredGameActionSet );
 #endif
 	}
 
 #ifdef _MSC_VER
-	inputsystem->ActivateSteamControllerActionSet( m_PreferredGameActionSet );
+	g_pInputSystem->ActivateSteamControllerActionSet( m_PreferredGameActionSet );
 #endif
 
 	QAngle	viewangles;
@@ -505,7 +505,7 @@ void CInput::SetPreferredGameActionSet( GameActionSet_t action_set )
 	if ( m_PreferredGameActionSet != action_set )
 	{
 		m_PreferredGameActionSet = action_set;
-		inputsystem->ActivateSteamControllerActionSet( m_PreferredGameActionSet );
+		g_pInputSystem->ActivateSteamControllerActionSet( m_PreferredGameActionSet );
 	}
 }
 
@@ -521,5 +521,5 @@ void CInput::SetGameActionSetFlags( GameActionSetFlags_t action_set_flags )
 
 bool CInput::IsSteamControllerActive()
 {
-	return m_bSteamControllerGameActionsInitialized && inputsystem->IsSteamControllerActive();
+	return m_bSteamControllerGameActionsInitialized && g_pInputSystem->IsSteamControllerActive();
 }
