@@ -442,8 +442,7 @@ void DrawGBProp_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
 			vGBufferParams.w = 0.0f;
 			if ( bIsAlphaTested || pContextData->m_bHasAlpha2Map )
 			{
-				if ( ( info.m_nAlphaTestReference != -1 ) )
-				if ( ( params[info.m_nAlphaTestReference]->GetFloatValue() > 0.0f ) )
+				if ( ( info.m_nAlphaTestReference != -1 ) && ( params[info.m_nAlphaTestReference]->GetFloatValue() > 0.0f ) )
 				{
 					vGBufferParams.x = params[info.m_nAlphaTestReference]->GetFloatValue() - 0.006f;
 				}
@@ -685,8 +684,7 @@ void DrawGBProp_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 				flags |= VERTEX_COLOR;
 			}
 
-			if ( bHasDiffuseWarp )
-			if ( !bHasSelfIllumFresnel )
+			if ( bHasDiffuseWarp && !bHasSelfIllumFresnel )
 			{
 				pShaderShadow->EnableTexture( SHADER_SAMPLER9, true );	// Diffuse warp texture
 			}
@@ -697,8 +695,7 @@ void DrawGBProp_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 			}
 
 			bool bSRGBWrite = true;
-			if ( (info.m_nLinearWrite != -1) )
-			if ( (params[info.m_nLinearWrite]->GetIntValue() == 1) )
+			if ( ( info.m_nLinearWrite != -1 ) && ( params[info.m_nLinearWrite]->GetIntValue() == 1 ) )
 			{
 				bSRGBWrite = false;
 			}

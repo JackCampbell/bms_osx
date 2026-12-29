@@ -47,7 +47,7 @@ void DrawGBSkin_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params, ISha
 	}
 
 	bool bHasBaseTexture = (info.m_nBaseTexture != -1) && params[info.m_nBaseTexture]->IsTexture();
-	bool bHasBump = IsTextureSet( info.m_nBumpmap, params );
+	bool bHasBump = ( info.m_nBumpmap != -1 ) && params[info.m_nBumpmap]->IsTexture();
 
 	bool bHasBaseTextureWrinkle = bHasBaseTexture &&
 		(info.m_nWrinkle != -1) && params[info.m_nWrinkle]->IsTexture() &&
@@ -344,7 +344,6 @@ void DrawGBSkin_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params, ISha
 		}
 
 		{
-#ifdef _MSC_VER
 			float vWarpIndices[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
 			if ( info.m_nWarpIndexDiff != -1 )
 			{
@@ -358,27 +357,6 @@ void DrawGBSkin_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params, ISha
 			{
 				vWarpIndices[1] = params[info.m_nWarpIndexSpec]->GetIntValue() + 1;
 			}
-#else
-			float flWarpIndex = 0.0f;
-			if ( info.m_nWarpIndexDiff != -1 )
-			{
-				flWarpIndex = params[info.m_nWarpIndexDiff]->GetIntValue() + 2;
-			}
-			if ( GetIntParam( info.m_nHalfLambertGBufferOff, params, 0 ) <= 0 )
-			{
-				flWarpIndex += 64.0f;
-			}
-			float flWarpIndexSpec = 0.0f;
-			if ( info.m_nWarpIndexSpec != -1 )
-			{
-				flWarpIndexSpec = params[info.m_nWarpIndexSpec]->GetIntValue() + 1;
-			}
-			float vWarpIndices[4];
-			vWarpIndices[0] = flWarpIndex;
-			vWarpIndices[1] = flWarpIndexSpec;
-			vWarpIndices[2] = 0.0f;
-			vWarpIndices[3] = 0.0f;
-#endif
 			DynamicCmdsOut.SetPixelShaderConstant( 99, vWarpIndices, 1 );
 		}
 
@@ -504,8 +482,7 @@ void DrawGBSkin_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params, ISha
 #endif
 		}
 
-		if ( info.m_nPhongFresnelRanges != -1 )
-		if ( params[info.m_nPhongFresnelRanges]->IsDefined() )
+		if ( ( info.m_nPhongFresnelRanges != -1 ) && ( params[info.m_nPhongFresnelRanges]->IsDefined() ) )
 		{
 			params[info.m_nPhongFresnelRanges]->GetVecValue( vFresnelRanges_SpecBoost, 3 );	// Grab optional Fresnel range parameters
 			// Change fresnel range encoding from (min, mid, max) to ((mid-min)*2, mid, (max-mid)*2)

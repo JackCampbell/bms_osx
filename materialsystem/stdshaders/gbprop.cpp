@@ -822,8 +822,7 @@ void DrawGBProp_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 			}
 
 			bool bSRGBWrite = true;
-			if ( (info.m_nLinearWrite != -1) )
-			if ( (params[info.m_nLinearWrite]->GetIntValue() == 1) )
+			if ( (info.m_nLinearWrite != -1) && (params[info.m_nLinearWrite]->GetIntValue() == 1) )
 			{
 				bSRGBWrite = false;
 			}
@@ -847,8 +846,7 @@ void DrawGBProp_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 #ifdef _MSC_VER
 			if ( bIsDecal && bMorphing )
 #else
-			if ( bMorphing )
-			if ( bIsDecal )
+			if ( bMorphing && bIsDecal )
 #endif
 			{
 				nTexCoordCount = 3;
