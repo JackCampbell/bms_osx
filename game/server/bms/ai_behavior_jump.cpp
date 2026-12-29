@@ -56,7 +56,10 @@ bool CAI_JumpBehavior::CanSelectSchedule( void )
 	if ( !GetOuter()->IsInterruptable() )
 		return false;
 
-	return HasCondition( COND_CAN_JUMP );
+	if ( HasCondition( COND_CAN_JUMP ) )
+		return true;
+
+	return false;
 }
 
 //-----------------------------------------------------------------------------
