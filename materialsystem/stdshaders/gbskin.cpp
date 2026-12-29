@@ -47,7 +47,7 @@ void DrawGBSkin_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params, ISha
 	}
 
 	bool bHasBaseTexture = (info.m_nBaseTexture != -1) && params[info.m_nBaseTexture]->IsTexture();
-	bool bHasBump = IsTextureSet( info.m_nBumpmap, params );
+	bool bHasBump = ( info.m_nBumpmap != -1 ) && params[info.m_nBumpmap]->IsTexture();
 
 	bool bHasBaseTextureWrinkle = bHasBaseTexture &&
 		(info.m_nWrinkle != -1) && params[info.m_nWrinkle]->IsTexture() &&
@@ -78,7 +78,7 @@ void DrawGBSkin_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params, ISha
 	float flPhongExponentFactor =  ( info.m_nPhongExponentFactor != -1 ) ? GetFloatParam( info.m_nPhongExponentFactor, params ) : 0.0f;
 	const bool bHasPhongExponentFactor = flPhongExponentFactor != 0.0f;
 
-	bool bBlendTintByBaseAlpha = IsBoolSet( info.m_nBlendTintByBaseAlpha, params ) && !bHasSelfIllum;	// Pixel shader can't do both BLENDTINTBYBASEALPHA and SELFILLUM, so let selfillum win
+	bool bBlendTintByBaseAlpha = ( info.m_nBlendTintByBaseAlpha != -1 ) && params[info.m_nBlendTintByBaseAlpha]->GetIntValue() && !bHasSelfIllum;	// Pixel shader can't do both BLENDTINTBYBASEALPHA and SELFILLUM, so let selfillum win
 	bool bHasRimLight = r_rimlight.GetBool() && bHasPhong && (info.m_nRimLight != -1) && ( params[info.m_nRimLight]->GetIntValue() != 0 );
 
 	if ( pShader->IsSnapshotting() )
@@ -330,8 +330,7 @@ void DrawGBSkin_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params, ISha
 #endif
 			if ( bIsAlphaTested )
 			{
-				if ( info.m_nAlphaTestReference != -1 )
-				if ( params[info.m_nAlphaTestReference]->GetFloatValue() > 0.0f )
+				if ( ( info.m_nAlphaTestReference != -1 ) && ( params[info.m_nAlphaTestReference]->GetFloatValue() > 0.0f ) )
 				{
 					vGBufferParams.x = params[info.m_nAlphaTestReference]->GetFloatValue() - 0.006f;
 				}
@@ -344,7 +343,6 @@ void DrawGBSkin_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params, ISha
 		}
 
 		{
-#ifdef _MSC_VER
 			float vWarpIndices[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
 			if ( info.m_nWarpIndexDiff != -1 )
 			{
@@ -358,27 +356,6 @@ void DrawGBSkin_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params, ISha
 			{
 				vWarpIndices[1] = params[info.m_nWarpIndexSpec]->GetIntValue() + 1;
 			}
-#else
-			float flWarpIndex = 0.0f;
-			if ( info.m_nWarpIndexDiff != -1 )
-			{
-				flWarpIndex = params[info.m_nWarpIndexDiff]->GetIntValue() + 2;
-			}
-			if ( GetIntParam( info.m_nHalfLambertGBufferOff, params, 0 ) <= 0 )
-			{
-				flWarpIndex += 64.0f;
-			}
-			float flWarpIndexSpec = 0.0f;
-			if ( info.m_nWarpIndexSpec != -1 )
-			{
-				flWarpIndexSpec = params[info.m_nWarpIndexSpec]->GetIntValue() + 1;
-			}
-			float vWarpIndices[4];
-			vWarpIndices[0] = flWarpIndex;
-			vWarpIndices[1] = flWarpIndexSpec;
-			vWarpIndices[2] = 0.0f;
-			vWarpIndices[3] = 0.0f;
-#endif
 			DynamicCmdsOut.SetPixelShaderConstant( 99, vWarpIndices, 1 );
 		}
 
@@ -504,8 +481,7 @@ void DrawGBSkin_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params, ISha
 #endif
 		}
 
-		if ( info.m_nPhongFresnelRanges != -1 )
-		if ( params[info.m_nPhongFresnelRanges]->IsDefined() )
+		if ( ( info.m_nPhongFresnelRanges != -1 ) && ( params[info.m_nPhongFresnelRanges]->IsDefined() ) )
 		{
 			params[info.m_nPhongFresnelRanges]->GetVecValue( vFresnelRanges_SpecBoost, 3 );	// Grab optional Fresnel range parameters
 			// Change fresnel range encoding from (min, mid, max) to ((mid-min)*2, mid, (max-mid)*2)
@@ -1037,7 +1013,7 @@ void DrawGBSkin_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 			DynamicCmdsOut.BindTexture( pShader, SHADER_SAMPLER8, info.m_nEnvmap, info.m_nEnvmapFrame );
 		}
 
-		LightState_t lightState = { 0 };
+		LightState_t lightState = { 0, false, false };
 		pShaderAPI->GetDX9LightState( &lightState );
 
 		bool bHasEnvmap = params[info.m_nEnvmap]->IsTexture();
@@ -1052,46 +1028,16 @@ void DrawGBSkin_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 			bWriteWaterFogToAlpha = ( fogType == MATERIAL_FOG_LINEAR_BELOW_FOG_Z );
 		}
 
-#ifdef _MSC_VER
 		bool bIsRenderingViewModels = false;
-		int nLightBufferQuality;
-		bool bCSMEnabled;
-		if ( nGBufferMode == 2 )
-		{
-			nLightBufferQuality = 0;
-			bCSMEnabled = false;
-		}
-		else
-		{
-			nLightBufferQuality = pShaderAPI->GetGLightBuffer_qualityLevel();
-			bCSMEnabled = g_pHardwareConfig->SupportsCascadedShadowMapping() && pShaderAPI->IsCascadedShadowMapping();
-		}
-#else
-		int nLightBufferQuality = 0;
-		bool bCSMEnabled = false;
-		if ( nGBufferMode != 2 )
-		{
-			nLightBufferQuality = pShaderAPI->GetGLightBuffer_qualityLevel();
-			bCSMEnabled = g_pHardwareConfig->SupportsCascadedShadowMapping() && pShaderAPI->IsCascadedShadowMapping();
-		}
-#endif
+		int nLightBufferQuality = ( nGBufferMode == 2 ) ? 0 : pShaderAPI->GetGLightBuffer_qualityLevel();
+		bool bCSMEnabled = ( nGBufferMode != 2 ) && g_pHardwareConfig->SupportsCascadedShadowMapping() && pShaderAPI->IsCascadedShadowMapping();
 
 		pShader->SetHWMorphVertexShaderState( VERTEX_SHADER_SHADER_SPECIFIC_CONST_6, VERTEX_SHADER_SHADER_SPECIFIC_CONST_7, SHADER_VERTEXTEXTURE_SAMPLER0, bIsDecal );
 
 		static ConVarRef r_bakedvertexlit_streams( "r_bakedvertexlit_streams", true );
 		static ConVarRef r_bakedvertexlit_version( "r_bakedvertexlit_version", true );
 
-#ifdef _MSC_VER
 		int nVertexShaderStaticLightingVariant = lightState.m_bStaticLightVertex ? ( ( r_bakedvertexlit_streams.GetInt() == 4 ) ? 2 : 1 ) : 0;
-#else
-		int nVertexShaderStaticLightingVariant = 0;
-		if ( lightState.m_bStaticLightVertex )
-		{
-			nVertexShaderStaticLightingVariant = ( r_bakedvertexlit_streams.GetInt() == 4 ) ? 2 : 1;
-		}
-
-		bool bIsRenderingViewModels = false;
-#endif
 
 		if ( bCSMEnabled )
 		{
@@ -1108,8 +1054,7 @@ void DrawGBSkin_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 					flLightScale = 0.33333334f;
 				vLightColor.AsVector3D() *= flLightScale;
 				float flMax = Max( vLightColor.x, Max( vLightColor.y, vLightColor.z ) );
-				if ( flMax > 4.0f )
-				if ( nVertexShaderStaticLightingVariant != 2 )
+				if ( flMax > 4.0f && nVertexShaderStaticLightingVariant != 2 )
 				{
 					vLightColor.AsVector3D() /= ( flMax / 4.0f );
 				}
@@ -1346,11 +1291,7 @@ void DrawGBSkin_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 		bool bHasBaseAlphaPhongMask = (info.m_nBaseMapAlphaPhongMask != -1) && ( params[info.m_nBaseMapAlphaPhongMask]->GetIntValue() != 0 );
 		float fHasBaseAlphaPhongMask = bHasBaseAlphaPhongMask ? 1 : 0;
 		// Controls for lerp-style paths through shader code
-		float vShaderControls[4];
-		vShaderControls[0] = fHasBaseAlphaPhongMask;
-		vShaderControls[1] = 0.0f;
-		vShaderControls[2] = flTintReplacementAmount;
-		vShaderControls[3] = fInvertPhongMask;
+		float vShaderControls[4] = { fHasBaseAlphaPhongMask, 0.0f, flTintReplacementAmount, fInvertPhongMask };
 		DynamicCmdsOut.SetPixelShaderConstant( 27, vShaderControls, 1 );
 
 		if ( bHasSelfIllumFresnel )
@@ -1435,18 +1376,22 @@ void DrawGBSkin_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 			vRimBoost[3] = params[info.m_nRimLightBoost]->GetFloatValue();
 		}
 
-		Vector4D vRimMaskControl( 0, 0, 0, 0 );
+		float vRimMaskControl[4] = {0, 0, 0, 0};
 		vRimMaskControl[0] = bHasRimMaskMap ? params[info.m_nRimMask]->GetFloatValue() : 0.0f;
 
 		if ( bHasWebShader )
 		{
 			vRimMaskControl[1] = ( dev_web_burn_test_factor.GetFloat() < 0.0f ) ? GetFloatParam( info.m_nWebBurnFactor, params, 0.0f ) : dev_web_burn_test_factor.GetFloat();
 			vRimMaskControl[2] = ( dev_web_glow_threshold.GetFloat() < 0.0f ) ? GetFloatParam( info.m_nWebGlowThreshold, params, 0.0f ) : dev_web_glow_threshold.GetFloat();
-			params[info.m_nWebGlowColor]->GetVecValue( vRimBoost, 3 );
+			const float *pWebGlowColor = params[info.m_nWebGlowColor]->GetVecValue();
+			Vector vWebGlowColor( pWebGlowColor[0], pWebGlowColor[1], pWebGlowColor[2] );
+			vRimBoost[0] = vWebGlowColor.x;
+			vRimBoost[1] = vWebGlowColor.y;
+			vRimBoost[2] = vWebGlowColor.z;
 		}
 
 		// Rim mask...if this is true, use alpha channel of spec exponent texture to mask the rim term
-		DynamicCmdsOut.SetPixelShaderConstant( 13, vRimMaskControl.Base(), 1 );
+		DynamicCmdsOut.SetPixelShaderConstant( 13, vRimMaskControl, 1 );
 
 		// If it's all zeros, there was no constant tint in the vmt
 		if ( (vSpecularTint[0] == 0.0f) && (vSpecularTint[1] == 0.0f) && (vSpecularTint[2] == 0.0f) )

@@ -228,7 +228,7 @@ void DrawGBSkin_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
 			}
 
 			{
-				float vParams[4] = { ( float )( int )( !bBlendTintByBaseAlpha && !bHasSelfIllum ), 0.0f, 0.0f, 0.0f };
+				float vParams[4] = { ( float )( int )( !bHasSelfIllum && !bBlendTintByBaseAlpha ), 0.0f, 0.0f, 0.0f };
 				pContextData->m_SemiStaticCmdsOut.SetPixelShaderConstant( 5, vParams, 1 );
 			}
 
@@ -535,14 +535,7 @@ void DrawGBSkin_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 			(info.m_nNormalStretch != -1) && params[info.m_nNormalStretch]->IsTexture();
 
 		bool bPom = r_pom_enabled.GetBool() && !bHasBaseTextureWrinkle && !bHasBumpWrinkle && bHasBump && ( info.m_nHeightMap != -1 ) && params[info.m_nHeightMap]->IsTexture();
-#ifdef _MSC_VER
 		pContextData->m_bHasWebShader = !bPom && !pContextData->m_bForceMinimal && !bHasBaseTextureWrinkle && !bHasBumpWrinkle && ( info.m_nWebShader != -1 ) && ( params[info.m_nWebShader]->GetIntValue() > 0 );
-#else
-		if ( !bPom && !pContextData->m_bForceMinimal && !bHasBaseTextureWrinkle && !bHasBumpWrinkle && ( info.m_nWebShader != -1 ) && ( params[info.m_nWebShader]->GetIntValue() > 0 ) )
-			pContextData->m_bHasWebShader = true;
-		else
-			pContextData->m_bHasWebShader = false;
-#endif
 
 		bool bHasVertexColor = IS_FLAG_SET( MATERIAL_VAR_VERTEXCOLOR );
 		bool bHasVertexAlpha = IS_FLAG_SET( MATERIAL_VAR_VERTEXALPHA );
@@ -579,8 +572,8 @@ void DrawGBSkin_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 
 		pContextData->m_bFullyOpaque = (nBlendType != BT_BLENDADD) && (nBlendType != BT_BLEND) && !bIsAlphaTested; //dest alpha is free for special use
 
-		int nMossMode = !pContextData->m_bForceMinimal ? GetIntParam( info.m_nMossEnable, params ) : 0;
-		bool bHasMoss = !bPom && !pContextData->m_bHasWebShader && !bHasSelfIllum && nMossMode && IsTextureSet( info.m_nMossTexture, params );
+		int nMossMode = ( !pContextData->m_bForceMinimal && ( info.m_nMossEnable != -1 ) ) ? params[info.m_nMossEnable]->GetIntValue() : 0;
+		bool bHasMoss = !bPom && !pContextData->m_bHasWebShader && !bHasSelfIllum && nMossMode && ( info.m_nMossTexture != -1 ) && params[info.m_nMossTexture]->IsTexture();
 		bool bSeamless = !pContextData->m_bForceMinimal && bHasMoss && ( info.m_nSeamlessScale != -1 ) && ( params[info.m_nSeamlessScale]->GetFloatValue() > 0.0f );
 #ifdef _MSC_VER
 		if ( bSeamless )
@@ -621,8 +614,7 @@ void DrawGBSkin_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 			// Alpha test: FIXME: shouldn't this be handled in CBaseVSShader::SetInitialShadowState
 			pShaderShadow->EnableAlphaTest( bIsAlphaTested );
 
-			if ( info.m_nAlphaTestReference != -1 )
-			if ( params[info.m_nAlphaTestReference]->GetFloatValue() > 0.0f )
+			if ( ( info.m_nAlphaTestReference != -1 ) && ( params[info.m_nAlphaTestReference]->GetFloatValue() > 0.0f ) )
 			{
 				pShaderShadow->AlphaFunc( SHADER_ALPHAFUNC_GEQUAL, params[info.m_nAlphaTestReference]->GetFloatValue() );
 			}
@@ -683,8 +675,7 @@ void DrawGBSkin_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 			// Normal map
 			pShaderShadow->EnableTexture( SHADER_SAMPLER3, true );		// Normal map
 
-			if ( ( info.m_nHeightMap != -1 ) && params[info.m_nHeightMap]->IsTexture() )
-			if ( !bHasBaseTextureWrinkle )
+			if ( ( ( info.m_nHeightMap != -1 ) && params[info.m_nHeightMap]->IsTexture() ) && !bHasBaseTextureWrinkle )
 			if ( !bHasBumpWrinkle )
 			{
 				pShaderShadow->EnableTexture( SHADER_SAMPLER9, true );
@@ -801,7 +792,6 @@ void DrawGBSkin_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 				vMossParams[3] = GetFloatParam( info.m_nSeamlessScale, params, 0.0f ) * GetFloatParam( info.m_nMossScale, params, 1.0f );
 				pContextData->m_SemiStaticCmdsOut.SetPixelShaderConstant( 98, vMossParams, 1 );
 
-#ifdef _MSC_VER
 				float vMossAngles[4];
 				vMossAngles[0] = cosf( DEG2RAD( GetFloatParam( info.m_nMossAngleTheta, params, 0.0f ) * 0.5f ) );
 				vMossAngles[1] = cosf( DEG2RAD( GetFloatParam( info.m_nMossAnglePhi, params, 0.0f ) * 0.5f ) );
@@ -813,12 +803,6 @@ void DrawGBSkin_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 					vMossAngles[3] = params[info.m_nMossBlendFactor]->GetFloatValue();
 				else
 					vMossAngles[3] = 0.0f;
-#else
-				float flCosTheta = ( info.m_nMossAngleTheta != -1 ) ? cosf( DEG2RAD( params[info.m_nMossAngleTheta]->GetFloatValue() * 0.5f ) ) : 1.0f;
-				float flCosPhi = ( info.m_nMossAnglePhi != -1 ) ? cosf( DEG2RAD( params[info.m_nMossAnglePhi]->GetFloatValue() * 0.5f ) ) : 1.0f;
-				float vMossAngles[4] = { flCosTheta, flCosPhi,
-					GetFloatParam( info.m_nMossAngleFalloff, params, 0.0f ), GetFloatParam( info.m_nMossBlendFactor, params, 0.0f ) };
-#endif
 				pContextData->m_SemiStaticCmdsOut.SetPixelShaderConstant( 99, vMossAngles, 1 );
 			}
 
@@ -917,8 +901,7 @@ void DrawGBSkin_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 				}
 			}
 
-			if ( info.m_nHeightMap != -1 )
-			if ( params[info.m_nHeightMap]->IsTexture() && !bHasBumpWrinkle && !bHasBaseTextureWrinkle )
+			if ( ( info.m_nHeightMap != -1 ) && ( params[info.m_nHeightMap]->IsTexture() && !bHasBumpWrinkle && !bHasBaseTextureWrinkle ) )
 			{
 				if ( pContextData->m_bOnePixelTextures )
 					pContextData->m_SemiStaticCmdsOut.BindStandardTexture( SHADER_SAMPLER9, TEXTURE_WHITE );
@@ -1111,7 +1094,6 @@ void DrawGBSkin_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 		CCommandBufferBuilder< CFixedCommandStorageBuffer< 1000 > > DynamicCmdsOut;
 		DynamicCmdsOut.Call( pContextData->m_SemiStaticCmdsOut.Base() );
 
-#ifdef _MSC_VER
 		LightState_t lightState = { 0, false, false };
 		bool bHasEnvmap = !pContextData->m_bForceMinimal && params[info.m_nEnvmap]->IsTexture();
 		bool bIsDecal = IS_FLAG_SET( MATERIAL_VAR_DECAL );
@@ -1122,17 +1104,6 @@ void DrawGBSkin_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 		}
 
 		pShaderAPI->GetDX9LightState( &lightState );
-#else
-		LightState_t lightState = { 0 };
-
-		if ( !pContextData->m_bForceMinimal && params[info.m_nEnvmap]->IsTexture() )
-		{
-			DynamicCmdsOut.BindTexture( pShader, SHADER_SAMPLER8, info.m_nEnvmap, info.m_nEnvmapFrame );
-		}
-
-		pShaderAPI->GetDX9LightState( &lightState );
-		bool bIsDecal = IS_FLAG_SET( MATERIAL_VAR_DECAL );
-#endif
 
 		bool bHasDirectionalLight = false;
 		if ( lightState.m_nNumLights > 0 )
@@ -1158,18 +1129,8 @@ void DrawGBSkin_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 			bWriteWaterFogToAlpha = ( fogType == MATERIAL_FOG_LINEAR_BELOW_FOG_Z );
 		}
 
-#ifdef _MSC_VER
 		int nLightBufferQuality = ( !pContextData->m_bTexturedPolys && nGBufferMode != 2 ) ? pShaderAPI->GetGLightBuffer_qualityLevel() : 0;
 		bool bCSMEnabled = !pContextData->m_bTexturedPolys && nGBufferMode != 2 && g_pHardwareConfig->SupportsCascadedShadowMapping() && pShaderAPI->IsCascadedShadowMapping();
-#else
-		int nLightBufferQuality = 0;
-		bool bCSMEnabled = false;
-		if ( !pContextData->m_bTexturedPolys && nGBufferMode != 2 )
-		{
-			nLightBufferQuality = pShaderAPI->GetGLightBuffer_qualityLevel();
-			bCSMEnabled = g_pHardwareConfig->SupportsCascadedShadowMapping() && pShaderAPI->IsCascadedShadowMapping();
-		}
-#endif
 
 		pShader->SetHWMorphVertexShaderState( VERTEX_SHADER_SHADER_SPECIFIC_CONST_6, VERTEX_SHADER_SHADER_SPECIFIC_CONST_7, SHADER_VERTEXTEXTURE_SAMPLER0, bIsDecal );
 
@@ -1338,8 +1299,7 @@ void DrawGBSkin_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 		{
 			// Use the alpha channel of the normal map for the exponent by default
 			vEyePos_SpecExponent[3] = -1.f;
-			if ( (info.m_nPhongExponent != -1) )
-			if ( params[info.m_nPhongExponent]->IsDefined() )
+			if ( (info.m_nPhongExponent != -1) && ( params[info.m_nPhongExponent]->IsDefined() ) )
 			{
 				float fValue = params[info.m_nPhongExponent]->GetFloatValue();
 				if ( fValue > 0.f )
