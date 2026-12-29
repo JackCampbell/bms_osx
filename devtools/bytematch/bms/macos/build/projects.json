@@ -5143,7 +5143,7 @@
       "beamdraw.cpp",
       "bms/bms_gib_manager_client.cpp",
       "bms/bms_proxyuimessage.cpp",
-      "bms/client_link_standins.cpp",
+      "bms/bms_in_main.cpp",
       "bms/coop/c_director_resource.cpp",
       "bms/c_animated_follower.cpp",
       "bms/c_bms_clientragdoll.cpp",
