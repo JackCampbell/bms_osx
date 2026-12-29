@@ -168,12 +168,12 @@ void CGrenade_Hornet::InputDisableSeeking( inputdata_t &inputdata )
 	m_bShouldSeekTarget = false;
 }
 
-bool CGrenade_Hornet::ShouldMakeDangerSound( void ) const
+inline bool CGrenade_Hornet::ShouldMakeDangerSound( void ) const
 {
 	return RandomFloat( 0.0f, 1.0f ) < 0.5625f;
 }
 
-void CGrenade_Hornet::InputSetSwarmingWithRadiusScale( inputdata_t &inputdata )
+inline void CGrenade_Hornet::InputSetSwarmingWithRadiusScale( inputdata_t &inputdata )
 {
 	m_flSwarmingRadiusScale = inputdata.value.Float();
 	m_bIsSwarming = true;
@@ -189,7 +189,7 @@ void CGrenade_Hornet::InputSetSwarmingWithRadiusScale( inputdata_t &inputdata )
 #endif
 }
 
-void CGrenade_Hornet::InputSetSwarmingWithNoiseFactor( inputdata_t &inputdata )
+inline void CGrenade_Hornet::InputSetSwarmingWithNoiseFactor( inputdata_t &inputdata )
 {
 	m_flSwarmingNoiseFactor = inputdata.value.Float();
 	m_bIsSwarming = true;
@@ -205,7 +205,7 @@ void CGrenade_Hornet::InputSetSwarmingWithNoiseFactor( inputdata_t &inputdata )
 #endif
 }
 
-void CGrenade_Hornet::InputSetSwarmingWithStartingAngle( inputdata_t &inputdata )
+inline void CGrenade_Hornet::InputSetSwarmingWithStartingAngle( inputdata_t &inputdata )
 {
 	m_flSwarmingStartingAngle = inputdata.value.Float();
 	m_bIsSwarming = true;
@@ -221,24 +221,24 @@ void CGrenade_Hornet::InputSetSwarmingWithStartingAngle( inputdata_t &inputdata 
 #endif
 }
 
-void CGrenade_Hornet::DispatchExplosionFx( const Vector &vecOrigin, const Vector &vecNormal )
+inline void CGrenade_Hornet::DispatchExplosionFx( const Vector &vecOrigin, const Vector &vecNormal )
 {
 	QAngle angAngles;
 	VectorAngles( vecNormal, angAngles );
 	DispatchParticleEffect( "grenade_hornet_detonate", GetAbsOrigin(), angAngles );
 }
 
-void CGrenade_Hornet::DispatchExplodeDecal( trace_t *pTrace )
+inline void CGrenade_Hornet::DispatchExplodeDecal( trace_t *pTrace )
 {
 	UTIL_DecalTrace( pTrace, "YellowBlood" );
 }
 
-void CGrenade_Hornet::DispatchExplodeSound( void )
+inline void CGrenade_Hornet::DispatchExplodeSound( void )
 {
 	EmitSound( "weapon_hivehand.Burst" );
 }
 
-void CGrenade_Hornet::CalculateTrackTargetPosition( Vector &vecTarget )
+inline void CGrenade_Hornet::CalculateTrackTargetPosition( Vector &vecTarget )
 {
 	if ( m_bShouldSeekTarget && !m_hHomingTarget.Get() )
 	{
@@ -265,7 +265,7 @@ void CGrenade_Hornet::CalculateTrackTargetPosition( Vector &vecTarget )
 	}
 }
 
-void CGrenade_Hornet::HornetSeekThink( void )
+inline void CGrenade_Hornet::HornetSeekThink( void )
 {
 	if ( !IsInWorld() )
 	{
@@ -376,7 +376,7 @@ void CGrenade_Hornet::HornetSeekThink( void )
 	}
 }
 
-void CGrenade_Hornet::HornetTouch( CBaseEntity *pOther )
+inline void CGrenade_Hornet::HornetTouch( CBaseEntity *pOther )
 {
 	if ( pOther == GetThrower() )
 		return;
@@ -445,7 +445,7 @@ bool CGrenade_Hornet::IsThrownByPlayer( void ) const
 	return pThrower->IsPlayer();
 }
 
-CBaseEntity *CGrenade_Hornet::FindPotentialTarget( void ) const
+inline CBaseEntity *CGrenade_Hornet::FindPotentialTarget( void ) const
 {
 	CBaseCombatCharacter *pThrower = GetThrower();
 	if ( pThrower && pThrower->IsNPC() && pThrower->GetEnemy() && pThrower->FInViewCone( pThrower->GetEnemy() ) && pThrower->FVisible( pThrower->GetEnemy(), MASK_BLOCKLOS ) )
@@ -538,7 +538,7 @@ CBaseEntity *CGrenade_Hornet::FindPotentialTarget( void ) const
 	return NULL;
 }
 
-void CGrenade_Hornet::Precache( void )
+inline void CGrenade_Hornet::Precache( void )
 {
 	PrecacheModel( "sprites/hornettrail.vmt" );
 	PrecacheParticleSystem( "grenade_hornet_trail" );
@@ -551,7 +551,7 @@ void CGrenade_Hornet::Precache( void )
 	BaseClass::Precache();
 }
 
-void CGrenade_Hornet::Init( const Vector &vecVelocity, const Vector &vecAngVelocity, CBaseCombatCharacter *pThrower )
+inline void CGrenade_Hornet::Init( const Vector &vecVelocity, const Vector &vecAngVelocity, CBaseCombatCharacter *pThrower )
 {
 	BaseClass::Init( vecVelocity, vecAngVelocity, pThrower );
 
@@ -599,7 +599,7 @@ void CGrenade_Hornet::Init( const Vector &vecVelocity, const Vector &vecAngVeloc
 	AngleVectors( angDirection, &m_vecInitialDirectionForward, &m_vecInitialDirectionRight, &m_vecInitialDirectionUp );
 }
 
-int CGrenade_Hornet::GetDangerSoundFlags( void ) const
+inline int CGrenade_Hornet::GetDangerSoundFlags( void ) const
 {
 	return BaseClass::GetDangerSoundFlags() | SOUND_CONTEXT_EXCLUDE_COMBINE;
 }

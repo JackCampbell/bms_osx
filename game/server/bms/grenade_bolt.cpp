@@ -82,17 +82,17 @@ void CGrenade_Bolt::InputSetToExplodeg( inputdata_t &inputdata )
 	m_nDamageType = DMG_BLAST;
 }
 
-void CGrenade_Bolt::DispatchExplodeDecal( trace_t *pTrace )
+inline void CGrenade_Bolt::DispatchExplodeDecal( trace_t *pTrace )
 {
 	UTIL_DecalTrace( pTrace, "Bullet" );
 }
 
-bool CGrenade_Bolt::IsInWorld( bool bCheckVelocity ) const
+inline bool CGrenade_Bolt::IsInWorld( bool bCheckVelocity ) const
 {
 	return BaseClass::IsInWorld( false );
 }
 
-void CGrenade_Bolt::Spawn( void )
+inline void CGrenade_Bolt::Spawn( void )
 {
 	Precache();
 
@@ -108,7 +108,7 @@ void CGrenade_Bolt::Spawn( void )
 	AddFlag( FL_GRENADE );
 }
 
-void CGrenade_Bolt::DispatchExplosionFx( const Vector &vecOrigin, const Vector &vecNormal )
+inline void CGrenade_Bolt::DispatchExplosionFx( const Vector &vecOrigin, const Vector &vecNormal )
 {
 	if ( !m_bExplodingBolt )
 		return;
@@ -151,7 +151,7 @@ void CGrenade_Bolt::RemoveBolt( void )
 	SetNextThink( gpGlobals->curtime + 0.1f );
 }
 
-void CGrenade_Bolt::BoltTouch( CBaseEntity *pOther )
+inline void CGrenade_Bolt::BoltTouch( CBaseEntity *pOther )
 {
 	if ( pOther == GetThrower() )
 		return;
@@ -374,7 +374,7 @@ void CGrenade_Bolt::StickToEntity( CBaseEntity *pOther )
 	}
 }
 
-void CGrenade_Bolt::Precache( void )
+inline void CGrenade_Bolt::Precache( void )
 {
 	PrecacheModel( BOLT_TRAIL );
 	PrecacheModel( BOLT_MODEL );
@@ -382,7 +382,7 @@ void CGrenade_Bolt::Precache( void )
 	BaseClass::Precache();
 }
 
-void CGrenade_Bolt::Init( const Vector &vecVelocity, const Vector &vecAngVelocity, CBaseCombatCharacter *pThrower )
+inline void CGrenade_Bolt::Init( const Vector &vecVelocity, const Vector &vecAngVelocity, CBaseCombatCharacter *pThrower )
 {
 	BaseClass::Init( vecVelocity, vecAngVelocity, pThrower );
 
