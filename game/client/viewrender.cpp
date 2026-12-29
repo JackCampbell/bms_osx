@@ -4475,7 +4475,8 @@ void CRendering3dView::DrawOpaqueRenderables( ERenderDepthMode DepthMode, bool b
 
 					s_pHiddenNpcEntries[ numHiddenNpcs ] = itEntity;
 					s_pHiddenNpcRenderables[ numHiddenNpcs ] = itEntity->m_pRenderable;
-					s_HiddenNpcHandles[ numHiddenNpcs ++ ] = itEntity->m_RenderHandle;
+					s_HiddenNpcHandles[ numHiddenNpcs ] = itEntity->m_RenderHandle;
+					++ numHiddenNpcs;
 					
 					itEntity->m_pRenderable = NULL;		// We will render NPCs separately
 					itEntity->m_RenderHandle = NULL;
@@ -4589,13 +4590,18 @@ void CRendering3dView::DrawOpaqueRenderables( ERenderDepthMode DepthMode, bool b
 	//
 	extern ConVar cl_csm_rope_shadows;
 	extern ConVar cl_csm_shadows;
-	if ( ( bDrawEntities && DepthMode == DEPTH_MODE_NORMAL ) || ( bDrawEntities && ( DepthMode == DEPTH_MODE_GBUFFER || !m_bCSMView ||
-		( g_CascadeLightManager.GetCSMQualityMode() >= CSMQUALITY_MEDIUM && cl_csm_rope_shadows.GetBool() && cl_csm_shadows.GetBool() ) ) ) )
+	bool bDrawRopes = bDrawEntities;
+	if ( bDrawRopes && DepthMode != DEPTH_MODE_NORMAL )
+	{
+		bDrawRopes = DepthMode == DEPTH_MODE_GBUFFER || !m_bCSMView ||
+			( g_CascadeLightManager.GetCSMQualityMode() >= CSMQUALITY_MEDIUM && cl_csm_rope_shadows.GetBool() && cl_csm_shadows.GetBool() );
+	}
+	if ( bDrawRopes )
 	{
 		RopeManager()->DrawRenderCache( DepthMode == DEPTH_MODE_SHADOW );
 	}
 
-	if ( DepthMode < DEPTH_MODE_SSA0 )
+	if ( DepthMode < DEPTH_MODE_SSA0 && DepthMode != DEPTH_MODE_GBUFFER )
 	{
 		g_pParticleSystemMgr->DrawRenderCache( DepthMode == DEPTH_MODE_SHADOW );
 	}
