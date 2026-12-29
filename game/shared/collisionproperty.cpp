@@ -1191,8 +1191,8 @@ void CCollisionProperty::ComputeSurroundingBox( Vector *pVecWorldMins, Vector *p
 		ComputeOBBBounds( pVecWorldMins, pVecWorldMaxs );
 		break;
 
-	case USE_ROTATION_EXPANDED_BOUNDS:
-		ComputeRotationExpandedBounds( pVecWorldMins, pVecWorldMaxs );
+	case USE_ROTATION_EXPANDED_SEQUENCE_BOUNDS:
+		ComputeRotationExpandedSequenceBounds( pVecWorldMins, pVecWorldMaxs );
 		break;
 
 	case USE_BEST_COLLISION_BOUNDS:
@@ -1209,8 +1209,8 @@ void CCollisionProperty::ComputeSurroundingBox( Vector *pVecWorldMins, Vector *p
 		ComputeHitboxSurroundingBox( pVecWorldMins, pVecWorldMaxs );
 		break;
 
-	case USE_ROTATION_EXPANDED_SEQUENCE_BOUNDS:
-		ComputeRotationExpandedSequenceBounds( pVecWorldMins, pVecWorldMaxs );
+	case USE_ROTATION_EXPANDED_BOUNDS:
+		ComputeRotationExpandedBounds( pVecWorldMins, pVecWorldMaxs );
 		break;
 
 	case USE_SPECIFIED_BOUNDS:
