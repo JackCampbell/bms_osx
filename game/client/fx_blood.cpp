@@ -472,7 +472,7 @@ struct ParticleForBlood_t
 	const char *lpszParticleSystemName;
 };
 
-extern void ViewModelDetailFx( int nType );
+extern void ViewModelDetailFx( short nType );
 
 ParticleForBlood_t	bloodCallbacks[] =
 {

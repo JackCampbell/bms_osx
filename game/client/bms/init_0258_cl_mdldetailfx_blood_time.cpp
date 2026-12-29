@@ -142,7 +142,7 @@ EXPOSE_INTERFACE( ModelDetailFx, IMaterialProxy, "ModelDetailFx" IMATERIAL_PROXY
 static CHandle< C_BaseCombatWeapon > g_hDetailFxWeapon;
 static CUtlVector< ModelDetailFx * > g_DetailFxProxies;
 
-void ViewModelDetailFx( int nType );
+void ViewModelDetailFx( short nType );
 
 static void CC_ViewModelFx( const CCommand &args )
 {
@@ -225,7 +225,7 @@ ISaveRestoreBlockHandler *GetDetailModelFxSaveRestoreBlockHandler()
 	return &g_DetailModelFxBlockHandler;
 }
 
-void ViewModelDetailFx( int nType )
+void ViewModelDetailFx( short nType )
 {
 	C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
 	if ( !pPlayer )
