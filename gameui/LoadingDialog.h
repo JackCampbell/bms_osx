@@ -47,6 +47,7 @@ protected:
 	virtual void OnKeyCodeTyped(vgui::KeyCode code);
 	virtual void OnKeyCodePressed(vgui::KeyCode code);
 	virtual void PaintBackground( void );
+	virtual void Paint( void );
 	
 private:
 	void SetupControlSettings( bool bForceShowProgressText );
