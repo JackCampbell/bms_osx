@@ -100,7 +100,7 @@ bool CTE_BrassEjectManager::LoadEjectFiles()
 	m_WeaponEjects.Purge();
 
 	FileFindHandle_t hFind = FILESYSTEM_INVALID_FIND_HANDLE;
-	for ( const char *pszFile = filesystem->FindFirst( "scripts/animevents/weapon_*", &hFind ); pszFile; pszFile = filesystem->FindNext( hFind ) )
+	for ( const char *pszFile = g_pFullFileSystem->FindFirst( "scripts/animevents/weapon_*", &hFind ); pszFile; pszFile = g_pFullFileSystem->FindNext( hFind ) )
 	{
 		char szPath[1024];
 		V_sprintf_safe( szPath, "scripts/animevents/%s", pszFile );
@@ -113,7 +113,7 @@ bool CTE_BrassEjectManager::LoadEjectFiles()
 			Warning( "\tCould not parse effect data for %s.\n", szPath );
 		}
 	}
-	filesystem->FindClose( hFind );
+	g_pFullFileSystem->FindClose( hFind );
 
 	return true;
 }
