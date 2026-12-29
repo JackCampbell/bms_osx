@@ -225,7 +225,11 @@ void C_Item_SuitCharger::PostDataUpdate( DataUpdateType_t updateType )
 	if ( !m_pLight )
 		return;
 
-	UpdateLightPosition();
+	Vector vecOrigin = vec3_origin;
+	QAngle angles;
+	GetAttachment( LookupAttachment( "dlight" ), vecOrigin, angles );
+
+	CodeLightSetOrigin( m_pLight, vecOrigin );
 }
 
 void C_Item_SuitCharger::OnRestore( void )

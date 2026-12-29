@@ -207,6 +207,7 @@ C_BlackMesaPlayer *C_BlackMesaPlayer::GetLocalBlackMesaPlayer( void )
 	return ToBlackMesaPlayer( C_BasePlayer::GetLocalPlayer() );
 }
 
+#ifndef _MSC_VER
 FORCEINLINE C_BasePlayer *GetPlayerOrObserved( C_BasePlayer *pPlayer )
 {
 	if ( pPlayer && pPlayer->GetObserverMode() == OBS_MODE_IN_EYE )
@@ -218,6 +219,7 @@ FORCEINLINE C_BasePlayer *GetPlayerOrObserved( C_BasePlayer *pPlayer )
 
 	return pPlayer;
 }
+#endif
 
 FORCEINLINE C_BasePlayer *GetPlayerIfObserving( C_BasePlayer *pPlayer, C_BasePlayer *pTarget )
 {
@@ -239,7 +241,19 @@ FORCEINLINE C_BasePlayer *GetPlayerIfObserving( C_BasePlayer *pPlayer, C_BasePla
 //-----------------------------------------------------------------------------
 C_BasePlayer *GetLocalOrObservedPlayer( void )
 {
+#ifdef _MSC_VER
+	C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
+	if ( pPlayer && pPlayer->GetObserverMode() == OBS_MODE_IN_EYE )
+	{
+		C_BaseEntity *pTarget = pPlayer->GetObserverTarget();
+		if ( pTarget && pTarget->IsPlayer() )
+			return ToBasePlayer( pTarget );
+	}
+
+	return pPlayer;
+#else
 	return GetPlayerOrObserved( C_BasePlayer::GetLocalPlayer() );
+#endif
 }
 
 //-----------------------------------------------------------------------------
@@ -266,7 +280,7 @@ C_BaseEntity *GetLocalPlayerIfObserved( C_BaseEntity *pEntity )
 bool IsLocalPlayerEntity( const C_BaseEntity *pEntity )
 {
 	const C_BasePlayer *pPlayer = static_cast< const C_BasePlayer * >( pEntity );
-	return pPlayer == C_BasePlayer::GetLocalPlayer();
+	return C_BasePlayer::GetLocalPlayer() == pPlayer;
 }
 
 bool IsLocalOrObservedPlayer( const C_BaseEntity *pEntity )
@@ -1385,7 +1399,11 @@ static void CC_RandomizeCharacterFlexes( const CCommand &args )
 
 	for ( int i = 0; i < 36; i++ )
 	{
+#ifdef _MSC_VER
+		IConVar *pConVar = GetCharacterFlexConVar( i );
+#else
 		IConVar *pConVar = GetCharacterFlexConVarInline( i );
+#endif
 		if ( pConVar )
 		{
 			float flValue = RandomFloat( 0.0f, 1.0f );
@@ -1393,6 +1411,9 @@ static void CC_RandomizeCharacterFlexes( const CCommand &args )
 		}
 	}
 
+#ifdef _MSC_VER
+	pPlayer->UpdateCharacterFlexes( false );
+#else
 	pPlayer->m_iv_flexWeight.Reset();
 	for ( int i = 0; i < 36; i++ )
 	{
@@ -1408,6 +1429,7 @@ static void CC_RandomizeCharacterFlexes( const CCommand &args )
 
 		pPlayer->SetFlexWeight( pPlayer->m_CharacterFlexControllers[i], pPlayer->m_flCharacterFlexData[i] );
 	}
+#endif
 }
 
 //-----------------------------------------------------------------------------

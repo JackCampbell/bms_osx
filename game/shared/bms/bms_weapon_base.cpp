@@ -744,7 +744,8 @@ FORCEINLINE int CBlackMesaBaseWeapon::GetMuzzleAttachmentIndexInline( void ) con
 		if ( IsLocalOrObservedPlayer( pPlayer ) )
 		{
 			C_BlackMesaViewModel *pViewModel = GetBlackMesaViewModel( 0 );
-			return pViewModel ? pViewModel->GetMuzzleAttachment() : m_iMuzzleAttachment;
+			if ( pViewModel )
+				return pViewModel->GetMuzzleAttachment();
 		}
 	}
 	return m_iMuzzleAttachment;

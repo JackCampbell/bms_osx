@@ -130,7 +130,11 @@ bool ContainsArabic( const wchar_t *pText )
 	{
 		if ( IsArabicLetter( *pText ) || IsArabicDiacritic( *pText ) )
 			return true;
+#ifdef _MSC_VER
+		if ( *pText == 0x061F || *pText == 0x060C || *pText == 0x061B )
+#else
 		if ( IsArabicPunctuation( *pText ) )
+#endif
 			return true;
 		pText++;
 	}

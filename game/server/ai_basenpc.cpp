@@ -5308,8 +5308,13 @@ bool CAI_BaseNPC::WeaponLOSCondition(const Vector &ownerPos, const Vector &targe
 			CTraceFilterOnlyNPCsAndPlayer filter( this, COLLISION_GROUP_NONE );
 			trace_t tr;
 			UTIL_TraceHull( EyePosition(), targetPos, Vector( -8, -8, -8 ), Vector( 8, 8, 8 ), MASK_SHOT, &filter, &tr );
+#ifdef _MSC_VER
+			if ( tr.m_pEnt && IRelationType( tr.m_pEnt ) == D_LI )
+				return true;
+#else
 			if ( tr.m_pEnt )
 				return IRelationType( tr.m_pEnt ) == D_LI;
+#endif
 			return false;
 		};
 

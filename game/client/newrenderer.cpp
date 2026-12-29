@@ -4244,7 +4244,20 @@ void CNewRenderer::RenderShadows( const CViewSetup &view )
 			if ( m_SpotLight1068.m_bActive || gb_flashlight_enabled.GetBool() )
 				RenderFlashlightShadowMap();
 
+#ifdef _MSC_VER
+			s_Stats.m_Timer.m_flEnd = Plat_FloatTime();
+			s_Stats.m_flLast = ( s_Stats.m_Timer.m_flEnd - s_Stats.m_Timer.m_flStart ) * 1000.0f;
+			s_Stats.m_nCount++;
+			s_Stats.m_flAccum += s_Stats.m_flLast;
+			if ( s_Stats.m_flAccum > 1.0 )
+			{
+				s_Stats.m_flAvg = s_Stats.m_flAccum / s_Stats.m_nCount;
+				s_Stats.m_nCount = 0;
+				s_Stats.m_flAccum = 0.0f;
+			}
+#else
 			s_Stats.End();
+#endif
 			if ( nr_fps_spam.GetInt() > 0 )
 				DevMsg( " %s - ms : %g  Avg: %g \n", s_Stats.m_szName, s_Stats.m_flLast, s_Stats.m_flAvg );
 	}
