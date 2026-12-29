@@ -432,25 +432,16 @@ void CBM_MP_GameRules::RespawnPlayers( void ) const
 bool CBM_MP_GameRules::ClientCommand( CBaseEntity *pEdict, const CCommand &args )
 {
 	bool bHandled = false;
-#ifdef _MSC_VER
-	if ( BaseClass::ClientCommand( pEdict, args ) )
-		return true;
-
-	CBlackMesaPlayer *pPlayer = static_cast< CBlackMesaPlayer * >( pEdict );
-	if ( pPlayer && pPlayer->ClientCommand( args ) )
-		return true;
-#else
-	if ( BaseClass::ClientCommand( pEdict, args ) )
-	{
-		bHandled = true;
-	}
-	else
+	if ( !BaseClass::ClientCommand( pEdict, args ) )
 	{
 		CBlackMesaPlayer *pPlayer = static_cast< CBlackMesaPlayer * >( pEdict );
 		if ( pPlayer && pPlayer->ClientCommand( args ) )
 			bHandled = true;
 	}
-#endif
+	else
+	{
+		bHandled = true;
+	}
 
 	return bHandled;
 #line 440
