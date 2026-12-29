@@ -33,7 +33,7 @@ class CMaterialProxyWebBurnFactor : public CResultProxy
 public:
 	virtual void OnBind( void *pC_BaseEntity )
 	{
-#ifdef _MSC_VER
+#if defined( _MSC_VER ) || defined( OSX )
 		if ( BindArgToEntity( pC_BaseEntity ) )
 		{
 			C_BaseAnimating *pEntity = BindArgToEntity( pC_BaseEntity )->GetBaseAnimating();
