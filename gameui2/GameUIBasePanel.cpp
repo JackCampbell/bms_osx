@@ -71,7 +71,7 @@ CGameUIBasePanel::CGameUIBasePanel( Panel *pParent, const char *pszName ) : Base
 
 	m_pTitleLabel = new Label( this, "LblTitle", "" );
 
-	V_snprintf( m_szResourceFile, sizeof( m_szResourceFile ), "resource/gameui/%s.res", pszName );
+	V_snprintf( m_szResourceFile, sizeof( m_szResourceFile ), "resource" CORRECT_PATH_SEPARATOR_S "gameui" CORRECT_PATH_SEPARATOR_S "%s.res", pszName );
 	SetScheme( "gameui_scheme" );
 }
 
