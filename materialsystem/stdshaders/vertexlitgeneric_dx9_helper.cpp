@@ -475,15 +475,11 @@ static void DrawVertexLitGeneric_DX9_Internal( CBaseVSShader *pShader, IMaterial
 
 /*^*/ // 	printf("\t\t>DrawVertexLitGeneric_DX9_Internal\n");
 
-#ifdef _MSC_VER
 	bool bDisableCSMLookup = false;
 	if ( ( info.m_nDisableCSMLookup != -1 ) && params[info.m_nDisableCSMLookup]->GetIntValue() )
 	{
 		bDisableCSMLookup = true;
 	}
-#else
-	bool bDisableCSMLookup = ( info.m_nDisableCSMLookup != -1 ) && ( params[info.m_nDisableCSMLookup]->GetIntValue() != 0 );
-#endif
 	bool bHasBump = IsTextureSet( info.m_nBumpmap, params );
 #if !defined( _X360 )
 	bool bIsDecal = IS_FLAG_SET( MATERIAL_VAR_DECAL );
@@ -566,6 +562,11 @@ static void DrawVertexLitGeneric_DX9_Internal( CBaseVSShader *pShader, IMaterial
 				nCSMDerred = pShaderAPI->IsCSMDeferred();
 			else
 				nCSMDerred = 0;
+		}
+		else
+		{
+			bCSMEnabled = false;
+			nCSMDerred = 0;
 		}
 		nCSMMode = g_pHardwareConfig->GetCSMShaderMode( pShaderAPI->GetCSMQualityMode() );
 	}
@@ -1540,9 +1541,9 @@ static void DrawVertexLitGeneric_DX9_Internal( CBaseVSShader *pShader, IMaterial
 				lightState.m_bStaticLightVertex = false;
 				lightState.m_bStaticLight = false;
 				lightState.m_nNumLights = 0;
-				nCSMMode = 0;
-				nCSMDerred = 0;
 				bCSMEnabled = false;
+				nCSMDerred = 0;
+				nCSMMode = 0;
 			}
 
 			int nFixedLightingMode = pShaderAPI->GetIntRenderingParameter( INT_RENDERPARM_ENABLE_FIXED_LIGHTING );
@@ -1656,7 +1657,7 @@ static void DrawVertexLitGeneric_DX9_Internal( CBaseVSShader *pShader, IMaterial
 				SET_DYNAMIC_PIXEL_SHADER_COMBO( STATIC_LIGHT_LIGHTMAP,  lightState.m_bStaticLightTexel  ? 1 : 0 );
 				SET_DYNAMIC_PIXEL_SHADER_COMBO( DEBUG_LUXELS, bHasMatLuxel ? 1 : 0 );
 				SET_DYNAMIC_PIXEL_SHADER_COMBO( LIGHTING_PREVIEW, !IS_FLAG_SET( MATERIAL_VAR_VERTEXCOLOR ) && nFixedLightingMode );
-				SET_DYNAMIC_PIXEL_SHADER_COMBO( CSM_MODE, 0 );
+				SET_DYNAMIC_PIXEL_SHADER_COMBO( CSM_MODE, nCSMMode );
 				SET_DYNAMIC_PIXEL_SHADER_COMBO( CSM_DEFERRED, nCSMDerred );
 				SET_DYNAMIC_PIXEL_SHADER_CMD( DynamicCmdsOut, vertexlit_and_unlit_generic_ps30 );
 
