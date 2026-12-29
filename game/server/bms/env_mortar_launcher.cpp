@@ -31,7 +31,7 @@ public:
 		m_flFireDelay = 1.0f;
 		m_flApexHeightRatio = 1.0f;
 		m_flOverrideDamage = m_flOverrideDamageRadius = -1.0f;
-		m_vTargetPosition.x = m_vTargetPosition.y = m_vTargetPosition.z = 0.0f;
+		m_vTargetPosition.Zero();
 		m_strMortarEntityName = AllocPooledString( "grenade_mortar_small" );
 	}
 
