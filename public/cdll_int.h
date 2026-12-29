@@ -198,12 +198,7 @@ struct OcclusionParams_t
 //-----------------------------------------------------------------------------
 // Purpose: Interface exposed from the engine to the client .dll
 //-----------------------------------------------------------------------------
-#ifdef BMS_WIN32
-// VEngineClient015 has one interface in its Win32 RTTI hierarchy.
 abstract_class IVEngineClient
-#else
-abstract_class IVEngineClient013
-#endif
 {
 public:
 	// Find the model's surfaces that intersect the given sphere.
@@ -573,13 +568,6 @@ public:
 	virtual bool			StartDemoRecording( const char *pszFilename, const char *pszFolder = NULL ) = 0;
 	virtual void			StopDemoRecording( void ) = 0;
 	virtual void			TakeScreenshot( const char *pszFilename, const char *pszFolder = NULL ) = 0;
-#ifndef BMS_WIN32
-};
-
-abstract_class IVEngineClient : public IVEngineClient013
-{
-public:
-#endif
 	virtual uint GetProtocolVersion() = 0;
 	virtual bool IsWindowedMode() = 0;
 
@@ -636,9 +624,7 @@ public:
 	bool IsWindowedBorderlessMode() { return NoWindowBorder(); }
 #endif
 };
-#ifdef BMS_WIN32
 typedef IVEngineClient IVEngineClient013;
-#endif
 
 
 //-----------------------------------------------------------------------------
