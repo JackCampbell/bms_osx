@@ -261,6 +261,22 @@ void C_BaseAnimatingOverlay::SetNumAnimOverlays( int num )
 
 #line 168
 
+bool C_BaseAnimatingOverlay::Interpolate( float currentTime )
+{
+	bool bResult = BaseClass::Interpolate( currentTime );
+	int nFlags = 0;
+	FOR_EACH_VEC( m_AnimOverlay, i )
+	{
+		const C_AnimationLayer *pLayer = GetAnimOverlay( i );
+		if ( pLayer->m_nInvalidatePhysicsBits )
+			nFlags |= pLayer->m_nInvalidatePhysicsBits;
+	}
+	if ( nFlags )
+		InvalidatePhysicsRecursive( nFlags );
+
+	return bResult;
+}
+
 int C_BaseAnimatingOverlay::GetNumAnimOverlays() const
 {
 	return m_AnimOverlay.Count();
