@@ -14,25 +14,22 @@
 
 class HybridButton;
 
-class IConfirmationCallback
+struct IConfirmationCallback
 {
-public:
 	virtual void OnConfirm() = 0;
 	virtual void OnCancel() = 0;
 };
 
-class HybridButtonListener
+struct HybridButtonListener
 {
-public:
 	virtual void OnHybridButtonPressed( HybridButton *pButton ) = 0;
 };
 
-template < class T > class IEventHandler;
+template < class T > struct IEventHandler;
 
 template < class T >
-class IEventDispatcher
+struct IEventDispatcher
 {
-public:
 	virtual ~IEventDispatcher()
 	{
 		RemoveAllHandlers();
@@ -77,9 +74,8 @@ public:
 };
 
 template < class T >
-class IEventHandler
+struct IEventHandler
 {
-public:
 	IEventHandler() : m_pTarget( NULL ) {}
 
 	T *GetTarget() const { return m_pTarget; }
@@ -88,6 +84,8 @@ public:
 	{
 		RemoveAllDispatchers();
 	}
+
+	T *GetTarget() const { return m_pTarget; }
 
 	void RemoveAllDispatchers()
 	{

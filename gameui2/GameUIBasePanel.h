@@ -48,9 +48,8 @@ inline const char *GameUIPanelName( int ePanel )
 	return "INVALID";
 }
 
-class IBasePanelFactory
+struct IBasePanelFactory
 {
-public:
 	virtual ~IBasePanelFactory() {}
 	virtual CGameUIBasePanel *Create( vgui::Panel *pParent, const char *pszName ) = 0;
 
@@ -120,7 +119,7 @@ protected:
 	void PopModal();
 
 protected:
-	template < class T > friend class SBasePanelFactory;
+	template < class T > friend struct SBasePanelFactory;
 
 	CUtlVector< vgui::HPanel > m_PreviousModals;
 	char m_szResourceFile[MAX_PATH];
@@ -148,9 +147,8 @@ protected:
 };
 
 template < class T >
-class SBasePanelFactory : public IBasePanelFactory
+struct SBasePanelFactory : public IBasePanelFactory
 {
-public:
 	SBasePanelFactory( int ePanel, int eLayer )
 	{
 		m_ePanel = ePanel;

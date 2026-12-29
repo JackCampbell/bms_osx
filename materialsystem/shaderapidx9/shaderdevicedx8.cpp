@@ -2155,8 +2155,9 @@ void CShaderDeviceDx8::SpewDriverInfo() const
 		D3DFORMAT fmt;
 	};
 
-	static const TexFmtEntry_t s_TexFormats[] =
+	static TexFmtEntry_t s_TexFormats[] =
 	{
+		{ "D3DFMT_UNKNOWN", D3DFMT_UNKNOWN },
 		{ "D3DFMT_R8G8B8", D3DFMT_R8G8B8 },
 		{ "D3DFMT_A8R8G8B8", D3DFMT_A8R8G8B8 },
 		{ "D3DFMT_X8R8G8B8", D3DFMT_X8R8G8B8 },
@@ -2223,7 +2224,7 @@ void CShaderDeviceDx8::SpewDriverInfo() const
 		{ "D3DFMT_BINARYBUFFER", D3DFMT_BINARYBUFFER },
 	};
 
-	static const CapFlag_t s_Usages[] =
+	static CapFlag_t s_Usages[] =
 	{
 		{ "D3DUSAGE_RENDERTARGET", D3DUSAGE_RENDERTARGET },
 		{ "D3DUSAGE_DEPTHSTENCIL", D3DUSAGE_DEPTHSTENCIL },
@@ -2240,7 +2241,7 @@ void CShaderDeviceDx8::SpewDriverInfo() const
 		{ "D3DUSAGE_QUERY_WRAPANDMIP", D3DUSAGE_QUERY_WRAPANDMIP },
 	};
 
-	static const CapFlag_t s_DevCaps[] =
+	static CapFlag_t s_DevCaps[] =
 	{
 		{ "D3DDEVCAPS_EXECUTESYSTEMMEMORY", D3DDEVCAPS_EXECUTESYSTEMMEMORY },
 		{ "D3DDEVCAPS_EXECUTEVIDEOMEMORY", D3DDEVCAPS_EXECUTEVIDEOMEMORY },
@@ -2264,7 +2265,7 @@ void CShaderDeviceDx8::SpewDriverInfo() const
 		{ "D3DDEVCAPS_NPATCHES", D3DDEVCAPS_NPATCHES },
 	};
 
-	static const CapFlag_t s_PrimitiveMiscCaps[] =
+	static CapFlag_t s_PrimitiveMiscCaps[] =
 	{
 		{ "D3DPMISCCAPS_MASKZ", D3DPMISCCAPS_MASKZ },
 		{ "D3DPMISCCAPS_CULLNONE", D3DPMISCCAPS_CULLNONE },
@@ -2286,7 +2287,7 @@ void CShaderDeviceDx8::SpewDriverInfo() const
 		{ "D3DPMISCCAPS_POSTBLENDSRGBCONVERT", D3DPMISCCAPS_POSTBLENDSRGBCONVERT },
 	};
 
-	static const CapFlag_t s_RasterCaps[] =
+	static CapFlag_t s_RasterCaps[] =
 	{
 		{ "D3DPRASTERCAPS_DITHER", D3DPRASTERCAPS_DITHER },
 		{ "D3DPRASTERCAPS_ZTEST", D3DPRASTERCAPS_ZTEST },
@@ -2306,7 +2307,7 @@ void CShaderDeviceDx8::SpewDriverInfo() const
 		{ "D3DPRASTERCAPS_MULTISAMPLE_TOGGLE", D3DPRASTERCAPS_MULTISAMPLE_TOGGLE },
 	};
 
-	static const CapFlag_t s_CmpCaps[] =
+	static CapFlag_t s_CmpCaps[] =
 	{
 		{ "D3DPCMPCAPS_NEVER", D3DPCMPCAPS_NEVER },
 		{ "D3DPCMPCAPS_LESS", D3DPCMPCAPS_LESS },
@@ -2318,7 +2319,7 @@ void CShaderDeviceDx8::SpewDriverInfo() const
 		{ "D3DPCMPCAPS_ALWAYS", D3DPCMPCAPS_ALWAYS },
 	};
 
-	static const CapFlag_t s_BlendCaps[] =
+	static CapFlag_t s_BlendCaps[] =
 	{
 		{ "D3DPBLENDCAPS_ZERO", D3DPBLENDCAPS_ZERO },
 		{ "D3DPBLENDCAPS_ONE", D3DPBLENDCAPS_ONE },
@@ -2338,7 +2339,7 @@ void CShaderDeviceDx8::SpewDriverInfo() const
 		{ "D3DPBLENDCAPS_INVSRCCOLOR2", D3DPBLENDCAPS_INVSRCCOLOR2 },
 	};
 
-	static const CapFlag_t s_TextureCaps[] =
+	static CapFlag_t s_TextureCaps[] =
 	{
 		{ "D3DPTEXTURECAPS_PERSPECTIVE", D3DPTEXTURECAPS_PERSPECTIVE },
 		{ "D3DPTEXTURECAPS_POW2", D3DPTEXTURECAPS_POW2 },
@@ -2358,7 +2359,7 @@ void CShaderDeviceDx8::SpewDriverInfo() const
 		{ "D3DPTEXTURECAPS_NOPROJECTEDBUMPENV", D3DPTEXTURECAPS_NOPROJECTEDBUMPENV },
 	};
 
-	static const CapFlag_t s_FilterCaps[] =
+	static CapFlag_t s_FilterCaps[] =
 	{
 		{ "D3DPTFILTERCAPS_MINFPOINT", D3DPTFILTERCAPS_MINFPOINT },
 		{ "D3DPTFILTERCAPS_MINFLINEAR", D3DPTFILTERCAPS_MINFLINEAR },
@@ -2375,7 +2376,7 @@ void CShaderDeviceDx8::SpewDriverInfo() const
 		{ "D3DPTFILTERCAPS_MAGFGAUSSIANQUAD", D3DPTFILTERCAPS_MAGFGAUSSIANQUAD },
 	};
 
-	static const CapFlag_t s_AddressCaps[] =
+	static CapFlag_t s_AddressCaps[] =
 	{
 		{ "D3DPTADDRESSCAPS_WRAP", D3DPTADDRESSCAPS_WRAP },
 		{ "D3DPTADDRESSCAPS_MIRROR", D3DPTADDRESSCAPS_MIRROR },
@@ -2385,7 +2386,7 @@ void CShaderDeviceDx8::SpewDriverInfo() const
 		{ "D3DPTADDRESSCAPS_MIRRORONCE", D3DPTADDRESSCAPS_MIRRORONCE },
 	};
 
-	static const CapFlag_t s_StencilCaps[] =
+	static CapFlag_t s_StencilCaps[] =
 	{
 		{ "D3DSTENCILCAPS_KEEP", D3DSTENCILCAPS_KEEP },
 		{ "D3DSTENCILCAPS_ZERO", D3DSTENCILCAPS_ZERO },
@@ -2398,14 +2399,14 @@ void CShaderDeviceDx8::SpewDriverInfo() const
 		{ "D3DSTENCILCAPS_TWOSIDED", D3DSTENCILCAPS_TWOSIDED },
 	};
 
-	static const CapFlag_t s_FVFCaps[] =
+	static CapFlag_t s_FVFCaps[] =
 	{
 		{ "D3DFVFCAPS_TEXCOORDCOUNTMASK", D3DFVFCAPS_TEXCOORDCOUNTMASK },
 		{ "D3DFVFCAPS_DONOTSTRIPELEMENTS", D3DFVFCAPS_DONOTSTRIPELEMENTS },
 		{ "D3DFVFCAPS_PSIZE", D3DFVFCAPS_PSIZE },
 	};
 
-	static const CapFlag_t s_VertexProcessingCaps[] =
+	static CapFlag_t s_VertexProcessingCaps[] =
 	{
 		{ "D3DVTXPCAPS_TEXGEN", D3DVTXPCAPS_TEXGEN },
 		{ "D3DVTXPCAPS_MATERIALSOURCE7", D3DVTXPCAPS_MATERIALSOURCE7 },
@@ -2417,7 +2418,7 @@ void CShaderDeviceDx8::SpewDriverInfo() const
 		{ "D3DVTXPCAPS_NO_TEXGEN_NONLOCALVIEWER", D3DVTXPCAPS_NO_TEXGEN_NONLOCALVIEWER },
 	};
 
-	static const CapFlag_t s_DevCaps2[] =
+	static CapFlag_t s_DevCaps2[] =
 	{
 		{ "D3DDEVCAPS2_STREAMOFFSET", D3DDEVCAPS2_STREAMOFFSET },
 		{ "D3DDEVCAPS2_DMAPNPATCH", D3DDEVCAPS2_DMAPNPATCH },
@@ -2574,7 +2575,7 @@ void CShaderDeviceDx8::SpewDriverInfo() const
 	}
 
 	ConColorMsg( Color( 255, 255, 255, 255 ), "\nTexture format support :\n" );
-	for ( int i = 0; i < ARRAYSIZE( s_TexFormats ); ++i )
+	for ( int i = 1; i < ARRAYSIZE( s_TexFormats ); ++i )
 	{
 		D3DFORMAT texFmt = s_TexFormats[i].fmt;
 		D3DFORMAT adapterFmt = ImageLoader::ImageFormatToD3DFormat( m_AdapterFormat );
