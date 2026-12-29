@@ -7971,9 +7971,19 @@ void CRefractiveGlassView::Draw()
 
 	CMatRenderContextPtr pRenderContext( materials );
 	PIXEVENT( pRenderContext, "CRefractiveGlassView::Draw" );
-	int nSaveViewID = g_CurrentViewID;	s_bRefractiveGlassClip = true;	g_CurrentViewID = VIEW_REFRACTION;	g_CascadeLightManager.BeginRefractionView();
-	DrawSetup( pRenderContext, -16384.0f, m_DrawFlags, 0.0f );	SetupCurrentView( origin, angles, VIEW_REFRACTION );	EnableWorldFog();	DrawExecute( -16384.0f, VIEW_REFRACTION, 0.0f );
-	g_CascadeLightManager.EndRefractionView();	s_bRefractiveGlassClip = false;	g_CurrentViewID = nSaveViewID;
+	int nSaveViewID = g_CurrentViewID;
+	g_CurrentViewID = VIEW_REFRACTION;
+	s_bRefractiveGlassClip = true;
+	g_CascadeLightManager.BeginRefractionView();
+
+	DrawSetup( pRenderContext, -16384.0f, m_DrawFlags, 0.0f );
+	SetupCurrentView( origin, angles, VIEW_REFRACTION );
+	EnableWorldFog();
+	DrawExecute( -16384.0f, VIEW_REFRACTION, 0.0f );
+
+	g_CascadeLightManager.EndRefractionView();
+	s_bRefractiveGlassClip = false;
+	g_CurrentViewID = nSaveViewID;
 	pRenderContext->ClearColor4ub( 0, 0, 0, 255 );
 	pRenderContext->Flush();
 }
