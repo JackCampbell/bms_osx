@@ -133,6 +133,11 @@ public:
 	virtual void	LevelInitPreEntity( void );
 	virtual void	FrameUpdatePostEntityThink( void )
 	{
+		Update( 0.0f );
+	}
+
+	void Update( float frametime )
+	{
 		VPROF( "CRagdollLRURetirement::Update" );
 
 		if ( sv_ragdoll_delete_all_server.GetBool() )
@@ -142,7 +147,7 @@ public:
 				RagdollList_t &list = m_Ragdolls[i];
 
 				int next;
-				for ( int j = list.Head(); j != list.InvalidIndex(); j = next )
+				for ( int j = list.Head(); j < list.InvalidIndex(); j = next )
 				{
 					next = list.Next( j );
 
