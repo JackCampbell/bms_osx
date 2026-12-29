@@ -78,6 +78,7 @@ CGameUI *g_pGameUI = NULL;
 
 static CGameUI g_GameUI;
 static WHANDLE g_hMutex = NULL;
+static WHANDLE g_hWaitMutex = NULL;
 
 static IGameClientExports *g_pGameClientExports = NULL;
 
@@ -326,6 +327,16 @@ void CGameUI::Shutdown()
 	// unload the modules them from memory
 	g_VModuleLoader.UnloadPlatformModules();
 
+	// release platform mutex
+	if ( g_hMutex )
+	{
+		Sys_ReleaseMutex( g_hMutex );
+	}
+	if ( g_hWaitMutex )
+	{
+		Sys_ReleaseMutex( g_hWaitMutex );
+	}
+
 	steamapicontext->Clear();
 
 	ConVar_Unregister();
@@ -421,6 +432,15 @@ void CGameUI::OnLevelLoadingStarted( const char *levelName, bool bLocalServer, b
 }
 
 //-----------------------------------------------------------------------------
+// Purpose: Callback function; sends platform Shutdown message to specified window
+//-----------------------------------------------------------------------------
+int __stdcall SendShutdownMsgFunc(WHANDLE hwnd, int lparam)
+{
+	Sys_PostMessage(hwnd, Sys_RegisterWindowMessage("ShutdownValvePlatform"), 0, 1);
+	return 1;
+}
+
+//-----------------------------------------------------------------------------
 // Purpose: Called after all the interfaces are connected
 //-----------------------------------------------------------------------------
 void CGameUI::Start()
@@ -449,6 +469,42 @@ void CGameUI::Start()
 	g_pVGuiLocalize->AddFile( "Resource/vgui_%language%.txt");
 
 	Sys_SetLastError( SYS_NO_ERROR );
+
+	if ( !IsPosix() )
+	{
+		g_hMutex = Sys_CreateMutex( "ValvePlatformUIMutex" );
+		g_hWaitMutex = Sys_CreateMutex( "ValvePlatformWaitMutex" );
+		if ( g_hMutex == 0 || g_hWaitMutex == 0 || Sys_GetLastError() == SYS_ERROR_INVALID_HANDLE )
+		{
+			// error, can't get handle to mutex
+			if ( g_hMutex )
+			{
+				Sys_ReleaseMutex( g_hMutex );
+			}
+			if ( g_hWaitMutex )
+			{
+				Sys_ReleaseMutex( g_hWaitMutex );
+			}
+			g_hMutex = NULL;
+			g_hWaitMutex = NULL;
+			Error( "Steam Error: Could not access Steam, bad mutex\n" );
+			return;
+		}
+
+		unsigned int waitResult = Sys_WaitForSingleObject( g_hMutex, 0 );
+		if ( !( waitResult == SYS_WAIT_OBJECT_0 || waitResult == SYS_WAIT_ABANDONED ) )
+		{
+			// mutex locked, need to deactivate Steam (so we have the Friends/ServerBrowser data files)
+			// get the wait mutex, so that Steam.exe knows that we're trying to acquire ValveTrackerMutex
+			waitResult = Sys_WaitForSingleObject( g_hWaitMutex, 0 );
+#ifdef WIN32
+			if ( waitResult == SYS_WAIT_OBJECT_0 || waitResult == SYS_WAIT_ABANDONED )
+			{
+				Sys_EnumWindows( SendShutdownMsgFunc, 1 );
+			}
+#endif
+		}
+	}
 
 	// now we are set up to check every frame to see if we can friends/server browser
 	m_bTryingToLoadFriends = true;
@@ -498,41 +554,51 @@ void CGameUI::RunFrame()
 		CMainMenuMusic::GetInstance()->Play( 0.1f, 1.0f, 1.0f );
 	}
 
-	if ( m_bTryingToLoadFriends )
+	if ( IsPC() && ( ( IsPosix() && m_bTryingToLoadFriends ) ||
+					( m_bTryingToLoadFriends && m_iFriendsLoadPauseFrames-- < 1 && g_hMutex && g_hWaitMutex ) ) )
 	{
 		// try and load Steam platform files
-		Sys_WaitForSingleObject( g_hMutex, 0 );
-
-		// clear the loading flag
-		m_bTryingToLoadFriends = false;
-		g_VModuleLoader.LoadPlatformModules( &m_GameFactory, 1, false );
-
-		// notify the game of our game name
-		const char *fullGamePath = engine->GetGameDirectory();
-		const char *pathSep = strrchr( fullGamePath, '/' );
-		if ( !pathSep )
+		unsigned int waitResult = Sys_WaitForSingleObject( g_hMutex, 0 );
+		if ( IsPosix() || waitResult == SYS_WAIT_OBJECT_0 || waitResult == SYS_WAIT_ABANDONED )
 		{
-			pathSep = strrchr( fullGamePath, '\\' );
-		}
-		if ( pathSep )
-		{
-			KeyValues *pKV = new KeyValues("ActiveGameName" );
-			pKV->SetString( "name", pathSep + 1 );
-			pKV->SetInt( "appid", engine->GetAppID() );
-			KeyValues *modinfo = new KeyValues("ModInfo");
-			if ( modinfo->LoadFromFile( g_pFullFileSystem, "gameinfo.txt" ) )
+			// we got the mutex, so load Friends/Serverbrowser
+			// clear the loading flag
+			m_bTryingToLoadFriends = false;
+			g_VModuleLoader.LoadPlatformModules( &m_GameFactory, 1, false );
+
+			// release the wait mutex
+			if ( !IsPosix() )
 			{
-				pKV->SetString( "game", modinfo->GetString( "game", "" ) );
+				Sys_ReleaseMutex( g_hWaitMutex );
 			}
-			modinfo->deleteThis();
-			
-			g_VModuleLoader.PostMessageToAllModules( pKV );
-		}
 
-		// notify the ui of a game connect if we're already in a game
-		if (m_iGameIP)
-		{
-			SendConnectedToGameMessage();
+			// notify the game of our game name
+			const char *fullGamePath = engine->GetGameDirectory();
+			const char *pathSep = strrchr( fullGamePath, '/' );
+			if ( !pathSep )
+			{
+				pathSep = strrchr( fullGamePath, '\\' );
+			}
+			if ( pathSep )
+			{
+				KeyValues *pKV = new KeyValues("ActiveGameName" );
+				pKV->SetString( "name", pathSep + 1 );
+				pKV->SetInt( "appid", engine->GetAppID() );
+				KeyValues *modinfo = new KeyValues("ModInfo");
+				if ( modinfo->LoadFromFile( g_pFullFileSystem, "gameinfo.txt" ) )
+				{
+					pKV->SetString( "game", modinfo->GetString( "game", "" ) );
+				}
+				modinfo->deleteThis();
+
+				g_VModuleLoader.PostMessageToAllModules( pKV );
+			}
+
+			// notify the ui of a game connect if we're already in a game
+			if (m_iGameIP)
+			{
+				SendConnectedToGameMessage();
+			}
 		}
 	}
 }
@@ -563,15 +629,6 @@ CGameUI::CGameUI()
 	m_iGameConnectionPort = 0;
 	m_iGameQueryPort = 0;
 	m_flLastFrameTime = 0.0f;
-}
-
-//-----------------------------------------------------------------------------
-// Purpose: Callback function; sends platform Shutdown message to specified window
-//-----------------------------------------------------------------------------
-int __stdcall SendShutdownMsgFunc(WHANDLE hwnd, int lparam)
-{
-	Sys_PostMessage(hwnd, Sys_RegisterWindowMessage("ShutdownValvePlatform"), 0, 1);
-	return 1;
 }
 
 //-----------------------------------------------------------------------------
