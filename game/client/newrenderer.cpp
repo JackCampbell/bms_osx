@@ -2985,9 +2985,7 @@ void CNewRenderer::UpdateSpotLights( const CViewSetup &view )
 		m_SpotLightbf8.m_Face.m_flNearZ = gb_spot_shadow_nearZ.GetFloat();
 		m_SpotLightbf8.m_Face.m_flFarZ = m_SpotLightbf8.m_flRange;
 		m_SpotLightbf8.m_Face.m_flFOV = gb_spot_shadow_fov.GetFloat() > 0.0f ? gb_spot_shadow_fov.GetFloat() : gb_spot_phi.GetFloat();
-		int nLod = gb_spot_shadow_lod.GetInt();
-		nLod = nLod > 2 ? 2 : nLod;
-		m_SpotLightbf8.m_Face.m_nShadowRes = nLod < 0 ? 0 : nLod;
+		m_SpotLightbf8.m_Face.m_nShadowRes = clamp( gb_spot_shadow_lod.GetInt(), 0, 2 );
 		m_SpotLightbf8.m_Face.m_nIndex = 6;
 		m_SpotLightbf8.m_Face.m_flShadowRadius = m_flDefaultShadowRadius[m_SpotLightbf8.m_Face.m_nShadowRes];
 		m_SpotLightbf8.m_Face.m_vecOrigin = m_SpotLightbf8.m_vecOrigin;
@@ -3002,12 +3000,13 @@ void CNewRenderer::UpdateSpotLights( const CViewSetup &view )
 		if ( gb_spot_angles_override.GetBool() )
 		{
 			UTIL_StringToFloatArray( vec, 3, gb_spot_angles.GetString() );
-			m_SpotLightbf8.m_Face.m_angAngles.Init( vec[0], vec[1], vec[2] );
+			m_SpotLightbf8.m_Face.m_angAngles.x = vec[0];
+			m_SpotLightbf8.m_Face.m_angAngles.y = vec[1];
+			m_SpotLightbf8.m_Face.m_angAngles.z = vec[2];
 			AngleVectors( m_SpotLightbf8.m_Face.m_angAngles, &vecDir );
 		}
 
-		Vector vecLightDir = m_SpotLightbf8.m_vecDirection;
-		vecLightDir.NormalizeInPlace();
+		Vector vecLightDir = m_SpotLightbf8.m_vecDirection.Normalized();
 		m_SpotLightbf8.m_ShaderData.m_vecCenter = m_SpotLightbf8.m_vecOrigin;
 		m_SpotLightbf8.m_ShaderData.m_vecExtents = m_SpotLightbf8.m_flRange * s_flSqrt2 * s_vecUnit;
 		m_SpotLightbf8.m_ShaderData.m_vecOrigin = m_SpotLightbf8.m_vecOrigin;
@@ -3018,7 +3017,10 @@ void CNewRenderer::UpdateSpotLights( const CViewSetup &view )
 		m_SpotLightbf8.m_ShaderData.m_flCosInner = cosf( m_SpotLightbf8.m_flInnerAngle * 0.5f );
 		m_SpotLightbf8.m_ShaderData.m_vecDirection = vecLightDir;
 		m_SpotLightbf8.m_ShaderData.m_flCosOuter = cosf( m_SpotLightbf8.m_flOuterAngle * 0.5f );
-		m_SpotLightbf8.m_ShaderData.m_vecUnknown60.Init();
+		m_SpotLightbf8.m_ShaderData.m_vecUnknown60.x = 0.0f;
+		m_SpotLightbf8.m_ShaderData.m_vecUnknown60.y = 0.0f;
+		m_SpotLightbf8.m_ShaderData.m_vecUnknown60.z = 0.0f;
+		m_SpotLightbf8.m_ShaderData.m_vecUnknown60.w = 0.0f;
 		m_SpotLightbf8.m_ShaderData.m_flAngularFalloff = m_SpotLightbf8.m_flUnknown4c;
 		m_SpotLightbf8.m_ShaderData.m_flNormalBias = nr_shadow_biasnormaloffset.GetFloat();
 		m_SpotLightbf8.m_ShaderData.m_matCookie = m_SpotLightbf8.m_Face.m_matShadow;
@@ -3081,8 +3083,8 @@ void CNewRenderer::UpdateSpotLights( const CViewSetup &view )
 		data.m_matCookie = face.m_matShadow;
 		data.m_matShadow[0] = face.m_matShadow;
 		data.m_vecShadowRect[0] = face.m_vecUnknown4c;
-		face.m_vecUnknown4c.Init( 0.0f, 0.0f, 1.0f, 1.0f );
 		data.m_flShadowRadius[0] = face.m_flShadowRadius;
+		face.m_vecUnknown4c.Init( 0.0f, 0.0f, 1.0f, 1.0f );
 		data.m_vecCookieFrame.x = light.m_flUnknown16c;
 		data.m_vecCookieFrame.y = light.m_flUnknown170;
 		data.m_vecCookieFrame.z = light.m_flCookieFrameU;
