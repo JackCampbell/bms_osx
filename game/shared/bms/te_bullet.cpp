@@ -350,7 +350,7 @@ void WeaponBulletImpactEffects( WeaponBulletInfo_t &info, WeaponBulletPath_t &pa
 	// Don't decal nodraw surfaces, except windows
 	bool bDraw = !( tr.surface.flags & ( SURF_SKY | SURF_HINT | SURF_SKIP ) );
 	if ( ( tr.surface.flags & SURF_NODRAW ) && !( tr.contents & CONTENTS_WINDOW ) )
-		return;
+		bDraw = false;
 
 	if ( !bDraw )
 		return;
@@ -372,11 +372,8 @@ void WeaponBulletImpactEffects( WeaponBulletInfo_t &info, WeaponBulletPath_t &pa
 	else
 	{
 		C_BaseEntity *pEntity = tr.m_pEnt;
-		if ( !friendlyfire.GetBool() && pEntity )
-		{
-			if ( IsFriendlyTeam( pEntity->GetTeamNumber(), info.pShooter->GetTeamNumber() ) )
-				return;
-		}
+		if ( !friendlyfire.GetBool() && pEntity && IsFriendlyTeam( pEntity->GetTeamNumber(), info.pShooter->GetTeamNumber() ) )
+			return;
 
 		UTIL_ImpactTrace( &tr, info.pBullet->m_flDamage, info.iDamageType );
 	}
