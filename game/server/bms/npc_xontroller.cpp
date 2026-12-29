@@ -768,13 +768,15 @@ bool CNPC_Xontroller::IsMassCenterOfPhysicsObjectVisibleAtOffset( const CBaseEnt
 	Vector vecDir = vecMassCenter - vecEye;
 	trace_t tr;
 	UTIL_TraceLine( vecEye, vecEye + vecDir.Normalized() * 65536.0f, MASK_VISIBLE_AND_NPCS, pViewer, COLLISION_GROUP_NONE, &tr );
-	if ( tr.m_pEnt != pObject )
-		return false;
+	if ( tr.m_pEnt == pObject )
+	{
+		tr.endpos += vecOffset;
+		trace_t trBack;
+		UTIL_TraceLine( tr.endpos, tr.startpos, MASK_VISIBLE_AND_NPCS, pObject, COLLISION_GROUP_NONE, &trBack );
+		return trBack.m_pEnt == pViewer;
+	}
 
-	tr.endpos += vecOffset;
-	trace_t trBack;
-	UTIL_TraceLine( tr.endpos, tr.startpos, MASK_VISIBLE_AND_NPCS, pObject, COLLISION_GROUP_NONE, &trBack );
-	return trBack.m_pEnt == pViewer;
+	return false;
 }
 
 //-----------------------------------------------------------------------------
