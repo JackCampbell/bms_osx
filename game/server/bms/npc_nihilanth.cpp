@@ -1869,14 +1869,7 @@ void CNPC_Nihilanth::SetupSummonData( NIHILANT_STATE_T state )
 	myParams.arrAtks[type].nCount = cnt;
 
 #define NIHI_TELEPROP_VARIANT( mass, model ) \
-	{ \
-		NIHI_TELEPROP_PROP_VARIANT_t variant; \
-		variant.fWeight = mass; \
-		variant.iszModel = MAKE_STRING( model ); \
-		variant.iszPortalModel = MAKE_STRING( "models/props_xen/c4a4/nihilanth_teleprop_portal.mdl" ); \
-		variant.fPortalScale = 100.0f; \
-		m_TelePropData.listVariants.AddToTail( variant ); \
-	}
+	m_TelePropData.listVariants.AddToTail( NIHI_TELEPROP_PROP_VARIANT_t( mass, MAKE_STRING( model ), MAKE_STRING( "models/props_xen/c4a4/nihilanth_teleprop_portal.mdl" ), 100.0f ) )
 
 void CNPC_Nihilanth::SetupStateData( void )
 {
@@ -1987,49 +1980,6 @@ void CNPC_Nihilanth::OnRestore( void )
 	SetupStateData();
 	BaseClass::OnRestore();
 }
-
-#ifdef _MSC_VER
-void CNPC_Nihilanth::NIHI_SUMMON_DATA_t::Reset( void )
-{
-	m_listSummonNodes.RemoveAll();
-	m_listSummonNodesAir.RemoveAll();
-	m_fSummonNextSpawnTime = 0;
-	m_nSummonPerSpawn = 0;
-	m_nSummonSpawnSteps = 0;
-	m_listSummonSpawnQueue.RemoveAll();
-}
-
-void CNPC_Nihilanth::NIHI_SUMMON_DATA_t::ResetAll( void )
-{
-	m_listSummonTypes.RemoveAll();
-	m_listSummonNodes.RemoveAll();
-	m_listSummonNodesAir.RemoveAll();
-	m_fSummonNextSpawnTime = 0;
-	m_nSummonPerSpawn = 0;
-	m_nSummonSpawnSteps = 0;
-	m_listSummonSpawnQueue.RemoveAll();
-	m_nSummonQueued = 0;
-	m_nSummonMaxBeforeNextAttack = 0;
-	m_fSummonTimeDelayToIgnoreNPCCount = 0;
-	m_fSummonIgnoreCountTime = 0;
-}
-
-void NIHI_TELEPROP_DATA_t::Reset( void )
-{
-	bNodesGathered = false;
-	fRadius = FLT_MAX;
-	nMin = 0;
-	nMax = 0;
-	fTimeBetweenSpawns = 0;
-	fTimeToActivate = 0;
-	listVariants.RemoveAll();
-	listNodesOnFace.RemoveAll();
-	listNodes.RemoveAll();
-	listSpawnQueue.RemoveAll();
-	fNextSpawnTime = 0;
-	fCountOnFaceRatio = 0;
-}
-#endif
 
 inline bool CNPC_Nihilanth::FValidateHintType( CAI_Hint *pHint )
 {
@@ -4485,12 +4435,16 @@ void CNPC_Nihilanth::LaunchZapBeamStorm( float flAccuracy )
 
 	Vector vecSrc = GetAbsOrigin() + GetViewOffset();
 
-	float flInaccuracy = Max( 0.0f, sk_nihi_zapstorm_initial_inaccuracy.GetFloat() - flAccuracy );
+	float flInaccuracy = sk_nihi_zapstorm_initial_inaccuracy.GetFloat() - flAccuracy;
+	flInaccuracy = Max( 0.0f, flInaccuracy );
 	Vector vecSpread;
 	vecSpread.x = RandomFloat( -1.0f, 1.0f ) * flInaccuracy;
 	vecSpread.y = RandomFloat( -1.0f, 1.0f ) * flInaccuracy;
 	vecSpread.z = RandomFloat( -1.0f, 1.0f ) * flInaccuracy;
 	Vector vecEnd = GetEnemy()->GetAbsOrigin() + vecSpread;
+
+	Ray_t ray;
+	ray.Init( vecSrc, vecEnd );
 
 	trace_t tr;
 	UTIL_TraceHull( vecSrc, vecEnd, -Vector( 4, 4, 4 ), Vector( 4, 4, 4 ), MASK_SHOT, this, BMSCOLLISION_GROUP_NIHILANTH, &tr );
