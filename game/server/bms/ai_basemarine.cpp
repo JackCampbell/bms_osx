@@ -2317,23 +2317,27 @@ float CAI_BaseMarine::GetMovementSpeedScale() const
 	Activity activity = const_cast<CAI_BaseMarine *>( this )->GetActivity();
 	bool bWalk = ( activity == ACT_WALK || activity == ACT_WALK_AIM || activity == ACT_WALK_CROUCH || activity == ACT_WALK_CROUCH_AIM );
 	bool bRun = ( activity == ACT_RUN || activity == ACT_RUN_AIM || activity == ACT_RUN_CROUCH || activity == ACT_RUN_CROUCH_AIM || activity == ACT_RUN_PROTECTED );
-	if ( m_NPCState == NPC_STATE_SCRIPT || ( !bWalk && !bRun ) )
-		return 1.0f;
+	float flScale = 1.0f;
 
-	float flCurTime = gpGlobals->curtime;
-	float flRecoveryTime = bWalk ? 1.25f : 0.625f;
-	float flTimeSinceTag = flCurTime - m_flLastMovementTagTime;
-	if ( flTimeSinceTag >= flRecoveryTime )
-		return 1.0f;
+	if ( m_NPCState != NPC_STATE_SCRIPT && ( bWalk || bRun ) )
+	{
+		float flCurTime = gpGlobals->curtime;
+		float flRecoveryTime = bWalk ? 1.25f : 0.625f;
+		float flTimeSinceTag = flCurTime - m_flLastMovementTagTime;
+		if ( flTimeSinceTag >= flRecoveryTime )
+			return 1.0f;
 
-	float flSkill = Clamp( g_pGameRules ? (float)g_pGameRules->GetSkillLevel() : 1.0f, 1.0f, 3.0f );
+		float flSkill = Clamp( g_pGameRules ? (float)g_pGameRules->GetSkillLevel() : 1.0f, 1.0f, 3.0f );
 
-	float flFraction = ( sqrtf( flSkill ) * flTimeSinceTag ) / flRecoveryTime;
-	if ( flFraction >= 1.0f )
-		return 1.0f;
+		float flFraction = ( sqrtf( flSkill ) * flTimeSinceTag ) / flRecoveryTime;
+		if ( flFraction >= 1.0f )
+			return 1.0f;
 
-	flFraction = Clamp( flFraction, 1.0f / 256.0f, 1.0f );
-	return ( ( flFraction + 1.0f ) * flFraction * 0.5f - sqrtf( flFraction ) ) / flSkill + sqrtf( flFraction );
+		flFraction = Clamp( flFraction, 1.0f / 256.0f, 1.0f );
+		flScale = ( ( flFraction * flFraction + flFraction ) * 0.5f - sqrtf( flFraction ) ) / flSkill + sqrtf( flFraction );
+	}
+
+	return flScale;
 }
 
 //-----------------------------------------------------------------------------
