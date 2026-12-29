@@ -205,19 +205,21 @@ bool GenerateBoneMergePosition( CBaseAnimating *pEntity, Vector &vecOrigin, QAng
 
 bool GenerateWeaponTracedBoneMergePosition( CBaseAnimating *pEntity, Vector &vecOrigin, QAngle &angAngles, CBaseAnimating *pOwner )
 {
-	if ( !pOwner )
-		return false;
+	if ( pOwner )
+	{
+		vecOrigin = pOwner->EyePosition();
+		angAngles = pOwner->EyeAngles();
 
-	vecOrigin = pOwner->EyePosition();
-	angAngles = pOwner->EyeAngles();
+		Vector vecForward;
+		AngleVectors( angAngles, &vecForward );
 
-	Vector vecForward;
-	AngleVectors( angAngles, &vecForward );
+		vecOrigin = pOwner->EyePosition() - Vector( 0, 0, 10.0f );
+		angAngles = pOwner->EyeAngles();
 
-	vecOrigin = pOwner->EyePosition() - Vector( 0, 0, 10.0f );
-	angAngles = pOwner->EyeAngles();
+		return true;
+	}
 
-	return true;
+	return false;
 }
 
 bool GenerateWeaponTracedBoneMergePositionDentenatorVersion( CBaseAnimating *pEntity, Vector &vecOrigin, QAngle &angAngles, CBaseAnimating *pOwner )
