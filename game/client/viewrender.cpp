@@ -87,7 +87,7 @@ extern void DrawHeadcrabBlur( int x, int y, int w, int h );
 // Defined in bms/init_0265_r_occlusion_tracker_enabled.cpp.
 extern IOcclusionTracker *OcclusionTracker();
 extern unsigned int HashFNV1a( const void *pData, unsigned int nLength );
-static inline void OcclusionTrackerBeginView( int nViewType, int nViewId, const VPlane &plane, bool bAllowNewQueries ) { OcclusionTracker()->BeginView( nViewType, nViewId, plane, bAllowNewQueries ); }
+static inline void OcclusionTrackerBeginView( int nViewType, unsigned int nViewId, const VPlane &plane, bool bAllowNewQueries ) { OcclusionTracker()->BeginView( nViewType, nViewId, plane, bAllowNewQueries ); }
 #line 79
 
 // memdbgon must be the last include file in a .cpp file!!!
