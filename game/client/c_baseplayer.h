@@ -97,6 +97,8 @@ public:
 
 	virtual void	AddEntity( void );
 
+	virtual C_BasePlayer *GetPredictionOwner() { return this; }
+
 	virtual void	GetToolRecordingState( KeyValues *msg );
 
 	virtual float GetPlayerMaxSpeed();
