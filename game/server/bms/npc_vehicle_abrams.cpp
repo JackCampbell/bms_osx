@@ -437,13 +437,6 @@ void CNPC_Abrams::RunTask( const Task_t *pTask )
 {
 	switch ( pTask->iTask )
 	{
-	case TASK_ABRAMS_TURRET_FACE_RANDOM:
-		if ( !m_angAimLocal.IsValid() || m_angAimLocal.Length() <= 0.25f )
-		{
-			TaskComplete();
-		}
-		break;
-
 	case TASK_ABRAMS_TURRET_FACE_ENEMY:
 		{
 			if ( !GetEnemy() || !GetEnemy()->IsAlive() )
@@ -480,9 +473,9 @@ void CNPC_Abrams::RunTask( const Task_t *pTask )
 
 			Vector vecMuzzle = EyePosition();
 			float flDistSqr = ( vecTarget - vecMuzzle ).LengthSqr();
-			float flRadiusSqr = sk_abrams_maingun_muzzle_radius.GetFloat() * sk_abrams_maingun_muzzle_radius.GetFloat();
+			float flMinDistSqr = sk_abrams_maingun_muzzle_radius.GetFloat() * sk_abrams_maingun_muzzle_radius.GetFloat() * 0.5f;
 
-			if ( m_angAimDelta.IsValid() && ( m_angAimDelta.Length() <= 0.001f || flDistSqr <= flRadiusSqr * 0.5f ) && FInViewCone( vecTarget ) )
+			if ( m_angAimDelta.IsValid() && ( m_angAimDelta.Length() <= 0.001f || flDistSqr <= flMinDistSqr ) && FInViewCone( vecTarget ) )
 			{
 				GetMotor()->SetIdealYaw( GetLocalAngles().y );
 				GetMotor()->SetIdealYawAndUpdate( GetMotor()->GetIdealYaw(), AI_KEEP_YAW_SPEED );
@@ -501,6 +494,13 @@ void CNPC_Abrams::RunTask( const Task_t *pTask )
 					GetMotor()->SetIdealYawAndUpdate( GetMotor()->GetIdealYaw(), AI_KEEP_YAW_SPEED );
 				}
 			}
+		}
+		break;
+
+	case TASK_ABRAMS_TURRET_FACE_RANDOM:
+		if ( !m_angAimLocal.IsValid() || m_angAimLocal.Length() <= 0.25f )
+		{
+			TaskComplete();
 		}
 		break;
 
@@ -688,7 +688,7 @@ float CNPC_Abrams::AimTurretPose( int iYawPose, int iPitchPose, int iAttachment,
 	matrix3x4_t attachMatrix;
 	GetAttachment( iAttachment, attachMatrix );
 
-	Vector vecLocal, vecForward;
+	Vector vecForward, vecLocal;
 	AngleVectors( angTarget, &vecForward );
 	VectorIRotate( vecForward, attachMatrix, vecLocal );
 
@@ -767,8 +767,11 @@ void CNPC_Abrams::AimMiniTurret1()
 	if ( m_MiniTurret1Regulator.IsInRestInterval() )
 		return;
 
-	if ( flDiff <= 5.0f && m_MiniTurret1Regulator.ShouldShoot() )
+	if ( flDiff <= 5.0f )
 	{
+		if ( !m_MiniTurret1Regulator.ShouldShoot() )
+			return;
+
 		DispatchParticleEffect( "npc_abrams_sentry_muzzleflash", PATTACH_POINT_FOLLOW, this, "minigun1_muzzle" );
 
 		FireMiniTurret( vecTarget, LookupAttachment( "minigun1_muzzle" ) );
@@ -799,8 +802,11 @@ void CNPC_Abrams::AimMiniTurret2()
 	if ( m_MiniTurret2Regulator.IsInRestInterval() )
 		return;
 
-	if ( flDiff <= 5.0f && m_MiniTurret2Regulator.ShouldShoot() )
+	if ( flDiff <= 5.0f )
 	{
+		if ( !m_MiniTurret2Regulator.ShouldShoot() )
+			return;
+
 		DispatchParticleEffect( "npc_abrams_sentry_muzzleflash", PATTACH_POINT_FOLLOW, this, "minigun2_muzzle" );
 
 		FireMiniTurret( vecTarget, LookupAttachment( "minigun2_muzzle" ) );
