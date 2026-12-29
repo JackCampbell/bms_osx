@@ -535,14 +535,7 @@ void DrawGBSkin_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 			(info.m_nNormalStretch != -1) && params[info.m_nNormalStretch]->IsTexture();
 
 		bool bPom = r_pom_enabled.GetBool() && !bHasBaseTextureWrinkle && !bHasBumpWrinkle && bHasBump && ( info.m_nHeightMap != -1 ) && params[info.m_nHeightMap]->IsTexture();
-#ifdef _MSC_VER
 		pContextData->m_bHasWebShader = !bPom && !pContextData->m_bForceMinimal && !bHasBaseTextureWrinkle && !bHasBumpWrinkle && ( info.m_nWebShader != -1 ) && ( params[info.m_nWebShader]->GetIntValue() > 0 );
-#else
-		if ( !bPom && !pContextData->m_bForceMinimal && !bHasBaseTextureWrinkle && !bHasBumpWrinkle && ( info.m_nWebShader != -1 ) && ( params[info.m_nWebShader]->GetIntValue() > 0 ) )
-			pContextData->m_bHasWebShader = true;
-		else
-			pContextData->m_bHasWebShader = false;
-#endif
 
 		bool bHasVertexColor = IS_FLAG_SET( MATERIAL_VAR_VERTEXCOLOR );
 		bool bHasVertexAlpha = IS_FLAG_SET( MATERIAL_VAR_VERTEXALPHA );
@@ -580,7 +573,7 @@ void DrawGBSkin_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 		pContextData->m_bFullyOpaque = (nBlendType != BT_BLENDADD) && (nBlendType != BT_BLEND) && !bIsAlphaTested; //dest alpha is free for special use
 
 		int nMossMode = ( !pContextData->m_bForceMinimal && ( info.m_nMossEnable != -1 ) ) ? params[info.m_nMossEnable]->GetIntValue() : 0;
-		bool bHasMoss = !bPom && !pContextData->m_bHasWebShader && !bHasSelfIllum && nMossMode && IsTextureSet( info.m_nMossTexture, params );
+		bool bHasMoss = !bPom && !pContextData->m_bHasWebShader && !bHasSelfIllum && nMossMode && ( info.m_nMossTexture != -1 ) && params[info.m_nMossTexture]->IsTexture();
 		bool bSeamless = !pContextData->m_bForceMinimal && bHasMoss && ( info.m_nSeamlessScale != -1 ) && ( params[info.m_nSeamlessScale]->GetFloatValue() > 0.0f );
 #ifdef _MSC_VER
 		if ( bSeamless )
@@ -1111,7 +1104,6 @@ void DrawGBSkin_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 		CCommandBufferBuilder< CFixedCommandStorageBuffer< 1000 > > DynamicCmdsOut;
 		DynamicCmdsOut.Call( pContextData->m_SemiStaticCmdsOut.Base() );
 
-#ifdef _MSC_VER
 		LightState_t lightState = { 0, false, false };
 		bool bHasEnvmap = !pContextData->m_bForceMinimal && params[info.m_nEnvmap]->IsTexture();
 		bool bIsDecal = IS_FLAG_SET( MATERIAL_VAR_DECAL );
@@ -1122,17 +1114,6 @@ void DrawGBSkin_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 		}
 
 		pShaderAPI->GetDX9LightState( &lightState );
-#else
-		LightState_t lightState = { 0 };
-
-		if ( !pContextData->m_bForceMinimal && params[info.m_nEnvmap]->IsTexture() )
-		{
-			DynamicCmdsOut.BindTexture( pShader, SHADER_SAMPLER8, info.m_nEnvmap, info.m_nEnvmapFrame );
-		}
-
-		pShaderAPI->GetDX9LightState( &lightState );
-		bool bIsDecal = IS_FLAG_SET( MATERIAL_VAR_DECAL );
-#endif
 
 		bool bHasDirectionalLight = false;
 		if ( lightState.m_nNumLights > 0 )

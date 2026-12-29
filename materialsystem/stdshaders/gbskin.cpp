@@ -593,7 +593,7 @@ void DrawGBSkin_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 	bool bHasRimMaskMap = bHasSpecularExponentTexture && bHasRimLight && (info.m_nRimMask != -1) && ( params[info.m_nRimMask]->GetIntValue() != 0 );
 
 	float fBlendFactor=( info.m_nDetailTextureBlendFactor == -1 )? 1 : params[info.m_nDetailTextureBlendFactor]->GetFloatValue();
-	bool hasDetailTexture = !bPom && !bHasWebShader && ( info.m_nDetail != -1 ) && params[info.m_nDetail]->IsTexture();
+	bool hasDetailTexture = !bPom && !bHasWebShader && IsTextureSet( info.m_nDetail, params );
 	int nDetailBlendMode = ( hasDetailTexture && info.m_nDetailTextureCombineMode != -1 ) ? params[info.m_nDetailTextureCombineMode]->GetIntValue() : 0;
 
 	bool bBlendTintByBaseAlpha = IsBoolSet( info.m_nBlendTintByBaseAlpha, params ) && !bHasSelfIllum;	// Pixel shader can't do both BLENDTINTBYBASEALPHA and SELFILLUM, so let selfillum win
@@ -1078,8 +1078,7 @@ void DrawGBSkin_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 					flLightScale = 0.33333334f;
 				vLightColor.AsVector3D() *= flLightScale;
 				float flMax = Max( vLightColor.x, Max( vLightColor.y, vLightColor.z ) );
-				if ( flMax > 4.0f )
-				if ( nVertexShaderStaticLightingVariant != 2 )
+				if ( flMax > 4.0f && nVertexShaderStaticLightingVariant != 2 )
 				{
 					vLightColor.AsVector3D() /= ( flMax / 4.0f );
 				}
