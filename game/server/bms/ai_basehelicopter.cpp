@@ -476,21 +476,9 @@ void CAI_BaseHelicopter::TraceAttack( const CTakeDamageInfo &info, const Vector 
 
 void CAI_BaseHelicopter::InputMoveTopSpeed( inputdata_t &inputdata )
 {
-	float flSpeed = GetMaxSpeed();
-
-	Vector vecVelocity;
-	if ( m_flIdealDistance < 1e-3 )
-	{
-		GetVectors( &vecVelocity, NULL, NULL );
-		vecVelocity *= flSpeed;
-	}
-	else
-	{
-		vecVelocity = m_vecIdealDirection;
-		vecVelocity *= flSpeed;
-	}
-
-	SetAbsVelocity( vecVelocity );
+	inputdata_t move;
+	move.value.SetFloat( GetMaxSpeed() );
+	InputMoveSpecifiedSpeed( move );
 }
 
 void CAI_BaseHelicopter::StartUp()
