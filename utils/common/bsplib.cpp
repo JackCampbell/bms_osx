@@ -193,7 +193,7 @@ BEGIN_BYTESWAP_DATADESC( CDispTri )
 END_BYTESWAP_DATADESC()
 
 BEGIN_BYTESWAP_DATADESC( CDispMultiBlend )
-#if defined( _MSC_VER ) && defined( _M_IX86 )
+#if ( defined( _MSC_VER ) && defined( _M_IX86 ) ) || ( defined( LINUX ) && !defined( PLATFORM_64BITS ) )
 	DEFINE_FIELD( m_vMultiBlend, FIELD_VECTOR4D ),
 	DEFINE_FIELD( m_vAlphaBlend, FIELD_VECTOR4D ),
 #else
