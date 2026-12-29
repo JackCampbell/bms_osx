@@ -4102,11 +4102,7 @@ void CNewRenderer::RenderShadows( const CViewSetup &view )
 	CMatRenderContextPtr pRenderContext( materials );
 	static int s_nFrames;
 
-	if ( !m_bUnknown408 )
-	{
-		s_nFrames++;
-	}
-	else
+	if ( m_bUnknown408 )
 	{
 		m_bUnknown408 = false;
 		pRenderContext->PushRenderTargetAndViewport( m_ShadowMapRT, m_ShadowMap, 0, 0, m_nShadowAtlasWidth, m_nShadowAtlasHeight );
@@ -4125,10 +4121,11 @@ void CNewRenderer::RenderShadows( const CViewSetup &view )
 		pRenderContext->ClearColor4ub( 255, 255, 255, 255 );
 		pRenderContext->ClearBuffers( true, true );
 		pRenderContext->PopRenderTargetAndViewport();
-		s_nFrames = 1;
+		s_nFrames = 0;
 	}
+	s_nFrames++;
 
-	if ( s_nFrames <= 3 )
+	if ( s_nFrames < 4 )
 	{
 		m_ShadowUpdateQueue.RemoveAll();
 		return;
