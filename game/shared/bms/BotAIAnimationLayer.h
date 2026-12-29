@@ -15,6 +15,7 @@
 #ifdef CLIENT_DLL
 class C_BotAI;
 #define CBotAI C_BotAI
+#define CBotAIAnimationLayer C_BotAIAnimationLayer
 #else
 class CBotAI;
 #endif
