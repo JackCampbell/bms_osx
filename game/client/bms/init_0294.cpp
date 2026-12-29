@@ -93,7 +93,7 @@ public:
 				if ( !stricmp( pChild->GetName(), GetName() ) )
 				{
 					pChild->SetAlpha( 255 );
-					GetClientModeNormal()->GetViewportAnimationController()->RunAnimationCommand( pChild, "alpha", 0.0f, 0.75f, 0.5f, AnimationController::INTERPOLATOR_LINEAR );
+					GetClientModeBlackMesaNormal()->GetViewportAnimationController()->RunAnimationCommand( pChild, "alpha", 0.0f, 0.75f, 0.5f, AnimationController::INTERPOLATOR_LINEAR );
 				}
 			}
 		}
@@ -103,7 +103,7 @@ public:
 		CMaterialReference m_Material;
 	};
 
-	CHudDamageDirection( const char *pElementName ) : CHudElement( pElementName ), BaseClass( GetClientModeNormal()->GetViewport(), pElementName )
+	CHudDamageDirection( const char *pElementName ) : CHudElement( pElementName ), BaseClass( GetClientModeBlackMesaNormal()->GetViewport(), pElementName )
 	{
 		HOOK_HUD_MESSAGE( CHudDamageDirection, TakeDamage );
 		SetHiddenBits( HIDEHUD_HEALTH | HIDEHUD_PLAYERDEAD | HIDEHUD_NEEDSUIT );
@@ -175,7 +175,7 @@ public:
 			}
 		}
 
-		static_cast< ClientModeBlackMesaNormal * >( GetClientModeNormal() )->OnPlayerDamaged();
+		GetClientModeBlackMesaNormal()->OnPlayerDamaged();
 	}
 
 #ifdef _MSC_VER

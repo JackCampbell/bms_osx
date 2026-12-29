@@ -130,7 +130,7 @@ public:
 		bool m_bEnding;
 	};
 
-	CHudHealPool( const char *pElementName ) : CHudElement( pElementName ), BaseClass( GetClientModeNormal()->GetViewport(), pElementName )
+	CHudHealPool( const char *pElementName ) : CHudElement( pElementName ), BaseClass( GetClientModeBlackMesaNormal()->GetViewport(), pElementName )
 	{
 		HOOK_HUD_MESSAGE( CHudHealPool, StartTouchPool );
 		HOOK_HUD_MESSAGE( CHudHealPool, EndTouchPool );
@@ -171,7 +171,7 @@ public:
 			pPanel->SetupQuads();
 		}
 
-		static_cast< ClientModeBlackMesaNormal * >( GetClientModeNormal() )->OnPlayerDamaged();
+		GetClientModeBlackMesaNormal()->OnPlayerDamaged();
 	}
 
 #ifdef _MSC_VER

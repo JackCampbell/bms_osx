@@ -36,7 +36,6 @@ const Color g_clrBmsUIBackground( 0, 0, 0, 110 );
 // Steam SDK 1.53's k_EInputActionOrigin_SteamDeck_A; our isteaminput.h ends at the PS5 origins
 #define BMS_INPUT_ORIGIN_STEAMDECK_FIRST	( (EInputActionOrigin)333 )
 
-extern IClientMode *GetClientModeNormal();
 
 #if !defined( PLATFORM_64BITS ) && !( defined( BMS_WIN32 ) && defined( CLIENT_DLL ) && defined( _M_IX86 ) )
 // Layout stand-in for ClientModeBlackMesaNormal (TU 200), which this tree does not define
@@ -358,13 +357,13 @@ bool BmsUI_IsGameUIVisible()
 bool BmsUI_IsFading()
 {
 #if defined( BMS_WIN32 ) && defined( CLIENT_DLL ) && defined( _M_IX86 )
-	return GetClientModeNormal() && static_cast< ClientModeBlackMesaNormal * >( GetClientModeNormal() )->IsFading();
+	return GetClientModeBlackMesaNormal() && GetClientModeBlackMesaNormal()->IsFading();
 #elif defined( PLATFORM_64BITS )
 	ClientModeBlackMesaNormal *pMode = GetClientModeBlackMesaNormal();
 	return pMode && pMode->IsFading();
 #else
 #line 354
-	return GetClientModeNormal() && ( (ClientModeBlackMesaFade_t *)GetClientModeNormal() )->m_bFading;
+	return GetClientModeBlackMesaNormal() && ( (ClientModeBlackMesaFade_t *)GetClientModeBlackMesaNormal() )->m_bFading;
 #endif
 }
 

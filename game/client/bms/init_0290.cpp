@@ -30,7 +30,7 @@ using namespace vgui;
 // ClientModeBlackMesaNormal (init_0200) flag: the HUD draws unlit '0' digits behind the numbers
 static inline bool HudDrawsDigitBackground()
 {
-	return static_cast< ClientModeBlackMesaNormal * >( GetClientModeNormal() )->IsFading();
+	return GetClientModeBlackMesaNormal()->IsFading();
 }
 
 class CHudArmor : public CHudElement, public vgui::EditablePanel
@@ -38,7 +38,7 @@ class CHudArmor : public CHudElement, public vgui::EditablePanel
 	DECLARE_CLASS_SIMPLE( CHudArmor, vgui::EditablePanel );
 public:
 	CHudArmor( const char *pElementName ) :
-		CHudElement( pElementName ), BaseClass( GetClientModeNormal()->GetViewport(), pElementName )
+		CHudElement( pElementName ), BaseClass( GetClientModeBlackMesaNormal()->GetViewport(), pElementName )
 	{
 		SetHiddenBits( HIDEHUD_HEALTH | HIDEHUD_PLAYERDEAD | HIDEHUD_NEEDSUIT | HIDEHUD_BOOTUP );
 		m_iArmor = 0;

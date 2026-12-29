@@ -38,7 +38,7 @@ class CHudItemPickup : public CHudElement, public vgui::EditablePanel
 	DECLARE_CLASS_SIMPLE( CHudItemPickup, vgui::EditablePanel );
 
 public:
-	CHudItemPickup( const char *pElementName ) : CHudElement( pElementName ), BaseClass( GetClientModeNormal()->GetViewport(), pElementName )
+	CHudItemPickup( const char *pElementName ) : CHudElement( pElementName ), BaseClass( GetClientModeBlackMesaNormal()->GetViewport(), pElementName )
 	{
 		m_nContentTall = 0;
 		SetHiddenBits( HIDEHUD_HEALTH | HIDEHUD_PLAYERDEAD | HIDEHUD_NEEDSUIT );

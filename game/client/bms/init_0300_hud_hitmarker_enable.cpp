@@ -15,6 +15,7 @@
 #include "vgui/ISurface.h"
 #include "datacache/imdlcache.h"
 #include "hud_bms_player.h"
+#include "clientmode_bmsnormal.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -29,7 +30,7 @@ class CHudHitMarker : public CHudElement, public vgui::Panel
 	DECLARE_CLASS_SIMPLE( CHudHitMarker, vgui::Panel );
 public:
 	CHudHitMarker( const char *pElementName ) :
-		CHudElement( pElementName ), BaseClass( GetClientModeNormal()->GetViewport(), pElementName )
+		CHudElement( pElementName ), BaseClass( GetClientModeBlackMesaNormal()->GetViewport(), pElementName )
 	{
 		m_flAlpha = 0.0f;
 		m_flStartTime = 0.0f;

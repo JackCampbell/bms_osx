@@ -19,13 +19,13 @@
 #include "vgui/IScheme.h"
 #include "vgui/ILocalize.h"
 #include "mathlib/vector4d.h"
+#include "clientmode_bmsnormal.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
 using namespace vgui;
 
-extern IClientMode *GetClientModeNormal();
 
 // Layout stand-in for C_BlackMesaPlayer's embedded CBlackMesaJumpData (+0x1700) until the client
 // player class exists
@@ -47,7 +47,7 @@ class CHudLongJumpImpactCompensation : public CHudElement, public vgui::Panel
 	DECLARE_CLASS_SIMPLE( CHudLongJumpImpactCompensation, CHudElement );
 
 public:
-	CHudLongJumpImpactCompensation( const char *pElementName ) : CHudElement( pElementName ), vgui::Panel( GetClientModeNormal()->GetViewport(), pElementName )
+	CHudLongJumpImpactCompensation( const char *pElementName ) : CHudElement( pElementName ), vgui::Panel( GetClientModeBlackMesaNormal()->GetViewport(), pElementName )
 	{
 		m_bTriggered = false;
 		m_flDuration = 1.5f;
@@ -257,7 +257,7 @@ void HudLongJumpBootUp()
 		pElement->BootUp();
 }
 
-CHudLongJump::CHudLongJump( const char *pElementName ) : CHudElement( pElementName ), vgui::Panel( GetClientModeNormal()->GetViewport(), pElementName )
+CHudLongJump::CHudLongJump( const char *pElementName ) : CHudElement( pElementName ), vgui::Panel( GetClientModeBlackMesaNormal()->GetViewport(), pElementName )
 {
 	m_bDenied = false;
 	UnregisterForRenderGroup( "nopostprocess" );

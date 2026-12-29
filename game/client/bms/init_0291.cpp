@@ -19,6 +19,7 @@
 #include "vgui/ILocalize.h"
 #include "filesystem.h"
 #include "vgui_controls/QueuePanel.h"
+#include "clientmode_bmsnormal.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -230,7 +231,7 @@ class CHudBootUpSequence : public CHudElement, public vgui::EditablePanel
 	DECLARE_CLASS_SIMPLE( CHudBootUpSequence, EditablePanel );
 public:
 	CHudBootUpSequence( const char *pElementName ) :
-		CHudElement( pElementName ), BaseClass( GetClientModeNormal()->GetViewport(), pElementName )
+		CHudElement( pElementName ), BaseClass( GetClientModeBlackMesaNormal()->GetViewport(), pElementName )
 	{
 		UnregisterForRenderGroup( "nopostprocess" );
 		m_pPhase = NULL;

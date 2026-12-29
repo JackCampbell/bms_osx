@@ -33,7 +33,7 @@ class CHudWeaponSelection : public CBaseHudWeaponSelection, public vgui::Panel
 	DECLARE_CLASS_SIMPLE( CHudWeaponSelection, vgui::Panel );
 
 public:
-	CHudWeaponSelection( const char *pElementName ) : CBaseHudWeaponSelection( pElementName ), BaseClass( GetClientModeNormal()->GetViewport(), pElementName )
+	CHudWeaponSelection( const char *pElementName ) : CBaseHudWeaponSelection( pElementName ), BaseClass( GetClientModeBlackMesaNormal()->GetViewport(), pElementName )
 	{
 		SetHiddenBits( HIDEHUD_HEALTH | HIDEHUD_PLAYERDEAD | HIDEHUD_NEEDSUIT );
 		UnregisterForRenderGroup( "nopostprocess" );
@@ -666,7 +666,7 @@ public:
 					bEmptySlot = false;
 			}
 
-			if ( !static_cast< ClientModeBlackMesaNormal * >( GetClientModeNormal() )->IsFading() )
+			if ( !GetClientModeBlackMesaNormal()->IsFading() )
 			{
 				wchar_t szSlot[2];
 				_snwprintf( szSlot, ARRAYSIZE( szSlot ), L"%i", i + 1 );

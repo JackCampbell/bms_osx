@@ -19,6 +19,7 @@
 #include "debugoverlay_shared.h"
 #include "datacache/imdlcache.h"
 #include "hud_bms_player.h"
+#include "clientmode_bmsnormal.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -39,7 +40,7 @@ class CHudCrosshair : public CHudElement, public vgui::Panel
 	DECLARE_CLASS_SIMPLE( CHudCrosshair, Panel );
 public:
 	CHudCrosshair( const char *pElementName ) :
-		CHudElement( pElementName ), BaseClass( GetClientModeNormal()->GetViewport(), pElementName )
+		CHudElement( pElementName ), BaseClass( GetClientModeBlackMesaNormal()->GetViewport(), pElementName )
 	{
 		SetHiddenBits( HIDEHUD_PLAYERDEAD | HIDEHUD_CROSSHAIR | HIDEHUD_NEEDSUIT );
 	}
@@ -109,7 +110,7 @@ void CHudCrosshair::ApplySchemeSettings( IScheme *scheme )
 //-----------------------------------------------------------------------------
 bool CHudCrosshair::ShouldDraw( void )
 {
-	if ( !GetClientModeNormal()->ShouldDrawCrosshair() ||
+	if ( !GetClientModeBlackMesaNormal()->ShouldDrawCrosshair() ||
 		engine->IsDrawingLoadingImage() ||
 		engine->IsPaused() ||
 		!hud_crosshair_enable.GetInt() )

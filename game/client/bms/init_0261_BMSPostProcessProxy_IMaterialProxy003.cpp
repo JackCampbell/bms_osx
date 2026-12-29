@@ -17,7 +17,6 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-extern IClientMode *GetClientModeNormal();
 extern ConVar mat_chromatic_damage_enable;
 extern ConVar mat_geiger_noise_enable;
 
@@ -128,7 +127,7 @@ void CBMSPostProcessProxy::OnBind( void *pC_BaseEntity )
 #ifdef PLATFORM_64BITS
 	ClientModeBlackMesaNormal *pMode = GetClientModeBlackMesaNormal();
 #else
-	ClientModeBlackMesaNormal *pMode = static_cast< ClientModeBlackMesaNormal * >( GetClientModeNormal() );
+	ClientModeBlackMesaNormal *pMode = GetClientModeBlackMesaNormal();
 #endif
 
 	if ( m_pChromaticEnable )
@@ -167,7 +166,7 @@ void CBMSPostProcessProxy::OnBind( void *pC_BaseEntity )
 	}
 #else
 #line 103
-	ClientModeBlackMesaPostProcess_t *pMode = (ClientModeBlackMesaPostProcess_t *)GetClientModeNormal();
+	ClientModeBlackMesaPostProcess_t *pMode = (ClientModeBlackMesaPostProcess_t *)GetClientModeBlackMesaNormal();
 
 	if ( m_pChromaticEnable )
 	{

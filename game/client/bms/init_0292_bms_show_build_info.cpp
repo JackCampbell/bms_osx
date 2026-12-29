@@ -17,6 +17,7 @@
 #include "vgui/ISurface.h"
 #include "tier1/utlstring.h"
 #include "steam/steam_api.h"
+#include "clientmode_bmsnormal.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -50,7 +51,7 @@ private:
 DECLARE_HUDELEMENT( CHudBuildInfo );
 
 CHudBuildInfo::CHudBuildInfo( const char *pElementName ) :
-	CHudElement( pElementName ), vgui::Panel( GetClientModeNormal()->GetViewport(), pElementName )
+	CHudElement( pElementName ), vgui::Panel( GetClientModeBlackMesaNormal()->GetViewport(), pElementName )
 {
 	UnregisterForRenderGroup( "nopostprocess" );
 	SetHiddenBits( 0 );

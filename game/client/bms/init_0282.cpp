@@ -20,13 +20,13 @@
 #include "bm_mp_gamerules.h"
 #include "hud_bms_player.h"
 #include "bms_ui_helpers.h"
+#include "clientmode_bmsnormal.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
 using namespace vgui;
 
-extern IClientMode *GetClientModeNormal();
 
 enum
 {
@@ -513,8 +513,8 @@ void CBlackMesaScoreboardDialog::Paint()
 	int y = BmsUI_YRes( 22 );
 	wchar_t szTitle[128];
 	V_wcsncpy( szTitle, m_wszServerName, sizeof( szTitle ) );
-	if ( !szTitle[0] && GetClientModeNormal() )
-		V_wcsncpy( szTitle, GetClientModeNormal()->GetServerName(), sizeof( szTitle ) );
+	if ( !szTitle[0] && GetClientModeBlackMesaNormal() )
+		V_wcsncpy( szTitle, GetClientModeBlackMesaNormal()->GetServerName(), sizeof( szTitle ) );
 
 #ifdef _MSC_VER
 	TruncateScoreboardText( m_hTitleFont, szTitle, sizeof( szTitle ), right - left );

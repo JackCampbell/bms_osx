@@ -113,25 +113,25 @@ void CBlackMesaViewRender::RenderHudPostProcessing( const CViewSetup &view )
 	pRenderContext->ClearBuffers( true, true );
 	pRenderContext->OverrideAlphaWriteEnable( true, true );
 	pRenderContext->OverrideColorWriteEnable( true, true );
-	if ( GetClientModeNormal()->GetViewport() )
+	if ( GetClientModeBlackMesaNormal()->GetViewport() )
 	{
 #if defined( BMS_WIN32 ) && defined( CLIENT_DLL ) && defined( _M_IX86 )
-		static_cast< ClientModeBlackMesaNormal * >( GetClientModeNormal() )->SetFading( true );
-		vgui::surface()->PaintTraverseEx( GetClientModeNormal()->GetViewport()->GetVPanel() );
-		static_cast< ClientModeBlackMesaNormal * >( GetClientModeNormal() )->SetFading( false );
+		GetClientModeBlackMesaNormal()->SetFading( true );
+		vgui::surface()->PaintTraverseEx( GetClientModeBlackMesaNormal()->GetViewport()->GetVPanel() );
+		GetClientModeBlackMesaNormal()->SetFading( false );
 #elif defined( _MSC_VER ) && !defined( PLATFORM_64BITS )
-		*( (bool *)GetClientModeNormal() + 0x424 ) = true;
-		vgui::surface()->PaintTraverseEx( GetClientModeNormal()->GetViewport()->GetVPanel() );
-		*( (bool *)GetClientModeNormal() + 0x424 ) = false;
+		*( (bool *)GetClientModeBlackMesaNormal() + 0x424 ) = true;
+		vgui::surface()->PaintTraverseEx( GetClientModeBlackMesaNormal()->GetViewport()->GetVPanel() );
+		*( (bool *)GetClientModeBlackMesaNormal() + 0x424 ) = false;
 #elif defined( PLATFORM_64BITS )
 		GetClientModeBlackMesaNormal()->SetFading( true );
-		vgui::surface()->PaintTraverseEx( GetClientModeNormal()->GetViewport()->GetVPanel() );
+		vgui::surface()->PaintTraverseEx( GetClientModeBlackMesaNormal()->GetViewport()->GetVPanel() );
 		GetClientModeBlackMesaNormal()->SetFading( false );
 #else
 #line 123
-		*( (bool *)GetClientModeNormal() + 0x824 ) = true;
-		vgui::surface()->PaintTraverseEx( GetClientModeNormal()->GetViewport()->GetVPanel() );
-		*( (bool *)GetClientModeNormal() + 0x824 ) = false;
+		*( (bool *)GetClientModeBlackMesaNormal() + 0x824 ) = true;
+		vgui::surface()->PaintTraverseEx( GetClientModeBlackMesaNormal()->GetViewport()->GetVPanel() );
+		*( (bool *)GetClientModeBlackMesaNormal() + 0x824 ) = false;
 #endif
 	}
 	pRenderContext->OverrideAlphaWriteEnable( false, true );
@@ -208,7 +208,7 @@ void CBlackMesaViewRender::PerformScreenSpaceEffects( const CViewSetup &view )
 	if ( g_pMaterialSystemHardwareConfig->GetDXSupportLevel() < 90 )
 		return;
 
-	if ( !GetClientModeNormal() || !static_cast< ClientModeBlackMesaNormal * >( GetClientModeNormal() )->IsPostProcessActive() )
+	if ( !GetClientModeBlackMesaNormal() || !GetClientModeBlackMesaNormal()->IsPostProcessActive() )
 		return;
 
 	IMaterial *pMaterial = materials->FindMaterial( "dev/bms_postprocess", TEXTURE_GROUP_CLIENT_EFFECTS );
