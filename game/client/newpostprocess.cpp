@@ -1302,7 +1302,10 @@ void CNewPostProcess::Render( const CViewSetup &view, const bool *pFlags )
 			}
 
 			Vector4D vecScreen;
-			matWorldToProjection.V4Mul( Vector4D( vecPos.x, vecPos.y, vecPos.z, 1.0f ), vecScreen );
+			Vector4D vecWorld;
+			vecWorld.AsVector3D() = vecPos;
+			vecWorld.w = 1.0f;
+			matWorldToProjection.V4Mul( vecWorld, vecScreen );
 			if ( vecScreen.z < 0.0f )
 				continue;
 			float flX = vecScreen.x / vecScreen.w;
@@ -1429,7 +1432,10 @@ void CNewPostProcess::Render( const CViewSetup &view, const bool *pFlags )
 
 			Vector vecPos( pRays->m_vecOrigin );
 			Vector4D vecScreen;
-			matWorldToProjection.V4Mul( Vector4D( vecPos.x, vecPos.y, vecPos.z, 1.0f ), vecScreen );
+			Vector4D vecWorld;
+			vecWorld.AsVector3D() = vecPos;
+			vecWorld.w = 1.0f;
+			matWorldToProjection.V4Mul( vecWorld, vecScreen );
 			float flX = vecScreen.x / vecScreen.w;
 			float flY = vecScreen.y / vecScreen.w;
 			float flDepth = vecScreen.z / vecScreen.w;
