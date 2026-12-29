@@ -3081,8 +3081,3 @@ void CC_DumpClientSoundscapeData( const CCommand& args )
 	Msg("End dump.\n");
 }
 static ConCommand soundscape_dumpclient("soundscape_dumpclient", CC_DumpClientSoundscapeData, "Dumps the client's soundscape data.\n", FCVAR_CHEAT);
-
-C_BasePlayer *C_BasePlayer::GetPredictionOwner( void )
-{
-	return this;
-}

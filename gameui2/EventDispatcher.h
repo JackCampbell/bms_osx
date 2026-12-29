@@ -64,10 +64,10 @@ public:
 		int nCount = m_Handlers.Count();
 		for ( int i = 0; i < nCount; i++ )
 		{
-			T *pTarget = m_Handlers[i]->m_pTarget;
-			if ( pTarget )
+			IEventHandler< T > *pHandler = m_Handlers[i];
+			if ( pHandler->GetTarget() )
 			{
-				std::function< void( Args... ) > callback = std::bind( fn, pTarget, args... );
+				std::function< void( Args... ) > callback = std::bind( fn, pHandler->GetTarget(), args... );
 				callback( args... );
 			}
 		}
@@ -81,6 +81,8 @@ class IEventHandler
 {
 public:
 	IEventHandler() : m_pTarget( NULL ) {}
+
+	T *GetTarget() const { return m_pTarget; }
 
 	virtual ~IEventHandler()
 	{

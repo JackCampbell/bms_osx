@@ -67,6 +67,8 @@ public:
 	virtual void	Layout();
 
 	virtual void	ReloadScheme( bool flushLowLevel );
+	virtual void	OnDemoRecordStart( const char *pDemoBaseName ) {}
+	virtual void	OnDemoRecordStop() {}
 	virtual void	OverrideView( CViewSetup *pSetup );
 	virtual bool	ShouldDrawDetailObjects( );
 	virtual bool	ShouldDrawEntity(C_BaseEntity *pEnt);

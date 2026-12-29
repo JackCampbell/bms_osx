@@ -40,7 +40,7 @@ public:
 	virtual bool	ShouldMakeDangerSoundThink( void ) const;
 	virtual void	EnergyTouch( CBaseEntity *pOther );
 
-	CBaseEntity		*GetTarget( void );
+	virtual CBaseEntity *GetTarget( void );
 	void			DetonateTrackThinkNIHI( void );
 	void			InputSetTarget( inputdata_t &inputdata );
 	inline void		InitAssociatedEffects( void );

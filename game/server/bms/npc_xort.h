@@ -122,7 +122,7 @@ public:
 	void	CallForHelp( CBaseEntity *pAttacker, bool bDamage, bool bEveryone, float flRadius );
 	void	AliveDeadXortsInRadius( int &nAlive, int &nDead );
 
-	class CBreakGlassFilter : public CTraceFilter
+	class CBreakGlassFilter : public ITraceFilter
 	{
 	public:
 		CBreakGlassFilter( Ray_t &ray, CBaseEntity *pOwner, bool bDamageGlass );

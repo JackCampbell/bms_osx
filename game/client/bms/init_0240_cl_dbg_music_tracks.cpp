@@ -275,9 +275,9 @@ float CBlackMesaMusicTrackManager::ComputeTimeToNextMeasure( ActiveMusicTrack_t 
 		int nPosition = abs( pActiveTrack->m_pChannel->GetPosition() );
 		float flSecondsPlayed = ( (float)nPosition / (float)nSampleCount ) * pActiveTrack->m_pChannel->GetDuration();
 #else
-		int nSampleRate = pActiveTrack->m_pChannel->GetSampleRate();
+		int nSampleCount = pActiveTrack->m_pChannel->GetSampleCount();
 		int nPosition = abs( pActiveTrack->m_pChannel->GetSamplePosition() );
-		float flSecondsPlayed = ( (float)nPosition / (float)nSampleRate ) * pActiveTrack->m_pChannel->GetPlaybackRate();
+		float flSecondsPlayed = ( (float)nPosition / (float)nSampleCount ) * pActiveTrack->m_pChannel->GetPlaybackRate();
 #endif
 		float flMeasures = ceil( flSecondsPlayed / track.m_flMeasureLength );
 		return ( flMeasures * track.m_flMeasureLength ) - flSecondsPlayed;
@@ -292,14 +292,10 @@ float CBlackMesaMusicTrackManager::ComputeTimeToNextMeasure( ActiveMusicTrack_t 
 
 	if ( pActiveTrack->m_pChannel && pActiveTrack->m_pChannel->IsValid() )
 	{
-#ifdef POSIX
-		int nSamples = pActiveTrack->m_pChannel->GetSampleCount();
-#else
-		int nSamples = pActiveTrack->m_pChannel->GetSampleRate();
-#endif
+		int nSampleCount = pActiveTrack->m_pChannel->GetSampleCount();
 		int nPosition = pActiveTrack->m_pChannel->GetSamplePosition();
 		float flPlaybackRate = pActiveTrack->m_pChannel->GetPlaybackRate();
-		float flSecondsPlayed = ( (float)abs( nPosition ) / (float)nSamples ) * flPlaybackRate;
+		float flSecondsPlayed = ( (float)abs( nPosition ) / (float)nSampleCount ) * flPlaybackRate;
 		float flMeasures = ceil( flSecondsPlayed / track.m_flMeasureLength );
 		flTimeToNextMeasure = ( flMeasures * track.m_flMeasureLength ) - flSecondsPlayed;
 	}

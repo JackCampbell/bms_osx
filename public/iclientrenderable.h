@@ -264,7 +264,7 @@ public:
 	virtual void RecordToolMessage() {}
 	virtual bool IgnoresZBuffer( void ) const { return false; }
 	virtual IMaterialVar **GetMaterialVarsToColorModulatate( unsigned int &nCount ) { return NULL; }
-	virtual float	GetColorModulationAlpha() { return 1.0f; }
+	virtual float GetColorModulationAlpha() { return 1.0f; }
 
 // IClientUnknown implementation.
 public:

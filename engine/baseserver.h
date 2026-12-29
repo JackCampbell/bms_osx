@@ -79,6 +79,7 @@ public: // IServer implementation
 	virtual void	GetNetStats( float &avgIn, float &avgOut );
 	virtual int		GetNumPlayers();
 	virtual	bool	GetPlayerInfo( int nClientIndex, player_info_t *pinfo );
+	virtual int		GetNumHumanPlayers() const;
 	virtual float	GetCPUUsage( void ) { return m_fCPUPercent; }
 		
 	virtual bool	IsActive( void ) const { return m_State >= ss_active; }	
@@ -101,7 +102,6 @@ public: // IServer implementation
 	virtual void	SetPassword(const char *password);
 
 	virtual void	DisconnectClient(IClient *client, const char *reason );
-	virtual int		GetNumHumanPlayers() const;
 	
 	virtual void	WriteDeltaEntities( CBaseClient *client, CClientFrame *to, CClientFrame *from,	bf_write &pBuf );
 	virtual void	WriteTempEntities( CBaseClient *client, CFrameSnapshot *to, CFrameSnapshot *from, bf_write &pBuf, int nMaxEnts );

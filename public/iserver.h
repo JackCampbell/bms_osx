@@ -63,7 +63,6 @@ public:
 
 	virtual void	DisconnectClient( IClient *client, const char *reason ) = 0;
 
-	virtual int		GetNumHumanPlayers() const = 0;	// connected clients that are neither bots nor HLTV
 };
 
 

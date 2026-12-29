@@ -149,9 +149,8 @@ public:
 	virtual void	InfoPanelDisplayed() = 0;
 	virtual bool	IsHTMLInfoPanelAllowed() = 0;
 
-	// Black Mesa (CS:GO-era IClientMode): retail slots 48/49 (0xc0/0xc4), inline empty in base
-	virtual void	OnDemoRecordStart( char const* pDemoBaseName ) {}
-	virtual void	OnDemoRecordStop() {}
+	virtual void	OnDemoRecordStart( char const* pDemoBaseName ) = 0;
+	virtual void	OnDemoRecordStop() = 0;
 };	
 
 extern IClientMode *g_pClientMode;

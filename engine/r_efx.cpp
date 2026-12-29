@@ -96,18 +96,6 @@ void CVEfx::PlayerDecalShoot( IMaterial *material, void *userdata, int entity, c
 	R_PlayerDecalShoot( material, userdata, entity, model, position, saxis, flags, rgbaColor );
 }
 
-#if !defined( BMS_WIN32 ) && ( !defined( LINUX ) || defined( PLATFORM_64BITS ) )
-//-----------------------------------------------------------------------------
-// Purpose: 
-// Input  : key - 
-// Output : dlight_t
-//-----------------------------------------------------------------------------
-dlight_t *CVEfx::CL_AllocDlight( int key )
-{
-	return ::CL_AllocDlight( key );
-}
-#endif
-
 int CVEfx::CL_GetActiveDLights( dlight_t *pList[MAX_DLIGHTS] )
 {
 	int nOut = 0;
@@ -124,18 +112,6 @@ int CVEfx::CL_GetActiveDLights( dlight_t *pList[MAX_DLIGHTS] )
 	return nOut;
 }
 
-
-#if !defined( BMS_WIN32 ) && ( !defined( LINUX ) || defined( PLATFORM_64BITS ) )
-//-----------------------------------------------------------------------------
-// Purpose: 
-// Input  : key - 
-// Output : dlight_t
-//-----------------------------------------------------------------------------
-dlight_t *CVEfx::CL_AllocElight( int key )
-{
-	return ::CL_AllocElight( key );
-}
-#endif
 
 
 // Given an elight key, find it. Does not search ordinary dlights. May return NULL.

@@ -53,14 +53,6 @@ public:
 	// Given an elight key, find it. Does not search ordinary dlights. May return NULL.
 	virtual dlight_t   *GetElightByKey( int key ) = 0;
 
-#if !defined( BMS_WIN32 ) && ( !defined( LINUX ) || defined( PLATFORM_64BITS ) )
-	// The 32-bit Black Mesa effects interface ends at GetElightByKey.
-	// Allocate a dynamic world light ( key is the entity to whom it is associated )
-	virtual	dlight_t	*CL_AllocDlight			( int key ) = 0;
-
-	// Allocate a dynamic entity light ( key is the entity to whom it is associated )
-	virtual	dlight_t	*CL_AllocElight			( int key ) = 0;
-#endif
 };
 
 #define VENGINE_EFFECTS_INTERFACE_VERSION "VEngineEffects001"

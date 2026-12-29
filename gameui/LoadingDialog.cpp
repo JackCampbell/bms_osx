@@ -160,7 +160,7 @@ void CLoadingDialog::ApplySchemeSettings( vgui::IScheme *pScheme )
 	m_pTipDescriptionLabel->SetZPos( 100 );
 }
 
-void CLoadingDialog::Paint()
+void CLoadingDialog::Paint( void )
 {
 	BaseClass::Paint();
 }

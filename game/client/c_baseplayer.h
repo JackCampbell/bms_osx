@@ -97,7 +97,7 @@ public:
 
 	virtual void	AddEntity( void );
 
-	virtual C_BasePlayer *GetPredictionOwner( void );
+	virtual C_BasePlayer *GetPredictionOwner() { return this; }
 
 	virtual void	GetToolRecordingState( KeyValues *msg );
 
