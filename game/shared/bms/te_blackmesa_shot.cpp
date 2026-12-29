@@ -146,6 +146,8 @@ public:
 		m_bIsPlayer = false;
 	}
 
+	virtual ~C_BlackMesaFireBullets() {}
+
 	void NetworkStateChanged() {}
 	void NetworkStateChanged( void *pVar ) {}
 

@@ -206,6 +206,9 @@ bool C_NextBotManager::SetupInFrustumData( void )
 			if ( !pBot || !FrustumCache()->IsValid() )
 				continue;
 
+			if ( !FrustumCache()->IsValid() )
+				continue;
+
 			// Are we in the view frustum?
 			Vector vecMin, vecMax;
 			pBot->CollisionProp()->WorldSpaceAABB( &vecMin, &vecMax );

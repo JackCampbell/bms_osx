@@ -52,7 +52,7 @@ extern void longjmp( jmp_buf, int ) __attribute__((noreturn));
 #elif REPLAY_DLL
 	#include "replay/ienginereplay.h"
 	extern IEngineReplay *g_pEngine;
-#elif ENGINE_DLL
+#elif GAMEUI_EXPORTS
 	#include "EngineInterface.h"
 #else
 	#include "cdll_int.h"
