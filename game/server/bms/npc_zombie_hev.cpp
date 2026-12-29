@@ -94,7 +94,7 @@ END_DATADESC()
 LINK_ENTITY_TO_CLASS( npc_zombie_hev, CNPC_Zombie_Hev );
 
 //-----------------------------------------------------------------------------
-void CNPC_Zombie_Hev::Precache( void )
+inline void CNPC_Zombie_Hev::Precache( void )
 {
 	PropBreakablePrecacheAll( MAKE_STRING( ZOMBIE_HEV_MODEL ) );
 
@@ -105,7 +105,7 @@ void CNPC_Zombie_Hev::Precache( void )
 }
 
 //-----------------------------------------------------------------------------
-void CNPC_Zombie_Hev::Spawn( void )
+inline void CNPC_Zombie_Hev::Spawn( void )
 {
 	SetBloodColor( BLOOD_COLOR_RED );
 
@@ -120,7 +120,7 @@ void CNPC_Zombie_Hev::Spawn( void )
 }
 
 //-----------------------------------------------------------------------------
-void CNPC_Zombie_Hev::InputSetFlashLightState( inputdata_t &inputdata )
+inline void CNPC_Zombie_Hev::InputSetFlashLightState( inputdata_t &inputdata )
 {
 	if ( inputdata.value.Int() > 0 )
 	{
@@ -145,7 +145,7 @@ void CNPC_Zombie_Hev::InputSetFlashLightState( inputdata_t &inputdata )
 }
 
 //-----------------------------------------------------------------------------
-void CNPC_Zombie_Hev::SetZombieModel( void )
+inline void CNPC_Zombie_Hev::SetZombieModel( void )
 {
 	Hull_t lastHull = GetHullType();
 
@@ -173,7 +173,7 @@ void CNPC_Zombie_Hev::SetZombieModel( void )
 }
 
 //-----------------------------------------------------------------------------
-int CNPC_Zombie_Hev::OnTakeDamage_Alive( const CTakeDamageInfo &inputInfo )
+inline int CNPC_Zombie_Hev::OnTakeDamage_Alive( const CTakeDamageInfo &inputInfo )
 {
 	CTakeDamageInfo info = inputInfo;
 
@@ -201,7 +201,7 @@ int CNPC_Zombie_Hev::OnTakeDamage_Alive( const CTakeDamageInfo &inputInfo )
 }
 
 //-----------------------------------------------------------------------------
-void CNPC_Zombie_Hev::TraceAttack( const CTakeDamageInfo &info, const Vector &vecDir, trace_t *ptr, CDmgAccumulator *pAccumulator )
+inline void CNPC_Zombie_Hev::TraceAttack( const CTakeDamageInfo &info, const Vector &vecDir, trace_t *ptr, CDmgAccumulator *pAccumulator )
 {
 	m_vecLastHitDir = vecDir;
 
@@ -209,7 +209,7 @@ void CNPC_Zombie_Hev::TraceAttack( const CTakeDamageInfo &info, const Vector &ve
 }
 
 //-----------------------------------------------------------------------------
-float CNPC_Zombie_Hev::GetHitgroupDamageMultiplier( int iHitGroup, const CTakeDamageInfo &info )
+inline float CNPC_Zombie_Hev::GetHitgroupDamageMultiplier( int iHitGroup, const CTakeDamageInfo &info )
 {
 	if ( iHitGroup == HITGROUP_HEAD )
 	{
@@ -221,7 +221,7 @@ float CNPC_Zombie_Hev::GetHitgroupDamageMultiplier( int iHitGroup, const CTakeDa
 }
 
 //-----------------------------------------------------------------------------
-void CNPC_Zombie_Hev::Event_Killed( const CTakeDamageInfo &info )
+inline void CNPC_Zombie_Hev::Event_Killed( const CTakeDamageInfo &info )
 {
 	UTIL_Remove( m_flashlightSprite );
 
@@ -231,7 +231,7 @@ void CNPC_Zombie_Hev::Event_Killed( const CTakeDamageInfo &info )
 }
 
 //-----------------------------------------------------------------------------
-bool CNPC_Zombie_Hev::HandleInteraction( int interactionType, void *data, CBaseCombatCharacter *sourceEnt )
+inline bool CNPC_Zombie_Hev::HandleInteraction( int interactionType, void *data, CBaseCombatCharacter *sourceEnt )
 {
 	if ( interactionType == g_interactionBarnacleVictimGrab )
 	{
@@ -247,13 +247,13 @@ bool CNPC_Zombie_Hev::HandleInteraction( int interactionType, void *data, CBaseC
 }
 
 //-----------------------------------------------------------------------------
-void CNPC_Zombie_Hev::IdleSound( void )
+inline void CNPC_Zombie_Hev::IdleSound( void )
 {
 	EmitSound( "npc_zombie_hev.Idle" );
 }
 
 //-----------------------------------------------------------------------------
-bool CNPC_Zombie_Hev::ShouldPlayIdleSound( void )
+inline bool CNPC_Zombie_Hev::ShouldPlayIdleSound( void )
 {
 	return !HasSpawnFlags( SF_NPC_GAG ) && RandomInt( 0, 99 ) == 0;
 }

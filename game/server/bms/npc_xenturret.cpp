@@ -155,7 +155,7 @@ LINK_ENTITY_TO_CLASS( npc_xenturret, CNPC_XenTurret );
 #line 151
 
 //-----------------------------------------------------------------------------
-void CNPC_XenTurret::Precache( void )
+inline void CNPC_XenTurret::Precache( void )
 {
 	PrecacheMaterial( XENTURRET_BEAM_SPRITE );
 	PrecacheScriptSound( "sfx.xen.turret_fire" );
@@ -168,7 +168,7 @@ void CNPC_XenTurret::Precache( void )
 }
 
 //-----------------------------------------------------------------------------
-void CNPC_XenTurret::Spawn( void )
+inline void CNPC_XenTurret::Spawn( void )
 {
 	PrecacheMaterial( XENTURRET_BEAM_SPRITE );
 	PrecacheScriptSound( "sfx.xen.turret_fire" );
@@ -239,49 +239,49 @@ void CNPC_XenTurret::Spawn( void )
 }
 
 //-----------------------------------------------------------------------------
-void CNPC_XenTurret::Activate( void )
+inline void CNPC_XenTurret::Activate( void )
 {
 	BaseClass::Activate();
 }
 
 //-----------------------------------------------------------------------------
-void CNPC_XenTurret::Think( void )
+inline void CNPC_XenTurret::Think( void )
 {
 	CBaseEntity::Think();
 }
 
 //-----------------------------------------------------------------------------
-Class_T CNPC_XenTurret::Classify( void )
+inline Class_T CNPC_XenTurret::Classify( void )
 {
 	return CLASS_ALIEN_MONSTER;
 }
 
 //-----------------------------------------------------------------------------
-Activity CNPC_XenTurret::GetDeathActivity( void )
+inline Activity CNPC_XenTurret::GetDeathActivity( void )
 {
 	return ACT_XENTURRET_DIE;
 }
 
 //-----------------------------------------------------------------------------
-bool CNPC_XenTurret::CanBecomeServerRagdoll( void )
+inline bool CNPC_XenTurret::CanBecomeServerRagdoll( void )
 {
 	return false;
 }
 
 //-----------------------------------------------------------------------------
-void CNPC_XenTurret::InputDecreaseShield( inputdata_t &inputdata )
+inline void CNPC_XenTurret::InputDecreaseShield( inputdata_t &inputdata )
 {
 	m_nShield--;
 }
 
 //-----------------------------------------------------------------------------
-void CNPC_XenTurret::InputIncreaseShield( inputdata_t &inputdata )
+inline void CNPC_XenTurret::InputIncreaseShield( inputdata_t &inputdata )
 {
 	m_nShield++;
 }
 
 //-----------------------------------------------------------------------------
-int CNPC_XenTurret::RangeAttack1Conditions( float flDot, float flDist )
+inline int CNPC_XenTurret::RangeAttack1Conditions( float flDot, float flDist )
 {
 	if ( m_flNextAttack > gpGlobals->curtime )
 		return COND_NONE;
@@ -293,7 +293,7 @@ int CNPC_XenTurret::RangeAttack1Conditions( float flDot, float flDist )
 }
 
 //-----------------------------------------------------------------------------
-int CNPC_XenTurret::OnTakeDamage_Alive( const CTakeDamageInfo &info )
+inline int CNPC_XenTurret::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 {
 	if ( m_nShield > 0 )
 		return 0;
@@ -302,7 +302,7 @@ int CNPC_XenTurret::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 }
 
 //-----------------------------------------------------------------------------
-void CNPC_XenTurret::Event_Killed( const CTakeDamageInfo &info )
+inline void CNPC_XenTurret::Event_Killed( const CTakeDamageInfo &info )
 {
 	m_hBeam->TurnOn();
 
@@ -316,7 +316,7 @@ void CNPC_XenTurret::Event_Killed( const CTakeDamageInfo &info )
 }
 
 //-----------------------------------------------------------------------------
-void CNPC_XenTurret::GatherConditions( void )
+inline void CNPC_XenTurret::GatherConditions( void )
 {
 	BaseClass::GatherConditions();
 
@@ -354,7 +354,7 @@ void CNPC_XenTurret::GatherConditions( void )
 }
 
 //-----------------------------------------------------------------------------
-int CNPC_XenTurret::SelectSchedule( void )
+inline int CNPC_XenTurret::SelectSchedule( void )
 {
 	if ( !m_hBeam )
 	{
@@ -394,7 +394,7 @@ int CNPC_XenTurret::SelectSchedule( void )
 }
 
 //-----------------------------------------------------------------------------
-void CNPC_XenTurret::StartTask( const Task_t *pTask )
+inline void CNPC_XenTurret::StartTask( const Task_t *pTask )
 {
 	switch ( pTask->iTask )
 	{
@@ -467,7 +467,7 @@ void CNPC_XenTurret::StartTask( const Task_t *pTask )
 }
 
 //-----------------------------------------------------------------------------
-void CNPC_XenTurret::RunTask( const Task_t *pTask )
+inline void CNPC_XenTurret::RunTask( const Task_t *pTask )
 {
 	if ( pTask->iTask != TASK_XENTURRET_ATTACK_START )
 	{
@@ -495,7 +495,7 @@ inline void CNPC_XenTurret::FireBeam( CBasePlayer *pPlayer )
 }
 
 //-----------------------------------------------------------------------------
-void CNPC_XenTurret::HandleAnimEvent( animevent_t *pEvent )
+inline void CNPC_XenTurret::HandleAnimEvent( animevent_t *pEvent )
 {
 	int nEvent = pEvent->Event();
 
