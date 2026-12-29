@@ -747,7 +747,7 @@ void CNPC_Human_Assassin::StartTask( const Task_t *pTask )
 		{
 			BaseClass::StartTask( pTask );
 
-			float flDecloakTime = sk_human_assassin_decloak_melee.GetFloat() * SequenceDuration( GetModelPtr(), GetSequence() );
+			float flDecloakTime = sk_human_assassin_decloak_melee.GetFloat() * SequenceDuration();
 			if ( flDecloakTime > 0 && ( sk_human_assassin_force_cloak.GetBool() || skill.GetInt() > 2 ) )
 			{
 				EntityMessageBegin( this, true );
@@ -773,7 +773,7 @@ void CNPC_Human_Assassin::StartTask( const Task_t *pTask )
 				break;
 			}
 
-			AI_NavGoal_t goal( GOALTYPE_COVER, coverPos, ACT_RUN, AIN_HULL_TOLERANCE, AIN_DEF_FLAGS );
+			AI_NavGoal_t goal( coverPos, ACT_RUN, AIN_HULL_TOLERANCE, AIN_DEF_FLAGS );
 			if ( !GetNavigator()->SetGoal( goal ) )
 			{
 				TaskFail( FAIL_NO_COVER );

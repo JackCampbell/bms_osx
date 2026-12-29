@@ -195,7 +195,8 @@ int CGameSystemTacticalAwareness::FindTacticalAwarenessEntryIndex( const CBaseEn
 //-----------------------------------------------------------------------------
 const TacticalAwarenessEntry_t *CGameSystemTacticalAwareness::GetTacticalAwarenessEntryByIndex( int iNode, int iEntry ) const
 {
-	if ( iNode < 0 || iNode >= g_pBigAINet->NumNodes() )
+	const int nNodes = g_pBigAINet->NumNodes();
+	if ( iNode < 0 || iNode >= nNodes )
 		return NULL;
 
 	if ( iEntry < 0 || iEntry >= TACTICAL_AWARENESS_MAX_ENTITIES )

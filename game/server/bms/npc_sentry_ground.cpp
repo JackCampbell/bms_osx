@@ -107,9 +107,10 @@ private:
 			}
 		}
 	}
+	bool IsHacked() const { return m_bHackedByPlayer; }
 	bool IsOutOfAmmo()
 	{
-		return m_bHackedByPlayer && GetAmmoCount( m_iAmmoType ) <= 0;
+		return IsHacked() && GetAmmoCount( m_iAmmoType ) <= 0;
 	}
 	bool IsUpright()
 	{
@@ -123,7 +124,7 @@ private:
 			return 3;
 
 		if ( !IsOutOfAmmo() )
-			return m_bHackedByPlayer ? 1 : 0;
+			return IsHacked();
 
 		return 2;
 	}

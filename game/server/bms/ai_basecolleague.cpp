@@ -240,11 +240,8 @@ void CAI_BaseColleague::Precache()
 //-----------------------------------------------------------------------------
 void CAI_BaseColleague::PrecacheModelComponents()
 {
-	if ( IsDynamicModelLoading() )
-		return;
-
 	CStudioHdr *pStudioHdr = GetModelPtr();
-	if ( !pStudioHdr || !pStudioHdr->IsValid() )
+	if ( !pStudioHdr )
 		return;
 
 	VerifySequenceIndex( pStudioHdr );

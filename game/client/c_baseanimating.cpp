@@ -5266,7 +5266,7 @@ void C_BaseAnimating::OnDataChanged( DataUpdateType_t updateType )
 		}
 	}
 
-	if ( GetSequence() != m_nPrevSequence )
+	if ( m_nSequence != m_nPrevSequence )
 	{
 		OnSequenceChanged( m_nPrevSequence, GetSequence() );
 	}
