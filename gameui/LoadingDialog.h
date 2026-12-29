@@ -46,6 +46,7 @@ protected:
 	virtual void OnClose();
 	virtual void OnKeyCodeTyped(vgui::KeyCode code);
 	virtual void OnKeyCodePressed(vgui::KeyCode code);
+	virtual void Paint( void ) OVERRIDE;
 	virtual void PaintBackground( void );
 	
 private:
