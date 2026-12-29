@@ -114,8 +114,6 @@ public:
 	float		m_flDuration;
 };
 
-DECLARE_HUDELEMENT( CHudLongJumpImpactCompensation );
-
 class CHudLongJump : public CHudElement, public vgui::Panel
 {
 	DECLARE_CLASS_SIMPLE( CHudLongJump, CHudElement );
@@ -141,6 +139,7 @@ private:
 };
 
 DECLARE_HUDELEMENT( CHudLongJump );
+DECLARE_HUDELEMENT( CHudLongJumpImpactCompensation );
 
 void CHudLongJump::ApplySchemeSettings( IScheme *pScheme )
 {
