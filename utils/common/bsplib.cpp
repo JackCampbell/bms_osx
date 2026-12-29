@@ -315,7 +315,7 @@ BEGIN_BYTESWAP_DATADESC( dworldlight_t )
 	DEFINE_FIELD( origin, FIELD_VECTOR ),
 	DEFINE_FIELD( intensity, FIELD_VECTOR ),
 	DEFINE_FIELD( normal, FIELD_VECTOR ),
-#if defined( _MSC_VER ) && defined( _M_IX86 )
+#if ( defined( _MSC_VER ) && defined( _M_IX86 ) ) || ( defined( LINUX ) && !defined( PLATFORM_64BITS ) )
 	DEFINE_FIELD( shadow_cast_offset, FIELD_VECTOR ),
 #endif
 	DEFINE_FIELD( cluster, FIELD_INTEGER ),
@@ -331,7 +331,7 @@ BEGIN_BYTESWAP_DATADESC( dworldlight_t )
 	DEFINE_FIELD( flags, FIELD_INTEGER ),
 	DEFINE_FIELD( texinfo, FIELD_INTEGER ),
 	DEFINE_FIELD( owner, FIELD_INTEGER ),
-#if !defined( _MSC_VER ) || !defined( _M_IX86 )
+#if ( !defined( _MSC_VER ) || !defined( _M_IX86 ) ) && ( !defined( LINUX ) || defined( PLATFORM_64BITS ) )
 	DEFINE_FIELD( shadow_cast_offset, FIELD_VECTOR ),
 #endif
 END_BYTESWAP_DATADESC()
