@@ -37,6 +37,7 @@ public:
 	virtual void	OnDataChanged( DataUpdateType_t updateType );
 
 	virtual int		GetMaxHealth() const;
+	virtual C_ClientRagdoll *CreateClientRagdoll( bool bRestoring = true );
 
 	virtual bool	IsBaseCombatCharacter( void ) { return true; };
 	virtual C_BaseCombatCharacter *MyCombatCharacterPointer( void ) { return this; }

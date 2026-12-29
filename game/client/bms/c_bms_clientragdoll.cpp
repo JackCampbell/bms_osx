@@ -485,3 +485,8 @@ void C_BlackMesaClientRagdoll::ClientThink( void )
 		BloodPoolThink();
 	}
 }
+
+C_ClientRagdoll *C_BaseCombatCharacter::CreateClientRagdoll( bool bRestoring )
+{
+	return new C_BlackMesaClientRagdoll( bRestoring );
+}
