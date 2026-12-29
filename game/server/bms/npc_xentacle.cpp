@@ -278,13 +278,7 @@ void CNPC_Xentacle::UpdateIdealPosition( void )
 
 	Vector vecDelta = m_vecIdealPosition - GetAbsOrigin();
 	float flSpeed = MAX( vecDelta.Length() * 4.0f, 16.0f );
-#ifdef BMS_WIN32_SERVER
-	vecDelta.NormalizeInPlace();
-	vecDelta *= flSpeed;
-	SetAbsVelocity( vecDelta );
-#else
 	SetAbsVelocity( vecDelta.Normalized() * flSpeed );
-#endif
 }
 
 void CNPC_Xentacle::RunTask( const Task_t *pTask )
