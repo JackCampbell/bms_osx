@@ -367,7 +367,9 @@ private:
 	KeyValues	*m_pCharacterManifest;	// 0x14
 	CUtlMap< const char *, KeyValues *, unsigned short > m_TemplateCharacters;	// 0x18
 	bool		m_bHasWorkshopAddons;	// 0x34
+#if !defined( LINUX ) || defined( PLATFORM_64BITS )
 	char		m_unknown38[0x44];		// never touched in this TU; sizeof 0x7c
+#endif
 };
 
 CAI_CharacterSystem g_CharacterSystem;

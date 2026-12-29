@@ -157,83 +157,92 @@ int CVorbisStream::Decode( void *buffer, unsigned int bufferSize )
 	const bool fromStart = m_position == 0;
 	bool reachedPosition = false;
 
-	while ( true )
+	bool eos = false;
+	while ( !eos )
 	{
-		int result = 1;
-		if ( !m_pendingPCM )
-			result = ogg_sync_pageout( &m_sync, &m_page );
-		if ( result == 0 )
+		while ( !eos )
+		{
+			int result = 1;
+			if ( !m_pendingPCM )
+				result = ogg_sync_pageout( &m_sync, &m_page );
+			if ( result == 0 )
+				break;
+			if ( result < 0 )
+				continue;
+
+			// After a seek m_position holds the requested granule. Skip pages until it comes up.
+			ogg_int64_t pagePosition = ogg_page_granulepos( &m_page );
+			if ( !fromStart )
+			{
+				if ( !reachedPosition )
+				{
+					if ( pagePosition != m_position )
+						continue;
+					reachedPosition = true;
+				}
+			}
+			m_position = pagePosition;
+			if ( !m_pendingPCM )
+				ogg_stream_pagein( &m_stream, &m_page );
+
+			while ( true )
+			{
+				int packet = 1;
+				if ( !m_pendingPCM )
+					packet = ogg_stream_packetout( &m_stream, &m_packet );
+				if ( packet == 0 )
+					break;
+				if ( packet < 0 )
+					continue;
+
+				if ( !m_pendingPCM && vorbis_synthesis( &m_block, &m_packet ) == 0 )
+					vorbis_synthesis_blockin( &m_dsp, &m_block );
+
+				while ( ( samples = vorbis_synthesis_pcmout( &m_dsp, &pcm ) ) > 0 )
+				{
+					const int count = samples < blockFrames ? samples : blockFrames;
+					for ( int frame = 0; frame < count; ++frame )
+					{
+						for ( int channel = 0; channel < m_info.channels; ++channel )
+						{
+							int value = floorf( pcm[channel][frame] * 32767.0f + 0.5f );
+							if ( value > 32767 )
+								value = 32767;
+							else if ( value < -32768 )
+								value = -32768;
+							*output = value;
+							++output;
+						}
+					}
+
+					frames += count;
+					written += 2 * m_info.channels * count;
+					vorbis_synthesis_read( &m_dsp, count );
+
+					// A full buffer returns a byte count, the end of the stream a frame count.
+					if ( written + ReadSize > bufferSize )
+					{
+						m_pendingPCM = true;
+						return written;
+					}
+				}
+				m_pendingPCM = false;
+			}
+
+			if ( ogg_page_eos( &m_page ) )
+				eos = true;
+		}
+
+		if ( !eos )
 		{
 			char *data = ogg_sync_buffer( &m_sync, ReadSize );
 			int bytes = m_event->StreamRequestData( data, ReadSize, -1 );
 			ogg_sync_wrote( &m_sync, bytes );
 			if ( bytes == 0 )
-				return frames;
-			continue;
+				eos = true;
 		}
-		if ( result < 0 )
-			continue;
-
-		// After a seek m_position holds the requested granule. Skip pages until it comes up.
-		ogg_int64_t pagePosition = ogg_page_granulepos( &m_page );
-		if ( !fromStart && !reachedPosition )
-		{
-			if ( pagePosition == m_position )
-				reachedPosition = true;
-			else
-				continue;
-		}
-		m_position = pagePosition;
-		if ( !m_pendingPCM )
-			ogg_stream_pagein( &m_stream, &m_page );
-
-		while ( true )
-		{
-			int packet = 1;
-			if ( !m_pendingPCM )
-				packet = ogg_stream_packetout( &m_stream, &m_packet );
-			if ( packet == 0 )
-				break;
-			if ( packet < 0 )
-				continue;
-
-			if ( !m_pendingPCM && vorbis_synthesis( &m_block, &m_packet ) == 0 )
-				vorbis_synthesis_blockin( &m_dsp, &m_block );
-
-			while ( ( samples = vorbis_synthesis_pcmout( &m_dsp, &pcm ) ) > 0 )
-			{
-				const int count = samples < blockFrames ? samples : blockFrames;
-				for ( int frame = 0; frame < count; ++frame )
-				{
-					for ( int channel = 0; channel < m_info.channels; ++channel )
-					{
-						int value = floorf( pcm[channel][frame] * 32767.0f + 0.5f );
-						if ( value > 32767 )
-							value = 32767;
-						else if ( value < -32768 )
-							value = -32768;
-						*output = value;
-						++output;
-					}
-				}
-
-				frames += count;
-				written += 2 * m_info.channels * count;
-				vorbis_synthesis_read( &m_dsp, count );
-
-				// A full buffer returns a byte count, the end of the stream a frame count.
-				if ( written + ReadSize > bufferSize )
-				{
-					m_pendingPCM = true;
-					return written;
-				}
-			}
-			m_pendingPCM = false;
-		}
-
-		if ( ogg_page_eos( &m_page ) )
-			return frames;
 	}
+	return frames;
 }
 
 #else

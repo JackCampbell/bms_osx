@@ -2300,6 +2300,71 @@ ConversionErrorType ImgUtl_ResizeBitmap( Bitmap_t &destBitmap, int nWidth, int n
 	);
 }
 
+#if defined( _LINUX ) && defined( __i386__ )
+ConversionErrorType ImgUtl_ReadJPEGAsRGB( CUtlBuffer &src, CUtlBuffer &dest, int &width, int &height )
+{
+	struct jpeg_decompress_struct jpegInfo;
+	ValveJpegErrorHandler_t jerr;
+	JSAMPROW row[1];
+
+	dest.Clear();
+	width = 0;
+	height = 0;
+	jpegInfo.err = jpeg_std_error( &jerr.m_Base );
+	jpegInfo.err->error_exit = &ValveJpegErrorHandler;
+	jpeg_create_decompress( &jpegInfo );
+	if ( setjmp( jerr.m_ErrorContext ) )
+	{
+		jpeg_destroy_decompress( &jpegInfo );
+		return CE_ERROR_PARSING_SOURCE;
+	}
+
+	jpeg_mem_src( &jpegInfo, static_cast<unsigned char *>( src.Base() ), src.Size() );
+	if ( jpeg_read_header( &jpegInfo, TRUE ) != JPEG_HEADER_OK )
+		return CE_ERROR_PARSING_SOURCE;
+
+	if ( !jpeg_start_decompress( &jpegInfo ) )
+	{
+		jpeg_destroy_decompress( &jpegInfo );
+		return CE_ERROR_PARSING_SOURCE;
+	}
+
+	int stride = jpegInfo.output_width * jpegInfo.output_components;
+	int imageHeight = jpegInfo.image_height;
+	int imageWidth = jpegInfo.image_width;
+	int size = jpegInfo.image_height * jpegInfo.image_width * jpegInfo.output_components;
+	unsigned char *pixels = static_cast<unsigned char *>( malloc( size ) );
+	if ( !pixels )
+	{
+		jpeg_destroy_decompress( &jpegInfo );
+		return CE_MEMORY_ERROR;
+	}
+
+	bool working = true;
+	int y = 0;
+	while ( working && jpegInfo.output_scanline < jpegInfo.output_height )
+	{
+		row[0] = pixels + y * stride;
+		if ( !jpeg_read_scanlines( &jpegInfo, row, 1 ) )
+			working = false;
+		++y;
+	}
+	if ( !working )
+	{
+		free( pixels );
+		jpeg_destroy_decompress( &jpegInfo );
+		return CE_ERROR_PARSING_SOURCE;
+	}
+
+	jpeg_finish_decompress( &jpegInfo );
+	dest.Put( pixels, size );
+	width = imageWidth;
+	height = imageHeight;
+	free( pixels );
+	return CE_SUCCESS;
+}
+#endif
+
 #if defined( _LINUX ) && ( defined( REPLAY_DLL ) || defined( CLIENT_DLL ) || defined( GAMEUI_EXPORTS ) )
 ConversionErrorType ImgUtl_StretchRGBImage(const unsigned char *srcBuf, const int srcWidth, const int srcHeight,
 									 unsigned char *destBuf, const int destWidth, const int destHeight)

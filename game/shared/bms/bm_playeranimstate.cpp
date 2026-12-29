@@ -1591,7 +1591,7 @@ void CBlackMesaPlayerAnimState::DebugShowAnimState( int iStartLine )
 }
 
 // Debug!
-static const char *s_aGestureSlotNames[BM_GESTURE_SLOT_COUNT] =
+const char *s_aGestureSlotNames[BM_GESTURE_SLOT_COUNT] =
 {
 	"Attack and Reload",
 	"Jump",

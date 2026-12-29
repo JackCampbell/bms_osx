@@ -201,6 +201,10 @@ enum
 class CNPC_AlienGrunt_Melee : public CAI_BaseActor
 {
 public:
+	static const float RANGE_ATTACK_DOT;
+	static const float MELEE1_ATTACK_DOT;
+	static const float MELEE2_ATTACK_DOT;
+
 	static const char *AGRUNT_UNARMORED_MDL;
 #ifdef BMS_SCOUT_GAME_SERVER
 	static const char *MUZZLE_ATTACHMENT_NAME;
@@ -304,6 +308,10 @@ private:
 	CountdownTimer	m_Timer1234;	// 0x1234
 	// sizeof 4672 (0x1240)
 };
+
+const float CNPC_AlienGrunt_Melee::RANGE_ATTACK_DOT = 0.65f;
+const float CNPC_AlienGrunt_Melee::MELEE1_ATTACK_DOT = 0.5f;
+const float CNPC_AlienGrunt_Melee::MELEE2_ATTACK_DOT = 0.5f;
 
 const char *CNPC_AlienGrunt_Melee::AGRUNT_UNARMORED_MDL = "models/xenians/agrunt_unarmored.mdl";
 #ifdef BMS_SCOUT_GAME_SERVER
@@ -842,7 +850,7 @@ int CNPC_AlienGrunt_Melee::RangeAttack1Conditions( float a0, float a1 )
 
 int CNPC_AlienGrunt_Melee::MeleeAttack1Conditions( float flDot, float flDist )
 {
-	if ( flDot < 0.5f )
+	if ( flDot < MELEE1_ATTACK_DOT )
 		return COND_NONE;
 
 	if ( flDist > sk_mgrunt_melee_range.GetFloat() )
@@ -867,7 +875,7 @@ int CNPC_AlienGrunt_Melee::MeleeAttack1Conditions( float flDot, float flDist )
 
 int CNPC_AlienGrunt_Melee::MeleeAttack2Conditions( float flDot, float flDist )
 {
-	if ( flDist < sk_mgrunt_melee_range.GetFloat() || flDist > sk_mgrunt_melee_jump_range.GetFloat() || flDot < 0.5f || !m_Timer1228.IsElapsed() )
+	if ( flDist < sk_mgrunt_melee_range.GetFloat() || flDist > sk_mgrunt_melee_jump_range.GetFloat() || flDot < MELEE2_ATTACK_DOT || !m_Timer1228.IsElapsed() )
 		return COND_NONE;
 
 	if ( GetSquad() && GetEnemy() )

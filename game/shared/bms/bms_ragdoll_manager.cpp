@@ -54,13 +54,11 @@ ConVar *g_pRagdolMaxByType[] =
 	&g_ragdoll_maxcount,
 };
 
-static const char *s_szDebugRagdollNames[] =
+const char *s_szDebugRagdollNames[BLACKMESA_RAGDOLL_TYPE_COUNT] =
 {
 	"generic",
 	"npc",
 	"player",
-	NULL,
-	NULL,
 };
 
 class CBlackMesaRagdollManager : public IBlackMesaRagdollManager, public CAutoGameSystemPerFrame
@@ -393,13 +391,11 @@ static ConVar *g_pRagdolMaxByType[] =
 	&g_ragdoll_maxcount,
 };
 
-static const char *s_szDebugRagdollNames[] =
+const char *s_szDebugRagdollNames[BLACKMESA_RAGDOLL_TYPE_COUNT] =
 {
 	"generic",
 	"npc",
 	"player",
-	NULL,
-	NULL,
 };
 
 class CBlackMesaRagdollManager : public IBlackMesaRagdollManager, public CAutoGameSystemPerFrame

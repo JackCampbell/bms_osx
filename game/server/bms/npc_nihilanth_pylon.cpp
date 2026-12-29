@@ -16,6 +16,9 @@
 #define PYLON_MODEL			"models/props_xen/nil_pylon.mdl"
 #define PYLON_HEALTH		50
 
+Activity ACT_RETRACT;
+Activity ACT_EXPLODE;
+
 LINK_ENTITY_TO_CLASS( nihilanth_pylon, CNPC_NihilanthPylon );
 
 BEGIN_DATADESC( CNPC_NihilanthPylon )
