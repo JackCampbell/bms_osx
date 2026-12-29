@@ -2300,7 +2300,7 @@ ConversionErrorType ImgUtl_ResizeBitmap( Bitmap_t &destBitmap, int nWidth, int n
 	);
 }
 
-#if defined( _LINUX ) && defined( REPLAY_DLL )
+#if defined( _LINUX ) && ( defined( REPLAY_DLL ) || defined( CLIENT_DLL ) || defined( GAMEUI_EXPORTS ) )
 ConversionErrorType ImgUtl_StretchRGBImage(const unsigned char *srcBuf, const int srcWidth, const int srcHeight,
 									 unsigned char *destBuf, const int destWidth, const int destHeight)
 {
