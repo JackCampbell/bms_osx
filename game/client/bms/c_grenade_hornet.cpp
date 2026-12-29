@@ -82,7 +82,7 @@ END_RECV_TABLE()
 void C_Grenade_Hornet::ClientThink( void )
 {
 	Vector vecDir = GetAbsOrigin() - m_vecLastOrigin;
-	if ( VectorNormalize( vecDir ) > 0.01f )
+	if ( vecDir.NormalizeInPlace() > 0.01f )
 	{
 		vecDir.NormalizeInPlace();
 
