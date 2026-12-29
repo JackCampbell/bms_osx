@@ -135,9 +135,10 @@ public:
 	virtual void OnRangeAttack1();
 	virtual void OnUpdateShotRegulator();
 	void CheckForceFlip();
+	void ShootDuringFlip();
+	bool CanFlipAlongPath();
 #ifdef _MSC_VER
 	void Decloak( float flDecloakTime, bool bDecloak );
-	bool CanFlipAlongPath();
 #endif
 	virtual int MeleeAttack1Conditions( float a0, float a1 );
 	virtual bool CreateBehaviors();
@@ -657,8 +658,9 @@ void CNPC_Human_Assassin::Decloak( float flDecloakTime, bool bDecloak )
 		MessageEnd();
 	}
 }
+#endif
 
-bool CNPC_Human_Assassin::CanFlipAlongPath()
+inline bool CNPC_Human_Assassin::CanFlipAlongPath()
 {
 	if ( !HasCondition( COND_ENEMY_FACING_ME ) )
 		return false;
@@ -671,7 +673,6 @@ bool CNPC_Human_Assassin::CanFlipAlongPath()
 		return false;
 	return GetMoveProbe()->MoveLimit( NAV_GROUND, GetAbsOrigin(), vecFlip, MASK_NPCSOLID, GetNavTargetEntity() );
 }
-#endif
 
 void CNPC_Human_Assassin::StartTask( const Task_t *pTask )
 {
@@ -821,14 +822,7 @@ void CNPC_Human_Assassin::RunTask( const Task_t *pTask )
 		{
 			if ( IsSequenceFinished() )
 			{
-				Activity activity = ACT_RUN;
-				Vector vecFlip;
-				if ( HasCondition( COND_ENEMY_FACING_ME ) && RandomInt( 0, 5 ) == 5 && GetNavigator()->GetPathDistanceToGoal() >= 240.0f &&
-					GetNavigator()->GetPointAlongPath( &vecFlip, 172.0f ) &&
-					GetMoveProbe()->MoveLimit( NAV_GROUND, GetAbsOrigin(), vecFlip, MASK_NPCSOLID, GetNavTargetEntity(), 100.0f, 0, NULL ) )
-				{
-					activity = (Activity)ACT_ASSASSIN_FLIP_PISTOL;
-				}
+				Activity activity = CanFlipAlongPath() ? (Activity)ACT_ASSASSIN_FLIP_PISTOL : ACT_RUN;
 				GetNavigator()->SetMovementActivity( activity );
 			}
 
@@ -837,14 +831,17 @@ void CNPC_Human_Assassin::RunTask( const Task_t *pTask )
 		break;
 
 	case TASK_HUMAN_ASSASSIN_FIND_FLIP:
-		if ( !( GetFlags() & FL_ONGROUND ) )
+		if ( GetFlags() & FL_ONGROUND )
+		{
+			if ( GetMotor()->MoveJumpStop() == AIMR_OK )
+			{
+				SetMoveType( MOVETYPE_STEP );
+				TaskComplete();
+			}
+		}
+		else
 		{
 			GetMotor()->MoveJumpExecute();
-		}
-		else if ( GetMotor()->MoveJumpStop() == AIMR_OK )
-		{
-			SetMoveType( MOVETYPE_STEP );
-			TaskComplete();
 		}
 		break;
 
@@ -853,6 +850,11 @@ void CNPC_Human_Assassin::RunTask( const Task_t *pTask )
 		break;
 	}
 
+	ShootDuringFlip();
+}
+
+inline void CNPC_Human_Assassin::ShootDuringFlip()
+{
 	Activity activity = GetActivity();
 	if ( activity != ACT_ASSASSIN_FLIP_PISTOL_JUMP && activity != ACT_ASSASSIN_FLIP_PISTOL_GLIDE &&
 		activity != ACT_ASSASSIN_FLIP_PISTOL_LAND && activity != ACT_ASSASSIN_FLIP_PISTOL )
@@ -861,30 +863,36 @@ void CNPC_Human_Assassin::RunTask( const Task_t *pTask )
 	if ( !GetEnemy() || !GetEnemy()->IsAlive() )
 	{
 		CBaseEntity *pEnemy = BestEnemy();
-		if ( !pEnemy )
+		if ( pEnemy )
+		{
+			SetEnemy( pEnemy );
+			SetState( NPC_STATE_COMBAT );
+		}
+		else
 		{
 			ClearAttackConditions();
 			return;
 		}
-
-		SetEnemy( pEnemy );
-		SetState( NPC_STATE_COMBAT );
 	}
 
 	if ( !GetShotRegulator()->IsInRestInterval() && GetShotRegulator()->ShouldShoot() )
 	{
+#if defined( PLATFORM_64BITS ) && !defined( _MSC_VER )
 		Vector2D vecToEnemy = ( GetEnemy()->GetAbsOrigin() - GetAbsOrigin() ).AsVector2D();
 		float flLengthSqr = vecToEnemy.LengthSqr() + 1.0e-10f;
-		float flInvLength;
-#if defined( __i386__ ) || defined( _M_IX86 )
-		_SSE_RSqrtInline( flLengthSqr, &flInvLength );
-#else
-		flInvLength = 1.0f / FastSqrt( flLengthSqr );
-#endif
+		float flInvLength = 1.0f / FastSqrt( flLengthSqr );
 
 		float flDist = EnemyDistance( GetEnemy() );
 		Vector vecBodyDir = BodyDirection2D();
 		float flDot = DotProduct2D( vecToEnemy, vecBodyDir.AsVector2D() ) * flInvLength;
+#else
+		Vector vecToEnemy = GetEnemy()->GetAbsOrigin() - GetAbsOrigin();
+		vecToEnemy.z = 0.0f;
+		VectorNormalize( vecToEnemy );
+
+		float flDist = EnemyDistance( GetEnemy() );
+		float flDot = DotProduct( vecToEnemy, BodyDirection2D() );
+#endif
 
 		if ( GetActiveWeapon()->WeaponRangeAttack1Condition( flDot, flDist ) == COND_CAN_RANGE_ATTACK1 )
 		{

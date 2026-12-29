@@ -476,6 +476,72 @@ void CNPC_AlienController::StartTask( const Task_t *pTask )
 {
 	switch ( pTask->iTask )
 	{
+	case TASK_WAIT_FOR_MOVEMENT:
+		m_flTaskTime = gpGlobals->curtime;
+		BaseClass::StartTask( pTask );
+		break;
+
+	case TASK_RANGE_ATTACK1:
+		{
+			PlanNewAttackAltitude();
+
+			Activity activity = (Activity)ACT_CONTROLLER_ATTACK_HANDS;
+			if ( random->RandomInt( 1, 10 ) >= 5 )
+			{
+				Vector vecOrigin, vecEnd;
+				vecOrigin = GetAbsOrigin();
+				vecEnd = vecOrigin;
+				vecEnd.z += 256.0f;
+				trace_t tr;
+				UTIL_TraceHull( vecOrigin, vecEnd, GetHullMins(), GetHullMaxs(), MASK_NPCSOLID, this, COLLISION_GROUP_NONE, &tr );
+				if ( !tr.DidHit() )
+				{
+					activity = ( random->RandomInt( 1, 10 ) >= 5 ) ? (Activity)ACT_CONTROLLER_ATTACK_BOTH : (Activity)ACT_CONTROLLER_ATTACK_HEAD;
+				}
+			}
+
+			int iLayer = AddGesture( activity );
+			if ( !IsValidLayer( iLayer ) )
+			{
+				TaskFail( "Gesture Failed" );
+				return;
+			}
+
+			SetLayerWeight( iLayer, 1.0f );
+			SetLayerPriority( iLayer, 1 );
+
+			float flRestInterval = random->RandomFloat( 2.5f, 4.0f );
+			if ( GetSquad() )
+			{
+				int nMembers = clamp( GetSquad()->NumMembers(), 0, 4 );
+				if ( nMembers > 0 )
+					flRestInterval += random->RandomFloat( 0, nMembers );
+			}
+
+			AttackSound();
+
+			if ( activity == ACT_CONTROLLER_ATTACK_HEAD || activity == ACT_CONTROLLER_ATTACK_BOTH )
+			{
+				float flDuration = GetLayerDuration( iLayer ) - 0.35f;
+				float flMinRest = flDuration / sk_controller_max_large_eballs.GetFloat() + random->RandomFloat( 0.05f, 0.1f );
+				float flMaxRest = flDuration / sk_controller_max_large_eballs.GetFloat() + random->RandomFloat( 0.05f, 0.1f );
+				m_BallRegulator[1].SetParameters( sk_controller_max_large_eballs.GetInt(), sk_controller_max_large_eballs.GetInt(), flMinRest, flMaxRest );
+				m_BallRegulator[1].SetRestInterval( flRestInterval, flRestInterval );
+				m_BallRegulator[1].FireNoEarlierThan( gpGlobals->curtime + 0.35f );
+			}
+
+			if ( activity == ACT_CONTROLLER_ATTACK_HANDS || activity == ACT_CONTROLLER_ATTACK_BOTH )
+			{
+				float flDuration = GetLayerDuration( iLayer ) - 0.25f;
+				float flMinRest = flDuration / sk_controller_max_small_eballs.GetFloat() + random->RandomFloat( 0.05f, 0.1f );
+				float flMaxRest = flDuration / sk_controller_min_small_eballs.GetFloat() + random->RandomFloat( 0.05f, 0.1f );
+				m_BallRegulator[0].SetParameters( sk_controller_min_small_eballs.GetInt(), sk_controller_max_small_eballs.GetInt(), flMinRest, flMaxRest );
+				m_BallRegulator[0].SetRestInterval( flRestInterval, flRestInterval );
+				m_BallRegulator[0].FireNoEarlierThan( gpGlobals->curtime + 0.25f );
+			}
+		}
+		break;
+
 	case TASK_CONTROLLER_GET_PATH_AWAY_FROM_OBJ:
 		{
 			if ( m_hChosenThrowObj )
@@ -485,7 +551,7 @@ void CNPC_AlienController::StartTask( const Task_t *pTask )
 				{
 					ValidateGoalPosition( vecCover );
 
-					GetNavigator()->SetGoal( AI_NavGoal_t( GOALTYPE_LOCATION, vecCover, ACT_FLY, AIN_HULL_TOLERANCE ), AIN_NO_PATH_TASK_FAIL );
+					GetNavigator()->SetGoal( AI_NavGoal_t( vecCover, ACT_FLY, AIN_HULL_TOLERANCE ), AIN_NO_PATH_TASK_FAIL );
 					m_vSavePosition = vecCover;
 					m_flMoveWaitFinished = gpGlobals->curtime + pTask->flTaskData;
 				}
@@ -524,14 +590,32 @@ void CNPC_AlienController::StartTask( const Task_t *pTask )
 		break;
 
 	case TASK_CONTROLLER_OBJ_THROW:
-		if ( !m_hChosenThrowObj )
+		if ( m_hChosenThrowObj )
+		{
+			m_hCurTarget = NULL;
+			SetActivity( (Activity)ACT_CONTROLLER_ATTACK_THROW );
+		}
+		else
 		{
 			TaskFail( "Conditions Failed" );
-			break;
+		}
+		break;
+
+	case TASK_GET_PATH_TO_ENEMY:
+		if ( GetEnemy() )
+		if ( GetNavigator()->SetRandomGoal( GetEnemy()->GetAbsOrigin(), m_flFarAttackDistance ) )
+		{
+			Vector vecGoal = GetNavigator()->GetCurWaypointPos();
+			ValidateGoalPosition( vecGoal );
+
+			if ( GetNavigator()->SetGoal( AI_NavGoal_t( vecGoal, ACT_FLY, AIN_HULL_TOLERANCE ) ) )
+			{
+				TaskComplete();
+				return;
+			}
 		}
 
-		m_hCurTarget = NULL;
-		SetActivity( (Activity)ACT_CONTROLLER_ATTACK_THROW );
+		BaseClass::StartTask( pTask );
 		break;
 
 	case TASK_CONTROLLER_FIND_AND_SELECT_SLAVE:
@@ -563,7 +647,7 @@ void CNPC_AlienController::StartTask( const Task_t *pTask )
 
 			SetTarget( m_hSelectedSlave );
 
-			if ( !m_hSelectedSlave )
+			if ( !m_hSelectedSlave.Get() )
 			{
 				TaskFail( "No one to take control over!" );
 				break;
@@ -590,86 +674,6 @@ void CNPC_AlienController::StartTask( const Task_t *pTask )
 
 			SetLayerWeight( iLayer, 1.0f );
 			SetLayerPriority( iLayer, 1 );
-		}
-		break;
-
-	case TASK_GET_PATH_TO_ENEMY:
-		if ( GetEnemy() )
-		if ( GetNavigator()->SetRandomGoal( GetEnemy()->GetAbsOrigin(), m_flFarAttackDistance ) )
-		{
-			Vector vecGoal = GetNavigator()->GetCurWaypointPos();
-			ValidateGoalPosition( vecGoal );
-
-			if ( GetNavigator()->SetGoal( AI_NavGoal_t( GOALTYPE_LOCATION, vecGoal, ACT_FLY, AIN_HULL_TOLERANCE ) ) )
-			{
-				TaskComplete();
-				return;
-			}
-		}
-
-		BaseClass::StartTask( pTask );
-		break;
-
-	case TASK_WAIT_FOR_MOVEMENT:
-		m_flTaskTime = gpGlobals->curtime;
-		BaseClass::StartTask( pTask );
-		break;
-
-	case TASK_RANGE_ATTACK1:
-		{
-			PlanNewAttackAltitude();
-
-			Activity activity = (Activity)ACT_CONTROLLER_ATTACK_HANDS;
-			if ( random->RandomInt( 1, 10 ) > 4 )
-			{
-				Vector vecOrigin = GetAbsOrigin();
-				trace_t tr;
-				UTIL_TraceHull( vecOrigin, vecOrigin + Vector( 0, 0, 256 ), NAI_Hull::Mins( GetHullType() ), NAI_Hull::Maxs( GetHullType() ), MASK_NPCSOLID, this, COLLISION_GROUP_NONE, &tr );
-				if ( !tr.DidHit() )
-				{
-					activity = ( random->RandomInt( 1, 10 ) > 4 ) ? (Activity)ACT_CONTROLLER_ATTACK_BOTH : (Activity)ACT_CONTROLLER_ATTACK_HEAD;
-				}
-			}
-
-			int iLayer = AddGesture( activity );
-			if ( !IsValidLayer( iLayer ) )
-			{
-				TaskFail( "Gesture Failed" );
-				return;
-			}
-
-			SetLayerWeight( iLayer, 1.0f );
-			SetLayerPriority( iLayer, 1 );
-
-			float flRestInterval = random->RandomFloat( 2.5f, 4.0f );
-			if ( GetSquad() )
-			{
-				int nMembers = clamp( GetSquad()->NumMembers(), 0, 4 );
-				if ( nMembers > 0 )
-					flRestInterval += random->RandomFloat( 0, nMembers );
-			}
-
-			AttackSound();
-
-			if ( activity == ACT_CONTROLLER_ATTACK_HEAD || activity == ACT_CONTROLLER_ATTACK_BOTH )
-			{
-				float flDuration = GetLayerDuration( iLayer );
-				float flMinRest = ( flDuration - 0.35f ) / sk_controller_max_large_eballs.GetFloat() + random->RandomFloat( 0.05f, 0.1f );
-				float flMaxRest = ( flDuration - 0.35f ) / sk_controller_max_large_eballs.GetFloat() + random->RandomFloat( 0.05f, 0.1f );
-				m_BallRegulator[1].SetParameters( sk_controller_max_large_eballs.GetInt(), sk_controller_max_large_eballs.GetInt(), flMinRest, flMaxRest );
-				m_BallRegulator[1].SetRestInterval( flRestInterval, flRestInterval );
-				m_BallRegulator[1].FireNoEarlierThan( gpGlobals->curtime + 0.35f );
-			}
-
-			if ( activity == ACT_CONTROLLER_ATTACK_HANDS || activity == ACT_CONTROLLER_ATTACK_BOTH )
-			{
-				float flDuration = GetLayerDuration( iLayer );
-				float flMinRest = ( flDuration - 0.25f ) / sk_controller_max_small_eballs.GetFloat() + random->RandomFloat( 0.05f, 0.1f );
-				float flMaxRest = ( flDuration - 0.25f ) / sk_controller_min_small_eballs.GetFloat() + random->RandomFloat( 0.05f, 0.1f );
-				m_BallRegulator[0].SetParameters( sk_controller_min_small_eballs.GetInt(), sk_controller_max_small_eballs.GetInt(), flMinRest, flMaxRest );
-				m_BallRegulator[0].SetRestInterval( flRestInterval, flRestInterval );
-				m_BallRegulator[0].FireNoEarlierThan( gpGlobals->curtime + 0.25f );
-			}
 		}
 		break;
 

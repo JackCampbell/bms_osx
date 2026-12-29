@@ -1259,31 +1259,8 @@ static bool GetHTTPResponseBody( HTTPRequestCompleted_t *pResult, bool bIOFailur
 	return bSuccess;
 }
 
-static bool GetHeaderImageURL( const char *pszJSON, CUtlString &url )
+static bool IsHeaderImageURL( const char *pszURL )
 {
-	const char *pKey = strstr( pszJSON, "\"header_image\"" );
-	if ( !pKey )
-		return false;
-
-	const char *pch = strchr( pKey + 14, '"' );
-	if ( !pch )
-		return false;
-
-	CUtlBuffer buf;
-	for ( ++pch; *pch != '"' && *pch; ++pch )
-	{
-		if ( *pch == '\\' )
-		{
-			if ( pch[1] != '/' )
-				return false;
-			++pch;
-		}
-		buf.PutChar( *pch );
-	}
-	buf.PutChar( 0 );
-	url = (const char *)buf.Base();
-
-	const char *pszURL = url.Get();
 	if ( V_strnicmp( pszURL, "https://", 8 ) )
 		return false;
 
@@ -1296,6 +1273,33 @@ static bool GetHeaderImageURL( const char *pszJSON, CUtlString &url )
 	V_strncpy( szHost, pszURL, pSlash - pszURL + 1 );
 	int nLen = strlen( szHost );
 	return ( nLen > 16 && !V_stricmp( szHost + nLen - 16, ".steamstatic.com" ) ) || !V_stricmp( szHost, "steamcdn-a.akamaihd.net" );
+}
+
+static bool GetHeaderImageURL( const char *pszJSON, CUtlString &url )
+{
+	const char *pKey = strstr( pszJSON, "\"header_image\"" );
+	if ( !pKey )
+		return false;
+
+	const char *pch = strchr( pKey + 14, '"' );
+	if ( !pch )
+		return false;
+
+	CUtlBuffer buf;
+	for ( ++pch; *pch && *pch != '"'; ++pch )
+	{
+		if ( *pch == '\\' )
+		{
+			if ( pch[1] != '/' )
+				return false;
+			++pch;
+		}
+		buf.PutChar( *pch );
+	}
+	buf.PutChar( 0 );
+	url = (const char *)buf.Base();
+
+	return IsHeaderImageURL( url.Get() );
 }
 
 void CDlcImageDownload::OnImageDownloaded( HTTPRequestCompleted_t *pResult, bool bIOFailure )

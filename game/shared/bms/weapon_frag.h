@@ -130,6 +130,12 @@ public:
 
 	virtual void	ItemPostFrame( void )
 	{
+		UpdateThrow();
+		BaseClass::ItemPostFrame();
+	}
+
+	void UpdateThrow()
+	{
 		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
 		if ( pPlayer )
 		{
@@ -144,9 +150,6 @@ public:
 				{
 					if ( pPlayer->m_nButtons & ( IN_ATTACK | IN_ATTACK2 ) )
 					{
-#ifndef _MSC_VER
-						BaseClass::ItemPostFrame();
-#endif
 						return;
 					}
 				}
@@ -166,10 +169,6 @@ public:
 				SetNextReload( gpGlobals->curtime + SequenceDuration() );
 			}
 		}
-
-#ifndef _MSC_VER
-		BaseClass::ItemPostFrame();
-#endif
 	}
 
 	virtual bool	OnFireEvent( C_BaseViewModel *pViewModel, const Vector &origin, const QAngle &angles, int event, const char *options )

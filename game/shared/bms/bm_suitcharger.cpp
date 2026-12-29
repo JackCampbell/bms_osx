@@ -151,7 +151,7 @@ public:
 
 private:
 	inline void CreateLight( void );
-	inline void UpdateLightPosition( void );
+	FORCEINLINE void UpdateLightPosition( void );
 
 	newCodeLight_Point_t *m_pLight;
 };
@@ -187,13 +187,8 @@ inline void C_Item_SuitCharger::CreateLight( void )
 	}
 }
 
-inline void C_Item_SuitCharger::UpdateLightPosition( void )
+FORCEINLINE void C_Item_SuitCharger::UpdateLightPosition( void )
 {
-#ifdef _MSC_VER
-	if ( !m_pLight )
-		return;
-#endif
-
 	Vector vecOrigin = vec3_origin;
 	QAngle angles;
 	GetAttachment( LookupAttachment( "dlight" ), vecOrigin, angles );
@@ -227,14 +222,10 @@ void C_Item_SuitCharger::PostDataUpdate( DataUpdateType_t updateType )
 	BaseClass::PostDataUpdate( updateType );
 
 	CreateLight();
-#ifdef _MSC_VER
+	if ( !m_pLight )
+		return;
+
 	UpdateLightPosition();
-#else
-	if ( m_pLight )
-	{
-		UpdateLightPosition();
-	}
-#endif
 }
 
 void C_Item_SuitCharger::OnRestore( void )

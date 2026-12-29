@@ -11,19 +11,6 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-class C_PropWebBurnable : public C_DynamicProp
-{
-public:
-	DECLARE_CLASS( C_PropWebBurnable, C_DynamicProp );
-	DECLARE_CLIENTCLASS();
-
-	C_PropWebBurnable();
-	virtual ~C_PropWebBurnable() {}
-
-private:
-	float			m_fBurnFactor;
-};
-
 IMPLEMENT_CLIENTCLASS_DT( C_PropWebBurnable, DT_PropWebBurnable, CPropWebBurnable )
 	RecvPropFloat( RECVINFO( m_fBurnFactor ) ),
 END_RECV_TABLE()

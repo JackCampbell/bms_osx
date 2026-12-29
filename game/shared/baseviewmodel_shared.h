@@ -105,6 +105,7 @@ public:
 #else
 
 	virtual RenderGroup_t	GetRenderGroup();
+	virtual C_BasePlayer	*GetPredictionOwner();
 
 // Only supported in TF2 right now
 #if defined( INVASION_CLIENT_DLL )

@@ -33,6 +33,12 @@ public:
 	C_NPC_Barnacle( void );
 	~C_NPC_Barnacle( void );
 
+	virtual void ApplyBoneMatrixTransform( matrix3x4_t &transform )
+	{
+		BaseClass::ApplyBoneMatrixTransform( transform );
+		UpdateVisibility();
+	}
+
 	virtual void GetRenderBounds( Vector &theMins, Vector &theMaxs )
 	{
 		BaseClass::GetRenderBounds( theMins, theMaxs );
