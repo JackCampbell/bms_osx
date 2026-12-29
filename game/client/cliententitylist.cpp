@@ -181,47 +181,6 @@ void CClientEntityList::RecomputeHighestEntityUsed( void )
 // Input  : index - 
 //-----------------------------------------------------------------------------
 
-void CClientEntityList::AddToDeleteList( C_BaseEntity *pEnt )
-{
-	if ( pEnt && !pEnt->IsMarkedForDeletion() )
-	{
-		if ( m_nDeferDeletion )
-		{
-			m_DeleteList.AddToTail( pEnt );
-			pEnt->SetRemovalFlag( true );
-		}
-		else
-		{
-			pEnt->Release();
-		}
-	}
-}
-
-void CClientEntityList::SetDeferDeletion( bool bDefer )
-{
-	if ( bDefer )
-	{
-		m_nDeferDeletion++;
-	}
-	else if ( --m_nDeferDeletion == 0 )
-	{
-		ProcessDeleteList();
-	}
-}
-
-void CClientEntityList::ProcessDeleteList()
-{
-	int c = m_DeleteList.Count();
-	for ( int i = 0; i < c; i++ )
-	{
-		C_BaseEntity *pEnt = m_DeleteList[i];
-		if ( pEnt )
-			pEnt->SetRemovalFlag( false );
-		pEnt->Release();
-	}
-	m_DeleteList.RemoveAll();
-}
-
 C_BaseEntity* CClientEntityList::GetBaseEntity( int entnum )
 {
 	IClientUnknown *pEnt = GetListedEntity( entnum );
@@ -342,6 +301,22 @@ void CClientEntityList::AddListenerEntity( IClientEntityListener *pListener )
 		return;
 	}
 	m_entityListeners.AddToTail( pListener );
+}
+
+void CClientEntityList::AddToDeleteList( C_BaseEntity *pEnt )
+{
+	if ( pEnt && !pEnt->IsMarkedForDeletion() )
+	{
+		if ( m_nDeferDeletion )
+		{
+			m_DeleteList.AddToTail( pEnt );
+			pEnt->SetRemovalFlag( true );
+		}
+		else
+		{
+			pEnt->Release();
+		}
+	}
 }
 
 void CClientEntityList::RemoveListenerEntity( IClientEntityListener *pListener )
@@ -561,6 +536,31 @@ C_BaseEntity* CClientEntityList::NextBaseEntity( C_BaseEntity *pEnt ) const
 	}
 	
 	return NULL; 
+}
+
+void CClientEntityList::SetDeferDeletion( bool bDefer )
+{
+	if ( bDefer )
+	{
+		m_nDeferDeletion++;
+	}
+	else if ( --m_nDeferDeletion == 0 )
+	{
+		ProcessDeleteList();
+	}
+}
+
+void CClientEntityList::ProcessDeleteList()
+{
+	int c = m_DeleteList.Count();
+	for ( int i = 0; i < c; i++ )
+	{
+		C_BaseEntity *pEnt = m_DeleteList[i];
+		if ( pEnt )
+			pEnt->SetRemovalFlag( false );
+		pEnt->Release();
+	}
+	m_DeleteList.RemoveAll();
 }
 
 

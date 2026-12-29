@@ -178,69 +178,6 @@ void C_NPC_Xort::OnDataChanged( DataUpdateType_t updateType )
 }
 
 //-----------------------------------------------------------------------------
-// Purpose: 
-//-----------------------------------------------------------------------------
-void C_NPC_Xort::ClientThink( void )
-{
-	if ( IsAlive() && m_hXontrollerOwner && m_hXontrollerOwner->IsAlive() )
-	{
-		if ( !m_pTelekinesisEffect || !m_pTelekinesisEffect->IsValid() || m_pTelekinesisEffect->IsFinished() )
-		{
-			m_pTelekinesisEffect = NULL;
-		}
-		else
-		{
-			int iEyes = LookupAttachment( "eyes" );
-			int iBrain = m_hXontrollerOwner->LookupAttachment( "brain" );
-			if ( iEyes != -1 && iBrain != -1 )
-			{
-				Vector vecEyes, vecBrain;
-				GetAttachment( iEyes, vecEyes );
-				m_hXontrollerOwner->GetAttachment( iBrain, vecBrain );
-
-				Vector vecForward;
-				vecForward = vecEyes - vecBrain;
-				VectorNormalize( vecForward );
-
-				Vector vecRight, vecUp;
-				VectorVectors( vecForward, vecRight, vecUp );
-
-				m_pTelekinesisEffect->SetControlPoint( 0, vecBrain );
-				m_pTelekinesisEffect->SetControlPoint( 1, vecEyes );
-				m_pTelekinesisEffect->SetControlPointOrientation( 0, vecForward, vecRight, vecUp );
-				m_pTelekinesisEffect->SetControlPointOrientation( 1, -vecForward, -vecRight, -vecUp );
-			}
-		}
-	}
-
-	if ( m_bLightsOn && gpGlobals->curtime > m_flLightDieTime )
-	{
-		if ( m_pLights[0] )
-			m_pLights[0]->m_bActive = false;
-		if ( m_pLights[1] )
-			m_pLights[1]->m_bActive = false;
-		m_bLightsOn = false;
-		return;
-	}
-
-	if ( m_pLights[0] )
-	{
-		Vector vecOrigin;
-		QAngle vecAngles;
-		GetAttachment( m_iLeftHandAttachment, vecOrigin, vecAngles );
-		CodeLightSetOrigin( m_pLights[0], vecOrigin );
-	}
-
-	if ( m_pLights[1] )
-	{
-		Vector vecOrigin;
-		QAngle vecAngles;
-		GetAttachment( m_iRightHandAttachment, vecOrigin, vecAngles );
-		CodeLightSetOrigin( m_pLights[1], vecOrigin );
-	}
-}
-
-//-----------------------------------------------------------------------------
 // Purpose: Receive messages from the server
 //-----------------------------------------------------------------------------
 inline void C_NPC_Xort::ReceiveMessage( int classID, bf_read &msg )
@@ -463,6 +400,69 @@ void CMaterialProxyXortLoveBands::OnBind( void *pC_BaseEntity )
 	else
 	{
 		SetFloatResult( 0.0f );
+	}
+}
+
+//-----------------------------------------------------------------------------
+// Purpose:
+//-----------------------------------------------------------------------------
+void C_NPC_Xort::ClientThink( void )
+{
+	if ( IsAlive() && m_hXontrollerOwner && m_hXontrollerOwner->IsAlive() )
+	{
+		if ( !m_pTelekinesisEffect || !m_pTelekinesisEffect->IsValid() || m_pTelekinesisEffect->IsFinished() )
+		{
+			m_pTelekinesisEffect = NULL;
+		}
+		else
+		{
+			int iEyes = LookupAttachment( "eyes" );
+			int iBrain = m_hXontrollerOwner->LookupAttachment( "brain" );
+			if ( iEyes != -1 && iBrain != -1 )
+			{
+				Vector vecEyes, vecBrain;
+				GetAttachment( iEyes, vecEyes );
+				m_hXontrollerOwner->GetAttachment( iBrain, vecBrain );
+
+				Vector vecForward;
+				vecForward = vecEyes - vecBrain;
+				VectorNormalize( vecForward );
+
+				Vector vecRight, vecUp;
+				VectorVectors( vecForward, vecRight, vecUp );
+
+				m_pTelekinesisEffect->SetControlPoint( 0, vecBrain );
+				m_pTelekinesisEffect->SetControlPoint( 1, vecEyes );
+				m_pTelekinesisEffect->SetControlPointOrientation( 0, vecForward, vecRight, vecUp );
+				m_pTelekinesisEffect->SetControlPointOrientation( 1, -vecForward, -vecRight, -vecUp );
+			}
+		}
+	}
+
+	if ( m_bLightsOn && gpGlobals->curtime > m_flLightDieTime )
+	{
+		if ( m_pLights[0] )
+			m_pLights[0]->m_bActive = false;
+		if ( m_pLights[1] )
+			m_pLights[1]->m_bActive = false;
+		m_bLightsOn = false;
+		return;
+	}
+
+	if ( m_pLights[0] )
+	{
+		Vector vecOrigin;
+		QAngle vecAngles;
+		GetAttachment( m_iLeftHandAttachment, vecOrigin, vecAngles );
+		CodeLightSetOrigin( m_pLights[0], vecOrigin );
+	}
+
+	if ( m_pLights[1] )
+	{
+		Vector vecOrigin;
+		QAngle vecAngles;
+		GetAttachment( m_iRightHandAttachment, vecOrigin, vecAngles );
+		CodeLightSetOrigin( m_pLights[1], vecOrigin );
 	}
 }
 

@@ -13,6 +13,12 @@
 #include "cdll_client_int.h"
 #include "proto_version.h"
 
+void RecvProxy_Int32ToColor32( const CRecvProxyData *pData, void *pStruct, void *pOut )
+{
+	const uint32 color = LittleDWord( static_cast<uint32>( pData->m_Value.m_Int ) );
+	memcpy( pOut, &color, sizeof( color ) );
+}
+
 void RecvProxy_IntToColor32( const CRecvProxyData *pData, void *pStruct, void *pOut )
 {
 	color32 *pOutColor = (color32*)pOut;
@@ -22,12 +28,6 @@ void RecvProxy_IntToColor32( const CRecvProxyData *pData, void *pStruct, void *p
 	pOutColor->g = (unsigned char)((inColor >> 16) & 0xFF);
 	pOutColor->b = (unsigned char)((inColor >> 8) & 0xFF);
 	pOutColor->a = (unsigned char)(inColor & 0xFF);
-}
-
-void RecvProxy_Int32ToColor32( const CRecvProxyData *pData, void *pStruct, void *pOut )
-{
-	const uint32 color = LittleDWord( static_cast<uint32>( pData->m_Value.m_Int ) );
-	memcpy( pOut, &color, sizeof( color ) );
 }
 
 void RecvProxy_IntSubOne( const CRecvProxyData *pData, void *pStruct, void *pOut )

@@ -53,18 +53,6 @@ void CBaseModelPanel::OnTick()
 	BaseClass::OnTick();
 }
 
-void CBaseModelPanel::SetOverrideSequence( const char *pszSequence )
-{
-	CStudioHdr studioHdr( GetStudioHdr(), g_pMDLCache );
-	int iSequence = LookupSequence( &studioHdr, pszSequence );
-	if ( iSequence != ACT_INVALID )
-	{
-		m_iOverrideSequence = iSequence;
-		m_flOverrideSequenceDuration = Studio_Duration( &studioHdr, iSequence, NULL );
-		SetSequence( m_iOverrideSequence, true );
-	}
-}
-
 //-----------------------------------------------------------------------------
 // Purpose: Load in the model portion of the panel's resource file.
 //-----------------------------------------------------------------------------
@@ -595,6 +583,18 @@ void CBaseModelPanel::OnMouseWheeled( int delta )
 	{
 		BaseClass::OnMouseWheeled( delta );
 		return;
+	}
+}
+
+void CBaseModelPanel::SetOverrideSequence( const char *pszSequence )
+{
+	CStudioHdr studioHdr( GetStudioHdr(), g_pMDLCache );
+	int iSequence = LookupSequence( &studioHdr, pszSequence );
+	if ( iSequence != ACT_INVALID )
+	{
+		m_iOverrideSequence = iSequence;
+		m_flOverrideSequenceDuration = Studio_Duration( &studioHdr, iSequence, NULL );
+		SetSequence( m_iOverrideSequence, true );
 	}
 }
 

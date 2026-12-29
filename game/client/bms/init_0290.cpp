@@ -145,41 +145,6 @@ void CHudArmor::BootUp()
 	pController->RunAnimationCommand( this, "digits", nDigits, 1.0f, 1.0f, AnimationController::INTERPOLATOR_LINEAR );
 }
 
-void HudArmorBootUp()
-{
-	CHudArmor *pArmor = GET_HUDELEMENT( CHudArmor );
-	if ( !pArmor )
-		return;
-
-	hidehud.SetValue( hidehud.GetInt() & ~HIDEHUD_BOOTUP );
-	pArmor->BootUp();
-}
-
-void CHudArmor::Reset()
-{
-	if ( g_pGameRules && g_pGameRules->IsTeamplay() )
-		UpdateTeamColors();
-	else if ( gHUD.m_pHudLayout && gHUD.m_pHudLayout->FindKey( "CHudArmor" ) )
-		ApplySettings( gHUD.m_pHudLayout->FindKey( "CHudArmor" ) );
-
-#ifdef _MSC_VER
-	if ( g_pGameRules && g_pGameRules->IsMultiplayer() )
-		return;
-
-	C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
-	if ( pPlayer )
-		UpdateArmor( pPlayer->GetArmorValue(), true );
-	else
-		UpdateArmor( m_iArmor, true );
-#else
-	if ( !g_pGameRules || !g_pGameRules->IsMultiplayer() )
-	{
-		C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
-		UpdateArmor( pPlayer ? pPlayer->GetArmorValue() : m_iArmor, true );
-	}
-#endif
-}
-
 void CHudArmor::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
 	BaseClass::ApplySchemeSettings( pScheme );
@@ -196,6 +161,16 @@ void CHudArmor::OnThink()
 
 	int nArmor = pPlayer ? pPlayer->GetArmorValue() : 0;
 	UpdateArmor( nArmor, false );
+}
+
+void HudArmorBootUp()
+{
+	CHudArmor *pArmor = GET_HUDELEMENT( CHudArmor );
+	if ( !pArmor )
+		return;
+
+	hidehud.SetValue( hidehud.GetInt() & ~HIDEHUD_BOOTUP );
+	pArmor->BootUp();
 }
 
 void CHudArmor::Paint()
@@ -251,4 +226,29 @@ void CHudArmor::Paint()
 		surface()->DrawSetColor( m_cTextFGColor );
 		surface()->DrawTexturedRect( x, y, x + m_iSuitSize, y + m_iSuitSize );
 	}
+}
+
+void CHudArmor::Reset()
+{
+	if ( g_pGameRules && g_pGameRules->IsTeamplay() )
+		UpdateTeamColors();
+	else if ( gHUD.m_pHudLayout && gHUD.m_pHudLayout->FindKey( "CHudArmor" ) )
+		ApplySettings( gHUD.m_pHudLayout->FindKey( "CHudArmor" ) );
+
+#ifdef _MSC_VER
+	if ( g_pGameRules && g_pGameRules->IsMultiplayer() )
+		return;
+
+	C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
+	if ( pPlayer )
+		UpdateArmor( pPlayer->GetArmorValue(), true );
+	else
+		UpdateArmor( m_iArmor, true );
+#else
+	if ( !g_pGameRules || !g_pGameRules->IsMultiplayer() )
+	{
+		C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
+		UpdateArmor( pPlayer ? pPlayer->GetArmorValue() : m_iArmor, true );
+	}
+#endif
 }

@@ -915,19 +915,6 @@ int CHLClient::Connect( CreateInterfaceFn appSystemFactory, CGlobalVarsBase *pGl
 	return true;
 }
 
-void CHLClient::Disconnect()
-{
-	ConVar_Unregister( );
-}
-
-void CHLClient::DeleteNetworkedEntity( IClientNetworkable *pNetworkable )
-{
-	if ( pNetworkable )
-	{
-		cl_entitylist->AddToDeleteList( pNetworkable->GetIClientUnknown()->GetBaseEntity() );
-	}
-}
-
 int CHLClient::Init( CreateInterfaceFn appSystemFactory, CGlobalVarsBase *pGlobals )
 {
 	// We aren't happy unless we get all of our interfaces.
@@ -1185,6 +1172,11 @@ bool CHLClient::ReplayPostInit()
 #else
 	return false;
 #endif
+}
+
+void CHLClient::Disconnect()
+{
+	ConVar_Unregister( );
 }
 
 //-----------------------------------------------------------------------------
@@ -1808,12 +1800,12 @@ void CHLClient::LevelShutdown( void )
 }
 
 
-//-----------------------------------------------------------------------------
-// Purpose: Engine received crosshair offset ( autoaim )
-// Input  : angle - 
-//-----------------------------------------------------------------------------
-void CHLClient::SetCrosshairAngle( const QAngle& angle )
+void CHLClient::DeleteNetworkedEntity( IClientNetworkable *pNetworkable )
 {
+	if ( pNetworkable )
+	{
+		cl_entitylist->AddToDeleteList( pNetworkable->GetIClientUnknown()->GetBaseEntity() );
+	}
 }
 
 //-----------------------------------------------------------------------------
@@ -1839,6 +1831,14 @@ void CHLClient::ShutdownSprite( CEngineSprite *pSprite )
 	{
 		pSprite->Shutdown();
 	}
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Engine received crosshair offset ( autoaim )
+// Input  : angle -
+//-----------------------------------------------------------------------------
+void CHLClient::SetCrosshairAngle( const QAngle& angle )
+{
 }
 
 //-----------------------------------------------------------------------------

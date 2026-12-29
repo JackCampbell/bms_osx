@@ -234,12 +234,12 @@ void __MsgFunc_Geiger( bf_read &msg )
 	g_ClientModeNormal.m_flGeigerRange = msg.ReadByte() << 2;
 }
 
-IClientMode *GetClientModeNormal()
+ClientModeBlackMesaNormal *GetClientModeBlackMesaNormal()
 {
 	return &g_ClientModeNormal;
 }
 
-ClientModeBlackMesaNormal *GetClientModeBlackMesaNormal()
+IClientMode *GetClientModeNormal()
 {
 	return &g_ClientModeNormal;
 }

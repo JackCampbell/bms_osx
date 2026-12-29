@@ -159,13 +159,6 @@ void C_NihiBallz::ApplyBoneMatrixTransform( matrix3x4_t& transform )
 	UpdateVisibility();
 }
 
-C_NihiBallz::C_NihiBallz()
-{
-	m_fMyRadius = 0.0f;
-	m_nNumShockwaves = 0;
-	m_iShockwavesIndex = 0;
-}
-
 void C_NihiBallz::ReceiveMessage( int classID, bf_read &msg )
 {
 	// Is the message for a sub-class?
@@ -325,6 +318,13 @@ C_Nihilanth_Shield_Front::C_Nihilanth_Shield_Front()
 	V_memset( m_arrImpactFactor, 0, sizeof( m_arrImpactFactor ) );
 	V_memset( m_arrImpactDmgType, 0, sizeof( m_arrImpactDmgType ) );
 	m_nImpactCount = 0;
+}
+
+C_NihiBallz::C_NihiBallz()
+{
+	m_fMyRadius = 0.0f;
+	m_nNumShockwaves = 0;
+	m_iShockwavesIndex = 0;
 }
 
 void C_PropNihilanthShield::OnDataChanged( DataUpdateType_t updateType )
