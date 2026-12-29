@@ -522,7 +522,7 @@ void DrawGBProp_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 		if ( bSeamless )
 			nMossMode = 2;
 
-		bool bHasDiffuseWarp = !pContextData->m_bForceMinimal && !pContextData->m_bHasAlpha2Map && IsTextureSet( info.m_nDiffuseWarpTexture, params );
+		bool bHasDiffuseWarp = !pContextData->m_bForceMinimal && !pContextData->m_bHasAlpha2Map && ( info.m_nDiffuseWarpTexture != -1 ) && params[info.m_nDiffuseWarpTexture]->IsTexture();
 
 		float fBlendFactor = GetFloatParam( info.m_nDetailTextureBlendFactor, params, 1.0 );
 		bool bHasDetailTexture = !pContextData->m_bForceMinimal && IsTextureSet( info.m_nDetail, params );
@@ -530,8 +530,7 @@ void DrawGBProp_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 		int nDetailTranslucencyTexture = -1;
 		if ( bHasDetailTexture )
 		{
-			if ( ( nDetailBlendMode == 6 ) )
-			if ( ( ! (g_pHardwareConfig->SupportsPixelShaders_2_b() ) ) )
+			if ( ( nDetailBlendMode == 6 ) && ( ! (g_pHardwareConfig->SupportsPixelShaders_2_b() ) ) )
 			{
 				nDetailBlendMode = 5;								// skip fancy threshold blending if ps2.0
 			}
@@ -991,7 +990,7 @@ void DrawGBProp_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 
 				float vMossAngles[4];
 				vMossAngles[0] = cosf( DEG2RAD( GetFloatParam( info.m_nMossAngleTheta, params, 0.0f ) * 0.5f ) );
-				vMossAngles[1] = cosf( DEG2RAD( GetFloatParam( info.m_nMossAnglePhi, params, 0.0f ) * 0.5f ) );
+				vMossAngles[1] = cosf( DEG2RAD( ( ( info.m_nMossAnglePhi != -1 ) ? params[info.m_nMossAnglePhi]->GetFloatValue() : 0.0f ) * 0.5f ) );
 				if ( info.m_nMossAngleFalloff != -1 )
 					vMossAngles[2] = params[info.m_nMossAngleFalloff]->GetFloatValue();
 				else
