@@ -143,9 +143,6 @@ inline bool CAI_BaseAviator<BASE_NPC>::OverrideMove( float flInterval )
 	return true;
 }
 
-//-----------------------------------------------------------------------------
-// Purpose: Keep the goal away from ceilings, floors and the walls between us
-//-----------------------------------------------------------------------------
 template < class BASE_NPC >
 inline void CAI_BaseAviator<BASE_NPC>::OffsetGoal( Vector &vecGoal, const Vector &vecDir, float flDistance )
 {
@@ -157,6 +154,9 @@ inline void CAI_BaseAviator<BASE_NPC>::OffsetGoal( Vector &vecGoal, const Vector
 	}
 }
 
+//-----------------------------------------------------------------------------
+// Purpose: Keep the goal away from ceilings, floors and the walls between us
+//-----------------------------------------------------------------------------
 template < class BASE_NPC >
 void CAI_BaseAviator<BASE_NPC>::ValidateGoalPosition( Vector &vecGoal )
 {
@@ -316,7 +316,7 @@ void CAI_BaseAviator<BASE_NPC>::ApplyVelocity( Vector &vecVelocity )
 //-----------------------------------------------------------------------------
 //-----------------------------------------------------------------------------
 template < class BASE_NPC >
-void CAI_BaseAviator<BASE_NPC>::GetFaceDirection( Vector &vecPitchDir, Vector &vecYawDir, Vector &vecRollDir )
+inline void CAI_BaseAviator<BASE_NPC>::GetFaceDirection( Vector &vecPitchDir, Vector &vecYawDir, Vector &vecRollDir )
 {
 	if ( GetCurrentTarget() )
 	{
