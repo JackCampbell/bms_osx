@@ -297,6 +297,7 @@ enum DebugOverlayBits_t
 	OVERLAY_NPC_RELATION_BIT	=	0x20000000,		// show relationships between target and all children
 
 	OVERLAY_VIEWOFFSET			=	0x40000000,		// show view offset
+	OVERLAY_VCOLLIDE_WIREFRAME_BIT	=	0x80000000,		// show collision models in wireframe
 };
 
 struct TimedOverlay_t;

@@ -252,20 +252,20 @@ static float OspreyCosWave( float flFrequency, float flAmplitude )
 }
 
 //-----------------------------------------------------------------------------
-void CNPC_Osprey::UpdateEfficiency( bool bInPVS )
+inline void CNPC_Osprey::UpdateEfficiency( bool bInPVS )
 {
 	SetEfficiency( GetSleepState() != AISS_AWAKE ? AIE_DORMANT : AIE_NORMAL );
 	SetMoveEfficiency( AIME_NORMAL );
 }
 
 //-----------------------------------------------------------------------------
-CBaseEntity *CNPC_Osprey::GetCurrentTarget()
+inline CBaseEntity *CNPC_Osprey::GetCurrentTarget()
 {
 	return GetDestPathTarget();
 }
 
 //-----------------------------------------------------------------------------
-int CNPC_Osprey::SelectSchedule()
+inline int CNPC_Osprey::SelectSchedule()
 {
 	switch ( m_iOspreyState )
 	{
@@ -280,7 +280,7 @@ int CNPC_Osprey::SelectSchedule()
 }
 
 //-----------------------------------------------------------------------------
-void CNPC_Osprey::InputWaitHereTillReady( inputdata_t &inputdata )
+inline void CNPC_Osprey::InputWaitHereTillReady( inputdata_t &inputdata )
 {
 	if ( IsAlive() )
 	{
@@ -289,7 +289,7 @@ void CNPC_Osprey::InputWaitHereTillReady( inputdata_t &inputdata )
 }
 
 //-----------------------------------------------------------------------------
-void CNPC_Osprey::InputBeginRappelling( inputdata_t &inputdata )
+inline void CNPC_Osprey::InputBeginRappelling( inputdata_t &inputdata )
 {
 	if ( IsAlive() )
 	{
@@ -315,7 +315,7 @@ void CNPC_Osprey::PrecacheTemplates()
 	}
 }
 
-void CNPC_Osprey::Precache()
+inline void CNPC_Osprey::Precache()
 {
 	PrecacheParticleSystem( "osprey_smoke_propeller" );
 	PrecacheParticleSystem( "osprey_smoke_center" );
@@ -328,13 +328,13 @@ void CNPC_Osprey::Precache()
 }
 
 //-----------------------------------------------------------------------------
-void CNPC_Osprey::IntializeBoneController()
+inline void CNPC_Osprey::IntializeBoneController()
 {
 	m_BoneFollowerManager.InitBoneFollowers( this, ARRAYSIZE( pFollowerBoneNames ), pFollowerBoneNames );
 }
 
 //-----------------------------------------------------------------------------
-void CNPC_Osprey::Spawn()
+inline void CNPC_Osprey::Spawn()
 {
 	InitPathingData( 800, 128, 256 );
 
@@ -355,7 +355,7 @@ void CNPC_Osprey::Spawn()
 }
 
 //-----------------------------------------------------------------------------
-void CNPC_Osprey::TraceAttack( const CTakeDamageInfo &info, const Vector &vecDir, trace_t *ptr, CDmgAccumulator *pAccumulator )
+inline void CNPC_Osprey::TraceAttack( const CTakeDamageInfo &info, const Vector &vecDir, trace_t *ptr, CDmgAccumulator *pAccumulator )
 {
 	if ( info.GetDamageType() & DMG_BLAST )
 	{
@@ -387,7 +387,7 @@ void CNPC_Osprey::TraceAttack( const CTakeDamageInfo &info, const Vector &vecDir
 }
 
 //-----------------------------------------------------------------------------
-void CNPC_Osprey::InputKillRappelingGrunts( inputdata_t &inputdata )
+inline void CNPC_Osprey::InputKillRappelingGrunts( inputdata_t &inputdata )
 {
 	for ( int i = 0; i < m_GruntRoster.Count(); i++ )
 	{
@@ -401,7 +401,7 @@ void CNPC_Osprey::InputKillRappelingGrunts( inputdata_t &inputdata )
 }
 
 //-----------------------------------------------------------------------------
-void CNPC_Osprey::InputRemoveGrunts( inputdata_t &inputdata )
+inline void CNPC_Osprey::InputRemoveGrunts( inputdata_t &inputdata )
 {
 	for ( int i = 0; i < m_GruntRoster.Count(); i++ )
 	{
@@ -416,7 +416,7 @@ void CNPC_Osprey::InputRemoveGrunts( inputdata_t &inputdata )
 }
 
 //-----------------------------------------------------------------------------
-bool CNPC_Osprey::CreateComponents()
+inline bool CNPC_Osprey::CreateComponents()
 {
 	if ( !BaseClass::CreateComponents() )
 		return false;
@@ -427,7 +427,7 @@ bool CNPC_Osprey::CreateComponents()
 }
 
 //-----------------------------------------------------------------------------
-void CNPC_Osprey::ComputeIdealAcceleration( Vector &vecAccel )
+inline void CNPC_Osprey::ComputeIdealAcceleration( Vector &vecAccel )
 {
 	Vector vecDir = m_vecIdealDirection;
 	Vector vecIdeal = vecDir * m_flIdealDistance;
@@ -446,7 +446,7 @@ void CNPC_Osprey::ComputeIdealAcceleration( Vector &vecAccel )
 }
 
 //-----------------------------------------------------------------------------
-void CNPC_Osprey::StartUp()
+inline void CNPC_Osprey::StartUp()
 {
 	SetBodygroup( FindBodygroupByName( "props_2d" ), 1 );
 	SetBodygroup( FindBodygroupByName( "props_3d" ), 1 );
@@ -455,7 +455,7 @@ void CNPC_Osprey::StartUp()
 }
 
 //-----------------------------------------------------------------------------
-void CNPC_Osprey::ComputeRandomOffset()
+inline void CNPC_Osprey::ComputeRandomOffset()
 {
 	if ( m_iOspreyState == OSPREY_STATE_WAITING )
 	{
@@ -476,7 +476,7 @@ void CNPC_Osprey::ComputeRandomOffset()
 }
 
 //-----------------------------------------------------------------------------
-void CNPC_Osprey::InputRappelToTarget( inputdata_t &inputdata )
+inline void CNPC_Osprey::InputRappelToTarget( inputdata_t &inputdata )
 {
 	m_hRappelTarget = gEntList.FindEntityByName( NULL, inputdata.value.String(), this, inputdata.pActivator, inputdata.pCaller );
 
@@ -496,7 +496,7 @@ void CNPC_Osprey::InputRappelToTarget( inputdata_t &inputdata )
 }
 
 //-----------------------------------------------------------------------------
-void CNPC_Osprey::PopulatePoseParameters()
+inline void CNPC_Osprey::PopulatePoseParameters()
 {
 	m_poseRudderR = LookupPoseParameter( "right_back_rudder" );
 	m_poseRudderM = LookupPoseParameter( "middle_back_rudder" );
@@ -513,7 +513,7 @@ void CNPC_Osprey::PopulatePoseParameters()
 }
 
 //-----------------------------------------------------------------------------
-void CNPC_Osprey::SetPoses( const float &flInterval )
+inline void CNPC_Osprey::SetPoses( const float &flInterval )
 {
 	SetPoseParameter( m_poseRudderR, RemapVal( GetLocalAngularVelocity().y, -30, 30, 25, -25 ) + OspreySinWave( 3.0f, 4.0f ) );
 	SetPoseParameter( m_poseRudderM, RemapVal( GetLocalAngularVelocity().x, -10, 10, 25, -25 ) + OspreySinWave( 4.0f, 2.0f ) );
@@ -543,7 +543,7 @@ void CNPC_Osprey::SetPoses( const float &flInterval )
 }
 
 //-----------------------------------------------------------------------------
-bool CNPC_Osprey::KeyValue( const char *szKeyName, const char *szValue )
+inline bool CNPC_Osprey::KeyValue( const char *szKeyName, const char *szValue )
 {
 	if ( FStrEq( szKeyName, "NPCTemplate1" ) || FStrEq( szKeyName, "NPCTemplate2" ) ||
 		FStrEq( szKeyName, "NPCTemplate3" ) || FStrEq( szKeyName, "NPCTemplate4" ) ||
@@ -567,23 +567,21 @@ bool CNPC_Osprey::KeyValue( const char *szKeyName, const char *szValue )
 }
 
 //-----------------------------------------------------------------------------
-void CNPC_Osprey::GetFaceDirection( Vector &vecPitchDir, Vector &vecYawDir, Vector &vecRollDir )
+inline void CNPC_Osprey::GetFaceDirection( Vector &vecPitchDir, Vector &vecYawDir, Vector &vecRollDir )
 {
-	if ( GetCurrentTarget() && ( m_iOspreyState == OSPREY_STATE_WAITING || ( m_iOspreyState == OSPREY_STATE_RAPPELLING || PathTrackForceAngles() ) ) )
+	if ( GetCurrentTarget() )
 	{
-		if ( m_iOspreyState == OSPREY_STATE_WAITING || PathTrackForceAngles() )
+		if ( m_iOspreyState == OSPREY_STATE_WAITING || ( m_iOspreyState == OSPREY_STATE_RAPPELLING || PathTrackForceAngles() ) )
 		{
-			AngleVectors( GetCurrentTarget()->GetAbsAngles(), &vecYawDir );
+			if ( m_iOspreyState == OSPREY_STATE_WAITING || PathTrackForceAngles() )
+				AngleVectors( GetCurrentTarget()->GetAbsAngles(), &vecYawDir );
+			else
+				AngleVectors( GetAbsAngles(), &vecYawDir );
+			vecYawDir.NormalizeInPlace();
+			vecPitchDir.Init();
+			vecRollDir.Init();
+			return;
 		}
-		else
-		{
-			AngleVectors( GetAbsAngles(), &vecYawDir );
-		}
-
-		vecYawDir.NormalizeInPlace();
-		vecPitchDir.Init();
-		vecRollDir.Init();
-		return;
 	}
 
 	BaseClass::GetFaceDirection( vecPitchDir, vecYawDir, vecRollDir );
@@ -636,7 +634,7 @@ void CNPC_Osprey::CalculateReinforcements()
 	}
 }
 
-void CNPC_Osprey::StartTask( const Task_t *pTask )
+inline void CNPC_Osprey::StartTask( const Task_t *pTask )
 {
 	switch ( pTask->iTask )
 	{
@@ -681,7 +679,7 @@ void CNPC_Osprey::StartTask( const Task_t *pTask )
 }
 
 //-----------------------------------------------------------------------------
-void CNPC_Osprey::GetAngleLimits( float &flPitch, float &flYaw, float &flRoll )
+inline void CNPC_Osprey::GetAngleLimits( float &flPitch, float &flYaw, float &flRoll )
 {
 	BaseClass::GetAngleLimits( flPitch, flYaw, flRoll );
 
@@ -694,7 +692,7 @@ void CNPC_Osprey::GetAngleLimits( float &flPitch, float &flYaw, float &flRoll )
 }
 
 //-----------------------------------------------------------------------------
-void CNPC_Osprey::Event_Killed( const CTakeDamageInfo &info )
+inline void CNPC_Osprey::Event_Killed( const CTakeDamageInfo &info )
 {
 	TaskFail( "Dead" );
 	m_iOspreyState = OSPREY_STATE_DEAD;
@@ -747,7 +745,7 @@ CAI_BaseNPC *CNPC_Osprey::SpawnNextGrunt()
 }
 
 //-----------------------------------------------------------------------------
-void CNPC_Osprey::RunTask( const Task_t *pTask )
+inline void CNPC_Osprey::RunTask( const Task_t *pTask )
 {
 	switch ( pTask->iTask )
 	{

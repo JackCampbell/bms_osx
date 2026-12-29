@@ -3107,7 +3107,8 @@ void CAI_BaseMarine::StartTask( const Task_t *pTask )
 					found = true;
 			}
 
-			if ( !found && GetTacticalServices()->FindLos( vecEnemy, vecEnemyEye, flMinRange, flMaxRange, 1.0, &posLos ) )
+			if ( !found )
+			if ( GetTacticalServices()->FindLos( vecEnemy, vecEnemyEye, flMinRange, flMaxRange, 1.0, &posLos ) )
 			{
 				found = true;
 			}

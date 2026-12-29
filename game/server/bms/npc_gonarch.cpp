@@ -1808,12 +1808,12 @@ int CNPC_Gonarch::OnTakeDamage_Dead( CTakeDamageInfo const& a0 )
 	return BaseClass::OnTakeDamage_Dead( a0 );
 }
 
-bool CNPC_Gonarch::ShouldGib( CTakeDamageInfo const& a0 )
+inline bool CNPC_Gonarch::ShouldGib( CTakeDamageInfo const& a0 )
 {
 	return true;
 }
 
-CAI_Navigator * CNPC_Gonarch::CreateNavigator()
+inline CAI_Navigator * CNPC_Gonarch::CreateNavigator()
 {
 	return new CNavigator( this );
 }

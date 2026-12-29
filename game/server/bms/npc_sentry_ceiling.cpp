@@ -111,25 +111,25 @@ SENTRY_CEILING_AI()
 #endif
 
 //-----------------------------------------------------------------------------
-Activity CNPC_Sentry_Ceiling::GetDeathActivity()
+inline Activity CNPC_Sentry_Ceiling::GetDeathActivity()
 {
 	return (Activity)ACT_SENTRY_DIE;
 }
 
 //-----------------------------------------------------------------------------
-float CNPC_Sentry_Ceiling::GetScanPitch()
+inline float CNPC_Sentry_Ceiling::GetScanPitch()
 {
 	return sk_sentry_ceiling_scan_pitch.GetFloat();
 }
 
 //-----------------------------------------------------------------------------
-bool CNPC_Sentry_Ceiling::CreateVPhysics()
+inline bool CNPC_Sentry_Ceiling::CreateVPhysics()
 {
 	return VPhysicsInitShadow( false, false ) != NULL;
 }
 
 //-----------------------------------------------------------------------------
-void CNPC_Sentry_Ceiling::Precache()
+inline void CNPC_Sentry_Ceiling::Precache()
 {
 	PrecacheMaterial( SENTRY_LASER_SPRITE );
 	PrecacheModel( SENTRY_CEILING_MODEL );
@@ -147,7 +147,7 @@ void CNPC_Sentry_Ceiling::Precache()
 }
 
 //-----------------------------------------------------------------------------
-void CNPC_Sentry_Ceiling::UpdateOnRemove()
+inline void CNPC_Sentry_Ceiling::UpdateOnRemove()
 {
 	UTIL_Remove( m_hLight );
 	UTIL_Remove( m_hBeam );
@@ -157,49 +157,49 @@ void CNPC_Sentry_Ceiling::UpdateOnRemove()
 }
 
 //-----------------------------------------------------------------------------
-void CNPC_Sentry_Ceiling::StopLoopingSounds()
+inline void CNPC_Sentry_Ceiling::StopLoopingSounds()
 {
 	StopSound( "npc_sentry_ceiling.MotorLoop" );
 }
 
 //-----------------------------------------------------------------------------
-void CNPC_Sentry_Ceiling::DeathSound( const CTakeDamageInfo &info )
+inline void CNPC_Sentry_Ceiling::DeathSound( const CTakeDamageInfo &info )
 {
 	EmitSound( "npc_sentry_ceiling.Die" );
 }
 
-void CNPC_Sentry_Ceiling::DeploySound()
+inline void CNPC_Sentry_Ceiling::DeploySound()
 {
 	EmitSound( "npc_sentry_ceiling.Deploy" );
 }
 
-void CNPC_Sentry_Ceiling::RetractSound()
+inline void CNPC_Sentry_Ceiling::RetractSound()
 {
 	EmitSound( "npc_sentry_ceiling.Retract" );
 }
 
-void CNPC_Sentry_Ceiling::MotorSound()
+inline void CNPC_Sentry_Ceiling::MotorSound()
 {
 	EmitSound( "npc_sentry_ceiling.MotorLoop" );
 }
 
-void CNPC_Sentry_Ceiling::MotorStopSound()
+inline void CNPC_Sentry_Ceiling::MotorStopSound()
 {
 	EmitSound( "npc_sentry_ceiling.MotorStop" );
 }
 
-void CNPC_Sentry_Ceiling::PingSound()
+inline void CNPC_Sentry_Ceiling::PingSound()
 {
 	EmitSound( "npc_sentry_ceiling.Ping" );
 }
 
-void CNPC_Sentry_Ceiling::ShootSound()
+inline void CNPC_Sentry_Ceiling::ShootSound()
 {
 	EmitSound( "npc_sentry_ceiling.Shoot" );
 }
 
 //-----------------------------------------------------------------------------
-void CNPC_Sentry_Ceiling::Event_Killed( const CTakeDamageInfo &info )
+inline void CNPC_Sentry_Ceiling::Event_Killed( const CTakeDamageInfo &info )
 {
 	BaseClass::Event_Killed( info );
 
@@ -209,7 +209,7 @@ void CNPC_Sentry_Ceiling::Event_Killed( const CTakeDamageInfo &info )
 }
 
 //-----------------------------------------------------------------------------
-float CNPC_Sentry_Ceiling::GetMotorSpeed()
+inline float CNPC_Sentry_Ceiling::GetMotorSpeed()
 {
 	if ( IsCurSchedule( SCHED_SENTRY_TARGET ) )
 		return sk_sentry_ceiling_motorspeed.GetFloat() * 2;
@@ -218,7 +218,7 @@ float CNPC_Sentry_Ceiling::GetMotorSpeed()
 }
 
 //-----------------------------------------------------------------------------
-void CNPC_Sentry_Ceiling::DoMuzzleFlash()
+inline void CNPC_Sentry_Ceiling::DoMuzzleFlash()
 {
 	m_MuzzleParticle.TurnOn();
 	m_MuzzleParticle.TurnOff( 0.2f );
@@ -231,7 +231,7 @@ void CNPC_Sentry_Ceiling::DoMuzzleFlash()
 }
 
 //-----------------------------------------------------------------------------
-void CNPC_Sentry_Ceiling::StartTask( const Task_t *pTask )
+inline void CNPC_Sentry_Ceiling::StartTask( const Task_t *pTask )
 {
 	switch ( pTask->iTask )
 	{
@@ -274,7 +274,7 @@ void CNPC_Sentry_Ceiling::StartTask( const Task_t *pTask )
 }
 
 //-----------------------------------------------------------------------------
-void CNPC_Sentry_Ceiling::CreateBeam()
+inline void CNPC_Sentry_Ceiling::CreateBeam()
 {
 	if ( !m_hBeamGlow )
 	{
@@ -310,7 +310,7 @@ void CNPC_Sentry_Ceiling::CreateBeam()
 }
 
 //-----------------------------------------------------------------------------
-void CNPC_Sentry_Ceiling::AimGun( float flInterval )
+inline void CNPC_Sentry_Ceiling::AimGun( float flInterval )
 {
 	BaseClass::AimGun( flInterval );
 
@@ -330,7 +330,7 @@ void CNPC_Sentry_Ceiling::UpdateBeam()
 }
 
 //-----------------------------------------------------------------------------
-void CNPC_Sentry_Ceiling::Spawn()
+inline void CNPC_Sentry_Ceiling::Spawn()
 {
 	Precache();
 

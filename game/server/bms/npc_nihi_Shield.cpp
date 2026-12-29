@@ -133,6 +133,10 @@ void CPropNihilanthShield::PopulatePoseParameters( void )
 }
 
 //-----------------------------------------------------------------------------
+CPropNihilanthShield::~CPropNihilanthShield()
+{
+}
+
 void CPropNihilanthShield::Event_Killed( const CTakeDamageInfo &info )
 {
 	if ( m_pGuardedEntity )
@@ -144,6 +148,10 @@ void CPropNihilanthShield::Event_Killed( const CTakeDamageInfo &info )
 }
 
 //-----------------------------------------------------------------------------
+CNihilanth_Shield_Front::~CNihilanth_Shield_Front()
+{
+}
+
 void CNihilanth_Shield_Front::Event_Killed( const CTakeDamageInfo &info )
 {
 	if ( m_pGaurdedEntity )

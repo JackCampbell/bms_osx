@@ -86,7 +86,7 @@ private:
 		}
 	}
 
-	int				m_iUnknown;
+	float			m_flUnknown;
 	float			m_fOuterRadius;
 	float			m_fInnerRadius;
 	int				m_iPuffState;
@@ -104,13 +104,13 @@ LINK_ENTITY_TO_CLASS( npc_puffballfungus, CNPCPuffballFungus );
 #line 101
 
 //-----------------------------------------------------------------------------
-void CNPCPuffballFungus::Precache( void )
+inline void CNPCPuffballFungus::Precache( void )
 {
 	BaseClass::Precache();
 }
 
 //-----------------------------------------------------------------------------
-void CNPCPuffballFungus::Spawn( void )
+inline void CNPCPuffballFungus::Spawn( void )
 {
 	PrecacheModel( PUFFBALL_MODEL );
 	PropBreakablePrecacheAll( MAKE_STRING( PUFFBALL_MODEL ) );
@@ -148,30 +148,30 @@ void CNPCPuffballFungus::Spawn( void )
 	SetActivity( ACT_IDLE );
 
 	SetNextAttack( gpGlobals->curtime );
+	m_flUnknown = 0.0f;
 	m_iPuffState = PUFFBALL_STATE_ALIVE;
-	m_iUnknown = 0;
 }
 
 //-----------------------------------------------------------------------------
-void CNPCPuffballFungus::Think( void )
+inline void CNPCPuffballFungus::Think( void )
 {
 	CBaseEntity::Think();
 }
 
 //-----------------------------------------------------------------------------
-void CNPCPuffballFungus::PopulatePoseParameters( void )
+inline void CNPCPuffballFungus::PopulatePoseParameters( void )
 {
 	BaseClass::PopulatePoseParameters();
 }
 
 //-----------------------------------------------------------------------------
-bool CNPCPuffballFungus::QueryHearSound( CSound *pSound )
+inline bool CNPCPuffballFungus::QueryHearSound( CSound *pSound )
 {
 	return false;
 }
 
 //-----------------------------------------------------------------------------
-void CNPCPuffballFungus::GatherConditions( void )
+inline void CNPCPuffballFungus::GatherConditions( void )
 {
 	BaseClass::GatherConditions();
 
@@ -224,7 +224,7 @@ void CNPCPuffballFungus::GatherConditions( void )
 }
 
 //-----------------------------------------------------------------------------
-int CNPCPuffballFungus::SelectSchedule( void )
+inline int CNPCPuffballFungus::SelectSchedule( void )
 {
 	if ( m_iPuffState >= PUFFBALL_STATE_DYING )
 		return SCHED_PUFFBALL_EXPLODE;
@@ -259,21 +259,21 @@ int CNPCPuffballFungus::SelectSchedule( void )
 }
 
 //-----------------------------------------------------------------------------
-void CNPCPuffballFungus::StartTask( const Task_t *pTask )
+inline void CNPCPuffballFungus::StartTask( const Task_t *pTask )
 {
 	VPROF_BUDGET( "CNPCPuffballFungus::StartTask", VPROF_BUDGETGROUP_NPCS );
 	BaseClass::StartTask( pTask );
 }
 
 //-----------------------------------------------------------------------------
-void CNPCPuffballFungus::RunTask( const Task_t *pTask )
+inline void CNPCPuffballFungus::RunTask( const Task_t *pTask )
 {
 	VPROF_BUDGET( "CNPCPuffballFungus::RunTask", VPROF_BUDGETGROUP_NPCS );
 	BaseClass::RunTask( pTask );
 }
 
 //-----------------------------------------------------------------------------
-void CNPCPuffballFungus::HandleAnimEvent( animevent_t *pEvent )
+inline void CNPCPuffballFungus::HandleAnimEvent( animevent_t *pEvent )
 {
 	int nEvent = pEvent->Event();
 
@@ -310,7 +310,7 @@ void CNPCPuffballFungus::HandleAnimEvent( animevent_t *pEvent )
 }
 
 //-----------------------------------------------------------------------------
-int CNPCPuffballFungus::OnTakeDamage_Alive( const CTakeDamageInfo &info )
+inline int CNPCPuffballFungus::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 {
 	int nRet = BaseClass::OnTakeDamage_Alive( info );
 
@@ -348,7 +348,7 @@ int CNPCPuffballFungus::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 }
 
 //-----------------------------------------------------------------------------
-void CNPCPuffballFungus::Event_Killed( const CTakeDamageInfo &info )
+inline void CNPCPuffballFungus::Event_Killed( const CTakeDamageInfo &info )
 {
 	switch ( m_iPuffState )
 	{

@@ -91,22 +91,22 @@ void CGrenade_Energy::DispatchExplosionFx( const Vector &vecOrigin, const Vector
 {
 }
 
-void CGrenade_Energy::InputSetTarget( inputdata_t &inputdata )
+inline void CGrenade_Energy::InputSetTarget( inputdata_t &inputdata )
 {
 	m_hTarget = inputdata.value.Entity();
 }
 
-void CGrenade_Energy::DispatchExplodeSound( void )
+inline void CGrenade_Energy::DispatchExplodeSound( void )
 {
 	EmitSound( "npc_sounds_alien_controller.Grenade.Detonate" );
 }
 
-void CGrenade_Energy::DispatchExplodeDecal( trace_t *pTrace )
+inline void CGrenade_Energy::DispatchExplodeDecal( trace_t *pTrace )
 {
 	UTIL_DecalTrace( pTrace, "RedGlowFade" );
 }
 
-void CGrenade_Energy::EnergyTouch( CBaseEntity *pOther )
+inline void CGrenade_Energy::EnergyTouch( CBaseEntity *pOther )
 {
 	if ( pOther == GetThrower() )
 		return;
@@ -130,7 +130,7 @@ void CGrenade_Energy::EnergyTouch( CBaseEntity *pOther )
 	Explode( &tr );
 }
 
-void CGrenade_Energy::Precache( void )
+inline void CGrenade_Energy::Precache( void )
 {
 	PrecacheParticleSystem( "grenade_energy_trail" );
 	PrecacheParticleSystem( "grenade_energy_trail_large" );
@@ -141,7 +141,7 @@ void CGrenade_Energy::Precache( void )
 	BaseClass::Precache();
 }
 
-void CGrenade_Energy::Init( const Vector &vecVelocity, const Vector &vecAngVelocity, CBaseCombatCharacter *pThrower )
+inline void CGrenade_Energy::Init( const Vector &vecVelocity, const Vector &vecAngVelocity, CBaseCombatCharacter *pThrower )
 {
 	ConVarRef sk_nihi_ballz2_activation_delay( "sk_nihi_ballz2_activation_delay" );
 
@@ -191,7 +191,7 @@ void CGrenade_Energy::Init( const Vector &vecVelocity, const Vector &vecAngVeloc
 	InitAssociatedEffects();
 }
 
-void CGrenade_Energy::DetonateTrackThinkNIHI( void )
+inline void CGrenade_Energy::DetonateTrackThinkNIHI( void )
 {
 	if ( gpGlobals->curtime > m_fTimeToActivateNihiBallz )
 	{
@@ -206,7 +206,7 @@ void CGrenade_Energy::DetonateTrackThinkNIHI( void )
 	SetNextThink( gpGlobals->curtime + 0.1f );
 }
 
-void CGrenade_Energy::OnRestore( void )
+inline void CGrenade_Energy::OnRestore( void )
 {
 	BaseClass::OnRestore();
 
@@ -245,7 +245,7 @@ inline void CGrenade_Energy::InitAssociatedEffects( void )
 	EmitSound( "npc_sounds_alien_controller.Grenade.Loop" );
 }
 
-void CGrenade_Energy::UpdateOnRemove( void )
+inline void CGrenade_Energy::UpdateOnRemove( void )
 {
 	StopSound( "npc_sounds_alien_controller.Grenade.Loop" );
 

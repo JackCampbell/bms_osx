@@ -3090,7 +3090,7 @@ bool CNPC_XortEB::CanFlinch( void )
 	return BaseClass::CanFlinch();
 }
 
-bool CNPC_XortEB::FValidateHintType( CAI_Hint *pHint )
+inline bool CNPC_XortEB::FValidateHintType( CAI_Hint *pHint )
 {
 	if ( pHint->HintType() == HINT_XORT_FEAR_NODE || pHint->HintType() == HINT_XORT_HEAL_NODE )
 		return true;

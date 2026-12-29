@@ -22,6 +22,11 @@ Activity ACT_CHARGE;
 Activity ACT_CHARGE_CRASH;
 Activity ACT_GESTURE_CHARGE_ATTACK;
 
+const char *CAI_ChargeBehavior::GetName()
+{
+	return "Charge";
+}
+
 //-----------------------------------------------------------------------------
 int CAI_ChargeBehavior::SelectSchedule( void )
 {

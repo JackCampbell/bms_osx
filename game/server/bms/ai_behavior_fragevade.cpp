@@ -23,6 +23,11 @@
 
 ConVar bm_debug_fragevade( "bm_debug_fragevade", "0", 0 );
 
+const char *CAI_FragEvadeBehavior::GetName()
+{
+	return "FragEvade";
+}
+
 //-----------------------------------------------------------------------------
 bool CAI_FragEvadeBehavior::IsInterruptable( void )
 {

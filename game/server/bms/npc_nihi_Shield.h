@@ -41,7 +41,7 @@ class CPropNihilanthShield : public CDynamicProp
 
 public:
 	CPropNihilanthShield();
-	virtual ~CPropNihilanthShield() {}
+	virtual ~CPropNihilanthShield();
 
 	virtual void	Spawn( void );
 	virtual void	OnRestore( void );
@@ -73,9 +73,7 @@ class CNihilanth_Shield_Front : public CDynamicProp
 
 public:
 	CNihilanth_Shield_Front();
-#ifdef _MSC_VER
-	virtual ~CNihilanth_Shield_Front() {}
-#endif
+	virtual ~CNihilanth_Shield_Front();
 
 	virtual void	Spawn( void );
 	virtual void	OnRestore( void );

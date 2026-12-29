@@ -684,6 +684,10 @@ BEGIN_DATADESC( CNewXogSettings )	// base CBaseEntity
 	DEFINE_INPUTFUNC( FIELD_VOID, "InputApplySettings", InputApplySettings ),
 END_DATADESC()
 
+CNewXogSettings::~CNewXogSettings()
+{
+}
+
 CNewXogSettings::CNewXogSettings()
 {
 	m_fTimeToChangeInSec = 0;

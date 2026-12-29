@@ -171,7 +171,7 @@ void CGrenade_Tripmine::InputDetonate( inputdata_t &inputdata )
 	Detonate();
 }
 
-bool CTraceFilterTripMineTick::ShouldHitEntity( IHandleEntity *pHandleEntity, int contentsMask )
+inline bool CTraceFilterTripMineTick::ShouldHitEntity( IHandleEntity *pHandleEntity, int contentsMask )
 {
 	if ( !StandardFilterRules( pHandleEntity, contentsMask ) )
 		return false;
@@ -208,7 +208,7 @@ bool CTraceFilterTripMineTick::ShouldHitEntity( IHandleEntity *pHandleEntity, in
 #line 148
 }
 
-void CGrenade_Tripmine::TripmineDormantThink( void )
+inline void CGrenade_Tripmine::TripmineDormantThink( void )
 {
 	if ( m_hBeam.IsValid() )
 	{
@@ -234,7 +234,7 @@ void CGrenade_Tripmine::TripmineDormantThink( void )
 	SetNextThink( gpGlobals->curtime + 0.1f );
 }
 
-void CGrenade_Tripmine::TripmineActiveThink( void )
+inline void CGrenade_Tripmine::TripmineActiveThink( void )
 {
 	SetNextThink( gpGlobals->curtime + 0.1f );
 
@@ -287,7 +287,7 @@ void CGrenade_Tripmine::TraceBeam( trace_t &tr, ITraceFilter *pFilter, float flD
 	UTIL_TraceLine( vecOrigin, vecOrigin + vecForward * flDist, MASK_SOLID, pFilter, &tr );
 }
 
-void CGrenade_Tripmine::Init( const Vector &vecVelocity, const Vector &vecAngVelocity, CBaseCombatCharacter *pThrower )
+inline void CGrenade_Tripmine::Init( const Vector &vecVelocity, const Vector &vecAngVelocity, CBaseCombatCharacter *pThrower )
 {
 	if ( !pThrower || !pThrower->IsPlayer() )
 	{
@@ -336,7 +336,7 @@ void CGrenade_Tripmine::Init( const Vector &vecVelocity, const Vector &vecAngVel
 	SetNextThink( gpGlobals->curtime );
 }
 
-void CGrenade_Tripmine::InputTripmineActivate( inputdata_t &inputdata )
+inline void CGrenade_Tripmine::InputTripmineActivate( inputdata_t &inputdata )
 {
 	if ( m_hBeam.IsValid() )
 		return;
@@ -377,7 +377,7 @@ void CGrenade_Tripmine::InputTripmineActivate( inputdata_t &inputdata )
 	}
 }
 
-void CGrenade_Tripmine::Precache( void )
+inline void CGrenade_Tripmine::Precache( void )
 {
 	PrecacheModel( TRIPMINE_BEAM );
 	PrecacheModel( TRIPMINE_GLOW );
@@ -388,7 +388,7 @@ void CGrenade_Tripmine::Precache( void )
 	BaseClass::Precache();
 }
 
-void CGrenade_Tripmine::Spawn( void )
+inline void CGrenade_Tripmine::Spawn( void )
 {
 	Precache();
 	SelectModel();
@@ -405,7 +405,7 @@ void CGrenade_Tripmine::Spawn( void )
 	m_qAttachedAngles = GetAbsAngles();
 }
 
-void CGrenade_Tripmine::Activate( void )
+inline void CGrenade_Tripmine::Activate( void )
 {
 	if ( m_bPlacedByLevelDesigner )
 	{
@@ -419,7 +419,7 @@ void CGrenade_Tripmine::Activate( void )
 	BaseClass::Activate();
 }
 
-int CGrenade_Tripmine::OnTakeDamage( const CTakeDamageInfo &info )
+inline int CGrenade_Tripmine::OnTakeDamage( const CTakeDamageInfo &info )
 {
 	if ( g_pGameRules->IsTeamplay() && BlackMesaMPTeamplayGameRules() )
 	{
@@ -445,7 +445,7 @@ int CGrenade_Tripmine::OnTakeDamage( const CTakeDamageInfo &info )
 	return BaseClass::OnTakeDamage( info );
 }
 
-void CGrenade_Tripmine::UpdateOnRemove( void )
+inline void CGrenade_Tripmine::UpdateOnRemove( void )
 {
 	UTIL_Remove( m_hBeam );
 	UTIL_Remove( m_hLight );
@@ -453,7 +453,7 @@ void CGrenade_Tripmine::UpdateOnRemove( void )
 	BaseClass::UpdateOnRemove();
 }
 
-void CGrenade_Tripmine::Detonate( void )
+inline void CGrenade_Tripmine::Detonate( void )
 {
 	CBlackMesaPlayer *pPlayer = ToBlackMesaPlayer( GetThrower() );
 	if ( pPlayer )

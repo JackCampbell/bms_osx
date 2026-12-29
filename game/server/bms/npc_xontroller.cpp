@@ -231,6 +231,92 @@ END_DATADESC()
 #line 163
 
 //-----------------------------------------------------------------------------
+float CNPC_Xontroller::GetGroundDistance( void )
+{
+	return 64.0f;
+}
+
+float CNPC_Xontroller::GetCeilingDistance( void )
+{
+	return 96.0f;
+}
+
+Vector2D CNPC_Xontroller::GetThetaPitchLimit( void )
+{
+	return Vector2D( -11.25f, 22.5f );
+}
+
+Vector2D CNPC_Xontroller::GetThetaRollLimit( void )
+{
+	return Vector2D( -22.5f, 15.0f );
+}
+
+Vector CNPC_Xontroller::GetMaxAngularAccel( void )
+{
+	return Vector( 112.5f, 270.0f, 112.5f );
+}
+
+Class_T CNPC_Xontroller::Classify()
+{
+	return CLASS_ALIEN_CONTROLLER;
+}
+
+int CNPC_Xontroller::GetSoundInterests()
+{
+	return SOUND_WORLD | SOUND_COMBAT | SOUND_PLAYER | SOUND_DANGER | SOUND_PHYSICS_DANGER | SOUND_BULLET_IMPACT | SOUND_MOVE_AWAY | SOUND_CARCASS;
+}
+
+void CNPC_Xontroller::InputTelekinesisPrepareLiftForce( inputdata_t &inputdata )
+{
+	m_flPreparedLiftForce = inputdata.value.Float();
+}
+
+void CNPC_Xontroller::InputTelekinesisPrepareThrowOrSmashImpulse( inputdata_t &inputdata )
+{
+	m_flPreparedThrowOrSmashImpulse = inputdata.value.Float();
+}
+
+void CNPC_Xontroller::InputTelekinesisPrepareDelayDuration( inputdata_t &inputdata )
+{
+	m_flPreparedDelayDuration = inputdata.value.Float();
+}
+
+void CNPC_Xontroller::InputTelekinesisDeferredObjectsClear( inputdata_t &inputdata )
+{
+	m_deferredTelekinesisObjectsList.RemoveAll();
+}
+
+void CNPC_Xontroller::InputSetAttackModeEnergyProjectilesEnabled( inputdata_t &inputdata )
+{
+	m_bIsAttackModeEnergyProjectilesEnabled = inputdata.value.Bool();
+}
+
+void CNPC_Xontroller::InputSetAttackModeClusterProjectilesEnabled( inputdata_t &inputdata )
+{
+	m_bIsAttackModeClusterProjectilesEnabled = inputdata.value.Bool();
+}
+
+void CNPC_Xontroller::InputSetAttackModeMindControlEnabled( inputdata_t &inputdata )
+{
+	m_bIsAttackModeMindControlEnabled = inputdata.value.Bool();
+}
+
+void CNPC_Xontroller::InputSetAttackModeTelekinesisThrowEnabled( inputdata_t &inputdata )
+{
+	m_bIsAttackModeTelekinesisThrowEnabled = inputdata.value.Bool();
+}
+
+void CNPC_Xontroller::InputSetAttackModeTelekinesisSmashEnabled( inputdata_t &inputdata )
+{
+	m_bIsAttackModeTelekinesisSmashEnabled = inputdata.value.Bool();
+}
+
+void CNPC_Xontroller::InputTelekinesisTerminateDelay( inputdata_t &inputdata )
+{
+	TelekinesisDelayTerminate();
+}
+
+//-----------------------------------------------------------------------------
 int CNPC_Xontroller::RangeAttack1Conditions( float flDot, float flDist )
 {
 	if ( flDist < 64.0f )

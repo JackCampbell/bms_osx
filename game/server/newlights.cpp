@@ -1542,6 +1542,10 @@ BEGIN_DATADESC( CGodRaysSettings )	// base CBaseEntity
 	DEFINE_INPUTFUNC( FIELD_VOID, "InputApplySettings", InputApplySettings ),
 END_DATADESC()
 
+CGodRaysSettings::~CGodRaysSettings()
+{
+}
+
 CGodRaysSettings::CGodRaysSettings()
 {
 	m_fTimeToChangeInSec = 0;
@@ -1603,6 +1607,10 @@ BEGIN_DATADESC( CNewLightsSettings )	// base CBaseEntity
 	DEFINE_KEYFIELD( mySettings.angularFallOff, FIELD_FLOAT, "angularFallOff" ),	// +0x3a8
 	DEFINE_INPUTFUNC( FIELD_VOID, "InputApplySettings", InputApplySettings ),
 END_DATADESC()
+
+CNewLightsSettings::~CNewLightsSettings()
+{
+}
 
 CNewLightsSettings::CNewLightsSettings()
 {
@@ -1690,6 +1698,10 @@ BEGIN_DATADESC( CNewLightsSpawner )	// base CBaseEntity
 	DEFINE_KEYFIELD( m_vecSpawnDir_Right, FIELD_VECTOR, "SpawnDir_Right" ),	// +0x398
 END_DATADESC()
 
+CNewLightsSpawner::~CNewLightsSpawner()
+{
+}
+
 CNewLightsSpawner::CNewLightsSpawner()
 {
 	m_nLightType = 0;
@@ -1723,6 +1735,10 @@ BEGIN_DATADESC( CNewRendererSettings )	// base CBaseEntity
 	DEFINE_KEYFIELD( m_nDisableGbufferOnRefractions, FIELD_INTEGER, "DisableGbufferOnRefractions" ),	// +0x370
 	DEFINE_KEYFIELD( m_nDisableGbufferOnReflections, FIELD_INTEGER, "DisableGbufferOnReflections" ),	// +0x374
 END_DATADESC()
+
+CNewRendererSettings::~CNewRendererSettings()
+{
+}
 
 CNewRendererSettings::CNewRendererSettings()
 {
