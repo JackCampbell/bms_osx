@@ -52,6 +52,23 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
+#if defined( PLATFORM_64BITS ) && defined( POSIX )
+static unsigned RunDownloadThread( void *pContext )
+{
+	DownloadThread( pContext );
+	return 0;
+}
+
+static DWORD StartDownloadThread( RequestContext_t *pContext )
+{
+	unsigned long threadID = 0;
+	// The POSIX thread handle and the ID reported to the caller can differ.
+	void *thread = VCRHook_CreateThread( NULL, 0, (void *)RunDownloadThread, pContext, 0, &threadID );
+	ThreadDetach( (ThreadHandle_t)thread );
+	return (DWORD)threadID;
+}
+#endif
+#line 55
 extern IFileSystem *g_pFileSystem;
 static const char *CacheDirectory = "cache";
 static const char *CacheFilename = "cache/DownloadCache.db";
@@ -924,6 +941,9 @@ void CDownloadManager::StartNewDownload()
 		m_lastPercent = 0;
 
 		// Start the thread
+#if defined( PLATFORM_64BITS ) && defined( POSIX )
+		StartDownloadThread( m_activeRequest );
+#else
 		DWORD threadID;
 		VCRHook_CreateThread(NULL, 0, 
 #ifdef POSIX
@@ -932,6 +952,8 @@ void CDownloadManager::StartNewDownload()
 			DownloadThread, m_activeRequest, 0, (unsigned long int *)&threadID );
 
 		ThreadDetach( ( ThreadHandle_t )threadID );
+#endif
+#line 935
 	}
 	else
 	{
@@ -1072,6 +1094,9 @@ class CDownloadSystem : public IDownloadSystem
 public:
 	virtual DWORD CreateDownloadThread( RequestContext_t *pContext )
 	{
+#if defined( PLATFORM_64BITS ) && defined( POSIX )
+		return StartDownloadThread( pContext );
+#else
 		DWORD nThreadID;
 		VCRHook_CreateThread(NULL, 0,
 #ifdef POSIX
@@ -1081,6 +1106,8 @@ public:
 
 		ThreadDetach( ( ThreadHandle_t )nThreadID );
 		return nThreadID;
+#endif
+#line 1084
 	}
 };
 
