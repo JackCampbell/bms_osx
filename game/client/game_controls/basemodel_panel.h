@@ -164,6 +164,7 @@ public:
 
 	// Overridden methods of vgui::Panel
 	virtual void ApplySettings( KeyValues *inResourceData );
+	virtual void OnTick();
 	virtual void PerformLayout();
 
 	// Animation.

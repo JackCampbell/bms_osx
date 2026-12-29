@@ -35,6 +35,23 @@ CBaseModelPanel::~CBaseModelPanel()
 {
 }
 
+extern float GetAutoPlayTime( void );
+
+void CBaseModelPanel::OnTick()
+{
+	if ( m_iOverrideSequence != -1 )
+	{
+		float flElapsed = GetAutoPlayTime() - m_RootMDL.m_flCycleStartTime;
+		if ( flElapsed >= m_flOverrideSequenceDuration )
+		{
+			m_iOverrideSequence = -1;
+			m_flOverrideSequenceDuration = 0.0f;
+			SetupModelAnimDefaults();
+		}
+	}
+	BaseClass::OnTick();
+}
+
 //-----------------------------------------------------------------------------
 // Purpose: Load in the model portion of the panel's resource file.
 //-----------------------------------------------------------------------------
@@ -839,4 +856,3 @@ void CBaseModelPanel::PostPaint3D( IMatRenderContext *pRenderContext )
 	pRenderContext->MatrixMode( MATERIAL_MODEL );
 	pRenderContext->PopMatrix();
 }
-
