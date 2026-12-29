@@ -2486,7 +2486,7 @@ END_DATADESC()
 
 
 //-----------------------------------------------------------------------------
-// Purpose: 
+// Purpose:
 //-----------------------------------------------------------------------------
 void CFastHeadcrab::Precache( void )
 {
@@ -2504,7 +2504,7 @@ void CFastHeadcrab::Precache( void )
 
 
 //-----------------------------------------------------------------------------
-// Purpose: 
+// Purpose:
 //-----------------------------------------------------------------------------
 void CFastHeadcrab::Spawn( void )
 {
@@ -2524,21 +2524,21 @@ void CFastHeadcrab::Spawn( void )
 
 
 //-----------------------------------------------------------------------------
-// Purpose: 
+// Purpose:
 //-----------------------------------------------------------------------------
 void CFastHeadcrab::IdleSound( void )
 {
 	EmitSound( "NPC_FastHeadcrab.Idle" );
 }
 //-----------------------------------------------------------------------------
-// Purpose: 
+// Purpose:
 //-----------------------------------------------------------------------------
 void CFastHeadcrab::AlertSound( void )
 {
 	EmitSound( "NPC_FastHeadcrab.Alert" );
 }
 //-----------------------------------------------------------------------------
-// Purpose: 
+// Purpose:
 //-----------------------------------------------------------------------------
 void CFastHeadcrab::PainSound( const CTakeDamageInfo &info )
 {
@@ -2551,7 +2551,7 @@ void CFastHeadcrab::PainSound( const CTakeDamageInfo &info )
 	EmitSound( "NPC_FastHeadcrab.Pain" );
 }
 //-----------------------------------------------------------------------------
-// Purpose: 
+// Purpose:
 //-----------------------------------------------------------------------------
 void CFastHeadcrab::DeathSound( const CTakeDamageInfo &info )
 {
@@ -2560,7 +2560,7 @@ void CFastHeadcrab::DeathSound( const CTakeDamageInfo &info )
 
 
 //-----------------------------------------------------------------------------
-// Purpose: 
+// Purpose:
 //-----------------------------------------------------------------------------
 void CFastHeadcrab::PrescheduleThink( void )
 {
@@ -2648,8 +2648,8 @@ void CFastHeadcrab::PrescheduleThink( void )
 
 
 //-----------------------------------------------------------------------------
-// Purpose: 
-// Input  : scheduleType - 
+// Purpose:
+// Input  : scheduleType -
 //-----------------------------------------------------------------------------
 int	CFastHeadcrab::SelectSchedule( void )
 {
@@ -2669,8 +2669,8 @@ int	CFastHeadcrab::SelectSchedule( void )
 }
 
 //-----------------------------------------------------------------------------
-// Purpose: 
-// Input  : scheduleType - 
+// Purpose:
+// Input  : scheduleType -
 //-----------------------------------------------------------------------------
 int CFastHeadcrab::TranslateSchedule( int scheduleType )
 {
@@ -2695,8 +2695,8 @@ int CFastHeadcrab::TranslateSchedule( int scheduleType )
 
 
 //-----------------------------------------------------------------------------
-// Purpose: 
-// Input  : *pTask - 
+// Purpose:
+// Input  : *pTask -
 //-----------------------------------------------------------------------------
 void CFastHeadcrab::RunTask( const Task_t *pTask )
 {
@@ -2704,11 +2704,11 @@ void CFastHeadcrab::RunTask( const Task_t *pTask )
 	{
 	case TASK_RANGE_ATTACK1:
 	case TASK_RANGE_ATTACK2:
-		
+
 		if ( GetEnemy() )
 			// Fast headcrab faces the target in flight.
 			GetMotor()->SetIdealYawAndUpdate( GetEnemy()->GetAbsOrigin() - GetAbsOrigin(), AI_KEEP_YAW_SPEED );
-		
+
 		// Call back up into base headcrab for collision.
 		BaseClass::RunTask( pTask );
 		break;
@@ -2739,8 +2739,8 @@ void CFastHeadcrab::RunTask( const Task_t *pTask )
 
 
 //-----------------------------------------------------------------------------
-// Purpose: 
-// Input  : pTask - 
+// Purpose:
+// Input  : pTask -
 //-----------------------------------------------------------------------------
 void CFastHeadcrab::StartTask( const Task_t *pTask )
 {
@@ -2826,7 +2826,7 @@ LINK_ENTITY_TO_CLASS( npc_headcrab_baby, CBabyCrab );
 
 //-----------------------------------------------------------------------------
 // Purpose: Make the sound of this headcrab chomping a target.
-// Input  : 
+// Input  :
 //-----------------------------------------------------------------------------
 void CFastHeadcrab::BiteSound( void )
 {
@@ -2840,19 +2840,19 @@ void CFastHeadcrab::AttackSound( void )
 
 
 //-----------------------------------------------------------------------------
-// Purpose: 
+// Purpose:
 // Input  :
-// Output : 
+// Output :
 //-----------------------------------------------------------------------------
 float CHeadcrab::MaxYawSpeed ( void )
 {
 	switch ( GetActivity() )
 	{
-	case ACT_IDLE:			
+	case ACT_IDLE:
 		return 30;
 
-	case ACT_RUN:			
-	case ACT_WALK:			
+	case ACT_RUN:
+	case ACT_WALK:
 		return 20;
 
 	case ACT_TURN_LEFT:
@@ -2904,7 +2904,7 @@ void CBaseHeadcrab::BuildScheduleTestBits( void )
 
 
 //-----------------------------------------------------------------------------
-// Purpose: 
+// Purpose:
 //-----------------------------------------------------------------------------
 float CFastHeadcrab::MaxYawSpeed( void )
 {
@@ -3065,7 +3065,7 @@ void CBabyCrab::JumpAttack( bool bRandomJump, const Vector &vecPos, bool bThrown
 		// so if you make the additional height too high, the crab can land on top of the
 		// enemy's head.  If we want to jump high, we'll need to move vecPos to the surface/outside
 		// of the enemy's box.
-		
+
 		float additionalHeight = 0;
 		if ( height < 32 )
 		{
@@ -3167,11 +3167,11 @@ void CBabyCrab::RunTask( const Task_t *pTask )
 	{
 	case TASK_RANGE_ATTACK1:
 	case TASK_RANGE_ATTACK2:
-		
+
 		if ( GetEnemy() )
 			// Fast headcrab faces the target in flight.
 			GetMotor()->SetIdealYawAndUpdate( GetEnemy()->GetAbsOrigin() - GetAbsOrigin(), AI_KEEP_YAW_SPEED );
-		
+
 		// Call back up into base headcrab for collision.
 		BaseClass::RunTask( pTask );
 		break;
@@ -3298,8 +3298,8 @@ void CBabyCrab::StartTask( const Task_t *pTask )
 			CBaseEntity *ground = GetGroundEntity();
 			if( ground )
 			{
-				// If jumping off of a physics object that the player is holding, create a 
-				// solver to prevent the headcrab from colliding with that object for a 
+				// If jumping off of a physics object that the player is holding, create a
+				// solver to prevent the headcrab from colliding with that object for a
 				// short time.
 				if( ground && ground->VPhysicsGetObject() )
 				{
@@ -3310,31 +3310,31 @@ void CBabyCrab::StartTask( const Task_t *pTask )
 				}
 
 
-				Vector vecJumpDir; 
+				Vector vecJumpDir;
 
 				// Jump in some random direction. This way if the person I'm standing on is
 				// against a wall, I'll eventually get away.
-				
+
 				vecJumpDir.z = 0;
 				vecJumpDir.x = 0;
 				vecJumpDir.y = 0;
-				
+
 				while( vecJumpDir.x == 0 && vecJumpDir.y == 0 )
 				{
-					vecJumpDir.x = random->RandomInt( -1, 1 ); 
+					vecJumpDir.x = random->RandomInt( -1, 1 );
 					vecJumpDir.y = random->RandomInt( -1, 1 );
 				}
 
 				vecJumpDir.NormalizeInPlace();
 
 				SetGroundEntity( NULL );
-				
+
 				if( HasHeadroom() )
 				{
 					// Bump up
 					MoveOrigin( Vector( 0, 0, 1 ) );
 				}
-				
+
 #ifdef _MSC_VER
 				SetAbsVelocity( vecJumpDir * 200 * 0.5f + Vector( 0, 0, 100 ) );
 #else
@@ -3490,7 +3490,7 @@ int CBabyCrab::SelectSchedule( void )
 	{
 		if( HasCondition( COND_HEADCRAB_UNHIDE ) )
 		{
-			// We've decided to unhide 
+			// We've decided to unhide
 			return SCHED_HEADCRAB_UNHIDE;
 		}
 
