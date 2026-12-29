@@ -89,14 +89,26 @@ ConVar cl_csm_slopescaledepthbias_c2( "cl_csm_slopescaledepthbias_c2", "4", 0 );
 ConVar cl_csm_slopescaledepthbias_c3( "cl_csm_slopescaledepthbias_c3", "4", 0 );
 ConVar cl_csm_slopescaledepthbias_static( "cl_csm_slopescaledepthbias_static", "4", 0 );
 
+#ifdef BMS_WIN32
+ConVar cl_csm_depthbias_c0( "cl_csm_depthbias_c0", ".00025", 0 );
+ConVar cl_csm_depthbias_c1( "cl_csm_depthbias_c1", ".00025", 0 );
+ConVar cl_csm_depthbias_c2( "cl_csm_depthbias_c2", ".00025", 0 );
+ConVar cl_csm_depthbias_c3( "cl_csm_depthbias_c3", ".00025", 0 );
+#else
 ConVar cl_csm_depthbias_c0( "cl_csm_depthbias_c0", "8.0", 0 );
 ConVar cl_csm_depthbias_c1( "cl_csm_depthbias_c1", "4.0", 0 );
 ConVar cl_csm_depthbias_c2( "cl_csm_depthbias_c2", "2.0", 0 );
 ConVar cl_csm_depthbias_c3( "cl_csm_depthbias_c3", "1.0", 0 );
+#endif
 ConVar cl_csm_depthbias_static( "cl_csm_depthbias_static", ".0005", 0 );
 
+#ifdef BMS_WIN32
+ConVar cl_csm_viewmodel_slopescaledepthbias( "cl_csm_viewmodel_slopescaledepthbias", "1.5", 0 );
+ConVar cl_csm_viewmodel_depthbias( "cl_csm_viewmodel_depthbias", ".00005", 0 );
+#else
 ConVar cl_csm_viewmodel_slopescaledepthbias( "cl_csm_viewmodel_slopescaledepthbias", "1.375", 0 );
 ConVar cl_csm_viewmodel_depthbias( "cl_csm_viewmodel_depthbias", "1.0", 0 );
+#endif
 
 ConVar cl_csm_hack_proj_matrices_for_cull_debugging( "cl_csm_hack_proj_matrices_for_cull_debugging", "0", 0 );
 
