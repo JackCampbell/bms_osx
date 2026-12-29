@@ -275,7 +275,7 @@ bool C_PhysPropClientside::Initialize()
 
 	UpdatePartitionListEntry();
 
-	CollisionProp()->UpdatePartition();
+	CollisionProp()->MarkPartitionHandleDirty();
 
 	SetBlocksLOS( false ); // this should be a small object
 
@@ -785,7 +785,7 @@ static C_BaseEntity *BreakModelCreateRagdoll( C_BaseAnimating *pOwner, breakmode
 	float flBurst = params.defBurstScale * pModel->burstScale;
 	if ( flBurst > 0.0f )
 	{
-		if ( vecVel.IsZero( 0.01f ) )
+		if ( velocity.IsZero( 0.01f ) )
 		{
 			vecVel.Random( -666.0f, 666.0f );
 		}

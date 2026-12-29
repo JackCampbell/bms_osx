@@ -53,8 +53,7 @@ public:
 		// The arrow at the bottom of the panel, rotated about the panel's centre.
 		void SetDirection( const float &flAngle, const int &index )
 		{
-			float flCenterX = GetWide() * 0.5f;
-			float flCenterY = GetTall() * 0.5f;
+			Vector2D vecCenter( GetWide() * 0.5f, GetTall() * 0.5f );
 			float s, c;
 			SinCos( flAngle, &s, &c );
 			float flHalfHeight = GetTall() * 0.025f;
@@ -64,14 +63,14 @@ public:
 			float flY = GetTall() - ( flHalfHeight + flHalfHeight );
 
 			DamageQuad_t quad;
-			quad.verts[3] = Vector( ( ( flX - flOuterHalfWidth - flCenterX ) * c - ( flY - flHalfHeight - flCenterY ) * s ) + flCenterX,
-				( ( flX - flOuterHalfWidth - flCenterX ) * s + ( flY - flHalfHeight - flCenterY ) * c ) + flCenterY, 0.0f );
-			quad.verts[2] = Vector( ( ( flX - flInnerHalfWidth - flCenterX ) * c - ( flY + flHalfHeight - flCenterY ) * s ) + flCenterX,
-				( ( flX - flInnerHalfWidth - flCenterX ) * s + ( flY + flHalfHeight - flCenterY ) * c ) + flCenterY, 0.0f );
-			quad.verts[1] = Vector( ( ( flX + flInnerHalfWidth - flCenterX ) * c - ( flY + flHalfHeight - flCenterY ) * s ) + flCenterX,
-				( ( flX + flInnerHalfWidth - flCenterX ) * s + ( flY + flHalfHeight - flCenterY ) * c ) + flCenterY, 0.0f );
-			quad.verts[0] = Vector( ( ( flX + flOuterHalfWidth - flCenterX ) * c - ( flY - flHalfHeight - flCenterY ) * s ) + flCenterX,
-				( ( flX + flOuterHalfWidth - flCenterX ) * s + ( flY - flHalfHeight - flCenterY ) * c ) + flCenterY, 0.0f );
+			quad.verts[3] = Vector( ( ( flX - flOuterHalfWidth - vecCenter.x ) * c - ( flY - flHalfHeight - vecCenter.y ) * s ) + vecCenter.x,
+				( ( flX - flOuterHalfWidth - vecCenter.x ) * s + ( flY - flHalfHeight - vecCenter.y ) * c ) + vecCenter.y, 0.0f );
+			quad.verts[2] = Vector( ( ( flX - flInnerHalfWidth - vecCenter.x ) * c - ( flY + flHalfHeight - vecCenter.y ) * s ) + vecCenter.x,
+				( ( flX - flInnerHalfWidth - vecCenter.x ) * s + ( flY + flHalfHeight - vecCenter.y ) * c ) + vecCenter.y, 0.0f );
+			quad.verts[1] = Vector( ( ( flX + flInnerHalfWidth - vecCenter.x ) * c - ( flY + flHalfHeight - vecCenter.y ) * s ) + vecCenter.x,
+				( ( flX + flInnerHalfWidth - vecCenter.x ) * s + ( flY + flHalfHeight - vecCenter.y ) * c ) + vecCenter.y, 0.0f );
+			quad.verts[0] = Vector( ( ( flX + flOuterHalfWidth - vecCenter.x ) * c - ( flY - flHalfHeight - vecCenter.y ) * s ) + vecCenter.x,
+				( ( flX + flOuterHalfWidth - vecCenter.x ) * s + ( flY - flHalfHeight - vecCenter.y ) * c ) + vecCenter.y, 0.0f );
 			m_Quads.InsertOrReplace( index, quad );
 			Flash();
 		}
