@@ -2179,7 +2179,6 @@ CSteam3Client &CEngineClient::GetSteam3Client()
 #ifdef BMS_WIN32
 void CEngineClient::UpdateLights()
 #else
-
 void CEngineClient::DecayLights()
 #endif
 {

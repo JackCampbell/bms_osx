@@ -1284,8 +1284,8 @@ bool CNPC_Xontroller::MindControlSelectPawns( int nCount, float flRadius )
 
 			return iFirst < iSecond;
 #else
-			string_t *pFirst = std::find_if( pBegin, pEnd, [=]( string_t strGroup ) { return !V_stricmp( STRING( hFirst->GetEntityName() ), STRING( strGroup ) ); } );
-			string_t *pSecond = std::find_if( pBegin, pEnd, [=]( string_t strGroup ) { return !V_stricmp( STRING( hSecond->GetEntityName() ), STRING( strGroup ) ); } );
+			string_t *pFirst = std::find_if( pBegin, pEnd, [=]( string_t strGroup ) { return !V_stricmp( STRING( strGroup ), STRING( hFirst->GetEntityName() ) ); } );
+			string_t *pSecond = std::find_if( pBegin, pEnd, [=]( string_t strGroup ) { return !V_stricmp( STRING( strGroup ), STRING( hSecond->GetEntityName() ) ); } );
 			if ( pFirst != pSecond )
 				return pFirst < pSecond;
 

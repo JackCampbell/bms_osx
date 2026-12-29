@@ -503,6 +503,14 @@ void RecvProxy_Int64ToInt64( const CRecvProxyData *pData, void *pStruct, void *p
 }
 #endif
 
+#ifdef ENGINE_DLL
+void RecvProxy_Int32ToColor32( const CRecvProxyData *pData, void *pStruct, void *pOut )
+{
+	const uint32 color = LittleDWord( static_cast<uint32>( pData->m_Value.m_Int ) );
+	memcpy( pOut, &color, sizeof( color ) );
+}
+#endif
+
 void RecvProxy_StringToString( const CRecvProxyData *pData, void *pStruct, void *pOut )
 {
 	char *pStrOut = (char*)pOut;
