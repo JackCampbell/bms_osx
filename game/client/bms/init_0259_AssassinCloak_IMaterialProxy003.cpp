@@ -50,13 +50,13 @@ void CProxyAssassinCloak::OnBind( void *pC_BaseEntity )
 	}
 
 	C_BaseAnimating *pAnimating = BindArgToEntity( pC_BaseEntity )->GetBaseAnimating();
-	if ( !pAnimating || pAnimating->IsPlayer() )
+	if ( pAnimating && !pAnimating->IsPlayer() )
 	{
-		SetFloatResult( 0.0f );
+		SetFloatResult( GetCloakBlend( pAnimating ) );
 		return;
 	}
 
-	SetFloatResult( GetCloakBlend( pAnimating ) );
+	SetFloatResult( 0.0f );
 }
 
 EXPOSE_INTERFACE( CProxyAssassinCloak, IMaterialProxy, "AssassinCloak" IMATERIAL_PROXY_INTERFACE_VERSION );
