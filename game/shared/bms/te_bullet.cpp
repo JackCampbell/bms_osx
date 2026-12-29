@@ -609,6 +609,24 @@ static void WeaponBulletPostEffects( const WeaponBulletInfo_t &info, const Weapo
 #endif
 }
 
+static bool TraceToExit( const Vector &vecStart, const Vector &vecDir, Vector &vecEnd, float flStepSize, float flMaxDistance )
+{
+	float flDistance = 0.0f;
+	Vector vecStep = vecDir * flStepSize;
+	vecEnd = vecStart;
+
+	while ( flDistance <= flMaxDistance )
+	{
+		flDistance += flStepSize;
+		vecEnd += vecStep;
+
+		if ( !( enginetrace->GetPointContents_WorldOnly( vecEnd, MASK_ALL ) & MASK_SOLID ) )
+			return true;
+	}
+
+	return false;
+}
+
 static bool HandleBulletImpact( WeaponBulletInfo_t &info, WeaponBulletPath_t &path, bool bLastLayer, Vector &vecStart )
 {
 	if ( path.tr.trace.m_pEnt && path.tr.trace.m_pEnt != path.tr.hEntity.Get() )
@@ -682,7 +700,8 @@ static bool HandleBulletImpact( WeaponBulletInfo_t &info, WeaponBulletPath_t &pa
 	WeaponBulletImpactEffects( info, path );
 #else
 	// This just keeps track of sounds for AIs (it doesn't play anything).
-	Vector vecSoundOrigin = path.tr.trace.endpos;
+	const Vector &vecEndPos = path.tr.trace.endpos;
+	Vector vecSoundOrigin = vecEndPos;
 	if ( path.tr.trace.fraction != 1.0f )
 		vecSoundOrigin = vecSoundOrigin + path.tr.trace.plane.normal * 4.6f;
 	CSoundEnt::InsertSound( SOUND_BULLET_IMPACT, vecSoundOrigin, 320, 0.5f, info.pShooter );
@@ -719,7 +738,7 @@ static bool HandleBulletImpact( WeaponBulletInfo_t &info, WeaponBulletPath_t &pa
 
 		if ( sv_showdamage.GetInt() == 2 || ( sv_showdamage.GetInt() == 1 && path.tr.trace.m_pEnt->IsPlayer() ) )
 		{
-			Vector vecTextPos( path.tr.trace.endpos.x, path.tr.trace.endpos.y, path.tr.trace.endpos.z - 3.0f );
+			Vector vecTextPos( vecEndPos.x, vecEndPos.y, vecEndPos.z - 3.0f );
 			char szText[20];
 			V_snprintf( szText, sizeof( szText ), "%f", dmgInfo.GetDamage() );
 			NDebugOverlay::Text( vecTextPos, szText, false, 4.0f );
@@ -755,21 +774,7 @@ static bool HandleBulletImpact( WeaponBulletInfo_t &info, WeaponBulletPath_t &pa
 	else
 	{
 		// step out of the world brush
-		Vector vecStep = path.vecDir * 12.0f;
-		trExit.startpos = path.tr.trace.endpos;
-		float flDist = 0.0f;
-		bool bExitFound = false;
-		while ( flDist <= 24.0f )
-		{
-			flDist += 12.0f;
-			trExit.startpos += vecStep;
-			if ( !( enginetrace->GetPointContents_WorldOnly( trExit.startpos, MASK_ALL ) & MASK_SOLID ) )
-			{
-				bExitFound = true;
-				break;
-			}
-		}
-		if ( !bExitFound )
+		if ( !TraceToExit( path.tr.trace.endpos, path.vecDir, trExit.startpos, 12.0f, 24.0f ) )
 		{
 			path.flDistance = FLT_MAX;
 			return true;
