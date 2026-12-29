@@ -3537,10 +3537,7 @@ bool CViewRender::DrawMonitors( const CViewSetup &cameraView )
 	int cameraNum;
 	for ( cameraNum = 0; pCameraEnt != NULL; pCameraEnt = pCameraEnt->m_pNext )
 	{
-		if ( !pCameraEnt->IsActive() || pCameraEnt->IsDormant() )
-			continue;
-
-		if ( !pCameraEnt->ShouldRenderThisFrame() )
+		if ( !pCameraEnt->IsActive() || pCameraEnt->IsDormant() || !pCameraEnt->ShouldRenderThisFrame() )
 			continue;
 
 		pCameraEnt->MarkRendered();
