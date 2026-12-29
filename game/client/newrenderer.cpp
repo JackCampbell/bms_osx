@@ -1569,9 +1569,10 @@ void CNewRenderer::SetupShadowAtlas()
 
 void CNewRenderer::SortShadowUpdateQueue()
 {
-	if ( m_ShadowUpdateQueue.Count() > 1 )
+	auto &queue = m_ShadowUpdateQueue;
+	if ( queue.Count() > 1 )
 	{
-		qsort( m_ShadowUpdateQueue.Base(), m_ShadowUpdateQueue.Count(), sizeof( newLightShadowFace_t * ), ( int (*)( const void *, const void * ) )ShadowFaceUpdateCountCompare );
+		qsort( queue.Base(), queue.Count(), sizeof( newLightShadowFace_t * ), ( int (*)( const void *, const void * ) )ShadowFaceUpdateCountCompare );
 	}
 }
 

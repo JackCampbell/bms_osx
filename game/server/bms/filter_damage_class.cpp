@@ -32,7 +32,7 @@ public:
 			}
 
 			if ( info.GetInflictor() && HasSpawnFlags( SF_FILTER_DAMAGE_CLASS_INFLICTOR ) )
-				{
+			{
 				if ( info.GetInflictor()->ClassMatches( STRING( m_iszClass ) ) )
 					return true;
 			}
