@@ -348,10 +348,11 @@ void WeaponBulletImpactEffects( WeaponBulletInfo_t &info, WeaponBulletPath_t &pa
 	trace_t &tr = path.tr.trace;
 
 	// Don't decal nodraw surfaces, except windows
+	bool bDraw = !( tr.surface.flags & ( SURF_SKY | SURF_HINT | SURF_SKIP ) );
 	if ( ( tr.surface.flags & SURF_NODRAW ) && !( tr.contents & CONTENTS_WINDOW ) )
 		return;
 
-	if ( tr.surface.flags & ( SURF_SKY | SURF_HINT | SURF_SKIP ) )
+	if ( !bDraw )
 		return;
 
 	if ( path.bHitWater && path.bInWater == info.bStartInWater &&
