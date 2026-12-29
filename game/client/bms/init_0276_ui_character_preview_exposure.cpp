@@ -81,7 +81,7 @@ KeyValues *ProxyUI_GetCharacterManifest()
 	if ( !s_pCharacterManifest )
 	{
 		KeyValues *pManifest = new KeyValues( "playermodel_manifest.txt" );
-		if ( !pManifest->LoadFromFile( filesystem, "scripts/playermodel_manifest.txt", "MOD" ) )
+		if ( !pManifest->LoadFromFile( g_pFullFileSystem, "scripts/playermodel_manifest.txt", "MOD" ) )
 		{
 			Warning( "Failed to open scripts/playermodel_manifest.txt\n" );
 			pManifest->deleteThis();
@@ -121,10 +121,10 @@ int ProxyUI_GetCharacterSkinCount( KeyValues *pCharacter )
 		return 1;
 
 	int nSkins = 1;
-	MDLHandle_t hMDL = mdlcache->FindMDL( pCharacter->GetString( "model", "models/error.mdl" ) );
-	if ( !mdlcache->IsErrorModel( hMDL ) )
+	MDLHandle_t hMDL = g_pMDLCache->FindMDL( pCharacter->GetString( "model", "models/error.mdl" ) );
+	if ( !g_pMDLCache->IsErrorModel( hMDL ) )
 	{
-		studiohdr_t *pStudioHdr = mdlcache->GetStudioHdr( hMDL );
+		studiohdr_t *pStudioHdr = g_pMDLCache->GetStudioHdr( hMDL );
 #ifdef _MSC_VER
 		if ( pStudioHdr )
 		{
@@ -137,7 +137,7 @@ int ProxyUI_GetCharacterSkinCount( KeyValues *pCharacter )
 			nSkins = pStudioHdr->numskinfamilies;
 #endif
 	}
-	mdlcache->Release( hMDL );
+	g_pMDLCache->Release( hMDL );
 	return nSkins;
 }
 
@@ -248,7 +248,7 @@ void ProxyUICharacterPreview::UpdateCamera()
 	float flHeight = 72.0f;
 	if ( m_RootMDL.m_MDL.GetMDL() != MDLHANDLE_INVALID )
 	{
-		studiohdr_t *pStudioHdr = mdlcache->GetStudioHdr( m_RootMDL.m_MDL.GetMDL() );
+		studiohdr_t *pStudioHdr = g_pMDLCache->GetStudioHdr( m_RootMDL.m_MDL.GetMDL() );
 		if ( pStudioHdr )
 		{
 			float flHullHeight = pStudioHdr->hull_max.z - pStudioHdr->hull_min.z;
@@ -265,7 +265,7 @@ void ProxyUICharacterPreview::UpdateCamera()
 
 static inline studiohdr_t *GetRootStudioHdr( CMDL &mdl )
 {
-	return mdlcache->GetStudioHdr( mdl.GetMDL() );
+	return g_pMDLCache->GetStudioHdr( mdl.GetMDL() );
 }
 
 int ProxyUICharacterPreview::LookupSequence( const char *pActivityName )
@@ -273,7 +273,7 @@ int ProxyUICharacterPreview::LookupSequence( const char *pActivityName )
 	if ( m_RootMDL.m_MDL.GetMDL() == MDLHANDLE_INVALID )
 		return 0;
 
-	CStudioHdr studioHdr( GetRootStudioHdr( m_RootMDL.m_MDL ), mdlcache );
+	CStudioHdr studioHdr( GetRootStudioHdr( m_RootMDL.m_MDL ), g_pMDLCache );
 	if ( studioHdr.IsValid() )
 	{
 		int nCount = studioHdr.GetNumSeq();
@@ -319,7 +319,7 @@ void ProxyUICharacterPreview::SetModel( const char *pName, int nSkin )
 	if ( m_RootMDL.m_MDL.GetMDL() == MDLHANDLE_INVALID )
 		return;
 
-	studiohdr_t *pStudioHdr = mdlcache->GetStudioHdr( m_RootMDL.m_MDL.GetMDL() );
+	studiohdr_t *pStudioHdr = g_pMDLCache->GetStudioHdr( m_RootMDL.m_MDL.GetMDL() );
 	int nNumSkins = pStudioHdr ? pStudioHdr->numskinfamilies : 1;
 	int nMaxSkin = Max( 0, nNumSkins - 1 );
 	nSkin = clamp( nSkin, 0, nMaxSkin );
