@@ -593,7 +593,7 @@ void DrawGBSkin_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 	bool bHasRimMaskMap = bHasSpecularExponentTexture && bHasRimLight && (info.m_nRimMask != -1) && ( params[info.m_nRimMask]->GetIntValue() != 0 );
 
 	float fBlendFactor=( info.m_nDetailTextureBlendFactor == -1 )? 1 : params[info.m_nDetailTextureBlendFactor]->GetFloatValue();
-	bool hasDetailTexture = !bPom && !bHasWebShader && IsTextureSet( info.m_nDetail, params );
+	bool hasDetailTexture = !bPom && !bHasWebShader && ( info.m_nDetail != -1 ) && params[info.m_nDetail]->IsTexture();
 	int nDetailBlendMode = ( hasDetailTexture && info.m_nDetailTextureCombineMode != -1 ) ? params[info.m_nDetailTextureCombineMode]->GetIntValue() : 0;
 
 	bool bBlendTintByBaseAlpha = IsBoolSet( info.m_nBlendTintByBaseAlpha, params ) && !bHasSelfIllum;	// Pixel shader can't do both BLENDTINTBYBASEALPHA and SELFILLUM, so let selfillum win
@@ -1315,11 +1315,7 @@ void DrawGBSkin_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 		bool bHasBaseAlphaPhongMask = (info.m_nBaseMapAlphaPhongMask != -1) && ( params[info.m_nBaseMapAlphaPhongMask]->GetIntValue() != 0 );
 		float fHasBaseAlphaPhongMask = bHasBaseAlphaPhongMask ? 1 : 0;
 		// Controls for lerp-style paths through shader code
-		float vShaderControls[4];
-		vShaderControls[0] = fHasBaseAlphaPhongMask;
-		vShaderControls[1] = 0.0f;
-		vShaderControls[2] = flTintReplacementAmount;
-		vShaderControls[3] = fInvertPhongMask;
+		float vShaderControls[4] = { fHasBaseAlphaPhongMask, 0.0f, flTintReplacementAmount, fInvertPhongMask };
 		DynamicCmdsOut.SetPixelShaderConstant( 27, vShaderControls, 1 );
 
 		if ( bHasSelfIllumFresnel )
@@ -1404,7 +1400,7 @@ void DrawGBSkin_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 			vRimBoost[3] = params[info.m_nRimLightBoost]->GetFloatValue();
 		}
 
-		Vector4D vRimMaskControl( 0, 0, 0, 0 );
+		float vRimMaskControl[4] = {0, 0, 0, 0};
 		vRimMaskControl[0] = bHasRimMaskMap ? params[info.m_nRimMask]->GetFloatValue() : 0.0f;
 
 		if ( bHasWebShader )
@@ -1419,7 +1415,7 @@ void DrawGBSkin_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 		}
 
 		// Rim mask...if this is true, use alpha channel of spec exponent texture to mask the rim term
-		DynamicCmdsOut.SetPixelShaderConstant( 13, vRimMaskControl.Base(), 1 );
+		DynamicCmdsOut.SetPixelShaderConstant( 13, vRimMaskControl, 1 );
 
 		// If it's all zeros, there was no constant tint in the vmt
 		if ( (vSpecularTint[0] == 0.0f) && (vSpecularTint[1] == 0.0f) && (vSpecularTint[2] == 0.0f) )
