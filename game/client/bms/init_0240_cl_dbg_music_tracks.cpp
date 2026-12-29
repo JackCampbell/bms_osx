@@ -292,10 +292,14 @@ float CBlackMesaMusicTrackManager::ComputeTimeToNextMeasure( ActiveMusicTrack_t 
 
 	if ( pActiveTrack->m_pChannel && pActiveTrack->m_pChannel->IsValid() )
 	{
-		int nSampleRate = pActiveTrack->m_pChannel->GetSampleRate();
+#if defined( LINUX ) && !defined( PLATFORM_64BITS )
+		int nSamples = pActiveTrack->m_pChannel->GetSampleCount();
+#else
+		int nSamples = pActiveTrack->m_pChannel->GetSampleRate();
+#endif
 		int nPosition = pActiveTrack->m_pChannel->GetSamplePosition();
 		float flPlaybackRate = pActiveTrack->m_pChannel->GetPlaybackRate();
-		float flSecondsPlayed = ( (float)abs( nPosition ) / (float)nSampleRate ) * flPlaybackRate;
+		float flSecondsPlayed = ( (float)abs( nPosition ) / (float)nSamples ) * flPlaybackRate;
 		float flMeasures = ceil( flSecondsPlayed / track.m_flMeasureLength );
 		flTimeToNextMeasure = ( flMeasures * track.m_flMeasureLength ) - flSecondsPlayed;
 	}

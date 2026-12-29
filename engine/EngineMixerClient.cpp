@@ -30,6 +30,11 @@ public:
 	virtual int GetSampleCount();
 	virtual float GetDuration();
 	virtual int GetSampleRate();
+#elif defined( LINUX ) && !defined( PLATFORM_64BITS )
+	virtual int GetSamplePosition();
+	virtual int GetSampleCount();
+	virtual float GetPlaybackRate();
+	virtual int GetSampleRate();
 #else
 	virtual int GetSamplePosition();
 	virtual int GetSampleRate();
