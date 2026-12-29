@@ -151,6 +151,14 @@ END_PREDICTION_DATA()
 
 LINK_ENTITY_TO_CLASS( weapon_satchel, CWeapon_Satchel );
 
+CWeapon_Satchel::~CWeapon_Satchel()
+{
+#ifndef CLIENT_DLL
+	if ( HasActiveSatchels() )
+		DetonateAllSatchels();
+#endif
+}
+
 const char *CWeapon_Satchel::GetViewModel( int viewmodelindex ) const
 {
 	if ( viewmodelindex == 1 )
@@ -266,14 +274,6 @@ void CWeapon_Satchel::PrimaryAttack( void )
 #endif
 }
 
-CWeapon_Satchel::~CWeapon_Satchel()
-{
-#ifndef CLIENT_DLL
-	if ( HasActiveSatchels() )
-		DetonateAllSatchels();
-#endif
-}
-
 void CWeapon_Satchel::ItemPostFrame( void )
 {
 	BaseClass::ItemPostFrame();
@@ -317,6 +317,16 @@ void CWeapon_Satchel::SecondaryAttack( void )
 	{
 		SetNextReload( gpGlobals->curtime + 0.2f );
 	}
+}
+
+CWeapon_Satchel::CWeapon_Satchel()
+{
+	m_bFiresUnderwater = true;
+	m_bAltFiresUnderwater = true;
+
+	m_bRadio = false;
+	m_flNextTurnKey = FLT_MAX;
+	m_flTimeRadioIdle = FLT_MAX;
 }
 
 void CWeapon_Satchel::SetNextRadioDeployTime( const float &flTime )
@@ -416,16 +426,6 @@ void CWeapon_Satchel::DetonateAllSatchels( void )
 	m_SatchelList.RemoveAll();
 }
 #endif
-
-CWeapon_Satchel::CWeapon_Satchel()
-{
-	m_bFiresUnderwater = true;
-	m_bAltFiresUnderwater = true;
-
-	m_bRadio = false;
-	m_flNextTurnKey = FLT_MAX;
-	m_flTimeRadioIdle = FLT_MAX;
-}
 
 #ifndef CLIENT_DLL
 void CWeapon_Satchel::AddSatchel( CBlackMesaBaseDetonator *pSatchel )

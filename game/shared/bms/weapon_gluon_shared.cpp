@@ -81,27 +81,6 @@ const Vector &CWeapon_Gluon::GetBulletSpread( WeaponAttackMode_t mode ) const
 	return vecBulletSpread;
 }
 
-void CWeapon_Gluon::ItemPostFrame( void )
-{
-	CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
-	if ( !pPlayer )
-	{
-		CancelPrimaryAttack();
-		return;
-	}
-
-	if ( pPlayer->m_afButtonReleased & IN_ATTACK )
-	{
-		CancelPrimaryAttack();
-	}
-
-#ifndef CLIENT_DLL
-	SetRadiationChargeState( pPlayer->GetRadiationChargeState() );
-#endif
-
-	BaseClass::ItemPostFrame();
-}
-
 void CWeapon_Gluon::PrimaryAttack( void )
 {
 	CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
@@ -165,31 +144,6 @@ void CWeapon_Gluon::PrimaryAttack( void )
 	}
 }
 
-void CWeapon_Gluon::Drop( const Vector &vecVelocity )
-{
-	CancelPrimaryAttack();
-	BaseClass::Drop( vecVelocity );
-}
-
-bool CWeapon_Gluon::Holster( CBaseCombatWeapon *pSwitchingTo )
-{
-	CancelPrimaryAttack();
-	return BaseClass::Holster( pSwitchingTo );
-}
-
-void CWeapon_Gluon::PrecacheGluonParticle( const char *pszName )
-{
-	PrecacheParticleSystem( pszName );
-	PrecacheParticleSystem( ( CUtlString( "" ) + pszName + "_thirdperson" ).Get() );
-}
-
-void CWeapon_Gluon::PrecacheGluonParticleWithCharge( const char *pszName )
-{
-	PrecacheParticleSystem( pszName );
-	PrecacheParticleSystem( ( CUtlString( "" ) + pszName + "_thirdperson" ).Get() );
-	PrecacheParticleSystem( ( CUtlString( "" ) + pszName + "_supercharge" ).Get() );
-}
-
 void CWeapon_Gluon::Precache( void )
 {
 	PrecacheGluonParticleWithCharge( "gluon_beam_burst" );
@@ -216,6 +170,52 @@ void CWeapon_Gluon::Precache( void )
 	PrecacheMaterial( "effects/gluon_burn_trail" );
 
 	BaseClass::Precache();
+}
+
+void CWeapon_Gluon::Drop( const Vector &vecVelocity )
+{
+	CancelPrimaryAttack();
+	BaseClass::Drop( vecVelocity );
+}
+
+bool CWeapon_Gluon::Holster( CBaseCombatWeapon *pSwitchingTo )
+{
+	CancelPrimaryAttack();
+	return BaseClass::Holster( pSwitchingTo );
+}
+
+void CWeapon_Gluon::ItemPostFrame( void )
+{
+	CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
+	if ( !pPlayer )
+	{
+		CancelPrimaryAttack();
+		return;
+	}
+
+	if ( pPlayer->m_afButtonReleased & IN_ATTACK )
+	{
+		CancelPrimaryAttack();
+	}
+
+#ifndef CLIENT_DLL
+	SetRadiationChargeState( pPlayer->GetRadiationChargeState() );
+#endif
+
+	BaseClass::ItemPostFrame();
+}
+
+void CWeapon_Gluon::PrecacheGluonParticle( const char *pszName )
+{
+	PrecacheParticleSystem( pszName );
+	PrecacheParticleSystem( ( CUtlString( "" ) + pszName + "_thirdperson" ).Get() );
+}
+
+void CWeapon_Gluon::PrecacheGluonParticleWithCharge( const char *pszName )
+{
+	PrecacheParticleSystem( pszName );
+	PrecacheParticleSystem( ( CUtlString( "" ) + pszName + "_thirdperson" ).Get() );
+	PrecacheParticleSystem( ( CUtlString( "" ) + pszName + "_supercharge" ).Get() );
 }
 
 void CWeapon_Gluon::CancelPrimaryAttack( void )

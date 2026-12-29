@@ -1239,23 +1239,6 @@ void CGameMovement::Reset( void )
 	player = NULL;
 }
 
-bool CGameMovement::IsMovingPlayerStuck( void ) const
-{
-	return m_bProcessingMovement && !m_bInStuckTest && player && player->m_StuckLast > 0;
-}
-
-CBasePlayer *CGameMovement::GetMovingPlayer( void ) const
-{
-	if ( m_bProcessingMovement )
-		return player;
-
-	return NULL;
-}
-
-void CGameMovement::UnblockPusher( CBasePlayer *pPlayer, CBaseEntity *pPusher )
-{
-}
-
 void CGameMovement::SetupMovementBounds( CMoveData *pMove )
 {
 	if ( m_pTraceListData )
@@ -3427,6 +3410,23 @@ int CGameMovement::ClipVelocity( Vector& in, Vector& normal, Vector& out, float 
 
 	// Return blocking flags.
 	return blocked;
+}
+
+bool CGameMovement::IsMovingPlayerStuck( void ) const
+{
+	return m_bProcessingMovement && !m_bInStuckTest && player && player->m_StuckLast > 0;
+}
+
+CBasePlayer *CGameMovement::GetMovingPlayer( void ) const
+{
+	if ( m_bProcessingMovement )
+		return player;
+
+	return NULL;
+}
+
+void CGameMovement::UnblockPusher( CBasePlayer *pPlayer, CBaseEntity *pPusher )
+{
 }
 
 //-----------------------------------------------------------------------------

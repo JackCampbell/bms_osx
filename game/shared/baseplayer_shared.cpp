@@ -2075,12 +2075,6 @@ void CBasePlayer::UpdateUnderwaterState( void )
 }
 
 
-void CBasePlayer::GetAimAngles( QAngle &angles )
-{
-	angles = EyeAngles();
-	angles += m_Local.m_vecPunchAngle;
-}
-
 #line 2089
 
 //-----------------------------------------------------------------------------
@@ -2172,6 +2166,12 @@ void CBasePlayer::ForceButtons( int nButtons )
 void CBasePlayer::UnforceButtons( int nButtons )
 {
 	m_afButtonForced &= ~nButtons;
+}
+
+void CBasePlayer::GetAimAngles( QAngle &angles )
+{
+	angles = EyeAngles();
+	angles += m_Local.m_vecPunchAngle;
 }
 
 #else // !CLIENT_DLL
