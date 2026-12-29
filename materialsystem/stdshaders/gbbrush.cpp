@@ -1039,8 +1039,8 @@ void DrawGBBrush_DX9( CBaseVSShader *pShader, IMaterialVar** params, bool hasFla
 				pContextData->m_SemiStaticCmdsOut.SetPixelShaderConstant( 68, vMossParams, 1 );
 
 				float vMossAngles[4];
-				vMossAngles[0] = cosf( DEG2RAD( GetFloatParam( info.m_nMossAngleTheta, params, 0.0f ) * 0.5f ) );
-				vMossAngles[1] = cosf( DEG2RAD( GetFloatParam( info.m_nMossAnglePhi, params, 0.0f ) * 0.5f ) );
+				vMossAngles[0] = cosf( DEG2RAD( GetFloatParam( info.m_nMossAngleTheta, params, 0.0f ) ) * 0.5f );
+				vMossAngles[1] = cosf( DEG2RAD( GetFloatParam( info.m_nMossAnglePhi, params, 0.0f ) ) * 0.5f );
 				if ( info.m_nMossAngleFalloff != -1 )
 					vMossAngles[2] = params[info.m_nMossAngleFalloff]->GetFloatValue();
 				else
@@ -1063,8 +1063,8 @@ void DrawGBBrush_DX9( CBaseVSShader *pShader, IMaterialVar** params, bool hasFla
 				float vMossParams[4] = { vMossRefDirection[0], vMossRefDirection[1], vMossRefDirection[2], flMossScale };
 				pContextData->m_SemiStaticCmdsOut.SetPixelShaderConstant( 68, vMossParams, 1 );
 
-				float flCosTheta = ( info.m_nMossAngleTheta != -1 ) ? cosf( DEG2RAD( params[info.m_nMossAngleTheta]->GetFloatValue() * 0.5f ) ) : 1.0f;
-				float flCosPhi = ( info.m_nMossAnglePhi != -1 ) ? cosf( DEG2RAD( params[info.m_nMossAnglePhi]->GetFloatValue() * 0.5f ) ) : 1.0f;
+				float flCosTheta = ( info.m_nMossAngleTheta != -1 ) ? cosf( DEG2RAD( params[info.m_nMossAngleTheta]->GetFloatValue() ) * 0.5f ) : 1.0f;
+				float flCosPhi = ( info.m_nMossAnglePhi != -1 ) ? cosf( DEG2RAD( params[info.m_nMossAnglePhi]->GetFloatValue() ) * 0.5f ) : 1.0f;
 				float vMossAngles[4] = { flCosTheta, flCosPhi, GetFloatParam( info.m_nMossAngleFalloff, params, 0.0f ), GetFloatParam( info.m_nMossBlendFactor, params, 0.0f ) };
 #endif
 				pContextData->m_SemiStaticCmdsOut.SetPixelShaderConstant( 69, vMossAngles, 1 );

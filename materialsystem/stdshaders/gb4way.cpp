@@ -782,8 +782,8 @@ void DrawGB4Way( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynamicAP
 				}
 				vBlendParams[ 48 ] = flMossScale / flSeamlessScale;
 #endif
-				vBlendParams[ 49 ] = cosf( DEG2RAD( GetFloatParam( info.m_nMossAngleTheta, params, 0.0f ) * 0.5f ) );
-				vBlendParams[ 50 ] = cosf( DEG2RAD( GetFloatParam( info.m_nMossAnglePhi, params, 0.0f ) * 0.5f ) );
+				vBlendParams[ 49 ] = cosf( DEG2RAD( GetFloatParam( info.m_nMossAngleTheta, params, 0.0f ) ) * 0.5f );
+				vBlendParams[ 50 ] = cosf( DEG2RAD( GetFloatParam( info.m_nMossAnglePhi, params, 0.0f ) ) * 0.5f );
 				vBlendParams[ 51 ] = GetFloatParam( info.m_nMossAngleFalloff, params, 0.0f );
 				vBlendParams[ 52 ] = GetFloatParam( info.m_nMossBlendFactor, params, 0.0f );
 			}
