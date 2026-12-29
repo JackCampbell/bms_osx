@@ -503,15 +503,10 @@ void DrawGBBrush_DX9( CBaseVSShader *pShader, IMaterialVar** params, bool hasFla
 			bool bSeamlessMapping = ( ( info.m_nSeamlessMappingScale != -1 ) && 
 									  ( params[info.m_nSeamlessMappingScale]->GetFloatValue() != 0.0 ) );
 
-#ifdef _MSC_VER
 			int nSpecMode = ( !pContextData->m_bForceMinimal && info.m_nSpecMapMode != -1 ) ? params[info.m_nSpecMapMode]->GetIntValue() : 0;
-			bool bHasSpecMap = !hasSelfIllum && nSpecMode && IsTextureSet( info.m_nSpecMapTexture, params );
+			bool bHasSpecMap = !hasSelfIllum && nSpecMode && ( info.m_nSpecMapTexture != -1 ) && params[info.m_nSpecMapTexture]->IsTexture();
 			int nMossMode = ( !pContextData->m_bForceMinimal && info.m_nMossEnable != -1 ) ? params[info.m_nMossEnable]->GetIntValue() : 0;
-			bool bHasMoss = !hasSelfIllum && nMossMode && IsTextureSet( info.m_nMossTexture, params );
-#else
-			bool bHasSpecMap = !pContextData->m_bForceMinimal && !hasSelfIllum && GetIntParam( info.m_nSpecMapMode, params ) && IsTextureSet( info.m_nSpecMapTexture, params );
-			bool bHasMoss = !pContextData->m_bForceMinimal && !hasSelfIllum && GetIntParam( info.m_nMossEnable, params ) && IsTextureSet( info.m_nMossTexture, params );
-#endif
+			bool bHasMoss = !hasSelfIllum && nMossMode && ( info.m_nMossTexture != -1 ) && params[info.m_nMossTexture]->IsTexture();
 
 			if ( bNeedRegenStaticCmds )
 			{
@@ -591,7 +586,6 @@ void DrawGBBrush_DX9( CBaseVSShader *pShader, IMaterialVar** params, bool hasFla
 				}
 
 				pShaderShadow->EnableTexture( SHADER_SAMPLER1, true );
-#ifdef _MSC_VER
 				if( g_pHardwareConfig->GetHDRType() == HDR_TYPE_NONE )
 				{
 					pShaderShadow->EnableSRGBRead( SHADER_SAMPLER1, true );
@@ -599,23 +593,17 @@ void DrawGBBrush_DX9( CBaseVSShader *pShader, IMaterialVar** params, bool hasFla
 				else
 				{
 					pShaderShadow->EnableSRGBRead( SHADER_SAMPLER1, false );
-#else
-				if( g_pHardwareConfig->GetHDRType() != HDR_TYPE_NONE )
-				{
-					pShaderShadow->EnableSRGBRead( SHADER_SAMPLER1, false );
-				}
-				else
-				{
-					pShaderShadow->EnableSRGBRead( SHADER_SAMPLER1, true );
-#endif
 				}
 
-				if( hasEnvmap )
+				if( hasEnvmap || ( IsX360() && hasFlashlight ) )
 				{
-					pShaderShadow->EnableTexture( SHADER_SAMPLER2, true );
-					if( g_pHardwareConfig->GetHDRType() == HDR_TYPE_NONE )
+					if( hasEnvmap )
 					{
-						pShaderShadow->EnableSRGBRead( SHADER_SAMPLER2, true );
+						pShaderShadow->EnableTexture( SHADER_SAMPLER2, true );
+						if( g_pHardwareConfig->GetHDRType() == HDR_TYPE_NONE )
+						{
+							pShaderShadow->EnableSRGBRead( SHADER_SAMPLER2, true );
+						}
 					}
 				}
 
@@ -754,10 +742,6 @@ void DrawGBBrush_DX9( CBaseVSShader *pShader, IMaterialVar** params, bool hasFla
 #endif
 #else
 				DECLARE_STATIC_PIXEL_SHADER( gbbrush_ps30 );
-#ifndef _MSC_VER
-				int nMossMode = GetIntParam( info.m_nMossEnable, params );
-				int nSpecMode = GetIntParam( info.m_nSpecMapMode, params );
-#endif
 				SET_STATIC_PIXEL_SHADER_COMBO( MOSS, bHasMoss ? nMossMode : 0 );
 				SET_STATIC_PIXEL_SHADER_COMBO( NEW_SPECMAP, bHasSpecMap ? nSpecMode : 0 );
 #endif
@@ -887,11 +871,7 @@ void DrawGBBrush_DX9( CBaseVSShader *pShader, IMaterialVar** params, bool hasFla
 			bool bUsingContrast = hasEnvmap && ( (envmapContrast != 0.0f) && (envmapContrast != 1.0f) ) && (envmapSaturation != 1.0f);
 			bool bUsingFresnel = hasEnvmap && (fresnelReflection != 1.0f);
 			bool bUsingSelfIllumTint = IS_FLAG_SET(MATERIAL_VAR_SELFILLUM) && (selfIllumTintVal[0] != 1.0f || selfIllumTintVal[1] != 1.0f || selfIllumTintVal[2] != 1.0f); 
-#ifdef _MSC_VER
 			if ( bUsingContrast || bUsingFresnel || bUsingSelfIllumTint || !g_pConfig->bShowSpecular )
-#else
-			if ( bUsingSelfIllumTint || bUsingContrast || bUsingFresnel || !g_pConfig->bShowSpecular )
-#endif
 			{
 				pContextData->m_bPixelShaderFastPath = false;
 			}
@@ -1000,15 +980,10 @@ void DrawGBBrush_DX9( CBaseVSShader *pShader, IMaterialVar** params, bool hasFla
 					pContextData->m_SemiStaticCmdsOut.BindTexture( pShader, SHADER_SAMPLER3, info.m_nBlendModulateTexture, -1 );
 			}
 
-#ifdef _MSC_VER
 			int nSpecMode = ( !pContextData->m_bForceMinimal && info.m_nSpecMapMode != -1 ) ? params[info.m_nSpecMapMode]->GetIntValue() : 0;
-			bool bHasSpecMap = !hasSelfIllum && nSpecMode && IsTextureSet( info.m_nSpecMapTexture, params );
+			bool bHasSpecMap = !hasSelfIllum && nSpecMode && ( info.m_nSpecMapTexture != -1 ) && params[info.m_nSpecMapTexture]->IsTexture();
 			int nMossMode = ( !pContextData->m_bForceMinimal && info.m_nMossEnable != -1 ) ? params[info.m_nMossEnable]->GetIntValue() : 0;
-			bool bHasMoss = !hasSelfIllum && nMossMode && IsTextureSet( info.m_nMossTexture, params );
-#else
-			bool bHasSpecMap = !pContextData->m_bForceMinimal && !hasSelfIllum && GetIntParam( info.m_nSpecMapMode, params ) && IsTextureSet( info.m_nSpecMapTexture, params );
-			bool bHasMoss = !pContextData->m_bForceMinimal && !hasSelfIllum && GetIntParam( info.m_nMossEnable, params ) && IsTextureSet( info.m_nMossTexture, params );
-#endif
+			bool bHasMoss = !hasSelfIllum && nMossMode && ( info.m_nMossTexture != -1 ) && params[info.m_nMossTexture]->IsTexture();
 			if ( bHasSpecMap )
 			{
 				if ( pContextData->m_bOnePixelTextures )
@@ -1050,17 +1025,20 @@ void DrawGBBrush_DX9( CBaseVSShader *pShader, IMaterialVar** params, bool hasFla
 				else
 					vMossAngles[3] = 0.0f;
 #else
-				const float *vMossRefDirection = params[info.m_nMossRefDirection]->GetVecValue();
-				float flMossScale;
-				if ( params[info.m_nSeamlessMappingScale]->GetFloatValue() > 0.0f )
+				float vMossParams[4];
+				params[info.m_nMossRefDirection]->GetVecValue( vMossParams, 3 );
+				float flSeamlessScale = params[info.m_nSeamlessMappingScale]->GetFloatValue();
+				if ( flSeamlessScale > 0.0f )
 				{
-					flMossScale = GetFloatParam( info.m_nMossScale, params, 1.0f ) / ( params[info.m_nMossScaleTurnOnAbsolute]->GetIntValue() ? 1.0f : params[info.m_nSeamlessMappingScale]->GetFloatValue() );
+					vMossParams[3] = GetFloatParam( info.m_nMossScale, params, 1.0f );
+					if ( params[info.m_nMossScaleTurnOnAbsolute]->GetIntValue() )
+						flSeamlessScale = 1.0f;
+					vMossParams[3] /= flSeamlessScale;
 				}
 				else
 				{
-					flMossScale = GetFloatParam( info.m_nMossScale, params, 1.0f );
+					vMossParams[3] = GetFloatParam( info.m_nMossScale, params, 1.0f );
 				}
-				float vMossParams[4] = { vMossRefDirection[0], vMossRefDirection[1], vMossRefDirection[2], flMossScale };
 				pContextData->m_SemiStaticCmdsOut.SetPixelShaderConstant( 68, vMossParams, 1 );
 
 				float flCosTheta = ( info.m_nMossAngleTheta != -1 ) ? cosf( DEG2RAD( params[info.m_nMossAngleTheta]->GetFloatValue() ) * 0.5f ) : 1.0f;
@@ -1234,9 +1212,12 @@ void DrawGBBrush_DX9( CBaseVSShader *pShader, IMaterialVar** params, bool hasFla
 		bool bPom = r_pom_enabled.GetBool() && !pContextData->m_bForceMinimal && ( info.m_nHeightMap != -1 ) && params[info.m_nHeightMap]->IsTexture();
 		if ( bPom )
 		{
+			float vPomScale[4] = { 0.0f };
 			float flPomScale = params[info.m_nPOMScale]->GetFloatValue();
 			float flPomScaleY = params[info.m_nPOMScaleY]->GetFloatValue();
-			DynamicCmdsOut.SetPixelShaderConstant4( 41, flPomScale, ( flPomScaleY > FLT_EPSILON ) ? flPomScaleY : flPomScale, 0.0f, 0.0f );
+			vPomScale[0] = flPomScale;
+			vPomScale[1] = ( flPomScaleY > FLT_EPSILON ) ? flPomScaleY : flPomScale;
+			DynamicCmdsOut.SetPixelShaderConstant( 41, vPomScale, 1 );
 
 			float vPomSamples[4] = { ( float )params[info.m_nPOMMaxSamples]->GetIntValue(), ( float )params[info.m_nPOMMinSamples]->GetIntValue(), 0.0f, 0.0f };
 			DynamicCmdsOut.SetPixelShaderConstant( 42, vPomSamples, 1 );
