@@ -658,7 +658,7 @@ void CWeapon_Crossbow::WeaponIdle( void )
 #ifdef CLIENT_DLL
 void CWeapon_Crossbow::UpdateBoltAdvance( void )
 {
-	if ( m_bBoltAdvancing && m_nBoltAdvancePoseParam >= 0 )
+	if ( m_bBoltAdvancing && m_nBoltAdvancePoseParam > -1 )
 	{
 		UpdateBoltAdvancePoseParam();
 	}
