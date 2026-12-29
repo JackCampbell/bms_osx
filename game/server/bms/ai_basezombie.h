@@ -183,7 +183,6 @@ public:
 
 	// Swatting physics objects
 	int GetSwatActivity( void );
-	bool FindNearestPhysicsObject( int iMaxMass );
 	float DistToPhysicsEnt( void );
 
 	CBaseEntity *ClawAttack( float flDist, int iDamage, QAngle &qaViewPunch, Vector &vecVelocityPunch, int BloodOrigin );
@@ -241,6 +240,9 @@ public:
 	virtual void PoundSound();
 
 	virtual HeadcrabRelease_t ShouldReleaseHeadcrab( const CTakeDamageInfo &info, float flDamageThreshold );
+
+private:
+	bool FindNearestPhysicsObject( int iMaxMass );
 
 public:
 	class CAngryZombieCounter : public CAutoGameSystem
