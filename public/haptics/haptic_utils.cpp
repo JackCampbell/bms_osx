@@ -369,7 +369,7 @@ void HapticProcessSound(const char* soundname, int entIndex)
 #ifdef CLIENT_DLL
 
 // NVNT add || defined(OTHER_DEFINITION) if your game uses vehicles.
-#if defined( HL2_CLIENT_DLL )
+#if defined( HL2_CLIENT_DLL ) && !defined( BMS_WIN32 )
 #define HAPTIC_VEHICLE_DEFAULT "1"
 #else
 #define HAPTIC_VEHICLE_DEFAULT "0"

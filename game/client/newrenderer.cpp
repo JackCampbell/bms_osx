@@ -48,10 +48,17 @@ ConVar nr_shadow_rad_Med( "nr_shadow_rad_Med", "1.5", FCVAR_ARCHIVE );
 ConVar nr_shadow_rad_High( "nr_shadow_rad_High", "2.0", FCVAR_ARCHIVE );
 ConVar nr_shadow_rad_override( "nr_shadow_rad_override", "0", 0 );
 ConVar nr_shadow_rad_radius( "nr_shadow_rad_radius", "1.0", 0 );
+#ifdef _MSC_VER
+ConVar nr_shadow_biasoverwrite( "nr_shadow_biasoverwrite", "0", 0 );
+ConVar nr_shadow_biasnormaloffset( "nr_shadow_biasnormaloffset", "1.0", 0 );
+ConVar nr_shadow_biasdepth( "nr_shadow_biasdepth", "0.0002", 0 );
+ConVar nr_shadow_biasslope( "nr_shadow_biasslope", "0.2", 0 );
+#else
 ConVar nr_shadow_biasoverwrite( "nr_shadow_biasoverwrite", "1", 0 );
 ConVar nr_shadow_biasnormaloffset( "nr_shadow_biasnormaloffset", "2.0", 0 );
 ConVar nr_shadow_biasdepth( "nr_shadow_biasdepth", "8.0", 0 );
 ConVar nr_shadow_biasslope( "nr_shadow_biasslope", "1.5", 0 );
+#endif
 ConVar nr_shadow_nearz_overrite( "nr_shadow_nearz_overrite", "-1.0", 0, "If the value of this convar is >0 it will overrite nearZ for shadowed lights." );
 ConVar nr_shadow_farz_overrite( "nr_shadow_farz_overrite", "-1.0", 0, "If the value of this convar is >0 it will overrite farZ for shadowed lights." );
 ConVar nr_shadow_fov_overrite( "nr_shadow_fov_overrite", "-1.0", 0, "If the value of this convar is >0 it will overrite FOV for shadowed lights." );

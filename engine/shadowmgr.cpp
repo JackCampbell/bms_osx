@@ -323,6 +323,8 @@ private:
 
 	struct FlashlightInfo_t
 	{
+		~FlashlightInfo_t() {}
+
 		FlashlightState_t m_FlashlightState;
 		unsigned short m_Shadow;
 		Frustum_t m_Frustum;

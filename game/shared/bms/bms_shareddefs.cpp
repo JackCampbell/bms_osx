@@ -431,8 +431,8 @@ static const tokenset_t< unsigned int > s_damageClassNames[] =
 	{ "REMOVENORAGDOLL",		(1 << 23) },
 	{ "PLASMA",					DMG_PLASMA },
 	{ NULL,						DMG_AIRBOAT },
-#ifdef BMS_SCOUT_GAME_SERVER
-	// Scout retains the high bits after the null name. Both lookups stop at AIRBOAT.
+#if defined( BMS_SCOUT_GAME_SERVER ) || ( defined( CLIENT_DLL ) && ( defined( _M_IX86 ) || ( defined( LINUX ) && defined( __i386__ ) ) ) )
+	// The high damage bits follow the unnamed AIRBOAT entry.
 	{ "DISSOLVE",				DMG_DISSOLVE },
 	{ "BLAST_SURFACE",			DMG_BLAST_SURFACE },
 	{ "DIRECT",					DMG_DIRECT },
