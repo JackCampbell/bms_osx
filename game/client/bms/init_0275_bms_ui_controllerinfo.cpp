@@ -779,41 +779,41 @@ void ProxyUI_UpdateControllerBindings()
 	for ( int i = 0; i < s_ControllerBindingCommands.Count(); i++ )
 	{
 		const char *pszCommand = s_ControllerBindingCommands[i].Get();
-		if ( !hController )
-			continue;
-
-		EInputActionOrigin origin = k_EInputActionOrigin_None;
-		const char *pszAction = SteamInput_GetDigitalActionForCommand( pszCommand );
-		if ( pszAction )
+		if ( hController )
 		{
-			origin = GetDigitalActionOriginInline( pSteamInput, hController, "FPSControls", pszAction );
-			if ( origin == k_EInputActionOrigin_None && !V_strcmp( pszAction, "chooseteam" ) )
-				origin = GetActionOrigin( pSteamInput, hController, "SpectatorControls", pszAction, false );
-		}
-		else
-		{
-			pszAction = SteamInput_GetAnalogActionForCommand( pszCommand );
+			EInputActionOrigin origin = k_EInputActionOrigin_None;
+			const char *pszAction = SteamInput_GetDigitalActionForCommand( pszCommand );
 			if ( pszAction )
-				origin = GetActionOrigin( pSteamInput, hController, "FPSControls", pszAction, true );
-		}
+			{
+				origin = GetDigitalActionOriginInline( pSteamInput, hController, "FPSControls", pszAction );
+				if ( origin == k_EInputActionOrigin_None && !V_strcmp( pszAction, "chooseteam" ) )
+					origin = GetActionOrigin( pSteamInput, hController, "SpectatorControls", pszAction, false );
+			}
+			else
+			{
+				pszAction = SteamInput_GetAnalogActionForCommand( pszCommand );
+				if ( pszAction )
+					origin = GetActionOrigin( pSteamInput, hController, "FPSControls", pszAction, true );
+			}
 
-		if ( origin == k_EInputActionOrigin_None )
-			continue;
+			if ( origin == k_EInputActionOrigin_None )
+				continue;
 
-		wchar_t wszGlyph[] = { BmsUI_GetControllerGlyph( origin ), 0 };
-		char szGlyph[8] = "";
-		if ( wszGlyph[0] )
-			#ifdef WIN32
-			Q_UnicodeToUTF8( wszGlyph, szGlyph, sizeof( szGlyph ) );
+			wchar_t wszGlyph[] = { BmsUI_GetControllerGlyph( origin ), 0 };
+			char szGlyph[8] = "";
+			if ( wszGlyph[0] )
+				#ifdef WIN32
+				Q_UnicodeToUTF8( wszGlyph, szGlyph, sizeof( szGlyph ) );
 #else
-			Q_UTF32ToUTF8( wszGlyph, szGlyph, sizeof( szGlyph ) );
+				Q_UTF32ToUTF8( wszGlyph, szGlyph, sizeof( szGlyph ) );
 #endif
-		const char *pszDescription = pSteamInput->GetStringForActionOrigin( origin );
+			const char *pszDescription = pSteamInput->GetStringForActionOrigin( origin );
 
-		message.BeginObject( pszCommand );
-		message.AddString( "glyph", szGlyph );
-		message.AddString( "description", pszDescription ? pszDescription : "" );
-		message.EndObject();
+			message.BeginObject( pszCommand );
+			message.AddString( "glyph", szGlyph );
+			message.AddString( "description", pszDescription ? pszDescription : "" );
+			message.EndObject();
+		}
 	}
 	message.EndObject();
 
