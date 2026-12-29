@@ -12,7 +12,7 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-class C_NPC_PlantLight : public C_AI_BaseNPC
+class C_NPC_PlantLight final : public C_AI_BaseNPC
 {
 public:
 	DECLARE_CLASS( C_NPC_PlantLight, C_AI_BaseNPC );
