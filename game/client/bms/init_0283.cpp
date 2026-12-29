@@ -18,9 +18,7 @@
 #include "vgui/IScheme.h"
 #include "vgui/ILocalize.h"
 #include "mathlib/vector4d.h"
-#if defined( PLATFORM_64BITS ) || ( defined( BMS_WIN32 ) && defined( CLIENT_DLL ) && defined( _M_IX86 ) )
 #include "clientmode_bmsnormal.h"
-#endif
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -36,19 +34,6 @@ const Color g_clrBmsUIBackground( 0, 0, 0, 110 );
 // Steam SDK 1.53's k_EInputActionOrigin_SteamDeck_A; our isteaminput.h ends at the PS5 origins
 #define BMS_INPUT_ORIGIN_STEAMDECK_FIRST	( (EInputActionOrigin)333 )
 
-
-#if !defined( PLATFORM_64BITS ) && !( defined( BMS_WIN32 ) && defined( CLIENT_DLL ) && defined( _M_IX86 ) )
-// Layout stand-in for ClientModeBlackMesaNormal (TU 200), which this tree does not define
-struct ClientModeBlackMesaFade_t
-{
-#ifdef _WIN32
-	byte	m_pad[0x424];
-#else
-	byte	m_pad[0x824];
-#endif
-	bool	m_bFading;
-};
-#endif
 
 struct BmsGlyph_t
 {
@@ -356,15 +341,7 @@ bool BmsUI_IsGameUIVisible()
 #line 352
 bool BmsUI_IsFading()
 {
-#if defined( BMS_WIN32 ) && defined( CLIENT_DLL ) && defined( _M_IX86 )
 	return GetClientModeBlackMesaNormal() && GetClientModeBlackMesaNormal()->IsFading();
-#elif defined( PLATFORM_64BITS )
-	ClientModeBlackMesaNormal *pMode = GetClientModeBlackMesaNormal();
-	return pMode && pMode->IsFading();
-#else
-#line 354
-	return GetClientModeBlackMesaNormal() && ( (ClientModeBlackMesaFade_t *)GetClientModeBlackMesaNormal() )->m_bFading;
-#endif
 }
 
 #line 357
