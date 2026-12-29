@@ -262,38 +262,35 @@ public:
 		{
 			if ( m_flPrimeTime <= gpGlobals->curtime )
 			{
-				do
+				if ( gpGlobals->curtime - m_flPrimeTime < GetFuseTime() )
 				{
-					if ( gpGlobals->curtime - m_flPrimeTime < GetFuseTime() )
-					{
-						if ( pPlayer->m_nButtons & ( IN_ATTACK | IN_ATTACK2 ) )
-							break;
-					}
-					else
-					{
+					if ( pPlayer->m_nButtons & ( IN_ATTACK | IN_ATTACK2 ) )
+						return;
+				}
+				else
+				{
 #ifndef CLIENT_DLL
-						if ( pPlayer->m_nButtons & ( IN_ATTACK | IN_ATTACK2 ) )
+					if ( pPlayer->m_nButtons & ( IN_ATTACK | IN_ATTACK2 ) )
+					{
+						CAchievementMgr *pMgr = dynamic_cast< CAchievementMgr * >( engine->GetAchievementMgr() );
+						if ( pMgr )
 						{
-							CAchievementMgr *pMgr = dynamic_cast< CAchievementMgr * >( engine->GetAchievementMgr() );
-							if ( pMgr )
-							{
-								pMgr->OnAchievementEvent( 51, 1 );
-							}
+							pMgr->OnAchievementEvent( 51, 1 );
 						}
-#endif
 					}
-					m_bIsThrowing = false;
-					if ( GetActivity() == ACT_VM_PULLBACK_LOW )
-						SendWeaponAnim( ACT_VM_SECONDARYATTACK );
-					else
-						SendWeaponAnim( ACT_VM_THROW );
-					WeaponSound( SINGLE, 0.0f, true );
+#endif
+				}
+				m_bIsThrowing = false;
+				if ( GetActivity() == ACT_VM_PULLBACK_LOW )
+					SendWeaponAnim( ACT_VM_SECONDARYATTACK );
+				else
+					SendWeaponAnim( ACT_VM_THROW );
+				WeaponSound( SINGLE, 0.0f, true );
 
-					m_flFuseTime = MAX( 0.0f, GetFuseTime() - ( gpGlobals->curtime - m_flPrimeTime ) );
-					m_flPrimeTime = FLT_MAX;
+				m_flFuseTime = MAX( 0.0f, GetFuseTime() - ( gpGlobals->curtime - m_flPrimeTime ) );
+				m_flPrimeTime = FLT_MAX;
 
-					SetNextReload( gpGlobals->curtime + SequenceDuration() );
-				} while ( 0 );
+				SetNextReload( gpGlobals->curtime + SequenceDuration() );
 			}
 		}
 	}
