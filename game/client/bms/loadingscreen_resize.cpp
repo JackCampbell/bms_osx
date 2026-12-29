@@ -25,9 +25,6 @@ struct RGBA
 	unsigned char r, g, b, a;
 };
 
-#ifdef _MSC_VER
-__declspec(noinline)
-#endif
 static void ShrinkColumns( int nDestWide, int nSrcWide, int nDestTall, int nSrcTall, RGBA *pTemp, RGBA *pDest )
 {
 	int nRatio = nSrcWide / nDestWide;
@@ -56,9 +53,6 @@ static void ShrinkColumns( int nDestWide, int nSrcWide, int nDestTall, int nSrcT
 	}
 }
 
-#ifdef _MSC_VER
-__declspec(noinline)
-#endif
 static void ShrinkRows( int nDestWide, int nSrcWide, int nDestTall, int nSrcTall, RGBA *pSrc, RGBA *pTemp )
 {
 	int nRatio = nSrcTall / nDestTall;
@@ -88,9 +82,6 @@ static void ShrinkRows( int nDestWide, int nSrcWide, int nDestTall, int nSrcTall
 	}
 }
 
-#ifdef _MSC_VER
-__declspec(noinline)
-#endif
 static void GrowColumns( int nDestWide, int nSrcWide, int nDestTall, int nSrcTall, RGBA *pTemp, RGBA *pDest )
 {
 	// the last column has no right neighbour
@@ -121,9 +112,6 @@ static void GrowColumns( int nDestWide, int nSrcWide, int nDestTall, int nSrcTal
 	}
 }
 
-#ifdef _MSC_VER
-__declspec(noinline)
-#endif
 static void GrowRows( int nDestWide, int nSrcWide, int nDestTall, int nSrcTall, RGBA *pSrc, RGBA *pTemp )
 {
 	int y = 0;
