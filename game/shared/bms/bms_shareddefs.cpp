@@ -39,7 +39,7 @@ TimeBasedDamage_t g_timedBasedDamage[CDMG_TIMEBASED] =
 };
 #endif
 #line 28
-static const char *s_szWeaponClassNames[WEAPON_MAX] =
+const char *s_szWeaponClassNames[WEAPON_MAX] =
 {
 	"weapon_357",
 	"weapon_crossbow",
@@ -59,7 +59,7 @@ static const char *s_szWeaponClassNames[WEAPON_MAX] =
 	"weapon_assassin_glock",
 };
 
-static const char *s_szItemClassNames[ITEM_MAX] =
+const char *s_szItemClassNames[ITEM_MAX] =
 {
 	"item_ammo_glock",
 	"item_ammo_mp5",
@@ -93,7 +93,7 @@ static const char *s_szItemClassNames[ITEM_MAX] =
 	NULL,
 };
 
-static const char *s_szAmmoNames[AMMO_MAX] =
+const char *s_szAmmoNames[AMMO_MAX] =
 {
 	"default",
 	"9mm",
@@ -114,7 +114,7 @@ static const char *s_szAmmoNames[AMMO_MAX] =
 	"SniperPenetratedRound",
 };
 
-static const char *s_szDetenatorClassNames[DETENATOR_MAX] =
+const char *s_szDetenatorClassNames[DETENATOR_MAX] =
 {
 	"grenade_mp5_contact",
 	"grenade_frag",
