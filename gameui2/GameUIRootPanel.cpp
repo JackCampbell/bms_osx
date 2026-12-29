@@ -353,12 +353,13 @@ CGameUIBasePanel *CGameUIRootPanel::GetTopPanel( int nSkipLayers )
 {
 	for ( int i = ARRAYSIZE( m_hLayers ) - 1; i >= 0; i-- )
 	{
-		if ( nSkipLayers & ( 1 << i ) )
-			continue;
-
-		CGameUIBasePanel *pPanel = m_hLayers[i];
-		if ( pPanel )
-			return pPanel;
+		int nLayerBit = 1 << i;
+		if ( !( nLayerBit & nSkipLayers ) )
+		{
+			CGameUIBasePanel *pPanel = m_hLayers[i];
+			if ( pPanel )
+				return pPanel;
+		}
 	}
 	return NULL;
 }
