@@ -259,7 +259,7 @@ MainMenuSlot::~MainMenuSlot()
 CGameUIMainMenu::CGameUIMainMenu( Panel *pParent, const char *pszName ) : BaseClass( pParent, pszName ),
 	m_nActiveSlot( -1 )
 {
-	V_snprintf( m_szResourceFile, sizeof( m_szResourceFile ), "resource/gameui/%s.res", pszName );
+	V_snprintf( m_szResourceFile, sizeof( m_szResourceFile ), "resource" CORRECT_PATH_SEPARATOR_S "gameui" CORRECT_PATH_SEPARATOR_S "%s.res", pszName );
 	SetScheme( "gameui_scheme" );
 
 	m_ConfirmationHandler.m_pTarget = this;

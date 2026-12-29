@@ -197,7 +197,8 @@ void CCharacterDialog::SaveCharacters()
 	int nCount = m_pPresetList->GetItemCount();
 	for ( int i = 0; i < nCount; i++ )
 	{
-		CCharacter character( m_pPresetList->GetItemUserData( m_pPresetList->GetItemIDFromRow( i ) ) );
+		int itemID = m_pPresetList->GetItemIDFromRow( i );
+		CCharacter character( m_pPresetList->GetItemUserData( itemID ) );
 		m_pCharacterFile->Add( character );
 	}
 
