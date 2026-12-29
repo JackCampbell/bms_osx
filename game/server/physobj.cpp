@@ -1795,7 +1795,8 @@ void CPhysMagnet::DoMagnetSuck( CBaseEntity *pOther )
 			// Do we have line of sight to it?
 			trace_t tr;
 			UTIL_TraceLine( GetAbsOrigin(), pEntity->GetAbsOrigin(), MASK_SHOT, this, 0, &tr );
-			if ( tr.fraction == 1.0 || tr.m_pEnt == pEntity )
+			bool bVisible = tr.fraction == 1.0 || tr.m_pEnt == pEntity;
+			if ( bVisible )
 			{
 				// Pull it towards the magnet
 				Vector vecVelocity = (vecSuckPoint - pEntity->GetAbsOrigin());
