@@ -442,10 +442,10 @@ void CNPC_Xentacle::StartTask( const Task_t *pTask )
 			if ( !pSound )
 			{
 				TaskFail( FAIL_BAD_POSITION );
-				return;
+				break;
 			}
 
-			if ( pSound->IsSoundType( SOUND_COMBAT ) || pSound->IsSoundType( SOUND_PLAYER ) )
+			if ( pSound->IsSoundType( SOUND_PLAYER ) || pSound->IsSoundType( SOUND_COMBAT ) )
 			{
 				m_vSavePosition = EvaluateNoisePosition( pSound->GetSoundReactOrigin() );
 			}

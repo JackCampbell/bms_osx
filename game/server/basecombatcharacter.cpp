@@ -2474,10 +2474,15 @@ int CBaseCombatCharacter::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 		if ( pProp )
 		{
 			subinfo.ScaleDamage( pProp->m_flPhysicsDamageScale );
+#ifdef _MSC_VER
+			if ( pProp->m_flPhysicsDamageLimit > 0 && !( subinfo.GetDamage() < pProp->m_flPhysicsDamageLimit ) )
+				subinfo.SetDamage( pProp->m_flPhysicsDamageLimit );
+#else
 			if ( pProp->m_flPhysicsDamageLimit > 0 )
 			{
 				subinfo.SetDamage( MIN( subinfo.GetDamage(), pProp->m_flPhysicsDamageLimit ) );
 			}
+#endif
 		}
 	}
 

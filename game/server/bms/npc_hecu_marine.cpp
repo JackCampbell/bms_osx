@@ -418,10 +418,14 @@ void CNPC_HazardousEnvironmentCombatUnit::PainSound( const CTakeDamageInfo &info
 
 bool CNPC_HazardousEnvironmentCombatUnit::MovementCost( int moveType, const Vector &vecStart, const Vector &vecEnd, int iSrcNode, int iDestNode, float *pCost )
 {
+#ifdef _MSC_VER
+	float flCost = ( vecEnd - vecStart ).Length();
+#else
 	float dx = vecEnd.x - vecStart.x;
 	float dy = vecEnd.y - vecStart.y;
 	float dz = vecEnd.z - vecStart.z;
 	float flCost = sqrtf( dz * dz + dx * dx + dy * dy );
+#endif
 	CAI_Enemies *pEnemies = GetEnemies();
 	AIEnemiesIter_t iter;
 	for ( AI_EnemyInfo_t *pEMemory = pEnemies->GetFirst( &iter ); pEMemory; pEMemory = pEnemies->GetNext( &iter ) )
@@ -435,12 +439,22 @@ bool CNPC_HazardousEnvironmentCombatUnit::MovementCost( int moveType, const Vect
 		if ( !pEntry )
 			continue;
 
+#ifdef _MSC_VER
+		float flDistance = Clamp( pEntry->m_flDistance, 0.0f, 4096.0f );
+		float flFacing = IsFinite( pEntry->m_flDot ) ? Max( 0.0f, pEntry->m_flDot ) : 0.0f;
+
+		float flWeight = ( 4096.0f - flDistance ) / 4096.0f * flFacing;
+		float flVisible = IsFinite( pEntry->m_flDot ) ? 1.0 : 0.0;
+		float flPenalty = flVisible * flWeight * 4096.0f;
+		flCost += ( pBCC == GetEnemy() ? 1.0f : 0.375f ) * flPenalty;
+#else
 		float flDistance = pEntry->m_flDistance;
 		float flDot = pEntry->m_flDot;
 		float flThreat = 0.0f;
 		if ( IsFinite( flDot ) )
 			flThreat = ( 4096.0f - Max( Min( flDistance, 4096.0f ), 0.0f ) ) * Max( flDot, 0.0f );
 		flCost += flThreat * ( pBCC == GetEnemy() ? 1.0f : 0.375f );
+#endif
 	}
 
 	*pCost = flCost;

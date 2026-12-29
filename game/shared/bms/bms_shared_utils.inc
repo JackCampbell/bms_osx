@@ -142,12 +142,7 @@ bool GenerateBoneMergePosition( CBaseAnimating *pEntity, Vector &vecOrigin, QAng
 
 	if ( pOwner->IsPlayer() )
 	{
-#if defined( BMS_WIN32_SERVER ) && !defined( _DEBUG )
-		// IsPlayer() above already checked the owner.
-		CBaseViewModel *pViewModel = static_cast<CBasePlayer *>( pOwner )->GetViewModel( 0, true );
-#else
 		CBaseViewModel *pViewModel = ToBasePlayer( pOwner )->GetViewModel( 0, true );
-#endif
 		pViewModel->SetAbsOrigin( pOwner->EyePosition() );
 		pViewModel->SetAbsAngles( pOwner->EyeAngles() );
 
@@ -205,19 +200,21 @@ bool GenerateBoneMergePosition( CBaseAnimating *pEntity, Vector &vecOrigin, QAng
 
 bool GenerateWeaponTracedBoneMergePosition( CBaseAnimating *pEntity, Vector &vecOrigin, QAngle &angAngles, CBaseAnimating *pOwner )
 {
-	if ( !pOwner )
-		return false;
+	if ( pOwner )
+	{
+		vecOrigin = pOwner->EyePosition();
+		angAngles = pOwner->EyeAngles();
 
-	vecOrigin = pOwner->EyePosition();
-	angAngles = pOwner->EyeAngles();
+		Vector vecForward;
+		AngleVectors( angAngles, &vecForward );
 
-	Vector vecForward;
-	AngleVectors( angAngles, &vecForward );
+		vecOrigin = pOwner->EyePosition() - Vector( 0, 0, 10.0f );
+		angAngles = pOwner->EyeAngles();
 
-	vecOrigin = pOwner->EyePosition() - Vector( 0, 0, 10.0f );
-	angAngles = pOwner->EyeAngles();
+		return true;
+	}
 
-	return true;
+	return false;
 }
 
 bool GenerateWeaponTracedBoneMergePositionDentenatorVersion( CBaseAnimating *pEntity, Vector &vecOrigin, QAngle &angAngles, CBaseAnimating *pOwner )
