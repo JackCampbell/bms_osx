@@ -27,6 +27,7 @@ public:
 	DECLARE_CLIENTCLASS();
 
 	C_PropNihilanthShield();
+	virtual ~C_PropNihilanthShield() {}
 
 	virtual void	OnDataChanged( DataUpdateType_t updateType );
 	virtual int		DrawModel( int flags );
@@ -59,6 +60,7 @@ public:
 	DECLARE_CLIENTCLASS();
 
 	C_Nihilanth_Shield_Front();
+	virtual ~C_Nihilanth_Shield_Front() {}
 
 	virtual void	Spawn( void );
 	virtual void	OnDataChanged( DataUpdateType_t updateType );
@@ -101,6 +103,7 @@ public:
 	DECLARE_CLIENTCLASS();
 
 	C_NihiBallz();
+	virtual ~C_NihiBallz() {}
 
 	virtual void	Spawn( void );
 	virtual void	OnDataChanged( DataUpdateType_t updateType );

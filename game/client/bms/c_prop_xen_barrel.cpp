@@ -17,6 +17,7 @@ public:
 	DECLARE_CLIENTCLASS();
 
 	C_XenBarrel();
+	virtual ~C_XenBarrel() {}
 
 	virtual void	Spawn( void );
 

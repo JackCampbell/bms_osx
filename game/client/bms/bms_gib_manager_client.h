@@ -16,6 +16,7 @@ class CBlackMesaGibManager : public CBlackMesaSharedGibManager
 {
 public:
 	CBlackMesaGibManager( const char *pszName );
+	virtual ~CBlackMesaGibManager() {}
 
 	virtual void LevelShutdownPostEntity( void );
 #ifdef _MSC_VER

@@ -20,6 +20,7 @@ public:
 	DECLARE_CLIENTCLASS();
 
 	C_NihiPortalsTeleProp();
+	virtual ~C_NihiPortalsTeleProp() {}
 
 	virtual void	Spawn( void );
 	virtual void	OnDataChanged( DataUpdateType_t updateType );
@@ -41,6 +42,7 @@ public:
 	DECLARE_CLIENTCLASS();
 
 	C_PhysicsProp_Teleprop();
+	virtual ~C_PhysicsProp_Teleprop() {}
 
 	virtual void	Precache( void );
 	virtual void	Spawn( void );
