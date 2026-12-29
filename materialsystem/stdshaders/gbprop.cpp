@@ -418,11 +418,9 @@ void DrawGBProp_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params, ISha
 #ifdef _MSC_VER
 		int nSkinning = ( numBones > 0 ) ? 1 : 0;
 		{
-			float vParams[4];
-			vParams[0] = ( float )nSkinning;
+			float vParams[4] = { ( float )nSkinning, 0.0f, 0.0f };
 			vParams[1] = GetFloatParam( info.m_nTreeSwaySpeedLerpStart, params, 3.0f );
 			vParams[2] = GetFloatParam( info.m_nTreeSwaySpeedLerpEnd, params, 6.0f );
-			vParams[3] = 0.0f;
 			DynamicCmdsOut.SetVertexShaderConstant( VERTEX_SHADER_SHADER_SPECIFIC_CONST_6, vParams, 1 );
 		}
 
