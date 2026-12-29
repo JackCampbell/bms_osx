@@ -43,10 +43,8 @@ inline float GluonNoiseHash( int n )
 // x is 16.16 fixed point
 inline float GluonNoise( int x )
 {
-	int i0 = x >> 16;
-	int i1 = ( x >> 16 ) + 1;
-	float flNoise0 = GluonNoiseHash( i0 );
-	float flNoise1 = GluonNoiseHash( i1 );
+	float flNoise0 = GluonNoiseHash( x >> 16 );
+	float flNoise1 = GluonNoiseHash( ( x >> 16 ) + 1 );
 	float f = ( 1.0f - cosf( ( x & 0xffff ) / 65536.0f * M_PI ) ) * 0.5f;
 	return flNoise0 * ( 1.0f - f ) + flNoise1 * f;
 }
