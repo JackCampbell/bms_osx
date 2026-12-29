@@ -399,28 +399,35 @@ void CGrenade_Hornet::HornetTouch( CBaseEntity *pOther )
 		Detonate();
 	}
 
-	if ( m_bShouldSeekTarget && GetThrower() && !pOther->IsPlayer() )
+	if ( m_bShouldSeekTarget )
 	{
-		Disposition_t nRelation = GetThrower()->IRelationType( pOther );
-		if ( nRelation == D_FR || nRelation == D_NU || nRelation == D_LI )
+		if ( GetThrower() )
 		{
-			Vector vecVelocity = GetAbsVelocity();
-			float flSpeed = VectorNormalize( vecVelocity );
+			if ( !pOther->IsPlayer() )
+			{
+				Disposition_t nRelation = GetThrower()->IRelationType( pOther );
+				if ( nRelation == D_FR || nRelation == D_NU || nRelation == D_LI )
+				{
+					Vector vecVelocity = GetAbsVelocity();
+					float flSpeed = VectorNormalize( vecVelocity );
 
-			Vector vecNormal = pTrace->plane.normal;
-			float flDot = DotProduct( vecVelocity, vecNormal );
-			float flBounce = -flDot * ( random->RandomFloat( -0.2f, 1.0f ) + 1.0f );
-			Vector vecDir;
-			VectorMA( vecVelocity, flBounce, vecNormal, vecDir );
+					Vector vecNormal = pTrace->plane.normal;
+					float flDot = DotProduct( vecVelocity, vecNormal );
+					float flScale = random->RandomFloat( -0.2f, 1.0f ) + 1.0f;
+					float flBounce = -flDot * flScale;
+					Vector vecDir;
+					VectorMA( vecVelocity, flBounce, vecNormal, vecDir );
 
-			vecDir += RandomVector( -0.2f, 0.2f );
-			VectorNormalize( vecDir );
+					VectorAdd( RandomVector( -0.2f, 0.2f ), vecDir, vecDir );
+					VectorNormalize( vecDir );
 
-			SetAbsOrigin( GetAbsOrigin() + vecNormal * 4.0f );
-			SetAbsVelocity( vecDir * flSpeed );
-			VectorAngles( vecDir, m_vDrunkAngles );
-			SetAbsAngles( m_vDrunkAngles );
-			return;
+					SetAbsOrigin( GetAbsOrigin() + vecNormal * 4.0f );
+					SetAbsVelocity( vecDir * flSpeed );
+					VectorAngles( vecDir, m_vDrunkAngles );
+					SetAbsAngles( m_vDrunkAngles );
+					return;
+				}
+			}
 		}
 	}
 

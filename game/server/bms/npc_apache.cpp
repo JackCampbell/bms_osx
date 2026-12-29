@@ -430,7 +430,8 @@ bool CNPC_Apache::FVisible( CBaseEntity *pEntity, int traceMask, CBaseEntity **p
 		CTraceFilterChopper chopperFilter( this, COLLISION_GROUP_NONE );
 
 		trace_t tr;
-		UTIL_TraceLine( GetAbsOrigin(), pEntity->EyePosition(), traceMask, &chopperFilter, &tr );
+		Vector vecEnd = pEntity->EyePosition();
+		UTIL_TraceLine( GetAbsOrigin(), vecEnd, traceMask, &chopperFilter, &tr );
 		bVisible = true;
 		if ( tr.fraction != 1.0f && tr.m_pEnt != pEntity )
 		{

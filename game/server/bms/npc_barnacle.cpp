@@ -828,21 +828,24 @@ inline void CNPC_Barnacle::PullEnemyTorwardsMouth( bool bAdjustEnemyOrigin )
 
 	if ( bAdjustEnemyOrigin )
 	{
-		if ( m_flLastPull <= 1.0 )
+		if ( m_flLastPull > 1.0 )
 		{
-			m_StuckTimer.Delay(dt);
-		}
-		else if ( pEnemy->GetAbsOrigin().DistToSqr( m_vLastEnemyPos ) < Square( m_flLastPull - 1.0 ) )
-		{
-			if ( m_StuckTimer.Expired() )
+			if ( pEnemy->GetAbsOrigin().DistToSqr( m_vLastEnemyPos ) < Square( m_flLastPull - 1.0 ) )
 			{
-				LostPrey( false );
-				return;
+				if ( m_StuckTimer.Expired() )
+				{
+					LostPrey( false );
+					return;
+				}
+			}
+			else
+			{
+				m_StuckTimer.Set(3.0);
 			}
 		}
 		else
 		{
-			m_StuckTimer.Set(3.0);
+			m_StuckTimer.Delay(dt);
 		}
 
 		m_vLastEnemyPos = pEnemy->GetAbsOrigin();

@@ -52,7 +52,7 @@ public:
 			CUtlVector< CBaseEntity * > list;
 			GetAllInHierarchy( pOther, list );
 
-			for ( int i = 0; i < list.Count(); i++ )
+			FOR_EACH_VEC( list, i )
 			{
 				if ( list[i]->AcceptInput( "ReloadTOW", this, this, variant_t(), 0 ) )
 				{

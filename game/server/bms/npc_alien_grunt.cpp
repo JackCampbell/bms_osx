@@ -491,8 +491,7 @@ void CNPC_AlienGrunt::RangeAttack()
 	CBlackMesaBaseDetonator *pHornet = CBlackMesaBaseDetonator::Create( DETENATOR_HORNET, vecTarget, vecSrc, sk_detenator_hornet_intial_speed.GetFloat(), this, NULL );
 	pHornet->SetTargetPos( vecTarget );
 
-	variant_t emptyVariant;
-	pHornet->AcceptInput( "DisableSeeking", this, this, emptyVariant, 0 );
+	pHornet->AcceptInput( "DisableSeeking", this, this, variant_t(), 0 );
 
 	RangeAttackSound();
 }

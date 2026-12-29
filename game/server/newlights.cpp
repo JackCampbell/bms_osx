@@ -1285,18 +1285,6 @@ void CNewLightSpot::SetUpBBoxCone()
 
 	Vector vecEnd = vecPos + vecDir * flRange;
 	AddPointToBounds( vecPos + vecEnd, vecMins, vecMaxs );
-#ifdef BMS_WIN32_SERVER
-	vecRight = vecRight * flRadius;
-	vecUp = vecUp * flRadius;
-	AddPointToBounds( vecPos + vecRight + vecUp, vecMins, vecMaxs );
-	AddPointToBounds( vecPos + vecRight - vecUp, vecMins, vecMaxs );
-	AddPointToBounds( vecPos - vecRight + vecUp, vecMins, vecMaxs );
-	AddPointToBounds( vecPos - vecRight - vecUp, vecMins, vecMaxs );
-	AddPointToBounds( vecEnd + vecRight + vecUp, vecMins, vecMaxs );
-	AddPointToBounds( vecEnd + vecRight - vecUp, vecMins, vecMaxs );
-	AddPointToBounds( vecEnd - vecRight + vecUp, vecMins, vecMaxs );
-	AddPointToBounds( vecEnd - vecRight - vecUp, vecMins, vecMaxs );
-#else
 	AddPointToBounds( vecPos + vecRight * flRadius + vecUp * flRadius, vecMins, vecMaxs );
 	AddPointToBounds( vecPos + vecRight * flRadius - vecUp * flRadius, vecMins, vecMaxs );
 	AddPointToBounds( vecPos - vecRight * flRadius + vecUp * flRadius, vecMins, vecMaxs );
@@ -1305,7 +1293,6 @@ void CNewLightSpot::SetUpBBoxCone()
 	AddPointToBounds( vecEnd + vecRight * flRadius - vecUp * flRadius, vecMins, vecMaxs );
 	AddPointToBounds( vecEnd - vecRight * flRadius + vecUp * flRadius, vecMins, vecMaxs );
 	AddPointToBounds( vecEnd - vecRight * flRadius - vecUp * flRadius, vecMins, vecMaxs );
-#endif
 	SetCollisionBounds( vecMins, vecMaxs );
 }
 

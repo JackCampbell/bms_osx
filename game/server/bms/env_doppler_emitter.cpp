@@ -79,9 +79,9 @@ void CEnv_Doppler_Emitter::UpdateDopplerEffect( void )
 		float flVolume = 1.0f - clamp( flDistance / m_flDistance, 0.0f, 1.0f );
 
 #ifdef BMS_WIN32_SERVER
-		float flListener = DotProduct( pPlayer->GetAbsVelocity(), vecToPlayer );
+		float flListener = DotProduct( vecToPlayer, pPlayer->GetAbsVelocity() );
 		float flSource = DotProduct( GetAbsVelocity(), vecToPlayer );
-		float flPitch = clamp( (float)( ( DOPPLER_SPEED_OF_SOUND - flListener ) / ( DOPPLER_SPEED_OF_SOUND - flSource ) * 100.0 ), 50.0f, 250.0f );
+		float flPitch = clamp( (float)( (double)( DOPPLER_SPEED_OF_SOUND - flListener ) / ( DOPPLER_SPEED_OF_SOUND - flSource ) ) * 100.0f, 50.0f, 250.0f );
 #else
 		float flListener = DOPPLER_SPEED_OF_SOUND - DotProduct( pPlayer->GetAbsVelocity(), vecToPlayer );
 		float flSource = DOPPLER_SPEED_OF_SOUND - DotProduct( vecToPlayer, GetAbsVelocity() );

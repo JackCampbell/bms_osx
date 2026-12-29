@@ -386,7 +386,7 @@ void CBlackMesaKillStreaks::HandlePlayerDeath( IGameEvent *event )
 	{
 		attacker.m_iKills++;
 
-		if ( bm_killstreaks_time_spacing.GetFloat() > gpGlobals->curtime - attacker.m_flLastKillTime )
+		if ( gpGlobals->curtime - attacker.m_flLastKillTime < bm_killstreaks_time_spacing.GetFloat() )
 		{
 			attacker.m_iMultiKills++;
 		}

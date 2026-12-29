@@ -197,12 +197,7 @@ void C_Weapon_Gluon::OnDataChanged( DataUpdateType_t updateType )
 inline Vector GluonBeamPoint( const Vector &vecStart, const Vector &vecControl, const Vector &vecEnd, float t )
 {
 	float u = 1.0f - t;
-	float tt = t * t;
-	float uu = u * u;
-	Vector vecPoint = vecEnd * uu;
-	vecPoint += vecControl * ( 2.0f * u * t );
-	vecPoint += vecStart * tt;
-	return vecPoint;
+	return vecStart * ( t * t ) + vecControl * ( 2.0f * u * t ) + vecEnd * ( u * u );
 }
 
 inline void C_GluonBeamFx::AddGlobalNoise( const Vector &vecForward, const Vector &vecRight, const Vector &vecUp, float flLength, float t, Vector &vecPoint )
@@ -211,7 +206,8 @@ inline void C_GluonBeamFx::AddGlobalNoise( const Vector &vecForward, const Vecto
 	float flDist = flLength * t;
 	float flNoise = GluonNoise( RoundFloatToInt( ( flScroll - flDist / cl_gluon_global_noise_scroll_distance.GetFloat() ) * 65536.0f ) ) * M_PI;
 	float flRadius = cl_gluon_global_noise_radius.GetFloat() * TableSin( t * M_PI );
-	vecPoint += ( vecRight * TableCos( flNoise ) + vecUp * TableSin( flNoise ) ) * flRadius;
+	Vector vecOffset = vecRight * TableCos( flNoise ) + vecUp * TableSin( flNoise );
+	VectorMA( vecPoint, flRadius, vecOffset, vecPoint );
 }
 
 int C_GluonBeamFx::DrawModel( int flags )
@@ -254,7 +250,7 @@ int C_GluonBeamFx::DrawModel( int flags )
 	beamDraw.End();
 
 	int nSpiralSegs = MAX( 3, RoundFloatToInt( flLength / cl_gluon_spiral_beam_point_per_distance.GetFloat() ) + 1 ) * cl_gluon_spiral_beam_point_per_spiral.GetInt();
-	flScroll = gpGlobals->curtime * cl_gluon_spiral_beam_scroll.GetFloat();
+	float flSpiralScroll = gpGlobals->curtime * cl_gluon_spiral_beam_scroll.GetFloat();
 
 	CBeamSegDraw spiralDraw;
 	spiralDraw.Start( pRenderContext, nSpiralSegs, m_SpiralBeamMaterial[m_nMaterialSet] );
@@ -263,10 +259,10 @@ int C_GluonBeamFx::DrawModel( int flags )
 	spiralSeg.m_flWidth = cl_gluon_spiral_beam_size.GetFloat();
 	spiralSeg.m_vColor.Init( 1.0f, 1.0f, 1.0f );
 	spiralSeg.m_flAlpha = cl_gluon_spiral_beam_alpha.GetFloat();
-	spiralSeg.m_flTexCoord = fmod( flScroll, 1.0f );
+	spiralSeg.m_flTexCoord = fmod( flSpiralScroll, 1.0f );
 
 	Vector vecPrev = m_vecEnd - vecDir;
-	float flTheta = fmod( flScroll, 2.0f * M_PI_F );
+	float flTheta = fmod( flSpiralScroll, 2.0f * M_PI_F );
 
 	for ( int i = 0; i < nSpiralSegs; i++ )
 	{
@@ -278,12 +274,12 @@ int C_GluonBeamFx::DrawModel( int flags )
 		flTheta += cl_gluon_spiral_beam_spiral_theta_step.GetFloat();
 
 		Vector vecDelta = spiralSeg.m_vPos - vecPrev;
-		vecPrev = spiralSeg.m_vPos;
 		VectorNormalize( vecDelta );
+		vecPrev = spiralSeg.m_vPos;
 		Vector vecSpiralRight, vecSpiralUp;
 		VectorVectors( vecDelta, vecSpiralRight, vecSpiralUp );
 
-		spiralSeg.m_vPos += ( vecSpiralRight * TableCos( flTheta ) + vecSpiralUp * TableSin( flTheta ) ) * flRadius;
+		spiralSeg.m_vPos = spiralSeg.m_vPos + ( vecSpiralRight * TableCos( flTheta ) + vecSpiralUp * TableSin( flTheta ) ) * flRadius;
 		spiralDraw.NextSeg( &spiralSeg );
 	}
 
@@ -408,8 +404,8 @@ void C_Weapon_Gluon::ClientThink( void )
 	}
 	else
 	{
-		iAttachment = LookupAttachment( "muzzle" );
 		pEntity = this;
+		iAttachment = pEntity->LookupAttachment( "muzzle" );
 	}
 
 	C_BlackMesaPlayer *pPlayer = GetBlackMesaPlayer();

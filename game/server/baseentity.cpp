@@ -765,7 +765,6 @@ void CBaseEntity::DrawBBoxOverlay( float flDuration )
 		}
 		else if ( FClassnameIs( this, "newlight_point" ) || FClassnameIs( this, "newlight_spot" ) )
 		{
-#ifdef _MSC_VER
 			{
 				Vector vecMins, vecMaxs;
 				CollisionProp()->WorldSpaceSurroundingBounds( &vecMins, &vecMaxs );
@@ -773,13 +772,6 @@ void CBaseEntity::DrawBBoxOverlay( float flDuration )
 				Vector extents = vecMaxs - center;
 				NDebugOverlay::Box(center, -extents, extents, 0, 255, 255, 0, flDuration );
 			}
-#else
-			Vector vecMins, vecMaxs;
-			CollisionProp()->WorldSpaceSurroundingBounds( &vecMins, &vecMaxs );
-			Vector center = 0.5f * (vecMins + vecMaxs);
-			Vector extents = vecMaxs - center;
-			NDebugOverlay::Box(center, -extents, extents, 0, 255, 255, 0, flDuration );
-#endif
 
 			Vector vecOrigin = GetAbsOrigin();
 			Vector vecSize;
@@ -3315,38 +3307,32 @@ static QAngle ClampEntityAngles( const QAngle &angles, int nMaxRevolutions, int 
 }
 #endif
 #else
-FORCEINLINE void ClampAbsOriginAndAngles( CBaseEntity *pEntity )
+static Vector ClampEntityPosition( const Vector &vecPosition )
 {
+	Vector vecReasonable = vecPosition;
+	for ( int i = 0; i < 3; ++i )
 	{
-		Vector vecOrigin = pEntity->GetAbsOrigin();
-#line 3230
-		for ( int i = 0; i < 3; ++i )
-		{
-			if ( !IsFinite( vecOrigin[i] ) )
-				vecOrigin[i] = -( MAX_COORD_FLOAT - 0.0625f );
-			else
-				vecOrigin[i] = Max( Min( vecOrigin[i], MAX_COORD_FLOAT - 0.0625f ), -( MAX_COORD_FLOAT - 0.0625f ) );
-		}
-		pEntity->SetAbsOrigin( vecOrigin );
+		if ( !IsFinite( vecReasonable[i] ) )
+			vecReasonable[i] = -( MAX_COORD_FLOAT - 0.0625f );
+		else
+			vecReasonable[i] = Clamp( vecReasonable[i], -( MAX_COORD_FLOAT - 0.0625f ), MAX_COORD_FLOAT - 0.0625f );
 	}
+	return vecReasonable;
+}
 
+static QAngle ClampEntityRotation( const QAngle &angles, int nMaxRevolutions, int nWarnRevolutions )
+{
+	float flMaxAngle = nWarnRevolutions * 360.0;
+	QAngle angReasonable = angles;
+	for ( int i = 0; i < 3; ++i )
 	{
-		QAngle angAbs = pEntity->GetAbsAngles();
-		for ( int i = 0; i < 3; ++i )
-		{
-			if ( !IsFinite( angAbs[i] ) )
-			{
-				angAbs[i] = 0.0f;
-			}
-			else if ( fabs( angAbs[i] ) > 345600.0f )
-			{
-				float flRemainder = fmodf( angAbs[i], 360.0f );
-				int nTurns = Max( Min( (int)( angAbs[i] / 360.0f ), 768 ), -768 );
-				angAbs[i] = flRemainder + nTurns * 360.0f;
-			}
-		}
-		pEntity->SetAbsAngles( angAbs );
+		const float flAngle = angReasonable[i];
+		if ( !IsFinite( flAngle ) )
+			angReasonable[i] = 0.0f;
+		else if ( fabs( flAngle ) > flMaxAngle )
+			angReasonable[i] = fmodf( flAngle, 360.0f ) + Clamp( (int)( flAngle / 360.0f ), -nMaxRevolutions, nMaxRevolutions ) * 360.0f;
 	}
+	return angReasonable;
 }
 #endif
 
@@ -3368,7 +3354,8 @@ void CBaseEntity::OnSave( IEntitySaveUtils *pUtils )
 	SetAbsAngles( ClampEntityAngles( GetAbsAngles(), 768, 960 ) );
 #endif
 #else
-	ClampAbsOriginAndAngles( this );
+	SetAbsOrigin( ClampEntityPosition( GetAbsOrigin() ) );
+	SetAbsAngles( ClampEntityRotation( GetAbsAngles(), 768, 960 ) );
 #endif
 #line 3227
 }
@@ -3386,7 +3373,8 @@ void CBaseEntity::OnRestore()
 	SetAbsAngles( ClampEntityAngles( GetAbsAngles(), 768, 960 ) );
 #endif
 #else
-	ClampAbsOriginAndAngles( this );
+	SetAbsOrigin( ClampEntityPosition( GetAbsOrigin() ) );
+	SetAbsAngles( ClampEntityRotation( GetAbsAngles(), 768, 960 ) );
 #endif
 #line 3246
 
@@ -7578,7 +7566,7 @@ void CC_Ent_Create( const CCommand& args )
 		trace_t tr;
 		Vector forward;
 		pPlayer->EyeVectors( &forward );
-		UTIL_TraceLine( pPlayer->EyePosition(), forward * MAX_TRACE_LENGTH + pPlayer->EyePosition(), MASK_SOLID,
+		UTIL_TraceLine( pPlayer->EyePosition(), pPlayer->EyePosition() + forward * MAX_TRACE_LENGTH, MASK_SOLID,
 			pPlayer, COLLISION_GROUP_NONE, &tr );
 		if ( tr.fraction != 1.0 )
 		{

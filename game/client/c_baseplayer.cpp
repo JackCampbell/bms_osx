@@ -1298,14 +1298,6 @@ void C_BasePlayer::UpdateFlashlight()
 	}
 }
 
-void C_BasePlayer::TurnOffFlashlight( void )
-{
-	if ( m_bFlashlightOn )
-	{
-		g_NewRenderer.m_SpotLight1068.m_bActive = false;
-		m_bFlashlightOn = false;
-	}
-}
 #line 1290
 
 //-----------------------------------------------------------------------------
@@ -1322,6 +1314,16 @@ void C_BasePlayer::Flashlight( void )
 		ve = dynamic_cast< C_BaseAnimating* >( GetObserverTarget() );
 	}
 }
+
+void C_BasePlayer::TurnOffFlashlight( void )
+{
+	if ( m_bFlashlightOn )
+	{
+		g_NewRenderer.m_SpotLight1068.m_bActive = false;
+		m_bFlashlightOn = false;
+	}
+}
+#line 1305
 
 
 //-----------------------------------------------------------------------------
@@ -1453,11 +1455,6 @@ bool C_BasePlayer::ShouldInterpolate()
 }
 
 
-bool C_BasePlayer::ShouldDraw()
-{
-	return ShouldDrawThisPlayer() && BaseClass::ShouldDraw();
-}
-
 int C_BasePlayer::DrawModel( int flags )
 {
 #ifndef PORTAL
@@ -1469,6 +1466,11 @@ int C_BasePlayer::DrawModel( int flags )
 	}
 #endif
 	return BaseClass::DrawModel( flags );
+}
+
+bool C_BasePlayer::ShouldDraw()
+{
+	return ShouldDrawThisPlayer() && BaseClass::ShouldDraw();
 }
 
 //-----------------------------------------------------------------------------
@@ -2636,6 +2638,11 @@ float C_BasePlayer::GetFinalPredictedTime() const
 	return ( m_nFinalPredictedTick * TICK_INTERVAL );
 }
 
+float C_BasePlayer::PredictedServerTime() const
+{
+	return m_flLastNetworkTimeStamp + ((m_nTickBase - m_nLastNetworkTickBase) * TICK_INTERVAL);
+}
+
 void C_BasePlayer::NotePredictionError( const Vector &vDelta )
 {
 	// don't worry about prediction errors when dead
@@ -3075,8 +3082,3 @@ void CC_DumpClientSoundscapeData( const CCommand& args )
 	Msg("End dump.\n");
 }
 static ConCommand soundscape_dumpclient("soundscape_dumpclient", CC_DumpClientSoundscapeData, "Dumps the client's soundscape data.\n", FCVAR_CHEAT);
-
-float C_BasePlayer::PredictedServerTime() const
-{
-	return m_flLastNetworkTimeStamp + ((m_nTickBase - m_nLastNetworkTickBase) * TICK_INTERVAL);
-}

@@ -2292,7 +2292,7 @@ void CViewRender::RenderView( const CViewSetup &view, int nClearFlags, int whatT
 			bDrewMonitors = DrawMonitors( viewMiddle );	
 		}
 	#endif
-		bool bSkyCamFix = r_skycam_hacky_fix_enabled.GetBool() && bDrewMonitors;
+		bool bSkyCamFix = r_skycam_hacky_fix_enabled.GetBool() ? bDrewMonitors : false;
 
 		g_bRenderingView = true;
 
@@ -6242,8 +6242,8 @@ void CBaseWorldView::DrawGBufferSlowPass( float waterHeight, int viewID, float w
 	m_DrawFlags |= m_pMainView->GetBaseDrawFlags();
 	if ( m_ViewFlags.m_bUnknown3 )
 	{
-		m_DrawFlags &= ~( DF_CLIP_Z | DF_CLIP_BELOW );
 		m_DrawFlags |= DF_RENDER_UNDERWATER | DF_RENDER_ABOVEWATER;
+		m_DrawFlags &= ~( DF_CLIP_Z | DF_CLIP_BELOW );
 		pRenderContext->SetHeightClipMode( MATERIAL_HEIGHTCLIPMODE_DISABLE );
 	}
 
@@ -6286,10 +6286,21 @@ void CBaseWorldView::DrawGBufferSlowPass( float waterHeight, int viewID, float w
 
 	if ( viewID == VIEW_MAIN || viewID == VIEW_REFLECTION || viewID == VIEW_REFRACTION )
 	{
-		int nViewId = s_bReflectiveGlassClip;
+		int nViewType = 0;
+		int nViewId = 0;
+		if ( s_bReflectiveGlassClip )
+			nViewId = 1;
 		if ( s_bRefractiveGlassClip )
 			nViewId = 2;
-		int nViewType = ( viewID == VIEW_REFLECTION ) ? 1 : ( ( viewID == VIEW_REFRACTION ) ? 2 : 0 );
+		switch ( viewID )
+		{
+		case VIEW_REFLECTION:
+			nViewType = 1;
+			break;
+		case VIEW_REFRACTION:
+			nViewType = 2;
+			break;
+		}
 		OcclusionTrackerBeginView( nViewType, nViewId, GetFrustum()[FRUSTUM_NEARZ], true );
 	}
 
@@ -6688,8 +6699,8 @@ void CBaseWorldView::DrawSetup( IMatRenderContext *pRenderContext, float waterHe
 	bool bDepthOnly = true;
 	if ( bDrawEntities && !r_mb_disable_entites.GetBool() )
 	{
-		BuildRenderableRenderLists( savedViewID );
 		bDepthOnly = false;
+		BuildRenderableRenderLists( savedViewID );
 	}
 
 	render->EndUpdateLightmaps();
@@ -6699,13 +6710,7 @@ void CBaseWorldView::DrawSetup( IMatRenderContext *pRenderContext, float waterHe
 		render->PopView( pRenderContext, GetFrustum() );
 	}
 
-	if ( r_gbuffer_disable.GetBool() || !m_ViewFlags.m_bUnknown1 || !g_NewRenderer.m_bUnknown40c )
-	{
-		pRenderContext->SetGBufferMode( (GPU_GBUFFER_MODES_TYPE_T)2 );
-		pRenderContext->SetGBufferState( g_NewRenderer.m_GBufferState );
-		g_CascadeLightManager.DisableCSM( false );
-	}
-	else
+	if ( !r_gbuffer_disable.GetBool() && m_ViewFlags.m_bUnknown1 && g_NewRenderer.m_bUnknown40c )
 	{
 		if ( width == g_NewRenderer.m_GBufLightDiff->GetActualWidth() )
 		{
@@ -6776,73 +6781,70 @@ void CBaseWorldView::DrawSetup( IMatRenderContext *pRenderContext, float waterHe
 			else
 			{
 				pRenderContext->SetHeightClipMode( clipMode );
-				pRenderContext->SetHeightClipZ( waterHeight );
+				if ( clipMode != MATERIAL_HEIGHTCLIPMODE_DISABLE )
+				{
+					pRenderContext->SetHeightClipZ( waterHeight );
+				}
 			}
 
 			if ( bDepthOnly )
 			{
+				nMode = 0;
+			}
+
+			switch ( nMode )
+			{
+			case 1:
+			{
+				VPROF_BUDGET( "GBuffer_FastPass", "GBUFFER" );
+				pRenderContext->SetGBufferMode( GPU_GBUFFER_MODE_ON );
+				pRenderContext->SetGBufferQualityLevel( 0 );
+				DrawGBufferFastPass( waterHeight, savedViewID, waterZAdjust, m_ViewFlags.m_bUnknown0, DF_DRAW_SSAO, 5, 5 );
+				pRenderContext->SetGBLightBufferQualityLevel( 0 );
+				break;
+			}
+			case 2:
+			{
+				VPROF_BUDGET( "GBuffer_Fast2Pass", "GBUFFER" );
+				pRenderContext->SetGBufferMode( GPU_GBUFFER_MODE_ON );
+				pRenderContext->SetGBufferQualityLevel( 0 );
+				DrawGBufferFastPass( waterHeight, savedViewID, waterZAdjust, m_ViewFlags.m_bUnknown0, g_NewRenderer.m_bUnknown01c[0] ? DF_DRAW_SSAO : 0x400000, 0, 6 );
+				pRenderContext->SetGBLightBufferQualityLevel( 0 );
+				break;
+			}
+			case 3:
+			{
+				VPROF_BUDGET( "GBuffer_Fast3Pass", "GBUFFER" );
+				pRenderContext->SetGBufferMode( GPU_GBUFFER_MODE_ON );
+				pRenderContext->SetGBufferQualityLevel( 0 );
+				DrawGBufferFastPass( waterHeight, savedViewID, waterZAdjust, m_ViewFlags.m_bUnknown0, g_NewRenderer.m_bUnknown01c[0] ? DF_DRAW_SSAO : 0x200000, 0, 4 );
+				pRenderContext->SetGBLightBufferQualityLevel( 0 );
+				break;
+			}
+			case 4:
+			{
+				VPROF_BUDGET( "GBUFFER_PASS", "GBUFFER" );
+				pRenderContext->SetGBufferMode( GPU_GBUFFER_MODE_ON );
+				pRenderContext->SetGBufferQualityLevel( nQuality );
+				DrawGBufferSlowPass( waterHeight, savedViewID, waterZAdjust, m_ViewFlags.m_bUnknown0, g_NewRenderer.m_bUnknown01c[0] ? DF_DRAW_SSAO : 0x200000 );
+				pRenderContext->SetGBLightBufferQualityLevel( nLightQuality );
+				break;
+			}
+			default:
 				pRenderContext->SetGBufferMode( (GPU_GBUFFER_MODES_TYPE_T)2 );
 				DrawGBufferDepthPrepass( waterHeight, savedViewID, waterZAdjust, m_ViewFlags.m_bUnknown0, DF_DRAW_SSAO );
 				pRenderContext->SetGBLightBufferQualityLevel( 0 );
-				pRenderContext->SetHeightClipMode( MATERIAL_HEIGHTCLIPMODE_DISABLE );
+				break;
 			}
-			else
+
+			pRenderContext->SetHeightClipMode( MATERIAL_HEIGHTCLIPMODE_DISABLE );
+
+			if ( nMode > 0 )
 			{
-				switch ( nMode )
-				{
-				case 1:
-				{
-					VPROF_BUDGET( "GBuffer_FastPass", "GBUFFER" );
-					pRenderContext->SetGBufferMode( GPU_GBUFFER_MODE_ON );
-					pRenderContext->SetGBufferQualityLevel( 0 );
-					DrawGBufferFastPass( waterHeight, savedViewID, waterZAdjust, m_ViewFlags.m_bUnknown0, DF_DRAW_SSAO, 5, 5 );
-					pRenderContext->SetGBLightBufferQualityLevel( 0 );
-					break;
-				}
-				case 2:
-				{
-					VPROF_BUDGET( "GBuffer_Fast2Pass", "GBUFFER" );
-					pRenderContext->SetGBufferMode( GPU_GBUFFER_MODE_ON );
-					pRenderContext->SetGBufferQualityLevel( 0 );
-					DrawGBufferFastPass( waterHeight, savedViewID, waterZAdjust, m_ViewFlags.m_bUnknown0, g_NewRenderer.m_bUnknown01c[0] ? DF_DRAW_SSAO : 0x400000, 0, 6 );
-					pRenderContext->SetGBLightBufferQualityLevel( 0 );
-					break;
-				}
-				case 3:
-				{
-					VPROF_BUDGET( "GBuffer_Fast3Pass", "GBUFFER" );
-					pRenderContext->SetGBufferMode( GPU_GBUFFER_MODE_ON );
-					pRenderContext->SetGBufferQualityLevel( 0 );
-					DrawGBufferFastPass( waterHeight, savedViewID, waterZAdjust, m_ViewFlags.m_bUnknown0, g_NewRenderer.m_bUnknown01c[0] ? DF_DRAW_SSAO : 0x200000, 0, 4 );
-					pRenderContext->SetGBLightBufferQualityLevel( 0 );
-					break;
-				}
-				case 4:
-				{
-					VPROF_BUDGET( "GBUFFER_PASS", "GBUFFER" );
-					pRenderContext->SetGBufferMode( GPU_GBUFFER_MODE_ON );
-					pRenderContext->SetGBufferQualityLevel( nQuality );
-					DrawGBufferSlowPass( waterHeight, savedViewID, waterZAdjust, m_ViewFlags.m_bUnknown0, g_NewRenderer.m_bUnknown01c[0] ? DF_DRAW_SSAO : 0x200000 );
-					pRenderContext->SetGBLightBufferQualityLevel( nLightQuality );
-					break;
-				}
-				default:
-					pRenderContext->SetGBufferMode( (GPU_GBUFFER_MODES_TYPE_T)2 );
-					DrawGBufferDepthPrepass( waterHeight, savedViewID, waterZAdjust, m_ViewFlags.m_bUnknown0, DF_DRAW_SSAO );
-					pRenderContext->SetGBLightBufferQualityLevel( 0 );
-					break;
-				}
-
-				pRenderContext->SetHeightClipMode( MATERIAL_HEIGHTCLIPMODE_DISABLE );
-
-				if ( nMode > 0 )
-				{
-					pRenderContext->SetGBufferMode( GPU_GBUFFER_MODE_OFF );
-					DrawDeferredLights( false, true, true );
-					g_NewRenderer.UpdatePerCamera( this, *this, m_ViewFlags.m_bUnknown0, savedViewID );
-				}
+				pRenderContext->SetGBufferMode( GPU_GBUFFER_MODE_OFF );
+				DrawDeferredLights( false, true, true );
+				g_NewRenderer.UpdatePerCamera( this, *this, m_ViewFlags.m_bUnknown0, savedViewID );
 			}
-
 			g_CascadeLightManager.RenderShadowBuffer( *this, !m_ViewFlags.m_bUnknown0 );
 			g_NewRenderer.RenderLightBuffer( *this, m_ViewFlags.m_bUnknown0, savedViewID, m_ClearFlags, &m_ViewFlags.m_bUnknown0 );
 		}
@@ -6850,6 +6852,12 @@ void CBaseWorldView::DrawSetup( IMatRenderContext *pRenderContext, float waterHe
 		engine->Sound_ExtraUpdate();
 		pRenderContext->SetToneMappingScaleLinear( vecToneMapScale );
 		pRenderContext->FogMode( fogMode );
+	}
+	else
+	{
+		pRenderContext->SetGBufferMode( (GPU_GBUFFER_MODES_TYPE_T)2 );
+		pRenderContext->SetGBufferState( g_NewRenderer.m_GBufferState );
+		g_CascadeLightManager.DisableCSM( false );
 	}
 
 	pRenderContext->Flush();
@@ -7963,9 +7971,19 @@ void CRefractiveGlassView::Draw()
 
 	CMatRenderContextPtr pRenderContext( materials );
 	PIXEVENT( pRenderContext, "CRefractiveGlassView::Draw" );
-	int nSaveViewID = g_CurrentViewID;	s_bRefractiveGlassClip = true;	g_CurrentViewID = VIEW_REFRACTION;	g_CascadeLightManager.BeginRefractionView();
-	DrawSetup( pRenderContext, -16384.0f, m_DrawFlags, 0.0f );	SetupCurrentView( origin, angles, VIEW_REFRACTION );	EnableWorldFog();	DrawExecute( -16384.0f, VIEW_REFRACTION, 0.0f );
-	g_CascadeLightManager.EndRefractionView();	s_bRefractiveGlassClip = false;	g_CurrentViewID = nSaveViewID;
+	int nSaveViewID = g_CurrentViewID;
+	g_CurrentViewID = VIEW_REFRACTION;
+	s_bRefractiveGlassClip = true;
+	g_CascadeLightManager.BeginRefractionView();
+
+	DrawSetup( pRenderContext, -16384.0f, m_DrawFlags, 0.0f );
+	SetupCurrentView( origin, angles, VIEW_REFRACTION );
+	EnableWorldFog();
+	DrawExecute( -16384.0f, VIEW_REFRACTION, 0.0f );
+
+	g_CascadeLightManager.EndRefractionView();
+	s_bRefractiveGlassClip = false;
+	g_CurrentViewID = nSaveViewID;
 	pRenderContext->ClearColor4ub( 0, 0, 0, 255 );
 	pRenderContext->Flush();
 }

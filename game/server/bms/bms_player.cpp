@@ -792,8 +792,13 @@ void CBlackMesaPlayer::GetCharacterModelData( const char *pszCharacter, const ch
 	{
 		if ( !strcmp( STRING( models[i].m_iszName ), pszCharacter ) )
 		{
-			*ppData = &models[i];
-			*ppszModel = STRING( models[i].m_iszModel );
+			if ( models.IsValidIndex( i ) )
+			{
+				*ppData = &models[i];
+				if ( models.IsValidIndex( i ) )
+					*ppszModel = STRING( ( *ppData )->m_iszModel );
+			}
+
 			break;
 		}
 	}

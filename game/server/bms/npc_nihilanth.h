@@ -255,6 +255,7 @@ struct NIHIParams_t
 struct NIHI_TELEPROP_PROP_VARIANT_t
 {
 	NIHI_TELEPROP_PROP_VARIANT_t() { fWeight = 0.0f; }
+	NIHI_TELEPROP_PROP_VARIANT_t( float flWeight, string_t iszModelName, string_t iszPortalModelName, float flPortalScale ) { fWeight = flWeight; iszModel = iszModelName; iszPortalModel = iszPortalModelName; fPortalScale = flPortalScale; }
 	NIHI_TELEPROP_PROP_VARIANT_t( const NIHI_TELEPROP_PROP_VARIANT_t &src ) { fWeight = src.fWeight; iszModel = src.iszModel; iszPortalModel = src.iszPortalModel; fPortalScale = src.fPortalScale; }
 
 	float		fWeight;
@@ -275,9 +276,6 @@ struct NIHI_TELEPROP_SPAWN_t
 
 struct NIHI_TELEPROP_DATA_t
 {
-#ifdef _MSC_VER
-	void		Reset( void );
-#else
 	inline void	Reset( void )
 	{
 		bNodesGathered = false;
@@ -293,7 +291,6 @@ struct NIHI_TELEPROP_DATA_t
 		fNextSpawnTime = 0;
 		fCountOnFaceRatio = 0;
 	}
-#endif
 
 	bool		bNodesGathered;
 	float		fRadius;
@@ -596,10 +593,6 @@ public:
 			m_nSummonQueued = 0;
 		}
 
-#ifdef _MSC_VER
-		__declspec(noinline) void Reset( void );
-		__declspec(noinline) void ResetAll( void );
-#else
 		void Reset( void )
 		{
 			m_listSummonNodes.RemoveAll();
@@ -618,7 +611,6 @@ public:
 			m_fSummonTimeDelayToIgnoreNPCCount = 0;
 			m_fSummonIgnoreCountTime = 0;
 		}
-#endif
 	} m_SummonData;
 
 	IPhysicsMotionController *m_pPhysicsMotionController;

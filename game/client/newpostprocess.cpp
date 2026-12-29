@@ -1288,7 +1288,7 @@ void CNewPostProcess::Render( const CViewSetup &view, const bool *pFlags )
 			Vector vecPos;
 			if ( !np_gr_override_angles.GetInt() )
 			{
-				vecPos = pRays->m_vecDirection;
+				vecPos = Vector( pRays->m_vecDirection );
 			}
 			else
 			{
@@ -1297,22 +1297,21 @@ void CNewPostProcess::Render( const CViewSetup &view, const bool *pFlags )
 				angRays.z *= 0.0f;
 				Vector vecForward;
 				AngleVectors( angRays, &vecForward );
-				vecPos = vecForward * -np_gr_pushbackdistance.GetFloat();
+				vecForward *= -np_gr_pushbackdistance.GetFloat();
+				vecPos = vecForward;
 			}
 
 			Vector4D vecScreen;
 			matWorldToProjection.V4Mul( Vector4D( vecPos.x, vecPos.y, vecPos.z, 1.0f ), vecScreen );
 			if ( vecScreen.z < 0.0f )
 				continue;
-			float flDepth = vecScreen.z / vecScreen.w;
+			float flX = vecScreen.x / vecScreen.w;
 			float flY = vecScreen.y / vecScreen.w;
-			float flX;
+			float flDepth = vecScreen.z / vecScreen.w;
 			if ( flDepth < 0.0f )
 				flX = -FLT_MAX;
-			else
-				flX = vecScreen.x / vecScreen.w;
-			m_GodRayState.m_flScreenX = ( flX + 1.0f ) * 0.5f;
-			m_GodRayState.m_flScreenY = ( 1.0f - flY ) * 0.5f;
+			m_GodRayState.m_flScreenX = flX * 0.5f + 0.5f;
+			m_GodRayState.m_flScreenY = -flY * 0.5f + 0.5f;
 			m_GodRayState.m_flDepth = 1.0f;
 
 			if ( np_gr_override.GetInt() > 0 )
@@ -1431,20 +1430,16 @@ void CNewPostProcess::Render( const CViewSetup &view, const bool *pFlags )
 			Vector vecPos( pRays->m_vecOrigin );
 			Vector4D vecScreen;
 			matWorldToProjection.V4Mul( Vector4D( vecPos.x, vecPos.y, vecPos.z, 1.0f ), vecScreen );
+			float flX = vecScreen.x / vecScreen.w;
 			float flY = vecScreen.y / vecScreen.w;
 			float flDepth = vecScreen.z / vecScreen.w;
-			float flX;
 			if ( flDepth < 0.0f )
 			{
 				flX = -FLT_MAX;
 				flDepth = FLT_MAX;
 			}
-			else
-			{
-				flX = vecScreen.x / vecScreen.w;
-			}
-			m_GodRayState.m_flScreenX = ( flX + 1.0f ) * 0.5f;
-			m_GodRayState.m_flScreenY = ( 1.0f - flY ) * 0.5f;
+			m_GodRayState.m_flScreenX = flX * 0.5f + 0.5f;
+			m_GodRayState.m_flScreenY = -flY * 0.5f + 0.5f;
 			m_GodRayState.m_flDepth = flDepth;
 
 			if ( pRays->m_bEnableWorldSpace )
@@ -1634,13 +1629,14 @@ void CNewPostProcess::Render( const CViewSetup &view, const bool *pFlags )
 
 		if ( bScope )
 		{
-			float flHeight = view.height;
 			int nWidth = view.width;
-			float flSize = np_xbowscope_size.GetFloat() * flHeight;
+			int nHeight = view.height;
+			float flSize = nHeight * np_xbowscope_size.GetFloat();
 			float flHalfSize = flSize * 0.5f;
 			float flOffset[2];
 			UTIL_StringToFloatArray( flOffset, 2, np_xbowscope_offset.GetString() );
 			float flWidth = nWidth;
+			float flHeight = nHeight;
 			int x = (int)( ( flWidth * 0.5f + flOffset[0] ) - flHalfSize );
 			int y = (int)( ( flOffset[1] + 0.5f * flHeight ) - flHalfSize );
 

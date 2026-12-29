@@ -52,6 +52,10 @@ CTeamMarker::CTeamMarker()
 {
 }
 
+CTeamMarker::~CTeamMarker()
+{
+}
+
 static float g_flHeadOffset = 42.0f;
 
 void CTeamMarker::Draw()

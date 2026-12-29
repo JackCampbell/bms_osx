@@ -27,12 +27,7 @@ void CAI_EatBehavior::HandleAnimEvent( animevent_t *pEvent )
 	{
 		if ( GetOuter()->GetHealth() < GetOuter()->GetMaxHealth() )
 		{
-			int iHealth = GetOuter()->GetHealth() - GetOuter()->GetMaxHealth();
-#ifdef _MSC_VER
-			GetOuter()->TakeHealth( max( -10, iHealth ), DMG_GENERIC );
-#else
-			GetOuter()->TakeHealth( iHealth > -10 ? iHealth : -10, DMG_GENERIC );
-#endif
+			GetOuter()->TakeHealth( max( -10, GetOuter()->GetHealth() - GetOuter()->GetMaxHealth() ), DMG_GENERIC );
 		}
 
 		if ( m_hCorpse )

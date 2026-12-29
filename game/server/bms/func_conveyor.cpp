@@ -89,18 +89,19 @@ void CFuncConveyor::Spawn( void )
 	CreateVPhysics();
 
 	m_pController = physenv->CreateMotionController( this );
-	if ( !m_pController )
+	if ( m_pController )
+	{
+		m_pController->SetPriority( IPhysicsMotionController::HIGH_PRIORITY );
+
+		IPhysicsObject *pPhysics = VPhysicsGetObject();
+		if ( pPhysics )
+		{
+			pPhysics->SetMaterialIndex( physprops->GetSurfaceIndex( HasSpawnFlags( SF_CONVEYOR_ACTIVE ) ? "conveyor_on" : "conveyor_off" ) );
+		}
+	}
+	else
 	{
 		RemoveDeferred();
-		return;
-	}
-
-	m_pController->SetPriority( IPhysicsMotionController::HIGH_PRIORITY );
-
-	IPhysicsObject *pPhysics = VPhysicsGetObject();
-	if ( pPhysics )
-	{
-		pPhysics->SetMaterialIndex( physprops->GetSurfaceIndex( HasSpawnFlags( SF_CONVEYOR_ACTIVE ) ? "conveyor_on" : "conveyor_off" ) );
 	}
 }
 
