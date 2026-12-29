@@ -219,6 +219,18 @@ FORCEINLINE C_BasePlayer *GetPlayerOrObserved( C_BasePlayer *pPlayer )
 
 	return pPlayer;
 }
+
+FORCEINLINE C_BasePlayer *GetPlayerOrObservedOrChased( C_BasePlayer *pPlayer )
+{
+	if ( pPlayer && ( pPlayer->GetObserverMode() == OBS_MODE_IN_EYE || pPlayer->GetObserverMode() == OBS_MODE_CHASE ) )
+	{
+		C_BaseEntity *pTarget = pPlayer->GetObserverTarget();
+		if ( pTarget && pTarget->IsPlayer() )
+			return ToBasePlayer( pTarget );
+	}
+
+	return pPlayer;
+}
 #endif
 
 FORCEINLINE C_BasePlayer *GetPlayerIfObserving( C_BasePlayer *pPlayer, C_BasePlayer *pTarget )
@@ -261,6 +273,7 @@ C_BasePlayer *GetLocalOrObservedPlayer( void )
 //-----------------------------------------------------------------------------
 C_BasePlayer *GetLocalOrObservedOrChasedPlayer( void )
 {
+#ifdef _MSC_VER
 	C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
 	if ( pPlayer && ( pPlayer->GetObserverMode() == OBS_MODE_IN_EYE || pPlayer->GetObserverMode() == OBS_MODE_CHASE ) )
 	{
@@ -270,6 +283,9 @@ C_BasePlayer *GetLocalOrObservedOrChasedPlayer( void )
 	}
 
 	return pPlayer;
+#else
+	return GetPlayerOrObservedOrChased( C_BasePlayer::GetLocalPlayer() );
+#endif
 }
 
 C_BaseEntity *GetLocalPlayerIfObserved( C_BaseEntity *pEntity )
