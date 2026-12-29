@@ -24,7 +24,7 @@ public:
 
 ConVar bm_sheen_framerate( "bm_sheen_framerate", "25", FCVAR_HIDDEN, "Set Sheen Frame Rate" );
 
-class CProxyAnimatedWeaponSheen : public CBaseAnimatedTextureProxy, public CAutoGameSystem
+class CProxyAnimatedWeaponSheen : public CBaseAnimatedTextureProxy, private CAutoGameSystem
 {
 public:
 	CProxyAnimatedWeaponSheen() : CAutoGameSystem( "CProxyAnimatedWeaponSheen" ) {}
