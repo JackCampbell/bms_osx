@@ -3500,7 +3500,6 @@ void CNewRenderer::UpdateDebugLights()
 	static float s_flSqrt2 = sqrtf( 2.0f );
 	(void)s_flSqrt2;
 	newLightSpot_t &light = m_SpotLight1068;
-	newLightShadowFace_t &face = light.m_Face;
 	float vec[3];
 
 	light.m_flRange = gb_flashlight_Range.GetFloat();
@@ -3525,13 +3524,13 @@ void CNewRenderer::UpdateDebugLights()
 	light.m_flUnknown58 = gb_flashlight_oldfalloff_linear.GetFloat();
 	light.m_flUnknown5c = gb_flashlight_oldfalloff_const.GetFloat();
 
-	face.m_flDepthBias = gb_flashlight_shadow_biasdepth.GetFloat();
-	face.m_flSlopeBias = gb_flashlight_shadow_bias_slope.GetFloat();
-	face.m_flFarZ = light.m_flRange;
-	face.m_flFOV = gb_flashlight_shadow_fov.GetFloat() > 0.0f ? gb_flashlight_shadow_fov.GetFloat() : gb_flashlight_phi.GetFloat();
-	face.m_flShadowRadius = gb_flashlight_shadow_radius.GetFloat() / m_nShadowAtlasWidth;
-	face.m_nShadowType = NEWLIGHT_SHADOW_DYNAMIC;
-	face.UpdateState();
+	light.m_Face.m_flDepthBias = gb_flashlight_shadow_biasdepth.GetFloat();
+	light.m_Face.m_flSlopeBias = gb_flashlight_shadow_bias_slope.GetFloat();
+	light.m_Face.m_flFarZ = light.m_flRange;
+	light.m_Face.m_flFOV = gb_flashlight_shadow_fov.GetFloat() > 0.0f ? gb_flashlight_shadow_fov.GetFloat() : gb_flashlight_phi.GetFloat();
+	light.m_Face.m_flShadowRadius = gb_flashlight_shadow_radius.GetFloat() / m_nShadowAtlasWidth;
+	light.m_Face.m_nShadowType = NEWLIGHT_SHADOW_DYNAMIC;
+	light.m_Face.UpdateState();
 }
 
 class CTraceFilterSkipPlayerAndViewModelNew : public CTraceFilter
