@@ -8,8 +8,6 @@
 #include "CvarToggleCheckButton.h"
 #include "cvarslider.h"
 
-#include "EngineInterface.h"
-
 #include <KeyValues.h>
 #include <vgui/IScheme.h>
 #include "tier1/convar.h"
