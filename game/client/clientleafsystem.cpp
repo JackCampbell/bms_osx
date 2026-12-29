@@ -701,6 +701,21 @@ void CClientLeafSystem::CreateRenderableHandle( IClientRenderable* pRenderable, 
 
 
 //-----------------------------------------------------------------------------
+// Add/remove renderable
+//-----------------------------------------------------------------------------
+void CClientLeafSystem::DisableShadowDepthRendering( ClientRenderHandle_t handle, bool bDisable )
+{
+	if ( handle == INVALID_CLIENT_RENDER_HANDLE )
+		return;
+
+	RenderableInfo_t &info = m_Renderables[handle];
+	if ( bDisable != info.m_bDisableShadowDepthRendering )
+	{
+		info.m_bDisableShadowDepthRendering = bDisable;
+	}
+}
+
+//-----------------------------------------------------------------------------
 // Used to change renderables from translucent to opaque
 //-----------------------------------------------------------------------------
 void CClientLeafSystem::ChangeRenderableRenderGroup( ClientRenderHandle_t handle, RenderGroup_t group )
@@ -726,21 +741,6 @@ void CClientLeafSystem::EnableAlternateSorting( ClientRenderHandle_t handle, boo
 	}
 }
 
-
-//-----------------------------------------------------------------------------
-// Add/remove renderable
-//-----------------------------------------------------------------------------
-void CClientLeafSystem::DisableShadowDepthRendering( ClientRenderHandle_t handle, bool bDisable )
-{
-	if ( handle == INVALID_CLIENT_RENDER_HANDLE )
-		return;
-
-	RenderableInfo_t &info = m_Renderables[handle];
-	if ( bDisable != info.m_bDisableShadowDepthRendering )
-	{
-		info.m_bDisableShadowDepthRendering = bDisable;
-	}
-}
 
 void CClientLeafSystem::AddRenderable( IClientRenderable* pRenderable, RenderGroup_t group )
 {

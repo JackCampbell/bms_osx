@@ -352,23 +352,6 @@ END_DATADESC()
 
 LINK_ENTITY_TO_CLASS( env_xen_pushpad, C_PropXenPushPad );
 
-void C_PropXenPushPad::AnimateThink( void )
-{
-	SetPlaybackRate( 1.0f );
-
-	if ( !g_pGameRules->IsMultiplayer() )
-	{
-	}
-
-	if ( IsSequenceFinished() )
-	{
-		int iSequence = SelectWeightedSequence( ACT_IDLE );
-		SetSequence( iSequence );
-		SetCycle( 0 );
-		ResetSequenceInfo();
-	}
-}
-
 void C_PropXenPushPad::ClientThink( void )
 {
 	if ( !g_pGameRules->IsMultiplayer() )
@@ -417,6 +400,23 @@ C_PropXenPushPad::C_PropXenPushPad()
 	m_flNextJumpDelta = 0.5f;
 }
 
+void C_PropXenPushPad::AnimateThink( void )
+{
+	SetPlaybackRate( 1.0f );
+
+	if ( !g_pGameRules->IsMultiplayer() )
+	{
+	}
+
+	if ( IsSequenceFinished() )
+	{
+		int iSequence = SelectWeightedSequence( ACT_IDLE );
+		SetSequence( iSequence );
+		SetCycle( 0 );
+		ResetSequenceInfo();
+	}
+}
+
 void C_PropXenPushPad::UpdatePartitionListEntry( void )
 {
 	if ( g_pGameRules->IsMultiplayer() )
@@ -426,26 +426,6 @@ void C_PropXenPushPad::UpdatePartitionListEntry( void )
 	}
 
 	BaseClass::UpdatePartitionListEntry();
-}
-
-C_BasePlayer *C_PropXenPushPad::GetPredictionOwner( void )
-{
-	if ( g_pGameRules->IsMultiplayer() )
-		return C_BasePlayer::GetLocalPlayer();
-
-	return NULL;
-}
-
-bool C_PropXenPushPad::ShouldPredict( void )
-{
-	if ( !g_pGameRules->IsMultiplayer() )
-		return false;
-
-	C_BasePlayer *pOwner = GetPredictionOwner();
-	if ( !pOwner || !pOwner->IsLocalPlayer() )
-		return false;
-
-	return true;
 }
 
 void C_PropXenPushPad::StartTouch( C_BaseEntity *pOther )
@@ -566,6 +546,26 @@ void C_PropXenPushPad::StartTouch( C_BaseEntity *pOther )
 		{
 		}
 	}
+}
+
+C_BasePlayer *C_PropXenPushPad::GetPredictionOwner( void )
+{
+	if ( g_pGameRules->IsMultiplayer() )
+		return C_BasePlayer::GetLocalPlayer();
+
+	return NULL;
+}
+
+bool C_PropXenPushPad::ShouldPredict( void )
+{
+	if ( !g_pGameRules->IsMultiplayer() )
+		return false;
+
+	C_BasePlayer *pOwner = GetPredictionOwner();
+	if ( !pOwner || !pOwner->IsLocalPlayer() )
+		return false;
+
+	return true;
 }
 
 #endif // CLIENT_DLL

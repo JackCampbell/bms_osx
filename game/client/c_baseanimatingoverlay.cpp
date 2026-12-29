@@ -103,29 +103,6 @@ void C_AnimationLayer::SetWeight( float flWeight )
 }
 #line 22
 
-#ifndef _MSC_VER
-void C_BaseAnimatingOverlay::CheckForLayerPhysicsChanges()
-{
-	int nFlags = 0;
-	for ( int i = 0; i < m_AnimOverlay.Count(); ++i )
-	{
-		nFlags |= m_AnimOverlay[i].m_nInvalidatePhysicsBits;
-	}
-
-	if ( nFlags )
-	{
-		InvalidatePhysicsRecursive( nFlags );
-	}
-}
-
-bool C_BaseAnimatingOverlay::Interpolate( float currentTime )
-{
-	bool bResult = BaseClass::Interpolate( currentTime );
-	CheckForLayerPhysicsChanges();
-	return bResult;
-}
-#endif
-
 C_BaseAnimatingOverlay::C_BaseAnimatingOverlay()
 {
 	// FIXME: where does this initialization go now?
@@ -428,6 +405,29 @@ void C_BaseAnimatingOverlay::CheckForLayerChanges( CStudioHdr *hdr, float curren
 }
 
 
+
+#ifndef _MSC_VER
+void C_BaseAnimatingOverlay::CheckForLayerPhysicsChanges()
+{
+	int nFlags = 0;
+	for ( int i = 0; i < m_AnimOverlay.Count(); ++i )
+	{
+		nFlags |= m_AnimOverlay[i].m_nInvalidatePhysicsBits;
+	}
+
+	if ( nFlags )
+	{
+		InvalidatePhysicsRecursive( nFlags );
+	}
+}
+
+bool C_BaseAnimatingOverlay::Interpolate( float currentTime )
+{
+	bool bResult = BaseClass::Interpolate( currentTime );
+	CheckForLayerPhysicsChanges();
+	return bResult;
+}
+#endif
 
 void C_BaseAnimatingOverlay::AccumulateLayers( IBoneSetup &boneSetup, Vector pos[], Quaternion q[], float currentTime )
 {

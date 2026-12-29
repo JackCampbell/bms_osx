@@ -64,12 +64,6 @@ CDominationMarker::~CDominationMarker()
 {
 }
 
-color32 GetDominationMarkerColor()
-{
-	color32 color = { 255, 0, 0, 255 };
-	return color;
-}
-
 void CDominationMarker::Draw()
 {
 	if ( !m_pDominatedMaterial || !m_pNemesisMaterial )
@@ -144,4 +138,10 @@ void CDominationMarker::Draw()
 		meshBuilder.End();
 		pMesh->Draw();
 	}
+}
+
+color32 GetDominationMarkerColor()
+{
+	color32 color = { 255, 0, 0, 255 };
+	return color;
 }

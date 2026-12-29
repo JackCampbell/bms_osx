@@ -1806,6 +1806,16 @@ void C_BlackMesaPlayer::AddEntity( void )
 	BaseClass::AddEntity();
 }
 
+void C_BlackMesaPlayer::Spawn( void )
+{
+	BaseClass::Spawn();
+
+	if ( g_pGameRules && g_pGameRules->IsMultiplayer() && engine->GetLocalPlayer() == index )
+	{
+		ApplyCharacterPreset();
+	}
+}
+
 void C_BlackMesaPlayer::ApplyCharacterPreset( void )
 {
 	CCharacterFile *pCharacterFile = CCharacterFile::LoadCharacterFile();
@@ -1844,16 +1854,6 @@ void C_BlackMesaPlayer::ApplyCharacterPreset( void )
 	}
 
 	pCharacterFile->DeleteThis();
-}
-
-void C_BlackMesaPlayer::Spawn( void )
-{
-	BaseClass::Spawn();
-
-	if ( g_pGameRules && g_pGameRules->IsMultiplayer() && engine->GetLocalPlayer() == index )
-	{
-		ApplyCharacterPreset();
-	}
 }
 
 void C_BlackMesaPlayer::ClientPlayerRespawn( void )

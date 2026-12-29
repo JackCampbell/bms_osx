@@ -161,6 +161,10 @@ static C_BaseEntity *FindPreviouslyCreatedEntity( CPredictableId& testId )
 }
 #endif
 
+void C_BaseEntity::OnParticleEffectDeleted( CNewParticleEffect *pParticleEffect )
+{
+}
+
 abstract_class IRecordingList
 {
 public:
@@ -727,6 +731,11 @@ int	C_BaseEntity::GetTextureFrameIndex( void )
 void C_BaseEntity::SetTextureFrameIndex( int iIndex )
 {
 	m_iTextureFrameIndex = iIndex;
+}
+
+bool C_BaseEntity::UnknownVirtual42( VarMapEntry_t *pEntry )
+{
+	return true;
 }
 
 //-----------------------------------------------------------------------------
@@ -6800,15 +6809,6 @@ void CC_CL_Find_Ent_Index( const CCommand& args )
 	}
 }
 static ConCommand cl_find_ent_index("cl_find_ent_index", CC_CL_Find_Ent_Index, "Display data for clientside entity matching specified index.\nFormat: cl_find_ent_index <index>\n", FCVAR_CHEAT);
-
-bool C_BaseEntity::UnknownVirtual42( VarMapEntry_t *pEntry )
-{
-	return true;
-}
-
-void C_BaseEntity::OnParticleEffectDeleted( CNewParticleEffect *pParticleEffect )
-{
-}
 
 
 void C_BaseEntity::Teleport( const Vector *newPosition, const QAngle *newAngles, const Vector *newVelocity )

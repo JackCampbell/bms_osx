@@ -1129,6 +1129,12 @@ bool CBlackMesaBaseWeapon::Reload( void )
 #endif
 }
 
+void CBlackMesaBaseWeapon::ItemBusyFrame( void )
+{
+	BaseClass::ItemBusyFrame();
+	UpdateButtons();
+}
+
 void CBlackMesaBaseWeapon::UpdateButtons( void )
 {
 	CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
@@ -1186,12 +1192,6 @@ void CBlackMesaBaseWeapon::ItemPostFrame( void )
 	}
 
 	BaseClass::ItemPostFrame();
-}
-
-void CBlackMesaBaseWeapon::ItemBusyFrame( void )
-{
-	BaseClass::ItemBusyFrame();
-	UpdateButtons();
 }
 
 static bool TracerEffectsUnderLimit( int iType )
