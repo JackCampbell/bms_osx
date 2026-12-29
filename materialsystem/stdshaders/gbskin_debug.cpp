@@ -1139,18 +1139,8 @@ void DrawGBSkin_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 			bWriteWaterFogToAlpha = ( fogType == MATERIAL_FOG_LINEAR_BELOW_FOG_Z );
 		}
 
-#ifdef _MSC_VER
 		int nLightBufferQuality = ( !pContextData->m_bTexturedPolys && nGBufferMode != 2 ) ? pShaderAPI->GetGLightBuffer_qualityLevel() : 0;
 		bool bCSMEnabled = !pContextData->m_bTexturedPolys && nGBufferMode != 2 && g_pHardwareConfig->SupportsCascadedShadowMapping() && pShaderAPI->IsCascadedShadowMapping();
-#else
-		int nLightBufferQuality = 0;
-		bool bCSMEnabled = false;
-		if ( !pContextData->m_bTexturedPolys && nGBufferMode != 2 )
-		{
-			nLightBufferQuality = pShaderAPI->GetGLightBuffer_qualityLevel();
-			bCSMEnabled = g_pHardwareConfig->SupportsCascadedShadowMapping() && pShaderAPI->IsCascadedShadowMapping();
-		}
-#endif
 
 		pShader->SetHWMorphVertexShaderState( VERTEX_SHADER_SHADER_SPECIFIC_CONST_6, VERTEX_SHADER_SHADER_SPECIFIC_CONST_7, SHADER_VERTEXTEXTURE_SAMPLER0, bIsDecal );
 
