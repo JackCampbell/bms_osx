@@ -20,6 +20,8 @@ public:
 	C_PropWebBurnable();
 	virtual ~C_PropWebBurnable() {}
 
+	float GetBurnFactor() const { return m_fBurnFactor; }
+
 private:
 	float			m_fBurnFactor;
 };
@@ -36,3 +38,32 @@ C_PropWebBurnable::C_PropWebBurnable()
 {
 	m_fBurnFactor = 0.0f;
 }
+
+#if defined( _M_IX86 )
+void CMaterialProxyWebBurnFactor::OnBind( void *pC_BaseEntity )
+{
+	if ( BindArgToEntity( pC_BaseEntity ) )
+	{
+		C_BaseAnimating *pEntity = BindArgToEntity( pC_BaseEntity )->GetBaseAnimating();
+		if ( pEntity )
+		{
+			if ( FClassnameIs( pEntity, "prop_web_burnable" ) )
+			{
+				SetFloatResult( static_cast<C_PropWebBurnable *>( pEntity )->GetBurnFactor() );
+				return;
+			}
+			Warning( "MaterialProxyWebBurnFactor::OnBind - BaseEntity NULL ?? \n" );
+		}
+		else
+		{
+			Warning( "MaterialProxyWebBurnFactor::OnBind - pEntity NULL ?? \n" );
+		}
+
+		SetFloatResult( 0.0f );
+	}
+	else
+	{
+		Warning( "MaterialProxyWebBurnFactor::OnBind - BaseEntity NULL ?? \n" );
+	}
+}
+#endif

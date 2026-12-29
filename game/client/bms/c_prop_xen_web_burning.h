@@ -15,6 +15,9 @@
 class CMaterialProxyWebBurnFactor : public CResultProxy
 {
 public:
+#if defined( _M_IX86 )
+	virtual void OnBind( void *pC_BaseEntity );
+#else
 	virtual void OnBind( void *pC_BaseEntity )
 	{
 		C_BaseAnimating *pAnimating = BindArgToEntity( pC_BaseEntity )->GetBaseAnimating();
@@ -23,6 +26,7 @@ public:
 
 		SetFloatResult( 0.0f );
 	}
+#endif
 };
 
 #endif // C_PROP_XEN_WEB_BURNING_H
