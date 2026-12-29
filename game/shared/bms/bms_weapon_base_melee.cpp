@@ -178,7 +178,8 @@ void CBlackMesaBaseWeaponMelee::Swing( WeaponAttackMode_t mode )
 		vecEnd = tr.endpos;
 	}
 
-	if ( tr.fraction < 1.0 && tr.m_pEnt )
+	bool bHit = tr.fraction < 1.0 && tr.m_pEnt;
+	if ( bHit )
 	{
 		SendWeaponAnim( ACT_VM_HITCENTER );
 		WeaponSound( MELEE_HIT );
