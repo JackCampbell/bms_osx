@@ -7,6 +7,7 @@
 //=============================================================================//
 #include "cbase.h"
 #include "view.h"
+#include "physics.h"
 #include "iviewrender.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
@@ -23,6 +24,7 @@ public:
 // C_BaseEntity overrides.
 public:
 
+	virtual void	OnDataChanged( DataUpdateType_t type );
 	unsigned char	GetClientSideFade();
 
 public:
@@ -54,6 +56,12 @@ END_RECV_TABLE()
 C_Func_LOD::C_Func_LOD()
 {
 	m_fDisappearDist = 5000.0f;
+}
+
+void C_Func_LOD::OnDataChanged( DataUpdateType_t type )
+{
+	BaseClass::OnDataChanged( type );
+	VPhysicsShadowDataChanged( type == DATA_UPDATE_CREATED, this );
 }
 
 //-----------------------------------------------------------------------------
