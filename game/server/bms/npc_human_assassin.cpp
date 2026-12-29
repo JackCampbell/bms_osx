@@ -578,25 +578,20 @@ void CNPC_Human_Assassin::CheckForceFlip()
 
 	float flRand = RandomFloat( 0.0f, 1.0f );
 	float flInv = 1.0f - flRand;
-	if ( RandomInt( 0, 1 ) )
-		vecRight = -vecRight;
-
-	Vector vecDirs[4] =
-	{
-		vecRight,
-		-vecRight,
-		vecRight * flInv - vecForward * flRand,
-		-vecForward * flInv - vecRight * flRand,
-	};
+	Vector vecDirs[4];
+	vecDirs[0] = RandomInt( 0, 1 ) == 0 ? vecRight : -vecRight;
+	vecDirs[1] = -vecDirs[0];
+	vecDirs[2] = -vecForward * flRand + vecDirs[0] * flInv;
+	vecDirs[3] = -vecForward * flInv - vecDirs[0] * flRand;
 
 	for ( int i = ARRAYSIZE( vecDirs ) - 1; i >= 0; i-- )
 	{
 		trace_t tr;
-		UTIL_TraceHull( GetAbsOrigin(), GetAbsOrigin() + vecDirs[i] * 256.0f, NAI_Hull::Mins( GetHullType() ), NAI_Hull::Maxs( GetHullType() ), MASK_SHOT, this, GetCollisionGroup(), &tr );
+		UTIL_TraceHull( GetAbsOrigin(), GetAbsOrigin() + vecDirs[i] * 256.0f, GetHullMins(), GetHullMaxs(), MASK_SHOT, this, GetCollisionGroup(), &tr );
 		if ( tr.fraction == 1.0f )
 		{
 			AIMoveTrace_t moveTrace;
-			GetMoveProbe()->MoveLimit( NAV_JUMP, GetAbsOrigin(), tr.endpos, MASK_NPCSOLID, GetEnemy(), 100.0f, 0, &moveTrace );
+			GetMoveProbe()->MoveLimit( NAV_JUMP, GetAbsOrigin(), tr.endpos, MASK_NPCSOLID, GetEnemy(), &moveTrace );
 			if ( IsMoveBlocked( moveTrace ) )
 				return;
 
