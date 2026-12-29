@@ -509,3 +509,8 @@ RenderGroup_t C_BaseViewModel::GetRenderGroup()
 {
 	return RENDER_GROUP_VIEW_MODEL_OPAQUE;
 }
+
+C_BasePlayer *C_BaseViewModel::GetPredictionOwner( void )
+{
+	return ToBasePlayer( GetOwner() );
+}
