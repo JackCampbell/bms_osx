@@ -174,7 +174,6 @@ void C_NextBotManager::UnRegister( C_NextBotCombatCharacter *bot )
 //-----------------------------------------------------------------------------
 bool C_NextBotManager::SetupInFrustumData( void )
 {
-#ifdef ENABLE_AFTER_INTEGRATION
 	// Done already this frame.
 	if ( IsInFrustumDataValid() )
 		return true;
@@ -197,14 +196,9 @@ bool C_NextBotManager::SetupInFrustumData( void )
 		pBot->InitFrustumData();
 	}
 
-	FOR_EACH_VALID_SPLITSCREEN_PLAYER( iSlot )
+	C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
+	if ( pPlayer )
 	{
-		ACTIVE_SPLITSCREEN_PLAYER_GUARD( iSlot );
-		// Get the active local player.
-		C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
-		if ( !pPlayer )
-			continue;
-
 		for ( int iBot = 0; iBot < nBotCount; ++iBot )
 		{
 			// Get the current bot.
@@ -212,10 +206,14 @@ bool C_NextBotManager::SetupInFrustumData( void )
 			if ( !pBot )
 				continue;
 
+			if ( !FrustumCache()->IsValid() )
+				continue;
+
 			// Are we in the view frustum?
 			Vector vecMin, vecMax;
 			pBot->CollisionProp()->WorldSpaceAABB( &vecMin, &vecMax );
-			bool bInFrustum = !FrustumCache()->m_Frustums[iSlot].CullBox( vecMin, vecMax );
+			Frustum_t frustum = FrustumCache()->m_Frustums[0];
+			bool bInFrustum = !R_CullBox( vecMin, vecMax, frustum );
 		
 			if ( bInFrustum )
 			{
@@ -234,7 +232,6 @@ bool C_NextBotManager::SetupInFrustumData( void )
 
 	// Mark as setup this frame.
 	m_nInFrustumFrame = gpGlobals->framecount;
-#endif
 
 	return true;
 }
