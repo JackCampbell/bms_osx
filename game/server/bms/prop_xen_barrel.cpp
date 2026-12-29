@@ -85,7 +85,7 @@ enum XenBarrelState_t
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
-class CXenBarrel : public CDynamicProp
+class CXenBarrel final : public CDynamicProp
 {
 public:
 	DECLARE_CLASS( CXenBarrel, CDynamicProp );

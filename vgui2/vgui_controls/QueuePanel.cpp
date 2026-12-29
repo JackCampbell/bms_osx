@@ -177,7 +177,7 @@ bool QueuePanel::ShouldFadePanel( Panel *pPanel )
 	pPanel->GetPos( x, y );
 
 	if ( m_bFadeOnlyTop )
-		return pPanel == GetChild( 0 );
+		return GetChild( 0 ) == pPanel;
 
 	if ( !m_bFadeOnlyVisible )
 		return true;

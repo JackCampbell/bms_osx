@@ -22,6 +22,8 @@ public:
 	DECLARE_CLASS( CFuncTOW, CFuncTank );
 	DECLARE_DATADESC();
 
+	CFuncTOW() { m_hDynamicProp = NULL; }
+
 	virtual void OnStopControlled()
 	{
 		EmitSound( "func_tow.Retire" );

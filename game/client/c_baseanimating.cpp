@@ -420,8 +420,10 @@ static Vector ClampVectorCoords( const Vector &vec )
 	Vector out = vec;
 	for ( int i = 0; i < 3; i++ )
 	{
-		float f = out[i];
-		out[i] = IsFinite( f ) ? clamp( f, -16383.9375f, 16383.9375f ) : -16383.9375f;
+		if ( !IsFinite( out[i] ) )
+			out[i] = -16383.9375f;
+		else
+			out[i] = clamp<float>( out[i], -16383.9375f, 16383.9375f );
 	}
 	return out;
 }

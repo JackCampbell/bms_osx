@@ -229,7 +229,7 @@ bool CHudMultiplayer::GetTimerText( wchar_t *pszOut, int &nSeconds )
 
 	int nMinutes = Floor2Int( flTime / 60.0f );
 #ifdef _MSC_VER
-	V_snwprintf( pszOut, 16, L"%d:%.2d", nMinutes, (int)truncf( flTime - nMinutes * 60.0f ) );
+	_snwprintf( pszOut, 16, L"%d:%.2d", nMinutes, (int)truncf( flTime - nMinutes * 60.0f ) );
 #else
 	swprintf( pszOut, 16, L"%d:%.2d", nMinutes, (int)( flTime - nMinutes * 60.0f ) );
 #endif

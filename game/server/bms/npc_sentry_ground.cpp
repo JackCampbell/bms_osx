@@ -124,7 +124,7 @@ private:
 			return 3;
 
 		if ( !IsOutOfAmmo() )
-			return IsHacked();
+			return IsHacked() ? 1 : 0;
 
 		return 2;
 	}
@@ -213,8 +213,6 @@ void CNPC_Sentry_Ground::Precache()
 #ifdef _MSC_VER
 void CNPC_Sentry_Ground::UpdateBeam()
 {
-	CreateBeam();
-
 	if ( m_hBeamEnd )
 	{
 		m_hBeamEnd->SetAbsOrigin( GetTargetPos( m_iTargetingLaser ) );

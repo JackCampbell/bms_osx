@@ -416,7 +416,7 @@ void C_BlackMesaBaseWeapon::EjectShell( const Vector &vecOrigin, const QAngle &a
 
 	for ( int i = 0; i < nCount; i++ )
 	{
-		const model_t *pModel = engine->LoadModel( GetBlackMesaWpnData().m_szBrassEjectionModel );
+		const model_t *pModel = engine->LoadModel( ( (const weaponParams_t *)&GetWpnData() )->m_szBrassEjectionModel );
 		if ( !pModel )
 			continue;
 

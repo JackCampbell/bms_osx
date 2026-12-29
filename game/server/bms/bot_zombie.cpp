@@ -14,7 +14,7 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-class CBotZombie : public CGroundBotAI
+class CBotZombie final : public CGroundBotAI
 {
 public:
 	DECLARE_CLASS( CBotZombie, CGroundBotAI );

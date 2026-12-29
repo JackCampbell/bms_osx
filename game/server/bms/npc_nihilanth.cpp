@@ -4820,11 +4820,7 @@ bool CNPC_Nihilanth::TelePropGetNodesForCurrentAttack( Vector vecTarget, float f
 	{
 		Vector vecToNode = m_TelePropData.listNodes[i] - vecOrigin;
 		float flDist = vecToNode.Length();
-#ifdef BMS_WIN32_SERVER
-		vecToNode = vecToNode.Normalized();
-#else
 		vecToNode.NormalizeInPlace();
-#endif
 
 		if ( bCheckFOV )
 		{
@@ -4865,11 +4861,7 @@ bool CNPC_Nihilanth::TelePropGetNodesForCurrentAttackOnFace( Vector vecTarget, f
 	{
 		Vector vecToNode = m_TelePropData.listNodesOnFace[i] - vecOrigin;
 		float flDist = vecToNode.Length();
-#ifdef BMS_WIN32_SERVER
-		vecToNode = vecToNode.Normalized();
-#else
 		vecToNode.NormalizeInPlace();
-#endif
 
 		if ( bCheckFOV )
 		{
