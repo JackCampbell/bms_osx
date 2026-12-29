@@ -102,7 +102,7 @@ void CFuncMoveLinear::Spawn( void )
 	if (m_flMoveDistance <= 0)
 	{
 		Vector vecOBB = CollisionProp()->OBBSize();
-		vecOBB -= Vector( 2, 2, 2 );
+		VectorSubtract( vecOBB, Vector( 2, 2, 2 ), vecOBB );
 		m_flMoveDistance = DotProductAbs( m_vecMoveDir, vecOBB ) - m_flLip;
 	}
 
