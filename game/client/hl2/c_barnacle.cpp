@@ -33,6 +33,8 @@ public:
 	C_NPC_Barnacle( void );
 	~C_NPC_Barnacle( void );
 
+	virtual void ApplyBoneMatrixTransform( matrix3x4_t &transform );
+
 	virtual void GetRenderBounds( Vector &theMins, Vector &theMaxs )
 	{
 		BaseClass::GetRenderBounds( theMins, theMaxs );
@@ -361,4 +363,10 @@ void C_NPC_Barnacle::CBarnaclePhysicsDelegate::ApplyConstraints( CSimplePhysics:
 
 	// Endpoint always stays at the tip
 	m_pBarnacle->ComputeVisualTipPoint( &pNodes[nNodes-1].m_vPos );
+}
+
+void C_NPC_Barnacle::ApplyBoneMatrixTransform( matrix3x4_t &transform )
+{
+	BaseClass::ApplyBoneMatrixTransform( transform );
+	UpdateVisibility();
 }
