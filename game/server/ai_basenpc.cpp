@@ -11555,7 +11555,6 @@ void CAI_BaseNPC::InputSetEnemyFilter( inputdata_t &inputdata )
 //-----------------------------------------------------------------------------
 void CAI_BaseNPC::InputSetHealth( inputdata_t &inputdata )
 {
-#ifdef _MSC_VER
 	if ( inputdata.value.Int() > m_iMaxHealth )
 	{
 		SetHealth( inputdata.value.Int() );
@@ -11564,19 +11563,6 @@ void CAI_BaseNPC::InputSetHealth( inputdata_t &inputdata )
 	}
 
 	int iNewHealth = inputdata.value.Int();
-#else
-	int iNewHealth = inputdata.value.Int();
-	if ( iNewHealth > m_iMaxHealth )
-	{
-		SetHealth( iNewHealth );
-		if ( iNewHealth > m_iMaxHealth )
-		{
-			m_iMaxHealth = iNewHealth;
-		}
-		return;
-	}
-
-#endif
 #line 11549
 	int iDelta = abs(GetHealth() - iNewHealth);
 	if ( iNewHealth > GetHealth() )
