@@ -2333,10 +2333,8 @@ static int SaveGameSortFunc( const void *lhs, const void *rhs )
 // The Win32 command strings precede the save reader and startup image.
 #ifdef BMS_WIN32
 #include "cl_background_commands.inl"
-#define BACKGROUND_SAVE_FILESYSTEM g_pFullFileSystem
-#else
-#define BACKGROUND_SAVE_FILESYSTEM g_pFileSystem
 #endif
+#define BACKGROUND_SAVE_FILESYSTEM g_pFullFileSystem
 
 #ifdef BMS_WIN32
 int ReadSaveNameAndComment( FileHandle_t f, OUT_Z_CAP(nameSize) char *name, int nameSize, OUT_Z_CAP(commentSize) char *comment, int commentSize )
