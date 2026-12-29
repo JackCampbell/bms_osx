@@ -56,29 +56,59 @@ public:
 		return RemapValClamped( m_flTime, m_flFadeTime, 0.0f, m_flStartAlpha, m_flEndAlpha );
 	}
 
+	void SetScale( float flWideScale, float flTallScale )
+	{
+		m_flWideScale = flWideScale;
+		m_flTallScale = flTallScale;
+	}
+
+	void StartFade( float flDelay, float flFadeTime, float flStartAlpha, float flEndAlpha )
+	{
+		m_flDelay = flDelay;
+		m_flTime = flFadeTime;
+		m_flFadeTime = flFadeTime;
+		m_flStartAlpha = flStartAlpha;
+		m_flEndAlpha = flEndAlpha;
+	}
+
+	void StopFade()
+	{
+		m_flDelay = 0.0f;
+		m_flTime = 0.0f;
+	}
+
+	bool IsFading() const
+	{
+		return m_flTime > FLT_EPSILON;
+	}
+
 	void Update( float flFrameTime )
 	{
 		if ( m_flDelay > FLT_EPSILON )
 		{
-			m_flDelay = MAX( m_flDelay - flFrameTime, 0.0f );
+			m_flDelay = max( 0.0f, m_flDelay - flFrameTime );
 		}
 		else if ( m_flTime > FLT_EPSILON )
 		{
-			m_flTime = MAX( m_flTime - flFrameTime, 0.0f );
+			m_flTime = max( 0.0f, m_flTime - flFrameTime );
 		}
 	}
 
-	void Paint( int wide, int tall, const Color &color )
+	void Paint( int x, int y, int wide, int tall, const Color &color )
 	{
-		if ( !IsValid() )
-			return;
+		if ( IsValid() )
+		{
+			Paint( x, y, wide, tall, color, GetAlpha() );
+		}
+	}
 
-		float flAlpha = GetAlpha();
-		if ( flAlpha > FLT_EPSILON )
+	void Paint( int x, int y, int wide, int tall, const Color &color, float flAlpha )
+	{
+		if ( IsValid() && flAlpha > FLT_EPSILON )
 		{
 			vgui::surface()->DrawSetColor( color.r(), color.g(), color.b(), RoundFloatToInt( color.a() * flAlpha ) );
 			vgui::surface()->DrawSetTexture( m_nTextureID );
-			vgui::surface()->DrawTexturedRect( 0, 0, wide * m_flWideScale, tall * m_flTallScale );
+			vgui::surface()->DrawTexturedRect( x, y, x + wide * m_flWideScale, y + tall * m_flTallScale );
 		}
 	}
 

@@ -96,7 +96,7 @@ public:
 
 	void SetBlurred( bool bBlurred )
 	{
-		if ( bBlurred == IsVisible() )
+		if ( IsVisible() == bBlurred )
 			return;
 
 		if ( IsVisible() )
@@ -116,7 +116,7 @@ public:
 	{
 		if ( m_bFadingIn )
 		{
-			m_flBlurTime = MIN( m_flBlurTime + flFrameTime, m_flBlurFadeTime );
+			m_flBlurTime = MIN( m_flBlurFadeTime, m_flBlurTime + flFrameTime );
 			if ( m_flBlurTime >= m_flBlurFadeTime - FLT_EPSILON )
 			{
 				m_flBlurTime = m_flBlurFadeTime;
@@ -126,7 +126,7 @@ public:
 		}
 		else if ( m_bFadingOut )
 		{
-			m_flBlurTime = MAX( m_flBlurTime - flFrameTime, 0.0f );
+			m_flBlurTime = MAX( 0.0f, m_flBlurTime - flFrameTime );
 			if ( m_flBlurTime <= FLT_EPSILON )
 			{
 				m_flBlurTime = 0.0f;

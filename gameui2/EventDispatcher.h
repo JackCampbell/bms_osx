@@ -58,8 +58,8 @@ public:
 		m_Handlers.RemoveAll();
 	}
 
-	template < typename F >
-	void Dispatch( F fn )
+	template < typename... Args >
+	void Dispatch( void ( T::*fn )( Args... ), Args... args )
 	{
 		int nCount = m_Handlers.Count();
 		for ( int i = 0; i < nCount; i++ )
@@ -67,23 +67,8 @@ public:
 			T *pTarget = m_Handlers[i]->m_pTarget;
 			if ( pTarget )
 			{
-				std::function< void() > callback = std::bind( fn, pTarget );
-				callback();
-			}
-		}
-	}
-
-	template < typename F, typename A >
-	void Dispatch( F fn, A arg )
-	{
-		int nCount = m_Handlers.Count();
-		for ( int i = 0; i < nCount; i++ )
-		{
-			T *pTarget = m_Handlers[i]->m_pTarget;
-			if ( pTarget )
-			{
-				std::function< void() > callback = std::bind( fn, pTarget, arg );
-				callback();
+				std::function< void( Args... ) > callback = std::bind( fn, pTarget, args... );
+				callback( args... );
 			}
 		}
 	}

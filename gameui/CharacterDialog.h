@@ -105,7 +105,7 @@ inline studiohdr_t *CCharacterSubTab::GetStudioHdr()
 	if ( !pPreview )
 		return NULL;
 
-	return g_pMDLCache->GetStudioHdr( pPreview->m_RootMDL.m_MDL.GetMDL() );
+	return pPreview->GetStudioHdr();
 }
 
 #endif // CHARACTERDIALOG_H

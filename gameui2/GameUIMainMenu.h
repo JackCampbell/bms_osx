@@ -61,7 +61,6 @@ public:
 	void SetActiveSlot( int nSlot, bool bInstant );
 
 private:
-	void LayoutSlots();
 
 	char m_szResourceFile[MAX_PATH];
 	int m_nActiveSlot;

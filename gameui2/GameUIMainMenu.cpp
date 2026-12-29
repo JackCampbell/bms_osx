@@ -23,13 +23,29 @@ using namespace vgui;
 
 inline int MainMenuVisibleFlagIndex( const char *pszFlag )
 {
-	if ( !pszFlag[0] )
-		return MAINMENU_FLAG_INVALID;
-
-	if ( !V_stricmp( pszFlag, "InGame" ) )
-		return MAINMENU_FLAG_INGAME;
-
+	if ( pszFlag && pszFlag[0] )
+	{
+		if ( !V_stricmp( "InGame", pszFlag ) )
+			return MAINMENU_FLAG_INGAME;
+	}
 	return MAINMENU_FLAG_INVALID;
+}
+
+inline int ParseMainMenuVisibleFlags( const char *pszFlags, const char *pszSeparators )
+{
+	if ( !pszFlags || !pszFlags[0] )
+		return 0;
+
+		char szFlags[128];
+		V_strncpy( szFlags, pszFlags, sizeof( szFlags ) );
+		szFlags[sizeof( szFlags ) - 1] = '\0';
+
+		int nFlags = 0;
+		for ( char *pszToken = strtok( szFlags, pszSeparators ); pszToken; pszToken = strtok( NULL, pszSeparators ) )
+		{
+			nFlags |= 1 << MainMenuVisibleFlagIndex( pszToken );
+		}
+		return nFlags & ~( 1 << MAINMENU_FLAG_INVALID );
 }
 
 void CGameUIMainMenu::OnConfirm()
@@ -93,21 +109,7 @@ void MainMenuSlot::ApplySettings( KeyValues *inResourceData )
 	m_pButton = dynamic_cast< HybridButton * >( FindChildByName( "Button" ) );
 	m_nContentGap = scheme()->GetProportionalScaledValueEx( GetProportionalMode(), GetScheme(), inResourceData->GetInt( "ContentGap", 0 ) );
 
-	int nFlags = 0;
-	const char *pszFlags = inResourceData->GetString( "visibleflags", "" );
-	if ( pszFlags && pszFlags[0] )
-	{
-		char szFlags[128];
-		V_strncpy( szFlags, pszFlags, sizeof( szFlags ) );
-		szFlags[sizeof( szFlags ) - 1] = '\0';
-
-		for ( char *pszToken = strtok( szFlags, " " ); pszToken; pszToken = strtok( NULL, " " ) )
-		{
-			nFlags |= 1 << MainMenuVisibleFlagIndex( pszToken );
-		}
-		nFlags &= ~( 1 << MAINMENU_FLAG_INVALID );
-	}
-	m_nVisibleFlags = nFlags;
+	m_nVisibleFlags = ParseMainMenuVisibleFlags( inResourceData->GetString( "visibleflags", "" ), " " );
 }
 
 DECLARE_BUILD_FACTORY( MainMenuSlot );
@@ -127,76 +129,6 @@ void CGameUIMainMenu::RunFrame( float flFrameTime )
 {
 }
 
-inline void CGameUIMainMenu::LayoutSlots()
-{
-	int nCount = m_Slots.Count();
-	for ( int i = 0; i < nCount; i++ )
-	{
-		MainMenuSlot *pSlot = m_Slots[i];
-		if ( ( pSlot->m_nVisibleFlags & ( 1 << MAINMENU_FLAG_INGAME ) ) && !engine->IsConnected() )
-		{
-			pSlot->SetVisible( false );
-		}
-		else
-		{
-			pSlot->SetVisible( true );
-		}
-	}
-
-	m_nActiveSlot = -1;
-
-	int y = 0;
-	nCount = m_Slots.Count();
-	for ( int i = 0; i < nCount; i++ )
-	{
-		MainMenuSlot *pSlot = m_Slots[i];
-		if ( !pSlot->IsVisible() )
-			continue;
-
-		int buttonWide = 0, buttonTall = 0;
-		if ( pSlot->m_pButton )
-		{
-			pSlot->m_pButton->GetSize( buttonWide, buttonTall );
-		}
-
-		int contentWide = 0, contentTall = 0;
-		if ( pSlot->m_pContent )
-		{
-			pSlot->m_pContent->GetSize( contentWide, contentTall );
-		}
-
-		int wide = buttonWide;
-		int tall = buttonTall;
-
-		GetAnimationController()->CancelAnimation( pSlot, "xpos" );
-		GetAnimationController()->CancelAnimation( pSlot, "ypos" );
-		GetAnimationController()->CancelAnimation( pSlot, "wide" );
-		GetAnimationController()->CancelAnimation( pSlot, "tall" );
-		GetAnimationController()->CancelAnimation( pSlot, "alpha" );
-
-		pSlot->SetPos( 0, y );
-		pSlot->SetSize( wide, tall );
-
-		if ( pSlot->m_pContent )
-		{
-			pSlot->m_pContent->SetAlpha( 0 );
-		}
-
-		y += tall;
-		y += pSlot->m_nContentGap;
-	}
-}
-
-void CGameUIMainMenu::Activate()
-{
-	SetVisible( true );
-	LayoutSlots();
-}
-
-void CGameUIMainMenu::Deactivate()
-{
-	SetVisible( false );
-}
 
 void CGameUIMainMenu::ResetSlots()
 {
@@ -214,49 +146,20 @@ void CGameUIMainMenu::ResetSlots()
 		}
 	}
 
-	m_nActiveSlot = -1;
-
-	int y = 0;
-	nCount = m_Slots.Count();
-	for ( int i = 0; i < nCount; i++ )
-	{
-		MainMenuSlot *pSlot = m_Slots[i];
-		if ( !pSlot->IsVisible() )
-			continue;
-
-		int buttonWide = 0, buttonTall = 0;
-		if ( pSlot->m_pButton )
-		{
-			pSlot->m_pButton->GetSize( buttonWide, buttonTall );
-		}
-
-		int contentWide = 0, contentTall = 0;
-		if ( pSlot->m_pContent )
-		{
-			pSlot->m_pContent->GetSize( contentWide, contentTall );
-		}
-
-		int wide = buttonWide;
-		int tall = buttonTall;
-
-		GetAnimationController()->CancelAnimation( pSlot, "xpos" );
-		GetAnimationController()->CancelAnimation( pSlot, "ypos" );
-		GetAnimationController()->CancelAnimation( pSlot, "wide" );
-		GetAnimationController()->CancelAnimation( pSlot, "tall" );
-		GetAnimationController()->CancelAnimation( pSlot, "alpha" );
-
-		pSlot->SetPos( 0, y );
-		pSlot->SetSize( wide, tall );
-
-		if ( pSlot->m_pContent )
-		{
-			pSlot->m_pContent->SetAlpha( 0 );
-		}
-
-		y += tall;
-		y += pSlot->m_nContentGap;
-	}
+	SetActiveSlot( -1, true );
 }
+
+void CGameUIMainMenu::Activate()
+{
+	SetVisible( true );
+	ResetSlots();
+}
+
+void CGameUIMainMenu::Deactivate()
+{
+	SetVisible( false );
+}
+
 
 void CGameUIMainMenu::SetActiveSlot( int nSlot, bool bInstant )
 {
@@ -282,17 +185,8 @@ void CGameUIMainMenu::SetActiveSlot( int nSlot, bool bInstant )
 			pSlot->m_pContent->GetSize( contentWide, contentTall );
 		}
 
-		int wide, tall;
-		if ( i == nSlot )
-		{
-			wide = MAX( buttonWide, contentWide );
-			tall = buttonTall + contentTall;
-		}
-		else
-		{
-			wide = buttonWide;
-			tall = buttonTall;
-		}
+		int wide = nSlot == i ? Max( buttonWide, contentWide ) : buttonWide;
+		int tall = nSlot == i ? buttonTall + contentTall : buttonTall;
 
 		GetAnimationController()->CancelAnimation( pSlot, "xpos" );
 		GetAnimationController()->CancelAnimation( pSlot, "ypos" );
@@ -315,27 +209,14 @@ void CGameUIMainMenu::SetActiveSlot( int nSlot, bool bInstant )
 
 		if ( pSlot->m_pContent )
 		{
-			if ( i == nSlot )
+			int nAlpha = nSlot == i ? 255 : 0;
+			if ( bInstant )
 			{
-				if ( bInstant )
-				{
-					pSlot->m_pContent->SetAlpha( 255 );
-				}
-				else
-				{
-					GetAnimationController()->QueueAnimationCommand( pSlot->m_pContent, "alpha", 255.0f, 0.0f, MAINMENU_ANIM_TIME, AnimationController::INTERPOLATOR_ACCEL );
-				}
+				pSlot->m_pContent->SetAlpha( nAlpha );
 			}
 			else
 			{
-				if ( bInstant )
-				{
-					pSlot->m_pContent->SetAlpha( 0 );
-				}
-				else
-				{
-					GetAnimationController()->QueueAnimationCommand( pSlot->m_pContent, "alpha", 0.0f, 0.0f, MAINMENU_ANIM_TIME, AnimationController::INTERPOLATOR_DEACCEL );
-				}
+				GetAnimationController()->QueueAnimationCommand( pSlot->m_pContent, "alpha", nAlpha, 0.0f, MAINMENU_ANIM_TIME, nSlot == i ? AnimationController::INTERPOLATOR_ACCEL : AnimationController::INTERPOLATOR_DEACCEL );
 			}
 		}
 
