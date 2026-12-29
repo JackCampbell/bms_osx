@@ -270,7 +270,7 @@ private:
 #else
 				wchar_t wszCount[4];
 #endif
-				_snwprintf( wszCount, ARRAYSIZE( wszCount ), L"%d", item.m_iCount );
+				_snwprintf( wszCount, ARRAYSIZE( wszCount ), L"%i", item.m_iCount );
 				m_nContentTall += surface()->GetFontTall( m_hFont );
 				g_pVGuiLocalize->ConstructString( item.m_wszText, sizeof( item.m_wszText ), g_pVGuiLocalize->Find( "#ammo_display_pickup" ), 2, wszCount, pwszAmmo );
 			}
