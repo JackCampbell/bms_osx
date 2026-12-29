@@ -636,7 +636,7 @@ void LoadSaveGame::ScreenshotLoaded( const FileAsyncRequest_t &asyncRequest, int
 //=============================================================================
 void ScreenshotLoaded( const FileAsyncRequest_t &asyncRequest, int numReadBytes, FSAsyncStatus_t err )
 {
-#ifdef OSX
+#ifdef PLATFORM_64BITS
 	WINDOW_TYPE wt = (int)(intptr_t)asyncRequest.pContext ? WT_SAVEGAME : WT_LOADGAME;
 #else
 	WINDOW_TYPE wt = (int)asyncRequest.pContext ? WT_SAVEGAME : WT_LOADGAME;

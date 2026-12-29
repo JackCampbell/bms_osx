@@ -13100,7 +13100,7 @@ void CShaderAPIDx8::GetDX9LightState( LightState_t *state ) const
 		Assert( m_DynamicState.m_NumLights <= (MAX_LIGHTS-2) );	// 2.0 hardware gets two less
 	}
 
-#ifdef OSX
+#ifdef PLATFORM_64BITS
 	state->m_nNumLights = MIN(MAX_NUM_LIGHTS,m_DynamicState.m_NumLights);
 #else
 	state->m_nNumLights = m_DynamicState.m_NumLights;

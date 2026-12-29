@@ -590,6 +590,6 @@ void CHudBootUpSequence::OnThink()
 	}
 }
 
-#ifdef LINUX
+#if defined( LINUX ) && !defined( PLATFORM_64BITS )
 static_assert( offsetof( CBootUpSequenceFiles, m_flCurrentAddDelay ) == 0x190, "retail offset" );
 #endif

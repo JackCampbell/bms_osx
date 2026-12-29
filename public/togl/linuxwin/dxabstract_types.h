@@ -91,7 +91,7 @@ typedef void* VD3DHANDLE;
 
 	typedef int INT;
 	typedef unsigned long ULONG;
-#ifdef OSX
+#ifdef PLATFORM_64BITS
 	typedef int32 LONG;
 #else
 	typedef long LONG;
@@ -101,7 +101,7 @@ typedef void* VD3DHANDLE;
 	typedef unsigned short WORD;
 	typedef long long LONGLONG;
 	typedef unsigned int UINT;
-#ifdef OSX
+#ifdef PLATFORM_64BITS
 	typedef int32 HRESULT;
 #else
 	typedef long HRESULT;

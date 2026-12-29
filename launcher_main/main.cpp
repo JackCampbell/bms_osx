@@ -255,8 +255,13 @@ int APIENTRY WinMain( HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdL
 	bool bLoadLocalDXVK = bUseDXVK && !bIsProton;
 	bool bAngleUseD3D9 = bForceUID3D9 || bUseDXVK;
 
+#ifdef _WIN64
+	const wchar_t *const pDxvkDir = L"bin\\thirdparty\\dxvk-windows-x86_64";
+	const wchar_t *const pQtDir = L"bin\\thirdparty\\qt-5.9.x-windows-x86_64-msvc2013-angle";
+#else
 	const wchar_t *const pDxvkDir = L"bin\\thirdparty\\dxvk-windows-x86";
 	const wchar_t *const pQtDir = L"bin\\thirdparty\\qt-5.9.x-windows-x86-msvc2013-angle";
+#endif
 
 	wchar_t szTemp[MAX_PATH];
 	wchar_t szCanon[MAX_PATH];

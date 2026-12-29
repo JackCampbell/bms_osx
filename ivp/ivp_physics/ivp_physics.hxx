@@ -98,7 +98,7 @@
 class IVP_ScopedExtendedPrecision {
     unsigned short old_control_word;
 public:
-#ifdef _MSC_VER
+#if defined(_MSC_VER) && defined(_M_IX86)
     IVP_ScopedExtendedPrecision() {
 	volatile unsigned short control_word;
 	__asm fnstcw control_word

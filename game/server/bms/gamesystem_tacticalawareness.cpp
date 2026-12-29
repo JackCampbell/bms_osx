@@ -17,7 +17,7 @@
 // Retail layout (server_srv.so 26713286: constructor, ResetAwarenessData, CancelPendingUpdates)
 class CTacticalAwarenessLayoutCheck
 {
-#ifdef LINUX
+#if defined( LINUX ) && !defined( PLATFORM_64BITS )
 	static_assert( offsetof( CGameSystemTacticalAwareness, m_nEntities ) == 0xc, "" );
 	static_assert( offsetof( CGameSystemTacticalAwareness, m_hEntities ) == 0x10, "" );
 	static_assert( offsetof( CGameSystemTacticalAwareness, m_Entities ) == 0x810, "" );

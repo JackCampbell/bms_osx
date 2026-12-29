@@ -1299,7 +1299,7 @@ int CUtlBuffer::ParseToken( characterset_t *pBreaks, char *pTokenBuf, int nMaxLe
 		if ( !IsValid() )
 			break;
 
-#ifdef OSX
+#ifdef PLATFORM_64BITS
 		// In UTF-8, bytes with the high bit set are part of the token.
 		if ( IN_CHARACTERSET( *pBreaks, c ) || c == '\"' || static_cast<unsigned char>( c ) <= ' ' )
 #else

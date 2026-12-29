@@ -461,7 +461,7 @@ InitReturnVal_t CBaseFileSystem::Init()
 void CBaseFileSystem::Shutdown()
 {
 	ShutdownAsync();
-#if !defined( OSX ) || !defined( PLATFORM_64BITS )
+#if !defined( PLATFORM_64BITS )
 	m_FileTracker2.ShutdownAsync();
 #endif
 
@@ -511,7 +511,7 @@ void CBaseFileSystem::Shutdown()
 	UnloadCompiledKeyValues();
 
 	RemoveAllSearchPaths();
-#if defined( OSX ) && defined( PLATFORM_64BITS )
+#if defined( PLATFORM_64BITS )
 	// VPK caches join their outstanding hash jobs before freeing buffers.
 	m_FileTracker2.ShutdownAsync();
 #endif

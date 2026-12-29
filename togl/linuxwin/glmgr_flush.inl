@@ -604,7 +604,7 @@ FORCEINLINE void GLMContext::FlushDrawStates( uint nStartIndex, uint nEndIndex, 
 
 			SetBufAndVertexAttribPointer( nIndex, pBuf->GetHandle(), 
 				pStream->m_stride, pDeclElem->m_gldecl.m_datatype, pDeclElem->m_gldecl.m_normalized, pDeclElem->m_gldecl.m_nCompCount, 
-#ifdef OSX
+#ifdef PLATFORM_64BITS
 				reinterpret_cast< const GLvoid * >( reinterpret_cast< uintptr_t >( pBuf->m_pPseudoBuf ) + nBufOffset ),
 #else
 				reinterpret_cast< const GLvoid * >( reinterpret_cast< int >( pBuf->m_pPseudoBuf ) + nBufOffset ),

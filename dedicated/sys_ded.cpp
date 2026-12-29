@@ -476,7 +476,7 @@ static bool s_GameInfoSuggestFN( CFSSteamSetupInfo const *pFsSteamSetupInfo, cha
 //-----------------------------------------------------------------------------
 int main(int argc, char **argv)
 {
-#ifndef POSIX
+#if !defined( POSIX ) && !defined( _WIN64 )
 	_asm
 	{
 		fninit

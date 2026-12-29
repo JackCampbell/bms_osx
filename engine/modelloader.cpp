@@ -1997,7 +1997,7 @@ void *Hunk_AllocNameAlignedClear_( int size, int alignment, const char *pHunkNam
 	Assert(IsPowerOfTwo(alignment));
 	void *pMem = Hunk_AllocName( alignment + size, pHunkName );
 	memset( pMem, 0, size + alignment );
-	pMem = (void *)( ( ( ( unsigned long )pMem ) + (alignment-1) ) & ~(alignment-1) );
+	pMem = (void *)( ( ( ( uintptr_t )pMem ) + (alignment-1) ) & ~(alignment-1) );
 
 	return pMem;
 }
@@ -3148,7 +3148,7 @@ void CMDLCacheNotify::ComputeModelFlags( model_t* pModel, MDLHandle_t handle )
 			pModel->flags |= MODELFLAG_FRAMEBUFFER_TEXTURE;
 		}
 	}
-#ifdef OSX
+#ifdef PLATFORM_64BITS
 	// A static prop with opaque and translucent materials but no $mostlyopaque is drawn whole in the translucent
 	// pass, sorted per leaf, so its opaque meshes can paint over translucent props in front of it (the bm_c4a3d1
 	// force-field tubes cut off by the cabinets behind them). Draw those opaque meshes in the opaque pass.
@@ -4118,7 +4118,7 @@ void CModelLoader::PurgeUnusedModels( void )
 
 	// now purge unreferenced materials
 	materials->UncacheUnusedMaterials( true );
-#ifdef OSX
+#ifdef PLATFORM_64BITS
 	// Replacement-proxy materials still hold a ref through the first pass.
 	materials->UncacheUnusedMaterials( false );
 #endif

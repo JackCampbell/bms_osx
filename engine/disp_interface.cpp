@@ -1433,7 +1433,7 @@ int DispInfo_ComputeIndex( HDISPINFOARRAY hArray, IDispInfo* pInfo )
 	if( !pArray )
 		return NULL;
 
-#ifdef OSX
+#ifdef PLATFORM_64BITS
 	int iElement = (int)( (CDispInfo *)pInfo - pArray->m_pDispInfos );
 #else
 	int iElement = ((int)pInfo - (int)(pArray->m_pDispInfos)) / sizeof(CDispInfo);

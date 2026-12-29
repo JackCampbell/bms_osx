@@ -229,7 +229,7 @@ static void nr_debug_print_shadow_slots_info( const CCommand &args )
 		newLightPoint_t *pLight = g_NewRenderer.m_PointLights[i];
 		const char *pszName = "No_name_PointL";
 		if ( pLight->m_pOwner )
-#ifdef _MSC_VER
+#if defined( _MSC_VER ) && !defined( PLATFORM_64BITS )
 			pszName = (const char *)pLight->m_pOwner + 0x1054;
 #elif defined( PLATFORM_64BITS )
 		{
@@ -256,7 +256,7 @@ static void nr_debug_print_shadow_slots_info( const CCommand &args )
 		newLightSpot_t *pLight = g_NewRenderer.m_SpotLights[i];
 		const char *pszName = "No_name_PointL";
 		if ( pLight->m_pOwner )
-#ifdef _MSC_VER
+#if defined( _MSC_VER ) && !defined( PLATFORM_64BITS )
 			pszName = (const char *)pLight->m_pOwner + 0xd14;
 #elif defined( PLATFORM_64BITS )
 		{

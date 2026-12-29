@@ -98,7 +98,7 @@ public:
 	bool IsPlayerDominatingMe( int iPlayerIndex ) { return ( iPlayerIndex >= 1 && iPlayerIndex <= MAX_PLAYERS ) ? m_bPlayerDominatingMe[iPlayerIndex] : false; }
 };
 
-#ifdef LINUX
+#if defined( LINUX ) && !defined( PLATFORM_64BITS )
 static_assert( sizeof( C_BasePlayer ) == 0x16cc, "C_BasePlayer is 5836 bytes in retail" );
 static_assert( offsetof( C_BlackMesaPlayer, m_flLastTimeHitEnemyPlayer ) == 0x1768, "retail offset" );
 static_assert( offsetof( C_BlackMesaPlayer, m_ArmorValueBMS ) == 0x17a4, "retail offset" );

@@ -357,12 +357,12 @@ inline void CTramControlScreen::OnLevelCommand( int nLevel )
 	}
 }
 
-#ifdef LINUX
+#if defined( LINUX ) && !defined( PLATFORM_64BITS )
 static_assert( offsetof( C_BMS_FuncTrackTrain, m_flSpeed ) == 0x698, "DT_BMS_FuncTrackTrain" );
 #endif
-#ifdef LINUX
+#if defined( LINUX ) && !defined( PLATFORM_64BITS )
 static_assert( sizeof( C_TramScreen ) == 0x724, "retail C_BaseEntity::operator new size" );
 #endif
-#ifdef LINUX
+#if defined( LINUX ) && !defined( PLATFORM_64BITS )
 static_assert( sizeof( CTramControlScreen ) == 0x204, "retail operator new size" );
 #endif

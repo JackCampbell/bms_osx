@@ -1973,7 +1973,7 @@ FORCEINLINE void GLMContext::DrawRangeElements(	GLenum mode, GLuint start, GLuin
 
 	SetIndexBuffer( pIndexBuf );
 
-#ifdef OSX
+#ifdef PLATFORM_64BITS
 	void *indicesActual = const_cast< void * >( indices );
 	if ( pIndexBuf->m_bPseudo )
 		indicesActual = reinterpret_cast< void * >( reinterpret_cast< uintptr_t >( indicesActual ) + reinterpret_cast< uintptr_t >( pIndexBuf->m_pPseudoBuf ) );

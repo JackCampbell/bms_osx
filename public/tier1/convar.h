@@ -35,7 +35,7 @@
 // Forward declarations
 //-----------------------------------------------------------------------------
 // The stored XOR key uses the low 32 address bits on every platform.
-#ifdef OSX
+#ifdef PLATFORM_64BITS
 #define CONVAR_ADDRESS_KEY( type, ptr ) ( (type)(uintptr_t)(ptr) )
 #else
 #define CONVAR_ADDRESS_KEY( type, ptr ) ( (type)(ptr) )

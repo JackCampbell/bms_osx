@@ -2779,7 +2779,7 @@ LUFILE *lufopen(void *z,unsigned int len,DWORD flags,ZRESULT *err)
 #ifdef _WIN32		
 			res = DuplicateHandle(GetCurrentProcess(),hf,GetCurrentProcess(),&h,0,FALSE,DUPLICATE_SAME_ACCESS) == TRUE;
 #else
-#ifdef OSX
+#ifdef PLATFORM_64BITS
 			int fd = dup( (int)(intptr_t)hf );
 			h = (void *)(intptr_t)fd;
 			res = fd >= 0;

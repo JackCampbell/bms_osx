@@ -1272,7 +1272,7 @@ void CVideoMode_Common::DrawNullBackground( void *hHDC, int w, int h )
 #ifndef _WIN32
 
 typedef unsigned char BYTE;
-#ifndef OSX
+#ifndef PLATFORM_64BITS
 typedef signed long LONG;	// dxabstract_types.h supplies the 32-bit LONG on Darwin
 #endif
 typedef unsigned long ULONG;

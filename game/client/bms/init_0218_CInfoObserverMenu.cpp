@@ -283,9 +283,9 @@ inline void CVTexModule::RunVTex( const char *pszTXTPath )
 	}
 }
 
-#ifdef LINUX
+#if defined( LINUX ) && !defined( PLATFORM_64BITS )
 static_assert( sizeof( C_InfoObserverMenu ) == 0x68c, "retail entity factory size" );
 #endif
-#ifdef LINUX
+#if defined( LINUX ) && !defined( PLATFORM_64BITS )
 static_assert( sizeof( C_LoadingScreenGenerator ) == 0x6b4, "retail entity factory size" );
 #endif

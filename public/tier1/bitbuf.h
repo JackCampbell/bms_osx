@@ -33,7 +33,7 @@
 //-----------------------------------------------------------------------------
 
 // A bit buffer word is always 32 bits. Keep the original i386 type.
-#ifdef OSX
+#if defined( PLATFORM_64BITS ) && !defined( _WIN32 )
 typedef uint32 BitBufWord_t;
 typedef int32 BitBufSignedWord_t;
 #else
@@ -398,7 +398,7 @@ inline void	bf_write::WriteOneBitAt( int iBit, int nValue )
 
 BITBUF_INLINE void bf_write::WriteUBitLong( unsigned int curData, int numbits, bool bCheckRange ) RESTRICT
 {
-#ifdef OSX
+#ifdef PLATFORM_64BITS
 	if ( numbits == 0 )
 		return;
 #endif
@@ -431,14 +431,14 @@ BITBUF_INLINE void bf_write::WriteUBitLong( unsigned int curData, int numbits, b
 	BitBufWord_t * RESTRICT pOut = &m_pData[iDWord];
 
 	// Rotate data into dword alignment.
-#ifdef OSX
+#ifdef PLATFORM_64BITS
 	curData = (curData << iCurBitMasked) | (curData >> ((32 - iCurBitMasked) & 31));
 #else
 	curData = (curData << iCurBitMasked) | (curData >> (32 - iCurBitMasked));
 #endif
 
 	// Calculate bitmasks for first and second word
-	#ifdef OSX
+	#ifdef PLATFORM_64BITS
 	unsigned int temp = 1u << (numbits-1);
 #else
 	unsigned int temp = 1 << (numbits-1);
@@ -748,7 +748,7 @@ inline bool bf_read::CheckForOverflow(int nBits)
 
 inline int bf_read::ReadOneBitNoCheck()
 {
-#if defined(OSX)
+#if defined(PLATFORM_64BITS)
 	unsigned int value = m_pData[m_iCurBit >> 3] >> (m_iCurBit & 7);
 #elif VALVE_LITTLE_ENDIAN
 	unsigned int value = ((BitBufWord_t * RESTRICT)m_pData)[m_iCurBit >> 5] >> (m_iCurBit & 31);
@@ -789,7 +789,7 @@ BITBUF_INLINE unsigned int bf_read::ReadUBitVar()
 	return sixbits >> 2;
 }
 
-#ifdef OSX
+#ifdef PLATFORM_64BITS
 // The final word may contain fewer than four input bytes.
 BITBUF_INLINE uint32 BitBufLoadWord( const unsigned char *data, int bytes, unsigned int word )
 {
@@ -806,7 +806,7 @@ BITBUF_INLINE uint32 BitBufLoadWord( const unsigned char *data, int bytes, unsig
 
 BITBUF_INLINE unsigned int bf_read::ReadUBitLong( int numbits ) RESTRICT
 {
-#ifdef OSX
+#ifdef PLATFORM_64BITS
 	if ( numbits == 0 )
 		return 0;
 #endif
@@ -833,7 +833,7 @@ BITBUF_INLINE unsigned int bf_read::ReadUBitLong( int numbits ) RESTRICT
 	unsigned int bitmask = g_ExtraMasks[numbits];
 #endif
 
-#ifdef OSX
+#ifdef PLATFORM_64BITS
 	unsigned int dw1 = BitBufLoadWord( m_pData, m_nDataBytes, iWordOffset1 ) >> iStartBit;
 	unsigned int dw2 = iWordOffset2 == iWordOffset1 ? 0 :
 		BitBufLoadWord( m_pData, m_nDataBytes, iWordOffset2 ) << (32 - iStartBit);

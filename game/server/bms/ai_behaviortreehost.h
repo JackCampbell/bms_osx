@@ -1063,7 +1063,7 @@ void CAI_BehaviorTreeHost<BASE_NPC>::SwitchToSecondaryBehaviorTreeScript( KeyVal
 	if ( m_pScriptBehaviorTreeNode )
 	{
 		m_pScriptBehaviorTreeNode->Terminate();
-#ifdef OSX
+#ifdef PLATFORM_64BITS
 		m_pScriptBehaviorTreeNode.SafeRelease();
 #else
 		m_pScriptBehaviorTreeNode->Release();
@@ -1217,7 +1217,7 @@ void CAI_BehaviorTreeHost<BASE_NPC>::RunAI( void )
 		if ( m_pScriptBehaviorTreeNode )
 		{
 			m_pScriptBehaviorTreeNode->Terminate();
-#ifdef OSX
+#ifdef PLATFORM_64BITS
 			m_pScriptBehaviorTreeNode.SafeRelease();
 #else
 			m_pScriptBehaviorTreeNode->Release();

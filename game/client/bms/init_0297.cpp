@@ -225,6 +225,6 @@ bool CHudFreezePanel::IsWorldDeath( const char *pszWeapon )
 		!Q_strcmp( pszWeapon, "prop_physics" ) || !Q_strcmp( pszWeapon, "prop_physics_override" );
 }
 
-#ifdef LINUX
+#if defined( LINUX ) && !defined( PLATFORM_64BITS )
 static_assert( sizeof( CHudFreezePanel ) == 0x20c, "retail operator new size" );
 #endif

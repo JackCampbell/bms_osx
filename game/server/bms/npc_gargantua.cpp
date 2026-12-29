@@ -139,7 +139,7 @@ public:
 	void InputPush( inputdata_t &inputdata );
 
 private:
-#ifdef LINUX
+#if defined( LINUX ) && !defined( PLATFORM_64BITS )
 	char	m_pad_lead[1172 - sizeof( CBaseTrigger )];
 #endif
 	EHANDLE	m_hGargantua;	// 0x494

@@ -453,7 +453,7 @@ public:
 
 	virtual void OnAsyncFindComplete( ITexture* pTex, void* pExtraArgs ) 
 	{ 
-#ifdef OSX
+#ifdef PLATFORM_64BITS
 		switch ( reinterpret_cast<intptr_t>(pExtraArgs) )
 #else
 		switch ( ( int ) pExtraArgs )
@@ -1206,7 +1206,7 @@ protected:
 
 	virtual void OnAsyncFindComplete( ITexture* pTex, void* pExtraArgs )
 	{
-#ifdef OSX
+#ifdef PLATFORM_64BITS
 		switch ( reinterpret_cast<intptr_t>(pExtraArgs) )
 #else
 		switch ( ( int ) pExtraArgs )

@@ -22,7 +22,7 @@
 // Purpose: This is a simple abstraction that the RIFF classes use to read from
 //			files/memory
 //-----------------------------------------------------------------------------
-#ifdef OSX
+#ifdef PLATFORM_64BITS
 #include "tier0/platform.h"
 typedef intp RiffFileHandle_t;
 #else

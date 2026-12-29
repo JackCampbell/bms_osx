@@ -621,9 +621,9 @@ void CCSMVolume::Spawn( void )
 {
 }
 
-#ifdef LINUX
+#if defined( LINUX ) && !defined( PLATFORM_64BITS )
 COMPILE_TIME_ASSERT( sizeof( CCascadeLight ) == 1016 );
 #endif
-#ifdef LINUX
+#if defined( LINUX ) && !defined( PLATFORM_64BITS )
 COMPILE_TIME_ASSERT( sizeof( CCSMVolume ) == 884 );
 #endif

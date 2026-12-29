@@ -119,7 +119,7 @@ void CBlackMesaViewRender::RenderHudPostProcessing( const CViewSetup &view )
 		static_cast< ClientModeBlackMesaNormal * >( GetClientModeNormal() )->SetFading( true );
 		vgui::surface()->PaintTraverseEx( GetClientModeNormal()->GetViewport()->GetVPanel() );
 		static_cast< ClientModeBlackMesaNormal * >( GetClientModeNormal() )->SetFading( false );
-#elif defined( _MSC_VER )
+#elif defined( _MSC_VER ) && !defined( PLATFORM_64BITS )
 		*( (bool *)GetClientModeNormal() + 0x424 ) = true;
 		vgui::surface()->PaintTraverseEx( GetClientModeNormal()->GetViewport()->GetVPanel() );
 		*( (bool *)GetClientModeNormal() + 0x424 ) = false;

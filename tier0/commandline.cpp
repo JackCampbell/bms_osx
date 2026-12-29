@@ -328,7 +328,7 @@ static char * _stristr( char * pStr, const char * pSearch )
 // Purpose: Remove specified string ( and any args attached to it ) from command line
 // Input  : *pszParm - 
 //-----------------------------------------------------------------------------
-#if defined( OSX )
+#if defined( PLATFORM_64BITS )
 // macOS launches without -steam, so AppendParm("-insecure") runs RemoveParm over a quoted
 // command line; the original walk stole the opening quote of the next "+map" argument.
 void CCommandLine::RemoveParm( const char *pszParm )

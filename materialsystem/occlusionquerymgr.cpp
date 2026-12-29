@@ -75,14 +75,14 @@ OcclusionQueryObjectHandle_t COcclusionQueryMgr::CreateOcclusionQueryObject( )
 
 static int OcclusionQueryIndex( OcclusionQueryObjectHandle_t handle )
 {
-#ifdef OSX
+#ifdef PLATFORM_64BITS
 	return static_cast<int>(reinterpret_cast<intptr_t>(handle));
 #else
 	return (int)handle;
 #endif
 }
 
-#ifdef OSX
+#ifdef PLATFORM_64BITS
 //-----------------------------------------------------------------------------
 // Lookups under m_Mutex.
 //
@@ -123,7 +123,7 @@ void COcclusionQueryMgr::GetAllObjects( CUtlVector<OcclusionQueryObject_t *> &ob
 #endif
 void COcclusionQueryMgr::OnCreateOcclusionQueryObject( OcclusionQueryObjectHandle_t h )
 {
-#ifdef OSX
+#ifdef PLATFORM_64BITS
 	OcclusionQueryObject_t *pObject = FindObject( h );
 	Assert( pObject );
 	if ( !pObject )
@@ -147,7 +147,7 @@ void COcclusionQueryMgr::OnCreateOcclusionQueryObject( OcclusionQueryObjectHandl
 void COcclusionQueryMgr::FlushQuery( OcclusionQueryObjectHandle_t hOcclusionQuery, int nIndex )
 {
 	// Flush out any previous queries
-#ifdef OSX
+#ifdef PLATFORM_64BITS
 	OcclusionQueryObject_t *pObject = FindObject( hOcclusionQuery );
 	if ( pObject && pObject->m_bHasBeenIssued[nIndex] )
 	{
@@ -172,7 +172,7 @@ void COcclusionQueryMgr::FlushQuery( OcclusionQueryObjectHandle_t hOcclusionQuer
 
 void COcclusionQueryMgr::DestroyOcclusionQueryObject( OcclusionQueryObjectHandle_t hOcclusionQuery )
 {
-#ifdef OSX
+#ifdef PLATFORM_64BITS
 	OcclusionQueryObject_t *pObject = FindObject( hOcclusionQuery );
 	Assert( pObject );
 	if ( pObject )
@@ -225,7 +225,7 @@ void COcclusionQueryMgr::AdvanceFrame()
 //-----------------------------------------------------------------------------
 void COcclusionQueryMgr::AllocOcclusionQueryObjects( void )
 {
-#ifdef OSX
+#ifdef PLATFORM_64BITS
 	CUtlVector<OcclusionQueryObject_t *> objects;
 	GetAllObjects( objects );
 	FOR_EACH_VEC( objects, n )
@@ -252,7 +252,7 @@ void COcclusionQueryMgr::AllocOcclusionQueryObjects( void )
 
 void COcclusionQueryMgr::FreeOcclusionQueryObjects( void )
 {
-#ifdef OSX
+#ifdef PLATFORM_64BITS
 	CUtlVector<OcclusionQueryObject_t *> objects;
 	GetAllObjects( objects );
 	FOR_EACH_VEC( objects, n )
@@ -291,7 +291,7 @@ void COcclusionQueryMgr::FreeOcclusionQueryObjects( void )
 //-----------------------------------------------------------------------------
 void COcclusionQueryMgr::ResetOcclusionQueryObject( OcclusionQueryObjectHandle_t hOcclusionQuery )
 {
-#ifdef OSX
+#ifdef PLATFORM_64BITS
 	OcclusionQueryObject_t *pObject = FindObject( hOcclusionQuery );
 	Assert( pObject );
 	if ( pObject )
@@ -330,7 +330,7 @@ void COcclusionQueryMgr::ResetOcclusionQueryObject( OcclusionQueryObjectHandle_t
 //-----------------------------------------------------------------------------
 void COcclusionQueryMgr::BeginOcclusionQueryDrawing( OcclusionQueryObjectHandle_t hOcclusionQuery )
 {
-#ifdef OSX
+#ifdef PLATFORM_64BITS
 	OcclusionQueryObject_t *pObject = FindObject( hOcclusionQuery );
 	Assert( pObject );
 	if ( pObject )
@@ -414,7 +414,7 @@ void COcclusionQueryMgr::BeginOcclusionQueryDrawing( OcclusionQueryObjectHandle_
 
 void COcclusionQueryMgr::EndOcclusionQueryDrawing( OcclusionQueryObjectHandle_t hOcclusionQuery )
 {
-#ifdef OSX
+#ifdef PLATFORM_64BITS
 	OcclusionQueryObject_t *pObject = FindObject( hOcclusionQuery );
 	Assert( pObject );
 	if ( pObject )
@@ -462,7 +462,7 @@ void COcclusionQueryMgr::EndOcclusionQueryDrawing( OcclusionQueryObjectHandle_t 
 //-----------------------------------------------------------------------------
 void COcclusionQueryMgr::OcclusionQuery_IssueNumPixelsRenderedQuery( OcclusionQueryObjectHandle_t hOcclusionQuery )
 {
-#ifdef OSX
+#ifdef PLATFORM_64BITS
 	OcclusionQueryObject_t *pObject = FindObject( hOcclusionQuery );
 	Assert( pObject );
 	if ( pObject )
@@ -528,7 +528,7 @@ int COcclusionQueryMgr::OcclusionQuery_GetNumPixelsRendered( OcclusionQueryObjec
 		OcclusionQuery_IssueNumPixelsRenderedQuery( h );
 	}
 
-#ifdef OSX
+#ifdef PLATFORM_64BITS
 	// The queued context calls this on the main thread (its issue is queued).
 	OcclusionQueryObject_t *pObject = FindObject( h );
 	Assert( pObject );

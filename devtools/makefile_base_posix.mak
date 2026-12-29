@@ -221,9 +221,10 @@ WARN_FLAGS += -fdiagnostics-show-option -Wformat -Wformat-security
 ifeq ($(TARGET_PLATFORM),linux64)
 	# nocona = pentium4 + 64bit + MMX, SSE, SSE2, SSE3 - no SSSE3 (that's three s's - added in core2)
 	ARCH_FLAGS += -march=$(MARCH_TARGET) -mtune=core2
-	LD_SO = ld-linux-x86_64.so.2
-	LIBSTDCXX := $(shell $(CXX) -print-file-name=libstdc++.a)
-	LIBSTDCXXPIC := $(shell $(CXX) -print-file-name=libstdc++-pic.a)
+	LD_SO = ld-linux-x86-64.so.2
+	LIBSTDCXX := $(shell $(CXX) $(ARCH_FLAGS) -print-file-name=libstdc++.so)
+	LIBSTDCXXPIC := $(shell $(CXX) $(ARCH_FLAGS) -print-file-name=libstdc++.so)
+	CRYPTOPPDIR = linux64
 else
 	# pentium4 = MMX, SSE, SSE2 - no SSE3 (added in prescott) # -msse3 -mfpmath=sse
 	ARCH_FLAGS += -m32 -march=$(MARCH_TARGET) -mtune=core2 $(SSE_GEN_FLAGS)

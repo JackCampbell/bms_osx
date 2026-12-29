@@ -687,7 +687,7 @@ void GLMContext::DumpCaps( void )
 	#define	dumpfield_hex( fff )	printf( "\n  %-30s : 0x%08x", #fff, (int) m_caps.fff )
 	#define	dumpfield_str( fff )	printf( "\n  %-30s : %s", #fff, m_caps.fff )
 
-#ifdef OSX
+#ifdef PLATFORM_64BITS
 	printf("\n-------------------------------- context caps for context %p", static_cast<void *>(this));
 #else
 	printf("\n-------------------------------- context caps for context %08x", (uint)this);
@@ -6079,7 +6079,7 @@ void GLMContext::DrawRangeElementsNonInline( GLenum mode, GLuint start, GLuint e
 
 	SetIndexBuffer( pIndexBuf );
 
-#ifdef OSX
+#ifdef PLATFORM_64BITS
 	void *indicesActual = const_cast< void * >( indices );
 	if ( pIndexBuf->m_bPseudo )
 		indicesActual = reinterpret_cast< void * >( reinterpret_cast< uintptr_t >( indicesActual ) + reinterpret_cast< uintptr_t >( pIndexBuf->m_pPseudoBuf ) );

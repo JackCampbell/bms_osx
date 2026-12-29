@@ -564,6 +564,17 @@ class C_OP_WorldCollideConstraint : public CParticleOperatorInstance
 
 	void SetupConstraintPerFrameData( CParticleCollection *pParticles,
 									  void *pContext ) const;
+#ifdef PLATFORM_64BITS
+	// CalculatePlanes tests the last update time, so uninitialized memory could leave a garbage plane count
+	void InitializeContextData( CParticleCollection *pParticles, void *pContext ) const
+	{
+		CWorldCollideContextData *pCtx = reinterpret_cast<CWorldCollideContextData *>( pContext );
+		pCtx->m_nActivePlanes = 0;
+		pCtx->m_nNumFixedPlanes = 0;
+		pCtx->m_flLastUpdateTime = -1.0f;
+	}
+#endif
+#line 567
 };
 
 

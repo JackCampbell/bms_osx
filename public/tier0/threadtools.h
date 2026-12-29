@@ -102,6 +102,9 @@ const unsigned TT_INFINITE = 0xffffffff;
 #ifdef OSX
 typedef uint32 ThreadId_t; // Mach thread port name
 typedef int32 ThreadInterlockedLong_t;
+#elif defined( PLATFORM_64BITS ) && !defined( _WIN32 )
+typedef unsigned long ThreadId_t; // pthread_t
+typedef int32 ThreadInterlockedLong_t;
 #else
 typedef unsigned long ThreadId_t;
 typedef long ThreadInterlockedLong_t;
@@ -305,7 +308,7 @@ inline unsigned ThreadInterlockedExchangeAdd( unsigned volatile *p, unsigned val
 inline unsigned ThreadInterlockedCompareExchange( unsigned volatile *p, unsigned value, unsigned comperand )	{ return ThreadInterlockedCompareExchange( (ThreadInterlockedLong_t volatile *)p, value, comperand ); }
 inline bool ThreadInterlockedAssignIf( unsigned volatile *p, unsigned value, unsigned comperand )	{ return ThreadInterlockedAssignIf( (ThreadInterlockedLong_t volatile *)p, value, comperand ); }
 
-#ifndef OSX
+#if !defined( PLATFORM_64BITS ) || defined( _WIN32 )
 inline int ThreadInterlockedExchangeSubtract( int volatile *p, int value )	{ return ThreadInterlockedExchangeAdd( (ThreadInterlockedLong_t volatile *)p, value ); }
 inline int ThreadInterlockedIncrement( int volatile *p )	{ return ThreadInterlockedIncrement( (ThreadInterlockedLong_t volatile *)p ); }
 inline int ThreadInterlockedDecrement( int volatile *p )	{ return ThreadInterlockedDecrement( (ThreadInterlockedLong_t volatile *)p ); }
@@ -389,7 +392,7 @@ private:
 	public:
 		CThreadLocal()
 		{
-			#ifdef OSX
+			#ifdef PLATFORM_64BITS
 			COMPILE_TIME_ASSERT( sizeof(T) <= sizeof(void *) );
 #else
 			COMPILE_TIME_ASSERT( sizeof(T) == sizeof(void *) );
@@ -398,7 +401,7 @@ private:
 
 		T Get() const
 		{
-			#ifdef OSX
+			#ifdef PLATFORM_64BITS
 			void *pData = CThreadLocalBase::Get();
 			T value;
 			memcpy( &value, &pData, sizeof(value) );
@@ -410,7 +413,7 @@ private:
 
 		void Set(T val)
 		{
-			#ifdef OSX
+			#ifdef PLATFORM_64BITS
 			void *pData = NULL;
 			memcpy( &pData, &val, sizeof(val) );
 			CThreadLocalBase::Set( pData );

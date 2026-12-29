@@ -6,7 +6,7 @@
 #endif
 
 STUDIO_VALIDATION_LINKAGE ConVar r_studio_validate_vertices( "r_studio_validate_vertices", "1", FCVAR_INTERNAL_USE );
-#if defined( _MSC_VER ) && defined( _M_IX86 )
+#if defined( _MSC_VER )
 STUDIO_VALIDATION_LINKAGE ConVar r_studio_validate_triangles( "r_studio_validate_triangles", "0", FCVAR_INTERNAL_USE );
 #else
 STUDIO_VALIDATION_LINKAGE ConVar r_studio_validate_triangles( "r_studio_validate_triangles", "1", FCVAR_INTERNAL_USE );

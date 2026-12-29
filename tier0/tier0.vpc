@@ -134,6 +134,19 @@ $Project "tier0"
 				}
 			}
 		}
+		$File "SpinALot64.masm" [$WIN64]
+		{
+			$Configuration
+			{   
+				$CustomBuildStep
+				{
+					// General
+					$CommandLine                "$QUOTE$(VCInstallDir)bin\x86_amd64\ml64.exe$QUOTE /nologo /c /Fo$QUOTE$(IntDir)\$(InputName).obj$QUOTE $QUOTE$(InputPath)$QUOTE"
+					$Description                "Compiling $(InputName).masm"
+					$Outputs                    "$(IntDir)\$(InputName).obj"
+				}
+			}
+		}
 		$File	"mem.cpp"
 		$File	"mem_helpers.cpp"
 		$File	"memdbg.cpp"

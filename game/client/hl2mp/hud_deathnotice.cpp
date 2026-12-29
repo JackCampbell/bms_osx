@@ -483,7 +483,7 @@ private:
 
 DECLARE_HUDELEMENT( CHudDeathNotice );
 
-#ifdef LINUX
+#if defined( LINUX ) && !defined( PLATFORM_64BITS )
 static_assert( sizeof( CBaseDeathNoticeLabel ) == 0x198, "retail layout" );
 static_assert( sizeof( CHudDominationNoticeLabel ) == 0x2a0, "retail operator new size" );
 static_assert( sizeof( CHudDeathNoticeLabel ) == 0x344, "retail operator new size" );

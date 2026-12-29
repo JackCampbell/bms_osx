@@ -228,10 +228,10 @@ END_SEND_TABLE()
 // Retail layout (server_srv.so 26713286: factory, KeyValue, InputAttachScreenToPropTrain)
 class CTramScreenLayoutCheck
 {
-#ifdef LINUX
+#if defined( LINUX ) && !defined( PLATFORM_64BITS )
 	static_assert( sizeof( CTramScreen ) == 0x3a8, "" );
 #endif
-#ifdef LINUX
+#if defined( LINUX ) && !defined( PLATFORM_64BITS )
 	static_assert( offsetof( CBMS_FuncTrackTrain, m_hTramScreenListener ) == 0x440, "" );
 #endif
 };

@@ -4243,7 +4243,7 @@ bool CTexture::UpdateExcludedState( void )
 
 void CTextureStreamingJob::OnAsyncFindComplete( ITexture* pTex, void* pExtraArgs )
 {
-#ifdef OSX
+#ifdef PLATFORM_64BITS
 	const intptr_t cArgsAsInt = reinterpret_cast<intptr_t>(pExtraArgs);
 #else
 	const int cArgsAsInt = ( int ) pExtraArgs;
