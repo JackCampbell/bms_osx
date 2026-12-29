@@ -19,6 +19,7 @@ class CAddonDialog : public vgui::Frame
 
 public:
 	CAddonDialog( vgui::Panel *parent );
+	virtual ~CAddonDialog() {}
 
 	virtual void ApplySchemeSettings( vgui::IScheme *pScheme );
 	virtual void PaintBackground();
