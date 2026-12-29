@@ -2819,13 +2819,19 @@ int CNPC_Xort::SelectFailSchedule( int failedSchedule, int failedTask, AI_TaskFa
 
 			int nDispelChance = (int)( sk_xort_cornered_force_dispel_chance.GetInt() + sk_xort_cornered_force_dispel_chance.GetInt() * ( clamp<int>( +m_nFearLevel, -3, -1 ) * -1.0 ) );
 
-			if ( HasCondition( COND_CAN_MELEE_ATTACK2 ) && m_flDistToEnemy < sk_xort_dispel_range.GetFloat() && ( m_nFearLevel <= -2 || RandomInt( 0, 100 ) < nDispelChance ) )
-				return SCHED_MELEE_ATTACK2;
-
-			if ( GetSenses()->CanSeeEntity( GetEnemy() ) && HasCondition( COND_CAN_RANGE_ATTACK1 ) )
+			if ( HasCondition( COND_CAN_MELEE_ATTACK2 ) && m_flDistToEnemy < sk_xort_dispel_range.GetFloat() )
 			{
-				if ( m_nXortState == XORT_STATE_POSSESSED || m_nFearLevel < -1 )
-					return SCHED_XORT_RANGE_ATTACK;
+				if ( m_nFearLevel <= -2 || RandomInt( 0, 100 ) < nDispelChance )
+					return SCHED_MELEE_ATTACK2;
+			}
+
+			if ( GetSenses()->CanSeeEntity( GetEnemy() ) )
+			{
+				if ( HasCondition( COND_CAN_RANGE_ATTACK1 ) )
+				{
+					if ( m_nXortState == XORT_STATE_POSSESSED || m_nFearLevel < -1 )
+						return SCHED_XORT_RANGE_ATTACK;
+				}
 			}
 
 			if ( m_nFearLevel >= 1 )

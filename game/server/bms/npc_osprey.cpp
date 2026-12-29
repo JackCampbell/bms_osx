@@ -569,21 +569,19 @@ inline bool CNPC_Osprey::KeyValue( const char *szKeyName, const char *szValue )
 //-----------------------------------------------------------------------------
 inline void CNPC_Osprey::GetFaceDirection( Vector &vecPitchDir, Vector &vecYawDir, Vector &vecRollDir )
 {
-	if ( GetCurrentTarget() && ( m_iOspreyState == OSPREY_STATE_WAITING || ( m_iOspreyState == OSPREY_STATE_RAPPELLING || PathTrackForceAngles() ) ) )
+	if ( GetCurrentTarget() )
 	{
-		if ( m_iOspreyState == OSPREY_STATE_WAITING || PathTrackForceAngles() )
+		if ( m_iOspreyState == OSPREY_STATE_WAITING || ( m_iOspreyState == OSPREY_STATE_RAPPELLING || PathTrackForceAngles() ) )
 		{
-			AngleVectors( GetCurrentTarget()->GetAbsAngles(), &vecYawDir );
+			if ( m_iOspreyState == OSPREY_STATE_WAITING || PathTrackForceAngles() )
+				AngleVectors( GetCurrentTarget()->GetAbsAngles(), &vecYawDir );
+			else
+				AngleVectors( GetAbsAngles(), &vecYawDir );
+			vecYawDir.NormalizeInPlace();
+			vecPitchDir.Init();
+			vecRollDir.Init();
+			return;
 		}
-		else
-		{
-			AngleVectors( GetAbsAngles(), &vecYawDir );
-		}
-
-		vecYawDir.NormalizeInPlace();
-		vecPitchDir.Init();
-		vecRollDir.Init();
-		return;
 	}
 
 	BaseClass::GetFaceDirection( vecPitchDir, vecYawDir, vecRollDir );
