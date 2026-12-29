@@ -69,19 +69,15 @@ public:
 		return false;
 	}
 
-	float GetFraction()
-	{
-		float t = 1.0f - (float)( ( Plat_FloatTime() - m_flStartTime ) / m_flDuration );
-		return 1.0f - t * t;
-	}
-
 	template <class T>
 	T Interpolate( const T &start, const T &end )
 	{
 		if ( !IsPlaying() )
 			return end;
 
-		float flFraction = GetFraction();
+		float t = (float)( ( Plat_FloatTime() - m_flStartTime ) / m_flDuration );
+		t = 1.0f - t;
+		float flFraction = 1.0f - t * t;
 		return Lerp( flFraction, start, end );
 	}
 

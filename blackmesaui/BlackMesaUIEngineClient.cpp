@@ -33,12 +33,25 @@
 
 #ifndef Q_OS_MAC
 // QJsonArray::iterator dereferences to a QJsonValueRef proxy, which std::swap can't take
+#if defined( _MSC_VER ) && !defined( PLATFORM_64BITS )
+namespace std
+{
+	template<>
+	inline void iter_swap( QJsonArray::iterator a, QJsonArray::iterator b )
+	{
+		QJsonValue value = *a;
+		*a = QJsonValue( *b );
+		*b = value;
+	}
+}
+#else
 inline void swap( QJsonValueRef left, QJsonValueRef right )
 {
 	QJsonValue value( left );
 	left = QJsonValue( right );
 	right = value;
 }
+#endif
 #endif
 
 void BlackMesaUIEngineClient::updateSimpleProperties()

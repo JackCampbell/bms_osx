@@ -27,10 +27,14 @@ const studiohdr_t *studiohdr_t::FindModel( void **cache, char const *pModelName 
 
 virtualmodel_t *studiohdr_t::GetVirtualModel( void ) const
 {
+#if defined( _MSC_VER ) && defined( _M_IX86 )
+	return g_pMDLCache->GetVirtualModel( (MDLHandle_t)((uintp)virtualModel & 0xffff) );
+#else
 	if ( numincludemodels == 0 )
 		return NULL;
 
 	return g_pMDLCache->GetVirtualModelFast( this, (MDLHandle_t)((uintp)virtualModel&0xffff) );
+#endif
 }
 
 byte *studiohdr_t::GetAnimBlock( int i ) const

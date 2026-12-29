@@ -82,7 +82,11 @@ BEGIN_VS_SHADER_FLAGS( Downsample_nohdr, "Help for Downsample_nohdr", SHADER_NOT
 			else
 			{
 				DECLARE_STATIC_PIXEL_SHADER( downsample_nohdr_ps20 );
+#if defined( _MSC_VER ) && !defined( PLATFORM_64BITS )
+				SET_STATIC_PIXEL_SHADER_COMBO( CSTRIKE, params[CSTRIKE]->GetIntValue() ? 1 : 0 );
+#else
 				SET_STATIC_PIXEL_SHADER_COMBO( CSTRIKE, params[ CSTRIKE ]->GetIntValue() ? 1 : 0 );
+#endif
 				SET_STATIC_PIXEL_SHADER( downsample_nohdr_ps20 );
 			}
 		}

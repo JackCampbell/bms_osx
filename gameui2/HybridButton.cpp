@@ -117,21 +117,35 @@ void HybridButton::NavigateTo()
 	if ( !IsEnabled() )
 	{
 		// skip disabled buttons in the direction we came from
-		Panel *pPanel = this;
+		Panel *pPanel;
+#if defined( _MSC_VER ) && !defined( PLATFORM_64BITS )
+		if ( GetLastNavDirection() != ND_UP )
+#else
 		if ( GetLastNavDirection() == ND_UP )
+#endif
 		{
+			pPanel = this;
 			do
 			{
+#if defined( _MSC_VER ) && !defined( PLATFORM_64BITS )
+				pPanel = pPanel->GetNavDown();
+#else
 				pPanel = pPanel->GetNavUp();
+#endif
 				if ( !pPanel || ( pPanel->IsEnabled() && pPanel->IsVisible() ) )
 					break;
 			} while ( pPanel != this );
 		}
 		else
 		{
+			pPanel = this;
 			do
 			{
+#if defined( _MSC_VER ) && !defined( PLATFORM_64BITS )
+				pPanel = pPanel->GetNavUp();
+#else
 				pPanel = pPanel->GetNavDown();
+#endif
 				if ( !pPanel || ( pPanel->IsEnabled() && pPanel->IsVisible() ) )
 					break;
 			} while ( pPanel != this );

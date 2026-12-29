@@ -28,7 +28,7 @@ public:
 		m_nTextureID = -1;
 	}
 
-	virtual ~CTextureHandler() {}
+	virtual ~CTextureHandler() = default;
 
 	void SetTexture( const char *pszTexture )
 	{
