@@ -1558,7 +1558,6 @@ bool CBlackMesaKillStreaks::LoadVoicePack( const char *pszFile )
 	C_BaseEntity::SetAllowPrecache( true );
 
 	KeyValues *pKV = new KeyValues( "KillStreakPackKeyValue" );
-#ifdef _MSC_VER
 	if ( pKV )
 	{
 		if ( !pKV->LoadFromFile( filesystem, pszFile ) )
@@ -1583,11 +1582,15 @@ bool CBlackMesaKillStreaks::LoadVoicePack( const char *pszFile )
 			const char *pszSound = pSound->GetName();
 			DevMsg( "Precaching soundname %s\n", pszSound );
 			g_SoundEmitterSystem.PrecacheScriptSound( pszSound );
+#ifdef _MSC_VER
 			int nId = SoundnameToId( pszSound, true );
 			const char *pSoundName = UTIL_TranslateSoundName( pszSound, NULL );
 			while ( IsSoundChar( *pSoundName ) )
 				pSoundName++;
 			m_flSoundDurations[ nId ] = enginesound->GetSoundDuration( pSoundName );
+#else
+			m_flSoundDurations[ SoundnameToId( pszSound, true ) ] = C_BaseEntity::GetSoundDuration( pszSound, NULL );
+#endif
 			pSound = pSound->GetNextKey();
 		} while ( pSound );
 	}
@@ -1595,40 +1598,6 @@ bool CBlackMesaKillStreaks::LoadVoicePack( const char *pszFile )
 	pKV->deleteThis();
 	C_BaseEntity::SetAllowPrecache( false );
 	return true;
-#else
-	bool bLoaded = true;
-	if ( pKV )
-	{
-		bLoaded = pKV->LoadFromFile( filesystem, pszFile );
-		if ( !bLoaded )
-		{
-			Msg( "Killstreak Pack not found or error loading it!\n" );
-			if ( strcmp( pszFile, bm_killstreaks_voice_pack_file.GetDefault() ) )
-			{
-				Msg( "Loading Default Killstreak pack instead!\n" );
-				LoadVoicePack( bm_killstreaks_voice_pack_file.GetDefault() );
-			}
-			pKV->deleteThis();
-			C_BaseEntity::SetAllowPrecache( false );
-			return bLoaded;
-		}
-
-		sscanf( pKV->GetName(), "%63[^.]", m_szVoicePack );
-		DevMsg( "Loading Killstreak Pack: %s\n", m_szVoicePack );
-
-		for ( KeyValues *pSound = pKV; pSound; pSound = pSound->GetNextKey() )
-		{
-			const char *pszSound = pSound->GetName();
-			DevMsg( "Precaching soundname %s\n", pszSound );
-			g_SoundEmitterSystem.PrecacheScriptSound( pszSound );
-			m_flSoundDurations[ SoundnameToId( pszSound, true ) ] = C_BaseEntity::GetSoundDuration( pszSound, NULL );
-		}
-	}
-
-	pKV->deleteThis();
-	C_BaseEntity::SetAllowPrecache( false );
-	return bLoaded;
-#endif
 }
 
 #ifdef _MSC_VER
