@@ -671,14 +671,9 @@ bool CBM_MP_GameRules::ArePlayersInSpawnPointPVS( CBaseEntity *pSpot )
 			AngleVectors( angEye, &vecForward );
 
 			Vector vecToSpot = pSpot->GetAbsOrigin() - pPlayer->GetAbsOrigin();
-			VectorNormalize( vecToSpot );
-#ifdef BMS_WIN32_SERVER
-			vecForward = vecForward.Normalized();
-#else
-			VectorNormalize( vecForward );
-#endif
-
-			if ( DotProduct( vecToSpot, vecForward ) <= 0.0f )
+			vecToSpot.NormalizeInPlace();
+			vecForward.NormalizeInPlace();
+			if ( vecToSpot.Dot( vecForward ) <= 0.0f )
 				return true;
 		}
 #line 678

@@ -59,6 +59,9 @@ void CGrenade_ApacheRPG::CalculateTrackTargetPosition( Vector &vecTarget )
 
 CBaseEntity *CGrenade_ApacheRPG::FindPotentialTarget( void ) const
 {
+	if ( !GetOwnerEntity() )
+		return UTIL_GetLocalPlayer();
+
 	CAI_BaseNPC *pOwner = dynamic_cast< CAI_BaseNPC * >( GetOwnerEntity() );
 	if ( pOwner )
 	{

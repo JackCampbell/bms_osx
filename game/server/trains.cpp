@@ -1446,7 +1446,8 @@ void CFuncTrackTrain::Use( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TY
 	// player +USE
 	if ( useType == USE_SET )
 	{
-		switch ( TrainSpeed( m_flSpeed, m_maxSpeed ) )
+		int speed = TrainSpeed( m_flSpeed, m_maxSpeed );
+		switch ( speed )
 		{
 		case TRAIN_FAST:
 			if ( value > 0 )
