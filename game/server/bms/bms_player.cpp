@@ -3397,7 +3397,7 @@ void CBlackMesaPlayer::UpdateWeaponPosture(  )
 		Vector vecAim = GetAutoaimVector( AUTOAIM_SCALE_DIRECT_ONLY );
 
 		trace_t	tr;
-		UTIL_TraceLine( EyePosition(), EyePosition() + vecAim * sk_player_friendly_check_range.GetFloat(), MASK_SHOT, this, COLLISION_GROUP_NONE, &tr );
+		UTIL_TraceLine( EyePosition(), EyePosition() + sk_player_friendly_check_range.GetFloat() * vecAim, MASK_SHOT, this, COLLISION_GROUP_NONE, &tr );
 
 		CBaseEntity *aimTarget = tr.m_pEnt;
 
