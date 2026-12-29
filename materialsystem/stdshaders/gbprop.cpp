@@ -65,13 +65,7 @@ void DrawGBProp_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params, ISha
 	if ( pShader->IsSnapshotting() || bNewContext || pContextData->m_bMaterialVarsChanged )
 	{
 		int nSpecMode = GetIntParam( info.m_nSpecMapMode, params );
-#ifdef _MSC_VER
 		bool bHasSpecMap = !bHasAlpha2Map && bVertexLitGeneric && !bHasSelfIllum && nSpecMode && IsTextureSet( info.m_nSpecMapTexture, params );
-#else
-		bool bHasSpecMap = false;
-		if ( !bHasAlpha2Map && bVertexLitGeneric && !bHasSelfIllum && nSpecMode )
-			bHasSpecMap = IsTextureSet( info.m_nSpecMapTexture, params );
-#endif
 
 		float fBlendFactor = GetFloatParam( info.m_nDetailTextureBlendFactor, params, 1.0 );
 		bool bHasDetailTexture = IsTextureSet( info.m_nDetail, params );
@@ -333,7 +327,6 @@ void DrawGBProp_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params, ISha
 
 			ClampDetailBlendModeAndWarn( nDetailBlendMode, 0, bHasBump ? 6 : 9 );
 
-#ifdef _MSC_VER
 			bool bSpecularInBaseAlpha = !bBlendTintByBaseAlpha && !hasBaseAlphaEnvmapMask && !bHasSelfIllum;
 			if ( !bHasDetailTexture )
 			{
@@ -363,40 +356,6 @@ void DrawGBProp_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params, ISha
 			{
 				flWarpIndex += 64.0f;
 			}
-#else
-			float flSpecularInBaseAlpha = 0.0f;
-			if ( !hasBaseAlphaEnvmapMask && !bBlendTintByBaseAlpha )
-			{
-				flSpecularInBaseAlpha = ( int )!bHasSelfIllum;
-			}
-			if ( !bHasDetailTexture )
-			{
-				fBlendFactor = 0.0f;
-			}
-			pContextData->m_SemiStaticCmdsOut.SetPixelShaderConstant4( 0, ( int )bHasDetailTexture, nDetailBlendMode, flSpecularInBaseAlpha, fBlendFactor );
-
-			float vSpecularColor[3] = { 0.0f, 0.0f, 0.0f };
-			if ( info.m_nSpecularColor != -1 )
-			{
-				params[info.m_nSpecularColor]->GetVecValue( vSpecularColor, 3 );
-			}
-			pContextData->m_SemiStaticCmdsOut.SetPixelShaderConstant4( 67, vSpecularColor[0], vSpecularColor[1], vSpecularColor[2],
-				GetFloatParam( info.m_nSpecularGloss, params, 0.0f ) );
-
-			float flWarpIndex = 0.0f;
-			if ( info.m_nWarpIndexDiff != -1 )
-			{
-				flWarpIndex = params[info.m_nWarpIndexDiff]->GetIntValue() + 2;
-			}
-			bool bHalfLambert = false;
-			if ( !bHasAlpha2Map )
-				bHalfLambert = IS_FLAG_SET( MATERIAL_VAR_HALFLAMBERT );
-			int nHLOff = GetIntParam( info.m_nHalfLambertGBufferOff, params, 0 );
-			if ( nHLOff <= 0 && bHalfLambert )
-			{
-				flWarpIndex += 64.0f;
-			}
-#endif
 			pContextData->m_SemiStaticCmdsOut.SetPixelShaderConstant4( 68, flWarpIndex, 0.0f, 0.0f, 0.0f );
 
 			pContextData->m_SemiStaticCmdsOut.End();
