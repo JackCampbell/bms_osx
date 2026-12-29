@@ -251,9 +251,9 @@ void CGameUIBasePanel::PopModal()
 		return;
 
 	VPANEL modal = input()->GetAppModalSurface();
-	VPANEL self = GetVPanel();
+	bool bWasModal = ( modal == GetVPanel() );
 	m_PreviousModals.FindAndRemove( ivgui()->PanelToHandle( GetVPanel() ) );
-	if ( modal == self )
+	if ( bWasModal )
 	{
 		while ( m_PreviousModals.Count() > 0 )
 		{
@@ -264,11 +264,11 @@ void CGameUIBasePanel::PopModal()
 			if ( !panel )
 				continue;
 
-			if ( ipanel()->IsVisible( panel ) )
-			{
-				input()->SetAppModalSurface( panel );
-				break;
-			}
+			if ( !ipanel()->IsVisible( panel ) )
+				continue;
+
+			input()->SetAppModalSurface( panel );
+			break;
 		}
 
 		if ( m_PreviousModals.Count() == 0 )
