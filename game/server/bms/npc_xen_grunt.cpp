@@ -275,19 +275,34 @@ float CNPC_XenGrunt::MaxYawSpeed()
 		break;
 
 	case ACT_RUN:
+		flYawSpeed = 15.0f;
+		break;
+
 	case ACT_RUN_HURT:
+		flYawSpeed = 15.0f;
+		break;
+
 	case ACT_MELEE_ATTACK1:
 	case ACT_MELEE_ATTACK2:
 		flYawSpeed = 15.0f;
 		break;
 
 	case ACT_WALK:
+		flYawSpeed = 20.0f;
+		break;
+
 	case ACT_WALK_CROUCH:
 		flYawSpeed = 20.0f;
 		break;
 
 	case ACT_WALK_AIM:
+		flYawSpeed = 25.0f;
+		break;
+
 	case ACT_RUN_AIM:
+		flYawSpeed = 25.0f;
+		break;
+
 	case ACT_RANGE_ATTACK1:
 	case ACT_RANGE_ATTACK2:
 		flYawSpeed = 25.0f;

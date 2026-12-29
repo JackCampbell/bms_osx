@@ -474,19 +474,34 @@ float CNPC_HazardousEnvironmentCombatUnit::MaxYawSpeed()
 		break;
 
 	case ACT_RUN:
+		flSpeed = 15.0f;
+		break;
+
 	case ACT_RUN_HURT:
+		flSpeed = 15.0f;
+		break;
+
 	case ACT_MELEE_ATTACK1:
 	case ACT_MELEE_ATTACK2:
 		flSpeed = 15.0f;
 		break;
 
 	case ACT_WALK:
+		flSpeed = 20.0f;
+		break;
+
 	case ACT_WALK_CROUCH:
 		flSpeed = 20.0f;
 		break;
 
 	case ACT_WALK_AIM:
+		flSpeed = 25.0f;
+		break;
+
 	case ACT_RUN_AIM:
+		flSpeed = 25.0f;
+		break;
+
 	case ACT_RANGE_ATTACK1:
 	case ACT_RANGE_ATTACK2:
 		flSpeed = 25.0f;
