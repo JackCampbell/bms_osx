@@ -6997,7 +6997,7 @@ static FORCEINLINE void ShareableTextureLockBackoff( uint32 &nSpin )
 {
 	uint32 nLeft = 0x10000 - std::min( 0xffffu, nSpin );
 	uint32 nPeriod = ( 1u << ( 31 ^ __builtin_clz( nLeft ) ) ) >> 1;
-	nPeriod = std::max( 1u, nPeriod );
+	nPeriod = std::max( 1u, uint32( nPeriod ) );
 	ThreadPause();
 #ifdef BMS_SCOUT_SHADERAPI
 	// The first spin always yields. This hint lets GCC 4.8 inline DiscardVertexBuffers
