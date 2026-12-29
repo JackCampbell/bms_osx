@@ -537,10 +537,101 @@ float CNPC_HazardousEnvironmentCombatUnit::GetJumpGravity() const
 	return sk_hecu_marine_jump_gravity.GetFloat();
 }
 
+bool CNPC_HazardousEnvironmentCombatUnit::OverrideMoveFacing( const AILocalMoveGoal_t &move, float flInterval )
+{
+	CBaseCombatCharacter *pEnemy = GetEnemyCombatCharacterPointer();
+	if ( pEnemy && pEnemy->FVisible( this ) )
+	{
+		Vector vecEnemyLKP = GetEnemyLKP();
+		Vector vecMoveDir = move.dir;
+		Vector vecToEnemy = ( vecEnemyLKP - EyePosition() ).Normalized();
+
+		float flDot = DotProduct( vecMoveDir, vecToEnemy );
+		float flMinDot = -0.38268343f;
+		if ( flDot > flMinDot )
+		{
+			AddFacingTarget( pEnemy, pEnemy->WorldSpaceCenter(), 2.5f, ( flDot - flMinDot ) * 0.25f );
+		}
+	}
+
+	LocalNavigatorCheckForObstacles( flInterval );
+	return BaseClass::OverrideMoveFacing( move, flInterval );
+}
+
 bool CNPC_HazardousEnvironmentCombatUnit::OverrideMove( float flInterval )
 {
 	LocalNavigatorCheckForObstacles( flInterval );
 	return BaseClass::OverrideMove( flInterval );
+}
+
+void CNPC_HazardousEnvironmentCombatUnit::MeleeAttack( bool bRight )
+{
+	Vector vecClaw;
+	if ( !GetAttachment( bRight ? "rightclaw" : "leftclaw", vecClaw ) )
+		return;
+
+	Vector vecForward, vecRight, vecUp;
+	AngleVectors( GetLocalAngles(), &vecForward, &vecRight, &vecUp );
+
+	float flForce = sk_hecu_marine_melee_force.GetFloat();
+	Vector vecForce = vecRight * ( bRight ? 96.0f : -96.0f ) + vecForward * 480.0f + vecUp * 32.0f;
+	VectorNormalize( vecForce );
+	vecForce *= flForce;
+
+	QAngle angViewPunch = UTIL_QAngleFromConVar( bRight ? sk_hecu_marine_melee_viewpunch_low : sk_hecu_marine_melee_viewpunch_high );
+
+	Vector vecMins = NAI_Hull::Mins( GetHullType() );
+	Vector vecMaxs = NAI_Hull::Maxs( GetHullType() );
+
+	trace_t tr;
+	UTIL_TraceHull( EyePosition(), vecClaw + vecForward * sk_hecu_marine_melee_trace_distance.GetFloat(), vecMins, vecMaxs, MASK_SHOT_HULL, this, COLLISION_GROUP_NONE, &tr );
+
+	CBaseEntity *pHit = tr.m_pEnt;
+	if ( !pHit || pHit->m_takedamage != DAMAGE_YES )
+		return;
+
+	float flDamage = sk_hecu_marine_melee_damage.GetFloat();
+	CTakeDamageInfo info( this, this, vecForce, vecClaw, flDamage, DMG_CLUB );
+
+	if ( UTIL_ShouldShowBlood( pHit->BloodColor() ) )
+	{
+		SpawnBlood( vecClaw, vecForce, pHit->BloodColor(), flDamage );
+	}
+
+	pHit->SetAbsOrigin( pHit->GetAbsOrigin() + Vector( 0, 0, 2 ) );
+	pHit->RemoveFlag( FL_ONGROUND );
+	pHit->SetGroundEntity( NULL );
+	pHit->TakeDamage( info );
+
+	CBasePlayer *pPlayer = ToBasePlayer( pHit );
+	if ( pPlayer )
+	{
+		pPlayer->ViewPunch( angViewPunch );
+		pPlayer->VelocityPunch( vecForce );
+		UTIL_ScreenShake( pHit->GetAbsOrigin(), 100.0f, 1.5f, 1.0f, 2.0f, SHAKE_START );
+	}
+	else if ( pHit->GetMoveType() == MOVETYPE_VPHYSICS && pHit->VPhysicsGetObject() )
+	{
+		if ( !BreakOrDropPlayerHeldItem( this, pHit, NULL, pHit->GetHealth() ) )
+		{
+			CBreakableProp *pProp = dynamic_cast<CBreakableProp *>( pHit );
+			if ( pProp )
+			{
+				CTakeDamageInfo breakInfo( this, this, pProp->GetHealth(), DMG_CLUB );
+				pProp->Break( this, breakInfo );
+			}
+		}
+	}
+
+	if ( pHit->IsPlayer() )
+	{
+		EmitSound( "Player.FallGib" );
+	}
+
+	if ( pHit->IsWorld() )
+	{
+		EmitSound( "npc_sounds_alien_grunt.ShoveHit" );
+	}
 }
 
 void CNPC_HazardousEnvironmentCombatUnit::LocalNavigatorCheckForObstacles( float flInterval )
@@ -634,27 +725,6 @@ CAI_HazardousEnvironmentCombatUnitMotor::CAI_HazardousEnvironmentCombatUnitMotor
 {
 }
 
-bool CNPC_HazardousEnvironmentCombatUnit::OverrideMoveFacing( const AILocalMoveGoal_t &move, float flInterval )
-{
-	CBaseCombatCharacter *pEnemy = GetEnemyCombatCharacterPointer();
-	if ( pEnemy && pEnemy->FVisible( this ) )
-	{
-		Vector vecEnemyLKP = GetEnemyLKP();
-		Vector vecMoveDir = move.dir;
-		Vector vecToEnemy = ( vecEnemyLKP - EyePosition() ).Normalized();
-
-		float flDot = DotProduct( vecMoveDir, vecToEnemy );
-		float flMinDot = -0.38268343f;
-		if ( flDot > flMinDot )
-		{
-			AddFacingTarget( pEnemy, pEnemy->WorldSpaceCenter(), 2.5f, ( flDot - flMinDot ) * 0.25f );
-		}
-	}
-
-	LocalNavigatorCheckForObstacles( flInterval );
-	return BaseClass::OverrideMoveFacing( move, flInterval );
-}
-
 bool CNPC_HazardousEnvironmentCombatUnit::ValidEyeTarget( const Vector &lookTargetPos )
 {
 	return ValidHeadTarget( lookTargetPos );
@@ -704,76 +774,6 @@ int CNPC_HazardousEnvironmentCombatUnit::MeleeAttack2Conditions( float flDot, fl
 		return COND_NONE;
 
 	return COND_CAN_MELEE_ATTACK2;
-}
-
-void CNPC_HazardousEnvironmentCombatUnit::MeleeAttack( bool bRight )
-{
-	Vector vecClaw;
-	if ( !GetAttachment( bRight ? "rightclaw" : "leftclaw", vecClaw ) )
-		return;
-
-	Vector vecForward, vecRight, vecUp;
-	AngleVectors( GetLocalAngles(), &vecForward, &vecRight, &vecUp );
-
-	float flForce = sk_hecu_marine_melee_force.GetFloat();
-	Vector vecForce = vecRight * ( bRight ? 96.0f : -96.0f ) + vecForward * 480.0f + vecUp * 32.0f;
-	VectorNormalize( vecForce );
-	vecForce *= flForce;
-
-	QAngle angViewPunch = UTIL_QAngleFromConVar( bRight ? sk_hecu_marine_melee_viewpunch_low : sk_hecu_marine_melee_viewpunch_high );
-
-	Vector vecMins = NAI_Hull::Mins( GetHullType() );
-	Vector vecMaxs = NAI_Hull::Maxs( GetHullType() );
-
-	trace_t tr;
-	UTIL_TraceHull( EyePosition(), vecClaw + vecForward * sk_hecu_marine_melee_trace_distance.GetFloat(), vecMins, vecMaxs, MASK_SHOT_HULL, this, COLLISION_GROUP_NONE, &tr );
-
-	CBaseEntity *pHit = tr.m_pEnt;
-	if ( !pHit || pHit->m_takedamage != DAMAGE_YES )
-		return;
-
-	float flDamage = sk_hecu_marine_melee_damage.GetFloat();
-	CTakeDamageInfo info( this, this, vecForce, vecClaw, flDamage, DMG_CLUB );
-
-	if ( UTIL_ShouldShowBlood( pHit->BloodColor() ) )
-	{
-		SpawnBlood( vecClaw, vecForce, pHit->BloodColor(), flDamage );
-	}
-
-	pHit->SetAbsOrigin( pHit->GetAbsOrigin() + Vector( 0, 0, 2 ) );
-	pHit->RemoveFlag( FL_ONGROUND );
-	pHit->SetGroundEntity( NULL );
-	pHit->TakeDamage( info );
-
-	CBasePlayer *pPlayer = ToBasePlayer( pHit );
-	if ( pPlayer )
-	{
-		pPlayer->ViewPunch( angViewPunch );
-		pPlayer->VelocityPunch( vecForce );
-		UTIL_ScreenShake( pHit->GetAbsOrigin(), 100.0f, 1.5f, 1.0f, 2.0f, SHAKE_START );
-	}
-	else if ( pHit->GetMoveType() == MOVETYPE_VPHYSICS && pHit->VPhysicsGetObject() )
-	{
-		if ( !BreakOrDropPlayerHeldItem( this, pHit, NULL, pHit->GetHealth() ) )
-		{
-			CBreakableProp *pProp = dynamic_cast<CBreakableProp *>( pHit );
-			if ( pProp )
-			{
-				CTakeDamageInfo breakInfo( this, this, pProp->GetHealth(), DMG_CLUB );
-				pProp->Break( this, breakInfo );
-			}
-		}
-	}
-
-	if ( pHit->IsPlayer() )
-	{
-		EmitSound( "Player.FallGib" );
-	}
-
-	if ( pHit->IsWorld() )
-	{
-		EmitSound( "npc_sounds_alien_grunt.ShoveHit" );
-	}
 }
 
 bool CNPC_HazardousEnvironmentCombatUnit::IsHeavyDamage( const CTakeDamageInfo &info )
