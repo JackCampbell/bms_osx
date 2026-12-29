@@ -371,6 +371,17 @@ void CBlackMesaPlayer::UpdateCollisionBounds( void )
 
 #endif // !CLIENT_DLL
 #line 267
+void CBlackMesaPlayer::SharedSpawn()
+{
+	m_angEyeAngles = EyeAngles();
+	m_PlayerAnimState->Update( m_angEyeAngles[YAW], m_angEyeAngles[PITCH] );
+
+	BaseClass::SharedSpawn();
+
+	ClearRecoil( true );
+	m_flSpawnTime = gpGlobals->curtime;
+}
+
 bool CBlackMesaPlayer::ShouldCollide( int collisionGroup, int contentsMask ) const
 {
 	if ( collisionGroup == COLLISION_GROUP_PLAYER_MOVEMENT && bm_avoidteammates.GetBool() )
@@ -517,17 +528,6 @@ void CBlackMesaPlayer::ItemPostFrame( void )
 
 #endif // !CLIENT_DLL
 #line 417
-void CBlackMesaPlayer::SharedSpawn()
-{
-	m_angEyeAngles = EyeAngles();
-	m_PlayerAnimState->Update( m_angEyeAngles[YAW], m_angEyeAngles[PITCH] );
-
-	BaseClass::SharedSpawn();
-
-	ClearRecoil( true );
-	m_flSpawnTime = gpGlobals->curtime;
-}
-
 #ifdef CLIENT_DLL
 void C_BlackMesaPlayer::ItemPostFrame( void )
 {

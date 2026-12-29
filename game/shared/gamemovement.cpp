@@ -1239,23 +1239,6 @@ void CGameMovement::Reset( void )
 	player = NULL;
 }
 
-bool CGameMovement::IsMovingPlayerStuck( void ) const
-{
-	return m_bProcessingMovement && !m_bInStuckTest && player && player->m_StuckLast > 0;
-}
-
-CBasePlayer *CGameMovement::GetMovingPlayer( void ) const
-{
-	if ( m_bProcessingMovement )
-		return player;
-
-	return NULL;
-}
-
-void CGameMovement::UnblockPusher( CBasePlayer *pPlayer, CBaseEntity *pPusher )
-{
-}
-
 void CGameMovement::SetupMovementBounds( CMoveData *pMove )
 {
 	if ( m_pTraceListData )
@@ -1282,11 +1265,7 @@ void CGameMovement::SetupMovementBounds( CMoveData *pMove )
 	// bloat by traveling the max velocity in all directions, plus the stepsize up/down
 	Vector bloat;
 	bloat.Init(radius, radius, radius);
-#ifdef CLIENT_DLL
 	bloat.z += pPlayer->m_Local.m_flStepSize;
-#else
-	bloat += Vector( 0, 0, pPlayer->m_Local.m_flStepSize );
-#endif
 	AddPointToBounds( start + boxMaxs + bloat, moveMins, moveMaxs );
 	AddPointToBounds( start + boxMins - bloat, moveMins, moveMaxs );
 	// now build an optimized trace within these bounds
@@ -3427,6 +3406,23 @@ int CGameMovement::ClipVelocity( Vector& in, Vector& normal, Vector& out, float 
 
 	// Return blocking flags.
 	return blocked;
+}
+
+bool CGameMovement::IsMovingPlayerStuck( void ) const
+{
+	return m_bProcessingMovement && !m_bInStuckTest && player && player->m_StuckLast > 0;
+}
+
+CBasePlayer *CGameMovement::GetMovingPlayer( void ) const
+{
+	if ( m_bProcessingMovement )
+		return player;
+
+	return NULL;
+}
+
+void CGameMovement::UnblockPusher( CBasePlayer *pPlayer, CBaseEntity *pPusher )
+{
 }
 
 //-----------------------------------------------------------------------------

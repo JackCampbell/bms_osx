@@ -60,46 +60,6 @@ CHudBuildInfo::CHudBuildInfo( const char *pElementName ) :
 	m_pBuildTypeLabel = NULL;
 }
 
-int CHudBuildInfo::GetMonthFromString( const char *pszDate )
-{
-	const char *pszMonths[] = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" };
-
-	for ( int i = 0; i < (int)ARRAYSIZE( pszMonths ); i++ )
-	{
-		if ( !V_strncmp( pszMonths[i], pszDate, 3 ) )
-			return i + 1;
-	}
-
-	return 1;
-}
-
-int CHudBuildInfo::GetBuildDate()
-{
-	char szDate[16];
-	V_strncpy( szDate, __DATE__, sizeof( szDate ) );
-
-	int nMonth = GetMonthFromString( szDate );
-
-	int nYear, nDay;
-	sscanf( szDate, "%*s %d %d", &nDay, &nYear );
-
-	return ( (uint16)nYear << 16 ) | ( (uint8)nMonth << 8 ) | (uint8)nDay;
-}
-
-int CHudBuildInfo::GetBuildTime()
-{
-	char szTime[16];
-	V_strncpy( szTime, __TIME__, sizeof( szTime ) );
-
-	int nTime = 0x961;
-	for ( char *pszToken = strtok( szTime, ":" ); pszToken; pszToken = strtok( NULL, ":" ) )
-	{
-		nTime = ( nTime << 8 ) | V_atoi( pszToken );
-	}
-
-	return nTime;
-}
-
 CUtlString CHudBuildInfo::GetBuildString()
 {
 	CUtlString strBuild;
@@ -146,4 +106,44 @@ void CHudBuildInfo::ApplySchemeSettings( vgui::IScheme *pScheme )
 	vgui::Panel::ApplySchemeSettings( pScheme );
 
 	SetSize( ScreenWidth(), ScreenHeight() );
+}
+
+int CHudBuildInfo::GetBuildDate()
+{
+	char szDate[16];
+	V_strncpy( szDate, __DATE__, sizeof( szDate ) );
+
+	int nMonth = GetMonthFromString( szDate );
+
+	int nYear, nDay;
+	sscanf( szDate, "%*s %d %d", &nDay, &nYear );
+
+	return ( (uint16)nYear << 16 ) | ( (uint8)nMonth << 8 ) | (uint8)nDay;
+}
+
+int CHudBuildInfo::GetBuildTime()
+{
+	char szTime[16];
+	V_strncpy( szTime, __TIME__, sizeof( szTime ) );
+
+	int nTime = 0x961;
+	for ( char *pszToken = strtok( szTime, ":" ); pszToken; pszToken = strtok( NULL, ":" ) )
+	{
+		nTime = ( nTime << 8 ) | V_atoi( pszToken );
+	}
+
+	return nTime;
+}
+
+int CHudBuildInfo::GetMonthFromString( const char *pszDate )
+{
+	const char *pszMonths[] = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" };
+
+	for ( int i = 0; i < (int)ARRAYSIZE( pszMonths ); i++ )
+	{
+		if ( !V_strncmp( pszMonths[i], pszDate, 3 ) )
+			return i + 1;
+	}
+
+	return 1;
 }

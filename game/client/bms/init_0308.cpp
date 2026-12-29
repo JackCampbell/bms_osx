@@ -281,7 +281,7 @@ void CHudBaseAmmo::Paint()
 
 		surface()->DrawSetTextColor( GetFgColor() );
 		wchar_t wszValue[16];
-		_snwprintf( wszValue, ARRAYSIZE( wszValue ), L"%d", m_nReserveAmmo );
+		_snwprintf( wszValue, ARRAYSIZE( wszValue ), L"%i", m_nReserveAmmo );
 		int nWide, nTall;
 		surface()->GetTextSize( m_hReserveFont, wszValue, nWide, nTall );
 		int xText = nTotalWide - nWide + x;
@@ -318,7 +318,7 @@ void CHudBaseAmmo::Paint()
 
 		surface()->DrawSetTextColor( GetFgColor() );
 		wchar_t wszValue[16];
-		_snwprintf( wszValue, ARRAYSIZE( wszValue ), L"%d", m_nClipAmmo );
+		_snwprintf( wszValue, ARRAYSIZE( wszValue ), L"%i", m_nClipAmmo );
 		int nWide, nTall;
 		surface()->GetTextSize( m_hClipFont, wszValue, nWide, nTall );
 		int xText = nTotalWide - nWide + x;

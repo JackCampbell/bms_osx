@@ -845,8 +845,8 @@ void DrawGBSkin_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 
 #ifdef _MSC_VER
 			float vMossParams[8];
-			vMossParams[4] = cosf( DEG2RAD( GetFloatParam( info.m_nMossAngleTheta, params, 0.0f ) * 0.5f ) );
-			vMossParams[5] = cosf( DEG2RAD( GetFloatParam( info.m_nMossAnglePhi, params, 0.0f ) * 0.5f ) );
+			vMossParams[4] = cosf( DEG2RAD( GetFloatParam( info.m_nMossAngleTheta, params, 0.0f ) ) * 0.5f );
+			vMossParams[5] = cosf( DEG2RAD( GetFloatParam( info.m_nMossAnglePhi, params, 0.0f ) ) * 0.5f );
 			if ( info.m_nMossAngleFalloff != -1 )
 				vMossParams[6] = params[info.m_nMossAngleFalloff]->GetFloatValue();
 			else
@@ -861,8 +861,8 @@ void DrawGBSkin_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 			vMossParams[2] = vMossRefDirection[2];
 			vMossParams[3] = GetFloatParam( info.m_nSeamlessScale, params, 0.0f ) * GetFloatParam( info.m_nMossScale, params, 1.0f );
 #else
-			float flCosTheta = ( info.m_nMossAngleTheta != -1 ) ? cosf( DEG2RAD( params[info.m_nMossAngleTheta]->GetFloatValue() * 0.5f ) ) : 1.0f;
-			float flCosPhi = ( info.m_nMossAnglePhi != -1 ) ? cosf( DEG2RAD( params[info.m_nMossAnglePhi]->GetFloatValue() * 0.5f ) ) : 1.0f;
+			float flCosTheta = ( info.m_nMossAngleTheta != -1 ) ? cosf( DEG2RAD( params[info.m_nMossAngleTheta]->GetFloatValue() ) * 0.5f ) : 1.0f;
+			float flCosPhi = ( info.m_nMossAnglePhi != -1 ) ? cosf( DEG2RAD( params[info.m_nMossAnglePhi]->GetFloatValue() ) * 0.5f ) : 1.0f;
 			float flFalloff = GetFloatParam( info.m_nMossAngleFalloff, params, 0.0f );
 			float flBlendFactor = GetFloatParam( info.m_nMossBlendFactor, params, 0.0f );
 			const float *vMossRefDirection = params[info.m_nMossRefDirection]->GetVecValue();

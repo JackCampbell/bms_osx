@@ -62,7 +62,10 @@ public:
 
 	virtual bool	ShouldCollide( int collisionGroup0, int collisionGroup1 );
 
-#ifndef CLIENT_DLL
+#ifdef CLIENT_DLL
+	virtual bool	IsSavingAllowed( void ) { return true; }
+	virtual void	RefreshSkillData( bool forceUpdate ) {}
+#else
 	virtual void	Precache( void );
 	virtual void	RefreshSkillData( bool forceUpdate );
 	virtual const char *GetGameDescription( void );

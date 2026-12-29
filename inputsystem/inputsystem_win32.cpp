@@ -99,7 +99,7 @@ InitReturnVal_t CInputSystemWin32::Init()
 	if ( nRetVal != INIT_OK )
 		return nRetVal;
 
-	m_pRawInputDLL = LoadLibraryW( L"User32.dll" );
+	m_pRawInputDLL = LoadLibraryW( L"USER32.dll" );
 	if ( m_pRawInputDLL )
 	{
 		pfnRegisterRawInputDevices = (RegisterRawInputDevices_t)GetProcAddress( (HMODULE)m_pRawInputDLL, "RegisterRawInputDevices" );

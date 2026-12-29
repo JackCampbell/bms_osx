@@ -203,7 +203,11 @@ ConVar mat_dof_blur_cutoff_depth( "mat_dof_blur_cutoff_depth", "0.9", FCVAR_CHEA
 
 IClientMode *g_pClientMode = NULL;
 
+#ifdef BMS_WIN32
+static CDllDemandLoader g_GameUI( "GameUI" );
+#else
 static CDllDemandLoader g_GameUI( "gameui" );
+#endif
 
 ConVar cl_viewmodelfov( "cl_viewmodelfov", "50", FCVAR_DEVELOPMENTONLY );
 
@@ -234,12 +238,12 @@ void __MsgFunc_Geiger( bf_read &msg )
 	g_ClientModeNormal.m_flGeigerRange = msg.ReadByte() << 2;
 }
 
-IClientMode *GetClientModeNormal()
+ClientModeBlackMesaNormal *GetClientModeBlackMesaNormal()
 {
 	return &g_ClientModeNormal;
 }
 
-ClientModeBlackMesaNormal *GetClientModeBlackMesaNormal()
+IClientMode *GetClientModeNormal()
 {
 	return &g_ClientModeNormal;
 }

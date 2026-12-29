@@ -137,14 +137,6 @@ void CNewPostProcess::LevelShutdownPostEntity()
 	m_pXogSkyOnly = NULL;
 }
 
-void CNewPostProcess::DrawLensflares( const CViewSetup &view )
-{
-	for ( int i = 0; i < m_Lensflares.Count(); i++ )
-	{
-		m_Lensflares[i]->DrawLensflare( 0 );
-	}
-}
-
 void CNewPostProcess::Shutdown()
 {
 	Msg( "CNewPostProcess::Shutdown\n" );
@@ -680,101 +672,6 @@ void CNewPostProcess::AddGodRaysSpot( newGodRaysSpot_t *pRays )
 	m_GodRaysSpot.AddToTail( pRays );
 }
 
-void CNewPostProcess::DrawXog( NewXogParams_t *pParams, const bool *pFlags, bool bOutside, float flWidth, float flHeight )
-{
-	CMatRenderContextPtr pRenderContext( materials );
-	pRenderContext->SetXogState( *(GPU_XogState_t *)pParams );
-	ITexture *pDepthTexture = pFlags[0] ? g_NewRenderer.m_GBufDepth : g_NewRenderer.m_GBufDepth2;
-
-	switch ( pParams->m_nType )
-	{
-	case XOG_TYPE_GLOBAL:
-		if ( pFlags[14] )
-		{
-			pRenderContext->PushRenderTargetAndViewport( pRenderContext->GetRenderTarget(), pDepthTexture, 0, 0, (int)flWidth, (int)flHeight );
-			pRenderContext->CullMode( MATERIAL_CULLMODE_NONE );
-			pRenderContext->Bind( m_pMaterials6b0[pParams->m_nReserved][XOG_TYPE_GLOBAL] );
-			m_pMeshes49c[0]->Draw();
-			pRenderContext->PopRenderTargetAndViewport();
-		}
-		break;
-
-	case XOG_TYPE_SKYONLY:
-		if ( pFlags[13] )
-		{
-			pRenderContext->PushRenderTargetAndViewport( pRenderContext->GetRenderTarget(), pDepthTexture, 0, 0, (int)flWidth, (int)flHeight );
-			pRenderContext->CullMode( MATERIAL_CULLMODE_CW );
-			pRenderContext->Bind( m_pMaterials6b0[pParams->m_nReserved][XOG_TYPE_SKYONLY] );
-			m_pMesh6d8->Draw();
-			pRenderContext->PopRenderTargetAndViewport();
-		}
-		break;
-
-	case XOG_TYPE_GLOBAL_HEIGHT:
-		if ( pFlags[14] )
-		{
-			pRenderContext->PushRenderTargetAndViewport( pRenderContext->GetRenderTarget(), pDepthTexture, 0, 0, (int)flWidth, (int)flHeight );
-			pRenderContext->CullMode( MATERIAL_CULLMODE_NONE );
-			pRenderContext->Bind( m_pMaterials6b0[pParams->m_nReserved][XOG_TYPE_GLOBAL] );
-			m_pMeshes49c[0]->Draw();
-			pRenderContext->PopRenderTargetAndViewport();
-		}
-		if ( pFlags[13] )
-		{
-			pRenderContext->PushRenderTargetAndViewport( pRenderContext->GetRenderTarget(), pDepthTexture, 0, 0, (int)flWidth, (int)flHeight );
-			pRenderContext->CullMode( MATERIAL_CULLMODE_CW );
-			pRenderContext->Bind( m_pMaterials6b0[pParams->m_nReserved][XOG_TYPE_GLOBAL_HEIGHT] );
-			m_pMesh6d8->Draw();
-			pRenderContext->PopRenderTargetAndViewport();
-		}
-		break;
-
-	case XOG_TYPE_VOLUME:
-	case XOG_TYPE_VOLUME_HEIGHT:
-		pRenderContext->PushRenderTargetAndViewport( pRenderContext->GetRenderTarget(), pDepthTexture, 0, 0, (int)flWidth, (int)flHeight );
-		pRenderContext->CullMode( bOutside ? MATERIAL_CULLMODE_CCW : MATERIAL_CULLMODE_CW );
-		pRenderContext->Bind( m_pMaterials6b0[pParams->m_nReserved][pParams->m_nType] );
-		m_pMesh6d8->Draw();
-		pRenderContext->PopRenderTargetAndViewport();
-		break;
-	}
-
-	if ( np_xog_debug_rt_on.GetBool() )
-	{
-		if ( pParams->m_nType < XOG_TYPE_SKYONLY )
-		{
-			pRenderContext->PushRenderTargetAndViewport( m_Texture6dc, g_NewRenderer.m_GBufDepth, 0, 0, (int)flWidth, (int)flHeight );
-			pRenderContext->ClearColor4ub( 0, 0, 0, 255 );
-			pRenderContext->CullMode( MATERIAL_CULLMODE_NONE );
-			pRenderContext->ClearBuffers( true, false );
-			pRenderContext->Bind( m_pMaterials6b0[pParams->m_nReserved][pParams->m_nType] );
-			m_pMeshes49c[0]->Draw();
-		}
-		else
-		{
-			if ( pParams->m_nType < XOG_TYPE_VOLUME )
-			{
-				pRenderContext->PushRenderTargetAndViewport( m_Texture6dc, g_NewRenderer.m_GBufDepth, 0, 0, (int)flWidth, (int)flHeight );
-				pRenderContext->ClearColor4ub( 0, 0, 0, 255 );
-				pRenderContext->CullMode( pParams->m_nType == XOG_TYPE_SKYONLY ? MATERIAL_CULLMODE_CW : MATERIAL_CULLMODE_CCW );
-			}
-			else
-			{
-				pRenderContext->SetXogState( *(GPU_XogState_t *)pParams );
-				pRenderContext->PushRenderTargetAndViewport( m_Texture6dc, g_NewRenderer.m_GBufDepth, 0, 0, (int)flWidth, (int)flHeight );
-				pRenderContext->ClearColor4ub( 0, 0, 0, 255 );
-				pRenderContext->CullMode( bOutside ? MATERIAL_CULLMODE_CCW : MATERIAL_CULLMODE_CW );
-			}
-			pRenderContext->ClearBuffers( true, false );
-			pRenderContext->Bind( m_pMaterials6b0[pParams->m_nReserved][pParams->m_nType] );
-			m_pMesh6d8->Draw();
-		}
-		pRenderContext->PopRenderTargetAndViewport();
-	}
-
-	pRenderContext->CullMode( MATERIAL_CULLMODE_NONE );
-}
-
 CNewPostProcess::CNewPostProcess() : CAutoGameSystem( NULL )
 {
 	m_bUnknown32c = false;
@@ -1111,6 +1008,109 @@ void CNewPostProcess::ShutdownCustomRenderTargets()
 	}
 	m_bUnknown32d = false;
 	m_bUnknown330 = false;
+}
+
+void CNewPostProcess::DrawLensflares( const CViewSetup &view )
+{
+	for ( int i = 0; i < m_Lensflares.Count(); i++ )
+	{
+		m_Lensflares[i]->DrawLensflare( 0 );
+	}
+}
+
+void CNewPostProcess::DrawXog( NewXogParams_t *pParams, const bool *pFlags, bool bOutside, float flWidth, float flHeight )
+{
+	CMatRenderContextPtr pRenderContext( materials );
+	pRenderContext->SetXogState( *(GPU_XogState_t *)pParams );
+	ITexture *pDepthTexture = pFlags[0] ? g_NewRenderer.m_GBufDepth : g_NewRenderer.m_GBufDepth2;
+
+	switch ( pParams->m_nType )
+	{
+	case XOG_TYPE_GLOBAL:
+		if ( pFlags[14] )
+		{
+			pRenderContext->PushRenderTargetAndViewport( pRenderContext->GetRenderTarget(), pDepthTexture, 0, 0, (int)flWidth, (int)flHeight );
+			pRenderContext->CullMode( MATERIAL_CULLMODE_NONE );
+			pRenderContext->Bind( m_pMaterials6b0[pParams->m_nReserved][XOG_TYPE_GLOBAL] );
+			m_pMeshes49c[0]->Draw();
+			pRenderContext->PopRenderTargetAndViewport();
+		}
+		break;
+
+	case XOG_TYPE_SKYONLY:
+		if ( pFlags[13] )
+		{
+			pRenderContext->PushRenderTargetAndViewport( pRenderContext->GetRenderTarget(), pDepthTexture, 0, 0, (int)flWidth, (int)flHeight );
+			pRenderContext->CullMode( MATERIAL_CULLMODE_CW );
+			pRenderContext->Bind( m_pMaterials6b0[pParams->m_nReserved][XOG_TYPE_SKYONLY] );
+			m_pMesh6d8->Draw();
+			pRenderContext->PopRenderTargetAndViewport();
+		}
+		break;
+
+	case XOG_TYPE_GLOBAL_HEIGHT:
+		if ( pFlags[14] )
+		{
+			pRenderContext->PushRenderTargetAndViewport( pRenderContext->GetRenderTarget(), pDepthTexture, 0, 0, (int)flWidth, (int)flHeight );
+			pRenderContext->CullMode( MATERIAL_CULLMODE_NONE );
+			pRenderContext->Bind( m_pMaterials6b0[pParams->m_nReserved][XOG_TYPE_GLOBAL] );
+			m_pMeshes49c[0]->Draw();
+			pRenderContext->PopRenderTargetAndViewport();
+		}
+		if ( pFlags[13] )
+		{
+			pRenderContext->PushRenderTargetAndViewport( pRenderContext->GetRenderTarget(), pDepthTexture, 0, 0, (int)flWidth, (int)flHeight );
+			pRenderContext->CullMode( MATERIAL_CULLMODE_CW );
+			pRenderContext->Bind( m_pMaterials6b0[pParams->m_nReserved][XOG_TYPE_GLOBAL_HEIGHT] );
+			m_pMesh6d8->Draw();
+			pRenderContext->PopRenderTargetAndViewport();
+		}
+		break;
+
+	case XOG_TYPE_VOLUME:
+	case XOG_TYPE_VOLUME_HEIGHT:
+		pRenderContext->PushRenderTargetAndViewport( pRenderContext->GetRenderTarget(), pDepthTexture, 0, 0, (int)flWidth, (int)flHeight );
+		pRenderContext->CullMode( bOutside ? MATERIAL_CULLMODE_CCW : MATERIAL_CULLMODE_CW );
+		pRenderContext->Bind( m_pMaterials6b0[pParams->m_nReserved][pParams->m_nType] );
+		m_pMesh6d8->Draw();
+		pRenderContext->PopRenderTargetAndViewport();
+		break;
+	}
+
+	if ( np_xog_debug_rt_on.GetBool() )
+	{
+		if ( pParams->m_nType < XOG_TYPE_SKYONLY )
+		{
+			pRenderContext->PushRenderTargetAndViewport( m_Texture6dc, g_NewRenderer.m_GBufDepth, 0, 0, (int)flWidth, (int)flHeight );
+			pRenderContext->ClearColor4ub( 0, 0, 0, 255 );
+			pRenderContext->CullMode( MATERIAL_CULLMODE_NONE );
+			pRenderContext->ClearBuffers( true, false );
+			pRenderContext->Bind( m_pMaterials6b0[pParams->m_nReserved][pParams->m_nType] );
+			m_pMeshes49c[0]->Draw();
+		}
+		else
+		{
+			if ( pParams->m_nType < XOG_TYPE_VOLUME )
+			{
+				pRenderContext->PushRenderTargetAndViewport( m_Texture6dc, g_NewRenderer.m_GBufDepth, 0, 0, (int)flWidth, (int)flHeight );
+				pRenderContext->ClearColor4ub( 0, 0, 0, 255 );
+				pRenderContext->CullMode( pParams->m_nType == XOG_TYPE_SKYONLY ? MATERIAL_CULLMODE_CW : MATERIAL_CULLMODE_CCW );
+			}
+			else
+			{
+				pRenderContext->SetXogState( *(GPU_XogState_t *)pParams );
+				pRenderContext->PushRenderTargetAndViewport( m_Texture6dc, g_NewRenderer.m_GBufDepth, 0, 0, (int)flWidth, (int)flHeight );
+				pRenderContext->ClearColor4ub( 0, 0, 0, 255 );
+				pRenderContext->CullMode( bOutside ? MATERIAL_CULLMODE_CCW : MATERIAL_CULLMODE_CW );
+			}
+			pRenderContext->ClearBuffers( true, false );
+			pRenderContext->Bind( m_pMaterials6b0[pParams->m_nReserved][pParams->m_nType] );
+			m_pMesh6d8->Draw();
+		}
+		pRenderContext->PopRenderTargetAndViewport();
+	}
+
+	pRenderContext->CullMode( MATERIAL_CULLMODE_NONE );
 }
 
 void CNewPostProcess::RenderXog( const CViewSetup &view, const bool *pFlags )

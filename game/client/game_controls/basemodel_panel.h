@@ -164,13 +164,14 @@ public:
 
 	// Overridden methods of vgui::Panel
 	virtual void ApplySettings( KeyValues *inResourceData );
-	virtual void PerformLayout();
 	virtual void OnTick();
+	virtual void PerformLayout();
 
 	// Animation.
 	int FindDefaultAnim( void );
 	int FindAnimByName( const char *pszName );
 	void SetModelAnim( int iAnim );
+	void SetOverrideSequence( const char *pszSequence );
 
 	// Manipulation.
 	virtual void OnKeyCodePressed ( vgui::KeyCode code );

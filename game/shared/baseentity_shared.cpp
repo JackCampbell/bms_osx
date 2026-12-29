@@ -4506,7 +4506,7 @@ void CBaseEntity::InvalidatePhysicsRecursive( int nChangeFlags )
 	// 1) Marking the surrounding bounds dirty will automatically mark KD tree + PVS dirty.
 	
 	int nDirtyFlags = 0;
-#if defined( _MSC_VER ) || defined( BMS_SCOUT_GAME_SERVER )
+#if defined( _MSC_VER ) || defined( BMS_SCOUT_GAME_SERVER ) || ( defined( GAME_DLL ) && defined( PLATFORM_64BITS ) )
 	bool bMarkedSurroundingBoundsDirty = false;
 #endif
 
@@ -4537,7 +4537,7 @@ void CBaseEntity::InvalidatePhysicsRecursive( int nChangeFlags )
 			// NOTE: This will handle the KD-tree, surrounding bounds, PVS
 			// render-to-texture shadow, shadow projection, and client leaf dirty
 			CollisionProp()->MarkSurroundingBoundsDirty();
-#if defined( _MSC_VER ) || defined( BMS_SCOUT_GAME_SERVER )
+#if defined( _MSC_VER ) || defined( BMS_SCOUT_GAME_SERVER ) || ( defined( GAME_DLL ) && defined( PLATFORM_64BITS ) )
 			bMarkedSurroundingBoundsDirty = true;
 #endif
 		}
@@ -4560,7 +4560,7 @@ void CBaseEntity::InvalidatePhysicsRecursive( int nChangeFlags )
 #ifdef BMS_SCOUT_GAME_SERVER
 		if ( !bMarkedSurroundingBoundsDirty &&
 			__builtin_expect( CollisionProp()->GetSurroundingBoundsType() == USE_ROTATION_EXPANDED_SEQUENCE_BOUNDS, false ) )
-#elif defined( _MSC_VER )
+#elif defined( _MSC_VER ) || ( defined( GAME_DLL ) && defined( PLATFORM_64BITS ) )
 		if ( !bMarkedSurroundingBoundsDirty && CollisionProp()->GetSurroundingBoundsType() == USE_ROTATION_EXPANDED_SEQUENCE_BOUNDS )
 #else
 		if ( CollisionProp()->GetSurroundingBoundsType() == USE_ROTATION_EXPANDED_SEQUENCE_BOUNDS )

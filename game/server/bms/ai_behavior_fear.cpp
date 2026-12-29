@@ -35,7 +35,7 @@ CAI_FearBehavior::CAI_FearBehavior()
 	m_SafePlaceMoveMonitor.ClearMark();
 }
 
-#ifndef BMS_WIN32_SERVER
+#if !defined( BMS_WIN32_SERVER ) && !defined( BMS_SCOUT_GAME_SERVER )
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
@@ -334,7 +334,7 @@ void CAI_FearBehavior::BeginScheduleSelection()
 	m_flTimePlayerLastVisible = gpGlobals->curtime;
 }
 
-#ifndef BMS_WIN32_SERVER
+#if !defined( BMS_WIN32_SERVER ) && !defined( BMS_SCOUT_GAME_SERVER )
 //-----------------------------------------------------------------------------
 //-----------------------------------------------------------------------------
 void CAI_FearBehavior::EndScheduleSelection()

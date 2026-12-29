@@ -139,7 +139,7 @@ void DetailModelFxCloneCallback( const CEffectData &data )
 
 EXPOSE_INTERFACE( ModelDetailFx, IMaterialProxy, "ModelDetailFx" IMATERIAL_PROXY_INTERFACE_VERSION );
 
-static CHandle< C_BaseCombatWeapon > g_hDetailFxWeapon;
+static CHandle< C_BaseAnimating > g_hDetailFxWeapon;
 static CUtlVector< ModelDetailFx * > g_DetailFxProxies;
 
 void ViewModelDetailFx( short nType );
@@ -211,7 +211,7 @@ public:
 
 		C_BaseEntity *pEntity;
 		pRestore->ReadEntityPtr( &pEntity );
-		g_hDetailFxWeapon = dynamic_cast< C_BaseCombatWeapon * >( pEntity );
+		g_hDetailFxWeapon = dynamic_cast< C_BaseAnimating * >( pEntity );
 	}
 
 private:

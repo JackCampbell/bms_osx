@@ -516,21 +516,18 @@ static float CalculateBulletDamage( const bulletParams_t *pBullet, float flDista
 	if ( flDistance != 0.0f )
 	{
 		float flRangeModifier = powf( pBullet->m_flRangeModifier, flDistance * 0.002f );
-		if ( flDistance > pBullet->m_flRangeMin && pBullet->m_flRangeMin > 0.0f )
+		float flRangeMin = pBullet->m_flRangeMin;
+		float flRangeMax = pBullet->m_flRangeMax;
+		if ( flRangeMin > 0.0f && flDistance > flRangeMin )
 		{
-			if ( flDistance <= pBullet->m_flRangeMax )
-			{
-				flDamage *= flRangeModifier * Gain( 1.0f - ( flDistance - pBullet->m_flRangeMin ) / ( pBullet->m_flRangeMax - pBullet->m_flRangeMin ), 0.8f );
-			}
+			if ( flDistance > flRangeMax )
+				flRangeModifier = 0.0f;
 			else
 			{
-				flDamage = 0.0f;
+				flRangeModifier *= Gain( 1.0f - ( flDistance - flRangeMin ) / ( flRangeMax - flRangeMin ), 0.8f );
 			}
 		}
-		else
-		{
-			flDamage *= flRangeModifier;
-		}
+		flDamage *= flRangeModifier;
 	}
 	return flDamage;
 }

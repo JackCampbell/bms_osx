@@ -720,17 +720,6 @@ void CCollisionEvent::PostCollision( vcollisionevent_t *pEvent )
 	}
 }
 
-//-----------------------------------------------------------------------------
-// Purpose: 
-//-----------------------------------------------------------------------------
-void CCollisionEvent::FrameUpdate( void )
-{
-	UpdateFrictionSounds();
-	UpdateTouchEvents();
-	UpdateFluidEvents();
-	UpdatePenetrateEvents();
-}
-
 void CCollisionEvent::LevelShutdown()
 {
 	m_penetrateEvents.RemoveAll();
@@ -901,6 +890,40 @@ void CCollisionEvent::Friction( IPhysicsObject *pObject, float energy, int surfa
 	}
 
 	PhysFrictionEffect( vecPos, vecVel, energy, surfaceProps, surfacePropsHit );
+}
+
+//-----------------------------------------------------------------------------
+// Purpose:
+//-----------------------------------------------------------------------------
+void CCollisionEvent::FrameUpdate( void )
+{
+	UpdateFrictionSounds();
+	UpdateTouchEvents();
+	UpdateFluidEvents();
+	UpdatePenetrateEvents();
+}
+
+void CCollisionEvent::UpdatePenetrateEvents()
+{
+	const float MAX_PENETRATION_TIME = 3.0f;
+
+	for ( int i = m_penetrateEvents.Count()-1; i >= 0; --i )
+	{
+		float timeSincePenetration = gpGlobals->curtime - m_penetrateEvents[i].timeStamp;
+		if ( timeSincePenetration > 0.1f )
+		{
+			m_penetrateEvents.FastRemove(i);
+			continue;
+		}
+		float timeInPenetration = m_penetrateEvents[i].timeStamp - m_penetrateEvents[i].startTime;
+		// it's been too long, just give up and disable collisions
+		if ( timeInPenetration > MAX_PENETRATION_TIME )
+		{
+			PhysDisableEntityCollisions( m_penetrateEvents[i].pEntity0, m_penetrateEvents[i].pEntity1 );
+			m_penetrateEvents.FastRemove(i);
+			continue;
+		}
+	}
 }
 
 friction_t *CCollisionEvent::FindFriction( CBaseEntity *pObject )
@@ -1190,29 +1213,6 @@ void CCollisionEvent::FindOrAddPenetrateEvent( C_BaseEntity *pEntity0, C_BaseEnt
 	m_penetrateEvents[index].pEntity1 = pEntity1;
 	m_penetrateEvents[index].startTime = gpGlobals->curtime;
 	m_penetrateEvents[index].timeStamp = gpGlobals->curtime;
-}
-
-void CCollisionEvent::UpdatePenetrateEvents()
-{
-	const float MAX_PENETRATION_TIME = 3.0f;
-
-	for ( int i = m_penetrateEvents.Count()-1; i >= 0; --i )
-	{
-		float timeSincePenetration = gpGlobals->curtime - m_penetrateEvents[i].timeStamp;
-		if ( timeSincePenetration > 0.1f )
-		{
-			m_penetrateEvents.FastRemove(i);
-			continue;
-		}
-		float timeInPenetration = m_penetrateEvents[i].timeStamp - m_penetrateEvents[i].startTime;
-		// it's been too long, just give up and disable collisions
-		if ( timeInPenetration > MAX_PENETRATION_TIME )
-		{
-			PhysDisableEntityCollisions( m_penetrateEvents[i].pEntity0, m_penetrateEvents[i].pEntity1 );
-			m_penetrateEvents.FastRemove(i);
-			continue;
-		}
-	}
 }
 
 #line 936

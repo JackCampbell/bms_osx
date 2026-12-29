@@ -1428,9 +1428,9 @@ void CClientShadowMgr::InitRenderToTextureShadows()
 		m_RenderToTextureActive = true;
 		m_RenderShadow.Init( "decals/rendershadow", TEXTURE_GROUP_DECAL );
 		m_RenderModelShadow.Init( "decals/rendermodelshadow", TEXTURE_GROUP_DECAL );
-		materials->BeginRenderTargetAllocation();
+		g_pMaterialSystem->BeginRenderTargetAllocation();
 		m_ShadowAllocator.Init();
-		materials->EndRenderTargetAllocation();
+		g_pMaterialSystem->EndRenderTargetAllocation();
 
 		m_ShadowAllocator.Reset();
 		m_bRenderTargetNeedsClear = true;

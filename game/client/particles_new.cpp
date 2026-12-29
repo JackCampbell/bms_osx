@@ -77,6 +77,22 @@ CNewParticleEffect::CNewParticleEffect( CBaseEntity *pOwner, int nPrecacheIndex 
 	Construct();
 }
 
+void CNewParticleEffect::RemoveParticleEffect( int nPrecacheIndex )
+{
+	CParticleSystemDefinition *pDef = g_pParticleSystemMgr->FindPrecachedParticleSystem( nPrecacheIndex );
+	if ( pDef == NULL )
+		return;
+
+	for ( CParticleCollection *pSystem = pDef->FirstCollection(); pSystem; pSystem = pSystem->GetNextCollectionUsingSameDef() )
+	{
+		CNewParticleEffect *pEffectCheck = static_cast< CNewParticleEffect * >( pSystem );
+		if ( pEffectCheck )
+		{
+			pEffectCheck->SetRemoveFlag();
+		}
+	}
+}
+
 void CNewParticleEffect::Construct()
 {
 	m_vSortOrigin.Init();
@@ -177,21 +193,6 @@ void CNewParticleEffect::NotifyRemove()
 	}
 }
 
-void CNewParticleEffect::RemoveParticleEffect( int nPrecacheIndex )
-{
-	CParticleSystemDefinition *pDef = g_pParticleSystemMgr->FindPrecachedParticleSystem( nPrecacheIndex );
-	if ( pDef == NULL )
-		return;
-
-	for ( CParticleCollection *pSystem = pDef->FirstCollection(); pSystem; pSystem = pSystem->GetNextCollectionUsingSameDef() )
-	{
-		CNewParticleEffect *pEffectCheck = static_cast< CNewParticleEffect * >( pSystem );
-		if ( pEffectCheck )
-		{
-			pEffectCheck->SetRemoveFlag();
-		}
-	}
-}
 #line 180
 int CNewParticleEffect::IsReleased()
 {

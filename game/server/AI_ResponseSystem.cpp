@@ -23,6 +23,7 @@
 #include "fmtstr.h"
 #include "multiplay_gamerules.h"
 
+#if !defined( DEDICATED ) || defined( PLATFORM_64BITS ) || defined( BMS_WIN32_SERVER )
 #include "steam/isteamugc.h"
 
 // Match the engine interface returned by IVEngineServer::GetWorkshop().
@@ -31,6 +32,7 @@ class IWorkshop
 public:
 	virtual void GetSubscribedAddons( CUtlVector< SteamUGCDetails_t > &addons ) = 0;
 };
+#endif
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -2912,6 +2914,7 @@ public:
 
 	IResponseSystem *PrecacheCustomResponseSystem( const char *scriptfile )
 	{
+#if !defined( DEDICATED ) || defined( PLATFORM_64BITS ) || defined( BMS_WIN32_SERVER )
 		bool bHasWorkshopAddons = false;
 		if ( engine )
 		{
@@ -2929,6 +2932,7 @@ public:
 			m_bHasWorkshopAddons = bHasWorkshopAddons;
 			ReloadAllResponseSystems();
 		}
+#endif
 
 		CInstancedResponseSystem *sys = ( CInstancedResponseSystem * )FindResponseSystem( scriptfile );
 		if ( !sys )

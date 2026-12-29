@@ -744,7 +744,8 @@ FORCEINLINE int CBlackMesaBaseWeapon::GetMuzzleAttachmentIndexInline( void ) con
 		if ( IsLocalOrObservedPlayer( pPlayer ) )
 		{
 			C_BlackMesaViewModel *pViewModel = GetBlackMesaViewModel( 0 );
-			return pViewModel ? pViewModel->GetMuzzleAttachment() : m_iMuzzleAttachment;
+			if ( pViewModel )
+				return pViewModel->GetMuzzleAttachment();
 		}
 	}
 	return m_iMuzzleAttachment;
@@ -905,6 +906,7 @@ bool CBlackMesaBaseWeapon::IsLowered( void ) const
 	return m_bIsLowered;
 }
 
+#ifndef CLIENT_DLL
 void CBlackMesaBaseWeapon::OnPickedUp( CBaseCombatCharacter *pNewOwner )
 {
 	BaseClass::OnPickedUp( pNewOwner );
@@ -914,6 +916,7 @@ void CBlackMesaBaseWeapon::OnPickedUp( CBaseCombatCharacter *pNewOwner )
 		pNewOwner->Weapon_Switch( this );
 	}
 }
+#endif
 
 void CBlackMesaBaseWeapon::Precache( void )
 {
@@ -1126,6 +1129,12 @@ bool CBlackMesaBaseWeapon::Reload( void )
 #endif
 }
 
+void CBlackMesaBaseWeapon::ItemBusyFrame( void )
+{
+	BaseClass::ItemBusyFrame();
+	UpdateButtons();
+}
+
 void CBlackMesaBaseWeapon::UpdateButtons( void )
 {
 	CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
@@ -1183,12 +1192,6 @@ void CBlackMesaBaseWeapon::ItemPostFrame( void )
 	}
 
 	BaseClass::ItemPostFrame();
-}
-
-void CBlackMesaBaseWeapon::ItemBusyFrame( void )
-{
-	BaseClass::ItemBusyFrame();
-	UpdateButtons();
 }
 
 static bool TracerEffectsUnderLimit( int iType )

@@ -31,8 +31,8 @@ public:
 	virtual void	Init( const Vector &vecVelocity, const Vector &vecAngVelocity, CBaseCombatCharacter *pThrower );
 
 	virtual bool	HasPreferredCarryAnglesForPlayer( CBasePlayer *pPlayer );
-	virtual QAngle	PreferredCarryAngles( void );
 	virtual float	GetCarryDistanceOffset( void );
+	virtual QAngle	PreferredCarryAngles( void );
 };
 
 LINK_ENTITY_TO_CLASS( grenade_satchel, CGrenade_Satchel );

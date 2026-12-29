@@ -158,6 +158,7 @@ public:
 
 	// See if it's time to revisit the items in the list
 	void			RefreshList( void );
+	void			Invalidate( void ) { m_flLastRefreshTime = -1.0f; }
 
 	// Get item count, etc
 	int				GetMapCount( void ) const;
@@ -188,6 +189,11 @@ static CMapListManager g_MapListMgr;
 void Host_UpdateMapList( void )
 {
 	g_MapListMgr.Think();
+}
+
+void Host_InvalidateMapList( void )
+{
+	g_MapListMgr.Invalidate();
 }
 
 //-----------------------------------------------------------------------------

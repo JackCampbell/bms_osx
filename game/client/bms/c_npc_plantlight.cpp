@@ -122,7 +122,7 @@ int C_NPC_PlantLight::DrawModel( int flags )
 
 		if ( m_intensityCurrent > 0 )
 		{
-			CMatRenderContextPtr pRenderContext( materials );
+			CMatRenderContextPtr pRenderContext( g_pMaterialSystem );
 			pRenderContext->Bind( m_GlowMaterial, this );
 
 			color32 color;

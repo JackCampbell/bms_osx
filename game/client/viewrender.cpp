@@ -3537,10 +3537,7 @@ bool CViewRender::DrawMonitors( const CViewSetup &cameraView )
 	int cameraNum;
 	for ( cameraNum = 0; pCameraEnt != NULL; pCameraEnt = pCameraEnt->m_pNext )
 	{
-		if ( !pCameraEnt->IsActive() || pCameraEnt->IsDormant() )
-			continue;
-
-		if ( !pCameraEnt->ShouldRenderThisFrame() )
+		if ( !pCameraEnt->IsActive() || pCameraEnt->IsDormant() || !pCameraEnt->ShouldRenderThisFrame() )
 			continue;
 
 		pCameraEnt->MarkRendered();
@@ -3826,7 +3823,11 @@ void CRendering3dView::PruneWorldListInfo()
 	pNewInfo->m_LeafCount = 0;
 
 	// Not drawing anything? Then don't bother with renderable lists
+#ifdef _MSC_VER
 	if ( nWaterDrawFlags != 0 )
+#else
+	if ( nWaterDrawFlags != 0 && m_pWorldListInfo->m_LeafCount > 0 )
+#endif
 	{
 		// Create a sub-list based on the actual leaves being rendered
 		bool bRenderingUnderwater = (nWaterDrawFlags & DF_RENDER_UNDERWATER) != 0;

@@ -185,8 +185,8 @@ public:
 	virtual int					GetSkin() { return 0; }
 	virtual void				RecordToolMessage() {}
 	void GetColorModulation( float* color );
-	virtual float				GetColorModulationAlpha() { return 1.0f; }
 	virtual IMaterialVar		**GetMaterialVarsToColorModulatate( unsigned int &nCount ) { return NULL; }
+	virtual float				GetColorModulationAlpha() { return 1.0f; }
 
 	// Computes the render angles for screen alignment
 	void ComputeAngles( void );

@@ -485,29 +485,6 @@ void CDebugPrimRenderer2D::AddNormalizedLine2D( float sx, float sy, float ex, fl
 	m_debugLines[nIndex].m_nColor[3] = 255;
 }
 
-void CDebugPrimRenderer2D::AddScreenspaceLine2D( float sx, float sy, float ex, float ey, uint r, uint g, uint b )
-{
-	int nBackBufWidth, nBackBufHeight;
-	materials->GetBackBufferDimensions( nBackBufWidth, nBackBufHeight );
-	float flInvBackBufWidth = 1.0f / nBackBufWidth, flInvBackBufHeight = 1.0f / nBackBufHeight;
-
-	int nIndex = m_debugLines.AddToTail();
-	m_debugLines[nIndex].m_EndPoints[0].Init( sx * flInvBackBufWidth, sy * flInvBackBufHeight );
-	m_debugLines[nIndex].m_EndPoints[1].Init( ex * flInvBackBufWidth, ey * flInvBackBufHeight );
-	m_debugLines[nIndex].m_nColor[0] = r; 
-	m_debugLines[nIndex].m_nColor[1] = g;	
-	m_debugLines[nIndex].m_nColor[2] = b; 
-	m_debugLines[nIndex].m_nColor[3] = 255;
-}
-
-void CDebugPrimRenderer2D::AddScreenspaceRect2D( float sx, float sy, float ex, float ey, uint r, uint g, uint b )
-{
-	AddScreenspaceLine2D( sx, sy, ex, sy, r, g, b );
-	AddScreenspaceLine2D( ex, sy, ex, ey, r, g, b );
-	AddScreenspaceLine2D( ex, ey, sx, ey, r, g, b );
-	AddScreenspaceLine2D( sx, ey, sx, sy, r, g, b );
-}
-
 void CDebugPrimRenderer2D::AddScreenspaceLineList2D( uint nCount, const Vector2D *pVerts, const VertexColor_t &color )
 {
 	int nBackBufWidth, nBackBufHeight;
@@ -713,6 +690,29 @@ void CDebugPrimRenderer2D::AddScreenspaceWireframeFrustum2D( const VMatrix &xfor
 		points[1].Init( e.x, e.y );
 		AddScreenspaceLineList2D( 1, points, VertexColor_t( 255, 20, 20, 255 ) );
 	}
+}
+
+void CDebugPrimRenderer2D::AddScreenspaceLine2D( float sx, float sy, float ex, float ey, uint r, uint g, uint b )
+{
+	int nBackBufWidth, nBackBufHeight;
+	materials->GetBackBufferDimensions( nBackBufWidth, nBackBufHeight );
+	float flInvBackBufWidth = 1.0f / nBackBufWidth, flInvBackBufHeight = 1.0f / nBackBufHeight;
+
+	int nIndex = m_debugLines.AddToTail();
+	m_debugLines[nIndex].m_EndPoints[0].Init( sx * flInvBackBufWidth, sy * flInvBackBufHeight );
+	m_debugLines[nIndex].m_EndPoints[1].Init( ex * flInvBackBufWidth, ey * flInvBackBufHeight );
+	m_debugLines[nIndex].m_nColor[0] = r;
+	m_debugLines[nIndex].m_nColor[1] = g;
+	m_debugLines[nIndex].m_nColor[2] = b;
+	m_debugLines[nIndex].m_nColor[3] = 255;
+}
+
+void CDebugPrimRenderer2D::AddScreenspaceRect2D( float sx, float sy, float ex, float ey, uint r, uint g, uint b )
+{
+	AddScreenspaceLine2D( sx, sy, ex, sy, r, g, b );
+	AddScreenspaceLine2D( ex, sy, ex, ey, r, g, b );
+	AddScreenspaceLine2D( ex, ey, sx, ey, r, g, b );
+	AddScreenspaceLine2D( sx, ey, sx, sy, r, g, b );
 }
 
 // TODO: Break CCascadeLightManager out to a separate file?
@@ -1316,49 +1316,6 @@ void CCascadeLightManager::PreRender()
 {
 }
 
-Vector CCascadeLightManager::GetShadowDirection()
-{
-	Vector vShadowDir( C_CascadeLight::Get()->GetShadowDirection() );
-	if ( ( cl_csm_use_env_light_direction.GetBool() ) && ( C_CascadeLight::Get()->UseLightEnvAngles() ) && ( C_CascadeLight::Get()->GetEnvLightShadowDirection().Length() > .5f ) )
-	{
-		vShadowDir = C_CascadeLight::Get()->GetEnvLightShadowDirection();
-	}
-
-	if ( cl_csm_rot_override.GetBool() ) 
-	{
-		const float flRotDegPerSec = 20.0f;
-
-		float flRotX = cl_csm_rot_x.GetFloat(), flRotY = cl_csm_rot_y.GetFloat();
-		if ( m_flRotX[0] || m_flRotX[1] )
-		{
-			flRotX += m_flRotX[0] * gpGlobals->frametime * flRotDegPerSec;
-			flRotX += m_flRotX[1] * gpGlobals->frametime * flRotDegPerSec;
-			if ( flRotX > 360.0f )
-				flRotX -= 360.0f;
-			else if ( flRotX < 0.0f )
-				flRotX += 360.0f;
-			cl_csm_rot_x.SetValue( flRotX );
-		}
-
-		if ( m_flRotY[0] || m_flRotY[1] ) 
-		{
-			flRotY += m_flRotY[0] * gpGlobals->frametime * flRotDegPerSec;
-			flRotY += m_flRotY[1] * gpGlobals->frametime * flRotDegPerSec;
-			if ( flRotY > 360.0f )
-				flRotY -= 360.0f;
-			else if ( flRotY < 0.0f )
-				flRotY += 360.0f;
-			cl_csm_rot_y.SetValue( flRotY );
-		}
-
-		QAngle angles;
-		angles.Init( flRotX, flRotY, cl_csm_rot_z.GetFloat() );
-		AngleVectors( angles, &vShadowDir );
-	}
-	
-	return vShadowDir.Normalized();
-}
-
 // bSetup only used on PS3 right now - to support 2 pass Build/Draw rendering 
 // bSetup indicates whether to execute once per frame setup code, do this in the buildlist (1st pass) pass only
 // Needed since this will get called twice on PS3 if 2 pass drawing is on
@@ -1702,31 +1659,6 @@ void CCascadeLightManager::ComputeShadowDepthTextures( const CViewSetup &viewSet
 #endif
 }
 
-void CCascadeLightManager::UnlockAllShadowDepthTextures()
-{
-	if ( m_bCSMIsActive )
-	{
-		CMatRenderContextPtr pRenderContext( g_pMaterialSystem );
-		pRenderContext->SetCascadedShadowMapping( false );
-		pRenderContext->SetCascadedShadowMappingState( GetActiveState().m_CSMParallelSplit.GetLightState().m_SunLightShaderParams, NULL );
-
-		m_bCSMIsActive = false;
-	}
-}
-
-void CCascadeLightManager::DisableCSM( bool bUnused )
-{
-	CMatRenderContextPtr pRenderContext( g_pMaterialSystem );
-	m_bCSMIsActive = false;
-	pRenderContext->SetCascadedShadowMapping( false );
-	pRenderContext->SetCascadedShadowMappingState( GetActiveState().m_CSMParallelSplit.GetLightState().m_SunLightShaderParams, NULL );
-}
-
-void CCascadeLightManager::RequestCSMActive()
-{
-	m_bCSMIsActive = true;
-}
-
 void CCascadeLightManager::CFullCSMState::Update( const CViewSetup &viewSetup, const Vector &shadowDir, color32 lightColor, int lightColorScale, float flMaxShadowDist, float flMaxVisibleDist, uint nMaxCascadeSize, uint nAtlasFirstCascadeIndex, int nCSMQualityLevel, bool bSetAllCascadesToFirst, int nOnlyCascade )
 {
 	m_shadowDir = shadowDir;
@@ -1873,6 +1805,31 @@ void CCascadeLightManager::RenderShadowBuffer( const CViewSetup &viewSetup, bool
 	s_Stats.End();
 	if ( nr_fps_spam.GetInt() > 0 )
 		DevMsg( " %s - ms : %g  Avg: %g \n", s_Stats.m_szName, s_Stats.m_flLast, s_Stats.m_flAvg );
+}
+
+void CCascadeLightManager::UnlockAllShadowDepthTextures()
+{
+	if ( m_bCSMIsActive )
+	{
+		CMatRenderContextPtr pRenderContext( g_pMaterialSystem );
+		pRenderContext->SetCascadedShadowMapping( false );
+		pRenderContext->SetCascadedShadowMappingState( GetActiveState().m_CSMParallelSplit.GetLightState().m_SunLightShaderParams, NULL );
+
+		m_bCSMIsActive = false;
+	}
+}
+
+void CCascadeLightManager::DisableCSM( bool bUnused )
+{
+	CMatRenderContextPtr pRenderContext( g_pMaterialSystem );
+	m_bCSMIsActive = false;
+	pRenderContext->SetCascadedShadowMapping( false );
+	pRenderContext->SetCascadedShadowMappingState( GetActiveState().m_CSMParallelSplit.GetLightState().m_SunLightShaderParams, NULL );
+}
+
+void CCascadeLightManager::RequestCSMActive()
+{
+	m_bCSMIsActive = true;
 }
 
 void CCascadeLightManager::BeginViewModelRendering()
@@ -2524,6 +2481,49 @@ bool CCascadeLightManager::InitRenderTargets()
 	m_bStaticCacheDirty = true;
 
 	return true;
+}
+
+Vector CCascadeLightManager::GetShadowDirection()
+{
+	Vector vShadowDir( C_CascadeLight::Get()->GetShadowDirection() );
+	if ( ( cl_csm_use_env_light_direction.GetBool() ) && ( C_CascadeLight::Get()->UseLightEnvAngles() ) && ( C_CascadeLight::Get()->GetEnvLightShadowDirection().Length() > .5f ) )
+	{
+		vShadowDir = C_CascadeLight::Get()->GetEnvLightShadowDirection();
+	}
+
+	if ( cl_csm_rot_override.GetBool() )
+	{
+		const float flRotDegPerSec = 20.0f;
+
+		float flRotX = cl_csm_rot_x.GetFloat(), flRotY = cl_csm_rot_y.GetFloat();
+		if ( m_flRotX[0] || m_flRotX[1] )
+		{
+			flRotX += m_flRotX[0] * gpGlobals->frametime * flRotDegPerSec;
+			flRotX += m_flRotX[1] * gpGlobals->frametime * flRotDegPerSec;
+			if ( flRotX > 360.0f )
+				flRotX -= 360.0f;
+			else if ( flRotX < 0.0f )
+				flRotX += 360.0f;
+			cl_csm_rot_x.SetValue( flRotX );
+		}
+
+		if ( m_flRotY[0] || m_flRotY[1] )
+		{
+			flRotY += m_flRotY[0] * gpGlobals->frametime * flRotDegPerSec;
+			flRotY += m_flRotY[1] * gpGlobals->frametime * flRotDegPerSec;
+			if ( flRotY > 360.0f )
+				flRotY -= 360.0f;
+			else if ( flRotY < 0.0f )
+				flRotY += 360.0f;
+			cl_csm_rot_y.SetValue( flRotY );
+		}
+
+		QAngle angles;
+		angles.Init( flRotX, flRotY, cl_csm_rot_z.GetFloat() );
+		AngleVectors( angles, &vShadowDir );
+	}
+
+	return vShadowDir.Normalized();
 }
 
 CSMQualityMode_t CCascadeLightManager::GetCSMQualityMode()

@@ -6985,7 +6985,7 @@ QAngle CBasePlayer::AutoaimDeflection( Vector &vecSrc, autoaim_params_t &params 
 				{
 					if ( pEntHit->GetFlags() & FL_AIMTARGET )
 					{
-						m_fOnTarget = true;
+						m_fOnTarget.Set( true );
 					}
 
 					// Player is already on target naturally, don't autoaim.

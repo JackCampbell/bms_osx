@@ -462,7 +462,7 @@ void CBaseViewModel::CalcViewModelView( CBasePlayer *owner, const Vector& eyePos
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
-float g_fMaxViewModelLag = 1.5f;
+float g_fMaxViewModelLag = 15.0f;
 #if defined( CLIENT_DLL )
 ConVar cl_viewmodel_lag( "cl_viewmodel_lag", "3", FCVAR_ARCHIVE, "How much the viewmodel can lag/drag behind the aim. (old viewmodel_lag)", true, 0.0f, true, 50.0f );
 #endif

@@ -262,8 +262,13 @@ CGameUIMainMenu::CGameUIMainMenu( Panel *pParent, const char *pszName ) : BaseCl
 	V_snprintf( m_szResourceFile, sizeof( m_szResourceFile ), "resource" CORRECT_PATH_SEPARATOR_S "gameui" CORRECT_PATH_SEPARATOR_S "%s.res", pszName );
 	SetScheme( "gameui_scheme" );
 
+#if defined( _MSC_VER ) && !defined( PLATFORM_64BITS )
+	m_ButtonHandler.m_pTarget = this;
+	m_ConfirmationHandler.m_pTarget = this;
+#else
 	m_ConfirmationHandler.m_pTarget = this;
 	m_ButtonHandler.m_pTarget = this;
+#endif
 }
 
 void CGameUIMainMenu::LoadControlSettings( const char *dialogResourceName, const char *pathID, KeyValues *pPreloadedKeyValues, KeyValues *pConditions )

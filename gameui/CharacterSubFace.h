@@ -25,6 +25,7 @@ class CCharacterSubFace : public CCharacterSubTab
 
 public:
 	CCharacterSubFace( vgui::Panel *parent );
+	virtual ~CCharacterSubFace() {}
 
 	virtual void UpdateFromCharacter();
 	virtual void OnPageShow();

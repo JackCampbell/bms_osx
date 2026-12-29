@@ -1558,6 +1558,10 @@ void CHardwareConfig::SetCSMAccurateBlending( bool bEnable )
 
 bool CHardwareConfig::PlatformRequiresNonNullPixelShaders() const
 {
+#ifdef _MSC_VER
+	return IsOpenGL() || m_Caps.m_VendorID == VENDORID_ATI;
+#else
 	return true;
+#endif
 }
 #endif

@@ -640,6 +640,24 @@ float CViewRender::GetZFar()
 	return farZ;
 }
 
+FrustumCache_t *FrustumCache( void )
+{
+	return &s_FrustumCache;
+}
+
+//-----------------------------------------------------------------------------
+// Purpose:
+//-----------------------------------------------------------------------------
+void FrustumCache_t::Add( const CViewSetup *pView, int iSlot )
+{
+	// Check for a valid view setup.
+	if ( !pView )
+		return;
+
+	// Create the perspective frustum.
+	GeneratePerspectiveFrustum( pView->origin, pView->angles, pView->zNear, pView->zFar, pView->fov, pView->m_flAspectRatio, m_Frustums[0] );
+}
+
 
 static ConVar background_fov( "background_fov", "75", FCVAR_CHEAT );
 
@@ -1061,23 +1079,6 @@ void CViewRender::WriteSaveGameScreenshot( const char *pFilename )
 	WriteSaveGameScreenshotOfSize( pFilename, nWidth, nHeight );
 }
 
-FrustumCache_t *FrustumCache( void )
-{
-	return &s_FrustumCache;
-}
-
-//-----------------------------------------------------------------------------
-// Purpose:
-//-----------------------------------------------------------------------------
-void FrustumCache_t::Add( const CViewSetup *pView, int iSlot )
-{
-	// Check for a valid view setup.
-	if ( !pView )
-		return;
-
-	// Create the perspective frustum.
-	GeneratePerspectiveFrustum( pView->origin, pView->angles, pView->zNear, pView->zFar, pView->fov, pView->m_flAspectRatio, m_Frustums[0] );
-}
 #line 999
 
 float ScaleFOVByWidthRatio( float fovDegrees, float ratio )
@@ -1404,6 +1405,7 @@ void CViewRender::RenderHudPostProcessing( const CViewSetup &view )
 void CViewRender::UpdateCascadedShadows( const CViewSetup &view )
 {
 }
+
 #line 1311
 
 

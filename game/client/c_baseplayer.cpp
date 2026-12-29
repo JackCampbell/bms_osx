@@ -423,68 +423,6 @@ LINK_ENTITY_TO_CLASS( player, C_BasePlayer );
 // -------------------------------------------------------------------------------- //
 // Functions.
 // -------------------------------------------------------------------------------- //
-C_BasePlayer::C_BasePlayer() : m_iv_vecViewOffset( "C_BasePlayer::m_iv_vecViewOffset" )
-{
-	AddVar( &m_vecViewOffset, &m_iv_vecViewOffset, LATCH_SIMULATION_VAR );
-	
-#ifdef _DEBUG																
-	m_vecLadderNormal.Init();
-	m_vecOldViewAngles.Init();
-#endif
-
-	m_hViewEntity = NULL;
-	m_bShouldDrawPlayerWhileUsingViewEntity = false;
-	m_quickSwitchFire_originalWeapon = -1;
-	m_bFlashlightOn = false;
-
-	m_pCurrentVguiScreen = NULL;
-	m_pCurrentCommand = NULL;
-
-	m_flPredictionErrorTime = -100;
-	m_StuckLast = 0;
-	m_bWasFrozen = false;
-
-	m_bResampleWaterSurface = true;
-	
-	ResetObserverMode();
-
-	m_vecPredictionError.Init();
-	m_flPredictionErrorTime = 0;
-
-	m_surfaceProps = 0;
-	m_pSurfaceData = NULL;
-	m_surfaceFriction = 1.0f;
-	m_chTextureType = 0;
-
-	m_flNextAchievementAnnounceTime = 0;
-
-	m_bFiredWeapon = false;
-
-	m_nForceVisionFilterFlags = 0;
-	m_nLocalPlayerVisionFlags = 0;
-
-	m_afButtonForced = 0;
-	m_afButtonDisabled = 0;
-
-	ListenForGameEvent( "base_player_teleported" );
-
-	m_bHasWalkMovedSinceLastJump = false;
-}
-
-//-----------------------------------------------------------------------------
-// Purpose: 
-//-----------------------------------------------------------------------------
-C_BasePlayer::~C_BasePlayer()
-{
-	DeactivateVguiScreen( m_pCurrentVguiScreen.Get() );
-	if ( this == s_pLocalPlayer )
-	{
-		s_pLocalPlayer = NULL;
-	}
-	TurnOffFlashlight();
-}
-
-
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
@@ -1988,6 +1926,67 @@ bool C_BasePlayer::InFirstPersonView()
 		return LocalPlayerInFirstPersonView();
 	}
 	return false;
+}
+
+C_BasePlayer::C_BasePlayer() : m_iv_vecViewOffset( "C_BasePlayer::m_iv_vecViewOffset" )
+{
+	AddVar( &m_vecViewOffset, &m_iv_vecViewOffset, LATCH_SIMULATION_VAR );
+
+#ifdef _DEBUG
+	m_vecLadderNormal.Init();
+	m_vecOldViewAngles.Init();
+#endif
+
+	m_hViewEntity = NULL;
+	m_bShouldDrawPlayerWhileUsingViewEntity = false;
+	m_quickSwitchFire_originalWeapon = -1;
+	m_bFlashlightOn = false;
+
+	m_pCurrentVguiScreen = NULL;
+	m_pCurrentCommand = NULL;
+
+	m_flPredictionErrorTime = -100;
+	m_StuckLast = 0;
+	m_bWasFrozen = false;
+
+	m_bResampleWaterSurface = true;
+
+	ResetObserverMode();
+
+	m_vecPredictionError.Init();
+	m_flPredictionErrorTime = 0;
+
+	m_surfaceProps = 0;
+	m_pSurfaceData = NULL;
+	m_surfaceFriction = 1.0f;
+	m_chTextureType = 0;
+
+	m_flNextAchievementAnnounceTime = 0;
+
+	m_bFiredWeapon = false;
+
+	m_nForceVisionFilterFlags = 0;
+	m_nLocalPlayerVisionFlags = 0;
+
+	m_afButtonForced = 0;
+	m_afButtonDisabled = 0;
+
+	ListenForGameEvent( "base_player_teleported" );
+
+	m_bHasWalkMovedSinceLastJump = false;
+}
+
+//-----------------------------------------------------------------------------
+// Purpose:
+//-----------------------------------------------------------------------------
+C_BasePlayer::~C_BasePlayer()
+{
+	DeactivateVguiScreen( m_pCurrentVguiScreen.Get() );
+	if ( this == s_pLocalPlayer )
+	{
+		s_pLocalPlayer = NULL;
+	}
+	TurnOffFlashlight();
 }
 
 //-----------------------------------------------------------------------------

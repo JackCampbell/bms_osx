@@ -463,7 +463,7 @@ void CLJHudBootUpSequence::Start()
 	pPlayer->EmitSound( "LongJump.Bootup.Text_On" );
 
 	KeyValues *pLayout = new KeyValues( "LongJumpSeqDataFile" );
-	if ( pLayout->LoadFromFile( g_pFullFileSystem, "scripts/HudLayout.res" ) )
+	if ( pLayout->LoadFromFile( filesystem, "scripts/HudLayout.res" ) )
 	{
 		KeyValues *pActivation = pLayout->FindKey( "CLongJumpSequenceActivation" );
 		if ( pActivation )
@@ -524,7 +524,7 @@ void CLJHudBootUpSequence::FireGameEvent( IGameEvent *event )
 	pPlayer->EmitSound( "LongJump.Bootup.Text_On" );
 
 	KeyValues *pLayout = new KeyValues( "LongJumpSeqDataFile" );
-	if ( pLayout->LoadFromFile( g_pFullFileSystem, "scripts/HudLayout.res" ) )
+	if ( pLayout->LoadFromFile( filesystem, "scripts/HudLayout.res" ) )
 	{
 		KeyValues *pActivation = pLayout->FindKey( "CLongJumpSequenceActivation" );
 		if ( pActivation )

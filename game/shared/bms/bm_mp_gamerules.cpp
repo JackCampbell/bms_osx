@@ -1222,7 +1222,8 @@ REGISTER_GAMERULES_CLASS( CBM_MP_GameRules );
 
 float CBM_MP_GameRules::CalcMaxSafeFallSpeed( void )
 {
-	return MAX( bm_multiplayer_fall_protection.GetFloat(), 0.0f ) * PLAYER_MAX_SAFE_FALL_SPEED;
+	float flProtection = MAX( bm_multiplayer_fall_protection.GetFloat(), 0.0f );
+	return flProtection * PLAYER_MAX_SAFE_FALL_SPEED;
 }
 
 bool CBM_MP_GameRules::IsConnectedUserInfoChangeAllowed( CBasePlayer *pPlayer )

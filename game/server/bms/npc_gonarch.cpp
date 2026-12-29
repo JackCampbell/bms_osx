@@ -3150,59 +3150,6 @@ void CNPC_Gonarch::RunTask( const Task_t *pTask )
 
 		break;
 
-	case TAsk_GONARCH_WAIT_TIMED_COVER:
-		if ( gpGlobals->curtime > m_fHidingTime )
-		{
-			TaskComplete();
-		}
-		break;
-
-	case TASK_WAIT_FOR_MOVEMENT:
-	{
-		if ( m_tGSState == GONARCHSTATE_PHASE2_CHASEMAP )
-		{
-			// See if we're going to run into anything soon
-			ChargeLookAhead();
-
-			if ( HasCondition(COND_CAN_MELEE_ATTACK1) )
-			{
-				CBaseEntity *pEntity = GetEnemy();
-
-				if (pEntity && pEntity->IsPlayer())
-				{
-					EmitSound( "NPC_Gonarch.Shove" );
-
-					if ( !IsPlayingGesture( (Activity) ACT_GONARCH_CHARGE_HIT ) )
-					{
-						RestartGesture( (Activity) ACT_GONARCH_CHARGE_HIT );
-					}
-					
-					ChargeDamage( pEntity );
-					
-					pEntity->ApplyAbsVelocityImpulse( ( BodyDirection2D() * 400 ) + Vector( 0, 0, 200 ) );
-
-					if ( !pEntity->IsAlive() && GetEnemy() == pEntity )
-					{
-						SetEnemy( NULL );
-					}
-
-					SetNextAttack( gpGlobals->curtime + 2.0f );
-					SetActivity( (Activity) ACT_GONARCH_CHARGE_STOP );
-
-					// We've hit something, so clear our miss count
-					m_iChargeMisses = 0;
-					AutoMovement();
-					TaskComplete();
-					return;
-				}
-			}
-		}
-
-		BaseClass::RunTask( pTask );
-
-	}
-	break;
-
 	case TAsk_GONARCH_CHARGE:
 	case TAsk_GONARCH_CHARGE_QUICK:
 		{
@@ -3300,19 +3247,20 @@ void CNPC_Gonarch::RunTask( const Task_t *pTask )
 					// Crash unless we're trying to stop already
 					if ( eActivity != ACT_GONARCH_CHARGE_STOP )
 					{
-						if ( ( moveTrace.fStatus != AIMR_BLOCKED_WORLD || moveTrace.vHitNormal != vec3_origin ) && RandomInt( 0, 100 ) >= 10 )
+						if ( ( moveTrace.fStatus == AIMR_BLOCKED_WORLD && moveTrace.vHitNormal == vec3_origin ) || RandomInt( 0, 100 ) < 10 )
 						{
-							if ( ( m_tGSState == GONARCHSTATE_PHASE1_MAPA || m_tGSState == GONARCHSTATE_CUSTOM_AI ) && RandomInt( 0, 100 ) < 50 )
-							{
-								SetActivity( (Activity) ACT_GONARCH_CHARGE_CRASH );
-								return;
-							}
-
-							SetActivity( (Activity) ACT_GONARCH_CHARGE_CRASH_QUICK );
+							SetActivity( (Activity) ACT_GONARCH_CHARGE_STOP );
 							return;
 						}
 
-						SetActivity( (Activity) ACT_GONARCH_CHARGE_STOP );
+						if ( ( m_tGSState == GONARCHSTATE_PHASE1_MAPA || m_tGSState == GONARCHSTATE_CUSTOM_AI ) && RandomInt( 0, 100 ) < 50 )
+						{
+							SetActivity( (Activity) ACT_GONARCH_CHARGE_CRASH );
+							return;
+						}
+
+						SetActivity( (Activity) ACT_GONARCH_CHARGE_CRASH_QUICK );
+						return;
 					}
 				}
 				else if ( moveTrace.pObstruction )
@@ -3326,6 +3274,59 @@ void CNPC_Gonarch::RunTask( const Task_t *pTask )
 			}
 		}
 		break;
+
+	case TAsk_GONARCH_WAIT_TIMED_COVER:
+		if ( gpGlobals->curtime > m_fHidingTime )
+		{
+			TaskComplete();
+		}
+		break;
+
+	case TASK_WAIT_FOR_MOVEMENT:
+	{
+		if ( m_tGSState == GONARCHSTATE_PHASE2_CHASEMAP )
+		{
+			// See if we're going to run into anything soon
+			ChargeLookAhead();
+
+			if ( HasCondition(COND_CAN_MELEE_ATTACK1) )
+			{
+				CBaseEntity *pEntity = GetEnemy();
+
+				if (pEntity && pEntity->IsPlayer())
+				{
+					EmitSound( "NPC_Gonarch.Shove" );
+
+					if ( !IsPlayingGesture( (Activity) ACT_GONARCH_CHARGE_HIT ) )
+					{
+						RestartGesture( (Activity) ACT_GONARCH_CHARGE_HIT );
+					}
+
+					ChargeDamage( pEntity );
+
+					pEntity->ApplyAbsVelocityImpulse( ( BodyDirection2D() * 400 ) + Vector( 0, 0, 200 ) );
+
+					if ( !pEntity->IsAlive() && GetEnemy() == pEntity )
+					{
+						SetEnemy( NULL );
+					}
+
+					SetNextAttack( gpGlobals->curtime + 2.0f );
+					SetActivity( (Activity) ACT_GONARCH_CHARGE_STOP );
+
+					// We've hit something, so clear our miss count
+					m_iChargeMisses = 0;
+					AutoMovement();
+					TaskComplete();
+					return;
+				}
+			}
+		}
+
+		BaseClass::RunTask( pTask );
+
+	}
+	break;
 
 	default:
 		BaseClass::RunTask(pTask);

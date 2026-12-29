@@ -27,6 +27,7 @@ public:
 	DECLARE_CLIENTCLASS();
 
 	C_PropNihilanthShield();
+	virtual ~C_PropNihilanthShield() {}
 
 	virtual void	OnDataChanged( DataUpdateType_t updateType );
 	virtual int		DrawModel( int flags );
@@ -59,6 +60,7 @@ public:
 	DECLARE_CLIENTCLASS();
 
 	C_Nihilanth_Shield_Front();
+	virtual ~C_Nihilanth_Shield_Front() {}
 
 	virtual void	Spawn( void );
 	virtual void	OnDataChanged( DataUpdateType_t updateType );
@@ -101,6 +103,7 @@ public:
 	DECLARE_CLIENTCLASS();
 
 	C_NihiBallz();
+	virtual ~C_NihiBallz() {}
 
 	virtual void	Spawn( void );
 	virtual void	OnDataChanged( DataUpdateType_t updateType );
@@ -157,13 +160,6 @@ void C_NihiBallz::ApplyBoneMatrixTransform( matrix3x4_t& transform )
 	VectorScale( transform[1], m_fMyRadius, transform[1] );
 	VectorScale( transform[2], m_fMyRadius, transform[2] );
 	UpdateVisibility();
-}
-
-C_NihiBallz::C_NihiBallz()
-{
-	m_fMyRadius = 0.0f;
-	m_nNumShockwaves = 0;
-	m_iShockwavesIndex = 0;
 }
 
 void C_NihiBallz::ReceiveMessage( int classID, bf_read &msg )
@@ -325,6 +321,13 @@ C_Nihilanth_Shield_Front::C_Nihilanth_Shield_Front()
 	V_memset( m_arrImpactFactor, 0, sizeof( m_arrImpactFactor ) );
 	V_memset( m_arrImpactDmgType, 0, sizeof( m_arrImpactDmgType ) );
 	m_nImpactCount = 0;
+}
+
+C_NihiBallz::C_NihiBallz()
+{
+	m_fMyRadius = 0.0f;
+	m_nNumShockwaves = 0;
+	m_iShockwavesIndex = 0;
 }
 
 void C_PropNihilanthShield::OnDataChanged( DataUpdateType_t updateType )

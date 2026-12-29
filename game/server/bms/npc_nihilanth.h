@@ -615,7 +615,16 @@ public:
 		void ResetAll( void )
 		{
 			m_listSummonTypes.RemoveAll();
+#ifdef _MSC_VER
+			m_listSummonNodes.RemoveAll();
+			m_listSummonNodesAir.RemoveAll();
+			m_fSummonNextSpawnTime = 0;
+			m_nSummonPerSpawn = 0;
+			m_nSummonSpawnSteps = 0;
+			m_listSummonSpawnQueue.RemoveAll();
+#else
 			Reset();
+#endif
 			m_nSummonQueued = 0;
 			m_nSummonMaxBeforeNextAttack = 0;
 			m_fSummonTimeDelayToIgnoreNPCCount = 0;

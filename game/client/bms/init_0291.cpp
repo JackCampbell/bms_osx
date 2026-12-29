@@ -487,7 +487,7 @@ void CHudBootUpSequence::Start()
 
 #ifdef _MSC_VER
 	KeyValues *pKV = new KeyValues( "BootupSeqDataFile" );
-	if ( pKV->LoadFromFile( g_pFullFileSystem, "scripts/HudLayout.res" ) )
+	if ( pKV->LoadFromFile( filesystem, "scripts/HudLayout.res" ) )
 	{
 		KeyValues *pActivation = pKV->FindKey( "CBootUpSequenceActivation" );
 		if ( pActivation )
@@ -535,7 +535,7 @@ inline void CHudBootUpSequence::CreateSmallTextPanels()
 inline void CHudBootUpSequence::LoadActivationPhases()
 {
 	KeyValues *pKV = new KeyValues( "BootupSeqDataFile" );
-	if ( pKV->LoadFromFile( g_pFullFileSystem, "scripts/HudLayout.res" ) )
+	if ( pKV->LoadFromFile( filesystem, "scripts/HudLayout.res" ) )
 	{
 		KeyValues *pActivation = pKV->FindKey( "CBootUpSequenceActivation" );
 		if ( pActivation )

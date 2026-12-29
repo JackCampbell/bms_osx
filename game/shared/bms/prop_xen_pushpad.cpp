@@ -352,23 +352,6 @@ END_DATADESC()
 
 LINK_ENTITY_TO_CLASS( env_xen_pushpad, C_PropXenPushPad );
 
-void C_PropXenPushPad::AnimateThink( void )
-{
-	SetPlaybackRate( 1.0f );
-
-	if ( !g_pGameRules->IsMultiplayer() )
-	{
-	}
-
-	if ( IsSequenceFinished() )
-	{
-		int iSequence = SelectWeightedSequence( ACT_IDLE );
-		SetSequence( iSequence );
-		SetCycle( 0 );
-		ResetSequenceInfo();
-	}
-}
-
 void C_PropXenPushPad::ClientThink( void )
 {
 	if ( !g_pGameRules->IsMultiplayer() )
@@ -417,6 +400,23 @@ C_PropXenPushPad::C_PropXenPushPad()
 	m_flNextJumpDelta = 0.5f;
 }
 
+void C_PropXenPushPad::AnimateThink( void )
+{
+	SetPlaybackRate( 1.0f );
+
+	if ( !g_pGameRules->IsMultiplayer() )
+	{
+	}
+
+	if ( IsSequenceFinished() )
+	{
+		int iSequence = SelectWeightedSequence( ACT_IDLE );
+		SetSequence( iSequence );
+		SetCycle( 0 );
+		ResetSequenceInfo();
+	}
+}
+
 void C_PropXenPushPad::UpdatePartitionListEntry( void )
 {
 	if ( g_pGameRules->IsMultiplayer() )
@@ -428,41 +428,30 @@ void C_PropXenPushPad::UpdatePartitionListEntry( void )
 	BaseClass::UpdatePartitionListEntry();
 }
 
-C_BasePlayer *C_PropXenPushPad::GetPredictionOwner( void )
-{
-	if ( g_pGameRules->IsMultiplayer() )
-		return C_BasePlayer::GetLocalPlayer();
-
-	return NULL;
-}
-
-bool C_PropXenPushPad::ShouldPredict( void )
-{
-	if ( !g_pGameRules->IsMultiplayer() )
-		return false;
-
-	C_BasePlayer *pOwner = GetPredictionOwner();
-	if ( !pOwner || !pOwner->IsLocalPlayer() )
-		return false;
-
-	return true;
-}
-
 void C_PropXenPushPad::StartTouch( C_BaseEntity *pOther )
 {
 	if ( pOther && GetPredictable() && pOther->GetPredictable() && cl_predictjumppad.GetBool() )
 	{
+		bool bGrenade = false;
+#ifdef _MSC_VER
+		C_BlackMesaPlayer *pPlayer = ToBlackMesaPlayer( ToBasePlayer( pOther ) );
+#else
 		C_BlackMesaPlayer *pPlayer = pOther->IsPlayer() ? ToBlackMesaPlayer( pOther ) : NULL;
-
+#endif
 		IPhysicsObject *pPhysics = ( !pOther->IsPlayer() && pOther->GetMoveType() == MOVETYPE_VPHYSICS ) ? pOther->VPhysicsGetObject() : NULL;
 
-		bool bGrenade = false;
 		if ( !pPlayer && !pPhysics )
 		{
+#ifdef _MSC_VER
+			bGrenade = V_strcmp( pOther->GetClassname(), "grenade_frag" ) == 0;
+			if ( !bGrenade )
+				return;
+#else
 			if ( strcmp( pOther->GetClassname(), "grenade_frag" ) )
 				return;
 
 			bGrenade = true;
+#endif
 		}
 
 		if ( pPhysics && ( pPhysics->GetGameFlags() & FVPHYSICS_PLAYER_HELD ) )
@@ -479,9 +468,15 @@ void C_PropXenPushPad::StartTouch( C_BaseEntity *pOther )
 		Vector vecVelocity;
 		if ( pTarget )
 		{
+#ifdef _MSC_VER
+			vecVelocity = pTarget->GetAbsOrigin() - pOther->GetAbsOrigin();
+			float flDist = vecVelocity.NormalizeInPlace();
+			vecVelocity *= sqrt( flGravity * 2.0f * flDist );
+#else
 			Vector vecDelta = pTarget->GetAbsOrigin() - pOther->GetAbsOrigin();
 			float flDist = VectorNormalize( vecDelta );
 			vecVelocity = vecDelta * sqrt( 2.0f * flDist * flGravity );
+#endif
 		}
 		else
 		{
@@ -489,12 +484,16 @@ void C_PropXenPushPad::StartTouch( C_BaseEntity *pOther )
 			{
 				pPhysics->GetVelocity( &vecVelocity, NULL );
 			}
-			else if ( bGrenade || pPlayer )
+			else if ( pPlayer || bGrenade )
 			{
 				vecVelocity = pOther->GetAbsVelocity();
 			}
 
+#ifdef _MSC_VER
+			vecVelocity.z = sqrt( flGravity * 2.0f * m_flHeight );
+#else
 			vecVelocity.z = sqrt( 2.0f * m_flHeight * flGravity );
+#endif
 		}
 
 		if ( vecVelocity.IsZero() )
@@ -518,10 +517,14 @@ void C_PropXenPushPad::StartTouch( C_BaseEntity *pOther )
 			pPhysics->SetDragCoefficient( &flDrag, &flDrag );
 			pPhysics->SetDamping( &flDrag, &flDrag );
 
+#ifdef _MSC_VER
+			AngularImpulse angVelocity = RandomAngularImpulse( -200.0f, 200.0f );
+#else
 			AngularImpulse angVelocity;
 			angVelocity.x = rand() * ( 400.0f / VALVE_RAND_MAX ) - 200.0f;
 			angVelocity.y = rand() * ( 400.0f / VALVE_RAND_MAX ) - 200.0f;
 			angVelocity.z = rand() * ( 400.0f / VALVE_RAND_MAX ) - 200.0f;
+#endif
 			pPhysics->SetVelocityInstantaneous( &vecVelocity, &angVelocity );
 		}
 		else if ( bGrenade )
@@ -543,6 +546,26 @@ void C_PropXenPushPad::StartTouch( C_BaseEntity *pOther )
 		{
 		}
 	}
+}
+
+C_BasePlayer *C_PropXenPushPad::GetPredictionOwner( void )
+{
+	if ( g_pGameRules->IsMultiplayer() )
+		return C_BasePlayer::GetLocalPlayer();
+
+	return NULL;
+}
+
+bool C_PropXenPushPad::ShouldPredict( void )
+{
+	if ( !g_pGameRules->IsMultiplayer() )
+		return false;
+
+	C_BasePlayer *pOwner = GetPredictionOwner();
+	if ( !pOwner || !pOwner->IsLocalPlayer() )
+		return false;
+
+	return true;
 }
 
 #endif // CLIENT_DLL

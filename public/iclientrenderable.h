@@ -228,7 +228,6 @@ public:
 		Assert(color);
 		color[0] = color[1] = color[2] = 1.0f;
 	}
-	virtual float	GetColorModulationAlpha() { return 1.0f; }
 
 	// Should this object be able to have shadows cast onto it?
 	virtual bool	ShouldReceiveProjectedTextures( int flags ) 
@@ -265,6 +264,7 @@ public:
 	virtual void RecordToolMessage() {}
 	virtual bool IgnoresZBuffer( void ) const { return false; }
 	virtual IMaterialVar **GetMaterialVarsToColorModulatate( unsigned int &nCount ) { return NULL; }
+	virtual float GetColorModulationAlpha() { return 1.0f; }
 
 // IClientUnknown implementation.
 public:
