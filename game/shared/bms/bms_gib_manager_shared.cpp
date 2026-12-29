@@ -52,7 +52,7 @@ void CBlackMesaSharedGibManager::PruneGibList( void )
 {
 	for ( int i = 0; i < BM_GIB_TYPE_COUNT; i++ )
 	{
-#if defined( BMS_WIN32_SERVER ) || ( defined( BMS_WIN32 ) && defined( CLIENT_DLL ) && defined( _M_IX86 ) )
+#if defined( _MSC_VER ) && !defined( PLATFORM_64BITS )
 		if ( (unsigned int)m_GibLists[i].Count() <= m_nIdealGibCount[i] )
 			continue;
 
