@@ -25,7 +25,7 @@ extern ConVar cl_xort_light_ttl_dispel;
 //-----------------------------------------------------------------------------
 // Purpose: Love bands on the xort's skin while it dispels
 //-----------------------------------------------------------------------------
-class CMaterialProxyXortLoveBands : public CResultProxy
+class DLL_LOCAL CMaterialProxyXortLoveBands : public CResultProxy
 {
 public:
 	virtual void OnBind( void *pC_BaseEntity );

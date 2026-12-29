@@ -2493,13 +2493,14 @@ void CNPC_Nihilanth::RunTask( const Task_t *pTask )
 				SummonProcessSpawnQueue();
 			}
 
-			if ( nResult < 0 )
+			if ( nResult >= 0 )
+			{
+				if ( nResult == 0 )
+					TaskComplete();
+			}
+			else
 			{
 				TaskFail( FAIL_NO_GOAL );
-			}
-			else if ( nResult == 0 )
-			{
-				TaskComplete();
 			}
 		}
 		break;
