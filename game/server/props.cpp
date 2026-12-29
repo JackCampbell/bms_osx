@@ -3482,7 +3482,10 @@ CBaseEntity *BreakModelCreateSingle( CBaseEntity *pOwner, breakmodel_t *pModel, 
 			return NULL;
 
 		CBaseAnimating *pOwnerAnimating = pOwner->GetBaseAnimating();
-		if ( !pOwnerAnimating || BlackMesaGibManager()->ShouldSuppressGib( pOwnerAnimating, params.nGibType ) )
+		if ( !pOwnerAnimating )
+			return NULL;
+
+		if ( BlackMesaGibManager()->ShouldSuppressGib( pOwnerAnimating, params.nGibType ) )
 			return NULL;
 #line 3332
 	}
