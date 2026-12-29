@@ -262,6 +262,11 @@ static ConCommand end_csm_rot_y_plus( "-csm_rot_y_plus", CCascadeLightManager::R
 static ConCommand start_csm_rot_y_neg( "+csm_rot_y_neg", CCascadeLightManager::RotYNegDown);
 static ConCommand end_csm_rot_y_neg( "-csm_rot_y_neg", CCascadeLightManager::RotYNegUp);
 
+static void Add3DLineOverlay( const Vector &s, const Vector &e, const Vector &color, bool bDepthTest )
+{
+	NDebugOverlay::Line( s, e, (int)(color.x * 255.0f), (int)(color.y * 255.0f), (int)(color.z * 255.0f), !bDepthTest, NDEBUG_PERSIST_TILL_NEXT_SERVER );
+}
+
 static void DebugRenderWireframeFrustum3D( const VMatrix &xform, const Vector &color, bool bDepthTest = false )
 {
 	for ( uint i = 0; i < CCSMFrustumDefinition::NUM_FRUSTUM_LINES; ++i )
@@ -276,11 +281,6 @@ static void DebugRenderWireframeFrustum3D( const VMatrix &xform, const Vector &c
 
 		NDebugOverlay::Line( Vector( s.x, s.y, s.z ), Vector( e.x, e.y, e.z ), (int)(color.x * 255.0f), (int)(color.y * 255.0f), (int)(color.z * 255.0f), !bDepthTest, NDEBUG_PERSIST_TILL_NEXT_SERVER );
 	}
-}
-
-static void Add3DLineOverlay( const Vector &s, const Vector &e, const Vector &color, bool bDepthTest )
-{
-	NDebugOverlay::Line( s, e, (int)(color.x * 255.0f), (int)(color.y * 255.0f), (int)(color.z * 255.0f), !bDepthTest, NDEBUG_PERSIST_TILL_NEXT_SERVER );
 }
 
 #if defined(_X360)
@@ -954,7 +954,7 @@ void CCascadeLightManager::Draw3DDebugInfo()
 		int s = 0, e = lightState.m_nShadowCascadeSize;
 		if ( cl_csm_debug_culling_cascade.GetInt() >= 0 )
 		{
-			s = clamp( cl_csm_debug_culling_cascade.GetInt(), 0, (int)lightState.m_nShadowCascadeSize - 1 );
+			s = clamp( cl_csm_debug_culling_cascade.GetInt(), 0, (int)( lightState.m_nShadowCascadeSize - 1 ) );
 			e = s + 1;
 		}
 		for ( int i = s; i < e; ++i )
