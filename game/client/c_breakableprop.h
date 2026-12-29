@@ -21,6 +21,7 @@ public:
 
 	C_BreakableProp();
 	
+	virtual void OnDataChanged( DataUpdateType_t type );
 	virtual void SetFadeMinMax( float fademin, float fademax );
 
 	// Copy fade from another breakable prop
