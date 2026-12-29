@@ -41,11 +41,7 @@ ConVar sk_abrams_miniturret_turn_speed( "sk_abrams_miniturret_turn_speed", "0", 
 ConVar sk_abrams_miniturret_burst_shots( "sk_abrams_miniturret_burst_shots", "0", 0 );
 ConVar sk_abrams_miniturret_burst_interval( "sk_abrams_miniturret_burst_interval", "0", 0 );
 ConVar sk_abrams_miniturret_rest_interval( "sk_abrams_miniturret_rest_interval", "0", 0 );
-#ifdef BMS_WIN32_SERVER
 ConVar sk_abrams_miniturret_damage( "sk_abrams_miniturret_damage", NULL, 0 );
-#else
-ConVar sk_abrams_miniturret_damage( "sk_abrams_miniturret_damage", "", 0 );
-#endif
 ConVar sk_abrams_health_stages( "sk_abrams_health_stages", "0", 0 );
 ConVar sk_abrams_body_ground_speed( "sk_abrams_body_ground_speed", "0", 0 );
 ConVar sk_abrams_body_turn_speed( "sk_abrams_body_turn_speed", "0", 0 );
@@ -177,10 +173,6 @@ BEGIN_DATADESC( CNPC_Abrams )
 	DEFINE_KEYFIELD( m_bEnableMiniguns, FIELD_BOOLEAN, "enableminiguns" ),
 END_DATADESC()
 
-#ifndef BMS_WIN32_SERVER
-LINK_ENTITY_TO_CLASS( npc_abrams, CNPC_Abrams );
-#endif
-
 AI_BEGIN_CUSTOM_NPC( npc_abrams, CNPC_Abrams )
 
 	DECLARE_INTERACTION( g_interactionPlayerLaunchedRPG )
@@ -225,9 +217,7 @@ AI_BEGIN_CUSTOM_NPC( npc_abrams, CNPC_Abrams )
 
 AI_END_CUSTOM_NPC()
 
-#ifdef BMS_WIN32_SERVER
 LINK_ENTITY_TO_CLASS( npc_abrams, CNPC_Abrams );
-#endif
 
 //-----------------------------------------------------------------------------
 float CNPC_Abrams::GetIdealSpeed() const
