@@ -1430,29 +1430,29 @@ void HTML::BrowserSetCursor( HTML_SetCursor_t *pCmd )
 
 	switch ( pCmd->eMouseCursor )
 	{
-	case dc_user:
+	case ::dc_user:
 		cursor = dc_user; 
 		break;
-	case dc_none:
+	case ::dc_none:
 		cursor = dc_none;
 		break;
 	default:
-	case dc_arrow:
+	case ::dc_arrow:
 		cursor = dc_arrow;
 		break;
-	case dc_ibeam:
+	case ::dc_ibeam:
 		cursor = dc_ibeam;
 		break;
-	case dc_hourglass:
+	case ::dc_hourglass:
 		cursor = dc_hourglass;
 		break;
-	case dc_waitarrow:
+	case ::dc_waitarrow:
 		cursor = dc_waitarrow;
 		break;
-	case dc_crosshair:
+	case ::dc_crosshair:
 		cursor = dc_crosshair;
 		break;
-	case dc_up:
+	case ::dc_up:
 		cursor = dc_up;
 		break;
 	/*case dc_sizenw:
@@ -1479,22 +1479,22 @@ void HTML::BrowserSetCursor( HTML_SetCursor_t *pCmd )
 	case dc_sizes:
 		cursor = dc_sizes;
 		break;*/
-	case dc_sizewe:
+	case ::dc_sizewe:
 		cursor = dc_sizewe;
 		break;
-	case dc_sizens:
+	case ::dc_sizens:
 		cursor = dc_sizens;
 		break;
-	case dc_sizeall:
+	case ::dc_sizeall:
 		cursor = dc_sizeall;
 		break;
-	case dc_no:
+	case ::dc_no:
 		cursor = dc_no;
 		break;
-	case dc_hand:
+	case ::dc_hand:
 		cursor = dc_hand;
 		break;
-	case dc_blank:
+	case ::dc_blank:
 		cursor = dc_blank;
 		break;
 /*	case dc_middle_pan:
