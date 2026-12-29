@@ -3076,10 +3076,10 @@ void CParticleSystemMgr::UncacheAllParticleSystems()
 		{
 			m_pParticleSystemDictionary->FindParticleSystem( h )->Uncache();
 		}
-	}
 
-	// Flush sheets, as they can accumulate several MB of memory per map
-	FlushAllSheets();
+		// Flush sheets, as they can accumulate several MB of memory per map
+		FlushAllSheets();
+	}
 }
 
 
