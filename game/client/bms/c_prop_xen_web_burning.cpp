@@ -18,6 +18,7 @@ public:
 	DECLARE_CLIENTCLASS();
 
 	C_PropWebBurnable();
+	virtual ~C_PropWebBurnable() {}
 
 private:
 	float			m_fBurnFactor;

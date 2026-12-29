@@ -42,11 +42,8 @@ void CMaterialProxyRenderColor::OnBind( void *pC_BaseEntity )
 	unsigned int g = clr.g;
 	unsigned int b = clr.b;
 
-	float flScale = m_flScale / 255.0f;
-	Vector vecColor;
-	vecColor.x = r * flScale;
-	vecColor.y = g * flScale;
-	vecColor.z = b * flScale;
+	Vector vecColor( r, g, b );
+	vecColor = vecColor * ( 1.0f / 255.0f ) * m_flScale;
 
 	if ( m_pResult->GetType() == MATERIAL_VAR_TYPE_VECTOR )
 	{

@@ -22,6 +22,7 @@ class CDominationMarker : CAutoGameSystem
 {
 public:
 	CDominationMarker();
+	virtual ~CDominationMarker();
 
 	virtual bool Init();
 	virtual void Shutdown();

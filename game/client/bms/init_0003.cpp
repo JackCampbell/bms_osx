@@ -60,6 +60,10 @@ CDominationMarker::CDominationMarker()
 {
 }
 
+CDominationMarker::~CDominationMarker()
+{
+}
+
 color32 GetDominationMarkerColor()
 {
 	color32 color = { 255, 0, 0, 255 };
