@@ -6,6 +6,7 @@
 //
 //=============================================================================//
 #include "cbase.h"
+#include "physics.h"
 #include "view.h"
 #include "iviewrender.h"
 
@@ -23,6 +24,7 @@ public:
 // C_BaseEntity overrides.
 public:
 
+	virtual void	OnDataChanged( DataUpdateType_t type );
 	unsigned char	GetClientSideFade();
 
 public:
@@ -64,4 +66,8 @@ unsigned char C_Func_LOD::GetClientSideFade()
 	return UTIL_ComputeEntityFade( this, m_fDisappearDist, m_fDisappearDist + lod_TransitionDist.GetFloat(), 1.0f );
 }
 
-
+void C_Func_LOD::OnDataChanged( DataUpdateType_t type )
+{
+	BaseClass::OnDataChanged( type );
+	VPhysicsShadowDataChanged( type == DATA_UPDATE_CREATED, this );
+}
