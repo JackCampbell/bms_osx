@@ -242,7 +242,7 @@ LINK_ENTITY_TO_CLASS( npc_barnacle, CNPC_Barnacle );
 // Classify - indicates this monster's place in the 
 // relationship table.
 //=========================================================
-Class_T	CNPC_Barnacle::Classify ( void )
+inline Class_T	CNPC_Barnacle::Classify ( void )
 {
 	return	CLASS_BARNACLE;
 }
@@ -250,7 +250,7 @@ Class_T	CNPC_Barnacle::Classify ( void )
 //-----------------------------------------------------------------------------
 // Purpose: Initialize absmin & absmax to the appropriate box
 //-----------------------------------------------------------------------------
-void CNPC_Barnacle::ComputeWorldSpaceSurroundingBox( Vector *pVecWorldMins, Vector *pVecWorldMaxs )
+inline void CNPC_Barnacle::ComputeWorldSpaceSurroundingBox( Vector *pVecWorldMins, Vector *pVecWorldMaxs )
 {
 	// Extend our bounding box downwards the length of the tongue
 	CollisionProp()->WorldSpaceAABB( pVecWorldMins, pVecWorldMaxs );
@@ -268,7 +268,7 @@ void CNPC_Barnacle::ComputeWorldSpaceSurroundingBox( Vector *pVecWorldMins, Vect
 //
 // Returns number of events handled, 0 if none.
 //=========================================================
-void CNPC_Barnacle::HandleAnimEvent( animevent_t *pEvent )
+inline void CNPC_Barnacle::HandleAnimEvent( animevent_t *pEvent )
 {
 	int nEvent = pEvent->Event();
 	if ( nEvent == AE_BARNACLE_PUKEGIB )
@@ -292,7 +292,7 @@ void CNPC_Barnacle::HandleAnimEvent( animevent_t *pEvent )
 //=========================================================
 // Spawn
 //=========================================================
-void CNPC_Barnacle::Spawn()
+inline void CNPC_Barnacle::Spawn()
 {
 	Precache( );
 
@@ -368,7 +368,7 @@ inline void CNPC_Barnacle::DropTongue( void )
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
-void CNPC_Barnacle::Activate( void )
+inline void CNPC_Barnacle::Activate( void )
 {
 	BaseClass::Activate();
 
@@ -398,7 +398,7 @@ void CNPC_Barnacle::Activate( void )
 // Input  :
 // Output :
 //-----------------------------------------------------------------------------
-int	CNPC_Barnacle::OnTakeDamage_Alive( const CTakeDamageInfo &inputInfo )
+inline int	CNPC_Barnacle::OnTakeDamage_Alive( const CTakeDamageInfo &inputInfo )
 {
 	CTakeDamageInfo info = inputInfo;
 	if ( inputInfo.GetDamageType() & DMG_BULLET )
@@ -432,7 +432,7 @@ int	CNPC_Barnacle::OnTakeDamage_Alive( const CTakeDamageInfo &inputInfo )
 //-----------------------------------------------------------------------------
 // Purpose: Player has illuminated this NPC with the flashlight
 //-----------------------------------------------------------------------------
-void CNPC_Barnacle::PlayerHasIlluminatedNPC( CBasePlayer *pPlayer, float flDot )
+inline void CNPC_Barnacle::PlayerHasIlluminatedNPC( CBasePlayer *pPlayer, float flDot )
 {
 	// Create a sound to scare friendly allies away from the base on the barnacle
 	if( IsAlive() )
@@ -469,7 +469,7 @@ inline void CNPC_Barnacle::InitTonguePosition( void )
 // quick fix for the antlions which crashed otherwise (they have somewhat anomalous
 // ragdoll behaivor) but should be revisted.
 //-----------------------------------------------------------------------------
-void CNPC_Barnacle::BarnacleThink ( void )
+inline void CNPC_Barnacle::BarnacleThink ( void )
 {
 	CBaseEntity *pTouchEnt;
 	float flLength;
@@ -658,7 +658,7 @@ void CNPC_Barnacle::BarnacleThink ( void )
 
 //-----------------------------------------------------------------------------
 //-----------------------------------------------------------------------------
-bool CNPC_Barnacle::CanPickup( CBaseCombatCharacter *pBCC )
+inline bool CNPC_Barnacle::CanPickup( CBaseCombatCharacter *pBCC )
 {
 	// Barnacle can pick this item up because it has already passed the filters
 	// in TongueTouchEnt. It just isn't an NPC or player and doesn't need further inspection.
@@ -1034,7 +1034,7 @@ inline void CNPC_Barnacle::LiftNPC( float flBiteZOffset )
 //-----------------------------------------------------------------------------
 // Purpose: Lift the prey stuck to our tongue up towards our mouth
 //-----------------------------------------------------------------------------
-void CNPC_Barnacle::LiftRagdoll( float flBiteZOffset )
+inline void CNPC_Barnacle::LiftRagdoll( float flBiteZOffset )
 {
 	// Necessary to make the NPCs not do things like talk
 	m_hRagdoll->AddEFlags( EFL_IS_BEING_LIFTED_BY_BARNACLE );
@@ -1175,7 +1175,7 @@ inline void CNPC_Barnacle::LiftPhysicsObject( float flBiteZOffset )
 //-----------------------------------------------------------------------------
 // Purpose: Lift the prey stuck to our tongue up towards our mouth
 //-----------------------------------------------------------------------------
-void CNPC_Barnacle::LiftPrey( void )
+inline void CNPC_Barnacle::LiftPrey( void )
 {
 	CBaseEntity *pVictim = GetEnemy();
 	Assert( pVictim );
@@ -1325,12 +1325,12 @@ inline CRagdollProp *CNPC_Barnacle::AttachRagdollToTongue( CBaseAnimating *pAnim
 	return pRagdoll;
 }
 
-void CNPC_Barnacle::InputSetDropTongueSpeed( inputdata_t &inputdata )
+inline void CNPC_Barnacle::InputSetDropTongueSpeed( inputdata_t &inputdata )
 {
 	m_flBarnaclePullSpeed = inputdata.value.Int();
 }
 
-void CNPC_Barnacle::InputDropTongue( inputdata_t &inputdata )
+inline void CNPC_Barnacle::InputDropTongue( inputdata_t &inputdata )
 {
 	DropTongue();
 }
@@ -1338,7 +1338,7 @@ void CNPC_Barnacle::InputDropTongue( inputdata_t &inputdata )
 //-----------------------------------------------------------------------------
 // Purpose: Grab the specified target with our tongue
 //-----------------------------------------------------------------------------
-void CNPC_Barnacle::AttachTongueToTarget( CBaseEntity *pTouchEnt, Vector vecGrabPos )
+inline void CNPC_Barnacle::AttachTongueToTarget( CBaseEntity *pTouchEnt, Vector vecGrabPos )
 {
 
 	m_OnGrab.Set( pTouchEnt, this, this );
@@ -1508,11 +1508,7 @@ You can use this stanza to try to counterplace the constraint on the player's he
 	// barnacle might let go if ragdoll is separated - so increase the separation checking a bit
 	constraint_groupparams_t params;
 	pRagdoll->pGroup->GetErrorParams( &params );
-#ifdef _MSC_VER
 	params.minErrorTicks = min( params.minErrorTicks, 5 );
-#else
-	params.minErrorTicks = MIN( params.minErrorTicks, 5 );
-#endif
 	pRagdoll->pGroup->SetErrorParams( params );
 
 	m_hRagdoll->SetOverlaySequence( ACT_GESTURE_BARNACLE_STRANGLE );
@@ -1557,7 +1553,7 @@ inline void CNPC_Barnacle::SpitPrey()
 //-----------------------------------------------------------------------------
 // Purpose: Prey is in position, bite them and start swallowing them
 //-----------------------------------------------------------------------------
-void CNPC_Barnacle::BitePrey( void )
+inline void CNPC_Barnacle::BitePrey( void )
 {
 	Assert( GetEnemy() );
 
@@ -1760,7 +1756,7 @@ inline void CNPC_Barnacle::RemoveRagdoll( bool bDestroyRagdoll )
 //-----------------------------------------------------------------------------
 // Purpose: For some reason (he was killed, etc) we lost the prey we were dragging towards our mouth.
 //-----------------------------------------------------------------------------
-void CNPC_Barnacle::LostPrey( bool bRemoveRagdoll )
+inline void CNPC_Barnacle::LostPrey( bool bRemoveRagdoll )
 {
 	
 	m_OnRelease.Set( GetEnemy(), this, this );
@@ -1834,7 +1830,7 @@ void CNPC_Barnacle::LostPrey( bool bRemoveRagdoll )
 //-----------------------------------------------------------------------------
 // The tongue's vphysics updated
 //-----------------------------------------------------------------------------
-void CNPC_Barnacle::InputTongueTipUpdated( inputdata_t &inputdata )
+inline void CNPC_Barnacle::InputTongueTipUpdated( inputdata_t &inputdata )
 {
 	// Update the tip's position
 	const Vector &vecNewTip = m_hTongueTip->GetAbsOrigin();
@@ -1897,7 +1893,7 @@ inline void CNPC_Barnacle::SpawnDeathGibs( void )
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
-void CNPC_Barnacle::Event_Killed( const CTakeDamageInfo &info )
+inline void CNPC_Barnacle::Event_Killed( const CTakeDamageInfo &info )
 {
 	m_OnDeath.FireOutput( info.GetAttacker(), this );
 	SendOnKilledGameEvent( info );
@@ -1983,7 +1979,7 @@ void CNPC_Barnacle::Event_Killed( const CTakeDamageInfo &info )
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
-void CNPC_Barnacle::WaitTillDead ( void )
+inline void CNPC_Barnacle::WaitTillDead ( void )
 {
 	SetNextThink( gpGlobals->curtime + TICK_INTERVAL );
 
@@ -2054,7 +2050,7 @@ void CNPC_Barnacle::WaitTillDead ( void )
 		Vector vecVelocity;
 		AngularImpulse angVel;
 		pTipObject->GetVelocity( &vecVelocity, &angVel );
-		if ( vecVelocity.y * vecVelocity.y + vecVelocity.x * vecVelocity.x + vecVelocity.z * vecVelocity.z < 1.0f )
+		if ( vecVelocity.LengthSqr() < 1.0f )
 		{
 			// We may need to have a heavier spring constant until we settle
 			// to avoid strange looking rest conditions (when the tongue is really bent from
@@ -2065,7 +2061,7 @@ void CNPC_Barnacle::WaitTillDead ( void )
 				float flSign = ( flDist > goalAltitude ) ? -1.0f : 1.0f;
 				SetAltitude( m_flAltitude + flSign );
 			}
-			else if ( vecVelocity.y * vecVelocity.y + vecVelocity.x * vecVelocity.x + vecVelocity.z * vecVelocity.z < 0.01f )
+			else if ( vecVelocity.LengthSqr() < 0.01f )
 			{
 				bTongueInPosition = ( fabs(flDist - goalAltitude) <= 1.0f );
 			}
@@ -2092,7 +2088,7 @@ void CNPC_Barnacle::WaitTillDead ( void )
 //=========================================================
 // script input to immediately abandon whatever I am lifting
 //=========================================================
-void CNPC_Barnacle::InputLetGo( inputdata_t &inputdata )
+inline void CNPC_Barnacle::InputLetGo( inputdata_t &inputdata )
 {
 	if ( GetEnemy() )
 	{
@@ -2148,7 +2144,7 @@ static impactdamagetable_t gBarnacleImpactDamageTable =
 };
 
 
-const impactdamagetable_t &CNPC_Barnacle::GetPhysicsImpactDamageTable( void )
+inline const impactdamagetable_t &CNPC_Barnacle::GetPhysicsImpactDamageTable( void )
 {
 	return gBarnacleImpactDamageTable;
 }
@@ -2158,7 +2154,7 @@ const impactdamagetable_t &CNPC_Barnacle::GetPhysicsImpactDamageTable( void )
 //=========================================================
 // Precache - precaches all resources this monster needs
 //=========================================================
-void CNPC_Barnacle::Precache()
+inline void CNPC_Barnacle::Precache()
 {
 	PrecacheParticleSystem( "barnacle_slime" );
 	PrecacheParticleSystem( "barnacle_bite_red" );
@@ -2249,7 +2245,7 @@ private:
 
 
 #define BARNACLE_CHECK_SPACING	12
-CBaseEntity *CNPC_Barnacle::TongueTouchEnt ( float *pflLength )
+inline CBaseEntity *CNPC_Barnacle::TongueTouchEnt ( float *pflLength )
 {
 	trace_t		tr;
 	float		length;
@@ -2265,11 +2261,7 @@ CBaseEntity *CNPC_Barnacle::TongueTouchEnt ( float *pflLength )
 	
 	length = fabs( GetAbsOrigin().z - tr.endpos.z );
 	// Pull it up a tad
-#ifdef _MSC_VER
 	length = std::max( 8.0f, length - m_flRestUnitsAboveGround );
-#else
-	length = MAX(8, length - m_flRestUnitsAboveGround);
-#endif
 	if ( pflLength )
 	{
 		*pflLength = length;
@@ -2394,7 +2386,7 @@ CBaseEntity *CNPC_Barnacle::TongueTouchEnt ( float *pflLength )
 //-----------------------------------------------------------------------------
 // Purpose: To by usable by vphysics, this needs to have a phys model.
 //-----------------------------------------------------------------------------
-void CBarnacleTongueTip::Spawn( void )
+inline void CBarnacleTongueTip::Spawn( void )
 {
 	Precache();
 	SetModel( "models/props_junk/rock001a.mdl" );
@@ -2408,7 +2400,7 @@ void CBarnacleTongueTip::Spawn( void )
 	m_pSpring = NULL;
 }
 
-int CBarnacleTongueTip::UpdateTransmitState( void )
+inline int CBarnacleTongueTip::UpdateTransmitState( void )
 {
 	return SetTransmitState( FL_EDICT_PVSCHECK );
 }
@@ -2416,7 +2408,7 @@ int CBarnacleTongueTip::UpdateTransmitState( void )
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
-void CBarnacleTongueTip::UpdateOnRemove( )
+inline void CBarnacleTongueTip::UpdateOnRemove( )
 {
 	if ( m_pSpring )
 	{
@@ -2430,7 +2422,7 @@ void CBarnacleTongueTip::UpdateOnRemove( )
 //-----------------------------------------------------------------------------
 // If the tip changes, we gotta update the barnacle's notion of his tongue 
 //-----------------------------------------------------------------------------
-void CBarnacleTongueTip::VPhysicsUpdate( IPhysicsObject *pPhysics )
+inline void CBarnacleTongueTip::VPhysicsUpdate( IPhysicsObject *pPhysics )
 {
 	BaseClass::VPhysicsUpdate( pPhysics );
 
