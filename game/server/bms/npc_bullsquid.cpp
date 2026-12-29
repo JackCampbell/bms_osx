@@ -219,12 +219,7 @@ void CNPC_Bullsquid::HandleAnimEvent( animevent_t* pEvent )
 
 			for ( int i = 0; i < sk_bullsquid_spit_amount.GetInt(); i++ )
 			{
-				float flLargeCount = sk_bullsquid_spit_amount.GetFloat() * 0.25f;
-				const char *pszModel = ( i > flLargeCount ) ? "models/spitball_small.mdl" : "models/spitball_large.mdl";
-				const Vector &vecSpread = sk_bullsquid_spit_cone.GetVector();
-				Vector vecVelocity = manipulator.ApplySpread( vecSpread ) * flVelocity;
-
-				FireSpit( pszModel, vecVelocity );
+				FireSpit( ( i > sk_bullsquid_spit_amount.GetFloat() * 0.25f ) ? "models/spitball_small.mdl" : "models/spitball_large.mdl", manipulator.ApplySpread( sk_bullsquid_spit_cone.GetVector() ) * flVelocity );
 			}
 		}
 	}

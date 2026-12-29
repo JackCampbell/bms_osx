@@ -367,7 +367,12 @@ void C_PropXenHealPool::Spawn( void )
 
 void C_PropXenHealShower::Precache( void )
 {
+#ifndef PLATFORM_64BITS
+	BaseClass::Spawn();
+#else
+	// Pool spawn calls virtual Precache, so avoid re-entering it on 64-bit clients.
 	BaseClass::Precache();
+#endif
 }
 
 void C_PropXenHealShower::Spawn( void )
