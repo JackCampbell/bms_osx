@@ -32,9 +32,9 @@ public:
 	virtual int GetSampleRate();
 #else
 	virtual int GetSamplePosition();
-	virtual int GetSampleRate();
-	virtual float GetPlaybackRate();
 	virtual int GetSampleCount();
+	virtual float GetPlaybackRate();
+	virtual int GetSampleRate();
 #endif
 	virtual bool IsValid();
 
