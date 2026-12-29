@@ -54,7 +54,7 @@ CGameUIRootPanel::CGameUIRootPanel() : BaseClass( NULL, "GameUIPanel" ), m_bClos
 		steamapicontext->SteamUtils()->SetOverlayNotificationPosition( k_EPositionTopRight );
 	}
 
-	SetScheme( vgui::scheme()->LoadSchemeFromFileEx( 0, "resource/gameui/gameui_scheme.res", "gameui_scheme" ) );
+	SetScheme( vgui::scheme()->LoadSchemeFromFileEx( 0, "resource" CORRECT_PATH_SEPARATOR_S "gameui" CORRECT_PATH_SEPARATOR_S "gameui_scheme.res", "gameui_scheme" ) );
 
 	char szStartupImage[MAX_PATH];
 	engine->GetStartupImage( szStartupImage, sizeof( szStartupImage ) );
@@ -120,7 +120,7 @@ void CGameUIRootPanel::ApplySchemeSettings( vgui::IScheme *pScheme )
 	char szBackground[MAX_PATH];
 	engine->GetMainMenuBackgroundImage( szBackground, sizeof( szBackground ) );
 	m_Background.SetTexture( szBackground );
-	m_Logo.SetTexture( "logo/BM_Logo" );
+	m_Logo.SetTexture( "logo" CORRECT_PATH_SEPARATOR_S "BM_Logo" );
 
 	m_pBlurPanel->SetPostChildPaintEnabled( true );
 	m_pBlurPanel->SetPaintBackgroundEnabled( false );
