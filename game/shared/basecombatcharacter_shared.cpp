@@ -722,15 +722,20 @@ bool CBaseCombatCharacter::IsLineOfSightClear( const Vector &pos, LineOfSightChe
 	}
 }
 
-#ifndef CLIENT_DLL
 void CBaseCombatCharacter::MakeTracer( const Vector &vecTracerSrc, const trace_t &tr, int iTracerType )
 {
+#ifdef CLIENT_DLL
+	if ( GetActiveWeapon() )
+	{
+		GetActiveWeapon()->MakeTracer( vecTracerSrc, tr, iTracerType );
+	}
+#else
 	if ( m_hActiveWeapon )
 	{
 		m_hActiveWeapon->MakeTracer( vecTracerSrc, tr, iTracerType );
 	}
-}
 #endif
+}
 
 #line 725
 

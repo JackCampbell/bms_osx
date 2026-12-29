@@ -34,6 +34,7 @@ public:
 	virtual			~C_BaseCombatCharacter( void );
 
 	virtual int GetMaxHealth() const { return m_iMaxHealth; }
+	virtual void MakeTracer( const Vector &vecTracerSrc, const trace_t &tr, int iTracerType );
 	virtual C_ClientRagdoll *CreateClientRagdoll( bool bRestoring = true );
 	virtual void	OnPreDataChanged( DataUpdateType_t updateType );
 	virtual void	OnDataChanged( DataUpdateType_t updateType );

@@ -97,8 +97,6 @@ public:
 
 	virtual void	AddEntity( void );
 
-	virtual void	MakeTracer( const Vector &vecTracerSrc, const trace_t &tr, int iTracerType );
-
 	virtual void	GetToolRecordingState( KeyValues *msg );
 
 	virtual float GetPlayerMaxSpeed();
