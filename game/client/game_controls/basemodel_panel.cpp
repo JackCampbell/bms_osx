@@ -175,6 +175,24 @@ void CBaseModelPanel::SetupModelAnimDefaults( void )
 	SetModelAnim( iIndex );
 }
 
+extern float GetAutoPlayTime();
+
+void CBaseModelPanel::OnTick()
+{
+	if ( m_iOverrideSequence != -1 )
+	{
+		float flElapsed = GetAutoPlayTime() - m_RootMDL.m_flCycleStartTime;
+		if ( flElapsed >= m_flOverrideSequenceDuration )
+		{
+			m_iOverrideSequence = -1;
+			m_flOverrideSequenceDuration = 0.0f;
+			SetupModelAnimDefaults();
+		}
+	}
+
+	BaseClass::OnTick();
+}
+
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
