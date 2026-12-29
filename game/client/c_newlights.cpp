@@ -722,7 +722,11 @@ void C_NewLightSpot::SetupCookieTexture( void )
 	}
 }
 
+#ifdef _MSC_VER
+static inline Vector DirectionFromAngles( const QAngle &angles )
+#else
 static inline Vector DirectionFromAngles( QAngle angles )
+#endif
 {
 	Vector vecForward;
 	AngleVectors( angles, &vecForward );
