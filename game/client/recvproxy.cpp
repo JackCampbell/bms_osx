@@ -120,6 +120,12 @@ RecvProp RecvPropBool(
 	return RecvPropInt( pVarName, offset, sizeofVar );
 }
 
+RecvProp RecvPropBool( const char *pVarName, int offset, int sizeofVar, int flags, RecvVarProxyFn proxyFn )
+{
+	Assert( sizeofVar == sizeof( bool ) );
+	return RecvPropInt( pVarName, offset, sizeofVar, flags, proxyFn );
+}
+
 
 //-----------------------------------------------------------------------------
 // Moveparent receive proxies
