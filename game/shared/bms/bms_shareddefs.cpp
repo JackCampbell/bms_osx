@@ -431,7 +431,7 @@ static const tokenset_t< unsigned int > s_damageClassNames[] =
 	{ "REMOVENORAGDOLL",		(1 << 23) },
 	{ "PLASMA",					DMG_PLASMA },
 	{ NULL,						DMG_AIRBOAT },
-#if defined( BMS_SCOUT_GAME_SERVER ) || ( defined( CLIENT_DLL ) && ( defined( _MSC_VER ) || defined( LINUX ) ) )
+#if defined( BMS_SCOUT_GAME_SERVER ) || defined( OSX ) || ( defined( LINUX ) && defined( PLATFORM_64BITS ) ) || ( defined( CLIENT_DLL ) && ( defined( _MSC_VER ) || defined( LINUX ) ) )
 	// The high damage bits follow the unnamed AIRBOAT entry.
 	{ "DISSOLVE",				DMG_DISSOLVE },
 	{ "BLAST_SURFACE",			DMG_BLAST_SURFACE },
