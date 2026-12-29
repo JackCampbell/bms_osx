@@ -57,7 +57,7 @@ void CRoundTime::InputRemoveRoundTime( inputdata_t &inputdata )
 		return;
 
 #ifdef BMS_WIN32_SERVER
-	int nSeconds = std::max( inputdata.value.Int(), 0 );
+	int nSeconds = std::max( 0, inputdata.value.Int() );
 #else
 	int nSeconds = MAX( inputdata.value.Int(), 0 );
 #endif
@@ -70,7 +70,7 @@ void CRoundTime::InputRemoveWarmupTime( inputdata_t &inputdata )
 		return;
 
 #ifdef BMS_WIN32_SERVER
-	int nSeconds = std::max( inputdata.value.Int(), 0 );
+	int nSeconds = std::max( 0, inputdata.value.Int() );
 #else
 	int nSeconds = MAX( inputdata.value.Int(), 0 );
 #endif
@@ -83,7 +83,7 @@ void CRoundTime::InputAddWarmupTime( inputdata_t &inputdata )
 		return;
 
 #ifdef BMS_WIN32_SERVER
-	int nSeconds = std::max( inputdata.value.Int(), 0 );
+	int nSeconds = std::max( 0, inputdata.value.Int() );
 #else
 	int nSeconds = MAX( inputdata.value.Int(), 0 );
 #endif
@@ -105,7 +105,7 @@ void CRoundTime::InputAddRoundTime( inputdata_t &inputdata )
 		return;
 
 #ifdef BMS_WIN32_SERVER
-	int nSeconds = std::max( inputdata.value.Int(), 0 );
+	int nSeconds = std::max( 0, inputdata.value.Int() );
 #else
 	int nSeconds = MAX( inputdata.value.Int(), 0 );
 #endif
