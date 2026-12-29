@@ -51,11 +51,6 @@ public:
 		return m_nTextureID != -1;
 	}
 
-	float GetAlpha() const
-	{
-		return RemapValClamped( m_flTime, m_flFadeTime, 0.0f, m_flStartAlpha, m_flEndAlpha );
-	}
-
 	void SetScale( float flWideScale, float flTallScale )
 	{
 		m_flWideScale = flWideScale;
@@ -98,7 +93,8 @@ public:
 	{
 		if ( IsValid() )
 		{
-			Paint( x, y, wide, tall, color, GetAlpha() );
+			float flAlpha = RemapValClamped( m_flTime, m_flFadeTime, 0.0f, m_flStartAlpha, m_flEndAlpha );
+			Paint( x, y, wide, tall, color, flAlpha );
 		}
 	}
 
