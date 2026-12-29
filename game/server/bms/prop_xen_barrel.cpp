@@ -470,14 +470,14 @@ public:
 	{
 		switch ( RandomInt( 0, 4 ) )
 		{
+		default:
+			return m_nSeqIdle;
 		case 1:
 			return m_nSeqIdle2;
 		case 2:
 			return m_nSeqIdle3;
 		case 3:
 			return m_nSeqIdle4;
-		default:
-			return m_nSeqIdle;
 		}
 	}
 
