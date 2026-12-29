@@ -19,7 +19,7 @@
 
 DECLARE_AUTO_LIST( IPlayerBaseAutoList );
 
-class CEntityPlayerBase : public CBaseCombatCharacter, public IPlayerBaseAutoList
+class CEntityPlayerBase final : public CBaseCombatCharacter, public IPlayerBaseAutoList
 {
 public:
 	DECLARE_CLASS( CEntityPlayerBase, CBaseCombatCharacter );
