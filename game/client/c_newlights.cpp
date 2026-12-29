@@ -915,7 +915,7 @@ int C_NewLightSpot::DrawModel( int flags )
 {
 	m_Light.m_bDrawnThisFrame = true;
 	newLightShadowFace_t &face = m_Light.m_Face;
-	if ( face.m_nShadowType > 0 && ( face.m_nShadowType != 1 || !face.m_bRendered ) )
+	if ( m_Light.m_Face.m_nShadowType > 0 && ( face.m_nShadowType != 1 || !face.m_bRendered ) )
 	{
 		face.m_nUpdateCount++;
 		face.m_bNeedsUpdate = true;
