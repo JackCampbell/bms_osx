@@ -112,6 +112,7 @@ public:
 	virtual int		SelectSchedule( void );
 	virtual void	StartTask( const Task_t *pTask );
 	virtual void	RunTask( const Task_t *pTask );
+	void			FireBeam( CBasePlayer *pPlayer );
 	virtual int		RangeAttack1Conditions( float flDot, float flDist );
 
 	void			InputDecreaseShield( inputdata_t &inputdata );
@@ -473,23 +474,24 @@ void CNPC_XenTurret::RunTask( const Task_t *pTask )
 		BaseClass::RunTask( pTask );
 		return;
 	}
-	else
+
+	if ( gpGlobals->curtime > m_flAttackEndTime )
 	{
-		if ( gpGlobals->curtime > m_flAttackEndTime )
-		{
-			TaskComplete();
-			return;
-		}
-
-		CBasePlayer *pPlayer = UTIL_GetLocalPlayer();
-
-		trace_t tr;
-		UTIL_TraceLine( m_hBeam->GetAbsStartPos(), pPlayer->GetAbsOrigin(), MASK_SHOT, this, COLLISION_GROUP_NONE, &tr );
-
-		m_hBeam->SetEndPos( tr.endpos );
-		m_hBeam->SetDamage( sk_xenturret_damage.GetFloat() );
-		m_hBeam->BeamDamage( &tr, DMG_SHOCK );
+		TaskComplete();
+		return;
 	}
+
+	FireBeam( UTIL_GetLocalPlayer() );
+}
+
+inline void CNPC_XenTurret::FireBeam( CBasePlayer *pPlayer )
+{
+	trace_t tr;
+	UTIL_TraceLine( m_hBeam->GetAbsStartPos(), pPlayer->GetAbsOrigin(), MASK_SHOT, this, COLLISION_GROUP_NONE, &tr );
+
+	m_hBeam->SetEndPos( tr.endpos );
+	m_hBeam->SetDamage( sk_xenturret_damage.GetFloat() );
+	m_hBeam->BeamDamage( &tr, DMG_SHOCK );
 }
 
 //-----------------------------------------------------------------------------
