@@ -437,7 +437,7 @@ public:
 				RagdollList_t &list = m_Ragdolls[i];
 
 				int next;
-				for ( int j = list.Head(); j != list.InvalidIndex(); j = next )
+				for ( int j = list.Head(); j < list.InvalidIndex(); j = next )
 				{
 					next = list.Next( j );
 
@@ -468,7 +468,7 @@ public:
 			flFPS = 60.0f;
 		m_flLastUpdateTime = flCurTime;
 
-		if ( m_flFPS > 23.0f && flFPS < 15.0f )
+		if ( m_flFPS > 23.0f && flFPS < 15.0 )
 		{
 			m_flFramerateMultiplier = 1.0f;
 			m_flFPS = flFPS;
@@ -482,7 +482,7 @@ public:
 			float flClampedFPS = clamp( m_flFPS, flMinFPS, flMaxFPS );
 			if ( flClampedFPS != flMaxFPS )
 			{
-				float flMultiplier = ( flMaxFPS - flClampedFPS ) / ( flMinFPS - flMaxFPS ) + 1.0f;
+				float flMultiplier = 1.0f - ( flMaxFPS - flClampedFPS ) / ( flMaxFPS - flMinFPS );
 				if ( m_flFramerateMultiplier < flMultiplier )
 					m_flFramerateMultiplier = flMultiplier;
 				else
