@@ -28,6 +28,9 @@ class CProxyAnimatedWeaponSheen : public CBaseAnimatedTextureProxy, private CAut
 {
 public:
 	CProxyAnimatedWeaponSheen() : CAutoGameSystem( "CProxyAnimatedWeaponSheen" ) {}
+#ifdef _MSC_VER
+	virtual ~CProxyAnimatedWeaponSheen() {}
+#endif
 
 	virtual bool Init( IMaterial *pMaterial, KeyValues *pKeyValues );
 	virtual void OnBind( void *pC_BaseEntity );
