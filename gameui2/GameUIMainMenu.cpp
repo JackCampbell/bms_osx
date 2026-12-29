@@ -23,13 +23,29 @@ using namespace vgui;
 
 inline int MainMenuVisibleFlagIndex( const char *pszFlag )
 {
-	if ( !pszFlag[0] )
-		return MAINMENU_FLAG_INVALID;
-
-	if ( !V_stricmp( "InGame", pszFlag ) )
-		return MAINMENU_FLAG_INGAME;
-
+	if ( pszFlag && pszFlag[0] )
+	{
+		if ( !V_stricmp( "InGame", pszFlag ) )
+			return MAINMENU_FLAG_INGAME;
+	}
 	return MAINMENU_FLAG_INVALID;
+}
+
+inline int ParseMainMenuVisibleFlags( const char *pszFlags, const char *pszSeparators )
+{
+	if ( !pszFlags || !pszFlags[0] )
+		return 0;
+
+		char szFlags[128];
+		V_strncpy( szFlags, pszFlags, sizeof( szFlags ) );
+		szFlags[sizeof( szFlags ) - 1] = '\0';
+
+		int nFlags = 0;
+		for ( char *pszToken = strtok( szFlags, pszSeparators ); pszToken; pszToken = strtok( NULL, pszSeparators ) )
+		{
+			nFlags |= 1 << MainMenuVisibleFlagIndex( pszToken );
+		}
+		return nFlags & ~( 1 << MAINMENU_FLAG_INVALID );
 }
 
 void CGameUIMainMenu::OnConfirm()
@@ -93,21 +109,7 @@ void MainMenuSlot::ApplySettings( KeyValues *inResourceData )
 	m_pButton = dynamic_cast< HybridButton * >( FindChildByName( "Button" ) );
 	m_nContentGap = scheme()->GetProportionalScaledValueEx( GetProportionalMode(), GetScheme(), inResourceData->GetInt( "ContentGap", 0 ) );
 
-	int nFlags = 0;
-	const char *pszFlags = inResourceData->GetString( "visibleflags", "" );
-	if ( pszFlags && pszFlags[0] )
-	{
-		char szFlags[128];
-		V_strncpy( szFlags, pszFlags, sizeof( szFlags ) );
-		szFlags[sizeof( szFlags ) - 1] = '\0';
-
-		for ( char *pszToken = strtok( szFlags, " " ); pszToken; pszToken = strtok( NULL, " " ) )
-		{
-			nFlags |= 1 << MainMenuVisibleFlagIndex( pszToken );
-		}
-		nFlags &= ~( 1 << MAINMENU_FLAG_INVALID );
-	}
-	m_nVisibleFlags = nFlags;
+	m_nVisibleFlags = ParseMainMenuVisibleFlags( inResourceData->GetString( "visibleflags", "" ), " " );
 }
 
 DECLARE_BUILD_FACTORY( MainMenuSlot );

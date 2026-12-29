@@ -49,7 +49,6 @@ public:
 
 private:
 	void LoadStyle( const char *pszStyle );
-	void GetTextPos( int textWide, int textTall, int wide, int tall, int &x, int &y );
 
 	char m_szStyle[MAX_PATH];
 	int m_nTextOffsetX;
