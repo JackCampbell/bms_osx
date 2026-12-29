@@ -4978,7 +4978,7 @@ void CBaseEntity::FireBullets( const FireBulletsInfo_t &info )
 			Vector vecSoundPos = tr.endpos;
 			if ( tr.fraction != 1.0 )
 			{
-				vecSoundPos = tr.endpos + tr.plane.normal * 4.6f;
+				vecSoundPos = vecSoundPos + tr.plane.normal * 4.6f;
 			}
 
 			CSoundEnt::InsertSound( SOUND_BULLET_IMPACT, vecSoundPos, info.m_flImpactSoundVolume, 0.5, this, soundEntChannel );
