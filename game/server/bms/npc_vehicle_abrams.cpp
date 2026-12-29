@@ -850,7 +850,7 @@ void CNPC_Abrams::RunAI()
 	if ( m_pEngineSP )
 	{
 		const Vector &vecVel = GetAbsVelocity();
-		float flVelSqr = vecVel.Length2DSqr() + vecVel.z * vecVel.z;
+		float flVelSqr = vecVel.LengthSqr();
 		float flS1 = GetIdealSpeed();
 		float flS2 = GetIdealSpeed();
 		float flVol = std::max( 0.5f, flVelSqr / ( flS1 * flS2 ) );

@@ -737,8 +737,10 @@ void CNihiBallz::MyThink( void )
 
 					Vector vecDir = myParams.m_pTarget->GetAbsOrigin() - GetAbsOrigin();
 					vecDir.NormalizeInPlace();
-					float flYawOffset = 8.0f;
-					if ( m_iShockwavesIndex % 2 == 1 )
+					float flYawOffset;
+					if ( m_iShockwavesIndex % 2 != 1 )
+						flYawOffset = 8.0f;
+					else
 						flYawOffset = 0.0f;
 					QAngle angles;
 					VectorAngles( vecDir, angles );

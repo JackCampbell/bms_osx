@@ -732,18 +732,17 @@ void CNPC_Xontroller::ShootEnergyBall( const char *pszAttachment, int bThunderba
 //-----------------------------------------------------------------------------
 bool CNPC_Xontroller::CanTakeOwnershipOverSelectedPawn( CNPC_Xort *pPawn ) const
 {
-	if ( pPawn )
-	{
-		if ( pPawn->IsAlive() && pPawn->GetXortState() != CNPC_Xort::XORT_STATE_POSSESSED )
-#ifdef _MSC_VER
-		{
-			if ( m_controlledPawnsList.Count() < m_iMindControlMaximumControlledPawns )
-				return true;
-		}
-#else
-			return m_controlledPawnsList.Count() < m_iMindControlMaximumControlledPawns;
-#endif
-	}
+	if ( !pPawn )
+		return false;
+
+	if ( !pPawn->IsAlive() )
+		return false;
+
+	if ( pPawn->GetXortState() == CNPC_Xort::XORT_STATE_POSSESSED )
+		return false;
+
+	if ( m_controlledPawnsList.Count() < m_iMindControlMaximumControlledPawns )
+		return true;
 
 	return false;
 }
@@ -1253,13 +1252,8 @@ bool CNPC_Xontroller::MindControlSelectPawns( int nCount, float flRadius )
 		nPawns++;
 	}
 
-#ifdef _MSC_VER
 	if ( nPawns <= 0 )
 		return false;
-#else
-	if ( !nPawns )
-		return false;
-#endif
 
 	if ( !m_iPreferredPawnsGroupsCount )
 	{
