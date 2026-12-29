@@ -93,12 +93,7 @@ bool GetBoneMergePosition( CBaseAnimating *pEntity, Vector *pOrigin, QAngle *pAn
 		pFollow = pEntity->GetFollowedEntity()->GetBaseAnimating();
 	}
 
-#ifdef BMS_WIN32_SERVER
-	if ( !pFollow )
-		return false;
-#else
 	if ( pFollow )
-#endif
 	{
 		CStudioHdr *pFollowHdr = pFollow->GetModelPtr();
 		CStudioHdr *pHdr = pEntity->GetModelPtr();
