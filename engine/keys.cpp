@@ -768,7 +768,7 @@ void Key_Event( const InputEvent_t &event )
 	bool bDown = event.m_nType != IE_ButtonReleased;
 	ButtonCode_t code = (ButtonCode_t)event.m_nData;
 
-#ifdef LINUX
+#if defined( LINUX ) || defined( OSX )
 	// We're getting some crashes referencing s_pKeyInfo[ code ]. Let's try to
 	//	hard error here and see if we can get code and type at http://minidump.
 	if ( code < 0 || code >= ARRAYSIZE( s_pKeyInfo ) )

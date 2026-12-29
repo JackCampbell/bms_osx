@@ -877,22 +877,12 @@ inline void CNPC_Human_Assassin::ShootDuringFlip()
 
 	if ( !GetShotRegulator()->IsInRestInterval() && GetShotRegulator()->ShouldShoot() )
 	{
-#if defined( PLATFORM_64BITS ) && !defined( _MSC_VER )
-		Vector2D vecToEnemy = ( GetEnemy()->GetAbsOrigin() - GetAbsOrigin() ).AsVector2D();
-		float flLengthSqr = vecToEnemy.LengthSqr() + 1.0e-10f;
-		float flInvLength = 1.0f / FastSqrt( flLengthSqr );
-
-		float flDist = EnemyDistance( GetEnemy() );
-		Vector vecBodyDir = BodyDirection2D();
-		float flDot = DotProduct2D( vecToEnemy, vecBodyDir.AsVector2D() ) * flInvLength;
-#else
 		Vector vecToEnemy = GetEnemy()->GetAbsOrigin() - GetAbsOrigin();
 		vecToEnemy.z = 0.0f;
 		VectorNormalize( vecToEnemy );
 
 		float flDist = EnemyDistance( GetEnemy() );
 		float flDot = DotProduct( vecToEnemy, BodyDirection2D() );
-#endif
 
 		if ( GetActiveWeapon()->WeaponRangeAttack1Condition( flDot, flDist ) == COND_CAN_RANGE_ATTACK1 )
 		{

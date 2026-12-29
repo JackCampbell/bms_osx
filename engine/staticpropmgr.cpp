@@ -2172,7 +2172,7 @@ void CStaticPropMgr::ComputePropOpacity( CStaticProp &prop )
 	}
 #endif
 
-#ifdef LINUX
+#if defined( LINUX ) || defined( OSX )
 	bool bVisionOverride = false;
 #else
 	static ConVarRef localplayer_visionflags( "localplayer_visionflags" );
