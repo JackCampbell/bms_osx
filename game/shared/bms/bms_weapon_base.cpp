@@ -905,6 +905,7 @@ bool CBlackMesaBaseWeapon::IsLowered( void ) const
 	return m_bIsLowered;
 }
 
+#if !defined( CLIENT_DLL ) || !defined( _MSC_VER ) || defined( PLATFORM_64BITS )
 void CBlackMesaBaseWeapon::OnPickedUp( CBaseCombatCharacter *pNewOwner )
 {
 	BaseClass::OnPickedUp( pNewOwner );
@@ -914,6 +915,7 @@ void CBlackMesaBaseWeapon::OnPickedUp( CBaseCombatCharacter *pNewOwner )
 		pNewOwner->Weapon_Switch( this );
 	}
 }
+#endif
 
 void CBlackMesaBaseWeapon::Precache( void )
 {
