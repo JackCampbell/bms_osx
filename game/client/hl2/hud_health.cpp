@@ -129,7 +129,7 @@ protected:
 		}
 
 		wchar_t wszValue[16];
-		_snwprintf( wszValue, ARRAYSIZE( wszValue ), L"%d", m_iHealth );
+		_snwprintf( wszValue, ARRAYSIZE( wszValue ), L"%i", m_iHealth );
 #ifdef _MSC_VER
 		int nTall, nWide;
 #else
