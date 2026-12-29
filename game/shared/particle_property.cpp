@@ -665,6 +665,47 @@ void CParticleProperty::UpdateControlPoint( ParticleEffectList_t *pEffect, int i
 			}
 			break;
 
+		case PATTACH_EYES_FOLLOW:
+			{
+				C_BaseEntity *pEntity = pPoint->hEntity.Get();
+				if ( !pEntity->IsPlayer() )
+					return;
+
+				C_BasePlayer *pPlayer = static_cast<C_BasePlayer *>( pEntity );
+				vecOrigin = pPlayer->EyePosition() + pPoint->vecOriginOffset;
+				pPlayer->EyeVectors( &vecForward, &vecRight, &vecUp );
+			}
+			break;
+
+		case PATTACH_OVERHEAD_FOLLOW:
+			{
+				Vector vecMins, vecMaxs = vec3_origin;
+				const model_t *pModel = pPoint->hEntity->GetModel();
+				if ( pModel )
+					modelinfo->GetModelBounds( pModel, vecMins, vecMaxs );
+
+				vecOrigin = pPoint->hEntity->GetAbsOrigin() + pPoint->vecOriginOffset;
+				vecOrigin.z += vecMaxs.z;
+				pPoint->hEntity->GetVectors( &vecForward, &vecRight, &vecUp );
+			}
+			break;
+
+		case PATTACH_CUSTOMORIGIN_FOLLOW:
+			{
+				matrix3x4_t matWorld;
+				ConcatTransforms( pPoint->hEntity->RenderableToWorldTransform(), pPoint->matOffset, matWorld );
+
+				Vector vecForward, vecRight, vecUp;
+				MatrixVectors( matWorld, &vecForward, &vecRight, &vecUp );
+				MatrixPosition( matWorld, vecOrigin );
+
+				pEffect->pParticleEffect->SetControlPointEntity( pPoint->iControlPoint, pPoint->hEntity );
+				pEffect->pParticleEffect->SetControlPoint( pPoint->iControlPoint, vecOrigin );
+				pEffect->pParticleEffect->SetSortOrigin( vecOrigin );
+				pEffect->pParticleEffect->SetControlPointOrientation( pPoint->iControlPoint, vecForward, vecRight, vecUp );
+				return;
+			}
+
 		case PATTACH_ROOTBONE_FOLLOW:
 			{
 				C_BaseAnimating *pAnimating = pPoint->hEntity->GetBaseAnimating();
