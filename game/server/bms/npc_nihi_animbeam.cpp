@@ -125,9 +125,9 @@ void CNihiAnimeBeam::UpdateDirectionFromTarget( CBaseEntity *pTarget, bool bSmoo
 		QAngle angles = GetAbsAngles();
 		Vector vecForward, vecUp, vecRight;
 		AngleVectors( angles, &vecForward, &vecRight, &vecUp );
-		VectorNormalize( vecForward );
-		VectorNormalize( vecRight );
-		VectorNormalize( vecUp );
+		vecForward.NormalizeInPlace();
+		vecRight.NormalizeInPlace();
+		vecUp.NormalizeInPlace();
 
 		Vector vecTarget = pTarget->GetAbsOrigin();
 		if ( pTarget->IsPlayer() )
@@ -191,11 +191,7 @@ void CNihiAnimeBeam::MyThink( void )
 
 			if ( m_pLight )
 			{
-#ifdef _MSC_VER
-				m_pLight->m_bEnabled = true;
-#else
-				if ( !m_pLight->m_bEnabled ) m_pLight->m_bEnabled.GetForModify() = true;
-#endif
+				m_pLight->m_bEnabled.Set( true );
 				DispatchParticleEffect( "nihilanth_attack_final_flash", GetAbsOrigin(), GetAbsAngles(), NULL );
 			}
 		}
@@ -247,11 +243,7 @@ void CNihiAnimeBeam::MyThink( void )
 			{
 				m_GodRaysDamage.ChangePoint( m_pLight, &m_GodRaysDamage, 1.0f );
 				m_LightDamage.Change( m_pLight, &m_LightDamage, 1.0f );
-#ifdef _MSC_VER
-				m_pLight->m_bEnabled = true;
-#else
-				if ( !m_pLight->m_bEnabled ) m_pLight->m_bEnabled.GetForModify() = true;
-#endif
+				m_pLight->m_bEnabled.Set( true );
 			}
 		}
 		SetNextThink( gpGlobals->curtime + 0.01f );
@@ -384,11 +376,7 @@ void CNihiAnimeBeam::Spawn( void )
 	m_pLight->m_fRange = 99999.0f;
 	m_pLight->m_fIntensity = 99999.0f;
 	m_pLight->m_tLightType = 2;
-#ifdef _MSC_VER
-	m_pLight->m_bHasShadow = true;
-#else
-	if ( !m_pLight->m_bHasShadow ) m_pLight->m_bHasShadow.GetForModify() = true;
-#endif
+	m_pLight->m_bHasShadow.Set( true );
 	m_pLight->m_tShadowLod = 2;
 	m_pLight->m_fShadowRadius = -1.0f;
 	m_pLight->m_fNearZ = 1.0f;
@@ -396,11 +384,7 @@ void CNihiAnimeBeam::Spawn( void )
 	m_pLight->m_fSlopeDepthBias = 2.0f;
 	m_pLight->m_fNormalBias = 1.0f;
 	m_pLight->m_bLightnGodRayMode = 2;
-#ifdef _MSC_VER
-	m_pLight->m_bEnableGodRays = true;
-#else
-	if ( !m_pLight->m_bEnableGodRays ) m_pLight->m_bEnableGodRays.GetForModify() = true;
-#endif
+	m_pLight->m_bEnableGodRays.Set( true );
 	m_pLight->m_fDensity = 1.0f;
 	m_pLight->m_fWeight = 1.0f;
 	m_pLight->m_fDecay = 1.0f;
@@ -432,7 +416,7 @@ void CNihiAnimeBeam::Spawn( void )
 #ifdef _MSC_VER
 	m_pLight->m_bEnableWorldSpace = true;
 #else
-	if ( !m_pLight->m_bEnableWorldSpace ) m_pLight->m_bEnableWorldSpace.GetForModify() = true;
+	m_pLight->m_bEnableWorldSpace.Set( true );
 #endif
 
 	if ( m_pLight )
