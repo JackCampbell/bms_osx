@@ -3255,8 +3255,8 @@ void CAI_BaseMarine::StartTask( const Task_t *pTask )
 		}
 		break;
 
-	default: 
-		BaseClass:: StartTask( pTask );
+	default:
+		BaseClass::StartTask( pTask );
 		break;
 	}
 }
