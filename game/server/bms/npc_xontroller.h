@@ -123,7 +123,7 @@ public:
 	virtual void		Spawn( void );
 	virtual void		Precache( void );
 	virtual void		Activate( void );
-	virtual Class_T		Classify()						{ return CLASS_ALIEN_CONTROLLER; }
+	virtual Class_T		Classify();
 	virtual int			OnTakeDamage( const CTakeDamageInfo &info );
 	virtual void		Event_Killed( const CTakeDamageInfo &info );
 	virtual void		HandleAnimEvent( animevent_t *pEvent );
@@ -131,7 +131,7 @@ public:
 	virtual void		StartTask( const Task_t *pTask );
 	virtual void		RunTask( const Task_t *pTask );
 	virtual void		ClearCondition( int iCondition );
-	virtual int			GetSoundInterests()				{ return SOUND_WORLD | SOUND_COMBAT | SOUND_PLAYER | SOUND_DANGER | SOUND_PHYSICS_DANGER | SOUND_BULLET_IMPACT | SOUND_MOVE_AWAY | SOUND_CARCASS; }
+	virtual int			GetSoundInterests();
 	virtual void		DeathSound( const CTakeDamageInfo &info );
 	virtual void		IdleSound( void );
 	virtual void		PainSound( const CTakeDamageInfo &info );
@@ -139,15 +139,15 @@ public:
 	virtual int			RangeAttack1Conditions( float flDot, float flDist );
 	virtual bool		IsHeavyDamage( const CTakeDamageInfo &info );
 
-	virtual float		GetCeilingDistance( void )		{ return 96.0f; }
-	virtual float		GetGroundDistance( void )		{ return 64.0f; }
+	virtual float		GetCeilingDistance( void );
+	virtual float		GetGroundDistance( void );
 	virtual void		ComputeIdealPosition( Vector &vecIdeal );
 	virtual void		UpdateAnimations( void );
 	virtual float		GetMaxSpeed( void );
 	virtual Vector		GetLinearAccel( void );
-	virtual Vector2D	GetThetaPitchLimit( void )		{ return Vector2D( -11.25f, 22.5f ); }
-	virtual Vector2D	GetThetaRollLimit( void )		{ return Vector2D( -22.5f, 15.0f ); }
-	virtual Vector		GetMaxAngularAccel( void )		{ return Vector( 112.5f, 270.0f, 112.5f ); }
+	virtual Vector2D	GetThetaPitchLimit( void );
+	virtual Vector2D	GetThetaRollLimit( void );
+	virtual Vector		GetMaxAngularAccel( void );
 
 	virtual void		BehaviorTreeNodeInitialize( int iTaskId, float flTaskData, const string_t &strTaskData );
 	virtual BehaviorResult_e BehaviorTreeNodeUpdate( int iTaskId, float flTaskData, const string_t &strTaskData );
@@ -157,25 +157,25 @@ public:
 
 	bool				IsKillerPacifistic();
 
-	void				InputTelekinesisPrepareLiftForce( inputdata_t &inputdata )				{ m_flPreparedLiftForce = inputdata.value.Float(); }
-	void				InputTelekinesisPrepareThrowOrSmashImpulse( inputdata_t &inputdata )	{ m_flPreparedThrowOrSmashImpulse = inputdata.value.Float(); }
-	void				InputTelekinesisPrepareDelayDuration( inputdata_t &inputdata )			{ m_flPreparedDelayDuration = inputdata.value.Float(); }
+	void				InputTelekinesisPrepareLiftForce( inputdata_t &inputdata );
+	void				InputTelekinesisPrepareThrowOrSmashImpulse( inputdata_t &inputdata );
+	void				InputTelekinesisPrepareDelayDuration( inputdata_t &inputdata );
 	void				InputTelekinesisThrowObjects( inputdata_t &inputdata );
 	void				InputTelekinesisSmashObjects( inputdata_t &inputdata );
-	void				InputTelekinesisTerminateDelay( inputdata_t &inputdata )				{ TelekinesisDelayTerminate(); }
+	void				InputTelekinesisTerminateDelay( inputdata_t &inputdata );
 	void				InputTelekinesisTerminateAction( inputdata_t &inputdata );
 	void				InputTelekinesisPushOverriddenTarget( inputdata_t &inputdata );
-	void				InputTelekinesisDeferredObjectsClear( inputdata_t &inputdata )			{ m_deferredTelekinesisObjectsList.RemoveAll(); }
+	void				InputTelekinesisDeferredObjectsClear( inputdata_t &inputdata );
 	void				InputTelekinesisDeferredObjectsAppend( inputdata_t &inputdata );
 	void				InputTelekinesisDeferredObjectsThrow( inputdata_t &inputdata );
 	void				InputTelekinesisDeferredObjectsSmash( inputdata_t &inputdata );
 	void				InputMindControlTake( inputdata_t &inputdata );
 	void				InputMindControlRelease( inputdata_t &inputdata );
-	void				InputSetAttackModeEnergyProjectilesEnabled( inputdata_t &inputdata )	{ m_bIsAttackModeEnergyProjectilesEnabled = inputdata.value.Bool(); }
-	void				InputSetAttackModeClusterProjectilesEnabled( inputdata_t &inputdata )	{ m_bIsAttackModeClusterProjectilesEnabled = inputdata.value.Bool(); }
-	void				InputSetAttackModeMindControlEnabled( inputdata_t &inputdata )			{ m_bIsAttackModeMindControlEnabled = inputdata.value.Bool(); }
-	void				InputSetAttackModeTelekinesisThrowEnabled( inputdata_t &inputdata )		{ m_bIsAttackModeTelekinesisThrowEnabled = inputdata.value.Bool(); }
-	void				InputSetAttackModeTelekinesisSmashEnabled( inputdata_t &inputdata )		{ m_bIsAttackModeTelekinesisSmashEnabled = inputdata.value.Bool(); }
+	void				InputSetAttackModeEnergyProjectilesEnabled( inputdata_t &inputdata );
+	void				InputSetAttackModeClusterProjectilesEnabled( inputdata_t &inputdata );
+	void				InputSetAttackModeMindControlEnabled( inputdata_t &inputdata );
+	void				InputSetAttackModeTelekinesisThrowEnabled( inputdata_t &inputdata );
+	void				InputSetAttackModeTelekinesisSmashEnabled( inputdata_t &inputdata );
 
 	bool				ReleasePawn( CNPC_Xort *pPawn );
 
