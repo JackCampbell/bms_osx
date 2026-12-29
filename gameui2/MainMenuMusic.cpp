@@ -5,6 +5,7 @@
 //===========================================================================//
 
 #include "MainMenuMusic.h"
+#include <algorithm>
 #include "EngineInterface.h"
 #include "engine/IEngineSound.h"
 #include "tier1/fmtstr.h"
@@ -27,10 +28,10 @@ CMainMenuMusic::CMainMenuMusic() : m_strSound( "" )
 
 CMainMenuMusic *CMainMenuMusic::CreateInstance()
 {
-	if ( !s_pMainMenuMusic )
-	{
-		s_pMainMenuMusic = new CMainMenuMusic();
-	}
+	if ( s_pMainMenuMusic )
+		return s_pMainMenuMusic;
+
+	s_pMainMenuMusic = new CMainMenuMusic;
 	return s_pMainMenuMusic;
 }
 
@@ -71,9 +72,7 @@ bool CMainMenuMusic::IsPlaying()
 		return false;
 	if ( m_nGuid <= 0 )
 		return false;
-	if ( !enginesound->IsSoundStillPlaying( m_nGuid ) )
-		return false;
-	return true;
+	return enginesound->IsSoundStillPlaying( m_nGuid );
 }
 
 void CMainMenuMusic::SetVolume( float flVolume )
@@ -90,10 +89,10 @@ void CMainMenuMusic::FadeVolume( float flStartVolume, float flTargetVolume, floa
 	if ( IsPlaying() )
 	{
 		m_bFading = true;
-		m_flFadeElapsed = 0.0f;
 		m_flStartVolume = flStartVolume;
 		m_flTargetVolume = flTargetVolume;
 		m_flFadeTime = flFadeTime;
+		m_flFadeElapsed = 0.0f;
 	}
 	else
 	{
@@ -137,7 +136,7 @@ void CMainMenuMusic::Update( float flFrameTime )
 	if ( !m_bFading )
 		return;
 
-	m_flFadeElapsed = MIN( m_flFadeElapsed + flFrameTime, m_flFadeTime );
+	m_flFadeElapsed = std::min( m_flFadeElapsed + flFrameTime, m_flFadeTime );
 
 	float flVolume = RemapValClamped( m_flFadeElapsed, 0.0f, m_flFadeTime, m_flStartVolume, m_flTargetVolume );
 
