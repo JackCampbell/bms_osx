@@ -3121,8 +3121,11 @@ void CBaseCombatCharacter::VPhysicsShadowCollision( int index, gamevcollisioneve
 	if ( this == pOther->HasPhysicsAttacker( 0.0f ) )
 		return;
 
-	if ( pOther->BloodColor() != DONT_BLEED && pOther->GetBaseAnimating() && pOther->GetBaseAnimating()->IsRagdoll() )
-		return;
+	if ( pOther->BloodColor() != DONT_BLEED )
+	{
+		if ( pOther->GetBaseAnimating() && pOther->GetBaseAnimating()->IsRagdoll() )
+			return;
+	}
 
 	int damageType = 0;
 	float damage = 0;
