@@ -136,6 +136,7 @@ public:
 	virtual void OnUpdateShotRegulator();
 	void CheckForceFlip();
 	void ShootDuringFlip();
+	bool IsFlipping() { return GetActivity() == ACT_ASSASSIN_FLIP_PISTOL_JUMP || GetActivity() == ACT_ASSASSIN_FLIP_PISTOL_GLIDE || GetActivity() == ACT_ASSASSIN_FLIP_PISTOL_LAND || GetActivity() == ACT_ASSASSIN_FLIP_PISTOL; }
 	bool CanFlipAlongPath();
 #ifdef _MSC_VER
 	void Decloak( float flDecloakTime, bool bDecloak );
@@ -855,9 +856,7 @@ void CNPC_Human_Assassin::RunTask( const Task_t *pTask )
 
 inline void CNPC_Human_Assassin::ShootDuringFlip()
 {
-	Activity activity = GetActivity();
-	if ( activity != ACT_ASSASSIN_FLIP_PISTOL_JUMP && activity != ACT_ASSASSIN_FLIP_PISTOL_GLIDE &&
-		activity != ACT_ASSASSIN_FLIP_PISTOL_LAND && activity != ACT_ASSASSIN_FLIP_PISTOL )
+	if ( !IsFlipping() )
 		return;
 
 	if ( !GetEnemy() || !GetEnemy()->IsAlive() )
@@ -895,7 +894,7 @@ inline void CNPC_Human_Assassin::ShootDuringFlip()
 
 bool CNPC_Human_Assassin::IsInterruptable()
 {
-	return BaseClass::IsInterruptable() ? true : ( GetActivity() == ACT_ASSASSIN_FLIP_PISTOL_JUMP || GetActivity() == ACT_ASSASSIN_FLIP_PISTOL_GLIDE || GetActivity() == ACT_ASSASSIN_FLIP_PISTOL_LAND || GetActivity() == ACT_ASSASSIN_FLIP_PISTOL );
+	return BaseClass::IsInterruptable() || IsFlipping();
 }
 
 void CNPC_Human_Assassin::BuildScheduleTestBits()
