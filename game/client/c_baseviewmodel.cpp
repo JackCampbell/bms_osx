@@ -146,6 +146,11 @@ void C_BaseViewModel::FireEvent( const Vector& origin, const QAngle& angles, int
 	}
 }
 
+C_BasePlayer *C_BaseViewModel::GetPredictionOwner()
+{
+	return ToBasePlayer( GetOwner() );
+}
+
 bool C_BaseViewModel::Interpolate( float currentTime )
 {
 	CStudioHdr *pStudioHdr = GetModelPtr();
