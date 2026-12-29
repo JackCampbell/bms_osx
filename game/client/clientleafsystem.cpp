@@ -1666,11 +1666,8 @@ void CClientLeafSystem::CollateRenderablesInLeaf( int leaf, int worldListLeafInd
 		CalcRenderableWorldSpaceAABB( renderable.m_pRenderable, absMins, absMaxs );
 		if ( info.m_bCSMView )
 		{
-			if ( !bDisableCSMCulling && pCSMVolumeCuller )
-			{
-				if ( !pCSMVolumeCuller->CheckBox( absMins, absMaxs ) )
-					continue;
-			}
+			if ( !bDisableCSMCulling && pCSMVolumeCuller && !pCSMVolumeCuller->CheckBox( absMins, absMaxs ) )
+				continue;
 		}
 		else
 		{
