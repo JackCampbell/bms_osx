@@ -346,11 +346,10 @@ inline
 #endif
 bool CNPC_Human_Security::ShouldBackAwayFromEnemy()
 {
-	if ( !GetEnemy() )
-		return false;
-
-	if ( GetAbsOrigin().z - GetEnemy()->GetAbsOrigin().z <= 16.0f )
-		return ( GetAbsOrigin() - GetEnemy()->GetAbsOrigin() ).Length() <= 128.0f;
-
+	if ( GetEnemy() )
+	{
+		if ( GetAbsOrigin().z - GetEnemy()->GetAbsOrigin().z <= 16.0f )
+			return ( GetAbsOrigin() - GetEnemy()->GetAbsOrigin() ).Length() <= 128.0f;
+	}
 	return false;
 }
