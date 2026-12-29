@@ -635,7 +635,10 @@ void CNPC_AlienController::StartTask( const Task_t *pTask )
 			for ( CEntitySphereQuery sphere( GetAbsOrigin(), 512, FL_NPC, PARTITION_ENGINE_SOLID_EDICTS ); ( pEnt = sphere.GetCurrentEntity() ) != NULL; sphere.NextEntity() )
 			{
 				CNPC_Xort *pXort = dynamic_cast< CNPC_Xort * >( pEnt );
-				if ( pXort && FVisible( pXort ) && pXort->GetXortState() != CNPC_Xort::XORT_STATE_POSSESSED && pXort->IsAlive() )
+				if ( pXort )
+				if ( FVisible( pXort ) )
+				if ( pXort->GetXortState() != CNPC_Xort::XORT_STATE_POSSESSED )
+				if ( pXort->IsAlive() )
 				{
 					pSlaves[ nSlaves ] = pXort;
 					nSlaves++;

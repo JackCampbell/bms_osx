@@ -381,7 +381,9 @@ inline void CGrenade_Hornet::HornetTouch( CBaseEntity *pOther )
 	if ( pOther == GetThrower() )
 		return;
 
-	if ( !pOther->IsSolid() || pOther->IsSolidFlagSet( FSOLID_TRIGGER | FSOLID_VOLUME_CONTENTS ) )
+	if ( !pOther->IsSolid() )
+		return;
+	if ( pOther->IsSolidFlagSet( FSOLID_TRIGGER | FSOLID_VOLUME_CONTENTS ) )
 		return;
 
 	if ( pOther->GetCollisionGroup() == BMSCOLLISION_GROUP_GRENADE || pOther->GetCollisionGroup() == BMSCOLLISION_GROUP_PROJECTILE )

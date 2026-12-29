@@ -318,7 +318,8 @@ public:
 		if ( m_bInReload )
 		{
 			int nAttack = pPlayer->m_nButtons & ( IN_ATTACK | IN_ATTACK2 );
-			if ( nAttack && m_iClip1 != 0 )
+			if ( nAttack )
+			if ( m_iClip1 != 0 )
 			{
 				m_nButtons |= nAttack;
 				if ( g_pGameRules && g_pGameRules->IsMultiplayer() )
