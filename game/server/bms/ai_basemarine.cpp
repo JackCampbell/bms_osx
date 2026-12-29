@@ -505,9 +505,7 @@ bool CAI_BaseMarine::MovementCost( int moveType, const Vector &vecStart, const V
 			continue;
 
 		float flDistance = Clamp( pEntry->m_flDistance, 0.0f, 4096.0f );
-		float flFacing = 0.0f;
-		if ( IsFinite( pEntry->m_flDot ) )
-			flFacing = powf( MAX( flFacing, pEntry->m_flDot ), 0.5f );
+		float flFacing = IsFinite( pEntry->m_flDot ) ? powf( MAX( 0.0f, pEntry->m_flDot ), 0.5f ) : 0.0f;
 
 		float flWeight = ( 4096.0f - flDistance ) / 4096.0f * flFacing;
 		float flVisible = IsFinite( pEntry->m_flDot ) ? 1.0 : 0.0;
