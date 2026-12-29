@@ -1558,6 +1558,11 @@ void CHardwareConfig::SetCSMAccurateBlending( bool bEnable )
 
 bool CHardwareConfig::PlatformRequiresNonNullPixelShaders() const
 {
+#ifdef _MSC_VER
+	static bool bEmulateGL = Plat_GetCommandLineA() ? strstr( Plat_GetCommandLineA(), "-r_emulate_gl" ) != NULL : false;
+	return bEmulateGL || m_Caps.m_VendorID == VENDORID_ATI;
+#else
 	return true;
+#endif
 }
 #endif
