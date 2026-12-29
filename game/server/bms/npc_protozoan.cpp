@@ -205,7 +205,7 @@ Vector CNPCXenProtozoan::GetMaxAngularAccel( void )
 //-----------------------------------------------------------------------------
 float CNPCXenProtozoan::GetMaxSpeed( void )
 {
-	float flSpeedFactor = ( sin( gpGlobals->curtime * 0.5f * M_PI_F + m_flSineOffsetForSpeed ) + 1.0f ) * 0.4375f + 0.125f;
+	float flSpeedFactor = ( sin( gpGlobals->curtime * M_PI_F * 0.5f + m_flSineOffsetForSpeed ) + 1.0f ) * 0.4375f + 0.125f;
 	return flSpeedFactor * 250.0f;
 }
 
