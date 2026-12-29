@@ -177,7 +177,7 @@ void C_XenGruntPod::CreateLightEffects( void )
 
 	m_pLight->m_flRange = cl_agruntpod_dlights_range.GetFloat();
 
-	int nHigh = NewRendererUnknownd7f48() > 20 ? 1 : 0;
+	int nHigh = g_NewRenderer.NumFreeMediumShadowSlots() > 20 ? 1 : 0;
 	if ( m_bEnableShadows && cl_agruntpod_dlights_mode.GetInt() > 2 )
 	{
 		CodeLightEnableShadows( m_pLight );
@@ -221,7 +221,7 @@ void C_DynamicXenGruntPod::CreateLightEffects( void )
 
 	m_pLight->m_flRange = cl_agruntpod_dlights_range.GetFloat();
 
-	int nHigh = NewRendererUnknownd7f48() > 20 ? 1 : 0;
+	int nHigh = g_NewRenderer.NumFreeMediumShadowSlots() > 20 ? 1 : 0;
 	if ( m_bEnableShadows && cl_agruntpod_dlights_mode.GetInt() > 2 )
 	{
 		CodeLightEnableShadows( m_pLight );

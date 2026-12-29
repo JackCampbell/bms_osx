@@ -745,9 +745,7 @@ private:
 	bool	FreePointShadowSlots( newLightPoint_t *pLight );
 
 public:
-#ifdef PLATFORM_64BITS
 	int		NumFreeMediumShadowSlots() const { return m_FreeShadowSlotsMedium.Count(); }
-#endif
 
 	int			m_nNerf4Ways;					// 0xc
 	int			m_nGbufferOnSecondaryCams;		// 0x10

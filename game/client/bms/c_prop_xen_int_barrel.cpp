@@ -145,7 +145,7 @@ void C_XenIntBarrel::CreateLightEffects( void )
 
 	m_pLight->m_flRange = cl_intbarrel_dlights_range.GetFloat();
 
-	int nShadowType = ( NewRendererUnknownd7f48() > 20 ) ? 1 : 0;
+	int nShadowType = ( g_NewRenderer.NumFreeMediumShadowSlots() > 20 ) ? 1 : 0;
 	if ( m_bEnableShadows && cl_intbarrel_dlights_mode.GetInt() > 2 )
 	{
 		CodeLightEnableShadows( m_pLight );
