@@ -90,7 +90,7 @@ void DrawGBProp_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
 				nDetailTranslucencyTexture = info.m_nDetail;
 		}
 
-		bool bBlendTintByBaseAlpha = !pContextData->m_bForceMinimal && IsBoolSet( info.m_nBlendTintByBaseAlpha, params );
+		bool bBlendTintByBaseAlpha = !pContextData->m_bForceMinimal && ( info.m_nBlendTintByBaseAlpha != -1 ) && params[info.m_nBlendTintByBaseAlpha]->GetIntValue();
 
 		BlendType_t nBlendType;
 		bool bHasBaseTexture = IsTextureSet( info.m_nBaseTexture, params );
