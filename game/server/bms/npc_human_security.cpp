@@ -331,12 +331,12 @@ AI_END_CUSTOM_NPC()
 
 LINK_ENTITY_TO_CLASS( npc_human_security, CNPC_Human_Security );	// sizeof 5460
 
-Class_T CNPC_Human_Security::Classify()
+inline Class_T CNPC_Human_Security::Classify()
 {
 	return IsGameEndAlly() ? CLASS_PLAYER_ALLY_VITAL : CLASS_PLAYER_ALLY;
 }
 
-void CNPC_Human_Security::AddSceneEvent( CChoreoScene *scene, CChoreoEvent *event, CBaseEntity *pTarget )
+inline void CNPC_Human_Security::AddSceneEvent( CChoreoScene *scene, CChoreoEvent *event, CBaseEntity *pTarget )
 {
 	BaseClass::AddSceneEvent( scene, event, pTarget );
 }

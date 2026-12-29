@@ -4879,7 +4879,7 @@ void CBlackMesaPlayer::GiveNamedItemPreSpawn( CBaseEntity *pItem, bool bForce )
 }
 
 //-----------------------------------------------------------------------------
-CBlackMesaRagdoll::~CBlackMesaRagdoll()
+inline CBlackMesaRagdoll::~CBlackMesaRagdoll()
 {
 }
 
@@ -4887,7 +4887,7 @@ CBlackMesaRagdoll::~CBlackMesaRagdoll()
 extern ConVar sv_ragdoll_discard_range;
 extern ConVar sv_ragdoll_discard_interval;
 
-void CBlackMesaRagdoll::PruneThink( void )
+inline void CBlackMesaRagdoll::PruneThink( void )
 {
 	float flDistToClosest;
 	if ( UTIL_GetClosestPlayer( GetAbsOrigin(), &flDistToClosest ) && flDistToClosest > sv_ragdoll_discard_range.GetFloat() )

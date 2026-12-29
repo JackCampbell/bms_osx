@@ -15,6 +15,11 @@
 Activity ACT_FLIP_COVER_PROP;
 
 //-----------------------------------------------------------------------------
+CAI_MakeCover::~CAI_MakeCover()
+{
+}
+
+//-----------------------------------------------------------------------------
 int CAI_MakeCover::SelectSchedule( void )
 {
 	return SCHED_MAKE_COVER_PROP;

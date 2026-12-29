@@ -20,7 +20,7 @@ class CAI_ChargeBehavior : public CAI_SimpleBehavior
 public:
 	CAI_ChargeBehavior();
 
-	virtual const char *GetName() { return "Charge"; }
+	virtual const char *GetName();
 
 	virtual int SelectSchedule( void );
 	virtual bool IsInterruptable( void );

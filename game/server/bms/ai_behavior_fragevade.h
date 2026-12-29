@@ -27,7 +27,7 @@ class CAI_FragEvadeBehavior : public CAI_SimpleBehavior
 	DECLARE_DATADESC();
 
 public:
-	virtual const char *GetName() { return "FragEvade"; }
+	virtual const char *GetName();
 
 	virtual bool IsInterruptable( void );
 	virtual int TranslateSchedule( int scheduleType );
