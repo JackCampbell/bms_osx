@@ -403,10 +403,7 @@ void CGameUIBasePanel::OnLayoutReloaded()
 
 CBasePanelFactoryDictionary::CBasePanelFactoryDictionary()
 {
-	for ( int i = 0; i < ARRAYSIZE( m_pFactories ); i++ )
-	{
-		m_pFactories[i] = NULL;
-	}
+	memset( m_pFactories, 0, sizeof( m_pFactories ) );
 }
 
 CBasePanelFactoryDictionary::~CBasePanelFactoryDictionary()
