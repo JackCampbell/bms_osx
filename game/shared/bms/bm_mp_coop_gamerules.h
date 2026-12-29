@@ -13,7 +13,6 @@
 #include "bm_mp_gamerules.h"
 
 #ifdef CLIENT_DLL
-#define CBM_MP_Coop_GameRules C_BM_MP_Coop_GameRules
 #define CBM_MP_Coop_GameRulesProxy C_BM_MP_Coop_GameRulesProxy
 #endif
 
