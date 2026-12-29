@@ -3303,7 +3303,7 @@ void CAI_BaseMarine::RunTask( const Task_t *pTask )
 					bool bGoalSet = false;
 					if ( IsValidPoint( vecCoverPos ) )
 					{
-						AI_NavGoal_t goal( vecCoverPos );
+						const AI_NavGoal_t &goal = AI_NavGoal_t( vecCoverPos );
 						bGoalSet = GetNavigator()->SetGoal( goal, AIN_CLEAR_PREVIOUS_STATE );
 					}
 
@@ -3318,19 +3318,14 @@ void CAI_BaseMarine::RunTask( const Task_t *pTask )
 							if ( !GetNavigator()->SetVectorGoal( vecDir, 256, 64, true ) )
 							{
 								float flYaw = (float)( ( (int)( GetMotor()->GetIdealYaw() + 180.0f ) % 360 + 360 ) % 360 );
-								if ( flYaw >= 45.0f && flYaw < 315.0f )
-								{
-									if ( flYaw < 135.0f )
-										angles.y = 90.0f;
-									else if ( flYaw < 225.0f )
-										angles.y = 180.0f;
-									else
-										angles.y = 270.0f;
-								}
-								else
-								{
+								if ( flYaw < 45.0f || flYaw >= 315.0f )
 									angles.y = 0.0f;
-								}
+								else if ( flYaw < 135.0f )
+									angles.y = 90.0f;
+								else if ( flYaw < 225.0f )
+									angles.y = 180.0f;
+								else
+									angles.y = 270.0f;
 
 								AngleVectors( angles, &vecDir );
 								GetNavigator()->SetVectorGoal( vecDir, 128, 16, false );
@@ -3393,7 +3388,7 @@ void CAI_BaseMarine::RunTask( const Task_t *pTask )
 				{
 					Vector los = vecTarget - GetAbsOrigin();
 					los.z = 0;
-					if ( DotProduct( BodyDirection2D(), los.Normalized() ) > 0.9659258f )
+					if ( BodyDirection2D().Dot( los.Normalized() ) > 0.9659258f )
 					{
 						if ( WeaponLOSCondition( EyePosition(), vecTarget + ( EyePosition() - GetAbsOrigin() ), false ) && m_nShots-- > 0 )
 						{
@@ -3532,7 +3527,7 @@ void CAI_BaseMarine::RunTask( const Task_t *pTask )
 			{
 				Vector los = vecTarget - GetAbsOrigin();
 				los.z = 0;
-				if ( DotProduct( BodyDirection2D(), los.Normalized() ) > 0.9659258f )
+				if ( BodyDirection2D().Dot( los.Normalized() ) > 0.9659258f )
 				{
 					if ( WeaponLOSCondition( EyePosition(), vecTarget + ( EyePosition() - GetAbsOrigin() ), false ) && m_nShots-- > 0 )
 					{
