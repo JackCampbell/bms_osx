@@ -3917,14 +3917,16 @@ void CModelRender::StaticPropColorMeshCallback( void *pContext, const void *pDat
 		meshBuilder.Begin( pStaticPropContext->m_pColorMeshData->m_pMeshInfos[ nID ].m_pMesh, MATERIAL_HETEROGENOUS, numVertexes, 0 );
 		switch ( numLightingComponents )
 		{
+		case 1:
+			pOut = meshBuilder.Specular();
+			break;
 		case 3:
 			pOut = reinterpret_cast< unsigned char * >( const_cast< float * >( meshBuilder.Normal() ) );
 			break;
 		case 4:
 			pOut = reinterpret_cast< unsigned char * >( const_cast< float * >( meshBuilder.TexCoord( 0 ) ) );
 			break;
-		case 1:
-			pOut = meshBuilder.Specular();
+		default:
 			break;
 		}
 
