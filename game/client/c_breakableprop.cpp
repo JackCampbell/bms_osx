@@ -37,6 +37,14 @@ C_BreakableProp::C_BreakableProp( void )
 	m_bClientPhysics = false;
 }
 
+void C_BreakableProp::OnDataChanged( DataUpdateType_t type )
+{
+	BaseClass::OnDataChanged( type );
+
+	if ( m_bClientPhysics )
+		VPhysicsShadowDataChanged( type == DATA_UPDATE_CREATED, this );
+}
+
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
