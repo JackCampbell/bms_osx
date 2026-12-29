@@ -12,7 +12,7 @@
 
 #include "c_baseentity.h"
 
-class C_DirectorResource : public C_BaseEntity
+class C_DirectorResource final : public C_BaseEntity
 {
 public:
 	DECLARE_CLASS( C_DirectorResource, C_BaseEntity );
