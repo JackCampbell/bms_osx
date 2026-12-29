@@ -405,6 +405,9 @@ bool CAI_Squad::IsLeader( CAI_BaseNPC *pNPC )
 	if ( IsSilentMember( pNPC ) )
 		return false;
 
+	if ( !pNPC )
+		return false;
+
 	if ( GetLeader() == pNPC )
 		return true;
 
