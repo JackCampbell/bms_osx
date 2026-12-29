@@ -46,6 +46,10 @@ enum
 class CNPC_AlienGruntElite : public CAI_BaseActor
 {
 public:
+	static const float RANGE_ATTACK_DOT;
+	static const float MELEE1_ATTACK_DOT;
+	static const float MELEE2_ATTACK_DOT;
+
 	static const char *LEFT_CLAW_ATTACHMENT_NAME;
 	static const char *RIGHT_CLAW_ATTACHMENT_NAME;
 	static const char *MUZZLE_ATTACHMENT_NAME;
@@ -112,6 +116,10 @@ private:
 	CountdownTimer	m_Timer1218;	// 0x1218
 	// sizeof 4644 (0x1224)
 };
+
+const float CNPC_AlienGruntElite::RANGE_ATTACK_DOT = 0.65f;
+const float CNPC_AlienGruntElite::MELEE1_ATTACK_DOT = 0.5f;
+const float CNPC_AlienGruntElite::MELEE2_ATTACK_DOT = 0.5f;
 
 const char *CNPC_AlienGruntElite::LEFT_CLAW_ATTACHMENT_NAME = "leftclaw";
 const char *CNPC_AlienGruntElite::RIGHT_CLAW_ATTACHMENT_NAME = "rightclaw";
@@ -349,7 +357,7 @@ void CNPC_AlienGruntElite::OnUpdateShotRegulator()
 }
 int CNPC_AlienGruntElite::RangeAttack1Conditions( float flDot, float flDist )
 {
-	if ( flDot < 0.65f )
+	if ( flDot < RANGE_ATTACK_DOT )
 		return COND_NOT_FACING_ATTACK;
 
 	if ( flDist > sk_alien_grunt_hornet_max_range.GetFloat() )
@@ -366,7 +374,7 @@ int CNPC_AlienGruntElite::RangeAttack1Conditions( float flDot, float flDist )
 
 int CNPC_AlienGruntElite::MeleeAttack1Conditions( float flDot, float flDist )
 {
-	if ( flDot < 0.5f )
+	if ( flDot < MELEE1_ATTACK_DOT )
 		return COND_NONE;
 
 	if ( flDist > sk_alien_grunt_melee_range.GetFloat() )
@@ -411,7 +419,7 @@ void CNPC_AlienGruntElite::HeavyAttack( Vector vecSrc )
 
 int CNPC_AlienGruntElite::MeleeAttack2Conditions( float flDot, float flDist )
 {
-	if ( flDist < sk_alien_grunt_melee_range.GetFloat() || flDist > sk_alien_grunt_melee_jump_range.GetFloat() || flDot < 0.5f || !m_Timer120c.IsElapsed() )
+	if ( flDist < sk_alien_grunt_melee_range.GetFloat() || flDist > sk_alien_grunt_melee_jump_range.GetFloat() || flDot < MELEE2_ATTACK_DOT || !m_Timer120c.IsElapsed() )
 		return COND_NONE;
 
 	if ( GetSquad() && GetEnemy() )

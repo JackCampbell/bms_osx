@@ -243,9 +243,14 @@ private:
 	bool			m_bITakeDmg;
 	int				m_iPoseFollowPlayer;
 	CNetworkVar( float, m_intensityTargeted );
+	static const float m_intensitySwitchOnDelay;
+	static const float m_intensitySwitchOffDelay;
 	float			m_flLastIntensityTime;
 	CNetworkVar( float, m_intensityCurrent );
 };
+
+const float CNPCPlantLight::m_intensitySwitchOnDelay = 4.0f;
+const float CNPCPlantLight::m_intensitySwitchOffDelay = 1.0f;
 
 BEGIN_DATADESC( CNPCPlantLight )
 	DEFINE_FIELD( m_iActivityVariation, FIELD_INTEGER ),
@@ -425,7 +430,7 @@ void CNPCPlantLight::Think( void )
 	{
 		if ( m_intensityCurrent < m_intensityTargeted )
 		{
-			m_intensityCurrent += ( gpGlobals->curtime - m_flLastIntensityTime ) * ( m_fLightIndensity * 0.25f );
+			m_intensityCurrent += ( gpGlobals->curtime - m_flLastIntensityTime ) * ( m_fLightIndensity / m_intensitySwitchOnDelay );
 			if ( m_intensityCurrent > m_intensityTargeted )
 			{
 				m_intensityCurrent = m_intensityTargeted;
@@ -433,7 +438,7 @@ void CNPCPlantLight::Think( void )
 		}
 		else
 		{
-			m_intensityCurrent -= ( gpGlobals->curtime - m_flLastIntensityTime ) * m_fLightIndensity;
+			m_intensityCurrent -= ( gpGlobals->curtime - m_flLastIntensityTime ) * ( m_fLightIndensity / m_intensitySwitchOffDelay );
 		}
 	}
 

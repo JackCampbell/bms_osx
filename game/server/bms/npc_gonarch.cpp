@@ -1014,7 +1014,7 @@ envelopePoint_t envGonarchGrunt2[] =
 	},
 };
 
-static impactentry_t gonarchLinearTable[] =
+impactentry_t GonarchLinearTable[] =
 {
 	{ 100*100,	10 },
 	{ 250*250,	25 },
@@ -1023,7 +1023,7 @@ static impactentry_t gonarchLinearTable[] =
 	{ 1000*1000,100 },
 };
 
-static impactentry_t gonarchAngularTable[] =
+impactentry_t GonarchAngularTable[] =
 {
 	{  50* 50, 10 },
 	{ 100*100, 25 },
@@ -1033,11 +1033,11 @@ static impactentry_t gonarchAngularTable[] =
 
 impactdamagetable_t gGonarchImpactDamageTable =
 {
-	gonarchLinearTable,
-	gonarchAngularTable,
+	GonarchLinearTable,
+	GonarchAngularTable,
 	
-	ARRAYSIZE(gonarchLinearTable),
-	ARRAYSIZE(gonarchAngularTable),
+	ARRAYSIZE(GonarchLinearTable),
+	ARRAYSIZE(GonarchAngularTable),
 
 	200*200,// minimum linear speed squared
 	180*180,// minimum angular speed squared (360 deg/s to cause spin/slice damage)
