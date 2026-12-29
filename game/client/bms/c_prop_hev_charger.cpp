@@ -173,7 +173,7 @@ public:
 IMPLEMENT_CLIENTCLASS_DT( C_PropRadiationCharger, DT_PropRadiationCharger, CPropRadiationCharger )
 END_RECV_TABLE()
 
-#if defined( LINUX ) && defined( __i386__ )
+#ifdef LINUX
 namespace EChargerSounds
 {
 	enum
