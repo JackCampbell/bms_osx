@@ -2365,7 +2365,7 @@ ConversionErrorType ImgUtl_ReadJPEGAsRGB( CUtlBuffer &src, CUtlBuffer &dest, int
 }
 #endif
 
-#if defined( _LINUX ) && defined( REPLAY_DLL )
+#if defined( _LINUX ) && ( defined( REPLAY_DLL ) || defined( __i386__ ) )
 ConversionErrorType ImgUtl_StretchRGBImage(const unsigned char *srcBuf, const int srcWidth, const int srcHeight,
 									 unsigned char *destBuf, const int destWidth, const int destHeight)
 {
