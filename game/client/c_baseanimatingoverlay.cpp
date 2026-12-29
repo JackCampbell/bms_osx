@@ -672,3 +672,19 @@ CStudioHdr *C_BaseAnimatingOverlay::OnNewModel()
 
 	return hdr;
 }
+
+bool C_BaseAnimatingOverlay::Interpolate( float currentTime )
+{
+	bool bChanged = BaseClass::Interpolate( currentTime );
+	int nFlags = 0;
+	for ( int i = 0; i < m_AnimOverlay.Count(); ++i )
+	{
+		int nBits = m_AnimOverlay[i].m_nInvalidatePhysicsBits;
+		if ( nBits )
+			nFlags |= nBits;
+	}
+	if ( nFlags )
+		InvalidatePhysicsRecursive( nFlags );
+
+	return bChanged;
+}

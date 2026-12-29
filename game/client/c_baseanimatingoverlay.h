@@ -27,6 +27,7 @@ public:
 
 	C_BaseAnimatingOverlay();
 
+	virtual bool Interpolate( float currentTime );
 	virtual CStudioHdr *OnNewModel();
 
 	C_AnimationLayer* GetAnimOverlay( int i );
