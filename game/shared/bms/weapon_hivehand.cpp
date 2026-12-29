@@ -123,7 +123,7 @@ public:
 		return BaseClass::GetWeaponFov();
 	}
 
-#if !defined( CLIENT_DLL ) || !defined( _MSC_VER )
+#ifndef CLIENT_DLL
 	virtual bool	Deploy( void )
 	{
 		if ( BaseClass::Deploy() )

@@ -29,6 +29,9 @@ public:
 
 	virtual CStudioHdr *OnNewModel();
 	virtual bool Interpolate( float currentTime );
+#ifndef _MSC_VER
+	void CheckForLayerPhysicsChanges();
+#endif
 
 	C_AnimationLayer* GetAnimOverlay( int i );
 	void SetNumAnimOverlays( int num );	// This makes sure there is space for this # of layers.

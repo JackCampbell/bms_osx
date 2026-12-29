@@ -171,6 +171,7 @@ public:
 	int FindDefaultAnim( void );
 	int FindAnimByName( const char *pszName );
 	void SetModelAnim( int iAnim );
+	void SetOverrideSequence( const char *pszSequence );
 
 	// Manipulation.
 	virtual void OnKeyCodePressed ( vgui::KeyCode code );
