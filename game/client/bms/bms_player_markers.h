@@ -37,6 +37,7 @@ class CTeamMarker : CAutoGameSystem
 {
 public:
 	CTeamMarker();
+	virtual ~CTeamMarker();
 
 	virtual bool Init();
 	virtual void Shutdown();
