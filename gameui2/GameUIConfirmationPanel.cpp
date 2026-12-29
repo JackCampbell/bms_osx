@@ -240,10 +240,7 @@ void CGameUIConfirmationPanel::SetData( KeyValues *pData )
 		m_pData->deleteThis();
 	}
 
-	if ( pData )
-		m_pData = pData ? pData->MakeCopy() : NULL;
-	else
-		m_pData = NULL;
+	m_pData = pData ? pData->MakeCopy() : NULL;
 
 	if ( m_pData )
 	{

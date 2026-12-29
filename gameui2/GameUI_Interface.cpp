@@ -142,7 +142,11 @@ void CGameUI::OLD_OnConnectToServer(const char *game, int IP, int port)
 //-----------------------------------------------------------------------------
 bool CGameUI::UpdateProgressBar(float progress, const char *statusText)
 {
-	bool bRedraw = ContinueProgressBar( progress );
+	bool bRedraw = false;
+	if ( ContinueProgressBar( progress ) )
+	{
+		bRedraw = true;
+	}
 
 	if ( SetProgressBarStatusText( statusText ) )
 	{
