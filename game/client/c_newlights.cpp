@@ -810,9 +810,9 @@ static FORCEINLINE void SetSpotCookieParams( newLightSpot_t &light, int nFramesX
 	light.m_bCookieScrollMode = bScrollMode;
 	light.m_flCookieScrollSpeedU = flScrollU;
 	light.m_flCookieScrollSpeedV = flScrollV;
+	light.m_nCookieFrames = MAX( 1, nFramesX * nFramesY );
 	light.m_nCookieFramesX = nFramesX;
 	light.m_nCookieFramesY = nFramesY;
-	light.m_nCookieFrames = MAX( 1, nFramesX * nFramesY );
 	light.m_flCookieFrameU = 1.0f / nFramesX;
 	light.m_flCookieFrameV = 1.0f / nFramesY;
 	light.m_flCookieFps = flFps;
