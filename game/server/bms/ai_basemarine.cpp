@@ -513,10 +513,12 @@ bool CAI_BaseMarine::MovementCost( int moveType, const Vector &vecStart, const V
 		flCost += ( pEnemy == GetEnemy() ? 1.0f : 0.375f ) * flPenalty;
 
 		if ( flPenalty > 3072.0f )
-		if ( RandomFloat( 0.0f, 1.0f ) < 1.0f - ( 4096.0f - flPenalty + 1.0f ) / 1024.0f * 0.875f )
 		{
-			flCost = FLT_MAX;
-			break;
+			if ( RandomFloat( 0.0f, 1.0f ) < 1.0f - ( 4096.0f - flPenalty + 1.0f ) / 1024.0f * 0.875f )
+			{
+				flCost = FLT_MAX;
+				break;
+			}
 		}
 	}
 
@@ -1315,28 +1317,30 @@ void CAI_BaseMarine::Event_Killed( const CTakeDamageInfo &info )
 	// if I was killed before I could finish throwing my grenade, drop
 	// a grenade item that the player can retrieve.
 	if ( GetActivity() == ACT_RANGE_ATTACK2 )
-	if ( m_iLastAnimEventHandled != COMBINE_AE_GREN_TOSS )
 	{
-		// Drop the grenade as an item.
-		Vector vecStart;
-		GetAttachment( "anim_attachment_LH", vecStart );
-
-		CBaseEntity *pItem = DropItem( "weapon_frag", vecStart, RandomAngle(0,360) );
-
-		if ( pItem )
+		if ( m_iLastAnimEventHandled != COMBINE_AE_GREN_TOSS )
 		{
-			IPhysicsObject *pObj = pItem->VPhysicsGetObject();
+			// Drop the grenade as an item.
+			Vector vecStart;
+			GetAttachment( "anim_attachment_LH", vecStart );
 
-			if ( pObj )
+			CBaseEntity *pItem = DropItem( "weapon_frag", vecStart, RandomAngle(0,360) );
+
+			if ( pItem )
 			{
-				Vector			vel;
-				vel.x = random->RandomFloat( -100.0f, 100.0f );
-				vel.y = random->RandomFloat( -100.0f, 100.0f );
-				vel.z = random->RandomFloat( 800.0f, 1200.0f );
-				AngularImpulse	angImp	= RandomAngularImpulse( -300.0f, 300.0f );
+				IPhysicsObject *pObj = pItem->VPhysicsGetObject();
 
-				vel[2] = 0.0f;
-				pObj->AddVelocity( &vel, &angImp );
+				if ( pObj )
+				{
+					Vector			vel;
+					vel.x = random->RandomFloat( -100.0f, 100.0f );
+					vel.y = random->RandomFloat( -100.0f, 100.0f );
+					vel.z = random->RandomFloat( 800.0f, 1200.0f );
+					AngularImpulse	angImp	= RandomAngularImpulse( -300.0f, 300.0f );
+
+					vel[2] = 0.0f;
+					pObj->AddVelocity( &vel, &angImp );
+				}
 			}
 		}
 	}
@@ -1987,14 +1991,16 @@ bool CAI_BaseMarine::CheckCanAltFireTarget( const Vector &vecTarget )
 	}
 
 	if ( m_pSquad )
-	if ( m_pSquad->SquadMemberInRange( vecTarget, 320 ) )
 	{
-		// Don't check again for a while.
-		m_flNextGrenadeCheck = gpGlobals->curtime + 1;
+		if ( m_pSquad->SquadMemberInRange( vecTarget, 320 ) )
+		{
+			// Don't check again for a while.
+			m_flNextGrenadeCheck = gpGlobals->curtime + 1;
 
-		// Tell my squad members to clear out so I can get a grenade in
-		CSoundEnt::InsertSound( SOUND_MOVE_AWAY | SOUND_CONTEXT_COMBINE_ONLY, vecTarget, 320, 0.125 );
-		return false;
+			// Tell my squad members to clear out so I can get a grenade in
+			CSoundEnt::InsertSound( SOUND_MOVE_AWAY | SOUND_CONTEXT_COMBINE_ONLY, vecTarget, 320, 0.125 );
+			return false;
+		}
 	}
 
 	Vector vecSrc = EyePosition();
@@ -3108,9 +3114,11 @@ void CAI_BaseMarine::StartTask( const Task_t *pTask )
 			}
 
 			if ( !found )
-			if ( GetTacticalServices()->FindLos( vecEnemy, vecEnemyEye, flMinRange, flMaxRange, 1.0, &posLos ) )
 			{
-				found = true;
+				if ( GetTacticalServices()->FindLos( vecEnemy, vecEnemyEye, flMinRange, flMaxRange, 1.0, &posLos ) )
+				{
+					found = true;
+				}
 			}
 
 			if ( !found )

@@ -603,15 +603,17 @@ void CNPC_AlienController::StartTask( const Task_t *pTask )
 
 	case TASK_GET_PATH_TO_ENEMY:
 		if ( GetEnemy() )
-		if ( GetNavigator()->SetRandomGoal( GetEnemy()->GetAbsOrigin(), m_flFarAttackDistance ) )
 		{
-			Vector vecGoal = GetNavigator()->GetCurWaypointPos();
-			ValidateGoalPosition( vecGoal );
-
-			if ( GetNavigator()->SetGoal( AI_NavGoal_t( vecGoal, ACT_FLY, AIN_HULL_TOLERANCE ) ) )
+			if ( GetNavigator()->SetRandomGoal( GetEnemy()->GetAbsOrigin(), m_flFarAttackDistance ) )
 			{
-				TaskComplete();
-				return;
+				Vector vecGoal = GetNavigator()->GetCurWaypointPos();
+				ValidateGoalPosition( vecGoal );
+
+				if ( GetNavigator()->SetGoal( AI_NavGoal_t( vecGoal, ACT_FLY, AIN_HULL_TOLERANCE ) ) )
+				{
+					TaskComplete();
+					return;
+				}
 			}
 		}
 
@@ -636,12 +638,18 @@ void CNPC_AlienController::StartTask( const Task_t *pTask )
 			{
 				CNPC_Xort *pXort = dynamic_cast< CNPC_Xort * >( pEnt );
 				if ( pXort )
-				if ( FVisible( pXort ) )
-				if ( pXort->GetXortState() != CNPC_Xort::XORT_STATE_POSSESSED )
-				if ( pXort->IsAlive() )
 				{
-					pSlaves[ nSlaves ] = pXort;
-					nSlaves++;
+					if ( FVisible( pXort ) )
+					{
+						if ( pXort->GetXortState() != CNPC_Xort::XORT_STATE_POSSESSED )
+						{
+							if ( pXort->IsAlive() )
+							{
+								pSlaves[ nSlaves ] = pXort;
+								nSlaves++;
+							}
+						}
+					}
 				}
 			}
 

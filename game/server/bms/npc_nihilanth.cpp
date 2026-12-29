@@ -2876,10 +2876,14 @@ int CNPC_Nihilanth::OnTakeDamage_Alive( const CTakeDamageInfo &inputInfo )
 
 	CTakeDamageInfo info = inputInfo;
 	if ( m_tNHState == NH_STATE_PHASE3 )
-	if ( m_bFirstShockwave || m_bCanMortar2 || m_bCanMortar3 || m_bCanMortar )
-	if ( !g_pGameRules->IsSkillLevel( SKILL_EASY ) )
 	{
-		info.ScaleDamage( 0.5f );
+		if ( m_bFirstShockwave || m_bCanMortar2 || m_bCanMortar3 || m_bCanMortar )
+		{
+			if ( !g_pGameRules->IsSkillLevel( SKILL_EASY ) )
+			{
+				info.ScaleDamage( 0.5f );
+			}
+		}
 	}
 
 	int nOldHealth = GetHealth();
