@@ -24,10 +24,13 @@ public:
 
 	virtual void OnStopControlled()
 	{
-#ifndef _MSC_VER
 		EmitSound( "func_tow.Retire" );
-#endif
+		RemoveLaserDot();
+	}
 
+private:
+	void RemoveLaserDot()
+	{
 		if ( m_hLaserDot )
 		{
 			UTIL_Remove( m_hLaserDot );
@@ -35,6 +38,9 @@ public:
 		}
 	}
 
+	void CreateLaserDot();
+
+public:
 	virtual bool AcceptInput( const char *szInputName, CBaseEntity *pActivator, CBaseEntity *pCaller, variant_t Value, int outputID );
 	virtual void OnStartControlled();
 	virtual void Fire( int bulletCount, const Vector &barrelEnd, const Vector &forward, CBaseEntity *pAttacker, bool bIgnoreSpread );
@@ -125,18 +131,15 @@ bool CFuncTOW::AcceptInput( const char *szInputName, CBaseEntity *pActivator, CB
 
 void CFuncTOW::OnStartControlled()
 {
-#ifdef _MSC_VER
-	if ( !m_hDynamicProp )
-		return;
-#else
 	EmitSound( "func_tow.Deploy" );
+	if ( HasMissile() )
+		CreateLaserDot();
+}
 
-	if ( !HasMissile() )
-		return;
-
+inline void CFuncTOW::CreateLaserDot()
+{
 	if ( !m_hDynamicProp )
 		return;
-#endif
 
 	if ( !m_hLaserDot )
 	{
@@ -211,15 +214,6 @@ void CFuncTOW::Think()
 
 void CFuncTOW::UpdateOnRemove()
 {
-#ifdef BMS_WIN32_SERVER
-	CFuncTOW::OnStopControlled();
-#else
-	if ( m_hLaserDot )
-	{
-		UTIL_Remove( m_hLaserDot );
-		m_hLaserDot = NULL;
-	}
-#endif
-
+	RemoveLaserDot();
 	BaseClass::UpdateOnRemove();
 }
