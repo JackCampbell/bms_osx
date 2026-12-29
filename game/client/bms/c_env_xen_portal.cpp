@@ -77,7 +77,7 @@ public:
 			float scaleY = ( sin1 * sin2 ) * 32.0f;
 			float scaleX = ( sin2 * sin2 ) * 32.0f;
 
-			static color32 white = { 255, 255, 255, 255 };
+			static color32 white = { 255, 255, 255, 180 };
 			DrawSpriteTangentSpace( m_vecPortalOrigin, scale + scaleX, scale + scaleY, white );
 		}
 
