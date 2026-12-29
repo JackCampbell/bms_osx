@@ -62,18 +62,9 @@ CGameUIRootPanel::CGameUIRootPanel() : BaseClass( NULL, "GameUIPanel" ), m_bClos
 	// the startup image is authored for 4:3, 16:10 and 16:9
 	const MaterialSystem_Config_t &config = materials->GetCurrentConfigForVideoCard();
 	float flAspect = (float)config.m_VideoMode.m_Width / (float)config.m_VideoMode.m_Height;
-	float flWideScale = 1.28f;
-	float flTallScale = 1.7066667f;
-	if ( flAspect == 1.6f )
-	{
-		flWideScale = 1.0666667f;
-	}
-	else if ( flAspect > 1.7f && flAspect < 1.8f )
-	{
-		flWideScale = 1.0666667f;
-		flTallScale = 1.8962963f;
-	}
-	ShowOverlay( szStartupImage, 1.5f, 0.5f, flWideScale, flTallScale );
+	float flImageWide = ( flAspect == 1.6f || ( flAspect > 1.7f && flAspect < 1.8f ) ) ? 1920.0f : 1600.0f;
+	float flImageTall = ( flAspect > 1.7f && flAspect < 1.8f ) ? 1080.0f : 1200.0f;
+	ShowOverlay( szStartupImage, 1.5f, 0.5f, 2048.0f / flImageWide, 2048.0f / flImageTall );
 
 	m_Logo.m_flDelay = 2.0f;
 	m_Logo.m_flTime = 1.0f;
@@ -116,7 +107,7 @@ void CGameUIRootPanel::PostChildPaint()
 	GetSize( wide, tall );
 
 	static Color s_White( 255, 255, 255, 255 );
-	m_Overlay.Paint( wide, tall, s_White );
+	m_Overlay.Paint( 0, 0, wide, tall, s_White );
 
 	if ( m_Overlay.m_flTime > FLT_EPSILON )
 	{
@@ -150,30 +141,25 @@ CON_COMMAND( gameui_reload, "Reloads the resource files for the active UI window
 
 void CGameUIRootPanel::PaintBackground()
 {
-	if ( GameUI().IsInLevel() || GameUI().IsLoadingLevel() )
+	if ( ( !GameUI().IsInLevel() && !GameUI().IsLoadingLevel() ) || GameUI().IsInBackgroundLevel() )
 	{
-		if ( !GameUI().IsInBackgroundLevel() )
-			return;
+		int wide, tall;
+		GetSize( wide, tall );
+
+		static Color s_White( 255, 255, 255, 255 );
+		static Color s_Black( 0, 0, 0, 255 );
+
+		if ( GameUI().IsTransitioningToLoad() )
+		{
+			vgui::surface()->DrawSetColor( s_Black );
+			vgui::surface()->DrawFilledRect( 0, 0, wide, tall );
+		}
+		else if ( !GameUI().IsInBackgroundLevel() )
+		{
+			m_Background.Paint( 0, 0, wide, tall, s_White );
+			m_Logo.Paint( 0, 0, 1024, 128, s_White );
+		}
 	}
-
-	int wide, tall;
-	GetSize( wide, tall );
-
-	static Color s_White( 255, 255, 255, 255 );
-	static Color s_Black( 0, 0, 0, 255 );
-
-	if ( GameUI().IsTransitioningToLoad() )
-	{
-		vgui::surface()->DrawSetColor( s_Black );
-		vgui::surface()->DrawFilledRect( 0, 0, wide, tall );
-		return;
-	}
-
-	if ( GameUI().IsInBackgroundLevel() )
-		return;
-
-	m_Background.Paint( wide, tall, s_White );
-	m_Logo.Paint( 1024, 128, s_White );
 }
 
 void CGameUIRootPanel::OnGameUIActivated()
@@ -195,10 +181,8 @@ void CGameUIRootPanel::RunFrame( float flFrameTime )
 {
 	if ( m_nActivateDelayFrames > 0 )
 	{
-		if ( --m_nActivateDelayFrames == 0 )
-		{
-			OnGameUIActivated();
-		}
+		m_nActivateDelayFrames--;
+		OnGameUIActivated();
 		return;
 	}
 
@@ -248,9 +232,9 @@ void CGameUIRootPanel::ShowOverlay( const char *pszTexture, float flDelay, float
 	m_Overlay.SetTexture( pszTexture );
 	m_Overlay.m_flWideScale = flWideScale;
 	m_Overlay.m_flTallScale = flTallScale;
+	m_Overlay.m_flDelay = flDelay;
 	m_Overlay.m_flTime = flFadeTime;
 	m_Overlay.m_flFadeTime = flFadeTime;
-	m_Overlay.m_flDelay = flDelay;
 	m_Overlay.m_flStartAlpha = 1.0f;
 	m_Overlay.m_flEndAlpha = 0.0f;
 	SetPostChildPaintEnabled( flFadeTime > FLT_EPSILON );

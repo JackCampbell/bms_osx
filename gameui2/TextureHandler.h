@@ -60,25 +60,29 @@ public:
 	{
 		if ( m_flDelay > FLT_EPSILON )
 		{
-			m_flDelay = MAX( m_flDelay - flFrameTime, 0.0f );
+			m_flDelay = max( m_flDelay - flFrameTime, 0.0f );
 		}
 		else if ( m_flTime > FLT_EPSILON )
 		{
-			m_flTime = MAX( m_flTime - flFrameTime, 0.0f );
+			m_flTime = max( m_flTime - flFrameTime, 0.0f );
 		}
 	}
 
-	void Paint( int wide, int tall, const Color &color )
+	void Paint( int x, int y, int wide, int tall, const Color &color )
 	{
-		if ( !IsValid() )
-			return;
+		if ( IsValid() )
+		{
+			Paint( x, y, wide, tall, color, GetAlpha() );
+		}
+	}
 
-		float flAlpha = GetAlpha();
-		if ( flAlpha > FLT_EPSILON )
+	void Paint( int x, int y, int wide, int tall, const Color &color, float flAlpha )
+	{
+		if ( IsValid() && flAlpha > FLT_EPSILON )
 		{
 			vgui::surface()->DrawSetColor( color.r(), color.g(), color.b(), RoundFloatToInt( color.a() * flAlpha ) );
 			vgui::surface()->DrawSetTexture( m_nTextureID );
-			vgui::surface()->DrawTexturedRect( 0, 0, wide * m_flWideScale, tall * m_flTallScale );
+			vgui::surface()->DrawTexturedRect( x, y, x + wide * m_flWideScale, y + tall * m_flTallScale );
 		}
 	}
 
