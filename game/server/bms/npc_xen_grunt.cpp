@@ -842,14 +842,12 @@ void CNPC_XenGrunt::GatherAvoidanceConditions( const Vector &vecThreatDir )
 
 	CAI_MoveProbe *pMoveProbe = GetMoveProbe();
 
-	Vector vecTestPos = GetAbsOrigin() - vecRight * flLedgeDist + vecUp * 16.0f;
-	if ( pMoveProbe->TestGroundMove( GetAbsOrigin(), vecTestPos, MASK_NPCWORLDSTATIC, 100.0f, AITGM_IGNORE_INITIAL_STAND_POS, NULL ) )
+	if ( pMoveProbe->TestGroundMove( GetAbsOrigin(), GetAbsOrigin() - vecRight * flLedgeDist + vecUp * 16.0f, MASK_NPCWORLDSTATIC, 100.0f, AITGM_IGNORE_INITIAL_STAND_POS, NULL ) )
 	{
 		SetCondition( COND_XEN_GRUNT_WANT_DODGE_LEFT );
 	}
 
-	vecTestPos = GetAbsOrigin() + vecRight * flLedgeDist + vecUp * 16.0f;
-	if ( pMoveProbe->TestGroundMove( GetAbsOrigin(), vecTestPos, MASK_NPCWORLDSTATIC, 100.0f, AITGM_IGNORE_INITIAL_STAND_POS, NULL ) )
+	if ( pMoveProbe->TestGroundMove( GetAbsOrigin(), GetAbsOrigin() + vecRight * flLedgeDist + vecUp * 16.0f, MASK_NPCWORLDSTATIC, 100.0f, AITGM_IGNORE_INITIAL_STAND_POS, NULL ) )
 	{
 		SetCondition( COND_XEN_GRUNT_WANT_DODGE_RIGHT );
 	}
