@@ -2513,9 +2513,8 @@ void DrawVertexLitGeneric_DX9( CBaseVSShader *pShader, IMaterialVar** params, IS
 	bool bDepthBlend = ( info.m_nDepthBlend != -1 ) && ( params[info.m_nDepthBlend]->GetIntValue() != 0 );
 	bool bIsTranslucent = pShader->IsTranslucent( params );
 	bool bUsingGBuffer = pShader->UsingGBuffer( params );
-	bool bForward = ( !bUsingGBuffer && !bVertexLitGeneric ) || g_pConfig->bEditMode || pShader->CanUseEditorMaterials() || bDepthBlend;
-	if ( !bForward )
-		bForward = g_pHardwareConfig->GetDXSupportLevel() < 95;
+	bool bForward = ( !bUsingGBuffer && !bVertexLitGeneric ) || g_pConfig->bEditMode || pShader->CanUseEditorMaterials() ||
+		bDepthBlend || g_pHardwareConfig->GetDXSupportLevel() < 95;
 
 	int nGBufferMode;
 	if ( pShader->IsSnapshotting() )
@@ -2553,12 +2552,7 @@ void DrawVertexLitGeneric_DX9( CBaseVSShader *pShader, IMaterialVar** params, IS
 	else
 	{
 		bool bHasFlashlight = bVertexLitGeneric && pShader->UsingFlashlight( params );
-		if ( r_vertexlit_disable_redirect_to_New.GetBool() )
-		{
-			DrawVertexLitGeneric_DX9_Internal( pShader, params, pShaderAPI,
-				pShaderShadow, bVertexLitGeneric, bHasFlashlight, info, vertexCompression, pContextDataPtr );
-		}
-		else if ( s_bUsePropShader )
+		if ( !r_vertexlit_disable_redirect_to_New.GetBool() && s_bUsePropShader )
 		{
 			DrawPropShader_DX9( pShader, params, pShaderAPI,
 				pShaderShadow, bVertexLitGeneric, bHasFlashlight, info, vertexCompression, pContextDataPtr );
