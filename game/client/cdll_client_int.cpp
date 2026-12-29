@@ -1814,13 +1814,6 @@ void CHLClient::LevelShutdown( void )
 //-----------------------------------------------------------------------------
 void CHLClient::SetCrosshairAngle( const QAngle& angle )
 {
-#ifndef _MSC_VER
-	CHudCrosshair *crosshair = GET_HUDELEMENT( CHudCrosshair );
-	if ( crosshair )
-	{
-		crosshair->SetCrosshairAngle( angle );
-	}
-#endif
 }
 
 //-----------------------------------------------------------------------------
