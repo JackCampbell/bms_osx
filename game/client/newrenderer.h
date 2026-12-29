@@ -554,8 +554,19 @@ struct newCodeLight_Point_t : public newLightPoint_t
 		SetOrigin( m_pAttachEntity->GetAbsOrigin() + *reinterpret_cast< Vector * >( m_nUnknown7a0 ) );
 	}
 
+	void FadeOut( float flStartTime, float flDuration )
+	{
+		m_flDieTime = flStartTime + flDuration;
+		const float flIntensity = m_flMaxDist;
+		m_IntensityFade.m_bActive = true;
+		m_IntensityFade.m_flValue = -flIntensity / flDuration;
+		m_IntensityFade.m_flMax = 0.0f;
+		m_IntensityFade.m_flMin = flIntensity;
+	}
+
 	float		m_flDieTime;		// the renderer frees the light after this time (-1: never)
-	newCodeLightFade_t m_Fades[2];
+	newCodeLightFade_t m_RangeFade;
+	newCodeLightFade_t m_IntensityFade;
 	int			m_nUnknown7a0[6];		// [0..2]: Vector offset from the attach entity's origin
 	C_BaseEntity *m_pAttachEntity;		// non-NULL: the renderer moves the light with this entity (third code-light list)
 	int			m_nLightStyle;		// from CNewRenderer::GetLightPreset
@@ -579,13 +590,14 @@ struct newCodeLight_Spot_t : public newLightSpot_t
 inline void newCodeLight_Point_t::Reset()
 {
 	m_flDieTime = -1.0f;
-	for ( int i = 0; i < 2; i++ )
-	{
-		m_Fades[i].m_bActive = false;
-		m_Fades[i].m_flValue = 0.0f;
-		m_Fades[i].m_flMin = FLT_MAX;
-		m_Fades[i].m_flMax = -FLT_MIN;
-	}
+	m_RangeFade.m_bActive = false;
+	m_RangeFade.m_flValue = 0.0f;
+	m_RangeFade.m_flMin = FLT_MAX;
+	m_RangeFade.m_flMax = -FLT_MIN;
+	m_IntensityFade.m_bActive = false;
+	m_IntensityFade.m_flValue = 0.0f;
+	m_IntensityFade.m_flMin = FLT_MAX;
+	m_IntensityFade.m_flMax = -FLT_MIN;
 	for ( int i = 0; i < 6; i++ )
 	{
 		m_nUnknown7a0[i] = 0;

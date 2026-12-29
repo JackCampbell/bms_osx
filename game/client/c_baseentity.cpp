@@ -4936,10 +4936,10 @@ CON_COMMAND_F( dlight_debug, "Creates a dlight in front of the player", FCVAR_CH
 		el->m_vecColor.y = GammaToLinearFullRange( 192 / 255.0f );
 		el->m_vecColor.z = GammaToLinearFullRange( 64 / 255.0f );
 		el->m_flMaxDist = 512.0f;
-		el->m_Fades[1].m_bActive = true;
-		el->m_Fades[1].m_flValue = -512.0f / 5.0f;
-		el->m_Fades[1].m_flMax = 0.0f;
-		el->m_Fades[1].m_flMin = 512.0f;
+		el->m_IntensityFade.m_bActive = true;
+		el->m_IntensityFade.m_flValue = -512.0f / 5.0f;
+		el->m_IntensityFade.m_flMax = 0.0f;
+		el->m_IntensityFade.m_flMin = 512.0f;
 		g_NewRenderer.AddCodeLight( el );
 	}
 }

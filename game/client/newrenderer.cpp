@@ -2872,15 +2872,15 @@ void CNewRenderer::UpdatePointLights( const CViewSetup &view )
 		else
 			flStyle = GetLightStyleValue( m_PointLightList0[i]->m_nLightStyle );
 
-		if ( m_PointLightList0[i]->m_Fades[0].m_bActive )
+		if ( m_PointLightList0[i]->m_RangeFade.m_bActive )
 		{
-			m_PointLightList0[i]->m_flRange += m_PointLightList0[i]->m_Fades[0].m_flValue * gpGlobals->frametime;
-			m_PointLightList0[i]->m_flRange = clamp( m_PointLightList0[i]->m_flRange, m_PointLightList0[i]->m_Fades[0].m_flMax, m_PointLightList0[i]->m_Fades[0].m_flMin );
+			m_PointLightList0[i]->m_flRange += m_PointLightList0[i]->m_RangeFade.m_flValue * gpGlobals->frametime;
+			m_PointLightList0[i]->m_flRange = clamp( m_PointLightList0[i]->m_flRange, m_PointLightList0[i]->m_RangeFade.m_flMax, m_PointLightList0[i]->m_RangeFade.m_flMin );
 		}
-		if ( m_PointLightList0[i]->m_Fades[1].m_bActive )
+		if ( m_PointLightList0[i]->m_IntensityFade.m_bActive )
 		{
-			m_PointLightList0[i]->m_flMaxDist += m_PointLightList0[i]->m_Fades[1].m_flValue * gpGlobals->frametime;
-			m_PointLightList0[i]->m_flMaxDist = clamp( m_PointLightList0[i]->m_flMaxDist, m_PointLightList0[i]->m_Fades[1].m_flMax, m_PointLightList0[i]->m_Fades[1].m_flMin );
+			m_PointLightList0[i]->m_flMaxDist += m_PointLightList0[i]->m_IntensityFade.m_flValue * gpGlobals->frametime;
+			m_PointLightList0[i]->m_flMaxDist = clamp( m_PointLightList0[i]->m_flMaxDist, m_PointLightList0[i]->m_IntensityFade.m_flMax, m_PointLightList0[i]->m_IntensityFade.m_flMin );
 		}
 
 		m_PointLightList0[i]->ComputeBounds();
