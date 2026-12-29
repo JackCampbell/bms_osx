@@ -1338,7 +1338,7 @@ void CGame::InputDetachFromGameWindow()
 
 void CGame::InputReattachToGameWindow()
 {
-#if defined( BMS_WIN32 )
+#if defined( BMS_WIN32 ) || ( defined( LINUX ) && !defined( PLATFORM_64BITS ) )
 	DetachFromWindow();
 	AttachToWindow();
 #endif
