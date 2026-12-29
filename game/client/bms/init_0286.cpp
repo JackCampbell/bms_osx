@@ -330,7 +330,8 @@ void CBlackMesaDeathmatchMenu::UpdateButtons()
 	if ( !pPlayer || !g_pGameRules )
 		return;
 
-	if ( pAllowSpectators && pAllowSpectators->GetInt() )
+	const int nAllowSpectators = pAllowSpectators ? pAllowSpectators->GetInt() : 0;
+	if ( nAllowSpectators )
 		m_pSpectateButton->SetVisible( true );
 	else
 		m_pSpectateButton->SetVisible( false );
