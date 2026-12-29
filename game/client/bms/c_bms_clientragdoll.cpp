@@ -60,6 +60,11 @@ private:
 	float m_fNextBloodThink;
 };
 
+C_ClientRagdoll *C_BaseCombatCharacter::CreateClientRagdoll( bool bRestoring )
+{
+	return new C_BlackMesaClientRagdoll( bRestoring );
+}
+
 PRECACHE_REGISTER_BEGIN( GLOBAL, PrecacheABlackMesaClientRagdoll )
 	PRECACHE( PARTICLE_SYSTEM, "gluon_enttrail" )
 PRECACHE_REGISTER_END()
