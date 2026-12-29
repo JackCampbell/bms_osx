@@ -439,8 +439,10 @@ void C_Weapon_Gluon::ClientThink( void )
 	pPlayer->GetAimAngles( angAim );
 	Vector vecRight, vecUp;
 	AngleVectors( angAim, NULL, &vecRight, &vecUp );
-	VectorMA( vecControl, flNoiseX * cl_gluon_noise_middle_amplitude.GetFloat(), vecRight, vecControl );
-	VectorMA( vecControl, flNoiseY * cl_gluon_noise_middle_amplitude.GetFloat(), vecUp, vecControl );
+	float flAmplitudeX = cl_gluon_noise_middle_amplitude.GetFloat();
+	VectorMA( vecControl, flNoiseX * flAmplitudeX, vecRight, vecControl );
+	float flAmplitudeY = cl_gluon_noise_middle_amplitude.GetFloat();
+	VectorMA( vecControl, flNoiseY * flAmplitudeY, vecUp, vecControl );
 
 	if ( m_bFiringStateChanged )
 	{
