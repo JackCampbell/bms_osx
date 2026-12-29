@@ -1982,6 +1982,24 @@ bool C_RopeKeyframe::CalculateEndPointAttachment( C_BaseEntity *pEnt, int iAttac
 	return true;
 }
 
+bool C_RopeKeyframe::GetEndPointAttachment( int iPt, Vector &vPos, QAngle &angle )
+{
+	// By caching the results here, we avoid doing this a bunch of times per frame.
+	if ( m_bEndPointAttachmentPositionsDirty || m_bEndPointAttachmentAnglesDirty )
+	{
+		CalculateEndPointAttachment( m_hStartPoint, m_iStartAttachment, m_vCachedEndPointAttachmentPos[0], &m_vCachedEndPointAttachmentAngle[0] );
+		CalculateEndPointAttachment( m_hEndPoint, m_iEndAttachment, m_vCachedEndPointAttachmentPos[1], &m_vCachedEndPointAttachmentAngle[1] );
+		m_bEndPointAttachmentPositionsDirty = false;
+		m_bEndPointAttachmentAnglesDirty = false;
+	}
+
+	Assert( iPt == 0 || iPt == 1 );
+	vPos = m_vCachedEndPointAttachmentPos[iPt];
+	angle = m_vCachedEndPointAttachmentAngle[iPt];
+	return true;
+}
+
+
 bool C_RopeKeyframe::GetEndPointPos( int iPt, Vector &vPos )
 {
 	// By caching the results here, we avoid doing this a bunch of times per frame.
@@ -2015,24 +2033,6 @@ IMaterial* C_RopeKeyframe::GetBackMaterial( void )
 {
 	return m_pBackMaterial;
 }
-
-bool C_RopeKeyframe::GetEndPointAttachment( int iPt, Vector &vPos, QAngle &angle )
-{
-	// By caching the results here, we avoid doing this a bunch of times per frame.
-	if ( m_bEndPointAttachmentPositionsDirty || m_bEndPointAttachmentAnglesDirty )
-	{
-		CalculateEndPointAttachment( m_hStartPoint, m_iStartAttachment, m_vCachedEndPointAttachmentPos[0], &m_vCachedEndPointAttachmentAngle[0] );
-		CalculateEndPointAttachment( m_hEndPoint, m_iEndAttachment, m_vCachedEndPointAttachmentPos[1], &m_vCachedEndPointAttachmentAngle[1] );
-		m_bEndPointAttachmentPositionsDirty = false;
-		m_bEndPointAttachmentAnglesDirty = false;
-	}
-
-	Assert( iPt == 0 || iPt == 1 );
-	vPos = m_vCachedEndPointAttachmentPos[iPt];
-	angle = m_vCachedEndPointAttachmentAngle[iPt];
-	return true;
-}
-
 
 // Look at the global cvar and recalculate rope subdivision data if necessary.
 Vector *C_RopeKeyframe::GetRopeSubdivVectors( int *nSubdivs )
