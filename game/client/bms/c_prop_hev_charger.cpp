@@ -173,15 +173,33 @@ public:
 IMPLEMENT_CLIENTCLASS_DT( C_PropRadiationCharger, DT_PropRadiationCharger, CPropRadiationCharger )
 END_RECV_TABLE()
 
-static const char *s_pszRadiationChargerParticles[CHARGER_NUM_PARTICLES] =
+#if defined( LINUX ) && defined( __i386__ )
+namespace EChargerSounds
 {
-	"uranium_crystal_charge",
-	"uranium_crystal_glow",
-	"uranium_crystal_idle",
-	"uranium_crystal_idle_glow",
-	"uranium_crystal_spark",
-	"uranium_crystal_spark_b",
-};
+	enum
+	{
+		CHARGER_SOUND_HUM = 0,
+		CHARGER_SOUND_CHARGING,
+		CHARGER_SOUND_CHARGED,
+
+		NUM_CHARGER_SOUNDS
+	};
+
+	const char *CHARGING_SOUNDS_HEV[NUM_CHARGER_SOUNDS] =
+	{
+		"sfx.xen.crystal.hev_hum01",
+		"sfx.xen.crystal.hev_charging01",
+		"sfx.xen.crystal.hev_charged01",
+	};
+
+	const char *CHARGING_SOUNDS_RADIATION[NUM_CHARGER_SOUNDS] =
+	{
+		"sfx.xen.crystal.radiation_hum01",
+		"sfx.xen.crystal.radiation_charging01",
+		"sfx.xen.crystal.radiation_charged01",
+	};
+}
+#endif
 
 static const char *s_pszHevChargerParticles[CHARGER_NUM_PARTICLES] =
 {
@@ -191,6 +209,16 @@ static const char *s_pszHevChargerParticles[CHARGER_NUM_PARTICLES] =
 	"hev_crystal_idle_glow",
 	"hev_crystal_spark",
 	"hev_crystal_spark_b",
+};
+
+static const char *s_pszRadiationChargerParticles[CHARGER_NUM_PARTICLES] =
+{
+	"uranium_crystal_charge",
+	"uranium_crystal_glow",
+	"uranium_crystal_idle",
+	"uranium_crystal_idle_glow",
+	"uranium_crystal_spark",
+	"uranium_crystal_spark_b",
 };
 
 const char **C_PropHevCharger::GetParticleEffects()
