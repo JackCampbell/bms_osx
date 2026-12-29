@@ -448,22 +448,26 @@ Disposition_t CNPC_AlienSlave::IRelationType( CBaseEntity *pTarget )
 {
 	if ( !m_bIsPossessed )
 	{
-		if ( pTarget && m_bIsInFearOfClass[ pTarget->Classify() ] )
+		if ( pTarget )
 		{
-			bool bAngry;
-			if ( m_nAngryMessagePoints >= sk_alien_slave_angry_points_limit.GetInt() )
+			Class_T targetClass = pTarget->Classify();
+			if ( m_bIsInFearOfClass[ targetClass ] )
 			{
-				int nHealth = GetHealth();
-				if ( nHealth > sk_alien_slave_health.GetInt() * sk_alien_slave_angry_become_coward_on_health_value_of.GetFloat() )
-					bAngry = true;
+				bool bAngry;
+				if ( m_nAngryMessagePoints >= sk_alien_slave_angry_points_limit.GetInt() )
+				{
+					int nHealth = GetHealth();
+					if ( nHealth > sk_alien_slave_health.GetInt() * sk_alien_slave_angry_become_coward_on_health_value_of.GetFloat() )
+						bAngry = true;
+					else
+						bAngry = false;
+				}
 				else
+				{
 					bAngry = false;
+				}
+				return bAngry ? D_HT : D_FR;
 			}
-			else
-			{
-				bAngry = false;
-			}
-			return bAngry ? D_HT : D_FR;
 		}
 
 		return D_LI;

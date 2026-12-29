@@ -21,6 +21,7 @@ public:
 	DECLARE_CLIENTCLASS();
 
 	C_EnvCrossbowTracerEffect();
+	virtual ~C_EnvCrossbowTracerEffect() {}
 
 	virtual int		UpdateTransmitState( void ) { return 0; }
 	virtual void	Spawn( void );
