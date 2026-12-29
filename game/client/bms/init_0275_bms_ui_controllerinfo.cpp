@@ -550,7 +550,8 @@ void ProxyUIEngineClient::HideCharacterPreview()
 
 unsigned int ProxyUIEngineClient::CompareExchangeShareableTextureLock( unsigned int nExchange, unsigned int nComparand )
 {
-	return GetProxyUIRootPanel()->CompareExchangeShareableTextureLock( nExchange, nComparand );
+	ProxyUIRootPanel *pPanel = GetProxyUIRootPanel();
+	return pPanel->CompareExchangeShareableTextureLock( nExchange, nComparand );
 }
 
 unsigned int ProxyUIEngineClient::LoadShareableTextureLock()
