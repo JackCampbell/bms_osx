@@ -305,7 +305,7 @@ void BlackMesaUIEngineClient::activateSteamOverlayToWebPage( const QString &url 
 
 void BlackMesaUIEngineClient::matchmakingCancelQuery( const QString &queryHandle )
 {
-#ifdef __LP64__
+#if defined( __LP64__ ) || defined( _WIN64 )
 	void *hQuery = (void *)queryHandle.toULongLong( NULL, 16 );
 #else
 	void *hQuery = (void *)queryHandle.toUInt( NULL, 16 );
@@ -313,7 +313,7 @@ void BlackMesaUIEngineClient::matchmakingCancelQuery( const QString &queryHandle
 	m_pEngineClient->MatchmakingCancelQuery( hQuery );
 }
 
-#ifdef __LP64__
+#if defined( __LP64__ ) || defined( _WIN64 )
 static QString HandleToHex( void *p )
 {
 	return QString::number( (qulonglong)p, 16 );
@@ -322,7 +322,7 @@ static QString HandleToHex( void *p )
 
 QString BlackMesaUIEngineClient::requestFavoritesServerList()
 {
-#ifdef __LP64__
+#if defined( __LP64__ ) || defined( _WIN64 )
 	return HandleToHex( m_pEngineClient->RequestFavoritesServerList() );
 #elif defined( _WIN32 ) && defined( _M_IX86 )
 	const uint handle = (uint)m_pEngineClient->RequestFavoritesServerList();
@@ -334,7 +334,7 @@ QString BlackMesaUIEngineClient::requestFavoritesServerList()
 
 QString BlackMesaUIEngineClient::requestFriendsServerList()
 {
-#ifdef __LP64__
+#if defined( __LP64__ ) || defined( _WIN64 )
 	return HandleToHex( m_pEngineClient->RequestFriendsServerList() );
 #elif defined( _WIN32 ) && defined( _M_IX86 )
 	const uint handle = (uint)m_pEngineClient->RequestFriendsServerList();
@@ -346,7 +346,7 @@ QString BlackMesaUIEngineClient::requestFriendsServerList()
 
 QString BlackMesaUIEngineClient::requestHistoryServerList()
 {
-#ifdef __LP64__
+#if defined( __LP64__ ) || defined( _WIN64 )
 	return HandleToHex( m_pEngineClient->RequestHistoryServerList() );
 #elif defined( _WIN32 ) && defined( _M_IX86 )
 	const uint handle = (uint)m_pEngineClient->RequestHistoryServerList();
@@ -358,7 +358,7 @@ QString BlackMesaUIEngineClient::requestHistoryServerList()
 
 QString BlackMesaUIEngineClient::requestInternetServerList()
 {
-#ifdef __LP64__
+#if defined( __LP64__ ) || defined( _WIN64 )
 	return HandleToHex( m_pEngineClient->RequestInternetServerList() );
 #elif defined( _WIN32 ) && defined( _M_IX86 )
 	const uint handle = (uint)m_pEngineClient->RequestInternetServerList();
@@ -370,7 +370,7 @@ QString BlackMesaUIEngineClient::requestInternetServerList()
 
 QString BlackMesaUIEngineClient::requestLANServerList()
 {
-#ifdef __LP64__
+#if defined( __LP64__ ) || defined( _WIN64 )
 	return HandleToHex( m_pEngineClient->RequestLANServerList() );
 #elif defined( _WIN32 ) && defined( _M_IX86 )
 	const uint handle = (uint)m_pEngineClient->RequestLANServerList();
@@ -382,7 +382,7 @@ QString BlackMesaUIEngineClient::requestLANServerList()
 
 QString BlackMesaUIEngineClient::requestSpectatorServerList()
 {
-#ifdef __LP64__
+#if defined( __LP64__ ) || defined( _WIN64 )
 	return HandleToHex( m_pEngineClient->RequestSpectatorServerList() );
 #elif defined( _WIN32 ) && defined( _M_IX86 )
 	const uint handle = (uint)m_pEngineClient->RequestSpectatorServerList();
