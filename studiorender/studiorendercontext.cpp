@@ -792,38 +792,25 @@ void CStudioRenderContext::R_StudioBuildMeshGroup( const char *pModelName, bool 
 					for ( int k = 0; k < 3; ++k )
 					{
 						int idx = pStripGroup->GetOrigMeshVertID( *pStripGroup->pIndex( j + k ) );
-#ifdef _MSC_VER
 						const mstudiovertex_t &vert = *vertData->Vertex( idx );
 						Vector vecNormal = vert.m_vecNormal;
-						bRebuildNormals = bRebuildNormals || ( vecNormal.Length() < 0.25f );
+						float flNormalLength = vecNormal.Length();
+						bRebuildNormals = bRebuildNormals || flNormalLength < 0.25f;
 						if ( bHasTangentData )
 						{
 							Vector vecTangent = vertData->TangentS( idx )->AsVector3D();
-							bRebuildTangents = bRebuildTangents || ( vecTangent.Length() < 0.25f || fabs( DotProduct( vecNormal, vecTangent ) ) > 0.75f );
+							float flTangentLength = vecTangent.Length();
+							bRebuildTangents = bRebuildTangents || flTangentLength < 0.25f;
+							bRebuildTangents = bRebuildTangents || fabs( DotProduct( vecNormal, vecTangent ) ) > 0.75f;
 						}
-#else
-						const Vector &vecNormal = vertData->Vertex( idx )->m_vecNormal;
-						bRebuildNormals |= ( vecNormal.Length() < 0.25f );
-						if ( bHasTangentData )
-						{
-							const Vector &vecTangent = vertData->TangentS( idx )->AsVector3D();
-							bRebuildTangents |= ( vecTangent.Length() < 0.25f );
-							if ( !bRebuildTangents )
-							{
-								bRebuildTangents = fabs( DotProduct( vecNormal, vecTangent ) ) > 0.75f;
-							}
-						}
-#endif
 					}
 				}
 			}
 
 			// Changing the normal also invalidates the tangent basis.
 			bRebuildTangents = bRebuildTangents || bRebuildNormals;
-#if !( defined( __linux__ ) && defined( __i386__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8 )
 			if ( bRebuildTangents )
 			{
-#endif
 				if ( bRebuildNormals )
 				{
 					for ( i = 0; i < pStripGroup->numVerts; ++i )
@@ -834,13 +821,7 @@ void CStudioRenderContext::R_StudioBuildMeshGroup( const char *pModelName, bool 
 					}
 				}
 
-#if defined( __linux__ ) && defined( __i386__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8
-			if ( bRebuildTangents )
-			{
-				if ( __builtin_expect( bHasTangentData, 1 ) )
-#else
 				if ( bHasTangentData )
-#endif
 				{
 					for ( i = 0; i < pStripGroup->numVerts; ++i )
 					{
@@ -905,12 +886,7 @@ void CStudioRenderContext::R_StudioBuildMeshGroup( const char *pModelName, bool 
 						{
 							LOCAL_THREAD_LOCK();
 							static char szLastInvalidModelName[MAX_PATH];
-#if defined( __linux__ ) && defined( __i386__ ) && __GNUC__ == 4 && __GNUC_MINOR__ == 8
-							// Keep the tangent warning with its model-name check in Scout's exception table.
-							if ( __builtin_expect( V_strnicmp( pModelName, szLastInvalidModelName, MAX_PATH ) != 0, 1 ) )
-#else
 							if ( V_strnicmp( pModelName, szLastInvalidModelName, MAX_PATH ) )
-#endif
 							{
 								V_strncpy( szLastInvalidModelName, pModelName, MAX_PATH );
 								static char szLastInvalidModelFixedPath[MAX_PATH];
