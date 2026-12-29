@@ -141,9 +141,9 @@ void CNihiAnimeBeam::UpdateDirectionFromTarget( CBaseEntity *pTarget, bool bSmoo
 		if ( bSmooth )
 		{
 			Vector vecDelta = vecDir - vecForward;
-			float flStep = std::min( s_flTrackingInterval * sk_nihi_ff_tracking_speed.GetFloat(), vecDelta.Length() );
-			vecDelta = vecForward + vecDelta.Normalized() * flStep;
-			vecDir = vecDelta.Normalized();
+			float flStep = std::min( sk_nihi_ff_tracking_speed.GetFloat() * s_flTrackingInterval, vecDelta.Length() );
+			Vector vecNewDir = vecForward + vecDelta.Normalized() * flStep;
+			vecDir = vecNewDir.Normalized();
 		}
 
 		QAngle angDir;
@@ -163,7 +163,7 @@ void CNihiAnimeBeam::UpdateDirectionFromTarget( CBaseEntity *pTarget, bool bSmoo
 			QAngle angles = GetAbsAngles();
 			Vector vecForward, vecUp, vecRight;
 			AngleVectors( angles, &vecForward, &vecRight, &vecUp );
-			VectorNormalize( vecForward );
+			vecForward.NormalizeInPlace();
 		}
 
 		m_pBeamTracker->SetEndPos( pTarget->EyePosition() - Vector( 0, 0, 20 ) );
