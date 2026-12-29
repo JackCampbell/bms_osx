@@ -103,6 +103,8 @@ public:
 #endif
 
 #ifdef CLIENT_DLL
+	virtual bool	ShouldDrawCrosshair( void ) { return true; }
+
 	virtual void	DrawCrosshair( void )
 	{
 		C_BlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
