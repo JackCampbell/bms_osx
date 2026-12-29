@@ -1279,10 +1279,11 @@ const QAngle &C_BlackMesaPlayer::GetAnimEyeAngles( void )
 
 Activity C_BlackMesaPlayer::TranslateActivity( Activity baseAct, bool *pRequired )
 {
+	Activity translateActivity = baseAct;
 	C_BaseCombatWeapon *pWeapon = GetActiveWeapon();
 	if ( pWeapon )
 	{
-		baseAct = pWeapon->ActivityOverride( baseAct, pRequired );
+		translateActivity = pWeapon->ActivityOverride( baseAct, pRequired );
 	}
 	else
 	{
@@ -1291,18 +1292,20 @@ Activity C_BlackMesaPlayer::TranslateActivity( Activity baseAct, bool *pRequired
 
 		switch ( baseAct )
 		{
-	case ACT_MP_STAND_IDLE:	baseAct = ACT_BMMP_IDLE; break;
-	case ACT_MP_CROUCH_IDLE: baseAct = ACT_BMMP_CROUCH_IDLE; break;
-	case ACT_MP_RUN:		baseAct = ACT_BMMP_RUN; break;
-	case ACT_MP_CROUCHWALK:	baseAct = ACT_BMMP_WALK_CROUCH; break;
-	case ACT_MP_JUMP_START:	baseAct = ACT_BMMP_JUMP_START; break;
-	case ACT_MP_JUMP_FLOAT:	baseAct = ACT_BMMP_JUMP_FLOAT; break;
-	case ACT_MP_JUMP_LAND:	baseAct = ACT_BMMP_JUMP_LAND_NOWEAPON; break;
-	case ACT_MP_SWIM:		baseAct = ACT_BMMP_SWIM; break;
+		case ACT_MP_CROUCH_IDLE:	translateActivity = ACT_BMMP_CROUCH_IDLE; break;
+		case ACT_MP_STAND_IDLE:		translateActivity = ACT_BMMP_IDLE; break;
+		case ACT_MP_JUMP_FLOAT:		translateActivity = ACT_BMMP_JUMP_FLOAT; break;
+		case ACT_MP_JUMP_LAND:		translateActivity = ACT_BMMP_JUMP_LAND_NOWEAPON; break;
+		case ACT_MP_JUMP_START:		translateActivity = ACT_BMMP_JUMP_START; break;
+		case ACT_MP_RUN:			translateActivity = ACT_BMMP_RUN; break;
+		case ACT_MP_SWIM:			translateActivity = ACT_BMMP_SWIM; break;
+		case ACT_MP_CROUCHWALK:		translateActivity = ACT_BMMP_WALK_CROUCH; break;
+		default:
+			break;
 		}
 	}
 
-	return baseAct;
+	return translateActivity;
 }
 
 int C_BlackMesaPlayer::FlashlightIsOn( void )
