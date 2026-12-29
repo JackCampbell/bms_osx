@@ -261,13 +261,14 @@ void HybridButton::Paint()
 	{
 		// clip with an ellipsis
 		nAvailable -= surface()->GetCharacterWidth( m_hTextFont, '.' ) * 3;
-		int nLength = wcslen( szText );
+		int nLength = V_wcslen( szText );
 		int nEnd = x + nAvailable;
+		int nCurX = x;
 		for ( int i = 0; i < nLength; i++ )
 		{
 			surface()->DrawUnicodeChar( szText[i] );
-			x += surface()->GetCharacterWidth( m_hTextFont, szText[i] );
-			if ( x >= nEnd )
+			nCurX += surface()->GetCharacterWidth( m_hTextFont, szText[i] );
+			if ( nCurX >= nEnd )
 				break;
 		}
 		surface()->DrawPrintText( L"...", 3 );

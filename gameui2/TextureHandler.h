@@ -56,15 +56,41 @@ public:
 		return RemapValClamped( m_flTime, m_flFadeTime, 0.0f, m_flStartAlpha, m_flEndAlpha );
 	}
 
+	void SetScale( float flWideScale, float flTallScale )
+	{
+		m_flWideScale = flWideScale;
+		m_flTallScale = flTallScale;
+	}
+
+	void StartFade( float flDelay, float flFadeTime, float flStartAlpha, float flEndAlpha )
+	{
+		m_flDelay = flDelay;
+		m_flTime = flFadeTime;
+		m_flFadeTime = flFadeTime;
+		m_flStartAlpha = flStartAlpha;
+		m_flEndAlpha = flEndAlpha;
+	}
+
+	void StopFade()
+	{
+		m_flDelay = 0.0f;
+		m_flTime = 0.0f;
+	}
+
+	bool IsFading() const
+	{
+		return m_flTime > FLT_EPSILON;
+	}
+
 	void Update( float flFrameTime )
 	{
 		if ( m_flDelay > FLT_EPSILON )
 		{
-			m_flDelay = max( m_flDelay - flFrameTime, 0.0f );
+			m_flDelay = max( 0.0f, m_flDelay - flFrameTime );
 		}
 		else if ( m_flTime > FLT_EPSILON )
 		{
-			m_flTime = max( m_flTime - flFrameTime, 0.0f );
+			m_flTime = max( 0.0f, m_flTime - flFrameTime );
 		}
 	}
 

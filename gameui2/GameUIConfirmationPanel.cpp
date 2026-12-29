@@ -241,7 +241,7 @@ void CGameUIConfirmationPanel::SetData( KeyValues *pData )
 	}
 
 	if ( pData )
-		m_pData = pData->MakeCopy();
+		m_pData = pData ? pData->MakeCopy() : NULL;
 	else
 		m_pData = NULL;
 

@@ -129,76 +129,6 @@ void CGameUIMainMenu::RunFrame( float flFrameTime )
 {
 }
 
-inline void CGameUIMainMenu::LayoutSlots()
-{
-	int nCount = m_Slots.Count();
-	for ( int i = 0; i < nCount; i++ )
-	{
-		MainMenuSlot *pSlot = m_Slots[i];
-		if ( ( pSlot->m_nVisibleFlags & ( 1 << MAINMENU_FLAG_INGAME ) ) && !engine->IsConnected() )
-		{
-			pSlot->SetVisible( false );
-		}
-		else
-		{
-			pSlot->SetVisible( true );
-		}
-	}
-
-	m_nActiveSlot = -1;
-
-	int y = 0;
-	nCount = m_Slots.Count();
-	for ( int i = 0; i < nCount; i++ )
-	{
-		MainMenuSlot *pSlot = m_Slots[i];
-		if ( !pSlot->IsVisible() )
-			continue;
-
-		int buttonWide = 0, buttonTall = 0;
-		if ( pSlot->m_pButton )
-		{
-			pSlot->m_pButton->GetSize( buttonWide, buttonTall );
-		}
-
-		int contentWide = 0, contentTall = 0;
-		if ( pSlot->m_pContent )
-		{
-			pSlot->m_pContent->GetSize( contentWide, contentTall );
-		}
-
-		int wide = buttonWide;
-		int tall = buttonTall;
-
-		GetAnimationController()->CancelAnimation( pSlot, "xpos" );
-		GetAnimationController()->CancelAnimation( pSlot, "ypos" );
-		GetAnimationController()->CancelAnimation( pSlot, "wide" );
-		GetAnimationController()->CancelAnimation( pSlot, "tall" );
-		GetAnimationController()->CancelAnimation( pSlot, "alpha" );
-
-		pSlot->SetPos( 0, y );
-		pSlot->SetSize( wide, tall );
-
-		if ( pSlot->m_pContent )
-		{
-			pSlot->m_pContent->SetAlpha( 0 );
-		}
-
-		y += tall;
-		y += pSlot->m_nContentGap;
-	}
-}
-
-void CGameUIMainMenu::Activate()
-{
-	SetVisible( true );
-	LayoutSlots();
-}
-
-void CGameUIMainMenu::Deactivate()
-{
-	SetVisible( false );
-}
 
 void CGameUIMainMenu::ResetSlots()
 {
@@ -216,49 +146,20 @@ void CGameUIMainMenu::ResetSlots()
 		}
 	}
 
-	m_nActiveSlot = -1;
-
-	int y = 0;
-	nCount = m_Slots.Count();
-	for ( int i = 0; i < nCount; i++ )
-	{
-		MainMenuSlot *pSlot = m_Slots[i];
-		if ( !pSlot->IsVisible() )
-			continue;
-
-		int buttonWide = 0, buttonTall = 0;
-		if ( pSlot->m_pButton )
-		{
-			pSlot->m_pButton->GetSize( buttonWide, buttonTall );
-		}
-
-		int contentWide = 0, contentTall = 0;
-		if ( pSlot->m_pContent )
-		{
-			pSlot->m_pContent->GetSize( contentWide, contentTall );
-		}
-
-		int wide = buttonWide;
-		int tall = buttonTall;
-
-		GetAnimationController()->CancelAnimation( pSlot, "xpos" );
-		GetAnimationController()->CancelAnimation( pSlot, "ypos" );
-		GetAnimationController()->CancelAnimation( pSlot, "wide" );
-		GetAnimationController()->CancelAnimation( pSlot, "tall" );
-		GetAnimationController()->CancelAnimation( pSlot, "alpha" );
-
-		pSlot->SetPos( 0, y );
-		pSlot->SetSize( wide, tall );
-
-		if ( pSlot->m_pContent )
-		{
-			pSlot->m_pContent->SetAlpha( 0 );
-		}
-
-		y += tall;
-		y += pSlot->m_nContentGap;
-	}
+	SetActiveSlot( -1, true );
 }
+
+void CGameUIMainMenu::Activate()
+{
+	SetVisible( true );
+	ResetSlots();
+}
+
+void CGameUIMainMenu::Deactivate()
+{
+	SetVisible( false );
+}
+
 
 void CGameUIMainMenu::SetActiveSlot( int nSlot, bool bInstant )
 {
@@ -284,17 +185,8 @@ void CGameUIMainMenu::SetActiveSlot( int nSlot, bool bInstant )
 			pSlot->m_pContent->GetSize( contentWide, contentTall );
 		}
 
-		int wide, tall;
-		if ( nSlot == i )
-		{
-			wide = max( buttonWide, contentWide );
-			tall = buttonTall + contentTall;
-		}
-		else
-		{
-			wide = buttonWide;
-			tall = buttonTall;
-		}
+		int wide = nSlot == i ? Max( buttonWide, contentWide ) : buttonWide;
+		int tall = nSlot == i ? buttonTall + contentTall : buttonTall;
 
 		GetAnimationController()->CancelAnimation( pSlot, "xpos" );
 		GetAnimationController()->CancelAnimation( pSlot, "ypos" );

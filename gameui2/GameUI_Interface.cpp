@@ -529,7 +529,7 @@ void CGameUI::OnConnectToServer2(const char *game, int IP, int connectionPort, i
 void CGameUI::RunFrame()
 {
 	float flTime = Plat_FloatTime();
-	float flFrameTime = MAX( flTime - m_flLastFrameTime, 0.0f );
+	float flFrameTime = max( 0.0f, flTime - m_flLastFrameTime );
 	m_flLastFrameTime = flTime;
 
 	CMainMenuMusic::GetInstance()->Update( flFrameTime );
