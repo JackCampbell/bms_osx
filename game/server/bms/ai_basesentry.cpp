@@ -228,9 +228,7 @@ void CAI_BaseSentry::AimGun( float flInterval )
 //-----------------------------------------------------------------------------
 bool CAI_BaseSentry::IsDeployed() const
 {
-	if ( m_lifeState == LIFE_ALIVE && m_bDeployed )
-		return true;
-	return false;
+	return m_lifeState == LIFE_ALIVE && m_bDeployed;
 }
 
 bool CAI_BaseSentry::IsRetired() const
