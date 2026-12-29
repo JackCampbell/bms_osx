@@ -5709,34 +5709,36 @@ bool CNPC_Nihilanth::IsMassCenterOfPhysicsObjectVisibleAtOffset( const CBaseEnti
 }
 bool CNPC_Nihilanth::IsPhysicsObjectAvailableToBeSelected( const CBaseEntity *pObject, float flMaxDist ) const
 {
-	if ( pObject && pObject->VPhysicsGetObject() )
+	if ( !pObject )
+		return false;
+
+	if ( !pObject->VPhysicsGetObject() )
+		return false;
+
+	bool bFound = false;
+	for ( int i = 0; i < m_selectedTelekinesisObjectsList.Count() && !bFound; i++ )
 	{
-		bool bAvailable = true;
-		for ( int i = 0; i < m_selectedTelekinesisObjectsList.Count() && bAvailable; i++ )
-		{
-			if ( m_selectedTelekinesisObjectsList[i] == pObject )
-				bAvailable = false;
-		}
+		if ( m_selectedTelekinesisObjectsList[i] == pObject )
+			bFound = true;
+	}
 
-		if ( bAvailable )
-		{
-			CBaseEntity *pEntity;
-			for ( CEntitySphereQuery sphere( GetAbsOrigin(), flMaxDist ); ( pEntity = sphere.GetCurrentEntity() ) != NULL; sphere.NextEntity() )
-			{
-				CNPC_Xontroller *pXontroller = dynamic_cast<CNPC_Xontroller *>( pEntity );
-				if ( !pXontroller )
-					continue;
+	if ( bFound )
+		return false;
 
-				for ( int i = 0; i < pXontroller->m_selectedTelekinesisObjectsList.Count(); i++ )
-				{
-					if ( pXontroller->m_selectedTelekinesisObjectsList[i] == pObject )
-						return false;
-				}
-			}
-			return true;
+	CBaseEntity *pEntity;
+	for ( CEntitySphereQuery sphere( GetAbsOrigin(), flMaxDist ); !bFound && ( pEntity = sphere.GetCurrentEntity() ) != NULL; sphere.NextEntity() )
+	{
+		CNPC_Xontroller *pXontroller = dynamic_cast<CNPC_Xontroller *>( pEntity );
+		if ( !pXontroller )
+			continue;
+
+		for ( int i = 0; !bFound && i < pXontroller->m_selectedTelekinesisObjectsList.Count(); i++ )
+		{
+			bFound = ( pXontroller->m_selectedTelekinesisObjectsList[i] == pObject );
 		}
 	}
-	return false;
+
+	return !bFound;
 }
 bool CNPC_Nihilanth::TelekinesisSelectObjects( int nCount, float flMinimumWeight, float flMaximumWeight, float flRadius, bool bVisibleToEnemy )
 {
