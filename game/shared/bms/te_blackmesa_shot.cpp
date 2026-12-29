@@ -116,9 +116,9 @@ public:
 	virtual bool ShouldHitEntity( IHandleEntity *pServerEntity, int contentsMask )
 	{
 		C_BaseEntity *pEntity = EntityFromEntityHandle( pServerEntity );
-		bool bIsPlayer = ( dynamic_cast<C_BasePlayer *>( pEntity ) != NULL );
 		bool bIsViewModel = ( dynamic_cast<C_BaseViewModel *>( pEntity ) != NULL );
-		if ( pEntity && ( bIsPlayer || bIsViewModel ) )
+		bool bIsPlayer = ( dynamic_cast<C_BasePlayer *>( pEntity ) != NULL );
+		if ( pEntity && ( bIsViewModel || bIsPlayer ) )
 			return false;
 
 		return true;
