@@ -1,20 +1,22 @@
 #ifdef GL_ES
 precision highp float;
-#endif
+#endif // GL_ES
 
-varying highp vec2 uv;
 uniform sampler2D textureSampler2D;
 uniform vec2 uvRegion;
 
-void main()
-{
-    float flippedV = 1.0 - uv.y;
-    vec2 sampleAt = vec2(uv.x * uvRegion.x, 1.0 - flippedV * uvRegion.y);
-    vec4 pixel = texture2D(textureSampler2D, sampleAt);
+varying vec2 varyingUV;
 
-    float alpha = sqrt(pixel.a);
-    float peakChannel = max(pixel.r, max(pixel.g, pixel.b));
-    const float minScale = 1.0 / 256.0;
-    float scale = max(peakChannel, max(alpha, minScale));
-    gl_FragColor = vec4(pixel.rgb / scale, alpha);
+void main() {
+    vec2 uvOffset = vec2(0.0, 1.0 - uvRegion.y);
+    vec4 textureColor = texture2D(textureSampler2D, varyingUV * uvRegion + uvOffset);
+
+    textureColor.a = sqrt(textureColor.a);
+    textureColor.rgb /= max(textureColor.a, 0.00390625);
+
+    float rgbNormalizationDenominator = max(1.0, max(textureColor.r, max(textureColor.g, textureColor.b)));
+
+    textureColor.rgb /= rgbNormalizationDenominator;
+
+    gl_FragColor = textureColor;
 }
