@@ -52,7 +52,7 @@ void CBMS_FuncTrackTrain::UpdateTrainVelocity( CPathTrack *pnext, CPathTrack *pN
 		float flPrevSpeed = m_flSpeed;
 		float flNextSpeed = m_flDesiredSpeed;
 
-		if ( flPrevSpeed != flNextSpeed )
+		if ( m_flSpeed != m_flDesiredSpeed )
 		{
 			float flSpeedChangeTime;
 			if ( fabs( flNextSpeed ) > fabs( flPrevSpeed ) )
@@ -73,7 +73,7 @@ void CBMS_FuncTrackTrain::UpdateTrainVelocity( CPathTrack *pnext, CPathTrack *pN
 			}
 
 #ifdef BMS_WIN32_SERVER
-			m_flSpeed = Approach( flNextSpeed, flPrevSpeed, flSpeedChangeTime * gpGlobals->frametime );
+			m_flSpeed = UTIL_Approach( m_flDesiredSpeed, m_flSpeed, flSpeedChangeTime * gpGlobals->frametime );
 			const float &flSpeed = m_flSpeed.Get();
 #else
 			float flSpeed = Approach( flNextSpeed, flPrevSpeed, flSpeedChangeTime * gpGlobals->frametime );
