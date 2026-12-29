@@ -433,7 +433,12 @@ void CGroundBotAILocomotion::ApplyAccumulatedApproach( void )
 		// limit maximum forward speed from self-acceleration
 		float forwardSpeed = DotProduct( m_velocity, m_moveVector );
 		
+#ifdef BMS_WIN32_SERVER
+		float desiredSpeed = CGroundBotAILocomotion::GetDesiredSpeed();
+		float maxSpeed = MIN( desiredSpeed, GetSpeedLimit() );
+#else
 		float maxSpeed = MIN( CGroundBotAILocomotion::GetDesiredSpeed(), GetSpeedLimit() );
+#endif
 		
 		if ( forwardSpeed < maxSpeed )
 		{
