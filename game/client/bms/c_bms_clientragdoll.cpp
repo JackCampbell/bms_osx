@@ -363,83 +363,34 @@ void C_BlackMesaClientRagdoll::ImpactTrace( trace_t *pTrace, float flDamage, int
 	if ( !pPhysicsObject )
 		return;
 
-	if ( !cl_clientragdoll_normalize_impact.GetBool() )
-	{
-		Vector dir = pTrace->endpos - pTrace->startpos;
-		Vector hitpos = pTrace->endpos;
-
-		if ( iDamageType == DMG_BLAST )
-		{
-			dir *= 500;  // adjust impact strenght
-
-			// apply force at object mass center
-			pPhysicsObject->ApplyForceCenter( dir );
-		}
-		else
-		{
-			VectorMA( pTrace->startpos, pTrace->fraction, dir, hitpos );
-			VectorNormalize( dir );
-
-			dir *= 4000;  // adjust impact strenght
-
-			// apply force where we hit it
-			pPhysicsObject->ApplyForceOffset( dir, hitpos );
-		}
-
-		m_pRagdoll->ResetRagdollSleepAfterTime();
-
-		if ( CanGib() )
-		{
-			float flRawHealth = m_health - flDamage;
-			float flHealth = Max( 0.0f, flRawHealth );
-			if ( fabs( flHealth - m_health ) > FLT_EPSILON )
-			{
-				m_health = flHealth;
-			}
-
-			SBlackMesaGibCriteria criteria;
-			criteria.m_pEntity = this;
-			criteria.m_flDamage = flDamage;
-			criteria.m_flHealth = flRawHealth;
-			criteria.m_bitsDamageType = iDamageType;
-
-			if ( BlackMesaGibManager()->ShouldGib( criteria ) && GibRagdoll( hitpos, dir, 0 ) )
-			{
-				SUB_Remove();
-				return;
-			}
-		}
-
-		ResetBloodPoolThink();
-	}
-	else
+	if ( cl_clientragdoll_normalize_impact.GetBool() )
 	{
 		if ( IsReasonableVector( pTrace->startpos ) && IsReasonableVector( pTrace->endpos ) )
 		{
 			Vector vecStart = ClampVectorCoords( pTrace->startpos );
 			Vector vecEnd = ClampVectorCoords( pTrace->endpos );
-
-			Vector dir = vecEnd - vecStart;
+			float flFraction = pTrace->fraction;
 			bool bBlast = ( iDamageType & DMG_BLAST ) != 0;
 			bool bBuckshot = ( iDamageType & DMG_BUCKSHOT ) != 0;
+			Vector dir = vecEnd - vecStart;
 
-			Vector hitpos = !bBlast ? ClampVectorCoords( vecStart + dir * pTrace->fraction ) : vecStart;
+			Vector hitpos = bBlast ? vecStart : ClampVectorCoords( vecStart + dir * flFraction );
 
-			float flMinForce = RandomFloat( 1024.0f, 2048.0f );
-			float flForce = ( bBlast ? 32.0f : 128.0f ) * flDamage * ( bBuckshot ? 2.0f : 1.0f );
-			flForce = Max( flMinForce, flForce );
-
+			float flForce = RandomFloat( 1024.0f, 2048.0f );
+			float flScaledForce = ( bBlast ? 32.0f : 128.0f ) * flDamage * ( bBuckshot ? 2.0f : 1.0f );
+			flForce = MAX( flForce, flScaledForce );
 			dir = ClampVectorLength( dir.Normalized() * flForce, 65536.0f );
 
+			// apply force where we hit it
 			pPhysicsObject->ApplyForceOffset( dir, hitpos );
 
 			m_pRagdoll->ResetRagdollSleepAfterTime();
 
 			if ( CanGib() )
 			{
-				float flRawHealth = m_health - flDamage;
-				float flHealth = Max( 0.0f, flRawHealth );
-				if ( fabs( flHealth - m_health ) > FLT_EPSILON )
+				float flOldHealth = m_health;
+				float flHealth = Max( 0.0f, flOldHealth - flDamage );
+				if ( fabs( flHealth - flOldHealth ) > FLT_EPSILON )
 				{
 					m_health = flHealth;
 				}
@@ -447,7 +398,7 @@ void C_BlackMesaClientRagdoll::ImpactTrace( trace_t *pTrace, float flDamage, int
 				SBlackMesaGibCriteria criteria;
 				criteria.m_pEntity = this;
 				criteria.m_flDamage = flDamage;
-				criteria.m_flHealth = flRawHealth;
+				criteria.m_flHealth = flOldHealth - flDamage;
 				criteria.m_bitsDamageType = iDamageType;
 
 				if ( BlackMesaGibManager()->ShouldGib( criteria ) && GibRagdoll( hitpos, dir, 0 ) )
@@ -459,7 +410,55 @@ void C_BlackMesaClientRagdoll::ImpactTrace( trace_t *pTrace, float flDamage, int
 
 			ResetBloodPoolThink();
 		}
+		return;
 	}
+
+	Vector dir = pTrace->endpos - pTrace->startpos;
+	Vector hitpos = pTrace->endpos;
+
+	if ( iDamageType == DMG_BLAST )
+	{
+		dir *= 500;  // adjust impact strenght
+
+		// apply force at object mass center
+		pPhysicsObject->ApplyForceCenter( dir );
+	}
+	else
+	{
+		VectorMA( pTrace->startpos, pTrace->fraction, dir, hitpos );
+		VectorNormalize( dir );
+
+		dir *= 4000;  // adjust impact strenght
+
+		// apply force where we hit it
+		pPhysicsObject->ApplyForceOffset( dir, hitpos );
+	}
+
+	m_pRagdoll->ResetRagdollSleepAfterTime();
+
+	if ( CanGib() )
+	{
+		float flOldHealth = m_health;
+		float flHealth = Max( 0.0f, flOldHealth - flDamage );
+		if ( fabs( flHealth - flOldHealth ) > FLT_EPSILON )
+		{
+			m_health = flHealth;
+		}
+
+		SBlackMesaGibCriteria criteria;
+		criteria.m_pEntity = this;
+		criteria.m_flDamage = flDamage;
+		criteria.m_flHealth = flOldHealth - flDamage;
+		criteria.m_bitsDamageType = iDamageType;
+
+		if ( BlackMesaGibManager()->ShouldGib( criteria ) && GibRagdoll( hitpos, dir, 0 ) )
+		{
+			SUB_Remove();
+			return;
+		}
+	}
+
+	ResetBloodPoolThink();
 }
 
 void C_BlackMesaClientRagdoll::ClientThink( void )
