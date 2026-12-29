@@ -37,10 +37,10 @@ vgui::VPANEL CGameUIRootPanel::GetRootVPanel()
 
 CGameUIRootPanel *CGameUIRootPanel::Create()
 {
-	if ( !s_pRootPanel )
-	{
-		s_pRootPanel = new CGameUIRootPanel();
-	}
+	if ( s_pRootPanel )
+		return s_pRootPanel;
+
+	s_pRootPanel = new CGameUIRootPanel;
 	return s_pRootPanel;
 }
 
@@ -86,11 +86,7 @@ CGameUIRootPanel::~CGameUIRootPanel()
 
 void CGameUIRootPanel::OnNavigateTo( const char *panelName )
 {
-	vgui::Panel *pChild = FindChildByName( panelName );
-	if ( !pChild )
-		return;
-
-	CGameUIBasePanel *pPanel = dynamic_cast< CGameUIBasePanel * >( pChild );
+	CGameUIBasePanel *pPanel = dynamic_cast< CGameUIBasePanel * >( FindChildByName( panelName ) );
 	if ( pPanel )
 	{
 		m_hLayers[pPanel->GetLayer()] = pPanel;

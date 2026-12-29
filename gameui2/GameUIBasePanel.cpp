@@ -24,9 +24,9 @@
 
 using namespace vgui;
 
-inline Color ParseSchemeColor( IScheme *pScheme, const char *pszName )
+inline Color ParseSchemeColor( IScheme *pScheme, const char *pszName, Color defaultColor = Color( 0, 0, 0, 255 ) )
 {
-	Color color( 0, 0, 0, 255 );
+	Color color = defaultColor;
 	const char *pszColor = pScheme->GetResourceString( pszName );
 	if ( pszColor && pszColor[0] )
 	{
@@ -37,7 +37,7 @@ inline Color ParseSchemeColor( IScheme *pScheme, const char *pszName )
 		}
 		else
 		{
-			color = pScheme->GetColor( pszColor, Color( 0, 0, 0, 255 ) );
+			color = pScheme->GetColor( pszColor, defaultColor );
 		}
 	}
 	return color;
@@ -110,24 +110,22 @@ void CGameUIBasePanel::LoadControlSettings( const char *dialogResourceName, cons
 {
 	m_pDefaultFocus = NULL;
 
-	if ( pPreloadedKeyValues )
+	KeyValues *pResourceData = pPreloadedKeyValues;
+	if ( !pResourceData )
 	{
-		BaseClass::LoadControlSettings( dialogResourceName, pathID, pPreloadedKeyValues, pConditions );
-		return;
-	}
-
-	KeyValues *pResourceData = new KeyValues( dialogResourceName );
-	if ( pResourceData->LoadFromFile( g_pFullFileSystem, dialogResourceName, pathID ) )
-	{
-		if ( pConditions && pConditions->GetFirstSubKey() )
+		pResourceData = new KeyValues( dialogResourceName );
+		if ( pResourceData->LoadFromFile( g_pFullFileSystem, dialogResourceName, pathID ) )
 		{
-			GetBuildGroup()->ProcessConditionalKeys( pResourceData, pConditions );
+			if ( pConditions && pConditions->GetFirstSubKey() )
+			{
+				GetBuildGroup()->ProcessConditionalKeys( pResourceData, pConditions );
+			}
 		}
 	}
 
 	BaseClass::LoadControlSettings( dialogResourceName, pathID, pResourceData, pConditions );
 
-	if ( pResourceData )
+	if ( pResourceData != pPreloadedKeyValues )
 	{
 		pResourceData->deleteThis();
 	}
@@ -367,7 +365,8 @@ void CGameUIBasePanel::ApplySchemeSettings( IScheme *pScheme )
 
 	for ( int i = 0; i < GetChildCount(); i++ )
 	{
-		HybridButton *pButton = dynamic_cast< HybridButton * >( GetChild( i ) );
+		Panel *pChild = GetChild( i );
+		HybridButton *pButton = dynamic_cast< HybridButton * >( pChild );
 		if ( pButton && pButton->IsEnabled() && pButton->IsVisible() )
 		{
 			if ( m_pDefaultFocus )
@@ -427,8 +426,8 @@ void CBasePanelFactoryDictionary::Set( IBasePanelFactory *pFactory, int ePanel )
 CGameUIBasePanel *CBasePanelFactoryDictionary::Create( int ePanel, Panel *pParent, const char *pszName )
 {
 	IBasePanelFactory *pFactory = m_pFactories[ePanel];
-	if ( !pFactory )
-		return NULL;
+	if ( pFactory )
+		return pFactory->Create( pParent, pszName );
 
-	return pFactory->Create( pParent, pszName );
+	return NULL;
 }
