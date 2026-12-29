@@ -48,10 +48,10 @@ public:
 	virtual void	Init( const Vector &vecVelocity, const Vector &vecAngVelocity, CBaseCombatCharacter *pThrower );
 	virtual int		GetDangerSoundFlags( void ) const;
 
-	virtual void	OnPhysGunPickup( CBasePlayer *pPhysGunUser, PhysGunPickup_t reason );
 	virtual bool	HasPreferredCarryAnglesForPlayer( CBasePlayer *pPlayer );
-	virtual QAngle	PreferredCarryAngles( void );
 	virtual float	GetCarryDistanceOffset( void );
+	virtual QAngle	PreferredCarryAngles( void );
+	virtual void	OnPhysGunPickup( CBasePlayer *pPhysGunUser, PhysGunPickup_t reason );
 
 private:
 	bool	m_bCanBePickedUp;
