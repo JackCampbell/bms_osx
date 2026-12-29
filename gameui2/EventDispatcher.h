@@ -85,8 +85,6 @@ struct IEventHandler
 		RemoveAllDispatchers();
 	}
 
-	T *GetTarget() const { return m_pTarget; }
-
 	void RemoveAllDispatchers()
 	{
 		int nCount = m_Dispatchers.Count();

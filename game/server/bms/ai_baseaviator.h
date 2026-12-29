@@ -174,24 +174,6 @@ void CAI_BaseAviator<BASE_NPC>::ValidateGoalPosition( Vector &vecGoal )
 	trace_t tr;
 #else
 	trace_t tr;
-#ifdef _MSC_VER
-	trace_t offsetTrace;
-	const Vector &vecHullMaxs = NAI_Hull::Maxs( this->GetHullType() );
-	float flDistance = GetCeilingDistance() + vecHullMaxs.z;
-	UTIL_TraceHull( vecGoal, vecGoal + Vector( 0, 0, 1 ) * flDistance, this->GetHullMins(), this->GetHullMaxs(), MASK_NPCSOLID, this, COLLISION_GROUP_NONE, &offsetTrace );
-	if ( offsetTrace.DidHit() )
-	{
-		vecGoal = offsetTrace.endpos + Vector( 0, 0, 1 ) * flDistance * ( 1.0f - offsetTrace.fraction );
-	}
-
-	const float flMin = NAI_Hull::Mins( this->GetHullType() ).z;
-	flDistance = GetGroundDistance() + fabsf( flMin );
-	UTIL_TraceHull( vecGoal, vecGoal + Vector( 0, 0, -1 ) * flDistance, this->GetHullMins(), this->GetHullMaxs(), MASK_NPCSOLID, this, COLLISION_GROUP_NONE, &offsetTrace );
-	if ( offsetTrace.DidHit() )
-	{
-		vecGoal = offsetTrace.endpos + Vector( 0, 0, -1 ) * flDistance * ( 1.0f - offsetTrace.fraction );
-	}
-#else
 	auto checkOffset = [&]( const Vector &vecDir, float flDistance )
 	{
 		UTIL_TraceHull( vecGoal, vecGoal + vecDir * flDistance, this->GetHullMins(), this->GetHullMaxs(), MASK_NPCSOLID, this, COLLISION_GROUP_NONE, &tr );
