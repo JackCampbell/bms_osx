@@ -1438,11 +1438,11 @@ void CCascadeLightManager::ComputeShadowDepthTextures( const CViewSetup &viewSet
 		color32 lightColor = pLight->GetColor();
 		int lightColorScale = pLight->GetColorScale();
 		
-#ifdef _MSC_VER
 		float flMaxShadowDist = cl_csm_max_shadow_dist.GetFloat();
 		float flMaxStaticShadowDist = cl_csm_max_shadow_dist.GetFloat();
 		if ( flMaxShadowDist <= 0.0f )
 		{
+#ifdef _MSC_VER
 			flMaxShadowDist = pLight->GetMaxShadowDist();
 			flMaxStaticShadowDist = flMaxShadowDist;
 			CSMQualityMode_t nQualityMode = GetCSMQualityMode();
@@ -1496,12 +1496,7 @@ void CCascadeLightManager::ComputeShadowDepthTextures( const CViewSetup &viewSet
 				flMaxShadowDist = 400.0f;
 				flMaxStaticShadowDist = 400.0f;
 			}
-		}
 #else
-		float flMaxStaticShadowDist = cl_csm_max_shadow_dist.GetFloat();
-		float flMaxShadowDist = cl_csm_max_shadow_dist.GetFloat();
-		if ( flMaxShadowDist <= 0.0f )
-		{
 			flMaxStaticShadowDist = pLight->GetMaxShadowDist();
 			flMaxShadowDist = flMaxStaticShadowDist;
 			CSMQualityMode_t nQualityMode = GetCSMQualityMode();
@@ -1534,8 +1529,8 @@ void CCascadeLightManager::ComputeShadowDepthTextures( const CViewSetup &viewSet
 
 			if ( flMaxShadowDist <= 0.0f )
 				flMaxShadowDist = flMaxStaticShadowDist = 400.0f;
-		}
 #endif
+		}
 
 		SunLightState_t &staticLightState = m_staticState.m_CSMParallelSplit.GetLightState();
 		static float s_flNextStaticVolumeUpdate = -1.0f;
