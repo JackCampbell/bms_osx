@@ -96,17 +96,12 @@ public:
 		m_flHealingBeamNoiseAmplitude( 4.0f ),
 		m_flHealingBeamStartingWidth( 2.0f ),
 		m_flHealingBeamEndingWidth( 8.0f ),
-#ifndef _MSC_VER
-		m_HealingBeamColor{ 255, 255, 255, 255 },
-#endif
+		m_HealingBeamColor( 255, 255, 255, 255 ),
 		m_flLastPainTime( 0.0f ),
 		m_bCanBeDamagedOnlyWhileHealing( false ),
 		m_iStateCurrent( PYLON_STATE_NONE ),
 		m_bIsImmune( false )
 	{
-#ifdef _MSC_VER
-		m_HealingBeamColor.r = 255; m_HealingBeamColor.g = 255; m_HealingBeamColor.b = 255; m_HealingBeamColor.a = 255;
-#endif
 	}
 
 	virtual void Spawn( void );
@@ -146,7 +141,7 @@ private:
 	float		m_flHealingBeamNoiseAmplitude;
 	float		m_flHealingBeamStartingWidth;
 	float		m_flHealingBeamEndingWidth;
-	color32		m_HealingBeamColor;
+	Color		m_HealingBeamColor;
 	string_t	m_iszHealingBeamStartingParticle;
 	string_t	m_iszHealingBeamEndingParticle;
 	string_t	m_iszBleedingParticle;
@@ -284,7 +279,7 @@ public:
 	{
 		Vector vecNormalizedColor = vecColor;
 
-		float flMax = max( vecNormalizedColor.x, max( vecNormalizedColor.z, vecNormalizedColor.y ) );
+		float flMax = max( vecNormalizedColor.x, max( vecNormalizedColor.y, vecNormalizedColor.z ) );
 		if ( flMax > 1.0f )
 		{
 			vecNormalizedColor /= flMax;
@@ -676,14 +671,6 @@ void CXenHealingPylon::OnBeginState( const PylonState &prevState )
 		break;
 	}
 
-#ifdef _MSC_VER
-	bool bTakeDamage;
-	if ( m_bCanBeDamagedOnlyWhileHealing )
-		bTakeDamage = ( m_iStateCurrent == PYLON_STATE_OPENED );
-	else
-		bTakeDamage = IsAlive();
-	m_takedamage = bTakeDamage ? DAMAGE_YES : DAMAGE_NO;
-#else
 	if ( m_bCanBeDamagedOnlyWhileHealing )
 	{
 		m_takedamage = ( m_iStateCurrent == PYLON_STATE_OPENED ) ? DAMAGE_YES : DAMAGE_NO;
@@ -692,7 +679,6 @@ void CXenHealingPylon::OnBeginState( const PylonState &prevState )
 	{
 		m_takedamage = IsAlive() ? DAMAGE_YES : DAMAGE_NO;
 	}
-#endif
 
 	SetNextThink( ( m_iStateCurrent == PYLON_STATE_OPENED ) ? flCurTime + flTickInterval : TICK_NEVER_THINK );
 
@@ -850,16 +836,15 @@ void CXenHealingPylon::HealingPylonThink( void )
 				pBeam->LiveForTime( m_flHealingRequestTickDelta );
 				pBeam->SetWidth( m_flHealingBeamStartingWidth );
 				pBeam->SetEndWidth( m_flHealingBeamEndingWidth );
-				pBeam->SetBrightness( m_HealingBeamColor.a );
-				pBeam->SetColor( m_HealingBeamColor.r, m_HealingBeamColor.g, m_HealingBeamColor.b );
+				pBeam->SetBrightness( m_HealingBeamColor.a() );
+				pBeam->SetColor( m_HealingBeamColor.r(), m_HealingBeamColor.g(), m_HealingBeamColor.b() );
 				pBeam->RelinkBeam();
 
 				DispatchParticleEffect( STRING( m_iszHealingBeamStartingParticle ), vecBeamOrigin, vec3_angle, this );
 				DispatchParticleEffect( STRING( m_iszHealingBeamEndingParticle ), vecBeamEnd, vec3_angle, this );
 			}
 
-			int iNewHealth = pRequester->GetHealth() + m_iHealingRequestPointsPerTick;
-			pRequester->SetHealth( Min( iNewHealth, pRequester->GetMaxHealth() ) );
+			pRequester->SetHealth( Min( pRequester->GetMaxHealth(), m_iHealingRequestPointsPerTick + pRequester->GetHealth() ) );
 		}
 	}
 
@@ -1443,7 +1428,8 @@ float CXenShieldPanel::GetHealthAmountWithHealing( void ) const
 		return 0.0f;
 
 	float flHealingPoints = Min( 1.0f, ( gpGlobals->curtime - m_flLastHealingContextThinkTime ) / m_flHealingTickDelta ) * m_iHealingPointsPerTick;
-	return Min( 1.0f, ( flHealingPoints + m_iHealth ) / GetMaxHealth() );
+	const float flHealth = Min( 1.0f, ( flHealingPoints + m_iHealth ) / GetMaxHealth() );
+	return flHealth;
 }
 
 //-----------------------------------------------------------------------------
