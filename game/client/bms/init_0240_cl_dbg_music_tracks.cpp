@@ -609,7 +609,12 @@ void CBlackMesaMusicTrackManager::FadeOutTrack( const char *pszTrack )
 
 	if ( cl_dbg_music_tracks.GetBool() )
 	{
+#ifdef PLATFORM_64BITS
+		ConColorMsg( Color( 255, 255, 255, 255 ), "Fading out track %s over %f seconds", pszTrack, flFadeTime );
+#else
 		ConColorMsg( Color( 255, 255, 255, 255 ), "Fading out track %s over %f seconds" );
+#endif
+#line 613
 	}
 
 	m_Operators.AddToTail( new CMusicTrackOperator_FadeOut( &m_Tracks[iTrack], &m_ActiveTracks[iActive], flFadeTime ) );

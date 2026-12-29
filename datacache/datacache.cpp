@@ -1349,7 +1349,12 @@ void CDataCache::OutputItemReport( memhandle_t hItem )
 	name[0] = 0;
 	pSection->GetClient()->GetItemName( pItem->clientId, pItem->pItemData, name, DC_MAX_ITEM_NAME );
 
+#ifdef PLATFORM_64BITS
+	Msg( "\t%16.16s : %12s : 0x%08llx, 0x%p, 0x%p : %s : %s\n",
+#else
 	Msg( "\t%16.16s : %12s : 0x%08x, 0x%p, 0x%p : %s : %s\n", 
+#endif
+#line 1353
 		Q_pretifymem( pItem->size, 2, true ), 
 		pSection->GetName(), 
 		pItem->clientId, pItem->pItemData, hItem,
