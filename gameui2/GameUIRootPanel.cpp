@@ -101,7 +101,7 @@ void CGameUIRootPanel::PostChildPaint()
 	static Color s_White( 255, 255, 255, 255 );
 	m_Overlay.Paint( 0, 0, wide, tall, s_White );
 
-	if ( m_Overlay.m_flTime > FLT_EPSILON )
+	if ( m_Overlay.IsFading() )
 	{
 		SetPostChildPaintEnabled( true );
 	}
