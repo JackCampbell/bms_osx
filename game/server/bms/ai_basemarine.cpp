@@ -2801,9 +2801,9 @@ void CAI_BaseMarine::StartTask( const Task_t *pTask )
 
 	case TASK_MARINE_RESTRAINED_ADVANCE:
 		{
-			int nRunChance = RandomFloat( 0.0f, 1.0f ) < ( ( g_pGameRules->GetSkillLevel() - 1 ) * 0.125f + 0.375f ) * ( HasShotgun() ? 0.5f : 1.0f ) ? 1 : 0;
-			m_bShouldRunWhileAdvancing = RandomFloat( 0.0f, 1.0f ) < nRunChance;
-			m_flRestrainedAdvancePeriod = ( m_bShouldRunWhileAdvancing ? 1.0f : 1.375f ) * RandomFloat( 2.25f, 3.375f );
+			float flRunChance = RandomFloat( 0.0f, 1.0f ) < ( ( g_pGameRules->GetSkillLevel() - 1 ) * 0.125f + 0.375f ) * ( HasShotgun() ? 0.5f : 1.0f ) ? 1 : 0;
+			m_bShouldRunWhileAdvancing = RandomFloat( 0.0f, 1.0f ) < flRunChance;
+			m_flRestrainedAdvancePeriod = RandomFloat( 2.25f, 3.375f ) * ( m_bShouldRunWhileAdvancing ? 1.0f : 1.375f );
 
 			ChainStartTask( m_bShouldRunWhileAdvancing ? TASK_RUN_PATH_TIMED : TASK_WALK_PATH_TIMED, m_flRestrainedAdvancePeriod );
 		}
@@ -3287,8 +3287,8 @@ void CAI_BaseMarine::RunTask( const Task_t *pTask )
 
 				if ( bVisible )
 				{
-					int nRunChance = RandomFloat( 0.0f, 1.0f ) < ( ( g_pGameRules->GetSkillLevel() - 1 ) * 0.125f + 0.375f ) * ( HasShotgun() ? 0.5f : 1.0f ) ? 1 : 0;
-					m_bShouldRunWhileAdvancing = RandomFloat( 0.0f, 1.0f ) < nRunChance;
+					float flRunChance = RandomFloat( 0.0f, 1.0f ) < ( ( g_pGameRules->GetSkillLevel() - 1 ) * 0.125f + 0.375f ) * ( HasShotgun() ? 0.5f : 1.0f ) ? 1 : 0;
+					m_bShouldRunWhileAdvancing = RandomFloat( 0.0f, 1.0f ) < flRunChance;
 
 					GetNavigator()->ClearGoal();
 					Forget( bits_MEMORY_INCOVER );
