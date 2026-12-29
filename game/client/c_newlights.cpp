@@ -295,13 +295,14 @@ void C_NewLightPoint::Activate( void )
 
 inline void C_NewLightPoint::SetupCookieTextureInline( void )
 {
-	m_Light.m_nUnknown34[1] = m_tLightType;
-	m_Light.m_bFaceEnabled[0] = m_bShadowFaceX;
-	m_Light.m_bFaceEnabled[1] = m_bShadowFaceX_Minus;
-	m_Light.m_bFaceEnabled[2] = m_bShadowFaceY;
-	m_Light.m_bFaceEnabled[3] = m_bShadowFaceY_Minus;
-	m_Light.m_bFaceEnabled[4] = m_bShadowFaceZ;
-	m_Light.m_bFaceEnabled[5] = m_bShadowFaceZ_Minus;
+	newLightPoint_t &light = m_Light;
+	light.m_nUnknown34[1] = m_tLightType;
+	light.m_bFaceEnabled[0] = m_bShadowFaceX;
+	light.m_bFaceEnabled[1] = m_bShadowFaceX_Minus;
+	light.m_bFaceEnabled[2] = m_bShadowFaceY;
+	light.m_bFaceEnabled[3] = m_bShadowFaceY_Minus;
+	light.m_bFaceEnabled[4] = m_bShadowFaceZ;
+	light.m_bFaceEnabled[5] = m_bShadowFaceZ_Minus;
 
 	int nShadowType = m_bHasShadow ? m_tLightType + 1 : 0;
 	if ( nr_debug_force_dynamic_on_all_stationary_lights.GetBool() && nShadowType == 2 )
@@ -314,15 +315,15 @@ inline void C_NewLightPoint::SetupCookieTextureInline( void )
 	{
 		m_Light.m_Faces[i].m_nShadowType = m_Light.m_bFaceEnabled[i] ? nShadowType : 0;
 		m_Light.m_Faces[i].m_nShadowRes = nr_debug_force_shadowmap_res.GetInt() >= 0 ? nr_debug_force_shadowmap_res.GetInt() : m_tShadowLod;
-		m_Light.m_Faces[i].m_flParams[1] = m_fDepthBias;
-		m_Light.m_Faces[i].m_flParams[2] = m_fSlopeDepthBias;
-		m_Light.m_Faces[i].m_flParams[3] = m_fNormalBias;
-		m_Light.m_Faces[i].m_flParams[4] = m_fNearZ;
-		m_Light.m_Faces[i].m_flParams[6] = 90.0f;
-		m_Light.m_Faces[i].m_bFlags[0] = m_bSRO_Brush;
-		m_Light.m_Faces[i].m_bFlags[1] = m_bSRO_StaticProp;
-		m_Light.m_Faces[i].m_bFlags[2] = m_bSRO_DynProps;
-		m_Light.m_Faces[i].m_bFlags[3] = m_bSRO_Trans;
+		m_Light.m_Faces[i].m_flDepthBias = m_fDepthBias;
+		m_Light.m_Faces[i].m_flSlopeBias = m_fSlopeDepthBias;
+		m_Light.m_Faces[i].m_flNormalBias = m_fNormalBias;
+		m_Light.m_Faces[i].m_flNearZ = m_fNearZ;
+		m_Light.m_Faces[i].m_flFOV = 90.0f;
+		m_Light.m_Faces[i].m_bSRO_Brush = m_bSRO_Brush;
+		m_Light.m_Faces[i].m_bSRO_StaticProp = m_bSRO_StaticProp;
+		m_Light.m_Faces[i].m_bSRO_DynProps = m_bSRO_DynProps;
+		m_Light.m_Faces[i].m_bSRO_Trans = m_bSRO_Trans;
 	}
 
 	m_Light.m_bHasCookie = bTexLight;
@@ -368,7 +369,7 @@ void C_NewLightPoint::UpdateLight( void )
 	for ( int i = 0; i < 6; i++ )
 	{
 		m_Light.m_Faces[i].m_vecOrigin = m_Light.m_vecOrigin;
-		m_Light.m_Faces[i].m_flParams[5] = m_fRange;
+		m_Light.m_Faces[i].m_flFarZ = m_fRange;
 	}
 
 	if ( bTexLight )
@@ -534,14 +535,15 @@ void C_NewLightPoint::UpdateVisibility()
 int C_NewLightPoint::DrawModel( int flags )
 {
 	m_Light.m_bDrawnThisFrame = true;
-	newLightShadowFace_t *pFaces = m_Light.m_Faces;
 	for ( int i = 0; i < 6; i++ )
 	{
-		newLightShadowFace_t &face = pFaces[i];
-		if ( face.m_nShadowType > 0 && ( face.m_nShadowType != 1 || !face.m_bRendered ) )
+		newLightShadowFace_t &face = m_Light.m_Faces[i];
+		if ( m_Light.m_Faces[i].HasShadow() )
 		{
-			face.m_nUpdateCount++;
+			if ( face.m_nShadowType == NEWLIGHT_SHADOW_STATIC && face.m_bRendered )
+				continue;
 			face.m_bNeedsUpdate = true;
+			face.m_nUpdateCount++;
 		}
 	}
 	return 0;
@@ -695,18 +697,17 @@ void C_NewLightSpot::SetupCookieTexture( void )
 		nShadowType = 3;
 	}
 
-	newLightShadowFace_t &face = m_Light.m_Face;
-	face.m_nShadowType = nShadowType;
-	face.m_nShadowRes = nr_debug_force_shadowmap_res.GetInt() < 0 ? m_tShadowLod : nr_debug_force_shadowmap_res.GetInt();
-	face.m_bFlags[0] = m_bSRO_Brush;
-	face.m_flParams[1] = m_fDepthBias;
-	face.m_bFlags[1] = m_bSRO_StaticProp;
-	face.m_flParams[2] = m_fSlopeDepthBias;
-	face.m_bFlags[2] = m_bSRO_DynProps;
-	face.m_flParams[3] = m_fNormalBias;
-	face.m_bFlags[3] = m_bSRO_Trans;
-	face.m_flParams[4] = m_fNearZ;
-	face.m_flShadowRadius = m_fShadowRadius;
+	m_Light.m_Face.m_nShadowType = nShadowType;
+	m_Light.m_Face.m_nShadowRes = nr_debug_force_shadowmap_res.GetInt() >= 0 ? nr_debug_force_shadowmap_res.GetInt() : m_tShadowLod;
+	m_Light.m_Face.m_flDepthBias = m_fDepthBias;
+	m_Light.m_Face.m_flSlopeBias = m_fSlopeDepthBias;
+	m_Light.m_Face.m_flNormalBias = m_fNormalBias;
+	m_Light.m_Face.m_flNearZ = m_fNearZ;
+	m_Light.m_Face.m_bSRO_Brush = m_bSRO_Brush;
+	m_Light.m_Face.m_bSRO_StaticProp = m_bSRO_StaticProp;
+	m_Light.m_Face.m_bSRO_DynProps = m_bSRO_DynProps;
+	m_Light.m_Face.m_bSRO_Trans = m_bSRO_Trans;
+	m_Light.m_Face.m_flShadowRadius = m_fShadowRadius;
 
 	m_Light.m_bHasCookie = bTexLight;
 	if ( bTexLight )
@@ -719,6 +720,13 @@ void C_NewLightSpot::SetupCookieTexture( void )
 			m_Light.m_CookieTexture.Init( materials->FindTexture( texName, TEXTURE_GROUP_CLIENT_EFFECTS, true, nFlags ) );
 		}
 	}
+}
+
+static inline Vector DirectionFromAngles( QAngle angles )
+{
+	Vector vecForward;
+	AngleVectors( angles, &vecForward );
+	return vecForward.Normalized();
 }
 
 void C_NewLightSpot::UpdateLight( void )
@@ -748,55 +756,17 @@ void C_NewLightSpot::UpdateLight( void )
 		angWork.x *= -1.0f;
 	}
 	angWork.z = 0.0f;
-	QAngle angTemp( angWork.x, angWork.y, angWork.z );
-	{
-		Vector vecForward;
-		AngleVectors( angTemp, &vecForward );
-		m_Light.m_vecDirection = vecForward.Normalized();
-	}
+	m_Light.m_vecDirection = DirectionFromAngles( angWork );
 	m_Light.m_Face.m_angAngles.Init( angWork.x, angWork.y, 0.0f );
 	m_Light.m_Face.m_vecOrigin = m_Light.m_vecOrigin;
 	m_Light.m_flOuterAngle = DEG2RAD( phi );
 	m_Light.m_flInnerAngle = DEG2RAD( theta );
 	m_Light.m_flUnknown4c = angularFallOff;
 
-	float flRange = m_Light.m_flRange;
-	float flRadius = flRange;
-	if ( !nr_debug_light_mesh_volumesize_large.GetBool() )
-	{
-		float flHalfAngle = m_Light.m_flOuterAngle * 0.5f;
-		if ( flHalfAngle <= DEG2RAD( 88.0f ) || flHalfAngle >= DEG2RAD( 92.0f ) )
-		{
-			float flAngle = flHalfAngle + DEG2RAD( 1.0f );
-			flRadius = ( flRange / ( fabsf( cosf( flAngle ) ) + FLT_MIN ) ) * fabsf( sinf( flAngle ) ) + 1.0f;
-		}
-	}
+	m_Light.ComputeBounds();
 
-	m_Light.m_vecUnknown188 = m_Light.m_vecOrigin;
-	m_Light.m_vecUnknown194 = m_Light.m_vecOrigin;
-
-	Vector vecDir = m_Light.m_vecDirection;
-	vecDir.NormalizeInPlace();
-	Vector vecRight( -vecDir.y, vecDir.x, 0.0f );
-	VectorNormalize( vecRight );
-	VectorNormalize( vecRight );
-	Vector vecUp = CrossProduct( vecDir, vecRight );
-	Vector vecEnd = m_Light.m_vecOrigin + vecDir * flRange;
-
-	AddPointToBounds( vecEnd + m_Light.m_vecOrigin, m_Light.m_vecUnknown188, m_Light.m_vecUnknown194 );
-	vecRight *= flRadius;
-	vecUp *= flRadius;
-	AddPointToBounds( m_Light.m_vecOrigin + vecRight + vecUp, m_Light.m_vecUnknown188, m_Light.m_vecUnknown194 );
-	AddPointToBounds( m_Light.m_vecOrigin + vecRight - vecUp, m_Light.m_vecUnknown188, m_Light.m_vecUnknown194 );
-	AddPointToBounds( m_Light.m_vecOrigin - vecRight + vecUp, m_Light.m_vecUnknown188, m_Light.m_vecUnknown194 );
-	AddPointToBounds( m_Light.m_vecOrigin - vecRight - vecUp, m_Light.m_vecUnknown188, m_Light.m_vecUnknown194 );
-	AddPointToBounds( vecEnd + vecRight + vecUp, m_Light.m_vecUnknown188, m_Light.m_vecUnknown194 );
-	AddPointToBounds( vecEnd + vecRight - vecUp, m_Light.m_vecUnknown188, m_Light.m_vecUnknown194 );
-	AddPointToBounds( vecEnd - vecRight + vecUp, m_Light.m_vecUnknown188, m_Light.m_vecUnknown194 );
-	AddPointToBounds( vecEnd - vecRight - vecUp, m_Light.m_vecUnknown188, m_Light.m_vecUnknown194 );
-
-	m_Light.m_Face.m_flParams[5] = m_fRange;
-	m_Light.m_Face.m_flParams[6] = ( m_fShadowFOV > 0.001f ) ? m_fShadowFOV : phi;
+	m_Light.m_Face.m_flFarZ = m_fRange;
+	m_Light.m_Face.m_flFOV = ( m_fShadowFOV > 0.001f ) ? m_fShadowFOV : phi;
 
 	if ( m_Light.m_bHasCookie )
 	{

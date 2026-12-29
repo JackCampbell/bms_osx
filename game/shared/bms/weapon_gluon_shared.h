@@ -43,9 +43,10 @@ inline float GluonNoiseHash( int n )
 // x is 16.16 fixed point
 inline float GluonNoise( int x )
 {
-	int i = x >> 16;
-	float flNoise0 = GluonNoiseHash( i );
-	float flNoise1 = GluonNoiseHash( i + 1 );
+	int i0 = x >> 16;
+	int i1 = ( x >> 16 ) + 1;
+	float flNoise0 = GluonNoiseHash( i0 );
+	float flNoise1 = GluonNoiseHash( i1 );
 	float f = ( 1.0f - cosf( ( x & 0xffff ) / 65536.0f * M_PI ) ) * 0.5f;
 	return flNoise0 * ( 1.0f - f ) + flNoise1 * f;
 }
@@ -109,6 +110,9 @@ public:
 	CMaterialReference m_MainBeamMaterial[2];
 	CMaterialReference m_GlowMaterial[2];
 	CMaterialReference m_SpiralBeamMaterial[2];
+
+private:
+	void AddGlobalNoise( const Vector &vecForward, const Vector &vecRight, const Vector &vecUp, float flLength, float t, Vector &vecPoint );
 };
 #endif
 
@@ -168,7 +172,7 @@ public:
 	void			KillEffect( CNewParticleEffect **ppEffect );
 	void			CreateBeamEndEffect( C_BaseAnimating *pEntity, int iAttachment, const Vector &vecStart, const Vector &vecEnd );
 	void			DispatchGluonEffect( const char *pszName, ParticleAttachment_t iAttachType, C_BaseEntity *pEntity, int iAttachment );
-	void			StartupEffects( C_BaseAnimating *pEntity, int iAttachment, int nUnused = 0 );
+	void			StartupEffects( C_BaseAnimating *pEntity, int iAttachment, const Vector &vecStart );
 	CNewParticleEffect *CreateGluonEffect( CParticleProperty *pParticleProp, const char *pszName, ParticleAttachment_t iAttachType );
 	void			StopGluonEffect( CParticleProperty *pParticleProp, const char *pszName );
 	void			StopGluonEffects( C_BaseEntity *pEntity );

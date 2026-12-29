@@ -198,7 +198,7 @@ void CNewPostProcess::ResetLevelState()
 	m_bUnknown32c = false;
 	m_bUnknown32d = false;
 	m_bUnknown32e = false;
-	m_bActive = np_active.GetInt() > 0;
+	m_bActive = np_active.GetInt() >= 1;
 	m_bUnknown330 = false;
 	m_bUnknown331 = false;
 #ifdef PLATFORM_64BITS
@@ -236,7 +236,7 @@ void CNewPostProcess::ResetLevelState()
 	m_pMaterials704[1] = NULL;
 	m_pMaterials704[2] = NULL;
 	m_pMaterials704[3] = NULL;
-	m_nUnknown6e0[0] = ( 4 - np_xbowscope_quality.GetInt() > 0 ) ? (int)powf( 2.0f, (float)( 4 - np_xbowscope_quality.GetInt() ) ) : 1;
+	m_nUnknown6e0[0] = powf( 2.0f, MAX( 4 - np_xbowscope_quality.GetInt(), 0 ) );
 	m_nUnknown6e0[1] = 0;
 	m_nUnknown6e0[2] = 0;
 	m_pXogGlobal = NULL;
@@ -1217,22 +1217,22 @@ void CNewPostProcess::RenderXog( const CViewSetup &view, const bool *pFlags )
 // [9] crossbow scope allowed, [11] directional god rays, [12] point god rays.
 static FORCEINLINE bool ShouldRenderScopePostProcess()
 {
+	bool bResult = true;
 	C_BlackMesaPlayer *pPlayer = static_cast< C_BlackMesaPlayer * >( GetLocalOrObservedPlayer() );
-	if ( pPlayer )
-	{
-		C_BlackMesaBaseWeapon *pWeapon = pPlayer->GetActiveBlackMesaWeapon();
+	if ( !pPlayer )
+		return false;
+
+	C_BlackMesaBaseWeapon *pWeapon = pPlayer->GetActiveBlackMesaWeapon();
 #if defined( _MSC_VER ) || defined( PLATFORM_64BITS )
-		if ( pWeapon && pWeapon->Has3DScope() && pWeapon->InIronsights() && !pPlayer->IsUsingClassicZoom() &&
-			pWeapon->InIronsightsScopePostprocess() )
+	if ( !pWeapon || !pWeapon->Has3DScope() || !pWeapon->InIronsights() || pPlayer->IsUsingClassicZoom() ||
+		!pWeapon->InIronsightsScopePostprocess() )
 #else
-		if ( pWeapon && pWeapon->Has3DScope() && pWeapon->InIronsights() && !*( (bool *)pPlayer + 0x17e4 ) &&
-			!g_pGameRules->IsMultiplayer() && pWeapon->InIronsightsScopePostprocess() )
+	if ( !pWeapon || !pWeapon->Has3DScope() || !pWeapon->InIronsights() || *( (bool *)pPlayer + 0x17e4 ) ||
+		g_pGameRules->IsMultiplayer() || !pWeapon->InIronsightsScopePostprocess() )
 #endif
-		{
-			return true;
-		}
-	}
-	return false;
+		bResult = false;
+
+	return bResult;
 }
 
 void CNewPostProcess::Render( const CViewSetup &view, const bool *pFlags )
@@ -1246,7 +1246,7 @@ void CNewPostProcess::Render( const CViewSetup &view, const bool *pFlags )
 
 	CViewRender *pView = CViewRender::GetMainView();
 
-	if ( !m_bUnknown330 || np_quality.GetInt() <= 0 )
+	if ( !m_bUnknown330 || np_quality.GetInt() < 1 )
 	{
 		bool bScope = ShouldRenderScopePostProcess();
 		if ( pView )
@@ -1286,18 +1286,18 @@ void CNewPostProcess::Render( const CViewSetup &view, const bool *pFlags )
 			static_cast< C_NewLightDir * >( pRays->m_pOwner )->UpdateGodRays();
 
 			Vector vecPos;
-			if ( np_gr_override_angles.GetInt() )
+			if ( !np_gr_override_angles.GetInt() )
 			{
-				QAngle angRays( flColor[0], flColor[1], flColor[2] );
-				angRays.x = -angRays.x;
-				angRays.z = 0.0f;
-				Vector vecForward;
-				AngleVectors( angRays, &vecForward );
-				vecPos = vecForward * -np_gr_pushbackdistance.GetFloat();
+				vecPos = pRays->m_vecDirection;
 			}
 			else
 			{
-				vecPos = pRays->m_vecDirection;
+				QAngle angRays( flColor[0], flColor[1], flColor[2] );
+				angRays.x *= -1.0f;
+				angRays.z *= 0.0f;
+				Vector vecForward;
+				AngleVectors( angRays, &vecForward );
+				vecPos = vecForward * -np_gr_pushbackdistance.GetFloat();
 			}
 
 			Vector4D vecScreen;
@@ -1374,14 +1374,14 @@ void CNewPostProcess::Render( const CViewSetup &view, const bool *pFlags )
 			m_pMeshes49c[0]->Draw();
 			pRenderContext->PopRenderTargetAndViewport();
 
-			int nPasses = np_gr_quality_pass_count.GetInt();
+			int nPasses = np_gr_quality_pass_count.GetInt() - 1;
 			pRenderContext->SetGodRayMask( m_Texture490 );
 			pRenderContext->SetGodRayBlur( m_Textures494[1] );
 			pRenderContext->PushRenderTargetAndViewport( m_Textures494[1] );
 			pRenderContext->Bind( m_pGRBlurMaterials[0] );
 			m_pMeshes49c[0]->Draw();
 			pRenderContext->PopRenderTargetAndViewport();
-			for ( int j = 0; j < nPasses - 1; j++ )
+			for ( int j = 0; j < nPasses; j++ )
 			{
 #ifdef PLATFORM_64BITS
 				if ( j % 2 == 0 )
@@ -1471,13 +1471,25 @@ void CNewPostProcess::Render( const CViewSetup &view, const bool *pFlags )
 			m_GodRayState.m_flWeight = pRays->m_flWeight;
 			m_GodRayState.m_flDecay = pRays->m_flDecay;
 			m_GodRayState.m_flExposure = pRays->m_flExposure;
+#ifdef _MSC_VER
+			m_GodRayState.m_flRadius = pRays->m_flDiskRadius;
+#else
 			m_GodRayState.m_flRadius = 0.0f;
+#endif
 			m_GodRayState.m_flDistFactor = pRays->m_flDistFactor;
 			m_GodRayState.m_vecColorRays = pRays->m_vecColorRays;
 			m_GodRayState.m_vecColorInner = pRays->m_vecColorInner;
+#ifdef _MSC_VER
+			m_GodRayState.m_flInnerRadius = pRays->m_flDiskInnerSizePercent * m_GodRayState.m_flRadius;
+#else
 			m_GodRayState.m_flInnerRadius = 0.0f;
+#endif
 			m_GodRayState.m_vecColorOuter = pRays->m_vecColorOuter;
+#ifdef _MSC_VER
+			m_GodRayState.m_flOuterWidth = m_GodRayState.m_flRadius - m_GodRayState.m_flInnerRadius;
+#else
 			m_GodRayState.m_flOuterWidth = 0.0f;
+#endif
 			m_GodRayState.m_vecEllipse0.x = pRays->m_flEll_FR_ConstA;
 			m_GodRayState.m_vecEllipse0.y = pRays->m_flEll_FR_ConstB;
 			m_GodRayState.m_vecEllipse0.z = pRays->m_flEll_SR_ConstA;
@@ -1507,14 +1519,17 @@ void CNewPostProcess::Render( const CViewSetup &view, const bool *pFlags )
 			m_pMeshes49c[0]->Draw();
 			pRenderContext->PopRenderTargetAndViewport();
 
-			int nPasses = np_gr_quality_pass_count.GetInt();
+			int nPasses = np_gr_quality_pass_count.GetInt() - 1;
 			pRenderContext->SetGodRayMask( m_Texture490 );
 			pRenderContext->SetGodRayBlur( m_Textures494[1] );
 			pRenderContext->PushRenderTargetAndViewport( m_Textures494[1] );
 			pRenderContext->Bind( m_pGRBlurMaterials[0] );
 			m_pMeshes49c[0]->Draw();
 			pRenderContext->PopRenderTargetAndViewport();
-			for ( int j = 0; j < nPasses - 1; j++ )
+#ifdef _MSC_VER
+			ITexture *pLastPass = NULL;
+#endif
+			for ( int j = 0; j < nPasses; j++ )
 			{
 #ifdef PLATFORM_64BITS
 				if ( j % 2 == 0 )
@@ -1522,12 +1537,18 @@ void CNewPostProcess::Render( const CViewSetup &view, const bool *pFlags )
 				if ( i % 2 == 0 )
 #endif
 				{
+#ifdef _MSC_VER
+					pLastPass = m_Textures494[1];
+#endif
 					pRenderContext->SetGodRayMask( m_Textures494[1] );
 					pRenderContext->SetGodRayBlur( m_Textures494[0] );
 					pRenderContext->PushRenderTargetAndViewport( m_Textures494[0] );
 				}
 				else
 				{
+#ifdef _MSC_VER
+					pLastPass = m_Textures494[0];
+#endif
 					pRenderContext->SetGodRayMask( m_Textures494[0] );
 					pRenderContext->SetGodRayBlur( m_Textures494[1] );
 					pRenderContext->PushRenderTargetAndViewport( m_Textures494[1] );
@@ -1536,6 +1557,18 @@ void CNewPostProcess::Render( const CViewSetup &view, const bool *pFlags )
 				m_pMeshes49c[0]->Draw();
 				pRenderContext->PopRenderTargetAndViewport();
 			}
+
+#ifdef _MSC_VER
+			if ( pRays->m_bEnableWorldSpace )
+			{
+				pRenderContext->PushRenderTargetAndViewport( pRenderContext->GetRenderTarget() );
+				pRenderContext->SetRenderTargetEx( 1, pLastPass );
+				pRenderContext->Bind( m_pGRDiskMaterial );
+				m_pMeshes49c[1]->Draw();
+				pRenderContext->SetRenderTargetEx( 1, NULL );
+				pRenderContext->PopRenderTargetAndViewport();
+			}
+#endif
 
 			pRenderContext->PushRenderTargetAndViewport( pRenderContext->GetRenderTarget() );
 			int nMatIdx = pRays->m_nGodRaysType > 0 ? 3 : 0;

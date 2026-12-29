@@ -18,6 +18,7 @@ public:
 	DECLARE_CLIENTCLASS();
 
 	C_NihiAnimeBeam();
+	virtual ~C_NihiAnimeBeam() {}
 
 	virtual void	Spawn( void );
 	virtual void	OnDataChanged( DataUpdateType_t updateType );

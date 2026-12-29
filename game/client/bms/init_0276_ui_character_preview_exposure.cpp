@@ -245,7 +245,6 @@ void ProxyUICharacterPreview::UpdateCamera()
 	if ( w <= 0 || h <= 0 )
 		return;
 
-#ifdef _MSC_VER
 	float flHeight = 72.0f;
 	if ( m_RootMDL.m_MDL.GetMDL() != MDLHANDLE_INVALID )
 	{
@@ -258,31 +257,9 @@ void ProxyUICharacterPreview::UpdateCamera()
 		}
 	}
 
-	flHeight *= 0.5f;
-	float flFOV = RAD2DEG( 2.0f * atan( flHeight * 1.12f * w / h / 128.0f ) );
+	float flFOV = RAD2DEG( 2.0f * atan( flHeight * 0.5f * 1.12f * w / h / 128.0f ) );
 	SetCameraFOV( flFOV );
-	SetCameraOffset( Vector( -128.0f, 0.0f, flHeight ) );
-#else
-	float flHeight = 72.0f;
-	float flCenter = 36.0f;
-	if ( m_RootMDL.m_MDL.GetMDL() != MDLHANDLE_INVALID )
-	{
-		studiohdr_t *pStudioHdr = mdlcache->GetStudioHdr( m_RootMDL.m_MDL.GetMDL() );
-		if ( pStudioHdr )
-		{
-			float flHullHeight = pStudioHdr->hull_max.z - pStudioHdr->hull_min.z;
-			if ( flHullHeight > 1.0f )
-			{
-				flHeight = flHullHeight;
-				flCenter = flHullHeight * 0.5f;
-			}
-		}
-	}
-
-	float flFOV = RAD2DEG( 2.0f * atan( (float)w * 0.56f * flHeight / (float)h / 128.0f ) );
-	SetCameraFOV( flFOV );
-	SetCameraOffset( Vector( -128.0f, 0.0f, flCenter ) );
-#endif
+	SetCameraOffset( Vector( -128.0f, 0.0f, flHeight * 0.5f ) );
 	SetCameraPositionAndAngles( vec3_origin, QAngle( 0.0f, m_flYaw, 0.0f ) );
 }
 

@@ -202,6 +202,30 @@ struct FrustumCache_t
 FrustumCache_t *FrustumCache( void );
 
 //-----------------------------------------------------------------------------
+// Which G-buffer and post process passes a view renders. All clear without a G-buffer.
+//-----------------------------------------------------------------------------
+struct WorldViewFlags_t
+{
+	bool m_bUnknown0 = false;
+	bool m_bUnknown1 = false;
+	bool m_bUnknown2 = false;
+	bool m_bUnknown3 = false;
+	bool m_bUnknown4 = false;
+	bool m_bUnknown5 = false;
+	bool m_bUnknown6 = false;
+	bool m_bUnknown7 = false;
+	bool m_bUnknown8 = false;
+	bool m_bUnknown9 = false;
+	bool m_bUnknown10 = false;
+	bool m_bUnknown11 = false;
+	bool m_bUnknown12 = false;
+	bool m_bUnknown13 = false;
+	bool m_bUnknown14 = false;
+	bool m_bUnknown15 = false;
+};
+
+
+//-----------------------------------------------------------------------------
 // Base class for 3d views
 //-----------------------------------------------------------------------------
 class CRendering3dView : public CBase3dView
@@ -302,7 +326,7 @@ protected:
 	};
 	CUtlVectorFixedGrowable< DelayedRefract_t, 256 > m_DelayedRefracts;
 public:
-	bool m_bUnknownFlags[16];
+	WorldViewFlags_t m_ViewFlags;
 };
 
 
