@@ -209,6 +209,9 @@ struct newLightPoint_t
 		}
 	}
 
+	bool IsCulled( const Frustum_t &frustum );
+	bool IsInside( const Vector &vecEye, float flZNear, float flThreshold );
+
 	// Bounding box of the light's range (m_vecUnknown498/m_vecUnknown4a4)
 	void ComputeBounds()
 	{
@@ -272,6 +275,8 @@ struct newLightSpot_t
 	newLightSpot_t() { Reset(); }
 
 	virtual void Reset();
+
+	bool IsCulled( const Frustum_t &frustum );
 
 	FORCEINLINE void	ComputeBounds();
 
