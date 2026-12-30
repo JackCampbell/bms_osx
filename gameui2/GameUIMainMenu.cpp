@@ -21,14 +21,17 @@ using namespace vgui;
 
 #define MAINMENU_ANIM_TIME	0.2f
 
-inline int MainMenuVisibleFlagIndex( const char *pszFlag )
+inline void GetMainMenuVisibleFlag( const char *pszFlag, int &nFlag )
 {
 	if ( pszFlag && pszFlag[0] )
 	{
 		if ( !V_stricmp( "InGame", pszFlag ) )
-			return MAINMENU_FLAG_INGAME;
+		{
+			nFlag = MAINMENU_FLAG_INGAME;
+			return;
+		}
 	}
-	return MAINMENU_FLAG_INVALID;
+	nFlag = MAINMENU_FLAG_INVALID;
 }
 
 inline int ParseMainMenuVisibleFlags( const char *pszFlags, const char *pszSeparators )
@@ -43,7 +46,9 @@ inline int ParseMainMenuVisibleFlags( const char *pszFlags, const char *pszSepar
 		int nFlags = 0;
 		for ( char *pszToken = strtok( szFlags, pszSeparators ); pszToken; pszToken = strtok( NULL, pszSeparators ) )
 		{
-			nFlags |= 1 << MainMenuVisibleFlagIndex( pszToken );
+			int nFlag;
+			GetMainMenuVisibleFlag( pszToken, nFlag );
+			nFlags |= 1 << nFlag;
 		}
 		return nFlags & ~( 1 << MAINMENU_FLAG_INVALID );
 }

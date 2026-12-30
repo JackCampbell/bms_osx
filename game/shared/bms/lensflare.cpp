@@ -1259,19 +1259,22 @@ const Vector& C_Lensflare::GetRenderOrigin()
 	return vOrigin;
 }
 
+static inline bool GetFlareParamsLength( const char *pszParams, int &nLength )
+{
+	for ( nLength = 0; nLength != 64; nLength++ )
+	{
+		if ( pszParams[nLength] == '\0' )
+			return true;
+	}
+	return false;
+}
+
 bool C_Lensflare::ParseFlareParams( LensflareData_t *pFlare )
 {
 	const char *pszParams = pFlare->m_pszParams;
 
-	unsigned int nLength = 0;
-	while ( pszParams[nLength] != '\0' )
-	{
-		nLength++;
-		if ( nLength == 64 )
-			break;
-	}
-
-	if ( nLength == 0 || nLength == 64 )
+	int nLength;
+	if ( !GetFlareParamsLength( pszParams, nLength ) )
 		return false;
 
 	char szTokens[5][16];
@@ -1279,37 +1282,40 @@ bool C_Lensflare::ParseFlareParams( LensflareData_t *pFlare )
 	int nChar = 0;
 	bool bInToken = false;
 
-	for ( unsigned int i = 0; i < nLength; i++ )
+	for ( int i = 0; i < nLength; i++ )
 	{
 		char c = pszParams[i];
 		if ( c == ' ' )
 		{
 			if ( bInToken )
 			{
-				nTokens++;
 				bInToken = false;
+				nTokens++;
 			}
 		}
 		else
 		{
 			if ( !bInToken )
+			{
+				bInToken = true;
 				nChar = 0;
-			if ( nTokens > 4 )
+			}
+
+			if ( nTokens >= 5 )
 				return false;
-			if ( nChar > 14 )
+			if ( nChar + 1 >= 16 )
 				return false;
 
 			szTokens[nTokens][nChar] = c;
 			szTokens[nTokens][nChar + 1] = '\0';
 			nChar++;
-			bInToken = true;
 		}
 	}
 
 	if ( bInToken )
 		nTokens++;
 
-	if ( nTokens == 0 )
+	if ( nTokens <= 0 )
 		return false;
 
 	for ( int i = nTokens; i < 5; i++ )
@@ -1318,54 +1324,51 @@ bool C_Lensflare::ParseFlareParams( LensflareData_t *pFlare )
 	if ( !strcmp( "CLA", szTokens[0] ) || !strcmp( "DISK", szTokens[0] ) )
 	{
 		pFlare->m_nShape = LENSFLARE_SHAPE_CLA;
-		if ( nTokens != 4 && nTokens != 5 )
+		if ( nTokens < 4 || nTokens > 5 )
 			return false;
 
-		pFlare->m_flParams[0] = atof( szTokens[1] );
-		pFlare->m_flParams[1] = atof( szTokens[2] );
-		pFlare->m_flParams[2] = atof( szTokens[3] );
-		pFlare->m_bRotate = false;
+		pFlare->m_Params.m_Disk.m_flPosition = atof( szTokens[1] );
+		pFlare->m_Params.m_Disk.m_flWidth = atof( szTokens[2] );
+		pFlare->m_Params.m_Disk.m_flHeight = atof( szTokens[3] );
+		pFlare->m_Params.m_Disk.m_bRotate = false;
 		if ( nTokens == 5 && szTokens[4][0] == '1' && szTokens[4][1] == '\0' )
-			pFlare->m_bRotate = true;
+			pFlare->m_Params.m_Disk.m_bRotate = true;
 		return true;
 	}
-	else if ( strcmp( "DISKH", szTokens[0] ) != 0 )
-	{
-		if ( !strcmp( "BOW", szTokens[0] ) )
-		{
-			if ( nTokens != 2 )
-				return false;
-
-			pFlare->m_nShape = LENSFLARE_SHAPE_BOW;
-			pFlare->m_flParams[0] = atof( szTokens[1] );
-			return true;
-		}
-		else if ( !strcmp( "RAY", szTokens[0] ) )
-		{
-			pFlare->m_nShape = LENSFLARE_SHAPE_RAY;
-			if ( nTokens != 3 )
-				return false;
-
-			pFlare->m_flParams[0] = atof( szTokens[1] );
-			pFlare->m_flParams[1] = atof( szTokens[2] );
-			return true;
-		}
-
-		pFlare->m_nShape = LENSFLARE_SHAPE_NONE;
-		return false;
-	}
-	else
+	else if ( !strcmp( "DISKH", szTokens[0] ) )
 	{
 		pFlare->m_nShape = LENSFLARE_SHAPE_DISKH;
 		if ( nTokens != 5 )
 			return false;
 
-		pFlare->m_flParams[0] = atof( szTokens[1] );
-		pFlare->m_flParams[1] = atof( szTokens[2] );
-		pFlare->m_flParams[2] = atof( szTokens[3] );
-		pFlare->m_flParam3 = atof( szTokens[4] );
+		pFlare->m_Params.m_DiskH.m_flPosition = atof( szTokens[1] );
+		pFlare->m_Params.m_DiskH.m_flWidth = atof( szTokens[2] );
+		pFlare->m_Params.m_DiskH.m_flHeight = atof( szTokens[3] );
+		pFlare->m_Params.m_DiskH.m_flOffset = atof( szTokens[4] );
 		return true;
 	}
+	else if ( !strcmp( "BOW", szTokens[0] ) )
+	{
+		if ( nTokens != 2 )
+			return false;
+
+		pFlare->m_nShape = LENSFLARE_SHAPE_BOW;
+		pFlare->m_Params.m_Bow.m_flWidth = atof( szTokens[1] );
+		return true;
+	}
+	else if ( !strcmp( "RAY", szTokens[0] ) )
+	{
+		pFlare->m_nShape = LENSFLARE_SHAPE_RAY;
+		if ( nTokens != 3 )
+			return false;
+
+		pFlare->m_Params.m_Ray.m_flWidth = atof( szTokens[1] );
+		pFlare->m_Params.m_Ray.m_flHeight = atof( szTokens[2] );
+		return true;
+	}
+
+	pFlare->m_nShape = LENSFLARE_SHAPE_NONE;
+	return false;
 }
 
 void LensflareWorldToScreen( const Vector &vecWorld, const Vector2D &vecScreen, Vector2D &vecOut )
@@ -1494,9 +1497,9 @@ void C_Lensflare::DrawFlare( float flBrightness, Vector vecOrigin, LensflareData
 
 	float flPos;
 	if ( pFlare->m_nShape == LENSFLARE_SHAPE_CLA )
-		flPos = pFlare->m_flParams[0];
+		flPos = pFlare->m_Params.m_Disk.m_flPosition;
 	else if ( pFlare->m_nShape == LENSFLARE_SHAPE_DISKH )
-		flPos = pFlare->m_flParams[0];
+		flPos = pFlare->m_Params.m_DiskH.m_flPosition;
 	else
 		flPos = 0.0f;
 
@@ -1552,27 +1555,27 @@ void C_Lensflare::DrawFlare( float flBrightness, Vector vecOrigin, LensflareData
 
 		if ( pFlare->m_nShape == LENSFLARE_SHAPE_CLA )
 		{
-			flWidth = pFlare->m_flParams[1];
-			flHeight = pFlare->m_flParams[2];
+			flWidth = pFlare->m_Params.m_Disk.m_flWidth;
+			flHeight = pFlare->m_Params.m_Disk.m_flHeight;
 		}
 		else if ( pFlare->m_nShape == LENSFLARE_SHAPE_DISKH )
 		{
-			flWidth = pFlare->m_flParams[1];
-			flHeight = pFlare->m_flParams[2];
+			flWidth = pFlare->m_Params.m_DiskH.m_flWidth;
+			flHeight = pFlare->m_Params.m_DiskH.m_flHeight;
 		}
 		else if ( pFlare->m_nShape == LENSFLARE_SHAPE_RAY )
 		{
-			flWidth = pFlare->m_flParams[0];
-			flHeight = pFlare->m_flParams[1];
+			flWidth = pFlare->m_Params.m_Ray.m_flWidth;
+			flHeight = pFlare->m_Params.m_Ray.m_flHeight;
 		}
 		flWidth = vecScreen.y * flWidth * 0.01f * flSize;
 		flHeight = vecScreen.y * flHeight * 0.01f * flSize;
 
 		float y;
-		if ( pFlare->m_nShape == LENSFLARE_SHAPE_CLA && pFlare->m_bRotate )
+		if ( pFlare->m_nShape == LENSFLARE_SHAPE_CLA && pFlare->m_Params.m_Disk.m_bRotate )
 		{
 			flAngle = atan2f( vecFlare.y - vecCenter.y, vecFlare.x - vecCenter.x );
-			if ( pFlare->m_flParams[0] >= 0.0f )
+			if ( pFlare->m_Params.m_Disk.m_flPosition >= 0.0f )
 				flAngle -= 1.5708f;
 			else
 				flAngle += 1.5708f;
@@ -1580,7 +1583,7 @@ void C_Lensflare::DrawFlare( float flBrightness, Vector vecOrigin, LensflareData
 		}
 		else if ( pFlare->m_nShape == LENSFLARE_SHAPE_DISKH )
 		{
-			y = vecFlare.y - pFlare->m_flParam3 * vecScreen.y * 0.01f;
+			y = vecFlare.y - pFlare->m_Params.m_DiskH.m_flOffset * vecScreen.y * 0.01f;
 		}
 		else
 		{
@@ -1591,7 +1594,7 @@ void C_Lensflare::DrawFlare( float flBrightness, Vector vecOrigin, LensflareData
 	}
 	else if ( pFlare->m_nShape == LENSFLARE_SHAPE_BOW )
 	{
-		float flWidth = flDist * pFlare->m_flParams[0];
+		float flWidth = flDist * pFlare->m_Params.m_Bow.m_flWidth;
 		float flAngle = atan2f( vecFlare.y - vecCenter.y, vecFlare.x - vecCenter.x ) - 1.5708f;
 		DrawFlareQuad( pFlare->m_Material, (int)( flX - flWidth * 0.5f ), (int)( ( vecScreen.y - flY ) - flWidth ), (int)flWidth, (int)flWidth, drawColor, -flAngle );
 	}

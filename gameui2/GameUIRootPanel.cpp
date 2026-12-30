@@ -285,6 +285,9 @@ void CGameUIRootPanel::ShowPanel( int ePanel, KeyValues *pData, CGameUIBasePanel
 		pPanel->SetVisible( false );
 	}
 
+	if ( !pPanel )
+		return;
+
 	m_hPanels[ePanel] = pPanel;
 	pPanel->SetData( pData );
 	pPanel->AddActionSignalTarget( this );
