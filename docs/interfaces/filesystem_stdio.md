@@ -41,9 +41,9 @@ Interfaces provided by `filesystem_stdio.dll` on Windows and `filesystem_stdio.s
 | 2 | 2 | `void *QueryInterface( const char *pInterfaceName )` | From `IAppSystem`. Here's where systems can access other interfaces implemented by this object Returns NULL if it doesn't implement the requested interface |
 | 3 | 3 | `InitReturnVal_t Init()` | From `IAppSystem`. Init, shutdown |
 | 4 | 4 | `void Shutdown()` | From `IAppSystem`. |
-| 5 | 5 | `const AppSystemInfo_t* GetDependencies()` | **Added for Black Mesa.** From `IAppSystem`. Returns all dependent libraries |
-| 6 | 6 | `AppSystemTier_t GetTier()` | **Added for Black Mesa.** From `IAppSystem`. Returns the tier |
-| 7 | 7 | `void Reconnect( CreateInterfaceFn factory, const char *pInterfaceName )` | **Added for Black Mesa.** From `IAppSystem`. Reconnect to a particular interface |
+| 5 | 5 | `const AppSystemInfo_t* GetDependencies()` | From `IAppSystem`. Returns all dependent libraries |
+| 6 | 6 | `AppSystemTier_t GetTier()` | From `IAppSystem`. Returns the tier |
+| 7 | 7 | `void Reconnect( CreateInterfaceFn factory, const char *pInterfaceName )` | From `IAppSystem`. Reconnect to a particular interface |
 | 8 | 8 | `bool IsSteam() const` |  |
 | 9 | 9 | `FilesystemMountRetval_t MountSteamContent( int nExtraAppId = -1 )` | Supplying an extra app id will mount this app in addition to the one specified in the environment variable "steamappid" If nExtraAppId is &lt; -1, then it will mount that app ID only. (Was needed by the dedicated server b/c the "SteamAppId" env var only gets passed to steam.dll at load time, so the dedicated couldn't pass it in that way). |
 | 10 | 10 | `void AddSearchPath( const char *pPath, const char *pathID, SearchPathAdd_t addType = PATH_ADD_TO_TAIL )` | Add paths in priority order (mod dir, game dir, ....) If one or more .pak files are in the specified directory, then they are added after the file system path If the path is the relative path to a .bsp file, then any previous .bsp file override is cleared and the current .bsp is searched for an embedded PAK file and this file becomes the highest priority search path ( i.e., it's looked at first even before the mod's file system path ). |
@@ -157,7 +157,7 @@ Interfaces provided by `filesystem_stdio.dll` on Windows and `filesystem_stdio.s
 | 118 | 118 | `void CacheAllVPKFileHashes( bool bCacheAllVPKHashes, bool bRecalculateAndCheckHashes )` |  |
 | 119 | 119 | `bool CheckVPKFileHash( int PackFileID, int nPackFileNumber, int nFileFraction, MD5Value_t &md5Value )` |  |
 | 120 | 120 | `void NotifyFileUnloaded( const char *pszFilename, const char *pPathId )` | Called when we unload a file, to remove that file's info for pure server purposes. |
-| 121 | 121 | `bool GetCaseCorrectFullPath_Ptr( const char *pFullPath, OUT_Z_CAP( maxLenInChars ) char *pDest, int maxLenInChars )` | Returns true on successfully retrieve case-sensitive full path, otherwise false Prefer using the GetCaseCorrectFullPath template wrapper to calling this directly |
+| 121 | 121 | `bool GetCaseCorrectFullPath_Ptr( const char *pFullPath, OUT_Z_CAP( maxLenInChars ) char *pDest, int maxLenInChars )` | **Not in the SP SDK.** Returns true on successfully retrieve case-sensitive full path, otherwise false Prefer using the GetCaseCorrectFullPath template wrapper to calling this directly |
 
 ## IQueuedLoader
 
@@ -172,9 +172,9 @@ Interfaces provided by `filesystem_stdio.dll` on Windows and `filesystem_stdio.s
 | 2 | 2 | `void *QueryInterface( const char *pInterfaceName )` | From `IAppSystem`. Here's where systems can access other interfaces implemented by this object Returns NULL if it doesn't implement the requested interface |
 | 3 | 3 | `InitReturnVal_t Init()` | From `IAppSystem`. Init, shutdown |
 | 4 | 4 | `void Shutdown()` | From `IAppSystem`. |
-| 5 | 5 | `const AppSystemInfo_t* GetDependencies()` | **Added for Black Mesa.** From `IAppSystem`. Returns all dependent libraries |
-| 6 | 6 | `AppSystemTier_t GetTier()` | **Added for Black Mesa.** From `IAppSystem`. Returns the tier |
-| 7 | 7 | `void Reconnect( CreateInterfaceFn factory, const char *pInterfaceName )` | **Added for Black Mesa.** From `IAppSystem`. Reconnect to a particular interface |
+| 5 | 5 | `const AppSystemInfo_t* GetDependencies()` | From `IAppSystem`. Returns all dependent libraries |
+| 6 | 6 | `AppSystemTier_t GetTier()` | From `IAppSystem`. Returns the tier |
+| 7 | 7 | `void Reconnect( CreateInterfaceFn factory, const char *pInterfaceName )` | From `IAppSystem`. Reconnect to a particular interface |
 | 8 | 8 | `void InstallLoader( ResourcePreload_t type, IResourcePreload *pLoader )` |  |
 | 9 | 9 | `void InstallProgress( ILoaderProgress *pProgress )` |  |
 | 10 | 10 | `bool BeginMapLoading( const char *pMapName, bool bLoadForHDR, bool bOptimizeMapReload )` | Set bOptimizeReload if you want appropriate data (such as static prop lighting) to persist - rather than being purged and reloaded - when going from map A to map A. |
@@ -184,8 +184,8 @@ Interfaces provided by `filesystem_stdio.dll` on Windows and `filesystem_stdio.s
 | 14 | 14 | `void DynamicLoadMapResource( const char *pFilename, DynamicResourceCallback_t pCallback, void *pContext, void *pContext2 )` | dynamically load a map resource |
 | 15 | 15 | `void QueueDynamicLoadFunctor( CFunctor* pFunctor )` |  |
 | 16 | 16 | `bool CompleteDynamicLoad()` |  |
-| 17 | 17 | `void QueueCleanupDynamicLoadFunctor( CFunctor* pFunctor )` |  |
-| 18 | 18 | `bool CleanupDynamicLoad()` |  |
+| 17 | 17 | `void QueueCleanupDynamicLoadFunctor( CFunctor* pFunctor )` | **Not in the SP SDK.** |
+| 18 | 18 | `bool CleanupDynamicLoad()` | **Not in the SP SDK.** |
 | 19 | 20 | `bool ClaimAnonymousJob( const char *pFilename, QueuedLoaderCallback_t pCallback, void *pContext, void *pContext2 = NULL )` | callback is asynchronous |
 | 20 | 19 | `bool ClaimAnonymousJob( const char *pFilename, void **pData, int *pDataSize, LoaderError_t *pError = NULL )` | provides data if loaded, caller owns data |
 | 21 | 21 | `bool IsMapLoading() const` |  |

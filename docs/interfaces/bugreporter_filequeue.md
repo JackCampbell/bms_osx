@@ -7,6 +7,7 @@ Interfaces provided by `bugreporter_filequeue.dll` on Windows and `bugreporter_f
 - **Version name:** `BugReporter004`
 - **Declared in:** [common/bugreporter/bugreporter.h](../../common/bugreporter/bugreporter.h#L15)
 - **Provided by:** `CBugReporter` in [utils/bugreporter_filequeue/bugreporter.cpp](../../utils/bugreporter_filequeue/bugreporter.cpp#L922)
+- **Not in the SP SDK**; compared with Valve's 2018 engine instead
 
 | Linux | Windows | Function | Notes |
 |--:|--:|---|---|

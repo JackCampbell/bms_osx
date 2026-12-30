@@ -171,7 +171,7 @@ Interface to panel borders Borders have a close relationship with panels They ar
 | 10 | `void ReceiveMessage( int classID, bf_read &msg )` | Server to client entity message received |
 | 11 | `void* GetDataTableBasePtr()` | Get the base pointer to the networked data that GetClientClass->m_pRecvTable starts at. (This is usually just the "this" pointer). |
 | 12 | `void SetDestroyedOnRecreateEntities( void )` | Tells the entity that it's about to be destroyed due to the client receiving an uncompressed update that's caused it to destroy all entities & recreate them. |
-| 13 | `void OnDataUnchangedInPVS()` |  |
+| 13 | `void OnDataUnchangedInPVS()` | **Not in the SP SDK.** |
 
 ## IClientReplayContext
 
@@ -776,7 +776,7 @@ material interface
 | 233 | 233 | `void OverrideAlphaWriteEnable( bool bEnable, bool bAlphaWriteEnable )` | Allows us to override the alpha write setting of a material |
 | 234 | 234 | `void OverrideColorWriteEnable( bool bOverrideEnable, bool bColorWriteEnable )` |  |
 | 235 | 235 | `void ClearBuffersObeyStencilEx( bool bClearColor, bool bClearAlpha, bool bClearDepth )` |  |
-| 236 | 236 | `void AsyncCreateTextureFromRenderTarget( ITexture* pSrcRt, const char* pDstName, ImageFormat dstFmt, bool bGenMips, int nAdditionalCreationFlags, IAsyncTextureOperationReceiver* pRecipient, void* pExtraArgs )` | Create a texture from the specified src render target, then call pRecipient->OnAsyncCreateComplete from the main thread. The texture will be created using the destination format, and will optionally have mipmaps generated. In case of error, the provided callback function will be called with the error texture. |
+| 236 | 236 | `void AsyncCreateTextureFromRenderTarget( ITexture* pSrcRt, const char* pDstName, ImageFormat dstFmt, bool bGenMips, int nAdditionalCreationFlags, IAsyncTextureOperationReceiver* pRecipient, void* pExtraArgs )` | **Not in the SP SDK.** Create a texture from the specified src render target, then call pRecipient->OnAsyncCreateComplete from the main thread. The texture will be created using the destination format, and will optionally have mipmaps generated. In case of error, the provided callback function will be called with the error texture. |
 
 ## IMesh
 
@@ -1885,13 +1885,14 @@ Shared interface to temp entities
 | 30 | `unsigned int GetFlags( void ) const` | Retrieve the vtf flags mask |
 | 31 | `void ForceLODOverride( int iNumLodsOverrideUpOrDown )` | Force LOD override (automatically downloads the texture) |
 | 32 | `bool SaveToFile( const char *fileName )` | Save texture to a file. |
-| 33 | `void CopyToStagingTexture( ITexture* pDstTex )` | Copy this texture, which must be a render target or a renderable texture, to the destination texture, which must have been created with the STAGING bit. |
-| 34 | `void SetErrorTexture( bool bIsErrorTexture )` | Set that this texture should return true for the call "IsError" |
+| 33 | `void CopyToStagingTexture( ITexture* pDstTex )` | **Not in the SP SDK.** Copy this texture, which must be a render target or a renderable texture, to the destination texture, which must have been created with the STAGING bit. |
+| 34 | `void SetErrorTexture( bool bIsErrorTexture )` | **Not in the SP SDK.** Set that this texture should return true for the call "IsError" |
 
 ## ITextureCompositor
 
 - **Returned by:** `IMaterialSystem::NewTextureCompositor()`
 - **Declared in:** [public/materialsystem/itexturecompositor.h](../../public/materialsystem/itexturecompositor.h#L37)
+- **Not in the SP SDK**; compared with Valve's 2018 engine instead
 
 | # | Function | Notes |
 |--:|---|---|

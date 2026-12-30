@@ -4,7 +4,8 @@
     python3 devtools/interface_docs/generate.py          write the pages
     python3 devtools/interface_docs/generate.py --check  fail if they are out of date
 
-Function positions are for the original 32-bit Linux and Windows builds.
+Function positions are for the original 32-bit Linux and Windows builds. The first run downloads Valve's Source SDK 2013
+(about 130 MB) to build/ to compare with.
 """
 import argparse
 import json
@@ -16,7 +17,12 @@ import sys
 ROOT = Path(__file__).resolve().parents[2]
 OUT = 'docs/interfaces'
 PROJECTS = 'devtools/bytematch/bms/macos/build/projects.json'
-# Valve's 2018 engine with SDK 2013 game code, before any Black Mesa work; "added" means absent here.
+# Source SDK 2013 Singleplayer, which most Black Mesa modders come from; the pages say what differs from it.
+SDK_URL = 'https://github.com/ValveSoftware/source-sdk-2013.git'
+SDK_COMMIT = '77567eb4bce8d7b6b7f73e929fcde3a331c0216e'
+SDK = ROOT / 'build/source-sdk-2013.git'
+# Valve's 2018 engine with multiplayer SDK 2013 game code, before any Black Mesa work. It covers the engine interfaces
+# that the SDK leaves out, and tells Black Mesa's changes from the ones Valve made after the singleplayer SDK.
 BASE = '2669e10447376e1d486eb88deeb4fd0a82c259c1'
 PLATFORMS = ('linux', 'windows')
 DEFINES = {
@@ -42,13 +48,13 @@ PROXY_SUFFIX = '_IMaterialProxy003'
 # ---- reading the tree -------------------------------------------------------------------------
 
 class Tree:
-    """The working tree, or one commit of it."""
+    """The working tree, or the files below prefix in one commit of a repository."""
 
-    def __init__(self, ref=None):
-        self.ref = ref
+    def __init__(self, ref=None, repo=ROOT, prefix=''):
+        self.ref, self.repo, self.prefix = ref, repo, prefix
         cmd = ['git', 'ls-tree', '-r', '--name-only', ref] if ref else ['git', 'ls-files', '-co', '--exclude-standard']
-        out = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, check=True).stdout
-        self.paths = [p for p in out.splitlines()
+        out = subprocess.run(cmd, cwd=repo, capture_output=True, text=True, check=True).stdout
+        self.paths = [p for p in (q[len(prefix):] for q in out.splitlines() if q.startswith(prefix))
                       if p.endswith(('.h', '.cpp', '.mm')) and not p.startswith(('external/', 'thirdparty/', 'devtools/'))]
         self.raw = {}
         self.cooked = {}
@@ -57,8 +63,8 @@ class Tree:
             self._load([p for p in self.paths if p.endswith('.h')])
 
     def _load(self, paths):
-        ask = ''.join(f'{self.ref}:{p}\n' for p in paths).encode()
-        out = subprocess.run(['git', 'cat-file', '--batch'], cwd=ROOT, input=ask, capture_output=True, check=True).stdout
+        ask = ''.join(f'{self.ref}:{self.prefix}{p}\n' for p in paths).encode()
+        out = subprocess.run(['git', 'cat-file', '--batch'], cwd=self.repo, input=ask, capture_output=True, check=True).stdout
         at = 0
         for path in paths:
             end = out.index(b'\n', at)
@@ -90,6 +96,18 @@ class Tree:
         if platform == 'windows':
             listed = [d for d in listed if d.split('=')[0] not in LINUX_ONLY] + WINDOWS_ONLY.get(module, [])
         return ' '.join(listed)
+
+
+def sdk():
+    """The singleplayer SDK, downloaded on first use."""
+    if subprocess.run(['git', 'cat-file', '-e', SDK_COMMIT], cwd=SDK if SDK.is_dir() else ROOT, capture_output=True).returncode:
+        print('downloading Source SDK 2013...', file=sys.stderr)
+        try:
+            subprocess.run(['git', 'init', '-q', '--bare', str(SDK)], check=True)
+            subprocess.run(['git', 'fetch', '-q', '--depth', '1', SDK_URL, SDK_COMMIT], cwd=SDK, check=True)
+        except subprocess.CalledProcessError:
+            sys.exit('could not download Source SDK 2013')
+    return Tree(SDK_COMMIT, SDK, 'src/')
 
 
 def blank(text, strings=True):
@@ -220,6 +238,7 @@ def split_parameters(text):
 
 def parameter_type(text):
     text = re.sub(r'\s*=.*', '', text)
+    text = re.sub(r'\b(IN|OUT|INOUT)_\w*CAP\([^)]*\)', '', text)
     text = re.sub(r'\b(class|struct|enum|IN|OUT|INOUT)\b', '', text)
     text = re.sub(r'\bintp\b', 'int', text)  # the same type in a 32-bit build
     if not re.search(r'\(\s*\*', text):
@@ -432,6 +451,7 @@ class Registration:
         self.factory = factory
         self.version, self.interface, self.namespace = version, interface, namespace
         self.implementation, self.path, self.line, self.platforms = implementation, path, line, platforms
+        self.macro = None  # the macro naming the version
         self.windows = None  # (path, line) when Windows registers it in another file
 
 
@@ -528,6 +548,7 @@ def registrations(tree, owners, versions):
                         out[key] = Registration(version, interface, namespace, None, path, line, {platform}, factory)
                     else:
                         out[key] = Registration(version, interface, namespace, implementation, path, line, {platform})
+                    out[key].macro = args[2].strip()
     # BlackMesaUI writes its own CreateInterface instead of using the macros.
     path = 'blackmesaui/BlackMesaUI.cpp'
     line = line_of(tree.text(path), tree.text(path).index('*CreateInterface('))
@@ -590,7 +611,9 @@ class Docs:
             old = Tree(BASE)
         except subprocess.CalledProcessError:
             sys.exit(f'commit {BASE[:9]} is needed to mark what Black Mesa added; fetch the full history first')
-        self.old = Classes(old)
+        single = sdk()
+        self.old = {'sp': Classes(single), 'engine': Classes(old)}
+        self.sdk_versions = version_strings(single)
         self.base = {}
         self.problems = []
         self.interfaces = {}   # dll -> [(registration, {platform: (Interface, table)})]
@@ -612,9 +635,15 @@ class Docs:
                 self.problems.append(f'{dll}: {reg.interface} on {platform}: {error}')
         return out
 
-    def old_functions(self, name, platform, path):
-        old = self.old.find(name, platform, '', [path])
-        return None if not old else {f.key for f, _ in slots(self.old, old, platform, '')}
+    def old_functions(self, which, name, platform, path):
+        """{key: name} of the interface in the SP SDK ('sp') or the 2018 engine ('engine'); None if it has no such class."""
+        key = which, name, platform, path
+        if key not in self.base:
+            classes = self.old[which]
+            old = classes.find(name, platform, '', [path])
+            self.base[key] = None if not old else {f.key: f.name for f, _ in slots(classes, old, platform, '')
+                                                   if not f.is_destructor}
+        return self.base[key]
 
     def objects(self):
         """Interfaces with no version name that a listed function returns: [(name, how to get it, tables)]"""
@@ -649,13 +678,12 @@ class Docs:
                '[Back to the index](README.md).', '']
         for name, (source, tables) in sorted(found.items(), key=lambda e: e[0].lower()):
             interface = tables['linux'][0]
-            state, _ = self.status(tables)
+            state = self.status(tables)[0]
             out += [f'## {name}', '']
             if interface.comment:
                 out += [cell(interface.comment), '']
             out += [f'- **Returned by:** `{source}()`', f'- **Declared in:** {link(interface.path, interface.line)}']
-            if state == 'new':
-                out.append('- **New in Black Mesa**')
+            out += self.comparison(tables)
             out += [''] + self.function_table(tables, state) + ['']
         return '\n'.join(out).rstrip() + '\n'
 
@@ -673,26 +701,58 @@ class Docs:
         pages['README.md'] = self.index()
         return pages
 
+    def compare(self, which, function, owner, path):
+        """'' if any platform's old class has this function, else 'changed' or 'added'; None without an old class"""
+        found = self.classes.find(owner, 'linux', '', [path])
+        old = [o for o in (self.old_functions(which, owner, p, found.path if found else path) for p in PLATFORMS) if o is not None]
+        if not old:
+            return None
+        if any(function.key in o for o in old):
+            return ''
+        return 'changed' if any(function.name in o.values() for o in old) else 'added'
+
     def mark(self, tables, platform, function, owner):
-        """'added' or 'changed' if no platform's base class has this function, else ''"""
-        if function.is_destructor:
+        """The label for a function that differs from the SP SDK, or from the 2018 engine where the SDK has no such class"""
+        if function.is_destructor or owner == 'IAppSystem':
             return ''
-        key = owner, tables[platform][0].path
-        if key not in self.base:
-            found = self.classes.find(owner, platform, '', [key[1]])
-            self.base[key] = [self.old_functions(owner, p, found.path if found else '') for p in PLATFORMS]
-        old = self.base[key]
-        if any(o and function.key in o for o in old):
-            return ''
-        return 'changed' if any(o and any(k[0] == function.name for k in o) for o in old) else 'added'
+        path = tables[platform][0].path
+        sp, engine = (self.compare(which, function, owner, path) for which in ('sp', 'engine'))
+        if sp and engine == '':
+            return {'added': 'Not in the SP SDK.', 'changed': 'Different in the SP SDK.'}[sp]
+        mark = engine if sp is None else sp
+        return f'{mark.capitalize()} for Black Mesa.' if mark else ''
 
     def status(self, tables):
-        """('new' | 'extended' | '', number of added functions)"""
-        if all(self.old_functions(i.name, p, i.path) is None for p, (i, _) in tables.items()):
-            return 'new', 0
-        marked = {f.key for p, (_, table) in tables.items() for _, f, owner in table
-                  if owner != 'IAppSystem' and self.mark(tables, p, f, owner)}
-        return ('extended' if marked else ''), len(marked)
+        """('new' | 'engine' (not in the SP SDK) | 'sp', functions added or changed, names only the old version has,
+        whether the functions in both are in another order)"""
+        old = {which: [o for p, (i, _) in tables.items()
+                       if (o := self.old_functions(which, i.name, p, i.path)) is not None] for which in self.old}
+        state = 'sp' if old['sp'] else 'engine' if old['engine'] else 'new'
+        if state == 'new':
+            return state, 0, [], False
+        marked = {f.key for p, (_, table) in tables.items() for _, f, owner in table if self.mark(tables, p, f, owner)}
+        names = {f.name for _, table in tables.values() for _, f, _ in table}
+        gone = [n for n in dict.fromkeys(n for o in old[state] for n in o.values()) if n not in names]
+        moved = False
+        for p, (interface, table) in tables.items():
+            before = self.old_functions(state, interface.name, p, interface.path) or {}
+            now = [f.key for _, f, _ in table if f.key in before]
+            moved |= now != [k for k in before if k in set(now)]
+        return state, len(marked), gone, moved
+
+    def comparison(self, tables):
+        """The facts to list about how the interface differs"""
+        state, _, gone, moved = self.status(tables)
+        out = []
+        if state == 'new':
+            out.append('- **New in Black Mesa**')
+        elif state == 'engine':
+            out.append("- **Not in the SP SDK**; compared with Valve's 2018 engine instead")
+        if gone:
+            out.append(f'- **Only in {"the SP SDK" if state == "sp" else "the 2018 engine"}:** ' + ', '.join(f'`{n}`' for n in gone))
+        if moved:
+            out.append('- **Reordered:** some functions in both versions are in a different order here')
+        return out
 
     def dll_page(self, dll, entries):
         out = [f'# {dll}', '', f'Interfaces provided by `{dll}.dll` on Windows and `{library(dll)}` on Linux. '
@@ -714,9 +774,12 @@ class Docs:
                 facts.append('- Not a list of functions; the name returns the object itself.')
                 out += facts + ['']
                 continue
-            state, _ = self.status(tables)
-            if state == 'new':
-                facts.append('- **New in Black Mesa**')
+            state = self.status(tables)[0]
+            facts += self.comparison(tables)
+            old = [v for p, v in self.sdk_versions.get(reg.macro, []) if p.startswith(('public/', 'game/'))]
+            if old and reg.version not in old:
+                here = any(old[0] == r.version for r, _ in entries)
+                facts.append(f'- **Version name in the SP SDK:** `{old[0]}`' + ('' if here else ', which Black Mesa does not have'))
             if interface.name != reg.interface:
                 facts.append(f'- **Another name for:** `{interface.name}`')
             if interface.comment:
@@ -753,7 +816,7 @@ class Docs:
             notes = []
             mark = state != 'new' and self.mark(tables, next(p for p in PLATFORMS if p in row), f, owner)
             if mark:
-                notes.append(f'**{mark.capitalize()} for Black Mesa.**')
+                notes.append(f'**{mark}**')
             if re.search(r'Unknown\d+$', f.name):
                 notes.append('Purpose not known yet.')
             if owner != tables[first][0].name:
@@ -784,14 +847,16 @@ class Docs:
             entries = [e for e in entries if not self.is_proxy(e[0])]
             if not entries:
                 continue
-            out += [f'### [{dll}]({dll}.md)', '', '| Interface | Version name | Functions | Black Mesa |', '|---|---|--:|---|']
+            out += [f'### [{dll}]({dll}.md)', '', '| Interface | Version name | Functions | Compared with the SP SDK |', '|---|---|--:|---|']
             seen = {}
             for reg, tables in entries:
                 slug = anchor(reg.interface)
                 n = seen[slug] = seen.get(slug, -1) + 1
-                state, added = self.status(tables) if tables else ('', 0)
+                state, added, gone, moved = self.status(tables) if tables else ('sp', 0, [], False)
                 counts = [len(t) for _, t in tables.values()]
-                note = {'new': 'New', 'extended': f'{added} added or changed', '': ''}[state]
+                parts = [f'{added} added or changed'] * bool(added) + [f'{len(gone)} removed'] * bool(gone) + ['reordered'] * moved
+                note = {'new': 'New', 'engine': 'Not in the SDK', 'sp': ''}[state]
+                note += (': ' if note and parts else '') + ', '.join(parts)
                 if len(reg.platforms) == 1:
                     note = (note + ', ' if note else '') + f'{next(iter(reg.platforms)).capitalize()} only'
                 total = '–' if not any(counts) else str(counts[0]) if len(set(counts)) == 1 else \
@@ -825,8 +890,13 @@ These pages list each interface, who provides it, and its functions in order.
 - **Positions** are for the original 32-bit Linux and Windows games, counted from 0. When the two platforms differ,
   the table has a column for each. GCC gives a virtual destructor two positions and MSVC gives it one, and MSVC groups
   overloads together in reverse.
-- **Added for Black Mesa** and **changed for Black Mesa** compare with the code this repository started from: Valve's
-  2018 engine and the Source SDK 2013 multiplayer game code.
+- **The last column below** compares each interface with Source SDK 2013 Singleplayer. Blank means it is the same.
+  "6 added or changed" means 6 functions are missing from the SDK or declared differently there. "Removed" counts
+  functions only the SDK has. "Reordered" means functions in both are in another order. "New" means only Black Mesa has
+  the interface. "Not in the SDK" is an engine interface that Valve left out of the SDK, compared with Valve's 2018
+  engine instead.
+- **Not in the SP SDK** and **different in the SP SDK** mark what Valve itself changed after that SDK. The multiplayer SDK
+  has some of it.
 - **Notes** are the comments in the header. To improve one, edit the header.
 
 The pages are generated. After changing an interface, run `python3 devtools/interface_docs/generate.py`.

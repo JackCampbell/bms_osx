@@ -15,9 +15,9 @@ Interfaces provided by `studiorender.dll` on Windows and `studiorender.so` on Li
 | 2 | 2 | `void *QueryInterface( const char *pInterfaceName )` | From `IAppSystem`. Here's where systems can access other interfaces implemented by this object Returns NULL if it doesn't implement the requested interface |
 | 3 | 3 | `InitReturnVal_t Init()` | From `IAppSystem`. Init, shutdown |
 | 4 | 4 | `void Shutdown()` | From `IAppSystem`. |
-| 5 | 5 | `const AppSystemInfo_t* GetDependencies()` | **Added for Black Mesa.** From `IAppSystem`. Returns all dependent libraries |
-| 6 | 6 | `AppSystemTier_t GetTier()` | **Added for Black Mesa.** From `IAppSystem`. Returns the tier |
-| 7 | 7 | `void Reconnect( CreateInterfaceFn factory, const char *pInterfaceName )` | **Added for Black Mesa.** From `IAppSystem`. Reconnect to a particular interface |
+| 5 | 5 | `const AppSystemInfo_t* GetDependencies()` | From `IAppSystem`. Returns all dependent libraries |
+| 6 | 6 | `AppSystemTier_t GetTier()` | From `IAppSystem`. Returns the tier |
+| 7 | 7 | `void Reconnect( CreateInterfaceFn factory, const char *pInterfaceName )` | From `IAppSystem`. Reconnect to a particular interface |
 | 8 | 8 | `void BeginFrame( void )` |  |
 | 9 | 9 | `void EndFrame( void )` |  |
 | 10 | 10 | `void Mat_Stub( IMaterialSystem *pMatSys )` | Used for the mat_stub console command. |
@@ -60,4 +60,4 @@ Interfaces provided by `studiorender.dll` on Windows and `studiorender.so` on Li
 | 47 | 47 | `int GetMaterialList( studiohdr_t *pStudioHdr, int count, IMaterial** ppMaterials )` | Returns materials used by a particular model |
 | 48 | 48 | `int GetMaterialListFromBodyAndSkin( MDLHandle_t studio, int nSkin, int nBody, int nCountOutputMaterials, IMaterial** ppOutputMaterials )` |  |
 | 49 | 49 | `void DrawModelArray( const DrawModelInfo_t &drawInfo, int arrayCount, model_array_instance_t *pInstanceData, int instanceStride, int flags = STUDIORENDER_DRAW_ENTIRE_MODEL )` | draw an array of models with the same state |
-| 50 | 50 | `void GetMaterialOverride( IMaterial** ppOutForcedMaterial, OverrideType_t* pOutOverrideType )` |  |
+| 50 | 50 | `void GetMaterialOverride( IMaterial** ppOutForcedMaterial, OverrideType_t* pOutOverrideType )` | **Not in the SP SDK.** |

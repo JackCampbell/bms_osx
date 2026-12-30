@@ -7,6 +7,7 @@ Interfaces provided by `bugreporter_public.dll` on Windows and `bugreporter_publ
 - **Version name:** `BugReporter004`
 - **Declared in:** [common/bugreporter/bugreporter.h](../../common/bugreporter/bugreporter.h#L15)
 - **Provided by:** `CBugReporter` in [utils/bugreporter_public/bugreporter_public.cpp](../../utils/bugreporter_public/bugreporter_public.cpp#L745)
+- **Not in the SP SDK**; compared with Valve's 2018 engine instead
 
 | Linux | Windows | Function | Notes |
 |--:|--:|---|---|

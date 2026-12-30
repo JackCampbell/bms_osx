@@ -15,9 +15,9 @@ Interfaces provided by `scenefilecache.dll` on Windows and `scenefilecache.so` o
 | 2 | `void *QueryInterface( const char *pInterfaceName )` | From `IAppSystem`. Here's where systems can access other interfaces implemented by this object Returns NULL if it doesn't implement the requested interface |
 | 3 | `InitReturnVal_t Init()` | From `IAppSystem`. Init, shutdown |
 | 4 | `void Shutdown()` | From `IAppSystem`. |
-| 5 | `const AppSystemInfo_t* GetDependencies()` | **Added for Black Mesa.** From `IAppSystem`. Returns all dependent libraries |
-| 6 | `AppSystemTier_t GetTier()` | **Added for Black Mesa.** From `IAppSystem`. Returns the tier |
-| 7 | `void Reconnect( CreateInterfaceFn factory, const char *pInterfaceName )` | **Added for Black Mesa.** From `IAppSystem`. Reconnect to a particular interface |
+| 5 | `const AppSystemInfo_t* GetDependencies()` | From `IAppSystem`. Returns all dependent libraries |
+| 6 | `AppSystemTier_t GetTier()` | From `IAppSystem`. Returns the tier |
+| 7 | `void Reconnect( CreateInterfaceFn factory, const char *pInterfaceName )` | From `IAppSystem`. Reconnect to a particular interface |
 | 8 | `size_t GetSceneBufferSize( char const *filename )` |  |
 | 9 | `bool GetSceneData( char const *filename, byte *buf, size_t bufsize )` |  |
 | 10 | `bool GetSceneCachedData( char const *pFilename, SceneCachedData_t *pData )` | persisted scene data, returns true if valid, false otherwise |

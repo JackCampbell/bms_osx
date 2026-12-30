@@ -9,6 +9,7 @@ Interface exposed from the client .dll back to the engine
 - **Version name:** `VClient018`
 - **Declared in:** [public/cdll_int.h](../../public/cdll_int.h#L629)
 - **Provided by:** `CHLClient` in [game/client/cdll_client_int.cpp](../../game/client/cdll_client_int.cpp#L765)
+- **Version name in the SP SDK:** `VClient017`, which Black Mesa does not have
 
 | Linux | Windows | Function | Notes |
 |--:|--:|---|---|
@@ -269,9 +270,9 @@ Client side tool interace (right now just handles IClientRenderables). In theory
 | 2 | 2 | `void *QueryInterface( const char *pInterfaceName )` | From `IAppSystem`. Here's where systems can access other interfaces implemented by this object Returns NULL if it doesn't implement the requested interface |
 | 3 | 3 | `InitReturnVal_t Init()` | From `IAppSystem`. Init, shutdown |
 | 4 | 4 | `void Shutdown()` | From `IAppSystem`. |
-| 5 | 5 | `const AppSystemInfo_t* GetDependencies()` | **Added for Black Mesa.** From `IAppSystem`. Returns all dependent libraries |
-| 6 | 6 | `AppSystemTier_t GetTier()` | **Added for Black Mesa.** From `IAppSystem`. Returns the tier |
-| 7 | 7 | `void Reconnect( CreateInterfaceFn factory, const char *pInterfaceName )` | **Added for Black Mesa.** From `IAppSystem`. Reconnect to a particular interface |
+| 5 | 5 | `const AppSystemInfo_t* GetDependencies()` | From `IAppSystem`. Returns all dependent libraries |
+| 6 | 6 | `AppSystemTier_t GetTier()` | From `IAppSystem`. Returns the tier |
+| 7 | 7 | `void Reconnect( CreateInterfaceFn factory, const char *pInterfaceName )` | From `IAppSystem`. Reconnect to a particular interface |
 | 8 | 8 | `~IClientVirtualReality()` |  |
 | 10 | 9 | `void DrawMainMenu()` | Draw the main menu in VR mode |
 
@@ -325,6 +326,7 @@ interface to game/dev console
 - **Version name:** `GameConsole004`
 - **Declared in:** [common/GameUI/IGameConsole.h](../../common/GameUI/IGameConsole.h#L19)
 - **Provided by:** `ProxyGameConsole` in [game/client/bms/init_0277_GameConsole004.cpp](../../game/client/bms/init_0277_GameConsole004.cpp#L40)
+- **Not in the SP SDK**; compared with Valve's 2018 engine instead
 
 | Linux | Windows | Function | Notes |
 |--:|--:|---|---|
@@ -445,9 +447,9 @@ contains all the functions that the GameUI dll exports
 | 2 | `void *QueryInterface( const char *pInterfaceName )` | From `IAppSystem`. Here's where systems can access other interfaces implemented by this object Returns NULL if it doesn't implement the requested interface |
 | 3 | `InitReturnVal_t Init()` | From `IAppSystem`. Init, shutdown |
 | 4 | `void Shutdown()` | From `IAppSystem`. |
-| 5 | `const AppSystemInfo_t* GetDependencies()` | **Added for Black Mesa.** From `IAppSystem`. Returns all dependent libraries |
-| 6 | `AppSystemTier_t GetTier()` | **Added for Black Mesa.** From `IAppSystem`. Returns the tier |
-| 7 | `void Reconnect( CreateInterfaceFn factory, const char *pInterfaceName )` | **Added for Black Mesa.** From `IAppSystem`. Reconnect to a particular interface |
+| 5 | `const AppSystemInfo_t* GetDependencies()` | From `IAppSystem`. Returns all dependent libraries |
+| 6 | `AppSystemTier_t GetTier()` | From `IAppSystem`. Returns the tier |
+| 7 | `void Reconnect( CreateInterfaceFn factory, const char *pInterfaceName )` | From `IAppSystem`. Reconnect to a particular interface |
 | 8 | `void GetLightingAtPoint( const Vector& vecOrigin, Color &tint )` |  |
 | 9 | `void TraceLine( const Vector& vecAbsStart, const Vector& vecAbsEnd, unsigned int mask, const class IHandleEntity *ignore, int collisionGroup, CBaseTrace *ptr )` |  |
 | 10 | `bool MovePointInsideControllingObject( CParticleCollection *pParticles, void *pObject, Vector *pPnt )` | given a possible spawn point, tries to movie it to be on or in the source object. returns true if it succeeded |
@@ -467,6 +469,7 @@ Engine interface into client side prediction system
 - **Version name:** `VClientPrediction002`
 - **Declared in:** [public/iprediction.h](../../public/iprediction.h#L29)
 - **Provided by:** `CBlackMesaPrediction` in [game/client/bms/init_0203_VClientPrediction002.cpp](../../game/client/bms/init_0203_VClientPrediction002.cpp#L29)
+- **Version name in the SP SDK:** `VClientPrediction001`, which Black Mesa does not have
 
 | Linux | Windows | Function | Notes |
 |--:|--:|---|---|

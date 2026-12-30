@@ -9,6 +9,7 @@ interface to game/dev console
 - **Version name:** `GameConsole004`
 - **Declared in:** [common/GameUI/IGameConsole.h](../../common/GameUI/IGameConsole.h#L19)
 - **Provided by:** `CGameConsole` in [gameui/GameConsole.cpp](../../gameui/GameConsole.cpp#L33)
+- **Not in the SP SDK**; compared with Valve's 2018 engine instead
 
 | Linux | Windows | Function | Notes |
 |--:|--:|---|---|
@@ -77,6 +78,7 @@ Interface to running the game engine
 - **Version name:** `RunGameEngine005`
 - **Declared in:** [common/IRunGameEngine.h](../../common/IRunGameEngine.h#L22)
 - **Provided by:** `CRunGameEngine` in [gameui/RunGameEngine.cpp](../../gameui/RunGameEngine.cpp#L153)
+- **Not in the SP SDK**; compared with Valve's 2018 engine instead
 
 | Linux | Windows | Function | Notes |
 |--:|--:|---|---|
@@ -103,6 +105,7 @@ interface to accessing all loaded modules
 - **Version name:** `VGuiModuleLoader003`
 - **Declared in:** [common/IVGuiModuleLoader.h](../../common/IVGuiModuleLoader.h#L19)
 - **Provided by:** `CVGuiSystemModuleLoader` in [gameui/VGuiSystemModuleLoader.cpp](../../gameui/VGuiSystemModuleLoader.cpp#L45)
+- **Not in the SP SDK**; compared with Valve's 2018 engine instead
 
 | Linux | Windows | Function | Notes |
 |--:|--:|---|---|

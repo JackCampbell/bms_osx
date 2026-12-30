@@ -15,9 +15,9 @@ Interfaces provided by `dedicated.dll` on Windows and `dedicated.so` on Linux. [
 | 2 | `void *QueryInterface( const char *pInterfaceName )` | From `IAppSystem`. Here's where systems can access other interfaces implemented by this object Returns NULL if it doesn't implement the requested interface |
 | 3 | `InitReturnVal_t Init()` | From `IAppSystem`. Init, shutdown |
 | 4 | `void Shutdown()` | From `IAppSystem`. |
-| 5 | `const AppSystemInfo_t* GetDependencies()` | **Added for Black Mesa.** From `IAppSystem`. Returns all dependent libraries |
-| 6 | `AppSystemTier_t GetTier()` | **Added for Black Mesa.** From `IAppSystem`. Returns the tier |
-| 7 | `void Reconnect( CreateInterfaceFn factory, const char *pInterfaceName )` | **Added for Black Mesa.** From `IAppSystem`. Reconnect to a particular interface |
+| 5 | `const AppSystemInfo_t* GetDependencies()` | From `IAppSystem`. Returns all dependent libraries |
+| 6 | `AppSystemTier_t GetTier()` | From `IAppSystem`. Returns the tier |
+| 7 | `void Reconnect( CreateInterfaceFn factory, const char *pInterfaceName )` | From `IAppSystem`. Reconnect to a particular interface |
 | 8 | `void Sys_Printf( char *text )` |  |
 | 9 | `void RunServer()` |  |
 
@@ -34,9 +34,9 @@ Interfaces provided by `dedicated.dll` on Windows and `dedicated.so` on Linux. [
 | 2 | 2 | `void *QueryInterface( const char *pInterfaceName )` | From `IAppSystem`. Here's where systems can access other interfaces implemented by this object Returns NULL if it doesn't implement the requested interface |
 | 3 | 3 | `InitReturnVal_t Init()` | From `IAppSystem`. Init, shutdown |
 | 4 | 4 | `void Shutdown()` | From `IAppSystem`. |
-| 5 | 5 | `const AppSystemInfo_t* GetDependencies()` | **Added for Black Mesa.** From `IAppSystem`. Returns all dependent libraries |
-| 6 | 6 | `AppSystemTier_t GetTier()` | **Added for Black Mesa.** From `IAppSystem`. Returns the tier |
-| 7 | 7 | `void Reconnect( CreateInterfaceFn factory, const char *pInterfaceName )` | **Added for Black Mesa.** From `IAppSystem`. Reconnect to a particular interface |
+| 5 | 5 | `const AppSystemInfo_t* GetDependencies()` | From `IAppSystem`. Returns all dependent libraries |
+| 6 | 6 | `AppSystemTier_t GetTier()` | From `IAppSystem`. Returns the tier |
+| 7 | 7 | `void Reconnect( CreateInterfaceFn factory, const char *pInterfaceName )` | From `IAppSystem`. Reconnect to a particular interface |
 | 8 | 8 | `void InstallLoader( ResourcePreload_t type, IResourcePreload *pLoader )` |  |
 | 9 | 9 | `void InstallProgress( ILoaderProgress *pProgress )` |  |
 | 10 | 10 | `bool BeginMapLoading( const char *pMapName, bool bLoadForHDR, bool bOptimizeMapReload )` | Set bOptimizeReload if you want appropriate data (such as static prop lighting) to persist - rather than being purged and reloaded - when going from map A to map A. |
@@ -46,8 +46,8 @@ Interfaces provided by `dedicated.dll` on Windows and `dedicated.so` on Linux. [
 | 14 | 14 | `void DynamicLoadMapResource( const char *pFilename, DynamicResourceCallback_t pCallback, void *pContext, void *pContext2 )` | dynamically load a map resource |
 | 15 | 15 | `void QueueDynamicLoadFunctor( CFunctor* pFunctor )` |  |
 | 16 | 16 | `bool CompleteDynamicLoad()` |  |
-| 17 | 17 | `void QueueCleanupDynamicLoadFunctor( CFunctor* pFunctor )` |  |
-| 18 | 18 | `bool CleanupDynamicLoad()` |  |
+| 17 | 17 | `void QueueCleanupDynamicLoadFunctor( CFunctor* pFunctor )` | **Not in the SP SDK.** |
+| 18 | 18 | `bool CleanupDynamicLoad()` | **Not in the SP SDK.** |
 | 19 | 20 | `bool ClaimAnonymousJob( const char *pFilename, QueuedLoaderCallback_t pCallback, void *pContext, void *pContext2 = NULL )` | callback is asynchronous |
 | 20 | 19 | `bool ClaimAnonymousJob( const char *pFilename, void **pData, int *pDataSize, LoaderError_t *pError = NULL )` | provides data if loaded, caller owns data |
 | 21 | 21 | `bool IsMapLoading() const` |  |

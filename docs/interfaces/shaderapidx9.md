@@ -24,6 +24,7 @@ Material system configuration
 - **Version name:** `MaterialSystemHardwareConfig012`
 - **Declared in:** [public/materialsystem/imaterialsystemhardwareconfig.h](../../public/materialsystem/imaterialsystemhardwareconfig.h#L112)
 - **Provided by:** `CHardwareConfig` in [materialsystem/shaderapidx9/hardwareconfig.cpp](../../materialsystem/shaderapidx9/hardwareconfig.cpp#L27)
+- **Only in the SP SDK:** `GetTextureStageCount`
 
 | Linux | Windows | Function | Notes |
 |--:|--:|---|---|
@@ -100,7 +101,7 @@ Material system configuration
 | 70 | 70 | `void SetHDREnabled( bool bEnable )` |  |
 | 71 | 71 | `bool SupportsBorderColor( void ) const` |  |
 | 72 | 72 | `bool SupportsFetch4( void ) const` |  |
-| 73 | 73 | `bool CanStretchRectFromTextures( void ) const` |  |
+| 73 | 73 | `bool CanStretchRectFromTextures( void ) const` | **Not in the SP SDK.** |
 | 74 | 74 | `float GetShadowDepthBias() const` | **Added for Black Mesa.** |
 | 75 | 75 | `float GetShadowSlopeScaleDepthBias() const` | **Added for Black Mesa.** |
 | 76 | 76 | `bool SupportsShadowDepthTextures( void ) const` | **Added for Black Mesa.** |
@@ -134,6 +135,7 @@ Material system configuration
 - **Version name:** `ShaderApi030`
 - **Declared in:** [public/shaderapi/ishaderapi.h](../../public/shaderapi/ishaderapi.h#L139)
 - **Provided by:** `CShaderAPIDx8` in [materialsystem/shaderapidx9/shaderapidx8.cpp](../../materialsystem/shaderapidx9/shaderapidx8.cpp#L2014)
+- **Only in the SP SDK:** `SetTextureTransformDimension`, `DisableTextureTransform`, `SetBumpEnvMatrix`
 
 | Linux | Windows | Function | Notes |
 |--:|--:|---|---|
@@ -471,12 +473,12 @@ Material system configuration
 | 331 | 331 | `void OverrideAlphaWriteEnable( bool bEnable, bool bAlphaWriteEnable )` | Allows us to override the alpha write setting of a material |
 | 332 | 332 | `void OverrideColorWriteEnable( bool bOverrideEnable, bool bColorWriteEnable )` |  |
 | 333 | 333 | `void ClearBuffersObeyStencilEx( bool bClearColor, bool bClearAlpha, bool bClearDepth )` | extended clear buffers function with alpha independent from color |
-| 334 | 334 | `void CopyRenderTargetToScratchTexture( ShaderAPITextureHandle_t srcRt, ShaderAPITextureHandle_t dstTex, Rect_t *pSrcRect = NULL, Rect_t *pDstRect = NULL )` | Allows copying a render target to another texture by specifying them both. |
-| 335 | 335 | `void LockRect( void** pOutBits, int* pOutPitch, ShaderAPITextureHandle_t texHandle, int mipmap, int x, int y, int w, int h, bool bWrite, bool bRead )` | Allows locking and unlocking of very specific surface types. |
-| 336 | 336 | `void UnlockRect( ShaderAPITextureHandle_t texHandle, int mipmap )` |  |
-| 337 | 337 | `void TexLodClamp( int finest )` | Set the finest mipmap that can be used for the texture which is currently being modified. |
-| 338 | 338 | `void TexLodBias( float bias )` | Set the Lod Bias for the texture which is currently being modified. |
-| 339 | 339 | `void CopyTextureToTexture( ShaderAPITextureHandle_t srcTex, ShaderAPITextureHandle_t dstTex )` |  |
+| 334 | 334 | `void CopyRenderTargetToScratchTexture( ShaderAPITextureHandle_t srcRt, ShaderAPITextureHandle_t dstTex, Rect_t *pSrcRect = NULL, Rect_t *pDstRect = NULL )` | **Not in the SP SDK.** Allows copying a render target to another texture by specifying them both. |
+| 335 | 335 | `void LockRect( void** pOutBits, int* pOutPitch, ShaderAPITextureHandle_t texHandle, int mipmap, int x, int y, int w, int h, bool bWrite, bool bRead )` | **Not in the SP SDK.** Allows locking and unlocking of very specific surface types. |
+| 336 | 336 | `void UnlockRect( ShaderAPITextureHandle_t texHandle, int mipmap )` | **Not in the SP SDK.** |
+| 337 | 337 | `void TexLodClamp( int finest )` | **Not in the SP SDK.** Set the finest mipmap that can be used for the texture which is currently being modified. |
+| 338 | 338 | `void TexLodBias( float bias )` | **Not in the SP SDK.** Set the Lod Bias for the texture which is currently being modified. |
+| 339 | 339 | `void CopyTextureToTexture( ShaderAPITextureHandle_t srcTex, ShaderAPITextureHandle_t dstTex )` | **Not in the SP SDK.** |
 | 340 | 340 | `void AddShaderComboInformation( const ShaderComboSemantics_t *pSemantics )` | **Added for Black Mesa.** |
 
 ## IShaderDevice
@@ -536,9 +538,9 @@ Material system configuration
 | 2 | `void *QueryInterface( const char *pInterfaceName )` | From `IAppSystem`. Here's where systems can access other interfaces implemented by this object Returns NULL if it doesn't implement the requested interface |
 | 3 | `InitReturnVal_t Init()` | From `IAppSystem`. Init, shutdown |
 | 4 | `void Shutdown()` | From `IAppSystem`. |
-| 5 | `const AppSystemInfo_t* GetDependencies()` | **Added for Black Mesa.** From `IAppSystem`. Returns all dependent libraries |
-| 6 | `AppSystemTier_t GetTier()` | **Added for Black Mesa.** From `IAppSystem`. Returns the tier |
-| 7 | `void Reconnect( CreateInterfaceFn factory, const char *pInterfaceName )` | **Added for Black Mesa.** From `IAppSystem`. Reconnect to a particular interface |
+| 5 | `const AppSystemInfo_t* GetDependencies()` | From `IAppSystem`. Returns all dependent libraries |
+| 6 | `AppSystemTier_t GetTier()` | From `IAppSystem`. Returns the tier |
+| 7 | `void Reconnect( CreateInterfaceFn factory, const char *pInterfaceName )` | From `IAppSystem`. Reconnect to a particular interface |
 | 8 | `int GetAdapterCount() const` |  |
 | 9 | `void GetAdapterInfo( int nAdapter, MaterialAdapterInfo_t& info ) const` | Returns info about each adapter |
 | 10 | `bool GetRecommendedConfigurationInfo( int nAdapter, int nDXLevel, KeyValues *pConfiguration )` | Gets recommended congifuration for a particular adapter at a particular dx level |
@@ -557,6 +559,8 @@ the shader API interface (methods called from shaders)
 - **Version name:** `ShaderShadow010`
 - **Declared in:** [public/shaderapi/ishadershadow.h](../../public/shaderapi/ishadershadow.h#L245)
 - **Provided by:** `CShaderShadowDX8` in [materialsystem/shaderapidx9/shadershadowdx8.cpp](../../materialsystem/shaderapidx9/shadershadowdx8.cpp#L200)
+- **Only in the SP SDK:** `EnableStencil`, `StencilFunc`, `StencilPassOp`, `StencilFailOp`, `StencilDepthFailOp`, `StencilReference`, `StencilMask`, `StencilWriteMask`, `EnableConstantColor`, `EnableLighting`, `EnableSpecular`, `EnableVertexBlend`, `OverbrightValue`, `EnableTexGen`, `TexGen`, `EnableCustomPixelPipe`, `CustomTextureStages`, `CustomTextureOperation`, `DrawFlags`, `EnableAlphaPipe`, `EnableConstantAlpha`, `EnableVertexAlpha`, `EnableTextureAlpha`, `SetDiffuseMaterialSource`
+- **Reordered:** some functions in both versions are in a different order here
 
 | # | Function | Notes |
 |--:|---|---|

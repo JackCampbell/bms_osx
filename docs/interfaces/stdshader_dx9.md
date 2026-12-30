@@ -9,6 +9,7 @@ The Shader interface versions
 - **Version name:** `ShaderDLL004`
 - **Declared in:** [materialsystem/IShaderSystem.h](../../materialsystem/IShaderSystem.h#L87)
 - **Provided by:** `GetShaderDLLInternal()` in [materialsystem/shaderlib/ShaderDLL.cpp](../../materialsystem/shaderlib/ShaderDLL.cpp#L96)
+- **Not in the SP SDK**; compared with Valve's 2018 engine instead
 
 | # | Function | Notes |
 |--:|---|---|

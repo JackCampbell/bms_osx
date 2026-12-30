@@ -56,9 +56,9 @@ DLL interface to ConVars/ConCommands
 | 2 | 2 | `void *QueryInterface( const char *pInterfaceName )` | From `IAppSystem`. Here's where systems can access other interfaces implemented by this object Returns NULL if it doesn't implement the requested interface |
 | 3 | 3 | `InitReturnVal_t Init()` | From `IAppSystem`. Init, shutdown |
 | 4 | 4 | `void Shutdown()` | From `IAppSystem`. |
-| 5 | 5 | `const AppSystemInfo_t* GetDependencies()` | **Added for Black Mesa.** From `IAppSystem`. Returns all dependent libraries |
-| 6 | 6 | `AppSystemTier_t GetTier()` | **Added for Black Mesa.** From `IAppSystem`. Returns the tier |
-| 7 | 7 | `void Reconnect( CreateInterfaceFn factory, const char *pInterfaceName )` | **Added for Black Mesa.** From `IAppSystem`. Reconnect to a particular interface |
+| 5 | 5 | `const AppSystemInfo_t* GetDependencies()` | From `IAppSystem`. Returns all dependent libraries |
+| 6 | 6 | `AppSystemTier_t GetTier()` | From `IAppSystem`. Returns the tier |
+| 7 | 7 | `void Reconnect( CreateInterfaceFn factory, const char *pInterfaceName )` | From `IAppSystem`. Reconnect to a particular interface |
 | 8 | 8 | `CVarDLLIdentifier_t AllocateDLLIdentifier()` |  |
 | 9 | 9 | `void RegisterConCommand( ConCommandBase *pCommandBase )` | Register, unregister commands |
 | 10 | 10 | `void UnregisterConCommand( ConCommandBase *pCommandBase )` |  |
@@ -96,6 +96,7 @@ DLL interface to ConVars/ConCommands
 - **Version name:** `VMaterialSystem081`
 - **Declared in:** [public/materialsystem/imaterialsystem.h](../../public/materialsystem/imaterialsystem.h#L595)
 - **Provided by:** `CMaterialSystem` in [materialsystem/cmaterialsystem.cpp](../../materialsystem/cmaterialsystem.cpp#L108)
+- **Version name in the SP SDK:** `VMaterialSystem080`, which Black Mesa does not have
 
 | Linux | Windows | Function | Notes |
 |--:|--:|---|---|
@@ -104,9 +105,9 @@ DLL interface to ConVars/ConCommands
 | 2 | 2 | `void *QueryInterface( const char *pInterfaceName )` | From `IAppSystem`. Here's where systems can access other interfaces implemented by this object Returns NULL if it doesn't implement the requested interface |
 | 3 | 3 | `InitReturnVal_t Init()` | From `IAppSystem`. Init, shutdown |
 | 4 | 4 | `void Shutdown()` | From `IAppSystem`. |
-| 5 | 5 | `const AppSystemInfo_t* GetDependencies()` | **Added for Black Mesa.** From `IAppSystem`. Returns all dependent libraries |
-| 6 | 6 | `AppSystemTier_t GetTier()` | **Added for Black Mesa.** From `IAppSystem`. Returns the tier |
-| 7 | 7 | `void Reconnect( CreateInterfaceFn factory, const char *pInterfaceName )` | **Added for Black Mesa.** From `IAppSystem`. Reconnect to a particular interface |
+| 5 | 5 | `const AppSystemInfo_t* GetDependencies()` | From `IAppSystem`. Returns all dependent libraries |
+| 6 | 6 | `AppSystemTier_t GetTier()` | From `IAppSystem`. Returns the tier |
+| 7 | 7 | `void Reconnect( CreateInterfaceFn factory, const char *pInterfaceName )` | From `IAppSystem`. Reconnect to a particular interface |
 | 8 | 8 | `CreateInterfaceFn Init( char const* pShaderAPIDLL, IMaterialProxyFactory *pMaterialProxyFactory, CreateInterfaceFn fileSystemFactory, CreateInterfaceFn cvarFactory=NULL )` | Call this to initialize the material system returns a method to create interfaces in the shader dll |
 | 9 | 9 | `void SetShaderAPI( char const *pShaderAPIDLL )` | Call this to set an explicit shader version to use Must be called before Init(). |
 | 10 | 10 | `void SetAdapter( int nAdapter, int nFlags )` | Must be called before Init(), if you're going to call it at all... |
@@ -167,8 +168,8 @@ DLL interface to ConVars/ConCommands
 | 65 | 65 | `void ToggleDebugMaterial( char const* pMaterialName )` |  |
 | 66 | 66 | `bool UsingFastClipping( void )` | Misc features returns whether fast clipping is being used or not - needed to be exposed for better per-object clip behavior |
 | 67 | 67 | `int StencilBufferBits( void )` | number of bits per pixel in the stencil buffer |
-| 68 | 68 | `void SuspendTextureStreaming( )` | Stop attempting to stream in textures in response to usage. Useful for phases such as loading or other explicit operations that shouldn't take usage of textures as a signal to stream them in at full rez. |
-| 69 | 69 | `void ResumeTextureStreaming( )` |  |
+| 68 | 68 | `void SuspendTextureStreaming( )` | **Not in the SP SDK.** Stop attempting to stream in textures in response to usage. Useful for phases such as loading or other explicit operations that shouldn't take usage of textures as a signal to stream them in at full rez. |
+| 69 | 69 | `void ResumeTextureStreaming( )` | **Not in the SP SDK.** |
 | 70 | 70 | `void UncacheAllMaterials( )` | uncache all materials. . good for forcing reload of materials. |
 | 71 | 71 | `void UncacheUnusedMaterials( bool bRecomputeStateSnapshots = false )` | Remove any materials from memory that aren't in use as determined by the IMaterial's reference count. |
 | 72 | 72 | `void CacheUsedMaterials( )` | Load any materials into memory that are to be used as determined by the IMaterial's reference count. |
@@ -245,12 +246,12 @@ DLL interface to ConVars/ConCommands
 | 143 | 142 | `void SetRenderTargetFrameBufferSizeOverrides( int nWidth, int nHeight )` | Sets the override sizes for all render target size tests. These replace the frame buffer size. Set them when you are rendering primarily to something larger than the frame buffer (as in VR mode). |
 | 144 | 143 | `void GetRenderTargetFrameBufferDimensions( int & nWidth, int & nHeight )` | Returns the (possibly overridden) framebuffer size for render target sizing. |
 | 145 | 144 | `char *GetDisplayDeviceName() const` | returns the display device name that matches the adapter index we were started with |
-| 146 | 145 | `ITexture* CreateTextureFromBits(int w, int h, int mips, ImageFormat fmt, int srcBufferSize, byte* srcBits)` | creates a texture suitable for use with materials from a raw stream of bits. The bits will be retained by the material system and can be freed upon return. |
-| 147 | 146 | `ITextureCompositor* NewTextureCompositor( int w, int h, const char* pCompositeName, int nTeamNum, uint64 randomSeed, KeyValues* stageDesc, uint32 texCompositeCreateFlags = 0 )` | creates a texture compositor that will attempt to composite a new textuer from the steps of the specified KeyValues. |
-| 148 | 147 | `void AsyncFindTexture( const char* pFilename, const char *pTextureGroupName, IAsyncTextureOperationReceiver* pRecipient, void* pExtraArgs, bool bComplain = true, int nAdditionalCreationFlags = 0 )` | Loads the texture with the specified name, calls pRecipient->OnAsyncFindComplete with the result from the main thread. once the texture load is complete. If the texture cannot be found, the returned texture will return true for IsError(). |
-| 149 | 148 | `ITexture* CreateNamedTextureFromBitsEx( const char* pName, const char *pTextureGroupName, int w, int h, int mips, ImageFormat fmt, int srcBufferSize, byte* srcBits, int nFlags )` | creates a texture suitable for use with materials from a raw stream of bits. The bits will be retained by the material system and can be freed upon return. |
-| 150 | 149 | `bool AddTextureCompositorTemplate( const char* pName, KeyValues* pTmplDesc, int nTexCompositeTemplateFlags = 0 )` | Creates a texture compositor template for use in later code. |
-| 151 | 150 | `bool VerifyTextureCompositorTemplates( )` | Performs final verification of all compositor templates (after they've all been initially loaded). |
+| 146 | 145 | `ITexture* CreateTextureFromBits(int w, int h, int mips, ImageFormat fmt, int srcBufferSize, byte* srcBits)` | **Not in the SP SDK.** creates a texture suitable for use with materials from a raw stream of bits. The bits will be retained by the material system and can be freed upon return. |
+| 147 | 146 | `ITextureCompositor* NewTextureCompositor( int w, int h, const char* pCompositeName, int nTeamNum, uint64 randomSeed, KeyValues* stageDesc, uint32 texCompositeCreateFlags = 0 )` | **Not in the SP SDK.** creates a texture compositor that will attempt to composite a new textuer from the steps of the specified KeyValues. |
+| 148 | 147 | `void AsyncFindTexture( const char* pFilename, const char *pTextureGroupName, IAsyncTextureOperationReceiver* pRecipient, void* pExtraArgs, bool bComplain = true, int nAdditionalCreationFlags = 0 )` | **Not in the SP SDK.** Loads the texture with the specified name, calls pRecipient->OnAsyncFindComplete with the result from the main thread. once the texture load is complete. If the texture cannot be found, the returned texture will return true for IsError(). |
+| 149 | 148 | `ITexture* CreateNamedTextureFromBitsEx( const char* pName, const char *pTextureGroupName, int w, int h, int mips, ImageFormat fmt, int srcBufferSize, byte* srcBits, int nFlags )` | **Not in the SP SDK.** creates a texture suitable for use with materials from a raw stream of bits. The bits will be retained by the material system and can be freed upon return. |
+| 150 | 149 | `bool AddTextureCompositorTemplate( const char* pName, KeyValues* pTmplDesc, int nTexCompositeTemplateFlags = 0 )` | **Not in the SP SDK.** Creates a texture compositor template for use in later code. |
+| 151 | 150 | `bool VerifyTextureCompositorTemplates( )` | **Not in the SP SDK.** Performs final verification of all compositor templates (after they've all been initially loaded). |
 | 152 | 151 | `void LoadParallaxCubemapVolumes( const char *pMapName )` | **Added for Black Mesa.** Parallax-corrected cubemap volumes, keyed by cubemap origin |
 | 153 | 152 | `void SaveParallaxCubemapVolumes( const char *pMapName )` | **Added for Black Mesa.** |
 | 154 | 153 | `void UpdateParallaxCubemapVolume( const Vector &vecOrigin, const Vector &vecMins, const Vector &vecMaxs )` | **Added for Black Mesa.** |
@@ -263,6 +264,7 @@ Material system configuration
 - **Version name:** `MaterialSystemHardwareConfig012`
 - **Declared in:** [public/materialsystem/imaterialsystemhardwareconfig.h](../../public/materialsystem/imaterialsystemhardwareconfig.h#L112)
 - **Provided by:** `GetHardwareConfig()` in [materialsystem/cmaterialsystem.cpp](../../materialsystem/cmaterialsystem.cpp#L143)
+- **Only in the SP SDK:** `GetTextureStageCount`
 
 | Linux | Windows | Function | Notes |
 |--:|--:|---|---|
@@ -339,7 +341,7 @@ Material system configuration
 | 70 | 70 | `void SetHDREnabled( bool bEnable )` |  |
 | 71 | 71 | `bool SupportsBorderColor( void ) const` |  |
 | 72 | 72 | `bool SupportsFetch4( void ) const` |  |
-| 73 | 73 | `bool CanStretchRectFromTextures( void ) const` |  |
+| 73 | 73 | `bool CanStretchRectFromTextures( void ) const` | **Not in the SP SDK.** |
 | 74 | 74 | `float GetShadowDepthBias() const` | **Added for Black Mesa.** |
 | 75 | 75 | `float GetShadowSlopeScaleDepthBias() const` | **Added for Black Mesa.** |
 | 76 | 76 | `bool SupportsShadowDepthTextures( void ) const` | **Added for Black Mesa.** |
@@ -381,9 +383,9 @@ Material system configuration
 | 2 | 2 | `void *QueryInterface( const char *pInterfaceName )` | From `IAppSystem`. Here's where systems can access other interfaces implemented by this object Returns NULL if it doesn't implement the requested interface |
 | 3 | 3 | `InitReturnVal_t Init()` | From `IAppSystem`. Init, shutdown |
 | 4 | 4 | `void Shutdown()` | From `IAppSystem`. |
-| 5 | 5 | `const AppSystemInfo_t* GetDependencies()` | **Added for Black Mesa.** From `IAppSystem`. Returns all dependent libraries |
-| 6 | 6 | `AppSystemTier_t GetTier()` | **Added for Black Mesa.** From `IAppSystem`. Returns the tier |
-| 7 | 7 | `void Reconnect( CreateInterfaceFn factory, const char *pInterfaceName )` | **Added for Black Mesa.** From `IAppSystem`. Reconnect to a particular interface |
+| 5 | 5 | `const AppSystemInfo_t* GetDependencies()` | From `IAppSystem`. Returns all dependent libraries |
+| 6 | 6 | `AppSystemTier_t GetTier()` | From `IAppSystem`. Returns the tier |
+| 7 | 7 | `void Reconnect( CreateInterfaceFn factory, const char *pInterfaceName )` | From `IAppSystem`. Reconnect to a particular interface |
 | 8 | 8 | `CreateInterfaceFn Init( char const* pShaderAPIDLL, IMaterialProxyFactory *pMaterialProxyFactory, CreateInterfaceFn fileSystemFactory, CreateInterfaceFn cvarFactory=NULL )` | From `IMaterialSystem`. Call this to initialize the material system returns a method to create interfaces in the shader dll |
 | 9 | 9 | `void SetShaderAPI( char const *pShaderAPIDLL )` | From `IMaterialSystem`. Call this to set an explicit shader version to use Must be called before Init(). |
 | 10 | 10 | `void SetAdapter( int nAdapter, int nFlags )` | From `IMaterialSystem`. Must be called before Init(), if you're going to call it at all... |
@@ -444,8 +446,8 @@ Material system configuration
 | 65 | 65 | `void ToggleDebugMaterial( char const* pMaterialName )` | From `IMaterialSystem`. |
 | 66 | 66 | `bool UsingFastClipping( void )` | From `IMaterialSystem`. Misc features returns whether fast clipping is being used or not - needed to be exposed for better per-object clip behavior |
 | 67 | 67 | `int StencilBufferBits( void )` | From `IMaterialSystem`. number of bits per pixel in the stencil buffer |
-| 68 | 68 | `void SuspendTextureStreaming( )` | From `IMaterialSystem`. Stop attempting to stream in textures in response to usage. Useful for phases such as loading or other explicit operations that shouldn't take usage of textures as a signal to stream them in at full rez. |
-| 69 | 69 | `void ResumeTextureStreaming( )` | From `IMaterialSystem`. |
+| 68 | 68 | `void SuspendTextureStreaming( )` | **Not in the SP SDK.** From `IMaterialSystem`. Stop attempting to stream in textures in response to usage. Useful for phases such as loading or other explicit operations that shouldn't take usage of textures as a signal to stream them in at full rez. |
+| 69 | 69 | `void ResumeTextureStreaming( )` | **Not in the SP SDK.** From `IMaterialSystem`. |
 | 70 | 70 | `void UncacheAllMaterials( )` | From `IMaterialSystem`. uncache all materials. . good for forcing reload of materials. |
 | 71 | 71 | `void UncacheUnusedMaterials( bool bRecomputeStateSnapshots = false )` | From `IMaterialSystem`. Remove any materials from memory that aren't in use as determined by the IMaterial's reference count. |
 | 72 | 72 | `void CacheUsedMaterials( )` | From `IMaterialSystem`. Load any materials into memory that are to be used as determined by the IMaterial's reference count. |
@@ -522,12 +524,12 @@ Material system configuration
 | 143 | 142 | `void SetRenderTargetFrameBufferSizeOverrides( int nWidth, int nHeight )` | From `IMaterialSystem`. Sets the override sizes for all render target size tests. These replace the frame buffer size. Set them when you are rendering primarily to something larger than the frame buffer (as in VR mode). |
 | 144 | 143 | `void GetRenderTargetFrameBufferDimensions( int & nWidth, int & nHeight )` | From `IMaterialSystem`. Returns the (possibly overridden) framebuffer size for render target sizing. |
 | 145 | 144 | `char *GetDisplayDeviceName() const` | From `IMaterialSystem`. returns the display device name that matches the adapter index we were started with |
-| 146 | 145 | `ITexture* CreateTextureFromBits(int w, int h, int mips, ImageFormat fmt, int srcBufferSize, byte* srcBits)` | From `IMaterialSystem`. creates a texture suitable for use with materials from a raw stream of bits. The bits will be retained by the material system and can be freed upon return. |
-| 147 | 146 | `ITextureCompositor* NewTextureCompositor( int w, int h, const char* pCompositeName, int nTeamNum, uint64 randomSeed, KeyValues* stageDesc, uint32 texCompositeCreateFlags = 0 )` | From `IMaterialSystem`. creates a texture compositor that will attempt to composite a new textuer from the steps of the specified KeyValues. |
-| 148 | 147 | `void AsyncFindTexture( const char* pFilename, const char *pTextureGroupName, IAsyncTextureOperationReceiver* pRecipient, void* pExtraArgs, bool bComplain = true, int nAdditionalCreationFlags = 0 )` | From `IMaterialSystem`. Loads the texture with the specified name, calls pRecipient->OnAsyncFindComplete with the result from the main thread. once the texture load is complete. If the texture cannot be found, the returned texture will return true for IsError(). |
-| 149 | 148 | `ITexture* CreateNamedTextureFromBitsEx( const char* pName, const char *pTextureGroupName, int w, int h, int mips, ImageFormat fmt, int srcBufferSize, byte* srcBits, int nFlags )` | From `IMaterialSystem`. creates a texture suitable for use with materials from a raw stream of bits. The bits will be retained by the material system and can be freed upon return. |
-| 150 | 149 | `bool AddTextureCompositorTemplate( const char* pName, KeyValues* pTmplDesc, int nTexCompositeTemplateFlags = 0 )` | From `IMaterialSystem`. Creates a texture compositor template for use in later code. |
-| 151 | 150 | `bool VerifyTextureCompositorTemplates( )` | From `IMaterialSystem`. Performs final verification of all compositor templates (after they've all been initially loaded). |
+| 146 | 145 | `ITexture* CreateTextureFromBits(int w, int h, int mips, ImageFormat fmt, int srcBufferSize, byte* srcBits)` | **Not in the SP SDK.** From `IMaterialSystem`. creates a texture suitable for use with materials from a raw stream of bits. The bits will be retained by the material system and can be freed upon return. |
+| 147 | 146 | `ITextureCompositor* NewTextureCompositor( int w, int h, const char* pCompositeName, int nTeamNum, uint64 randomSeed, KeyValues* stageDesc, uint32 texCompositeCreateFlags = 0 )` | **Not in the SP SDK.** From `IMaterialSystem`. creates a texture compositor that will attempt to composite a new textuer from the steps of the specified KeyValues. |
+| 148 | 147 | `void AsyncFindTexture( const char* pFilename, const char *pTextureGroupName, IAsyncTextureOperationReceiver* pRecipient, void* pExtraArgs, bool bComplain = true, int nAdditionalCreationFlags = 0 )` | **Not in the SP SDK.** From `IMaterialSystem`. Loads the texture with the specified name, calls pRecipient->OnAsyncFindComplete with the result from the main thread. once the texture load is complete. If the texture cannot be found, the returned texture will return true for IsError(). |
+| 149 | 148 | `ITexture* CreateNamedTextureFromBitsEx( const char* pName, const char *pTextureGroupName, int w, int h, int mips, ImageFormat fmt, int srcBufferSize, byte* srcBits, int nFlags )` | **Not in the SP SDK.** From `IMaterialSystem`. creates a texture suitable for use with materials from a raw stream of bits. The bits will be retained by the material system and can be freed upon return. |
+| 150 | 149 | `bool AddTextureCompositorTemplate( const char* pName, KeyValues* pTmplDesc, int nTexCompositeTemplateFlags = 0 )` | **Not in the SP SDK.** From `IMaterialSystem`. Creates a texture compositor template for use in later code. |
+| 151 | 150 | `bool VerifyTextureCompositorTemplates( )` | **Not in the SP SDK.** From `IMaterialSystem`. Performs final verification of all compositor templates (after they've all been initially loaded). |
 | 152 | 151 | `void LoadParallaxCubemapVolumes( const char *pMapName )` | **Added for Black Mesa.** From `IMaterialSystem`. Parallax-corrected cubemap volumes, keyed by cubemap origin |
 | 153 | 152 | `void SaveParallaxCubemapVolumes( const char *pMapName )` | **Added for Black Mesa.** From `IMaterialSystem`. |
 | 154 | 153 | `void UpdateParallaxCubemapVolume( const Vector &vecOrigin, const Vector &vecMins, const Vector &vecMaxs )` | **Added for Black Mesa.** From `IMaterialSystem`. |
@@ -541,6 +543,7 @@ The Shader interface versions
 - **Version name:** `ShaderDLL004`
 - **Declared in:** [materialsystem/IShaderSystem.h](../../materialsystem/IShaderSystem.h#L87)
 - **Provided by:** `GetShaderDLLInternal()` in [materialsystem/shaderlib/ShaderDLL.cpp](../../materialsystem/shaderlib/ShaderDLL.cpp#L96)
+- **Not in the SP SDK**; compared with Valve's 2018 engine instead
 
 | # | Function | Notes |
 |--:|---|---|
@@ -558,6 +561,7 @@ The shader system (a singleton)
 - **Version name:** `ShaderSystem002`
 - **Declared in:** [materialsystem/IShaderSystem.h](../../materialsystem/IShaderSystem.h#L53)
 - **Provided by:** `CShaderSystem` in [materialsystem/shadersystem.cpp](../../materialsystem/shadersystem.cpp#L212)
+- **Not in the SP SDK**; compared with Valve's 2018 engine instead
 
 | Linux | Windows | Function | Notes |
 |--:|--:|---|---|

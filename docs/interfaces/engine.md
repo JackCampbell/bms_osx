@@ -54,9 +54,9 @@ Exported from engine to client .dll to marshall tool framework calls into IToolS
 | 2 | `void *QueryInterface( const char *pInterfaceName )` | From `IAppSystem`. Here's where systems can access other interfaces implemented by this object Returns NULL if it doesn't implement the requested interface |
 | 3 | `InitReturnVal_t Init()` | From `IAppSystem`. Init, shutdown |
 | 4 | `void Shutdown()` | From `IAppSystem`. |
-| 5 | `const AppSystemInfo_t* GetDependencies()` | **Added for Black Mesa.** From `IAppSystem`. Returns all dependent libraries |
-| 6 | `AppSystemTier_t GetTier()` | **Added for Black Mesa.** From `IAppSystem`. Returns the tier |
-| 7 | `void Reconnect( CreateInterfaceFn factory, const char *pInterfaceName )` | **Added for Black Mesa.** From `IAppSystem`. Reconnect to a particular interface |
+| 5 | `const AppSystemInfo_t* GetDependencies()` | From `IAppSystem`. Returns all dependent libraries |
+| 6 | `AppSystemTier_t GetTier()` | From `IAppSystem`. Returns the tier |
+| 7 | `void Reconnect( CreateInterfaceFn factory, const char *pInterfaceName )` | From `IAppSystem`. Reconnect to a particular interface |
 | 8 | `bool AreConVarsLinkable( const ConVar *child, const ConVar *parent )` |  |
 
 ## IDedicatedServerAPI
@@ -74,9 +74,9 @@ This is the interface exported by the engine.dll to allow a dedicated server fro
 | 2 | `void *QueryInterface( const char *pInterfaceName )` | From `IAppSystem`. Here's where systems can access other interfaces implemented by this object Returns NULL if it doesn't implement the requested interface |
 | 3 | `InitReturnVal_t Init()` | From `IAppSystem`. Init, shutdown |
 | 4 | `void Shutdown()` | From `IAppSystem`. |
-| 5 | `const AppSystemInfo_t* GetDependencies()` | **Added for Black Mesa.** From `IAppSystem`. Returns all dependent libraries |
-| 6 | `AppSystemTier_t GetTier()` | **Added for Black Mesa.** From `IAppSystem`. Returns the tier |
-| 7 | `void Reconnect( CreateInterfaceFn factory, const char *pInterfaceName )` | **Added for Black Mesa.** From `IAppSystem`. Reconnect to a particular interface |
+| 5 | `const AppSystemInfo_t* GetDependencies()` | From `IAppSystem`. Returns all dependent libraries |
+| 6 | `AppSystemTier_t GetTier()` | From `IAppSystem`. Returns the tier |
+| 7 | `void Reconnect( CreateInterfaceFn factory, const char *pInterfaceName )` | From `IAppSystem`. Reconnect to a particular interface |
 | 8 | `bool ModInit( ModInfo_t &info )` | Functions |
 | 9 | `void ModShutdown( void )` | Shutdown the engine |
 | 10 | `bool RunFrame( void )` | Run a frame |
@@ -89,6 +89,7 @@ This is the interface exported by the engine.dll to allow a dedicated server fro
 - **Version name:** `DownloadSystem001`
 - **Declared in:** [common/engine/idownloadsystem.h](../../common/engine/idownloadsystem.h#L32)
 - **Provided by:** `CDownloadSystem` in [engine/download.cpp](../../engine/download.cpp#L1117)
+- **Not in the SP SDK**; compared with Valve's 2018 engine instead
 
 | Linux | Windows | Function | Notes |
 |--:|--:|---|---|
@@ -100,6 +101,7 @@ This is the interface exported by the engine.dll to allow a dedicated server fro
 - **Version name:** `VENGINE_LAUNCHER_API_VERSION004`
 - **Declared in:** [common/engine_launcher_api.h](../../common/engine_launcher_api.h#L56)
 - **Provided by:** `CEngineAPI` in [engine/sys_dll2.cpp](../../engine/sys_dll2.cpp#L1009)
+- **Not in the SP SDK**; compared with Valve's 2018 engine instead
 
 | # | Function | Notes |
 |--:|---|---|
@@ -108,9 +110,9 @@ This is the interface exported by the engine.dll to allow a dedicated server fro
 | 2 | `void *QueryInterface( const char *pInterfaceName )` | From `IAppSystem`. Here's where systems can access other interfaces implemented by this object Returns NULL if it doesn't implement the requested interface |
 | 3 | `InitReturnVal_t Init()` | From `IAppSystem`. Init, shutdown |
 | 4 | `void Shutdown()` | From `IAppSystem`. |
-| 5 | `const AppSystemInfo_t* GetDependencies()` | **Added for Black Mesa.** From `IAppSystem`. Returns all dependent libraries |
-| 6 | `AppSystemTier_t GetTier()` | **Added for Black Mesa.** From `IAppSystem`. Returns the tier |
-| 7 | `void Reconnect( CreateInterfaceFn factory, const char *pInterfaceName )` | **Added for Black Mesa.** From `IAppSystem`. Reconnect to a particular interface |
+| 5 | `const AppSystemInfo_t* GetDependencies()` | From `IAppSystem`. Returns all dependent libraries |
+| 6 | `AppSystemTier_t GetTier()` | From `IAppSystem`. Returns the tier |
+| 7 | `void Reconnect( CreateInterfaceFn factory, const char *pInterfaceName )` | From `IAppSystem`. Reconnect to a particular interface |
 | 8 | `void SetStartupInfo( StartupInfo_t &info )` | Functions |
 | 9 | `int Run( )` | Run the engine |
 | 10 | `void SetEngineWindow( void *hWnd )` | Sets the engine to run in a particular editor window |
@@ -364,6 +366,7 @@ Exposed from engine to all tools, simplest interface
 - **Version name:** `EngineTraceClient004`
 - **Declared in:** [public/engine/IEngineTrace.h](../../public/engine/IEngineTrace.h#L192)
 - **Provided by:** `CEngineTraceClient` in [engine/enginetrace.cpp](../../engine/enginetrace.cpp#L220)
+- **Version name in the SP SDK:** `EngineTraceClient003`, which Black Mesa does not have
 
 | Linux | Windows | Function | Notes |
 |--:|--:|---|---|
@@ -399,6 +402,7 @@ Exposed from engine to all tools, simplest interface
 - **Version name:** `EngineTraceServer004`
 - **Declared in:** [public/engine/IEngineTrace.h](../../public/engine/IEngineTrace.h#L192)
 - **Provided by:** `CEngineTraceServer` in [engine/enginetrace.cpp](../../engine/enginetrace.cpp#L216)
+- **Version name in the SP SDK:** `EngineTraceServer003`, which Black Mesa does not have
 
 Same functions as [IEngineTrace](#ienginetrace).
 
@@ -464,6 +468,7 @@ interface for the dedicated server UI to access the game server data designed to
 - **Version name:** `GameServerData001`
 - **Declared in:** [common/igameserverdata.h](../../common/igameserverdata.h#L26)
 - **Provided by:** `CServerRemoteAccess` in [engine/sv_remoteaccess.cpp](../../engine/sv_remoteaccess.cpp#L28)
+- **Not in the SP SDK**; compared with Valve's 2018 engine instead
 
 | Linux | Windows | Function | Notes |
 |--:|--:|---|---|
@@ -656,6 +661,8 @@ The engine's interface to the shadow manager
 - **Version name:** `SpatialPartition001`
 - **Declared in:** [public/ispatialpartition.h](../../public/ispatialpartition.h#L115)
 - **Provided by:** `CSpatialPartition` in [engine/spatialpartition.cpp](../../engine/spatialpartition.cpp#L2696)
+- **Only in the SP SDK:** `InstallQueryCallback_V1`
+- **Reordered:** some functions in both versions are in a different order here
 
 | Linux | Windows | Function | Notes |
 |--:|--:|---|---|
@@ -749,9 +756,9 @@ This interface lives in the engine and handles loading up/unloading all availabl
 | 2 | 2 | `void *QueryInterface( const char *pInterfaceName )` | From `IAppSystem`. Here's where systems can access other interfaces implemented by this object Returns NULL if it doesn't implement the requested interface |
 | 3 | 3 | `InitReturnVal_t Init()` | From `IAppSystem`. Init, shutdown |
 | 4 | 4 | `void Shutdown()` | From `IAppSystem`. |
-| 5 | 5 | `const AppSystemInfo_t* GetDependencies()` | **Added for Black Mesa.** From `IAppSystem`. Returns all dependent libraries |
-| 6 | 6 | `AppSystemTier_t GetTier()` | **Added for Black Mesa.** From `IAppSystem`. Returns the tier |
-| 7 | 7 | `void Reconnect( CreateInterfaceFn factory, const char *pInterfaceName )` | **Added for Black Mesa.** From `IAppSystem`. Reconnect to a particular interface |
+| 5 | 5 | `const AppSystemInfo_t* GetDependencies()` | From `IAppSystem`. Returns all dependent libraries |
+| 6 | 6 | `AppSystemTier_t GetTier()` | From `IAppSystem`. Returns the tier |
+| 7 | 7 | `void Reconnect( CreateInterfaceFn factory, const char *pInterfaceName )` | From `IAppSystem`. Reconnect to a particular interface |
 | 8 | 8 | `bool ClientInit( CreateInterfaceFn clientFactory )` |  |
 | 9 | 9 | `void ClientShutdown()` |  |
 | 10 | 10 | `void ClientLevelInitPreEntityAllTools()` | Level init, shutdown |
@@ -863,6 +870,7 @@ Exposes effects api to client .dll
 - **Version name:** `VEngineEffects001`
 - **Declared in:** [public/iefx.h](../../public/iefx.h#L27)
 - **Provided by:** `CVEfx` in [engine/r_efx.cpp](../../engine/r_efx.cpp#L146)
+- **Only in the SP SDK:** `CL_AllocDlight`, `CL_AllocElight`
 
 | # | Function | Notes |
 |--:|---|---|
@@ -881,6 +889,7 @@ Interface exposed from the engine to the client .dll
 - **Version name:** `VEngineClient015`
 - **Declared in:** [public/cdll_int.h](../../public/cdll_int.h#L199)
 - **Provided by:** `CEngineClient` in [engine/cdll_engine_int.cpp](../../engine/cdll_engine_int.cpp#L613)
+- **Version name in the SP SDK:** `VEngineClient014`, which Black Mesa does not have
 
 | Linux | Windows | Function | Notes |
 |--:|--:|---|---|
@@ -1021,11 +1030,11 @@ Interface exposed from the engine to the client .dll
 | 134 | 133 | `bool IsPlayingDemoALocallyRecordedDemo()` | Returns true if the engine is playing back a "locally recorded" demo, which includes both SourceTV and replay demos, since they're recorded locally (on servers), as opposed to a client recording a demo while connected to a remote server. |
 | 135 | 134 | `const char *Key_LookupBindingExact( const char *pBinding )` | Given the string pBinding which may be bound to a key, returns the string name of the key to which this string is bound. Returns NULL if no such binding exists Unlike Key_LookupBinding, leading '+' characters are not stripped from bindings. |
 | 136 | 135 | `void Key_LookupBindingListExact( const char *pBinding, char *pszOut, int nOutLen )` | **Added for Black Mesa.** |
-| 137 | 136 | `void AddPhonemeFile( const char *pszPhonemeFile )` |  |
-| 138 | 137 | `float GetPausedExpireTime( void )` |  |
-| 139 | 138 | `bool StartDemoRecording( const char *pszFilename, const char *pszFolder = NULL )` |  |
-| 140 | 139 | `void StopDemoRecording( void )` |  |
-| 141 | 140 | `void TakeScreenshot( const char *pszFilename, const char *pszFolder = NULL )` |  |
+| 137 | 136 | `void AddPhonemeFile( const char *pszPhonemeFile )` | **Not in the SP SDK.** |
+| 138 | 137 | `float GetPausedExpireTime( void )` | **Not in the SP SDK.** |
+| 139 | 138 | `bool StartDemoRecording( const char *pszFilename, const char *pszFolder = NULL )` | **Not in the SP SDK.** |
+| 140 | 139 | `void StopDemoRecording( void )` | **Not in the SP SDK.** |
+| 141 | 140 | `void TakeScreenshot( const char *pszFilename, const char *pszFolder = NULL )` | **Not in the SP SDK.** |
 | 142 | 141 | `uint GetProtocolVersion()` |  |
 | 143 | 142 | `bool IsWindowedMode()` |  |
 | 144 | 143 | `void FlashWindow()` | Flash the window (os specific) |
@@ -1059,6 +1068,7 @@ Interface the engine exposes to the game DLL
 - **Version name:** `VEngineServer023`
 - **Declared in:** [public/eiface.h](../../public/eiface.h#L91)
 - **Provided by:** `CVEngineServer` in [engine/vengineserver_impl.cpp](../../engine/vengineserver_impl.cpp#L1793)
+- **Version name in the SP SDK:** `VEngineServer021`
 
 | # | Function | Notes |
 |--:|---|---|
@@ -1181,12 +1191,12 @@ Interface the engine exposes to the game DLL
 | 116 | `edict_t *CreateFakeClientEx( const char *netname, bool bReportFakeClient = true )` | Create a bot with the given name. Returns NULL if fake client can't be created |
 | 117 | `int GetServerVersion() const` | Server version from the steam.inf, this will be compared to the GC version |
 | 118 | `float GetServerTime() const` | Get sv.GetTime() |
-| 119 | `IServer *GetIServer()` | Exposed for server plugin authors |
+| 119 | `IServer *GetIServer()` | **Not in the SP SDK.** Exposed for server plugin authors |
 | 120 | `void ManageAddonsForActiveSession( bool bIsAdding, const char *pszAddonName, const char *pszAddonPath )` | **Added for Black Mesa.** |
-| 121 | `bool IsPlayerNameLocked( const edict_t *pEdict )` |  |
-| 122 | `bool CanPlayerChangeName( const edict_t *pEdict )` |  |
-| 123 | `eFindMapResult FindMap( char *pMapName, int nMapNameMax )` |  |
-| 124 | `void SetPausedForced( bool bPaused, float flDuration = -1.f )` |  |
+| 121 | `bool IsPlayerNameLocked( const edict_t *pEdict )` | **Not in the SP SDK.** |
+| 122 | `bool CanPlayerChangeName( const edict_t *pEdict )` | **Not in the SP SDK.** |
+| 123 | `eFindMapResult FindMap( char *pMapName, int nMapNameMax )` | **Not in the SP SDK.** |
+| 124 | `void SetPausedForced( bool bPaused, float flDuration = -1.f )` | **Not in the SP SDK.** |
 | 125 | `IWorkshop *GetWorkshop()` | **Added for Black Mesa.** |
 
 ## IVEngineServer021
@@ -1394,7 +1404,7 @@ UNDONE: Move this to hud export code, subsume previous functions
 | 22 | `void SuppressEngineLighting( bool bSuppress )` | Allow client to override lighting state |
 | 23 | `void SetupColorMeshes( int nTotalVerts )` |  |
 | 24 | `void AddColoredDecal( ModelInstanceHandle_t handle, Ray_t const& ray, Vector const& decalUp, int decalIndex, int body, Color cColor, bool noPokeThru = false, int maxLODToDecal = ADDDECAL_TO_ALL_LODS )` |  |
-| 25 | `void GetMaterialOverride( IMaterial** ppOutForcedMaterial, OverrideType_t* pOutOverrideType )` |  |
+| 25 | `void GetMaterialOverride( IMaterial** ppOutForcedMaterial, OverrideType_t* pOutOverrideType )` | **Not in the SP SDK.** |
 
 ## IVoiceServer
 
@@ -1432,6 +1442,7 @@ UNDONE: Move this to hud export code, subsume previous functions
 - **Version name:** `VProfExport001`
 - **Declared in:** [common/ivprofexport.h](../../common/ivprofexport.h#L20)
 - **Provided by:** `CVProfExport` in [engine/vprof_engine.cpp](../../engine/vprof_engine.cpp#L997)
+- **Not in the SP SDK**; compared with Valve's 2018 engine instead
 
 | # | Function | Notes |
 |--:|---|---|

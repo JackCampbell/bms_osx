@@ -185,6 +185,7 @@ These are the interfaces that the game .dll exposes to the engine
 - **Version name:** `ServerGameDLL010`
 - **Declared in:** [public/eiface.h](../../public/eiface.h#L470)
 - **Provided by:** `CServerGameDLL` in [game/server/gameinterface.cpp](../../game/server/gameinterface.cpp#L739)
+- **Version name in the SP SDK:** `ServerGameDLL009`, which Black Mesa does not have
 
 | # | Function | Notes |
 |--:|---|---|
@@ -230,11 +231,11 @@ These are the interfaces that the game .dll exposes to the engine
 | 39 | `IServerGCLobby *GetServerGCLobby()` | interface to the new GC based lobby system |
 | 40 | `const char *GetServerBrowserMapOverride()` | Return override string to show in the server browser "map" column, or NULL to just use the default value (the map name) |
 | 41 | `const char *GetServerBrowserGameData()` | Get gamedata string to send to the master serer updater. |
-| 42 | `void Status( void (*print) (const char *fmt, ...) )` | Called to add output to the status command |
-| 43 | `void PrepareLevelResources( char *pszMapName, size_t nMapNameSize, char *pszMapFile, size_t nMapFileSize )` | Informs the game we would like to load this level, giving it a chance to prepare dynamic resources. - pszMapName is the name of the map we're looking for, and may be overridden to e.g. the canonical name of the map. - pszMapFile is the file we intend to use for this map ( e.g. maps/&lt;mapname>.bsp ), and may be overridden to the file representing this map name. ( e.g. /path/to/steamapps/workshop/cp_mymap.ugc12345.bsp ) This call is blocking, and may block for extended periods. See AsyncPrepareLevelResources below. |
-| 44 | `ePrepareLevelResourcesResult AsyncPrepareLevelResources( char *pszMapName, size_t nMapNameSize, char *pszMapFile, size_t nMapFileSize, float *flProgress = NULL )` |  |
-| 45 | `eCanProvideLevelResult CanProvideLevel( char *pMapName, int nMapNameMax )` |  |
-| 46 | `bool IsManualMapChangeOkay( const char **pszReason )` | Called to see if the game server is okay with a manual changelevel or map command |
+| 42 | `void Status( void (*print) (const char *fmt, ...) )` | **Not in the SP SDK.** Called to add output to the status command |
+| 43 | `void PrepareLevelResources( char *pszMapName, size_t nMapNameSize, char *pszMapFile, size_t nMapFileSize )` | **Not in the SP SDK.** Informs the game we would like to load this level, giving it a chance to prepare dynamic resources. - pszMapName is the name of the map we're looking for, and may be overridden to e.g. the canonical name of the map. - pszMapFile is the file we intend to use for this map ( e.g. maps/&lt;mapname>.bsp ), and may be overridden to the file representing this map name. ( e.g. /path/to/steamapps/workshop/cp_mymap.ugc12345.bsp ) This call is blocking, and may block for extended periods. See AsyncPrepareLevelResources below. |
+| 44 | `ePrepareLevelResourcesResult AsyncPrepareLevelResources( char *pszMapName, size_t nMapNameSize, char *pszMapFile, size_t nMapFileSize, float *flProgress = NULL )` | **Not in the SP SDK.** |
+| 45 | `eCanProvideLevelResult CanProvideLevel( char *pMapName, int nMapNameMax )` | **Not in the SP SDK.** |
+| 46 | `bool IsManualMapChangeOkay( const char **pszReason )` | **Not in the SP SDK.** Called to see if the game server is okay with a manual changelevel or map command |
 
 ## IServerGameEnts
 
@@ -273,6 +274,7 @@ Interface from engine to tools for manipulating entities
 - **Version name:** `VSERVERTOOLS003`
 - **Declared in:** [public/toolframework/itoolentity.h](../../public/toolframework/itoolentity.h#L173)
 - **Provided by:** `CServerTools` in [game/server/entity_tools_server.cpp](../../game/server/entity_tools_server.cpp#L88)
+- **Version name in the SP SDK:** `VSERVERTOOLS002`
 
 | Linux | Windows | Function | Notes |
 |--:|--:|---|---|
@@ -309,25 +311,25 @@ Interface from engine to tools for manipulating entities
 | 31 | 30 | `void AddMultiDamage( const CTakeDamageInfo &pTakeDamageInfo, CBaseEntity *pEntity )` |  |
 | 32 | 31 | `void RadiusDamage( const CTakeDamageInfo &info, const Vector &vecSrc, float flRadius, int iClassIgnore, CBaseEntity *pEntityIgnore )` |  |
 | 33 | 32 | `ITempEntsSystem *GetTempEntsSystem( void )` |  |
-| 34 | 33 | `CBaseTempEntity *GetTempEntList( void )` |  |
-| 35 | 34 | `CGlobalEntityList *GetEntityList( void )` |  |
-| 36 | 35 | `bool IsEntityPtr( void *pTest )` |  |
-| 37 | 36 | `CBaseEntity *FindEntityByClassname( CBaseEntity *pStartEntity, const char *szName )` |  |
-| 38 | 37 | `CBaseEntity *FindEntityByName( CBaseEntity *pStartEntity, const char *szName, CBaseEntity *pSearchingEntity = NULL, CBaseEntity *pActivator = NULL, CBaseEntity *pCaller = NULL, IEntityFindFilter *pFilter = NULL )` |  |
-| 39 | 38 | `CBaseEntity *FindEntityInSphere( CBaseEntity *pStartEntity, const Vector &vecCenter, float flRadius )` |  |
-| 40 | 39 | `CBaseEntity *FindEntityByTarget( CBaseEntity *pStartEntity, const char *szName )` |  |
-| 41 | 40 | `CBaseEntity *FindEntityByModel( CBaseEntity *pStartEntity, const char *szModelName )` |  |
-| 42 | 41 | `CBaseEntity *FindEntityByNameNearest( const char *szName, const Vector &vecSrc, float flRadius, CBaseEntity *pSearchingEntity = NULL, CBaseEntity *pActivator = NULL, CBaseEntity *pCaller = NULL )` |  |
-| 43 | 42 | `CBaseEntity *FindEntityByNameWithin( CBaseEntity *pStartEntity, const char *szName, const Vector &vecSrc, float flRadius, CBaseEntity *pSearchingEntity = NULL, CBaseEntity *pActivator = NULL, CBaseEntity *pCaller = NULL )` |  |
-| 44 | 43 | `CBaseEntity *FindEntityByClassnameNearest( const char *szName, const Vector &vecSrc, float flRadius )` |  |
-| 45 | 45 | `CBaseEntity *FindEntityByClassnameWithin( CBaseEntity *pStartEntity, const char *szName, const Vector &vecSrc, float flRadius )` |  |
-| 46 | 44 | `CBaseEntity *FindEntityByClassnameWithin( CBaseEntity *pStartEntity, const char *szName, const Vector &vecMins, const Vector &vecMaxs )` |  |
-| 47 | 46 | `CBaseEntity *FindEntityGeneric( CBaseEntity *pStartEntity, const char *szName, CBaseEntity *pSearchingEntity = NULL, CBaseEntity *pActivator = NULL, CBaseEntity *pCaller = NULL )` |  |
-| 48 | 47 | `CBaseEntity *FindEntityGenericWithin( CBaseEntity *pStartEntity, const char *szName, const Vector &vecSrc, float flRadius, CBaseEntity *pSearchingEntity = NULL, CBaseEntity *pActivator = NULL, CBaseEntity *pCaller = NULL )` |  |
-| 49 | 48 | `CBaseEntity *FindEntityGenericNearest( const char *szName, const Vector &vecSrc, float flRadius, CBaseEntity *pSearchingEntity = NULL, CBaseEntity *pActivator = NULL, CBaseEntity *pCaller = NULL )` |  |
-| 50 | 49 | `CBaseEntity *FindEntityNearestFacing( const Vector &origin, const Vector &facing, float threshold )` |  |
-| 51 | 50 | `CBaseEntity *FindEntityClassNearestFacing( const Vector &origin, const Vector &facing, float threshold, char *classname )` |  |
-| 52 | 51 | `CBaseEntity *FindEntityProcedural( const char *szName, CBaseEntity *pSearchingEntity = NULL, CBaseEntity *pActivator = NULL, CBaseEntity *pCaller = NULL )` |  |
+| 34 | 33 | `CBaseTempEntity *GetTempEntList( void )` | **Not in the SP SDK.** |
+| 35 | 34 | `CGlobalEntityList *GetEntityList( void )` | **Not in the SP SDK.** |
+| 36 | 35 | `bool IsEntityPtr( void *pTest )` | **Not in the SP SDK.** |
+| 37 | 36 | `CBaseEntity *FindEntityByClassname( CBaseEntity *pStartEntity, const char *szName )` | **Not in the SP SDK.** |
+| 38 | 37 | `CBaseEntity *FindEntityByName( CBaseEntity *pStartEntity, const char *szName, CBaseEntity *pSearchingEntity = NULL, CBaseEntity *pActivator = NULL, CBaseEntity *pCaller = NULL, IEntityFindFilter *pFilter = NULL )` | **Not in the SP SDK.** |
+| 39 | 38 | `CBaseEntity *FindEntityInSphere( CBaseEntity *pStartEntity, const Vector &vecCenter, float flRadius )` | **Not in the SP SDK.** |
+| 40 | 39 | `CBaseEntity *FindEntityByTarget( CBaseEntity *pStartEntity, const char *szName )` | **Not in the SP SDK.** |
+| 41 | 40 | `CBaseEntity *FindEntityByModel( CBaseEntity *pStartEntity, const char *szModelName )` | **Not in the SP SDK.** |
+| 42 | 41 | `CBaseEntity *FindEntityByNameNearest( const char *szName, const Vector &vecSrc, float flRadius, CBaseEntity *pSearchingEntity = NULL, CBaseEntity *pActivator = NULL, CBaseEntity *pCaller = NULL )` | **Not in the SP SDK.** |
+| 43 | 42 | `CBaseEntity *FindEntityByNameWithin( CBaseEntity *pStartEntity, const char *szName, const Vector &vecSrc, float flRadius, CBaseEntity *pSearchingEntity = NULL, CBaseEntity *pActivator = NULL, CBaseEntity *pCaller = NULL )` | **Not in the SP SDK.** |
+| 44 | 43 | `CBaseEntity *FindEntityByClassnameNearest( const char *szName, const Vector &vecSrc, float flRadius )` | **Not in the SP SDK.** |
+| 45 | 45 | `CBaseEntity *FindEntityByClassnameWithin( CBaseEntity *pStartEntity, const char *szName, const Vector &vecSrc, float flRadius )` | **Not in the SP SDK.** |
+| 46 | 44 | `CBaseEntity *FindEntityByClassnameWithin( CBaseEntity *pStartEntity, const char *szName, const Vector &vecMins, const Vector &vecMaxs )` | **Not in the SP SDK.** |
+| 47 | 46 | `CBaseEntity *FindEntityGeneric( CBaseEntity *pStartEntity, const char *szName, CBaseEntity *pSearchingEntity = NULL, CBaseEntity *pActivator = NULL, CBaseEntity *pCaller = NULL )` | **Not in the SP SDK.** |
+| 48 | 47 | `CBaseEntity *FindEntityGenericWithin( CBaseEntity *pStartEntity, const char *szName, const Vector &vecSrc, float flRadius, CBaseEntity *pSearchingEntity = NULL, CBaseEntity *pActivator = NULL, CBaseEntity *pCaller = NULL )` | **Not in the SP SDK.** |
+| 49 | 48 | `CBaseEntity *FindEntityGenericNearest( const char *szName, const Vector &vecSrc, float flRadius, CBaseEntity *pSearchingEntity = NULL, CBaseEntity *pActivator = NULL, CBaseEntity *pCaller = NULL )` | **Not in the SP SDK.** |
+| 50 | 49 | `CBaseEntity *FindEntityNearestFacing( const Vector &origin, const Vector &facing, float threshold )` | **Not in the SP SDK.** |
+| 51 | 50 | `CBaseEntity *FindEntityClassNearestFacing( const Vector &origin, const Vector &facing, float threshold, char *classname )` | **Not in the SP SDK.** |
+| 52 | 51 | `CBaseEntity *FindEntityProcedural( const char *szName, CBaseEntity *pSearchingEntity = NULL, CBaseEntity *pActivator = NULL, CBaseEntity *pCaller = NULL )` | **Not in the SP SDK.** |
 
 ## IServerTools001
 

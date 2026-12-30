@@ -9,6 +9,7 @@ Interface to server browser module
 - **Version name:** `ServerBrowser005`
 - **Declared in:** [common/ServerBrowser/IServerBrowser.h](../../common/ServerBrowser/IServerBrowser.h#L19)
 - **Provided by:** `CServerBrowser` in [serverbrowser/ServerBrowser.cpp](../../serverbrowser/ServerBrowser.cpp#L12)
+- **Not in the SP SDK**; compared with Valve's 2018 engine instead
 
 | Linux | Windows | Function | Notes |
 |--:|--:|---|---|
@@ -30,6 +31,7 @@ Standard interface to loading vgui modules
 - **Version name:** `VGuiModuleServerBrowser001`
 - **Declared in:** [common/IVguiModule.h](../../common/IVguiModule.h#L20)
 - **Provided by:** `CServerBrowser` in [serverbrowser/ServerBrowser.cpp](../../serverbrowser/ServerBrowser.cpp#L13)
+- **Not in the SP SDK**; compared with Valve's 2018 engine instead
 
 | Linux | Windows | Function | Notes |
 |--:|--:|---|---|
