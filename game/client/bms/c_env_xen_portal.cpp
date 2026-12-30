@@ -1,7 +1,8 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Xen portal effect: refracting sprite (after the hopwire explosion),
-//			portal particles with zap lines and a code light.
+// Purpose: Xen portal effect. What players see is XenPortalFxCallback below: particles, zap lines and a
+//			green light. The refracting sprite of C_Env_XenPortalEffect never appears, because the server
+//			never sends the message that starts it.
 //
 //=============================================================================//
 
@@ -120,12 +121,12 @@ IMPLEMENT_CLIENTCLASS_DT( C_Env_XenPortalEffect, DT_Env_XenPortalEffect, CEnv_Xe
 END_RECV_TABLE()
 
 ConVar cl_envportal_light_on( "cl_envportal_light_on", "1", FCVAR_CLIENTDLL, "" );
-ConVar cl_envportal_light_col_R( "cl_envportal_light_col_R", "32", FCVAR_CLIENTDLL, "" );
+ConVar cl_envportal_light_col_R( "cl_envportal_light_col_R", "32", FCVAR_CLIENTDLL, "" );	// shipped: 170 (skill.cfg)
 ConVar cl_envportal_light_col_G( "cl_envportal_light_col_G", "255", FCVAR_CLIENTDLL, "" );
-ConVar cl_envportal_light_col_B( "cl_envportal_light_col_B", "32", FCVAR_CLIENTDLL, "" );
+ConVar cl_envportal_light_col_B( "cl_envportal_light_col_B", "32", FCVAR_CLIENTDLL, "" );	// shipped: 80 (skill.cfg)
 ConVar cl_envportal_light_intensity( "cl_envportal_light_intensity", "4000", FCVAR_CLIENTDLL, "" );
 ConVar cl_envportal_light_range( "cl_envportal_light_range", "512", FCVAR_CLIENTDLL, "" );
-ConVar cl_envportal_light_ttl( "cl_envportal_light_ttl", "1.25", FCVAR_CLIENTDLL, "" );
+ConVar cl_envportal_light_ttl( "cl_envportal_light_ttl", "1.25", FCVAR_CLIENTDLL, "" );	// seconds
 
 //-----------------------------------------------------------------------------
 // Purpose: Portal particles, zap lines to the surroundings and a short-lived light
@@ -135,6 +136,7 @@ void XenPortalFxCallback( const CEffectData &data )
 	C_BaseEntity *pEnt = data.GetEntity();
 	if ( !pEnt )
 		return;
+	// Players don't see their own portal.
 	if ( pEnt == C_BasePlayer::GetLocalPlayer() )
 		return;
 
@@ -145,6 +147,7 @@ void XenPortalFxCallback( const CEffectData &data )
 		pPortal->SetControlPoint( 3, Vector( data.m_flScale, data.m_flScale, data.m_flScale ) );
 	}
 
+	// 4 to 7 lines, each up to 1024 units long
 	for ( int i = 0; i <= random->RandomInt( 3, 6 ); i++ )
 	{
 		CNewParticleEffect *pLines = pEnt->ParticleProp()->Create( "xen_portal_lines", PATTACH_CUSTOMORIGIN );

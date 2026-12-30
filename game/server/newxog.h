@@ -138,7 +138,7 @@ public:
 	void InputApplySettings( inputdata_t &inputdata );
 
 	CBaseEntity			*m_pTargetEntity;		// 0x368, found by name on first use
-	int					m_iUnknown36c;			// 0x36c, set to 1 by the constructor
+	int					m_iUnknown36c;			// 0x36c, always 1, never read
 	string_t			m_szNameTarget;			// 0x370
 	float				m_fTimeToChangeInSec;	// 0x374
 	chXOGSettings_t		mySettings;				// 0x378

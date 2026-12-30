@@ -1,6 +1,6 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Beam that is only drawn for one team
+// Purpose: Beam that everyone but its owner sees in the team's color in team games. Used by the tripmine.
 //
 //=============================================================================//
 

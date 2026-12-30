@@ -1,6 +1,7 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Benchmark helper that loads every map listed in maplistbenchmark.txt
+// Purpose: debug_benchmark_start loads every map listed in maplistbenchmark.txt, one after the other.
+//			One map per line, // for comments. It also turns on sv_cheats and god.
 //
 //=============================================================================//
 
@@ -187,6 +188,7 @@ void CGameSystemAutoMapLoader::StartAutoMapLoading( void )
 }
 
 static void debug_benchmark_start( const CCommand &args );
+// The help text names the wrong file; it is maplistbenchmark.txt.
 static ConCommand debug_benchmark_start_command( "debug_benchmark_start", debug_benchmark_start, "Start loading up each map in specified in file mapbenchmarks.txt for few mins", 0 );
 static void debug_benchmark_start( const CCommand &args )
 {

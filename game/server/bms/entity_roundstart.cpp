@@ -1,6 +1,6 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Fires an output when a multiplayer round starts
+// Purpose: game_round_start: fires OnRoundStart 0.5 s after a multiplayer round starts
 //
 //=============================================================================//
 

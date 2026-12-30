@@ -1,6 +1,7 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Conveyor belt that pushes physics objects with a motion controller
+// Purpose: Conveyor belt. Carries players and pushes physics objects with a motion controller.
+//			"Speed" is in units per second (default 35), "Direction" is an angle.
 //
 //=============================================================================//
 
@@ -12,7 +13,7 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-#define SF_CONVEYOR_ACTIVE	0x0001
+#define SF_CONVEYOR_ACTIVE	0x0001						// running; the inputs below set and clear this
 
 class CFuncConveyor : public CBaseEntity, public IMotionEvent
 {
@@ -58,6 +59,7 @@ END_DATADESC()
 
 void CFuncConveyor::InputReverseDirection( inputdata_t &inputdata )
 {
+	// Flips the angle's sign, it does not turn it around: 90 becomes 270, but 0 and 180 stay as they are.
 	m_angDirection.x *= -1.0f;
 	m_angDirection.y *= -1.0f;
 	m_angDirection.z *= -1.0f;
@@ -175,6 +177,7 @@ IMotionEvent::simresult_e CFuncConveyor::Simulate( IPhysicsMotionController *pCo
 	return SIM_NOTHING;
 }
 
+// Unlike Activate and Deactivate, this leaves the belt's surface material (conveyor_on, conveyor_off) alone.
 void CFuncConveyor::InputToggle( inputdata_t &inputdata )
 {
 	if ( HasSpawnFlags( SF_CONVEYOR_ACTIVE ) )

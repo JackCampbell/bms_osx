@@ -1,6 +1,6 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: The gargantua's flame thrower: damages everything in a cone in
+// Purpose: The gargantua's flame thrower: every 0.1 s it hurts everything near the line in
 //			front of it until it's extinguished or its owner is gone.
 //
 //=============================================================================//
@@ -14,12 +14,13 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-ConVar sk_gargantua_flame_dmg( "sk_gargantua_flame_dmg", "9", 0 );
-ConVar sk_gargantua_flame_dmg_falloff_perc_dist( "sk_gargantua_flame_dmg_falloff_perc_dist", "9", 0 );
-ConVar sk_gargantua_flame_dmg_falloff_perc( "sk_gargantua_flame_dmg_falloff_perc", "0", 0 );
+ConVar sk_gargantua_flame_dmg( "sk_gargantua_flame_dmg", "9", 0 );	// per 0.1 s; shipped: 2, so 20 per second (skill.cfg)
+ConVar sk_gargantua_flame_dmg_falloff_perc_dist( "sk_gargantua_flame_dmg_falloff_perc_dist", "9", 0 );	// full damage this close to the flame's centre line; shipped: 64 units
+ConVar sk_gargantua_flame_dmg_falloff_perc( "sk_gargantua_flame_dmg_falloff_perc", "0", 0 );	// damage lost per unit beyond that; shipped: 0.1, so nothing past 84 units
 
 //-----------------------------------------------------------------------------
-// Purpose: 
+// Purpose: Must be parented to its owner: the parent gets the kill credit, and without one the flame
+//			removes itself.
 //-----------------------------------------------------------------------------
 class CEnvGargantuaFlame : public CBaseEntity
 {
@@ -101,6 +102,7 @@ public:
 
 	void ComputeFlameDamage( CBaseEntity *pEntity )
 	{
+		// The flame stops at the first solid thing straight ahead, up to 450 units (sk_gargantua_flame_length).
 		static ConVarRef sk_gargantua_flame_length( "sk_gargantua_flame_length" );
 
 		Vector vecDir;
@@ -119,6 +121,7 @@ public:
 		Vector vecClosest;
 		float t;
 		CalcClosestPointOnLine( vecTarget, tr.startpos, tr.endpos, vecClosest, &t );
+		// behind the nozzle
 		if ( t <= 0.0f )
 			return;
 
@@ -152,11 +155,13 @@ public:
 					tr.m_pEnt->VPhysicsGetObject()->ApplyForceCenter( info.GetDamageForce() * ( flDamage * 12000.0f ) );
 				}
 
+				// Props and breakables take five times the damage.
 				info.ScaleDamage( 5.0f );
 			}
 
 			if ( tr.m_pEnt->IsNPC() )
 			{
+				// NPCs that can catch fire take half from the flame itself.
 				if ( tr.m_pEnt->AcceptInput( "Ignite", this, this, variant_t(), 0 ) )
 				{
 					info.ScaleDamage( 0.5f );
@@ -165,6 +170,7 @@ public:
 
 			if ( tr.m_pEnt->IsPlayer() )
 			{
+				// Getting burned at all fails the BMS_DECATHLON_WIN achievement.
 				IGameEvent *event = gameeventmanager->CreateEvent( "npc_garg_damaged_player" );
 				if ( event )
 				{
@@ -179,6 +185,7 @@ public:
 		}
 	}
 
+	// Seconds until the flame goes out. A new call replaces the old one.
 	void InputSetLife( inputdata_t &inputdata )
 	{
 		g_EventQueue.CancelEventOn( this, "Extinguish" );

@@ -1,7 +1,8 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
 // Purpose: intro credits: the server sends localization tokens that are queued as labels,
-//			or the queue's fade-in, hold and fade-out times.
+//			or the queue's times in seconds: wait before a label fades, fade out, move up the queue.
+//			The label's look is "CHudIntroCreditsLabel" in the HUD layout file.
 //
 //=============================================================================//
 
@@ -67,6 +68,7 @@ public:
 		char szToken[128];
 		char szUnused[128];
 		msg.ReadString( szToken, sizeof( szToken ) );
+		// The job from credits.txt. It is sent but never shown.
 		msg.ReadString( szUnused, sizeof( szUnused ) );
 		AddPanel( new vgui::Label( this, "", g_pVGuiLocalize->Find( szToken ) ) );
 	}

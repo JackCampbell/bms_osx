@@ -1,6 +1,6 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Player-like character entity (entity_player_base)
+// Purpose: entity_player_base: the base that players defend in co-op survival
 //
 //=============================================================================//
 

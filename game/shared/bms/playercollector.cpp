@@ -31,6 +31,7 @@ bool PlayerCollector::operator()( CBasePlayer *pPlayer )
 	if ( pBlackMesaPlayer->IsAlive() && ( m_fLifeState & COLLECT_ALIVE ) )
 		m_Players.AddToTail( pBlackMesaPlayer );
 
+	// Same test as COLLECT_ALIVE: asking for both adds each living player twice.
 	if ( pBlackMesaPlayer->IsAlive() && ( m_fLifeState & COLLECT_ACTIVE ) )
 		m_Players.AddToTail( pBlackMesaPlayer );
 

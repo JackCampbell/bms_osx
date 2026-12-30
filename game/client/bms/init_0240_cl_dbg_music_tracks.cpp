@@ -1,7 +1,10 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
 // Purpose: Client music track manager: plays the music_track entities' script sounds on
-//			measure boundaries and fades them through the engine mixer
+//			measure boundaries and fades them through the engine mixer. The length of a measure comes from
+//			"bpm" and "signature" in the sound script, the length of a fade from "fadetime". A track asked
+//			for while another plays waits for the end of the measure of the oldest playing track.
+//			cl_dbg_music_tracks 1 prints what it does.
 //
 //=============================================================================//
 
@@ -130,7 +133,7 @@ private:
 	float	m_flElapsed;
 };
 
-class CMusicTrackOperator_PitchUp : public CMusicTrackOperator
+class CMusicTrackOperator_PitchUp : public CMusicTrackOperator	// not used
 {
 	typedef CMusicTrackOperator BaseClass;
 public:
@@ -407,7 +410,7 @@ void CBlackMesaMusicTrackManager::RequestPlay( const char *pszTrack )
 
 	if ( m_ActiveTracks.Count() > 0 )
 	{
-		request.m_flTime = gpGlobals->curtime + ComputeTimeToNextMeasure( &m_ActiveTracks[0] );
+		request.m_flTime = gpGlobals->curtime + ComputeTimeToNextMeasure( &m_ActiveTracks[0] );	// next start of a measure
 	}
 	else
 	{
@@ -617,6 +620,7 @@ void CBlackMesaMusicTrackManager::FadeOutTrack( const char *pszTrack )
 #line 613
 	}
 
+	// Trap: keeps a pointer into m_ActiveTracks, which can move when another track starts during the fade.
 	m_Operators.AddToTail( new CMusicTrackOperator_FadeOut( &m_Tracks[iTrack], &m_ActiveTracks[iActive], flFadeTime ) );
 }
 
@@ -625,6 +629,8 @@ void CBlackMesaMusicTrackManager::ProcessRequests()
 	if ( m_Requests.Count() > 0 )
 	{
 		const MusicTrackRequest_t &request = m_Requests.Head();
+		// Strictly in order, one per frame. If the track it waits for had lost its channel, the time is FLT_MAX: it never
+		// runs and holds up all later music until the next map.
 		if ( request.m_flTime <= gpGlobals->curtime )
 		{
 			switch ( request.m_nType )

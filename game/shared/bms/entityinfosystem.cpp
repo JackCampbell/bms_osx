@@ -1,6 +1,7 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
-// Purpose: Developer overlay showing how many edicts the server is using.
+// Purpose: Developer overlay showing how many entities the server has. Needs bm_eds_display 1 and
+//			developer 1, singleplayer only.
 //
 //=============================================================================//
 
@@ -13,10 +14,11 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 #ifndef CLIENT_DLL
-#define ENTITY_INFO_MAX_EDICTS	3600
+#define ENTITY_INFO_MAX_EDICTS	3600					// only used here, it does not change the real limit
 
 void BlackMesa_EDS_Display_Changed( IConVar *pConVar, const char *pOldString, float flOldValue )
 {
+	// Tests the old value, so developer is set to 1 when the overlay is turned off, not on.
 	if ( flOldValue > 0.0f )
 	{
 		ConVar *pDeveloper = cvar->FindVar( "developer" );
@@ -28,7 +30,7 @@ void BlackMesa_EDS_Display_Changed( IConVar *pConVar, const char *pOldString, fl
 }
 
 ConVar bm_eds_display( "bm_eds_display", "0", FCVAR_REPLICATED, "Displays the entity report system.", BlackMesa_EDS_Display_Changed );
-ConVar bm_eds_crash( "bm_eds_crash", "0", FCVAR_REPLICATED );
+ConVar bm_eds_crash( "bm_eds_crash", "0", FCVAR_REPLICATED );	// 1 = quit with an error at the limit
 
 class CEntityInformationSystem : public CAutoGameSystemPerFrame
 {
@@ -68,6 +70,7 @@ void CEntityInformationSystem::FrameUpdatePreEntityThink()
 		}
 	}
 
+	// Text color: light blue up to 1000 entities, green at 2000, black at 3000, red at 3600.
 	float flRed = RemapValClamped( nEntities - 3000, 0.0f, 600.0f, 0.0f, 1.0f );
 	float flGreen = RemapValClamped( 3000 - nEntities, 0.0f, 1000.0f, 0.0f, 1.0f );
 	float flBlue = RemapValClamped( 2000 - nEntities, 0.0f, 1000.0f, 0.0f, 1.0f );

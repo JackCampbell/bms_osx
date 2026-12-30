@@ -1,6 +1,7 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Player-like character entity (entity_player_base)
+// Purpose: entity_player_base: the base that players defend in co-op survival. Hostile NPCs and bots see it
+//			as a player.
 //
 //=============================================================================//
 
@@ -53,6 +54,7 @@ void CEntityPlayerBase::Spawn( void )
 	AddSolidFlags( FSOLID_NOT_STANDABLE );
 	SetMoveType( MOVETYPE_NONE );
 	SetCollisionGroup( COLLISION_GROUP_NPC );
+	// Practically endless, and no code checks whether the base was destroyed.
 	m_iHealth = 9999999;
 
 	BaseClass::Spawn();

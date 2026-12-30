@@ -1,7 +1,7 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
 // Purpose: ForEachPlayer() functor that collects Black Mesa players by team,
-//			human/bot and life state.
+//			human/bot and life state. Nothing uses it.
 //
 //=============================================================================//
 

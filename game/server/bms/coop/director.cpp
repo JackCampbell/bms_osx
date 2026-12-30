@@ -1,6 +1,7 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Co-op director
+// Purpose: Co-op director. Made by the co-op game rules, which update it only while a round is running.
+//			Survival is the only scenario it knows.
 //
 //=============================================================================//
 
@@ -16,7 +17,7 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-ConVar director_debug( "director_debug", "0", FCVAR_CHEAT );
+ConVar director_debug( "director_debug", "0", FCVAR_CHEAT );	// 1 = scenario and scene names on screen
 
 IDirector *g_pDirector = nullptr;
 
@@ -96,7 +97,8 @@ void CBlackMesaDirector::Update( float flFrameTime )
 }
 
 //-----------------------------------------------------------------------------
-// Purpose: Find a random spot in the nav areas within flMaxRange of the players
+// Purpose: Find a random spot in the nav areas within flMaxRange of the players or their bases, outside
+//			the base itself and where nobody can see it
 //-----------------------------------------------------------------------------
 bool CBlackMesaDirector::GenerateSpawnLocation( ESpawnLocation eLocation, float flMaxRange, Vector &vecOrigin, QAngle &angAngles, CBaseEntity *pEntity, int nAttempts ) const
 {
@@ -142,6 +144,7 @@ bool CBlackMesaDirector::GenerateSpawnLocation( ESpawnLocation eLocation, float 
 			if ( pArea && !pArea->IsGameVisited() )
 			{
 				pArea->MarkGameVisited();
+				// PLAYER_BASE (bm_nav_area.cpp)
 				if ( pArea->HasGameAttributes( 1 ) )
 					continue;
 				if ( pArea->HasPotentiallyVisibleActors() )

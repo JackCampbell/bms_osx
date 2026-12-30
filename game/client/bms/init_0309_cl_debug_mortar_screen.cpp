@@ -1,6 +1,7 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Mortar control screen (vgui screen: click on the sky camera's view to aim, then fire)
+// Purpose: Mortar control screen (vgui screen: click on the sky camera's view to aim, then fire).
+//			It aims through the first point_camera it finds and sends the spot as a "fire_mortar" event.
 //
 //=============================================================================//
 
@@ -18,7 +19,7 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-// Crowbar's point camera (c_point_camera.cpp, link 390) adds eight virtuals after C_BaseEntity's;
+// The point camera (c_point_camera.cpp) adds eight virtuals after C_BaseEntity's;
 // the sixth returns its view-projection matrix
 class C_BMS_PointCamera : public C_PointCamera
 {
@@ -38,7 +39,7 @@ ConVar cl_debug_mortar_screen( "cl_debug_mortar_screen", "0", FCVAR_DEVELOPMENTO
 enum
 {
 	MORTAR_SCREEN_READY = 0,
-	MORTAR_SCREEN_BUSY,
+	MORTAR_SCREEN_BUSY,									// never set
 	MORTAR_SCREEN_INOPERATIVE,
 };
 
@@ -265,6 +266,7 @@ bool CMortarControlScreen::GetTargetPosition( Vector *pTarget )
 	if ( !pCamera )
 	{
 		Warning( "Sky camera not valid -- mortar control screen inoperative.\n" );
+		// Nothing sets it back, so the screen ignores clicks from now on.
 		m_nState = MORTAR_SCREEN_INOPERATIVE;
 		return false;
 	}

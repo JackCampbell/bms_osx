@@ -1,7 +1,9 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
 // Purpose: Material proxy: shows one digit of the map's material countdown by swapping
-//			$basetexture for "<$materialstr><digit>".
+//			$basetexture for "<$materialstr><digit>". "$factor" is how many seconds one step of this digit
+//			lasts: 1 for seconds, 10 for tens of seconds. Every digit runs from 0 to 9, so 90 seconds can be
+//			shown as 90 but not as 1:30.
 //
 //=============================================================================//
 
@@ -47,6 +49,7 @@ bool CProxyMaterialCountdown::Init( IMaterial *pMaterial, KeyValues *pKeyValues 
 		return false;
 
 	V_snprintf( m_szMaterialStr, sizeof( m_szMaterialStr ), "%s", pszMaterialStr );
+	// Starts as if 0 was already shown, so the material's own $basetexture should be the 0.
 	m_nLastDigit = 0;
 	m_pMaterial = pMaterial;
 	return !IsErrorMaterial( pMaterial );
@@ -54,6 +57,7 @@ bool CProxyMaterialCountdown::Init( IMaterial *pMaterial, KeyValues *pKeyValues 
 
 void CProxyMaterialCountdown::OnBind( void *pC_BaseEntity )
 {
+	// Trap: a material with this proxy crashes the game in a map without an env_material_timer.
 	if ( !m_pBaseTextureVar )
 		return;
 

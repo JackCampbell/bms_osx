@@ -1,6 +1,8 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Records multiplayer death positions and writes/reads them as heatmaps
+// Purpose: Records multiplayer death positions and writes/reads them as heatmaps. Set bm_heatmap_enabled 1,
+//			save with bm_heatmap_serialize [file], load with bm_heatmap_unserialize [file].
+//			Without a name it is heatmaps/<map>.<time>.hm, one "x;y;z;" line per death.
 //
 //=============================================================================//
 
@@ -65,6 +67,7 @@ void CBlackMesaHeatMap::FrameUpdatePostEntityThink()
 		{
 			const Vector &vecPos = m_DeathInfo[i].vecPos;
 			Vector vecStart = vecPos;
+			// Each death shows as a magenta line, 50 units tall.
 			Vector vecEnd = vecPos + Vector( 0, 0, 50.0f );
 			NDebugOverlay::Line( vecStart, vecEnd, 255, 0, 255, false, 1.0f );
 		}

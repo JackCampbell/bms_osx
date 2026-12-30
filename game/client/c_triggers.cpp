@@ -1,6 +1,7 @@
 //========= Copyright © 1996-2008, Valve Corporation, All rights reserved. ============//
 //
-// Purpose: 
+// Purpose: Client side of triggers, mostly the player movement trigger (auto duck, auto walk, no jump,
+//			no movement), so that the client can predict it.
 //
 // $NoKeywords: $
 //=============================================================================//
@@ -177,6 +178,7 @@ private:
 	T						*m_pTriggers;
 };
 
+// Nothing calls this.
 void TouchTriggerPlayerMovement( C_BaseEntity *pEntity )
 {
 	CFastTouchTriggers< C_TriggerPlayerMovement > helper( pEntity, g_TriggerPlayerMovementList.m_pClassList );

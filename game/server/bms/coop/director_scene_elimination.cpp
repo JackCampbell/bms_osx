@@ -1,6 +1,7 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Elimination scene of the co-op director
+// Purpose: Elimination scene of the co-op director. Bots appear out of sight, within 2048 units of
+//			the player base.
 //
 //=============================================================================//
 
@@ -83,6 +84,7 @@ void CDirectorElimnationScene::Shutdown( void )
 //-----------------------------------------------------------------------------
 int CDirectorElimnationScene::Update( float flFrameTime )
 {
+	// A scene without a valid "AIBot" block fails at once, every time it is retried.
 	if ( !m_pSpawner )
 		return DIRECTOR_SCENE_FAILED;
 

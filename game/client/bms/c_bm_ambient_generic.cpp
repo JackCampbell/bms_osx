@@ -1,6 +1,7 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Client side of ambient_generic: stops the sound when disabled.
+// Purpose: Client side of ambient_generic, meant to stop the sound when disabled. Not in use: the server's
+//			ambient_generic has no network table, so this never gets any data.
 //
 //=============================================================================//
 

@@ -1,7 +1,8 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
 // Purpose: Particle system stretched from the entity to whatever it hits
-//			in the direction of its target.
+//			in the direction of its target. Only brushes stop it here, while the damage on the server
+//			also stops at props and characters.
 //
 //=============================================================================//
 
@@ -37,7 +38,7 @@ private:
 	CNewParticleEffect *m_pBeam;
 	Vector	m_vTarget;
 	Vector	m_vCurTarget;
-	bool	m_bState;
+	bool	m_bState;									// not checked: the beam is drawn even while turned off
 	char	m_strParticleBeamName[256];
 };
 
@@ -80,6 +81,7 @@ void C_EnvParticleBeam::ClientThink()
 		}
 	}
 
+	// Closes 10 percent of the gap every frame, so the beam follows faster at a high frame rate.
 	VectorLerp( m_vCurTarget, m_vTarget, 0.1f, m_vCurTarget );
 
 	Vector vecDir = m_vCurTarget - GetAbsOrigin();

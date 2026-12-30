@@ -1,6 +1,8 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Lets maps change host_timescale and restore it afterwards
+// Purpose: Lets maps change host_timescale (SetTimescale, 1 = normal speed) and put it back
+//			(RestoreTimescale). Trap: a second SetTimescale before the restore remembers the already changed
+//			speed as the one to go back to.
 //
 //=============================================================================//
 
@@ -29,6 +31,7 @@ public:
 
 		m_pHostTimescale = g_pCVar->FindVar( "host_timescale" );
 
+		// Nothing ever sets m_bActive, so loading a save made during slow motion does not bring the slow motion back.
 		if ( m_bActive )
 		{
 			inputdata_t inputdata;

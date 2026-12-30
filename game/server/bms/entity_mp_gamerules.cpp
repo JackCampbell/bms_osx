@@ -1,6 +1,7 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Map entity that lets level designers tweak the multiplayer rules
+// Purpose: game_mp_gamerules: lets a map tweak the multiplayer rules. Without it dead players do drop
+//			canisters and a frag is worth 1 point. Multiplayer maps only: its inputs crash in singleplayer.
 //
 //=============================================================================//
 

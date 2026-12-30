@@ -1,6 +1,7 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Bounding mine that explodes when touched, shot or told to
+// Purpose: Mine that explodes when touched, shot or told to. func_minefield spawns these,
+//			but one can also be placed on its own.
 //
 //=============================================================================//
 
@@ -12,13 +13,13 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-static ConVar sk_mine_damage( "sk_mine_damage", "0", 0 );
-ConVar sk_mine_bounds_xy( "sk_mine_bounds_xy", "1", 0 );
-static ConVar sk_mine_bounds_z( "sk_mine_bounds_z", "1", 0 );
-static ConVar sk_mine_damage_radius( "sk_mine_damage_radius", "0", 0 );
+static ConVar sk_mine_damage( "sk_mine_damage", "0", 0 );	// shipped: 50 (skill.cfg); also the strength of the screen shake
+ConVar sk_mine_bounds_xy( "sk_mine_bounds_xy", "1", 0 );	// full width of the touch box; shipped: 24 units
+static ConVar sk_mine_bounds_z( "sk_mine_bounds_z", "1", 0 );	// full height of the touch box; shipped: 64 units
+static ConVar sk_mine_damage_radius( "sk_mine_damage_radius", "0", 0 );	// shipped: 128 units
 
 #define MINE_MODEL			"models/props_st/st_boundingmine.mdl"
-#define MINE_CENTER_HEIGHT	30.0f
+#define MINE_CENTER_HEIGHT	30.0f						// units above the origin where the blast starts
 
 class CEnv_Mine : public CBaseAnimating
 {
@@ -85,6 +86,7 @@ inline void CEnv_Mine::InputDetonate( inputdata_t &inputdata )
 
 inline int CEnv_Mine::OnTakeDamage( const CTakeDamageInfo &info )
 {
+	// Another mine's blast does not set this one off.
 	if ( info.GetInflictor() && info.GetInflictor()->GetCollisionGroup() == COLLISION_GROUP_PROJECTILE && info.GetInflictor()->ClassMatches( GetClassname() ) )
 		return 0;
 
@@ -101,6 +103,7 @@ inline void CEnv_Mine::Event_Killed( const CTakeDamageInfo &info )
 	m_iHealth = 0;
 	SetTouch( NULL );
 
+	// Any damage at all sets it off, after up to a quarter of a second.
 	float flDelay = RandomFloat( 0.0f, 0.25f );
 	g_EventQueue.CancelEventOn( this, "Detonate" );
 

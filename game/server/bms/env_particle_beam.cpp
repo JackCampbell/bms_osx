@@ -1,7 +1,7 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Particle beam from this entity to a target that damages whatever
-//			it passes through
+// Purpose: Particle beam from this entity towards a target. It damages the first thing it hits,
+//			which may be behind the target: the damage does not stop there.
 //
 //=============================================================================//
 
@@ -48,6 +48,7 @@ BEGIN_DATADESC( CEnvParticleBeam )
 	DEFINE_FIELD( m_bState, FIELD_BOOLEAN ),
 	DEFINE_KEYFIELD( m_strParticleBeamName, FIELD_STRING, "particlebeam" ),
 	DEFINE_KEYFIELD( m_strTargetName, FIELD_STRING, "target" ),
+	// "damage" is dealt every "damagetick" seconds, checked only every 0.1 s.
 	DEFINE_KEYFIELD( m_flDamage, FIELD_FLOAT, "damage" ),
 	DEFINE_KEYFIELD( m_flDamageTick, FIELD_FLOAT, "damagetick" ),
 	DEFINE_INPUTFUNC( FIELD_VOID, "TurnOn", InputTurnOn ),
@@ -120,6 +121,7 @@ void CEnvParticleBeam::InputTurnOn( inputdata_t &inputdata )
 
 void CEnvParticleBeam::BeamThink()
 {
+	// Trap: after its target is gone the beam still counts as on, so it needs TurnOff before TurnOn works again.
 	if ( !m_hTargetEntity )
 	{
 		SetThink( NULL );

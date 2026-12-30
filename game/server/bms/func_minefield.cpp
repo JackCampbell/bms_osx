@@ -1,6 +1,7 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Brush volume that scatters env_mine entities over the ground below it
+// Purpose: Brush volume that scatters "minecount" env_mine entities over the ground inside it when it
+//			spawns. Mines are sunk 19 to 21 units into the floor, and only go on world geometry.
 //
 //=============================================================================//
 
@@ -13,8 +14,8 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-#define SF_MINEFIELD_UNIFORM		0x1000
-#define SF_MINEFIELD_ALLOW_OVERLAP	0x2000
+#define SF_MINEFIELD_UNIFORM		0x1000				// even grid instead of random spots
+#define SF_MINEFIELD_ALLOW_OVERLAP	0x2000				// random mode only
 
 extern ConVar sk_mine_bounds_xy;
 
@@ -48,6 +49,8 @@ public:
 
 	void GenerateRandomMinePositions( void )
 	{
+		// Ten retries for the whole field, not per mine. After that mines may overlap, and spots that miss the
+		// ground are dropped, so there can be fewer than "minecount".
 		int nRetries = HasSpawnFlags( SF_MINEFIELD_ALLOW_OVERLAP ) ? 0 : 10;
 
 		for ( int i = m_iMineCount; i > 0; i-- )
@@ -79,6 +82,7 @@ public:
 
 	void GenerateUniformMinePositions( void )
 	{
+		// Always a full square grid, so there can be more than "minecount": 10 gives 4 x 4 = 16 mines.
 		float flStep = 1.0f / ceilf( sqrtf( (float)m_iMineCount ) );
 		float flStart = flStep * 0.5f;
 		int nRetries = 10;
@@ -197,7 +201,7 @@ inline void CFuncMineField::CreateMine( const Vector &vecPos )
 LINK_ENTITY_TO_CLASS( func_minefield, CFuncMineField );
 
 BEGIN_DATADESC( CFuncMineField )
-	DEFINE_KEYFIELD( m_flRx, FIELD_FLOAT, "ranx" ),
+	DEFINE_KEYFIELD( m_flRx, FIELD_FLOAT, "ranx" ),		// grid only: random shift in percent of the brush size
 	DEFINE_KEYFIELD( m_flRy, FIELD_FLOAT, "rany" ),
 	DEFINE_KEYFIELD( m_iMineCount, FIELD_INTEGER, "minecount" ),
 	DEFINE_INPUTFUNC( FIELD_EHANDLE, "MineDetonated", InputMineDetonated ),

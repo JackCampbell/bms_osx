@@ -1,6 +1,9 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Xen fog ("xog") entities (server side).
+// Purpose: Xen fog ("xog") entities (server side). newxog_global fogs the whole map, newxog_volume a box,
+//			and newxog_settings blends one of them to new values. The drawing is in newpostprocess.cpp.
+//			All xe_* except xe_settings_transition_exp are a live editor: pick a fog with
+//			xe_editor_selection_lock_global (or _skyonly), then the cvars change that one. Nothing is saved.
 //
 //=============================================================================//
 
@@ -17,7 +20,7 @@ void SendProxy_Color32ToInt32( const SendProp *pProp, const void *pStruct, const
 
 CBaseEntity *selectedNewXogEntity = NULL;
 
-ConVar xe_settings_transition_exp( "xe_settings_transition_exp", "2", 0, "min 1" );
+ConVar xe_settings_transition_exp( "xe_settings_transition_exp", "2", 0, "min 1" );	// curve of newxog_settings blends: 1 = even, 2 = slow start
 
 void CC_NewXog_Picker_selection_clear()
 {
@@ -120,7 +123,7 @@ ConVar xe_sky_col_blend_factor( "xe_sky_col_blend_factor", "0.4", 0 );
 
 ConVar xe_col_grad_type( "xe_col_grad_type", "0", 0, "0: Top/Bot Color 1: 1d Tex 2: CubeTex" );
 
-ConVar xe_col_grad_tex_name( "xe_col_grad_tex_name", "xen/effects/xen_sky_6_blurred_32", 0, "Gradient Texture Name" );
+ConVar xe_col_grad_tex_name( "xe_col_grad_tex_name", "xen/effects/xen_sky_6_blurred_32", 0, "Gradient Texture Name" );	// only shows the name; changing it does nothing
 
 ConVar xe_col_top( "xe_col_top", "255 0 0 255", 0 );
 
@@ -205,6 +208,8 @@ END_SEND_TABLE()
 
 BEGIN_DATADESC( CNewXogGlobal )	// base CBaseEntity
 	DEFINE_KEYFIELD( m_bEnabled, FIELD_BOOLEAN, "Enabled" ),	// +0x3e9
+	// 0 world, 1 world and sky, 2 sky only. A map may have one of type 0 or 1 plus one of type 2; more is a
+	// fatal error on the client.
 	DEFINE_KEYFIELD( m_iXogType, FIELD_INTEGER, "XogType" ),	// +0x3ec
 	DEFINE_KEYFIELD( m_skyColorTop, FIELD_COLOR32, "skyColor" ),	// +0x3f0
 	DEFINE_KEYFIELD( m_skyBlendFactor, FIELD_FLOAT, "skyBlendFactor" ),	// +0x3f4
@@ -244,6 +249,7 @@ CNewXogGlobal::CNewXogGlobal()
 	m_iColorMode = 0;
 	{ color32 col = { 255, 255, 255, 1 }; m_colorTop = col; }
 	{ color32 col = { 255, 255, 255, 1 }; m_colorBottom = col; }
+	// Placeholders, not usable fog: a map has to set all of these.
 	m_distStart = 10.0f;
 	m_distEnd = 0.0002f;
 	m_distDensity = 2.0f;
@@ -561,6 +567,7 @@ void chXOGSettings_t::Change( CNewXogGlobal *pXog, chXOGSettings_t *pTarget, flo
 #else
 	flFraction = MIN( flFraction, 1.0f );
 #endif
+	// "Enabled" is not faded, it only switches at the very end of the blend.
 	if ( flFraction > 0.999f )
 	{
 		if ( pXog->m_bEnabled != pTarget->m_bEnabled )
@@ -659,9 +666,11 @@ void chXOGSettings_t::Change( CNewXogVolume *pXog, chXOGSettings_t *pTarget, flo
 LINK_ENTITY_TO_CLASS( newxog_settings, CNewXogSettings );	// sizeof 1000
 
 BEGIN_DATADESC( CNewXogSettings )	// base CBaseEntity
+	// Every value below is blended, so one left out goes to 0. XogType, colorMode and texName can't be changed.
 	DEFINE_KEYFIELD( m_szNameTarget, FIELD_STRING, "TargetNewLightEntity" ),	// +0x370
 	DEFINE_KEYFIELD( m_fTimeToChangeInSec, FIELD_FLOAT, "TransitionTime" ),	// +0x374
 	DEFINE_KEYFIELD( mySettings.m_bEnabled, FIELD_BOOLEAN, "Enabled" ),	// +0x378
+	// Trap: the same setting is called "skyColor" on newxog_global.
 	DEFINE_KEYFIELD( mySettings.m_skyColorTop, FIELD_COLOR32, "skyColorTop" ),	// +0x379
 	DEFINE_KEYFIELD( mySettings.m_skyBlendFactor, FIELD_FLOAT, "skyBlendFactor" ),	// +0x380
 	DEFINE_KEYFIELD( mySettings.m_colorTop, FIELD_COLOR32, "colorTop" ),	// +0x384
@@ -681,6 +690,7 @@ BEGIN_DATADESC( CNewXogSettings )	// base CBaseEntity
 	DEFINE_KEYFIELD( mySettings.m_noise2Tiling, FIELD_VECTOR, "noise2Tiling" ),	// +0x3d4
 	DEFINE_KEYFIELD( mySettings.m_noiseContrast, FIELD_FLOAT, "noiseContrast" ),	// +0x3e0
 	DEFINE_KEYFIELD( mySettings.m_noiseMultiplier, FIELD_FLOAT, "noiseMultiplier" ),	// +0x3e4
+	// The input really is called "InputApplySettings".
 	DEFINE_INPUTFUNC( FIELD_VOID, "InputApplySettings", InputApplySettings ),
 END_DATADESC()
 

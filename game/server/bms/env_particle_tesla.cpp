@@ -1,6 +1,7 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Particle-system tesla arcs, drawn by the client
+// Purpose: env_particle_tesla: bursts of electric arcs to nearby walls. The client picks where they go and
+//			draws them (c_env_particle_tesla.cpp); the server only says on or off. They do no damage.
 //
 //=============================================================================//
 
@@ -60,6 +61,7 @@ public:
 
 	void InputTurnOn( inputdata_t &inputdata )
 	{
+		// "life" is seconds until it turns itself off. Only exactly -1 stays on; 0 or no value turns off at once.
 		if ( m_flLife != -1.0f )
 		{
 			g_EventQueue.AddEvent( this, "TurnOff", m_flLife, this, this );
@@ -98,11 +100,11 @@ private:
 BEGIN_DATADESC( CEnv_ParticleTesla )
 	DEFINE_KEYFIELD( m_vMins, FIELD_POSITION_VECTOR, "min" ),
 	DEFINE_KEYFIELD( m_vMaxs, FIELD_POSITION_VECTOR, "max" ),
-	DEFINE_KEYFIELD( m_iRange, FIELD_INTEGER, "range" ),
+	DEFINE_KEYFIELD( m_iRange, FIELD_INTEGER, "range" ),	// units; "min" and "max" are multiplied by this
 	DEFINE_KEYFIELD( m_iMinCount, FIELD_INTEGER, "mincount" ),
 	DEFINE_KEYFIELD( m_iMaxCount, FIELD_INTEGER, "maxcount" ),
 	DEFINE_KEYFIELD( m_flLife, FIELD_FLOAT, "life" ),
-	DEFINE_KEYFIELD( m_flFrequency, FIELD_FLOAT, "frequency" ),
+	DEFINE_KEYFIELD( m_flFrequency, FIELD_FLOAT, "frequency" ),	// seconds between bursts, not bursts per second
 	DEFINE_KEYFIELD( m_strParticleTeslaName, FIELD_STRING, "particletesla" ),
 	DEFINE_KEYFIELD( m_strDecalName, FIELD_STRING, "decalname" ),
 	DEFINE_INPUTFUNC( FIELD_VOID, "TurnOn", InputTurnOn ),

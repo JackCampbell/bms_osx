@@ -1,7 +1,7 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Multiplayer TOW launcher: a func_tank that fires TOW missiles from
-//			the dynamic prop it is parented to
+// Purpose: Multiplayer TOW launcher: like func_tow, but with no laser dot and it reloads by itself as soon
+//			as it may fire again. The missile on the prop is only for show.
 //
 //=============================================================================//
 
@@ -13,6 +13,7 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
+// Launches at the RPG's start speed, not the TOW's.
 extern ConVar sk_detenator_rpg_intial_speed;
 
 class CFuncTOWMP : public CFuncTank

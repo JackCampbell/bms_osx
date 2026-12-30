@@ -1,6 +1,6 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
-// Purpose: Sprite that the client does not interpolate.
+// Purpose: Sprite that the client does not interpolate. No code creates one; only a map could.
 //
 //=============================================================================//
 

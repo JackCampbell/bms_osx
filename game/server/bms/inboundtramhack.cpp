@@ -1,6 +1,7 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Forces turbo physics on during the inbound tram ride
+// Purpose: Forces sv_turbophysics on for the inbound tram ride (maps starting with bm_c0a0) and off for
+//			every other map, whatever the player's own setting was.
 //
 //=============================================================================//
 

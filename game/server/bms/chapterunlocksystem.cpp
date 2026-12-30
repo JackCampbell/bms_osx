@@ -1,6 +1,7 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Unlocks chapters in the new game menu when their first map loads
+// Purpose: Unlocks chapters in the new game menu. scripts/chapter_manifest.txt lists "<start of map name>"
+//			"<chapter number>"; loading any map that starts that way unlocks the chapter, even from the console.
 //
 //=============================================================================//
 

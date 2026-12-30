@@ -1,7 +1,8 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
 // Purpose: Keeps a list of the movable physics props in the level so that
-//			radius queries don't have to walk the whole entity list
+//			radius queries don't have to walk the whole entity list. Only the helicopter's rotor wash
+//			uses it (ai_rotorwash.cpp).
 //
 //=============================================================================//
 
@@ -39,6 +40,7 @@ bool CPhysicsCacheSystem::MatchesCriteria( CBaseEntity *pEntity )
 		return false;
 
 	IPhysicsObject *pPhysics = pEntity->VPhysicsGetObject();
+	// Checked only when the prop spawns: one that starts frozen never gets on the list, even once it moves.
 	if ( !pPhysics || !pPhysics->IsMoveable() )
 		return false;
 

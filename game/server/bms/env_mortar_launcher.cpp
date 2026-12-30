@@ -1,6 +1,8 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Launches mortar grenades at a target position or entity.
+// Purpose: env_mortar_launcher: fires mortar shells at the "target" entity, or at the "vtarget" position
+//			if there is none. Inputs: Launch <count>, or LaunchDefault for "fireshellscount" shells.
+//			Shell damage and radius are the grenade's own (grenade_mortar.cpp) unless overridden here.
 //
 //=============================================================================//
 
@@ -61,9 +63,11 @@ public:
 
 		for ( int i = inputdata.value.Int(); i > 0; i-- )
 		{
+			// Not evenly spaced: with 10 shells at 10 per second they fire after 1.1, 1.11, 1.13 ... 1.5 and 2 s.
 			g_EventQueue.AddEvent( this, "FireSingle", variant_t(), flDuration / i + 1.0f, inputdata.pActivator, inputdata.pCaller );
 		}
 
+		// NPCs hear the danger for count TIMES rate of fire seconds: 100 s for 10 shells at 10 per second.
 		CSoundEnt::InsertSound( SOUND_DANGER | SOUND_CONTEXT_MORTAR | SOUND_CONTEXT_PLAYER_VEHICLE, m_vTargetPosition, m_flRadius * 2.0f, inputdata.value.Int() * m_flRateOfFire, this );
 	}
 
@@ -73,6 +77,7 @@ public:
 		InputLaunch( inputdata );
 	}
 
+	// These maps get no random spread, and the shell's arc may pass through ceilings below the sky.
 	bool IsSpecialMap() const
 	{
 		return FStrEq( STRING( gpGlobals->mapname ), "test_mortar_field" ) ||
@@ -84,6 +89,7 @@ public:
 	{
 		switch ( m_iPathOption )
 		{
+		// Arc: up to a point under the ceiling or sky halfway to the target ("apexheightratio" of the way), then down.
 		case 0:
 		{
 			Vector vecMidpoint = vecStart + ( vecEnd - vecStart ) * 0.5f;
@@ -108,6 +114,7 @@ public:
 			else
 			{
 				Vector vecTraceStart = vecMidpoint;
+				// Climbs 256 units at a time until it finds sky. Never ends if there is no sky above the midpoint.
 				do
 				{
 					UTIL_TraceLine( vecTraceStart, vecTraceStart + Vector( 0, 0, MAX_TRACE_LENGTH ), MASK_SOLID_BRUSHONLY, this, COLLISION_GROUP_NONE, &tr );
@@ -131,6 +138,7 @@ public:
 			float flApexHeight = vecMidpoint.z + fabs( tr.startpos.z - flMaxHeight ) * m_flApexHeightRatio;
 
 			Vector vecApex = vecMidpoint;
+			// Raise the top of the arc in quarter steps until the straight lines up and down are both clear.
 			for ( float flApexLerp = 0.0f; flApexLerp <= 1.0f; flApexLerp += 0.25f )
 			{
 				vecApex.z = RemapValClamped( flApexLerp, 0.0f, 1.0f, flApexHeight, flMaxHeight );
@@ -159,6 +167,7 @@ public:
 			vecVelocity.z = flGravity * flTimeUp;
 			break;
 		}
+		// Default. The launcher and the target must be at different heights, or the flight time is zero.
 		case 1:
 		{
 			float flGravity = sk_grenade_mortar_gravity.GetFloat();
@@ -176,6 +185,7 @@ public:
 		{
 			vecVelocity = vecEnd - vecStart;
 			VectorNormalize( vecVelocity );
+			// "pathoption" 2 and up: straight at the target at 4000 units per second.
 			vecVelocity *= 4000.0f;
 			break;
 		}
@@ -193,6 +203,7 @@ public:
 
 			Vector vecOffset;
 			vecOffset.Random( -m_flRadius, m_flRadius );
+			// The launch point is spread by half of "radius" as well, in all three axes.
 			vecOffset *= 0.5f;
 			VectorAdd( GetAbsOrigin(), vecOffset, vecStart );
 		}
@@ -210,6 +221,7 @@ public:
 
 		Vector vecAngVelocity( 0, 0, 0 );
 		BMDetenatorID iDetonatorID = DETENATOR_MORTAR_SMALL;
+		// Any other name gives a small shell.
 		if ( !strcmp( STRING( m_strMortarEntityName ), "grenade_mortar_large" ) )
 			iDetonatorID = DETENATOR_MORTAR_LARGE;
 		CBlackMesaBaseDetonator *pGrenade = CBlackMesaBaseDetonator::Create( iDetonatorID, vecStart, angAngles, vecVelocity, vecAngVelocity, (CBaseCombatCharacter *)this );
@@ -249,14 +261,14 @@ BEGIN_DATADESC( CMortarLauncher )
 	DEFINE_INPUTFUNC( FIELD_VOID, "LaunchDefault", InputLaunchDefault ),
 	DEFINE_INPUTFUNC( FIELD_VOID, "FireSingle", InputFireSingle ),
 	DEFINE_KEYFIELD( m_vTargetPosition, FIELD_VECTOR, "vtarget" ),
-	DEFINE_KEYFIELD( m_flRadius, FIELD_FLOAT, "radius" ),
-	DEFINE_KEYFIELD( m_flRateOfFire, FIELD_FLOAT, "rateoffire" ),
-	DEFINE_KEYFIELD( m_flFireDelay, FIELD_FLOAT, "firedelay" ),
+	DEFINE_KEYFIELD( m_flRadius, FIELD_FLOAT, "radius" ),	// random miss in units on x and y, default 128
+	DEFINE_KEYFIELD( m_flRateOfFire, FIELD_FLOAT, "rateoffire" ),	// shells per second, default 10
+	DEFINE_KEYFIELD( m_flFireDelay, FIELD_FLOAT, "firedelay" ),	// never read
 	DEFINE_KEYFIELD( m_iPathOption, FIELD_INTEGER, "pathoption" ),
 	DEFINE_KEYFIELD( m_flApexHeightRatio, FIELD_FLOAT, "apexheightratio" ),
 	DEFINE_KEYFIELD( m_iDefaultFireShells, FIELD_INTEGER, "fireshellscount" ),
-	DEFINE_KEYFIELD( m_flOverrideDamage, FIELD_FLOAT, "override_damage" ),
-	DEFINE_KEYFIELD( m_flOverrideDamageRadius, FIELD_FLOAT, "override_damageradius" ),
+	DEFINE_KEYFIELD( m_flOverrideDamage, FIELD_FLOAT, "override_damage" ),	// 0 or less keeps the shell's own; shipped: 15 (skill.cfg)
+	DEFINE_KEYFIELD( m_flOverrideDamageRadius, FIELD_FLOAT, "override_damageradius" ),	// same; shipped: 400 units
 	DEFINE_KEYFIELD( m_strMortarEntityName, FIELD_STRING, "grenadeentityname" ),
 END_DATADESC()
 

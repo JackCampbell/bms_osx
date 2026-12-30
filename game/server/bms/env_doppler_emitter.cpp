@@ -1,6 +1,7 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Looping sound whose pitch follows the doppler shift towards the player
+// Purpose: env_doppler_emitter: looping sound whose pitch follows the doppler shift towards the player.
+//			It starts silent: send TurnOn. In multiplayer the pitch and volume never change.
 //
 //=============================================================================//
 
@@ -11,7 +12,7 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-#define DOPPLER_SPEED_OF_SOUND	13049.0f
+#define DOPPLER_SPEED_OF_SOUND	13049.0f				// units per second
 
 class CEnv_Doppler_Emitter : public CBaseEntity
 {
@@ -40,9 +41,10 @@ private:
 
 BEGIN_DATADESC( CEnv_Doppler_Emitter )
 	DEFINE_KEYFIELD( m_iszSoundName, FIELD_STRING, "soundname" ),
+	// In singleplayer "pitch" and "volume" are replaced by the first update right after TurnOn.
 	DEFINE_KEYFIELD( m_flPitch, FIELD_FLOAT, "pitch" ),
 	DEFINE_KEYFIELD( m_flVolume, FIELD_FLOAT, "volume" ),
-	DEFINE_KEYFIELD( m_flDistance, FIELD_FLOAT, "distance" ),
+	DEFINE_KEYFIELD( m_flDistance, FIELD_FLOAT, "distance" ),	// units at which it is silent, default 8016
 	DEFINE_INPUTFUNC( FIELD_VOID, "TurnOn", InputTurnOn ),
 	DEFINE_INPUTFUNC( FIELD_VOID, "TurnOff", InputTurnOff ),
 	DEFINE_FUNCTION( UpdateDopplerEffect ),
@@ -76,6 +78,7 @@ void CEnv_Doppler_Emitter::UpdateDopplerEffect( void )
 		Vector vecToPlayer = pPlayer->GetAbsOrigin() - GetAbsOrigin();
 		float flDistance = VectorNormalize( vecToPlayer );
 
+		// Full volume at the emitter, falling in a straight line to nothing at "distance".
 		float flVolume = 1.0f - clamp( flDistance / m_flDistance, 0.0f, 1.0f );
 
 #ifdef BMS_WIN32_SERVER

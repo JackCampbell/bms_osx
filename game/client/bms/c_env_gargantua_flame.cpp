@@ -1,6 +1,8 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Gargantua flame thrower (particle, spot and point code lights)
+// Purpose: Gargantua flame thrower: the gargantua_flame particles as long as sk_gargantua_flame_length,
+//			scorch marks on walls and two dynamic lights. The cl_gargflame_* light settings are read when a
+//			flame starts, only the two offsets every frame. skill.cfg makes the lights far stronger than here.
 //
 //=============================================================================//
 
@@ -16,8 +18,8 @@ ConVar cl_gargflame_spotL_on( "cl_gargflame_spotL_on", "1", FCVAR_CLIENTDLL, "" 
 ConVar cl_gargflame_spotL_col_R( "cl_gargflame_spotL_col_R", "0", FCVAR_CLIENTDLL, "" );
 ConVar cl_gargflame_spotL_col_G( "cl_gargflame_spotL_col_G", "128", FCVAR_CLIENTDLL, "" );
 ConVar cl_gargflame_spotL_col_B( "cl_gargflame_spotL_col_B", "255", FCVAR_CLIENTDLL, "" );
-ConVar cl_gargflame_spotL_intensity( "cl_gargflame_spotL_intensity", "10000", FCVAR_CLIENTDLL, "" );
-ConVar cl_gargflame_spotL_range( "cl_gargflame_spotL_range", "256", FCVAR_CLIENTDLL, "" );
+ConVar cl_gargflame_spotL_intensity( "cl_gargflame_spotL_intensity", "10000", FCVAR_CLIENTDLL, "" );	// shipped: 96000 (skill.cfg)
+ConVar cl_gargflame_spotL_range( "cl_gargflame_spotL_range", "256", FCVAR_CLIENTDLL, "" );	// shipped: 768 (skill.cfg)
 ConVar cl_gargflame_spotL_outer_angle( "cl_gargflame_spotL_outer_angle", "70", FCVAR_CLIENTDLL, "" );
 ConVar cl_gargflame_spotL_inner_angle( "cl_gargflame_spotL_inner_angle", "45", FCVAR_CLIENTDLL, "" );
 ConVar cl_gargflame_spotL_offset( "cl_gargflame_spotL_offset", "0 0 0", FCVAR_CLIENTDLL );
@@ -25,7 +27,7 @@ ConVar cl_gargflame_pointL_on( "cl_gargflame_pointL_on", "1", FCVAR_CLIENTDLL, "
 ConVar cl_gargflame_pointL_col_R( "cl_gargflame_pointL_col_R", "0", FCVAR_CLIENTDLL, "" );
 ConVar cl_gargflame_pointL_col_G( "cl_gargflame_pointL_col_G", "128", FCVAR_CLIENTDLL, "" );
 ConVar cl_gargflame_pointL_col_B( "cl_gargflame_pointL_col_B", "255", FCVAR_CLIENTDLL, "" );
-ConVar cl_gargflame_pointL_intensity( "cl_gargflame_pointL_intensity", "10000", FCVAR_CLIENTDLL, "" );
+ConVar cl_gargflame_pointL_intensity( "cl_gargflame_pointL_intensity", "10000", FCVAR_CLIENTDLL, "" );	// shipped: 32000 (skill.cfg)
 ConVar cl_gargflame_pointL_range( "cl_gargflame_pointL_range", "256", FCVAR_CLIENTDLL, "" );
 ConVar cl_gargflame_pointL_offset( "cl_gargflame_pointL_offset", "0 0 0", FCVAR_CLIENTDLL );
 
@@ -97,6 +99,7 @@ void C_EnvGargantuaFlame::ClientThink( void )
 		vecOffset.x = flOffset[0];
 		vecOffset.y = flOffset[1];
 		vecOffset.z = flOffset[2];
+		// Trap: multiplies axis by axis. Only an offset with three equal numbers moves the light along the flame.
 		CodeSpotLightSetOriginAngles( m_pSpotLight, GetAbsOrigin() + vecForward * vecOffset, GetAbsAngles() );
 	}
 

@@ -78,6 +78,7 @@ void C_Env_Pinch::ReceiveMessage( int classID, bf_read &msg )
 
 	if ( msg.ReadByte() == 0 )
 	{
+		// Trap: stopping does the opposite. The pinch never ends and stays at its final size.
 		m_flEndTime = FLT_MAX;
 		return;
 	}

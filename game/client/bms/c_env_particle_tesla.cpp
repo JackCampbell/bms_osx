@@ -32,7 +32,7 @@ private:
 	int		m_iMinCount;
 	int		m_iMaxCount;
 	int		m_iRange;
-	float	m_flFrequency;
+	float	m_flFrequency;								// seconds between bursts, not bursts per second
 	char	m_strParticleTeslaName[256];
 	char	m_strDecalName[256];
 };
@@ -56,6 +56,7 @@ void C_Env_ParticleTesla::ClientThink()
 	Vector vecForward, vecRight, vecUp;
 #endif
 
+	// Rolls a new limit on every pass: at least mincount + 1 arcs and at most maxcount + 1, mostly near the low end.
 	for ( int i = 0; i <= random->RandomInt( m_iMinCount, m_iMaxCount ); i++ )
 	{
 		CNewParticleEffect *pEffect = ParticleProp()->Create( m_strParticleTeslaName, PATTACH_CUSTOMORIGIN, 0 );

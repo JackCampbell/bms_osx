@@ -55,7 +55,7 @@ public:
 	virtual bool	Spawn( const Vector &vecOrigin, const QAngle &angAngles, DirectorSpawnObjectList_t &spawned ) = 0;
 };
 
-// What IDirectorScene::Update returns (names unknown)
+// What IDirectorScene::Update returns
 enum EDirectorSceneResult
 {
 	DIRECTOR_SCENE_RUNNING = 0,
@@ -113,7 +113,7 @@ abstract_class IDirector
 #endif
 {
 public:
-	// Where GenerateSpawnLocation searches from (names unknown)
+	// Where GenerateSpawnLocation searches from
 	enum ESpawnLocation
 	{
 		SPAWN_LOCATION_PLAYERS = 0,		// the last known nav area of every living player

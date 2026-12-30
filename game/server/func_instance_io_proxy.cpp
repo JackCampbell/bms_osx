@@ -1,6 +1,7 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
-// Purpose: Relays inputs sent to an instance's proxy to the entities inside it
+// Purpose: Relays inputs sent to an instance's proxy to the entities inside it. There are 30 channels; the
+//			input and the output of a channel share the name OnProxyRelayN. The parameter is not passed on.
 //
 //=============================================================================//
 
@@ -293,5 +294,6 @@ void CFuncInstanceIoProxy::InputProxyRelay29( inputdata_t &inputdata )
 void CFuncInstanceIoProxy::InputProxyRelay30( inputdata_t &inputdata )
 {
 	m_OnProxyRelay30.FireOutput( inputdata.pActivator, inputdata.pCaller );
+	// Harmless: printed every time the last channel is used, and it still works.
 	DevWarning( "Maximun Proxy Messages used - ask a programmer for more.\n" );
 }

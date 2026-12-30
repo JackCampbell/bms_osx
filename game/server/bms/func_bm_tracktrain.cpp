@@ -1,6 +1,6 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Black Mesa track train: networked speeds, tram screen controls and
+// Purpose: func_tracktrain as used in Black Mesa: networked speeds, tram screen controls and
 //			emergency stop
 //
 //=============================================================================//
@@ -38,7 +38,8 @@ END_SEND_TABLE()
 LINK_ENTITY_TO_CLASS( func_tracktrain, CBMS_FuncTrackTrain );
 
 //-----------------------------------------------------------------------------
-// Purpose: Accelerate towards the desired speed while the train is driven
+// Purpose: Accelerate towards the desired speed. Only for "velocitytype" 1 with the controls enabled,
+//			which prop_trains.cpp sets up; other trains use the normal func_tracktrain code.
 //-----------------------------------------------------------------------------
 void CBMS_FuncTrackTrain::UpdateTrainVelocity( CPathTrack *pnext, CPathTrack *pNextNext, const Vector &nextPos, float flInterval )
 {
@@ -59,6 +60,7 @@ void CBMS_FuncTrackTrain::UpdateTrainVelocity( CPathTrack *pnext, CPathTrack *pN
 			{
 				flSpeedChangeTime = m_flAccelSpeed;
 			}
+			// Half the smaller of ManualAccelSpeed and ManualDecelSpeed: an "emergency" stop is gentler than a normal one.
 			else if ( m_bEmergencyStop )
 			{
 #ifdef BMS_WIN32_SERVER

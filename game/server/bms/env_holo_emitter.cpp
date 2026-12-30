@@ -1,6 +1,7 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Hologram emitter prop with a spotlight that inputs switch on and off
+// Purpose: Hologram emitter prop with a small blue light beam that inputs switch on and off.
+//			The model is fixed, and the beam starts off.
 //
 //=============================================================================//
 
@@ -76,6 +77,7 @@ void CEnv_Holo_Emitter::CreateLight()
 	if ( !m_hLight )
 		return;
 
+	// Only the visible beam, 16 units long. It lights nothing around it.
 	m_hLight->KeyValue( "SpotlightWidth", "16" );
 	m_hLight->KeyValue( "SpotlightLength", "16" );
 	m_hLight->AddSpawnFlags( SF_SPOTLIGHT_NO_DYNAMIC_LIGHT );

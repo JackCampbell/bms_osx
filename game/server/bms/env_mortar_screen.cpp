@@ -1,7 +1,8 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Airstrike map prop with a VGUI screen; relays "fire_mortar" game
-//			events from the screen to its mortar launcher.
+// Purpose: env_mortar_controller: airstrike map prop with a clickable screen; relays "fire_mortar" game
+//			events from the screen to the env_mortar_launcher named in "MortarLauncher".
+//			The map also needs a point_camera, or clicks do nothing. The model is fixed.
 //
 //=============================================================================//
 
@@ -45,6 +46,7 @@ public:
 		if ( !m_hMortarLauncher || !pCameraList )
 			return;
 
+		// The event does not say which screen was clicked, so every controller in the map fires.
 		if ( Q_strcmp( "fire_mortar", event->GetName() ) == 0 )
 		{
 			float x = event->GetFloat( "x" );

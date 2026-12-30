@@ -1,7 +1,8 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Observer camera positions for the main menu backgrounds, and the
-//			generator that moves every player through them for screenshots
+// Purpose: Observer camera positions for the map's loading screen images, and the
+//			generator (bm_generate_menu_images, needs sv_cheats) that moves every player through them
+//			for screenshots, 7.5 s each. Afterwards the server has to be restarted.
 //
 //=============================================================================//
 

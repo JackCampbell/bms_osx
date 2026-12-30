@@ -48,6 +48,7 @@ void CSquadManagerSystem::FrameUpdatePostEntityThink()
 	if ( m_bSquadsInitialized )
 		return;
 
+	// Waits for the first frame with any squad at all, then never again on this level.
 	if ( g_AI_SquadManager.NumSquads() > 0 )
 	{
 		g_AI_SquadManager.OnSquadsInitialized();

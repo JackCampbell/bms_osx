@@ -1,6 +1,7 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Xog (Xen fog) entities: the map-wide fog and its volumes.
+// Purpose: Xog (Xen fog) entities: the map-wide fog and its volumes. This only collects the settings;
+//			newpostprocess.cpp draws the fog and allows at most 32 volumes, the 33rd is a fatal error.
 //
 //=============================================================================//
 
@@ -103,6 +104,7 @@ void C_NewXogGlobal::OnDataChanged( DataUpdateType_t type )
 
 	if ( type == DATA_UPDATE_CREATED )
 	{
+		// The gradient texture is only loaded here, so a map can't swap it later.
 		switch ( m_iColorMode )
 		{
 		case XOG_COLOR_GRADIENT_TEXTURE:
@@ -131,6 +133,7 @@ int C_NewXogGlobal::GetXogParams( NewXogParams_t *pParams )
 	if ( m_bSceneBoundsReady )
 	{
 		pParams->m_vecCenter = ( m_vecSceneBounds_Max + m_vecSceneBounds_Min ) * 0.5f;
+		// 20 percent bigger than the scene
 		pParams->m_vecExtents = ( m_vecSceneBounds_Max - m_vecSceneBounds_Min ) * 0.6f;
 	}
 	else
@@ -324,6 +327,7 @@ int C_NewXogVolume::GetXogParams( NewXogParams_t *pParams )
 
 	VMatrix matVolume;
 	MatrixSetIdentity( matVolume );
+	// The entity's angles are ignored: a fog volume is always lined up with the world axes.
 	matVolume = matVolume.Scale( pParams->m_vecExtents * 2.0f );
 	matVolume.SetTranslation( pParams->m_vecCenter );
 	pParams->m_matVolume = matVolume;

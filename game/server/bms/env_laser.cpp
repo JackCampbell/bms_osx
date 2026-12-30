@@ -1,6 +1,7 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: env_laser with a configurable impact decal
+// Purpose: env_laser with a configurable impact decal. Set "decalname": the usual BigShot is not the default
+//			here, an empty name is.
 //
 //=============================================================================//
 

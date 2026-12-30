@@ -1,6 +1,8 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Music track entity; the client plays the script sound
+// Purpose: music_track: plays one script sound as music. This side only keeps track of the state; the client
+//			does the playing and lines tracks up to the beat (init_0240_cl_dbg_music_tracks.cpp).
+//			The events are sent inside the server's own process, so remote players hear nothing.
 //
 //=============================================================================//
 
@@ -91,7 +93,7 @@ void CMusicTrack::InputFade( inputdata_t &inputdata )
 
 	m_nTrackState = TRACK_FADING;
 	m_flStateEntered = gpGlobals->curtime;
-	m_flStateDone = m_flStateEntered + params.fadetime;
+	m_flStateDone = m_flStateEntered + params.fadetime;	// "fadetime" in the sound script
 
 	IGameEvent *event = gameeventmanager->CreateEvent( "music_track_fade" );
 	event->SetString( "soundscriptname", STRING( m_TrackScriptSound ) );
@@ -159,6 +161,7 @@ void CMusicTrack::InputPlay( inputdata_t &inputdata )
 	}
 	else
 	{
+		// A track with a "next_track_entity" never counts as finished, so Play does nothing until it is faded.
 		m_flStateDone = FLT_MAX;
 	}
 }
@@ -209,6 +212,7 @@ void CMusicTrack::TrackThink( void )
 	SetNextThink( gpGlobals->curtime + TICK_INTERVAL );
 }
 
+// Starts next_track_entity and fades this one. It has to be sent; nothing moves on by itself.
 void CMusicTrack::InputNext( inputdata_t &inputdata )
 {
 	inputdata_t data;

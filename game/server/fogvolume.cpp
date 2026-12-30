@@ -1,6 +1,7 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
-// Purpose: Brush volume that selects a fog controller and color correction
+// Purpose: fog_volume: while the player's view is inside, "FogName" replaces the map's fog controller and
+//			"ColorCorrectionName" is switched on. The color correction part is singleplayer only.
 //
 //=============================================================================//
 
@@ -14,7 +15,7 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-CUtlVector< CFogVolume * > TheFogVolumes;
+CUtlVector< CFogVolume * > TheFogVolumes;				// enabled volumes only; the first one that fits wins
 
 ConVar fog_volume_debug( "fog_volume_debug", "0", 0, "If enabled, prints diagnostic information about the current fog volume" );
 
@@ -77,6 +78,7 @@ CFogVolume *CFogVolume::FindFogVolumeForPosition_AndUpdateCC( const Vector &posi
 		{
 			Vector vecRelativeCenter;
 			pVolume->CollisionProp()->WorldToCollisionSpace( position, &vecRelativeCenter );
+			// Tests the brush's bounding box, not its shape: an L-shaped volume also covers its empty corner.
 			if ( IsBoxIntersectingSphere( pVolume->CollisionProp()->OBBMins(), pVolume->CollisionProp()->OBBMaxs(), vecRelativeCenter, 1.0f ) )
 			{
 				if ( pColorCorrection && !pColorCorrection->IsEnabled() && pPlayer )

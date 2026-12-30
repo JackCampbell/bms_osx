@@ -18,6 +18,7 @@ IMPLEMENT_SERVERCLASS_ST_NOBASE( CDirectorResource, DT_DirectorResource )
 	SendPropInt( SENDINFO( m_nStage ), 2, SPROP_UNSIGNED ),
 	SendPropInt( SENDINFO( m_nStageRestartReason ), 2, SPROP_UNSIGNED ),
 	SendPropFloat( SENDINFO( m_flCountdownTime ) ),
+	// Limits on what the HUD can show: 63 waves (survival_wavecount allows 99) and 127 bots left.
 	SendPropInt( SENDINFO( m_nSurivalWaveIndex ), 6, SPROP_UNSIGNED ),
 	SendPropInt( SENDINFO( m_nSurivalWaveMaxCount ), 6, SPROP_UNSIGNED ),
 	SendPropInt( SENDINFO( m_nSurivalRemainingBotCount ), 7, SPROP_UNSIGNED ),

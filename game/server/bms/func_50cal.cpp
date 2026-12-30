@@ -1,7 +1,8 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Mounted .50 cal machine gun: a func_tank driving the dynamic prop it
-//			is parented to
+// Purpose: Mounted .50 cal machine gun: a func_tank driving the prop_dynamic it
+//			is parented to. That parent is required: its "muzzle" attachment is read on every shot
+//			without checking. It also supplies "eject" and the "fire" and "idle" sequences.
 //
 //=============================================================================//
 
@@ -18,8 +19,9 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-static ConVar bm_50cal_scale( "bm_50cal_scale", "1.5", FCVAR_HIDDEN );
+static ConVar bm_50cal_scale( "bm_50cal_scale", "1.5", FCVAR_HIDDEN );	// model size of the parent prop, set at spawn; shipped: 1.25 (skill.cfg)
 
+// Picked with "firespread" 0 to 4, default 2 (5 degrees). 5 slips past the check in Spawn and reads beyond the list.
 static Vector g50CalSpread[] =
 {
 	vec3_origin,
@@ -30,7 +32,7 @@ static Vector g50CalSpread[] =
 };
 #define MAX_FIRING_SPREADS ARRAYSIZE( g50CalSpread )
 
-#define FUNC50CAL_RETURN_SPEED	0.1f
+#define FUNC50CAL_RETURN_SPEED	0.1f					// the gun is back at its rest angle at most 10 s after being let go
 
 class CFunc50Cal : public CFuncTank
 {
@@ -133,8 +135,9 @@ void CFunc50Cal::Fire( int bulletCount, const Vector &barrelEnd, const Vector &f
 	info.m_vecSrc = barrelEnd;
 	info.m_vecDirShooting = forward;
 	info.m_vecSpread = g50CalSpread[m_spread];
-	info.m_flDistance = 4096.0f;
+	info.m_flDistance = 4096.0f;						// units; nothing further away is hit
 	info.m_iAmmoType = GetAmmoDef()->Index( "50cal" );
+	// With "bullet_damage" 0 a shot does the ammo's own damage, shipped: 6 (skill.cfg).
 	info.m_flDamage = m_iBulletDamage;
 	info.m_iPlayerDamage = m_iBulletDamageVsPlayer;
 	info.m_pAttacker = pAttacker;

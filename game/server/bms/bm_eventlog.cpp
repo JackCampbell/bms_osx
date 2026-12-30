@@ -1,6 +1,6 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
-// Purpose: Black Mesa game event log.
+// Purpose: Black Mesa game event log. Switched off: PrintEvent never writes anything.
 //
 //=============================================================================//
 

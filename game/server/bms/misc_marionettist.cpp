@@ -1,6 +1,9 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Pulls "puppet" entities through a chain of destinations
+// Purpose: Pulls "puppet" entities through a chain of destinations. "Manipulate <name>" sends an entity
+//			through target01 to target16 in order; a name shared by several entities adds them all.
+//			Pull speed goes from "outerpullspeed" at the outer radius to "innerpullspeed" at the inner one.
+//			Within the inner radius the destination counts as reached.
 //
 //=============================================================================//
 
@@ -133,7 +136,7 @@ float CMiscMarionettist::GetInterpolatedOuterPullSpeed( float flTime ) const
 }
 
 //-----------------------------------------------------------------------------
-// Parses "Time : <seconds> Value : <value>"
+// Parses "Time : <seconds> Value : <value>": the Set... inputs blend to the new value over that time
 //-----------------------------------------------------------------------------
 void CMiscMarionettist::ParseTimeValuePair( const char *pszString, float *pflTime, float *pflValue ) const
 {
@@ -302,6 +305,7 @@ void CMiscMarionettist::Spawn( void )
 	}
 #endif
 
+	// Destinations are looked up once, here. If none was found, Manipulate reads past the empty list.
 	m_flInnerDestinationRadiusNext = m_flInnerDestinationRadiusPrevious;
 	m_flInnerPullSpeedNext = m_flInnerPullSpeedPrevious;
 	m_flOuterDestinationRadiusNext = m_flOuterDestinationRadiusPrevious;
@@ -432,6 +436,7 @@ void CMiscMarionettist::InputManipulate( inputdata_t &inputdata )
 			pPhysics->Sleep();
 		}
 
+		// "ignorecollisions": goes through everything until it reaches the last destination.
 		pPuppet->SetMoveType( MOVETYPE_NOCLIP );
 	}
 

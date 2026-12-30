@@ -1,6 +1,7 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Owns an info_particle_system that an entity can attach and toggle
+// Purpose: Owns an info_particle_system that an entity can attach and toggle: muzzle flashes of the Apache
+//			and ceiling sentry, the gargantua's eye. AttachTo must come first; TurnOn alone does nothing.
 //
 //=============================================================================//
 

@@ -109,7 +109,7 @@ public:
 	Vector		m_vecSceneBounds_Min;
 	Vector		m_vecSceneBounds_Max;
 	char		xogName[256];
-	char		m_Reserved[512];	// not referenced by the retail client
+	char		m_Reserved[512];	// unused
 };
 
 class C_NewXogVolume : public C_BaseTrigger
@@ -164,7 +164,7 @@ public:
 	Vector		m_vecSceneBounds_Min;
 	Vector		m_vecSceneBounds_Max;
 	char		xogName[256];
-	char		m_Reserved[512];	// not referenced by the retail client
+	char		m_Reserved[512];	// unused
 	bool		m_bEnableVol_Height;
 };
 

@@ -1,7 +1,8 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: TOW launcher: a func_tank that paints a laser dot and fires TOW
-//			missiles at it from the dynamic prop it is parented to
+// Purpose: Singleplayer TOW launcher: a func_tank that paints a laser dot and fires TOW
+//			missiles at it from the prop_dynamic it is parented to. The prop needs a "laser" attachment
+//			and a "missile" bodygroup (0 loaded, 1 empty). One shot, then it needs the ReloadTOW input.
 //
 //=============================================================================//
 
@@ -14,7 +15,7 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-extern ConVar sk_detenator_tow_intial_speed;
+extern ConVar sk_detenator_tow_intial_speed;			// shipped: 1500 units/s (skill.cfg)
 
 class CFuncTOW : public CFuncTank
 {

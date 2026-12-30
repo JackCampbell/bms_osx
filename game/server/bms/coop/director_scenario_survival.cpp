@@ -1,6 +1,9 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Survival scenario of the co-op director
+// Purpose: Survival scenario of the co-op director: players defend a base against waves of bots.
+//			survival_scenes.txt lists scene names. Each is a file scripts/scenes/<name>.txt with
+//			"SceneId" "Elimination" and "SceneData" { "TotalCount" "MaxActive" "SpawnRate"
+//			"AIBot" { "Class" "<bot class name>" } }. Files that don't fit are skipped without a warning.
 //
 //=============================================================================//
 
@@ -20,8 +23,8 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-ConVar survival_wavecount( "survival_wavecount", "15", 0, "", true, 1.0f, true, 99.0f );
-ConVar survival_nextwavetime( "survival_nextwavetime", "15", 0, "", true, 15.0f, true, 60.0f );
+ConVar survival_wavecount( "survival_wavecount", "15", 0, "", true, 1.0f, true, 99.0f );	// read once, when the map starts
+ConVar survival_nextwavetime( "survival_nextwavetime", "15", 0, "", true, 15.0f, true, 60.0f );	// seconds between waves; the first starts at once
 ConVar survival_sceneselectionfile( "survival_sceneselectionfile", "survival_scenes.txt", 0 );
 
 //-----------------------------------------------------------------------------
@@ -113,6 +116,7 @@ void CDirectorScenarioSurvival::SpawnPlayerBase( void )
 	Vector vecOrigin( 0, 0, 0 );
 	if ( areas.Count() )
 	{
+		// Nav areas marked PLAYER_BASE. Without any, the base ends up at the map origin.
 		CBlackMesaNavArea *pArea = areas[ RandomInt( 0, areas.Count() - 1 ) ];
 		if ( pArea )
 		{
@@ -197,6 +201,7 @@ int CDirectorScenarioSurvival::LoadScene( int iScene )
 	if ( m_Scenes.Count() <= 0 )
 		return -1;
 
+	// The seed depends only on the wave and the number of scenes, so every game has the same order.
 	int nSeed = m_Scenes.Count() & m_nWave;
 	CUniformRandomStream random;
 	random.SetSeed( nSeed );
@@ -274,6 +279,7 @@ void CDirectorScenarioSurvival::OnSceneCompleted( bool bSuccess )
 	g_pDirectorResource->SetStage( DIRECTOR_STAGE_COUNTDOWN );
 
 	ShutdownScene();
+	// A failed wave repeats the same scene.
 	m_iCurrentScene = LoadScene( m_iCurrentScene );
 }
 

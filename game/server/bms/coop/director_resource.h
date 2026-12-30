@@ -11,7 +11,7 @@
 #pragma once
 #endif
 
-// m_nStage and m_nStageRestartReason values (names unknown)
+// m_nStage and m_nStageRestartReason values
 enum EDirectorStage
 {
 	DIRECTOR_STAGE_NONE = 0,

@@ -1,6 +1,6 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Parents one named entity to another on input
+// Purpose: Parents one named entity to another: ParentEntities "<parent name> <child name>".
 //
 //=============================================================================//
 
@@ -9,8 +9,8 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-#define SF_LOGIC_PARENT_FIRE_ONCE	1
-#define SF_LOGIC_PARENT_TELEPORT	2
+#define SF_LOGIC_PARENT_FIRE_ONCE	1					// removes itself after the first success
+#define SF_LOGIC_PARENT_TELEPORT	2					// first moves the child onto the parent's origin and angles
 
 class CLogicParent : public CLogicalEntity
 {
@@ -22,6 +22,7 @@ public:
 	{
 		char *pszParams = (char *)inputdata.value.String();
 
+		// Trap: strtok cuts the map's own copy of the text in two, so the same output only works the first time.
 		char *pszParentName = strtok( pszParams, " " );
 		CBaseEntity *pParent = gEntList.FindEntityByName( NULL, pszParentName );
 		char *pszChildName = strtok( NULL, " " );

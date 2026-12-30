@@ -16,10 +16,10 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-ConVar sv_tram_allow_mouse_input( "sv_tram_allow_mouse_input", "0", FCVAR_ARCHIVE );
+ConVar sv_tram_allow_mouse_input( "sv_tram_allow_mouse_input", "0", FCVAR_ARCHIVE );	// 0 = the screen is display only
 
 //-----------------------------------------------------------------------------
-// Purpose: 
+// Purpose: Spawned by prop_train_apprehension (prop_trains.cpp), not placed by mappers.
 //-----------------------------------------------------------------------------
 class CTramScreen : public CVGuiScreen, public CGameEventListener, public CTramScreenListener
 {
@@ -73,6 +73,7 @@ public:
 		BaseClass::UpdateOnRemove();
 	}
 
+	// 1 stop, 2 to 4 forward at 33, 66 and 100 percent, 5 reverse at 33 percent.
 	float GetSpeedForLevel( int nLevel )
 	{
 		switch ( nLevel )
@@ -129,6 +130,7 @@ public:
 			Vector vecLight;
 			m_hTrainProp->GetAttachment( m_hTrainProp->LookupAttachment( "light" ), vecLight );
 
+			// At the controls = feet within 56 units of the "light" attachment.
 			if ( ( vecLight - pPlayer->GetAbsOrigin() ).Length() >= 56.0f )
 				return false;
 
@@ -225,7 +227,7 @@ IMPLEMENT_SERVERCLASS_ST( CTramScreen, DT_TramScreen )
 	SendPropEHandle( SENDINFO( m_pFuncTrain ) ),
 END_SEND_TABLE()
 
-// Retail layout (server_srv.so 26713286: factory, KeyValue, InputAttachScreenToPropTrain)
+// 32-bit Linux layout check
 class CTramScreenLayoutCheck
 {
 #if defined( LINUX ) && !defined( PLATFORM_64BITS )

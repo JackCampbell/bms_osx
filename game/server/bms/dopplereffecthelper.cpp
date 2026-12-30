@@ -1,6 +1,7 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Owns an env_doppler_emitter that an entity can attach and toggle
+// Purpose: Owns an env_doppler_emitter that an entity can attach and toggle: helicopter rotors, the alien
+//			controller's hover, the gargantua's breath and the ichthyosaur's swimming.
 //
 //=============================================================================//
 

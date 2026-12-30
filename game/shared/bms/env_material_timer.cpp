@@ -1,6 +1,7 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Countdown timer that drives material proxies on the client
+// Purpose: env_material_timer: a countdown of "length" seconds, shown on screens in the world by the
+//			MaterialCountdown material proxy. The proxy uses the first timer in the map, so one per map.
 //
 //=============================================================================//
 
@@ -100,6 +101,7 @@ void CMaterialCountdown::CountdownFinish( void )
 {
 	m_OnFinish.FireOutput( this, this );
 
+	// OnStop also fires after OnFinish.
 	inputdata_t empty;
 	InputStop( empty );
 }

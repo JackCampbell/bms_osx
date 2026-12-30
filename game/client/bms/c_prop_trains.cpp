@@ -83,6 +83,7 @@ void C_OAR_Awesome_Train::UpdateTrain()
 		SetSequence( iSequence );
 	}
 
+	// Both poses are in percent of max speed. In reverse the lever is fully back at a third of it.
 	float flLeverScale = flSpeed > 0.0f ? 1.0f : 0.33f;
 	SetPoseParameter( LookupPoseParameter( "turn_speed" ), ( 1.0f / flMaxSpeed ) * flSpeed * 100.0f );
 	SetPoseParameter( LookupPoseParameter( "turn_lever" ), ( 1.0f / ( flLeverScale * flMaxSpeed ) ) * flSpeed * 100.0f );

@@ -1,6 +1,9 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Dynamic props that ride func_tracktrains (the On-A-Rail trams)
+// Purpose: The On A Rail trams: prop_train_awesome and prop_train_apprehension (the yellow one with a
+//			control screen). The prop must be parented to a func_tracktrain or it is removed after 1 s.
+//			It overrides that train's velocity type, acceleration and sounds. Its light is red when
+//			disabled, yellow when standing still, green when moving.
 //
 //=============================================================================//
 
@@ -14,9 +17,10 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
+// Singleplayer only, and the driver has to be more than 128 units away.
 ConVar bm_sv_train_stop_owner_falloff( "sv_train_stop_owner_falloff", "1", FCVAR_DEVELOPMENTONLY, "Stops the train if the player jumps off" );
-ConVar bm_sv_train_light_intensity( "bm_sv_train_light_intensity", "2000", 0, "" );
-ConVar bm_sv_train_light_radius( "bm_sv_train_light_radius", "128", 0, "" );
+ConVar bm_sv_train_light_intensity( "bm_sv_train_light_intensity", "2000", 0, "" );	// shipped: 32 (skill.cfg)
+ConVar bm_sv_train_light_radius( "bm_sv_train_light_radius", "128", 0, "" );	// shipped: 64 units
 
 //-----------------------------------------------------------------------------
 // Purpose: Base train prop
@@ -339,6 +343,7 @@ public:
 		}
 	}
 
+	// Off its train it is swapped for a prop_physics that keeps the train's speed.
 	void InputClearParent( inputdata_t &inputdata )
 	{
 		if ( GetParent() && m_hTrain == GetParent() )
@@ -455,11 +460,13 @@ public:
 
 BEGIN_DATADESC( CBasePropTrain )
 	DEFINE_FIELD( m_bEmergencyStopActive, FIELD_BOOLEAN ),
+	// Only turns the light red. To stop the player driving, use DisableControls on the func_tracktrain.
 	DEFINE_KEYFIELD( m_bTrainDisabled, FIELD_BOOLEAN, "bTrainDisabled" ),
 	DEFINE_FIELD( m_hNotificationLight, FIELD_EHANDLE ),
 	DEFINE_FIELD( m_pPointL, FIELD_CLASSPTR ),
 	DEFINE_THINKFUNC( TrainThink ),
 	DEFINE_INPUTFUNC( FIELD_VOID, "ClearParent", InputClearParent ),
+	// The inputs really are called "InputMesaTrainOFF" and "InputMesaTrainON". They set bTrainDisabled.
 	DEFINE_INPUTFUNC( FIELD_VOID, "InputMesaTrainOFF", InputMesaTrainOFF ),
 	DEFINE_INPUTFUNC( FIELD_VOID, "InputMesaTrainON", InputMesaTrainON ),
 END_DATADESC()
@@ -493,6 +500,7 @@ const char *CBasePropTrain::NotificationLightAttachment()
 void CBasePropTrain::TrainRestored()
 {
 	m_hTrain->KeyValue( "velocitytype", "1" );
+	// units per second per second
 	m_hTrain->KeyValue( "ManualAccelSpeed", "200" );
 	m_hTrain->KeyValue( "ManualDecelSpeed", "200" );
 	m_hTrain->KeyValue( "MoveSound", "OarTram.Move" );

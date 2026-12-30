@@ -1,6 +1,8 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Shows the per-map intro credits listed in scripts/credits.txt.
+// Purpose: Shows the intro credits, one name at a time, from scripts/credits.txt:
+//			"IntroCredits" { "<exact map name>" { "totaltime" "60"  "credits" { "<name>" "<job>" ... } } }
+//			Starts with "startactive" 1 or the "activate" input and removes itself after the last name.
 //
 //=============================================================================//
 
@@ -25,6 +27,7 @@ public:
 
 	CCreditEntity()
 	{
+		// Seconds for the whole list, if the map's block has no "totaltime".
 		m_totalTime = 120.0f;
 	}
 
@@ -104,6 +107,7 @@ public:
 
 			if ( m_NameList.Count() > 0 )
 			{
+				// Every name gets an equal share of the total time: 1/3 fade delay, 2/3 fade.
 				m_fadeDelay = m_totalTime / ( m_NameList.Count() * 3.0f );
 				m_fadeTime = m_fadeDelay * 2.0f;
 				m_shiftTime = m_fadeTime / 3.0f;

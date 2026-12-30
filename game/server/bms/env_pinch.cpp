@@ -1,6 +1,7 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Client-side "pinch" screen distortion effect, driven by entity messages
+// Purpose: env_pinch: a spot in the world that bends the view behind it and grows from "startsize" to
+//			"endsize" over "timer" seconds, then fires OnFinish. Drawn by the client (c_env_pinch.cpp).
 //
 //=============================================================================//
 
@@ -48,6 +49,7 @@ public:
 		g_EventQueue.AddEvent( this, "finish", m_flTimer, this, this );
 	}
 
+	// Cancels OnFinish. The client keeps the distortion on screen, so kill the entity to make it go away.
 	void InputStop( inputdata_t &inputdata )
 	{
 		EntityMessageBegin( this, true );

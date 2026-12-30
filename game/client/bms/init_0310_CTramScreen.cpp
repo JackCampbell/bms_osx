@@ -1,6 +1,7 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
-// Purpose: Tram control screen (vgui screen on env_tram_screen)
+// Purpose: Tram control screen (vgui screen on env_tram_screen). Its button commands are "Level 1" to "Level 5":
+//			neutral, slow, medium, fast, back.
 //
 //=============================================================================//
 
@@ -256,6 +257,7 @@ void CTramControlScreen::OnTick()
 
 	UpdateLevel();
 
+	// 2 = SF_TRACKTRAIN_NOCONTROL, the train is locked. Trap: no check for a missing train here, that crashes.
 	bool bOnline = !static_cast< C_TramScreen * >( GetEntity() )->GetTrain()->HasSpawnFlags( 2 );
 	if ( m_bOnline != bOnline )
 	{
@@ -295,6 +297,7 @@ void CTramControlScreen::PostChildPaint()
 {
 	BaseClass::PostChildPaint();
 
+	// Never visible: the m_nStandBy sizes stay 0.
 	if ( !m_bOnline && m_nStandByImageID >= 0 )
 	{
 		vgui::surface()->DrawSetColor( Color( 255, 255, 255, 255 ) );
@@ -349,6 +352,7 @@ inline void CTramControlScreen::OnLevelCommand( int nLevel )
 	{
 		if ( pTrain->HasSpawnFlags( 2 ) )
 			return;
+		// 4 = forward only. That also refuses every slower level, so this screen can't slow or stop such a train.
 		if ( pTrain->HasSpawnFlags( 4 ) && ( nLevel < m_nLevel || nLevel == TRAM_LEVEL_BACK ) )
 			return;
 	}

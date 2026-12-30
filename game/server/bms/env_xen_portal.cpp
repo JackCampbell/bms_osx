@@ -1,7 +1,11 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Xen portal effect and the npc makers that spawn their children
-//			through it
+// Purpose: Xen portals. env_xen_portal spawns an NPC by class name, env_xen_portal_template spawns a
+//			template NPC, and both open an env_xen_portal_effect first. They work like npc makers.
+//			After StartPortal: random wait between "min_delay" and "max_delay", portal opens (OnStartPortal),
+//			0.6 s later it pushes the player away, 0.8 s later it pushes again and the NPC appears
+//			(OnFinishPortal).
+//			Trap: the maker must have a targetname. Without one the portal opens but no NPC ever comes.
 //
 //=============================================================================//
 
@@ -24,10 +28,11 @@
 
 void DispatchActivate( CBaseEntity *pEntity );
 
+// Spawnflags. The makers hand theirs on to the effect and always add REMOVE_AFTER_BURST.
 #define SF_XENPORTAL_REMOVE_AFTER_BURST	0x10000
 #define SF_XENPORTAL_NO_SOUND			0x20000
-#define SF_XENPORTAL_LEAP_AT_ENEMY		0x40000
-#define SF_XENPORTAL_RADIUS_SPAWN		0x100000
+#define SF_XENPORTAL_LEAP_AT_ENEMY		0x40000			// see ChildPostSpawn
+#define SF_XENPORTAL_RADIUS_SPAWN		0x100000		// only works together with SF_NPCMAKER_ALWAYSUSERADIUS (256)
 
 //-----------------------------------------------------------------------------
 // The visual portal: bursts, pushes the player away and wakes the npc maker
@@ -91,6 +96,8 @@ public:
 		}
 	}
 
+	// Singleplayer only. Reaches twice "size" (80 units by default): 2048 units/s at the centre, fading to 0 at
+	// the edge, plus whatever cancels the speed the player was coming in with.
 	void InputPushPlayerAway( inputdata_t &inputdata )
 	{
 		CBasePlayer *pPlayer = AI_GetSinglePlayer();
@@ -154,6 +161,7 @@ public:
 
 	string_t GetPortalChildName( void ) { return m_iszNPCClassname; }
 	CBaseEntity *GetPortalDestination( void ) { return this; }
+	// The radius flags are no use on env_xen_portal: the portal opens 666 units away, the NPC at the maker.
 	float GetPortalRadius( void ) { return 666.0f; }
 
 	void MakePortalNPC( CBaseEntity *pDestination, bool bUseSpawnPos, Vector vecSpawnPos )
@@ -299,6 +307,7 @@ public:
 
 		pChild->AddSpawnFlags( SF_NPC_FALL_TO_GROUND );
 
+		// The portal is centred on the NPC's middle, not its feet.
 		if ( pChild->Classify() != CLASS_ALIEN_PREY )
 		{
 			Vector vecOrigin;
@@ -316,6 +325,7 @@ public:
 		pChild->GetEnemies()->SetFreeKnowledgeDuration( 1.0f );
 		pChild->GetSenses()->Look( 1024 );
 
+		// It comes out facing the player if it can see them, otherwise facing the best enemy it can see.
 		if ( AI_GetSinglePlayer() && AI_GetSinglePlayer()->IsAlive() && pChild->FVisible( AI_GetSinglePlayer() ) &&
 			 pChild->EnemyDistance( AI_GetSinglePlayer() ) < pChild->GetSenses()->GetDistLook() )
 		{
@@ -347,6 +357,7 @@ public:
 		}
 
 		CAI_ForceLeapBehavior *pLeapBehavior;
+		// Alien grunts, vortigaunts, houndeyes and xorts can leap out; other NPCs just drop to the ground.
 		if ( pChild->GetBehavior( &pLeapBehavior ) )
 		{
 			Vector vecTarget( 0, 0, 0 );
@@ -354,6 +365,7 @@ public:
 			{
 				vecTarget = pChild->GetEnemy()->GetAbsOrigin();
 			}
+			// "jump_distance" units straight ahead, measured from the maker.
 			else if ( m_flJumpDistance > 0.0f )
 			{
 				Vector vecForward;
@@ -375,6 +387,7 @@ public:
 		}
 	}
 
+	// A random point exactly flRadius away (not anywhere inside), or the centre if something is in between.
 	Vector FindRadiusSpawnPos( Vector vecStart, float flRadius )
 	{
 		QAngle angDir;
@@ -477,7 +490,7 @@ BEGIN_DATADESC( CEnv_XenPortalMaker )
 	DEFINE_KEYFIELD( m_iszSound, FIELD_SOUNDNAME, "sound" ),
 	DEFINE_KEYFIELD( m_flJumpDistance, FIELD_FLOAT, "jump_distance" ),
 	DEFINE_KEYFIELD( m_flMaxHorzVelocity, FIELD_FLOAT, "jump_hmaxspeed" ),
-	DEFINE_KEYFIELD( m_bFlyingSpawn, FIELD_BOOLEAN, "flying_spawn" ),
+	DEFINE_KEYFIELD( m_bFlyingSpawn, FIELD_BOOLEAN, "flying_spawn" ),	// never read
 	DEFINE_INPUTFUNC( FIELD_VOID, "StartPortal", InputSpawnNPC ),
 	DEFINE_INPUTFUNC( FIELD_VOID, "InternalStartPortal", InputInternalStartPortal ),
 	DEFINE_INPUTFUNC( FIELD_VOID, "InternalFinishPortal", InputInternalFinishPortal ),
