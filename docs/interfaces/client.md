@@ -8,7 +8,7 @@ Interface exposed from the client .dll back to the engine
 
 - **Version name:** `VClient018`
 - **Declared in:** [public/cdll_int.h](../../public/cdll_int.h#L629)
-- **Provided by:** `CHLClient` in [game/client/cdll_client_int.cpp](../../game/client/cdll_client_int.cpp#L765)
+- **Provided by:** `CHLClient` in [game/client/cdll_client_int.cpp](../../game/client/cdll_client_int.cpp#L768)
 - **Version name in the SP SDK:** `VClient017`, which Black Mesa does not have
 
 | Linux | Windows | Function | Notes |
@@ -119,7 +119,7 @@ Interface exposed from the client .dll back to the engine for specifying shared 
 
 - **Version name:** `VClientDllSharedAppSystems001`
 - **Declared in:** [public/cdll_int.h](../../public/cdll_int.h#L854)
-- **Provided by:** `CClientDLLSharedAppSystems` in [game/client/cdll_client_int.cpp](../../game/client/cdll_client_int.cpp#L483)
+- **Provided by:** `CClientDLLSharedAppSystems` in [game/client/cdll_client_int.cpp](../../game/client/cdll_client_int.cpp#L486)
 
 | # | Function | Notes |
 |--:|---|---|
@@ -303,7 +303,7 @@ Exports a set of functions for the GameUI interface to interact with the game cl
 
 - **Version name:** `GameClientExports001`
 - **Declared in:** [public/game/client/IGameClientExports.h](../../public/game/client/IGameClientExports.h#L19)
-- **Provided by:** `CGameClientExports` in [game/client/cdll_client_int.cpp](../../game/client/cdll_client_int.cpp#L448)
+- **Provided by:** `CGameClientExports` in [game/client/cdll_client_int.cpp](../../game/client/cdll_client_int.cpp#L451)
 
 | Linux | Windows | Function | Notes |
 |--:|--:|---|---|

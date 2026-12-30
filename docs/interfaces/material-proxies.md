@@ -74,10 +74,10 @@ Each of these is an `IMaterialProxy` that a `.vmt` can name in its `Proxies` blo
 | `PsychokinesisCharge` | `CMaterialProxyPsychokinesisCharge` | [game/client/bms/c_prop_physics_psychokinesis.cpp](../../game/client/bms/c_prop_physics_psychokinesis.cpp#L75) |
 | `Pupil` | `CPupilProxy` | [game/client/proxypupil.cpp](../../game/client/proxypupil.cpp#L127) |
 | `RenderColor` | `CMaterialProxyRenderColor` | [game/client/bms/init_0255_RenderColor_IMaterialProxy003.cpp](../../game/client/bms/init_0255_RenderColor_IMaterialProxy003.cpp#L59) |
-| `replace_proxy` | `CReplacementProxy` | [materialsystem/cmaterialsystem.cpp](../../materialsystem/cmaterialsystem.cpp#L5501) |
+| `replace_proxy` | `CReplacementProxy` | [materialsystem/cmaterialsystem.cpp](../../materialsystem/cmaterialsystem.cpp#L5523) |
 | `SelectFirstIfNonZero` | `CSelectFirstIfNonZeroProxy` | [game/client/mathproxy.cpp](../../game/client/mathproxy.cpp#L1096) |
-| `Shadow` | `CShadowProxy` | [game/client/clientshadowmgr.cpp](../../game/client/clientshadowmgr.cpp#L4285) |
-| `ShadowModel` | `CShadowModelProxy` | [game/client/clientshadowmgr.cpp](../../game/client/clientshadowmgr.cpp#L4378) |
+| `Shadow` | `CShadowProxy` | [game/client/clientshadowmgr.cpp](../../game/client/clientshadowmgr.cpp#L4279) |
+| `ShadowModel` | `CShadowModelProxy` | [game/client/clientshadowmgr.cpp](../../game/client/clientshadowmgr.cpp#L4372) |
 | `ShieldBurnFactorProxy` | `CMaterialProxyWebBurnFactor` | [game/client/bms/c_npc_nihi_Shield.cpp](../../game/client/bms/c_npc_nihi_Shield.cpp#L51) |
 | `Sine` | `CSineProxy` | [game/client/mathproxy.cpp](../../game/client/mathproxy.cpp#L427) |
 | `Subtract` | `CSubtractProxy` | [game/client/mathproxy.cpp](../../game/client/mathproxy.cpp#L134) |

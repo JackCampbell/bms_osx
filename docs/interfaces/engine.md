@@ -65,7 +65,7 @@ This is the interface exported by the engine.dll to allow a dedicated server fro
 
 - **Version name:** `VENGINE_HLDS_API_VERSION002`
 - **Declared in:** [public/engine_hlds_api.h](../../public/engine_hlds_api.h#L35)
-- **Provided by:** `CDedicatedServerAPI` in [engine/sys_dll2.cpp](../../engine/sys_dll2.cpp#L2182)
+- **Provided by:** `CDedicatedServerAPI` in [engine/sys_dll2.cpp](../../engine/sys_dll2.cpp#L2181)
 
 | # | Function | Notes |
 |--:|---|---|
@@ -496,7 +496,7 @@ interface for the dedicated server UI to access the game server data designed to
 
 - **Version name:** `VENGINE_GAMEUIFUNCS_VERSION005`
 - **Declared in:** [public/IGameUIFuncs.h](../../public/IGameUIFuncs.h#L16)
-- **Provided by:** `CGameUIFuncs` in [engine/sys_dll2.cpp](../../engine/sys_dll2.cpp#L2553)
+- **Provided by:** `CGameUIFuncs` in [engine/sys_dll2.cpp](../../engine/sys_dll2.cpp#L2552)
 
 | # | Function | Notes |
 |--:|---|---|

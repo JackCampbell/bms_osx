@@ -47,7 +47,7 @@ DLL interface to ConVars/ConCommands
 
 - **Version name:** `VEngineCvar004`
 - **Declared in:** [public/icvar.h](../../public/icvar.h#L56)
-- **Provided by:** `GetICVar()` in [materialsystem/cmaterialsystem.cpp](../../materialsystem/cmaterialsystem.cpp#L153)
+- **Provided by:** `GetICVar()` in [materialsystem/cmaterialsystem.cpp](../../materialsystem/cmaterialsystem.cpp#L154)
 
 | Linux | Windows | Function | Notes |
 |--:|--:|---|---|
@@ -263,7 +263,7 @@ Material system configuration
 
 - **Version name:** `MaterialSystemHardwareConfig012`
 - **Declared in:** [public/materialsystem/imaterialsystemhardwareconfig.h](../../public/materialsystem/imaterialsystemhardwareconfig.h#L112)
-- **Provided by:** `GetHardwareConfig()` in [materialsystem/cmaterialsystem.cpp](../../materialsystem/cmaterialsystem.cpp#L143)
+- **Provided by:** `GetHardwareConfig()` in [materialsystem/cmaterialsystem.cpp](../../materialsystem/cmaterialsystem.cpp#L144)
 - **Only in the SP SDK:** `GetTextureStageCount`
 
 | Linux | Windows | Function | Notes |

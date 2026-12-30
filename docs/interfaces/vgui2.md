@@ -274,7 +274,7 @@ interface from Client panels -> vgui panels
 
 - **Version name:** `VGUI_Scheme010`
 - **Declared in:** [public/vgui/IScheme.h](../../public/vgui/IScheme.h#L70)
-- **Provided by:** `CSchemeManager` in [vgui2/src/Scheme.cpp](../../vgui2/src/Scheme.cpp#L243)
+- **Provided by:** `CSchemeManager` in [vgui2/src/Scheme.cpp](../../vgui2/src/Scheme.cpp#L241)
 
 | Linux | Windows | Function | Notes |
 |--:|--:|---|---|
