@@ -138,6 +138,8 @@ void GameStartFrame( void )
 	Bot_RunAll();
 }
 
+// Picks the game mode at map start: one player slot = singleplayer, then mp_coop 1, then mp_teamplay 1,
+// else deathmatch
 void InstallGameRules()
 {
 	if ( gpGlobals->maxClients == 1 )

@@ -48,6 +48,8 @@ CBlackMesaSharedGibManager::~CBlackMesaSharedGibManager()
 {
 }
 
+// Runs every frame. Deletes the oldest gibs first, but only ones ShouldRemoveGib() says are out of sight,
+// so a crowd of gibs in plain view can stay above the ideal count.
 void CBlackMesaSharedGibManager::PruneGibList( void )
 {
 	for ( int i = 0; i < BM_GIB_TYPE_COUNT; i++ )

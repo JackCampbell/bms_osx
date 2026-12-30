@@ -31,6 +31,7 @@ BMS_PLAYER_ACCESSOR void CBlackMesaPlayer::SetUsesSpawnpointWeapons( bool bUses 
 	m_bUsesSpawnpointWeapons = bUses;
 }
 
+// The most armour a player can have. Change it here, the console has no setting for it.
 BMS_PLAYER_ACCESSOR int CBlackMesaPlayer::GetMaxBattery() const
 {
 	return 100;

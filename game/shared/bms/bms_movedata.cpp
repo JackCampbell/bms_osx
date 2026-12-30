@@ -1,6 +1,6 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
-// Purpose: Black Mesa movement data.
+// Purpose: The player's jump state (long jump module, mana, timers), sent to the client and saved.
 //
 //=============================================================================//
 
@@ -72,6 +72,7 @@ CBlackMesaJumpData::CBlackMesaJumpData()
 {
 	m_flLastLongJumpBreakTime = 0.0f;
 	m_flNextLongJump = 0.0f;
+	// Starts full. 100 is also the maximum (CBlackMesaGameMovement::ReduceTimers).
 	m_flLongJumpMana = 100.0f;
 	m_bHasJumpModule = false;
 	m_bIsPerformingLongJump = false;
@@ -81,6 +82,7 @@ CBlackMesaJumpData::CBlackMesaJumpData()
 	m_flNextAirJump = 0.0f;
 }
 
+// Nothing calls this. m_bIsPerformingJumpPadBoost is set by the Xen push pads.
 bool CBlackMesaJumpData::JumpMotionBlur() const
 {
 	return m_bIsPerformingLongJump || m_bIsPerformingJumpPadBoost;

@@ -1,6 +1,7 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Ricochet off hitboxes flagged as special (armored) in the model.
+// Purpose: Armoured hitboxes. A hitbox whose hitgroup number has 0x1000 added in the model ($hbox group
+//			4096 + the normal hitgroup) sparks and takes reduced damage from bullets, buckshot and melee.
 //
 //=============================================================================//
 
@@ -12,8 +13,11 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
+// Damage multiplier for a ricochet, applied before the normal hitgroup multiplier. 0.8 shipped (skill.cfg).
 ConVar sk_npc_ricochet( "sk_npc_ricochet", "" );
 
+// Called from TraceAttack of NPCs and server ragdolls. Also takes the 0x1000 bit off ptr->hitgroup, so the
+// caller sees a normal hitgroup afterwards.
 void DoHitBoxGroupSpecial( CBaseEntity *pEntity, CTakeDamageInfo *pInfo, const Vector &vecDir, CGameTrace *ptr )
 {
 	if ( !pInfo || !ptr || !pEntity || !( ptr->hitgroup & HITGROUP_SPECIAL_FLAG ) )
@@ -25,6 +29,7 @@ void DoHitBoxGroupSpecial( CBaseEntity *pEntity, CTakeDamageInfo *pInfo, const V
 	{
 		g_pEffects->Ricochet( ptr->endpos, ptr->plane.normal );
 
+		// The .357 makes the spark but keeps its full damage
 		if ( pInfo->GetAmmoType() != GetAmmoDef()->Index( "357" ) )
 		{
 			Vector vecReflect;
@@ -34,6 +39,7 @@ void DoHitBoxGroupSpecial( CBaseEntity *pEntity, CTakeDamageInfo *pInfo, const V
 
 			trace_t tr;
 			UTIL_TraceLine( ptr->endpos, vecEnd, MASK_SHOT, pEntity, COLLISION_GROUP_NONE, &tr );
+			// Only a tracer: the bounced bullet can't hurt anything
 			UTIL_Tracer( tr.startpos, tr.endpos, 0, TRACER_DONT_USE_ATTACHMENT, 3000.0f, true );
 
 			pInfo->ScaleDamage( sk_npc_ricochet.GetFloat() );

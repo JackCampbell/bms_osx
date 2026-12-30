@@ -1,6 +1,7 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
-// Purpose: 
+// Purpose: What the warmup, round and intermission states have in common: an end time and an optional pause
+//			("intermission") between the end of the state and the next one
 //
 //=============================================================================//
 

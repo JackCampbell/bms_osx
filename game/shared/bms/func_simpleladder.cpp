@@ -1,6 +1,7 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Simple brush ladder with a climbable normal
+// Purpose: func_simpleladder, a brush ladder that is climbed by walking into it, from one side only.
+//			info_ladder is the same entity under another name. sv_showladders 1 draws them.
 //
 //=============================================================================//
 
@@ -74,6 +75,7 @@ int CFuncSimpleLadder::DrawDebugTextOverlays( void )
 
 bool CFuncSimpleLadder::KeyValue( const char *szKeyName, const char *szValue )
 {
+	// normal.x, normal.y and normal.z: the direction that the climbable side faces
 	if ( FStrEq( szKeyName, "normal.x" ) )
 	{
 		m_climbableNormal.GetForModify().x = atof( szValue );

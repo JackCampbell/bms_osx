@@ -1,7 +1,7 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Game system that tracks auto-aim targets (FL_AIMTARGET entities)
-//			and picks the best one for a player.
+// Purpose: Finds the best auto-aim target for a player. Singleplayer only, and off unless sk_autoaim_enabled is 1.
+//			Every entity with FL_AIMTARGET is a possible target. The view pull is in C_BlackMesaPlayer::UpdateAutoAimView.
 //
 //=============================================================================//
 
@@ -24,16 +24,20 @@ extern bool IsPlayerHoldingItem( CBaseEntity *pEntity );
 
 static ConVar sk_autoaim_enabled( "sk_autoaim_enabled", "0", FCVAR_ARCHIVE|FCVAR_REPLICATED );
 static ConVar sk_autoaim_mode( "sk_autoaim_mode", "1", FCVAR_ARCHIVE|FCVAR_REPLICATED );
+// 1 = list all targets with their scores, 2 = also draw each target's radius
 static ConVar sk_autoaim_debug( "sk_autoaim_debug", "0", FCVAR_CHEAT );
 
+// 1, 2, 3 = easy, normal, hard. The size of each target is multiplied by this: 7.5, 5.625, 4.21875 (skill.cfg)
 static ConVar sk_autoaim_scale1( "sk_autoaim_scale1", "5.0", FCVAR_ARCHIVE|FCVAR_REPLICATED );
 static ConVar sk_autoaim_scale2( "sk_autoaim_scale2", "3.0", FCVAR_ARCHIVE|FCVAR_REPLICATED );
 static ConVar sk_autoaim_scale3( "sk_autoaim_scale3", "0.0", FCVAR_ARCHIVE|FCVAR_REPLICATED );
 
+// How fast the view turns to the target: 5, 3.75, 2.8125 (skill.cfg)
 static ConVar sk_autoaim_magnetism1( "sk_autoaim_magnetism1", "5.0", FCVAR_ARCHIVE|FCVAR_REPLICATED );
 static ConVar sk_autoaim_magnetism2( "sk_autoaim_magnetism2", "3.0", FCVAR_ARCHIVE|FCVAR_REPLICATED );
 static ConVar sk_autoaim_magnetism3( "sk_autoaim_magnetism3", "0.0", FCVAR_ARCHIVE|FCVAR_REPLICATED );
 
+// Cosine of the largest angle from the crosshair: 0.75, 0.85, 0.962, so 41, 32 and 16 degrees (skill.cfg)
 static ConVar sk_autoaim_consideration_cone1( "sk_autoaim_consideration_cone1", "0.25", FCVAR_ARCHIVE|FCVAR_REPLICATED );
 static ConVar sk_autoaim_consideration_cone2( "sk_autoaim_consideration_cone2", "0.5", FCVAR_ARCHIVE|FCVAR_REPLICATED );
 static ConVar sk_autoaim_consideration_cone3( "sk_autoaim_consideration_cone3", "0.75", FCVAR_ARCHIVE|FCVAR_REPLICATED );
@@ -105,6 +109,7 @@ float CAutoAimGameSystem::GetAutoAimScale( void ) const
 }
 
 //-----------------------------------------------------------------------------
+// 1 = the crosshair is on the middle of the target, 0 = the line of fire misses its auto-aim radius
 float CAutoAimGameSystem::GetAutoAimScore( const Vector &vecSrc, const Vector &vecDir, const Vector &vecTarget, CBaseEntity *pTarget, float flScale, CBaseCombatWeapon *pWeapon ) const
 {
 	Vector vecNearestPoint = UTIL_PointOnLineNearestPoint( vecSrc, vecSrc + vecDir * MAX_TRACE_LENGTH, vecTarget );
@@ -299,6 +304,7 @@ CBaseEntity *CAutoAimGameSystem::GetBestAutoAimCandidate( CBasePlayer *pPlayer, 
 		if ( flDot < flCone )
 			continue;
 
+		// Walking targets have a second, much smaller limit: 7 degrees
 		if ( !( pEntity->GetFlags() & FL_FLY ) )
 		{
 			// Refuse to take wild shots at targets far from reticle.

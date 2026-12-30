@@ -1,6 +1,17 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Black Mesa client-side ragdolls (gibbing, dissolving, blood pools)
+// Purpose: The corpse of a dead NPC or player. It exists only on each player's own client, so the server's
+//			traces and damage never touch it: ImpactTrace() is its damage function.
+//
+//			What reaches a corpse, and with how much damage:
+//			- bullets: the weapon's .dmx "damage" per pellet, without falloff or hitgroup multipliers
+//			- explosions: the explosion's magnitude, fading to 0 at its radius
+//			- crowbar: its damage, but as DMG_CLUB, which is not in BM_DMG_GIBCORPSE
+//			- tau: the charge (0 to 1) instead of the damage, so it can't gib with default settings
+//			Bullet, crowbar and tau hits are ignored while an over-full ragdoll list has two or more corpses
+//			still moving (FX_AffectRagdolls in fx_impact.cpp).
+//
+//			The rule for gibbing is CBlackMesaGibManager::ShouldGib in bms_gib_manager_client.cpp.
 //
 //=============================================================================//
 
@@ -54,10 +65,10 @@ public:
 	bool GibRagdoll( const Vector &vecOrigin, const Vector &vecForce, int iDeathFlags );
 
 private:
-	CUtlVector< breakmodel_t > m_GibList;
-	float m_health;
+	CUtlVector< breakmodel_t > m_GibList;				// "break" pieces from the model's .phy file
+	float m_health;										// always 0: starts at 0 and only goes down, so damage never adds up over hits
 	bool m_bCanCreateBloodPool;
-	float m_fNextBloodThink;
+	float m_fNextBloodThink;							// -1 = no blood pool pending
 };
 
 C_ClientRagdoll *C_BaseCombatCharacter::CreateClientRagdoll( bool bRestoring )
@@ -207,6 +218,7 @@ BEGIN_DATADESC( C_BlackMesaClientRagdoll )
 	DEFINE_FIELD( m_fNextBloodThink, FIELD_TIME ),
 END_DATADESC()
 
+// From the physics material of the corpse's first bone: 0 flesh, 1 zombieflesh, 2 alienflesh, -1 no blood.
 int GetRagdollBloodType( ragdoll_t *pRagdoll )
 {
 	if ( pRagdoll && pRagdoll->listCount && pRagdoll->list[0].pObject )
@@ -228,6 +240,7 @@ void C_BlackMesaClientRagdoll::BuildGibs( void )
 	BuildGibList( m_GibList, GetModelIndex(), 1.0f, COLLISION_GROUP_NONE );
 }
 
+// m_gibParams.health is the dead character's max health, used only as a "can it gib" switch
 bool C_BlackMesaClientRagdoll::CanGib( void )
 {
 	if ( m_gibParams.health <= 0.0f )
@@ -245,6 +258,7 @@ void C_BlackMesaClientRagdoll::ResetBloodPoolThink( void )
 		m_fNextBloodThink = gpGlobals->curtime + 1.0f;
 }
 
+// Leaves one blood pool under a corpse that has stopped moving on flat ground. Checks once a second.
 void C_BlackMesaClientRagdoll::BloodPoolThink( void )
 {
 	m_fNextBloodThink = gpGlobals->curtime + 1.0f;
@@ -277,6 +291,7 @@ void C_BlackMesaClientRagdoll::BloodPoolThink( void )
 		int nBloodType = GetRagdollBloodType( m_pRagdoll->GetRagdoll() );
 		switch ( nBloodType )
 		{
+		// zombieflesh gets the green pool and alienflesh the yellow one, the opposite of their BLOOD_COLOR names
 		case 1:
 			DispatchParticleEffect( "corpse_bleedout_green", vecPosition, angles, this );
 			break;
@@ -311,6 +326,7 @@ C_BlackMesaClientRagdoll::C_BlackMesaClientRagdoll( bool bRestoring, bool fullIn
 	m_bCanCreateBloodPool = true;
 	m_fNextBloodThink = -1.0f;
 
+	// 1 corpse in 5 by default. Any later hit also starts the timer, whatever this rolled.
 	if ( RandomInt( 0, cl_ragdoll_bloodpool_chance.GetInt() - 1 ) == 0 )
 	{
 		ResetBloodPoolThink();
@@ -321,6 +337,7 @@ C_BlackMesaClientRagdoll::C_BlackMesaClientRagdoll( bool bRestoring, bool fullIn
 
 LINK_ENTITY_TO_CLASS_CLIENTONLY( client_ragdoll, C_BlackMesaClientRagdoll );
 
+// Replaces the corpse with its gib pieces. iDeathFlags 2 = killed by the gluon: the gibs dissolve as well.
 bool C_BlackMesaClientRagdoll::GibRagdoll( const Vector &vecOrigin, const Vector &vecForce, int iDeathFlags )
 {
 	if ( !IsReasonableVector( vecOrigin ) )
@@ -329,6 +346,7 @@ bool C_BlackMesaClientRagdoll::GibRagdoll( const Vector &vecOrigin, const Vector
 		return false;
 
 	int nModelIndex = GetModelIndex();
+	// The gibs' speed in units per second. Forces are usually far above this, so most gibs fly at the limit.
 	Vector vecVelocity = ClampVectorLength( vecForce, RandomFloat( 768.0f, 1536.0f ) );
 
 	breakablepropparams_t params( vecOrigin, GetRenderAngles(), vecVelocity, RandomAngularImpulse( -22.5f, 22.5f ) );
@@ -355,6 +373,8 @@ bool C_BlackMesaClientRagdoll::GibRagdoll( const Vector &vecOrigin, const Vector
 	return true;
 }
 
+// Every hit on the corpse: pushes it, then checks whether it gibs. The first half runs with
+// cl_clientragdoll_normalize_impact 1 (the default), the second half is the old push. Both gib the same way.
 void C_BlackMesaClientRagdoll::ImpactTrace( trace_t *pTrace, float flDamage, int iDamageType, const char *pCustomImpactName )
 {
 	VPROF( "C_BlackMesaClientRagdoll::ImpactTrace" );
@@ -398,6 +418,7 @@ void C_BlackMesaClientRagdoll::ImpactTrace( trace_t *pTrace, float flDamage, int
 				SBlackMesaGibCriteria criteria;
 				criteria.m_pEntity = this;
 				criteria.m_flDamage = flDamage;
+				// Comes out as -flDamage, because m_health is always 0
 				criteria.m_flHealth = flOldHealth - flDamage;
 				criteria.m_bitsDamageType = iDamageType;
 
@@ -468,6 +489,8 @@ void C_BlackMesaClientRagdoll::ClientThink( void )
 	if ( m_bReleaseRagdoll || !m_pRagdoll || m_bFadingOut )
 		return;
 
+	// deathFlags come from the server: 1 = the killing hit gibbed it, 2 = killed by the gluon.
+	// The server only sets the flag. The gibs themselves are made here, on the first think.
 	if ( m_gibParams.deathFlags & 1 )
 	{
 		if ( CanGib() )
@@ -482,7 +505,7 @@ void C_BlackMesaClientRagdoll::ClientThink( void )
 	}
 	else if ( m_gibParams.deathFlags & 2 )
 	{
-		DissolveRagdoll( this, 6 );
+		DissolveRagdoll( this, 6 );						// ENTITY_DISSOLVE_GLUON
 	}
 	else if ( m_fNextBloodThink < gpGlobals->curtime && m_fNextBloodThink > 0.0f )
 	{

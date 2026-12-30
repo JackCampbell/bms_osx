@@ -76,8 +76,8 @@ public:
 		TASK_FEAR_IN_SAFE_PLACE,
 		NEXT_TASK,
 
-		COND_FEAR_ENEMY_CLOSE = BaseClass::NEXT_CONDITION,	// within 30 feet
-		COND_FEAR_ENEMY_TOO_CLOSE,							// within 5 feet
+		COND_FEAR_ENEMY_CLOSE = BaseClass::NEXT_CONDITION,	// within 300 units, and I am its enemy too
+		COND_FEAR_ENEMY_TOO_CLOSE,							// within 60 units
 		COND_FEAR_SEPARATED_FROM_PLAYER,
 		NEXT_CONDITION,
 	};

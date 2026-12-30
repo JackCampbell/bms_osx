@@ -23,6 +23,8 @@
 #include "bms_intermissionstate.h"
 
 #define BM_DMG_TIMEBASED		0x7f8010
+// Damage types that can gib corpses: crush, blast, energy beam, always-gib and buckshot. Add 0x2 for bullets.
+// Defined three times: here, in bm_mp_gamerules.cpp and in bm_sp_gamerules.h for singleplayer.
 #define BM_DMG_GIBCORPSE		0x20002441
 #define BM_DMG_SHOWNHUD			0x774118
 #define BM_DMG_NOPHYSICSFORCE	0x1
@@ -41,10 +43,10 @@ struct SBodygroupOverride;
 enum EBM_MP_GameRulesStates
 {
 	BM_MP_STATE_NONE = -1,
-	BM_MP_STATE_WARMUP = 0,
-	BM_MP_STATE_UNUSED,
+	BM_MP_STATE_WARMUP = 0,								// 30 s of play, then 5 s frozen
+	BM_MP_STATE_UNUSED,									// never entered
 	BM_MP_STATE_ROUND,
-	BM_MP_STATE_INTERMISSION,
+	BM_MP_STATE_INTERMISSION,							// score board, then the next map
 };
 
 #define BM_MP_SPAWNPOINT_LISTS	4
@@ -163,11 +165,12 @@ public:
 #endif
 
 #ifdef CLIENT_DLL
-	// Client-only virtuals of retail slots 60/61, not identified yet (named by retail address).
+	// Only on the client, and always false
 	virtual bool	Virtual_29a0b0( void ) { return false; }
 	virtual bool	Virtual_29a0c0( void ) { return false; }
 
 	virtual int		GetFragLimit( void ) const { return fraglimit.GetInt(); }
+	// iPlayer is really a team number
 	virtual bool	GetOverrideColors( int iPlayer, color32 (&colors)[3] ) const { return false; }
 #else
 	virtual int		GetFragLimit( void ) const;
@@ -224,8 +227,8 @@ public:
 
 protected:
 	CNetworkVar( int, m_nCurrentStateId );
-	CNetworkVar( int, m_nFragLimit );
-	CNetworkVar( bool, m_bSwapTeamsOnNewRound );
+	CNetworkVar( int, m_nFragLimit );					// for display only, the rules read mp_fraglimit
+	CNetworkVar( bool, m_bSwapTeamsOnNewRound );		// no effect
 	CNetworkVarEmbedded( CBM_GameRulesStateWarmup, m_StateWarmup );
 	CNetworkVarEmbedded( CBM_GameRulesStateRound, m_StateRound );
 	CNetworkVarEmbedded( CBM_GameRulesStateIntermission, m_StateIntermission );
@@ -235,7 +238,7 @@ public:
 	CBM_GameRulesStateBase	*m_pCurrentState;
 	CUtlHashtable< CUtlConstString > m_PreservedEntities;
 	CUtlMap< uint64, PlayerReconnectionInfo, unsigned short > m_ReconnectionInfo;
-	SpawnPointList_t m_SpawnPoints[ BM_MP_SPAWNPOINT_LISTS ];
+	SpawnPointList_t m_SpawnPoints[ BM_MP_SPAWNPOINT_LISTS ];	// 0 = deathmatch, 2 = marines, 3 = scientists
 	bool			m_bFragLimitOverridden;
 	int				m_nLastTimeAnnouncement;
 	CBasePlayer		*m_pSpawningPlayer;

@@ -1,6 +1,6 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Server gib manager (limits from the sv_*_gib_* ConVars)
+// Purpose: Decides whether a dying NPC or player gibs, and deletes server gibs nobody is looking at
 //
 //=============================================================================//
 
@@ -10,6 +10,8 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
+// The three max_limit settings do nothing: ShouldSuppressGib() here is always false, so the server never
+// refuses a gib. Only the client's cl_*_gib_max_limit work. ideal_count: above it, unseen gibs are deleted.
 ConVar sv_generic_gib_max_limit( "sv_generic_gib_max_limit", "100", FCVAR_ARCHIVE );
 ConVar sv_generic_gib_ideal_count( "sv_generic_gib_ideal_count", "50", FCVAR_ARCHIVE );
 ConVar sv_generic_gib_remove_per_frame_count( "sv_generic_gib_remove_per_frame_count", "1", 0 );
@@ -19,6 +21,7 @@ ConVar sv_npc_gib_remove_per_frame_count( "sv_npc_gib_remove_per_frame_count", "
 ConVar sv_player_gib_max_limit( "sv_player_gib_max_limit", "100", FCVAR_ARCHIVE );
 ConVar sv_player_gib_ideal_count( "sv_player_gib_ideal_count", "50", FCVAR_ARCHIVE );
 ConVar sv_player_gib_remove_per_frame_count( "sv_player_gib_remove_per_frame_count", "1", 0 );
+// See ShouldGib() below. The client uses it for corpses too. 0 makes every kill by an allowed damage type gib.
 ConVar bm_gib_on_health_below( "bm_gib_on_health_below", "-10", FCVAR_REPLICATED );
 
 static ConVar *s_GibFrameRemoveLimitVars[ BM_GIB_TYPE_COUNT ] = { &sv_generic_gib_remove_per_frame_count, &sv_npc_gib_remove_per_frame_count, &sv_player_gib_remove_per_frame_count };
@@ -70,6 +73,13 @@ void CBlackMesaGibManager::RemoveGib( CBaseAnimating *pGib, int iGibType )
 	}
 }
 
+// Called from CBaseCombatCharacter::ShouldGib, which first refuses models without gib pieces and obeys
+// violence_hgibs / violence_agibs. Some NPCs override that function instead (gargantua, gonarch, leech, vehicles).
+//   never:  DMG_NEVERGIB, DMG_REMOVENORAGDOLL, DMG_DISSOLVE
+//   always: DMG_ALWAYSGIB, DMG_ENERGYBEAM (gluon, charged tau)
+//   others: the type must be in BM_DMG_GIBCORPSE (crush, blast, buckshot) and m_flHealth must be at or below
+//           bm_gib_on_health_below. m_flHealth is the health left after the killing hit MINUS that hit's damage
+//           again, so any killing hit of 10 or more passes with the default -10.
 bool CBlackMesaGibManager::ShouldGib( const SBlackMesaGibCriteria &criteria )
 {
 	if ( criteria.m_bitsDamageType & ( DMG_NEVERGIB | DMG_REMOVENORAGDOLL | DMG_DISSOLVE ) )

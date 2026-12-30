@@ -1,6 +1,6 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Simple brush ladder with a climbable normal
+// Purpose: func_simpleladder, a brush ladder that can be climbed from one side
 //
 //=============================================================================//
 

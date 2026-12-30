@@ -1,6 +1,7 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Ends the current multiplayer round with a winner
+// Purpose: game_round_win, a map entity that ends the round with its input RoundWin. The map always changes
+//			afterwards, whatever force_map_reset says.
 //
 //=============================================================================//
 
@@ -32,7 +33,9 @@ private:
 
 BEGIN_DATADESC( CTeamplayRoundWin )
 	DEFINE_KEYFIELD( m_bForceMapReset, FIELD_BOOLEAN, "force_map_reset" ),
+	// No effect, swapping teams does nothing
 	DEFINE_KEYFIELD( m_bSwitchTeamsOnWin, FIELD_BOOLEAN, "switch_teams" ),
+	// 2 = marines, 3 = scientists
 	DEFINE_KEYFIELD( m_iTeam, FIELD_INTEGER, "team" ),
 	DEFINE_INPUTFUNC( FIELD_INTEGER, "SetTeam", InputSetTeam ),
 	DEFINE_INPUTFUNC( FIELD_VOID, "RoundWin", InputRoundWin ),
@@ -68,6 +71,7 @@ void CTeamplayRoundWin::InputRoundWin( inputdata_t &inputdata )
 		pRules->OnForceWin();
 	}
 
+	// Also sent during the warmup, when no round is ended
 	m_outputOnRoundWin.FireOutput( this, this );
 }
 

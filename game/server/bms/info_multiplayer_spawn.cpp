@@ -1,6 +1,6 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Multiplayer spawn points
+// Purpose: Multiplayer spawn points. A map can switch them on and off, and choose what players start with.
 //
 //=============================================================================//
 
@@ -14,6 +14,7 @@
 BEGIN_DATADESC( CInfoMultiplayerSpawn )
 	DEFINE_INPUTFUNC( FIELD_VOID, "Enable", InputSpawnEnable ),
 	DEFINE_INPUTFUNC( FIELD_VOID, "Disable", InputSpawnDisable ),
+	// Class names with commas and no spaces, such as weapon_crowbar,weapon_mp5. Replaces the normal loadout.
 	DEFINE_KEYFIELD( m_szItemsToGive, FIELD_STRING, "itemstogive" ),
 END_DATADESC()
 

@@ -1,6 +1,7 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Ranked multiplayer statistics (kills, deaths, name cache)
+// Purpose: Kills and deaths of every player who was ever on this server, by Steam ID. Kept in ranked.stats and
+//			ranked.namecache in the game folder. Players see them with !stats, !top and !top10 in the chat.
 //
 //=============================================================================//
 
@@ -263,6 +264,7 @@ void CBM_MP_statistics::SaveNameCacheToDisk( void )
 	DevMsg( "Name cache saved to disk with %i names\n", m_NameCache.Count() );
 }
 
+// Only during a round. Bots have no statistics, but killing a bot counts as a kill, and so does a team mate.
 void CBM_MP_statistics::HandleDeathEvent( IGameEvent *event )
 {
 	if ( !sv_ranked.GetBool() )

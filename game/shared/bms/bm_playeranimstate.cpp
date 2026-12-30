@@ -1,6 +1,7 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
-// Purpose: Black Mesa player animation state
+// Purpose: Chooses the animations of player models as others see them: main animation (run, crouch, jump, swim),
+//			gestures on top of it (shoot, reload, flinch) and which way the body and feet face.
 //
 //=============================================================================//
 #include "cbase.h"
@@ -30,8 +31,10 @@
 ConVar anim_showmainactivity( "anim_showmainactivity", "0", FCVAR_CHEAT, "Show the idle, walk, run, and/or sprint activities." );
 #endif
 ConVar anim_showstate( "anim_showstate", "-1", FCVAR_CHEAT | FCVAR_REPLICATED | FCVAR_DEVELOPMENTONLY, "Show the (client) animation state for the specified entity (-1 for none)." );
+// The log file is never written, so 2 does nothing and 3 is the same as 1
 ConVar anim_showstatelog( "anim_showstatelog", "0", FCVAR_CHEAT | FCVAR_REPLICATED | FCVAR_DEVELOPMENTONLY, "1 to output anim_showstate to Msg(). 2 to store in AnimState.log. 3 for both." );
 ConVar mp_showgestureslots( "mp_showgestureslots", "-1", FCVAR_CHEAT | FCVAR_REPLICATED | FCVAR_DEVELOPMENTONLY, "Show multiplayer client/server gesture slot information for the specified player index (-1 for no one)." );
+// Nothing reads this
 ConVar mp_slammoveyaw( "mp_slammoveyaw", "0", FCVAR_REPLICATED | FCVAR_DEVELOPMENTONLY, "Force movement yaw along an animation path." );
 ConVar movement_anim_playback_minrate( "movement_anim_playback_minrate", "0.25", FCVAR_CHEAT | FCVAR_REPLICATED | FCVAR_DEVELOPMENTONLY );
 
@@ -324,6 +327,8 @@ void CBlackMesaPlayerAnimState::RestartGesture( int iGestureSlot, Activity iGest
 // Purpose: 
 // Input  : event - 
 //-----------------------------------------------------------------------------
+// Uses the BM_PLAYERANIMEVENT_ numbers, not the PLAYERANIMEVENT_ ones. nData is an activity, or for
+// CUSTOM_SEQUENCE a sequence number.
 void CBlackMesaPlayerAnimState::DoAnimationEvent( PlayerAnimEvent_t event, int nData )
 {
 	switch( event )
@@ -334,6 +339,7 @@ void CBlackMesaPlayerAnimState::DoAnimationEvent( PlayerAnimEvent_t event, int n
 			RestartGesture( BM_GESTURE_SLOT_ATTACK_AND_RELOAD, ACT_MP_GESTURE_RANGE_ATTACK );
 			break;
 		}
+	// Plays the reload gesture. BM_PLAYERANIMEVENT_RELOAD has no case here and does nothing.
 	case BM_PLAYERANIMEVENT_ATTACK_SECONDARY:
 		{
 			RestartGesture( BM_GESTURE_SLOT_ATTACK_AND_RELOAD, ACT_MP_GESTURE_RELOAD );
@@ -574,6 +580,7 @@ bool CBlackMesaPlayerAnimState::HandleSwimming( Activity &idealActivity )
 // Input  : *idealActivity - 
 // Output : Returns true on success, false on failure.
 //-----------------------------------------------------------------------------
+// Never does anything, because nothing sets m_bDying. Dead players become ragdolls.
 bool CBlackMesaPlayerAnimState::HandleDying( Activity &idealActivity )
 {
 	if ( m_bDying )
@@ -1117,6 +1124,7 @@ void CBlackMesaPlayerAnimState::ComputePoseParam_AimYaw( CStudioHdr *pStudioHdr 
 		{
 			float flYawDelta = AngleNormalize(  m_flGoalFeetYaw - m_flEyeYaw );
 
+			// A player who stands still keeps the feet in place until they look more than 45 degrees away
 			if ( fabs( flYawDelta ) > 45.0f/*m_AnimConfig.m_flMaxBodyYawDegrees*/ )
 			{
 				float flSide = ( flYawDelta > 0.0f ) ? -1.0f : 1.0f;

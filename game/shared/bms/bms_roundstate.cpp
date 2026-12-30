@@ -1,6 +1,7 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
-// Purpose: 
+// Purpose: The round itself. It starts with a clean map, zero scores and everybody respawned, and ends on
+//			mp_timelimit, mp_fraglimit or a game_round_win entity. Normally the map changes after one round.
 //
 //=============================================================================//
 
@@ -20,6 +21,7 @@
 
 extern ConVar mp_timelimit;
 
+// Only used when this round is followed by another one
 static ConVar mp_round_intermission_time( "mp_round_intermission_time", "10", FCVAR_GAMEDLL|FCVAR_NOTIFY|FCVAR_REPLICATED, "Time to wait between round changes (in seconds)", true, 0.0f, false, 0.0f );
 
 BEGIN_SEND_TABLE_NOBASE( CBM_GameRulesStateRound, DT_BM_GameRulesStateRound )
@@ -61,12 +63,14 @@ void CBM_GameRulesStateRound::OnStateEnter( void )
 		pRules->ResetPlayerScores();
 		pRules->RespawnPlayers();
 
+		// mp_timelimit is in seconds here, not minutes
 		if ( mp_timelimit.GetFloat() > 0.0f )
 		{
 			m_flStateDoneTime = gpGlobals->curtime + mp_timelimit.GetFloat();
 		}
 		else
 		{
+			// No time limit: this time is ignored (IsStateDone)
 			m_flStateDoneTime = gpGlobals->curtime + 5.0f;
 		}
 	}

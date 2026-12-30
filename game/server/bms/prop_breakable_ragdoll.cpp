@@ -1,6 +1,10 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Ragdolls that bleed, leave blood pools and gib when killed
+// Purpose: prop_ragdoll and physics_prop_ragdoll: ragdolls that live on the server. They come from maps and
+//			from CreateServerRagdoll(). Normal NPC corpses are client ragdolls instead, see
+//			bms/c_bms_clientragdoll.cpp.
+//			100 health unless the map sets "health". Any damage wears it down, but only the types in
+//			CanTakeDamage() can finish it off.
 //
 //=============================================================================//
 
@@ -21,6 +25,7 @@
 extern CBaseEntity *BreakModelCreateSingle( CBaseEntity *pOwner, breakmodel_t *pModel, const Vector &position,
 	const QAngle &angles, const Vector &velocity, const AngularImpulse &angVelocity, int nSkin, const breakablepropparams_t &params, bool bNoGibManager );
 
+// Chance from 0 to 1 that a blast or energy beam hit that would destroy the ragdoll really does. Rolled per hit.
 ConVar gib_ragdoll_blast_chance( "gib_ragdoll_blast_chance", "0.75", FCVAR_ARCHIVE );
 ConVar gib_ragdoll_energy_chance( "gib_ragdoll_energy_chance", "0.075", FCVAR_ARCHIVE );
 
@@ -70,6 +75,7 @@ BEGIN_DATADESC( CPropBreakableRagdoll )
 	DEFINE_FIELD( m_iObjectCaps, FIELD_INTEGER ),
 	DEFINE_FIELD( m_bCanCreateBloodPool, FIELD_BOOLEAN ),
 
+	// Lets the ragdoll leave one blood pool. It also means the ragdoll can never gib again.
 	DEFINE_INPUTFUNC( FIELD_VOID, "AllowBloodPool", InputAllowBloodPool ),
 
 	DEFINE_THINKFUNC( BloodPoolThink ),
@@ -109,6 +115,8 @@ int CPropBreakableRagdoll::BloodColor( void )
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
+// Only asked about a hit that would destroy the ragdoll. To let every weapon gib map ragdolls, return true
+// here once m_bPropGib has been checked.
 bool CPropBreakableRagdoll::CanTakeDamage( const CTakeDamageInfo &info )
 {
 	if ( !m_bPropGib )
@@ -119,6 +127,7 @@ bool CPropBreakableRagdoll::CanTakeDamage( const CTakeDamageInfo &info )
 
 	if ( info.GetDamageType() & DMG_BLAST )
 	{
+		// Blasts not caused by a player or NPC (env_explosion and so on) always work
 		if ( info.GetInflictor() && !info.GetAttacker()->IsPlayer() && !info.GetAttacker()->IsNPC() )
 			return true;
 
@@ -160,6 +169,7 @@ void CPropBreakableRagdoll::TraceAttack( const CTakeDamageInfo &info, const Vect
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
+// Waits until the ragdoll lies still. If the ground isn't level it gives up until the next hit.
 void CPropBreakableRagdoll::BloodPoolThink( void )
 {
 	trace_t tr;
@@ -180,6 +190,7 @@ void CPropBreakableRagdoll::BloodPoolThink( void )
 
 			switch ( BloodColor() )
 			{
+			// Yellow blood uses the green pool and the other way round
 			case BLOOD_COLOR_YELLOW:
 				DispatchParticleEffect( "corpse_bleedout_green", vecOrigin, angles, this );
 				break;
@@ -282,6 +293,7 @@ int CPropBreakableRagdoll::BloodColorFromRagdoll( ragdoll_t *pRagdoll )
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
+// Nothing calls this
 float CPropBreakableRagdoll::VPhysicsGetTotalMass( CBaseEntity *pEntity )
 {
 	IPhysicsObject *pList[VPHYSICS_MAX_OBJECT_LIST_COUNT];
@@ -308,6 +320,8 @@ CPropBreakableRagdoll::CPropBreakableRagdoll() : m_HitGroupMap( DefLessFunc( int
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
+// Spawns the model's "break" pieces and pushes each away from the hit: 32 x damage for a blast, 128 x for
+// anything else, twice to four times that for buckshot, and always at least 1024 to 2048
 void CPropBreakableRagdoll::RagdollBreakNormal( const CTakeDamageInfo &info, const trace_t &tr )
 {
 	CUtlVector<breakmodel_t> list;
@@ -333,6 +347,7 @@ void CPropBreakableRagdoll::RagdollBreakNormal( const CTakeDamageInfo &info, con
 			if ( pRagdoll )
 			if ( ContainsHitGroup( pRagdoll, tr.hitgroup ) )
 			{
+				// A piece that contains the hit body part takes the same hit again instead of the push
 				g_PostSimulationQueue.QueueCall( pRagdoll, &CPropBreakableRagdoll::TraceAttack, info, vec3_origin, (trace_t *)&tr, &accumulator );
 				continue;
 			}
@@ -436,6 +451,7 @@ void CPropBreakableRagdoll::InitRagdoll( const Vector &forceVector, int forceBon
 {
 	BaseClass::InitRagdoll( forceVector, forceBone, forcePos, pPrevBones, pBoneToWorld, dt, collisionGroup, activateRagdoll, bWakeRagdoll );
 
+	// The player can carry ragdolls up to 35 kg and 128 units long. Checked once, when it is created.
 	m_iObjectCaps = CBlackMesaPlayer::CanPickupObject( this, 35.0f, 128.0f ) ? FCAP_IMPULSE_USE : 0;
 	m_iBloodColor = BloodColorFromRagdoll( &m_ragdoll );
 
@@ -475,6 +491,7 @@ int CPropBreakableRagdoll::OnTakeDamage( const CTakeDamageInfo &info )
 	}
 
 	CTakeDamageInfo subInfo = info;
+	// Refused killing hits leave it at 1 health, so from then on every hit gets its own chance
 	if ( m_iHealth - subInfo.GetDamage() <= 0.0f )
 	if ( !CanTakeDamage( subInfo ) )
 	{
@@ -503,6 +520,7 @@ void CPropBreakableRagdoll::VPhysicsCollision( int index, gamevcollisionevent_t 
 
 	if ( pHitEntity && pHitEntity != this && m_iBloodColor != DONT_BLEED )
 	{
+		// Bumps faster than 85 units per second leave blood
 		if ( pEvent->collisionSpeed > 85.0f )
 		{
 			Vector vecPos;

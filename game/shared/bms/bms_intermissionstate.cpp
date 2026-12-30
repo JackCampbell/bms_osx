@@ -1,6 +1,6 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
-// Purpose: 
+// Purpose: The end of the game: everybody is frozen with the score board for mp_chattime seconds, then the map changes
 //
 //=============================================================================//
 

@@ -19,13 +19,14 @@
 
 class CBlackMesaPlayer;
 
-// Black Mesa's player anim events (the shared PlayerAnimEvent_t numbers them differently)
+// Black Mesa's player animation events. PlayerAnimEvent_t has other numbers for the same names, so always cast
+// one of these: DoAnimationEvent( (PlayerAnimEvent_t)BM_PLAYERANIMEVENT_JUMP ).
 enum
 {
 	BM_PLAYERANIMEVENT_ATTACK_PRIMARY,
-	BM_PLAYERANIMEVENT_ATTACK_SECONDARY,
+	BM_PLAYERANIMEVENT_ATTACK_SECONDARY,				// plays the reload gesture
 	BM_PLAYERANIMEVENT_JUMP,
-	BM_PLAYERANIMEVENT_RELOAD,
+	BM_PLAYERANIMEVENT_RELOAD,							// ignored
 	BM_PLAYERANIMEVENT_SNAP_YAW,
 	BM_PLAYERANIMEVENT_CUSTOM,
 	BM_PLAYERANIMEVENT_CUSTOM_GESTURE,
@@ -43,6 +44,7 @@ enum
 	BM_GESTURE_SLOT_COUNT,
 };
 
+// Picked from the pose parameters that the player model has
 enum BlackMesaAnimType_t
 {
 	BM_ANIMTYPE_LEGACY,		// move_yaw + body_yaw
@@ -225,7 +227,7 @@ protected:
 	bool	m_bFirstSwimFrame;
 
 	// Dying
-	bool	m_bDying;
+	bool	m_bDying;									// never set
 	bool	m_bFirstDyingFrame;
 
 	// Last activity we've used on the lower body. Used to determine if animations should restart.

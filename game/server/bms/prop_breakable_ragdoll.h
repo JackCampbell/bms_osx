@@ -1,6 +1,6 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Ragdolls that bleed, leave blood pools and gib when killed
+// Purpose: prop_ragdoll and physics_prop_ragdoll, see prop_breakable_ragdoll.cpp
 //
 //=============================================================================//
 
@@ -36,7 +36,7 @@ public:
 	virtual void	VPhysicsCollision( int index, gamevcollisionevent_t *pEvent );
 	virtual void	InitRagdoll( const Vector &forceVector, int forceBone, const Vector &forcePos, matrix3x4_t *pPrevBones, matrix3x4_t *pBoneToWorld, float dt, int collisionGroup, bool activateRagdoll, bool bWakeRagdoll = true );
 
-	virtual bool	CanTakeDamage( const CTakeDamageInfo &info );
+	virtual bool	CanTakeDamage( const CTakeDamageInfo &info );	// may this hit destroy it?
 
 	void			BloodPoolThink( void );
 	void			InputAllowBloodPool( inputdata_t &inputdata );
@@ -50,11 +50,11 @@ public:
 	static float	VPhysicsGetTotalMass( CBaseEntity *pEntity );
 
 private:
-	bool			m_bPropGib;
+	bool			m_bPropGib;							// the model has gib pieces
 	int				m_iBloodColor;
 	int				m_iObjectCaps;
 	bool			m_bCanCreateBloodPool;
-	CUtlMap<int, int> m_HitGroupMap;
+	CUtlMap<int, int> m_HitGroupMap;					// physics bone -> hitgroup, from the model's hitboxes
 };
 
 #endif // PROP_BREAKABLE_RAGDOLL_H

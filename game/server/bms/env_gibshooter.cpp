@@ -1,6 +1,8 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Shoots the breakable gibs of a model ("mimicgibname") one at a time
+// Purpose: env_gibshooter: throws out every gib piece of the model in "mimicgibname", one every "delay"
+//			seconds. The number of gibs is the number of "break" pieces in that model: "m_iGibs", "m_flGibLife"
+//			and "simulation" from Half-Life 2's env_shooter are not read here.
 //
 //=============================================================================//
 
@@ -11,7 +13,7 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-#define SF_GIBSHOOTER_REPEATABLE	( 1 << 0 )
+#define SF_GIBSHOOTER_REPEATABLE	( 1 << 0 )			// without it the entity deletes itself after one full set
 
 extern CBaseEntity *BreakModelCreateSingle( CBaseEntity *pOwner, breakmodel_t *pModel, const Vector &position,
 	const QAngle &angles, const Vector &velocity, const AngularImpulse &angVelocity, int nSkin, const breakablepropparams_t &params, bool bIgnoreGibLimit );
@@ -47,9 +49,9 @@ private:
 	QAngle m_angGibRotation;
 	int m_iGibs;
 	int m_iGibMax;
-	float m_flGibAngVelocity;
-	float m_flGibVelocity;
-	float m_flVariance;
+	float m_flGibAngVelocity;							// spin, on two axes, 10% to 100% of this
+	float m_flGibVelocity;								// units per second along the entity's forward direction
+	float m_flVariance;									// random part added on each axis, as a share of the forward direction; 0 = always straight
 	float m_flDelay;
 	string_t m_iszMimicGibName;
 };
@@ -100,6 +102,7 @@ void CEnv_GibShooter::Precache()
 	PropBreakablePrecacheAll( m_iszMimicGibName );
 }
 
+// One piece per call, last one in the model's list first. With "delay" 0 that is one per server tick.
 void CEnv_GibShooter::SpawnGib()
 {
 	if ( m_iGibMax == 0 )

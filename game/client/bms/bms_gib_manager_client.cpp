@@ -1,6 +1,6 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Client gib manager (limits from the cl_*_gib_* ConVars)
+// Purpose: Decides whether a corpse gibs when it is hit, and limits how many gibs the client keeps
 //
 //=============================================================================//
 
@@ -12,7 +12,10 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
+// Extra launch speed for gib pieces that are ragdolls. 0 = only the push from the hit.
 ConVar cl_gib_force_scale( "cl_gib_force_scale", "0", FCVAR_ARCHIVE, "", true, 0.0f, true, 1.0f );
+// max_limit: no new gibs at this count. ideal_count: above it, gibs outside the view are deleted,
+// remove_per_frame_count at a time.
 ConVar cl_generic_gib_max_limit( "cl_generic_gib_max_limit", "100", FCVAR_ARCHIVE );
 ConVar cl_generic_gib_ideal_count( "cl_generic_gib_ideal_count", "50", FCVAR_ARCHIVE );
 ConVar cl_generic_gib_remove_per_frame_count( "cl_generic_gib_remove_per_frame_count", "1", 0 );
@@ -85,6 +88,10 @@ void CBlackMesaGibManager::RemoveGib( C_BaseAnimating *pGib, int iGibType )
 	}
 }
 
+// Corpses only. Unlike the server's version this ignores DMG_NEVERGIB, and DMG_ALWAYSGIB and DMG_ENERGYBEAM
+// only count as allowed types: the health test still applies to them. A corpse's health is always 0 before the
+// hit (c_bms_clientragdoll.cpp), so with bm_gib_on_health_below at -10 one hit must do 10 damage or more.
+// To gib corpses with any gun, add DMG_BULLET to BM_DMG_GIBCORPSE and set bm_gib_on_health_below to 0.
 bool CBlackMesaGibManager::ShouldGib( const SBlackMesaGibCriteria &criteria )
 {
 	C_BaseAnimating *pAnimating = static_cast< C_BaseAnimating * >( criteria.m_pEntity );

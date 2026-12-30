@@ -1,6 +1,6 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Game variables shared by the client and server
+// Purpose: The console variables sv_always_run (singleplayer) and sv_show_enemy_hp
 //
 //=============================================================================//
 

@@ -1,7 +1,7 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
-// Purpose: Player +use pickup of physics objects (the grab controller from
-//			weapon_physcannon.cpp, without the gravity gun)
+// Purpose: Carrying physics objects with the use key. CBlackMesaPlayer::PickupObject decides what can be lifted
+//			(35 kg), this file holds, drops and throws it. Same code as Half-Life 2's weapon_physcannon.cpp.
 //
 //=============================================================================//
 
@@ -23,9 +23,11 @@
 
 ConVar	g_debug_physcannon( "g_debug_physcannon", "0" );
 
+// There is no gravity gun, so these three change nothing in normal play
 ConVar physcannon_minforce( "physcannon_minforce", "700" );
 ConVar physcannon_maxforce( "physcannon_maxforce", "1500" );
 ConVar physcannon_maxmass( "physcannon_maxmass", "250" );
+// Thrown objects leave at about 930 units per second for 1 kg, 400 for 15 kg and 170 for 35 kg
 ConVar player_throwforce( "player_throwforce", "1500" );
 
 static void MatrixOrthogonalize( matrix3x4_t &matrix, int column )
@@ -154,6 +156,7 @@ IPhysicsObject *GetRagdollChildAtPosition( CBaseEntity *pTarget, const Vector &p
 // player can reach down 2ft below his feet (otherwise he'll hold the object above the bottom)
 #define PLAYER_REACH_DOWN_DISTANCE	24
 
+// Looking up or down makes no difference, because the pitch is set to 0 below
 static void ComputePlayerMatrix( CBasePlayer *pPlayer, matrix3x4_t &out )
 {
 	if ( !pPlayer )
@@ -299,6 +302,7 @@ BEGIN_SIMPLE_DATADESC( CGrabController )
 END_DATADESC()
 
 const float DEFAULT_MAX_ANGULAR = 360.0f * 10.0f;
+// A carried object weighs 1 kg until it is let go, so it can't be used to push heavy things around
 const float REDUCED_CARRY_MASS = 1.0f;
 
 CGrabController::CGrabController( void )
@@ -760,6 +764,7 @@ END_DATADESC()
 // Input  : *pPlayer - 
 //			*pObject - 
 //-----------------------------------------------------------------------------
+// Puts the weapon away. If the weapon can't be put away, nothing is picked up.
 void CPlayerPickupController::Init( CBasePlayer *pPlayer, CBaseEntity *pObject )
 {
 	// Holster player's weapon
@@ -850,6 +855,7 @@ void CPlayerPickupController::Use( CBaseEntity *pActivator, CBaseEntity *pCaller
 
 		// UNDONE: Use vphysics stress to decide to drop objects
 		// UNDONE: Must fix case of forcing objects into the ground you're standing on (causes stress) before that will work
+		// Dropped with the use key, secondary attack, or when it lags more than 12 units behind where it should be
 		if ( !pAttached || useType == USE_OFF || (m_pPlayer->m_nButtons & IN_ATTACK2) || m_grabController.ComputeError() > 12 )
 		{
 			Shutdown();
@@ -962,6 +968,7 @@ bool CGrabController::UpdateObject( CBasePlayer *pPlayer, float flError )
 	float playerRadius = player2d.Length2D();
 	float radius = playerRadius + fabs(DotProduct( forward, radial ));
 
+	// Big objects are held further away
 	float distance = 24 + ( radius * 2.0f );
 
 	// Add the prop's distance offset

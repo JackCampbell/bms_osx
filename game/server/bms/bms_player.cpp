@@ -1,6 +1,10 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
-// Purpose: Black Mesa player.
+// Purpose: The server side of the player: damage and armour, picking things up, spawning and default items,
+//			zoom, flashlight checks, spectating, teams and domination.
+//
+//			Speed, sprint and recoil are in bms_player_shared.cpp, jumping in bms_gamemovement.cpp, and carrying
+//			objects in bms_pickup_controller.cpp.
 //
 //=============================================================================//
 
@@ -57,6 +61,8 @@ ConVar sv_speed_usedampen_allow( "sv_speed_usedampen_allow", "1", FCVAR_NOTIFY, 
 ConVar sv_speed_usedampen( "sv_speed_usedampen", "0.975", 0, "Factor to slow airborne players down by when they hold the use key.", false, 1.0f, true, 1.0f );
 ConVar player_respawn_protection_time( "player_respawn_protection_time", "3", FCVAR_NOTIFY, "Spawn protection time." );
 ConVar player_respawn_alpha( "player_respawn_alpha", "24", FCVAR_HIDDEN, "[0, 255]" );
+// player_model_scale, player_voice_chance and autoaim_unlock_target change nothing in the game, and
+// player_debug_hulls does nothing either
 ConVar player_model_scale( "player_model_scale", "1", FCVAR_DEVELOPMENTONLY | FCVAR_CHEAT );
 ConVar player_debug_hulls( "player_debug_hulls", "0", FCVAR_DEVELOPMENTONLY | FCVAR_CHEAT );
 ConVar autoaim_unlock_target( "autoaim_unlock_target", "0.8666" );
@@ -93,6 +99,7 @@ static ConCommand player_testvcd( "player_testvcd", TestVCD, "Run a vcd on the p
 //-----------------------------------------------------------------------------
 // Purpose: Make the player under the crosshair speak a concept
 //-----------------------------------------------------------------------------
+// The console command is player_testrr, not tf_testrr as the message below says
 void TestRR( const CCommand &args )
 {
 	if ( args.ArgC() < 2 )
@@ -298,6 +305,8 @@ static CPhysicsPlayerCallback playerCallback;
 //==============================================================================================
 // CAPPED PLAYER PHYSICS DAMAGE TABLE
 //==============================================================================================
+// Used instead of the normal physics damage table after a logic_playerproxy gets EnableCappedPhysicsDamage:
+// { speed squared, damage }, so a flying object does 30 damage at most
 static impactentry_t cappedPlayerLinearTable[] =
 {
 	{ 150*150, 5 },
@@ -401,6 +410,7 @@ void CBlackMesaPlayer::StateEnter_ACTIVE(  )
 }
 
 //-----------------------------------------------------------------------------
+// Vortigaunts that are not mind controlled count as friends, so the player's weapon lowers when aimed at them
 Disposition_t CBlackMesaPlayer::IRelationType( CBaseEntity *pTarget )
 {
 	CNPC_AlienSlave *pSlave = dynamic_cast< CNPC_AlienSlave * >( pTarget );
@@ -443,6 +453,8 @@ bool CBlackMesaPlayer::GetRadiationChargeState(  )
 }
 
 //-----------------------------------------------------------------------------
+// Draws the weapon with its first-time pickup animation. Goes through every other weapon first, so that it is
+// a real switch even if the weapon is already out.
 void CBlackMesaPlayer::PerformForcedWeaponDeployByID( BMWeaponID iWeaponID )
 {
 	m_iForcedWeaponDeployID = -1;
@@ -461,6 +473,7 @@ void CBlackMesaPlayer::PerformForcedWeaponDeployByID( BMWeaponID iWeaponID )
 		if ( !pOther )
 			continue;
 
+		// Compares a place in the inventory with a weapon ID, so it skips an unrelated weapon
 		if ( i == (int)iWeaponID )
 			continue;
 
@@ -479,6 +492,7 @@ BMWeaponID CBlackMesaPlayer::GetForcedWeaponDeployID(  )
 }
 
 //-----------------------------------------------------------------------------
+// Input on the player, with a weapon class name such as weapon_crowbar. Does nothing if they don't have it.
 void CBlackMesaPlayer::InputPerformForcedWeaponDeploy( inputdata_t &inputdata )
 {
 	PerformForcedWeaponDeployByID( (BMWeaponID)ClassnameToWeaponID( inputdata.value.String() ) );
@@ -639,6 +653,7 @@ void CBlackMesaPlayer::UpdateExpression(  )
 }
 
 //-----------------------------------------------------------------------------
+// Runs every tick, because its next think is set to the current time
 void CBlackMesaPlayer::PlayerThink(  )
 {
 	GetViewModel();
@@ -708,6 +723,7 @@ void CBlackMesaPlayer::CreateViewModel( int viewmodelindex )
 
 //-----------------------------------------------------------------------------
 #line 714
+// Gives back health lost to poison and drowning, up to 10 every 2 seconds
 void CBlackMesaPlayer::CheckTimeBasedDamage(  )
 {
 	// If we don't have any time based damage return.
@@ -880,6 +896,9 @@ bool CBlackMesaPlayer::HandleInteraction( int interactionType, void *data, CBase
 }
 
 //-----------------------------------------------------------------------------
+// What the player starts with. Singleplayer has an empty loadout, so there it comes from the map or the save.
+// Multiplayer: the loadout in CPlayerWeaponLoadout::Init (bms_game_instance_data.cpp), unless the spawn point
+// has "itemstogive" or the map has a game_player_equip.
 void CBlackMesaPlayer::GiveDefaultItems(  )
 {
 	bool bGiveLoadout = g_pGameRules->IsMultiplayer() ? !UsesSpawnpointWeapons() : true;
@@ -932,6 +951,7 @@ void CBlackMesaPlayer::SwitchToDefaultWeapon(  )
 //-----------------------------------------------------------------------------
 extern int gEvilImpulse101;
 
+// impulse 101
 void CBlackMesaPlayer::GiveAllItems(  )
 {
 	if ( !sv_cheats->GetBool() )
@@ -967,6 +987,7 @@ void CBlackMesaPlayer::PlayerUse(  )
 	if ( ! ((m_nButtons | m_afButtonPressed | m_afButtonReleased) & IN_USE) )
 		return;
 
+	// In the air the use key brakes instead of using things: x 0.975 per command, so stronger at high tick rates
 	if ( !( GetFlags() & FL_ONGROUND ) && !( GetFlags() & FL_INWATER ) && sv_speed_usedampen_allow.GetBool() )
 	{
 		// Slow airborne players down
@@ -1090,6 +1111,7 @@ extern ConVar sk_player_stomach;
 extern ConVar sk_player_arm;
 extern ConVar sk_player_leg;
 
+// Extra damage for head shots and so on. Multiplayer only: in singleplayer every hit on the player counts x1.
 float CBlackMesaPlayer::GetHitgroupDamageScale( int iHitGroup, const CTakeDamageInfo &info )
 {
 	if ( g_pGameRules && g_pGameRules->IsMultiplayer() )
@@ -1165,6 +1187,7 @@ void CBlackMesaPlayer::TraceArmorEffect( int iArmor, const CTakeDamageInfo &info
 	QAngle angles;
 	VectorAngles( vecInvDir, angles );
 
+	// One effect and sound per 25 armour
 	int iLevel = clamp( (int)( ( (float)iArmor / (float)GetMaxBattery() ) * 4.0f ), 0, 3 );
 
 	{
@@ -1180,6 +1203,7 @@ void CBlackMesaPlayer::TraceArmorEffect( int iArmor, const CTakeDamageInfo &info
 //-----------------------------------------------------------------------------
 void CBlackMesaPlayer::TraceAttack( const CTakeDamageInfo &inputInfo, const Vector &vecDir, trace_t *ptr, CDmgAccumulator *pAccumulator )
 {
+	// Spawn protection. Only damage with custom bit 2 goes through it, which is the gluon gun.
 	if ( g_pGameRules->IsMultiplayer() && !m_PainSoundTimer.IsElapsed() && !( inputInfo.GetDamageCustom() & 2 ) )
 		return;
 
@@ -1204,6 +1228,7 @@ void CBlackMesaPlayer::TraceAttack( const CTakeDamageInfo &inputInfo, const Vect
 
 	if ( inputInfo.GetDamage() > 0 )
 	{
+		// In multiplayer an armoured player shows shield sparks and no blood
 		if ( g_pGameRules->IsMultiplayer() && ArmorValue() )
 		{
 			TraceArmorEffect( ArmorValue(), info, vecDir, ptr );
@@ -1221,6 +1246,8 @@ void CBlackMesaPlayer::TraceAttack( const CTakeDamageInfo &inputInfo, const Vect
 extern ConVar player_debug_print_damage;
 extern bool IsInCommentaryMode( void );
 
+// All damage to the player, in this order: spawn protection, god mode, friendly fire, skill scale
+// (sk_dmg_take_scale1 to 3), then armour, then health
 int CBlackMesaPlayer::OnTakeDamage( const CTakeDamageInfo &inputInfo )
 {
 	if ( !m_PainSoundTimer.IsElapsed() && inputInfo.GetDamageType() != -1 && !( inputInfo.GetDamageCustom() & 2 ) )
@@ -1288,10 +1315,12 @@ int CBlackMesaPlayer::OnTakeDamage( const CTakeDamageInfo &inputInfo )
 	int fcritical;
 	int fTookDamage;
 	int ftrivial;
+	// The share of the damage that gets past the armour
 	float flRatio = 0.2f;
 
 	float flHealthPrev = m_iHealth;
 	int bitsDamage = inputInfo.GetDamageType();
+	// Armour used up per point it absorbs: 100 armour absorbs 200 damage
 	float flBonus = 0.5f;
 
 	if ( ( info.GetDamageType() & DMG_BLAST ) && g_pGameRules->IsMultiplayer() )
@@ -1314,7 +1343,7 @@ int CBlackMesaPlayer::OnTakeDamage( const CTakeDamageInfo &inputInfo )
 	// keep track of amount of damage last sustained
 	m_lastDamageAmount = info.GetDamage();
 
-	// Armor. 
+	// With armour left, health takes 20% of the damage and armour loses 40% (80% for multiplayer explosions)
 	if ( ArmorValue() && !( info.GetDamageType() & ( DMG_FALL | DMG_DROWN | DMG_POISON | DMG_RADIATION ) ) )// armor doesn't protect against fall or drown damage!
 	{
 		float flNew = info.GetDamage() * flRatio;
@@ -1367,7 +1396,7 @@ int CBlackMesaPlayer::OnTakeDamage( const CTakeDamageInfo &inputInfo )
 
 	if ( gpGlobals->curtime > m_flNextFlinchTime )
 	{
-		// TODO(decomp): retail passes event 6, the BMS flinch gesture event; the shared PlayerAnimEvent_t has PLAYERANIMEVENT_JUMP there
+		// 6 is BM_PLAYERANIMEVENT_CUSTOM_GESTURE. PlayerAnimEvent_t's own numbers are different, hence the cast.
 		DoAnimationEvent( (PlayerAnimEvent_t)6, GetFlinchActivity() );
 		m_flNextFlinchTime = gpGlobals->curtime + 1.0f;
 	}
@@ -1547,6 +1576,7 @@ void CBlackMesaPlayer::PainSound( const CTakeDamageInfo &info )
 }
 
 //-----------------------------------------------------------------------------
+// "Seize" means cease: said when the head comes out of the water after the air had run out
 void CBlackMesaPlayer::SpeakSeizeDrowning(  )
 {
 	SpeakIfAllowed( "TLK_PLAYER_SEIZE_DROWNING", SPEECH_PRIORITY_NORMAL );
@@ -1619,6 +1649,7 @@ void CBlackMesaPlayer::NoteWeaponFired(  )
 //-----------------------------------------------------------------------------
 extern ConVar sv_maxunlag;
 
+// true = move this entity back to where the shooter saw it. Only near or in front of someone who is shooting.
 bool CBlackMesaPlayer::WantsLagCompensationOnEntity( const CBaseEntity *pEntity, const CUserCmd *pCmd, const CBitVec<MAX_EDICTS> *pEntityTransmitBits ) const
 {
 	// No need to lag compensate at all if we're not attacking in this command and
@@ -1675,6 +1706,7 @@ void CBlackMesaPlayer::CmdJoinTeam( int iTeam )
 			return;
 		}
 
+		// "jointeam -2" = auto-assign
 		if ( iTeam == -2 )
 		{
 			iTeam = BlackMesaMPTeamplayGameRules()->GetTeamWithFewestPlayers();
@@ -1691,6 +1723,7 @@ void CBlackMesaPlayer::CmdJoinTeam( int iTeam )
 }
 
 //-----------------------------------------------------------------------------
+// Adds armour, up to 100. Returns false (so the battery stays) without the suit or when already full.
 bool CBlackMesaPlayer::ApplyBattery( float flPower, bool bSilent )
 {
 	if ( flPower > 0 && ArmorValue() < GetMaxBattery() && IsSuitEquipped() )
@@ -1781,6 +1814,7 @@ bool CBlackMesaPlayer::RemoveLongJump(  )
 }
 
 //-----------------------------------------------------------------------------
+// The sound of braking in a long jump, once a second at most
 void CBlackMesaPlayer::DoLongJumpBreak(  )
 {
 	if ( m_JumpData.m_flLastLongJumpBreakTime + 1.0f < gpGlobals->curtime )
@@ -1898,6 +1932,7 @@ CBaseEntity		* CBlackMesaPlayer::GetHeldObject(  )
 }
 
 //-----------------------------------------------------------------------------
+// Can the use key lift this? A limit of 0 means no limit.
 bool CBlackMesaPlayer::CanPickupObject( CBaseEntity *pObject, float massLimit, float sizeLimit )
 {
 	//Must be valid
@@ -1972,6 +2007,7 @@ void CBlackMesaPlayer::PickupObject( CBaseEntity *pObject, bool bLimitMassAndSiz
 
 	if ( bLimitMassAndSize == true )
 	{
+		// Carry limits: 35 kg, and 128 units on each side. bm_max_lift_mass and bm_sv_max_lift_size don't change them.
 		if ( CanPickupObject( pObject, 35, 128 ) == false )
 			return;
 	}
@@ -2003,6 +2039,7 @@ void CBlackMesaPlayer::InputForceDropPhysObjects( inputdata_t &data )
 }
 
 //-----------------------------------------------------------------------------
+// Nothing calls this, so sprinting is always enabled
 void CBlackMesaPlayer::SetSprintingEnabled( bool bEnabled )
 {
 	if ( !bEnabled )
@@ -2058,6 +2095,7 @@ void CBlackMesaPlayer::StartZooming(  )
 	if ( pWeapon && pWeapon->InIronsights() )
 		return;
 
+	// Suit zoom: a 25 degree view in 0.4 seconds
 	int iFOV = 25;
 	if ( SetFOV( this, iFOV, 0.4f ) )
 	{
@@ -2119,6 +2157,7 @@ void CBlackMesaPlayer::SetFlashlightEnabled( bool bState )
 }
 
 //-----------------------------------------------------------------------------
+// Tells NPCs that they are lit by the flashlight, every 0.4 seconds
 void CBlackMesaPlayer::CheckNPCFlashlightIlluminance(  )
 {
 	if ( !FlashlightIsOn() || m_flNextFlashlightCheckTime > gpGlobals->curtime )
@@ -2149,12 +2188,12 @@ bool CBlackMesaPlayer::IsIlluminatedByFlashlight( CBaseEntity *pEntity, float *f
 		return true;
 	}
 
-	// Within 50 feet?
+	// Within 600 units?
 	float flDistSqr = GetAbsOrigin().DistToSqr( pEntity->GetAbsOrigin() );
 	if ( flDistSqr > Square( 600 ) )
 		return false;
 
-	// Within 45 degrees?
+	// Within 22.5 degrees of where the player looks? (the 0.92387 below)
 	Vector vecSpot = pEntity->WorldSpaceCenter();
 	Vector los;
 
@@ -2298,6 +2337,7 @@ void CBlackMesaPlayer::DestroyRagdoll(  )
 }
 
 //-----------------------------------------------------------------------------
+// A small physics object that falls with the player. The view of a dead player comes from it.
 void CBlackMesaPlayer::DeathCamEntity(  )
 {
 	CBaseEntity *pOldCamera = m_hDeathCamera.Get();
@@ -2832,6 +2872,7 @@ bool CBlackMesaPlayer::CanBeAutoBalanced(  ) const
 }
 
 //-----------------------------------------------------------------------------
+// Nothing calls this or OnAutoBalance, so teams are never balanced automatically
 void CBlackMesaPlayer::UpdateAutoBalanceScore(  )
 {
 	// Players who have been connected the longest get the lowest score
@@ -2851,6 +2892,7 @@ void CBlackMesaPlayer::OnAutoBalance(  )
 }
 
 //-----------------------------------------------------------------------------
+// Allies such as guards and scientists can never hurt the player
 bool CBlackMesaPlayer::PassesDamageFilter( const CTakeDamageInfo &info )
 {
 	CBaseEntity *pAttacker = info.GetAttacker();
@@ -2863,6 +2905,7 @@ bool CBlackMesaPlayer::PassesDamageFilter( const CTakeDamageInfo &info )
 }
 
 //-----------------------------------------------------------------------------
+// Allies within 600 units, and 144 units up or down, learn who hurt the player
 void CBlackMesaPlayer::NotifyFriendsOfDamage( CBaseEntity *pAttackerEntity )
 {
 	CAI_BaseNPC *pAttacker = pAttackerEntity->MyNPCPointer();
@@ -2890,6 +2933,7 @@ void CBlackMesaPlayer::NotifyFriendsOfDamage( CBaseEntity *pAttackerEntity )
 }
 
 //-----------------------------------------------------------------------------
+// Lets one missed NPC shot hit a prop near the player instead, every 3 to 5 seconds
 bool CBlackMesaPlayer::ShouldShootMissTarget( CBaseCombatCharacter *pAttacker )
 {
 	if ( gpGlobals->curtime > m_flTargetFindTime )
@@ -2903,6 +2947,7 @@ bool CBlackMesaPlayer::ShouldShootMissTarget( CBaseCombatCharacter *pAttacker )
 }
 
 //-----------------------------------------------------------------------------
+// Domination: 5 kills on the same player without being killed by them
 bool CBlackMesaPlayer::IsDominating( CBlackMesaPlayer *pPlayer )
 {
 	if ( g_pGameRules && !g_pGameRules->IsMultiplayer() )
@@ -3025,6 +3070,7 @@ void CBlackMesaPlayer::RemoveTripmine( CBaseEntity *pTripmine )
 }
 
 //-----------------------------------------------------------------------------
+// Removes the mines this player placed. Happens when they change team.
 void CBlackMesaPlayer::RemoveAllTripmines(  )
 {
 	for ( int i = 0; i < m_hTripmines.Count(); i++ )
@@ -3054,6 +3100,7 @@ void CBlackMesaPlayer::NotifyScriptsOfDeath(  )
 //-----------------------------------------------------------------------------
 extern ConVar autoaim_max_dist;
 
+// Nothing in Black Mesa calls this
 bool CBlackMesaPlayer::ShouldKeepLockedAutoaimTarget( EHANDLE hLockedTarget )
 {
 	Vector vecLooking;
@@ -3078,9 +3125,10 @@ bool CBlackMesaPlayer::ShouldKeepLockedAutoaimTarget( EHANDLE hLockedTarget )
 }
 
 //-----------------------------------------------------------------------------
-// TODO(decomp) defined in item_ammo_box.cpp.
+// In item_ammo_box.cpp: 30 seconds
 extern ConVar item_ammo_box_lifetime;
 
+// Drops an item_ammo_box. Its contents are passed as keyvalues: ammo ID = amount, and weapon class = 1.
 void CBlackMesaPlayer::DropAmmoBox( const CUtlVector< SDroppedAmmo > &ammo )
 {
 	if ( ammo.Count() == 0 || !g_pGameRules->IsMultiplayer() || item_ammo_box_lifetime.GetFloat() <= 0.0f )
@@ -3142,6 +3190,7 @@ bool CBlackMesaPlayer::Weapon_CanSwitchTo( CBaseCombatWeapon *pWeapon )
 	if ( !pWeapon->CanDeploy() )
 		return false;
 
+	// No weapon switching while carrying something
 	if ( GetHeldObject() )
 		return false;
 
@@ -3157,6 +3206,7 @@ bool CBlackMesaPlayer::Weapon_CanSwitchTo( CBaseCombatWeapon *pWeapon )
 //-----------------------------------------------------------------------------
 extern bool UTIL_ItemCanBeTouchedByPlayer( CBaseEntity *pItem, CBasePlayer *pPlayer );
 
+// The player touched a weapon. Returns true if it, or only its ammo, was taken.
 bool CBlackMesaPlayer::BumpWeapon( CBaseCombatWeapon *pWeapon )
 {
 	CBaseCombatCharacter *pOwner = pWeapon->GetOwner();
@@ -3198,6 +3248,7 @@ bool CBlackMesaPlayer::BumpWeapon( CBaseCombatWeapon *pWeapon )
 	// -------------------------
 	pWeapon->CheckRespawn();
 
+	// Spawnflag 8: skip the first-time pickup animation
 	if ( pWeapon->HasSpawnFlags( 1 << 3 ) )
 	{
 #ifdef _MSC_VER
@@ -3269,6 +3320,7 @@ void CBlackMesaPlayer::Splash(  )
 }
 
 //-----------------------------------------------------------------------------
+// The player only ever uses the first logic_playerproxy in the map
 CLogicPlayerProxy		* CBlackMesaPlayer::GetPlayerProxy(  )
 {
 	CLogicPlayerProxy *pProxy = dynamic_cast< CLogicPlayerProxy * >( m_hPlayerProxy.Get() );
@@ -3309,6 +3361,7 @@ bool CBlackMesaPlayer::IsFollowingPhysics(  )
 
 extern bool IntersectRayWithAACylinder( const Ray_t &ray, const Vector &center, float radius, float height, CBaseTrace *pTrace );
 
+// Singleplayer: bullets test a cylinder 0.7 times as wide as the player's hull. Multiplayer: the real hitboxes.
 bool CBlackMesaPlayer::TestHitboxes( const Ray_t &ray, unsigned int fContentsMask, trace_t& tr )
 {
 	if ( g_pGameRules->IsMultiplayer() )
@@ -3404,6 +3457,7 @@ void CBlackMesaPlayer::UpdateWeaponPosture(  )
 		//If we're over something
 		if ( aimTarget && !tr.DidHitWorld() )
 		{
+			// Friends that are fighting don't lower the weapon
 			if ( !aimTarget->IsNPC() || aimTarget->MyNPCPointer()->GetState() != NPC_STATE_COMBAT )
 			{
 				//See if we hates it
@@ -3837,6 +3891,7 @@ static inline const char *GetCharacterFlexName( int iFlex )
 	}
 }
 
+// Reads the player's own settings (cl_ironsight_sticky, fov_desired, cl_charactertype and so on) from their client
 void CBlackMesaPlayer::OnClientSettingsChanged(  )
 {
 	m_bIronSightsSticky = V_atoi( engine->GetClientConVarValue( entindex(), "cl_ironsight_sticky" ) ) != 0;
@@ -3846,6 +3901,7 @@ void CBlackMesaPlayer::OnClientSettingsChanged(  )
 
 	if ( g_pGameRules->IsMultiplayer() )
 	{
+		// Multiplayer always uses the simple zoom instead of iron sights
 		m_bIronSightsClassicZoom = true;
 	}
 
@@ -3986,6 +4042,7 @@ void CBlackMesaPlayer::AddTripmine( CBaseEntity *pTripmine )
 }
 
 //-----------------------------------------------------------------------------
+// Packs all ammo, including what is in the clips, into one box, and removes the weapons
 void CBlackMesaPlayer::CreateAmmoBox(  )
 {
 	CUtlVector< SDroppedAmmo > ammo;
@@ -4039,6 +4096,7 @@ void CBlackMesaPlayer::CreateAmmoBox(  )
 //-----------------------------------------------------------------------------
 #define BMS_COMMAND_MAX_RATE 0.3
 
+// Refuses the same console command again within 0.3 seconds
 bool CBlackMesaPlayer::ShouldRunRateLimitedCommand( const CCommand &args )
 {
 	const char *pcmd = args[0];
@@ -4149,12 +4207,14 @@ void CBlackMesaPlayer::Spawn(  )
 
 		m_RateLimitLastCommandTimes.RemoveAll();
 
+		// No shooting for the first second
 		m_flNextAttack = gpGlobals->curtime + 1.0f;
 
 		GiveDefaultItems();
 		break;
 	}
 
+	// Only flips between 0 and 1. The client sees it change and knows that the player respawned.
 	m_iSpawnCounter = !m_iSpawnCounter;
 	m_bAllowInstantSpawn = false;
 
@@ -4175,6 +4235,7 @@ void CBlackMesaPlayer::Spawn(  )
 	if ( !IsObserver() )
 	{
 		float flScale = GetModelScale();
+		// Applies the model scale twice, so a scaled player's eyes are at the wrong height
 		SetViewOffset( g_pGameRules->GetViewVectors()->m_vView * flScale * flScale );
 	}
 
@@ -4369,6 +4430,8 @@ int CBlackMesaPlayer::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 #include "bms_basedetenator.h"
 #include "weapon_frag.h"
 
+// A frag grenade with its pin pulled is dropped live. In multiplayer the ammo is dropped as an item_ammo_box,
+// unless a game_mp_gamerules entity turned that off.
 void CBlackMesaPlayer::Event_Killed( const CTakeDamageInfo &info )
 {
 	CBaseCombatWeapon *pWeapon = GetActiveWeapon();
@@ -4462,7 +4525,6 @@ void CBlackMesaPlayer::Event_Killed( const CTakeDamageInfo &info )
 //-----------------------------------------------------------------------------
 void CBlackMesaPlayer::DeathSound( const CTakeDamageInfo &info )
 {
-	// TODO(decomp) 0x5fe600
 	BaseClass::DeathSound( info );
 }
 
@@ -4582,7 +4644,6 @@ void CBlackMesaPlayer::ValidateCurrentObserverTarget(  )
 //-----------------------------------------------------------------------------
 void CBlackMesaPlayer::CheckObserverSettings(  )
 {
-	// TODO(decomp) 0x5fec80
 	BaseClass::CheckObserverSettings();
 }
 
@@ -4666,6 +4727,7 @@ void CBlackMesaPlayer::Event_KilledOther( CBaseEntity *pVictim, const CTakeDamag
 }
 
 //-----------------------------------------------------------------------------
+// No weapon dropping in multiplayer
 void CBlackMesaPlayer::Weapon_Drop( CBaseCombatWeapon *pWeapon, const Vector *pvecTarget, const Vector *pVelocity )
 {
 	if ( g_pGameRules->IsMultiplayer() )
@@ -4720,6 +4782,7 @@ void CBlackMesaPlayer::ChangeTeam( int iTeamNum, bool bAutoTeam, bool bSilent )
 		{
 			if ( iOldTeam >= FIRST_GAME_TEAM && iOldTeam <= FIRST_GAME_TEAM + 1 )
 			{
+				// Changing teams kills the player, then gives back the point that this costs
 				CommitSuicide( false, true );
 				IncrementFragCount( 1 );
 			}
@@ -4750,6 +4813,7 @@ void CBlackMesaPlayer::ChangeTeam( int iTeamNum, bool bAutoTeam, bool bSilent )
 		{
 			if ( iOldTeam >= FIRST_GAME_TEAM && iOldTeam <= FIRST_GAME_TEAM + 1 )
 			{
+				// Changing teams kills the player, then gives back the point that this costs
 				CommitSuicide( false, true );
 				IncrementFragCount( 1 );
 			}
@@ -4792,7 +4856,6 @@ void CBlackMesaPlayer::ChangeTeam( int iTeamNum, bool bAutoTeam, bool bSilent )
 //-----------------------------------------------------------------------------
 Vector CBlackMesaPlayer::Weapon_ShootPosition(  )
 {
-	// TODO(decomp) 0x5ff420
 	return BaseClass::Weapon_ShootPosition();
 }
 
@@ -4887,6 +4950,8 @@ inline CBlackMesaRagdoll::~CBlackMesaRagdoll()
 extern ConVar sv_ragdoll_discard_range;
 extern ConVar sv_ragdoll_discard_interval;
 
+// Removes the body if every player is over 2000 units away (sv_ragdoll_discard_range).
+// Both think times are map times, not delays, so once the map has run for 10 seconds this runs every tick.
 inline void CBlackMesaRagdoll::PruneThink( void )
 {
 	float flDistToClosest;

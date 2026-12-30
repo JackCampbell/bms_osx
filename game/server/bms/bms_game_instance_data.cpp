@@ -1,7 +1,7 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
-// Purpose: Per-game-instance data: acceptable multiplayer player models and
-//			the default multiplayer weapon loadout.
+// Purpose: What multiplayer players can look like (scripts/playermodel_manifest.txt) and the weapons they start
+//			with. Both lists are empty in singleplayer.
 //
 //=============================================================================//
 
@@ -117,6 +117,7 @@ void CAcceptablePlayerModels::Reset()
 //-----------------------------------------------------------------------------
 void CPlayerWeaponLoadout::Init()
 {
+	// The normal loadout. Add weapons and ammo here.
 	if ( g_pGameRules && g_pGameRules->IsMultiplayer() )
 	{
 		m_WeaponLoadout.AddToTail( SWeaponLoadout( "weapon_crowbar" ) );
@@ -136,6 +137,7 @@ void CAcceptablePlayerModels::LoadMultiplayerModels()
 	KeyValues *pManifest = new KeyValues( "playermodel_manifest.txt" );
 	if ( !pManifest->LoadFromFile( filesystem, "scripts/playermodel_manifest.txt", "MOD" ) )
 	{
+		// Error() closes the game
 		Error( "Failed to open scripts/playermodel_manifest.txt\n" );
 		pManifest->deleteThis();
 		return;
@@ -182,6 +184,7 @@ void CAcceptablePlayerModels::LoadMultiplayerModels()
 					overrides.AddToTail( bodygroupOverride );
 				}
 
+				// The skin number is not checked: 32 or higher writes outside the list
 				data.m_BodygroupOverrides[ atoi( pSkin->GetName() ) ] = overrides;
 			}
 		}
@@ -191,6 +194,7 @@ void CAcceptablePlayerModels::LoadMultiplayerModels()
 		{
 			for ( KeyValues *pSkin = pVMBodygroupOverrides->GetFirstTrueSubKey(); pSkin; pSkin = pSkin->GetNextTrueSubKey() )
 			{
+				// This number is really the view model index, not a skin
 				int nSkin = atoi( pSkin->GetName() );
 				for ( KeyValues *pOverride = pSkin->GetFirstSubKey(); pOverride; pOverride = pOverride->GetNextKey() )
 				{

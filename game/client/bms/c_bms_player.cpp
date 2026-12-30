@@ -1,6 +1,7 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Client side of the Black Mesa player.
+// Purpose: What the player's own game does for players: the character settings, the dead body, other players'
+//			flashlights, the auto-aim pull, the death camera and pushing through team mates.
 //
 //=============================================================================//
 
@@ -57,6 +58,7 @@ static void cl_charactertype_changed( IConVar *pConVar, const char *pOldValue, f
 
 ConVar r_flashlight_3rd_draw( "r_flashlight_3rd_draw", "1", FCVAR_CHEAT, "Draw flashlight beams for other players" );
 ConVar r_flashlight_3rd_person_range( "r_flashlight_3rd_person_range", "200", FCVAR_CHEAT, "Distance to draw flashlight beams for other players" );
+// Despite the help text these two hold names: the player model and the saved character
 ConVar cl_charactertype( "cl_charactertype", "0", FCVAR_USERINFO, "Index of the active character present from the character file.", cl_charactertype_changed );
 ConVar cl_charactername( "cl_charactername", "0", FCVAR_ARCHIVE | FCVAR_SERVER_CAN_EXECUTE, "Index of the active character present from the character file." );
 ConVar cl_characterskin( "cl_characterskin", "0", FCVAR_HIDDEN | FCVAR_USERINFO );
@@ -69,6 +71,7 @@ ConVar cl_ironsight_sticky( "cl_ironsight_sticky", "0", FCVAR_ARCHIVE | FCVAR_US
 ConVar cl_ironsight_classic( "cl_ironsight_classic", "0", FCVAR_ARCHIVE | FCVAR_USERINFO, "Use the classic zoom in/out fov without changing the viewmodel animations" );
 ConVar cl_view_roll( "cl_view_roll", "2", FCVAR_ARCHIVE | FCVAR_USERINFO, "Max view roll angle", true, 0.0f, true, 3.5f );
 ConVar cl_auto_crouch_jump( "cl_auto_crouch_jump", "1", FCVAR_ARCHIVE | FCVAR_USERINFO, "auto duck while jumping" );
+// Slowing down near NPCs never happens: m_hClosestNPC is only set in code this game leaves out
 ConVar cl_npc_speedmod_intime( "cl_npc_speedmod_intime", "0.25", FCVAR_CLIENTDLL | FCVAR_ARCHIVE );
 ConVar cl_npc_speedmod_outtime( "cl_npc_speedmod_outtime", "1.5", FCVAR_CLIENTDLL | FCVAR_ARCHIVE );
 ConVar cl_weapon_autoswitch( "cl_weapon_autoswitch", "1", FCVAR_CLIENTDLL | FCVAR_ARCHIVE | FCVAR_USERINFO, "Whether or not the player will switch weapons automatically when picking up a weapon of higher \"value\"" );
@@ -112,6 +115,7 @@ public:
 		return SHADOWS_NONE;
 	}
 
+	// Copies the player's pose into a normal client ragdoll. This entity itself is never drawn.
 	void CreateClientRagdoll( void )
 	{
 		C_BaseEntity *pPlayer = m_hPlayer.Get();
@@ -178,6 +182,7 @@ static void RecvProxy_RagdollForce( const CRecvProxyData *pData, void *pStruct, 
 {
 	CRecvProxyData *pScaled = const_cast< CRecvProxyData * >( pData );
 	Vector &vecForce = *reinterpret_cast< Vector * >( pScaled->m_Value.m_Vector );
+	// x 8 by default
 	vecForce *= cl_ragdoll_force_multiplier.GetFloat();
 	RecvProxy_VectorToVector( pScaled, pStruct, pOut );
 }
@@ -568,6 +573,7 @@ void C_BlackMesaPlayer::UpdateFlashlightEffects( void )
 					pLight->m_nQualityLevel = 0;
 					pLight->m_nUnknown34[1] = 0;
 					CodeLightSetOrigin( pLight, tr.endpos );
+					// A small light where the other player's beam ends
 					pLight->m_flRange = 100.0f;
 					pLight->m_vecColor.x = GammaToLinearFullRange( 200.0f / 255.0f );
 					pLight->m_vecColor.y = GammaToLinearFullRange( 200.0f / 255.0f );
@@ -976,6 +982,7 @@ Vector C_BlackMesaPlayer::GetRagdollEyePosition( void )
 	return vecOrigin;
 }
 
+// Turns to the killer in one second while backing away from the body at 48 units per second
 void C_BlackMesaPlayer::CalcDeathCamView( Vector &eyeOrigin, QAngle &eyeAngles, float &fov )
 {
 	C_BaseEntity *pKiller = GetObserverTarget();
@@ -1039,6 +1046,7 @@ ShadowType_t C_BlackMesaPlayer::ShadowCastType( void )
 	if ( !ShouldDrawThisPlayer() )
 		return SHADOWS_NONE;
 
+	// cl_blobbyshadows 1 = a plain round shadow straight below the player
 	return cl_blobbyshadows.GetBool() ? SHADOWS_SIMPLE : SHADOWS_RENDER_TO_TEXTURE_DYNAMIC;
 }
 
@@ -1070,11 +1078,13 @@ bool C_BlackMesaPlayer::ShouldDrawThisPlayer( void )
 	return BaseClass::ShouldDrawThisPlayer();
 }
 
+// true would keep the mouse at normal speed while zoomed in (view.cpp)
 bool C_BlackMesaPlayer::UnknownVirtual390( void )
 {
 	return false;
 }
 
+// Turns the view towards the auto-aim target. sk_autoaim_magnetism1 to 3 is the share of the angle per second.
 void C_BlackMesaPlayer::UpdateAutoAimView( void )
 {
 	static ConVarRef sk_autoaim_magnetism1( "sk_autoaim_magnetism1" );
@@ -1801,6 +1811,7 @@ void C_BlackMesaPlayer::OnDataChanged( DataUpdateType_t updateType )
 		}
 	}
 
+	// Healing to full health removes the blood and bullet marks from the player model
 	if ( m_iHealth > m_iOldHealth && m_iHealth >= GetMaxHealth() )
 	{
 		RemoveAllDecals();
@@ -1892,6 +1903,7 @@ void C_BlackMesaPlayer::ClientPlayerRespawn( void )
 	UpdateCharacterFlexes( false );
 }
 
+// Called when the local player's entity arrives (c_baseplayer.cpp)
 void C_BlackMesaPlayer::UnknownVirtual318( void )
 {
 	ApplyCharacterPreset();
@@ -1991,6 +2003,7 @@ void C_BlackMesaPlayer::BuildTransformations( CStudioHdr *pStudioHdr, Vector *po
 				m_flDuckJumpStartTime = gpGlobals->curtime;
 			}
 
+			// Crouching in the air moves the feet up, so slide the model there over 0.15 seconds instead of jumping
 			m_bDuckJumping = true;
 			m_flDuckJumpTime = gpGlobals->curtime;
 			m_flDuckJumpFraction = 1.0f - MIN( 0.15f, gpGlobals->curtime - m_flDuckJumpStartTime ) / 0.15f;

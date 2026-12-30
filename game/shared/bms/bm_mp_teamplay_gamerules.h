@@ -1,6 +1,6 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
-// Purpose: Black Mesa team deathmatch game rules.
+// Purpose: Team deathmatch. Team 2 = marines, team 3 = scientists.
 //
 //=============================================================================//
 
@@ -73,6 +73,7 @@ public:
 	virtual const char *GetChatFormat( bool bTeamOnly, CBasePlayer *pPlayer );
 #endif
 
+	// iPlayer is really a team number
 	virtual bool	GetOverrideColors( int iPlayer, color32 (&colors)[3] ) const;
 
 #ifndef CLIENT_DLL

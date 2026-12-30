@@ -1,6 +1,6 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
-// Purpose: Black Mesa player.
+// Purpose: The server side of the player. The client's copy is in c_bms_player.h.
 //
 //=============================================================================//
 
@@ -38,9 +38,9 @@ struct SDroppedAmmo
 enum BlackMesaPlayerState
 {
 	STATE_ACTIVE = 0,
-	STATE_INTRO,
+	STATE_INTRO,										// joined, waiting to be allowed to spawn
 	STATE_OBSERVER,
-	STATE_DYING,
+	STATE_DYING,										// dead: death camera and freeze camera
 	STATE_CONNECTING,
 	NUM_PLAYER_STATES
 };
@@ -327,17 +327,17 @@ public:
 	static bool				m_bBlackMesaPlayerNeedsPrecache;
 
 	CNetworkVarEmbedded( CBlackMesaJumpData, m_JumpData );
-	int						m_iKillsAgainstPlayer[MAX_PLAYERS+1];
+	int						m_iKillsAgainstPlayer[MAX_PLAYERS+1];	// in a row, by entity index
 	int						m_iDeathsByPlayer[MAX_PLAYERS+1];
 	CNetworkArray( bool, m_bPlayerDominated, MAX_PLAYERS+1 );
 	CNetworkArray( bool, m_bPlayerDominatingMe, MAX_PLAYERS+1 );
 	CNetworkQAngleXYZ( m_angEyeAngles );
-	CNetworkVar( bool, m_iSpawnCounter );
+	CNetworkVar( bool, m_iSpawnCounter );				// flips at every spawn
 	float					m_flSpawnTime;
 	CNetworkVar( float, m_flLastTimeHitEnemyPlayer );
 	CNetworkVar( bool, m_bIsSprinting );
 	CNetworkVar( bool, m_bSprintEnabled );
-	bool					m_bIsWalking;
+	bool					m_bIsWalking;				// slow walk with silent steps
 	float					m_flAdmireGlovesAnimTime;
 	CSoundPatch				*m_sndLJBreak;
 	int						m_iLastWeaponFireUsercmd;
@@ -360,7 +360,7 @@ public:
 	float					m_flTimeUseSuspended;
 	float					m_flTargetFindTime;
 	bool					m_bUseCappedPhysicsDamageTable;
-	CNetworkHandle( CBaseEntity, m_hDeathCamera );
+	CNetworkHandle( CBaseEntity, m_hDeathCamera );		// falls with the body, dead players see from it
 	int						m_iAutoBalanceScore;
 	float					m_flLastAutoBalanceTime;
 	float					m_flConnectTime;
@@ -375,17 +375,17 @@ public:
 	CMultiplayer_Expresser	*m_pExpresser;
 	int						m_iCurrentSpeechPriority;
 	int						m_iPendingSpeechPriority;
-	CountdownTimer			m_RespawnTimer;
+	CountdownTimer			m_RespawnTimer;				// despite its name: 1.5 s between spoken pain lines
 	string_t				m_iszExpressionScene;
 	EHANDLE					m_hExpressionSceneEnt;
 	float					m_flNextRandomExpressionTime;
 	int						m_iHealthBeforeDamage;
-	CountdownTimer			m_PainSoundTimer;
+	CountdownTimer			m_PainSoundTimer;			// despite its name: spawn protection
 	CNetworkQAngleXYZ( m_recoilPunchAngles );
 	CNetworkVectorXYZ( m_recoilPositionOffset );
 	CNetworkVar( float, m_recoilStartTime );
 	CUtlVector< EHANDLE >	m_hTripmines;
-	bool					m_bHoldingUse;
+	bool					m_bHoldingUse;				// despite its name: joined but not died yet, spectator FOV is 100
 	bool					m_bUsesSpawnpointWeapons;
 	CNetworkVarEmbedded( PlayerPersistentData_t, m_persistentData );
 	bool					m_bRadiationChargeState;

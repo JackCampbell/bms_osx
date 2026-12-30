@@ -1,6 +1,7 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
-// Purpose: 
+// Purpose: Deathmatch rules, and the base for team deathmatch and co-op: warmup, rounds and map change, spawn
+//			points, scores and announcements. Gravity is forced to 800 here, singleplayer has 600 (skill.cfg).
 //
 //=============================================================================//
 
@@ -44,8 +45,11 @@ extern ConVar mp_timelimit;
 extern ConVar tv_delaymapchange;
 extern ConVar sv_gravity;
 
+// Falls are safe up to 1.5 x 580 = 870 units per second, against 580 in singleplayer
 ConVar bm_multiplayer_fall_protection( "bm_multiplayer_fall_protection", "1.5", FCVAR_GAMEDLL|FCVAR_REPLICATED );
+// Players who reconnect during the same round get their score back
 ConVar bm_multiplayer_persistent_scores( "bm_multiplayer_persistent_scores", "1", FCVAR_GAMEDLL );
+// Boxes on the two spawn points being compared: green = chosen, blue = not chosen, yellow = counted as seen
 ConVar bm_multiplayer_debug_spawns( "bm_multiplayer_debug_spawns", "0", FCVAR_GAMEDLL|FCVAR_CHEAT, "Display spawnpoint debug information." );
 ConVar sv_preserve_teams( "sv_preserve_teams", "0", FCVAR_GAMEDLL );
 ConVar bm_multiplayer_balanced_spawning_enabled( "bm_multiplayer_balanced_spawning_enabled", "1", FCVAR_GAMEDLL, "Enable balanced spawning with visual/time check on spawn selection. Set to 0 to get fully random spawns." );
@@ -104,11 +108,13 @@ int CBM_MP_GameRules::GetFallbackSpawnpointTeam( CBlackMesaPlayer *pPlayer )
 	return -1;
 }
 
+// Maps can change this with a game_mp_gamerules entity (SetPointsPerFrag)
 int CBM_MP_GameRules::IPointsForKill( CBasePlayer *pAttacker, CBasePlayer *pKilled )
 {
 	return m_nPointsPerFrag;
 }
 
+// Empty, so teams never swap sides, whatever SetTeamSwapOnNewRound says
 void CBM_MP_GameRules::SwapTeams( void )
 {
 }
@@ -193,6 +199,8 @@ void CBM_MP_GameRules::CreateStandardEntities( void )
 	CBaseEntity::Create( "blackmesa_mp_gamerules", vec3_origin, vec3_angle );
 }
 
+// Puts the map back to how it started: removes all entities and spawns them again. Entities listed in
+// s_szPreserveEnts survive, so add your own class there if it has to last for more than one round.
 void CBM_MP_GameRules::RestoreWorld( void )
 {
 	for ( CBaseEntity *pEnt = gEntList.NextEnt( NULL ); pEnt; pEnt = gEntList.NextEnt( pEnt ) )
@@ -255,6 +263,7 @@ void CBM_MP_GameRules::SaveTeamComposition( void )
 	}
 }
 
+// New players: bots play at once, people get the join menu
 const char *CBM_MP_GameRules::SetDefaultPlayerTeam( CBasePlayer *pPlayer )
 {
 	int iTeam = TEAM_UNASSIGNED;
@@ -318,6 +327,7 @@ void CBM_MP_GameRules::PlayerKilled( CBasePlayer *pVictim, const CTakeDamageInfo
 #line 322
 }
 
+// Prefers the spawn point that no player sees, otherwise the one that was used longest ago
 SSpawnPointProperties *CBM_MP_GameRules::DetermineFavorableSpawnpoint( SSpawnPointProperties *pFirst, SSpawnPointProperties *pSecond )
 {
 	CBaseEntity *pFirstSpot = pFirst->m_pSpawnPoint;
@@ -499,6 +509,7 @@ bool CBM_MP_GameRules::IsSpawnPointValid( CBaseEntity *pSpot, CBasePlayer *pPlay
 	return tr.fraction == 1.0f && tr.allsolid != true && tr.startsolid != true;
 }
 
+// Nothing calls this. The real limit is always mp_fraglimit.
 void CBM_MP_GameRules::OverrideFragLimit( int nFragLimit )
 {
 	m_bFragLimitOverridden = true;
@@ -655,6 +666,8 @@ void OnFragLimitCvarChanged( IConVar *pConVar, const char *pszOldValue, float fl
 	}
 }
 
+// Meant to be true when a player can see the spot. The facing test is the wrong way round, though: it counts
+// players who look away from it.
 bool CBM_MP_GameRules::ArePlayersInSpawnPointPVS( CBaseEntity *pSpot )
 {
 	CBaseEntity *pEnt = NULL;
@@ -715,6 +728,7 @@ void CBM_MP_GameRules::OnFragLimitReached( void )
 #line 713
 }
 
+// Spoken at 15, 10, 5 and 1 minutes, 30 and 10 seconds, and 5 to 1
 void CBM_MP_GameRules::UpdateTimeAnnouncements( void )
 {
 	if ( !m_pCurrentState )
@@ -813,6 +827,7 @@ CBM_GameRulesStateBase *CBM_MP_GameRules::GetState( EBM_MP_GameRulesStates state
 	return pState;
 }
 
+// In seconds. 999 when there is no time limit.
 float CBM_MP_GameRules::GetTimeRemainingForCurrentState( void ) const
 {
 	if ( m_nCurrentStateId == BM_MP_STATE_ROUND )
@@ -856,6 +871,7 @@ bool CBM_MP_GameRules::IsSwappingTeams( void ) const
 	return m_bSwapTeamsOnNewRound;
 }
 
+// Nothing calls this, so there are no per-map cfg files
 bool CBM_MP_GameRules::ExecuteCfgFile( const char *pszFile )
 {
 	char szCommand[256];
@@ -864,6 +880,7 @@ bool CBM_MP_GameRules::ExecuteCfgFile( const char *pszFile )
 	return true;
 }
 
+// Fourth place and lower hears the "lose" sound, a tie the "draw" sound
 void CBM_MP_GameRules::TriggerEndOfTheRoundAnnouncements( void )
 {
 	PlayerPlacements_t placements;
@@ -1083,6 +1100,7 @@ void CBM_MP_GameRules::BuildSpawnPointList( void )
 	}
 }
 
+// With bm_multiplayer_balanced_spawning_enabled 0 the random pick below can be one past the end of the list
 SSpawnPointProperties *CBM_MP_GameRules::FindSpawnSpot( const SpawnPointList_t &spawnPoints, CBasePlayer *pPlayer )
 {
 	SSpawnPointProperties *pBest = NULL;

@@ -1,6 +1,7 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Overrides and adjusts the warmup and round timers
+// Purpose: mp_round_time, a map entity that sets the warmup time and adds or removes time while playing. Each
+//			input only works during its own state.
 //
 //=============================================================================//
 
@@ -37,6 +38,7 @@ private:
 
 BEGIN_DATADESC( CRoundTime )
 	DEFINE_KEYFIELD( m_iWarmupTime, FIELD_INTEGER, "WarmupTime" ),
+	// RoundTime has no effect: the test in FireGameEvent is the wrong way round, and each round sets its own time
 	DEFINE_KEYFIELD( m_iRoundTime, FIELD_INTEGER, "RoundTime" ),
 	DEFINE_INPUTFUNC( FIELD_INTEGER, "AddRoundTime", InputAddRoundTime ),
 	DEFINE_INPUTFUNC( FIELD_INTEGER, "RemoveRoundTime", InputRemoveRoundTime ),

@@ -19,6 +19,8 @@
 #endif
 
 #define BM_DMG_TIMEBASED		0x7f8010
+// Damage types that can gib corpses: crush, blast, energy beam, always-gib and buckshot. Add 0x2 for bullets.
+// Multiplayer has its own copies in bm_mp_gamerules.h and bm_mp_gamerules.cpp.
 #define BM_DMG_GIBCORPSE		0x20002441
 #define BM_DMG_SHOWNHUD			0x774118
 #define BM_DMG_NOPHYSICSFORCE	0x1

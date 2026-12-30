@@ -1,6 +1,10 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
-// Purpose: Black Mesa player movement
+// Purpose: The parts of player movement that Black Mesa changes: jumping, the long jump, crouch speed, view
+//			punch, and landing and water sounds. Runs on both the client and the server.
+//
+//			Long jump: with the module, press jump again in the air soon after a normal jump. It adds speed in
+//			the direction of travel and costs "mana", which fills up again by itself.
 //
 //=============================================================================//
 
@@ -22,23 +26,31 @@
 #define PFLAG_ONBARNACLE	( 1<<6 )
 extern bool g_bMovementOptimizations;
 
+// Heights in units: 34 both standing and crouched (skill.cfg)
 ConVar sv_jump_height( "sv_jump_height", "45", FCVAR_REPLICATED );
 ConVar sv_jump_height_crouch( "sv_jump_height_crouch", "45", FCVAR_REPLICATED );
+// Nothing reads this one
 ConVar sv_long_jump_min_horizontal_speed_required( "sv_long_jump_min_horizontal_speed_required", "50", FCVAR_REPLICATED );
 ConVar sv_long_jump_vertical_speed_threshold( "sv_long_jump_vertical_speed_threshold", "1", FCVAR_REPLICATED );
+// Speed added: 460. Time allowed after the first jump: 800 ms. (skill.cfg)
 ConVar sv_long_jump_horizontal_speed( "sv_long_jump_horizontal_speed", "100", FCVAR_REPLICATED );
 ConVar sv_long_jump_timeperiod( "sv_long_jump_timeperiod", "400", FCVAR_REPLICATED, " Long Jump timeperiod in ms" );
+// Out of 100 mana, which refills at 10 per second: three jumps in a row, then one every 3 seconds
 ConVar sv_long_jump_manacost( "sv_long_jump_manacost", "30", FCVAR_REPLICATED, " Long Jump mana cost" );
 ConVar sv_double_jump_manacost( "sv_double_jump_manacost", "0", FCVAR_REPLICATED, " Double Jump mana cost" );
 ConVar sv_long_jump_charge_rate( "sv_long_jump_charge_rate", "10", FCVAR_REPLICATED, " sv_long_jump_charge_rate" );
 ConVar sv_long_jump_height( "sv_long_jump_height", "10", FCVAR_REPLICATED );
+// Above 0: holding jump this many seconds also triggers the long jump
 ConVar sv_long_jump_hold( "sv_long_jump_hold", "0", FCVAR_REPLICATED );
 ConVar debug_viewpunch_damping( "sv_viewpunch_damping", "9", FCVAR_REPLICATED );
 ConVar debug_viewpunch_spring_constant( "sv_viewpunch_spring_constant", "65", FCVAR_REPLICATED );
 ConVar bm_avoidteammates( "bm_avoidteammates", "1", FCVAR_REPLICATED|FCVAR_CHEAT, "Controls how teammates interact when colliding.\n  0: Teammates block each other\n  1: Teammates pass through each other, but push each other away (default)" );
 ConVar sv_jump_long_enabled( "sv_jump_long_enabled", "1", FCVAR_REPLICATED );
 ConVar sv_jump_double_enabled( "sv_jump_double_enabled", "1", FCVAR_REPLICATED );
+// 1 = long jump as often as you like, in the direction you look
 ConVar dev_I_believe_I_can_FLY( "dev_I_believe_I_can_FLY", "0", FCVAR_REPLICATED|FCVAR_CHEAT );
+// From here on only for the double jump and air boost, which nothing calls. To bring one back, call
+// DidDoubleJump or DidAirBoostJump from CheckJumpButton.
 ConVar sv_jump_height_double( "sv_jump_height_double", "20", FCVAR_REPLICATED );
 ConVar sv_airboost_height( "sv_airboost_height", "21", FCVAR_REPLICATED );
 ConVar sv_airboost_jump_forward_speed( "sv_airboost_jump_forward_speed", "360", FCVAR_REPLICATED );
@@ -258,6 +270,7 @@ void CBlackMesaGameMovement::CheckFalling( void )
 	if ( player->GetGroundEntity() != NULL && !IsDead() &&
 		 player->m_Local.m_flFallVelocity > 0 && player->m_Local.m_flFallVelocity < PLAYER_FALL_PUNCH_THRESHOLD )
 	{
+		// Landing gets louder up to 350 units per second. Faster falls are handled by the base class.
 		PlayJumpSound( true, MIN( 1.0f, player->m_Local.m_flFallVelocity / PLAYER_FALL_PUNCH_THRESHOLD ) );
 	}
 
@@ -287,6 +300,7 @@ bool CBlackMesaGameMovement::CheckJumpButton( void )
 	if ( DidWaterJump() )
 		return false;
 
+	// Slowed players can't jump
 	if ( player->m_Local.m_bSlowMovement )
 		return false;
 
@@ -310,6 +324,7 @@ bool CBlackMesaGameMovement::CheckJumpButton( void )
 		float startz = mv->m_vecVelocity[2];
 		if ( bInAir )
 		{
+			// Pressing jump in the air only does something with the long jump module
 			if ( !m_pBlackMesaPlayer->m_JumpData.m_bHasJumpModule )
 			{
 				mv->m_nOldButtons |= IN_JUMP;
@@ -350,6 +365,7 @@ bool CBlackMesaGameMovement::CheckJumpButton( void )
 #line 328
 }
 
+// The view swings back to normal after a punch, like a spring
 void CBlackMesaGameMovement::DecayPunchAngle( void )
 {
 	if ( player->m_Local.m_vecPunchAngle->LengthSqr() > 0.001 || player->m_Local.m_vecPunchAngleVel->LengthSqr() > 0.001 )
@@ -390,6 +406,7 @@ void CBlackMesaGameMovement::ReduceTimers( void )
 		m_pBlackMesaPlayer->m_JumpData.m_flNextLongJump = MAX( m_pBlackMesaPlayer->m_JumpData.m_flNextLongJump - frame_msec, 0.0f );
 	}
 
+	// Refilled on the server only, the client gets the number over the network
 	float flMana = m_pBlackMesaPlayer->m_JumpData.m_flLongJumpMana;
 	m_pBlackMesaPlayer->m_JumpData.m_flLongJumpMana = MIN( 100.0f, flMana + sv_long_jump_charge_rate.GetFloat() * frame_msec / 1000.0f );
 
@@ -403,6 +420,7 @@ void CBlackMesaGameMovement::ReduceTimers( void )
 #endif
 #line 363
 
+// Jumping in water: swims up at 100 units per second, or 80 in slime. Also true while held by a barnacle.
 bool CBlackMesaGameMovement::DidWaterJump( void )
 {
 #ifndef CLIENT_DLL
@@ -467,6 +485,7 @@ bool CBlackMesaGameMovement::DidNormalJump( float flGroundFactor, bool bDucked )
 	return true;
 }
 
+// Not used by the game
 bool CBlackMesaGameMovement::DidAirBoostJump( float flGroundFactor, bool bDucked )
 {
 #ifdef _MSC_VER
@@ -510,6 +529,7 @@ bool CBlackMesaGameMovement::DidAirBoostJump( float flGroundFactor, bool bDucked
 #endif
 }
 
+// Once per normal jump. The reasons for a failed long jump are printed in the console.
 bool CBlackMesaGameMovement::DidLongJump( float flGroundFactor, bool bDucked )
 {
 	char szDenySound[] = "Player.DenyWeaponSelection";
@@ -575,6 +595,7 @@ bool CBlackMesaGameMovement::DidLongJump( float flGroundFactor, bool bDucked )
 #line 535
 }
 
+// Not used by the game
 bool CBlackMesaGameMovement::DidDoubleJump( float flGroundFactor, bool bDucked )
 {
 	if ( !sv_jump_double_enabled.GetBool() )
@@ -601,6 +622,7 @@ CBlackMesaGameMovement::CBlackMesaGameMovement()
 {
 }
 
+// The upward speed needed to rise flHeight units
 float CBlackMesaGameMovement::CalcJumpSpeed( float flGroundFactor, float flHeight )
 {
 	return flGroundFactor * sqrt( 2 * sv_gravity.GetFloat() * flHeight );

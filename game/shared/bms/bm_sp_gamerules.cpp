@@ -1,6 +1,7 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
-// Purpose: Black Mesa single player game rules.
+// Purpose: Singleplayer rules: difficulty, auto-aim and explosions. Damage to the player is worked out in
+//			CBlackMesaPlayer::OnTakeDamage.
 //
 //=============================================================================//
 
@@ -25,10 +26,12 @@ extern ConVar sv_turbophysics;
 
 ConVar sv_robust_explosions( "sv_robust_explosions", "1", FCVAR_REPLICATED );
 
+// 1, 2, 3 = easy, normal, hard. Damage done by the player: 1.25, 1.0, 0.75 (skill.cfg)
 ConVar sk_dmg_inflict_scale1( "sk_dmg_inflict_scale1", "1.50", FCVAR_REPLICATED );
 ConVar sk_dmg_inflict_scale2( "sk_dmg_inflict_scale2", "1.00", FCVAR_REPLICATED );
 ConVar sk_dmg_inflict_scale3( "sk_dmg_inflict_scale3", "0.75", FCVAR_REPLICATED );
 
+// Damage done to the player: 0.5, 1.0, 1.5 (skill.cfg)
 ConVar sk_dmg_take_scale1( "sk_dmg_take_scale1", "0.50", FCVAR_REPLICATED );
 ConVar sk_dmg_take_scale2( "sk_dmg_take_scale2", "1.00", FCVAR_REPLICATED );
 ConVar sk_dmg_take_scale3( "sk_dmg_take_scale3", "1.50", FCVAR_REPLICATED );
@@ -91,6 +94,7 @@ void CBM_SP_GameRules::RefreshSkillData( bool forceUpdate )
 	ConVarRef skill( "skill" );
 	SetSkillLevel( skill.IsValid() ? skill.GetInt() : 1 );
 
+	// Puzzles have a difficulty of their own
 	ConVarRef skill_puzzle( "skill_puzzle" );
 	SetSkillPuzzleLevel( skill_puzzle.IsValid() ? skill_puzzle.GetInt() : 1 );
 
@@ -110,6 +114,7 @@ bool CBM_SP_GameRules::ShouldAutoAim( CBasePlayer *pPlayer, edict_t *target )
 	return AutoAimSystem()->IsAutoAimAllowed();
 }
 
+// true = the slower, more exact check of whether an explosion reaches this NPC
 bool CBM_SP_GameRules::ShouldUseRobustRadiusDamage( CBaseEntity *pEntity )
 {
 	if ( !sv_robust_explosions.GetBool() )
@@ -227,6 +232,7 @@ void CBM_SP_GameRules::CreateStandardEntities( void )
 
 void CBM_SP_GameRules::Activate( void )
 {
+	// Only the tram ride (maps starting with bm_c0a0) runs with sv_turbophysics
 	bool bTurboPhysics = !V_strncmp( STRING( gpGlobals->mapname ), "bm_c0a0", 7 );
 	sv_turbophysics.SetValue( bTurboPhysics );
 }

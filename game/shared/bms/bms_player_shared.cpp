@@ -1,6 +1,7 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
-// Purpose: Black Mesa player code shared by the client and server
+// Purpose: Player code that runs on both the client and the server: walk, run and sprint speed, recoil, the
+//			flashlight and the final view angles. The server's network and save tables are here too.
 //
 //=============================================================================//
 
@@ -41,6 +42,8 @@ extern ConVar sv_rollspeed;
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
+// Top speeds in units per second. None can be set above 320, so faster players need a higher limit here.
+// Multiplayer always runs at sv_speed_sprint. sv_speed_mp only counts until the first movement update.
 ConVar sv_speed_sprint( "sv_speed_sprint", "320", FCVAR_NOTIFY|FCVAR_REPLICATED, "", true, 0.0f, true, 320.0f );
 ConVar sv_speed_run( "sv_speed_run", "190", FCVAR_NOTIFY|FCVAR_REPLICATED, "", true, 0.0f, true, 320.0f );
 ConVar sv_speed_walk( "sv_speed_walk", "90", FCVAR_NOTIFY|FCVAR_REPLICATED, "", true, 0.0f, true, 190.0f );
@@ -48,6 +51,7 @@ ConVar sv_speed_mp( "sv_speed_mp", "320", FCVAR_NOTIFY|FCVAR_REPLICATED, "", tru
 ConVar sv_speed_crouch_crop( "sv_speed_crouch_crop", "0.333333333333", FCVAR_NOTIFY|FCVAR_REPLICATED, "", true, 0.0f, true, 1.0f );
 
 #ifndef CLIENT_DLL
+// No code reads these two. The real limits are in CBlackMesaPlayer::PickupObject.
 ConVar sv_max_lift_size( "bm_sv_max_lift_size", "128", FCVAR_DEVELOPMENTONLY|FCVAR_CHEAT );
 ConVar sv_max_lift_mass( "bm_max_lift_mass", "85", FCVAR_DEVELOPMENTONLY|FCVAR_CHEAT );
 
@@ -218,6 +222,7 @@ void CBlackMesaPlayer::GetAimAngles( QAngle &angles )
 	angles += m_recoilPunchAngles;
 }
 
+// No footsteps while walking slowly
 void CBlackMesaPlayer::UpdateStepSound( surfacedata_t *psurface, const Vector &vecOrigin, const Vector &vecVelocity )
 {
 	if ( m_bIsWalking )
@@ -383,6 +388,7 @@ void CBlackMesaPlayer::SharedSpawn()
 	m_flSpawnTime = gpGlobals->curtime;
 }
 
+// Teammates walk through each other (bm_avoidteammates 1)
 bool CBlackMesaPlayer::ShouldCollide( int collisionGroup, int contentsMask ) const
 {
 	if ( collisionGroup == COLLISION_GROUP_PLAYER_MOVEMENT && bm_avoidteammates.GetBool() )
@@ -484,6 +490,7 @@ void CBlackMesaPlayer::FlashlightTurnOff( bool playSound )
 		CPASAttenuationFilter filter( this, "HL2Player.FlashLightOff" );
 		EmitSound( filter, entindex(), "HL2Player.FlashLightOff" );
 
+		// Not sent when the light goes out because the player died
 		FirePlayerProxyOutput( "OnFlashlightOff", variant_t(), this, this );
 	}
 }
@@ -582,6 +589,8 @@ CBlackMesaBaseWeapon *CBlackMesaPlayer::GetActiveBlackMesaWeapon( void ) const
 }
 
 
+// Sprinting is only for singleplayer, needs the suit, and uses no suit power. It stops while standing still,
+// crouched, on a ladder, in the air or in water above the feet.
 bool CBlackMesaPlayer::CanSprint( void ) const
 {
 	if ( g_pGameRules->IsMultiplayer() )
@@ -674,6 +683,7 @@ void CBlackMesaPlayer::StopWalking( void )
 	m_bIsWalking = false;
 }
 
+// Starts and stops sprinting. In multiplayer, or with sv_always_run 1, the sprint key walks slowly instead.
 void CBlackMesaPlayer::SimulateSprint( void )
 {
 	CBlackMesaBaseWeapon *pWeapon = GetActiveBlackMesaWeapon();
@@ -781,6 +791,7 @@ void CBlackMesaPlayer::DoAnimationEvent( PlayerAnimEvent_t event, int nData )
 #line 632
 }
 
+// Needs the suit. FAllowFlashlight() is false in every multiplayer mode.
 bool CBlackMesaPlayer::CanUseFlashlight( void ) const
 {
 #ifdef CLIENT_DLL
@@ -801,6 +812,7 @@ void CBlackMesaPlayer::UpdateFlashlightImpulse( void )
 		return;
 	}
 
+	// impulse 100 = the flashlight key
 	if ( GetImpulse() != 100 )
 		return;
 

@@ -1,6 +1,7 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
-// Purpose: Black Mesa team deathmatch game rules.
+// Purpose: Team deathmatch: marines (team 2) against scientists (team 3). Player models are forced per team, and
+//			the team colours come from cfg/teamplay_colors.txt, looked up by team name.
 //
 //=============================================================================//
 
@@ -45,6 +46,7 @@ const char *CBM_MP_Teamplay_GameRules::GetGameDescription( void )
 	return "Black Mesa: Team Deathmatch";
 }
 
+// Always allowed, so the "Team is full" message never appears
 bool CBM_MP_Teamplay_GameRules::ShouldBlockTeamChange( int iOldTeam, int iNewTeam ) const
 {
 	return false;
@@ -64,6 +66,7 @@ void CBM_MP_Teamplay_GameRulesProxy::Activate( void )
 	BaseClass::Activate();
 }
 
+// Nothing calls this
 int CBM_MP_Teamplay_GameRules::GetHighestScoringTeam( void ) const
 {
 	CTeam *pHighest = GetGlobalTeam( TEAM_MARINES );
@@ -145,6 +148,7 @@ const char *CBM_MP_Teamplay_GameRules::GetChatFormat( bool bTeamOnly, CBasePlaye
 	return pszFormat;
 }
 
+// Friendly fire is off unless mp_friendlyfire is 1. You can always hurt yourself.
 bool CBM_MP_Teamplay_GameRules::FPlayerCanTakeDamage( CBasePlayer *pPlayer, CBaseEntity *pAttacker, const CTakeDamageInfo &info )
 {
 	if ( pAttacker && PlayerRelationship( pPlayer, pAttacker ) == GR_TEAMMATE && !info.IsForceFriendlyFire() )
@@ -261,6 +265,7 @@ BEGIN_SEND_TABLE( CBM_MP_Teamplay_GameRulesProxy, DT_BM_MP_Teamplay_GameRulesPro
 	SendPropDataTable( "blackmesa_mp_teamplay_gamerules_data", 0, &REFERENCE_SEND_TABLE( DT_BM_MP_Teamplay_GameRules ), SendProxy_BM_MP_Teamplay_GameRules ),
 END_SEND_TABLE()
 
+// The facing test is the wrong way round here too, see CBM_MP_GameRules::ArePlayersInSpawnPointPVS
 bool CBM_MP_Teamplay_GameRules::ArePlayersInSpawnPointPVS( CBaseEntity *pSpot )
 {
 	CBaseEntity *pEnt = NULL;
@@ -383,6 +388,7 @@ CCopyableUtlVector< SBodygroupOverride > CBM_MP_Teamplay_GameRules::GetOverrideB
 	return overrides;
 }
 
+// Team names come from mp_teamlist. Its last character is cut off, so it has to end with a semicolon.
 void CBM_MP_Teamplay_GameRules::CreateTeams( void )
 {
 	const char *pszTeamList = teamlist.GetString();
@@ -527,6 +533,7 @@ int CBM_MP_Teamplay_GameRules::IsEntityASpawnpoint( CBaseEntity *pEntity, bool &
 	return iTeam;
 }
 
+// Marines are always mp_marine and scientists mp_scientist_hev, whatever character the player chose
 const char *CBM_MP_Teamplay_GameRules::GetOverrideCharacter( const char *pszCharacter, int iTeam ) const
 {
 	switch ( iTeam )
@@ -548,6 +555,7 @@ bool CBM_MP_Teamplay_GameRules::FPlayerCanRespawn( CBasePlayer *pPlayer )
 	return BaseClass::FPlayerCanRespawn( pPlayer );
 }
 
+// Killing a team mate costs a point (mp_teamplay_ff_penalty 1)
 int CBM_MP_Teamplay_GameRules::IPointsForKill( CBasePlayer *pAttacker, CBasePlayer *pKilled )
 {
 	if ( PlayerRelationship( pAttacker, pKilled ) == GR_TEAMMATE && mp_teamplay_ff_penalty.GetBool() )
@@ -556,6 +564,7 @@ int CBM_MP_Teamplay_GameRules::IPointsForKill( CBasePlayer *pAttacker, CBasePlay
 	return BaseClass::IPointsForKill( pAttacker, pKilled );
 }
 
+// Counts the score of the whole team
 bool CBM_MP_Teamplay_GameRules::CheckFragLimitReached( CBlackMesaPlayer *pPlayer )
 {
 	if ( pPlayer )
@@ -597,6 +606,7 @@ void CBM_MP_Teamplay_GameRules::PlayerKilled( CBasePlayer *pVictim, const CTakeD
 	BaseClass::PlayerKilled( pVictim, info );
 }
 
+// Maps without team spawn points use the deathmatch ones
 int CBM_MP_Teamplay_GameRules::GetFallbackSpawnpointTeam( CBlackMesaPlayer *pPlayer )
 {
 	return 0;

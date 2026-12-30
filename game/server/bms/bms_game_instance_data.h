@@ -22,7 +22,7 @@ struct S_VM_BodygroupOverride
 {
 	string_t	m_iszBodygroup;
 	int			m_nValue;
-	int			m_nSkin;
+	int			m_nSkin;								// despite its name: the view model index
 };
 
 #define MAX_PLAYER_MODEL_SKINS	32

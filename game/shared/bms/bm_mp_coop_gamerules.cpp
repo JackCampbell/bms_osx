@@ -1,6 +1,6 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
-// Purpose: 
+// Purpose: Co-op rules (mp_coop 1): all players are on one side, and a director decides what attacks them
 //
 //=============================================================================//
 
@@ -99,6 +99,7 @@ void CBM_MP_Coop_GameRules::Think( void )
 
 	if ( GetCurrentState() == BM_MP_STATE_ROUND )
 	{
+		// The director only works during a round, not in the warmup
 		m_pDirector->Update( gpGlobals->frametime );
 	}
 

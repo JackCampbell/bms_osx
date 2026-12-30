@@ -1,6 +1,7 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
-// Purpose: Multiplayer kill streak tracking and announcements.
+// Purpose: Kill streaks and the announcer voice. The server counts kills and sends a sound number, the client
+//			plays that sound from the chosen voice pack.
 //
 //=============================================================================//
 
@@ -23,6 +24,7 @@
 #ifndef CLIENT_DLL
 
 static ConVar bm_killstreaks_enabled( "bm_killstreaks_enabled", "1", FCVAR_REPLICATED );
+// Kills less than this many seconds apart count as a multikill
 static ConVar bm_killstreaks_time_spacing( "bm_killstreak_time_spacing", "5.0", 0 );
 
 static CBlackMesaKillStreaks s_BlackMesaKillStreaks;
@@ -149,6 +151,7 @@ const char *CBlackMesaKillStreaks::IdToSoundname( StreakSounds sound )
 	return "";
 }
 
+// bStripPrefix drops the voice pack's name: football.KillStreak.FirstBlood. Unknown names give FIRSTBLOOD.
 CBlackMesaKillStreaks::StreakSounds CBlackMesaKillStreaks::SoundnameToId( const char *pszSoundname, bool bStripPrefix )
 {
 	if ( bStripPrefix )
@@ -241,6 +244,7 @@ void CBlackMesaKillStreaks::HandlePlayerDisconnect( IGameEvent *event )
 	ClearKillStreak( event->GetInt( "userid" ) );
 }
 
+// iPlayer is a user ID here, but an entity index in FireSoundForSinglePlayer
 void CBlackMesaKillStreaks::FireStreakSound( int iPlayer, StreakSounds sound )
 {
 	if ( SuppressSound( sound ) )
@@ -342,6 +346,7 @@ void CBlackMesaKillStreaks::HandlePlayerDeath( IGameEvent *event )
 	if ( iVictim == iAttacker )
 		iAttacker = 0;
 
+	// User IDs go up with every connection, so on a server that runs for long new players get no kill streaks
 	if ( (unsigned int)iVictim > MAX_PLAYERS || (unsigned int)iAttacker > MAX_PLAYERS )
 		return;
 
@@ -425,6 +430,7 @@ void CBlackMesaKillStreaks::HandlePlayerDeath( IGameEvent *event )
 		}
 
 		const char *pszStreak;
+		// Kills without dying
 		switch ( attacker.m_iKills )
 		{
 		case 4:

@@ -1,6 +1,8 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Black Mesa achievements
+// Purpose: Achievements. Those with ACH_LISTEN_MAP_EVENTS are given by the maps through a logic_achievement
+//			entity, those with ACH_LISTEN_KILL_EVENTS here in code. Misspelt names such as BMS_PROFILIC_POPPER
+//			are the real IDs, so don't correct them.
 //
 //=============================================================================//
 

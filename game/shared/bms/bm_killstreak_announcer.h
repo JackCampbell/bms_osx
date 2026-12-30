@@ -1,6 +1,6 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
-// Purpose: Multiplayer kill streak tracking and announcements.
+// Purpose: Kill streaks and the announcer voice in multiplayer
 //
 //=============================================================================//
 
@@ -49,12 +49,12 @@ public:
 		STREAK_GAME_WIN,
 		STREAK_GAME_LOSE,
 		STREAK_GAME_DRAW,
-		STREAK_GAME_TIMEUP,
-		STREAK_GAME_OVER,
+		STREAK_GAME_TIMEUP,								// never played
+		STREAK_GAME_OVER,								// never played
 		STREAK_PLACEMENT_FIRST,
 		STREAK_PLACEMENT_SECOND,
 		STREAK_PLACEMENT_THIRD,
-		STREAK_TEAM_GAINEDLEAD,
+		STREAK_TEAM_GAINEDLEAD,							// this and the next two are never played
 		STREAK_TEAM_TIED,
 		STREAK_TEAM_LOSTLEAD,
 
@@ -125,7 +125,7 @@ private:
 		int		m_iMultiKills;
 	};
 
-	KillStreak_t	m_KillStreaks[ MAX_PLAYERS + 1 ];
+	KillStreak_t	m_KillStreaks[ MAX_PLAYERS + 1 ];	// by user ID
 	bool			m_bFirstBloodAnnounced;
 #endif
 };

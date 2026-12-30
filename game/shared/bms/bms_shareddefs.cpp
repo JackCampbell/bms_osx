@@ -1,6 +1,6 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
-// Purpose: Black Mesa shared definitions and helpers.
+// Purpose: Names behind the ID numbers in bms_shareddefs.h, and Black Mesa's collision group rules
 //
 //=============================================================================//
 
@@ -26,6 +26,9 @@
 #include "tier0/memdbgon.h"
 
 #ifndef CLIENT_DLL
+// How long each lingering damage type stays active on the player, in steps of 2 seconds. No damage is dealt
+// during that time: poison and drowning give health back, the others only keep their HUD icon on.
+// See CBlackMesaPlayer::CheckTimeBasedDamage.
 TimeBasedDamage_t g_timedBasedDamage[CDMG_TIMEBASED] =
 {
 	{ DMG_PARALYZE,		2 },
@@ -167,6 +170,7 @@ const char *ItemIDToClassname( int iItemID )
 	return s_szItemClassNames[iItemID];
 }
 
+// Only pass names that are in the list: the last entry is NULL, so an unknown name crashes in strcmp
 int ClassnameToItemID( const char *pszClassname )
 {
 	for ( int i = 0; i < ITEM_MAX; i++ )
@@ -217,6 +221,7 @@ int ClassnameToDetenatorID( const char *pszClassname )
 }
 
 #ifdef CLIENT_DLL
+// 1 = baby headcrabs block the player's walking. Set the client and server cvar to the same value.
 ConVar dev_bebcrab_block_player_movement_client( "dev_bebcrab_block_player_movement_client", "0", 0 );
 #define dev_bebcrab_block_player_movement dev_bebcrab_block_player_movement_client
 #else
@@ -224,6 +229,8 @@ ConVar dev_bebcrab_block_player_movement_server( "dev_bebcrab_block_player_movem
 #define dev_bebcrab_block_player_movement dev_bebcrab_block_player_movement_server
 #endif
 
+// Called by every game rules class. true = these two collision groups block each other. The groups are sorted
+// first, so collisionGroup0 is always the lower number. The numbers are in hl2_shareddefs.h.
 bool BlackMesaGlobalShouldCollide( int collisionGroup0, int collisionGroup1 )
 {
 	if ( collisionGroup0 > collisionGroup1 )
@@ -234,6 +241,8 @@ bool BlackMesaGlobalShouldCollide( int collisionGroup0, int collisionGroup1 )
 		collisionGroup1 = tmp;
 	}
 
+	// No code puts anything in group 21 or 27. 21 acts like the Gonarch's group here. 27 is an NPC that
+	// passes through players, scripted NPCs, NPC_ACTORs, grenades and others in group 27.
 	if ( ( collisionGroup0 == BMSCOLLISION_GROUP_GONARCH || collisionGroup0 == BMSCOLLISION_GROUP_21 ) &&
 		 ( collisionGroup1 == BMSCOLLISION_GROUP_GONARCH || collisionGroup1 == BMSCOLLISION_GROUP_21 ) )
 		return false;
@@ -247,6 +256,7 @@ bool BlackMesaGlobalShouldCollide( int collisionGroup0, int collisionGroup1 )
 	if ( !dev_bebcrab_block_player_movement.GetBool() && collisionGroup0 == COLLISION_GROUP_PLAYER_MOVEMENT && collisionGroup1 == BMSCOLLISION_GROUP_BABYCRAB )
 		return false;
 
+	// NPC_ACTOR = an NPC the player can walk through
 	if ( collisionGroup1 == COLLISION_GROUP_NPC_ACTOR )
 	{
 		if ( collisionGroup0 == COLLISION_GROUP_PLAYER || collisionGroup0 == COLLISION_GROUP_PLAYER_MOVEMENT )
@@ -264,6 +274,7 @@ bool BlackMesaGlobalShouldCollide( int collisionGroup0, int collisionGroup1 )
 		return false;
 	}
 
+	// Grenades pass through players, NPC_ACTORs and scripted NPCs, but hit normal NPCs
 	if ( collisionGroup1 == BMSCOLLISION_GROUP_GRENADE )
 	{
 		if ( collisionGroup0 == COLLISION_GROUP_PLAYER ||
@@ -282,6 +293,8 @@ bool BlackMesaGlobalShouldCollide( int collisionGroup0, int collisionGroup1 )
 			return false;
 	}
 
+	// From here on grenades and projectiles follow the normal projectile rules: no debris, dropped weapons or
+	// other projectiles
 	if ( collisionGroup0 == BMSCOLLISION_GROUP_GRENADE || collisionGroup0 == BMSCOLLISION_GROUP_PROJECTILE )
 		collisionGroup0 = COLLISION_GROUP_PROJECTILE;
 
@@ -364,6 +377,7 @@ bool BlackMesaGlobalShouldCollide( int collisionGroup0, int collisionGroup1 )
 		return false;
 	}
 
+	// prop_dynamic with its "ignore NPC collisions" setting on: only NPCs pass through it
 	if ( collisionGroup1 == BMSCOLLISION_GROUP_DYNAMIC_PROP )
 	{
 		if ( collisionGroup0 == COLLISION_GROUP_NPC ||
@@ -378,6 +392,7 @@ bool BlackMesaGlobalShouldCollide( int collisionGroup0, int collisionGroup1 )
 }
 
 #ifndef CLIENT_DLL
+// Breakables with 10 health or less. Ground bots walk straight into these and break them.
 bool IsFlimsy( CBaseEntity *pEntity )
 {
 	if ( pEntity->GetCollisionGroup() != COLLISION_GROUP_BREAKABLE_GLASS && pEntity->GetCollisionGroup() != COLLISION_GROUP_NONE )
@@ -402,6 +417,8 @@ bool IsFlimsy( CBaseEntity *pEntity )
 #include "bms_usermessages.inc"
 #endif
 
+// Names of the DMG_ bits, used for the HUD's damage icons (vgui/hud/damage_<name>). Lookups stop at the
+// AIRBOAT entry because its name is NULL, so DISSOLVE, BUCKSHOT and the others after it are never found.
 static const tokenset_t< unsigned int > s_damageClassNames[] =
 {
 	{ "GENERIC",				DMG_GENERIC },

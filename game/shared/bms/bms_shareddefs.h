@@ -1,6 +1,7 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
-// Purpose: Black Mesa shared definitions and helpers.
+// Purpose: ID numbers for weapons, items, ammo and projectiles, and the rules for what collides with what.
+//			The IDs are places in the name lists in bms_shareddefs.cpp, so keep both in the same order.
 //
 //=============================================================================//
 
@@ -39,7 +40,7 @@ enum BlackMesaWeaponID_t
 	WEAPON_SNARK,
 	WEAPON_TAU,
 	WEAPON_TRIPMINE,
-	WEAPON_HEADCRAB,
+	WEAPON_HEADCRAB,									// the headcrab on the player's face
 	WEAPON_ASSASSIN_GLOCK,
 
 	WEAPON_MAX
@@ -74,6 +75,8 @@ enum BMDetenatorID
 	DETENATOR_MAX
 };
 
+// Lengths of the name lists. AMMO_MAX must equal the number of ammo types in bms_ammodef.cpp + 1, or the game
+// stops with an error at startup.
 #define ITEM_MAX		30
 #define AMMO_MAX		17
 
@@ -111,7 +114,7 @@ bool IsFlimsy( CBaseEntity *pEntity );
 struct TimeBasedDamage_t
 {
 	int		bitsDamage;
-	byte	nDuration;
+	byte	nDuration;									// in steps of 2 seconds
 };
 extern TimeBasedDamage_t g_timedBasedDamage[CDMG_TIMEBASED];
 #endif

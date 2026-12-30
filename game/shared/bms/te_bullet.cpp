@@ -1013,7 +1013,8 @@ void CBaseCombatCharacter::FireWeaponBullets( const Vector &vecOrigin, const QAn
 
 	// Of the guns fired here, only the shotgun's secondary attack can gib a living target. Without this test its
 	// primary could too; other guns also need DMG_BULLET added to BM_DMG_GIBCORPSE in the game rules.
-	// Corpses ignore DMG_NEVERGIB, so any shotgun blast can gib them (bms_gib_manager_client.cpp).
+	// Corpses ignore DMG_NEVERGIB, but one pellet has to do 10 damage: shipped pellets do 7, or 10 in multiplayer
+	// (bms_gib_manager_client.cpp).
 	if ( !( iWeaponID == WEAPON_SHOTGUN && iMode == 1 ) )
 		iDamageType |= DMG_NEVERGIB;
 

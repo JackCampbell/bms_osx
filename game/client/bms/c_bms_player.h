@@ -1,6 +1,6 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Client side of the Black Mesa player.
+// Purpose: The client's copy of the player. The server side is in bms_player.h.
 //
 //=============================================================================//
 
@@ -100,16 +100,16 @@ public:
 	virtual void			BuildTransformations( CStudioHdr *pStudioHdr, Vector *pos, Quaternion q[], const matrix3x4_t &cameraTransform, int boneMask, CBoneBitList &boneComputed );
 	virtual C_BaseAnimating	*BecomeRagdollOnClient( const SClientRagdollParams &params );
 	virtual void			UpdateClientSideAnimation( void );
-	virtual void			UnknownVirtual318( void );
+	virtual void			UnknownVirtual318( void );	// the local player's entity arrived
 	virtual bool			CreateMove( float flInputSampleTime, CUserCmd *pCmd );
 	virtual IRagdoll		*GetRepresentativeRagdoll( void ) const;
 	virtual void			PreThink( void );
 	virtual float			GetFOV( void );
-	virtual bool			UnknownVirtual390( void );
+	virtual bool			UnknownVirtual390( void );	// always false
 	virtual void			CalcInEyeCamView( Vector &eyeOrigin, QAngle &eyeAngles, float &fov );
 	virtual void			CalcDeathCamView( Vector &eyeOrigin, QAngle &eyeAngles, float &fov );
 
-	// New virtuals of retail slots 408-421; the Virtual_<addr> one is not identified yet.
+	// New in this class, not in C_BasePlayer
 	virtual void			ResetFlexWeights( CStudioHdr *pStudioHdr );
 	virtual void			ClientPlayerRespawn( void );
 	virtual float			GetSpawnTime( void ) const;
@@ -121,7 +121,7 @@ public:
 	virtual bool			FlashlightTurnOn( bool bPlaySound = false );
 	virtual void			FlashlightTurnOff( bool bPlaySound = false );
 	virtual Vector			GetRagdollEyePosition( void );
-	virtual int				Virtual_3b2120( void );
+	virtual int				Virtual_3b2120( void );		// always 0, nothing calls it
 	virtual bool			TestMove( const Vector &pos, float fVertDist, float radius, const Vector &objPos, const Vector &objDir );
 	virtual bool			ShouldDrawThisPlayer( void );
 

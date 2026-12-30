@@ -1,6 +1,7 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
-// Purpose: Special handling for hl2 usable ladders
+// Purpose: Ladders. Two kinds work: Half-Life 2's func_useableladder, tried first, and Half-Life 1 style brush
+//			ladders you climb by walking into them.
 //
 //=============================================================================//
 #include "cbase.h"
@@ -18,7 +19,9 @@ static ConVar sv_autoladderdismount( "sv_autoladderdismount", "1", FCVAR_REPLICA
 static ConVar sv_ladderautomountdot( "sv_ladderautomountdot", "0.4", FCVAR_REPLICATED, "When auto-mounting a ladder by looking up its axis, this is the tolerance for looking now directly along the ladder axis." );
 
 static ConVar sv_ladder_useonly( "sv_ladder_useonly", "0", FCVAR_REPLICATED, "If set, ladders can only be mounted by pressing +USE" );
+// Brush ladders only, and only when getting on from the ground: look within 60 degrees of the ladder
 static ConVar sv_ladder_mount_dot( "sv_ladder_mount_dot", "0.5", FCVAR_REPLICATED | FCVAR_CHEAT, "Minimum 2D dot product from player's view to a ladder to be able to grab it" );
+// Nothing reads these three
 static ConVar sv_ladder_console_controls( "sv_ladder_console_controls", "0", FCVAR_REPLICATED, "Use absolute (up is always up and down always down) ladder controls." );
 static ConVar sv_ladder_autocenter( "sv_ladder_autocenter", "1", FCVAR_REPLICATED, "Auto-center players on ladders." );
 static ConVar sv_ladder_horizon( "sv_ladder_horizon", "-0.3", FCVAR_REPLICATED );
@@ -122,6 +125,7 @@ bool CHL2GameMovement::LadderMove_HL1_Ladder( void )
 		player->SetMoveType( MOVETYPE_WALK );
 		player->SetMoveCollide( MOVECOLLIDE_DEFAULT );
 
+		// Jumping off pushes the player straight away from the ladder at 270 units per second
 		VectorScale( pm.plane.normal, 270, mv->m_vecVelocity );
 	}
 	else
@@ -466,6 +470,7 @@ bool CHL2GameMovement::OnLadder( trace_t &trace )
 			vecLadderNormal.z = 0.0f;
 			vecLadderNormal.NormalizeInPlace();
 			vecTraceNormal.NormalizeInPlace();
+			// func_simpleladder can only be climbed from the side it faces, within about 25 degrees
 			if ( vecLadderNormal.z < 1.0f && DotProduct( vecLadderNormal, vecTraceNormal ) < 0.9f )
 				return false;
 		}

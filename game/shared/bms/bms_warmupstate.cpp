@@ -1,6 +1,7 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
-// Purpose: 
+// Purpose: The warmup before the first round: mp_warmup_time seconds of normal play, then everybody is frozen for
+//			mp_warmup_intermission_time seconds, then the round starts.
 //
 //=============================================================================//
 
