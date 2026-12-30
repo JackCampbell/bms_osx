@@ -1,7 +1,10 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Material proxies: lerp $srcvar1 -> $srcvar2 by the animation cycle
-//			of the bound entity.
+// Purpose: Material proxies AnimCycle and AnimCycleBias: blend a value over the current animation.
+//			The result starts at srcVar2 and ends at srcVar1.
+//			Parameters: srcVar1, srcVar2, resultVar, offset (cycle at which srcVar1 is reached, default 1)
+//			and, for AnimCycleBias only, bias (default 0.6; 0.5 = straight line, higher = stays near srcVar2 longer).
+//			On anything that is not animated the result is 0.
 //
 //=============================================================================//
 

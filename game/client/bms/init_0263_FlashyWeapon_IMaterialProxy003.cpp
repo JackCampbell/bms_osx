@@ -1,6 +1,8 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Weapon flash material proxy (fades over the attack animations).
+// Purpose: Material proxy FlashyWeapon: 1 at the start of the view model's primary or secondary attack
+//			animation, falling to 0 at its end; otherwise 0. Parameter: resultVar.
+//			Only for animated models: OnBind does not check for others and would crash.
 //
 //=============================================================================//
 

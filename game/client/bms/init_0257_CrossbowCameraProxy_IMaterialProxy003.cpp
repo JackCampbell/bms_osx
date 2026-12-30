@@ -1,6 +1,9 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Crossbow scope camera material proxy (tints follow the zoom)
+// Purpose: Material proxy CrossbowCameraProxy: blends $envmaptint and $selfillumtint of the scope lens while
+//			the player goes in and out of ironsights. The material must have both.
+//			Parameters, each "r g b": envZoom and envDefault for $envmaptint, fullbrightZoom and
+//			fullbrightDefault for $selfillumtint. Zoom = in ironsights.
 //
 //=============================================================================//
 
@@ -58,6 +61,7 @@ void CCrossbowCameraMaterialProxy::OnBind( void *pC_BaseEntity )
 	if ( !pPlayer )
 		return;
 
+	// Driven by the weapon the local player holds, whichever entity uses the material.
 	C_BlackMesaBaseWeapon *pWeapon = ToBlackMesaPlayer( pPlayer )->GetActiveBlackMesaWeapon();
 	if ( !pWeapon || !pWeapon->Has3DScope() )
 		return;

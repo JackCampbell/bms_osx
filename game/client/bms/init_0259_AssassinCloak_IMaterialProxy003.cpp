@@ -1,7 +1,7 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Material proxy: the female assassin's cloak blend, for the NPC itself and for the
-//			weapons it holds.
+// Purpose: Material proxy AssassinCloak: the female assassin's cloak blend, for the NPC itself and for the
+//			weapons it holds. Parameter: resultVar, 0 to 0.99. On any other entity the result is 0.
 //
 //=============================================================================//
 

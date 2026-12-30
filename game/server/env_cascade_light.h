@@ -59,9 +59,10 @@ private:
 	CNetworkVar( bool, m_bUseLightEnvAngles );
 
 	CNetworkColor32( m_LightColor );
-	CNetworkVar( int, m_LightColorScale );
-	CNetworkVar( float, m_flMaxShadowDist );
+	CNetworkVar( int, m_LightColorScale );				// brightness, 255 = 1
+	CNetworkVar( float, m_flMaxShadowDist );			// key "maxshadowdistance", units
 
+	// Softness of the shadow edges in cascade 1, 2 and 3; the static shadows use the third.
 	CNetworkVar( float, m_fLightRadius1 );
 	CNetworkVar( float, m_fLightRadius2 );
 	CNetworkVar( float, m_fLightRadius3 );
@@ -74,14 +75,14 @@ private:
 	CNetworkVar( float, m_fViewModelDepthbias );
 	CNetworkVar( float, m_fViewModelSlopescaledepthbias );
 
-	CNetworkVar( bool, m_bBoundsReady );
+	CNetworkVar( bool, m_bBoundsReady );				// false in CSMVolumeMode 1 = no sun shadows at quality 0 to 3
 	CNetworkVector( m_vecBounds_Min );
 	CNetworkVector( m_vecBounds_Max );
 	CNetworkVar( bool, m_bStaticCacheDirty );
 	CNetworkVector( m_vecSceneBounds_Min );
 	CNetworkVector( m_vecSceneBounds_Max );
 	CNetworkVar( bool, m_bCSMVolumeManualMode );
-	CNetworkVar( bool, m_bXenMap );
+	CNetworkVar( bool, m_bXenMap );						// map name starts with bm_c4 or bm_c5
 
 	void UpdateEnvLight();
 

@@ -1,6 +1,7 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Decal trails: strips of a material laid along the surfaces a trace sweeps over
+// Purpose: Decal trails: strips of a material laid along the surfaces a trace sweeps over. The gluon beam
+//			burns two of them. Call AddTrace every frame while firing and Break when firing stops.
 //
 //=============================================================================//
 
@@ -18,14 +19,15 @@ typedef CGameTrace trace_t;
 
 struct DecalTrailParams_t
 {
+	// Decal dropped at the start of the trail and now and then along it; NULL = none.
 	const char	*m_pszDecal;
 	const char	*m_pszMaterial;
-	float		m_flLife;
-	float		m_flWidth;
-	float		m_flTexTile;
-	bool		m_bFade;
-	bool		m_bShrink;
-	Vector		m_vecColor;
+	float		m_flLife;								// $dtrail_life, seconds, default 0.75
+	float		m_flWidth;								// $dtrail_width, units, default 16
+	float		m_flTexTile;							// $dtrail_textile, texture repeats per unit, default 0.01
+	bool		m_bFade;								// $dtrail_fade, default 1
+	bool		m_bShrink;								// $dtrail_shrink, gets narrower with age, default 1
+	Vector		m_vecColor;								// $dtrail_color, default 1 1 1
 };
 
 class CDecalTrail

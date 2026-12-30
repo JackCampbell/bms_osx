@@ -1,6 +1,6 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Black Mesa view renderer (HUD post-processing, screen-space post effect)
+// Purpose: Black Mesa view renderer: HUD glow and scanlines, and the damage and geiger screen effect
 //
 //=============================================================================//
 
@@ -31,13 +31,15 @@
 
 extern bool s_bCanAccessCurrentView;
 
+// 0 = no glow and no scanlines on the HUD.
 ConVar hud_post( "hud_post", "1", FCVAR_CHEAT | FCVAR_DEVELOPMENTONLY );
 ConVar hud_post_bloom( "hud_post_bloom", "4.0", FCVAR_CHEAT | FCVAR_DEVELOPMENTONLY );
 ConVar hud_post_bloom_influence( "hud_post_bloom_influence", "8", FCVAR_CHEAT | FCVAR_DEVELOPMENTONLY );
 ConVar hud_post_scanline_influence( "hud_post_scanline_influence", "0.5", FCVAR_CHEAT | FCVAR_DEVELOPMENTONLY );
 ConVar hud_post_scanline_bloom_influence( "hud_post_scanline_bloom_influence", "1", FCVAR_CHEAT | FCVAR_DEVELOPMENTONLY );
+// The shader gets the screen height divided by this.
 ConVar hud_scanline_size( "hud_scanline_size", "128", FCVAR_CHEAT | FCVAR_DEVELOPMENTONLY );
-ConVar cl_depth_max( "cl_depth_max", "4096", FCVAR_CHEAT | FCVAR_DEVELOPMENTONLY );
+ConVar cl_depth_max( "cl_depth_max", "4096", FCVAR_CHEAT | FCVAR_DEVELOPMENTONLY );	// not used
 
 CLIENTEFFECT_REGISTER_BEGIN( PrecacheHUDPostProcessingEffects )
 CLIENTEFFECT_MATERIAL( "dev/hud_scanlines" )
@@ -101,6 +103,8 @@ void CBlackMesaViewRender::RenderHudPostProcessing( const CViewSetup &view )
 	if ( !pDownsample || !pBlurX || !pBlurY || !pScanlines || !pHudTexture || !pSmallFB0 || !pSmallFB1 )
 		return;
 
+	// HUD elements registered in the render group "nopostprocess" are hidden during this pass, so they get
+	// no glow. The group is unlocked again at the end.
 	int iRenderGroup = gHUD.LookupRenderGroupIndexByName( "nopostprocess" );
 	gHUD.LockRenderGroup( iRenderGroup );
 	UPDATE_HUD_ELEMENT_VISIBILITY()
@@ -142,6 +146,7 @@ void CBlackMesaViewRender::RenderHudPostProcessing( const CViewSetup &view )
 
 	int nViewWide = view.width;
 	int nViewTall = view.height;
+	// The glow is made at a quarter of the resolution: shrink, blur sideways, blur up and down.
 	int nWide = nViewWide / 4;
 	int nTall = nViewTall / 4;
 	int nX, nY, nW, nH;

@@ -1,6 +1,10 @@
 //========= Copyright © 1996-2010, Valve Corporation, All rights reserved. ============//
 //
-// Purpose: global dynamic light with cascaded shadow mapping
+// Purpose: env_cascade_light, the entity that turns on real-time sun shadows. A map without one has none.
+//
+// It only holds settings and networks them; c_env_cascade_light.cpp draws the shadows.
+// Color, brightness and direction are taken from light_environment (lights.cpp), not from this entity.
+// env_cascade_volume, at the end of the file, is a box that limits the area with static sun shadows.
 //
 // $NoKeywords: $
 //=============================================================================//
@@ -18,7 +22,9 @@
 
 void SendProxy_Color32ToInt32( const SendProp *pProp, const void *pStruct, const void *pData, DVariant *pOut, int iElement, int objectID );
 
+// Does nothing: LevelInitPostEntity below returns on every path, no entity is created.
 ConVar cl_csm_auto_entity( "cl_csm_auto_entity", "1", 0, "" );
+// 1 = maps with a Xen name (see Spawn) use the whole world as shadow volume, like other maps.
 ConVar cl_csm_server_side_fail_safe_active( "cl_csm_server_side_fail_safe_active", "0", FCVAR_GAMEDLL, "" );
 
 CCascadeLight *g_pCascadeLight;
@@ -27,6 +33,7 @@ LINK_ENTITY_TO_CLASS(env_cascade_light, CCascadeLight);
 
 BEGIN_DATADESC( CCascadeLight )
 
+	// "enabled" has no effect, Spawn overwrites it from StartDisabled.
 	DEFINE_KEYFIELD( m_bEnabled,		FIELD_BOOLEAN, "enabled" ),
 	DEFINE_KEYFIELD( m_bStartDisabled,	FIELD_BOOLEAN, "StartDisabled" ),
 	DEFINE_FIELD( m_bUseLightEnvAngles, FIELD_BOOLEAN ),
@@ -37,6 +44,8 @@ BEGIN_DATADESC( CCascadeLight )
 	DEFINE_KEYFIELD( m_fLightRadius1, FIELD_FLOAT, "LightRadius1" ),
 	DEFINE_KEYFIELD( m_fLightRadius2, FIELD_FLOAT, "LightRadius2" ),
 	DEFINE_KEYFIELD( m_fLightRadius3, FIELD_FLOAT, "LightRadius3" ),
+	// Depthbias1 to 3 and Slopescaledepthbias1 to 3 reach the client, but nothing reads them there.
+	// The shadow pass uses the cvars cl_csm_depthbias_c0 to c3 and cl_csm_slopescaledepthbias_c0 to c3.
 	DEFINE_KEYFIELD( m_fDepthbias1, FIELD_FLOAT, "Depthbias1" ),
 	DEFINE_KEYFIELD( m_fDepthbias2, FIELD_FLOAT, "Depthbias2" ),
 	DEFINE_KEYFIELD( m_fDepthbias3, FIELD_FLOAT, "Depthbias3" ),
@@ -45,6 +54,7 @@ BEGIN_DATADESC( CCascadeLight )
 	DEFINE_KEYFIELD( m_fSlopescaledepthbias3, FIELD_FLOAT, "Slopescaledepthbias3" ),
 	DEFINE_KEYFIELD( m_fViewModelDepthbias, FIELD_FLOAT, "ViewModelDepthbias" ),
 	DEFINE_KEYFIELD( m_fViewModelSlopescaledepthbias, FIELD_FLOAT, "ViewModelSlopescaledepthbias" ),
+	// 0 = the static shadows follow the player, 1 = they cover a box set with the SetCSMVolume inputs.
 	DEFINE_KEYFIELD( m_bCSMVolumeManualMode, FIELD_BOOLEAN, "CSMVolumeMode" ),
 	DEFINE_FIELD( m_bBoundsReady, FIELD_BOOLEAN ),
 	DEFINE_FIELD( m_vecBounds_Min, FIELD_VECTOR ),
@@ -97,6 +107,8 @@ IMPLEMENT_SERVERCLASS_ST_NOBASE(CCascadeLight, DT_CascadeLight)
 	SendPropBool(SENDINFO(m_bXenMap) ),
 END_SEND_TABLE()
 
+// The last light_environment that spawned. Never reset, so a later map without a light_environment still
+// gets the sun of the map before it.
 float CCascadeLight::m_flEnvLightShadowPitch;
 QAngle CCascadeLight::m_EnvLightShadowAngles;
 bool CCascadeLight::m_bEnvLightShadowValid;
@@ -174,6 +186,7 @@ void CCascadeLight::OnRestore()
 
 bool CCascadeLight::KeyValue( const char *szKeyName, const char *szValue )
 {
+	// The color key is read by nothing; light_environment sets the color.
 	if ( FStrEq( szKeyName, "color" ) )
 	{
 		/* unused?
@@ -189,6 +202,7 @@ bool CCascadeLight::KeyValue( const char *szKeyName, const char *szValue )
 	{
 		QAngle angles;
 		UTIL_StringToVector( angles.Base(), szValue );
+		// "0 0 0" counts as not set.
 		if (angles == vec3_angle)
 		{
 			angles.Init( 50, 43, 0 );
@@ -248,6 +262,8 @@ void CCascadeLight::Spawn( void )
 	m_vecBounds_Min.GetForModify() = Vector( -1.0f, -1.0f, -1.0f );
 	m_vecBounds_Max.GetForModify() = Vector( 1.0f, 1.0f, 1.0f );
 
+	// Any map whose name starts with bm_c4 or bm_c5 is treated as Xen. There the volume is not set here, and
+	// without CSMVolumeMode 1 the client draws no sun shadows at all. Mind this when naming your own maps.
 	char szMapName[512];
 	strcpy( szMapName, STRING( gpGlobals->mapname ) );
 	char *pszMapName = Q_strlower( szMapName );
@@ -299,6 +315,7 @@ void CCascadeLight::MyThink()
 {
 	if ( !m_bCSMVolumeManualMode && !cl_csm_server_side_fail_safe_active.GetBool() && m_bXenMap )
 	{
+		// Repeats four times a second for the whole map.
 		Msg( "CCascadeLight:: CSM_Volume_Mode AUTO IS NOT ALLOWED ON XEN. \n" );
 		Warning( "CCascadeLight:: CSM_Volume_Mode AUTO IS NOT ALLOWED ON XEN \n" );
 		SetNextThink( gpGlobals->curtime + 0.25f );
@@ -333,6 +350,7 @@ void CCascadeLight::OnDeactivate()
 //------------------------------------------------------------------------------
 // Input values
 //------------------------------------------------------------------------------
+// Only visible with uselightenvangles 0, otherwise the direction of light_environment is used.
 void CCascadeLight::InputSetAngles( inputdata_t &inputdata )
 {
 	const char *pAngles = inputdata.value.String();
@@ -368,6 +386,8 @@ void CCascadeLight::InputDisable( inputdata_t &inputdata )
 	}
 }
 
+// Lasts until the next Enable, Disable or LightColorScale input: they all call UpdateEnvLight, which puts
+// the color of light_environment back.
 void CCascadeLight::InputSetLightColor( inputdata_t &inputdata )
 {
 	m_LightColor = inputdata.value.Color32();
@@ -375,6 +395,7 @@ void CCascadeLight::InputSetLightColor( inputdata_t &inputdata )
 
 void CCascadeLight::InputSetLightColorScale( inputdata_t &inputdata )
 {
+	// UpdateEnvLight overwrites the new value at once, so this input changes nothing.
 	m_LightColorScale = inputdata.value.Int();
 	if ( g_pCascadeLight )
 	{
@@ -382,6 +403,8 @@ void CCascadeLight::InputSetLightColorScale( inputdata_t &inputdata )
 	}
 }
 
+// The box is the bounding box of the entity whose output fired this input, for example a trigger.
+// Fire it from an output with an activator: pActivator is used without a NULL check.
 void CCascadeLight::InputSetCSMVolume( inputdata_t &inputdata )
 {
 	if ( !m_bCSMVolumeManualMode )
@@ -401,6 +424,8 @@ void CCascadeLight::InputSetCSMVolume( inputdata_t &inputdata )
 
 	m_vecBounds_Min.GetForModify() = vecMins;
 	m_vecBounds_Max.GetForModify() = vecMaxs;
+	// The flag starts as true and the server never clears it, so this changes nothing that is sent.
+	// The client clears its own copy after redrawing the static shadows.
 	m_bStaticCacheDirty.GetForModify() = true;
 #ifdef _MSC_VER
 	m_bBoundsReady = true;
@@ -470,6 +495,7 @@ void CCascadeLight::InputSetCSMVolumeViaCSMVolumeEntity( inputdata_t &inputdata 
 	}
 
 	CCSMVolume *pVolume = static_cast< CCSMVolume * >( pEntity );
+	// The Radius keys are full widths: the box reaches half of each value from the entity.
 	Vector vecSize( pVolume->m_fSizeX, pVolume->m_fSizeY, pVolume->m_fSizeZ );
 	Vector vecOrigin = pVolume->GetAbsOrigin();
 	Vector vecHalfSize = vecSize * 0.5f;
@@ -497,6 +523,7 @@ void CCascadeLight::SetLightColor( int r, int g, int b, int a )
 
 	m_EnvLightColor.a = 0; // use light scale as potentially > 255
 
+	// 4th number of the "_light" key; 255 = brightness 1
 	m_EnvLightColorScale = a;
 
 	if ( g_pCascadeLight )
@@ -505,6 +532,7 @@ void CCascadeLight::SetLightColor( int r, int g, int b, int a )
 	}
 }
 
+// Nothing calls this.
 void CCascadeLight::SetEnabled( bool bEnable )
 {
 	m_bEnabled = bEnable;

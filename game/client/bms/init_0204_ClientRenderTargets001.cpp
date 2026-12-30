@@ -1,6 +1,8 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Black Mesa client render targets (HUD and depth of field).
+// Purpose: Black Mesa client render targets. _rt_Hud holds the HUD while CBlackMesaViewRender adds the glow
+//			and scanlines. The client code never draws into or reads the two depth of field targets.
+//			Creating them also creates the targets of CNewRenderer and CNewPostProcess (LevelInit below).
 //
 //=============================================================================//
 

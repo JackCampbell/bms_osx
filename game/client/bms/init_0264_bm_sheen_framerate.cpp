@@ -1,6 +1,9 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Animated sheen sweeping across pickups, tinted with the local player's team colour
+// Purpose: Material proxy AnimatedWeaponSheen: sheen sweeping across pickups along their longest side, tinted
+//			with the local player's team colour. Black on everything that is not a pickup.
+//			Parameters: animatedTextureVar and animatedTextureFrameNumVar. The material also needs every
+//			$sheen variable that Init looks up.
 //
 //=============================================================================//
 
@@ -77,6 +80,8 @@ void CProxyAnimatedWeaponSheen::OnBind( void *pC_BaseEntity )
 		return;
 	}
 
+	// Measured once, on the first pickup drawn with the material. Models of different size that share a
+	// material all get the size of the first.
 	if ( m_flMaskScaleX < 0 )
 	{
 		Vector mins, maxs;
@@ -132,6 +137,7 @@ void CProxyAnimatedWeaponSheen::OnBind( void *pC_BaseEntity )
 	if ( !BlackMesaMPTeamplayGameRules() || !BlackMesaMPTeamplayGameRules()->GetTeamColor( pPlayer->GetTeamNumber(), clrTeam ) )
 		clrTeam.SetColor( 255, 176, 0, 255 );
 
+	// Integer division: a channel is 1 at exactly 255 and 0 below. The orange 255 176 0 comes out pure red.
 	float flTint[4] = { (float)( clrTeam.r() / 255 ), (float)( clrTeam.g() / 255 ), (float)( clrTeam.b() / 255 ), 1.0f };
 	m_pSheenTintVar->SetVecValue( flTint, 4 );
 	m_AnimatedTextureFrameNumVar->SetIntValue( intFrame );

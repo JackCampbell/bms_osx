@@ -360,7 +360,7 @@ public:
 
 	void InputApplySettings( inputdata_t &inputdata );
 
-	int					m_iUnknown368;			// 0x368, zeroed by the constructor
+	int					m_iUnknown368;			// 0x368, zeroed by the constructor	// not used
 	int					m_nLightType;			// 0x36c
 	string_t			m_szNameTarget;			// 0x370
 	float				m_fTimeToChangeInSec;	// 0x374

@@ -2,6 +2,7 @@
 //
 // Purpose: Black Mesa's deferred renderer: gbuffer lights, shadow maps and the
 //			pools of code-created (dynamic) point and spot lights.
+//			newrenderer.h explains the light kinds, limits and costs.
 //
 //=============================================================================//
 
@@ -25,6 +26,7 @@
 #include "tier0/memdbgon.h"
 
 ConVar nr_debug_shadow_render_internal_disable( "nr_debug_shadow_render_internal_disable", "0", FCVAR_CHEAT, "" );
+// nr_lights_quality sets the next three at every map load. To pick them yourself set this to 1.
 ConVar nr_dev_lights_quality_override( "nr_dev_lights_quality_override", "0", 0, "0-1" );
 ConVar nr_dev_gb_debug_type( "nr_dev_gb_debug_type", "4", 0, "(0-4)  0:DepthOnly 1:GBuffer_Fast 2:GBuffer_Fast2 3:GBuffer_Fast3 4:Gbuffer_Slow", true, 0.0f, true, 4.0f );
 ConVar nr_dev_gb_quality( "nr_dev_gb_quality", "2", 0, "(0-2)", true, 0.0f, true, 2.0f );
@@ -33,16 +35,24 @@ ConVar nr_gbuffer_for_secondary_cams_enabled( "nr_gbuffer_for_secondary_cams_ena
 ConVar nr_gbuffer_for_secondary_cams_quality( "nr_gbuffer_for_secondary_cams_quality", "-1", 0, "-1:Auto 0: POTATO 1: Low 2: Medium 3: High 4:VeryHigh 5:INSANE 6:DevOnly(UnCompressed)", true, -1.0f, true, 6.0f );
 ConVar nr_gbuffer_for_reflection_enabled( "nr_gbuffer_for_reflection_enabled", "1", 0 );
 ConVar nr_gbuffer_for_refraction_enabled( "nr_gbuffer_for_refraction_enabled", "1", 0 );
+// On only when it is exactly 847 (and nr_shadow_active exactly 666). Any other value, 1 too, means off.
 ConVar nr_lights_active( "nr_lights_active", "847", FCVAR_HIDDEN );
 ConVar nr_lights_quality( "nr_lights_quality", "4", FCVAR_ARCHIVE, "0: POTATO 1: Low 2: Medium 3: High 4:VeryHigh 5:INSANE 6:DevOnly(UnCompressed)", true, 0.0f, true, 6.0f );
+// Whether the map's newlights_gbuffersettings entity is obeyed: at 0 its three Disable keys do nothing.
+// Its 4-way blend key has its own switch, on by default.
 ConVar nr_allow_hammer_nerfs( "nr_allow_hammer_nerfs", "0", 0, "0:OFF 1:ON 2:FORCED" );
 ConVar nr_allow_hammer_nerfs_4ways( "nr_allow_hammer_nerfs_4ways", "1", 0, "0:OFF 1:ON 2:FORCED" );
 ConVar nr_fps_spam( "nr_fps_spam", "0", 0, "DevOnly Perf Numbers aren't Accurate" );
 ConVar nr_shadow_active( "nr_shadow_active", "666", FCVAR_HIDDEN );
+// 0: no shadows, no cookies. 1: static shadows without props or doors, no cookies. 2: adds static props,
+// doors and cookies. 3: adds stationary and dynamic lights, still without moving models. 4: everything.
+// The flashlight's shadow has everything in it from 1 up.
 ConVar nr_shadow_quality( "nr_shadow_quality", "4", FCVAR_ARCHIVE, "0: OFF 1: POTATO 2: Low 3: Medium 4: High", true, 0.0f, true, 4.0f );
 ConVar nr_shadow_res( "nr_shadow_res", "0", FCVAR_ARCHIVE, "0: High 1: Medium 2: Low 3: POTATO", true, 0.0f, true, 3.0f );
+// 1: 16384x16384 atlas whatever nr_shadow_res says.
 ConVar nr_shadow_res_dkvk( "nr_shadow_res_dkvk", "0", 0, "0" );
-ConVar nr_shadow_filter_quality( "nr_shadow_filter_quality", "2", FCVAR_ARCHIVE, "0: Low 1: Medium 2: High 3: INSANE ", true, 0.0f, true, 3.0f );
+ConVar nr_shadow_filter_quality( "nr_shadow_filter_quality", "2", FCVAR_ARCHIVE, "0: Low 1: Medium 2: High 3: INSANE ", true, 0.0f, true, 3.0f );	// samples per pixel: 1, 9, 16 (points 8), 32 (points 16)
+// Default blur in atlas texels for lights with ShadowRadius below 0, per slot size.
 ConVar nr_shadow_rad_Low( "nr_shadow_rad_Low", "1.0", FCVAR_ARCHIVE );
 ConVar nr_shadow_rad_Med( "nr_shadow_rad_Med", "1.5", FCVAR_ARCHIVE );
 ConVar nr_shadow_rad_High( "nr_shadow_rad_High", "2.0", FCVAR_ARCHIVE );
@@ -59,9 +69,12 @@ ConVar nr_shadow_biasnormaloffset( "nr_shadow_biasnormaloffset", "2.0", 0 );
 ConVar nr_shadow_biasdepth( "nr_shadow_biasdepth", "8.0", 0 );
 ConVar nr_shadow_biasslope( "nr_shadow_biasslope", "1.5", 0 );
 #endif
+// These three apply to every light except the flashlight. 0 is used as a value too, only below 0 is off.
 ConVar nr_shadow_nearz_overrite( "nr_shadow_nearz_overrite", "-1.0", 0, "If the value of this convar is >0 it will overrite nearZ for shadowed lights." );
 ConVar nr_shadow_farz_overrite( "nr_shadow_farz_overrite", "-1.0", 0, "If the value of this convar is >0 it will overrite farZ for shadowed lights." );
 ConVar nr_shadow_fov_overrite( "nr_shadow_fov_overrite", "-1.0", 0, "If the value of this convar is >0 it will overrite FOV for shadowed lights." );
+// Clamped to 1..50. One moving shadowed point light uses six per frame. Faces over the limit keep their
+// old shadow and go first next time.
 ConVar nr_shadow_max_passes_per_frame( "nr_shadow_max_passes_per_frame", "16", 0, "Max number of total shadow maps ( static / stationary / dynamic ) that can be updated in single frame. \n Normally this should happen only on 2nd frame after level load Or When new shadowed lights are spawned." );
 ConVar nr_debug_shadow_print_indices_assignment( "nr_debug_shadow_print_indices_assignment", "0", 0 );
 ConVar nr_debug_lights_mesh( "nr_debug_lights_mesh", "0", 0 );
@@ -83,11 +96,12 @@ CON_COMMAND_F( nr_lights_info, "Shows Deferred system info", 0 )
 	g_NewRenderer.PrintInfo();
 }
 
+// The debug point light is set up and draws its shadows, but its light is never drawn on screen.
 ConVar gb_point_debug_enabled( "gb_point_debug_enabled", "0", 0 );
 ConVar gb_point_Pos( "gb_point_Pos", "0 0 200", 0 );
 ConVar gb_point_Range( "gb_point_Range", "1000", 0 );
 ConVar gb_point_ColAmbient( "gb_point_ColAmbient", "0 0 0", 0 );
-ConVar gb_point_Col( "gb_point_Col", "1 1 1", 0 );
+ConVar gb_point_Col( "gb_point_Col", "1 1 1", 0 );		// linear 0-1, not 0-255
 ConVar gb_point_Intensity( "gb_point_Intensity", "5000", 0 );
 ConVar gb_point_SpecMul( "gb_point_SpecMul", "1", 0 );
 ConVar gb_point_shadow_debug_enabled( "gb_point_shadow_debug_enabled", "0", 0 );
@@ -100,7 +114,7 @@ ConVar gb_spot_debug_enabled( "gb_spot_debug_enabled", "0", 0 );
 ConVar gb_spot_Pos( "gb_spot_Pos", "650 -400 100", 0 );
 ConVar gb_spot_Range( "gb_spot_Range", "2000", 0 );
 ConVar gb_spot_ColAmbient( "gb_spot_ColAmbient", "0 0 0", 0 );
-ConVar gb_spot_Col( "gb_spot_Col", "255 255 255", 0 );
+ConVar gb_spot_Col( "gb_spot_Col", "255 255 255", 0 );	// used as is, without dividing by 255
 ConVar gb_spot_Intensity( "gb_spot_Intensity", "5000", 0 );
 ConVar gb_spot_SpecMul( "gb_spot_SpecMul", "1", 0 );
 ConVar gb_spot_dir( "gb_spot_dir", "1 0 0", 0 );
@@ -118,20 +132,23 @@ ConVar gb_spot_shadow_bias_normal( "gb_spot_shadow_bias_normal", "1", 0 );
 ConVar gb_spot_shadow_nearZ( "gb_spot_shadow_nearZ", "1", 0 );
 ConVar gb_spot_shadow_lod( "gb_spot_shadow_lod", "2", 0, "0:LOW 1:MED 2:HIGH" );
 ConVar gb_spot_shadow_fov( "gb_spot_shadow_fov", "0", 0, "" );
-ConVar gb_spot_angles_override( "gb_spot_angles_override", "9", 0 );
+ConVar gb_spot_angles_override( "gb_spot_angles_override", "9", 0 );	// not 0: the shadow uses gb_spot_angles, the light still gb_spot_dir
 ConVar gb_spot_angles( "gb_spot_angles", "12.812799 131.102448 0.000000", 0 );
+// The player's flashlight. skill.cfg sets many of these, so the numbers here are not the game's. They
+// are read again every frame while gb_flashlight_debug_mode is above 0.
+// Pos is in units from the eye: X right, Y up, Z forward.
 ConVar gb_flashlight_PosX( "gb_flashlight_PosX", "5", 0 );
 ConVar gb_flashlight_PosY( "gb_flashlight_PosY", "-10.0", 0 );
 ConVar gb_flashlight_PosZ( "gb_flashlight_PosZ", "0", 0 );
 ConVar gb_flashlight_PosX_Crouch( "gb_flashlight_PosX_Crouch", "5", 0 );
 ConVar gb_flashlight_PosY_Crouch( "gb_flashlight_PosY_Crouch", "-10.0", 0 );
 ConVar gb_flashlight_PosZ_Crouch( "gb_flashlight_PosZ_Crouch", "0", 0 );
-ConVar gb_flashlight_Range( "gb_flashlight_Range", "2500", 0 );
+ConVar gb_flashlight_Range( "gb_flashlight_Range", "2500", 0 );	// 1000 shipped (skill.cfg); it fades from 60% of the range minus 100 units to black at range minus 100
 ConVar gb_flashlight_ColAmbient( "gb_flashlight_ColAmbient", "0 0 0", 0 );
 ConVar gb_flashlight_Col( "gb_flashlight_Col", "240 255 255", 0 );
 ConVar gb_flashlight_Intensity( "gb_flashlight_Intensity", "2.5", 0 );
 ConVar gb_flashlight_SpecMul( "gb_flashlight_SpecMul", "0.8", 0 );
-ConVar gb_flashlight_phi( "gb_flashlight_phi", "80", 0 );
+ConVar gb_flashlight_phi( "gb_flashlight_phi", "80", 0 );	// full angle of the cone in degrees, 80 shipped
 ConVar gb_flashlight_theta( "gb_flashlight_theta", "0", 0 );
 ConVar gb_flashlight_angular( "gb_flashlight_angular", "2", 0 );
 ConVar gb_flashlight_oldfalloff_quad( "gb_flashlight_oldfalloff_quad", "0", 0 );
@@ -142,14 +159,16 @@ ConVar gb_flashlight_shadow_bias_slope( "gb_flashlight_shadow_bias_slope", "16",
 ConVar gb_flashlight_shadow_bias_normal( "gb_flashlight_shadow_bias_normal", "2", 0 );
 ConVar gb_flashlight_shadow_nearZ( "gb_flashlight_shadow_nearZ", "2", 0 );
 ConVar gb_flashlight_shadow_fov( "gb_flashlight_shadow_fov", "0", 0, "" );
+// Divided by the shared atlas width, not by the flashlight's own 1024 map: every step of nr_shadow_res
+// doubles the blur.
 ConVar gb_flashlight_shadow_radius( "gb_flashlight_shadow_radius", "50", 0, "" );
-ConVar gb_flashlight_angles_override( "gb_flashlight_angles_override", "0", 0 );
+ConVar gb_flashlight_angles_override( "gb_flashlight_angles_override", "0", 0 );	// 1: gb_flashlight_angles is a direction. 2: it is angles
 ConVar gb_flashlight_angles( "gb_flashlight_angles", "0 -1 0.2", 0 );
-ConVar gb_flashlight_dir( "gb_flashlight_dir", "1 0 0", 0 );
-ConVar gb_flashlight_enabled( "gb_flashlight_enabled", "0", 0 );
+ConVar gb_flashlight_dir( "gb_flashlight_dir", "1 0 0", 0 );	// not read by anything
+ConVar gb_flashlight_enabled( "gb_flashlight_enabled", "0", 0 );	// 1: draw it even when the player has it off
 ConVar gb_flashlight_debug_mode( "gb_flashlight_debug_mode", "1", 0, "0 - 2" );
 ConVar gb_flashlight_pos( "gb_flashlight_pos", "155 -420 8", 0, "Exact world position of flashlight. Will only be used when debug mode is set to 2" );
-ConVar gb_r_flashlight_ladderdist( "gb_r_flashlight_ladderdist", "40.0", FCVAR_CHEAT );
+ConVar gb_r_flashlight_ladderdist( "gb_r_flashlight_ladderdist", "40.0", FCVAR_CHEAT );	// this and the next two are not read by anything
 ConVar gb_r_flashlight_tracedistcutoff( "gb_r_flashlight_tracedistcutoff", "128", FCVAR_CHEAT );
 ConVar gb_r_flashlight_backtraceoffset( "gb_r_flashlight_backtraceoffset", "0.4", FCVAR_CHEAT );
 ConVar gb_point_spawn100_mode_xfire( "gb_point_spawn100_mode_xfire", "0", 0 );
@@ -157,6 +176,7 @@ ConVar gb_point_spawn100_mode_xfire( "gb_point_spawn100_mode_xfire", "0", 0 );
 static bool s_bSpawnedLights;
 static newCodeLight_Point_t *s_pSpawnedLights[100];
 
+// Crashes if gb_point_spawn100 did not create all 100 lights: FreeCodePointLight does not check for NULL.
 CON_COMMAND_F( gb_point_spawn100_remove, "Remove lots of point lights\n", FCVAR_CHEAT )
 {
 	int nIdx = 0;
@@ -201,6 +221,8 @@ static ConCommand gb_point_spawn1002_command( "gb_point_spawn1002", gb_point_spa
 static void nr_debug_print_shadow_slots_info( const CCommand &args );
 static ConCommand nr_debug_print_shadow_slots_info_command( "nr_debug_print_shadow_slots_info", nr_debug_print_shadow_slots_info, "Prints the status of all shadow map slots in console \n", FCVAR_CHEAT );
 
+// Light styles 0 to 12: one letter per 0.1 s, a is off, m is normal, z about double. GetLightStyleValue
+// does not check the index, so a light with a style above 12 reads past the end.
 static const char *s_pszLightStyles[] =
 {
 	"m",
@@ -482,6 +504,7 @@ void CNewRenderer::SetupRendererCaps()
 		nSecondary = nr_gbuffer_for_secondary_cams_quality.GetInt();
 	nSecondary = clamp( nSecondary, NR_SECONDARY_MIN, NR_QUALITY_MAX );
 
+	// Quality of monitors, reflections and refractions. They share one 1024x1024 set of buffers.
 	switch ( nSecondary )
 	{
 	case 2:
@@ -1226,6 +1249,7 @@ void CNewRenderer::ShutdownCustomRenderTargets()
 	m_bUnknown409 = false;
 }
 
+// Loads the light presets and builds the boxes and the screen quad that lights are drawn with.
 bool CNewRenderer::SetupDeferredLighting()
 {
 	if ( m_bLightMeshesReady )
@@ -1531,6 +1555,10 @@ void CNewRenderer::SetupShadowAtlas()
 	m_bUnknown40a = true;
 }
 
+// High slots are an 8x8 grid over the atlas with 6 rows used, medium the same at half size from the
+// middle, low at quarter size from 3/4. These areas overlap: high slots 36-39 and 44-47 lie on top of
+// medium 0-31, and medium 36-39 and 44-47 on top of low 0-31. A map that gets that far shows the
+// shadows of one light in another.
 Vector4D CNewRenderer::GetShadowSlotRect( int nSlot, int nShadowRes )
 {
 	switch ( nShadowRes )
@@ -1592,6 +1620,7 @@ void CNewRenderer::SetDisableGbufferOnReflections( bool bEnable )
 	m_nGbufferOnReflections = bEnable;
 }
 
+// The warnings always say LOW here, whatever size ran out.
 bool CNewRenderer::AllocSpotShadowSlot( newLightShadowFace_t *pFace )
 {
 	switch ( pFace->m_nShadowRes )
@@ -1692,6 +1721,7 @@ bool CNewRenderer::ClearShadowSlot( newLightShadowFace_t *pFace )
 	return true;
 }
 
+// All or nothing: with fewer free slots than shadowed faces the light loses all its shadows.
 bool CNewRenderer::AllocPointShadowSlots( newLightPoint_t *pLight, int nSlots )
 {
 	switch ( pLight->m_Faces[0].m_nShadowRes )
@@ -1902,6 +1932,7 @@ bool CNewRenderer::FreePointShadowSlots( newLightPoint_t *pLight )
 	return true;
 }
 
+// Nothing calls this or SetDirLight.
 void CNewRenderer::SetLightEnvProxy( C_BaseEntity *pEntity )
 {
 	if ( m_pLightEnvProxy )
@@ -2084,6 +2115,7 @@ newCodeLight_Point_t *CNewRenderer::CreateCodePointLight( int nQualityLevel )
 	return NULL;
 }
 
+// Freeing the same light twice puts it in the pool twice, and two owners then share one light.
 void CNewRenderer::FreeCodePointLight( newCodeLight_Point_t *pLight )
 {
 	m_FreeCodePointLights.AddToTail( pLight->m_nPoolIndex );
@@ -2593,6 +2625,9 @@ inline bool newLightPoint_t::IsInside( const Vector &vecEye, float flZNear, floa
 	return false;
 }
 
+// Picks the lights this view draws. Map lights count when their entity was drawn this frame, code lights
+// are tested against the view and the occluders here. Lists 0 draw a box, lists 1 the whole screen.
+// The list index is shadow + 2 * cookie.
 void CNewRenderer::UpdatePerCamera( CBase3dView *pView, const CViewSetup &view, bool bMainView, int nViewID )
 {
 	VPROF_BUDGET( "CNewRenderer::UpdatePerCamera", "DEFERRED_LIGHTS" );

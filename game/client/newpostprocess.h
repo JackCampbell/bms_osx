@@ -76,18 +76,20 @@ public:
 	void Render( const CViewSetup &view, const bool *pFlags );
 
 	CUtlVectorFixedGrowable< newGodRaysDir_t *, 4 > m_GodRaysDir;		// 0xc
+	// The number in each type is a hard limit: the matching Add function quits the game with Error().
 	CUtlVectorFixedGrowable< newGodRaysPoint_t *, 64 > m_GodRaysPoint;	// 0x34
+	// Filled but never drawn: there is no pass for the rays of spot lights.
 	CUtlVectorFixedGrowable< newGodRaysSpot_t *, 64 > m_GodRaysSpot;	// 0x14c
 	CUtlVectorFixedGrowable< C_Lensflare *, 4 > m_Lensflares;			// 0x264
 	C_NewXogGlobal	*m_pXogGlobal;		// 0x28c
 	C_NewXogGlobal	*m_pXogSkyOnly;		// 0x290
 	CUtlVectorFixedGrowable< C_NewXogVolume *, 32 > m_XogVolumes;	// 0x294, count at 0x324
 	bool		m_bUnknown32c;
-	bool		m_bUnknown32d;
+	bool		m_bUnknown32d;							// render targets and materials are created
 	bool		m_bUnknown32e;
 	bool		m_bActive;			// 0x32f np_active
-	bool		m_bUnknown330;
-	bool		m_bUnknown331;
+	bool		m_bUnknown330;							// ready; Render() draws nothing without it
+	bool		m_bUnknown331;							// a map is loaded
 	float		m_flUnknown334;
 	float		m_flUnknown338;
 	CNewGodRayState m_GodRayState;			// 0x33c
@@ -95,27 +97,27 @@ public:
 	IMaterial	*m_pGRBlurMaterials[1];		// 0x468 grblur
 	IMaterial	*m_pGRFinalMaterials[4];	// 0x46c grfinal with $LightType 0..3
 	IMaterial	*m_pGRDiskMaterial;			// 0x47c __grDisk0
-	IMaterial	*m_pMaterial480;
-	IMaterial	*m_pMaterial484;
-	IMaterial	*m_pMaterial488;
-	CTextureReference m_Texture48c;
-	CTextureReference m_Texture490;
-	CTextureReference m_Textures494[2];
-	IMesh		*m_pMeshes49c[4];
+	IMaterial	*m_pMaterial480;						// the np_FPS_Indicator_enabled square
+	IMaterial	*m_pMaterial484;						// plain copy
+	IMaterial	*m_pMaterial488;						// copy with alpha test, draws the scope picture
+	CTextureReference m_Texture48c;						// _rt_lsScene: copy of the screen
+	CTextureReference m_Texture490;						// _rt_lsMask: god ray mask
+	CTextureReference m_Textures494[2];					// _rt_lsBlur0 and 1: god ray blur
+	IMesh		*m_pMeshes49c[4];						// 0 = full-screen quad, 1 = god ray disk; 2 and 3 are never drawn
 	bool		m_bUnknown4ac;
 	NewXogParams_t m_XogParams;				// 0x4b0
 	IMaterial	*m_pMaterials6b0[2][5];		// 0x6b0
-	IMesh		*m_pMesh6d8;
-	CTextureReference m_Texture6dc;
-	int			m_nUnknown6e0[3];
-	CTextureReference m_Texture6ec;
-	CTextureReference m_Texture6f0;
-	CTextureReference m_Texture6f4;
+	IMesh		*m_pMesh6d8;							// box for fog volumes and sky fog
+	CTextureReference m_Texture6dc;						// _rt_gbXog: only drawn to with np_xog_debug_rt_on 1
+	int			m_nUnknown6e0[3];						// scope blur: screen divisor, width, height
+	CTextureReference m_Texture6ec;						// dev/XbowNewRGB: scope picture
+	CTextureReference m_Texture6f0;						// dev/XbowNew_scope_normal: distortion
+	CTextureReference m_Texture6f4;						// dev/XbowNewStencil
 	CTextureReference m_Texture6f8;
 	CTextureReference m_Texture6fc;
 	CTextureReference m_Texture700;
 	IMaterial	*m_pMaterials704[4];		// 0x704
-	Vector		m_vecUnknown714;			// 0x714 xog volumes are sorted by distance from it
+	Vector		m_vecUnknown714;			// 0x714 never set, always 0 0 0: fog volumes are sorted by distance from it
 };
 
 extern CNewPostProcess g_NewPostProcess;

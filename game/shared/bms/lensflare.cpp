@@ -1,6 +1,18 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Lens flare entity (a sprite with up to 20 flare layers drawn by the client)
+// Purpose: env_lensflare: up to 20 flare layers on the line from a light through the screen centre.
+//
+// FlareType 0 puts the light at the entity. FlareType 1 is a sun: the position is ignored and the light sits
+// near the far plane in the direction set by the angles (yaw = the way the light travels, pitch -45 = sun
+// 45 degrees above the horizon). CNewPostProcess draws it; a map can have four.
+//
+// Layer keys, NN = 01 to 20. A layer needs a texture and an intensity above 0:
+//	FlareNN_texture		material
+//	FlareNN_intensity	"a b c": with the light at the screen centre, a quarter of the screen height away
+//						from it, and half the screen height or more away; linear in between
+//	FlareNN_sizes		same three steps, multiplies width and height (not used by BOW)
+//	FlareNN_params		shape, numbers separated by spaces; see ParseFlareParams below
+// The client reads them once, when the entity first reaches it.
 //
 //=============================================================================//
 
@@ -75,6 +87,8 @@ public:
 
 	void Use( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value );
 
+	// The three color inputs set the render color, which nothing in the drawing code reads: each layer
+	// has its own FlareNN_color.
 	void InputHideLensflare( inputdata_t &inputdata );
 	void InputShowLensflare( inputdata_t &inputdata );
 	void InputToggleLensflare( inputdata_t &inputdata );
@@ -129,10 +143,10 @@ private:
 	CNetworkVar( int, m_nBrightness );
 	CNetworkVar( float, m_flBrightnessTime );
 
-	CNetworkVar( float, m_flFlareAttenuation );
+	CNetworkVar( float, m_flFlareAttenuation );			// units; fades linearly to nothing at this distance, 0 = never
 	CNetworkVar( int, m_iFlareType );
-	CNetworkVar( float, m_flGlowProxySize );
-	CNetworkVar( int, m_iFlareStyle );
+	CNetworkVar( float, m_flGlowProxySize );			// size of the visibility test at the light, units
+	CNetworkVar( int, m_iFlareStyle );					// light style, flickers the whole flare
 
 	CNetworkVar( string_t, m_strFlare01_texture );
 	CNetworkVar( string_t, m_strFlare01_params );
@@ -488,6 +502,7 @@ LINK_ENTITY_TO_CLASS( env_lensflare, CLensflare );
 CLensflare::CLensflare()
 {
 	SetRenderMode( kRenderWorldGlow );
+	// Never drawn, but the client draws no flare unless the model is a sprite.
 	SetModelName( MAKE_STRING( "sprites/glow02.spr" ) );
 }
 
@@ -504,6 +519,7 @@ void CLensflare::Spawn( void )
 	m_flMaxFrame = (float)modelinfo->GetModelFrameCount( GetModel() ) - 1;
 	AddEffects( EF_NOSHADOW | EF_NORECEIVESHADOW );
 
+	// With a name it starts off unless spawnflag 1 is set.
 	if ( GetEntityName() != NULL_STRING && !( m_spawnflags & SF_SPRITE_STARTON ) )
 	{
 		TurnOff();
@@ -790,7 +806,7 @@ void CLensflare::InputToggleLensflare( inputdata_t &inputdata )
 #ifdef CLIENT_DLL
 
 ConVar bms_lf_enabled( "bms_lf_enabled", "1", FCVAR_ARCHIVE );
-ConVar bms_lf_enable_reflection( "bms_lf_enable_reflection", "1", 0 );
+ConVar bms_lf_enable_reflection( "bms_lf_enable_reflection", "1", 0 );	// not used
 
 extern bool g_bRenderingScreenshot;
 extern ConVar r_drawviewmodel;
@@ -1269,6 +1285,13 @@ static inline bool GetFlareParamsLength( const char *pszParams, int &nLength )
 	return false;
 }
 
+// Shapes of FlareNN_params. Widths, heights and offsets are in percent of the screen height.
+//	DISK pos width height [1]		pos: 0 = on the light, 1 = screen centre, 2 = mirrored. A last "1" turns
+//									the quad with the light, around the middle of its bottom edge. CLA = DISK.
+//	DISKH pos width height offset	top edge stays offset above the light, only the sideways place follows pos
+//	BOW width						square, side = width * distance from light to screen centre, stands on the light
+//	RAY width height				centred on the light
+// Anything else hides the layer without a message, as do 64 or more characters or a word of 16 or more.
 bool C_Lensflare::ParseFlareParams( LensflareData_t *pFlare )
 {
 	const char *pszParams = pFlare->m_pszParams;
@@ -1612,6 +1635,7 @@ int C_Lensflare::DrawLensflare( int flags )
 	VPROF_BUDGET( "CLensflare::DrawModel", VPROF_BUDGETGROUP_PARTICLE_RENDERING );
 
 	//See if we should draw
+	// IsScopeZoomed never returns true, see bms_viewrender.h.
 	if ( !IsVisible() || !m_bReadyToDraw || GetBlackMesaViewRender()->IsScopeZoomed() )
 		return 0;
 

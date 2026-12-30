@@ -72,6 +72,7 @@ public:
 		TrailPoint_t pt;
 		pt.m_flDist = tr.plane.dist;
 		pt.m_vecNormal = tr.plane.normal;
+		// 2 units off the surface, then moved so that it lines up with the beam drawn in the view model's FOV.
 		pt.m_vecPos = tr.endpos + pt.m_vecNormal * 2.0f;
 		FormatViewModelAttachment( pt.m_vecPos, false );
 
@@ -189,6 +190,7 @@ void DrawDecalTrails()
 	}
 }
 
+// Trails stick only to the map and to entities that never move, and not to the sky.
 static bool IsStaticSurface( const trace_t &tr )
 {
 	if ( !( tr.surface.flags & SURF_SKY ) && ( tr.DidHitWorld() || ( tr.m_pEnt && tr.m_pEnt->GetMoveType() == MOVETYPE_NONE ) ) )
@@ -267,6 +269,8 @@ void CDecalTrail::AddTrace( trace_t &tr )
 
 	Vector vecDir = tr.endpos - vecLastPos;
 	float flDist = vecDir.NormalizeInPlace();
+	// Less than 4 units: wait. More than 128: start a new trail. In between, a point every 2 units, found by
+	// tracing from the start of the beam, so the strip follows corners.
 	if ( flDist < 4.0f )
 		return;
 
@@ -312,6 +316,7 @@ void CDecalTrail::AddTrace( trace_t &tr )
 
 	m_hTrail = pCurrent;
 
+	// One in five.
 	if ( RandomInt( 0, 4 ) == 0 )
 	{
 		ImpactDecal( tr );

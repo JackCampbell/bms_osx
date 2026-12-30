@@ -1,6 +1,6 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Client lens flare entity (env_lensflare)
+// Purpose: Client lens flare entity (env_lensflare). Keyvalues are explained in lensflare.cpp.
 //
 //=============================================================================//
 
@@ -28,10 +28,10 @@ struct LensflareData_t
 		m_bEnabled = false;
 	}
 
-	int					m_nShape;
+	int					m_nShape;						// LensflareShape_t in lensflare.cpp
 	const char			*m_pszTexture;
-	Vector				m_vecIntensity;
-	Vector				m_vecSizes;
+	Vector				m_vecIntensity;					// light at screen centre, 1/4 and 1/2 screen height away
+	Vector				m_vecSizes;						// same three steps
 	CMaterialReference	m_Material;
 	const char			*m_pszParams;
 	color32				m_Color;
@@ -43,7 +43,7 @@ struct LensflareData_t
 			float		m_flPosition;
 			float		m_flWidth;
 			float		m_flHeight;
-			bool		m_bRotate;
+			bool		m_bRotate;						// turns with the direction to the light
 		} m_Disk;
 
 		struct
@@ -129,7 +129,7 @@ private:
 	float		m_flBrightnessTimeStart;
 
 	CUtlVector< LensflareData_t > m_Flares;
-	bool		m_bInitialized;
+	bool		m_bInitialized;							// layers were set up; later key changes are ignored
 	pixelvis_handle_t m_queryHandle;
 
 	float		m_flFlareAttenuation;

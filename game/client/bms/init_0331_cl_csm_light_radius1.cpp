@@ -1,9 +1,10 @@
 //============ Copyright (c) Valve Corporation, All rights reserved. ============
 //
-// scenesunlight.cpp
+// Places the cascades of the sun's shadows (CCSMParallelSplit, csm_parallel_split.h).
 //
-// Black Mesa: CS:GO csm_parallel_split.cpp (kisak-strike 9cec48ae game/client) with the cl_csm_light_radius
-// convars, static-cascade Init and single-cascade Update.
+// The view is cut into slices by distance. Each slice gets its own square shadow map, seen from the sun, so
+// near shadows are sharp and far ones coarse. The static cascade covers a fixed box instead of a slice.
+// CCascadeLightManager (c_env_cascade_light.cpp) calls Update and draws the maps.
 //
 //===============================================================================
 #include "cbase.h"
@@ -15,7 +16,10 @@
 
 // We don't currently support smooth cascade transitioning on Gameconsoles. This convar must be adjusted if we ever do.
 ConVar cl_csm_shadow_split_lerp_factor_range( "cl_csm_shadow_split_lerp_factor_range", IsGameConsole() ? "0" : ".2", FCVAR_CHEAT );
+// Shadows start to fade out at this fraction of the shadow distance.
 ConVar cl_csm_shadow_split_radial_dist_lerp_factor_multiplier( "cl_csm_shadow_split_radial_dist_lerp_factor_multiplier", IsGameConsole() ? ".75" : ".85", FCVAR_CHEAT );
+// Softness per cascade. Replaced by the LightRadius keys of env_cascade_light unless
+// cl_csm_softshadow_override is 1.
 ConVar cl_csm_light_radius1( "cl_csm_light_radius1", "0.001", FCVAR_CHEAT, "" );
 ConVar cl_csm_light_radius2( "cl_csm_light_radius2", "0.001", FCVAR_CHEAT, "" );
 ConVar cl_csm_light_radius3( "cl_csm_light_radius3", "0.001", FCVAR_CHEAT, "" );
@@ -159,8 +163,10 @@ void CCSMParallelSplit::Init( uint nMaxShadowBufferSize, uint nMaxCascadeSize, b
 	}
 }
 
+// 0 = slices of equal depth, 1 = each slice ends the same factor further away than the one before.
 ConVar cl_csm_parallel_split_log_lin_lerp( "cl_csm_parallel_split_log_lin_lerp", ".94", FCVAR_CHEAT, "" );
 
+// End of slice 1, 2 and 3 as a fraction of the camera's near to far plane; -1 = computed.
 ConVar cl_csm_parallel_split_dist1( "cl_csm_parallel_split_dist1", "-1", FCVAR_CHEAT, "" );
 ConVar cl_csm_parallel_split_dist2( "cl_csm_parallel_split_dist2", "-1", FCVAR_CHEAT, "" );
 ConVar cl_csm_parallel_split_dist3( "cl_csm_parallel_split_dist3", "-1", FCVAR_CHEAT, "" );
@@ -870,7 +876,7 @@ void CCSMParallelSplit::ComputeCascadeProjToTexMatrices( SunLightState_t &lightS
 	}
 }
 
-float g_flDebugForcedMaxVisibleRadius;
+float g_flDebugForcedMaxVisibleRadius;					// nothing sets this
 
 bool CCSMParallelSplit::Update( const SunLightViewState_t &viewState, int nOnlyCascade )
 {

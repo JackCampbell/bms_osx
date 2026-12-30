@@ -1,7 +1,8 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Material proxy: the entity's render color (vector result) or its
-//			luminance (scalar result), scaled.
+// Purpose: Material proxy RenderColor: the entity's render color (vector result) or its
+//			luminance (scalar result), 0 to 1 times scale.
+//			Parameters: resultVar, scale (default 1).
 //
 //=============================================================================//
 

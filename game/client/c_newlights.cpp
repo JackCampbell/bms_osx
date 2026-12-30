@@ -17,7 +17,9 @@
 #include "tier0/memdbgon.h"
 
 ConVar nr_debug_force_shadowmap_res( "nr_debug_force_shadowmap_res", "-1", 0, "Only for debugging. Enforces all the shadow maps to specified resolution. 0 - Low 1 - Medium 2 - High", true, -1.0f, true, 2.0f );
+// This one and the two "force" ones around it take effect when a light is created, so at map load.
 ConVar nr_debug_force_light_entity_updates( "nr_debug_force_light_entity_updates", "0", 0, "Forces all light entities to run clientthink even if they are static or stationary" );
+// Lights not updated every frame (style 0 and LightType 0 or 1) only react when the server changes them.
 ConVar nr_debug_force_lightstyle( "nr_debug_force_lightstyle", "0", 0, "0-13 >> 13 for custom string specified by nr_debug_force_lightstyle_custom_string" );
 ConVar nr_debug_force_lightstyle_custom_string( "nr_debug_force_lightstyle_custom_string", "1", 0 );
 ConVar nr_debug_force_dynamic_on_all_stationary_lights( "nr_debug_force_dynamic_on_all_stationary_lights", "0", 0 );
@@ -355,6 +357,7 @@ void C_NewLightPoint::SetupCookieTexture( void )
 	SetupCookieTextureInline();
 }
 
+// The alpha of LightColor is ignored; Intensity is the only brightness. For god ray colours alpha counts.
 void C_NewLightPoint::UpdateLight( void )
 {
 	float flStyle = CNewRenderer::GetLightStyleValue( m_iStyle );
@@ -445,6 +448,7 @@ void C_NewLightPoint::UpdateVisibility()
 	}
 }
 
+// Draws nothing. Being called means the light is in view, so it gets lit and its shadow updated.
 int C_NewLightPoint::DrawModel( int flags )
 {
 	m_Light.m_bDrawnThisFrame = true;
@@ -694,6 +698,7 @@ void C_NewLightSpot::UpdateLight( void )
 	m_Light.ComputeBounds();
 
 	m_Light.m_Face.m_flFarZ = m_fRange;
+	// A phi near 180 makes this projection useless: set ShadowFOV for wide spots. A cookie always uses phi.
 	m_Light.m_Face.m_flFOV = ( m_fShadowFOV > 0.001f ) ? m_fShadowFOV : phi;
 
 	if ( m_Light.m_bHasCookie )
@@ -810,6 +815,7 @@ void C_NewLightSpawner::Release( void )
 	Msg( "NewLightsSpawner >>>> Removing %d Lights.... \n", m_nNumLights );
 	for ( int i = 0; i < m_nLightsCreated; i++ )
 	{
+		// Missing FreeCodePointLight: the pool entries stay taken until the map ends.
 		g_NewRenderer.RemoveCodeLight( m_pLights[i] );
 		m_pLights[i] = NULL;
 	}
@@ -897,6 +903,8 @@ void C_NewLightDir::OnDataChanged( DataUpdateType_t type )
 	SetNextClientThink( CLIENT_THINK_ALWAYS );
 }
 
+// Shadows, cookie, LightType and mode are only read here at creation. Later changes from the server update
+// position, colour, intensity, range and god rays.
 void C_NewLightPoint::OnDataChanged( DataUpdateType_t type )
 {
 	BaseClass::OnDataChanged( type );
@@ -1027,6 +1035,7 @@ void C_NewLightSpawner::OnDataChanged( DataUpdateType_t type )
 	BaseClass::OnDataChanged( type );
 }
 
+// Stays in force for the rest of the map even if the entity is removed.
 void C_NewRendererSettings::OnDataChanged( DataUpdateType_t type )
 {
 	BaseClass::OnDataChanged( type );

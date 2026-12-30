@@ -1,6 +1,10 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Toggles dynamic lightmap updates (r_dynamic, r_dynamiclighting)
+// Purpose: info_dlightmap_update: inputs "enable" and "disable" switch lightmap updates on and off by
+//			setting r_dynamic and r_dynamiclighting. While off, switchable and flickering baked lights
+//			keep the lightmaps they have and dynamic lights do not light the map.
+//			No keyvalues: it always starts enabled, and removing it switches the updates on again.
+//			The variables are set in the server's process, so remote clients are not affected.
 //
 //=============================================================================//
 

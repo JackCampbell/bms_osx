@@ -44,7 +44,7 @@ struct ShadowFrustaDebugInfo_t
 	enum { MAX_WORLD_FOCUS_POINTS = 9 };
 	Vector m_WorldFocusVerts[MAX_WORLD_FOCUS_POINTS];
 
-	float m_flSplitPlaneDistance;
+	float m_flSplitPlaneDistance;						// far end of the cascade, units from the camera
 
 	float m_flLeft, m_flRight;
 	float m_flTop, m_flBottom;
@@ -62,7 +62,7 @@ struct CascadeRenderFlags_t
 
 struct SunLightState_t
 {
-	uint m_nShadowCascadeSize;
+	uint m_nShadowCascadeSize;							// number of cascades in use
        		
 	CFrustum m_CascadeFrustums[ MAX_SUN_LIGHT_SHADOW_CASCADE_SIZE ];	
 	CVolumeCuller m_CascadeVolumeCullers[ MAX_SUN_LIGHT_SHADOW_CASCADE_SIZE ];
@@ -74,7 +74,8 @@ struct SunLightState_t
 
 	ShadowFrustaDebugInfo_t m_DebugInfo[ MAX_SUN_LIGHT_SHADOW_CASCADE_SIZE ];
 
-	// Black Mesa: per-cascade flags for IViewRender::UpdateCSMShadowDepthTexture (meaning not recovered)
+	// What is drawn into each cascade: 0 = map, 1 = brush models and static props, 2 = entities,
+	// 3 = view models, 4 = translucent objects. Set in CCascadeLightManager::InitRenderTargets.
 	CascadeRenderFlags_t m_CascadeRenderFlags[ MAX_SUN_LIGHT_SHADOW_CASCADE_SIZE ];
 
 	float m_flActualMaxShadowDist;
@@ -82,6 +83,7 @@ struct SunLightState_t
 	float m_flZLerpEndDist;
 
 	// Black Mesa additions; copied member by member by CFullCSMState's operator=.
+	// One cascade that covers the bounds below instead of a slice of the view.
 	bool m_bStaticCascade;
 	Vector m_vecStaticBoundsMin;	// static cascade volume: env_cascade_light's manual bounds, or around the local player
 	Vector m_vecStaticBoundsMax;
@@ -95,8 +97,8 @@ struct SunLightViewState_t
 	int m_LightColorScale;
 	CFrustum m_frustum;
 	int m_nMaxCascadeSize;
-	int m_nAtlasFirstCascadeIndex;
-	bool m_bSetAllCascadesToFirst;
+	int m_nAtlasFirstCascadeIndex;						// quarter of the shadow map to start in; the view model uses 3
+	bool m_bSetAllCascadesToFirst;						// make every cascade use the matrix of the first
 	float m_flMaxVisibleDist;
 	float m_flMaxShadowDist;
 	int m_nCSMQualityLevel;
@@ -111,6 +113,8 @@ public:
 	CCSMParallelSplit( const CCSMParallelSplit &other );
 	const CCSMParallelSplit &operator==( const CCSMParallelSplit &rhs );
 	
+	// nMaxShadowBufferSize is the size of one cascade. The texture is twice as wide and high (2 x 2 cascades),
+	// except for the static cascade, which fills its own texture.
 	void Init( uint nMaxShadowBufferSize, uint nMaxCascadeSize, bool bStatic );
 	void Clear();
 	

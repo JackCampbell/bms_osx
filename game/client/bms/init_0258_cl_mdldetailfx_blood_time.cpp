@@ -3,6 +3,11 @@
 // Purpose: Model detail effects: blood and slime overlays on models and the
 //			view model, applied through the $detail layer of the material.
 //
+// A material takes part if it has the proxy ModelDetailFx (no parameters) and $detail, $detailscale,
+// $detailblendfactor, $detailblendmode and $detailtexturetransform. "$viewmodelhands" "1" marks the hands.
+// Types: 0 = red blood, 1 = yellow blood, 2 = slime. A model shows one at a time and loses it after
+// cl_mdldetailfx_blood_time or cl_mdldetailfx_slime_time seconds (ragdolls 666), fading during the last second.
+//
 //=============================================================================//
 
 #include "cbase.h"
@@ -28,6 +33,7 @@ CLIENTEFFECT_MATERIAL( "decals/slime_splat_02.vtf" )
 CLIENTEFFECT_REGISTER_END()
 
 ConVar cl_mdldetailfx_enable( "cl_mdldetailfx_enable", "1", FCVAR_ARCHIVE, "", true, 0.0f, true, 1.0f );
+// 1 = the hands show the effect of the weapon that got dirty last, also while another weapon is held.
 ConVar cl_mdldetailfx_universal_hands( "cl_mdldetailfx_universal_hands", "1", FCVAR_ARCHIVE, "", true, 0.0f, true, 1.0f );
 ConVar cl_mdldetailfx_enable_hands( "cl_mdldetailfx_enable_hands", "1", FCVAR_ARCHIVE, "", true, 0.0f, true, 1.0f );
 ConVar cl_mdldetailfx_blood_time( "cl_mdldetailfx_blood_time", "60", FCVAR_ARCHIVE, "", true, 0.0f, false, 0.0f );
@@ -43,6 +49,7 @@ struct DetailFxType_t
 
 static short g_nDetailFxSaveVersion = 1;
 
+// The texture scale is picked at random between the first two numbers.
 DetailFxType_t g_DetailFxTypes[] =
 {
 	{ 0.75f, 1.75f, 0.75f, 2 },
@@ -109,6 +116,7 @@ void DetailModelFxCallback( const CEffectData &data )
 	C_BasePlayer *pPlayer = ToBasePlayer( pAnimating );
 	if ( pPlayer )
 	{
+		// On a player the effect goes to that player's view model, not to the body.
 		pAnimating = pPlayer->GetViewModel( 0, true );
 	}
 
@@ -147,6 +155,7 @@ void ViewModelDetailFx( short nType );
 static void CC_ViewModelFx( const CCommand &args )
 {
 	short nType = RandomInt( 0, 2 );
+	// Always true, the command name counts as an argument. Without a number the type is 0, not random.
 	if ( args.ArgC() >= 1 )
 	{
 		nType = atoi( args.Arg( 1 ) );
@@ -260,6 +269,7 @@ IMaterial *ModelDetailFx::GetMaterial()
 	return NULL;
 }
 
+// Switches every material to the slime blend mode and back once at level start.
 void CModelDetailFxWarmup::LevelInitPostEntity()
 {
 	for ( int i = 0; i < g_DetailFxProxies.Count(); i++ )

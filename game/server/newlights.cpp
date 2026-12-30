@@ -1,6 +1,17 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: New renderer lights (server side).
+// Purpose: The light entities of the deferred renderer (server side). The server only stores and sends
+//			the settings; c_newlights.cpp turns them into lights and newrenderer.cpp draws them.
+//
+//   newlight_point, newlight_spot	run-time lights, can be moved, dimmed and switched by map logic
+//   newlight_dir					god rays from the sun; gives no light. At most one with LightEnvEnabled
+//   newLights_settings				blends named point or spot lights to new values (InputApplySettings)
+//   godrays_settings				the same for the god rays of one named point light
+//   newLights_Spawner				test grid of point lights
+//   newlights_gbuffersettings		turns parts of the renderer off for one map, to save time
+//
+// Shadow, LightType, ShadowLod and cookie are read once when the light appears on the client. Everything
+// else can change while the map runs. Limits on lights and shadows: see newrenderer.h.
 //
 //=============================================================================//
 
@@ -19,10 +30,14 @@ void SendProxy_Color32ToInt32( const SendProp *pProp, const void *pStruct, const
 
 CBaseEntity *selectedNewLight = NULL;
 
+// Box used to decide whether a light is on screen. 0: whole range. 1: only towards +X, wrong for most
+// spots. 2: around the cone. 3: 16 units, so the light goes out when its entity leaves the view.
+// Point lights only know 3 and "whole range". Read when the light spawns.
 ConVar nr_light_spot_bbox_optimizie( "nr_light_spot_bbox_optimizie", "2", 0, "Default: 2 0 - 3  (1 is broken)  (3: nuclear RED BUTTON)", true, 0.0f, true, 3.0f );
 
 ConVar nr_light_spot_mesh_volumesize_large( "nr_light_spot_mesh_volumesize_large", "0", 0, "" );
 
+// Shape of a newLights_settings blend: (time / TransitionTime) to this power. 2 starts slowly, 1 is even.
 ConVar nr_light_settings_transition_exp( "nr_light_settings_transition_exp", "2", 0, "min 1" );
 
 //-----------------------------------------------------------------------------
@@ -52,7 +67,9 @@ IMPLEMENT_SERVERCLASS_ST( CNewLightDir, DT_NewLightDir )
 END_SEND_TABLE()
 
 BEGIN_DATADESC( CNewLightDir )	// base CBaseEntity
+	// 1: take the direction from light_environment instead of this entity's angles.
 	DEFINE_KEYFIELD( m_bLightEnv, FIELD_BOOLEAN, "LightEnvEnabled" ),	// +0x3a0
+	// How far away the sun disk is placed, in units. Below 1 means the size of the map.
 	DEFINE_KEYFIELD( m_fPushbackDist, FIELD_FLOAT, "PushbackDist" ),	// +0x3a4
 	DEFINE_KEYFIELD( m_bEnableGodRays, FIELD_BOOLEAN, "EnableGodRays" ),	// +0x3a8
 	DEFINE_KEYFIELD( m_fDensity, FIELD_FLOAT, "Density" ),	// +0x3ac
@@ -100,6 +117,8 @@ static ConCommand le_editor_selection_clear( "le_editor_selection_clear", CC_New
 
 static ConCommand le_editor_print_selected_light_details( "le_editor_print_selected_light_details", CC_NewLight_Picker_print_Selection, "print the details of selected light", FCVAR_CHEAT );
 
+// The le_ variables are the light editor. Picking a light copies its values here, and while it stays
+// picked the light reads them back about 60 times a second. Nothing is written to the map.
 ConVar le_light_Pos( "le_light_Pos", "0 0 0", 0 );
 
 ConVar le_light_Range( "le_light_Range", "1000", 0 );
@@ -130,7 +149,7 @@ ConVar le_light_shadow_bias_depth( "le_light_shadow_biasdepth", "0.0002", 0 );
 
 ConVar le_light_shadow_bias_slope( "le_light_shadow_bias_slope", "0.2", 0 );
 
-ConVar le_light_shadow_bias_normal( "le_light_shadow_bias_normal", "1", 0 );
+ConVar le_light_shadow_bias_normal( "le_light_shadow_bias_normal", "1", 0 );	// not read by anything
 
 ConVar le_light_shadow_nearZ( "le_light_shadow_nearZ", "1", 0 );
 
@@ -236,6 +255,7 @@ void CNewLightDir::Spawn()
 
 	if ( m_pLightEnvProxy != NULL )
 	{
+		// Stops the game. Any newlight_dir that spawns after one with LightEnvEnabled ends up here.
 		Error( "More than 1 CSM / light_env proxy not allowed. \n" );
 	}
 	else if ( m_bLightEnv )
@@ -327,6 +347,7 @@ void CNewLightDir::SetEnvLightAngles( QAngle angles )
 		m_pLightEnvProxy->UpdateLightEnv();
 }
 
+// Has no effect: ThinkGodRays, which would do the blend, is never set as this entity's think function.
 void CNewLightDir::ChangeSettingsGodRays( CGodRaysSettings *pSettings )
 {
 	if ( !m_pTargetSettings )
@@ -383,6 +404,7 @@ void chLightsSettings_t::SetUpFromLight( CNewLightSpot *pLight )
 	angularFallOff = pLight->angularFallOff;
 }
 
+// Enabled and style switch at the end of the blend, so a light that is off stays dark until then.
 void chLightsSettings_t::Change( CNewLightPoint *pLight, chLightsSettings_t *pTarget, float flFraction )
 {
 #ifdef _MSC_VER
@@ -591,16 +613,24 @@ END_SEND_TABLE()
 
 BEGIN_DATADESC( CNewLightPoint )	// base CBaseEntity
 	DEFINE_KEYFIELD( m_bEnabled, FIELD_BOOLEAN, "Enabled" ),	// +0x3e5
+	// 0 to 12, see s_pszLightStyles in newrenderer.cpp. A light that starts with style 0 can't be switched to
+	// a flickering one later unless its LightType is 2: only then does the client update it every frame.
 	DEFINE_KEYFIELD( m_iStyle, FIELD_INTEGER, "style" ),	// +0x3e8
 	DEFINE_KEYFIELD( m_tColorAmbient, FIELD_COLOR32, "LightColorAmbient" ),	// +0x3ec
 	DEFINE_KEYFIELD( m_tColor, FIELD_COLOR32, "LightColor" ),	// +0x3f0
+	// Falls off with the square of the distance, so values are in the thousands (5000 default).
 	DEFINE_KEYFIELD( m_fIntensity, FIELD_FLOAT, "Intensity" ),	// +0x3f4
 	DEFINE_KEYFIELD( m_fSpecMultiplier, FIELD_FLOAT, "SpecMultiplier" ),	// +0x3f8
 	DEFINE_KEYFIELD( m_fRange, FIELD_FLOAT, "Range" ),	// +0x3fc
+	// 0 static, 1 stationary, 2 dynamic. Only 2 moves with a parent; the others stay where they started.
+	// The shadows of 0 and 1 also ignore doors that move later. More at NEWLIGHT_SHADOW_* in newrenderer.h.
 	DEFINE_KEYFIELD( m_tLightType, FIELD_INTEGER, "LightType" ),	// +0x400
 	DEFINE_KEYFIELD( m_bHasShadow, FIELD_BOOLEAN, "HasShadow" ),	// +0x404
+	// 0: 256, 1: 512, 2: 1024 texels per face at the highest nr_shadow_res.
 	DEFINE_KEYFIELD( m_tShadowLod, FIELD_INTEGER, "ShadowLod" ),	// +0x408
+	// Blur in shadow texels, below 0 for the default.
 	DEFINE_KEYFIELD( m_fShadowRadius, FIELD_FLOAT, "ShadowRadius" ),	// +0x40c
+	// Each face left on costs a shadow slot and a scene pass: turn off those that point into a wall.
 	DEFINE_KEYFIELD( m_bShadowFaceX, FIELD_BOOLEAN, "ShadowFaceX" ),	// +0x410
 	DEFINE_KEYFIELD( m_bShadowFaceX_Minus, FIELD_BOOLEAN, "ShadowFaceX_Minus" ),	// +0x411
 	DEFINE_KEYFIELD( m_bShadowFaceY, FIELD_BOOLEAN, "ShadowFaceY" ),	// +0x412
@@ -612,8 +642,11 @@ BEGIN_DATADESC( CNewLightPoint )	// base CBaseEntity
 	DEFINE_KEYFIELD( m_fSlopeDepthBias, FIELD_FLOAT, "SlopeDepthBias" ),	// +0x420
 	DEFINE_KEYFIELD( m_fNormalBias, FIELD_FLOAT, "NormalBias" ),	// +0x424
 	DEFINE_KEYFIELD( bTexLight, FIELD_BOOLEAN, "bTexLight" ),	// +0x428
+	// Must be a cubemap texture for a point light.
 	DEFINE_KEYFIELD( texName, FIELD_STRING, "texName" ),	// +0x42c
+	// Sent to the client but not used there.
 	DEFINE_KEYFIELD( m_bNegLight, FIELD_BOOLEAN, "bNegLight" ),	// +0x430
+	// 0: light only. 1: god rays only. 2: both. EnableGodRays does nothing at 0.
 	DEFINE_KEYFIELD( m_bLightnGodRayMode, FIELD_INTEGER, "LightnGodRayMode" ),	// +0x434
 	DEFINE_KEYFIELD( m_bEnableGodRays, FIELD_BOOLEAN, "EnableGodRays" ),	// +0x438
 	DEFINE_KEYFIELD( m_fDensity, FIELD_FLOAT, "Density" ),	// +0x43c
@@ -641,6 +674,7 @@ BEGIN_DATADESC( CNewLightPoint )	// base CBaseEntity
 	DEFINE_KEYFIELD( m_bUseToneMapRays, FIELD_BOOLEAN, "m_bUseToneMapRays" ),	// +0x494
 	DEFINE_KEYFIELD( m_bUseToneMapDisk, FIELD_BOOLEAN, "m_bUseToneMapDisk" ),	// +0x495
 	DEFINE_FIELD( lightName, FIELD_STRING ),	// +0x498
+	// What casts a shadow from this light: world, static props and doors, moving models, see-through things.
 	DEFINE_KEYFIELD( m_bSRO_Brush, FIELD_BOOLEAN, "m_bSRO_Brush" ),	// +0x49c
 	DEFINE_KEYFIELD( m_bSRO_StaticProp, FIELD_BOOLEAN, "m_bSRO_StaticProp" ),	// +0x49d
 	DEFINE_KEYFIELD( m_bSRO_DynProps, FIELD_BOOLEAN, "m_bSRO_DynProps" ),	// +0x49e
@@ -803,6 +837,7 @@ void CNewLightPoint::ChangeSettingsGodRays( CGodRaysSettings *pSettings )
 	m_flGodRaysTransitionFraction = 0;
 }
 
+// The running blend is not saved: loading a save made during it leaves the light half way.
 void CNewLightPoint::ChangeSettingsLight( CNewLightsSettings *pSettings )
 {
 	if ( !m_pTargetSettings && !m_bThinking )
@@ -1093,6 +1128,7 @@ IMPLEMENT_SERVERCLASS_ST( CNewLightSpot, DT_NewLightSpot )
 END_SEND_TABLE()
 
 BEGIN_DATADESC( CNewLightSpot )	// base CBaseEntity
+	// 0: pitch is negated, so a positive pitch aims up. 1: the entity's angles are used as they are.
 	DEFINE_KEYFIELD( m_bReverseDir, FIELD_BOOLEAN, "ReverseDir" ),	// +0x3ad
 	DEFINE_KEYFIELD( m_bEnabled, FIELD_BOOLEAN, "Enabled" ),	// +0x3ae
 	DEFINE_KEYFIELD( m_iStyle, FIELD_INTEGER, "style" ),	// +0x3b0
@@ -1101,6 +1137,7 @@ BEGIN_DATADESC( CNewLightSpot )	// base CBaseEntity
 	DEFINE_KEYFIELD( m_fIntensity, FIELD_FLOAT, "Intensity" ),	// +0x3bc
 	DEFINE_KEYFIELD( m_fSpecMultiplier, FIELD_FLOAT, "SpecMultiplier" ),	// +0x3c0
 	DEFINE_KEYFIELD( m_fRange, FIELD_FLOAT, "Range" ),	// +0x3c4
+	// Full angles of the outer (phi) and fully bright inner (theta) cone in degrees.
 	DEFINE_KEYFIELD( phi, FIELD_FLOAT, "phi" ),	// +0x3c8
 	DEFINE_KEYFIELD( theta, FIELD_FLOAT, "theta" ),	// +0x3cc
 	DEFINE_KEYFIELD( angularFallOff, FIELD_FLOAT, "angularFallOff" ),	// +0x3d0
@@ -1112,9 +1149,12 @@ BEGIN_DATADESC( CNewLightSpot )	// base CBaseEntity
 	DEFINE_KEYFIELD( m_fDepthBias, FIELD_FLOAT, "DepthBias" ),	// +0x3e8
 	DEFINE_KEYFIELD( m_fSlopeDepthBias, FIELD_FLOAT, "SlopeDepthBias" ),	// +0x3ec
 	DEFINE_KEYFIELD( m_fNormalBias, FIELD_FLOAT, "NormalBias" ),	// +0x3f0
+	// Degrees, 0 for the same as phi.
 	DEFINE_KEYFIELD( m_fShadowFOV, FIELD_FLOAT, "ShadowFOV" ),	// +0x3f4
 	DEFINE_KEYFIELD( bTexLight, FIELD_BOOLEAN, "bTexLight" ),	// +0x3f8
 	DEFINE_KEYFIELD( texName, FIELD_STRING, "texName" ),	// +0x3fc
+	// An animated cookie is one texture holding X by Y frames, played at TexCookieFps. With
+	// bTexCookieScrollMode it slides by the scroll speeds, in texture widths per second, instead.
 	DEFINE_KEYFIELD( m_nTexCookieFramesX, FIELD_INTEGER, "TexCookieFramesX" ),	// +0x400
 	DEFINE_KEYFIELD( m_nTexCookieFramesY, FIELD_INTEGER, "TexCookieFramesY" ),	// +0x404
 	DEFINE_KEYFIELD( m_fTexCookieFps, FIELD_FLOAT, "TexCookieFps" ),	// +0x408
@@ -1132,6 +1172,8 @@ BEGIN_DATADESC( CNewLightSpot )	// base CBaseEntity
 	DEFINE_INPUTFUNC( FIELD_VOID, "TurnOff", InputTurnOff ),
 	DEFINE_INPUTFUNC( FIELD_FLOAT, "SetIntensityForLight", InputSetIntensityForLight ),
 	DEFINE_INPUTFUNC( FIELD_COLOR32, "SetColorLight", InputSetColor ),
+	// The box from SetUpBBoxCone doesn't turn with the light. Fire this after a spot has rotated, or it goes
+	// out while its lit area is still on screen.
 	DEFINE_INPUTFUNC( FIELD_VOID, "InputFixRotBugDueToTram", InputFixRotationBugDueToTram ),
 	DEFINE_FUNCTION( ThinkLight ),
 END_DATADESC()
@@ -1506,6 +1548,7 @@ void CNewLightSpot::ThinkLight()
 
 		theta = le_light_innerangle.GetFloat();
 		phi = le_light_outerangle.GetFloat();
+		// whole numbers only here
 		angularFallOff = le_light_anglefalloff.GetInt();
 		m_fDepthBias = le_light_shadow_bias_depth.GetFloat();
 		m_fSlopeDepthBias = le_light_shadow_bias_slope.GetFloat();
@@ -1565,6 +1608,7 @@ void CGodRaysSettings::InputApplySettings( inputdata_t &inputdata )
 
 	switch ( m_nLightType )
 	{
+	// Does nothing in the end, see CNewLightDir::ChangeSettingsGodRays.
 	case 0:
 		if ( pEntity->ClassMatches( "newlight_dir" ) )
 			static_cast< CNewLightDir * >( pEntity )->ChangeSettingsGodRays( this );
@@ -1599,6 +1643,7 @@ BEGIN_DATADESC( CNewLightsSettings )	// base CBaseEntity
 	DEFINE_KEYFIELD( mySettings.m_fIntensity, FIELD_FLOAT, "Intensity" ),	// +0x388
 	DEFINE_KEYFIELD( mySettings.m_fSpecMultiplier, FIELD_FLOAT, "SpecMultiplier" ),	// +0x38c
 	DEFINE_KEYFIELD( mySettings.m_fRange, FIELD_FLOAT, "Range" ),	// +0x390
+	// The three falloff keys are never read.
 	DEFINE_KEYFIELD( mySettings.falloffQuadratic, FIELD_FLOAT, "falloffQuadratic" ),	// +0x394
 	DEFINE_KEYFIELD( mySettings.falloffLinear, FIELD_FLOAT, "falloffLinear" ),	// +0x398
 	DEFINE_KEYFIELD( mySettings.falloffConstant, FIELD_FLOAT, "falloffConstant" ),	// +0x39c
@@ -1615,7 +1660,7 @@ CNewLightsSettings::~CNewLightsSettings()
 CNewLightsSettings::CNewLightsSettings()
 {
 	m_fTimeToChangeInSec = 0;
-	m_nLightType = 1;
+	m_nLightType = 1;									// 1: newlight_spot, 0: newlight_point
 	m_iUnknown368 = 0;
 }
 
@@ -1668,6 +1713,8 @@ void CNewLightsSettings::InputApplySettings( inputdata_t &inputdata )
 //-----------------------------------------------------------------------------
 // CNewLightsSpawner
 //-----------------------------------------------------------------------------
+// Always makes point lights without shadows, LightType is ignored. NumLightsInRow has to be set: the
+// default 0 is a division by zero on the client.
 LINK_ENTITY_TO_CLASS( newLights_Spawner, CNewLightsSpawner );	// sizeof 932
 
 IMPLEMENT_SERVERCLASS_ST( CNewLightsSpawner, DT_NewLightSpawner )
@@ -1690,6 +1737,7 @@ BEGIN_DATADESC( CNewLightsSpawner )	// base CBaseEntity
 	DEFINE_KEYFIELD( m_nNumLightsInRow, FIELD_INTEGER, "NumLightsInRow" ),	// +0x370
 	DEFINE_KEYFIELD( m_fLightRange, FIELD_FLOAT, "LightRange" ),	// +0x374
 	DEFINE_KEYFIELD( m_fLightIntensity, FIELD_FLOAT, "LightIntensity" ),	// +0x378
+	// The key really is spelled "RowSpaceing".
 	DEFINE_KEYFIELD( m_fRowSpacing, FIELD_FLOAT, "RowSpaceing" ),	// +0x37c
 	DEFINE_KEYFIELD( m_fColSpacing, FIELD_FLOAT, "ColSpacing" ),	// +0x380
 	DEFINE_KEYFIELD( m_bRandomColor, FIELD_BOOLEAN, "RandomColor" ),	// +0x384
@@ -1730,6 +1778,7 @@ IMPLEMENT_SERVERCLASS_ST( CNewRendererSettings, DT_NewLightRendererSettings )
 END_SEND_TABLE()
 
 BEGIN_DATADESC( CNewRendererSettings )	// base CBaseEntity
+	// Works by default. The three Disable keys below need nr_allow_hammer_nerfs 1, which is 0 by default.
 	DEFINE_KEYFIELD( m_nNerf4Ways, FIELD_INTEGER, "Enable4WaysFastPath" ),	// +0x368
 	DEFINE_KEYFIELD( m_nDisableGbufferOnSecondaryCams, FIELD_INTEGER, "DisableGbufferOnSecondaryCams" ),	// +0x36c
 	DEFINE_KEYFIELD( m_nDisableGbufferOnRefractions, FIELD_INTEGER, "DisableGbufferOnRefractions" ),	// +0x370

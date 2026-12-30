@@ -1,6 +1,7 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Light editor helpers drawn by the deferred renderer.
+// Purpose: Light editor helpers drawn by the deferred renderer: a sphere around each selected light or xog
+//			volume. The two sizes are diameters in units.
 //
 //=============================================================================//
 
@@ -49,6 +50,8 @@ void CNewRenderer::DrawEditorSelection( const CViewSetup &view, bool bDraw, int 
 		if ( !g_NewPostProcess.m_XogVolumes[i]->m_bLEditorSelected )
 			continue;
 
+		// Bug: takes color and place from point light number i instead of the xog volume. The sphere shows up at
+		// an unrelated light, and with fewer lights than volumes this reads past the end of the list.
 		Vector vecColor = m_PointLights[i]->m_vecColor * 255.0f;
 		NDebugOverlay::Sphere( m_PointLights[i]->m_vecOrigin, flRadius, (int)vecColor.x, (int)vecColor.y, (int)vecColor.z, true, gpGlobals->absoluteframetime );
 	}

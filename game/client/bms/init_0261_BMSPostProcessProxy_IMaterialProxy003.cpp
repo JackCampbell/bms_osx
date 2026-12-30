@@ -1,7 +1,9 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Material proxy: feeds the client mode's chromatic aberration and geiger noise
-//			parameters to the post-process material.
+// Purpose: Material proxy BMSPostProcessProxy: feeds the client mode's chromatic aberration and geiger noise
+//			parameters to the post-process material (dev/bms_postprocess). No parameters. The material must
+//			have every variable that Init looks up, or the proxy fails.
+//			mat_chromatic_damage_enable and mat_geiger_noise_enable switch the two halves.
 //
 //=============================================================================//
 

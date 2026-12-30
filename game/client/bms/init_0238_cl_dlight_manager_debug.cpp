@@ -1,6 +1,8 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Scales dynamic light radii down when the framerate drops.
+// Purpose: Shrinks engine dynamic lights (dlight_t) when the frame rate drops: full radius at
+//			cl_dlight_manager_max_fps and above, nothing at cl_dlight_manager_min_fps and below.
+//			Lights of CNewRenderer are not affected.
 //
 //=============================================================================//
 
@@ -44,6 +46,7 @@ void CDlightManager::LevelInitPreEntity()
 {
 	m_flLastUpdateTime = 0.0f;
 	m_flFPS = 0.0f;
+	// Dynamic lights start every map with no radius and grow in as the multiplier rises.
 	m_flMultiplier = 0.0f;
 }
 
@@ -58,6 +61,8 @@ void CDlightManager::PreRender()
 		int nLights = effects->CL_GetActiveDLights( pLights );
 		for ( int i = 0; i < nLights; i++ )
 		{
+			// Written into the light itself and never undone. Code that keeps a dlight alive must set its
+			// radius every frame or the light shrinks a little more with each frame.
 			pLights[i]->radius *= m_flMultiplier;
 		}
 	}
@@ -70,6 +75,7 @@ void CDlightManager::Update( float frametime )
 
 	if ( cl_dlight_manager_min_fps.GetFloat() >= cl_dlight_manager_max_fps.GetFloat() )
 	{
+		// Setting min_fps to max_fps or higher switches all dynamic lights off.
 		m_flMultiplier = 0.0f;
 		return;
 	}

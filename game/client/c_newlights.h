@@ -1,6 +1,7 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Black Mesa's deferred lights (directional, point, spot), the light
+// Purpose: The client half of Black Mesa's light entities (see newlights.cpp on the server for the
+//			keyvalues): directional, point, spot, the light
 //			spawner and the renderer settings entity.
 //
 //=============================================================================//
@@ -103,6 +104,8 @@ struct newGodRaysPoint_t
 	C_BaseEntity *m_pOwner;
 };
 
+// God rays of spot lights don't exist in the game: the server never sends these settings and nothing
+// draws them.
 struct newGodRaysSpot_t
 {
 	newGodRaysSpot_t()
@@ -205,7 +208,7 @@ public:
 	void		UpdateLight( void );
 	void		UpdateGodRays( void );
 
-	int			m_nUnknown68c;
+	int			m_nUnknown68c;							// what ClientThink updates every frame: 0 nothing, 1 style only, 2 light, 3 god rays, 4 both
 	bool		m_bLEditorSelected;
 	bool		m_bEnabled;
 	int			m_iStyle;
@@ -291,7 +294,7 @@ public:
 	void		UpdateLight( void );
 	void		UpdateGodRays( void );
 
-	int			m_nUnknown68c;
+	int			m_nUnknown68c;							// same values as in C_NewLightPoint; 3 does nothing here
 	bool		m_bLEditorSelected;
 	bool		m_bReverseDir;
 	bool		m_bEnabled;
@@ -371,6 +374,8 @@ public:
 	Vector		m_vecSpawnDir_Forward;
 	Vector		m_vecSpawnDir_Right;
 	newCodeLight_Point_t *m_pLights[MAX_SPAWNED_LIGHTS];
+	// Lights made in the last batch, not in total. With NumLights above 100 the spawner never gets done: it
+	// keeps making more lights every frame until the pool of 256 code lights is empty.
 	int			m_nLightsCreated;
 };
 

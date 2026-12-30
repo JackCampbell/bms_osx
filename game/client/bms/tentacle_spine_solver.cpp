@@ -1,6 +1,6 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Bone chain for a tentacle spine: turns a list of world-space points into
+// Purpose: Not used by anything. Bone chain for a tentacle spine: turns a list of world-space points into
 //			parent-relative bone positions and rotations.
 //
 //=============================================================================//

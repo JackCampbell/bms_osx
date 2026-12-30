@@ -1,6 +1,6 @@
 //========= Copyright © 1996-2005, Valve Corporation, All rights reserved. ============//
 //
-// Purpose: Directional lighting with cascaded shadow mapping entity.
+// Purpose: Client side of env_cascade_light and the manager that draws the shadows of the sun.
 //
 // $NoKeywords: $
 //=============================================================================//
@@ -56,6 +56,7 @@ public:
 	float m_fLightRadius1;
 	float m_fLightRadius2;
 	float m_fLightRadius3;
+	// Nothing reads the next six; the shadow pass takes its biases from the cl_csm_ cvars.
 	float m_fDepthbias1;
 	float m_fDepthbias2;
 	float m_fDepthbias3;
@@ -64,7 +65,7 @@ public:
 	float m_fSlopescaledepthbias3;
 	float m_fViewModelDepthbias;
 	float m_fViewModelSlopescaledepthbias;
-	bool m_bCSMVolumeManualMode;
+	bool m_bCSMVolumeManualMode;						// key "CSMVolumeMode"
 	bool m_bBoundsReady;
 	Vector m_vecBounds_Min;
 	Vector m_vecBounds_Max;
@@ -210,36 +211,39 @@ private:
 
 	void RenderViews( CFullCSMState &state, bool bIncludeViewModels, int nOnlyCascade = -1 );
 
+	// Width and height in texels of the moving shadow map and, in m_nUnknown10, of the static one.
 	int m_nDepthTextureResolution;
 	int m_nUnknown10;
 	CSMQualityMode_t m_nCurRenderTargetQualityMode;
 
+	// Moving cascades around the camera, the view model's own cascade, and the static one.
 	CFullCSMState m_curState;
 	CFullCSMState m_curViewModelState;
 	CFullCSMState m_staticState;
 
-	CFullCSMState m_capturedState;
+	CFullCSMState m_capturedState;						// frozen copy for debugging, see cl_csm_capture_state
 	
 	CDebugPrimRenderer2D m_debugPrimRenderer;
 
 	bool m_bRenderTargetsAllocated;
 	CTextureReference m_ShadowDepthTexture;
-	CTextureReference m_ShadowDepthTextureStatic;
+	CTextureReference m_ShadowDepthTextureStatic;		// redrawn only when needed: map and static props
 	CTextureReference m_DummyColorTexture;
-	CTextureReference m_ShadowBufferTexture;
+	CTextureReference m_ShadowBufferTexture;			// screen-sized result that the lighting reads
 
+	// 0 = moving cascades, 1 = view model, 2 = never drawn, 3 = static, 4 = clears the shadow map
 	IMaterial *m_pMaterials[5];
 
 	float m_flRotX[2], m_flRotY[2];
 
 	bool m_bCSMIsActive;
 	bool m_bStateIsValid;
-	bool m_bUnknown992e;
-	int m_nFramesSinceLevelInit;
+	bool m_bUnknown992e;								// static shadows were redrawn this frame; CNewRenderer then skips all light shadows
+	int m_nFramesSinceLevelInit;						// no sun shadows until it reaches 10
 	bool m_bStaticCacheDirty;
-	int m_nUnknown9938;
-	bool m_bUnknown993c;
-	bool m_bUnknown993d;
+	int m_nUnknown9938;									// 0 = no moving cascades, 1 = one, 4 = three plus the view model's
+	bool m_bUnknown993c;								// this quality mode has a static cascade
+	bool m_bUnknown993d;								// this quality mode has a view model cascade
 
 	void DeinitRenderTargets();
 	void DrawTextDebugInfo();

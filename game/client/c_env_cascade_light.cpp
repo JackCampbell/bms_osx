@@ -1,6 +1,14 @@
 //========= Copyright  1996-2005, Valve Corporation, All rights reserved. ============//
 //
-// Purpose: Directional lighting with cascaded shadow mapping entity.
+// Purpose: Shadows of the sun (cascaded shadow maps). The settings come from env_cascade_light.
+//
+// Each frame ComputeShadowDepthTextures draws the shadow maps, then RenderShadowBuffer turns them into one
+// screen-sized shadow image for the lighting. What is drawn depends on cl_csm_qualitymode:
+//	0		static cascade only (map and static props), nothing that moves has a shadow
+//	1, 2	static cascade plus one cascade with entities
+//	3		static cascade plus three cascades with entities and one for the view model
+//	4		no static cascade; map, props and entities in three cascades, plus the view model's
+// The choice is made in InitRenderTargets. The cascades are placed by CCSMParallelSplit.
 //
 // $NoKeywords: $
 //=============================================================================//
@@ -31,11 +39,15 @@
 #define MAX_CSM_CASCADES 3
 
 ConVar cl_csm_enabled( "cl_csm_enabled", "1", FCVAR_ARCHIVE );
+// Units. Above 0 it replaces maxshadowdistance of env_cascade_light and the limits of the quality mode.
 ConVar cl_csm_max_shadow_dist( "cl_csm_max_shadow_dist", "-1", 0, "" );
+// Seconds between two redraws of the static shadows around the player (CSMVolumeMode 0).
 ConVar cl_csm_volume_update_rate( "cl_csm_volume_update_rate", "0.5", 0, "cl_csm_volume_update_rate in sec" );
+// 1 = no sun shadows on Xen maps (bm_c4, bm_c5) whose env_cascade_light has CSMVolumeMode 0.
 ConVar cl_csm_volume_auto_mode_disabled( "cl_csm_volume_auto_mode_disabled", "1", FCVAR_HIDDEN, "cl_csm_volume_auto_mode_disabled" );
 ConVar cl_csm_cascade_static_force_on( "cl_csm_cascade_static_force_on", "0", 0, "Force enable static cascade." );
 ConVar cl_csm_cascade_static_cache_disable( "cl_csm_cascade_static_cache_disable", "0", 0, "Disables caching of static sun shadows" );
+// The help text is wrong: this clears the shadow map of the moving cascades every frame.
 ConVar cl_csm_cascade_dynamic_clear_everyframe( "cl_csm_cascade_dynamic_clear_everyframe", "0", 0, "Disables caching of static sun shadows" );
 ConVar cl_csm_cascade_static_ignore( "cl_csm_cascade_static_ignore", "0", 0, "Ignore static sun shadow cascade contibution to the total shadow factor" );
 ConVar cl_csm_cascade_dynamic_ignore( "cl_csm_cascade_dynamic_ignore", "0", 0, "Ignore dynamic sun shadow cascade contibution to the total shadow factor" );
@@ -44,8 +56,9 @@ ConVar cl_csm_cascade_viewmodel_ignore( "cl_csm_cascade_viewmodel_ignore", "0", 
 ConVar cl_csm_capture_state( "cl_csm_capture_state", "0", 0, "0 - OFF  1 - dynamic csm state capture   2 - static cache capture " );
 ConVar cl_csm_clear_captured_state( "cl_csm_clear_captured_state", "0", 0, "" );
 ConVar cl_csm_debug_render_ztest( "cl_csm_debug_render_ztest", "1", 0, "" );
+// CCSMParallelSplit::Update limits it to 7500.
 ConVar cl_csm_max_visible_dist( "cl_csm_max_visible_dist", "5000", 0, "" );
-ConVar cl_csm_max_visible_dist_static( "cl_csm_max_visible_dist_static", "10000", 0, "" );
+ConVar cl_csm_max_visible_dist_static( "cl_csm_max_visible_dist_static", "10000", 0, "" );	// not used
 ConVar cl_csm_debug_vis_lo_range( "cl_csm_debug_vis_lo_range", ".35", 0, "" );
 ConVar cl_csm_debug_vis_hi_range( "cl_csm_debug_vis_hi_range", "1.0", 0, "" );
 ConVar cl_csm_use_forced_view_matrices( "cl_csm_use_forced_view_matrices", "1", 0, "" );
@@ -57,7 +70,9 @@ ConVar cl_csm_print_culling_planes( "cl_csm_print_culling_planes", "0", 0 );
 ConVar cl_csm_viz_numplanes( "cl_csm_viz_numplanes", "-1", 0, "" );
 ConVar cl_csm_viz_polyhedron_quad_size( "cl_csm_viz_polyhedron_quad_size", "131072", 0, "" );
 
+// 1 = direction of light_environment, unless the entity has uselightenvangles 0.
 ConVar cl_csm_use_env_light_direction( "cl_csm_use_env_light_direction", "1", 0 );
+// 1 = turn the sun by hand with cl_csm_rot_x and _y or the +csm_rot_ commands, 20 degrees per second.
 ConVar cl_csm_rot_override( "cl_csm_rot_override", "0", 0 );
 
 // Only used if cl_csm_rot_override is 1
@@ -68,13 +83,13 @@ ConVar cl_csm_rot_z( "cl_csm_rot_z", "0", 0 );
 ConVar cl_csm_disable_culling( "cl_csm_disable_culling", "0", 0 );
 
 ConVar cl_csm_shadows( "cl_csm_shadows", "1", 0 );
-ConVar cl_csm_entity_shadows( "cl_csm_entity_shadows", "1", 0 );
-ConVar cl_csm_static_prop_shadows( "cl_csm_static_prop_shadows", "1", 0 );
+ConVar cl_csm_entity_shadows( "cl_csm_entity_shadows", "1", 0 );	// not used
+ConVar cl_csm_static_prop_shadows( "cl_csm_static_prop_shadows", "1", 0 );	// not used
 ConVar cl_csm_world_shadows( "cl_csm_world_shadows", "1", 0 );
-ConVar cl_csm_sprite_shadows( "cl_csm_sprite_shadows", "1", 0 );
+ConVar cl_csm_sprite_shadows( "cl_csm_sprite_shadows", "1", 0 );	// not used
 ConVar cl_csm_rope_shadows( "cl_csm_rope_shadows", "1", 0 );
 ConVar cl_csm_translucent_shadows( "cl_csm_translucent_shadows", "1", 0 );
-ConVar cl_csm_translucent_shadows_using_opaque_path( "cl_csm_translucent_shadows_using_opaque_path", "1", 0 );
+ConVar cl_csm_translucent_shadows_using_opaque_path( "cl_csm_translucent_shadows_using_opaque_path", "1", 0 );	// not used
 ConVar cl_csm_ignore_disable_shadow_depth_rendering( "cl_csm_ignore_disable_shadow_depth_rendering", "0", 0 );
 ConVar cl_csm_optimize_static_props( "cl_csm_optimize_static_props", "1", 0, "Enable/Disable optimal static prop rendering into CSM's (cull static props that make no visual contribution to shadows)" );
 
@@ -117,15 +132,18 @@ ConVar cl_csm_xlat_continuity( "cl_csm_xlat_continuity", "1", 0 );
 ConVar cl_csm_force_no_csm_in_reflections( "cl_csm_force_no_csm_in_reflections", "0", 0 );
 ConVar cl_csm_force_no_csm_in_refractions( "cl_csm_force_no_csm_in_refractions", "0", 0 );
 
+// Cubic units. At quality 0 and 1, smaller objects are left out of the moving cascades.
 ConVar cl_csm_cull_small_prop_threshold_volume( "cl_csm_cull_small_prop_threshold_volume", "2000.0f ", 0 );
 
 ConVar cl_csm_qualitymode( "cl_csm_qualitymode", "3", FCVAR_ARCHIVE, "0: Potato 1: Low 2: High 3: VeryHigh 4: Insane", true, 0.0f, true, 4.0f );
 ConVar cl_csm_memoryusage( "cl_csm_memoryusage", "1", FCVAR_ARCHIVE, "0: Low 1: Medium 2: High", true, 0.0f, true, 2.0f );
-ConVar cl_csm_deferred( "cl_csm_deferred", "1", 0, "" );
+ConVar cl_csm_deferred( "cl_csm_deferred", "1", 0, "" );	// not used
+// Color and strength of the sun in the shadow pass. Only read with cl_csm_convar_override 1.
 ConVar cl_csm_shadow_color( "cl_csm_shadow_color", "247 219 168", 0, "" );
 ConVar cl_csm_shadow_color_intensity( "cl_csm_shadow_color_intensity", "1.568627450980392", 0, "" );
 ConVar cl_csm_shadow_color_GAMMA( "cl_csm_shadow_color_GAMMA", "1", 0, "" );
 ConVar cl_csm_convar_override( "cl_csm_convar_override", "0", FCVAR_CHEAT, "" );
+// 1 = shadow softness from cl_csm_light_radius1 to 3 instead of the entity's LightRadius keys.
 ConVar cl_csm_softshadow_override( "cl_csm_softshadow_override", "0", FCVAR_CHEAT, "" );
 
 CLIENTEFFECT_REGISTER_BEGIN( CSMPrecache )
@@ -1320,6 +1338,8 @@ void CCascadeLightManager::PreRender()
 // bSetup indicates whether to execute once per frame setup code, do this in the buildlist (1st pass) pass only
 // Needed since this will get called twice on PS3 if 2 pass drawing is on
 // bSetup = true otherwise
+// Never looks at IsEnabled: a disabled env_cascade_light still pays for drawing the shadow maps, only
+// RenderShadowBuffer stops.
 void CCascadeLightManager::ComputeShadowDepthTextures( const CViewSetup &viewSetup )
 {
 	m_bUnknown992e = false;
@@ -1502,6 +1522,8 @@ void CCascadeLightManager::ComputeShadowDepthTextures( const CViewSetup &viewSet
 		}
 
 		SunLightState_t &staticLightState = m_staticState.m_CSMParallelSplit.GetLightState();
+		// Mode 0: a box around the player, as wide as twice the shadow distance and as high as the map.
+		// Mode 1: the fixed box set by the inputs of the entity.
 		static float s_flNextStaticVolumeUpdate = -1.0f;
 		bool bUpdateStatic = false;
 		if ( !pLight->m_bCSMVolumeManualMode )
@@ -1527,6 +1549,7 @@ void CCascadeLightManager::ComputeShadowDepthTextures( const CViewSetup &viewSet
 
 		if ( m_bUnknown993c || cl_csm_cascade_static_force_on.GetBool() )
 		{
+			// Returns before the moving cascades too, so without a volume there are no sun shadows.
 			if ( !staticLightState.m_bStaticBoundsValid )
 				return;
 
@@ -1543,6 +1566,8 @@ void CCascadeLightManager::ComputeShadowDepthTextures( const CViewSetup &viewSet
 		}
 
 		CViewSetup viewModelViewSetup( viewSetup );
+		// Either the moving cascades or the static one are placed in a frame, never both. In a frame with a
+		// static update the moving cascades keep the position of the frame before.
 		if ( !bUpdateStatic )
 		{
 			flMaxShadowDist = clamp<float>( flMaxShadowDist, 1.0f, 10000.0f );
@@ -1691,6 +1716,7 @@ bool CCascadeLightManager::GetUnknown992e() const
 	return m_bUnknown992e ? true : false;
 }
 
+// Static shadows first, moving ones blended on top, view model last (its pixels are marked in the stencil).
 void CCascadeLightManager::RenderShadowBuffer( const CViewSetup &viewSetup, bool bViewModel )
 {
 	static ConVarRef nr_fps_spam( "nr_fps_spam" );
@@ -1747,6 +1773,8 @@ void CCascadeLightManager::RenderShadowBuffer( const CViewSetup &viewSetup, bool
 
 	if ( !bViewModel && !cl_csm_cascade_viewmodel_ignore.GetBool() )
 	{
+		// The view model is shadowed by the static cascade below quality 3, by the moving ones at 3 and by
+		// its own cascade at 4.
 		if ( m_nCurRenderTargetQualityMode < CSMQUALITY_HIGH )
 		{
 			CascadedShadowMappingState_t &params = m_staticState.m_CSMParallelSplit.GetLightState().m_SunLightShaderParams;
@@ -2021,6 +2049,7 @@ void CCascadeLightManager::RenderViews( CCascadeLightManager::CFullCSMState &sta
 	pRenderContext->Flush();
 }
 
+// Water reflections and refractions get sun shadows from quality 2 up.
 void CCascadeLightManager::BeginReflectionView()
 {
 	if ( !IsEnabledAndActive() || !m_bStateIsValid )
@@ -2087,6 +2116,7 @@ void CC_CSM_Status( const CCommand& args )
 	g_CascadeLightManager.DumpStatus();
 }
 
+// What is drawn into one cascade. bStaticProps includes brush models such as doors.
 static inline void SetCascadeRenderFlags( SunLightState_t &lightState, int nCascade, bool bWorld, bool bStaticProps, bool bEntities, bool bViewModels, bool bTranslucent )
 {
 	bool *pFlags = lightState.m_CascadeRenderFlags[nCascade];
@@ -2153,6 +2183,7 @@ bool CCascadeLightManager::InitRenderTargets()
 	SunLightState_t &viewModelLightState = m_curViewModelState.m_CSMParallelSplit.GetLightState();
 	SunLightState_t &staticLightState = m_staticState.m_CSMParallelSplit.GetLightState();
 
+	// cl_csm_memoryusage picks the sizes within a mode: first the moving shadow map, then the static one.
 	switch ( (int)m_nCurRenderTargetQualityMode )
 	{
 	case CSMQUALITY_VERY_LOW:
@@ -2557,6 +2588,7 @@ CSMQualityMode_t CCascadeLightManager::GetCSMQualityMode()
 	if ( materials->GetCurrentConfigForVideoCard().m_nUnknown1 < nQualityMode )
 		cl_csm_qualitymode.SetValue( materials->GetCurrentConfigForVideoCard().m_nUnknown1 );
 
+	// Both limits are 4, so this branch always runs quality mode 4, whatever cl_csm_qualitymode says.
 	return (CSMQualityMode_t)clamp( nQualityMode, (int)CSMQUALITY_TOTAL_MODES, (int)CSMQUALITY_TOTAL_MODES );
 #endif
 }

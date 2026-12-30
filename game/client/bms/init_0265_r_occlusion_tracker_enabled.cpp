@@ -1,6 +1,8 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Hardware occlusion queries for bounding boxes, issued with a unit cube proxy mesh
+// Purpose: Hardware occlusion queries for bounding boxes, issued with a unit cube proxy mesh. viewrender.cpp
+//			asks IsBoxVisible before it draws an opaque model and skips the model when its box was hidden.
+//			The answer comes from an earlier frame.
 //
 //=============================================================================//
 
@@ -63,8 +65,8 @@ unsigned int HashFNV1a( const void *pData, unsigned int nLength );
 struct OcclusionKey_t
 {
 	OcclusionKey_t() {}
-	short	m_nViewType;
-	short	m_nType;
+	short	m_nViewType;								// 0 main, 1 reflection, 2 refraction, 3 sun shadow, 4 light shadow
+	short	m_nType;									// 0 = opaque model, 3 = static prop
 	int		m_nViewId;
 	int		m_nId;
 };
@@ -356,6 +358,7 @@ void COcclusionTracker::UpdateQuery( OcclusionEntry_t *pEntry )
 		}
 		pEntry->m_nVisibleFrames = 0;
 
+		// Hidden only after 11 results in a row without a pixel; one visible pixel brings it back.
 		if ( pEntry->m_nHiddenFrames > 10 )
 		{
 			pEntry->m_bVisible = false;
@@ -616,6 +619,7 @@ void COcclusionTracker::EndView()
 					i = m_Entries.NextHandle( i );
 					continue;
 				}
+				// Forget boxes that had no new result for 240 frames.
 				if ( gpGlobals->framecount - entry.m_nResultFrame > 240 )
 				{
 					FreeQuery( &entry );
@@ -647,6 +651,7 @@ bool COcclusionTracker::IsBoxVisible( short nType, int nId, const Vector &mins, 
 	if ( !m_bActive )
 		return true;
 
+	// Everything below that returns early counts as visible.
 	if ( m_nViewType == 3 && nType == 3 && cl_csm_optimize_static_props.GetBool() )
 		return true;
 
@@ -656,9 +661,11 @@ bool COcclusionTracker::IsBoxVisible( short nType, int nId, const Vector &mins, 
 	Vector vecExtents = ( maxs - mins ) * 0.5f;
 	Vector vecCenter = ( mins + maxs ) * 0.5f;
 	float flRadius = FastSqrt( vecExtents.Dot( vecExtents ) );
+	// Units. Very small and very large boxes are not worth a query.
 	if ( flRadius < 16.0f || flRadius > 4096.0f )
 		return true;
 
+	// The box may cut the near plane.
 	if ( fabs( m_Plane.DistTo( vecCenter ) ) + 1.5f < flRadius )
 		return true;
 
@@ -690,6 +697,8 @@ bool COcclusionTracker::IsBoxVisible( short nType, int nId, const Vector &mins, 
 #endif
 
 	int nFPS = RoundFloatToInt( 1.0f / Max( 1.0f / 16384.0f, gpGlobals->frametime ) );
+	// Visible boxes are tested again after a random number of frames, from 5 up to half a second's worth
+	// (at least 30); boxes without pixels every frame.
 	bool bQueriedRecently = ( pEntry->m_nPixels > 0 && pEntry->m_nIssuedFrame >= gpGlobals->framecount - m_Random.RandomInt( 5, Max( 30, nFPS / 2 ) ) );
 
 	if ( m_bAllowNewQueries && pEntry->m_nIssuedFrame < gpGlobals->framecount && !bQueriedRecently )

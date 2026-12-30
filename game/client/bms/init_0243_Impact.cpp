@@ -28,6 +28,8 @@ bool Impact( Vector &vecOrigin, Vector &vecStart, int iMaterial, float flMagnitu
 void SetImpactControlPoint( CNewParticleEffect *pEffect, int nPoint, const Vector &vecImpactPoint, const Vector &vecForward, C_BaseEntity *pEntity );
 void FX_GetImpactSplashLighting( const Vector &position, Vector *color, float *luminosity, trace_t &tr );
 
+// The letter is the "gamematerial" of the surface in the surfaceproperties files. NULL = no particles; the
+// decal and the sound still work.
 // Impact particle per surface material (CHAR_TEX_*)
 static const char *s_pszImpactEffect[26] =
 {
@@ -87,6 +89,8 @@ void GunshotSplashCallback( const CEffectData &data )
 			FX_GetImpactSplashLighting( data.m_vOrigin, &vecColor, &flLuminosity, tr );
 
 			SetImpactControlPoint( pEffect.GetObject(), 0, data.m_vOrigin, tr.plane.normal, tr.m_pEnt );
+			// Control point 3 = splash scale, brightness (always 0.25, see the end of this file), scale / 6.
+			// Control point 4 = color of the light at the splash, if the particle system reads it.
 			SetImpactControlPoint( pEffect.GetObject(), 3, Vector( data.m_flScale, flLuminosity, data.m_flScale / 6.0f ), tr.plane.normal, tr.m_pEnt );
 			if ( pEffect->m_pDef->ReadsControlPoint( 4 ) )
 				pEffect->SetControlPoint( 4, vecColor );
@@ -99,7 +103,7 @@ void GunshotSplashCallback( const CEffectData &data )
 
 void ImpactCallback( const CEffectData &data, trace_t &tr, int nFlags );
 
-// Impact particles and metal ricochets; false when the surface takes no effects
+// Effect "Impact": every bullet hit on the client.
 void ImpactCallback( const CEffectData &data )
 {
 	trace_t tr;
@@ -159,6 +163,7 @@ void ImpactCallback( const CEffectData &data, trace_t &tr, int nFlags )
 		case CHAR_TEX_METAL:
 		case CHAR_TEX_COMPUTER:
 		case CHAR_TEX_VENT:
+			// Out of 10.
 			nRicochetChance = 4;
 			break;
 		default:
@@ -168,6 +173,7 @@ void ImpactCallback( const CEffectData &data, trace_t &tr, int nFlags )
 
 		if ( random->RandomInt( 1, 10 ) <= nRicochetChance )
 		{
+			// Only a tracer at 3000 units per second; the ricochet hurts nobody.
 			trace_t trRicochet;
 			UTIL_TraceLine( vecImpactPoint, vecImpactPoint + vecReflect * 8192.0f, MASK_SHOT, pEntity, COLLISION_GROUP_NONE, &trRicochet );
 			UTIL_Tracer( trRicochet.startpos, trRicochet.endpos, 0, TRACER_DONT_USE_ATTACHMENT, 3000.0f, true, NULL, 0 );
@@ -185,6 +191,8 @@ void ImpactCallback( const CEffectData &data, trace_t &tr, int nFlags )
 			CSmartPtr<CNewParticleEffect> pEffect = CNewParticleEffect::CreatePrecached( NULL, s_nImpactEffectIndex[nIndex] );
 			if ( pEffect->IsValid() )
 			{
+				// All three sit on the impact point. 0 faces away from the surface, 1 the way a ricochet
+				// would go, 2 back at the shooter. 4 is the surface color.
 				SetImpactControlPoint( pEffect.GetObject(), 0, vecImpactPoint, tr.plane.normal, tr.m_pEnt );
 				SetImpactControlPoint( pEffect.GetObject(), 1, vecImpactPoint, vecReflect, tr.m_pEnt );
 				SetImpactControlPoint( pEffect.GetObject(), 2, vecImpactPoint, vecShotBackward, tr.m_pEnt );
@@ -202,6 +210,7 @@ void ImpactCallback( const CEffectData &data, trace_t &tr, int nFlags )
 	PlayImpactSound( pEntity, tr, vecOrigin, nSurfaceProp );
 }
 
+// Effect "ImpactLav": like "Impact", with the decal LavScorch instead of a bullet hole.
 void ImpactLavCallback( const CEffectData &data )
 {
 	trace_t tr;
@@ -246,5 +255,6 @@ void FX_GetImpactSplashLighting( const Vector &position, Vector *color, float *l
 
 	float flBlend = RandomFloat( 0.5f, 0.6f );
 	*color = Vector( 1.0f - flBlend, 1.0f - flBlend, 1.0f - flBlend ) + vecTint * flBlend;
+	// Both limits are 0.25, so the light around the splash makes no difference here.
 	*luminosity = clamp( *luminosity * 4.0f, 0.25f, 0.25f );
 }

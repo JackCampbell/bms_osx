@@ -1,6 +1,11 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Black Mesa's screen-space post processing (god rays, xog fog).
+// Purpose: Black Mesa's screen-space post processing: xog fog, god rays, lens flares and the blur
+//			around the 3D crossbow scope.
+//
+// Order in Render(): xog fog, sun rays, rays of point lights, fps square, crossbow scope.
+// Entities add themselves to the lists here; the settings come from newlight_dir, newlight_point and
+// the xog entities. Every Add function calls Error(), which quits the game, when its list is full.
 //
 //=============================================================================//
 
@@ -26,12 +31,16 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
+// Read once per map load. np_quality is the switch that works at any time; 0 turns off everything here.
 ConVar np_active( "np_active", "1", FCVAR_HIDDEN );
 ConVar np_quality( "np_quality", "1", 0, "0: OFF 1: ON" );
+// Only "above 0" is ever tested, so 1 also draws the rays of point lights, the same as 2.
 ConVar np_gr_quality( "np_gr_quality", "2", FCVAR_ARCHIVE, "0: OFF 1: SunOlny 2: SunAndLocalLights", true, 0.0f, true, 2.0f );
 ConVar np_gr_quality_sample_count( "np_gr_quality_sample_count", "3", FCVAR_ARCHIVE, "0: 8 1: 16 2: 32 3: 64 4: 128", true, 0.0f, true, 4.0f );
 ConVar np_gr_quality_pass_count( "np_gr_quality_pass_count", "1", FCVAR_ARCHIVE, "1-4", true, 1.0f, true, 4.0f );
+// 1 = the np_gr_ values below replace those of the map's sun, for tuning. Point light rays keep their own.
 ConVar np_gr_override( "np_gr_override", "0", 0 );
+// 1 = the sun disk is placed by np_gr_angles and np_gr_pushbackdistance. Works without np_gr_override.
 ConVar np_gr_override_angles( "np_gr_override_angles", "0", 0 );
 ConVar np_gr_angles( "np_gr_angles", "55 75 0", 0 );
 ConVar np_gr_pushbackdistance( "np_gr_pushbackdistance", "5000", 0 );
@@ -45,14 +54,18 @@ ConVar np_gr_inner( "np_gr_inner", "0.8", 0, "Used to control the thickness of c
 ConVar np_gr_col_inner( "np_gr_col_inner", "128 200 255 255", 0 );
 ConVar np_gr_col_outer( "np_gr_col_outer", "255 255 164 255", 0 );
 ConVar np_gr_col_rays( "np_gr_col_rays", "200 200 255 255", 0 );
+// Square in the top left corner: white above 120 fps, green above 59, yellow above 29, else red.
 ConVar np_FPS_Indicator_enabled( "np_FPS_Indicator_enabled", "0", 0 );
+// 1 = fog first and god rays on top of it, 0 = the fog also covers the rays.
 ConVar np_xog_pass_before_godrays( "np_xog_pass_before_godrays", "1", 0 );
 ConVar np_xog_debug_rt_on( "np_xog_debug_rt_on", "0", 0 );
+// Units added around a fog volume when testing whether the camera is inside it.
 ConVar np_xog_vol_check_threshold( "np_xog_vol_check_threshold", "10", 0 );
 static ConVar np_xog_debug_vol_force_inside( "np_xog_debug_vol_force_inside", "0", 0 );
+// Size of the blurred copy: 0 = 1/16 of the screen, 1 = 1/8, 2 = 1/4. Read at map load.
 ConVar np_xbowscope_quality( "np_xbowscope_quality", "2", 0, "(0-2)", true, 0.0f, true, 2.0f );
-ConVar np_xbowscope_size( "np_xbowscope_size", "1.0", 0, "(0-1)" );
-ConVar np_xbowscope_offset( "np_xbowscope_offset", "0.0 0.0", 0, "offset from center in screen space" );
+ConVar np_xbowscope_size( "np_xbowscope_size", "1.0", 0, "(0-1)" );	// fraction of the screen height
+ConVar np_xbowscope_offset( "np_xbowscope_offset", "0.0 0.0", 0, "offset from center in screen space" );	// in pixels
 
 CNewPostProcess g_NewPostProcess;
 
@@ -165,6 +178,8 @@ static void np_xog_debug_show_all( const CCommand &args )
 	Msg( "\n >>>>>>>>>>>>>>>>>>>>>>>> Select Desired XogEntity with np_xog_override for Editing <<<<<<<<<<<<<<<<<<<<<<<<<<<< \n\n" );
 }
 
+// m_vecUnknown714 is never set and stays 0 0 0, so this sorts by distance from the map origin and not from
+// the camera. Overlapping volumes therefore blend in the same order from every side.
 static int XogVolumeSortFunc( C_NewXogVolume * const *ppLeft, C_NewXogVolume * const *ppRight )
 {
 #ifdef _MSC_VER
@@ -1018,6 +1033,8 @@ void CNewPostProcess::DrawLensflares( const CViewSetup &view )
 	}
 }
 
+// Fog on the world is a full-screen quad, fog on the sky and in volumes is a box. bOutside is only used by
+// volumes: from outside the front faces are drawn, from inside the back faces.
 void CNewPostProcess::DrawXog( NewXogParams_t *pParams, const bool *pFlags, bool bOutside, float flWidth, float flHeight )
 {
 	CMatRenderContextPtr pRenderContext( materials );
@@ -1159,6 +1176,7 @@ void CNewPostProcess::RenderXog( const CViewSetup &view, const bool *pFlags )
 		m_XogParams.m_vVolumeParams.AsVector3D() = vecForward;
 		m_XogParams.m_vecCenter = vecOrigin;
 		m_XogParams.m_flPad0 = ( bOutside ? 1 : 0 );
+		// Gradient textures only work on the global and sky fog; a volume always falls back to plain colors.
 		if ( m_XogParams.m_nColorMode > 0 )
 			m_XogParams.m_nColorMode = 0;
 
@@ -1215,6 +1233,7 @@ void CNewPostProcess::RenderXog( const CViewSetup &view, const bool *pFlags )
 
 // pFlags is the caller's per-view block: [0] main view gbuffer, [4] main view, [8] height clip off,
 // [9] crossbow scope allowed, [11] directional god rays, [12] point god rays.
+// The scope effect needs a weapon with a 3D scope, aimed through its ironsights.
 static FORCEINLINE bool ShouldRenderScopePostProcess()
 {
 	bool bResult = true;
@@ -1250,6 +1269,7 @@ void CNewPostProcess::Render( const CViewSetup &view, const bool *pFlags )
 	{
 		bool bScope = ShouldRenderScopePostProcess();
 		if ( pView )
+			// The view model is still hidden while aiming, although no scope is drawn on this path.
 			pView->SetScopePostProcessActive( bScope );
 		return;
 	}
@@ -1306,6 +1326,7 @@ void CNewPostProcess::Render( const CViewSetup &view, const bool *pFlags )
 			vecWorld.AsVector3D() = vecPos;
 			vecWorld.w = 1.0f;
 			matWorldToProjection.V4Mul( vecWorld, vecScreen );
+			// Behind the camera: try the next sun. Only the first one that passes is drawn (see the break below).
 			if ( vecScreen.z < 0.0f )
 				continue;
 			float flX = vecScreen.x / vecScreen.w;
@@ -1428,6 +1449,8 @@ void CNewPostProcess::Render( const CViewSetup &view, const bool *pFlags )
 			if ( !pRays->m_bActive )
 				continue;
 
+			// Nothing checks whether the light is on screen or behind a wall. Each active one costs a copy of the
+			// screen, a mask, np_gr_quality_pass_count blurs and a blend, all full screen.
 			static_cast< C_NewLightPoint * >( pRays->m_pOwner )->UpdateGodRays();
 
 			Vector vecPos( pRays->m_vecOrigin );
@@ -1572,6 +1595,7 @@ void CNewPostProcess::Render( const CViewSetup &view, const bool *pFlags )
 #endif
 
 			pRenderContext->PushRenderTargetAndViewport( pRenderContext->GetRenderTarget() );
+			// Type 1 and up: the version with the ellipse and rotation settings of the light.
 			int nMatIdx = pRays->m_nGodRaysType > 0 ? 3 : 0;
 			pRenderContext->Bind( m_pGRFinalMaterials[nMatIdx] );
 			m_pMeshes49c[0]->Draw();

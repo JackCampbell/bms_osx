@@ -1,6 +1,7 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Accessors for the code-created point lights of CNewRenderer
+// Purpose: Accessors for the point and spot lights that client code gets from CNewRenderer
+//			(explosions, muzzle flashes, portals), as opposed to lights placed in a map
 //
 //=============================================================================//
 
@@ -19,6 +20,7 @@ inline Vector &CodeLightOrigin( newLightPoint_t *pLight )
 }
 
 // newLightPoint_t +0x34
+// Specular strength. A light straight from the pool has 0, so it gives no highlights until this is set.
 inline float &CodeLightUnknown34( newLightPoint_t *pLight )
 {
 	return *reinterpret_cast< float * >( &pLight->m_nUnknown34[0] );
@@ -77,6 +79,7 @@ inline Vector &CodeSpotLightColor( newLightSpot_t *pLight )
 	return pLight->m_vecColor;
 }
 
+// m_flMaxDist holds the brightness, not a distance; the distance is CodeSpotLightRange.
 inline float &CodeSpotLightIntensity( newLightSpot_t *pLight )
 {
 	return pLight->m_flMaxDist;
@@ -98,11 +101,13 @@ inline float &CodeSpotLightInnerAngle( newLightSpot_t *pLight )
 	return pLight->m_flInnerAngle;
 }
 
+// Exponent of the fade between the inner and the outer cone.
 inline float &CodeSpotLightUnknown4c( newLightSpot_t *pLight )
 {
 	return pLight->m_flUnknown4c;
 }
 
+// Specular strength, as for point lights.
 inline float &CodeSpotLightUnknown34( newLightSpot_t *pLight )
 {
 	return *reinterpret_cast< float * >( &pLight->m_nUnknown34 );
@@ -114,6 +119,7 @@ FORCEINLINE void CodeSpotLightEnableShadow( newLightSpot_t *pLight )
 	pLight->EnableShadow();
 }
 
+// Same values as the LightType key of map lights: 0 = static, 1 = stationary, 2 = dynamic.
 inline int &CodeSpotLightUnknown60( newLightSpot_t *pLight )
 {
 	return pLight->m_nUnknown60;

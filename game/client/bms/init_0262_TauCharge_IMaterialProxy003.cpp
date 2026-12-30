@@ -1,6 +1,8 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Tau cannon charge material proxy.
+// Purpose: Material proxy TauCharge: charge of the tau cannon, 0 to 1. Parameter: resultVar.
+//			It always reads the weapon the local player holds, so a tau cannon in someone else's hands
+//			shows the local player's charge.
 //
 //=============================================================================//
 
