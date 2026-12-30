@@ -193,7 +193,7 @@ Exposes interfaces to the engine which allow the client to setup their own rende
 
 - **Version name:** `ClientRenderTargets001`
 - **Declared in:** [public/game/client/iclientrendertargets.h](../../public/game/client/iclientrendertargets.h#L24)
-- **Provided by:** `CBlackMesaRenderTargets` in [game/client/bms/init_0204_ClientRenderTargets001.cpp](../../game/client/bms/init_0204_ClientRenderTargets001.cpp#L38)
+- **Provided by:** `CBlackMesaRenderTargets` in [game/client/bms/init_0204_ClientRenderTargets001.cpp](../../game/client/bms/init_0204_ClientRenderTargets001.cpp#L40)
 
 | # | Function | Notes |
 |--:|---|---|
@@ -342,7 +342,7 @@ interface to game/dev console
 
 - **Version name:** `GameMovement001`
 - **Declared in:** [game/shared/igamemovement.h](../../game/shared/igamemovement.h#L114)
-- **Provided by:** `CGameMovement` in [game/shared/bms/bms_gamemovement.cpp](../../game/shared/bms/bms_gamemovement.cpp#L54)
+- **Provided by:** `CGameMovement` in [game/shared/bms/bms_gamemovement.cpp](../../game/shared/bms/bms_gamemovement.cpp#L66)
 
 | Linux | Windows | Function | Notes |
 |--:|--:|---|---|
@@ -413,8 +413,8 @@ contains all the functions that the GameUI dll exports
 ## IOcclusionTracker
 
 - **Version name:** `OcclusionTracker001`
-- **Declared in:** [game/client/bms/init_0265_r_occlusion_tracker_enabled.cpp](../../game/client/bms/init_0265_r_occlusion_tracker_enabled.cpp#L30)
-- **Provided by:** `COcclusionTracker` in [game/client/bms/init_0265_r_occlusion_tracker_enabled.cpp](../../game/client/bms/init_0265_r_occlusion_tracker_enabled.cpp#L279)
+- **Declared in:** [game/client/bms/init_0265_r_occlusion_tracker_enabled.cpp](../../game/client/bms/init_0265_r_occlusion_tracker_enabled.cpp#L32)
+- **Provided by:** `COcclusionTracker` in [game/client/bms/init_0265_r_occlusion_tracker_enabled.cpp](../../game/client/bms/init_0265_r_occlusion_tracker_enabled.cpp#L281)
 - **New in Black Mesa**
 
 | Linux | Windows | Function | Notes |
@@ -491,8 +491,8 @@ Engine interface into client side prediction system
 ## IWorkshopImporter
 
 - **Version name:** `WorkshopImporter001`
-- **Declared in:** [game/client/bms/init_0197_WorkshopImporter001.cpp](../../game/client/bms/init_0197_WorkshopImporter001.cpp#L22)
-- **Provided by:** `CBaseWorkshopImporter` in [game/client/bms/init_0197_WorkshopImporter001.cpp](../../game/client/bms/init_0197_WorkshopImporter001.cpp#L36)
+- **Declared in:** [game/client/bms/init_0197_WorkshopImporter001.cpp](../../game/client/bms/init_0197_WorkshopImporter001.cpp#L19)
+- **Provided by:** `CBaseWorkshopImporter` in [game/client/bms/init_0197_WorkshopImporter001.cpp](../../game/client/bms/init_0197_WorkshopImporter001.cpp#L33)
 - **New in Black Mesa**
 
 | # | Function | Notes |

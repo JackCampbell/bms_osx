@@ -38,7 +38,7 @@ Interfaces provided by `server.dll` on Windows and `server.so` on Linux. [Back t
 
 - **Version name:** `GameMovement001`
 - **Declared in:** [game/shared/igamemovement.h](../../game/shared/igamemovement.h#L114)
-- **Provided by:** `CGameMovement` in [game/shared/bms/bms_gamemovement.cpp](../../game/shared/bms/bms_gamemovement.cpp#L54)
+- **Provided by:** `CGameMovement` in [game/shared/bms/bms_gamemovement.cpp](../../game/shared/bms/bms_gamemovement.cpp#L66)
 
 | Linux | Windows | Function | Notes |
 |--:|--:|---|---|
