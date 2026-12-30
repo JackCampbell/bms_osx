@@ -46,6 +46,7 @@ const CBaseCombatCharacter *CAttackComponentBase::GetParentCombatCharacter() con
 
 void CAttackComponentBase::InternalTick( float flFrameTime )
 {
+	// After loading a save, OnRestore runs one frame late.
 	if ( m_bMarkedForRestore )
 	{
 		m_bRestorePending = true;

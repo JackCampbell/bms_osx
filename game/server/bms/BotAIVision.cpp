@@ -15,6 +15,7 @@
 
 static ConVarRef NextBotBlind( "nb_blind" );
 
+// Reaction time in seconds. The difficulty is always 1, so it is 0.5.
 float CBotAIVision::GetMinRecognizeTime( void ) const
 {
 	CBotAI *me = static_cast< CBotAI * >( GetBot() );
@@ -75,6 +76,8 @@ CBotAIVision::CBotAIVision( const CBotAIVisionParams &params ) : IVision( params
 {
 }
 
+// Besides players a bot only sees the co-op base and other bots. Ordinary NPCs only become
+// known to it by hurting it (CBotMainAction::OnInjured).
 void CBotAIVision::UpdatePotentiallyVisibleNPCVector( void )
 {
 	if ( m_potentiallyVisibleUpdateTimer.IsElapsed() )

@@ -1,7 +1,7 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Claw light settings and love bands proxy shared by the xort and
-//			the energy ball xort (c_npc_xortEB.cpp).
+// Purpose: Claw light settings and love bands proxy shared by npc_xort and
+//			npc_xortEB (c_npc_xortEB.cpp).
 //
 //=============================================================================//
 
@@ -23,7 +23,8 @@ extern ConVar cl_xort_light_ttl_Zap;
 extern ConVar cl_xort_light_ttl_dispel;
 
 //-----------------------------------------------------------------------------
-// Purpose: Love bands on the xort's skin while it dispels
+// Purpose: "XortLoveBands" material proxy: skin bands that fade in over 2.5 s while a controller possesses the
+//			slave and fade out after it is freed. Only npc_xort has them; on anything else the result is 0.
 //-----------------------------------------------------------------------------
 class DLL_LOCAL CMaterialProxyXortLoveBands : public CResultProxy
 {

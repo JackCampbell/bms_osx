@@ -119,6 +119,7 @@ void CBlastRainSingleAttackController::OnRestore()
 {
 }
 
+// A blast that is already showing its warning goes off at once, so killing the Nihilanth can still hurt.
 void CBlastRainSingleAttackController::Terminate( bool bRemove )
 {
 	if ( m_StateCurrent == STATE_CHARGE )
@@ -253,6 +254,7 @@ void CBlastRainSingleAttackController::Tick( float flFrameTime )
 		if ( bTimeUp )
 			GotoState( STATE_EXPLODE );
 
+	// There is no break above, so a blast is finished in the same tick and the 2.5 s set for this state don't count.
 	case STATE_EXPLODE:
 		if ( bTimeUp )
 			GotoState( STATE_FINISHED );
@@ -349,6 +351,8 @@ void CAttackComponentBlastRain::LaunchBlastRainOnPoints( const CUtlVector<Vector
 		break;
 	}
 
+	// Put every point on the floor. Points where the floor is more than 64 units higher or lower are dropped, unless
+	// bKeepAllPoints.
 	int nRemoved = 0;
 	for ( int i = attackPoints.Count() - 1; i >= 0; i-- )
 	{
@@ -374,6 +378,7 @@ void CAttackComponentBlastRain::LaunchBlastRainOnPoints( const CUtlVector<Vector
 
 	for ( int i = attackPoints.Count() - 1; i >= 0; i-- )
 	{
+		// i / 4 is a whole number: the first four start at once, the next four one delay later, and so on.
 		float flDelay = RandomFloat( config.m_flDelayMin, config.m_flDelayMax ) * ( i / 4 );
 		float flChargeTime = RandomFloat( config.m_flChargeTimeMin, config.m_flChargeTimeMax );
 

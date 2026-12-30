@@ -12,6 +12,8 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
+// The server switches the glow on when the prop is lifted and off when the throw is over
+// (attackcomponent_psychokinesis.cpp). It takes 1.25 s to come and go.
 class C_PropPhysicsPsychokinesis : public C_PhysicsProp
 {
 public:
@@ -59,6 +61,7 @@ END_RECV_TABLE()
 
 LINK_ENTITY_TO_CLASS( prop_physics_psychokinesis, C_PropPhysicsPsychokinesis );
 
+// Material proxy "PsychokinesisCharge": 0 to 1 times "scale". Works on prop_physics_psychokinesis only.
 class CMaterialProxyPsychokinesisCharge : public CResultProxy
 {
 public:

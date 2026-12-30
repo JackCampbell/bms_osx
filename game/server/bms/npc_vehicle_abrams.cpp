@@ -1,6 +1,10 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: HECU M1 Abrams. Drives on tracks, fires its main gun and two miniguns.
+// Purpose: npc_abrams, the HECU M1. Main gun, two miniguns and three health bars (ai_baselandvehicle.cpp has the
+//			turret).
+//
+// Main gun, SCHED_ABRAMS_SUPRESS: turn, wait 0.25 s, reload (0.75 s), fire, wait 2 s, again. The miniguns fire on
+// their own from RunAI. The shell itself is in grenade_tank_shell.cpp.
 //
 //=============================================================================//
 
@@ -31,21 +35,22 @@
 
 #define ABRAMS_MODEL	"models/props_vehicles/abrams.mdl"
 
-ConVar sk_abrams_maingun_muzzle_damage( "sk_abrams_maingun_muzzle_damage", "0", 0 );
-ConVar sk_abrams_maingun_muzzle_radius( "sk_abrams_maingun_muzzle_radius", "0", 0 );
+// Most are 0 here, the values are in skill.cfg.
+ConVar sk_abrams_maingun_muzzle_damage( "sk_abrams_maingun_muzzle_damage", "0", 0 );	// nothing reads this
+ConVar sk_abrams_maingun_muzzle_radius( "sk_abrams_maingun_muzzle_radius", "0", 0 );	// 486. Closer than 0.7 of it, fires without exact aim.
 ConVar sk_abrams_maingun_reload_time( "sk_abrams_maingun_reload_time", "0", 0 );
 ConVar sk_abrams_maingun_reset_time( "sk_abrams_maingun_reset_time", "0", 0 );
-ConVar sk_abrams_maingun_turn_speed_combat( "sk_abrams_maingun_turn_speed_combat", "0", 0 );
+ConVar sk_abrams_maingun_turn_speed_combat( "sk_abrams_maingun_turn_speed_combat", "0", 0 );	// 20 degrees/s
 ConVar sk_abrams_maingun_turn_speed_idle( "sk_abrams_maingun_turn_speed_idle", "0", 0 );
-ConVar sk_abrams_miniturret_turn_speed( "sk_abrams_miniturret_turn_speed", "0", 0 );
-ConVar sk_abrams_miniturret_burst_shots( "sk_abrams_miniturret_burst_shots", "0", 0 );
-ConVar sk_abrams_miniturret_burst_interval( "sk_abrams_miniturret_burst_interval", "0", 0 );
-ConVar sk_abrams_miniturret_rest_interval( "sk_abrams_miniturret_rest_interval", "0", 0 );
-ConVar sk_abrams_miniturret_damage( "sk_abrams_miniturret_damage", NULL, 0 );
-ConVar sk_abrams_health_stages( "sk_abrams_health_stages", "0", 0 );
+ConVar sk_abrams_miniturret_turn_speed( "sk_abrams_miniturret_turn_speed", "0", 0 );	// 2 degrees per think (0.1 s), not per second
+ConVar sk_abrams_miniturret_burst_shots( "sk_abrams_miniturret_burst_shots", "0", 0 );	// 30, each is 3 or 4 bullets
+ConVar sk_abrams_miniturret_burst_interval( "sk_abrams_miniturret_burst_interval", "0", 0 );	// 0.01, but it can't fire faster than every 0.1 s
+ConVar sk_abrams_miniturret_rest_interval( "sk_abrams_miniturret_rest_interval", "0", 0 );	// 5 s between bursts, up to 10% more
+ConVar sk_abrams_miniturret_damage( "sk_abrams_miniturret_damage", NULL, 0 );	// 6 per bullet
+ConVar sk_abrams_health_stages( "sk_abrams_health_stages", "0", 0 );	// 99, for each of the three health bars
 ConVar sk_abrams_body_ground_speed( "sk_abrams_body_ground_speed", "0", 0 );
 ConVar sk_abrams_body_turn_speed( "sk_abrams_body_turn_speed", "0", 0 );
-ConVar sk_abrams_shell_speed( "sk_abrams_shell_speed", "1200", 0 );
+ConVar sk_abrams_shell_speed( "sk_abrams_shell_speed", "1200", 0 );	// 2000 units/s
 
 int g_interactionPlayerLaunchedRPG;
 
@@ -148,12 +153,14 @@ private:
 		TASK_ABRAMS_TURRET_RESET,
 	};
 
-	int						m_nDamageState;
+	int						m_nDamageState;				// health bars lost. 1: minigun 1 stops, 2: both, 3: dead.
 	CAI_ShotRegulator		m_MiniTurret1Regulator;
 	CAI_ShotRegulator		m_MiniTurret2Regulator;
 	CBoneFollowerManager	m_BoneFollowerManager;
 	CSoundPatch				*m_pTurretSP;
 	CSoundPatch				*m_pEngineSP;
+	// A rocket for the miniguns to shoot at. Only a weapon sending g_interactionPlayerLaunchedRPG would set it, and the
+	// Black Mesa RPG (shared/bms/weapon_rpg.cpp) doesn't.
 	EHANDLE					m_hPlayersMissile;
 	bool					m_bEnableMiniguns;
 	bool					m_bEnableBodyRotation;
@@ -371,6 +378,7 @@ inline void CNPC_Abrams::StartTask( const Task_t *pTask )
 		break;
 
 	case TASK_ABRAMS_TURRET_FACE_RANDOM:
+		// World angles, but m_angAimLocal counts from the hull: where it looks when idle depends on which way it stands.
 		m_angAimLocal = GetAbsAngles();
 		m_angAimLocal.y += RandomFloat( -45.0f, 45.0f );
 		m_angAimLocal.x += RandomFloat( -6.0f, 6.0f );
@@ -442,6 +450,7 @@ inline void CNPC_Abrams::RunTask( const Task_t *pTask )
 			{
 				vecTarget = GetEnemy()->BodyTarget( vecEye, false );
 			}
+			// Player: aims at the floor under them. Without a free line, or while it can't see them, at their eyes.
 			else if ( !HasCondition( COND_SEE_ENEMY ) )
 			{
 				vecTarget = GetEnemy()->EyePosition();
@@ -471,6 +480,7 @@ inline void CNPC_Abrams::RunTask( const Task_t *pTask )
 				GetMotor()->SetIdealYawAndUpdate( GetMotor()->GetIdealYaw(), AI_KEEP_YAW_SPEED );
 				TaskComplete();
 			}
+			// Allowed to turn the hull: goes on as soon as the hull stands right, without waiting for the gun.
 			else if ( m_bEnableBodyRotation )
 			{
 				if ( FacingIdeal() )
@@ -532,6 +542,7 @@ inline int CNPC_Abrams::OnTakeDamage( const CTakeDamageInfo &info )
 	if ( info.GetDamage() <= 0 || !( info.GetDamageType() & ( DMG_BLAST | DMG_ENERGYBEAM ) ) )
 		return 0;
 
+	// Damage left over from one health bar is not taken from the next.
 	SetHealth( GetHealth() - info.GetDamage() );
 	if ( GetHealth() <= 0 )
 	{
@@ -586,6 +597,7 @@ inline void CNPC_Abrams::HandleAnimEvent( animevent_t *pEvent )
 			if ( flDist > 0 )
 			{
 				vecToEnemy /= flDist;
+				// Within 26 degrees of the barrel the shell flies straight at the enemy's eyes.
 				if ( DotProduct( vecForward, vecToEnemy ) >= 0.9 )
 				{
 					vecForward = vecToEnemy;
@@ -596,6 +608,7 @@ inline void CNPC_Abrams::HandleAnimEvent( animevent_t *pEvent )
 
 		if ( !bAimed )
 		{
+			// Only turns the model of the shell. It flies exactly along the barrel, vecForward has no spread.
 			VectorAngles( manipulator.ApplySpread( VECTOR_CONE_1DEGREES ), angMuzzle );
 		}
 
@@ -606,7 +619,7 @@ inline void CNPC_Abrams::HandleAnimEvent( animevent_t *pEvent )
 		EmitSound( "npc_sounds_abrams.Fire" );
 		DispatchParticleEffect( "npc_abrams_turret_muzzleflash", PATTACH_POINT_FOLLOW, this, "muzzle" );
 
-		SetPoseParameter( m_poseAim_Pitch, GetPoseParameter( m_poseAim_Pitch ) - 8.0f );
+		SetPoseParameter( m_poseAim_Pitch, GetPoseParameter( m_poseAim_Pitch ) - 8.0f );	// recoil
 		InvalidateBoneCache();
 		return;
 	}
@@ -696,6 +709,8 @@ float CNPC_Abrams::AimTurretPose( int iYawPose, int iPitchPose, int iAttachment,
 	if ( iPitchPose == -1 )
 	{
 		InvalidateBoneCache();
+		// Not an angle. Both miniguns come here, so their check for 5 degrees always passes and they fire at the enemy
+		// even while the gun still points somewhere else.
 		return ( fabs( flYawDelta ) > 0.1f ) ? 1 : 0;
 	}
 
@@ -806,6 +821,7 @@ inline void CNPC_Abrams::AimMiniTurret2()
 }
 
 //-----------------------------------------------------------------------------
+// Miniguns stop 1 s after the enemy was last seen.
 inline void CNPC_Abrams::UpdateMiniguns()
 {
 	if ( !m_bEnableMiniguns )

@@ -14,6 +14,8 @@
 
 class CBaseCombatCharacter;
 
+// An attack that keeps running by itself after an NPC started it. Make it a member of the NPC: it registers itself and
+// Tick is then called every server frame, after all entities have thought.
 class CAttackComponentBase
 {
 public:

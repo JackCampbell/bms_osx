@@ -1,7 +1,7 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Client side of the energy ball xort, a copy of the xort's client
-//			code (c_npc_xort.cpp) with its own dispel effect.
+// Purpose: Client side of npc_xortEB (also npc_alien_slave and npc_vortigaunt on maps), a copy of c_npc_xort.cpp.
+//			The comments there apply here too. The cl_xort_light_* settings are shared.
 //
 //=============================================================================//
 
@@ -19,6 +19,7 @@
 
 enum
 {
+	// Misleading names: the server sends 1 for evil and 2 for possessed.
 	XORT_STATE_NORMAL = 0,
 	XORT_STATE_POSSESSED,
 	XORT_STATE_DISPELLING,
@@ -75,6 +76,7 @@ private:
 	bool					m_bLightsOn;
 	float					m_flLightDieTime;
 	int						m_nXortState;
+	// The server never sends an owner for this NPC, so the telekinesis beam code never runs.
 	EHANDLE					m_hXontrollerOwner;
 };
 
@@ -425,6 +427,7 @@ void XortEBDispelCallback( const CEffectData &data )
 	}
 }
 
+// Never dispatched: the server sends "VortDispel" (c_npc_alien_slave.cpp).
 DECLARE_CLIENT_EFFECT( "XortDispelEB", XortEBDispelCallback );
 
 EXPOSE_INTERFACE( CMaterialProxyXortLoveBands, IMaterialProxy, "XortLoveBands" IMATERIAL_PROXY_INTERFACE_VERSION );

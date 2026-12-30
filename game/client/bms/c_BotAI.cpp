@@ -14,7 +14,7 @@
 #include "tier0/memdbgon.h"
 
 ConVar nb_stop( "nb_stop", "0", FCVAR_REPLICATED | FCVAR_CHEAT, "Stop all NextBots" );
-ConVar nb_debug_anim( "nb_debug_anim", "0", FCVAR_CHEAT );
+ConVar nb_debug_anim( "nb_debug_anim", "0", FCVAR_CHEAT );	// 1 animation info of the bots in view, 2 also hitboxes
 
 extern ConVar cl_showanimstate;
 
@@ -99,6 +99,7 @@ void C_BotAI::UpdateMovementAnimation()
 	float flSpeed = vecVelocity.Length();
 	float flGroundSpeed = GetGroundSpeed();
 
+	// Never true, GetActivityFlags only knows flag 1 (walk and run).
 	if ( HasActivityFlag( 0x10 ) )
 	{
 		m_flPlaybackRate = RemapVal( TableCos( entindex() ), -1.0f, 1.0f, 0.9f, 1.1f );
@@ -120,6 +121,8 @@ CStudioHdr *C_BotAI::OnNewModel()
 	CStudioHdr *pStudioHdr = BaseClass::OnNewModel();
 	if ( pStudioHdr )
 	{
+		// Trap: looks for an attachment, but move_yaw is a pose parameter. The result is 0 (not found), so
+		// UpdateMovementAnimation never sets it and bots don't turn their legs.
 		m_iMoveYawPoseParam = LookupAttachment( "move_yaw" );
 	}
 	else
@@ -130,6 +133,7 @@ CStudioHdr *C_BotAI::OnNewModel()
 	return pStudioHdr;
 }
 
+// Bots are shown 0.1 s later than other entities. The server also moves them only every 0.1 s (nb_update_frequency).
 float C_BotAI::GetInterpolationAmount( int flags )
 {
 	return BaseClass::GetInterpolationAmount( flags ) + 0.1f;

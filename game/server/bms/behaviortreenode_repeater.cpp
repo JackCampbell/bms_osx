@@ -39,6 +39,7 @@ BehaviorResult_e CBehaviorTreeNodeRepeater::Update()
 		BehaviorResult_e result = m_pChild->Tick();
 		if ( result == BEHAVIOR_SUCCESS )
 		{
+			// One round per think at most. A failure of the child ends the repeater with failure.
 			m_iTimesRepeated++;
 			return BEHAVIOR_RUNNING;
 		}

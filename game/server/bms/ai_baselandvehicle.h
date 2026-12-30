@@ -13,6 +13,7 @@
 #include "ai_blended_movement.h"
 #include "ai_basenpc.h"
 
+// Base of npc_lav and npc_abrams: an NPC that drives along paths and aims a turret with two pose parameters.
 class CAI_BaseLandVehicle : public CAI_BlendedNPC
 {
 public:
@@ -52,12 +53,14 @@ public:
 
 
 protected:
-	QAngle	m_angAimDelta;	// 0xe38
-	QAngle	m_angAimLocal;	// 0xe44
+	QAngle	m_angAimDelta;	// 0xe38					// what the turret still has to turn
+	QAngle	m_angAimLocal;	// 0xe44					// where it should point, seen from the hull. Invalid: no target.
+	// How far the turret can turn, from the model: lowest and highest pitch, then lowest and highest yaw.
 	float	m_flUnknownE50;	// 0xe50 (aim cone limits, names unknown)
 	float	m_flUnknownE54;	// 0xe54
 	float	m_flUnknownE58;	// 0xe58
 	float	m_flUnknownE5C;	// 0xe5c
+	// When m_angAimLocal is forgotten.
 	float	m_flUnknownE60;	// 0xe60 (time; turret idle face-random timer)
 };
 

@@ -1,6 +1,8 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Ground movement of the BotAI bots (derived from CGroundBotAILocomotion)
+// Purpose: Ground movement of the BotAI bots (a changed copy of NextBotGroundLocomotion)
+//
+// These bots walk, drop down and jump across gaps. They can't climb: ledges and ladders are switched off below.
 //
 //=============================================================================//
 
@@ -25,14 +27,15 @@
 
 extern bool IsFlimsy( CBaseEntity *entity );
 
-ConVar NextBotGravity( "nb_gravity", "1000", FCVAR_CHEAT );
+ConVar NextBotGravity( "nb_gravity", "1000", FCVAR_CHEAT );	// units/s^2, own value: sv_gravity has no effect on bots
 ConVar NextBotAcceleration( "nb_acceleration", "500", FCVAR_CHEAT );
 ConVar NextBotFrictionForward( "nb_friction_forward", "0", FCVAR_CHEAT );
 ConVar NextBotFrictionSideways( "nb_friction_sideways", "3", FCVAR_CHEAT );
-ConVar NextBotYawRate( "nb_yaw_rate", "250", FCVAR_CHEAT );
+ConVar NextBotYawRate( "nb_yaw_rate", "250", FCVAR_CHEAT );	// degrees/s
 ConVar NextBotLeanForwardAccel( "nb_lean_forward_accel", "100", FCVAR_CHEAT );
 ConVar NextBotLeanMaxAngle( "nb_lean_max_angle", "30", FCVAR_CHEAT );
 ConVar NextBotLeanRate( "nb_lean_rate", "3", FCVAR_CHEAT );
+// Nothing reads these two.
 ConVar NextBotAvoid( "nb_avoid", "2", 0, "0=no avoidance, 1=avoid nearest, 2=avoid all" );
 ConVar NextBotAvoidInterval( "nb_avoid_interval", "0.5", 0, "Interval to update nearest for avoidance" );
 
@@ -106,6 +109,8 @@ void CGroundBotAILocomotion::Reset( void )
 /**
  * Move the bot along a ladder
  */
+// Trap: ClimbLadder and DescendLadder still set m_ladder and only Reset clears it, so a bot whose path goes over a nav
+// ladder stays stuck in ladder mode. Remove the ladders from the nav mesh.
 bool CGroundBotAILocomotion::TraverseLadder( void )
 {
 	return false;
@@ -507,6 +512,7 @@ bool CGroundBotAILocomotion::DetectCollision( trace_t *pTrace, int &recursionLim
 
 			--recursionLimit;
 
+			// 100 damage.
 			// break the weak breakable we collided with
 			CTakeDamageInfo damageInfo( GetBot()->GetEntity(), GetBot()->GetEntity(), 100.0f, DMG_CRUSH );
 			CalculateExplosiveDamageForce( &damageInfo, GetMotionVector(), pTrace->endpos );
@@ -947,6 +953,7 @@ void CGroundBotAILocomotion::UpdateGroundConstraint( void )
 		if ( ground.m_pEnt && !ground.m_pEnt->IsWorld() )
 		{
 			CBotAI *pBot = dynamic_cast< CBotAI * >( ground.m_pEnt );
+			// Landing on another bot kills it (1000 damage).
 			if ( pBot )
 			{
 				CTakeDamageInfo info( m_nextBot, m_nextBot, 1000.0f, DMG_CRUSH );
@@ -1383,6 +1390,7 @@ void CGroundBotAILocomotion::FaceTowards( const Vector &target )
 
 
 //----------------------------------------------------------------------------------------------------------
+// Never pushes: the list of neighbors is always empty, see BotAI.h.
 Vector CGroundBotAILocomotion::ResolveBotAICollisions( const Vector &pos )
 {
 	Vector adjustedNewPos = pos;

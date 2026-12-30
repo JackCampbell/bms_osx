@@ -1,6 +1,10 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: HECU LAV-25. Drives along paths and fires its autocannon.
+// Purpose: npc_lav, the HECU LAV-25. Drives along paths and fires its autocannon (ai_baselandvehicle.cpp has the
+//			turret and what can damage it).
+//
+// It doesn't drive by itself in combat: every schedule except walking a path and scripts becomes standing still.
+// It hates rockets most (grenade_rpg, priority 99) and tries to shoot them down.
 //
 //=============================================================================//
 
@@ -27,6 +31,8 @@
 
 #define LAV_MODEL	"models/props_vehicles/lav.mdl"
 
+// All 0 here, the values are in skill.cfg: health 300, 12 damage per bullet plus an explosion of 25 damage within 128
+// units, a shot every 0.25 s, turret 25 and hull 90 degrees/s, 128 units/s.
 ConVar sk_lav_health( "sk_lav_health", "0", 0 );
 ConVar sk_lav_cal_radius( "sk_lav_cal_radius", "0", 0 );
 ConVar sk_lav_cal_base_damage( "sk_lav_cal_base_damage", "0", 0 );
@@ -145,6 +151,7 @@ float CNPC_Lav::GetGunSpeed() const
 }
 
 //-----------------------------------------------------------------------------
+// No limit on range or angle here.
 int CNPC_Lav::RangeAttack1Conditions( float flDot, float flDist )
 {
 	if ( m_flNextAttack > gpGlobals->curtime )
@@ -180,6 +187,8 @@ void CNPC_Lav::UpdateTurret()
 {
 	if ( IsAlive() && GetEnemy() && GetEnemy()->IsAlive() )
 	{
+		// Fires at the last known place for 4 s after losing sight, only when the gun points there exactly. The bullets
+		// come from the animation event, see HandleAnimEvent.
 		if ( gpGlobals->curtime - GetEnemyLastTimeSeen() <= 4.0f )
 		{
 			SetTargetPosition( GetEnemyLKP() );
@@ -229,6 +238,8 @@ void CNPC_Lav::RunAI()
 
 	if ( IsAlive() && GetEnemy() && GetEnemy()->IsAlive() )
 	{
+		// Fires at the last known place for 4 s after losing sight, only when the gun points there exactly. The bullets
+		// come from the animation event, see HandleAnimEvent.
 		if ( gpGlobals->curtime - GetEnemyLastTimeSeen() > 4.0f )
 		{
 		}
@@ -311,6 +322,7 @@ void CNPC_Lav::HandleAnimEvent( animevent_t *pEvent )
 		info.m_flDistance = MAX_TRACE_LENGTH;
 		info.m_iAmmoType = GetAmmoDef()->Index( "9mm" );
 		info.m_iTracerFreq = 1;
+		// 1 to 3 bullets in exactly the same direction.
 		info.m_iShots = random->RandomInt( 1, 3 );
 		info.m_nFlags = FIRE_BULLETS_TEMPORARY_DANGER_SOUND;
 		info.m_pAttacker = this;
@@ -321,6 +333,8 @@ void CNPC_Lav::HandleAnimEvent( animevent_t *pEvent )
 		trace_t tr;
 		UTIL_TraceLine( vecMuzzle, vecMuzzle + info.m_vecDirShooting * MAX_TRACE_LENGTH, MASK_SHOT, this, COLLISION_GROUP_NONE, &tr );
 
+		// The shell explodes on everything but a player hit directly, who only gets the bullet damage. The explosion
+		// spares other machines.
 		if ( tr.DidHit() && tr.m_pEnt && !tr.m_pEnt->IsPlayer() )
 		{
 			QAngle angles;
@@ -394,6 +408,7 @@ bool CNPC_Lav::IsValidEnemy( CBaseEntity *pEnemy )
 	if ( pEnemy->IsAlive() && FClassnameIs( pEnemy, "grenade_rpg" ) )
 		return true;
 
+	// Sticks to its enemy until that one has been out of sight for 4 s, except for rockets.
 	if ( GetEnemy() && GetEnemy() != pEnemy && gpGlobals->curtime - GetEnemyLastTimeSeen() <= 4.0f )
 		return false;
 

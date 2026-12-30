@@ -1,6 +1,17 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Xen alien slave (vortigaunt), "EB" variant
+// Purpose: npc_xortEB, the vortigaunt of the Earth chapters. Maps get this class for npc_alien_slave and
+//			npc_vortigaunt too. It is a copy of npc_xort.cpp that controllers cannot possess, has no neutral
+//			state, and can dodge.
+//
+//	Zap		from 70 units to any distance it can see, every 6 s, 30 damage
+//	Claw	within 75 units, 20 damage applied twice (see HandleAnimEvent)
+//	Dispel	shock wave when an enemy is within 192 units, every 12 s, 32 damage and a throw
+//	Dodge	a side step while it chases, or a sideways push during attacks. Easy: never. Normal: once per
+//			cooldown (7 s and 8 s). Hard: twice (5 s and 6 s).
+//
+// skill.cfg sets no sk_xorteb_* at all, so the defaults below are what the game uses. The sk_alien_slave_*
+// values only reach this NPC through the two claw view kicks.
 //
 //=============================================================================//
 
@@ -35,39 +46,42 @@
 #include "tier0/memdbgon.h"
 
 ConVar sk_xorteb_health( "sk_xorteb_health", "70", FCVAR_CHEAT );
-ConVar sk_xorteb_health_regen_rate( "sk_xorteb_health_regen_rate", "5", FCVAR_CHEAT );
+ConVar sk_xorteb_health_regen_rate( "sk_xorteb_health_regen_rate", "5", FCVAR_CHEAT );	// health per second between XortEnableHealing and XortDisableHealing
 ConVar sk_xorteb_healing_search_threshold_min( "sk_xorteb_healing_search_threshold_min", "0.1", FCVAR_CHEAT );
 ConVar sk_xorteb_healing_search_threshold_max( "sk_xorteb_healing_search_threshold_max", "0.5", FCVAR_CHEAT );
 ConVar sk_xorteb_healing_break_threshold_min( "sk_xorteb_healing_break_threshold_min", "0.8", FCVAR_CHEAT );
 ConVar sk_xorteb_healing_break_threshold_max( "sk_xorteb_healing_break_threshold_max", "1", FCVAR_CHEAT );
-ConVar sk_xorteb_zap_cone( "sk_xorteb_zap_cone", "0.86602540378443864676372317075294", FCVAR_CHEAT );
-ConVar sk_xorteb_zap_cone_non_player( "sk_xorteb_zap_cone_non_player", "0.34", FCVAR_CHEAT );
-ConVar sk_xorteb_zap_cone_2ndTest( "sk_xorteb_zap_cone_2ndTest", "0.965925826289", FCVAR_CHEAT );
-ConVar sk_xorteb_dmg_zap( "sk_xorteb_dmg_zap", "30", FCVAR_CHEAT );
-ConVar sk_xorteb_dmg_zap_lav( "sk_xorteb_dmg_zap_lav", "30", FCVAR_CHEAT );
+ConVar sk_xorteb_zap_cone( "sk_xorteb_zap_cone", "0.86602540378443864676372317075294", FCVAR_CHEAT );	// cosine, 30 degrees; if the player is outside it, the zap goes straight ahead
+ConVar sk_xorteb_zap_cone_non_player( "sk_xorteb_zap_cone_non_player", "0.34", FCVAR_CHEAT );	// the same against NPCs, about 70 degrees
+ConVar sk_xorteb_zap_cone_2ndTest( "sk_xorteb_zap_cone_2ndTest", "0.965925826289", FCVAR_CHEAT );	// 15 degrees: a target that moved further than this during the charge is missed
+ConVar sk_xorteb_dmg_zap( "sk_xorteb_dmg_zap", "30", FCVAR_CHEAT );	// the XortEB part of skill.cfg sets sk_xort_dmg_zap, not this one
+ConVar sk_xorteb_dmg_zap_lav( "sk_xorteb_dmg_zap_lav", "30", FCVAR_CHEAT );	// no effect, nor has the next one, see ZapBeam
 ConVar sk_xorteb_dmg_zap_abrams( "sk_xorteb_dmg_zap_abrams", "30", FCVAR_CHEAT );
-ConVar sk_xorteb_charge_time( "sk_xorteb_charge_time", "1.5", FCVAR_CHEAT );
+ConVar sk_xorteb_charge_time( "sk_xorteb_charge_time", "1.5", FCVAR_CHEAT );	// not seconds: multiplies the length of the zap animation
 ConVar sk_xorteb_zap_cooldown( "sk_xorteb_zap_cooldown", "6", FCVAR_CHEAT );
 ConVar sk_xorteb_dmg_claw( "sk_xorteb_dmg_claw", "20", 0 );
 ConVar sk_xorteb_claw_range( "sk_xorteb_claw_range", "75", 0 );
+// These two have the same console name, so they are one variable, and the later default wins: the dispel does 32
+// to players as well. Setting sk_xorteb_dispel_dmg changes both.
 ConVar sk_xorteb_dispel_damage( "sk_xorteb_dispel_dmg", "25", FCVAR_CHEAT );
 ConVar sk_xorteb_dispel_damage_npc( "sk_xorteb_dispel_dmg", "32", FCVAR_CHEAT );
 ConVar sk_xorteb_dispel_force( "sk_xorteb_dispel_force", "450", FCVAR_CHEAT );
 ConVar sk_xorteb_dispel_forcez( "sk_xorteb_dispel_forcez", "256", FCVAR_CHEAT );
 ConVar sk_xorteb_dispel_punch_angle( "sk_xorteb_dispel_angle", "0", FCVAR_CHEAT );
-ConVar sk_xorteb_dispel_range( "sk_xorteb_dispel_range", "192", 0 );
+ConVar sk_xorteb_dispel_range( "sk_xorteb_dispel_range", "192", 0 );	// where it starts one; the wave itself reaches 1.5 times this
 ConVar sk_xorteb_dispel_time( "sk_xorteb_dispel_time", "12", FCVAR_CHEAT );
-ConVar sk_xorteb_dispel_enable( "sk_xorteb_dispel_enable", "1", FCVAR_CHEAT );
+ConVar sk_xorteb_dispel_enable( "sk_xorteb_dispel_enable", "1", FCVAR_CHEAT );	// not used, nor is the next one
 ConVar sk_xorteb_dispel_evil_forced_time( "sk_xorteb_dispel_evil_forced_time", "20", FCVAR_CHEAT );
 ConVar sk_xorteb_dispel_evil_forced_num_enemy_threshold( "sk_xorteb_dispel_evil_forced_num_enemy_threshold", "3", FCVAR_CHEAT );
 ConVar sk_xorteb_bullet_dmg_scale( "sk_xorteb_bullet_dmg_scale", "1", FCVAR_CHEAT );
-ConVar sk_xorteb_357_dmg_scale( "sk_xorteb_357_dmg_scale", "1", FCVAR_CHEAT );
+ConVar sk_xorteb_357_dmg_scale( "sk_xorteb_357_dmg_scale", "1", FCVAR_CHEAT );	// applied twice, in TraceAttack and OnTakeDamage_Alive: 2 gives 4 times the damage
 ConVar sk_xorteb_buckshot_dmg_scale( "sk_xorteb_buckshot_dmg_scale", "1", FCVAR_CHEAT );
-ConVar sk_xorteb_fear_hp_threshold_inner( "sk_xorteb_fear_hp_threshold_inner", "20", FCVAR_CHEAT, "approx 1/3 of max health" );
+ConVar sk_xorteb_fear_hp_threshold_inner( "sk_xorteb_fear_hp_threshold_inner", "20", FCVAR_CHEAT, "approx 1/3 of max health" );	// not used, nor is the next one
 ConVar sk_xorteb_fear_hp_threshold_outer( "sk_xorteb_fear_hp_threshold_outer", "35", FCVAR_CHEAT, "approx 1/2 of max health" );
-ConVar sk_xorteb_dmg_call_everyone_ignore_radius( "sk_xorteb_dmg_call_everyone", "1", FCVAR_CHEAT );
+ConVar sk_xorteb_dmg_call_everyone_ignore_radius( "sk_xorteb_dmg_call_everyone", "1", FCVAR_CHEAT );	// 0 = calls only its squad, 1 = also every npc_xortEB within the radius
 ConVar sk_xorteb_dmg_call_radius( "sk_xorteb_dmg_call_radius", "1100", FCVAR_CHEAT );
-ConVar sk_xorteb_dmg_call_cooldown( "sk_xorteb_dmg_call_cooldown", "20000.0", FCVAR_CHEAT );
+ConVar sk_xorteb_dmg_call_cooldown( "sk_xorteb_dmg_call_cooldown", "20000.0", FCVAR_CHEAT );	// seconds, so one call per life
+// No effect from here to sk_xorteb_fear_deadalive_detect_rad: this version makes no call when it sees an enemy
 ConVar sk_xorteb_dmg_call_hp_threshold_for_neutrals( "sk_xorteb_dmg_call_hp_threshold_for_neutrals", "0.5", FCVAR_CHEAT );
 ConVar sk_xorteb_alert_call_everyone( "sk_xorteb_alert_call_everyone", "1", FCVAR_CHEAT );
 ConVar sk_xorteb_alert_call_radius( "sk_xorteb_alert_call_radius", "1100", FCVAR_CHEAT );
@@ -75,13 +89,15 @@ ConVar sk_xorteb_alert_call_cooldown( "sk_xorteb_alert_call_cooldown", "6.0", FC
 ConVar sk_xorteb_alert_call_chance_out_of_100( "sk_xorteb_alert_call_chance_out_of_100", "60", FCVAR_CHEAT );
 ConVar sk_xorteb_fear_deadalive_detect_rad( "sk_xorteb_fear_deadalive_detect_rad", "1100", FCVAR_CHEAT );
 ConVar sk_xorteb_cornered_force_dispel_chance( "sk_xorteb_cornered_force_dispel_chance", "50", FCVAR_CHEAT, "Chance out of 100" );
-ConVar sk_xorteb_evade_cooldown( "sk_xorteb_evade_cooldown", "10", FCVAR_CHEAT );
+ConVar sk_xorteb_evade_cooldown( "sk_xorteb_evade_cooldown", "10", FCVAR_CHEAT );	// not used, nor are the next two
 ConVar sk_xorteb_evade_stuck_threshold_time( "sk_xorteb_evade_stuck_threshold_time", "9999", FCVAR_CHEAT );
 ConVar sk_xorteb_zap_evil_ignore_chance( "sk_xorteb_zap_evil_ignore_chance", "40", FCVAR_CHEAT );
-ConVar sk_xorteb_zap_attack_slots( "sk_xorteb_zap_attack_slots", "2", FCVAR_CHEAT, "-1 to disable the slot system. Determines max number of xort that can zap you at same time. " );
-ConVar sk_xorteb_state_override( "sk_xorteb_state_override", "-1", FCVAR_CHEAT, "-1:OFF, 0:Neutral 1:Evil 2:Possed 3:Dispel" );
-ConVar sk_xorteb_fear_node_search_rad( "sk_xorteb_fear_node_search_rad", "1100", FCVAR_CHEAT );
-ConVar sk_xorteb_heal_node_search_rad( "sk_xorteb_heal_node_search_rad", "600", FCVAR_CHEAT );
+ConVar sk_xorteb_zap_attack_slots( "sk_xorteb_zap_attack_slots", "2", FCVAR_CHEAT, "-1 to disable the slot system. Determines max number of xort that can zap you at same time. " );	// per squad, at most 10
+ConVar sk_xorteb_state_override( "sk_xorteb_state_override", "-1", FCVAR_CHEAT, "-1:OFF, 0:Neutral 1:Evil 2:Possed 3:Dispel" );	// not used
+ConVar sk_xorteb_fear_node_search_rad( "sk_xorteb_fear_node_search_rad", "1100", FCVAR_CHEAT );	// used for heal nodes too
+ConVar sk_xorteb_heal_node_search_rad( "sk_xorteb_heal_node_search_rad", "600", FCVAR_CHEAT );	// not used
+// Fear points and the fear level they give (-2 bravest, 2 most afraid). sk_xorteb_fp_* are the points for each
+// event. Only the player causes them, not fights between NPCs.
 ConVar sk_xorteb_level_threshold_brave_2( "sk_xorteb_level_threshold_brave_2", "-200", FCVAR_CHEAT );
 ConVar sk_xorteb_level_threshold_brave_1( "sk_xorteb_level_threshold_brave_1", "-100", FCVAR_CHEAT );
 ConVar sk_xorteb_level_threshold_afraid_1( "sk_xorteb_level_threshold_afraid_1", "100", FCVAR_CHEAT );
@@ -90,10 +106,13 @@ ConVar sk_xorteb_fp_squad_mem_death( "sk_xorteb_fp_squad_mem_death", "150", FCVA
 ConVar sk_xorteb_fp_squad_mem_death_in_vision( "sk_xorteb_fp_squad_mem_death_in_vision", "100", FCVAR_CHEAT );
 ConVar sk_xorteb_fp_friendly_death_vision( "sk_xorteb_fp_friendly_death_vision", "80", FCVAR_CHEAT );
 ConVar sk_xorteb_fp_damage_from_player( "sk_xorteb_fp_damage_from_player", "40", FCVAR_CHEAT );
-ConVar sk_xorteb_fp_sees_dead_body( "sk_xorteb_fp_sees_dead_body", "30", FCVAR_CHEAT );
-ConVar sk_xorteb_fp_damage_enemy( "sk_xorteb_fp_damage_enemy", "-20", FCVAR_CHEAT );
+ConVar sk_xorteb_fp_sees_dead_body( "sk_xorteb_fp_sees_dead_body", "30", FCVAR_CHEAT );	// not used
+ConVar sk_xorteb_fp_damage_enemy( "sk_xorteb_fp_damage_enemy", "-20", FCVAR_CHEAT );	// hit the player with a dispel
 ConVar sk_xorteb_fp_damage_enemy_with_zap( "sk_xorteb_fp_damage_enemy_with_zap", "-20", FCVAR_CHEAT );
-ConVar sk_xorteb_fp_squad_mem_damage( "sk_xorteb_fp_squad_mem_damage", "-5", FCVAR_CHEAT );
+ConVar sk_xorteb_fp_squad_mem_damage( "sk_xorteb_fp_squad_mem_damage", "-5", FCVAR_CHEAT );	// not used
+// Main dodge = a full side step that interrupts chasing. Gesture dodge = a push during a zap, claw or dispel.
+// "Slots" are how many dodges one slave can make per cooldown, not how many slaves may dodge at once. They are
+// read when it spawns or a save is loaded.
 ConVar sk_xorteb_dodge_main_enabled( "sk_xorteb_dodge_main_enabled", "1", FCVAR_CHEAT, "Enable Main Dodge" );
 ConVar sk_xorteb_dodge_main_enabled_npc( "sk_xorteb_dodge_main_enabled_npc", "0", FCVAR_CHEAT, "Enable Main Dodge when xort's main target is another npc" );
 ConVar sk_xorteb_dodge_cd( "sk_xorteb_dodge_cd", "7", FCVAR_CHEAT, "Cooldown for Interruptable / Scheduled based Dodge" );
@@ -108,16 +127,17 @@ ConVar sk_xorteb_dodge_gesture_slots_hard( "sk_xorteb_dodge_gesture_slots_hard",
 ConVar sk_xorteb_dodge_gesture_cd( "sk_xorteb_dodge_gesture_cd", "8", FCVAR_CHEAT, "Cooldown for Gesture Dodge including Gesture anim play time" );
 ConVar sk_xorteb_dodge_gesture_cd_hard( "sk_xorteb_dodge_gesture_cd_hard", "6", FCVAR_CHEAT, "Cooldown for Interruptable / Scheduled based Dodge" );
 ConVar sk_xorteb_dodge_gesture_time( "sk_xorteb_dodge_gesture_time", "1.35", FCVAR_CHEAT, "Cooldown for gesture dodge" );
-ConVar sk_xorteb_dodge_gesture_time_movement( "sk_xorteb_dodge_gesture_time_movement", "0.28", FCVAR_CHEAT, "Time duration for actual movement during gesture dodge" );
-ConVar sk_xorteb_dodge_move_speed( "sk_xorteb_dodge_move_speed", "140", FCVAR_CHEAT, "Speed of movement during gesture dodge" );
+ConVar sk_xorteb_dodge_gesture_time_movement( "sk_xorteb_dodge_gesture_time_movement", "0.28", FCVAR_CHEAT, "Time duration for actual movement during gesture dodge" );	// only sets how much free floor it checks for: the push is a single one
+ConVar sk_xorteb_dodge_move_speed( "sk_xorteb_dodge_move_speed", "140", FCVAR_CHEAT, "Speed of movement during gesture dodge" );	// units/s added sideways, once
 ConVar sk_xorteb_dodge_chance_gesture( "sk_xorteb_dodge_chance_gesture", "45", FCVAR_CHEAT, "Chance (out of 100) to trigger gesture dodge when xort is in Enemy's aim" );
 ConVar sk_xorteb_dodge_chance_gesture_hard( "sk_xorteb_dodge_chance_gesture_hard", "55", FCVAR_CHEAT, "Chance (out of 100) to trigger gesture dodge when xort is in Enemy's aim" );
+// Seconds between two checks of where the enemy aims
 ConVar sk_xorteb_dodge_span_random_minimum_gesture( "sk_xorteb_dodge_span_random_minimum_gesture", "0", FCVAR_CHEAT );
 ConVar sk_xorteb_dodge_span_random_maximum_gesture( "sk_xorteb_dodge_span_random_maximum_gesture", "0.5", FCVAR_CHEAT );
 ConVar sk_xorteb_dodge_span_random_minimum_main( "sk_xorteb_dodge_span_random_minimum_main", "0.32", FCVAR_CHEAT );
 ConVar sk_xorteb_dodge_span_random_maximum_main( "sk_xorteb_dodge_span_random_maximum_main", "1.25", FCVAR_CHEAT );
-ConVar sk_xorteb_dodge_chance_main( "sk_xorteb_dodge_chance_main", "60", FCVAR_CHEAT, "Chance (out of 100) to trigger MAIN DODGE when xort is in Enemy's aim" );
-ConVar sk_xorteb_interrupt_disable_time( "sk_xorteb_interrupt_disable_time", "4.0", FCVAR_CHEAT );
+ConVar sk_xorteb_dodge_chance_main( "sk_xorteb_dodge_chance_main", "60", FCVAR_CHEAT, "Chance (out of 100) to trigger MAIN DODGE when xort is in Enemy's aim" );	// a failed roll makes it dodge as well, see GatherConditions
+ConVar sk_xorteb_interrupt_disable_time( "sk_xorteb_interrupt_disable_time", "4.0", FCVAR_CHEAT );	// seconds it ignores enemies while running to cover
 
 #define HINT_XORT_FEAR_NODE		1202
 #define HINT_XORT_HEAL_NODE		1204
@@ -303,18 +323,18 @@ private:
 		TASK_XORTEB_HEALING_IDLE,
 		TASK_XORTEB_CALL_FOR_HELP,
 		TASK_XORTEB_CHECK_SIDESTEP,
-		TASK_XORTEB_DODGE_GESTURE_CHECK_ENABLE,
+		TASK_XORTEB_DODGE_GESTURE_CHECK_ENABLE,			// this and the next one switch the gesture dodge on and off around an attack
 		TASK_XORTEB_DODGE_GESTURE_CHECK_DISABLE,
 		TASK_XORTEB_DODGEMAIN_EXECUTE,
 		TASK_XORTEB_DISABLE_DODGE_MAIN,
 		TASK_XORTEB_ENABLE_DODGE_MAIN,
-		TASK_XORTEB_DODGE_MAIN_RESTORE_PREV_SCHEDULE,
+		TASK_XORTEB_DODGE_MAIN_RESTORE_PREV_SCHEDULE,	// does nothing; a new schedule is picked after the dodge
 		TASK_XORTEB_DISABLE_RUNAWAY_INTERRUPTS,
 		TASK_XORTEB_ENABLE_RUNAWAY_INTERRUPTS,
 		NEXT_TASK,
 
-		COND_XORTEB_SEARCH_FEAR_NODE = BaseClass::NEXT_CONDITION,
-		COND_XORTEB_CORNERED,
+		COND_XORTEB_SEARCH_FEAR_NODE = BaseClass::NEXT_CONDITION,	// never set
+		COND_XORTEB_CORNERED,							// never set
 		COND_XORTEB_FORCE_DISPEL,
 		COND_XORTEB_INTERRUPT_FEAR,
 		COND_XORTEB_INTERRUPT_FEAR_SCRIPTED,
@@ -350,8 +370,8 @@ private:
 	int						m_nLightningSprite;
 	float					m_flNextPainSoundTime;
 	int						m_nRunZapSequence;
-	int						m_nXortStateInitial;
-	CNetworkVar( int, m_nXortState );
+	int						m_nXortStateInitial;		// saved but not used
+	CNetworkVar( int, m_nXortState );					// only drives the client's eye glow here; behaviour ignores it
 	int						m_nFearLevel;
 	float					m_flDistToEnemy;
 	float					m_flUnknown131c;
@@ -368,15 +388,15 @@ private:
 	int						m_nAlertCallEveryone;
 	float					m_fAlertCallRadius;
 	float					m_flUnknown134c;
-	float					m_flDispelTimeScale;
-	float					m_flDispelDamageScale;
+	float					m_flDispelTimeScale;		// always 1; for the zap cooldown as well
+	float					m_flDispelDamageScale;		// always 1; for the zap damage as well
 	float					m_flAnimRateScale;
-	bool					m_bUnknown135c;
+	bool					m_bUnknown135c;				// nothing reads it; cleared when a zap fires
 	bool					m_bHealingEnabled;
 	float					m_flHealthRegenAccum;
 	int						m_nHealSearchThreshold;
 	int						m_nHealBreakThreshold;
-	bool					m_bUnknown136c;
+	bool					m_bUnknown136c;				// set after a call for help, never read
 	bool					m_bHasFearNodes;
 	int						m_nFearPoints;
 	int						m_nUnknown1374;
@@ -384,7 +404,7 @@ private:
 	bool					m_bDisableSpells;
 	bool					m_bCanFindHealingNodes;
 	bool					m_bCanFindFearNodes;
-	float					m_fNoInterruptTimer;
+	float					m_fNoInterruptTimer;		// until this time it ignores enemies and attack chances
 	string_t				m_szFearNodeGrpName;
 	string_t				m_szHealNodeGrpName;
 	CAI_Hint				*m_pFoundHint;
@@ -393,7 +413,7 @@ private:
 	float					m_DodgeMain_CheckTime;
 	int						m_DodgeMain_nLastRight;
 	int						m_DodgeMain_nPrevSchedule;
-	CUtlVectorFixed< float, 10 > m_DodgeMain_Slots;
+	CUtlVectorFixed< float, 10 > m_DodgeMain_Slots;		// when each recent dodge stops counting
 	int						m_DodgeMain_nMaxSlots;
 
 	bool					m_DodgeGes_bCanDo;
@@ -618,7 +638,7 @@ BEGIN_DATADESC( CNPC_XortEB )
 	DEFINE_FIELD( m_nRunZapSequence, FIELD_INTEGER ),
 	DEFINE_FIELD( m_nXortStateInitial, FIELD_INTEGER ),
 	DEFINE_KEYFIELD( m_nXortState, FIELD_INTEGER, "XortState" ),
-	DEFINE_FIELD( m_nFearLevel, FIELD_INTEGER ),
+	DEFINE_FIELD( m_nFearLevel, FIELD_INTEGER ),		// not a map key
 	DEFINE_FIELD( m_nFearPoints, FIELD_INTEGER ),
 	DEFINE_FIELD( m_nDamageCall_IgnoreRadius, FIELD_INTEGER ),
 	DEFINE_FIELD( m_fDamageCallRadius, FIELD_FLOAT ),
@@ -627,8 +647,8 @@ BEGIN_DATADESC( CNPC_XortEB )
 	DEFINE_KEYFIELD( m_szFearNodeGrpName, FIELD_STRING, "FearNodesGroupName" ),
 	DEFINE_KEYFIELD( m_szHealNodeGrpName, FIELD_STRING, "HealNodesGroupName" ),
 	DEFINE_KEYFIELD( m_bPlayTeleportAnimOnSpawn, FIELD_BOOLEAN, "bPlayTeleportAnimOnSpawn" ),
-	DEFINE_KEYFIELD( m_bDisableSpells, FIELD_BOOLEAN, "bDisableSpells" ),
-	DEFINE_KEYFIELD( m_bCanFindHealingNodes, FIELD_BOOLEAN, "CanUseHealingNodes" ),
+	DEFINE_KEYFIELD( m_bDisableSpells, FIELD_BOOLEAN, "bDisableSpells" ),	// no zap or dispel, claws only
+	DEFINE_KEYFIELD( m_bCanFindHealingNodes, FIELD_BOOLEAN, "CanUseHealingNodes" ),	// off by default, unlike npc_xort's key; so is the next one
 	DEFINE_KEYFIELD( m_bCanFindFearNodes, FIELD_BOOLEAN, "CanUseFearNodes" ),
 	DEFINE_FIELD( m_fNoInterruptTimer, FIELD_FLOAT ),
 	DEFINE_FIELD( m_DodgeMain_bCanDo, FIELD_BOOLEAN ),
@@ -1082,6 +1102,7 @@ void CNPC_XortEB::InputInduceAfraidFromControllers( inputdata_t &inputdata )
 
 void CNPC_XortEB::AddFearPoints( int nPoints )
 {
+	// Leftover test code: only for a slave named "v03"
 	if ( !strcmp( GetEntityName().ToCStr(), "v03" ) )
 	{
 		DevMsg( "Xort(%s) Fear Points Changed by %d (%d)->(%d)", GetEntityName().ToCStr(), nPoints, m_nFearPoints, m_nFearPoints + nPoints );
@@ -1170,13 +1191,14 @@ void CNPC_XortEB::Spawn( void )
 	int nSearchMin = sk_xorteb_healing_search_threshold_min.GetFloat() * sk_xorteb_health.GetFloat();
 	int nSearchMax = sk_xorteb_healing_search_threshold_max.GetFloat() * sk_xorteb_health.GetFloat();
 	m_nHealSearchThreshold = RandomInt( nSearchMin, nSearchMax );
-	m_nFearPoints = ( m_nFearLevel + 3 ) * 100 - 300;
+	m_nFearPoints = ( m_nFearLevel + 3 ) * 100 - 300;	// -100, not below it, so it starts at level 0
 
 	ResetDodges_Gesture();
 	ResetDodges_Main();
 	SetUpDodges();
 }
 
+// Called around every attack. On hard it also forgets the recent dodges, so each attack gives it fresh ones.
 void CNPC_XortEB::ResetDodges_Main( void )
 {
 	m_DodgeMain_nPrevSchedule = 0;
@@ -1202,6 +1224,8 @@ void CNPC_XortEB::ResetDodges_Gesture( void )
 	}
 }
 
+// Fear points above 100: takes cover more and dispels when an enemy is near. Above 200 its first choice is always
+// to run for cover, or claw if the enemy is right there.
 int CNPC_XortEB::SelectCombatScheduleEvil_Afraid( void )
 {
 	int nSched = SelectFlinchSchedule();
@@ -1406,6 +1430,7 @@ int CNPC_XortEB::TestAndSelectSideStepRandomly_Gesture( void )
 		return 0;
 
 	int nDirection = ( RandomInt( 0, 100 ) < 50 ) ? 1 : -1;
+	// Meant to alternate sides, but m_DodgeGes_nLastRight holds -1, 0 or 1 here, so the side stays random
 	if ( m_DodgeGes_nLastRight == ACT_VORT_DODGE_RIGHT_GESTURE )
 	{
 		nDirection = -1;
@@ -1430,6 +1455,7 @@ int CNPC_XortEB::TestAndSelectSideStepRandomly_Gesture( void )
 	}
 
 	vecEnd = vecOrigin - vecRight * nDirection * flDist;
+	// The other side is free, yet it still dodges to the side picked first, even into a wall
 	if ( TestSideStepDodge( vecOrigin, vecEnd ) )
 	{
 		nActivity = ( nDirection > 0 ) ? ACT_VORT_DODGE_RIGHT_GESTURE : ACT_VORT_DODGE_LEFT_GESTURE;
@@ -1464,6 +1490,7 @@ int CNPC_XortEB::TestAndSelectSideStepRandomly_Gesture( void )
 int CNPC_XortEB::TestAndSelectSideStepRandomly( void )
 {
 	int nDirection = ( RandomInt( 0, 100 ) < 50 ) ? 1 : -1;
+	// Meant to alternate sides, but GatherConditions() clears this right before the call, so the side stays random
 	if ( m_DodgeMain_nLastRight == ACT_VORT_DODGE_RIGHT )
 	{
 		nDirection = -1;
@@ -1499,6 +1526,8 @@ bool CNPC_XortEB::TestSideStepDodge( Vector vecStart, Vector vecEnd )
 	return true;
 }
 
+// 1 = the enemy sees it and aims within 15 degrees of it, 0 = not aimed at, -1 = not checked (too early, or the
+// chance roll failed). nChance is ignored, and nTime loses its fraction because it is an int.
 int CNPC_XortEB::UpdateEnemyGunDirectionAvoidance( bool bGesture, int nTime, int nChance )
 {
 	if ( bGesture )
@@ -1873,6 +1902,7 @@ int CNPC_XortEB::SelectCombatSchedule( void )
 #endif
 }
 
+// A random AI hint of type 1202, in the group from key "FearNodesGroupName" if that is set
 CAI_Hint *CNPC_XortEB::FindFearNode( float flRadius )
 {
 	CHintCriteria hintCriteria;
@@ -1908,6 +1938,7 @@ CAI_Hint *CNPC_XortEB::FindFearNodeInline( float flRadius )
 }
 #endif
 
+// The shot itself, from animation event AE_VORTIGAUNT_ZAP_SHOOT
 void CNPC_XortEB::ZapBeam( void )
 {
 	m_bUnknown135c = false;
@@ -1973,6 +2004,7 @@ void CNPC_XortEB::ZapBeam( void )
 			flDamage = sk_xorteb_dmg_zap_abrams.GetFloat();
 		}
 
+		// flDamage from above is not used, so the LAV and Abrams take sk_xorteb_dmg_zap like everyone else
 		CTakeDamageInfo dmgInfo( this, this, sk_xorteb_dmg_zap.GetFloat() * m_flDispelDamageScale, DMG_SHOCK );
 		dmgInfo.SetDamagePosition( tr.endpos );
 		dmgInfo.SetDamageForce( vecAim * ( 10 * 100 * 12 ) );
@@ -2028,6 +2060,8 @@ inline void CNPC_XortEB::RefineZapAim( const Vector &vecSrc, Vector &vecAim )
 	}
 }
 
+// Hits everyone it hates within 1.5 * sk_xorteb_dispel_range (288 units). A wall saves the player from the damage but
+// not from the throw; NPCs get both through walls. Machines take damage but aren't thrown.
 void CNPC_XortEB::DispelAttack( void )
 {
 	EntityMessageBegin( this, true );
@@ -2528,6 +2562,8 @@ void CNPC_XortEB::StartTask( const Task_t *pTask )
 	}
 }
 
+// Tells other npc_xortEB about an attacker. They become afraid only if it is the player. flRadius is ignored: it
+// always uses the damage call radius.
 void CNPC_XortEB::IamInDangerCall( CBaseEntity *pAttacker, bool bDamage, bool bEveryone, float flRadius )
 {
 	Remember( bits_MEMORY_PROVOKED );
@@ -2596,6 +2632,7 @@ void CNPC_XortEB::CallForHelp( CBaseEntity *pAttacker, bool bDamage, bool bEvery
 	IamInDangerCall( pAttacker, bDamage, bEveryone, flRadius );
 }
 
+// Only runs if it is hit again after the killing blow, so dying doesn't call for help by itself
 int CNPC_XortEB::OnTakeDamage_Dying( const CTakeDamageInfo &info )
 {
 	if ( !m_bDeathCallDone )
@@ -2718,6 +2755,7 @@ void CNPC_XortEB::HandleAnimEvent( animevent_t *pEvent )
 
 	if ( nEvent == AE_VORTIGAUNT_CLAW_LEFT || nEvent == AE_VORTIGAUNT_CLAW_RIGHT )
 	{
+		// This trace already does the damage and TakeDamage() below does it again, so a claw hit costs 40, not 20
 		CBaseEntity *pHurt = CheckTraceHullAttack( sk_xorteb_claw_range.GetFloat(), Vector( -20, -20, -20 ), Vector( 20, 20, 20 ), sk_xorteb_dmg_claw.GetFloat(), DMG_SLASH );
 		if ( pHurt )
 		{
@@ -2913,6 +2951,8 @@ void CNPC_XortEB::GatherConditions( void )
 
 				if ( m_DodgeMain_Slots.Count() < m_DodgeMain_nMaxSlots && flCurTime > m_DodgeMain_CheckTime )
 				{
+					// -1 counts as yes here, so a free slot is used almost at once. Only a passed roll while not
+					// aimed at stops it.
 					if ( UpdateEnemyGunDirectionAvoidance( false, flCurTime, sk_xorteb_dodge_chance_main.GetInt() ) )
 					{
 						m_DodgeMain_nLastRight = 0;
@@ -2949,6 +2989,7 @@ void CNPC_XortEB::GatherConditions( void )
 				}
 			}
 
+			// Three or more in range: dispel right away, whatever the cooldown
 			if ( nEnemies >= sk_xorteb_dispel_evil_forced_num_enemy_threshold.GetInt() )
 			{
 				int nHalf = nEnemies / 2;
@@ -2971,6 +3012,7 @@ void CNPC_XortEB::GatherConditions( void )
 
 void CNPC_XortEB::PrescheduleThink( void )
 {
+	// Level -2 below -200 points, -1 below -100, 1 above 100, 2 above 200. Points never fade with time.
 	if ( m_nFearPoints < 0 )
 	{
 		if ( m_nFearPoints < sk_xorteb_level_threshold_brave_2.GetInt() )
@@ -2988,6 +3030,7 @@ void CNPC_XortEB::PrescheduleThink( void )
 	}
 	else
 	{
+		// No effect: the tests below set the level again
 		if ( !strcmp( GetEntityName().ToCStr(), "v03" ) )
 		{
 			m_nFearLevel = 2;
@@ -3055,6 +3098,7 @@ int CNPC_XortEB::SelectFailSchedule( int failedSchedule, int failedTask, AI_Task
 				}
 			}
 
+			// The clamp gives at least 1, so this is never less than twice the cvar: 100 with the default of 50
 			int nDispelChance = (int)( sk_xorteb_cornered_force_dispel_chance.GetInt() + sk_xorteb_cornered_force_dispel_chance.GetInt() * ( clamp<int>( +m_nFearLevel, -3, -1 ) * -1.0 ) );
 
 			if ( HasCondition( COND_CAN_MELEE_ATTACK2 ) && m_flDistToEnemy < sk_xorteb_dispel_range.GetFloat() && ( m_nFearLevel <= -2 || RandomInt( 0, 100 ) < nDispelChance ) )
@@ -3082,6 +3126,8 @@ bool CNPC_XortEB::IsInterruptable( void )
 	return BaseClass::IsInterruptable();
 }
 
+// IsCurSchedule() compares with the schedule before TranslateSchedule(), which for a normal zap is
+// SCHED_RANGE_ATTACK1. So the first test here and in IsInterruptable() doesn't protect a normal zap.
 bool CNPC_XortEB::CanFlinch( void )
 {
 	if ( IsCurSchedule( SCHED_XORTEB_RANGE_ATTACK ) || IsCurSchedule( SCHED_MELEE_ATTACK1 ) || IsCurSchedule( SCHED_MELEE_ATTACK2 ) )

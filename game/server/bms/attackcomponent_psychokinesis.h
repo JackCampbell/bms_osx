@@ -19,6 +19,10 @@ class CBaseEntity;
 class CBaseCombatCharacter;
 
 //-----------------------------------------------------------------------------
+// How to use it: select objects with FindAndSelect..., then LaunchSelectedObjects; or LaunchTeleportedObjects to make
+// new ones. Every object then waits, is lifted, hangs in the air, and is thrown, each for its own time. The times are
+// at least 0.0625 s.
+//
 // Implemented by entities that want to know when their objects are lifted and thrown
 //-----------------------------------------------------------------------------
 abstract_class IPsychokinesisEventListener
@@ -32,7 +36,7 @@ public:
 
 struct PsychokinesisSummonConfiguration
 {
-	float		m_flWeight;
+	float		m_flWeight;								// chance, compared with the others
 	string_t	m_strModelName;
 };
 
@@ -47,16 +51,16 @@ struct PsychokinesisAttackConfiguration
 	PsychokinesisAttackConfiguration() : m_pLaunchTargetEntity( NULL ), m_pPossiblePsychokinesisEventListener( NULL ) {}
 
 	float			m_flDelayTime;
-	float			m_flDelayTimeIncrement;
+	float			m_flDelayTimeIncrement;				// added once more for every further object, so they don't all rise together
 	float			m_flLiftTime;
 	Vector			m_vecLiftDirection;
-	float			m_flLiftForceStarting;
+	float			m_flLiftForceStarting;				// all forces are accelerations, the mass doesn't matter
 	float			m_flLiftForceEnding;
 	float			m_flHoldTime;
 	float			m_flHoldTimeIncrement;
 	float			m_flLaunchTime;
 	float			m_flLaunchForceStarting;
-	float			m_flLaunchForceEnding;
+	float			m_flLaunchForceEnding;				// must not be the same as Starting, see STATE_LAUNCH
 	CBaseEntity		*m_pLaunchTargetEntity;
 	CBaseEntity		*m_pPossiblePsychokinesisEventListener;
 	CUtlVector<PsychokinesisSummonPosition>	m_TeleportDestinations;

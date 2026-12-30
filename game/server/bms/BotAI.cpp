@@ -1,6 +1,10 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: NextBot based bot NPC.
+// Purpose: Base of the NextBot NPCs. They need a nav mesh, not info_nodes, and are separate from CAI_BaseNPC. The only
+//			one is bot_zombie, which co-op survival spawns.
+//
+// Behavior: CBotMainAction > CBotTacticalMonitor > CBotScenarioMonitor > CBotSeekAndDestroy, which suspends for
+// CBotAttack, which suspends for CBotAttackMelee (all ai_bot_*.cpp). "nb_debug BEHAVIOR" shows what they are doing.
 //
 //=============================================================================//
 
@@ -22,7 +26,8 @@ extern ConVar r_visualizetraces;
 extern void SendProxy_CropFlagsToPlayerFlagBitsLength( const SendProp *pProp, const void *pStruct, const void *pVarData, DVariant *pOut, int iElement, int objectID );
 extern void SendProxy_BreakAngle( const SendProp *pProp, const void *pStruct, const void *pVarData, DVariant *pOut, int iElement, int objectID );
 
-ConVar NextDebugAnims( "nb_debug_server_anim", "0", FCVAR_CHEAT );
+ConVar NextDebugAnims( "nb_debug_server_anim", "0", FCVAR_CHEAT );	// entity index of the bot to show
+// Bot models and sounds are only precached in co-op. Set this to 1 before the map loads to use bots in other modes.
 ConVar NextForceCache( "nb_force_cache", "0", 0 );
 
 IMPLEMENT_AUTO_LIST( IBotAIAutoList );
@@ -254,6 +259,7 @@ float CBotAI::GetDesiredPathLookAheadRange( void ) const
 	return bm_bot_path_lookahead_range.GetFloat() * GetModelScale();
 }
 
+// Units. An enemy it knows about inside this range is attacked.
 float CBotAI::GetDesiredEngageRange( void ) const
 {
 	return 6000.0f;
@@ -293,6 +299,7 @@ bool CBotAI::IsLineOfFireClear( const Vector &from, CBaseEntity *who ) const
 	return !trace.DidHit() || trace.m_pEnt == who;
 }
 
+// Seen recently, a free line and within 500 units. These win over threats that are not.
 bool CBotAI::IsImmediateThreat( const CBaseCombatCharacter *subject, const CKnownEntity *threat ) const
 {
 	if ( !threat->GetEntity()->IsAlive() )
@@ -372,7 +379,7 @@ CBotAI::CBotAI() :
 	m_body( NULL ),
 	m_intention( NULL ),
 	m_vision( NULL ),
-	m_iDifficulty( 1 ),
+	m_iDifficulty( 1 ),									// nothing changes it. 0 to 3, only sets the reaction time in BotAIVision.cpp.
 	m_iUnknown968( 0 ),
 	m_bIsMeleeAttacking( false )
 {

@@ -12,6 +12,8 @@
 
 #include "behaviortreenode_base.h"
 
+// Further children in a tree file are dropped without a message. The save table lists each slot by hand
+// (behaviortreenode_composite_base.cpp), so raise both together.
 #define BEHAVIORTREENODE_MAX_CHILDREN 16
 
 class CBehaviorTreeNodeCompositeBase : public CBehaviorTreeNodeBase

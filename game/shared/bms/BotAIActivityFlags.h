@@ -15,7 +15,7 @@
 enum BotAIActivityFlags_t
 {
 	BOTAI_ACTIVITY_FLAG_NONE		= 0,
-	BOTAI_ACTIVITY_FLAG_MOVEMENT	= ( 1 << 0 ),
+	BOTAI_ACTIVITY_FLAG_MOVEMENT	= ( 1 << 0 ),		// plays at normal speed, however fast the bot moves
 };
 
 int GetActivityFlags( Activity activity );

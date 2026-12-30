@@ -23,6 +23,8 @@ END_DATADESC()
 //-----------------------------------------------------------------------------
 BehaviorResult_e CBehaviorTreeNodeNPCInterrupter::Update()
 {
+	// Also checked before the child starts, so a condition that is already set keeps the child from running at all.
+	// List it in "ClearOnInterrupted" to get past it next time.
 	bool bInterrupted = false;
 	if ( m_pOuter )
 	{

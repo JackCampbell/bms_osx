@@ -3,6 +3,11 @@
 // Purpose: Nihilanth's shield: a controller entity that spawns the shield
 //			panels and the healing pylons that keep it alive.
 //
+// misc_xen_shield (the controller) holds the real health, 3500 unless the map says otherwise. It can go down to 0 but
+// the shield only breaks when no pylon is left. After that the panels stop healing and are shot off one by one, and the
+// controller removes itself with the last one ("OnShieldRemoved").
+// misc_xen_healing_pylon is not tied to the shield: input "RequestHealingForEntity" makes it heal any entity.
+//
 //=============================================================================//
 
 #include "cbase.h"
@@ -72,6 +77,7 @@ class CXenHealingPylon : public CBaseAnimating
 	DECLARE_DATADESC();
 
 public:
+	// Closed until someone asks for healing, open while it heals. A dead pylon removes itself after DIED.
 	enum PylonState
 	{
 		PYLON_STATE_NONE = 0,
@@ -88,9 +94,9 @@ public:
 	CXenHealingPylon() :
 		m_flDangerRecoveryTime( 0.0f ),
 		m_iHealingBeamOriginAttachment( -1 ),
-		m_flHealingRequestDuration( 2.5f ),
+		m_flHealingRequestDuration( 2.5f ),				// seconds of healing per request
 		m_flRecoveringFromDangerDuration( 2.5f ),
-		m_iHealingRequestPointsPerTick( 16 ),
+		m_iHealingRequestPointsPerTick( 16 ),			// with the tick of 0.125 s: 128 health per second
 		m_flHealingRequestTickDelta( 0.125f ),
 		m_flHealingBeamSpreadRadius( 64.0f ),
 		m_flHealingBeamNoiseAmplitude( 4.0f ),
@@ -218,11 +224,13 @@ private:
 	CUtlVector< CHandle< CXenShieldPanel > > m_ShieldPanelsList;
 	float		m_flNextPossibleHealingRequestTime;
 	float		m_flHealingRequestCooldown;
+	// A fraction (0 to 1), although the key is called "hp_amount_to_request_heal". 1 asks even at full health.
 	float		m_flHealthAmountToStartRequestingForHeal;
 	COutputEvent m_OnShieldDegraded;
 	COutputEvent m_OnShieldRemoved;
 	COutputEvent m_OnShieldPanelDestroyed;
 	COutputEvent m_OnShieldIntroductionFinished;
+	// Spin and colour by health: value 01 at 0 health, the last used one at full health, blended in between.
 	QAngle		m_ArrayAngularVelocityValues[XEN_SHIELD_MAX_VALUES];
 	int			m_iAngularVelocityValuesUsed;
 	Vector		m_ArrayHealthColors[XEN_SHIELD_MAX_VALUES];
@@ -573,6 +581,7 @@ void CXenHealingPylon::TraceAttack( const CTakeDamageInfo &info, const Vector &v
 {
 	CTakeDamageInfo newInfo = info;
 
+	// Parts of the model with this hitbox flag are armoured, shots at them do nothing.
 	bool bSpecial = ( ptr->hitgroup & HITGROUP_SPECIAL_FLAG ) != 0;
 	if ( bSpecial || m_bIsImmune )
 	{
@@ -673,6 +682,7 @@ void CXenHealingPylon::OnBeginState( const PylonState &prevState )
 
 	if ( m_bCanBeDamagedOnlyWhileHealing )
 	{
+		// Key can_be_damaged_only_healing: closed, and even while still opening, nothing hurts it.
 		m_takedamage = ( m_iStateCurrent == PYLON_STATE_OPENED ) ? DAMAGE_YES : DAMAGE_NO;
 	}
 	else
@@ -816,6 +826,8 @@ void CXenHealingPylon::HealingPylonThink( void )
 		}
 
 		CXenShieldPanel *pPanel = dynamic_cast< CXenShieldPanel * >( tr.m_pEnt );
+		// Heals only when the beam really gets there. Anything solid in between blocks it, except entities with the
+		// name in key "trace_targetname_filter".
 		bool bHitPanel = pPanel && pPanel->GetShieldController() == pRequester;
 		Vector vecBeamEnd = tr.endpos;
 		bool bHitRequester = tr.m_pEnt == pRequester;
@@ -852,6 +864,7 @@ void CXenHealingPylon::HealingPylonThink( void )
 }
 
 //-----------------------------------------------------------------------------
+// Asking again while a request is running adds to its time.
 void CXenHealingPylon::RequestHealingForEntity( CBaseEntity *pEntity, int iAttachmentID )
 {
 	if ( !IsAlive() || !pEntity || pEntity->IsMarkedForDeletion() || !pEntity->IsAlive() )
@@ -883,6 +896,7 @@ void CXenHealingPylon::RequestHealingForEntity( CBaseEntity *pEntity, int iAttac
 }
 
 //-----------------------------------------------------------------------------
+// Parameter: the name of the entity, or "name attachment : attachmentname" to aim the beam at an attachment.
 void CXenHealingPylon::InputRequestHealingForEntity( inputdata_t &inputdata )
 {
 	string_t iszInput = inputdata.value.StringID();
@@ -923,6 +937,7 @@ void CXenHealingPylon::InputRequestHealingForEntity( inputdata_t &inputdata )
 }
 
 //-----------------------------------------------------------------------------
+// Drops all requests, closes, and starts nothing new for danger_recovering_duration (2.5 s). The parameter is not used.
 void CXenHealingPylon::InputNotifyAboutIncomingDanger( inputdata_t &inputdata )
 {
 	const float flCurTime = gpGlobals->curtime;
@@ -953,6 +968,7 @@ void CXenShieldController::Precache( void )
 
 	if ( m_iszPanelModelNameTemplate == NULL_STRING )
 	{
+		// Without a model template from the map, panels_amount is ignored. One model per panel, numbered from 000.
 		m_iszPanelModelNameTemplate = MAKE_STRING( "models/xenians/shield/pentagonal.hexecontahedron/nihilanth/panel.%03d.mdl" );
 		m_iPanelsAmount = 60;
 	}
@@ -1013,6 +1029,7 @@ void CXenShieldController::Spawn( void )
 
 	for ( int i = 0; i < XEN_SHIELD_MAX_PYLONS; i++ )
 	{
+		// Looked up once, here: a pylon that spawns later doesn't count.
 		if ( m_ArrayHealingPylonsNames[i] == NULL_STRING )
 			continue;
 
@@ -1037,6 +1054,7 @@ int CXenShieldController::OnTakeDamage( const CTakeDamageInfo &info )
 
 	m_iHealth = Max( 0, m_iHealth - (int)info.GetDamage() );
 
+	// A living pylon keeps it from breaking, whatever the damage.
 	if ( m_iHealth <= 0 && m_HealingPylonsList.IsEmpty() )
 	{
 		Event_Killed( info );
@@ -1108,6 +1126,8 @@ bool CXenShieldController::ShouldSupressImpactEffects( void ) const
 }
 
 //-----------------------------------------------------------------------------
+// Health to 0. While pylons live that is all, and they heal it up again. DestoyShieldCompletely forgets the pylons
+// first, so it always works.
 void CXenShieldController::InputForceDegrade( inputdata_t &inputdata )
 {
 	CTakeDamageInfo info( GetWorldEntity(), GetWorldEntity(), 1449616.0f, DMG_BLAST );
@@ -1146,6 +1166,7 @@ void CXenShieldController::InputDestoyShieldCompletely( inputdata_t &inputdata )
 }
 
 //-----------------------------------------------------------------------------
+// Fades the panels in. Before this they are invisible and take no damage. Works once.
 void CXenShieldController::InputStartIntroduction( inputdata_t &inputdata )
 {
 	if ( m_bWasIntroductionEverStarted )
@@ -1211,6 +1232,7 @@ void CXenShieldController::ShieldIntroductionFinishedThink( void )
 //-----------------------------------------------------------------------------
 void CXenShieldController::ShieldControllerThink( void )
 {
+	// Halves all the spin speeds set in the map.
 	static ConVar sk_nihi_newshield_rotation_nerf( "sk_nihi_newshield_rotation_nerf", "0.5", FCVAR_GAMEDLL );
 
 	const float flCurTime = gpGlobals->curtime;
@@ -1367,6 +1389,7 @@ int CXenShieldPanel::OnTakeDamage( const CTakeDamageInfo &info )
 		return 0;
 
 	CTakeDamageInfo newInfo = info;
+	// The controller gets the damage multiplied, the panel itself the plain damage. See GetDamageMultiplier.
 	newInfo.SetDamage( newInfo.GetDamage() * GetDamageMultiplier() );
 	GetShieldController()->TakeDamage( newInfo );
 
@@ -1433,6 +1456,8 @@ float CXenShieldPanel::GetHealthAmountWithHealing( void ) const
 }
 
 //-----------------------------------------------------------------------------
+// 1 for a fresh panel up to 4 for one at 0 health: shooting the same panel all the time breaks the shield faster.
+// By default a panel has 75 health and gets 32 back per second.
 float CXenShieldPanel::GetDamageMultiplier( void ) const
 {
 	return ( 1.0f - GetHealthAmountWithHealing() ) * 3.0f + 1.0f;
@@ -1519,11 +1544,13 @@ void CXenShieldPanel::ShieldPanelThink( void )
 	const float flHealth = ( flTimeSinceIntro < m_flIntroDuration ) ? flIntroFraction : GetHealthAmountWithHealing();
 	const float flSpeed = ( flTimeSinceIntro < m_flIntroDuration ) ? 8.0f : GetDamageMultiplier();
 #ifdef _MSC_VER
+	// The weaker the panel, the more and the faster it flickers.
 	const float flAmplitude = 1.0f - flHealth;
 
 	const float flWave = sin( flCurTime * 4.0f * flSpeed ) * 0.45f;
 	const float flBrightness = ( 0.5f - flWave * flAmplitude ) * flAlpha;
 #else
+	// The weaker the panel, the more and the faster it flickers.
 	const float flAmplitude = flHealth - 1.0f;
 
 	const float flWave = sin( flCurTime * 4.0f * flSpeed ) * 0.45f;

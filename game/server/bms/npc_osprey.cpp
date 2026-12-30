@@ -1,6 +1,14 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: HECU V-22 Osprey. Flies in along a path, lowers grunts on ropes and leaves.
+// Purpose: npc_osprey, the HECU V-22. Flies in along a path, lowers grunts on ropes and leaves. It has no weapons.
+//			Flying, damage and crashing are in ai_basehelicopter.cpp. Health 300 (skill.cfg).
+//
+// Grunts: keys NPCTemplate1 to NPCTemplate8 name NPCs with the template spawnflag. Those that are dead or not spawned
+// yet are lowered on the next visit, two ropes at a time.
+//
+// The map runs the visit: it waits out of sight (from the start, or "WaitHereTillReady") until it has grunts to
+// deliver, then fires "OnReadyToMoveDeployZone". Above the landing zone send "BeginRappellingGrunts"; when all are
+// down it fires "OnReadyToRetreat".
 //
 //=============================================================================//
 
@@ -21,7 +29,7 @@
 
 #define OSPREY_MODEL	"models/props_vehicles/osprey.mdl"
 
-#define SF_OSPREY_NO_WOBBLE	0x00010000
+#define SF_OSPREY_NO_WOBBLE	0x00010000					// same bit as "no random sway" of the helicopter base
 
 ConVar sk_osprey_health( "sk_osprey_health", "0", 0 );
 
@@ -131,7 +139,7 @@ private:
 	enum
 	{
 		SCHED_OSPREY_DORMANT = LAST_SHARED_SCHEDULE,
-		SCHED_OSPREY_UNUSED,
+		SCHED_OSPREY_UNUSED,							// has no definition
 		SCHED_OSPREY_RAPPEL,
 	};
 
@@ -161,9 +169,9 @@ private:
 	int				m_poseGear;
 	int				m_poseBackDoor;
 	float			m_flHatchLevel;
-	float			m_flGearLevel;
-	EHANDLE			m_hCurrentGrunts[2];
-	EHANDLE			m_hRappelTarget;
+	float			m_flGearLevel;						// only ever 100, the gear never comes up
+	EHANDLE			m_hCurrentGrunts[2];				// on the ropes: 0 left, 1 right
+	EHANDLE			m_hRappelTarget;					// its height sets the rope length
 };
 
 #line 204
@@ -181,6 +189,7 @@ AI_BEGIN_CUSTOM_NPC( npc_osprey, CNPC_Osprey )
 		SCHED_OSPREY_DORMANT,
 
 		"	Tasks"
+		// LEVELOUT: units from the path point, has to be almost still as well
 		"	TASK_OSPREY_LEVELOUT	25"
 		"	TASK_OSPREY_DORMANT		0"
 		"	Interrupts"
@@ -401,6 +410,7 @@ inline void CNPC_Osprey::InputKillRappelingGrunts( inputdata_t &inputdata )
 }
 
 //-----------------------------------------------------------------------------
+// Also empties the list of templates, so it never delivers grunts again.
 inline void CNPC_Osprey::InputRemoveGrunts( inputdata_t &inputdata )
 {
 	for ( int i = 0; i < m_GruntRoster.Count(); i++ )
@@ -455,6 +465,7 @@ inline void CNPC_Osprey::StartUp()
 }
 
 //-----------------------------------------------------------------------------
+// Sway in units: 4 when healthy to 16 when nearly dead while grunts are on the ropes, 4 times that in flight.
 inline void CNPC_Osprey::ComputeRandomOffset()
 {
 	if ( m_iOspreyState == OSPREY_STATE_WAITING )
@@ -476,6 +487,7 @@ inline void CNPC_Osprey::ComputeRandomOffset()
 }
 
 //-----------------------------------------------------------------------------
+// Trap: a name that does not exist crashes the game here when grunts are on the ropes.
 inline void CNPC_Osprey::InputRappelToTarget( inputdata_t &inputdata )
 {
 	m_hRappelTarget = gEntList.FindEntityByName( NULL, inputdata.value.String(), this, inputdata.pActivator, inputdata.pCaller );
@@ -609,6 +621,7 @@ bool CNPC_Osprey::IsReadyToDeploy()
 		}
 	}
 
+	// Two ropes, so it wants two grunts. With a single template it never gets ready.
 	return nMissing >= 2;
 }
 
@@ -755,6 +768,7 @@ inline void CNPC_Osprey::RunTask( const Task_t *pTask )
 			AngleVectors( GetLocalAngles(), &vecForward );
 
 			float flYawDiff = 0;
+			// These are parts of a direction (-1 to 1), not angles, so the pitch and roll checks below always pass.
 			float flPitchDiff = fabs( AngleDiff( 0, vecForward.x ) );
 			float flRollDiff = fabs( AngleDiff( 0, vecForward.z ) );
 
@@ -786,6 +800,7 @@ inline void CNPC_Osprey::RunTask( const Task_t *pTask )
 			if ( !bLeftFree && !bRightFree )
 				return;
 
+			// Nobody left to send, but the task waits until the last one is off the rope.
 			if ( !( bLeftFree && bRightFree ) && m_ReinforcementIndex.Count() <= 0 )
 				return;
 
@@ -819,6 +834,7 @@ inline void CNPC_Osprey::RunTask( const Task_t *pTask )
 			value.SetInt( iAttachment );
 			pGrunt->AcceptInput( "RappelAttachment", this, this, value, 0 );
 
+			// Corpses of its grunts always fade, whatever the template says.
 			pGrunt->AddSpawnFlags( SF_NPC_FADE_CORPSE );
 			pGrunt->SetAbsOrigin( vecAttachment );
 			pGrunt->SetEnemy( GetEnemy() );

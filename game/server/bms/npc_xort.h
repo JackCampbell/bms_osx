@@ -1,6 +1,6 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Xen alien slave (vortigaunt) that alien controllers can possess
+// Purpose: npc_xort, the Xen vortigaunt that alien controllers can possess. How it fights is in npc_xort.cpp.
 //
 //=============================================================================//
 
@@ -34,10 +34,10 @@ public:
 
 	enum XORT_STATE_TYPE
 	{
-		XORT_STATE_NEUTRAL = 0,
+		XORT_STATE_NEUTRAL = 0,							// attacks nobody
 		XORT_STATE_EVIL,
-		XORT_STATE_POSSESSED,
-		XORT_STATE_DISPEL,
+		XORT_STATE_POSSESSED,							// a controller has it: 1.1 times damage, 0.8 times cooldowns and attack animation time
+		XORT_STATE_DISPEL,								// only a value for the sk_xort_state_override cvar, not a real state
 	};
 
 	CNPC_Xort();
@@ -177,15 +177,15 @@ private:
 		TASK_XORT_DODGE_RIGHT,
 		NEXT_TASK,
 
-		COND_XORT_SEARCH_FEAR_NODE = BaseClass::NEXT_CONDITION,
-		COND_XORT_CORNERED,
+		COND_XORT_SEARCH_FEAR_NODE = BaseClass::NEXT_CONDITION,	// never set
+		COND_XORT_CORNERED,								// never set
 		COND_XORT_FORCE_DISPEL,
 		COND_XORT_INTERRUPT_FEAR,
 		COND_XORT_INTERRUPT_FEAR_SCRIPTED,
 		COND_XORT_INTERRUPT_RUN_TO_HEAL,
 		COND_XORT_INTERRUPT_HEALING,
 		COND_XORT_CAN_SEARCH_FOR_HEAL,
-		COND_XORT_CAN_SIDESTEP,
+		COND_XORT_CAN_SIDESTEP,							// never set
 		NEXT_CONDITION,
 
 		SQUAD_SLOT_XORT_ZAP_ATTACK_1 = LAST_SHARED_SQUADSLOT,
@@ -214,14 +214,14 @@ private:
 	int						m_nLightningSprite;				// 0x1300
 	float					m_flNextPainSoundTime;			// 0x1304
 	int						m_nRunZapSequence;				// 0x1308
-	int						m_nXortStateInitial;			// 0x130c
+	int						m_nXortStateInitial;			// 0x130c	// the state it spawned with; saved but not used
 	CNetworkVar( int, m_nXortState );						// 0x1310
 	CNetworkHandle( CBaseEntity, m_hXontrollerOwner );		// 0x1314
-	bool					m_arrHateRelationOverrides[27];	// 0x1318
+	bool					m_arrHateRelationOverrides[27];	// 0x1318	// indexed by Class_T; only the CLASS_PLAYER entry matters
 	int						m_nFearLevel;					// 0x1334
 	float					m_flDistToEnemy;
 	float					m_flUnknown133c;
-	float					m_flUnknown1340;
+	float					m_flUnknown1340;			// always -999
 	float					m_flNextDispelTime;
 	float					m_flUnknown1348;
 	float					m_flUnknown134c;
@@ -237,7 +237,7 @@ private:
 	float					m_flCooldownScale;
 	float					m_flDamageScale;
 	float					m_flAnimRateScale;
-	bool					m_bUnknown137c;
+	bool					m_bUnknown137c;				// nothing reads it; cleared when a zap fires
 	bool					m_bHealingEnabled;
 	float					m_flHealthRegenAccum;
 	int						m_nHealSearchThreshold;
@@ -245,7 +245,7 @@ private:
 	bool					m_bAfraidOfControllers;
 	bool					m_bSquadCalled;
 	bool					m_bHasFearNodes;
-	int						m_nFearPoints;					// 0x1390
+	int						m_nFearPoints;					// 0x1390	// what m_nFearLevel is worked out from
 	int						m_nUnknown1394;
 	float					m_fPossesBreakAttempTime;		// 0x1398
 	float					m_fPossesBreakCooldownOVerride;	// 0x139c

@@ -1,6 +1,7 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Base class of the behavior tree nodes.
+// Purpose: Base class of the behaviour tree nodes. How trees work is explained in ai_behaviortreehost.h.
+//			To add a node type: a class like the ones next to this file, plus its name in TraverseKeyValuesNode there.
 //
 //=============================================================================//
 
@@ -15,11 +16,11 @@
 
 enum BehaviorResult_e
 {
-	BEHAVIOR_INVALID = 0,
+	BEHAVIOR_INVALID = 0,								// also a decorator without a child; not a failure, so a Selector stops there
 	BEHAVIOR_SUCCESS,
 	BEHAVIOR_FAILURE,
 	BEHAVIOR_RUNNING,
-	BEHAVIOR_ABORTED,
+	BEHAVIOR_ABORTED,									// stopped from outside, by an Interrupter for example
 };
 
 class CBehaviorTreeNodeBase;
@@ -46,10 +47,12 @@ public:
 	virtual BehaviorResult_e Tick();
 	virtual bool IsFinished() const;
 	virtual void Terminate();
+	// Nothing calls Freeze or UnFreeze from outside the nodes.
 	virtual void Freeze();
 	virtual void UnFreeze();
 
 protected:
+	// Tick calls these: Initialize when it starts, Update every think, Shutdown when it ends or is stopped.
 	virtual void Initialize();
 	virtual BehaviorResult_e Update();
 	virtual void Shutdown( BehaviorResult_e result );

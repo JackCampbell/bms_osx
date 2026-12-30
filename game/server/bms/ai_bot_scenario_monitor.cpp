@@ -12,6 +12,7 @@
 #include "tier0/memdbgon.h"
 
 //-----------------------------------------------------------------------------
+// There is only one scenario: roam and attack, without a time limit.
 Action< CBotAI > *CBotScenarioMonitor::InitialContainedAction( CBotAI *me )
 {
 	return new CBotSeekAndDestroy( -1.0f );

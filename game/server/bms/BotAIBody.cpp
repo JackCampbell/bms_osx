@@ -14,7 +14,7 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-ConVar NextBotMove( "nb_move", "1", FCVAR_CHEAT );
+ConVar NextBotMove( "nb_move", "1", FCVAR_CHEAT );		// 0: bots stay in place
 ConVar NextBotTouchTriggerDelay( "nb_touch_trigger_delay", "0.5", FCVAR_CHEAT, "Time between trigger tests for bots. This is throttled for perf reasons." );
 
 CBotAIBody::~CBotAIBody()
@@ -206,6 +206,8 @@ CBotAIBody::CBotAIBody( const SBotAIBodyParams &params ) : IBody( params.m_pBot 
 {
 }
 
+// Activities started with MOTION_CONTROLLED_XY move the bot by the motion in the animation, so its walking speed is the
+// one of the animation and not the one given to the locomotion.
 void CBotAIBody::Update( void )
 {
 	VPROF_BUDGET( "CBotAIBody::Update", "NextBotExpensive" );

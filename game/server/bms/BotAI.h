@@ -21,6 +21,9 @@
 
 DECLARE_AUTO_LIST( IBotAIAutoList );
 
+// One static object per bot type, for precaching and for the co-op director, which can only spawn registered types.
+// Trap: the constructor always links the new one behind the first, so with three types or more only the first and the
+// last registered are in the list.
 class IBotAIRegister
 {
 public:
@@ -118,7 +121,7 @@ protected:
 	int m_iDifficulty;
 	int m_iUnknown968;
 	bool m_bIsMeleeAttacking;
-	CUtlVector< CHandle< CBotAI > > m_neighbors;
+	CUtlVector< CHandle< CBotAI > > m_neighbors;		// nothing fills this, so bots never step out of each other's way
 };
 
 class CBotAIDefaultIntention : public CBotAIIntention

@@ -15,6 +15,7 @@
 /**
  * Returns sub-version number of data format used by derived classes
  */
+// Nav files without the extra number per area (sub version 0) still load, their areas just have no game attributes.
 unsigned int CBlackMesaNavMesh::GetSubVersionNumber( void ) const
 {
 	// 1: added game attribute flags

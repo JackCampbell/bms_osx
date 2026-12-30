@@ -1,6 +1,6 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Runs its child again until it fails.
+// Purpose: Runs its child again until it fails, then reports that failure (not success).
 //
 //=============================================================================//
 

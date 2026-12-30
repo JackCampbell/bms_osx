@@ -1,5 +1,13 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 
+// Purpose: npc_apache, the attack helicopter (flying and crashing: ai_basehelicopter.cpp). Minigun on the player and
+//			the props around, rockets on its target.
+//
+// Damage never kills it. At 0 health it gets its health back and fires "OnWishToDie"; the map then has to use the
+// "SelfDestruct" input. Its schedule is always SCHED_IDLE_STAND, the weapons run from RunAI, 10 times a second.
+//
+// Spawnflags: 262144 is not pushed around by explosions, 524288 does not take its smoke (damage level) along to the
+// next map, 1048576 boss: health comes in stages. That last bit is also "no rotor sound" in ai_basehelicopter.cpp.
 #include "cbase.h"
 #include "util_shared.h"
 #include "ai_basehelicopter.h"
@@ -18,30 +26,32 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
+// skill.cfg overrides most of these: health 400, cone 100, rest and charge 3 s, burst 20 to 30, hits 1 to 4, rocket
+// barrage 6, rocket speed 500, bullet damage 4. It also sets sk_apache_fire_cone_sta, which does not exist.
 ConVar sk_apache_health( "sk_apache_health", "200", 0 );
-ConVar sk_apache_fire_cone( "sk_apache_fire_cone", "20", 0 );
-ConVar sk_apache_fire_cone_nerfed( "sk_apache_fire_cone_nerfed", "40", 0 );
+ConVar sk_apache_fire_cone( "sk_apache_fire_cone", "20", 0 );	// degrees, the full angle
+ConVar sk_apache_fire_cone_nerfed( "sk_apache_fire_cone_nerfed", "40", 0 );	// used instead with key bNerfedFireCone; not in skill.cfg
 ConVar sk_apache_resttime( "sk_apache_resttime", "2", 0 );
 ConVar sk_apache_chargetime( "sk_apache_chargetime", "2", 0 );
-ConVar sk_apache_burst_count_max( "sk_apache_burst_count_max", "40", 0 );
+ConVar sk_apache_burst_count_max( "sk_apache_burst_count_max", "40", 0 );	// rounds per burst, 10 rounds a second
 ConVar sk_apache_burst_count_min( "sk_apache_burst_count_min", "30", 0 );
-ConVar sk_apache_burst_hit_max( "sk_apache_burst_hit_max", "5", 0 );
+ConVar sk_apache_burst_hit_max( "sk_apache_burst_hit_max", "5", 0 );	// extra bullets at the player, see ShootAtPlayer
 ConVar sk_apache_burst_hit_min( "sk_apache_burst_hit_min", "1", 0 );
-ConVar sk_apache_burst_interval( "sk_apache_burst_interval", "5", 0 );
+ConVar sk_apache_burst_interval( "sk_apache_burst_interval", "5", 0 );	// not a time: bullets per round
 ConVar sk_apache_rocket_resttime( "sk_apache_rocket_resttime", "16", 0 );
-ConVar sk_apache_rocket_resttime_nominigun( "sk_apache_rocket_resttime_nominigun", "8", 0 );
+ConVar sk_apache_rocket_resttime_nominigun( "sk_apache_rocket_resttime_nominigun", "8", 0 );	// instead of the above while the minigun is off
 ConVar sk_apache_rocket_barrage_count( "sk_apache_rocket_barrage_count", "8", 0 );
 ConVar sk_apache_rocket_barrage_resttime( "sk_apache_rocket_barrage_resttime", "4", 0 );
 ConVar sk_apache_rocket_barrage_bursttime( "sk_apache_rocket_barrage_bursttime", "0.1", 0 );
-ConVar sk_apache_rocket_min_rocket_distance( "sk_apache_rocket_min_rocket_distance", "2000", 0 );
-ConVar sk_apache_rocket_min_rocket_dot( "sk_apache_rocket_min_rocket_dot", "0.8", 0 );
+ConVar sk_apache_rocket_min_rocket_distance( "sk_apache_rocket_min_rocket_distance", "2000", 0 );	// nothing reads this
+ConVar sk_apache_rocket_min_rocket_dot( "sk_apache_rocket_min_rocket_dot", "0.8", 0 );	// see CanFireRocketsAtTarget
 ConVar sk_apache_boss_stage_0_health( "sk_apache_boss_stage_0_health", "25", 0 );
 ConVar sk_apache_boss_stage_1_health( "sk_apache_boss_stage_1_health", "35", 0 );
 ConVar sk_apache_boss_stage_2_health( "sk_apache_boss_stage_2_health", "35", 0 );
 ConVar sk_apache_boss_stage_3_health( "sk_apache_boss_stage_3_health", "35", 0 );
-ConVar sk_apache_boss_max_stages( "sk_apache_boss_max_stages", "3", 0 );
+ConVar sk_apache_boss_max_stages( "sk_apache_boss_max_stages", "3", 0 );	// 3: stages 0, 1 and 2. OnWishToDie fires as the last one begins.
 ConVar sk_apache_rpg_speed( "sk_apache_rpg_speed", "250", 0 );
-ConVar sk_apache_50cal_dmg( "sk_apache_50cal_dmg", "7", 0 );
+ConVar sk_apache_50cal_dmg( "sk_apache_50cal_dmg", "7", 0 );	// minigun damage to players; the ammo is really 9mm
 
 enum
 {
@@ -50,6 +60,7 @@ enum
 	GUN_STATE_FIRING,
 };
 
+// Sight ignores things that can be shot away: func_breakable, func_physbox and prop_physics.
 class CTraceFilterChopper : public CTraceFilterSimple
 {
 	DECLARE_CLASS( CTraceFilterChopper, CTraceFilterSimple );
@@ -188,19 +199,20 @@ private:
 	int	m_iAttachmentRocketPodRight;	// 0xfb8
 	int	m_iAttachmentMuzzle;	// 0xfbc
 	int	m_iAttachmentGun;	// 0xfc0
-	int	m_nRocketState;	// 0xfc4
+	int	m_nRocketState;	// 0xfc4						// 0 waiting, 1 charging, 2 firing
 	float	m_flNextRpgAttack;	// 0xfc8
-	float	m_flGoalRollDmg;	// 0xfcc
-	EHANDLE	m_hForcedRocketTarget;	// 0xfd0
+	float	m_flGoalRollDmg;	// 0xfcc				// roll from an explosion, wears off
+	EHANDLE	m_hForcedRocketTarget;	// 0xfd0			// from SetRocketTarget, for one salvo
 	int	m_nGunState;	// 0xfd4
 	float	m_flChargeTime;	// 0xfd8
 	Vector	m_vecTargetPosition;	// 0xfdc
 	Vector	m_angGun;	// 0xfe8
 	int	m_nRemainingBursts;	// 0xff4
 	int	m_nMaxBurstHits;	// 0xff8
-	int	m_nBurstHits;	// 0xffc
-	int	m_iDamageLevel;	// 0x1000
+	int	m_nBurstHits;	// 0xffc						// always 0, hits are never counted
+	int	m_iDamageLevel;	// 0x1000						// 0 fine, 1 body smoke, 2 tail smoke too
 	int	m_nBossStage;	// 0x1004
+	// Fires at every stage change. Stage1 to Stage3 never fire. The names in Hammer start with "m_On" too.
 	COutputEvent	m_OnBossStage0;	// 0x1008
 	COutputEvent	m_OnBossStage1;	// 0x1020
 	COutputEvent	m_OnBossStage2;	// 0x1038
@@ -226,6 +238,7 @@ private:
 	char	m_pad_10cb[1];
 	// sizeof 4300 (0x10cc)
 
+	// Damage level taken to the next map. One value for all apaches.
 	static int m_sDamageTransition;
 };
 
@@ -315,6 +328,7 @@ inline void CNPC_Apache::Spawn()
 
 inline void CNPC_Apache::Precache()
 {
+	// 5 = DETENATOR_APACHE_RPG
 	UTIL_PrecacheOther( DetenatorIDToClassname( 5 ) );
 
 	PrecacheParticleSystem( "apache_tail_smoke" );
@@ -447,6 +461,7 @@ inline bool CNPC_Apache::FVisible( CBaseEntity *pEntity, int traceMask, CBaseEnt
 		}
 	}
 
+	// The default: it sees everything. The condition still tells whether the view is really free.
 	if ( m_bOmniscient )
 	{
 		if ( !bVisible )
@@ -478,6 +493,7 @@ inline int CNPC_Apache::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 {
 	CTakeDamageInfo dmgInfo = info;
 
+	// Only a blast or a "deadly" hit gets past the first check. Both push the helicopter at 500 units/s.
 	bool bKilled = ( m_iHealth - dmgInfo.GetDamage() <= 0 );
 	if ( !( dmgInfo.GetDamageType() & DMG_BLAST ) && !bKilled )
 		return BaseClass::OnTakeDamage_Alive( dmgInfo );
@@ -496,6 +512,8 @@ inline int CNPC_Apache::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 	}
 
 	if ( bKilled )
+	// "Dead": back to full health, or the next boss stage, and the hit itself does nothing. At the last boss stage
+	// OnWishToDie fires again every time the health runs out. DMG_PHYSGUN is the SelfDestruct input.
 	if ( !( dmgInfo.GetDamageType() & DMG_PHYSGUN ) )
 	{
 		IncrementDamageLevel();
@@ -584,6 +602,7 @@ void CNPC_Apache::SetRocketState( int nState )
 	}
 }
 
+// vecToTarget is not normalized, so the dot cvar is compared with units: the target only has to be in front.
 bool CNPC_Apache::CanFireRocketsAtTarget()
 {
 	if ( !GetTarget() )
@@ -606,6 +625,8 @@ void CNPC_Apache::AttemptToFireRockets()
 		return;
 	}
 
+	// Target: the one from SetRocketTarget, else a hint node near the player, else the enemy. No rockets at a player
+	// whose head is under water.
 	if ( gpGlobals->curtime >= m_flNextRpgAttack && m_nRocketState != 2 )
 	{
 		CBaseEntity *pTarget = NULL;
@@ -674,6 +695,7 @@ void CNPC_Apache::AttemptToFireRockets()
 
 		m_iRocketBarrageShots++;
 
+		// A normal salvo is two rockets at once, a barrage is one every sk_apache_rocket_barrage_bursttime seconds.
 		int nRockets = m_bAllowRocketBarrage ? 1 : 2;
 		for ( int i = nRockets; i > 0; i-- )
 		{
@@ -682,6 +704,7 @@ void CNPC_Apache::AttemptToFireRockets()
 			GetAttachment( m_bRightRocket ? m_iAttachmentRocketPodLeft : m_iAttachmentRocketPodRight, vecSrc, angles );
 			m_bRightRocket = !m_bRightRocket;
 
+			// Not used: rockets fly to where the target is now.
 			Vector vecPredicted;
 			UTIL_PredictedPosition( GetTarget(), clamp( ( GetTarget()->GetAbsOrigin().Length() / 1500.0f ) * 2.0f, 0.0f, 1.0f ), &vecPredicted );
 
@@ -746,6 +769,7 @@ inline CBaseEntity *CNPC_Apache::BestEnemy()
 
 inline bool CNPC_Apache::IsValidEnemy( CBaseEntity *pEnemy )
 {
+	// While Blindfire is on (the default) every enemy except the current one is refused here.
 	if ( !GetEnemy() || GetEnemy() != pEnemy )
 	{
 		if ( m_bBlindfire || ( IRelationType( GetEnemy() ) == D_HT && ( gpGlobals->curtime - GetEnemyLastTimeSeen() ) <= 1.0f ) )
@@ -773,6 +797,8 @@ inline bool CNPC_Apache::FValidateHintType( CAI_Hint *pHint )
 	return ( !pHint->IsDisabled() && pHint->HintType() == 1200 ) | BaseClass::FValidateHintType( pHint );
 }
 
+// Rockets prefer an enabled hint of type 1200 within 512 units of the player over the player. Lets a map aim them at
+// something worth breaking.
 inline CAI_Hint *CNPC_Apache::FindRocketHint()
 {
 	CAI_Hint *pHint = dynamic_cast< CAI_Hint * >( GetTarget() );
@@ -852,6 +878,7 @@ bool CNPC_Apache::CanTrackEnemy()
 #endif
 }
 
+// Where the nose points: rocket target, else enemy, else the next point of the path.
 void CNPC_Apache::UpdateTargetPosition()
 {
 	if ( GetTarget() )
@@ -904,6 +931,7 @@ inline void CNPC_Apache::GetAngleLimits( float &flPitch, float &flYaw, float &fl
 	flPitch = RAD2DEG( asin( DotProduct( bAttacking ? -m_vFacingDirection : vecAccelDir, vecUp ) ) ) * 0.75f;
 	flYaw = UTIL_VecToYaw( m_vFacingDirection );
 
+	// The 10 to 30 of m_flGoalRollDmg are added as radians, so a blast rolls it to one of the limits below.
 	flRoll = RAD2DEG( asin( DotProduct( bAttacking ? vecAccelDir : m_vFacingDirection, vecRight ) ) + m_flGoalRollDmg );
 
 #ifdef _MSC_VER
@@ -984,6 +1012,7 @@ inline void CNPC_Apache::CreateWarningLight( int iLight, const char *pszAttachme
 
 inline void CNPC_Apache::UpdateWarningLights( int iLevel )
 {
+	// One per rocket state: green waiting, amber charging, red firing.
 	static Color colorState[] =
 	{
 		Color( 16, 255, 16, 200 ),
@@ -1035,6 +1064,9 @@ inline void CNPC_Apache::ShootAtPlayer( const Vector &vBasePos, const Vector &vG
 	float flSinConeDegrees = sinf( flConeDegrees * 0.5f * (3.14f / 180.0f) );
 	Vector vecSpread( flSinConeDegrees, flSinConeDegrees, flSinConeDegrees );
 
+	// Every round: one bullet at the player (above), the others at props within 150 units to make them fly. Only with
+	// fewer props than bullets the player can get more. m_nBurstHits stays 0, so that is one extra bullet a round, in
+	// the last rounds of a burst.
 	// How many times should we hit the player this time?
 	int nDesiredHitCount = (int)(((float)( m_nMaxBurstHits - m_nBurstHits ) / (float)m_nRemainingBursts) + 0.5f);
 	int nNearbyTargetCount = 0;
@@ -1088,6 +1120,7 @@ bool CNPC_Apache::CanFire9mm()
 	return IRelationType( GetEnemy() ) == D_HT && ( gpGlobals->curtime - GetEnemyLastTimeSeen() ) <= 1.0f;
 }
 
+// Only turns the model of the gun, 10 degrees to each side at most.
 void CNPC_Apache::AimGun9mm( const Vector &vTargetDir )
 {
 	Vector vecOut;
@@ -1151,6 +1184,8 @@ bool CNPC_Apache::DoGunCharging()
 	return true;
 }
 
+// For enemies other than the player. The only caller passes bHitEnemy false, so nothing is aimed
+// exactly. The bullets do no damage either: 9mm has none of its own (bms_ammodef.cpp) and this sets none.
 void CNPC_Apache::ShootAtEnemy( const Vector &vBasePos, const Vector &vGunDir, bool bHitEnemy )
 {
 	float flConeDegrees = m_bNerfedFireCone ? sk_apache_fire_cone_nerfed.GetFloat() : sk_apache_fire_cone.GetFloat();
@@ -1243,6 +1278,7 @@ void CNPC_Apache::DoGunIdle( const Vector &vGunDir, const Vector &vTargetDir )
 	if ( flDistSqr > 16000.0f * 16000.0f )
 		return;
 
+	// Half the fire cone, but at least 15 degrees.
 	// If he's mostly within the cone, shoot away!
 	float flChargeCone = ( m_bNerfedFireCone ? sk_apache_fire_cone_nerfed.GetFloat() : sk_apache_fire_cone.GetFloat() ) * 0.5f;
 	if ( flChargeCone < 15.0f )
@@ -1329,6 +1365,7 @@ inline void CNPC_Apache::AttemptToFire9mm()
 	DoGunIdle( vGunDir, vTargetDir );
 }
 
+// Fires at once (after 1 s of charging) and also makes the target the enemy.
 inline void CNPC_Apache::InputSetRocketTarget( inputdata_t &inputdata )
 {
 	SetTarget( gEntList.FindEntityByName( NULL, inputdata.value.String(), this, inputdata.pActivator, inputdata.pCaller ) );
@@ -1378,6 +1415,7 @@ void CNPC_Apache::InputDisableRocketBarrage( inputdata_t &inputdata )
 	m_bAllowRocketBarrage = false;
 }
 
+// Smoke only, no damage. 0 goes one level up, any other number goes straight to the worst.
 inline void CNPC_Apache::InputForceIncrementDamageEffectLevel( inputdata_t &inputdata )
 {
 	if ( inputdata.value.Int() )

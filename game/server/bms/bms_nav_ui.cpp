@@ -1,6 +1,6 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Black Mesa NavUI panel factory (SERVER_USES_VGUI).
+// Purpose: Black Mesa NavUI panel factory (SERVER_USES_VGUI). Not in server_bms.vpc, so it is never compiled.
 //
 //=============================================================================//
 

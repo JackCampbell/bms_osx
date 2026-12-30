@@ -27,6 +27,7 @@ CBlackMesaNavMesh::CBlackMesaNavMesh()
 	m_attributeArea = NULL;
 }
 
+// Used for the place of the co-op base and as goals of the bots. Areas are marked with nav_mark_game_attribute.
 void CBlackMesaNavMesh::CollectPlayerBaseAreas( CUtlVector< CBlackMesaNavArea * > &areas ) const
 {
 	FOR_EACH_VEC( TheNavAreas, it )
@@ -161,6 +162,7 @@ void CBlackMesaNavMesh::Update( void )
 /**
  * Select the current nav area and all recursively connected areas with the same game attributes
  */
+// Arguments: "out" or "in" for one way connections, "radius <units>", and PLAYER_BASE to stop where that changes.
 void CBlackMesaNavMesh::CommandNavFloodSelect( const CCommand &args )
 {
 	CBasePlayer *player = UTIL_GetListenServerHost();
@@ -218,6 +220,7 @@ void CBlackMesaNavMesh::CommandNavFloodSelect( const CCommand &args )
 		collector.m_maxRange = maxRange;
 		SearchSurroundingAreas( start, start->GetCenter(), collector, -1, connections );
 
+		// m_count is never set to 0 first, so don't trust this number.
 		Msg( "Selected %d areas.\n", collector.m_count );
 	}
 

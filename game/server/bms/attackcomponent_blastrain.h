@@ -20,14 +20,14 @@ class CNPC_Nihilanth;
 struct BlastRainAttackConfiguration
 {
 	Vector	m_vecOrigin;
-	float	m_flDelayMin;
+	float	m_flDelayMin;								// seconds, per group of four blasts
 	float	m_flDelayMax;
-	float	m_flChargeTimeMin;
+	float	m_flChargeTimeMin;							// seconds of warning before the explosion
 	float	m_flChargeTimeMax;
 	float	m_flDamage;
 	float	m_flDamageRadius;
 	float	m_flAttackRadius;
-	float	m_flSpacing;
+	float	m_flSpacing;								// units between blasts, only for LaunchBlastRain
 };
 
 //-----------------------------------------------------------------------------
@@ -78,7 +78,7 @@ private:
 	float							m_flDamageRadius;						// 0x20
 	Vector							m_vecObjectOrigin;						// 0x24
 	CHandle<CBaseCombatCharacter>	m_hParentCombatCharacter;				// 0x30
-	bool							m_bPhase3;								// 0x34
+	bool							m_bPhase3;								// 0x34	// only chooses the effect
 	State							m_StateCurrent;							// 0x38
 };
 
@@ -97,7 +97,10 @@ public:
 	virtual void OnRestore();
 
 	void EnsureEverythingReady();
+	// nMode 1 or 2 (the same): points are offsets from the floor under config.m_vecOrigin, otherwise world positions.
+	// vecCenter is not used. pNihilanth is told when the last blast is over, and passing it also gives the phase 3 look.
 	void LaunchBlastRainOnPoints( const CUtlVector<Vector> &points, const BlastRainAttackConfiguration &config, int nMode, Vector vecCenter, CNPC_Nihilanth *pNihilanth, bool bKeepAllPoints );
+	// Fills a circle of m_flAttackRadius with rings of points.
 	void LaunchBlastRain( const BlastRainAttackConfiguration &config, CNPC_Nihilanth *pNihilanth );
 
 private:

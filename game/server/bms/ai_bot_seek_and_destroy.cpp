@@ -13,6 +13,8 @@
 #include "tier0/memdbgon.h"
 
 //-----------------------------------------------------------------------------
+// Walks to a random nav area marked PLAYER_BASE (console: nav_mark_game_attribute PLAYER_BASE, then nav_save). On a map
+// without such areas bots have no path to follow until they see an enemy.
 CBlackMesaNavArea *CBotSeekAndDestroy::ChooseGoalArea( CBotAI *me )
 {
 	CUtlVector< CBlackMesaNavArea * > goalVector;

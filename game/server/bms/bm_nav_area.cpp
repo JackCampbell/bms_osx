@@ -15,9 +15,10 @@
 #include "tier0/memdbgon.h"
 
 ConVar nav_flood_select_tolerance( "nav_flood_select_tolerance", "0", FCVAR_CHEAT, "Allowable distance of selectable areas from the start area." );
+// 1 the area under the cursor (with nav_edit 1), 2 also the areas players stand in, 3 the same but hidden by walls.
 ConVar nav_show_attribute_flags( "nav_show_attribute_flags", "0", FCVAR_CHEAT );
 
-ConVar nav_combat_build_rate( "nav_combat_build_rate", "0.05", FCVAR_CHEAT, "Gunfire/second increase (combat caps at 1.0)" );
+ConVar nav_combat_build_rate( "nav_combat_build_rate", "0.05", FCVAR_CHEAT, "Gunfire/second increase (combat caps at 1.0)" );	// per shooter
 ConVar nav_combat_decay_rate( "nav_combat_decay_rate", "0.022", FCVAR_CHEAT, "Decay/second toward zero" );
 
 unsigned int CBlackMesaNavArea::m_nNextGameVistedIndex = 1;
@@ -108,6 +109,8 @@ Vector CBlackMesaNavArea::FindRandomSpot( void ) const
 
 
 //------------------------------------------------------------------------------------------------
+// PLAYER_BASE (1) is the only game attribute. For a new one, extend this, gameAttributeTable, and the "& 1" in
+// bm_nav_file.cpp, which drops every other bit when saving.
 unsigned int CBlackMesaNavArea::GetGameAttributeFromString( const char *pszName )
 {
 	if ( FStrEq( pszName, "player_base" ) )
@@ -240,6 +243,7 @@ bool CNavArea::IsInCombat( void ) const
 
 //--------------------------------------------------------------------------------------------------------
 // Invoked when combat happens in/near this area
+// Only happens in multiplayer (CBaseCombatCharacter::OnMyWeaponFired).
 void CBlackMesaNavArea::OnCombat( void )
 {
 	m_combatIntensity += nav_combat_build_rate.GetFloat();

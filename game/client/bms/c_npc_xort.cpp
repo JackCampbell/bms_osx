@@ -18,19 +18,22 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
+// Green lights on the claws, for npc_xortEB too. skill.cfg sets colour, range and times. A slave reads on, colour,
+// intensity and range only once, at its first charge, so changes show on slaves that haven't attacked yet.
 ConVar cl_xort_light_on( "cl_xort_light_on", "1", FCVAR_CLIENTDLL, "" );
 ConVar cl_xort_light_col_R( "cl_xort_light_col_R", "0", FCVAR_CLIENTDLL, "" );
 ConVar cl_xort_light_col_G( "cl_xort_light_col_G", "255", FCVAR_CLIENTDLL, "" );
 ConVar cl_xort_light_col_B( "cl_xort_light_col_B", "64", FCVAR_CLIENTDLL, "" );
 ConVar cl_xort_light_intensity( "cl_xort_light_intensity", "4000", FCVAR_CLIENTDLL, "" );
 ConVar cl_xort_light_range( "cl_xort_light_range", "512", FCVAR_CLIENTDLL, "" );
-ConVar cl_xort_light_ttl_Zap( "cl_xort_light_ttl_Zap", "1.0", FCVAR_CLIENTDLL, "" );
+ConVar cl_xort_light_ttl_Zap( "cl_xort_light_ttl_Zap", "1.0", FCVAR_CLIENTDLL, "" );	// seconds the lights stay on after a zap
 ConVar cl_xort_light_ttl_dispel( "cl_xort_light_ttl_dispel", "1.0", FCVAR_CLIENTDLL, "" );
 
 #define XORT_LOVEBANDS_FADE_TIME	2.5f
 
 enum
 {
+	// Misleading names: these numbers come from the server, where 1 is evil and 2 is possessed by a controller.
 	XORT_STATE_NORMAL = 0,
 	XORT_STATE_POSSESSED,
 	XORT_STATE_DISPELLING,
@@ -67,6 +70,7 @@ public:
 	virtual void	ClientThink( void );
 	virtual void	ReceiveMessage( int classID, bf_read &msg );
 
+	// Really "not neutral": evil slaves have the glowing eyes too.
 	bool IsPossessed( void ) const
 	{
 		return m_nXortState == XORT_STATE_DISPELLING || m_nXortState == XORT_STATE_POSSESSED;
@@ -105,6 +109,7 @@ public:
 #endif
 
 private:
+	// "Dispel" here means possessed by a controller, see the enum above.
 	bool					m_bWasDispelling;
 	float					m_flDispelChangeTime;
 	int						m_iLeftHandAttachment;
@@ -125,6 +130,7 @@ END_RECV_TABLE()
 
 LINK_ENTITY_TO_CLASS( npc_xort, C_NPC_Xort );
 
+// Message types from the server (npc_xort.cpp).
 #define XORTFX_ARMBEAM		0
 #define XORTFX_ZAPBEAM		1
 #define XORTFX_DISPEL		2
@@ -155,6 +161,7 @@ void C_NPC_Xort::OnDataChanged( DataUpdateType_t updateType )
 		m_pEyeEffect = NULL;
 	}
 
+	// beam from the controller's brain to the slave's eyes
 	if ( m_hXontrollerOwner && m_hXontrollerOwner->IsAlive() && !m_pTelekinesisEffect )
 	{
 		m_pTelekinesisEffect = ParticleProp()->Create( "telekinesis", PATTACH_CUSTOMORIGIN, LookupAttachment( "eyes" ) );
@@ -246,6 +253,7 @@ inline void C_NPC_Xort::ReceiveMessage( int classID, bf_read &msg )
 				trace_t *pBestTrace = NULL;
 				for ( int j = 0; j < 4; j++ )
 				{
+					// Four random tries to the side and down, up to 256 units per axis. The nearest hit gets the beam.
 					Vector vecAim = forward * random->RandomFloat( -1, 1 ) + right * nSide * random->RandomFloat( 0, 1 ) + up * random->RandomFloat( -1, -0.25 );
 					UTIL_TraceLine( vecSrc, vecSrc + vecAim * 256, MASK_SHOT, this, COLLISION_GROUP_NONE, &tr );
 
@@ -256,6 +264,7 @@ inline void C_NPC_Xort::ReceiveMessage( int classID, bf_read &msg )
 					}
 				}
 
+				// When the right claw finds nothing to hit, the left claw gets no beam or light either.
 				if ( !pBestTrace || !pBestTrace->DidHit() )
 					break;
 
@@ -375,6 +384,7 @@ void XortDispelCallback( const CEffectData &data )
 	}
 }
 
+// Never dispatched: the server sends "VortDispel", which is in c_npc_alien_slave.cpp. Edit that one.
 DECLARE_CLIENT_EFFECT( "XortDispel", XortDispelCallback );
 
 #ifdef _MSC_VER

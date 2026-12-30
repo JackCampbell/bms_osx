@@ -1,6 +1,6 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Game system that ticks the registered NPC attack components
+// Purpose: Game system that ticks the registered NPC attack components (attackcomponent_base.h) every server frame
 //
 //=============================================================================//
 

@@ -43,6 +43,7 @@ void CBehaviorTreeNodeCooldown::Shutdown( BehaviorResult_e result )
 {
 	if ( !m_bBlockNodeExecution )
 	{
+		// The pause starts when the child ends, also after a failure or an interruption.
 		m_flLastNodeExecutionTime = gpGlobals->curtime;
 	}
 

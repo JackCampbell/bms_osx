@@ -1,6 +1,17 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Xen alien slave (vortigaunt) that alien controllers can possess
+// Purpose: npc_xort, the Xen vortigaunt that npc_alien_controller and npc_xontroller can possess. The one on
+//			Earth, npc_alien_slave, is a separate copy of this code in npc_xortEB.cpp.
+//
+// Three states, key "XortState": 0 neutral (hates nobody), 1 evil (the default), 2 possessed by a controller.
+// Freed slaves go back to neutral. In code: 70 health, and:
+//	Zap		from 70 units to any distance it can see, every 6 s, 30 damage (skill.cfg)
+//	Claw	within 75 units, 20 damage applied twice (see HandleAnimEvent)
+//	Dispel	shock wave when an enemy is within 192 units, every 10 s, 25 damage and a throw
+// Evil ones collect fear points: being hurt and losing friends adds, hitting the player subtracts. Past 100 and
+// 200 they run and cower more, below -100 and -200 they chase more (PrescheduleThink).
+//
+// skill.cfg has most sk_xort_* lines commented out, so nearly all the defaults below are what the game uses.
 //
 //=============================================================================//
 
@@ -39,64 +50,67 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
+// Healing only happens between the XortEnableHealing and XortDisableHealing inputs. The thresholds are fractions
+// of full health; each slave picks its own between min and max when it spawns.
 ConVar sk_xort_health( "sk_xort_health", "70", FCVAR_CHEAT );
-ConVar sk_xort_health_regen_rate( "sk_xort_health_regen_rate", "5", FCVAR_CHEAT );
+ConVar sk_xort_health_regen_rate( "sk_xort_health_regen_rate", "5", FCVAR_CHEAT );	// health per second
 ConVar sk_xort_healing_search_threshold_min( "sk_xort_healing_search_threshold_min", "0.1", FCVAR_CHEAT );
 ConVar sk_xort_healing_search_threshold_max( "sk_xort_healing_search_threshold_max", "0.5", FCVAR_CHEAT );
 ConVar sk_xort_healing_break_threshold_min( "sk_xort_healing_break_threshold_min", "0.8", FCVAR_CHEAT );
 ConVar sk_xort_healing_break_threshold_max( "sk_xort_healing_break_threshold_max", "1", FCVAR_CHEAT );
-ConVar sk_xort_zap_cone( "sk_xort_zap_cone", "0.86602540378443864676372317075294", FCVAR_CHEAT );
-ConVar sk_xort_dmg_zap( "sk_xort_dmg_zap", "30", FCVAR_CHEAT );
-ConVar sk_xort_charge_time( "sk_xort_charge_time", "1.5", FCVAR_CHEAT );
+ConVar sk_xort_zap_cone( "sk_xort_zap_cone", "0.86602540378443864676372317075294", FCVAR_CHEAT );	// cosine of 30 degrees; outside it the zap doesn't follow the enemy
+ConVar sk_xort_dmg_zap( "sk_xort_dmg_zap", "30", FCVAR_CHEAT );	// skill.cfg sets this twice, 25 and then 30, and the last one counts
+ConVar sk_xort_charge_time( "sk_xort_charge_time", "1.5", FCVAR_CHEAT );	// not seconds: multiplies the length of the zap animation
 ConVar sk_xort_zap_cooldown( "sk_xort_zap_cooldown", "6", FCVAR_CHEAT );
 ConVar sk_xort_dmg_claw( "sk_xort_dmg_claw", "20", 0 );
 ConVar sk_xort_claw_range( "sk_xort_claw_range", "75", 0 );
 ConVar sk_xort_dispel_damage( "sk_xort_dispel_dmg", "25", FCVAR_CHEAT );
 ConVar sk_xort_dispel_force( "sk_xort_dispel_force", "450", FCVAR_CHEAT );
 ConVar sk_xort_dispel_forcez( "sk_xort_dispel_forcez", "256", FCVAR_CHEAT );
-ConVar sk_xort_dispel_punch_angle( "sk_xort_dispel_angle", "0", FCVAR_CHEAT );
-ConVar sk_xort_dispel_range( "sk_xort_dispel_range", "192", 0 );
+ConVar sk_xort_dispel_punch_angle( "sk_xort_dispel_angle", "0", FCVAR_CHEAT );	// view kick for players in degrees, off at 0
+ConVar sk_xort_dispel_range( "sk_xort_dispel_range", "192", 0 );	// where it starts one; the wave itself reaches 1.5 times this
 ConVar sk_xort_dispel_time( "sk_xort_dispel_time", "10", FCVAR_CHEAT );
-ConVar sk_xort_dispel_enable( "sk_xort_dispel_enable", "1", FCVAR_CHEAT );
-ConVar sk_xort_dispel_possed_forced_chance( "sk_xort_dispel_possed_chance", "40", FCVAR_CHEAT );
-ConVar sk_xort_dispel_possed_forced_num_enemy_threshold( "sk_xort_dispel_possed_forced_num_enemy_threshold", "2", FCVAR_CHEAT );
-ConVar sk_xort_dispel_evil_forced_time( "sk_xort_dispel_evil_forced_time", "20", FCVAR_CHEAT );
+ConVar sk_xort_dispel_enable( "sk_xort_dispel_enable", "1", FCVAR_CHEAT );	// not used; the "bDisableSpells" key turns off dispel and zap
+ConVar sk_xort_dispel_possed_forced_chance( "sk_xort_dispel_possed_chance", "40", FCVAR_CHEAT );	// not used
+ConVar sk_xort_dispel_possed_forced_num_enemy_threshold( "sk_xort_dispel_possed_forced_num_enemy_threshold", "2", FCVAR_CHEAT );	// this many enemies in range make it dispel at once, cooldown or not
+ConVar sk_xort_dispel_evil_forced_time( "sk_xort_dispel_evil_forced_time", "20", FCVAR_CHEAT );	// not used
 ConVar sk_xort_dispel_evil_forced_num_enemy_threshold( "sk_xort_dispel_evil_forced_num_enemy_threshold", "3", FCVAR_CHEAT );
 ConVar sk_xort_bullet_dmg_scale( "sk_xort_bullet_dmg_scale", "1", FCVAR_CHEAT );
-ConVar sk_xort_357_dmg_scale( "sk_xort_357_dmg_scale", "1", FCVAR_CHEAT );
+ConVar sk_xort_357_dmg_scale( "sk_xort_357_dmg_scale", "1", FCVAR_CHEAT );	// applied twice, in TraceAttack and OnTakeDamage_Alive: 2 gives 4 times the damage
 ConVar sk_xort_buckshot_dmg_scale( "sk_xort_buckshot_dmg_scale", "1", FCVAR_CHEAT );
-ConVar gib_system_allow_xort_fx( "sv_gib_system_allow_xort_fx", "1", FCVAR_ARCHIVE );
-ConVar sk_xort_fear_hp_threshold_inner( "sk_xort_fear_hp_threshold_inner", "20", FCVAR_CHEAT, "approx 1/3 of max health" );
+ConVar gib_system_allow_xort_fx( "sv_gib_system_allow_xort_fx", "1", FCVAR_ARCHIVE );	// not used
+ConVar sk_xort_fear_hp_threshold_inner( "sk_xort_fear_hp_threshold_inner", "20", FCVAR_CHEAT, "approx 1/3 of max health" );	// not used, nor is the next one
 ConVar sk_xort_fear_hp_threshold_outer( "sk_xort_fear_hp_threshold_outer", "35", FCVAR_CHEAT, "approx 1/2 of max health" );
-ConVar sk_xort_controlled_to_passive_dmg_time_threshold( "sk_xort_controlled_to_passive_dmg_time_threshold", "10", FCVAR_CHEAT );
-ConVar sk_xort_controlled_to_passive_dmg_time_threshold_from_player( "sk_xort_controlled_to_passive_dmg_time_threshold_from_player", "-1", FCVAR_CHEAT );
-ConVar sk_xort_dmg_call_everyone_ignore_radius( "sk_xort_dmg_call_everyone", "1", FCVAR_CHEAT );
+ConVar sk_xort_controlled_to_passive_dmg_time_threshold( "sk_xort_controlled_to_passive_dmg_time_threshold", "10", FCVAR_CHEAT );	// not used
+ConVar sk_xort_controlled_to_passive_dmg_time_threshold_from_player( "sk_xort_controlled_to_passive_dmg_time_threshold_from_player", "-1", FCVAR_CHEAT );	// no effect at normal values, see ChangeXortState
+ConVar sk_xort_dmg_call_everyone_ignore_radius( "sk_xort_dmg_call_everyone", "1", FCVAR_CHEAT );	// 0 = calls only its squad, 1 = also every npc_xort within the radius
 ConVar sk_xort_dmg_call_radius( "sk_xort_dmg_call_radius", "1100", FCVAR_CHEAT );
-ConVar sk_xort_dmg_call_cooldown( "sk_xort_dmg_call_cooldown", "20000.0", FCVAR_CHEAT );
-ConVar sk_xort_dmg_call_hp_threshold_for_neutrals( "sk_xort_dmg_call_hp_threshold_for_neutrals", "0.5", FCVAR_CHEAT );
+ConVar sk_xort_dmg_call_cooldown( "sk_xort_dmg_call_cooldown", "20000.0", FCVAR_CHEAT );	// seconds; each heavy hit after a call takes half of this off
+ConVar sk_xort_dmg_call_hp_threshold_for_neutrals( "sk_xort_dmg_call_hp_threshold_for_neutrals", "0.5", FCVAR_CHEAT );	// see OnTakeDamage_Alive; only used with dumb mode off
 ConVar sk_xort_alert_call_everyone( "sk_xort_alert_call_everyone", "1", FCVAR_CHEAT );
-ConVar sk_xort_alert_call_radius( "sk_xort_alert_call_radius", "1100", FCVAR_CHEAT );
-ConVar sk_xort_alert_call_cooldown( "sk_xort_alert_call_cooldown", "6.0", FCVAR_CHEAT );
+ConVar sk_xort_alert_call_radius( "sk_xort_alert_call_radius", "1100", FCVAR_CHEAT );	// no effect: the call uses sk_xort_dmg_call_radius
+ConVar sk_xort_alert_call_cooldown( "sk_xort_alert_call_cooldown", "6.0", FCVAR_CHEAT );	// not used, nor is the next one: it calls once in its life
 ConVar sk_xort_alert_call_chance_out_of_100( "sk_xort_alert_call_chance_out_of_100", "60", FCVAR_CHEAT );
-ConVar sk_xort_dumb_mode_enabled( "sk_xort_dumb_mode_enabled", "1", FCVAR_CHEAT );
-ConVar sk_xort_fear_deadalive_detect_rad( "sk_xort_fear_deadalive_detect_rad", "1100", FCVAR_CHEAT );
+ConVar sk_xort_dumb_mode_enabled( "sk_xort_dumb_mode_enabled", "1", FCVAR_CHEAT );	// 1 = neutral slaves never turn on whoever hurts them; 1 shipped
+ConVar sk_xort_fear_deadalive_detect_rad( "sk_xort_fear_deadalive_detect_rad", "1100", FCVAR_CHEAT );	// only read by AliveDeadXortsInRadius(), which nothing calls
 ConVar sk_xort_cornered_force_dispel_chance( "sk_xort_cornered_force_dispel_chance", "50", FCVAR_CHEAT, "Chance out of 100" );
-ConVar sk_xort_evade_cooldown( "sk_xort_evade_cooldown", "10", FCVAR_CHEAT );
+ConVar sk_xort_evade_cooldown( "sk_xort_evade_cooldown", "10", FCVAR_CHEAT );	// not used, nor is the next one
 ConVar sk_xort_evade_stuck_threshold_time( "sk_xort_evade_stuck_threshold_time", "9999", FCVAR_CHEAT );
 ConVar sk_xort_possessed_cooldown_multiplier( "sk_xort_possessed_cooldown_multiplier", "0.8", FCVAR_CHEAT );
 ConVar sk_xort_possessed_anim_multiplier( "sk_xort_possessed_anim_multiplier", "0.8", FCVAR_CHEAT );
 ConVar sk_xort_possessed_dmg_multiplier( "sk_xort_possessed_dmg_multiplier", "1.1", FCVAR_CHEAT );
-ConVar sk_xort_possession_break_attempt_cooldown( "sk_xort_possession_break_attempt_cooldown", "5", FCVAR_CHEAT );
-ConVar sk_xort_possession_break_attempt_chance( "sk_xort_possession_break_chance", "40", FCVAR_CHEAT );
-ConVar sk_xort_possession_break_exit_chance( "sk_xort_possession_break_exit_chance", "25", FCVAR_CHEAT );
-ConVar sk_xort_zap_evil_ignore_chance( "sk_xort_zap_evil_ignore_chance", "40", FCVAR_CHEAT );
-ConVar sk_xort_zap_attack_slots( "sk_xort_zap_attack_slots", "2", FCVAR_CHEAT, "-1 to disable the slot system. Determines max number of xort that can zap you at same time. " );
-ConVar sk_xort_zap_attack_slots_possessed( "sk_xort_zap_attack_slots_possessed", "3", FCVAR_CHEAT, "-1 to disable the slot system. Determines max number of xort that can zap you at same time. " );
-ConVar sk_xort_state_override( "sk_xort_state_override", "-1", FCVAR_CHEAT, "-1:OFF, 0:Neutral 1:Evil 2:Possed 3:Dispel" );
-ConVar sk_xort_fear_node_search_rad( "sk_xort_fear_node_search_rad", "1100", FCVAR_CHEAT );
-ConVar sk_xort_heal_node_search_rad( "sk_xort_heal_node_search_rad", "600", FCVAR_CHEAT );
+ConVar sk_xort_possession_break_attempt_cooldown( "sk_xort_possession_break_attempt_cooldown", "5", FCVAR_CHEAT );	// seconds, plus up to 1; the map key wins if set
+ConVar sk_xort_possession_break_attempt_chance( "sk_xort_possession_break_chance", "40", FCVAR_CHEAT );	// percent chance to stop and struggle
+ConVar sk_xort_possession_break_exit_chance( "sk_xort_possession_break_exit_chance", "25", FCVAR_CHEAT );	// percent chance that a struggle frees it
+ConVar sk_xort_zap_evil_ignore_chance( "sk_xort_zap_evil_ignore_chance", "40", FCVAR_CHEAT );	// not used
+ConVar sk_xort_zap_attack_slots( "sk_xort_zap_attack_slots", "2", FCVAR_CHEAT, "-1 to disable the slot system. Determines max number of xort that can zap you at same time. " );	// per squad, at most 10
+ConVar sk_xort_zap_attack_slots_possessed( "sk_xort_zap_attack_slots_possessed", "3", FCVAR_CHEAT, "-1 to disable the slot system. Determines max number of xort that can zap you at same time. " );	// not used
+ConVar sk_xort_state_override( "sk_xort_state_override", "-1", FCVAR_CHEAT, "-1:OFF, 0:Neutral 1:Evil 2:Possed 3:Dispel" );	// 0-2 hit one slave and reset to -1; 3 stays on for all of them
+ConVar sk_xort_fear_node_search_rad( "sk_xort_fear_node_search_rad", "1100", FCVAR_CHEAT );	// used for heal nodes too
+ConVar sk_xort_heal_node_search_rad( "sk_xort_heal_node_search_rad", "600", FCVAR_CHEAT );	// not used, nor are the next two
 ConVar sk_xort_break_the_spell_cooldown( "sk_xort_break_the_spell_cooldown", "5", FCVAR_CHEAT );
 ConVar sk_xort_break_the_spell_chance( "sk_xort_break_the_spell_chance", "25", FCVAR_CHEAT, "Porbability 0-100" );
+// Fear points and the fear level they give (-2 bravest, 2 most afraid). sk_xort_fp_* are the points for each event.
 ConVar sk_xort_level_threshold_brave_2( "sk_xort_level_threshold_brave_2", "-200", FCVAR_CHEAT );
 ConVar sk_xort_level_threshold_brave_1( "sk_xort_level_threshold_brave_1", "-100", FCVAR_CHEAT );
 ConVar sk_xort_level_threshold_afraid_1( "sk_xort_level_threshold_afraid_1", "100", FCVAR_CHEAT );
@@ -105,10 +119,10 @@ ConVar sk_xort_fp_squad_mem_death( "sk_xort_fp_squad_mem_death", "40", FCVAR_CHE
 ConVar sk_xort_fp_squad_mem_death_in_vision( "sk_xort_fp_squad_mem_death_in_vision", "50", FCVAR_CHEAT );
 ConVar sk_xort_fp_friendly_death_vision( "sk_xort_fp_friendly_death_vision", "20", FCVAR_CHEAT );
 ConVar sk_xort_fp_damage_from_player( "sk_xort_fp_damage_from_player", "10", FCVAR_CHEAT );
-ConVar sk_xort_fp_sees_dead_body( "sk_xort_fp_sees_dead_body", "15", FCVAR_CHEAT );
-ConVar sk_xort_fp_damage_enemy( "sk_xort_fp_damage_enemy", "-20", FCVAR_CHEAT );
-ConVar sk_xort_fp_damage_enemy_with_zap( "sk_xort_fp_damage_enemy_with_zap", "-20", FCVAR_CHEAT );
-ConVar sk_xort_fp_squad_mem_damage( "sk_xort_fp_squad_mem_damage", "-5", FCVAR_CHEAT );
+ConVar sk_xort_fp_sees_dead_body( "sk_xort_fp_sees_dead_body", "15", FCVAR_CHEAT );	// not used
+ConVar sk_xort_fp_damage_enemy( "sk_xort_fp_damage_enemy", "-20", FCVAR_CHEAT );	// hit the player with a dispel
+ConVar sk_xort_fp_damage_enemy_with_zap( "sk_xort_fp_damage_enemy_with_zap", "-20", FCVAR_CHEAT );	// hit the player with a zap
+ConVar sk_xort_fp_squad_mem_damage( "sk_xort_fp_squad_mem_damage", "-5", FCVAR_CHEAT );	// not used
 
 
 #define XORT_NODE_SEARCH_RADIUS	999999.0f
@@ -211,7 +225,7 @@ float CNPC_Xort::SequenceDuration( CStudioHdr *pStudioHdr, int iSequence )
 int CNPC_Xort::SelectWeightedSequence( Activity activity )
 {
 	if ( activity == ACT_RUN )
-		return m_nRunZapSequence;
+		return m_nRunZapSequence;						// it always runs with the "run_zap" sequence
 
 	return BaseClass::SelectWeightedSequence( activity );
 }
@@ -420,7 +434,7 @@ Disposition_t CNPC_Xort::IRelationType( CBaseEntity *pTarget )
 	if ( pTarget->Classify() == CLASS_SNARK )
 		return D_HT;
 
-	if ( m_nXortState == XORT_STATE_NEUTRAL )
+	if ( m_nXortState == XORT_STATE_NEUTRAL )			// never reached: neutral already returned above
 		return m_arrHateRelationOverrides[ pTarget->Classify() ] ? D_HT : D_NU;
 
 	return BaseClass::IRelationType( pTarget );
@@ -441,6 +455,7 @@ int CNPC_Xort::RangeAttack1Conditions( float flDot, float flDist )
 		return COND_TOO_CLOSE_TO_ATTACK;
 
 	if ( flDist > InnateRange1MaxRange() )
+		// Never true in practice: InnateRange1MaxRange() returns 262144 units, so only sight limits the zap
 		return COND_TOO_FAR_TO_ATTACK;
 
 	return ( flDot < 0.707106781187 ) ? COND_NOT_FACING_ATTACK : COND_CAN_RANGE_ATTACK1;
@@ -472,6 +487,7 @@ bool CNPC_Xort::CBreakGlassFilter::ShouldHitEntity( IHandleEntity *pHandleEntity
 	if ( ( !pEntity->IsNPC() || pEntity->Classify() != CLASS_BULLSEYE ) && !FClassnameIs( pEntity, "func_breakable_surf" ) )
 		return true;
 
+	// A zap that starts on glass or an npc_bullseye does its damage in a small blast there and carries on
 	if ( m_bDamageGlass )
 	{
 		trace_t tr;
@@ -554,14 +570,14 @@ bool CNPC_Xort::InnateWeaponLOSCondition( const Vector &ownerPos, const Vector &
 //
 //-----------------------------------------------------------------------------
 //-----------------------------------------------------------------------------
-// TODO: retail bodies (InputChangeXortState 1157, ChangeXortState 1417, SelectCombatScheduleNeutral 479,
-// SelectCombatScheduleEvilPossessed 1498, SetAlienControllerOwner 1251, NotifyAboutAlienControllerOwnerRelease 1495)
+// Input XortChangeState: 0 neutral, 1 evil, 2 possessed. Forced, so 0 also calms a slave the player has provoked.
 //-----------------------------------------------------------------------------
 void CNPC_Xort::InputChangeXortState( inputdata_t &inputdata )
 {
 	ChangeXortState( (XORT_STATE_TYPE)inputdata.value.Int(), true );
 }
 
+// Makes it run to fear nodes (AI hint type 1202) even when its fear points are low
 void CNPC_Xort::InputInduceAfraidFromControllers( inputdata_t &inputdata )
 {
 	m_bAfraidOfControllers = inputdata.value.Bool();
@@ -612,6 +628,7 @@ void CNPC_Xort::ChangeXortState( XORT_STATE_TYPE eState, bool bForce )
 	case XORT_STATE_POSSESSED:
 		if ( eState == XORT_STATE_NEUTRAL && !bForce )
 		{
+			// m_flUnknown1340 is always -999, so this can't be true with the default of -1
 			if ( gpGlobals->curtime - m_flUnknown1340 < sk_xort_controlled_to_passive_dmg_time_threshold_from_player.GetFloat() )
 				eState = XORT_STATE_EVIL;
 		}
@@ -719,6 +736,8 @@ void CNPC_Xort::Spawn( void )
 	m_nFearPoints = ( m_nFearLevel + 3 ) * 100 - 300;
 }
 
+// Picks a side at random and needs only half a body width of free floor. If just the other side is free it still
+// steps to the side it picked first, so it can dodge into a wall.
 int CNPC_Xort::TestAndSelectSideStepRandomly( void )
 {
 	int nDir = ( RandomInt( 0, 100 ) < 50 ) ? 1 : -1;
@@ -739,6 +758,8 @@ int CNPC_Xort::TestAndSelectSideStepRandomly( void )
 	return SCHED_NONE;
 }
 
+// Fear points above 100. Above 200 its only attack here is the claw; it runs to a heal or
+// fear node, or just away.
 int CNPC_Xort::SelectCombatScheduleEvil_Afraid( void )
 {
 	int nSched = SelectFlinchSchedule();
@@ -945,6 +966,8 @@ bool CNPC_Xort::TestSideStepDodge( Vector vecStart, Vector vecEnd )
 	return true;
 }
 
+// Fear points from -100 to 100. Half the time it steps aside after a zap, and 30% of the time when hurt. If all
+// zap slots of its squad are taken, it closes in half the time instead.
 int CNPC_Xort::SelectCombatScheduleEvil( void )
 {
 	int nSched = SelectFlinchSchedule();
@@ -1066,6 +1089,7 @@ int CNPC_Xort::SelectCombatScheduleEvil( void )
 	return SCHED_TAKE_COVER_FROM_ENEMY;
 }
 
+// Fear points below -100. Closes in 90% of the time while others hold the zap slots, and heals only 10% of the time.
 int CNPC_Xort::SelectCombatScheduleEvil_Brave( void )
 {
 	int nSched = SelectFlinchSchedule();
@@ -1177,6 +1201,7 @@ int CNPC_Xort::SelectCombatScheduleEvil_Brave( void )
 	return SCHED_TAKE_COVER_FROM_ENEMY;
 }
 
+// Never flees or heals. Now and then it tries to break free of the controller.
 int CNPC_Xort::SelectCombatScheduleEvilPossessed( void )
 {
 	int nSched = SelectFlinchSchedule();
@@ -1309,6 +1334,9 @@ void CNPC_Xort::Activate( void )
 		DevMsg( "FEAR NODES - NONE \n" );
 }
 
+// The shot itself, from animation event AE_VORTIGAUNT_ZAP_SHOOT. The direction was chosen when the attack started
+// (TASK_ANNOUNCE_ATTACK). It turns to where the enemy is now only if that is within sk_xort_zap_cone of both that
+// direction and the body, so moving far enough sideways during the charge makes it miss.
 void CNPC_Xort::ZapBeam( void )
 {
 	m_bUnknown137c = false;
@@ -1356,7 +1384,7 @@ void CNPC_Xort::ZapBeam( void )
 		dmgInfo.SetDamagePosition( tr.endpos );
 		dmgInfo.SetDamageForce( 10 * 100 * 12 * vecAim );
 
-		if ( pEntity == UTIL_GetLocalPlayer() )
+		if ( pEntity == UTIL_GetLocalPlayer() )			// singleplayer only
 		{
 			m_nFearPoints += (int)sk_xort_fp_damage_enemy_with_zap.GetFloat();
 		}
@@ -1399,6 +1427,8 @@ void CNPC_Xort::ZapBeam( void )
 	m_flNextAttack = gpGlobals->curtime + random->RandomFloat( 2.0f, 3.0f );
 }
 
+// Full damage to everyone it hates within 1.5 * sk_xort_dispel_range (288 units), through walls too. The throw
+// fades with distance, and is weakest for targets straight to its left or right.
 void CNPC_Xort::DispelAttack( void )
 {
 	EntityMessageBegin( this, true );
@@ -1529,6 +1559,7 @@ void CNPC_Xort::DispelAttack( void )
 	}
 }
 
+// Called by npc_alien_controller and npc_xontroller. Neutral slaves can be taken as well as evil ones.
 void CNPC_Xort::SetAlienControllerOwner( const CBaseEntity *pOwner )
 {
 	if ( m_nXortState == XORT_STATE_POSSESSED || m_hXontrollerOwner.Get() )
@@ -1554,6 +1585,7 @@ CNPC_Xort::CBreakGlassFilter::CBreakGlassFilter( Ray_t &ray, CBaseEntity *pOwner
 	m_hOwner = pOwner;
 }
 
+// Nearest free heal node (info_hint type 1204), or the nearest one in use if all are taken
 CAI_Hint *CNPC_Xort::FindHealNode( float flRadius )
 {
 	CHintCriteria hintCriteria;
@@ -1618,7 +1650,7 @@ void CNPC_Xort::StartTask( const Task_t *pTask )
 
 	case TASK_XORT_CHECK_POSSESS_BREAK:
 		{
-			if ( RandomInt( 0, 100 ) < sk_xort_possession_break_exit_chance.GetFloat() )
+			if ( RandomInt( 0, 100 ) < sk_xort_possession_break_exit_chance.GetFloat() )	// the struggle animation just ended
 			{
 				if ( m_hXontrollerOwner.Get() )
 				{
@@ -1727,6 +1759,9 @@ void CNPC_Xort::AliveDeadXortsInRadius( int &nAlive, int &nDead )
 	V_sprintf_safe( szText, "Num Alive %d - Dead %d in Radius", nAlive, nDead );
 }
 
+// Called when an evil one is hurt or first sees an enemy. Tells other npc_xort about the attacker and adds to
+// their fear points. flRadius is ignored: it always uses the damage call radius. The loop includes this slave
+// itself, so it frightens itself as well.
 void CNPC_Xort::IamInDangerCall( CBaseEntity *pAttacker, bool bDamage, bool bEveryone, float flRadius )
 {
 	Remember( bits_MEMORY_PROVOKED );
@@ -1760,7 +1795,7 @@ void CNPC_Xort::IamInDangerCall( CBaseEntity *pAttacker, bool bDamage, bool bEve
 
 				pXort->Remember( bits_MEMORY_PROVOKED );
 				pXort->UpdateEnemyMemory( pAttacker, vecAttackerPos, NULL );
-				pXort->m_nFearPoints += sk_xort_fp_friendly_death_vision.GetInt();
+				pXort->m_nFearPoints += sk_xort_fp_friendly_death_vision.GetInt();	// despite the name, for every call and without needing to see it
 				if ( pXort->m_pSquad )
 					pXort->m_nFearPoints += sk_xort_fp_squad_mem_death_in_vision.GetInt();
 
@@ -1824,6 +1859,7 @@ void CNPC_Xort::AlertSound( void )
 	}
 }
 
+// Only runs if it is hit again after the killing blow, so dying doesn't call for help by itself
 int CNPC_Xort::OnTakeDamage_Dying( const CTakeDamageInfo &info )
 {
 	if ( m_nXortState != XORT_STATE_POSSESSED && ( !sk_xort_dumb_mode_enabled.GetBool() || m_nXortState == XORT_STATE_EVIL ) && !m_bDeathCallDone )
@@ -2233,10 +2269,10 @@ BEGIN_DATADESC( CNPC_Xort )
 	DEFINE_FIELD( m_flNextPainSoundTime, FIELD_FLOAT ),
 	DEFINE_FIELD( m_nRunZapSequence, FIELD_INTEGER ),
 	DEFINE_FIELD( m_nXortStateInitial, FIELD_INTEGER ),
-	DEFINE_KEYFIELD( m_nXortState, FIELD_INTEGER, "XortState" ),
+	DEFINE_KEYFIELD( m_nXortState, FIELD_INTEGER, "XortState" ),	// 0 neutral, 1 evil, 2 possessed
 	DEFINE_ARRAY( m_arrHateRelationOverrides, FIELD_BOOLEAN, 27 ),
 	DEFINE_FIELD( m_hXontrollerOwner, FIELD_EHANDLE ),
-	DEFINE_FIELD( m_nFearLevel, FIELD_INTEGER ),
+	DEFINE_FIELD( m_nFearLevel, FIELD_INTEGER ),		// this and the call fields below are not map keys
 	DEFINE_FIELD( m_nFearPoints, FIELD_INTEGER ),
 	DEFINE_FIELD( m_nDamageCall_IgnoreRadius, FIELD_INTEGER ),
 	DEFINE_FIELD( m_fDamageCallRadius, FIELD_FLOAT ),
@@ -2245,13 +2281,13 @@ BEGIN_DATADESC( CNPC_Xort )
 	DEFINE_KEYFIELD( m_szFearNodeGrpName, FIELD_STRING, "FearNodesGroupName" ),
 	DEFINE_KEYFIELD( m_szHealNodeGrpName, FIELD_STRING, "HealNodesGroupName" ),
 	DEFINE_FIELD( m_fPossesBreakAttempTime, FIELD_FLOAT ),
-	DEFINE_KEYFIELD( m_fPossesBreakCooldownOVerride, FIELD_FLOAT, "PossesBreakCooldownOVerride" ),
+	DEFINE_KEYFIELD( m_fPossesBreakCooldownOVerride, FIELD_FLOAT, "PossesBreakCooldownOVerride" ),	// seconds between tries to break free
 	DEFINE_KEYFIELD( m_bPlayTeleportAnimOnSpawn, FIELD_BOOLEAN, "bPlayTeleportAnimOnSpawn" ),
-	DEFINE_KEYFIELD( m_bMakeThemStationary, FIELD_BOOLEAN, "bMakeThemStationary" ),
-	DEFINE_KEYFIELD( m_bDisableSpells, FIELD_BOOLEAN, "bDisableSpells" ),
-	DEFINE_KEYFIELD( m_bCanFindHealingNodes, FIELD_BOOLEAN, "CanUseHealingNodes" ),
+	DEFINE_KEYFIELD( m_bMakeThemStationary, FIELD_BOOLEAN, "bMakeThemStationary" ),	// only stops neutral ones stepping aside for the player
+	DEFINE_KEYFIELD( m_bDisableSpells, FIELD_BOOLEAN, "bDisableSpells" ),	// no zap or dispel, unless possessed
+	DEFINE_KEYFIELD( m_bCanFindHealingNodes, FIELD_BOOLEAN, "CanUseHealingNodes" ),	// this and the next one do nothing here, only on npc_xortEB
 	DEFINE_KEYFIELD( m_bCanFindFearNodes, FIELD_BOOLEAN, "CanUseFearNodes" ),
-	DEFINE_INPUTFUNC( FIELD_VOID, "XortEnableHealing", InputEnableHealing ),
+	DEFINE_INPUTFUNC( FIELD_VOID, "XortEnableHealing", InputEnableHealing ),	// heals until XortDisableHealing, even if it walks away
 	DEFINE_INPUTFUNC( FIELD_VOID, "XortDisableHealing", InputDisableHealing ),
 	DEFINE_INPUTFUNC( FIELD_VOID, "StartScriptedFearSchedule", InputStartScriptedFearSchedule ),
 	DEFINE_INPUTFUNC( FIELD_BOOLEAN, "InduceAfraidFromControllers", InputInduceAfraidFromControllers ),
@@ -2363,6 +2399,8 @@ int CNPC_Xort::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 
 	int nRet = BaseClass::OnTakeDamage_Alive( newInfo );
 
+	// The threshold does nothing: health / max health is an integer division, 0 for any slave that isn't at full
+	// health. With dumb mode off, a neutral slave calls for help on any damage.
 	if ( gpGlobals->curtime > m_flNextDamageCallTime &&
 		 ( m_nXortState == XORT_STATE_EVIL ||
 		   ( !sk_xort_dumb_mode_enabled.GetBool() && (float)( GetHealth() / GetMaxHealth() ) < sk_xort_dmg_call_hp_threshold_for_neutrals.GetFloat() && m_nXortState == XORT_STATE_NEUTRAL ) ) )
@@ -2401,6 +2439,7 @@ void CNPC_Xort::HandleAnimEvent( animevent_t *pEvent )
 
 	if ( nEvent == AE_VORTIGAUNT_CLAW_LEFT || nEvent == AE_VORTIGAUNT_CLAW_RIGHT )
 	{
+		// This trace already does the damage and TakeDamage() below does it again, so a claw hit costs 40, not 20
 		CBaseEntity *pHurt = CheckTraceHullAttack( sk_xort_claw_range.GetFloat(), Vector( -20, -20, -20 ), Vector( 20, 20, 20 ), sk_xort_dmg_claw.GetFloat(), DMG_SLASH );
 		if ( pHurt )
 		{
@@ -2573,6 +2612,8 @@ Activity CNPC_Xort::NPC_TranslateActivity( Activity eNewActivity )
 	return BaseClass::NPC_TranslateActivity( eNewActivity );
 }
 
+// Low health sets COND_XORT_CAN_SEARCH_FOR_HEAL even on maps without heal nodes. Enough enemies in dispel range set
+// COND_XORT_FORCE_DISPEL, which skips the cooldown.
 void CNPC_Xort::GatherConditions( void )
 {
 	ClearCondition( COND_XORT_INTERRUPT_RUN_TO_HEAL );
@@ -2647,6 +2688,7 @@ void CNPC_Xort::GatherConditions( void )
 
 void CNPC_Xort::PrescheduleThink( void )
 {
+	// Level -2 below -200 points, -1 below -100, 1 above 100, 2 above 200. Points never fade with time.
 	if ( m_nFearPoints < 0 )
 	{
 		if ( m_nFearPoints < sk_xort_level_threshold_brave_2.GetInt() )
@@ -2742,6 +2784,7 @@ int CNPC_Xort::SelectSchedule( void )
 		return SCHED_XORT_TELEPORT;
 	}
 
+	// The first slave to get here takes the change and resets the cvar. 3 returns before the reset, so all keep dispelling.
 	if ( sk_xort_state_override.GetInt() >= 0 )
 	{
 		if ( sk_xort_state_override.GetInt() >= XORT_STATE_NEUTRAL && sk_xort_state_override.GetInt() <= XORT_STATE_POSSESSED )
@@ -2817,6 +2860,7 @@ int CNPC_Xort::SelectFailSchedule( int failedSchedule, int failedTask, AI_TaskFa
 				return SCHED_XORT_RUN_TO_FEAR_HINT_NODE;
 			}
 
+			// The clamp gives at least 1, so this is never less than twice the cvar: 100 with the default of 50
 			int nDispelChance = (int)( sk_xort_cornered_force_dispel_chance.GetInt() + sk_xort_cornered_force_dispel_chance.GetInt() * ( clamp<int>( +m_nFearLevel, -3, -1 ) * -1.0 ) );
 
 			if ( HasCondition( COND_CAN_MELEE_ATTACK2 ) && m_flDistToEnemy < sk_xort_dispel_range.GetFloat() )
@@ -2867,6 +2911,8 @@ bool CNPC_Xort::IsInterruptable( void )
 	return BaseClass::IsInterruptable();
 }
 
+// IsCurSchedule() compares with the schedule before TranslateSchedule(), which for a normal zap is
+// SCHED_RANGE_ATTACK1. So the first test here and in IsInterruptable() doesn't protect a normal zap.
 bool CNPC_Xort::CanFlinch( void )
 {
 	if ( IsCurSchedule( SCHED_XORT_RANGE_ATTACK ) || IsCurSchedule( SCHED_MELEE_ATTACK1 ) || IsCurSchedule( SCHED_MELEE_ATTACK2 ) || m_nXortState == XORT_STATE_POSSESSED )

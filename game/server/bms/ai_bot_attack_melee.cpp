@@ -58,6 +58,7 @@ static inline float CalcMeleeSequenceTimeRemaining( CBotAI *me )
 #endif
 
 //-----------------------------------------------------------------------------
+// Lasts exactly as long as the attack animation. The damage comes from the animation event of the bot (bot_zombie.cpp).
 ActionResult< CBotAI > CBotAttackMelee::OnStart( CBotAI *me, Action< CBotAI > *priorAction )
 {
 	me->OnStartMeleeAttack( m_hTarget );

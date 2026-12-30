@@ -1,7 +1,36 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Drives an NPC from a behavior tree instead of schedule selection
-//			(HECU marine, Xen grunt, Xontroller).
+// Purpose: Drives an NPC from a behaviour tree file instead of SelectSchedule. Used by npc_xontroller,
+//			npc_xen_grunt and npc_hecu_marine.
+//
+// THE FILE. ai/<classname>.txt, or the map key "mainbehaviortreename". Read when the NPC spawns, so the attack
+// order, pauses and chances can be changed without compiling. Only the first block inside the root block counts:
+//	"Root" { "Selector" {
+//		"Interrupter" { "CheckAgainst" "COND_HEAVY_DAMAGE COND_NEW_ENEMY" "ClearOnInterrupted" "COND_HEAVY_DAMAGE"
+//			"Sequence" {
+//				"Task" { "ID" "TASK_CHECK_HAS_CONDITION" "Data" "Condition:COND_CAN_RANGE_ATTACK1" }
+//				"Task" { "ID" "TASK_WAIT" "Data" "1.5" } } } } }
+//
+// NODES. Each one ends with success or failure, or keeps running into the next think.
+//	Sequence		children in order, stops at the first failure
+//	Selector		children in order, stops at the first that doesn't fail
+//	Interrupter		fails and stops its child as soon as one of the CheckAgainst conditions is set
+//	Cooldown		fails for "TimeValue" seconds after its child last ended, also when the child failed
+//	TimeLimit		fails and stops its child after "TimeValue" seconds
+//	Repeater		runs its child "RepeatValue" times, -1 is forever, missing or 0 is never
+//	RepeatUntilFail	runs its child until it fails, then fails itself
+//	Succeeder, Inverter		turn the child's result into success, or into the opposite
+//	Tree			"Path" names another tree file to use here
+//	Task			runs the NPC task "ID" with "Data" (see TraverseKeyValuesNode for the kinds of data)
+//
+// RUNNING. Every think (0.1 s) the tree continues at the node that was still running. Earlier children of a Selector are
+// not tried again meanwhile, so wrap anything that must give way in an Interrupter. When the top node ends, the
+// tree starts over on the next think.
+//
+// LIMITS. 16 children for a Sequence or Selector, one for all others; more are dropped without a message. An
+// unknown node name is dropped silently too, an unknown task or condition only prints a developer message.
+//
+// Normal schedules still run while the NPC sleeps or is in a scripted sequence, see RunAI.
 //
 //=============================================================================//
 
@@ -34,9 +63,9 @@
 #include "filesystem.h"
 
 //-----------------------------------------------------------------------------
-// Retail layout: 0x44 bytes after BASE_NPC (0x1060-0x10a4 on
-// CAI_HazardousEnvironmentCombatUnitBase, 0xe68-0xeac on CAI_XontrollerBase).
-// New virtuals in retail vtable order. Bodies are stubs.
+// The part an NPC class derives from: it runs the tree and answers its tasks. Tasks added in a derived class or in
+// CAI_BaseNPC work in the file as well, by name.
+//
 //-----------------------------------------------------------------------------
 // LoadMainBehaviorTreeScript names the root node before its definition below. MSVC parses the template lazily; GCC
 // needs the declaration at this point.
@@ -55,6 +84,8 @@ public:
 	// Tasks a behavior tree "Task" node can run on any host (names from GetTaskID)
 	enum
 	{
+		// CHECK tasks end at once with success or failure. SECONDARY memory is 32 free flags for the tree's own use, its
+		// data is the bit number 0-31. RANDOM_CHANCE takes 0 to 1.
 		TASK_CHECK_HAS_CONDITION = BaseClass::NEXT_TASK,
 		TASK_SET_CONDITION,
 		TASK_CLEAR_CONDITION,
@@ -63,7 +94,7 @@ public:
 		TASK_REMEMBER_SECONDARY,
 		TASK_FORGET_SECONDARY,
 		TASK_RANDOM_CHANCE,
-		TASK_RESET_TO_MAIN_BEHAVIOR_TREE,
+		TASK_RESET_TO_MAIN_BEHAVIOR_TREE,				// the only way out of a second tree
 		TASK_CHECK_IS_ASSAULTING,
 		TASK_GET_PATH_TO_RALLY_POINT,
 		TASK_HIT_RALLY_POINT,
@@ -73,7 +104,7 @@ public:
 		TASK_HIT_ASSAULT_POINT,
 		TASK_WAIT_FOR_ASSAULT_POINT_TIMEOUT,
 		TASK_TRAVERSE_ASSAULT_POINT,
-		TASK_GET_PATH_TO_CONTROL_POINT,
+		TASK_GET_PATH_TO_CONTROL_POINT,					// random one of the points from the ControlPointSet input
 		TASK_CAPABILITIES_ADD,
 		TASK_CAPABILITIES_REMOVE,
 		TASK_CAPABILITIES_CHECK_HAVE,
@@ -89,6 +120,7 @@ public:
 	void			TerminateBehaviorTree( void );
 	string_t		GetMainBehaviorTreeName() const;
 	string_t		GetAssaultBehaviorTreeName() const;
+	// Stops the main tree and runs this one instead, over and over, until it runs TASK_RESET_TO_MAIN_BEHAVIOR_TREE.
 	void			SwitchToSecondaryBehaviorTreeScript( KeyValues *pKeyValues );
 	void			SwitchToSecondaryBehaviorTreeScript( const char *pszFile )
 	{
@@ -183,10 +215,13 @@ public:
 
 	virtual bool	UpdateEnemyMemory( CBaseEntity *pEnemy, const Vector &position, CBaseEntity *pInformer = NULL )
 	{
+		// Trap: any news of an enemy counts as seeing it, also a position passed on by someone else.
 		SetCondition( COND_SEE_ENEMY );
 		return BaseClass::UpdateEnemyMemory( pEnemy, position, pInformer );
 	}
 
+	// These three run a Task node: start it, run it every think, clean up. String data only reaches classes that
+	// override them (npc_xontroller), StartTask and RunTask never get it.
 	virtual void	BehaviorTreeNodeInitialize( int iTaskId, float flTaskData, const string_t &strTaskData )
 	{
 		Task_t task = { iTaskId, flTaskData };
@@ -226,6 +261,8 @@ public:
 		this->EndTaskOverlay();
 	}
 
+	// Input "Assault": the targetname of an assault_rallypoint. Runs ai/<classname>_assault.txt, or the file in the
+	// map key "assaultbehaviortreename". Without that file nothing happens.
 	virtual void	InputAssault( inputdata_t &inputdata );
 	virtual void	InputControlPointClear( inputdata_t &inputdata ) { m_controlPointsList.RemoveAll(); }
 
@@ -290,6 +327,7 @@ bool CAI_BehaviorTreeHost<BASE_NPC>::GetPathToCustomGoalEntity( CBaseEntity *pGo
 		goal.pTarget = pGoalEntity;
 		if ( !this->GetNavigator()->SetGoal( goal, AIN_CLEAR_PREVIOUS_STATE ) )
 		{
+			// No path to the point itself: go to the nearest node within 256 units of it.
 			AI_NavGoal_t nearGoal( GOALTYPE_LOCATION_NEAREST_NODE, pGoalEntity->GetAbsOrigin(), AIN_DEF_ACTIVITY, 256 );
 			if ( !this->GetNavigator()->SetGoal( nearGoal, AIN_CLEAR_PREVIOUS_STATE ) )
 				return false;
@@ -484,6 +522,7 @@ void CAI_BehaviorTreeHost<BASE_NPC>::StartTask( const Task_t *pTask )
 	case TASK_TRAVERSE_ASSAULT_POINT:
 		if ( m_hAssaultPoint )
 		{
+			// A point set to never time out is kept, so the NPC holds it for good.
 			if ( !m_hAssaultPoint->m_bNeverTimeout )
 			{
 				CBaseEntity *pNextEnt = gEntList.FindEntityByName( NULL, STRING( m_hAssaultPoint->m_NextAssaultPointName ) );
@@ -525,7 +564,7 @@ void CAI_BehaviorTreeHost<BASE_NPC>::StartTask( const Task_t *pTask )
 }
 
 //-----------------------------------------------------------------------------
-// A behavior tree file's node types, looked up by name while parsing
+// Names for "Data" "Capability:..." in a tree file. MOVE_CLIMB and the others are the bits_CAP_ flags.
 //-----------------------------------------------------------------------------
 struct BehaviorTreeParserCapabilityEntry
 {
@@ -809,6 +848,9 @@ CBehaviorTreeNodeBase *CBehaviorTreeNodeNPCRootBase< HOST >::TraverseKeyValuesNo
 			if ( iTaskId == -1 )
 				DevMsg( "CBehaviorTreeNodeNPCRoot::TraverseKeyValuesNode - Task (Not Found): %s\n", pszTaskName );
 
+			// "Data" is a plain number, or one of these with the name after the colon:
+			//	Activity:ACT_x  Condition:COND_x  Memory:x  Path:x  Goal:x  HintFlags:x  Capability:MOVE_FLY
+			//	Secondary:<bit 0-31>  String:<text>
 			float flTaskData = -1.0f;
 			string_t strTaskData = NULL_STRING;
 
@@ -1112,6 +1154,8 @@ void CAI_BehaviorTreeHost<BASE_NPC>::InputAssault( inputdata_t &inputdata )
 template < class BASE_NPC >
 void CAI_BehaviorTreeHost<BASE_NPC>::SetScriptedScheduleIgnoreConditions( Interruptability_t interrupt )
 {
+	// Scripted walks (aiscripted_schedule and the like) run one of these small trees, chosen by how the walk may be
+	// interrupted.
 	if ( !m_bScheduledFollowPath && !m_bScheduledMoveToGoalEntity )
 		return;
 
@@ -1143,6 +1187,7 @@ void CAI_BehaviorTreeHost<BASE_NPC>::Spawn( void )
 
 	LoadMainBehaviorTreeScript( STRING( GetMainBehaviorTreeName() ) );
 
+	// bits_MEMORY_MOVED_FROM_SPAWN
 	this->Remember( 0x00040000 );
 }
 
@@ -1181,6 +1226,8 @@ void CAI_BehaviorTreeHost<BASE_NPC>::RunAI( void )
 
 		switch ( iSchedule )
 		{
+		// Scripted sequences and sleep: stop the tree and run the normal schedule code. Afterwards the tree starts
+		// from the top.
 		case SCHED_WAIT_FOR_SCRIPT:
 		case SCHED_SCRIPTED_WALK:
 		case SCHED_SCRIPTED_RUN:

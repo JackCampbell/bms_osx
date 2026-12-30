@@ -1,6 +1,6 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Rotor wash component for helicopters.
+// Purpose: Rotor wash component for helicopters: the wind below npc_apache and npc_osprey.
 //
 //=============================================================================//
 
@@ -17,11 +17,11 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-#define SF_NOROTORWASH			( 1 << 17 )
+#define SF_NOROTORWASH			( 1 << 17 )				// spawnflag 131072 of the helicopter
 
-#define ROTORWASH_ALTITUDE		1024.0f
-#define ROTORWASH_MAX_MASS		300
-#define ROTORWASH_MAX_OBJECTS	6
+#define ROTORWASH_ALTITUDE		1024.0f					// units; no effect when the ground is further below
+#define ROTORWASH_MAX_MASS		300						// kg; heavier objects stay put
+#define ROTORWASH_MAX_OBJECTS	6						// pushed at the same time
 
 BEGIN_SIMPLE_DATADESC( CAI_RotorWash )
 	DEFINE_UTLVECTOR( m_hEntitiesPushedByWash, FIELD_EMBEDDED ),
@@ -46,7 +46,7 @@ CAI_RotorWash::~CAI_RotorWash()
 void CAI_RotorWash::Init( CAI_BaseNPC *pOuter )
 {
 	SetOuter( pOuter );
-	m_flRadius = 256;
+	m_flRadius = 256;									// units; the osprey uses 512 and a push of 40 to 80
 	m_flPushForce = 30;
 	m_flPushForceMax = 40;
 	m_flEntSearchTime = gpGlobals->curtime + 0.5f;
@@ -63,6 +63,8 @@ void CAI_RotorWash::SetPushForce( float flPushForce, float flPushForceMax )
 	m_flPushForceMax = flPushForceMax;
 }
 
+// The dust is only created here, at start-up. The EnableRotorWash and DisableRotorWash inputs change the flag, so
+// they switch the pushing but not the dust.
 void CAI_RotorWash::StartRotorWash( void )
 {
 	StopRotorWash();
@@ -151,6 +153,7 @@ bool CAI_RotorWash::DidPush( washentity_t *pWash, const Vector &vecWashOrigin )
 	pEntity->VPhysicsTakeDamage( CTakeDamageInfo( GetOuter(), GetOuter(), vecForce, vecWashOrigin, flWashAmount, DMG_BLAST ) );
 
 	// If we've pushed this thing for some time, remove it to give us a chance to find lighter things nearby
+	// Never true, flPushTime was limited to 1 above. An object is pushed until it leaves the radius.
 	if ( flPushTime > 2.0 )
 		return false;
 

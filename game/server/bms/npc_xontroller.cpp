@@ -1,7 +1,19 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Alien controller: flies, throws physics objects and takes control
-//			of Xorts. Runs on a behavior tree.
+// Purpose: npc_xontroller, the flying alien controller that takes over Xen vortigaunts (npc_xort). The older
+//			npc_alien_controller is a separate class.
+//
+// Its decisions are not here: they come from the behaviour tree ai/npc_xontroller.txt (or the map key
+// "mainbehaviortreename"), see ai_behaviortreehost.h. Attack order, pauses and search radii belong in that file.
+// This file only supplies the tasks the tree can use:
+//	Hands		homing electric ball (DETENATOR_ELECTRIC_BALL)
+//	Head		electro cluster ball that splits (DETENATOR_ELECTROCLUSTER_PARENT)
+//	Throw/smash	lifts loose physics objects, then throws them at the enemy or straight down
+//	Mind control	takes npc_xort slaves; they are freed when it dies
+// Always on, without the tree: dodging when an enemy aims at it (UpdateEnemyGunDirectionAvoidance).
+//
+// Damage of the balls is in the detonator files. Speed and acceleration are npc_alien_controller's cvars
+// (sk_controller_max_linear_*), so changing those changes both.
 //
 //=============================================================================//
 
@@ -24,16 +36,21 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-ConVar sk_xontroller_health( "sk_xontroller_health", "165.0", 0 );
+ConVar sk_xontroller_health( "sk_xontroller_health", "165.0", 0 );	// shipped: 125 (skill.cfg)
+// Playback speed of the hands, head, throw and smash animations. The shots are animation events, so higher
+// also shoots sooner. Mind control always plays at normal speed.
 ConVar sk_xontroller_aggression_scale( "sk_xontroller_aggression_scale", "1.5", 0 );
-ConVar sk_xontroller_take_damage_energy_scale( "sk_xontroller_take_damage_energy_scale", "1.0", 0 );
+ConVar sk_xontroller_take_damage_energy_scale( "sk_xontroller_take_damage_energy_scale", "1.0", 0 );	// skill.cfg sets it twice, 1.0 then 1.5; the last counts
+// Slaves further away than this are set free. 0, also in skill.cfg, means never. It is not the range for taking them.
 ConVar sk_xontroller_mind_control_radius( "sk_xontroller_mind_control_radius", "0.0", 0 );
-ConVar sk_xontroller_dodge_chance( "sk_xontroller_dodge_chance", "1.0", 0 );
+ConVar sk_xontroller_dodge_chance( "sk_xontroller_dodge_chance", "1.0", 0 );	// 0.33 shipped, rolled once per dodge check
+// Seconds. "absolute" (misspelled in the real name) is the least time between two dodges, 0.28 shipped. The
+// randomization pair is the time between two checks whether someone aims at it, 0.56 to 1.69 shipped.
 ConVar sk_xontroller_dodge_span_abosolute_minimum( "sk_xontroller_dodge_span_abosolute_minimum", "0.1875", 0 );
 ConVar sk_xontroller_dodge_span_randomization_minimum( "sk_xontroller_dodge_span_randomization_minimum", "0.375", 0 );
 ConVar sk_xontroller_dodge_span_randomization_maximum( "sk_xontroller_dodge_span_randomization_maximum", "1.125", 0 );
 
-#define XONTROLLER_MAX_SELECTED				512
+#define XONTROLLER_MAX_SELECTED				512			// not bounds checked where the lists are filled
 
 #define XONTROLLER_RANDOM( flMin, flMax )	( ( flMin ) + ( ( flMax ) - ( flMin ) ) * ( (float)rand() / 32767.0f ) )
 
@@ -44,6 +61,7 @@ int ACT_XONTROLLER_TELEKINESIS_THROW;
 int ACT_XONTROLLER_TELEKINESIS_SMASH;
 int ACT_XONTROLLER_MIND_CONTROL;
 
+// The two ball events carry an attachment name in their options; without that attachment nothing is shot.
 int AE_XONTROLLER_SPAWN_SMALL_ENERGY_BALL;
 int AE_XONTROLLER_SPAWN_THUNDERBALL;
 int AE_XONTROLLER_LIFT_SELECTED_OBJECTS;
@@ -142,18 +160,25 @@ BEGIN_DATADESC( CNPC_Xontroller )
 	DEFINE_UTLVECTOR( m_deferredTelekinesisObjectsList, FIELD_EHANDLE ),
 	DEFINE_UTLVECTOR( m_selectedPawnsList, FIELD_EHANDLE ),
 	DEFINE_UTLVECTOR( m_controlledPawnsList, FIELD_EHANDLE ),
+	// The three Prepare inputs only set values for the ThrowObjects/SmashObjects inputs below, not for attacks from
+	// the main tree: lift in units/s^2 (default 128), throw speed in units/s (default 1024), hang time in seconds (0).
 	DEFINE_INPUTFUNC( FIELD_FLOAT, "TelekinesisPrepareLiftForce", InputTelekinesisPrepareLiftForce ),
 	DEFINE_INPUTFUNC( FIELD_FLOAT, "TelekinesisPrepareThrowOrSmashImpulse", InputTelekinesisPrepareThrowOrSmashImpulse ),
 	DEFINE_INPUTFUNC( FIELD_FLOAT, "TelekinesisPrepareDelayDuration", InputTelekinesisPrepareDelayDuration ),
 	DEFINE_INPUTFUNC( FIELD_STRING, "TelekinesisThrowObjects", InputTelekinesisThrowObjects ),
 	DEFINE_INPUTFUNC( FIELD_STRING, "TelekinesisSmashObjects", InputTelekinesisSmashObjects ),
+	// TerminateDelay ends the hang time and throws now; TerminateAction drops the objects. PushOverriddenTarget names
+	// an entity to throw at instead of the enemy, for one throw.
 	DEFINE_INPUTFUNC( FIELD_VOID, "TelekinesisTerminateDelay", InputTelekinesisTerminateDelay ),
 	DEFINE_INPUTFUNC( FIELD_VOID, "TelekinesisTerminateAction", InputTelekinesisTerminateAction ),
 	DEFINE_INPUTFUNC( FIELD_STRING, "TelekinesisPushOverriddenTarget", InputTelekinesisPushOverriddenTarget ),
+	// Deferred: collect objects with several Append inputs, then throw or smash them all together.
 	DEFINE_INPUTFUNC( FIELD_VOID, "TelekinesisDeferredObjectsClear", InputTelekinesisDeferredObjectsClear ),
 	DEFINE_INPUTFUNC( FIELD_STRING, "TelekinesisDeferredObjectsAppend", InputTelekinesisDeferredObjectsAppend ),
 	DEFINE_INPUTFUNC( FIELD_VOID, "TelekinesisDeferredObjectsThrow", InputTelekinesisDeferredObjectsThrow ),
 	DEFINE_INPUTFUNC( FIELD_VOID, "TelekinesisDeferredObjectsSmash", InputTelekinesisDeferredObjectsSmash ),
+	// Targetnames of npc_xort. Take ignores distance and the preferred groups, but still plays the animation and
+	// stops at the limit of slaves (default 4).
 	DEFINE_INPUTFUNC( FIELD_STRING, "MindControlTake", InputMindControlTake ),
 	DEFINE_INPUTFUNC( FIELD_STRING, "MindControlRelease", InputMindControlRelease ),
 	DEFINE_INPUTFUNC( FIELD_BOOLEAN, "SetAttackModeEnergyProjectilesEnabled", InputSetAttackModeEnergyProjectilesEnabled ),
@@ -161,10 +186,13 @@ BEGIN_DATADESC( CNPC_Xontroller )
 	DEFINE_INPUTFUNC( FIELD_BOOLEAN, "SetAttackModeMindControlEnabled", InputSetAttackModeMindControlEnabled ),
 	DEFINE_INPUTFUNC( FIELD_BOOLEAN, "SetAttackModeTelekinesisThrowEnabled", InputSetAttackModeTelekinesisThrowEnabled ),
 	DEFINE_INPUTFUNC( FIELD_BOOLEAN, "SetAttackModeTelekinesisSmashEnabled", InputSetAttackModeTelekinesisSmashEnabled ),
+	// Only for actions started by inputs. Failure: heavy damage interrupted it, or the animation couldn't start.
 	DEFINE_OUTPUT( m_outputEventOnScriptedTelekinesisSuccess, "OnScriptedTelekinesisSuccess" ),
 	DEFINE_OUTPUT( m_outputEventOnScriptedTelekinesisFailure, "OnScriptedTelekinesisFailure" ),
 	DEFINE_OUTPUT( m_outputEventOnScriptedMindControlSuccess, "OnScriptedMindControlSuccess" ),
 	DEFINE_OUTPUT( m_outputEventOnScriptedMindControlFailure, "OnScriptedMindControlFailure" ),
+	// Targetnames of npc_xort to take first, 01 before 16; the nearest first within a name. With no names set the
+	// choice is random. "select_preferred_pawns_only" ignores all other slaves.
 	DEFINE_KEYFIELD( m_strPreferredPawnsGroups[0], FIELD_STRING, "preferred_pawns_group_01" ),
 	DEFINE_KEYFIELD( m_strPreferredPawnsGroups[1], FIELD_STRING, "preferred_pawns_group_02" ),
 	DEFINE_KEYFIELD( m_strPreferredPawnsGroups[2], FIELD_STRING, "preferred_pawns_group_03" ),
@@ -183,6 +211,7 @@ BEGIN_DATADESC( CNPC_Xontroller )
 	DEFINE_KEYFIELD( m_strPreferredPawnsGroups[15], FIELD_STRING, "preferred_pawns_group_16" ),
 	DEFINE_FIELD( m_iPreferredPawnsGroupsCount, FIELD_INTEGER ),
 	DEFINE_KEYFIELD( m_bShouldSelectPreferredPawnsOnly, FIELD_BOOLEAN, "select_preferred_pawns_only" ),
+	// Trap: this switches off every attack mode all the time, mind control too, not only while it has slaves.
 	DEFINE_KEYFIELD( m_bAreOtherAttacksDisabledDuringMindControl, FIELD_BOOLEAN, "mindcontrol_attacks_disabled" ),
 	DEFINE_KEYFIELD( m_bIsAttackModeEnergyProjectilesEnabled, FIELD_BOOLEAN, "attack_mode_energy_enabled" ),
 	DEFINE_KEYFIELD( m_bIsAttackModeClusterProjectilesEnabled, FIELD_BOOLEAN, "attack_mode_cluster_enabled" ),
@@ -317,6 +346,7 @@ void CNPC_Xontroller::InputTelekinesisTerminateDelay( inputdata_t &inputdata )
 }
 
 //-----------------------------------------------------------------------------
+// 64 to 6144 units, enemy within 75 degrees of its facing.
 int CNPC_Xontroller::RangeAttack1Conditions( float flDot, float flDist )
 {
 	if ( flDist < 64.0f )
@@ -332,12 +362,15 @@ int CNPC_Xontroller::RangeAttack1Conditions( float flDot, float flDist )
 }
 
 //-----------------------------------------------------------------------------
+// About 40% of full health added up over many hits, see OnTakeDamage.
 bool CNPC_Xontroller::IsHeavyDamage( const CTakeDamageInfo &info )
 {
 	return m_flAccumulatedDamage > sk_xontroller_health.GetFloat() * 0.3955078f;
 }
 
 //-----------------------------------------------------------------------------
+// Runs for every lifted object: 600 cancels normal gravity, then it rises by the lift force. During the hang time
+// before a throw there is no lift, so the object floats. Mass doesn't matter.
 IMotionEvent::simresult_e CNPC_Xontroller::Simulate( IPhysicsMotionController *pController, IPhysicsObject *pObject, float deltaTime, Vector &linear, AngularImpulse &angular )
 {
 	if ( !pObject )
@@ -357,6 +390,7 @@ IMotionEvent::simresult_e CNPC_Xontroller::Simulate( IPhysicsMotionController *p
 }
 
 //-----------------------------------------------------------------------------
+// The running throw or smash task sees this flag on its next think and fails, which lets the objects fall.
 void CNPC_Xontroller::InputTelekinesisTerminateAction( inputdata_t &inputdata )
 {
 	const Task_t *pTask = GetTask();
@@ -501,6 +535,8 @@ int CNPC_Xontroller::OnTakeDamage( const CTakeDamageInfo &info )
 	}
 
 	float flCurTime = gpGlobals->curtime;
+	// Never true, the last hit can't be in the future. So damage adds up over the whole fight and only starts again
+	// at 0 when COND_HEAVY_DAMAGE is cleared.
 	if ( flCurTime + m_flTakeDamageAccumulationDuration < m_flLastTakeDamageTime )
 	{
 		m_flAccumulatedDamage = 0.0f;
@@ -514,6 +550,7 @@ int CNPC_Xontroller::OnTakeDamage( const CTakeDamageInfo &info )
 	float flScale = 1.0f;
 	if ( nEnergy )
 	{
+		// energy hits count less towards heavy damage
 		flScale = 0.703125f;
 	}
 	m_flLastTakeDamageTime = flCurTime;
@@ -600,6 +637,7 @@ void CNPC_Xontroller::BehaviorTreeNodeShutdown( int iTaskId, float flTaskData, c
 }
 
 //-----------------------------------------------------------------------------
+// With nowhere to go it bobs: the point it flies to swings 192 units up and down, a full swing every 0.8 s.
 void CNPC_Xontroller::ComputeIdealPosition( Vector &vecIdeal )
 {
 	vecIdeal.Invalidate();
@@ -637,6 +675,7 @@ bool CNPC_Xontroller::ReleasePawn( CNPC_Xort *pPawn )
 }
 
 //-----------------------------------------------------------------------------
+// For the BMS_ANTI_MATTER_OVER_MIND achievement: it controlled at least one slave, and none died while controlled.
 bool CNPC_Xontroller::IsKillerPacifistic()
 {
 	return !IsAlive() && m_bPacifisticKiller && m_bHadSomeoneInPossession;
@@ -742,6 +781,8 @@ void CNPC_Xontroller::UpdateAnimations( void )
 }
 
 //-----------------------------------------------------------------------------
+// Aims at where the enemy will be in 0.5 s, with a random error of up to 0.0625 per axis (about 3.6 degrees). The
+// ball leaves at only 48 units/s and then gets the enemy as its homing target.
 void CNPC_Xontroller::ShootEnergyBall( const char *pszAttachment, int bThunderball )
 {
 	Vector vecSrc;
@@ -835,6 +876,7 @@ bool CNPC_Xontroller::CanTakeOwnershipOverSelectedPawn( CNPC_Xort *pPawn ) const
 }
 
 //-----------------------------------------------------------------------------
+// The viewer must see the object where it is, and again when it is moved by vecOffset.
 bool CNPC_Xontroller::IsMassCenterOfPhysicsObjectVisibleAtOffset( const CBaseEntity *pViewer, const CBaseEntity *pObject, Vector vecOffset ) const
 {
 	if ( !pViewer )
@@ -866,6 +908,7 @@ bool CNPC_Xontroller::IsMassCenterOfPhysicsObjectVisibleAtOffset( const CBaseEnt
 }
 
 //-----------------------------------------------------------------------------
+// False when another controller within flRadius has already picked this object.
 bool CNPC_Xontroller::IsPhysicsObjectAvailableToBeSelected( const CNPC_Xontroller *pSelector, const CBaseEntity *pObject, float flRadius ) const
 {
 	if ( !pSelector )
@@ -919,6 +962,7 @@ void CNPC_Xontroller::TelekinesisBeginWithSelectedObjects( void )
 }
 
 //-----------------------------------------------------------------------------
+// Animation event with the objects in the air: freezes the throw or smash animation for the task's delay.
 void CNPC_Xontroller::TelekinesisDelayRequest( void )
 {
 	if ( m_bIsTelekinesisActionDelayed )
@@ -1032,6 +1076,7 @@ Vector CNPC_Xontroller::GetTelekinesisTargetPosition( void )
 		vecTarget = vecEye + BodyDirection3D() * 65536.0f;
 	}
 
+	// 64 units above the eyes, to make up for the drop on the way
 	vecTarget.z += 64.0f;
 	return vecTarget;
 }
@@ -1052,6 +1097,7 @@ void CNPC_Xontroller::TelekinesisThrowSelectedObjects( bool bSmash )
 		if ( bSmash )
 		{
 			vecTarget = pObject->CollisionProp()->WorldSpaceCenter();
+			// smash: straight down from where the object hangs
 			vecTarget.z -= 65536.0f;
 		}
 
@@ -1060,6 +1106,7 @@ void CNPC_Xontroller::TelekinesisThrowSelectedObjects( bool bSmash )
 		CBreakableProp *pProp = dynamic_cast<CBreakableProp *>( pObject );
 		if ( pProp )
 		{
+			// A breakable prop counts as shot by a gravity gun, so it breaks on its first hit.
 			pProp->OnPhysGunDrop( NULL, LAUNCHED_BY_CANNON );
 			pProp->SetInteraction( PROPINTER_PHYSGUN_FIRST_BREAK );
 		}
@@ -1067,6 +1114,7 @@ void CNPC_Xontroller::TelekinesisThrowSelectedObjects( bool bSmash )
 		IPhysicsObject *pPhysics = pObject->VPhysicsGetObject();
 		if ( pPhysics )
 		{
+			// The "impulse" is really a speed in units/s, the same for light and heavy objects. Drag stays off afterwards.
 			pPhysics->EnableDrag( false );
 			pPhysics->SetVelocityInstantaneous( &vecVelocity, NULL );
 			pPhysics->ApplyTorqueCenter( vecVelocity * ( 500.0f / ( pPhysics->GetMass() + 0.00012207031f ) ) );
@@ -1075,6 +1123,7 @@ void CNPC_Xontroller::TelekinesisThrowSelectedObjects( bool bSmash )
 }
 
 //-----------------------------------------------------------------------------
+// One dodge: a push of 1.5 times its top speed, bent halfway towards the direction of the last dodge.
 void CNPC_Xontroller::ExecuteAvoidanceInDirection( const Vector &vecDirection )
 {
 	float flCurTime = gpGlobals->curtime;
@@ -1100,6 +1149,8 @@ void CNPC_Xontroller::ExecuteAvoidanceInDirection( const Vector &vecDirection )
 }
 
 //-----------------------------------------------------------------------------
+// Dodges sideways when its enemy looks within 15 degrees of it and can see it. Without an enemy it watches the
+// player instead. No shot is needed, only the aim.
 void CNPC_Xontroller::UpdateEnemyGunDirectionAvoidance( void )
 {
 	float flCurTime = gpGlobals->curtime;
@@ -1164,6 +1215,7 @@ void CNPC_Xontroller::GatherConditions( void )
 		if ( !pPawn || !pPawn->IsAlive() )
 		{
 			m_controlledPawnsList.Remove( i );
+			// a slave died while controlled
 			m_bPacifisticKiller = false;
 		}
 
@@ -1185,6 +1237,7 @@ void CNPC_Xontroller::GatherConditions( void )
 }
 
 //-----------------------------------------------------------------------------
+// Another controller is about to throw something through this one: warn those around and dodge.
 void CNPC_Xontroller::NotifyAboutTelekinesisObject( const CBaseEntity *pObject, const Vector &vecTarget )
 {
 	CSoundEnt::InsertSound( SOUND_DANGER | SOUND_PHYSICS_DANGER | SOUND_MOVE_AWAY, GetAbsOrigin(), (int)( GetMaxSpeed() * 1.5f ), m_flTelekinesisAvoidanceCheckSpan * 4.0f, this );
@@ -1218,6 +1271,7 @@ void CNPC_Xontroller::UpdateTelekinesisAvoidanceBroadcast( void )
 	if ( !IsValidLayer( iLayer ) )
 		return;
 
+	// Set to now, without the span added, so the check above never waits and this runs every think.
 	m_flNextTelekinesisAvoidanceCheckTime = flCurTime;
 
 	Vector vecTarget = GetTelekinesisTargetPosition();
@@ -1300,6 +1354,7 @@ void CNPC_Xontroller::RunTask( const Task_t *pTask )
 }
 
 //-----------------------------------------------------------------------------
+// Living slaves it can see within flRadius that no controller owns, neutral ones too.
 bool CNPC_Xontroller::MindControlSelectPawns( int nCount, float flRadius )
 {
 	if ( m_controlledPawnsList.Count() >= m_iMindControlMaximumControlledPawns )
@@ -1389,6 +1444,8 @@ bool CNPC_Xontroller::MindControlSelectPawns( int nCount, float flRadius )
 }
 
 //-----------------------------------------------------------------------------
+// Random picks among visible physics objects between the two weights in kg. For a throw the enemy must also have a
+// clear line to the point 256 units above the object, where it will be lifted to.
 bool CNPC_Xontroller::TelekinesisSelectObjects( int nCount, float flMinimumWeight, float flMaximumWeight, float flRadius, bool bVisibleToEnemy )
 {
 	CHandle<CBaseEntity> objects[XONTROLLER_MAX_SELECTED];
@@ -1410,6 +1467,7 @@ bool CNPC_Xontroller::TelekinesisSelectObjects( int nCount, float flMinimumWeigh
 			if ( !IsMassCenterOfPhysicsObjectVisibleAtOffset( this, pObject, Vector( 0.0f, 0.0f, 0.0f ) ) )
 				continue;
 
+			// with no enemy this is always false, so nothing can be picked for a throw
 			if ( bVisibleToEnemy && !IsMassCenterOfPhysicsObjectVisibleAtOffset( GetEnemy(), pObject, Vector( 0.0f, 0.0f, 256.0f ) ) )
 				continue;
 
@@ -1504,6 +1562,7 @@ void CNPC_Xontroller::StartTask( const Task_t *pTask )
 		return;
 
 	case TASK_ANNOUNCE_ATTACK:
+		// Warns NPCs within 256 units for 2.5 s to get out of the way.
 		CSoundEnt::InsertSound( SOUND_COMBAT | SOUND_DANGER | SOUND_MOVE_AWAY, GetAbsOrigin(), 256, 2.5f, this );
 		EmitSound( "npc_sounds_alien_controller.Alert" );
 		TaskComplete();
@@ -1628,6 +1687,7 @@ void CNPC_Xontroller::StartTask( const Task_t *pTask )
 		TaskComplete();
 		return;
 
+	// Trap: uses the telekinesis search radius. TASK_..._MIND_CONTROL_SET_SEARCH_RADIUS sets a value nothing reads.
 	case TASK_XEN_CONTROLLER_MIND_CONTROL_SELECT_PAWNS:
 		if ( MindControlSelectPawns( (int)pTask->flTaskData, m_flTelekinesisSearchRadius ) )
 			TaskComplete();
@@ -1738,6 +1798,7 @@ void CNPC_Xontroller::StartTask( const Task_t *pTask )
 		return;
 
 	case TASK_ANNOUNCE_ATTACK:
+		// Warns NPCs within 256 units for 2.5 s to get out of the way.
 		CSoundEnt::InsertSound( SOUND_COMBAT | SOUND_DANGER | SOUND_MOVE_AWAY, GetAbsOrigin(), 256, 2.5f, this );
 		EmitSound( "npc_sounds_alien_controller.Alert" );
 		TaskComplete();
@@ -1855,6 +1916,7 @@ void CNPC_Xontroller::StartTask( const Task_t *pTask )
 		m_iMindControlMaximumControlledPawns = (int)pTask->flTaskData;
 		break;
 
+	// Trap: uses the telekinesis search radius. TASK_..._MIND_CONTROL_SET_SEARCH_RADIUS sets a value nothing reads.
 	case TASK_XEN_CONTROLLER_MIND_CONTROL_SELECT_PAWNS:
 		if ( MindControlSelectPawns( (int)pTask->flTaskData, m_flTelekinesisSearchRadius ) )
 			TaskComplete();

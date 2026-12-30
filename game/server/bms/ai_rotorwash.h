@@ -22,6 +22,7 @@ struct washentity_t
 	float		flWashStartTime;
 };
 
+// Wind of npc_apache and npc_osprey: dust on the ground, swinging ropes and light physics objects blown about.
 class CAI_RotorWash : public CAI_Component
 {
 	DECLARE_CLASS( CAI_RotorWash, CAI_Component );

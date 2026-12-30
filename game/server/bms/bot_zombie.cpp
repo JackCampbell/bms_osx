@@ -1,6 +1,6 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: NextBot zombie
+// Purpose: bot_zombie, the zombie of co-op survival. Has nothing to do with npc_zombie; none of its numbers are cvars.
 //
 //=============================================================================//
 
@@ -57,6 +57,7 @@ public:
 	virtual const char *GetEntityClassName( void );
 };
 
+// Copy this pattern for a new bot: a register object, SelectModelName and CreateComponents.
 static CBotZombieRegister s_CBotZombieRegister;
 
 const char *CBotZombie::SelectModelName( void ) const
@@ -82,7 +83,7 @@ float CBotZombie::GetMeleeAttackRange( void ) const
 
 float CBotZombie::GetMeleeAttackCone( void ) const
 {
-	return 0.9396f;
+	return 0.9396f;										// cosine: 20 degrees to each side
 }
 
 void CBotZombie::OnFinishMeleeAttack( void )
@@ -189,7 +190,7 @@ void CBotZombie::CreateComponents( void )
 
 void CBotZombie::Spawn( void )
 {
-	m_iHealth = 100;
+	m_iHealth = 100;									// not in skill.cfg
 
 	BaseClass::Spawn();
 
@@ -244,6 +245,8 @@ void CBotZombie::DoClawAttack( int iEvent )
 		{
 			trace_t result;
 			NextBotTraceFilterIgnoreActors filter( this, COLLISION_GROUP_NONE );
+			// Goes from the eyes of the target to its own middle, so a wall between the zombie and the target is not
+			// noticed: it can hit through thin walls within its 35 units.
 			UTIL_TraceLine( m_hMeleeTarget->EyePosition(), m_hMeleeTarget->WorldSpaceCenter(), MASK_SOLID_BRUSHONLY | CONTENTS_MONSTER, &filter, &result );
 
 			if ( result.fraction >= 1.0f && !result.startsolid )
@@ -255,6 +258,7 @@ void CBotZombie::DoClawAttack( int iEvent )
 				AngleVectors( EyeAngles(), &forward );
 #endif
 
+				// 16 with both claws, 8 with one.
 				CTakeDamageInfo info( this, this, iEvent == AE_ZOMBIE_ATTACK_BOTH ? 16.0f : 8.0f, DMG_CLUB );
 #ifdef _MSC_VER
 				CalculateMeleeDamageForce( &info, forward, CBaseCombatCharacter::Weapon_ShootPosition() );

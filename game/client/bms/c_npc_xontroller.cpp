@@ -1,6 +1,8 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Alien controller (brain glow light and material proxy)
+// Purpose: Alien controller: the glow of the brain, as a light and as material proxy "ControllerCharge". The server
+//			switches it with m_bIsGlowing (npc_xontroller.cpp); colour and brightness are light preset
+//			"Controller.BrainGlow".
 //
 //=============================================================================//
 
@@ -12,7 +14,7 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-#define XONTROLLER_GLOW_FADE_TIME		2.5f
+#define XONTROLLER_GLOW_FADE_TIME		2.5f			// seconds from dark to full and back
 
 class C_NPC_Xontroller : public C_AI_BaseNPC
 {
@@ -40,7 +42,7 @@ public:
 #else
 	float GetGlowFraction( void )
 	{
-		float flMin = IsAlive() ? 0.0625f : 0.0f;
+		float flMin = IsAlive() ? 0.0625f : 0.0f;		// never quite dark while it lives
 		float flCurTime = gpGlobals->curtime;
 
 		float flFraction;
@@ -110,6 +112,7 @@ void C_NPC_Xontroller::ClientThink( void )
 //-----------------------------------------------------------------------------
 // Purpose: Glow of the controller's brain while it charges
 //-----------------------------------------------------------------------------
+// 0 to 1, always 0 on anything that is not an npc_xontroller.
 class CMaterialProxyControllerCharge : public CResultProxy
 {
 public:

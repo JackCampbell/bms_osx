@@ -39,6 +39,7 @@ bool CAI_BaseLandVehicle::PassesDamageFilter( CTakeDamageInfo const& a0 )
 	return BaseClass::PassesDamageFilter( a0 );
 }
 
+// It never chases or takes cover: those schedules become "face the enemy". It only drives on paths.
 int CAI_BaseLandVehicle::TranslateSchedule( int scheduleType )
 {
 	switch ( scheduleType )
@@ -66,6 +67,7 @@ void CAI_BaseLandVehicle::PopulatePoseParameters()
 	GetPoseParameterRange( m_poseAim_Yaw, m_flUnknownE58, m_flUnknownE5C );
 }
 
+// "Kill" does not remove the vehicle, it blows it up. npc_abrams has three health bars and needs it three times.
 void CAI_BaseLandVehicle::InputKill( inputdata_t &inputdata )
 {
 	TakeDamage( CTakeDamageInfo( this, this, Vector( 0, 0, 100 ), GetAbsOrigin(), GetHealth(), DMG_BLAST ) );
@@ -78,6 +80,7 @@ Vector CAI_BaseLandVehicle::Weapon_ShootPosition()
 	return vecMuzzle;
 }
 
+// Within what the turret can reach without turning the hull.
 bool CAI_BaseLandVehicle::FInAimCone( const Vector &vecSpot )
 {
 	QAngle angles;
@@ -108,6 +111,7 @@ void CAI_BaseLandVehicle::StartTask( const Task_t *pTask )
 	}
 }
 
+// Input "ForcePathCorner": drive to this path_corner and on from there.
 void CAI_BaseLandVehicle::InputForcePathNode( inputdata_t &inputdata )
 {
 	string_t iszTarget = MAKE_STRING( inputdata.value.String() );
@@ -161,6 +165,7 @@ void CAI_BaseLandVehicle::TraceAttack( const CTakeDamageInfo &info, const Vector
 		UTIL_Tracer( tr.startpos, tr.endpos, 0, TRACER_DONT_USE_ATTACHMENT, 3000.0f, true );
 	}
 
+	// Only explosions and energy beams hurt it.
 	if ( newInfo.GetDamageType() & ( DMG_BLAST | DMG_ENERGYBEAM ) )
 		newInfo.AddDamageType( DMG_ALWAYSGIB );
 	else
@@ -169,6 +174,7 @@ void CAI_BaseLandVehicle::TraceAttack( const CTakeDamageInfo &info, const Vector
 	BaseClass::TraceAttack( newInfo, vecDir, ptr, pAccumulator );
 }
 
+// Turns the turret towards m_angAimLocal at GetGunSpeed degrees per second.
 void CAI_BaseLandVehicle::AimGun( float flInterval )
 {
 	if ( !m_angAimLocal.IsValid() )
@@ -203,7 +209,7 @@ void CAI_BaseLandVehicle::Spawn()
 	SetHullSizeNormal();
 	SetDefaultEyeOffset();
 	SetBloodColor( DONT_BLEED );
-	m_flFieldOfView = -1.0f;
+	m_flFieldOfView = -1.0f;							// sees all around
 	AddSpawnFlags( SF_NPC_LONG_RANGE );
 	CapabilitiesAdd( bits_CAP_MOVE_GROUND | bits_CAP_SKIP_NAV_GROUND_CHECK | bits_CAP_INNATE_RANGE_ATTACK1 | bits_CAP_SQUAD | bits_CAP_AIM_GUN );
 	CollisionProp()->SetSurroundingBoundsType( USE_HITBOXES );
@@ -221,6 +227,7 @@ void CAI_BaseLandVehicle::SetTargetPosition( const Vector &vecTarget )
 	VectorAngles( los, angles );
 	m_angAimLocal = TransformAnglesToLocalSpace( angles, EntityToWorldTransform() );
 
+	// Forgotten after this if nobody sets it again.
 	m_flUnknownE60 = gpGlobals->curtime + RandomFloat( 1.0f, 2.5f );
 }
 

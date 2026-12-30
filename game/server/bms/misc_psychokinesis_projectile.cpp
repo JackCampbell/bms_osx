@@ -1,6 +1,7 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Homing ball the controller throws at its target
+// Purpose: Ball of light that flies from the Nihilanth to an object it starts to lift. Only for show: it touches
+//			nothing, does no damage and disappears 64 units before its target.
 //
 //=============================================================================//
 
@@ -59,6 +60,7 @@ void CPsychokinesisProjectile::HomingThink()
 	Vector vecDir = pTarget->GetAbsOrigin() - GetAbsOrigin();
 	float flDist = VectorNormalize( vecDir );
 
+	// 1024 units/s at first, 8192 after 1.8 s, slower again for the last 128 units.
 	float flSpeed = MIN( powf( flCurTime - m_flSpawnTime + 1.0f, 2.0f ) * 1024.0f, 8192.0f );
 	if ( flDist < 128.0f )
 	{

@@ -19,6 +19,7 @@ ActionResult< CBotAI > CBotAttack::OnStart( CBotAI *me, Action< CBotAI > *priorA
 }
 
 //-----------------------------------------------------------------------------
+// The range is 6000 units for every bot, see CBotAI::GetDesiredEngageRange.
 bool CBotAttack::IsPossible( CBotAI *me )
 {
 	if ( !me->IsMeleeAttacking() )
@@ -72,7 +73,7 @@ ActionResult< CBotAI > CBotAttack::Update( CBotAI *me, float interval )
 
 			if ( m_repathTimer.IsElapsed() )
 			{
-				m_repathTimer.Start( RandomFloat( 3.0f, 5.0f ) );
+				m_repathTimer.Start( RandomFloat( 3.0f, 5.0f ) );	// seconds between new paths
 
 				CDefaultBotPathCost cost( me, DEFAULT_ROUTE );
 				m_path.Compute( me, threat->GetLastKnownPosition(), cost );

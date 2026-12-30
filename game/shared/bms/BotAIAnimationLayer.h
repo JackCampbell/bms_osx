@@ -22,6 +22,8 @@ class CBotAI;
 
 class CAnimationLayer;
 
+// Instead of the cycle of a gesture only its sequence and start time are sent, and the client plays it by itself.
+// Up to 6 layers per bot.
 class CBotAIAnimationLayer
 {
 public:

@@ -12,6 +12,7 @@
 #include "tier0/memdbgon.h"
 
 //-----------------------------------------------------------------------------
+// Does nothing else yet: this is the place for behavior that should interrupt any scenario.
 Action< CBotAI > *CBotTacticalMonitor::InitialContainedAction( CBotAI *me )
 {
 	return new CBotScenarioMonitor;

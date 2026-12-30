@@ -1,7 +1,7 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Alien controller: flies, throws physics objects and takes control
-//			of Xorts. Runs on a behavior tree.
+// Purpose: npc_xontroller, described at the top of npc_xontroller.cpp.
+//
 //
 //=============================================================================//
 
@@ -41,6 +41,8 @@ class CNPC_Xontroller : public CNPC_Xontroller_BehaviorTreeHost, public IMotionE
 public:
 	enum
 	{
+		// For the "ID" of a Task node in the behaviour tree file; "Data" is the value. SELECT tasks take the most
+		// objects or slaves to pick, the THROW and SMASH overlays the seconds to hold the objects in the air first.
 		TASK_XEN_CONTROLLER_ATTACK_OVERLAY_HANDS = BaseClass::NEXT_TASK,
 		TASK_XEN_CONTROLLER_ATTACK_OVERLAY_HEAD,
 		TASK_XEN_CONTROLLER_TELEKINESIS_SET_MINIMUM_WEIGHT,
@@ -53,7 +55,7 @@ public:
 		TASK_XEN_CONTROLLER_TELEKINESIS_SELECT_OBJECTS_BY_NAME,
 		TASK_XEN_CONTROLLER_ATTACK_OVERLAY_THROW_SELECTED_OBJECTS,
 		TASK_XEN_CONTROLLER_ATTACK_OVERLAY_SMASH_SELECTED_OBJECTS,
-		TASK_XEN_CONTROLLER_MIND_CONTROL_SET_SEARCH_RADIUS,
+		TASK_XEN_CONTROLLER_MIND_CONTROL_SET_SEARCH_RADIUS,	// no effect, see StartTask
 		TASK_XEN_CONTROLLER_MIND_CONTROL_SET_MAXIMUM_CONTROLLED_PAWNS,
 		TASK_XEN_CONTROLLER_MIND_CONTROL_SELECT_PAWNS,
 		TASK_XEN_CONTROLLER_MIND_CONTROL_SELECT_PAWNS_BY_NAME,
@@ -86,7 +88,7 @@ public:
 		m_flFlightWeightInterpolationDurationTime( 0.1875f ),
 		m_flFlightWeightStartingTimeUpdate( 0.0f ),
 		m_flFlightWeightNextTimeUpdate( 0.0f ),
-		m_flTelekinesisMinimumWeight( 10.0f ),
+		m_flTelekinesisMinimumWeight( 10.0f ),			// kg
 		m_flTelekinesisMaximumWeight( 30000.0f ),
 		m_flTelekinesisSearchRadius( 512.0f ),
 		m_flTelekinesisThrowOrSmashImpulse( 1024.0f ),

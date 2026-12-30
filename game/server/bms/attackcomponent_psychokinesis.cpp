@@ -19,6 +19,7 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
+// Objects in use by any NPC, so that two never grab the same one.
 CUtlVector<CBaseEntity *> CAttackComponentPsychokinesis::s_SharedQueuedPsychokinesisObjectsList;
 
 static const char *s_pszMindLiftSound = "npc.nihilanth.mind_lift";
@@ -162,6 +163,7 @@ Vector CPsychokinesisObjectController::ComputeForceVector()
 
 					Vector vecToParent = pParent->EyePosition() - vecMassCenter;
 					float flDistance = vecToParent.NormalizeInPlace();
+					// While rising it is also pulled towards the eyes of the NPC, harder the further away it is.
 					vecToParent *= flDistance * 0.125f;
 
 					vecForce += ( flLiftForce > 0.0f ) ? vecToParent : Vector( 0, 0, 0 );
@@ -211,6 +213,7 @@ IMotionEvent::simresult_e CAttackComponentPsychokinesis::Simulate( IPhysicsMotio
 	{
 		CPsychokinesisObjectController &controller = m_PsychokinesisObjectControllersList[iController];
 		float flMass = pObject->GetMass();
+		// 1.125: a bit more than configured. The aim in STATE_LAUNCH doesn't know about it.
 		Vector vecImpulse = flMass * controller.ComputeForceVector() * 1.125f;
 
 		Vector vecMassCenter;
@@ -298,6 +301,7 @@ void CAttackComponentPsychokinesis::EnsurePhysicsMotionControllerReady()
 	PrecacheParticleSystem( "controller_obj_lift_throw_warning" );
 }
 
+// The NPC has to see the object, and a trace back from the point it sees has to hit the NPC.
 bool CAttackComponentPsychokinesis::IsMassCenterOfPhysicsObjectVisibleAtOffset( const CBaseEntity *pObject, Vector vecOffset ) const
 {
 	const CBaseCombatCharacter *pParent = GetParentCombatCharacter();
@@ -465,6 +469,7 @@ void CPsychokinesisObjectController::OnBeginState( const State &state )
 		{
 			if ( m_bShouldSummonObject )
 			{
+				// 1000 times the mass of the model, but at most 25 damage per hit.
 				CBaseEntity *pSummoned = CreateEntityByName( "prop_physics_teleprop" );
 				pSummoned->KeyValue( "physicsdamagescale", "1.0" );
 				pSummoned->KeyValue( "physicsdamagelimit", "25.0" );
@@ -566,6 +571,8 @@ void CPsychokinesisObjectController::OnBeginState( const State &state )
 				{
 					Vector vecBaseTarget = pTarget->GetAbsOrigin() + pTarget->GetViewOffset();
 					float flStartForce = m_flLaunchForceStarting;
+					// Leads a moving target. Aimed once, it doesn't home in. Trap: with equal launch forces this is 0 and
+					// the division below gives no valid direction.
 					float flAcceleration = ( m_flLaunchForceEnding - flStartForce ) / ( m_ArrayStateTimeTargets[STATE_LAUNCH] - m_ArrayStateTimeTargets[STATE_HOLD] );
 
 					vecTargetPosition = vecBaseTarget;
@@ -634,6 +641,7 @@ void CPsychokinesisObjectController::OnBeginState( const State &state )
 					pProp->SetGlowing( false );
 				}
 
+				// Summoned objects dissolve after the throw, real props get their gravity back and stay.
 				if ( m_bShouldSummonObject )
 				{
 					float flCurTime = gpGlobals->curtime;
@@ -657,6 +665,7 @@ void CPsychokinesisObjectController::OnBeginState( const State &state )
 
 //-----------------------------------------------------------------------------
 //-----------------------------------------------------------------------------
+// Picks random ones among all that fit. Returns true when something fitted, even if other NPCs already use all of it.
 bool CAttackComponentPsychokinesis::FindAndSelectPsychokinesisObjectsByQuery( int nMaxObjects, float flMinMass, float flMaxMass, const Vector &vecOrigin, float flRadius, bool bRequireVisibility )
 {
 	CHandle<CBaseEntity> candidates[512];
@@ -704,6 +713,7 @@ bool CAttackComponentPsychokinesis::FindAndSelectPsychokinesisObjectsByQuery( in
 	return false;
 }
 
+// Room for 512 objects of that name in range, without a check.
 bool CAttackComponentPsychokinesis::FindAndSelectPsychokinesisObjectsByName( const char *pszName, int nMaxObjects, float flMinMass, float flMaxMass, const Vector &vecOrigin, float flRadius, bool bRequireVisibility )
 {
 	CHandle<CBaseEntity> candidates[512];
@@ -829,6 +839,7 @@ void CPsychokinesisObjectController::Tick( float flFrameTime )
 			}
 
 			Vector vecContactPoint;
+			// The throw ends at the first thing it touches.
 			if ( pPhysicsObject->GetContactPoint( &vecContactPoint, NULL ) )
 			{
 				GotoState( STATE_FINISHED );

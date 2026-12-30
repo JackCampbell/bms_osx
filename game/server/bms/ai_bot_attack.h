@@ -66,6 +66,8 @@ public:
 
 			if ( deltaZ >= m_stepHeight )
 			{
+				// Trap: 180 units, but the bots can't climb (GroundBotAILocomotion.cpp), so they can't follow
+				// a path up a ledge.
 				if ( deltaZ >= m_maxJumpHeight )
 				{
 					// too high to reach
@@ -87,6 +89,7 @@ public:
 
 			if ( m_routeType == DEFAULT_ROUTE )
 			{
+				// Every area is made 1 to 101 times as long at random, new every 10 s, so routes can be big detours.
 				// this term causes the same bot to choose different routes over time,
 				// but keep the same route for a period in case of repaths
 				int timeMod = (int)( gpGlobals->curtime / 10.0f ) + 1;
@@ -94,6 +97,7 @@ public:
 			}
 			else if ( m_routeType == SAFEST_ROUTE )
 			{
+				// Trap: with a combat intensity below 0.25 the factor is less than 1, so the bot prefers these areas.
 				// avoid combat areas
 #ifdef _MSC_VER
 				if ( area->IsInCombat() )

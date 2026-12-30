@@ -1,6 +1,6 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: 
+// Purpose: Base class of npc_apache and npc_osprey: following path_tracks, dying, rotor sound and wind.
 //
 //=============================================================================//
 

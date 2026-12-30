@@ -1,6 +1,11 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Base class of the helicopter NPCs
+// Purpose: Base class of npc_apache and npc_osprey. They fly along path_tracks (ai_trackpather.cpp, the map inputs
+//			for it are there too) with the flight model of ai_baseaviator.h.
+//
+// Bullets, buckshot and melee do no damage and ricochet, except 50cal. Explosives and energy beams do.
+// At 0 health it isn't gone yet: it falls as a physics ball, or flies to the nearest info_target_helicoptercrash it
+// can see, and only explodes when it touches something. "OnKilled" fires at that moment, not when it is shot down.
 //
 //=============================================================================//
 
@@ -24,16 +29,19 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
+// Spawnflags: 32768 waits for the "Activate" input, 65536 flies without the random sway, 131072 no wind on the
+// ground, 1048576 no rotor sound.
 #define SF_HELICOPTER_AWAIT_INPUT		( 1 << 15 )
 #define SF_HELICOPTER_NO_RANDOM_OFFSET	( 1 << 16 )
 #define SF_HELICOPTER_NO_ROTORWASH		( 1 << 17 )
-#define SF_HELICOPTER_NO_ROTOR_SOUND	( 1 << 20 )
-#define SF_PATH_FORCE_ANGLES			( 1 << 5 )
+#define SF_HELICOPTER_NO_ROTOR_SOUND	( 1 << 20 )		// same bit as the boss flag of npc_apache
+#define SF_PATH_FORCE_ANGLES			( 1 << 5 )		// on the path_track, not on the helicopter: face the way the track points
 
 extern short g_sModelIndexWExplosion;
 
-ConVar g_debug_helicopter( "g_debug_helicopter", "0", FCVAR_CHEAT );
+ConVar g_debug_helicopter( "g_debug_helicopter", "0", FCVAR_CHEAT );	// nothing reads this
 
+// info_target_helicoptercrash: where a shot down helicopter crashes. OnCrashed fires when it explodes.
 class CTargetHelicopterCrash : public CPointEntity
 {
 public:
@@ -183,6 +191,7 @@ void CAI_BaseHelicopter::InputMoveSpecifiedSpeed( inputdata_t &inputdata )
 	SetAbsVelocity( vecVelocity );
 }
 
+// Snaps to the angles at once, "pitch yaw roll".
 void CAI_BaseHelicopter::InputSetAngles( inputdata_t &inputdata )
 {
 	const char *pAngles = inputdata.value.String();
@@ -209,6 +218,7 @@ void CAI_BaseHelicopter::InputKill( inputdata_t &inputdata )
 	UTIL_Remove( this );
 }
 
+// DMG_PHYSGUN is the mark for a real kill. npc_apache survives any other damage, see its OnTakeDamage_Alive.
 void CAI_BaseHelicopter::InputSelfDestruct( inputdata_t &inputdata )
 {
 	if ( IsAlive() )
@@ -249,6 +259,7 @@ void CAI_BaseHelicopter::StartNPC()
 	}
 }
 
+// No model gibs when it had a crash target.
 bool CAI_BaseHelicopter::ShouldGib( const CTakeDamageInfo &info )
 {
 	if ( GetMotionTarget() )
@@ -276,6 +287,7 @@ void CAI_BaseHelicopter::InputSetHealth( inputdata_t &inputdata )
 	if ( inputdata.value.Int() > m_iMaxHealth )
 	{
 		SetHealth( inputdata.value.Int() );
+		// More than the maximum also raises the maximum.
 		m_iMaxHealth = std::max( m_iMaxHealth.Get(), m_iHealth.Get() );
 	}
 	else
@@ -329,6 +341,7 @@ void CAI_BaseHelicopter::VPhysicsCollision( int index, gamevcollisionevent_t *pE
 
 void CAI_BaseHelicopter::ComputeRandomOffset()
 {
+	// Sway: every second a new point within 25 units of the one it should be at.
 	m_vRandomOffset.Random( -25.0f, 25.0f );
 	m_flRandomOffsetTime = gpGlobals->curtime + 1.0f;
 }
@@ -382,6 +395,8 @@ bool CAI_BaseHelicopter::OverrideMove( float flInterval )
 	return true;
 }
 
+// For the small explosions on the hull while it is being shot, which are only for show: one each time health
+// passes a fifth (energy beams), a third (50cal) or a fifteenth (everything else) of the maximum.
 static FORCEINLINE int GetHealthStep( CBaseEntity *pEntity, int iHealth, float flSteps )
 {
 	return (int)( (float)iHealth / pEntity->GetMaxHealth() * flSteps );
@@ -405,7 +420,7 @@ int CAI_BaseHelicopter::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 			if ( HealthStepChanged( this, iOldHealth, 5.0f ) )
 				CreateExplosion( true, Vector( 0, 0, 0 ) );
 		}
-		else if ( info.GetAmmoType() == 13 )
+		else if ( info.GetAmmoType() == 13 )			// 50cal
 		{
 			if ( HealthStepChanged( this, iOldHealth, 3.0f ) )
 				CreateExplosion( true, Vector( 0, 0, 0 ) );
@@ -456,6 +471,7 @@ void CAI_BaseHelicopter::TraceAttack( const CTakeDamageInfo &info, const Vector 
 {
 	CTakeDamageInfo newInfo = info;
 
+	// Ammo type 13 is 50cal, counted in the order of bms_ammodef.cpp. Inserting an ammo type before it breaks this.
 	if ( newInfo.GetAmmoType() != 13 && ( ( newInfo.GetDamageType() & DMG_BULLET ) || ( newInfo.GetDamageType() & DMG_CLUB ) || ( newInfo.GetDamageType() & DMG_BUCKSHOT ) ) )
 	{
 		g_pEffects->Ricochet( ptr->endpos, ptr->plane.normal );
@@ -466,6 +482,7 @@ void CAI_BaseHelicopter::TraceAttack( const CTakeDamageInfo &info, const Vector 
 
 		trace_t tr;
 		UTIL_TraceLine( ptr->endpos, ptr->endpos + vecReflect * 8192.0f, MASK_SHOT, this, COLLISION_GROUP_NONE, &tr );
+		// the ricochet is only a tracer, it hits nobody
 		UTIL_Tracer( tr.startpos, tr.endpos, 0, TRACER_DONT_USE_ATTACHMENT, 3000.0f, true );
 
 		newInfo.SetDamage( 0 );
@@ -528,6 +545,7 @@ void CAI_BaseHelicopter::RunAI()
 	}
 }
 
+// Turns it into a falling physics sphere. With a crash target gravity is off and it is steered there at top speed.
 void CAI_BaseHelicopter::Event_Killed( const CTakeDamageInfo &info )
 {
 	m_RotorWash.StopRotorWash();
@@ -670,6 +688,7 @@ void CAI_BaseHelicopter::CreateExplosion( bool bChunks, Vector vecPosition )
 	}
 
 	CPASFilter filter( vecPosition );
+	// Effect only, no damage to anyone nearby.
 	te->Explosion( filter, 0.0, &vecPosition, nModel, 3.0, 25, TE_EXPLFLAG_NONE, 128, 25 );
 
 	UTIL_ScreenShake( vecPosition, 25.0, 150.0, 1.0, 750, SHAKE_START );

@@ -74,8 +74,8 @@ inline void CBlackMesaNavArea::ClearAllPotentiallyVisibleActors( void )
 
 //--------------------------------------------------------------------------------------------------------
 /**
- * Selects areas connected to the start area that have the same game attributes, optionally within a
- * radius and a height tolerance (nav_flood_select)
+ * For nav_flood_select: takes areas connected to the start area, optionally only within a radius, a height
+ * tolerance (nav_flood_select_tolerance) and with the same value of the game attributes given to the command
  */
 class FloodSelectCollector
 {

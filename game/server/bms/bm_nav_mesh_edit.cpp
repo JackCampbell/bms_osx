@@ -1,6 +1,6 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
-// Purpose: 
+// Purpose: Empty. The edit commands for game attributes are in bm_nav_area.cpp.
 //
 //=============================================================================//
 

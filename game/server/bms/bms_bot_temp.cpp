@@ -1,6 +1,7 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
-// Purpose: Basic BOT handling.
+// Purpose: Test players for multiplayer (bot_add). They fill player slots, wander and can be made to fire, but they
+//			don't fight. The NextBot zombies of co-op are something else (BotAI.cpp).
 //
 //=============================================================================//
 
@@ -21,12 +22,15 @@ ConVar bot_forcefireweapon( "bot_forcefireweapon", "", 0, "Force bots with the s
 ConVar bot_forceattack2( "bot_forceattack2", "0", 0, "When firing, use attack2." );
 ConVar bot_forceattackon( "bot_forceattackon", "0", 0, "When firing, don't tap fire, hold it down." );
 ConVar bot_flipout( "bot_flipout", "0", 0, "When on, all bots fire their guns." );
+// Nothing reads this.
 ConVar bot_changeclass( "bot_changeclass", "0", 0, "Force all bots to change to the specified class." );
 static ConVarRef bot_mimic( "bot_mimic", true );
 ConVar bot_mimic_yaw_offset( "bot_mimic_yaw_offset", "0", 0, "Offsets the bot yaw." );
 
+// Does nothing: Bot_HandleSendCmd only empties it.
 ConVar bot_sendcmd( "bot_sendcmd", "", 0, "Forces bots to send the specified command." );
 
+// Only works together with bot_mimic.
 ConVar bot_crouch( "bot_crouch", "0", 0, "Bot crouches" );
 
 ConVar bot_model( "bot_model", "models/player/mp_scientist_hev.mdl", 0 );
@@ -141,6 +145,7 @@ CON_COMMAND_F( bot_add, "Add a bot.", FCVAR_CHEAT )
 	count = clamp( count, 1, 16 );
 
 	// Look at -frozen.
+	// Has no lasting effect, because Bot_Think sets it from bot_freeze every tick. Use bot_freeze 1.
 	bool bFrozen = !!args.FindArg( "-frozen" );
 
 	// Ok, spawn all the bots.
@@ -231,6 +236,7 @@ void Bot_UpdateDirection( CBlackMesaBot *pBot )
 
 void Bot_FlipOut( CBlackMesaBot *pBot, CUserCmd &cmd )
 {
+	// 1 fires, 2 also shakes the aim by up to 15 degrees.
 	if ( bot_flipout.GetInt() > 0 && pBot->IsAlive() )
 	{
 		if ( bot_forceattackon.GetBool() || (RandomFloat(0.0,1.0) > 0.5) )
@@ -298,6 +304,7 @@ void Bot_SetForwardMovement( CBlackMesaBot *pBot, CUserCmd &cmd )
 {
 	if ( !pBot->IsEFlagSet(EFL_BOT_FROZEN) )
 	{
+		// Exactly 100: a bot that was hurt, or has more, stands still.
 		if ( pBot->m_iHealth == 100 )
 		{
 			cmd.forwardmove = 600 * ( pBot->m_bBackwards ? -1 : 1 );
@@ -340,6 +347,7 @@ CON_COMMAND_F( bot_kill, "Kills the bot with the specified userid or kills all o
 	CUtlVector< int > botIds;
 	if ( args.ArgC() == 2 )
 	{
+		// The number is the player index (1 to maxplayers), not the user id from "status".
 		CBlackMesaBot *pBot = dynamic_cast< CBlackMesaBot * >( UTIL_PlayerByIndex( V_atoi( args[1] ) ) );
 		if ( pBot && pBot->IsBot() )
 		{
