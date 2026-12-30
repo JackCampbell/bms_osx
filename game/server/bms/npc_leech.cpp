@@ -29,17 +29,22 @@
 #include	"ai_basenpc.h"
 #include	"ai_senses.h"
 
+// Weak swimmer (2 health) that bites targets in the water. It has no schedules: SwimThink moves it every 0.1 s and
+// switches between idle and hunting by itself. Out of the water it only flops about on the spot.
+
 // Animation events
-#define LEECH_AE_ATTACK		1
-#define LEECH_AE_FLOP		2
+#define LEECH_AE_ATTACK		1							// Bite
+#define LEECH_AE_FLOP		2							// Does nothing
 
 //#define DEBUG_BEAMS 0
 
+// Neither is in skill.cfg, so these defaults are what the game uses
 ConVar sk_leech_health( "sk_leech_health", "2" );
 ConVar sk_leech_dmg_bite( "sk_leech_dmg_bite", "2" );
 
 // Movement constants
 
+// Units and units/s. Swims at 50, or 100 when it faces its prey. TURN_RATE is deg/s.
 #define		LEECH_ACCELERATE		10
 #define		LEECH_CHECK_DIST		45
 #define		LEECH_SWIM_SPEED		50
@@ -94,7 +99,7 @@ public:
 */
 
 private:
-	// UNDONE: Remove unused boid vars, do group behavior
+	// Leeches don't act as a group, each one hunts alone
 	float	m_flTurning;// is this boid turning?
 	bool	m_fPathBlocked;// TRUE if there is an obstacle ahead
 	float	m_flAccelerate;
@@ -163,7 +168,7 @@ void CNPC_Leech::Spawn( void )
 	AddFlag( FL_SWIM );
 	m_iHealth	= sk_leech_health.GetInt();
 
-	m_flFieldOfView		= -0.5;	// 180 degree FOV
+	m_flFieldOfView		= -0.5;	// 240 degree FOV
 	SetDistLook( 750 );
 	NPCInit();
 	SetThink( &CNPC_Leech::SwimThink );
@@ -231,6 +236,7 @@ void CNPC_Leech::DeadThink( void )
 
 Disposition_t CNPC_Leech::IRelationType( CBaseEntity *pTarget )
 {
+	// Always hates the player, whatever the class table says
 	if ( pTarget->IsPlayer() )
 		return D_HT;
 	
@@ -285,6 +291,7 @@ void CNPC_Leech::HandleAnimEvent( animevent_t *pEvent )
 				pEnemy->TakeDamage( info );
 			}
 		}
+		// Every bite, hit or miss, shortens the hunt by 2 s
 		m_stateTime -= 2;
 		break;
 	
@@ -327,6 +334,7 @@ void CNPC_Leech::AlertSound( void )
 void CNPC_Leech::SwitchLeechState( void )
 {
 	m_stateTime = gpGlobals->curtime + random->RandomFloat( 3, 6 );
+	// The hunt ran out: forget the enemy for 3 to 6 s, even if it is right in front
 	if ( m_NPCState == NPC_STATE_COMBAT )
 	{
 		SetEnemy ( NULL );
@@ -338,6 +346,7 @@ void CNPC_Leech::SwitchLeechState( void )
 	{
 		GetSenses()->Look( GetSenses()->GetDistLook() );
 		CBaseEntity *pEnemy = BestEnemy();
+		// Only attacks what touches water. A hunt lasts 18 to 25 s.
 		if ( pEnemy && pEnemy->GetWaterLevel() != 0 )
 		{
 			SetEnemy ( pEnemy );
@@ -369,6 +378,7 @@ void CNPC_Leech::RecalculateWaterlevel( void )
 	NDebugOverlay::Line( GetLocalOrigin(), GetLocalOrigin() + Vector( 0, 0, m_top ), 0, 255, 255, false, 0.1f );
 #endif
 
+	// Water is searched up to 400 units above and below
 	// Chop off 20% of the outside range
 	float newBottom = m_bottom * 0.8 + m_top * 0.2;
 	m_top = m_bottom * 0.2 + m_top * 0.8;
@@ -422,6 +432,7 @@ void CNPC_Leech::SwimThink( void )
 				m_height = m_top;
 			Vector location = pTarget->GetLocalOrigin() - GetLocalOrigin();
 			location.z += (pTarget->GetViewOffset().z);
+			// Bite range. The bite itself checks only the direction, not the distance (HandleAnimEvent).
 			if ( location.Length() < 80 )
 				SetCondition( COND_CAN_MELEE_ATTACK1 );
 			// Turn towards target ent
@@ -688,6 +699,7 @@ void CNPC_Leech::Event_Killed( const CTakeDamageInfo &info )
 	trace_t			tr;
 
 	//ALERT(at_aiconsole, "Leech: killed\n");
+	// The base class is not called, so the OnDeath output never fires
 	// tell owner ( if any ) that we're dead.This is mostly for MonsterMaker functionality.
 	CBaseEntity *pOwner = GetOwnerEntity();
 	if (pOwner)

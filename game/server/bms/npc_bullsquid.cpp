@@ -1,5 +1,16 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 
+// Purpose: Bullsquid. Spits a spray of acid from far away, bites and whips its tail up close.
+//			Shipped numbers (skill.cfg): 80 health, bullets only do 35% damage and buckshot 75%, the .357 full.
+//				spit	135 to 2048 units: 9 globs of 4 damage each, flying at 792 units/s,
+//						0.75 to 1.5 seconds between spits
+//				whip	50 damage to everything within 135 units, all around it
+//				bite	25 damage, 76 units in front of the mouth
+//			Hates headcrabs as well as humans and the player, but only ever bites headcrabs.
+//			With no enemy around it wanders, and walks to corpses within 512 units to eat them.
+//			Eating doesn't heal it: a hurt squid loses up to 10 health per bite (AE_EAT_GIB in ai_behavior_eat.cpp).
+//			npc_bullsquid_melee is the same animal without the spit.
+
 #include "cbase.h"
 #include "particle_parse.h"
 #include "props.h"
@@ -20,26 +31,30 @@
 extern const char *DetenatorIDToClassname( int iDetonatorID );
 extern ConVar sk_detenator_spit_gravity;
 
+// The shipped values come from skill.cfg. It has no sk_bullsquid_viewpunch_*, so those stay 0 and hits don't
+// kick the view; set them to "pitch yaw roll" in degrees to change that.
 ConVar sk_bullsquid_health( "sk_bullsquid_health", "0", 0 );
 ConVar sk_bullsquid_whip_dmg( "sk_bullsquid_whip_dmg", "0", 0 );
 ConVar sk_bullsquid_whip_range( "sk_bullsquid_whip_range", "0", 0 );
-ConVar sk_bullsquid_whip_force( "sk_bullsquid_whip_force", "0", 0 );
+ConVar sk_bullsquid_whip_force( "sk_bullsquid_whip_force", "0", 0 );	// push in units/s, plus 40% of it upwards; players only
 ConVar sk_bullsquid_viewpunch_whip( "sk_bullsquid_viewpunch_whip", "0", 0 );
 ConVar sk_bullsquid_bite_dmg( "sk_bullsquid_bite_dmg", "0", 0 );
 ConVar sk_bullsquid_bite_range( "sk_bullsquid_bite_range", "0", 0 );
 ConVar sk_bullsquid_viewpunch_bite( "sk_bullsquid_viewpunch_bite", "0", 0 );
-ConVar sk_bullsquid_spit_amount( "sk_bullsquid_spit_amount", "0", 0 );
+ConVar sk_bullsquid_spit_amount( "sk_bullsquid_spit_amount", "0", 0 );	// globs per spit; the damage of one is sk_detenator_spit_plr_dmg
 ConVar sk_bullsquid_spit_range( "sk_bullsquid_spit_range", "0", 0 );
-ConVar sk_bullsquid_spit_speed( "sk_bullsquid_spit_speed", "0", 0 );
+ConVar sk_bullsquid_spit_speed( "sk_bullsquid_spit_speed", "0", 0 );	// also limits how far it can lob; sk_detenator_spit_airspeed isn't used
 ConVar sk_bullsquid_bullet_dmg_scale( "sk_bullsquid_bullet_dmg_scale", "0", 0 );
 ConVar sk_bullsquid_357_dmg_scale( "sk_bullsquid_357_dmg_scale", "0", 0 );
 ConVar sk_bullsquid_buckshot_dmg_scale( "sk_bullsquid_buckshot_dmg_scale", "0", 0 );
-ConVar sk_bullsquid_turn_rate( "sk_bullsquid_turn_rate", "0", 0 );
+ConVar sk_bullsquid_turn_rate( "sk_bullsquid_turn_rate", "0", 0 );	// doubled in combat
+// Full width of the spray in degrees, sideways and up/down. 0x8000000 (FCVAR_VECTOR_ANGLES) makes the console
+// variable turn the degrees into the sine of the half angle.
 ConVar sk_bullsquid_spit_cone( "sk_bullsquid_spit_cone", "10 10", 0x8000000 );
 
-int AE_SQUID_MELEE_ATTACK1;
-int AE_SQUID_MELEE_ATTACK2;
-int AE_SQUID_RANGE_ATTACK1;
+int AE_SQUID_MELEE_ATTACK1;								// tail whip
+int AE_SQUID_MELEE_ATTACK2;								// bite
+int AE_SQUID_RANGE_ATTACK1;								// spit
 
 enum
 {
@@ -49,7 +64,7 @@ enum
 
 enum
 {
-	SQUAD_SLOT_EAT = LAST_SHARED_SQUADSLOT,
+	SQUAD_SLOT_EAT = LAST_SHARED_SQUADSLOT,				// never taken
 };
 
 #ifdef BMS_WIN32_SERVER
@@ -127,8 +142,8 @@ private:
 	CAI_DrowningBehavior	m_DrowningBehavior;	// 0xe58
 	CAI_EatBehavior			m_EatBehavior;	// 0xe6c
 	CAI_AssaultBehavior		m_AssaultBehavior;	// 0xe88
-	int	m_eBullsquidType;	// 0xebc
-	float	m_flNextForceBash;	// 0xec0
+	int	m_eBullsquidType;	// 0xebc					// 1 = npc_bullsquid_melee
+	float	m_flNextForceBash;	// 0xec0				// earliest time it may whip a prop out of its way again
 	EHANDLE	m_hBlocker;	// 0xec4
 	// sizeof 3784 (0xec8)
 };
@@ -140,6 +155,7 @@ inline void CNPC_Bullsquid::Spawn()
 	if ( FClassnameIs( this, "npc_bullsquid_melee" ) )
 	{
 		m_eBullsquidType = 1;
+		// No effect: both are still 0 here, and every new animation sets m_flGroundSpeed again
 		m_flGroundSpeed *= 2.0f;
 		m_flSpeed *= 2.0f;
 	}
@@ -163,9 +179,11 @@ inline void CNPC_Bullsquid::Spawn()
 	SetHealth( sk_bullsquid_health.GetInt() );
 	SetMaxHealth( sk_bullsquid_health.GetInt() );
 
+	// Sees about 113 degrees to each side
 	m_flFieldOfView = -0.4f;
 	m_HackedGunPos = Vector( 0, 32, 26 );
 
+	// One spit, then 0.75 to 1.5 seconds of rest
 	GetShotRegulator()->SetParameters( 1, 1, 0.75f, 1.5f );
 
 	NPCInit();
@@ -173,6 +191,7 @@ inline void CNPC_Bullsquid::Spawn()
 
 inline void CNPC_Bullsquid::Precache()
 {
+	// 7 = DETENATOR_SPIT, entity grenade_spit
 	UTIL_PrecacheOther( DetenatorIDToClassname( 7 ) );
 
 	PrecacheModel( "models/spitball_large.mdl" );
@@ -219,6 +238,7 @@ inline void CNPC_Bullsquid::HandleAnimEvent( animevent_t* pEvent )
 
 			for ( int i = 0; i < sk_bullsquid_spit_amount.GetInt(); i++ )
 			{
+				// The model name is ignored, grenade_spit picks one of the two at random
 				FireSpit( ( i > sk_bullsquid_spit_amount.GetFloat() * 0.25f ) ? "models/spitball_small.mdl" : "models/spitball_large.mdl", manipulator.ApplySpread( sk_bullsquid_spit_cone.GetVector() ) * flVelocity );
 			}
 		}
@@ -229,6 +249,7 @@ inline void CNPC_Bullsquid::HandleAnimEvent( animevent_t* pEvent )
 		info.SetAttacker( this );
 		info.SetInflictor( this );
 		info.SetDamage( sk_bullsquid_whip_dmg.GetFloat() );
+		// DMG_CLUB kills any headcrab outright. The whip checks no walls and hurts friends too.
 		info.SetDamageType( DMG_SLASH | DMG_CLUB );
 
 		CBaseEntity *pEntity = NULL;
@@ -333,6 +354,7 @@ inline int CNPC_Bullsquid::SelectFailSchedule( int a0, int a1, int a2 )
 {
 	if ( m_hBlocker && IsPathTaskFailure( (AI_TaskFailureCode_t)a2 ) )
 	{
+		// A physics prop blocks the path: whip it away
 		if ( ( GetAbsOrigin() - m_hBlocker->GetAbsOrigin() ).Length() < sk_bullsquid_whip_range.GetFloat() )
 			return SCHED_SQUID_BASH;
 	}
@@ -380,6 +402,7 @@ inline void CNPC_Bullsquid::RemoveIgnoredConditions()
 {
 	if ( m_NPCState == NPC_STATE_COMBAT )
 	{
+		// Small hits don't interrupt what it is doing in a fight
 		ClearCondition( COND_LIGHT_DAMAGE );
 	}
 
@@ -388,11 +411,13 @@ inline void CNPC_Bullsquid::RemoveIgnoredConditions()
 
 inline int CNPC_Bullsquid::GetSoundInterests()
 {
+	// These are smells, which CAI_EatBehavior follows to food
 	return BaseClass::GetSoundInterests() | SOUND_CARCASS | SOUND_MEAT | SOUND_GARBAGE;
 }
 
 inline float CNPC_Bullsquid::HearingSensitivity()
 {
+	// Hears everything from twice as far as other NPCs
 	return 2.0f;
 }
 
@@ -435,6 +460,7 @@ inline bool CNPC_Bullsquid::OnObstructionPreSteer( AILocalMoveGoal_t* a0, float 
 	return BaseClass::OnObstructionPreSteer( a0, a1, a2 );
 }
 
+// a0 = dot to the enemy (0.45 is about 63 degrees off), a1 = distance. Headcrabs are never spat at.
 inline int CNPC_Bullsquid::RangeAttack1Conditions( float a0, float a1 )
 {
 #ifdef _MSC_VER
@@ -468,6 +494,8 @@ inline int CNPC_Bullsquid::RangeAttack1Conditions( float a0, float a1 )
 #endif
 }
 
+// The whip is offered on one check in three, so the bite gets its turn. Within half the range the squid needn't
+// face the enemy, beyond that within about 45 degrees.
 inline int CNPC_Bullsquid::MeleeAttack1Conditions( float a0, float a1 )
 {
 	if ( GetEnemy() && GetEnemy()->Classify() == CLASS_ALIEN_PREY )
@@ -518,6 +546,7 @@ inline float CNPC_Bullsquid::InnateRange1MinRange()
 
 inline float CNPC_Bullsquid::InnateRange1MaxRange()
 {
+	// A spit range of 1 to 5 units, which in practice means never
 	if ( m_eBullsquidType == 1 )
 		return 5.0f;
 
@@ -553,6 +582,8 @@ inline bool CNPC_Bullsquid::UpdateTurnGesture()
 	return true;
 }
 
+// It may only spit if the throw arc reaches the target. A loose prop of up to 100 kg between it and the enemy,
+// within whip range, gets whipped away first.
 inline bool CNPC_Bullsquid::InnateWeaponLOSCondition( Vector const& ownerPos, Vector const& targetPos, bool bSetConditions )
 {
 	if ( !IsCurSchedule( SCHED_SQUID_BASH ) )

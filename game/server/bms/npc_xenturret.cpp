@@ -20,6 +20,10 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
+// Only ever looks for and shoots the player. Wakes up inside RangeOuter but only fires inside RangeInner:
+// charge up, 3 s of beam, 3 s of rest. Without those two keys it never attacks.
+// Mapper key nShield: while above 0 it takes no damage. The two shield inputs change it by one.
+
 #ifdef _MSC_VER
 const char *XENTURRET_MODEL				= "models/props_xen/xen_turret.mdl";
 const char *XENTURRET_DESTROYED_MODEL	= "models/gibs/props_xen/xen_turret_destroyed.mdl";
@@ -33,11 +37,11 @@ const char *XENTURRET_EXPLODE_PARTICLE	= "turret_explode";
 #endif
 
 ConVar sk_xenturret_health( "sk_xenturret_health", "75", FCVAR_CHEAT );
-ConVar sk_xenturret_damage( "sk_xenturret_damage", "1", FCVAR_CHEAT );
-ConVar sk_xenturret_tesla_damage( "sk_xenturret_tesla_damage", "10", FCVAR_CHEAT );
+ConVar sk_xenturret_damage( "sk_xenturret_damage", "1", FCVAR_CHEAT );	// Per second of beam, so about 3 per attack
+ConVar sk_xenturret_tesla_damage( "sk_xenturret_tesla_damage", "10", FCVAR_CHEAT );	// Dealt during the charge-up
 ConVar sk_xenturret_tesla_damage_rad( "sk_xenturret_tesla_damage_rad", "250", FCVAR_CHEAT );
-ConVar sk_xenturret_attack_cooldown( "sk_xenturret_attack_cooldown", "3", FCVAR_CHEAT );
-ConVar sk_xenturret_attack_duration( "sk_xenturret_attack_duration", "3", FCVAR_CHEAT );
+ConVar sk_xenturret_attack_cooldown( "sk_xenturret_attack_cooldown", "3", FCVAR_CHEAT );	// Seconds after a full beam
+ConVar sk_xenturret_attack_duration( "sk_xenturret_attack_duration", "3", FCVAR_CHEAT );	// Seconds of beam
 
 Activity ACT_XENTURRET_IDLE;
 Activity ACT_XENTURRET_ALERT;
@@ -48,7 +52,7 @@ Activity ACT_XENTURRET_DIE;
 namespace
 {
 	int AE_XENTURRET_CHARGE_TESLA;
-	int AE_XENTURRET_ATTACK_START;
+	int AE_XENTURRET_ATTACK_START;						// This and ATTACK_END do nothing; the tasks run the beam
 	int AE_XENTURRET_ATTACK_END;
 }
 
@@ -69,6 +73,7 @@ enum
 {
 	SCHED_XENTURRET_IDLE = LAST_SHARED_SCHEDULE,
 	SCHED_XENTURRET_ALERT,
+	// Nothing selects this one or FIRE. CHARGE_AND_FIRE does both.
 	SCHED_XENTURRET_CHARGING,
 	SCHED_XENTURRET_FIRE,
 	SCHED_XENTURRET_CHARGE_AND_FIRE,
@@ -144,6 +149,7 @@ BEGIN_DATADESC( CNPC_XenTurret )
 	DEFINE_OUTPUT( m_OnChargeEnd, "OnChargeEnd" ),
 	DEFINE_OUTPUT( m_OnAttackStart, "OnAttackStart" ),
 	DEFINE_OUTPUT( m_OnAttackEnd, "OnAttackEnd" ),
+	// The input names really start with "Input"
 	DEFINE_INPUTFUNC( FIELD_VOID, "InputDecreaseShield", InputDecreaseShield ),
 	DEFINE_INPUTFUNC( FIELD_VOID, "InputIncreaseShield", InputIncreaseShield ),
 	DEFINE_SOUNDPATCH( m_sndFire ),
@@ -214,6 +220,7 @@ inline void CNPC_XenTurret::Spawn( void )
 		m_hBeam->SetNoise( 8 );
 		m_hBeam->SetScrollRate( 50 );
 		m_hBeam->SetFrameRate( 10 );
+		// TurnOn hides a beam and TurnOff shows it (beam_shared.cpp)
 		m_hBeam->TurnOn();
 	}
 
@@ -376,6 +383,7 @@ inline int CNPC_XenTurret::SelectSchedule( void )
 		float flDist = ( GetAbsOrigin() - pPlayer->GetAbsOrigin() ).Length();
 		if ( flDist > m_fRangeOuter )
 		{
+			// Needs both conditions, so weak shots from outside RangeOuter don't alert it
 			if ( HasCondition( COND_LIGHT_DAMAGE ) && HasCondition( COND_HEAVY_DAMAGE ) )
 				return SCHED_XENTURRET_ALERT;
 
@@ -432,6 +440,7 @@ inline void CNPC_XenTurret::StartTask( const Task_t *pTask )
 			m_OnAttackStart.FireOutput( this, this );
 
 			m_hBeam->SetEndEntity( UTIL_GetLocalPlayer() );
+			// Shows the beam
 			m_hBeam->TurnOff();
 			m_hBeam->SetFireTime( gpGlobals->curtime );
 
@@ -487,9 +496,11 @@ inline void CNPC_XenTurret::RunTask( const Task_t *pTask )
 inline void CNPC_XenTurret::FireBeam( CBasePlayer *pPlayer )
 {
 	trace_t tr;
+	// Follows the player perfectly; only cover or leaving RangeInner helps
 	UTIL_TraceLine( m_hBeam->GetAbsStartPos(), pPlayer->GetAbsOrigin(), MASK_SHOT, this, COLLISION_GROUP_NONE, &tr );
 
 	m_hBeam->SetEndPos( tr.endpos );
+	// BeamDamage multiplies this by the time since its last call
 	m_hBeam->SetDamage( sk_xenturret_damage.GetFloat() );
 	m_hBeam->BeamDamage( &tr, DMG_SHOCK );
 }
@@ -502,6 +513,7 @@ inline void CNPC_XenTurret::HandleAnimEvent( animevent_t *pEvent )
 	if ( nEvent == AE_XENTURRET_CHARGE_TESLA )
 	{
 		CBasePlayer *pPlayer = UTIL_GetLocalPlayer();
+		// Goes through walls
 		if ( ( pPlayer->GetAbsOrigin() - GetAbsOrigin() ).Length() < sk_xenturret_tesla_damage_rad.GetFloat() )
 		{
 			CTakeDamageInfo info( this, this, sk_xenturret_tesla_damage.GetFloat(), DMG_SHOCK );

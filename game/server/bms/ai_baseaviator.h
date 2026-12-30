@@ -28,6 +28,9 @@ FORCEINLINE float ClampRange( float const &val, float const &minVal, float const
 // Retail layout: 0x2c bytes after BASE_NPC (0xe38-0xe64 on CAI_BaseNPC,
 // 0xed8-0xf04 on CAI_TrackPather). New virtuals in retail vtable order.
 //-----------------------------------------------------------------------------
+// Each think: pick a goal point, steer the velocity towards it, turn the body, animate (OverrideMove).
+// To make a flying NPC, derive from CAI_BaseFlyer and override GetMaxSpeed and GetLinearAccel. Both default to 0,
+// so without them it never moves.
 template < class BASE_NPC >
 class CAI_BaseAviator : public BASE_NPC
 {
@@ -44,8 +47,8 @@ public:
 	virtual void	Event_Killed( const CTakeDamageInfo &info );
 	virtual bool	OverrideMove( float flInterval );
 
-	virtual float	GetCeilingDistance( void )							{ return 64.0f; }
-	virtual float	GetGroundDistance( void )							{ return 128.0f; }
+	virtual float	GetCeilingDistance( void )							{ return 64.0f; }	// Units it stays below ceilings
+	virtual float	GetGroundDistance( void )							{ return 128.0f; }	// Units it stays above floors
 	virtual void	ValidateGoalPosition( Vector &vecGoal );
 #ifdef _MSC_VER
 	void			OffsetGoal( Vector &vecGoal, const Vector &vecDir, float flDistance );
@@ -68,24 +71,25 @@ public:
 	virtual float	GetMaxSpeedRatio( void );
 	virtual CBaseEntity *GetCurrentTarget( void );
 	virtual float	GetYawOffset( void )								{ return 0.0f; }
-	virtual float	GetMaxSpeed( void )									{ return 0.0f; }
-	virtual Vector	GetLinearAccel( void )								{ return vec3_origin; }
+	virtual float	GetMaxSpeed( void )									{ return 0.0f; }	// Units/s
+	virtual Vector	GetLinearAccel( void )								{ return vec3_origin; }	// Units/s^2: forward, right, up
+	// Min and max. Theta = angle in degrees, Vel = turning speed in deg/s.
 	virtual Vector2D GetThetaPitchLimit( void )							{ return Vector2D( -360, 360 ); }
 	virtual Vector2D GetThetaYawLimit( void )							{ return Vector2D( -360, 360 ); }
 	virtual Vector2D GetThetaRollLimit( void )							{ return Vector2D( -360, 360 ); }
 	virtual Vector2D GetVelPitchLimit( void )							{ return Vector2D( -360, 360 ); }
 	virtual Vector2D GetVelYawLimit( void )								{ return Vector2D( -360, 360 ); }
 	virtual Vector2D GetVelRollLimit( void )							{ return Vector2D( -360, 360 ); }
-	virtual Vector	GetMaxAngularAccel( void )							{ return Vector( 100, 200, 100 ); }
+	virtual Vector	GetMaxAngularAccel( void )							{ return Vector( 100, 200, 100 ); }	// Deg/s^2: pitch, yaw, roll
 
 protected:
-	Vector			m_vecIdealDirection;	// +0x00 (names unknown)
-	float			m_flIdealDistance;		// +0x0c
-	float			m_flNearAttackDistance;	// +0x10
+	Vector			m_vecIdealDirection;	// +0x00 Unit vector to the goal
+	float			m_flIdealDistance;		// +0x0c Units left to the goal
+	float			m_flNearAttackDistance;	// +0x10 Slows down inside this distance
 	float			m_flFarAttackDistance;	// +0x14
-	Vector			m_vecUnknown18;			// +0x18 angular acceleration
-	float			m_flSpeed;				// +0x24
-	EHANDLE			m_hCurTarget;			// +0x28
+	Vector			m_vecUnknown18;			// +0x18 Deg/s^2, see ComputeAngularVelocity
+	float			m_flSpeed;				// +0x24 Speed limit, not the current speed
+	EHANDLE			m_hCurTarget;			// +0x28 What it faces, see GetCurrentTarget
 };
 
 //-----------------------------------------------------------------------------
@@ -118,6 +122,7 @@ void CAI_BaseAviator<BASE_NPC>::Event_Killed( const CTakeDamageInfo &info )
 		IPhysicsObject *pPhysObj = this->VPhysicsGetObject();
 		if ( pPhysObj )
 		{
+			// Leftover debug text, prints when a swimmer with a physics object dies
 			Msg( "Float!\n" );
 			pPhysObj->SetBuoyancyRatio( 1.0f );
 		}
@@ -250,6 +255,7 @@ void CAI_BaseAviator<BASE_NPC>::ComputeDirection( Vector &vecIdeal )
 template < class BASE_NPC >
 void CAI_BaseAviator<BASE_NPC>::ComputeIdealAcceleration( Vector &vecAccel )
 {
+	// Brakes when closer than m_flNearAttackDistance
 	float flSpeed = GetSpeed() * std::min( 1.0f, m_flIdealDistance / m_flNearAttackDistance );
 	VectorScale( m_vecIdealDirection, flSpeed, vecAccel );
 	vecAccel -= this->GetAbsVelocity();
@@ -311,6 +317,7 @@ template < class BASE_NPC >
 void CAI_BaseAviator<BASE_NPC>::ApplyVelocity( Vector &vecVelocity )
 {
 	trace_t tr;
+	// Looks one second ahead
 	UTIL_TraceHull( this->GetAbsOrigin(), this->GetAbsOrigin() + vecVelocity, this->GetHullMins(), this->GetHullMaxs(), MASK_NPCSOLID, this, COLLISION_GROUP_NONE, &tr );
 
 	if ( tr.fraction < 1.0f )
@@ -445,6 +452,8 @@ void CAI_BaseAviator<BASE_NPC>::ComputeAngularVelocity( const float &flInterval 
 	vecJerk.z = clamp( ( flAccel - m_vecUnknown18.z ) / flInterval, -1000.0f, 1000.0f );
 #endif
 
+	// Aims to face the right way in about half a second. The turning force itself changes by at most 1000 deg/s^3, which
+	// is what makes turns look smooth.
 	m_vecUnknown18 += vecJerk * flInterval;
 
 	QAngle angVelocity;
@@ -490,6 +499,7 @@ float CAI_BaseAviator<BASE_NPC>::GetMaxSpeedRatio( void )
 template < class BASE_NPC >
 CBaseEntity *CAI_BaseAviator<BASE_NPC>::GetCurrentTarget( void )
 {
+	// IsValid stays true after the entity is removed. This then returns NULL, not the enemy.
 	if ( m_hCurTarget.IsValid() )
 		return m_hCurTarget.Get();
 

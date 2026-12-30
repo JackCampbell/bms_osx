@@ -1,6 +1,15 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
-// Purpose: Implements the headcrab, a tiny, jumpy alien parasite.
+// Purpose: All headcrabs, despite the file name:
+//			npc_headcrab			15 health, 10 damage per bite
+//			npc_headcrab_baby		the gonarch's babies: 8 health, 5 damage, die by themselves after 15 to 25 seconds
+//			npc_headcrab_fast		moves in bursts; health and damage of the normal one
+//			npc_headcrab_black, npc_headcrab_poison		the bite takes its victim down to 1 health
+//
+//			They leap at enemies 28 to 256 units away and only do damage by touching them in the air.
+//			Any DMG_CLUB hit (crowbar, bullsquid whip) kills one outright, acid does nothing to them, and all
+//			but the babies drown 4 seconds after entering water that reaches above their feet.
+//			They hate the player, humans, bullsquids and snarks. Numbers are the shipped ones from skill.cfg.
 //
 // TODO: make poison headcrab hop in response to nearby bullet impacts?
 //
@@ -42,6 +51,7 @@
 #define HEADCRAB_LEGS_GIB_COUNT		3
 #define HEADCRAB_ALL_GIB_COUNT		5
 
+// The burst movement of the fast and baby headcrabs, see their PrescheduleThink()
 #define HEADCRAB_RUNMODE_ACCELERATE		1
 #define HEADCRAB_RUNMODE_IDLE			2
 #define HEADCRAB_RUNMODE_DECELERATE		3
@@ -56,6 +66,7 @@ const float HEADCRAB_UNBURROWED_FOV = 0.5f;
 
 #define HEADCRAB_IGNORE_WORLD_COLLISION_TIME 0.5
 
+// Attack range of every headcrab. Fixed in code: the sk_headcrab_*_jump_dist lines in skill.cfg are commented out.
 const int HEADCRAB_MIN_JUMP_DIST = 28;
 const int HEADCRAB_MAX_JUMP_DIST = 256;
 
@@ -71,7 +82,9 @@ ConVar g_debug_headcrab( "g_debug_headcrab", "0", FCVAR_CHEAT );
 //------------------------------------
 // Spawnflags
 //------------------------------------
+// 65536: invisible and harmless until its hull no longer touches anything, for headcrabs inside other objects
 #define SF_HEADCRAB_START_HIDDEN		(1 << 16)
+// 131072: starts on the ceiling above, up to 512 units
 #define SF_HEADCRAB_START_HANGING		(1 << 17)
 
 
@@ -84,8 +97,8 @@ static const char *s_pPitchContext = "PitchContext";
 //-----------------------------------------------------------------------------
 // Animation events.
 //-----------------------------------------------------------------------------
-int AE_HEADCRAB_JUMPATTACK;
-int AE_HEADCRAB_JUMP_TELEGRAPH;
+int AE_HEADCRAB_JUMPATTACK;								// takes off
+int AE_HEADCRAB_JUMP_TELEGRAPH;							// from here the jump goes to where the enemy was at this moment
 int AE_POISONHEADCRAB_FLINCH_HOP;
 int AE_POISONHEADCRAB_FOOTSTEP;
 int AE_POISONHEADCRAB_THREAT_SOUND;
@@ -186,12 +199,13 @@ int ACT_HEADCRAB_CEILING_LAND;
 //-----------------------------------------------------------------------------
 // Skill settings.
 //-----------------------------------------------------------------------------
+// skill.cfg sets the normal and baby (bebcrab) values. The poison ones aren't in it and keep these defaults.
 ConVar	sk_headcrab_health( "sk_headcrab_health","25");
-ConVar	sk_headcrab_fast_health( "sk_headcrab_fast_health","25");
+ConVar	sk_headcrab_fast_health( "sk_headcrab_fast_health","25");	// not used, the fast one reads sk_headcrab_health
 ConVar	sk_headcrab_poison_health( "sk_headcrab_poison_health","25");
 ConVar	sk_headcrab_melee_dmg( "sk_headcrab_melee_dmg","25");
 ConVar	sk_bebcrab_melee_dmg( "sk_bebcrab_melee_dmg","8");
-ConVar	sk_headcrab_poison_npc_damage( "sk_headcrab_poison_npc_damage", "10" );
+ConVar	sk_headcrab_poison_npc_damage( "sk_headcrab_poison_npc_damage", "10" );	// only used with hl2_episodic 1, which is 0 here
 ConVar	sk_bebcrab_health( "sk_bebcrab_health","10");
 
 BEGIN_DATADESC( CBaseHeadcrab )
@@ -204,6 +218,7 @@ BEGIN_DATADESC( CBaseHeadcrab )
 	DEFINE_FIELD( m_flNextNPCThink, FIELD_TIME ),
 	DEFINE_FIELD( m_flIgnoreWorldCollisionTime, FIELD_TIME ),
 
+	// startburrowed: waits underground, invisible and unhurtable, and comes out when an enemy is in leap range
 	DEFINE_KEYFIELD( m_bStartBurrowed, FIELD_BOOLEAN, "startburrowed" ),
 	DEFINE_FIELD( m_bBurrowed, FIELD_BOOLEAN ),
 	DEFINE_FIELD( m_flBurrowTime, FIELD_TIME ),
@@ -215,10 +230,12 @@ BEGIN_DATADESC( CBaseHeadcrab )
 	DEFINE_FIELD( m_bHangingFromCeiling, FIELD_BOOLEAN ),
 	DEFINE_FIELD( m_flIlluminatedTime, FIELD_TIME ),
 
+	// Burrow needs a HINT_HEADCRAB_BURROW_POINT node 128 to 512 units away; BurrowImmediate digs in on the spot
 	DEFINE_INPUTFUNC( FIELD_VOID, "Burrow", InputBurrow ),
 	DEFINE_INPUTFUNC( FIELD_VOID, "BurrowImmediate", InputBurrowImmediate ),
 	DEFINE_INPUTFUNC( FIELD_VOID, "Unburrow", InputUnburrow ),
 	DEFINE_INPUTFUNC( FIELD_VOID, "StartHangingFromCeiling", InputStartHangingFromCeiling ),
+	// Does nothing: IsHangingFromCeiling() always returns false in this game
 	DEFINE_INPUTFUNC( FIELD_VOID, "DropFromCeiling", InputDropFromCeiling ),
 
 	// Function Pointers
@@ -516,6 +533,8 @@ void CBaseHeadcrab::ThrowThink( void )
 //			vecPos - Position to jump at, ignored if bRandom is set to true.
 //			bThrown - 
 //-----------------------------------------------------------------------------
+// Solves for the arc that comes down on vecPos: peak 24 to 120 units up (400 if thrown), at most 650 units/s
+// (1000 if thrown). bThrown comes from ThrowAt(), which nothing calls.
 void CBaseHeadcrab::JumpAttack( bool bRandomJump, const Vector &vecPos, bool bThrown )
 {
 	Vector vecJumpVel;
@@ -773,6 +792,7 @@ void CBaseHeadcrab::RunTask( const Task_t *pTask )
 			break;
 
 		case TASK_HEADCRAB_DROWN:
+			// 4 seconds after TASK_HEADCRAB_DROWN started, set in StartTask()
 			if( gpGlobals->curtime > m_flTimeDrown )
 			{
 				OnTakeDamage( CTakeDamageInfo( this, this, m_iHealth * 2, DMG_DROWN ) );
@@ -808,6 +828,7 @@ void CBaseHeadcrab::RunTask( const Task_t *pTask )
 				}
 				else if ( Classify() == CLASS_BABYCRAB )
 				{
+					// Babies rest after every leap. The others only have the 0 to 0.5 s wait at the end of their attack schedule.
 					m_flNextAttack = gpGlobals->curtime + 2.5f;
 				}
 			}
@@ -998,6 +1019,7 @@ void CBaseHeadcrab::LeapTouch( CBaseEntity *pOther )
 
 //-----------------------------------------------------------------------------
 //-----------------------------------------------------------------------------
+// Bite damage: change it here or with sk_headcrab_melee_dmg. CBabyCrab has its own version of this function.
 int CBaseHeadcrab::CalcDamageInfo( CTakeDamageInfo *pInfo )
 {
 	pInfo->Set( this, this, sk_headcrab_melee_dmg.GetFloat(), DMG_SLASH );
@@ -1607,6 +1629,7 @@ int CBaseHeadcrab::RangeAttack1Conditions( float flDot, float flDist )
 		return 0;
 
 	// When we're burrowed ignore facing, because when we unburrow we'll cheat and face our enemy.
+	// 0.65 = the enemy may be up to 49 degrees off
 	if ( !m_bBurrowed && ( flDot < 0.65 ) )
 		return COND_NOT_FACING_ATTACK;
 
@@ -1839,6 +1862,8 @@ int CBaseHeadcrab::TranslateSchedule( int scheduleType )
 		case SCHED_FAIL_TAKE_COVER:
 			return SCHED_ALERT_FACE;
 
+		// It sees an enemy it can't reach: hop at it from below if it stands 128 to 512 units higher and less than
+		// 384 away on the ground, otherwise wander
 		case SCHED_CHASE_ENEMY_FAILED:
 			{
 				if( !GetEnemy() )
@@ -2685,6 +2710,7 @@ int CFastHeadcrab::TranslateSchedule( int scheduleType )
 		break;
 
 	case SCHED_CHASE_ENEMY:
+		// At most four of a squad chase, the others wander
 		if ( !OccupyStrategySlotRange( SQUAD_SLOT_ENGAGE1, SQUAD_SLOT_ENGAGE4 ) )
 			return SCHED_PATROL_WALK;
 		break;
@@ -2763,6 +2789,7 @@ void CFastHeadcrab::StartTask( const Task_t *pTask )
 
 			vecDir = ( vecRight + ( vecForward * 2 ) );
 			VectorNormalize( vecDir );
+			// No schedule contains TASK_HEADCRAB_HOP_ASIDE, so this sideways hop never happens (nor the baby's)
 			vecDir *= 150.0;
 
 			// This could be a problem. Since I'm adjusting the headcrab's gravity for flight, this check actually
@@ -3073,6 +3100,7 @@ void CBabyCrab::JumpAttack( bool bRandomJump, const Vector &vecPos, bool bThrown
 		}
 
 		height += additionalHeight;
+		// height is always 24 or more here, so babies leap in a flat arc that peaks at 20 units
 		height = MIN( 20.0f, height );
 
 		// NOTE: This equation here is from vf^2 = vi^2 + 2*a*d
@@ -3118,6 +3146,7 @@ void CBabyCrab::Spawn( void )
 	SetModel( "models/xenians/bebcrab.mdl" );
 	SetModelScale( 1.0f );
 	SetViewOffset( Vector( 6, 0, 11 ) );
+	// Meant to see all around, but BaseClass::Spawn() below sets it back to 0.5 (60 degrees to each side)
 	m_flFieldOfView = -1.0f;
 
 	BaseClass::Spawn();
@@ -3129,6 +3158,7 @@ void CBabyCrab::Spawn( void )
 
 	m_iRunMode = HEADCRAB_RUNMODE_IDLE;
 	m_flPauseTime = 999999;
+	// Not in the DATADESC, so it is 0 after loading a save and every baby dies at once
 	m_flDieTime = gpGlobals->curtime + RandomInt( 15, 25 );
 
 	NPCInit();
@@ -3205,6 +3235,7 @@ void CBabyCrab::PrescheduleThink( void )
 {
 	if ( gpGlobals->curtime > m_flDieTime )
 	{
+		// Every think from then on, so with 8 health the first one kills
 		CTakeDamageInfo info( this, this, 12.0f, DMG_DIRECT );
 		TakeDamage( info );
 		return;
@@ -3279,6 +3310,7 @@ void CBabyCrab::PrescheduleThink( void )
 			break;
 		}
 
+		// Replaces everything worked out above: only the animation speeds up and slows down, not the crab
 		m_flGroundSpeed = 1000.0f;
 	}
 	else
@@ -3474,6 +3506,7 @@ int CBabyCrab::TranslateSchedule( int scheduleType )
 	return BaseClass::TranslateSchedule( scheduleType );
 }
 
+// The base class's rules; the CLASS_BABYCRAB test keeps babies from drowning
 int CBabyCrab::SelectSchedule( void )
 {
 #ifdef BMS_WIN32_SERVER
@@ -3871,6 +3904,8 @@ int CBlackHeadcrab::SelectSchedule( void )
 //-----------------------------------------------------------------------------
 // Purpose: Black headcrab's touch attack damage. Evil!
 //-----------------------------------------------------------------------------
+// The bite never kills. It does the normal damage, then poison takes the victim to 1 health; players get the
+// poison part back over time.
 void CBlackHeadcrab::TouchDamage( CBaseEntity *pOther )
 {
 	if ( pOther->m_iHealth > 1 )
@@ -3914,6 +3949,7 @@ void CBlackHeadcrab::TouchDamage( CBaseEntity *pOther )
 //			flVelocityScale - A multiplier for our ejection velocity.
 //			pEnemy - Who we should acquire as our enemy. Usually our zombie host's enemy.
 //-----------------------------------------------------------------------------
+// Not called by any zombie in this game
 void CBlackHeadcrab::Eject( const QAngle &vecAngles, float flVelocityScale, CBaseEntity *pEnemy )
 {
 	SetGroundEntity( NULL );
@@ -3961,6 +3997,7 @@ void CBlackHeadcrab::EjectTouch( CBaseEntity *pOther )
 // Purpose: Puts us in a state in which we just want to hide. We'll stop
 //			hiding after the given duration.
 //-----------------------------------------------------------------------------
+// Runs for cover, and lies in ambush once it finds some. Started by flinching (2 to 5 seconds).
 void CBlackHeadcrab::Panic( float flDuration )
 {
 	m_flPanicStopTime = gpGlobals->curtime + flDuration;

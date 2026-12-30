@@ -13,6 +13,7 @@
 #include "ai_basenpc.h"
 #include "physics_bone_follower.h"
 
+// Blind: it strikes at sounds. npc_xentacle (npc_xentacle.cpp) derives from this and works quite differently.
 class CNPC_Tentacle : public CAI_BaseNPC
 {
 	DECLARE_CLASS( CNPC_Tentacle, CAI_BaseNPC );
@@ -72,18 +73,18 @@ protected:
 	enum
 	{
 		TASK_TENTACLE_ATTACK_SAVEPOSITION = LAST_SHARED_TASK,
-		TASK_TENTACLE_RANDOM_SAVEPOSITION,
+		TASK_TENTACLE_RANDOM_SAVEPOSITION,				// In no schedule, so never runs
 		TASK_TENTACLE_IDLE,
 		NEXT_TASK,
 	};
 
-	float	m_flInitialYaw;
-	float	m_flMaxYaw;
-	float	m_flNextLevelChange;
+	float	m_flInitialYaw;								// Direction placed in the map
+	float	m_flMaxYaw;									// Turns at most this far to either side of it (67.5)
+	float	m_flNextLevelChange;						// Only matters to the unused random task
 	float	m_flNextSong;
-	float	m_flNextSweep;
+	float	m_flNextSweep;								// Never read
 	float	m_flNextGrenadeInteruptCheck;
-	int		m_iLevel;
+	int		m_iLevel;									// Strike height 0 to 3, see GetZFromLevel
 
 	CBoneFollowerManager	m_BoneFollowerManager;
 };

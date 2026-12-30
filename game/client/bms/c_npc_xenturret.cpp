@@ -12,6 +12,9 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
+// Not used by the game: the server turret (npc_xenturret.cpp) has no network class of its own, so this class is never
+// created and these cvars change nothing.
+
 ConVar sk_xenturret_tesla_minBeam_count( "sk_xenturret_tesla_minBeam_count", "2", FCVAR_CHEAT );
 ConVar sk_xenturret_tesla_maxBeam_count( "sk_xenturret_tesla_maxBeam_count", "9", FCVAR_CHEAT );
 ConVar sk_xenturret_tesla_beamwidth_min( "sk_xenturret_tesla_beamwidth_min", "2", FCVAR_CHEAT );

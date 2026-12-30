@@ -1,5 +1,17 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 
+// Purpose: Houndeyes. One class, three entities, told apart by m_eHoundeyeType:
+//			npc_houndeye			sonic blast that damages and pushes
+//			npc_houndeye_knockback	the big one: a far harder push, but its blast does no damage
+//			npc_houndeye_suicide	explodes when it reaches an enemy or takes any damage at all
+//
+//			A blast starts within sk_houndeye_blast_radius (156 units shipped, skill.cfg) but hits enemies
+//			within 1.5 times that, through walls, and at full damage out to the edge. At least 4 seconds between
+//			blasts, which it spends running for cover if it sees its enemy, and at most two squad members
+//			attack at once.
+//			They hate the player, humans, machines and snarks.
+//			All of them die if they stand in water deeper than their feet (CAI_DrowningBehavior).
+
 #include "cbase.h"
 #include "particle_parse.h"
 #include "ai_behavior.h"
@@ -13,23 +25,26 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
+// The shipped values come from skill.cfg. The settings it doesn't have keep the default given here:
+// sk_houndeye_knockback_blast_damage, sk_houndeye_blast_delay and sk_houndeye_suicide_dmg.
 ConVar sk_houndeye_health( "sk_houndeye_health", "0", 0 );
-ConVar sk_houndeye_health_knockback( "sk_houndeye_health_knockback", "0", 0 );
+ConVar sk_houndeye_health_knockback( "sk_houndeye_health_knockback", "0", 0 );	// 110 shipped; the other two have sk_houndeye_health, 50
 ConVar sk_houndeye_blast_damage( "sk_houndeye_blast_dmg", "0", 0 );
-ConVar sk_houndeye_knockback_blast_damage( "sk_houndeye_knockback_blast_damage", "0", 0 );
-ConVar sk_houndeye_blast_force( "sk_houndeye_blast_force", "0", 0 );
-ConVar sk_houndeye_blast_force_knockback_variant( "sk_houndeye_blast_force_knockback_variant", "2200", 0 );
-ConVar sk_houndeye_blast_punch_angle( "sk_houndeye_punch_angle", "0", 0 );
+ConVar sk_houndeye_knockback_blast_damage( "sk_houndeye_knockback_blast_damage", "0", 0 );	// does nothing, see Knockback()
+ConVar sk_houndeye_blast_force( "sk_houndeye_blast_force", "0", 0 );	// push in units/s at point blank, 300 shipped; players only
+ConVar sk_houndeye_blast_force_knockback_variant( "sk_houndeye_blast_force_knockback_variant", "2200", 0 );	// 1700 shipped
+ConVar sk_houndeye_blast_punch_angle( "sk_houndeye_punch_angle", "0", 0 );	// view kick in degrees at point blank
 ConVar sk_houndeye_blast_punch_angle_knockback_variant( "sk_houndeye_punch_angle_knockback_variant", "35", 0 );
 ConVar sk_houndeye_blast_radius( "sk_houndeye_blast_radius", "0", 0 );
-ConVar sk_houndeye_blast_delay( "sk_houndeye_blast_delay", "4", 0 );
+ConVar sk_houndeye_blast_delay( "sk_houndeye_blast_delay", "4", 0 );	// seconds between two blasts of one houndeye
+// Multiply the damage it takes from each kind of hit; all 1 as shipped
 ConVar sk_houndeye_bullet_dmg_scale( "sk_houndeye_bullet_dmg_scale", "0", 0 );
 ConVar sk_houndeye_357_dmg_scale( "sk_houndeye_357_dmg_scale", "0", 0 );
 ConVar sk_houndeye_buckshot_dmg_scale( "sk_houndeye_buckshot_dmg_scale", "0", 0 );
 ConVar sk_houndeye_blunt_dmg_scale( "sk_houndeye_blunt_dmg_scale", "0", 0 );
-ConVar sk_houndeye_suicide_radius( "sk_houndeye_suicide_radius", "150", 0 );
+ConVar sk_houndeye_suicide_radius( "sk_houndeye_suicide_radius", "150", 0 );	// 60 shipped
 ConVar sk_houndeye_suicide_dmg( "sk_houndeye_suicide_dmg", "50", 0 );
-ConVar bm_sv_houndeye_tinnitus( "sv_houndeye_tinnitus", "0", FCVAR_ARCHIVE );
+ConVar bm_sv_houndeye_tinnitus( "sv_houndeye_tinnitus", "0", FCVAR_ARCHIVE );	// 1 = a blast also makes the player's ears ring
 #include "props.h"
 #include "world.h"
 #include "hl2_shareddefs.h"
@@ -37,9 +52,9 @@ ConVar bm_sv_houndeye_tinnitus( "sv_houndeye_tinnitus", "0", FCVAR_ARCHIVE );
 #define HOUNDEYE_SUICIDE	1
 #define HOUNDEYE_KNOCKBACK	2
 
-int ACT_HOUNDEYE_PORTAL_LEAP;
-int AE_HOUND_PRE_RANGE_ATTACK1;
-int AE_HOUND_RANGE_ATTACK1;
+int ACT_HOUNDEYE_PORTAL_LEAP;							// not used: leaps out of an env_xen_portal play ACT_GLIDE
+int AE_HOUND_PRE_RANGE_ATTACK1;							// start of the charge: sound only, but the suicide type explodes here already
+int AE_HOUND_RANGE_ATTACK1;								// the blast itself
 
 class CNPC_Houndeye : public CAI_BehaviorHost<CAI_BaseNPC>
 {
@@ -86,9 +101,9 @@ public:
 
 private:
 	CAI_DrowningBehavior	m_DrowningBehavior;	// 0xe58
-	CAI_ForceLeapBehavior	m_ForceLeapBehavior;	// 0xe6c
+	CAI_ForceLeapBehavior	m_ForceLeapBehavior;	// 0xe6c	// lets env_xen_portal throw it out of the portal
 	CAI_AssaultBehavior	m_AssaultBehavior;	// 0xe90
-	EHANDLE	m_hBlocker;	// 0xec4
+	EHANDLE	m_hBlocker;	// 0xec4						// last physics prop that was in its way
 	int	m_eHoundeyeType;	// 0xec8
 	float	m_flNextIdleSound;	// 0xecc
 	bool	m_bEnableMemoryUpdateEveryFrame = false;	// 0xed0
@@ -193,6 +208,7 @@ inline void CNPC_Houndeye::Event_Killed( CTakeDamageInfo const& a0 )
 {
 	StopParticleEffects( this );
 
+	// Killed by a head shot: switch to the burst eye
 	if ( LastHitGroup() == HITGROUP_HEAD )
 	{
 		SetBodygroup( FindBodygroupByName( "eye" ), 1 );
@@ -210,6 +226,7 @@ inline void CNPC_Houndeye::StartTouch( CBaseEntity* a0 )
 {
 	BaseClass::StartTouch( a0 );
 
+	// Touching anything it hates sets it off, no attack animation needed
 	if ( m_eHoundeyeType == HOUNDEYE_SUICIDE && IRelationType( a0 ) == D_HT )
 	{
 		HoundeyeSuicide();
@@ -218,6 +235,7 @@ inline void CNPC_Houndeye::StartTouch( CBaseEntity* a0 )
 
 void CNPC_Houndeye::HoundeyeSuicide()
 {
+	// It only kills itself here. The explosion comes from Event_Killed(), so shooting one sets it off just the same.
 	CTakeDamageInfo info( GetWorldEntity(), GetWorldEntity(), Vector( 0, 0, 1024 ), GetAbsOrigin(), 8192.0f, DMG_ALWAYSGIB | DMG_SONIC | DMG_SHOCK | DMG_BLAST );
 	TakeDamage( info );
 }
@@ -317,6 +335,7 @@ inline bool CNPC_Houndeye::BecomeRagdoll( CTakeDamageInfo const& a0, Vector cons
 
 inline void CNPC_Houndeye::NPCThink()
 {
+	// Always knows where its enemy is, seen or not. Without an enemy it picks the player.
 	if ( m_bEnableMemoryUpdateEveryFrame )
 	{
 		if ( GetEnemy() )
@@ -342,6 +361,7 @@ inline int CNPC_Houndeye::SelectSchedule()
 	return BaseClass::SelectSchedule();
 }
 
+// Path blocked by a physics prop within half the blast radius: blast it out of the way
 inline int CNPC_Houndeye::SelectFailSchedule( int a0, int a1, int a2 )
 {
 	if ( m_hBlocker && IsPathTaskFailure( (AI_TaskFailureCode_t)a2 ) )
@@ -375,6 +395,7 @@ inline void CNPC_Houndeye::StartTask( Task_t const* a0 )
 
 inline void CNPC_Houndeye::BuildScheduleTestBits()
 {
+	// Removes the schedule's interrupts, so a started attack is carried through
 	if ( IsCurSchedule( SCHED_RANGE_ATTACK1 ) )
 	{
 		ClearCustomInterruptConditions();
@@ -453,6 +474,7 @@ inline int CNPC_Houndeye::RangeAttack1Conditions( float a0, float a1 )
 		return COND_NONE;
 
 	float flMaxRange = InnateRange1MaxRange();
+	// Must face the enemy within 60 degrees to start, or 90 for the suicide type. The blast itself goes all around.
 	float flMinDot = ( m_eHoundeyeType == HOUNDEYE_SUICIDE ) ? 0.0f : m_flFieldOfView;
 	if ( a1 > flMaxRange )
 		return COND_TOO_FAR_TO_ATTACK;
@@ -471,6 +493,7 @@ inline float CNPC_Houndeye::InnateRange1MaxRange()
 	return sk_houndeye_blast_radius.GetFloat();
 }
 
+// Only two squad members get to attack at a time, the rest turn to face the enemy
 inline bool CNPC_Houndeye::UseAttackSquadSlots()
 {
 	return true;
@@ -504,6 +527,8 @@ inline void CNPC_Houndeye::InputAssault( inputdata_t &inputdata )
 	m_AssaultBehavior.SetParameters( AllocPooledString( inputdata.value.String() ), CUE_DONT_WAIT, RALLY_POINT_SELECT_DEFAULT );
 }
 
+// Damage doesn't fall off with distance and isn't blocked by walls. The push and view kick do fall off, and
+// are weakest for a player at the houndeye's side. Other NPCs are only hit if the houndeye hates them.
 inline void CNPC_Houndeye::DoSonicBlast( float flScale )
 {
 	CTakeDamageInfo info;
@@ -569,6 +594,7 @@ inline void CNPC_Houndeye::DoSonicBlast( float flScale )
 	DispatchParticleEffect( "houndeye_sonic_attack", PATTACH_ABSORIGIN, this );
 }
 
+// Unlike the blast this hurts everything around it, friends too, less with distance, and walls block it
 inline void CNPC_Houndeye::Explode()
 {
 	EmitSound( "npc_houndeye.Blast" );
@@ -586,6 +612,8 @@ inline void CNPC_Houndeye::Explode()
 	DispatchParticleEffect( "houndeye_explosion", tr.endpos, GetAbsAngles() );
 }
 
+// Only throws players: the damage is filled in, but nothing ever calls TakeDamage() with it.
+// The 30 unit lift gets the player off the ground so friction can't stop the push.
 inline void CNPC_Houndeye::Knockback()
 {
 	CTakeDamageInfo info;
@@ -674,6 +702,7 @@ BEGIN_DATADESC( CNPC_Houndeye )	// base CAI_BaseNPC
 	DEFINE_FIELD( m_hBlocker, FIELD_EHANDLE ),	// +0xec4
 	DEFINE_FIELD( m_eHoundeyeType, FIELD_INTEGER ),	// +0xec8
 	DEFINE_KEYFIELD( m_bEnableMemoryUpdateEveryFrame, FIELD_BOOLEAN, "m_bEnableMemoryUpdateEveryFrame" ),	// +0xed0
+	// Assault takes the name of an assault_rallypoint. The other two inputs really do have "Input" in their names.
 	DEFINE_INPUTFUNC( FIELD_STRING, "Assault", InputAssault ),
 	DEFINE_INPUTFUNC( FIELD_VOID, "InputEnableMemUpdatePerFrame", InputEnableMemUpdatePerFrame ),
 	DEFINE_INPUTFUNC( FIELD_VOID, "InputDisableMemUpdatePerFrame", InputDisableMemUpdatePerFrame ),

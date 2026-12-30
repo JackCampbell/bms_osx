@@ -10,15 +10,20 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-ConVar sk_ichthyosaur_health( "sk_ichthyosaur_health", "0", 0 );
-ConVar sk_ichthyosaur_melee_dmg( "sk_ichthyosaur_melee_dmg", "0", 0 );
-ConVar sk_ichthyosaur_max_linear_speed( "sk_ichthyosaur_max_linear_speed", "0", 0 );
+// Swims at its enemy and bites within 128 units, then swims on at full speed until the 5 s bite delay is over.
+// It can only reach enemies that are in water. Steering is shared: ai_baseswimmer.cpp for water, ai_baseaviator.h
+// for flight.
+
+ConVar sk_ichthyosaur_health( "sk_ichthyosaur_health", "0", 0 );	// 295 shipped (skill.cfg)
+ConVar sk_ichthyosaur_melee_dmg( "sk_ichthyosaur_melee_dmg", "0", 0 );	// 20 shipped, tripled per bite = 60
+ConVar sk_ichthyosaur_max_linear_speed( "sk_ichthyosaur_max_linear_speed", "0", 0 );	// 600 units/s shipped
+// Acceleration forward, sideways and up: 512, 256 and 256 units/s^2 shipped
 ConVar sk_ichthyosaur_max_linear_accel_f( "sk_ichthyosaur_max_linear_accel_f", "0", 0 );
 ConVar sk_ichthyosaur_max_linear_accel_r( "sk_ichthyosaur_max_linear_accel_r", "0", 0 );
 ConVar sk_ichthyosaur_max_linear_accel_u( "sk_ichthyosaur_max_linear_accel_u", "0", 0 );
 
-#define ICH_AE_BITE			11
-#define ICH_AE_BITE_START	12
+#define ICH_AE_BITE			11							// Deals the bite damage
+#define ICH_AE_BITE_START	12							// Growl only
 
 static int ACT_ICH_THRASH;
 static int ACT_ICH_BITE_HIT;
@@ -26,6 +31,7 @@ static int ACT_ICH_BITE_MISS;
 
 enum
 {
+	// Neither schedule has a definition, and nothing selects them. Biting uses the standard SCHED_MELEE_ATTACK1.
 	SCHED_ICH_CIRCLE_ENEMY = LAST_SHARED_SCHEDULE,	// 88
 	SCHED_ICH_MELEE_ATTACK1,	// 89
 };
@@ -98,7 +104,7 @@ void CNPC_Ichthyosaur::Spawn()
 	SetBloodColor( BLOOD_COLOR_RED );
 
 	m_iHealth = sk_ichthyosaur_health.GetFloat();
-	m_flFieldOfView = -1.0f;
+	m_flFieldOfView = -1.0f;							// Sees all round
 	SetState( NPC_STATE_NONE );
 
 	CapabilitiesAdd( bits_CAP_INNATE_MELEE_ATTACK1 );
@@ -152,10 +158,12 @@ void CNPC_Ichthyosaur::HandleAnimEvent( animevent_t *pEvent )
 			VectorNormalize( vecDir );
 
 			CBaseEntity *pHurt = CheckTraceHullAttack( GetAbsOrigin(), GetAbsOrigin() + vecDir * m_flFarAttackDistance, Vector( -32, -32, -32 ), Vector( 32, 32, 32 ), 0, DMG_CLUB );
+			// A miss sets no delay, so it can try again at once
 			if ( !pHurt )
 				return;
 
 			CTakeDamageInfo info( this, this, sk_ichthyosaur_melee_dmg.GetFloat(), DMG_CLUB );
+			// The real bite damage: three times the cvar
 			info.SetDamage( sk_ichthyosaur_melee_dmg.GetFloat() * 3.0f );
 			CalculateMeleeDamageForce( &info, GetAbsVelocity(), pHurt->GetAbsOrigin() );
 			pHurt->TakeDamage( info );
@@ -170,6 +178,7 @@ void CNPC_Ichthyosaur::HandleAnimEvent( animevent_t *pEvent )
 
 					float flScale = ( 1.0f - DotProduct( pPlayer->BodyDirection3D(), BodyDirection3D() ) ) * 150.0f;
 					vecPush *= flScale;
+					// Shoves the player down, deeper into the water
 					vecPush.z -= 300.0f;
 					pPlayer->ApplyAbsVelocityImpulse( vecPush );
 
@@ -181,6 +190,7 @@ void CNPC_Ichthyosaur::HandleAnimEvent( animevent_t *pEvent )
 				}
 			}
 
+// 5 s until the next bite
 #ifdef BMS_WIN32_SERVER
 			m_flNextAttack = gpGlobals->curtime + 5.0f;
 #else
@@ -280,6 +290,7 @@ int CNPC_Ichthyosaur::MeleeAttack1Conditions( float flDot, float flDist )
 	if ( flDist > m_flFarAttackDistance )
 		return COND_TOO_FAR_TO_ATTACK;
 
+	// About 41 degrees either side
 	if ( flDot < 0.75f )
 		return COND_NONE;
 
@@ -296,6 +307,7 @@ float CNPC_Ichthyosaur::GetGroundDistance()
 
 void CNPC_Ichthyosaur::ComputeIdealAcceleration( Vector& vecAccel )
 {
+	// While waiting for the next bite it doesn't slow down near its goal, so it overshoots and circles back
 	if ( !CanMeleeAttack() )
 	{
 		SetSpeed( GetMaxSpeed() );
@@ -393,6 +405,7 @@ Vector2D CNPC_Ichthyosaur::GetVelRollLimit()
 
 Vector CNPC_Ichthyosaur::GetMaxAngularAccel()
 {
+// deg/s^2 (pitch, yaw, roll). Turns four times as hard when it is ready to bite.
 #ifdef _MSC_VER
 	float flScale = CanMeleeAttack() ? 4.0f : 1.0f;
 	return Vector( 270.0f * flScale, 270.0f * flScale, 180.0f * flScale );
@@ -411,6 +424,7 @@ Vector CNPC_Ichthyosaur::GetMaxAngularAccel()
 
 Activity CNPC_Ichthyosaur::TranslateActivity( Activity baseAct )
 {
+	// One swim loop for everything. SetPoses changes its playback speed.
 	if ( baseAct == ACT_FLY || baseAct == ACT_IDLE || baseAct == ACT_WALK )
 		return ACT_RUN;
 

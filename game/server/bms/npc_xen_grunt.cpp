@@ -1,6 +1,13 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Xen alien grunt (behavior tree driven)
+// Purpose: npc_xen_grunt, the grunt of the Xen chapters. 165 health, hornets at 96-6144 units, claw within 64,
+//			jump claw 64-192. It can jump, dodge sideways when aimed at and fire swarms of hornets.
+//
+// What it does next is decided by a behaviour tree script, not by SelectSchedule: the map keys
+// "mainbehaviortreename" and "assaultbehaviortreename" (ai_behaviortreehost.h) name the script files. This file
+// supplies the conditions, tasks and attacks those scripts use.
+//
+// skill.cfg only sets the two viewpunch cvars, so all other defaults here are the real values.
 //
 //=============================================================================//
 
@@ -20,12 +27,14 @@
 #include "tier0/memdbgon.h"
 
 ConVar sk_xen_grunt_health( "sk_xen_grunt_health", "165.0", 0 );
+// The shot count counts attack animations, not hornets. Intervals and rests are in seconds.
 ConVar sk_xen_grunt_burst_interval_min( "sk_xen_grunt_burst_interval_min", "0.125", 0 );
 ConVar sk_xen_grunt_burst_interval_max( "sk_xen_grunt_burst_interval_max", "0.175", 0 );
 ConVar sk_xen_grunt_burst_shot_count_min( "sk_xen_grunt_burst_shot_count_min", "8", 0 );
 ConVar sk_xen_grunt_burst_shot_count_max( "sk_xen_grunt_burst_shot_count_max", "12", 0 );
 ConVar sk_xen_grunt_shot_rest_interval_min( "sk_xen_grunt_shot_rest_interval_min", "0.5", 0 );
 ConVar sk_xen_grunt_shot_rest_interval_max( "sk_xen_grunt_shot_rest_interval_max", "0.75", 0 );
+// Limits for jumps along jump links, in units. After a jump it waits 3.5 to 7 s before the next one.
 ConVar sk_xen_grunt_jump_rise_maximum( "sk_xen_grunt_jump_rise_maximum", "192.0", 0 );
 ConVar sk_xen_grunt_jump_distance_maximum( "sk_xen_grunt_jump_distance_maximum", "512.0", 0 );
 ConVar sk_xen_grunt_jump_drop_maximum( "sk_xen_grunt_jump_drop_maximum", "384.0", 0 );
@@ -35,6 +44,7 @@ ConVar sk_xen_grunt_jump_cooldown_minimum( "sk_xen_grunt_jump_cooldown_minimum",
 ConVar sk_xen_grunt_jump_cooldown_maximum( "sk_xen_grunt_jump_cooldown_maximum", "7.0", 0 );
 ConVar sk_xen_grunt_range1_distance_minimum( "sk_xen_grunt_range1_distance_minimum", "96.0", 0 );
 ConVar sk_xen_grunt_range1_distance_maximum( "sk_xen_grunt_range1_distance_maximum", "6144.0", 0 );
+// The cone_angle cvars are cosines, not angles: 0.866 is 30 degrees to either side, 0.793 is 37.5.
 ConVar sk_xen_grunt_range1_cone_angle( "sk_xen_grunt_range1_cone_angle", "0.86602540378443864676372317075294", 0 );
 ConVar sk_xen_grunt_melee1_distance_minimum( "sk_xen_grunt_melee1_distance_minimum", "0.0", 0 );
 ConVar sk_xen_grunt_melee1_distance_maximum( "sk_xen_grunt_melee1_distance_maximum", "64.0", 0 );
@@ -48,12 +58,14 @@ ConVar sk_xen_grunt_melee_trace_distance( "sk_xen_grunt_melee_trace_distance", "
 ConVar sk_xen_grunt_melee_force( "sk_xen_grunt_melee_force", "512.0", 0 );
 ConVar sk_xen_grunt_melee_viewpunch_low( "sk_xen_grunt_melee_viewpunch_low", "0", 0 );
 ConVar sk_xen_grunt_melee_viewpunch_high( "sk_xen_grunt_melee_viewpunch_high", "0", 0 );
+// Swarm mode: 4 hornets per shot in a circle of 12 units, twice as many shots per burst, twice as long rests.
 ConVar sk_xen_grunt_hornet_swarm_projectiles_amount( "sk_xen_grunt_hornet_swarm_projectiles_amount", "4", 0 );
 ConVar sk_xen_grunt_hornet_swarm_projectiles_offset_radius( "sk_xen_grunt_hornet_swarm_projectiles_offset_radius", "12.0", 0 );
 ConVar sk_xen_grunt_hornet_swarm_burst_interval_scale( "sk_xen_grunt_hornet_swarm_burst_interval_scale", "1.0", 0 );
 ConVar sk_xen_grunt_hornet_swarm_burst_shot_count_scale( "sk_xen_grunt_hornet_swarm_burst_shot_count_scale", "2.0", 0 );
 ConVar sk_xen_grunt_hornet_swarm_shot_rest_interval_scale( "sk_xen_grunt_hornet_swarm_shot_rest_interval_scale", "2.0", 0 );
 ConVar sk_xen_grunt_hornet_swarm_radius_scale( "sk_xen_grunt_hornet_swarm_radius_scale", "1.5", 0 );
+// Dodge check every 1.75 to 5.25 s, see UpdateEnemyGunDirectionAvoidance. Chance is 0 to 1.
 ConVar sk_xen_grunt_dodge_chance( "sk_xen_grunt_dodge_chance", "1.0", 0 );
 ConVar sk_xen_grunt_dodge_span_abosolute_minimum( "sk_xen_grunt_dodge_span_abosolute_minimum", "0.5625", 0 );
 ConVar sk_xen_grunt_dodge_span_randomization_minimum( "sk_xen_grunt_dodge_span_randomization_minimum", "1.75", 0 );
@@ -71,16 +83,18 @@ extern bool BreakOrDropPlayerHeldItem( CBaseEntity *pBreaker, CBaseEntity *pHeld
 
 enum
 {
+	// Switch swarm mode for all following shots. Only behaviour tree scripts use these tasks.
 	TASK_XEN_GRUNT_RANGE_ATTACK1_SWARM_DISABLE = LAST_SHARED_TASK + 22,
 	TASK_XEN_GRUNT_RANGE_ATTACK1_SWARM_ENABLE,
 };
 
 enum
 {
+	// For the behaviour tree: at most one of the two dodge conditions is set.
 	COND_XEN_GRUNT_WANT_DODGE_LEFT = LAST_SHARED_CONDITION,
 	COND_XEN_GRUNT_WANT_DODGE_RIGHT,
-	COND_XEN_GRUNT_HEALTH_MEDIUM,
-	COND_XEN_GRUNT_HEALTH_LOW,
+	COND_XEN_GRUNT_HEALTH_MEDIUM,						// 35% to 66% health
+	COND_XEN_GRUNT_HEALTH_LOW,							// Below 35% health
 };
 
 class CNPC_XenGrunt;
@@ -264,6 +278,7 @@ bool CNPC_XenGrunt::ValidEyeTarget( const Vector &lookTargetPos )
 //-----------------------------------------------------------------------------
 float CNPC_XenGrunt::MaxYawSpeed()
 {
+	// Swarm mode turns four times slower, so the player can run around it
 	float flScale = m_bIsSwarmingEnabled ? 0.125f : 0.5f;
 	float flYawSpeed;
 
@@ -329,6 +344,7 @@ float CNPC_XenGrunt::GetJumpGravity() const
 }
 
 //-----------------------------------------------------------------------------
+// No flinch gestures.
 void CNPC_XenGrunt::CheckFlinches()
 {
 }
@@ -342,6 +358,7 @@ int CNPC_XenGrunt::GetSoundInterests()
 //-----------------------------------------------------------------------------
 bool CNPC_XenGrunt::IsHeavyDamage( const CTakeDamageInfo &info )
 {
+	// About 65 damage with 165 health, taken between two AI thinks
 	return m_flAccumulatedDamage > sk_xen_grunt_health.GetFloat() * 0.3955078125f;
 }
 
@@ -349,6 +366,8 @@ bool CNPC_XenGrunt::IsHeavyDamage( const CTakeDamageInfo &info )
 int CNPC_XenGrunt::OnTakeDamage( const CTakeDamageInfo &info )
 {
 	float flCurTime = gpGlobals->curtime;
+	// Never true, as the last damage can't be in the future. ClearCondition resets the sum anyway: the base class
+	// clears COND_HEAVY_DAMAGE after every AI think, so only damage taken between two thinks (about 0.1 s) adds up.
 	if ( m_flTakeDamageAccumulationDuration + flCurTime < m_flLastTakeDamageTime )
 	{
 		m_flAccumulatedDamage = 0;
@@ -512,6 +531,7 @@ void CNPC_XenGrunt::StartTouch( CBaseEntity *pOther )
 		Vector vecMyVel = GetAbsVelocity();
 		Vector vecOtherVel = pOther->GetAbsVelocity();
 		Vector vecForce = ( pOther->EyePosition() - EyePosition() ).Normalized() * ( vecMyVel.Length() + vecOtherVel.Length() );
+		// Running or falling into a character hurts it: 2% of both speeds added up, 50 at most, none below 500 units/s
 		float flDamage = Min( vecForce.Length() * 0.02f, 50.0f );
 		if ( flDamage > 10.0f )
 		{
@@ -640,6 +660,7 @@ void CNPC_XenGrunt::ShootHornet( bool bSwarm )
 	if ( pEnemy )
 	{
 		Vector vecPredictedPos;
+		// Aims at where the enemy will be in 0.625 s, however far away it is
 		UTIL_PredictedPosition( this, 0.625f, &vecPredictedPos );
 
 		Vector vecEnemyPredictedPos;
@@ -656,6 +677,7 @@ void CNPC_XenGrunt::ShootHornet( bool bSwarm )
 
 	Vector vecToTarget = ( vecTarget - vecMuzzle ).Normalized();
 
+	// Target more than 45 degrees away from where the head points: shoot straight ahead instead
 	Vector vecShootDir = ( DotProduct( vecToTarget, vecHeadDir ) > 0.70710677f ) ? vecToTarget : vecBodyDir;
 
 	QAngle angShoot;
@@ -692,6 +714,7 @@ void CNPC_XenGrunt::ShootHornet( bool bSwarm )
 		variant_t radiusScaleVariant;
 		radiusScaleVariant.SetFloat( flRadiusScale );
 
+		// No homing. The hornets spiral around a straight line, single shots as well (grenade_hornet.cpp).
 		pHornet->AcceptInput( "DisableSeeking", this, this, variant_t(), 0 );
 		pHornet->AcceptInput( "SetSwarmingWithStartingAngle", this, this, startAngleVariant, 0 );
 		pHornet->AcceptInput( "SetSwarmingWithNoiseFactor", this, this, noiseFactorVariant, 0 );
@@ -839,6 +862,7 @@ void CNPC_XenGrunt::GatherAvoidanceConditions( const Vector &vecThreatDir )
 	if ( m_flNextDodgeAvailableTime > flCurTime )
 		return;
 
+	// The conditions are only cleared here, on the next check that finds the enemy aiming at the grunt
 	m_flNextDodgeAvailableTime = flCurTime + sk_xen_grunt_dodge_span_abosolute_minimum.GetFloat();
 
 	ClearCondition( COND_XEN_GRUNT_WANT_DODGE_LEFT );
@@ -852,11 +876,13 @@ void CNPC_XenGrunt::GatherAvoidanceConditions( const Vector &vecThreatDir )
 	Vector vecThreatFlat = Vector( vecThreatDir.x, vecThreatDir.y, 0 ).Normalized();
 	Vector vecForwardFlat = Vector( vecForward.x, vecForward.y, 0 ).Normalized();
 
+	// Aimed at from the side: a sidestep would not help
 	if ( abs( DotProduct( vecThreatFlat, vecForwardFlat ) ) < 0.5f )
 		return;
 
 	CAI_MoveProbe *pMoveProbe = GetMoveProbe();
 
+	// Needs 160 units of free ground on that side, so it doesn't dodge off a ledge
 	if ( pMoveProbe->TestGroundMove( GetAbsOrigin(), GetAbsOrigin() - vecRight * flLedgeDist + vecUp * 16.0f, MASK_NPCWORLDSTATIC, 100.0f, AITGM_IGNORE_INITIAL_STAND_POS, NULL ) )
 	{
 		SetCondition( COND_XEN_GRUNT_WANT_DODGE_LEFT );
@@ -890,6 +916,7 @@ void CNPC_XenGrunt::UpdateEnemyGunDirectionAvoidance()
 
 	CBaseCombatCharacter *pEnemy = GetEnemyCombatCharacterPointer();
 	if ( !pEnemy )
+		// Without an enemy it dodges the player's aim
 		pEnemy = UTIL_GetLocalPlayer();
 
 	if ( !pEnemy )
@@ -900,6 +927,7 @@ void CNPC_XenGrunt::UpdateEnemyGunDirectionAvoidance()
 	Vector vecAim;
 	AngleVectors( pEnemy->EyeAngles(), &vecAim, NULL, NULL );
 
+	// Aim within 15 degrees of its eyes. It reacts to aiming, not to shots.
 	if ( DotProduct( vecAim, vecToMe ) >= 0.9659258f && pEnemy->FVisible( this ) )
 	{
 		GatherAvoidanceConditions( vecAim );

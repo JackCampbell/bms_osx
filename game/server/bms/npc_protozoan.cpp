@@ -17,6 +17,9 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
+// Harmless: no attacks, class NONE, and players and NPCs move through it. It follows a random character within 512
+// units, usually a player, and otherwise drifts between random air nodes. One point of damage bursts it.
+
 #define PROTOZOAN_MODEL		"models/xenians/protozoan.mdl"
 
 // CAI_BaseFlyer adds one condition, one task and three schedules
@@ -181,6 +184,7 @@ float CNPCXenProtozoan::GetCeilingDistance( void )
 //-----------------------------------------------------------------------------
 Vector CNPCXenProtozoan::GetLinearAccel( void )
 {
+	// Units/s^2 (forward, sideways, up)
 	return Vector( 93.75f, 73.125f, 48.75f );
 }
 
@@ -205,6 +209,7 @@ Vector CNPCXenProtozoan::GetMaxAngularAccel( void )
 //-----------------------------------------------------------------------------
 float CNPCXenProtozoan::GetMaxSpeed( void )
 {
+	// Pulses between 31 and 250 units/s every 4 s. Each protozoan starts at a random point of the cycle.
 	float flSpeedFactor = ( sin( gpGlobals->curtime * M_PI_F * 0.5f + m_flSineOffsetForSpeed ) + 1.0f ) * 0.4375f + 0.125f;
 	return flSpeedFactor * 250.0f;
 }
@@ -246,6 +251,7 @@ int CNPCXenProtozoan::SelectSchedule( void )
 void CNPCXenProtozoan::GatherConditions( void )
 {
 	float flCurTime = gpGlobals->curtime;
+	// Every 1.5 to 3 s. Walls don't matter, only distance.
 	if ( flCurTime > m_flNextCheckForSomethingInteresting )
 	{
 		ClearCondition( COND_HAS_SOMETHING_INTERESTING );
@@ -274,6 +280,7 @@ void CNPCXenProtozoan::GatherConditions( void )
 			}
 		}
 
+		// 75% picks a player, 25% any character, which can also be a player or this protozoan itself
 		if ( nPlayers > 0 && RandomFloat( 0, 1 ) < 0.75f )
 		{
 			m_hSomethingInteresting = hPlayers[RandomInt( 0, nPlayers - 1 )];
@@ -299,6 +306,7 @@ bool CNPCXenProtozoan::SetPathToInteresting( CBaseEntity *pInteresting )
 		AI_NavGoal_t goal( GOALTYPE_LOCATION, pInteresting->GetAbsOrigin(), AIN_DEF_ACTIVITY, AIN_DEF_TOLERANCE, AIN_DEF_FLAGS, pInteresting );
 		if ( !GetNavigator()->SetGoal( goal, AIN_CLEAR_PREVIOUS_STATE ) )
 		{
+			// No path to the spot itself: try the nearest node
 			AI_NavGoal_t nearGoal( GOALTYPE_LOCATION_NEAREST_NODE, pInteresting->GetAbsOrigin(), AIN_DEF_ACTIVITY, 256.0f );
 			if ( !GetNavigator()->SetGoal( nearGoal, AIN_CLEAR_PREVIOUS_STATE ) )
 				return false;

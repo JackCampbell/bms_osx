@@ -17,6 +17,10 @@
 #include "tier0/memdbgon.h"
 
 
+// npc_alien_grunt_elite: npc_alien_grunt with 1.25 times its health (150), homing hornets, a wider firing angle
+// and snark nests that it throws. Uses the sk_alien_grunt_* cvars defined in npc_alien_grunt.cpp.
+// It can shoot while moving (bits_CAP_MOVE_SHOOT). Charging and squad roles are the same.
+
 extern ConVar sk_alien_grunt_turn_speed;
 extern ConVar sk_alien_grunt_hornet_min_range;
 extern ConVar sk_alien_grunt_hornet_max_range;
@@ -111,12 +115,14 @@ private:
 	CAI_AssaultBehavior		m_AssaultBehavior;	// 0x10dc
 	CAI_StandoffBehavior	m_StandoffBehavior;	// 0x1110
 	CAI_ForceLeapBehavior	m_ForceLeapBehavior;	// 0x11dc
+	// m_Timer1200: next shot at a hidden enemy. m_Timer120c: never started. m_Timer1218: next hornet or snark nest.
 	CountdownTimer	m_Timer1200;	// 0x1200
 	CountdownTimer	m_Timer120c;	// 0x120c
 	CountdownTimer	m_Timer1218;	// 0x1218
 	// sizeof 4644 (0x1224)
 };
 
+// Cosines: 49 degrees to either side for hornets, 60 for both claw attacks.
 const float CNPC_AlienGruntElite::RANGE_ATTACK_DOT = 0.65f;
 const float CNPC_AlienGruntElite::MELEE1_ATTACK_DOT = 0.5f;
 const float CNPC_AlienGruntElite::MELEE2_ATTACK_DOT = 0.5f;
@@ -156,6 +162,7 @@ void CNPC_AlienGruntElite::Spawn()
 
 	OnUpdateShotRegulator();
 
+	// NPCInit sets the look distance to 2048 (6000 with the long range spawnflag), less than the hornets' 4096 range
 	NPCInit();
 }
 
@@ -224,6 +231,7 @@ Vector CNPC_AlienGruntElite::GetAttackSpread( CBaseCombatWeapon* a0, CBaseEntity
 	return VECTOR_CONE_5DEGREES;
 }
 
+// Same rules as CNPC_AlienGrunt::SelectCombatSchedule: without a squad it always runs at a visible enemy.
 int CNPC_AlienGruntElite::SelectCombatSchedule()
 {
 	int nSched = BaseClass::SelectSchedule();
@@ -400,9 +408,11 @@ int CNPC_AlienGruntElite::MeleeAttack1Conditions( float flDot, float flDist )
 void CNPC_AlienGruntElite::LightAttack( Vector vecSrc, QAngle angAngles )
 {
 	AngularImpulse angImpulse = RandomAngularImpulse( -720, 720 );
+	// Starts with only the grunt's own velocity. Seeking stays on, so the hornet homes in on its target.
 	CBlackMesaBaseDetonator::Create( DETENATOR_HORNET, vecSrc, angAngles, GetAbsVelocity(), angImpulse, this );
 }
 
+// Four hornets at once. Nothing calls this.
 void CNPC_AlienGruntElite::HeavyAttack( Vector vecSrc )
 {
 	for ( int i = 0; i < 4; i++ )
@@ -491,6 +501,7 @@ void CNPC_AlienGruntElite::MeleeAttack( bool bLow )
 			if ( pPlayer )
 			{
 				pPlayer->ViewPunch( UTIL_QAngleFromConVar( bLow ? sk_alien_grunt_melee_viewpunch_lowattack : sk_alien_grunt_melee_viewpunch ) );
+				// 650 up: the normal grunt doesn't throw the player up
 				pPlayer->VelocityPunch( vecForward + vecRight + Vector( 0, 0, 650 ) );
 				UTIL_ScreenShake( pPlayer->GetAbsOrigin(), 100.0f, 1.5f, 1.0f, 2.0f, SHAKE_START );
 			}
@@ -528,6 +539,7 @@ void CNPC_AlienGruntElite::ThrowSnark()
 	vecToss = GetEnemy()->GetAbsOrigin() + Vector( 0, 0, 75 ) - GetAbsOrigin();
 	vecToss = vecToss.Normalized() * 2000.0f;
 
+	// A snark nest (npc_grunt_snark_grenade.cpp), thrown at 2000 units/s
 	CBaseAnimating *pSnark = CreateWeaponTracedBoneMergeEntity( "item_snark_grenade", this );
 	if ( pSnark )
 	{
@@ -549,6 +561,7 @@ void CNPC_AlienGruntElite::RangeAttack()
 		if ( !m_Timer1218.IsElapsed() )
 			return;
 
+		// 20%: snark nest, then 1 s pause. 80%: one hornet, next after 0.25 s. The burst_interval cvars don't apply here.
 		if ( RandomFloat( 0, 1 ) > 0.8f )
 		{
 			ThrowSnark();
@@ -679,6 +692,7 @@ float CNPC_AlienGruntElite::InnateMelee2MaxRange() const
 	return sk_alien_grunt_melee_jump_range.GetFloat();
 }
 
+// Nothing calls this.
 void CNPC_AlienGruntElite::AnnounceAttack()
 {
 	EmitSound( "npc_sounds_alien_grunt.AnnounceAttack" );

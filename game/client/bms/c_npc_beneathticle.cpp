@@ -12,7 +12,7 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-#define BENEATHTICLE_GLOW_FADE_TIME		4.0f
+#define BENEATHTICLE_GLOW_FADE_TIME		4.0f			// Seconds, fading in at spawn and out at death
 
 class C_NPC_Beneathticle : public C_AI_BaseNPC
 {
@@ -34,6 +34,7 @@ public:
 
 	virtual C_BasePlayer	*GetPredictionOwner( void )
 	{
+		// Predicts the tongue in multiplayer only
 		if ( g_pGameRules->IsMultiplayer() )
 			return C_BasePlayer::GetLocalPlayer();
 
@@ -100,6 +101,7 @@ void C_NPC_Beneathticle::OnDataChanged( DataUpdateType_t updateType )
 
 float C_NPC_Beneathticle::GetChargeAmount( void )
 {
+	// Never quite dark while alive
 	float flMin = IsAlive() ? 0.0625f : 0.0f;
 	float flCurTime = gpGlobals->curtime;
 	float flFraction;
@@ -113,7 +115,7 @@ float C_NPC_Beneathticle::GetChargeAmount( void )
 }
 
 //-----------------------------------------------------------------------------
-// Purpose: Glow of the beneathticle's lure while it pulls
+// Material proxy BeneathticleCharge: 0 to 1, the glow while it is alive. Pulling prey doesn't change it.
 //-----------------------------------------------------------------------------
 class CMaterialProxyBeneathticleCharge : public CResultProxy
 {

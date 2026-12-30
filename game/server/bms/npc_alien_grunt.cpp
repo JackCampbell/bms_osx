@@ -17,22 +17,32 @@
 #include "tier0/memdbgon.h"
 
 
+// npc_alien_grunt: armoured alien grunt. 120 health; shoots hornets at 60-4096 units, claws within 128.
+// All "0" defaults below are replaced by skill.cfg. npc_alien_grunt_elite reads the same sk_alien_grunt_* cvars,
+// npc_alien_grunt_melee uses sk_mgrunt_* and npc_xen_grunt uses sk_xen_grunt_*.
+// In a squad one grunt runs at the enemy and up to two others shoot (SelectCombatSchedule). A grunt without a
+// squad always runs at an enemy it can see and reach.
+
 ConVar sk_alien_grunt_health( "sk_alien_grunt_health", "0", 0 );
 ConVar sk_alien_grunt_hornet_min_range( "sk_alien_grunt_hornet_min_range", "0", 0 );
 ConVar sk_alien_grunt_hornet_max_range( "sk_alien_grunt_hornet_max_range", "0", 0 );
 ConVar sk_alien_grunt_melee_range( "sk_alien_grunt_melee_range", "0", 0 );
-ConVar sk_alien_grunt_melee_jump_range( "sk_alien_grunt_melee_jump_range", "0", 0 );
-ConVar sk_alien_grunt_melee_dmg( "sk_alien_grunt_melee_dmg", "0", 0 );
+ConVar sk_alien_grunt_melee_jump_range( "sk_alien_grunt_melee_jump_range", "0", 0 );	// 166 shipped
+ConVar sk_alien_grunt_melee_dmg( "sk_alien_grunt_melee_dmg", "0", 0 );	// 30 shipped, both claws
 ConVar sk_alien_grunt_melee_viewpunch( "sk_alien_grunt_melee_viewpunch", "0", 0 );
 ConVar sk_alien_grunt_melee_viewpunch_lowattack( "sk_alien_grunt_melee_viewpunch_lowattack", "0", 0 );
-ConVar sk_alien_grunt_front_dmg_scale( "sk_alien_grunt_front_dmg_scale", "0", 0 );
-ConVar sk_alien_grunt_turn_speed( "sk_alien_grunt_turn_speed", "50", 0 );
+ConVar sk_alien_grunt_front_dmg_scale( "sk_alien_grunt_front_dmg_scale", "0", 0 );	// Never read: armour does nothing
+ConVar sk_alien_grunt_turn_speed( "sk_alien_grunt_turn_speed", "50", 0 );	// Degrees per 0.1 s
+// Nothing reads the two rage cvars.
 ConVar sk_alien_grunt_rage_threshold( "sk_alien_grunt_rage_threshold", "0", 0 );
 ConVar sk_alien_grunt_rage_reset_delay( "sk_alien_grunt_rage_reset_delay", "0", 0 );
+// Seconds between hornets (RangeAttack).
 ConVar sk_alien_grunt_burst_interval_min( "sk_alien_grunt_burst_interval_min", "0.0625", 0 );
 ConVar sk_alien_grunt_burst_interval_max( "sk_alien_grunt_burst_interval_max", "0.25", 0 );
+// Number of attack animations before a rest, not number of hornets.
 ConVar sk_alien_grunt_burst_shot_count_min( "sk_alien_grunt_burst_shot_count_min", "8", 0 );
 ConVar sk_alien_grunt_burst_shot_count_max( "sk_alien_grunt_burst_shot_count_max", "12", 0 );
+// Rest between bursts in seconds: 0.5 to 1.25 shipped (skill.cfg).
 ConVar sk_alien_grunt_shot_rest_interval_min( "sk_alien_grunt_shot_rest_interval_min", "0.25", 0 );
 ConVar sk_alien_grunt_shot_rest_interval_max( "sk_alien_grunt_shot_rest_interval_max", "0.75", 0 );
 
@@ -40,6 +50,8 @@ extern ConVar sk_detenator_hornet_intial_speed;
 
 bool BreakOrDropPlayerHeldItem( CBaseEntity *pAttacker, CBaseEntity *pHitEntity, CTakeDamageInfo *pInfo, float flDamage );
 
+// Animation events: RANGE_ATTACK1 fires one hornet, MELEE_ATTACK_HIGH hits with the left claw,
+// MELEE_ATTACK_LOW with the right one.
 int AE_AGRUNT_RANGE_ATTACK1;
 int AE_AGRUNT_MELEE_ATTACK_HIGH;
 int AE_AGRUNT_MELEE_ATTACK_LOW;
@@ -113,12 +125,15 @@ private:
 	CAI_AssaultBehavior		m_AssaultBehavior;	// 0x10dc
 	CAI_StandoffBehavior	m_StandoffBehavior;	// 0x1110
 	CAI_ForceLeapBehavior	m_ForceLeapBehavior;	// 0x11dc
+	// m_Timer1200: next shot at a hidden enemy. m_Timer120c: would delay the jump claw, but is never started.
+	// m_Timer1218: next hornet.
 	CountdownTimer	m_Timer1200;	// 0x1200
 	CountdownTimer	m_Timer120c;	// 0x120c
 	CountdownTimer	m_Timer1218;	// 0x1218
 	// sizeof 4644 (0x1224)
 };
 
+// Cosines: 30 degrees to either side for hornets and claw, 37.5 for the jump claw.
 const float CNPC_AlienGrunt::RANGE_ATTACK_DOT = 0.8660254f;
 const float CNPC_AlienGrunt::MELEE1_ATTACK_DOT = 0.8660254f;
 const float CNPC_AlienGrunt::MELEE2_ATTACK_DOT = 0.79335334f;
@@ -144,7 +159,7 @@ void CNPC_AlienGrunt::Spawn()
 	SetNavType( NAV_GROUND );
 
 	SetDefaultEyeOffset();
-	m_flFieldOfView = -0.7f;
+	m_flFieldOfView = -0.7f;							// Sees all but the 90 degrees behind it
 	SetBloodColor( BLOOD_COLOR_YELLOW );
 	m_iHealth = sk_alien_grunt_health.GetInt();
 	m_flNextAttack = 0;
@@ -166,7 +181,7 @@ void CNPC_AlienGrunt::Spawn()
 
 	NPCInit();
 
-	SetDistLook( 4096 );
+	SetDistLook( 4096 );								// NPCInit sets 6000 for long range NPCs, so this must come after it
 }
 
 void CNPC_AlienGrunt::Precache()
@@ -229,6 +244,8 @@ Vector CNPC_AlienGrunt::GetAttackSpread( CBaseCombatWeapon* a0, CBaseEntity* a1 
 	return VECTOR_CONE_5DEGREES;
 }
 
+// Runs for every schedule choice in combat. OccupyStrategySlot always succeeds for an NPC without a squad, so a
+// lone grunt takes the charge branch whenever it sees its enemy and only shoots when it can't reach it.
 int CNPC_AlienGrunt::SelectCombatSchedule()
 {
 	int nSched = BaseClass::SelectSchedule();
@@ -261,6 +278,7 @@ int CNPC_AlienGrunt::SelectCombatSchedule()
 
 	if ( HasCondition( COND_ENEMY_OCCLUDED ) )
 	{
+		// Enemy behind cover: shoot in its direction anyway, once every 5 s
 		if ( m_Timer1200.IsElapsed() )
 		{
 			m_Timer1200.Start( 5.0f );
@@ -352,6 +370,7 @@ bool CNPC_AlienGrunt::OverrideMoveFacing( const AILocalMoveGoal_t &move, float f
 		Vector vecToEnemy = ( vecEnemyLKP - EyePosition() ).Normalized();
 
 		float flDot = DotProduct( vecMoveDir, vecToEnemy );
+		// Keep facing the enemy while running, unless the run direction is more than 112.5 degrees away from it
 		float flMinDot = -0.38268343f;
 		if ( flDot > flMinDot )
 		{
@@ -443,6 +462,7 @@ int CNPC_AlienGrunt::MeleeAttack2Conditions( float flDot, float flDist )
 		{
 			if ( pSquadMember->IsAlive() && pSquadMember != this )
 			{
+				// Only the squad member closest to the enemy may use the jump claw
 				if ( ( pSquadMember->GetAbsOrigin() - GetEnemy()->GetAbsOrigin() ).LengthSqr() < flMyDistSqr )
 					return COND_NONE;
 			}
@@ -497,6 +517,8 @@ void CNPC_AlienGrunt::RangeAttack()
 	Vector vecTarget = GetEnemy()->BodyTarget( vecSrc ) - Vector( 0, 0, 8 );
 
 	CBlackMesaBaseDetonator *pHornet = CBlackMesaBaseDetonator::Create( DETENATOR_HORNET, vecTarget, vecSrc, sk_detenator_hornet_intial_speed.GetFloat(), this, NULL );
+	// Unlike the hornets of the player and the elite grunt, these don't home in: they fly straight to where the
+	// enemy was when they were fired. 9 damage to NPCs, 10 to players (skill.cfg).
 	pHornet->SetTargetPos( vecTarget );
 
 	pHornet->AcceptInput( "DisableSeeking", this, this, variant_t(), 0 );
@@ -513,6 +535,7 @@ void CNPC_AlienGrunt::MeleeAttack( bool bLow )
 		Vector vecForward, vecRight;
 		AngleVectors( GetLocalAngles(), &vecForward, &vecRight, NULL );
 
+		// A player who is hit is thrown 600 units/s forward and 100 to the side
 		vecRight *= bLow ? 100 : -100;
 		vecForward *= 600.0f;
 
@@ -536,6 +559,7 @@ void CNPC_AlienGrunt::MeleeAttack( bool bLow )
 			}
 			else if ( pHurt->GetMoveType() == MOVETYPE_VPHYSICS && pHurt->VPhysicsGetObject() )
 			{
+				// Any breakable prop the claw touches is destroyed, whatever its health
 				if ( !BreakOrDropPlayerHeldItem( this, pHurt, NULL, pHurt->GetHealth() ) )
 				{
 					CBreakableProp *pProp = dynamic_cast<CBreakableProp *>( pHurt );
@@ -551,6 +575,7 @@ void CNPC_AlienGrunt::MeleeAttack( bool bLow )
 				ShoveHitEntitySound();
 			}
 
+			// Never true: the world's m_takedamage is not DAMAGE_YES
 			if ( pHurt->IsWorld() )
 			{
 				ShoveHitWorldSound();
@@ -611,6 +636,7 @@ AI_BEGIN_CUSTOM_NPC( npc_cnpc_aliengrunt, CNPC_AlienGrunt )
 		SCHED_AGRUNT_PATROL,
 
 		"	Tasks"
+		// (TASK_WANDER data is min * 10000 + max: walk 90 to 540 units)
 		"		TASK_WANDER						900540"
 		"		TASK_WALK_PATH					0"
 		"		TASK_WAIT_FOR_MOVEMENT			0"
@@ -671,10 +697,12 @@ float CNPC_AlienGrunt::InnateMelee2MaxRange() const
 	return sk_alien_grunt_melee_jump_range.GetFloat();
 }
 
+// Empty and never called. Only the elite grunt throws snarks.
 void CNPC_AlienGrunt::ThrowSnark()
 {
 }
 
+// Nothing calls this.
 void CNPC_AlienGrunt::AnnounceAttack()
 {
 	EmitSound( "npc_sounds_alien_grunt.AnnounceAttack" );

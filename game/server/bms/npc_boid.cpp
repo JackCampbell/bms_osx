@@ -1,7 +1,7 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
-// Purpose: Bullseyes act as targets for other NPC's to attack and to trigger
-//			events 
+// Purpose: Flying boids. A leader flies ahead and avoids walls, followers copy its heading.
+//			They ignore everyone and can't be killed. Place npc_boid; npc_boid_flock is broken (SpawnFlock).
 //
 // $Workfile:     $
 // $Date:         $
@@ -33,13 +33,13 @@
 #include	"ammodef.h"
 #include	"ai_basenpc.h"
 
-#define		AFLOCK_MAX_RECRUIT_RADIUS	1024
-#define		AFLOCK_FLY_SPEED			125
-#define		AFLOCK_TURN_RATE			75
+#define		AFLOCK_MAX_RECRUIT_RADIUS	1024			// Unused
+#define		AFLOCK_FLY_SPEED			125				// Units/s; followers may reach twice this
+#define		AFLOCK_TURN_RATE			75				// Deg/s
 #define		AFLOCK_ACCELERATE			10
-#define		AFLOCK_CHECK_DIST			192
-#define		AFLOCK_TOO_CLOSE			100
-#define		AFLOCK_TOO_FAR				256
+#define		AFLOCK_CHECK_DIST			192				// How far ahead the leader looks for walls
+#define		AFLOCK_TOO_CLOSE			100				// Pushes the others away below this
+#define		AFLOCK_TOO_FAR				256				// Followers speed up beyond this
 
 //=========================================================
 //=========================================================
@@ -107,6 +107,7 @@ public:
 	float	m_flGoalSpeed;
 	float	m_flLastBlockedTime;
 	float	m_flFakeBlockedTime;
+	// Only MakeSound reads this, and nothing calls that
 	float	m_flAlertTime;
 	float	m_flFlockNextSoundTime;
 	float   m_flTempVar;
@@ -193,6 +194,8 @@ void CNPC_FlockingFlyerFlock::SpawnFlock( void )
 
 	for ( iCount = 0 ; iCount < m_cFlockSize ; iCount++ )
 	{
+		// No such entity exists here, the class is called npc_boid. This returns NULL and the code below crashes on it as
+		// soon as iFlockSize is 1 or more. Write "npc_boid" here to make npc_boid_flock work.
 		pBoid = CREATE_ENTITY( CNPC_FlockingFlyer, "monster_flyer" );
 		
 		if ( !pLeader ) 
@@ -249,11 +252,12 @@ void CNPC_FlockingFlyer::Spawn( )
 void CNPC_FlockingFlyer::SpawnCommonCode( )
 {
 	m_lifeState		= LIFE_ALIVE;
+	// Saved games recreate entities by class name, and no monster_flyer exists, so boids are gone after a load
 	SetClassname( "monster_flyer" );
 	SetSolid( SOLID_BBOX );
 	AddSolidFlags( FSOLID_NOT_STANDABLE );
 	SetMoveType( MOVETYPE_FLY );
-	m_takedamage	= DAMAGE_NO;
+	m_takedamage	= DAMAGE_NO;						// Can't be shot
 	m_iHealth		= 1;
 
 	m_fPathBlocked	= FALSE;// obstacles will be detected
@@ -285,6 +289,7 @@ void CNPC_FlockingFlyer::IdleThink( void )
 {
 	SetNextThink( gpGlobals->curtime + 0.2 );
 
+	// Stands still until a player could see it, then flies forever
 	// see if there's a client in the same pvs as the monster
 	if ( !FNullEnt( UTIL_FindClientInPVS( edict() ) ) )
 	{
@@ -646,6 +651,7 @@ bool CNPC_FlockingFlyer::FPathBlocked( void )
 	if ( !fBlocked && gpGlobals->curtime - m_flLastBlockedTime > 6 )
 	{
 		// not blocked, and it's been a few seconds since we've actually been blocked.
+		// Pretends to be blocked for 1 to 3 s, so the flock turns now and then in open air
 		m_flFakeBlockedTime = gpGlobals->curtime + random->RandomInt(1, 3); 
 	}
 

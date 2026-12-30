@@ -9,6 +9,9 @@
 
 
 
+// AI shared by flying and swimming NPCs: patrol random nodes, chase the enemy, attack when it can. How they fly is
+// in ai_baseaviator.h.
+
 Activity CAI_BaseFlyer::NPC_TranslateActivity( Activity eNewActivity )
 {
 	if ( eNewActivity == ACT_WALK )
@@ -22,6 +25,7 @@ int CAI_BaseFlyer::SelectSchedule( void )
 	if ( !IsAlive() || m_NPCState == NPC_STATE_SCRIPT )
 		return BaseClass::SelectSchedule();
 
+	// Always flinches when calm, 4 times in 11 in combat
 	if ( ( HasCondition( COND_LIGHT_DAMAGE ) || HasCondition( COND_HEAVY_DAMAGE ) ) &&
 		 ( m_NPCState == NPC_STATE_IDLE || m_NPCState == NPC_STATE_ALERT || random->RandomInt( 0, 10 ) < 4 ) )
 	{
@@ -61,6 +65,7 @@ int CAI_BaseFlyer::TranslateSchedule( int scheduleType )
 	case SCHED_CHASE_ENEMY_FAILED:
 		return SCHED_FLYER_CHASE_ENEMY_FAILED;
 
+	// Never stands still after a failure, it goes on patrol
 	case SCHED_FAIL:
 		return SCHED_FLYER_PATROL;
 	}
@@ -145,6 +150,7 @@ bool CAI_BaseFlyer::MovementCost( int moveType, const Vector &vecStart, const Ve
 			if ( !pMember || !pMember->IsAlive() || pMember == this )
 				continue;
 
+			// Crossing a squad member's line of flight is expensive, flying along with it nearly free
 			// Avoid crossing the paths of other flying squad members
 			Vector vecVelocity = pMember->GetAbsVelocity();
 			VectorNormalize( vecVelocity );

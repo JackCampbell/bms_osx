@@ -1,6 +1,7 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Alien slave (vortigaunt)
+// Purpose: npc_alien_slave_dummy, an older alien slave (vortigaunt). npc_alien_slave itself is created by
+//			npc_xortEB.cpp, the slaves that controllers possess are npc_xort.
 //
 //=============================================================================//
 
@@ -77,10 +78,12 @@ public:
 	void SetAlienControllerOwner( const CBaseEntity *pOwner );
 	void NotifyAboutAlienControllerOwnerRelease( const CBaseEntity *pOwner );
 
+	// Next time any slave may dispel (one timer for all of them)
 	static float m_flDispelTestTime;
 
 	DEFINE_CUSTOM_AI;
 
+	// Lets the zap go through func_breakable_surf glass and bullseyes. bDamageGlass: also break the glass.
 	class CBreakGlassFilter : public ITraceFilter
 	{
 	public:
@@ -111,6 +114,7 @@ private:
 	int	m_nRunZapSequence;	// 0x1308
 	CNetworkVar( bool, m_bIsPossessed );	// 0x130c
 	bool	m_bIsInitiallyPassive;	// 0x130d
+	// Indexed by Class_T: kinds of attackers that hurt it or a slave it could see
 	bool	m_bIsInFearOfClass[27];	// 0x130e
 	CNetworkHandle( CBaseEntity, m_hAlienControllerOwner );	// 0x132c
 	int	m_nAngryMessagePoints;	// 0x1330

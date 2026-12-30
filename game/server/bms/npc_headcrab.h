@@ -36,6 +36,7 @@ public:
 	void JumpToBurrowHint( CAI_Hint *pHint );
 
 	bool	HasHeadroom();
+	// Touch function while in the air; this is where a leap turns into a bite
 	void	LeapTouch ( CBaseEntity *pOther );
 	virtual void TouchDamage( CBaseEntity *pOther );
 	bool	CorpseGib( const CTakeDamageInfo &info );
@@ -82,6 +83,8 @@ public:
 	bool	IsHangingFromCeiling( void ) 
 	{ 
 #ifdef HL2_EPISODIC
+		// HL2_EPISODIC isn't defined for Black Mesa, so this always returns false. Because of that the drop schedule
+		// is never chosen and the DropFromCeiling input does nothing.
 		return m_bHangingFromCeiling;	
 #else
 		return false;
@@ -230,7 +233,7 @@ public:
 
 
 //-----------------------------------------------------------------------------
-// Purpose: Baby headcrab (Black Mesa), derived from the fast headcrab.
+// Purpose: The gonarch's babies. A copy of the fast headcrab with weaker hops.
 //-----------------------------------------------------------------------------
 class CBabyCrab : public CBaseHeadcrab
 {
@@ -245,7 +248,7 @@ public:
 	int		OnTakeDamage_Alive( const CTakeDamageInfo &info );
 
 	float	MaxYawSpeed( void );
-	float	InnateRange1MinRange( void ) { return 64.0f; }
+	float	InnateRange1MinRange( void ) { return 64.0f; }	// only for picking positions to shoot from; they still leap from 28 units
 	float	InnateRange1MaxRange( void ) { return 256.0f; }
 
 	void	PrescheduleThink( void );
@@ -264,7 +267,7 @@ public:
 	float	m_flSlowRunTime;
 	float	m_flPauseTime;
 	Vector	m_vecJumpVel;
-	float	m_flDieTime;
+	float	m_flDieTime;								// dies on its own at this time
 
 	void	BiteSound( void );
 	void	PainSound( const CTakeDamageInfo &info );

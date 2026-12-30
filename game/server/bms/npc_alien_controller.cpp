@@ -24,17 +24,23 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
+// npc_alien_controller: flying alien, 90 health (skill.cfg). Fires homing energy balls from its hands (6-8 small
+// ones) and head (2 large ones), lifts and throws physics objects, and takes control of free npc_xort slaves.
+// It keeps 100-400 units above its target. Defaults of "0" are replaced by skill.cfg.
+
 ConVar sk_controller_health( "sk_controller_health", "0", 0 );
+// Units it tries to stay away from its target, measured on the ground plan. Not in skill.cfg.
 ConVar sk_controller_enemy_avoidance_distance( "sk_controller_enemy_avoidance_distance", "512", 0 );
 ConVar sk_controller_max_linear_speed( "sk_controller_max_linear_speed", "0", 0 );
 ConVar sk_controller_max_linear_accel_f( "sk_controller_max_linear_accel_f", "0", 0 );
 ConVar sk_controller_max_linear_accel_r( "sk_controller_max_linear_accel_r", "0", 0 );
 ConVar sk_controller_max_linear_accel_u( "sk_controller_max_linear_accel_u", "0", 0 );
-ConVar sk_controller_throw_next_attack( "sk_controller_throw_next_attack", "0", 0 );
-ConVar sk_controller_lift_duration( "sk_controller_lift_duration", "0", 0 );
+ConVar sk_controller_throw_next_attack( "sk_controller_throw_next_attack", "0", 0 );	// Nothing reads this
+ConVar sk_controller_lift_duration( "sk_controller_lift_duration", "0", 0 );	// 2.5 s shipped, for a 120 kg object
 ConVar sk_controller_min_small_eballs( "sk_controller_min_small_eballs", "0", 0 );
 ConVar sk_controller_max_small_eballs( "sk_controller_max_small_eballs", "0", 0 );
 ConVar sk_controller_max_large_eballs( "sk_controller_max_large_eballs", "0", 0 );
+// The rest are not in skill.cfg. Chances are 0 to 1, rolled at every schedule choice.
 ConVar sk_controller_random_object_lift_chance( "sk_controller_random_object_lift_chance", "0.25", 0 );
 ConVar sk_controller_take_ownership_over_slaves_chance( "sk_controller_take_ownership_over_slaves_chance", "0.25", 0 );
 ConVar sk_controller_maximum_controlled_slaves_count( "sk_controller_maximum_controlled_slaves_count", "4", 0 );
@@ -51,6 +57,8 @@ static int ACT_CONTROLLER_ATTACK_THROW;
 static int ACT_CONTROLLER_ATTACK_BOTH;
 static int ACT_FLYZ;
 extern const char *DetenatorIDToClassname( int iDetonatorID );
+// Animation events. GLOW_START: hand or head glow, also the moment it takes over a slave. THROW_OBJ: releases
+// the object. LIFT_OBJ does nothing, the lift starts with the task.
 static int AE_CONTROLLER_GLOW_START;
 static int AE_CONTROLLER_GLOW_STOP;
 static int AE_CONTROLLER_LIFT_OBJ;
@@ -58,6 +66,7 @@ static int AE_CONTROLLER_THROW_OBJ;
 
 enum
 {
+	// Unused. Throwing takes SQUAD_SLOT_SPECIAL_ATTACK, so one squad member throws at a time.
 	SQUAD_SLOT_PHYS_ATTACK = LAST_SHARED_SQUADSLOT,	// 8
 };
 
@@ -153,6 +162,7 @@ public:
 private:
 	CAI_AssaultBehavior	m_AssaultBehavior;	// 0xe90
 	float	m_flTaskTime;	// 0xec4 (unsaved; StartTask sets it, RunTask reads it)
+	// [0] small balls from the hands, [1] large balls from the head
 	CAI_ShotRegulator	m_BallRegulator[2];	// 0xec8
 	CDopplerEffectHelper	m_HoverSound;	// 0xf08
 	IPhysicsMotionController	*m_pPhysicsController;	// 0xf1c
@@ -234,6 +244,7 @@ Class_T CNPC_AlienController::Classify()
 
 int CNPC_AlienController::OnTakeDamage( const CTakeDamageInfo &info )
 {
+	// Meant to make it immune to energy balls, but those are called projectile_electric_ball: never true
 	if ( FClassnameIs( info.GetInflictor(), "grenade_energy" ) )
 		return 0;
 
@@ -306,9 +317,11 @@ void CNPC_AlienController::HandleAnimEvent( animevent_t *pEvent )
 
 		Vector vecVelocity = pEnemy->EyePosition() - m_hChosenThrowObj->CollisionProp()->WorldSpaceCenter();
 		VectorNormalize( vecVelocity );
+		// Thrown at 2500 units/s straight at the enemy's eyes, whatever its weight
 		vecVelocity *= 2500.0f;
 
 		ThrowSound();
+		// This sets a time, not a delay: second 1 of the map is long past, so there is no pause after a throw
 		SetNextAttack( 1.0f );
 
 		CBreakableProp *pProp = dynamic_cast< CBreakableProp * >( m_hChosenThrowObj.Get() );
@@ -378,6 +391,8 @@ int CNPC_AlienController::SelectSchedule()
 	if ( BehaviorSelectSchedule() )
 		return BaseClass::SelectSchedule();
 
+	// Pick an object to throw: 10 to 120 kg, within 512 units, visible, with a free line to the enemy and not
+	// chosen by another controller. Never while it controls a slave.
 	if ( RandomFloat( 0, 1 ) < sk_controller_random_object_lift_chance.GetFloat() && m_controlledAlienSlavesList.Count() == 0 )
 	{
 		CBaseEntity *pEnemy = GetEnemy();
@@ -458,6 +473,7 @@ int CNPC_AlienController::SelectSchedule()
 		}
 	}
 
+	// Once it controls a slave it always looks for more, until it has four
 	if ( RandomFloat( 0, 1 ) < sk_controller_take_ownership_over_slaves_chance.GetFloat() || m_controlledAlienSlavesList.Count() > 0 )
 		return SCHED_CONTROLLER_TAKE_CONTROL_OVER_SLAVES;
 
@@ -486,6 +502,7 @@ void CNPC_AlienController::StartTask( const Task_t *pTask )
 			PlanNewAttackAltitude();
 
 			Activity activity = (Activity)ACT_CONTROLLER_ATTACK_HANDS;
+			// 40% hands. Otherwise, with 256 units of free space above it: 60% of the time hands and head, else head only.
 			if ( random->RandomInt( 1, 10 ) >= 5 )
 			{
 				Vector vecOrigin, vecEnd;
@@ -510,6 +527,7 @@ void CNPC_AlienController::StartTask( const Task_t *pTask )
 			SetLayerWeight( iLayer, 1.0f );
 			SetLayerPriority( iLayer, 1 );
 
+			// Seconds until the next salvo, plus up to one per squad member (four at most)
 			float flRestInterval = random->RandomFloat( 2.5f, 4.0f );
 			if ( GetSquad() )
 			{
@@ -527,6 +545,7 @@ void CNPC_AlienController::StartTask( const Task_t *pTask )
 				float flMaxRest = flDuration / sk_controller_max_large_eballs.GetFloat() + random->RandomFloat( 0.05f, 0.1f );
 				m_BallRegulator[1].SetParameters( sk_controller_max_large_eballs.GetInt(), sk_controller_max_large_eballs.GetInt(), flMinRest, flMaxRest );
 				m_BallRegulator[1].SetRestInterval( flRestInterval, flRestInterval );
+				// The balls of a salvo leave one per AI think after this delay
 				m_BallRegulator[1].FireNoEarlierThan( gpGlobals->curtime + 0.35f );
 			}
 
@@ -636,6 +655,7 @@ void CNPC_AlienController::StartTask( const Task_t *pTask )
 			CBaseEntity *pEnt;
 			for ( CEntitySphereQuery sphere( GetAbsOrigin(), 512, FL_NPC, PARTITION_ENGINE_SOLID_EDICTS ); ( pEnt = sphere.GetCurrentEntity() ) != NULL; sphere.NextEntity() )
 			{
+				// npc_xort only. npc_alien_slave is a different class and is never taken over.
 				CNPC_Xort *pXort = dynamic_cast< CNPC_Xort * >( pEnt );
 				if ( pXort )
 				{
@@ -994,6 +1014,7 @@ void CNPC_AlienController::ComputeIdealPosition( Vector &vecIdeal )
 	}
 
 	vecIdeal = m_vSavePosition;
+	// Bobbing: the point it steers to moves 192 units up and down about every 0.8 s
 	vecIdeal.z += TableCos( gpGlobals->curtime * 8.0f ) * 192.0f;
 }
 
@@ -1183,6 +1204,7 @@ IMotionEvent::simresult_e CNPC_AlienController::Simulate( IPhysicsMotionControll
 	if ( pObject )
 	{
 		linear.Init();
+		// Only cancels gravity, so the "lifted" object floats and tumbles where it is
 		linear.z = sv_gravity.GetFloat();
 
 		angular += RandomAngularImpulse( -300, 300 );
@@ -1193,6 +1215,7 @@ IMotionEvent::simresult_e CNPC_AlienController::Simulate( IPhysicsMotionControll
 	return SIM_NOTHING;
 }
 
+// Input ThrowObject <entity>: throw this object next. Skips the mass, distance and visibility checks.
 void CNPC_AlienController::InputThrowObject( inputdata_t &inputdata )
 {
 	m_hChosenThrowObj = inputdata.value.Entity();
@@ -1217,6 +1240,7 @@ float CNPC_AlienController::GetChosenThrowObjectLiftDuration() const
 		flDuration = 1.5f;
 
 	float flMass = GetChosenThrowObjectMass();
+	// 120 kg takes the full lift duration, light objects 0.75 s at least
 	float flScale = ( flMass > 0.0f ) ? ( flMass / 120.0f ) : 1.0f;
 
 	float flResult = flDuration * flScale;
@@ -1278,6 +1302,7 @@ void CNPC_AlienController::ShootEnergyBall( const char *pszAttachment, int iBall
 	}
 
 	Vector vecPredicted, vecEnemyPredicted;
+	// Aims at where the enemy will be in 0.35 s. The ball then homes in on it (SetTarget below).
 	UTIL_PredictedPosition( this, 0.35f, &vecPredicted );
 	UTIL_PredictedPosition( GetEnemy(), 0.35f, &vecEnemyPredicted );
 
@@ -1290,6 +1315,8 @@ void CNPC_AlienController::ShootEnergyBall( const char *pszAttachment, int iBall
 
 	AngularImpulse vecAngVelocity = RandomAngularImpulse( -flSpin, flSpin );
 
+	// Start speed: 200 units/s, large balls 100. Damage: 3 within 128 units, large balls 12 within 256 (skill.cfg,
+	// grenade_energy.cpp).
 	float flSpeed = MAX( 50.0f, sk_detenator_energy_max_speed.GetFloat() / 16.0f );
 	flSpeed /= ( iBall == 1 ) ? 2.0f : 1.0f;
 	Vector vecVelocity = vecDir * flSpeed;
@@ -1475,6 +1502,7 @@ CNPC_AlienController::CNPC_AlienController() :
 	m_HoverSound( "npc_sounds_alien_controller.HoverLoop", 1.0f, 100.0f, 8016.0f ),
 	m_flFlightAltitude( 100.0f )
 {
+	// Picks points 200 to 2400 units from its enemy to fly to
 	m_flNearAttackDistance = 200.0f;
 	m_flFarAttackDistance = 2400.0f;
 }

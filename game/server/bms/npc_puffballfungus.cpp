@@ -17,6 +17,10 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
+// Alert while a player is inside RangeOuter, attacks when one is inside RangeInner. Set both keys, they default to 0
+// in code. The attack leaves every player inside RangeInner with 1 health and hurts nobody else.
+// Killing it sets off the same attack once more.
+
 #define PUFFBALL_MODEL		"models/props_xen/xen_puffballfungus.mdl"
 
 ConVar sk_xen_puffballfungus_attack_time( "sk_xen_puffballfungus_attack_time", "10", 0, "Seconds until we can attack again." );
@@ -82,11 +86,12 @@ private:
 		int nCount = UTIL_EntitiesInSphere( pList, ARRAYSIZE( pList ), GetAbsOrigin(), m_fInnerRadius, FL_CLIENT );
 		for ( int i = 0; i < nCount; i++ )
 		{
+			// Never kills. Lost health comes back over time, as with all poison damage. Walls don't protect.
 			pList[i]->TakeDamage( CTakeDamageInfo( this, this, pList[i]->GetHealth() - 1, DMG_POISON ) );
 		}
 	}
 
-	float			m_flUnknown;
+	float			m_flUnknown;						// Set to 0 at spawn, never read
 	float			m_fOuterRadius;
 	float			m_fInnerRadius;
 	int				m_iPuffState;
@@ -128,6 +133,7 @@ inline void CNPCPuffballFungus::Spawn( void )
 	CapabilitiesAdd( bits_CAP_INNATE_MELEE_ATTACK1 );
 
 	SetHealth( sk_xen_puffballfungus_hp.GetFloat() );
+	// No effect, NPCInit below turns damage on again
 	m_takedamage = DAMAGE_NO;
 
 	NPCInit();
@@ -295,6 +301,7 @@ inline void CNPCPuffballFungus::HandleAnimEvent( animevent_t *pEvent )
 
 		CTakeDamageInfo killInfo;
 		killInfo.SetDamage( 1000 );
+		// The player gets the kill, whoever shot it
 		killInfo.SetAttacker( UTIL_GetLocalPlayer() );
 		TakeDamage( killInfo );
 	}

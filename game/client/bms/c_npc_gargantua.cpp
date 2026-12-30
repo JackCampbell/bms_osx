@@ -16,12 +16,13 @@ CLIENTEFFECT_REGISTER_BEGIN( PrecacheGargantuaFX )
 CLIENTEFFECT_MATERIAL( "particle/particle_glow_04_additive" )
 CLIENTEFFECT_REGISTER_END()
 
+// Read once when the gargantua appears, so changes show only on the next one. skill.cfg sets them all.
 ConVar cl_garg_eyeL_light_on( "cl_garg_eyeL_light_on", "1", FCVAR_CLIENTDLL, "" );
 ConVar cl_garg_eyeL_light_col_R( "cl_garg_eyeL_light_col_R", "245", FCVAR_CLIENTDLL, "" );
 ConVar cl_garg_eyeL_light_col_G( "cl_garg_eyeL_light_col_G", "128", FCVAR_CLIENTDLL, "" );
 ConVar cl_garg_eyeL_light_col_B( "cl_garg_eyeL_light_col_B", "0", FCVAR_CLIENTDLL, "" );
-ConVar cl_garg_eyeL_light_intensity( "cl_garg_eyeL_light_intensity", "4000", FCVAR_CLIENTDLL, "" );
-ConVar cl_garg_eyeL_light_range( "cl_garg_eyeL_light_range", "1024", FCVAR_CLIENTDLL, "" );
+ConVar cl_garg_eyeL_light_intensity( "cl_garg_eyeL_light_intensity", "4000", FCVAR_CLIENTDLL, "" );	// 100 shipped (skill.cfg)
+ConVar cl_garg_eyeL_light_range( "cl_garg_eyeL_light_range", "1024", FCVAR_CLIENTDLL, "" );	// 100 units shipped
 
 class C_NPC_Gargantua : public C_AI_BaseNPC
 {
@@ -36,7 +37,7 @@ public:
 	virtual int DrawModel( int flags );
 
 private:
-	CMaterialReference m_EyeMaterial;
+	CMaterialReference m_EyeMaterial;					// Never loaded or drawn
 	newCodeLight_Point_t *m_pEyeLight;
 };
 
@@ -94,6 +95,7 @@ void C_NPC_Gargantua::Spawn( void )
 	pLight->m_vecColor.x = GammaToLinearFullRange( cl_garg_eyeL_light_col_R.GetFloat() / 255.0f );
 	pLight->m_vecColor.y = GammaToLinearFullRange( cl_garg_eyeL_light_col_G.GetFloat() / 255.0f );
 	pLight->m_vecColor.z = GammaToLinearFullRange( cl_garg_eyeL_light_col_B.GetFloat() / 255.0f );
+	// Despite its name this member is the brightness; m_flRange is the distance
 	pLight->m_flMaxDist = cl_garg_eyeL_light_intensity.GetFloat();
 	pLight->m_flRange = cl_garg_eyeL_light_range.GetFloat();
 	CodeLightStyle( pLight ) = 0;

@@ -12,6 +12,7 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
+// Colour and flicker style come from the light presets named below, brightness from the server (key Intensity).
 class C_NPC_PlantLight final : public C_AI_BaseNPC
 {
 public:
@@ -30,7 +31,7 @@ private:
 		if ( m_iPlantType == 0 )
 		{
 			g_NewRenderer.GetLightPreset( "PlantLight.Light", (color32 *)&m_LightColor, NULL, &m_nLightStyle );
-			m_flGlowScale = 0.2f;
+			m_flGlowScale = 0.2f;						// Sprite size / 64
 		}
 		else
 		{
@@ -46,9 +47,10 @@ private:
 			m_pLight->m_vecColor.x = GammaToLinearFullRange( m_LightColor.r() / 255.0f );
 			m_pLight->m_vecColor.y = GammaToLinearFullRange( m_LightColor.g() / 255.0f );
 			m_pLight->m_vecColor.z = GammaToLinearFullRange( m_LightColor.b() / 255.0f );
+			// Despite its name this member is the brightness; m_flRange is the distance
 			m_pLight->m_flMaxDist = m_intensityCurrent;
 			CodeLightStyle( m_pLight ) = m_nLightStyle;
-			m_pLight->m_flRange = random->RandomInt( 64, 128 );
+			m_pLight->m_flRange = random->RandomInt( 64, 128 );	// Random per plant, in units
 			g_NewRenderer.AddCodeLight( m_pLight );
 		}
 

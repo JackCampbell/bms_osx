@@ -11,6 +11,8 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
+// CAI_BaseFlyer kept under water. Only npc_ichthyosaur uses it.
+
 void CAI_BaseSwimmer::Spawn()
 {
 	BaseClass::Spawn();
@@ -20,6 +22,7 @@ void CAI_BaseSwimmer::Spawn()
 
 bool CAI_BaseSwimmer::IsValidEnemy( CBaseEntity *pEnemy )
 {
+	// Ignores flying things, and they ignore it (CanBeAnEnemyOf)
 	if ( pEnemy && pEnemy->GetMoveType() == MOVETYPE_FLY )
 		return false;
 
@@ -81,9 +84,11 @@ bool CAI_BaseSwimmer::FVisible( CBaseEntity *pEntity, int traceMask, CBaseEntity
 
 		if ( pEntity == GetEnemy() )
 		{
+			// Its own water level, not the enemy's: it keeps seeing its enemy as long as it is in the water itself
 			if ( GetWaterLevel() <= WL_Feet )
 				return false;
 		}
+		// Anyone else must be exactly as deep as it is, so a player who only wades is not noticed by a submerged swimmer
 		else if ( GetWaterLevel() != pEntity->GetWaterLevel() )
 		{
 			return false;
@@ -95,6 +100,7 @@ bool CAI_BaseSwimmer::FVisible( CBaseEntity *pEntity, int traceMask, CBaseEntity
 
 bool CAI_BaseSwimmer::IsUnreachable( CBaseEntity *pEntity )
 {
+	// Leaving the water completely is the way to escape
 	if ( pEntity && pEntity->GetWaterLevel() == WL_NotInWater )
 	{
 		RememberUnreachable( pEntity );
@@ -156,6 +162,7 @@ void CAI_BaseSwimmer::ValidateGoalPosition( Vector &vecGoal )
 	}
 	else
 	{
+		// No water within 512 units below: give up the enemy
 		if ( !HasCondition( COND_ENEMY_UNREACHABLE ) )
 		{
 			if ( GetEnemy() )
@@ -178,6 +185,7 @@ void CAI_BaseSwimmer::ApplyVelocity( Vector &vecVelocity )
 	}
 
 	trace_t tr;
+	// Looks 0.1 s ahead
 	Vector vecEnd = GetAbsOrigin() + vecVelocity * 0.1f;
 	UTIL_TraceHull( GetAbsOrigin(), vecEnd, GetHullMins(), GetHullMaxs(), MASK_NPCSOLID, this, COLLISION_GROUP_NONE, &tr );
 
@@ -217,6 +225,7 @@ void CAI_BaseSwimmer::ApplyVelocity( Vector &vecVelocity )
 					GetMoveProbe()->MoveLimit( NAV_GROUND, GetAbsOrigin(), GetNavigator()->GetCurWaypointPos(), MASK_NPCSOLID, GetEnemy(), &moveTrace );
 					if ( IsMoveBlocked( moveTrace.fStatus ) && moveTrace.pObstruction != GetEnemy() )
 					{
+						// Something is in the way: no attacks for 1 s and a new path
 						m_flNextAttack = gpGlobals->curtime + 1.0f;
 						TaskFail( FAIL_NO_ROUTE );
 						GetNavigator()->ClearGoal();

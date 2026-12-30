@@ -1,6 +1,7 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
-// Purpose: Snark nest thrown by grunts; bursts into snarks when it lands or dies.
+// Purpose: Snark nest thrown by grunts (npc_alien_grunt_elite); bursts into 5 snarks at the first thing it hits, or
+//			when shot (1 health). The snarks treat the grunt that threw it as a friend.
 //
 //=============================================================================//
 
@@ -66,7 +67,8 @@ public:
 		Remove();
 	}
 
-	virtual int GetAmmoID() const { return 12; }
+	// Index into the ammo names of bms_shareddefs.cpp
+	virtual int GetAmmoID() const { return 12; }	// 12 = "snark"; nothing calls this
 
 private:
 	void ReleaseSnarks()

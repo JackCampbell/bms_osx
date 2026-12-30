@@ -17,9 +17,14 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
+// Lamp plant. Damage and nearby noise make it pull in and go dark for 8 to 13 s. It can't be killed.
+// npc_plantlight and npc_plantlight_stalker are the same class: the key planttype (0 or 1) decides which one you get,
+// not the entity name.
+
 ConVar xen_plantlight_delay( "xen_plantlight_delay", "8", 0, "Time until the plant extends again after being threatened." );
 ConVar xen_plantlight_delay_variance( "xen_plantlight_delay_variance", "5", 0, "Variance range for the plantlight delay." );
-ConVar xen_plantlight_track_distance( "xen_plantlight_track_distance", "500", 0, "Maximum distance to track player." );
+ConVar xen_plantlight_track_distance( "xen_plantlight_track_distance", "500", 0, "Maximum distance to track player." );	// Stalker only
+// Deg/s when the player is right behind it. Turns more slowly the closer it is to facing the player.
 ConVar xen_plantlight_track_speed( "xen_plantlight_track_speed", "150", 0, "Rate of rotation for player tracking." );
 
 Activity ACT_IDLE_EXTEND_1;
@@ -136,6 +141,7 @@ private:
 
 		m_fTimeFrightenedUntil = gpGlobals->curtime + xen_plantlight_delay.GetFloat() + RandomFloat( 0, xen_plantlight_delay_variance.GetFloat() );
 
+		// Already hiding: only the time gets longer
 		if ( bWasFrightened )
 			return;
 #else
@@ -238,9 +244,9 @@ private:
 	int				m_iActivityVariation;
 	CNetworkVar( int, m_iPlantType );
 	float			m_fTimeFrightenedUntil;
-	float			m_fLightIndensity;
+	float			m_fLightIndensity;					// Key Intensity: full brightness
 	float			m_flCurrentYaw;
-	bool			m_bITakeDmg;
+	bool			m_bITakeDmg;						// Key ICanTakeDamage. Nothing reads it.
 	int				m_iPoseFollowPlayer;
 	CNetworkVar( float, m_intensityTargeted );
 	static const float m_intensitySwitchOnDelay;
@@ -249,6 +255,7 @@ private:
 	CNetworkVar( float, m_intensityCurrent );
 };
 
+// Seconds for the light to fade in and out
 const float CNPCPlantLight::m_intensitySwitchOnDelay = 4.0f;
 const float CNPCPlantLight::m_intensitySwitchOffDelay = 1.0f;
 
@@ -453,6 +460,7 @@ bool CNPCPlantLight::QueryHearSound( CSound *pSound )
 		Frighten();
 	}
 
+	// Never remembers the sound, it only gets scared
 	return false;
 }
 

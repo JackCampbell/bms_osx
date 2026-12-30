@@ -15,18 +15,24 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
+// Underwater barnacle that grows upwards: its tongue reaches from the floor to the water surface. Key TongueLength
+// sets a fixed length instead, key TonguePullSpeed overrides the pull speed.
+// Works properly on players and physics objects only: NPCs get stuck to the tongue but are never pulled or bitten.
+// The cvars are spelled "beneathicle" and are not in skill.cfg, so these defaults are what the game uses.
+
 ConVar sk_beneathicle_pull_speed( "sk_beneathicle_pull_speed", "96", 0 );
-ConVar sk_beneathicle_strike_distance( "sk_beneathicle_strike_distance", "32", 0 );
+ConVar sk_beneathicle_strike_distance( "sk_beneathicle_strike_distance", "32", 0 );	// Bites when the prey is this close to the mouth
 ConVar sk_beneathicle_health( "sk_beneathicle_health", "50", 0 );
 ConVar sk_beneathicle_bite_dmg_to_player( "sk_beneathicle_bite_dmg_to_player", "15", 0 );
 
+// Nothing sends Dangle or Bite. Only the player answers Grab (CBlackMesaPlayer::HandleInteraction).
 int g_interactionBeneathicleVictimDangle;
 int g_interactionBeneathicleVictimReleased;
 int g_interactionBeneathicleVictimGrab;
 int g_interactionBeneathicleVictimBite;
 static int AE_BENEATHICLE_PUKEGIB;
 static int AE_BENEATHICLE_BITE;
-static int AE_BENEATHICLE_SPIT;
+static int AE_BENEATHICLE_SPIT;							// Does nothing
 static int ACT_BENEATHICLE_SLURP;
 static int ACT_BENEATHICLE_BITE_HUMAN;
 static int ACT_BENEATHICLE_BITE_PLAYER;
@@ -251,6 +257,7 @@ void CNPC_Beneathticle::InputGoToNextHeight( inputdata_t &inputdata )
 
 	char szParams[1000];
 	V_strncpy( szParams, pszParams, sizeof( szParams ) );
+	// "height seconds". Both are needed: with only one number atof( NULL ) crashes.
 	char *pszHeight = strtok( szParams, " " );
 	char *pszTime = strtok( NULL, " " );
 
@@ -339,6 +346,7 @@ void CNPC_Beneathticle::BitePrey()
 	if ( !pVictim->IsPlayer() )
 	{
 		iDamageType |= DMG_ALWAYSGIB;
+		// Exactly enough to kill, and always gibs
 		nDamage = pVictim->m_iHealth;
 	}
 	else
@@ -388,7 +396,7 @@ bool CNPC_Beneathticle::CanPickup( CBaseCombatCharacter *pBCC )
 	return true;
 }
 
-#define BENEATHICLE_CHECK_SPACING	12
+#define BENEATHICLE_CHECK_SPACING	12					// Half width of the column that grabs, in units
 CBaseEntity *CNPC_Beneathticle::TongueTouchEnt( float &flLength )
 {
 	Vector delta = Vector( BENEATHICLE_CHECK_SPACING, BENEATHICLE_CHECK_SPACING, 0 );
@@ -595,6 +603,7 @@ void CNPC_Beneathticle::PullPrey()
 {
 	float dt = gpGlobals->curtime - GetLastThink();
 	m_flLocalTimer += dt;
+	// Pulls in jerks, about 1.6 per second, so on average at 64% of the pull speed
 	float flPull = fabsf( sinf( m_flLocalTimer * 5.0f ) );
 	flPull *= m_flBeneathiclePullSpeed * dt;
 	m_flTongueLength -= flPull;
@@ -644,6 +653,7 @@ void CNPC_Beneathticle::BeneathicleThink()
 		// If idle and no nearby client, don't think so often
 		Vector vecSurroundMins, vecSurroundMaxs;
 		CollisionProp()->WorldSpaceSurroundingBounds( &vecSurroundMins, &vecSurroundMaxs );
+		// No player could see it: thinks every 1 to 1.5 s, so it is slow to grab
 		if ( !UTIL_FindClientInPVS( vecSurroundMins, vecSurroundMaxs ) )
 		{
 			SetNextThink( gpGlobals->curtime + random->RandomFloat(1,1.5) );
@@ -659,6 +669,7 @@ void CNPC_Beneathticle::BeneathicleThink()
 		if ( !pTouchEnt )
 			return;
 
+		// Happens before the Grab answer below, so an NPC stays attached although the grab then fails
 		pTouchEnt->SetParent( this, LookupAttachment( "TongueEnd" ) );
 
 		if ( flLength > m_flTongueLength )

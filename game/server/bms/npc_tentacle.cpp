@@ -21,7 +21,12 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
+// Too much health to kill. It pays no attention to what it sees: it turns to a sound and hits that spot twice.
+// A crouching player's footsteps don't count. With no sound it idles if the player is over 600 units away (height
+// ignored), and otherwise keeps hitting the last spot.
+
 int AE_TENTACLE_STRIKE;
+// Only npc_xentacle handles this one
 int AE_TENTACLE_TAP;
 
 #define TENTACLE_MODEL		"models/xenians/tentacle.mdl"
@@ -52,6 +57,7 @@ AI_BEGIN_CUSTOM_NPC( npc_tentacle, CNPC_Tentacle )
 
 	DEFINE_SCHEDULE
 	(
+		// Not random: it never picks a new position, so it hits the last one again
 		SCHED_TENTACLE_ATTACK_RANDOM,
 
 		"	Tasks"
@@ -108,6 +114,7 @@ int CNPC_Tentacle::GetSoundInterests( void )
 
 float CNPC_Tentacle::HearingSensitivity( void )
 {
+	// Hears sounds from four times their normal distance
 	return 4.0f;
 }
 
@@ -201,13 +208,16 @@ bool CNPC_Tentacle::QueryHearSound( CSound *pSound )
 
 	if ( pSound->IsSoundType( SOUND_COMBAT ) || pSound->IsSoundType( SOUND_DANGER ) )
 	{
+		// Ignores gunfire and danger caused by things it fears
 		if ( IRelationType( pSound->m_hOwner ) == D_FR )
 			return false;
 	}
 
+	// Crouching keeps the player safe
 	if ( pSound->IsSoundType( SOUND_PLAYER ) && pSound->m_hOwner && ( pSound->m_hOwner->GetFlags() & FL_DUCKING ) )
 		return false;
 
+	// Ignores other tentacles of the same class
 	if ( pSound->m_hOwner && pSound->m_hOwner->ClassMatches( m_iClassname ) )
 		return false;
 
@@ -252,6 +262,7 @@ void CNPC_Tentacle::HandleAnimEvent( animevent_t *pEvent )
 
 		UTIL_ScreenShake( vecPos, 5.0f, 4.0f, 1.0f, 180.0f, SHAKE_START );
 
+		// 100 damage at the centre, falling to 0 at 90 units. Hits everyone, other aliens too.
 		RadiusDamage( CTakeDamageInfo( this, this, 100.0f, DMG_CRUSH | DMG_ALWAYSGIB ), vecPos, 90.0f, CLASS_NONE, this );
 
 		if ( m_debugOverlays & OVERLAY_NPC_SELECTED_BIT )
@@ -288,6 +299,7 @@ void CNPC_Tentacle::Spawn( void )
 	SetBoneCacheFlags( BCF_NO_ANIMATION_SKIP );
 	SetBloodColor( BLOOD_COLOR_GREEN );
 
+	// Far more than any weapon can take off
 	m_iHealth = INT_MAX;
 
 	m_flInitialYaw = VecToYaw( BodyDirection2D() );
@@ -401,6 +413,7 @@ void CNPC_Tentacle::StartTask( const Task_t *pTask )
 			float flYaw = AngleDistance( VecToYaw( m_vSavePosition - GetAbsOrigin() ), m_flInitialYaw );
 			int iLevel = GetLevelFromDeltaZ( flDeltaZ );
 
+			// One strike animation per height: ACT_TENTACLE_STRIKE0 to 3
 			Activity activity = (Activity)GetOrCreateActivityID( UTIL_VarArgs( "ACT_TENTACLE_STRIKE%i", iLevel ) );
 			if ( activity != ACT_INVALID )
 			{
@@ -446,6 +459,7 @@ void CNPC_Tentacle::BuildScheduleTestBits( void )
 
 	if ( IsCurSchedule( SCHED_TENTACLE_REACT_TO_SOUND ) )
 	{
+		// For 2 s after reacting it can't be distracted, then a grenade sound pulls it away
 		if ( gpGlobals->curtime > m_flNextGrenadeInteruptCheck )
 			SetCustomInterruptCondition( COND_HEAR_GRENADE );
 	}

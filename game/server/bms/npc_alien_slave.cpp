@@ -19,11 +19,17 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
+// Entity npc_alien_slave_dummy only. Maps that place npc_alien_slave get CNPC_XortEB (npc_xortEB.cpp) instead,
+// so changes to this class don't show up on the vortigaunts in the game.
+// Behaviour: zaps at any distance above 70 units, claws within 75. Key "passive" 1 makes it friendly to everyone
+// until something hurts it or a slave it can see. It then fears that kind of attacker, or attacks it once it has
+// enough angry points (IRelationType).
+
 ConVar sk_alien_slave_health( "sk_alien_slave_health", "0", 0 );
 ConVar sk_alien_slave_357_damage_scale( "sk_alien_slave_357_damage_scale", "0", 0 );
-ConVar sk_alien_slave_dmg_zap( "sk_alien_slave_dmg_zap", "0", 0 );
-ConVar sk_alien_slave_dmg_claw( "sk_alien_slave_dmg_claw", "0", 0 );
-ConVar sk_alien_slave_zap_cone( "sk_alien_slave_zap_cone", "0", 0 );
+ConVar sk_alien_slave_dmg_zap( "sk_alien_slave_dmg_zap", "0", 0 );	// 30 shipped (skill.cfg)
+ConVar sk_alien_slave_dmg_claw( "sk_alien_slave_dmg_claw", "0", 0 );	// 20 shipped, dealt twice per hit (HandleAnimEvent)
+ConVar sk_alien_slave_zap_cone( "sk_alien_slave_zap_cone", "0", 0 );	// A cosine: 0.866 shipped = 30 degrees
 ConVar sk_alien_slave_claw_range( "sk_alien_slave_claw_range", "0", 0 );
 ConVar sk_alien_slave_dispel_range( "sk_alien_slave_dispel_range", "0", 0 );
 ConVar sk_alien_slave_dispel_damage( "sk_alien_slave_dispel_dmg", "0", 0 );
@@ -31,14 +37,16 @@ ConVar sk_alien_slave_dispel_punch_angle( "sk_alien_slave_dispel_angle", "0", 0 
 ConVar sk_alien_slave_dispel_force( "sk_alien_slave_dispel_force", "0", 0 );
 ConVar sk_alien_slave_dispel_forcez( "sk_alien_slave_dispel_forcez", "0", 0 );
 ConVar sk_alien_slave_dispel_time( "sk_alien_slave_dispel_time", "0", 0 );
-ConVar sk_alien_slave_dispel_enable( "sk_alien_slave_dispel_enable", "0", 0 );
+ConVar sk_alien_slave_dispel_enable( "sk_alien_slave_dispel_enable", "0", 0 );	// 1 = allow the dispel shock wave; not in skill.cfg, so off
 ConVar sk_alien_slave_bullet_dmg_scale( "sk_alien_slave_bullet_dmg_scale", "0", 0 );
 ConVar sk_alien_slave_357_dmg_scale( "sk_alien_slave_357_dmg_scale", "0", 0 );
 ConVar sk_alien_slave_buckshot_dmg_scale( "sk_alien_slave_buckshot_dmg_scale", "0", 0 );
-ConVar sk_alien_slave_charge_time( "sk_alien_slave_charge_time", "1.0", 0 );
+ConVar sk_alien_slave_charge_time( "sk_alien_slave_charge_time", "1.0", 0 );	// Stretches the zap animation: 1.5 shipped
 ConVar sk_alien_slave_viewpunch_claw_left( "sk_alien_slave_viewpunch_claw_left", "0", 0 );
 ConVar sk_alien_slave_viewpunch_claw_right( "sk_alien_slave_viewpunch_claw_right", "0", 0 );
-ConVar gib_system_allow_vort_fx( "sv_gib_system_allow_vort_fx", "1", FCVAR_ARCHIVE );
+ConVar gib_system_allow_vort_fx( "sv_gib_system_allow_vort_fx", "1", FCVAR_ARCHIVE );	// Nothing reads this
+// Passive slaves only. Points for being hurt, for seeing a friend hurt and for seeing a friend killed. They never
+// go down. None of these are in skill.cfg.
 ConVar sk_alien_slave_angry_points_limit( "sk_alien_slave_angry_points_limit", "15", 0 );
 ConVar sk_alien_slave_angry_points_injured_min( "sk_alien_slave_angry_points_injured_min", "3", 0 );
 ConVar sk_alien_slave_angry_points_injured_max( "sk_alien_slave_angry_points_injured_max", "3", 0 );
@@ -46,9 +54,11 @@ ConVar sk_alien_slave_angry_points_friendly_injured_min( "sk_alien_slave_angry_p
 ConVar sk_alien_slave_angry_points_friendly_injured_max( "sk_alien_slave_angry_points_friendly_injured_max", "2", 0 );
 ConVar sk_alien_slave_angry_points_friendly_killed_min( "sk_alien_slave_angry_points_friendly_killed_min", "4", 0 );
 ConVar sk_alien_slave_angry_points_friendly_killed_max( "sk_alien_slave_angry_points_friendly_killed_max", "6", 0 );
-ConVar sk_alien_slave_angry_become_coward_on_health_value_of( "sk_alien_slave_angry_become_coward_on_health_value_of", "0.65", 0 );
+ConVar sk_alien_slave_angry_become_coward_on_health_value_of( "sk_alien_slave_angry_become_coward_on_health_value_of", "0.65", 0 );	// Fraction of full health
 ConVar sk_alien_slave_remain_possessed( "sk_alien_slave_remain_possessed", "1", 0 );
 
+// Animation events. ZAP_POWERUP: arm beams, ZAP_SHOOT: the zap itself, DISPEL: the shock wave,
+// START_DISPEL: sound only, ACCEL_DISPEL: does nothing.
 int AE_VORTIGAUNT_CLAW_LEFT;
 int AE_VORTIGAUNT_CLAW_RIGHT;
 int AE_VORTIGAUNT_ZAP_POWERUP;
@@ -256,6 +266,7 @@ float CNPC_AlienSlave::SequenceDuration( CStudioHdr *pStudioHdr, int iSequence )
 	switch ( GetActivity() )
 	{
 	case ACT_RANGE_ATTACK1:
+		// Makes the zap animation longer, which delays its events, so 1.5 gives the player 50% more time to hide
 		if ( sk_alien_slave_charge_time.GetFloat() > 0.0f )
 			return BaseClass::SequenceDuration( pStudioHdr, iSequence ) * sk_alien_slave_charge_time.GetFloat();
 		break;
@@ -266,6 +277,7 @@ float CNPC_AlienSlave::SequenceDuration( CStudioHdr *pStudioHdr, int iSequence )
 
 int CNPC_AlienSlave::SelectWeightedSequence( Activity a0 )
 {
+	// Always runs with the zap run animation
 	if ( a0 == ACT_RUN )
 		return m_nRunZapSequence;
 
@@ -278,6 +290,8 @@ void CNPC_AlienSlave::HandleAnimEvent( animevent_t *pEvent )
 
 	if ( nEvent == AE_VORTIGAUNT_CLAW_LEFT || nEvent == AE_VORTIGAUNT_CLAW_RIGHT )
 	{
+		// CheckTraceHullAttack already deals the damage and TakeDamage below deals it again: 40 per claw with the
+		// shipped 20
 		CBaseEntity *pHurt = CheckTraceHullAttack( sk_alien_slave_claw_range.GetFloat(), Vector( -20, -20, -20 ), Vector( 20, 20, 20 ), sk_alien_slave_dmg_claw.GetFloat(), DMG_SLASH );
 		if ( pHurt )
 		{
@@ -454,6 +468,7 @@ Disposition_t CNPC_AlienSlave::IRelationType( CBaseEntity *pTarget )
 			if ( m_bIsInFearOfClass[ targetClass ] )
 			{
 				bool bAngry;
+				// Angry enough and above 65% health: attacks. Otherwise it flees.
 				if ( m_nAngryMessagePoints >= sk_alien_slave_angry_points_limit.GetInt() )
 				{
 					int nHealth = GetHealth();
@@ -506,6 +521,7 @@ int CNPC_AlienSlave::SelectFailSchedule( int failedSchedule, int failedTask, AI_
 {
 	if ( GetEnemy() )
 	{
+		// Nowhere to hide: zap instead
 		if ( failedSchedule == SCHED_BACK_AWAY_FROM_ENEMY || failedSchedule == SCHED_TAKE_COVER_FROM_ENEMY )
 		{
 			if ( GetSenses()->CanSeeEntity( GetEnemy() ) )
@@ -529,6 +545,7 @@ int CNPC_AlienSlave::TranslateSchedule( int scheduleType )
 			float flDist = ( GetEnemy()->GetAbsOrigin() - GetAbsOrigin() ).Length();
 			if ( flDist > 256 )
 			{
+				// Only one squad member attacks at a time, two if this one sees more than two others. The rest take cover.
 				if ( !OccupyStrategySlotRange( SQUAD_SLOT_ATTACK1, ( m_pSquad->GetVisibleSquadMembers( this ) > 2 ) ) )
 					return SCHED_TAKE_COVER_FROM_ENEMY;
 			}
@@ -600,6 +617,7 @@ void CNPC_AlienSlave::RunTask( const Task_t *pTask )
 
 bool CNPC_AlienSlave::IsInterruptable()
 {
+	// Damage does not interrupt a zap, only death does
 	if ( IsCurSchedule( SCHED_VORTIGAUNT_RANGE_ATTACK ) )
 		return false;
 
@@ -655,6 +673,7 @@ float CNPC_AlienSlave::MaxYawSpeed()
 	switch ( GetActivity() )
 	{
 	case ACT_RANGE_ATTACK1:
+		// Can't turn while zapping. ZapBeam still aims at the enemy within the zap cone.
 		return 0.0f;
 
 	default:
@@ -706,12 +725,14 @@ int CNPC_AlienSlave::MeleeAttack2Conditions( float flDot, float flDist )
 	if ( flDist > sk_alien_slave_dispel_range.GetFloat() )
 		return COND_NONE;
 
+	// Static, so shared by all slaves: only one of them can dispel per 10 s (skill.cfg)
 	m_flDispelTestTime = gpGlobals->curtime + sk_alien_slave_dispel_time.GetFloat();
 	return COND_CAN_MELEE_ATTACK2;
 }
 
 float CNPC_AlienSlave::InnateRange1MaxRange()
 {
+	// No range limit in practice: this is longer than any map
 	return 262144.0f;
 }
 
@@ -978,9 +999,12 @@ void CNPC_AlienSlave::ZapBeam()
 	CPVSFilter filter2( tr.endpos );
 	te->GaussExplosion( filter2, 0.0f, tr.endpos, tr.plane.normal, 0 );
 
+	// 2 to 3 s from this shot until it may start the next zap
 	m_flNextAttack = gpGlobals->curtime + random->RandomFloat( 2.0f, 3.0f );
 }
 
+// Shock wave of the old vortigaunt. Hits 1.5 times sk_alien_slave_dispel_range (192 shipped), through walls.
+// 25 damage, pushes away and up.
 void CNPC_AlienSlave::DispelAttack()
 {
 	UTIL_ScreenShake( GetAbsOrigin(), 20.0f, 150.0f, 1.0f, 1250.0f, SHAKE_START );
@@ -1096,6 +1120,7 @@ void CNPC_AlienSlave::DispelAttack()
 	}
 }
 
+// Nothing calls this or NotifyAboutAlienControllerOwnerRelease: controllers only take over npc_xort.
 void CNPC_AlienSlave::SetAlienControllerOwner( const CBaseEntity *pOwner )
 {
 	if ( m_bIsPossessed || m_hAlienControllerOwner.Get() )

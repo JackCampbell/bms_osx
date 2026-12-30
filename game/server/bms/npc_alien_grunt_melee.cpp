@@ -18,21 +18,29 @@
 #include "tier0/memdbgon.h"
 
 
+// npc_alien_grunt_melee: unarmoured grunt without a gun. Claws within 192 units and runs down enemies that are
+// 256-4096 units away in a straight line, like an antlion guard.
+// skill.cfg sets no sk_mgrunt_* cvar (its sk_alien_grunt_melee_* lines are commented out and no such cvars exist),
+// so the defaults here are the real values.
+// It has no bits_CAP_SQUAD, so it never joins a squad and its squad slot checks always succeed.
+
 ConVar sk_mgrunt_health( "sk_mgrunt_health", "120", 0 );
 ConVar sk_mgrunt_melee_range( "sk_mgrunt_melee_range", "128", 0 );
 ConVar sk_mgrunt_melee_jump_range( "sk_mgrunt_melee_jump_range", "192", 0 );
 ConVar sk_mgrunt_melee_dmg( "sk_mgrunt_melee_dmg", "30", 0 );
+// Nothing reads front_dmg_scale or the two rage cvars.
 ConVar sk_mgrunt_front_dmg_scale( "sk_mgrunt_front_dmg_scale", "0.8", 0 );
-ConVar sk_mgrunt_turn_speed( "sk_mgrunt_turn_speed", "30", 0 );
+ConVar sk_mgrunt_turn_speed( "sk_mgrunt_turn_speed", "30", 0 );	// Degrees per 0.1 s
 ConVar sk_mgrunt_rage_threshold( "sk_mgrunt_rage_threshold", "0", 0 );
 ConVar sk_mgrunt_rage_reset_delay( "sk_mgrunt_rage_reset_delay", "0", 0 );
-ConVar g_debug_mgrunt_charge( "g_debug_mgrunt_charge", "0", 0 );
-ConVar sk_mgrunt_charge_dmg( "sk_mgrunt_charge_dmg", "50", 0 );
-ConVar sk_mgrunt_charge_cooldown( "sk_mgrunt_charge_cooldown", "5", 0 );
+ConVar g_debug_mgrunt_charge( "g_debug_mgrunt_charge", "0", 0 );	// 1 = draw the charge traces
+ConVar sk_mgrunt_charge_dmg( "sk_mgrunt_charge_dmg", "50", 0 );	// To players. Others take 250 (ChargeDamage)
+ConVar sk_mgrunt_charge_cooldown( "sk_mgrunt_charge_cooldown", "5", 0 );	// Seconds
 ConVar sk_mgrunt_charge_chance( "sk_mgrunt_charge_chance", "90", FCVAR_CHEAT, "Percentage 0-100" );
 ConVar sk_mgrunt_charge_push_vel( "sk_mgrunt_charge_push_vel", "100", 0 );
 ConVar sk_mgrunt_charge_push_vel_vert( "sk_mgrunt_charge_push_vel_vert", "50", 0 );
 
+// Deals the damage of AE_MGRUNT_CHARGE_HIT while it traces: 25 to players, 250 to NPCs it hates and to objects.
 class CTraceFilterCharge : public CTraceFilterEntitiesOnly
 {
 public:
@@ -194,6 +202,7 @@ enum
 
 enum
 {
+	// HAS_CHARGE_TARGET is never set. CAN_CHARGE: see ShouldCharge.
 	COND_MGRUNT_HAS_CHARGE_TARGET = LAST_SHARED_CONDITION,	// 72
 	COND_MGRUNT_CAN_CHARGE,	// 73
 };
@@ -244,6 +253,7 @@ public:
 	enum
 	{
 		SQUAD_SLOT_CHARGE = LAST_SHARED_SQUADSLOT,
+		// The four NAUGHTY slots are never used
 		SQUAD_SLOT_MGRUNT_NAUGHTY_CHARGE_1,
 		SQUAD_SLOT_MGRUNT_NAUGHTY_CHARGE_2,
 		SQUAD_SLOT_MGRUNT_NAUGHTY_CHARGE_3,
@@ -255,6 +265,8 @@ public:
 		SCHED_MGRUNT_ADVANCE = LAST_SHARED_SCHEDULE,
 		SCHED_MGRUNT_PATROL,
 		SCHED_MGRUNT_ESTABLISH_LINE_OF_FIRE,
+		// Only CHARGE, PATROL and ESTABLISH_LINE_OF_FIRE are ever picked. CHARGE_TARGET and FIND_CHARGE_POSITION need
+		// m_hChargeTarget, which nothing sets.
 		SCHED_MGRUNT_CHARGE_TARGET,
 		SCHED_MGRUNT_FIND_CHARGE_POSITION,
 		SCHED_MGRUNT_CHARGE,
@@ -286,29 +298,33 @@ public:
 	static int AE_AGRUNT_RANGE_ATTACK1;
 	static int AE_AGRUNT_MELEE_ATTACK_HIGH;
 	static int AE_AGRUNT_MELEE_ATTACK_LOW;
+	// EARLYOUT does nothing. CHARGE_HIT: damage and a shock wave in front of the grunt.
 	static int AE_MGRUNT_CHARGE_EARLYOUT;
 	static int AE_MGRUNT_CHARGE_HIT;
 
 	DEFINE_CUSTOM_AI;
 
 private:
-	int		m_iChargeMisses;	// 0x1064
+	int		m_iChargeMisses;	// 0x1064				// Counted, but nothing reads it
 	float	m_flChargeCooldownTime;	// 0x1068
 	int		m_nUnknown106c;	// 0x106c
 	bool	m_bDecidedNotToStop;	// 0x1070
 	EHANDLE	m_hOldTarget;	// 0x1074
+	// Only ever NULL, so the code for charging a chosen target never runs
 	EHANDLE	m_hChargeTarget;	// 0x1078
 	EHANDLE	m_hChargeTargetPosition;	// 0x107c
 	CAI_ActBusyBehavior		m_ActBusyBehavior;	// 0x1080
 	CAI_AssaultBehavior		m_AssaultBehavior;	// 0x10f8
 	CAI_StandoffBehavior	m_StandoffBehavior;	// 0x112c
 	CAI_ForceLeapBehavior	m_ForceLeapBehavior;	// 0x11f8
+	// No timer has an effect: both branches after m_Timer121c do the same, the other two are never started
 	CountdownTimer	m_Timer121c;	// 0x121c
 	CountdownTimer	m_Timer1228;	// 0x1228
 	CountdownTimer	m_Timer1234;	// 0x1234
 	// sizeof 4672 (0x1240)
 };
 
+// 0.5 = 60 degrees to either side for both claw attacks. RANGE_ATTACK_DOT is unused.
 const float CNPC_AlienGrunt_Melee::RANGE_ATTACK_DOT = 0.65f;
 const float CNPC_AlienGrunt_Melee::MELEE1_ATTACK_DOT = 0.5f;
 const float CNPC_AlienGrunt_Melee::MELEE2_ATTACK_DOT = 0.5f;
@@ -484,6 +500,7 @@ int CNPC_AlienGrunt_Melee::SelectCombatSchedule()
 	if ( !GetEnemy() )
 		return SCHED_MGRUNT_PATROL;
 
+	// Rolled again at every schedule choice. The Msg() lines in this file always print to the console.
 	if ( HasCondition( COND_MGRUNT_CAN_CHARGE ) && random->RandomInt( 0, 100 ) < sk_mgrunt_charge_chance.GetFloat() )
 	{
 		Msg( "MGrunt->(%s): %s - HP - %d \n", "MGRUNT SelectCombatSchedule", "SCHED_MGRUNT_CHARGE", m_iHealth.Get() );
@@ -687,6 +704,7 @@ void CNPC_AlienGrunt_Melee::RunTask( Task_t const* pTask )
 						Vector	goalDir = ( GetEnemy()->GetAbsOrigin() - GetAbsOrigin() );
 						VectorNormalize( goalDir );
 
+						// The enemy is more than 78 degrees off to the side: missed, slow down
 						if ( DotProduct( BodyDirection2D(), goalDir ) < 0.2f )
 						{
 							m_bDecidedNotToStop = false;
@@ -806,6 +824,7 @@ float CNPC_AlienGrunt_Melee::MaxYawSpeed()
 	if ( ( eActivity == ACT_MGRUNT_CHARGE_RUN ) && IsCurSchedule( SCHED_MGRUNT_CHARGE ) == false )
 		return 16.0f;
 
+	// 8 = 80 degrees/s beyond 512 units, but only 10 to 20 closer in: stepping aside late makes it miss.
 	// Turn more slowly as we close in on our target
 	if ( eActivity == ACT_MGRUNT_CHARGE_RUN )
 	{
@@ -1181,6 +1200,7 @@ void CNPC_AlienGrunt_Melee::ImpactShock( const Vector &origin, float radius, flo
 			continue;
 
 		// UNDONE: Ask the object if it should get force if it's not MOVETYPE_VPHYSICS?
+		// Only pushes physics objects around, no health is lost
 		if ( pEntity->GetMoveType() == MOVETYPE_VPHYSICS || ( pEntity->VPhysicsGetObject() && pEntity->IsPlayer() == false ) )
 		{
 			vecSpot = pEntity->BodyTarget( GetAbsOrigin() );
@@ -1207,6 +1227,7 @@ void CNPC_AlienGrunt_Melee::ImpactShock( const Vector &origin, float radius, flo
 	}
 }
 
+// RangeAttack, ThrowSnark, AnnounceAttack and RangeAttackSound are leftovers that nothing calls.
 void CNPC_AlienGrunt_Melee::RangeAttack()
 {
 }
@@ -1307,6 +1328,7 @@ bool CNPC_AlienGrunt_Melee::EnemyIsRightInFrontOfMe( CBaseEntity **pEntity )
 	if ( !GetEnemy() )
 		return false;
 
+	// Within 156 units and 37 degrees to either side
 	if ( (GetEnemy()->WorldSpaceCenter() - WorldSpaceCenter()).LengthSqr() < (156*156) )
 	{
 		Vector vecLOS = ( GetEnemy()->GetAbsOrigin() - GetAbsOrigin() );
@@ -1369,6 +1391,7 @@ void CNPC_AlienGrunt_Melee::ChargeDamage( CBaseEntity *pTarget )
 		VectorNormalize( dir );
 		dir.z = 0.0f;
 		
+		// Replaces the player's velocity: 250 away and 128 up
 		Vector vecNewVelocity = dir * 250.0f;
 		vecNewVelocity[2] += 128.0f;
 		pPlayer->SetAbsVelocity( vecNewVelocity );
@@ -1401,6 +1424,7 @@ bool CNPC_AlienGrunt_Melee::HandleChargeImpact( Vector vecImpact, CBaseEntity *p
 		EnemyIsRightInFrontOfMe( &pEntity );
 
 		// Did we manage to find him? If not, increment our charge miss count and abort.
+		// Crashes if pEntity was NULL and the enemy isn't right in front, because pEntity is still NULL then
 		if ( pEntity->IsWorld() )
 		{
 			m_iChargeMisses++;
@@ -1427,6 +1451,7 @@ bool CNPC_AlienGrunt_Melee::HandleChargeImpact( Vector vecImpact, CBaseEntity *p
 			SetEnemy( NULL );
 		}
 
+		// One charge hit per 2 s at most
 		SetNextAttack( gpGlobals->curtime + 2.0f );
 		SetActivity( (Activity) ACT_MGRUNT_CHARGE_STOP );
 
@@ -1452,6 +1477,7 @@ bool CNPC_AlienGrunt_Melee::HandleChargeImpact( Vector vecImpact, CBaseEntity *p
 				return false;
 			}
 
+			// Objects heavier than half the grunt's mass stop the charge, lighter ones are run over
 			if ( (!pPhysics->IsMoveable() || pPhysics->GetMass() > VPhysicsGetObject()->GetMass() * 0.5f ) )
 				return true;
 		}
@@ -1568,6 +1594,7 @@ bool CNPC_AlienGrunt_Melee::ShouldCharge( const Vector &startPos, const Vector &
 
 		float distance = UTIL_DistApprox2D( startPos, endPos );
 
+		// 256 to 4096 units
 		// Must be within our tolerance range
 		if ( ( distance < 256 ) || ( distance > 4096 ) )
 			return false;

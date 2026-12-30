@@ -21,6 +21,13 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
+// How it differs from npc_tentacle:
+// - It hears only entities added with the BecomeAwareOf input, plus sounds with no owner. A map must add the player.
+// - It slides through the world to stand 320 units from what it hits, but only hits spots 240 to 400 units from
+//   where it was placed and 0 to 600 units above that.
+// - When bored it hits one of the entities named in the keys target01 to target16.
+// - It can't be killed, but blast, crush, shock and energy damage makes it hide for 5 s.
+
 extern int AE_TENTACLE_STRIKE;
 extern int AE_TENTACLE_TAP;
 
@@ -95,13 +102,13 @@ private:
 		COND_HEAVILY_DAMAGED,
 	};
 
-	CUtlVector< EHANDLE >	m_potentialPreyList;
+	CUtlVector< EHANDLE >	m_potentialPreyList;		// What it can hear
 	float			m_flNextBoredTime;
 	float			m_flNextDamageCheckTime;
 	Vector			m_vecIdealPosition;
 	Vector			m_vecInitialOrigin;
 	string_t		m_iszTargetNames[XENTACLE_NUM_TARGETS];
-	CUtlVector< EHANDLE >	m_targetsList;
+	CUtlVector< EHANDLE >	m_targetsList;				// Every entity named by target01 to target16
 };
 
 #line 108
@@ -123,6 +130,7 @@ float CNPC_Xentacle::GetZFromLevel( int iLevel ) const
 
 float CNPC_Xentacle::HearingSensitivity( void )
 {
+	// Hears sounds from 16 times their normal distance
 	return 16.0f;
 }
 
@@ -184,6 +192,7 @@ void CNPC_Xentacle::Spawn( void )
 	SetModel( XENTACLE_MODEL );
 	SetMoveType( MOVETYPE_NOCLIP );
 
+	// Bored after 5 to 15 s without hitting anything
 	m_flNextBoredTime = gpGlobals->curtime + RandomFloat( 5.0f, 15.0f );
 	m_flNextDamageCheckTime = gpGlobals->curtime + 0.35f;
 
@@ -197,6 +206,7 @@ int CNPC_Xentacle::OnTakeDamage( const CTakeDamageInfo &info )
 
 	if ( !IsCurSchedule( SCHED_XENTACLE_REACT_TO_DAMAGE ) )
 	{
+		// Only the type counts, not the amount. Bullets never make it hide.
 		if ( info.GetDamageType() & ( DMG_CRUSH | DMG_BLAST | DMG_SHOCK | DMG_ENERGYBEAM | DMG_ALWAYSGIB ) )
 		{
 			if ( gpGlobals->curtime > m_flNextDamageCheckTime )
@@ -207,6 +217,7 @@ int CNPC_Xentacle::OnTakeDamage( const CTakeDamageInfo &info )
 		}
 	}
 
+	// Would die: heal instead
 	if ( m_iHealth - info.GetDamage() <= 0 )
 	{
 		m_iHealth = 9999;
@@ -225,6 +236,7 @@ void CNPC_Xentacle::HandleAnimEvent( animevent_t *pEvent )
 		Vector vecTip;
 		if ( GetAttachment( "Tip", vecTip ) )
 		{
+			// Tap 50 damage within 128 units, strike 100 within 192. Only when the tip is near a floor.
 			float flDamage = ( nEvent == AE_TENTACLE_TAP ) ? 50.0f : 100.0f;
 			float flRadius = ( nEvent == AE_TENTACLE_TAP ) ? 128.0f : 192.0f;
 
@@ -264,6 +276,7 @@ void CNPC_Xentacle::CaclulateIdealPositionForTarget( const Vector &vecTarget, in
 	Vector vecDir = GetAbsOrigin() - vecTarget;
 	vecDir.z = 0.0f;
 
+	// It moves its base here, through walls if needed (noclip)
 	m_vecIdealPosition = vecTarget + vecDir.Normalized() * 320.0f;
 	m_vecIdealPosition.z = vecTarget.z - GetZFromLevel( iLevel );
 }
@@ -347,6 +360,8 @@ bool CNPC_Xentacle::IsInIdealPosition( void ) const
 
 Vector CNPC_Xentacle::EvaluateNoisePosition( const Vector &vecNoise ) const
 {
+	// Pulls the spot into the ring it can reach, then drops it to a floor at most 128 units below.
+	// An invalid result means it can't hit there and the attack is dropped.
 	Vector vecResult( VEC_T_NAN, VEC_T_NAN, VEC_T_NAN );
 
 	if ( vecNoise.IsValid() )
@@ -445,6 +460,7 @@ void CNPC_Xentacle::StartTask( const Task_t *pTask )
 				break;
 			}
 
+			// Footsteps and gunfire: hit the sound itself. Anything else: hit the mapper target nearest to the sound.
 			if ( pSound->IsSoundType( SOUND_PLAYER ) || pSound->IsSoundType( SOUND_COMBAT ) )
 			{
 				m_vSavePosition = EvaluateNoisePosition( pSound->GetSoundReactOrigin() );
@@ -681,6 +697,7 @@ BEGIN_DATADESC( CNPC_Xentacle )
 	DEFINE_FIELD( m_flNextDamageCheckTime, FIELD_TIME ),
 	DEFINE_FIELD( m_vecIdealPosition, FIELD_VECTOR ),
 	DEFINE_FIELD( m_vecInitialOrigin, FIELD_VECTOR ),
+	// Each input takes one entity name. ScriptedAttack strikes that entity once, if it is in reach.
 	DEFINE_INPUTFUNC( FIELD_STRING, "BecomeAwareOf", InputBecomeAwareOf ),
 	DEFINE_INPUTFUNC( FIELD_STRING, "StopBeingAwareOf", InputStopBeingAwareOf ),
 	DEFINE_INPUTFUNC( FIELD_STRING, "ScriptedAttack", InputScriptedAttack ),

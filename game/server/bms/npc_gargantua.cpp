@@ -20,16 +20,24 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
+// npc_gargantua. Flames at 150-450 units, smashes within 150, tramples everything in its way.
+// 1337 health, but players, NPCs, bullets, blades and crushing do nothing to it. Only explosions and similar damage
+// from map entities count, and even those stop at 1 health and fire OnWishToDie. The map must then kill it with the
+// input GargantuaExplode. The flames are env_gargantua_flame (env_gargantua_flame.cpp).
+
 ConVar sk_gargantua_melee_dmg( "sk_gargantua_melee_dmg", "0", 0 );
-ConVar sk_gargantua_viewpunch_melee_left( "sk_gargantua_viewpunch_melee_left", "0", 0 );
-ConVar sk_gargantua_viewpunch_melee_right( "sk_gargantua_viewpunch_melee_right", "0", 0 );
+ConVar sk_gargantua_viewpunch_melee_left( "sk_gargantua_viewpunch_melee_left", "0", 0 );	// Used by the right arm
+ConVar sk_gargantua_viewpunch_melee_right( "sk_gargantua_viewpunch_melee_right", "0", 0 );	// Used by the left arm
+// The cvars below are not in skill.cfg. trig_push: units/s sideways and up, for trigger_gargantua_shake.
 ConVar sk_gargantua_trig_push( "sk_gargantua_trig_push", "100", 0 );
 ConVar sk_gargantua_trig_push_z( "sk_gargantua_trig_push_z", "30", 0 );
-ConVar sk_gargantua_debug_allow_death( "sk_gargantua_debug_allow_death", "0", 0 );
+ConVar sk_gargantua_debug_allow_death( "sk_gargantua_debug_allow_death", "0", 0 );	// 1 = can be hurt and killed, 2 = any hit kills
 ConVar sk_gargantua_flame_length( "sk_gargantua_flame_length", "450", 0 );
 ConVar sk_gargantua_crush_distance( "sk_gargantua_crush_distance", "128", 0 );
 
 static int ACT_ROAR;
+// Animation events with options. PUSH_TRIGGER: seconds. AE_SCREEN_SHAKE: "amplitude frequency duration radius".
+// FLAME_LEFT/RIGHT: seconds the flame stays on. REMOVE: blows the gargantua up.
 static int AE_GARG_PUSH_TRIGGER;
 static int AE_SCREEN_SHAKE;
 static int AE_GARG_FLAME_LEFT;
@@ -44,6 +52,7 @@ static int AE_MELEE_ATTACK_RIGHT;
 
 enum
 {
+	// ROAR is never picked. PATROL replaces standing around when alert.
 	SCHED_GARGANTUA_ROAR = LAST_SHARED_SCHEDULE,
 	SCHED_GARGANTUA_PATROL,
 };
@@ -168,6 +177,7 @@ void CNPC_Gargantua::Spawn()
 	CollisionProp()->SetSurroundingBoundsType( USE_HITBOXES );
 
 	SetBloodColor( BLOOD_COLOR_YELLOW );
+	// Fixed, there is no health cvar
 	m_iHealth = 1337;
 	m_iMaxHealth = 1337;
 	m_flFieldOfView = -0.4f;
@@ -183,6 +193,7 @@ void CNPC_Gargantua::Spawn()
 
 	if ( !m_hTriggerPush )
 	{
+		// After 1 s it links itself to the first trigger_gargantua_shake of the map. Others are ignored.
 		g_EventQueue.AddEvent( this, "findtriggers", 1.0f, this, this );
 	}
 }
@@ -517,6 +528,7 @@ void CNPC_Gargantua::MeleeAttack( bool bRight )
 		AngleVectors( GetLocalAngles(), &vecForward, &vecRight, &vecUp );
 
 #ifdef BMS_WIN32_SERVER
+		// A player who is hit is thrown 600 units/s forward, 200 up and 250 across
 		vecRight *= bRight ? -250 : 250;
 		vecForward *= 600.0f;
 		vecUp *= 200.0f;
@@ -586,11 +598,13 @@ int CNPC_Gargantua::OnTakeDamage_Alive( const CTakeDamageInfo &inputInfo )
 
 	if ( !sk_gargantua_debug_allow_death.GetBool() )
 	{
+		// The player's rockets and grenades count as player damage, so they do nothing either
 		if ( ( info.GetDamageType() & ( DMG_CRUSH | DMG_BULLET | DMG_SLASH | DMG_CLUB ) ) || info.GetAttacker()->IsNPC() || info.GetAttacker()->IsPlayer() )
 			info.SetDamage( 0 );
 	}
 
 	if ( ( info.GetDamageType() & DMG_BLAST ) )
+	// Any blast makes it flinch, also one that does no damage, once per 2.5 to 4.5 s
 	if ( CanFlinch() )
 	{
 		Activity flinchActivity = GetFlinchActivity( false, true );
@@ -606,6 +620,7 @@ int CNPC_Gargantua::OnTakeDamage_Alive( const CTakeDamageInfo &inputInfo )
 	if ( info.GetDamage() != 0 )
 	if ( m_iHealth - info.GetDamage() <= 0 )
 	{
+		// Fires again for every further hit that would kill it
 		m_OnWishToDie.FireOutput( info.GetAttacker(), this );
 		m_iHealth = 1;
 		info.SetDamage( 0 );
@@ -677,6 +692,7 @@ int CNPC_Gargantua::SelectFailSchedule( int a0, int a1, int a2 )
 
 int CNPC_Gargantua::TranslateSchedule( int a0 )
 {
+	// Wander 72 to 432 units instead
 	if ( a0 == SCHED_ALERT_STAND || a0 == SCHED_ALERT_FACE )
 		return SCHED_GARGANTUA_PATROL;
 
@@ -740,6 +756,7 @@ float CNPC_Gargantua::MaxYawSpeed()
 
 float CNPC_Gargantua::StepHeight() const
 {
+	// Walks up steps of 50 units, NPCs normally manage 18
 	return 50.0f;
 }
 
@@ -783,6 +800,8 @@ float CNPC_Gargantua::InnateRange1MaxRange()
 	return sk_gargantua_flame_length.GetFloat();
 }
 
+// NPCs and physics objects never block its path. While it checks a path, whatever it finds within 128 units takes
+// its own full health as damage: friends die as well, players are left alone.
 bool CNPC_Gargantua::ShouldProbeCollideAgainstEntity( CBaseEntity *pEntity )
 {
 	if ( pEntity->GetMoveType() == MOVETYPE_VPHYSICS || pEntity->IsNPC() )
@@ -875,6 +894,7 @@ void CNPC_Gargantua::InputEndChase( inputdata_t &inputdata )
 
 void CNPC_Gargantua::InputFindTriggers( inputdata_t &inputdata )
 {
+	// Input findtriggers does the same by hand, for triggers that spawn later
 	m_hTriggerPush = gEntList.FindEntityByClassname( NULL, "trigger_gargantua_shake" );
 
 	if ( m_hTriggerPush )
@@ -883,6 +903,7 @@ void CNPC_Gargantua::InputFindTriggers( inputdata_t &inputdata )
 	}
 }
 
+// The normal way for a map to kill it, for example from OnWishToDie.
 void CNPC_Gargantua::InputGargantuaExplode( inputdata_t &inputdata )
 {
 	CTakeDamageInfo info( this, this, Vector( 0, 0, 100 ), GetAbsOrigin(), GetHealth() + 1337, DMG_BLAST | DMG_ALWAYSGIB );
@@ -906,6 +927,8 @@ void CTriggerGargantuaShake::Spawn()
 	InitTrigger();
 }
 
+// trigger_gargantua_shake: every 0.15 s it tells the gargantua where the player inside is, even behind walls.
+// Input Push <seconds> shakes the screen and pushes everything that stands in the trigger.
 void CTriggerGargantuaShake::SanityCheckThink()
 {
 	if ( m_hGargantua && m_hGargantua->IsAlive() && AI_GetSinglePlayer() && AI_GetSinglePlayer()->IsAlive() )
@@ -927,12 +950,14 @@ void CTriggerGargantuaShake::SanityCheckThink()
 				if ( pEntity->IsPlayer() )
 					value.SetString( AllocPooledString( "!player" ) );
 				else
+					// UpdateEnemyMemory looks for a targetname, so NPCs only work if they are named like their class
 					value.SetString( MAKE_STRING( pEntity->GetClassname() ) );
 				m_hGargantua->AcceptInput( "UpdateEnemyMemory", this, this, value, 0 );
 			}
 
 			if ( m_flPushTime > gpGlobals->curtime )
 			{
+				// Not a full circle: towards +x +y, towards -x -y, or (one time in three) straight up only
 				Vector vecDir = RandomVector( 50, 100 ) * RandomInt( -1, 1 );
 				vecDir.z = 0;
 				vecDir.NormalizeInPlace();

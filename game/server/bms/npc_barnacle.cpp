@@ -1,6 +1,12 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
-// Purpose:		barnacle - stationary ceiling mounted 'fishing' monster	
+// Purpose:		barnacle - stationary ceiling mounted 'fishing' monster
+//				35 health (skill.cfg). The tongue hangs down to 16 units above the ground ("RestDist" key) and grabs
+//				players, humans, zombies, headcrabs and snarks, and physics props of up to 70 kg.
+//				Other aliens hang around under it safely.
+//				A player gets 15 damage per bite. Other victims die at the first one and are swallowed and digested
+//				for 10 seconds, during which the tongue is busy. Zombies and props are spat out again.
+//				Victims are dropped if the barnacle dies or something solid comes between it and them.
 //
 // $Workfile:     $
 // $Date:         $
@@ -38,6 +44,7 @@
 float GetCurrentGravity( void );
 
 static ConVar sk_barnacle_health( "sk_barnacle_health", "0", 0 );
+// Multiply the damage it takes from each kind of hit; all 1 as shipped (skill.cfg)
 static ConVar sk_barnacle_bullet_dmg_scale( "sk_barnacle_bullet_dmg_scale", "0", 0 );
 static ConVar sk_barnacle_357_dmg_scale( "sk_barnacle_357_dmg_scale", "0", 0 );
 static ConVar sk_barnacle_buckshot_dmg_scale( "sk_barnacle_buckshot_dmg_scale", "0", 0 );
@@ -89,16 +96,17 @@ int g_interactionBarnacleVictimBite     = 0;
 #define BARNACLE_TONGUE_SPRING_CONSTANT_LOWERING		7000
 #define BARNACLE_TONGUE_SPRING_DAMPING					20
 #define BARNACLE_TONGUE_TIP_MASS						100
-#define BARNACLE_TONGUE_MAX_LIFT_MASS					70
+#define BARNACLE_TONGUE_MAX_LIFT_MASS					70	// kg, for props
 
 #define BARNACLE_BITE_DAMAGE_TO_PLAYER					15
-#define BARNACLE_DEAD_TONGUE_ALTITUDE					164
-#define BARNACLE_MIN_DEAD_TONGUE_CLEARANCE				78
+#define BARNACLE_DEAD_TONGUE_ALTITUDE					164	// how far the tongue hangs down once it is dead
+#define BARNACLE_MIN_DEAD_TONGUE_CLEARANCE				78	// room the dead tongue leaves above the floor
 
 
 //=========================================================
 // Monster's Anim Events Go Here
 //=========================================================
+// Old event numbers, not used. The models use the AE_BARNACLE_* names below.
 #define	BARNACLE_AE_PUKEGIB	2
 #define	BARNACLE_AE_BITE	3
 #define	BARNACLE_AE_SPIT	4
@@ -214,8 +222,11 @@ BEGIN_DATADESC( CNPC_Barnacle )
 	DEFINE_FIELD( m_flLastPull, FIELD_FLOAT ),
 	DEFINE_EMBEDDED( m_StuckTimer ),
 
+	// Units/s. In practice the speed the tongue comes down at: every grab sets it back to 96.
 	DEFINE_INPUTFUNC( FIELD_INTEGER, "SetDropTongueSpeed", InputSetDropTongueSpeed ),
+	// Lets the tongue down when the barnacle was spawned in ambush mode. Hurting the barnacle does the same.
 	DEFINE_INPUTFUNC( FIELD_VOID, "DropTongue", InputDropTongue ),
+	// It won't grab the dropped thing again until it has held something else, unless that is a player
 	DEFINE_INPUTFUNC( FIELD_VOID, "LetGo", InputLetGo ),
 	DEFINE_INPUTFUNC( FIELD_VOID, "TongueTipUpdated", InputTongueTipUpdated ),
 
@@ -1580,6 +1591,7 @@ inline void CNPC_Barnacle::BitePrey( void )
 	}
 	else
 	{
+		// Fixed in code, there is no console variable for it
 		iDamage = BARNACLE_BITE_DAMAGE_TO_PLAYER;
 	}
 
@@ -1707,6 +1719,7 @@ inline void CNPC_Barnacle::SwallowPrey( void )
 		m_bSwallowingPrey = false;
 		m_hTongueTip->SetAbsVelocity( vec3_origin );
 
+		// Can't grab anything until then
 		m_flDigestFinish = gpGlobals->curtime + 10.0;
 	}
 
@@ -2104,6 +2117,7 @@ inline void CNPC_Barnacle::InputLetGo( inputdata_t &inputdata )
 
 
 // Barnacle has custom impact damage tables, so it can take grave damage from sawblades.
+// { speed squared, damage }: damage from being hit by physics objects
 static impactentry_t barnacleLinearTable[] =
 {
 	{ 150*150, 5 },
@@ -2347,6 +2361,7 @@ inline CBaseEntity *CNPC_Barnacle::TongueTouchEnt ( float *pflLength )
 		if ( !pVictim )
 			continue;
 
+		// An NPC model needs an ACT_DIERAGDOLL sequence, or barnacles ignore it
 		if ( pVictim->IsNPC() && pVictim->SelectWeightedSequence( ACT_DIERAGDOLL ) == ACTIVITY_NOT_AVAILABLE )
 			continue;
 

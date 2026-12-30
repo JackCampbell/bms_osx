@@ -21,6 +21,10 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
+// Hits enemies in front of it within 256 units for 25 damage. It is deaf and doesn't move.
+// When its health runs out it pulls in and stays that way for good. Only a pure blast, a strong tau shot or the
+// gluon gun really destroys it (Event_Killed).
+
 #ifdef _MSC_VER
 const char *XENTREE_MODEL = "models/props_xen/foliage/hacker_tree.mdl";
 #else
@@ -29,11 +33,11 @@ const char *XENTREE_MODEL = "models/props_xen/foliage/hacker_tree.mdl";
 
 extern ConVar sk_weapon_tau_beam_charged_dmg;
 
-ConVar sk_xen_tree_damage( "sk_xen_tree_damage", "20", FCVAR_REPLICATED );
+ConVar sk_xen_tree_damage( "sk_xen_tree_damage", "20", FCVAR_REPLICATED );	// 25 shipped (skill.cfg)
 ConVar sk_xen_tree_detect_rad( "sk_xen_tree_detect_rad", "400", FCVAR_REPLICATED );
-ConVar sk_xen_tree_attack_rad( "sk_xen_tree_attack_rad", "128", FCVAR_REPLICATED );
-ConVar sk_xen_tree_attack_delay( "sk_xen_tree_attack_delay", "0.5", FCVAR_REPLICATED );
-ConVar sk_xen_tree_sleep_time( "sk_xen_tree_sleep_time", "10.0", FCVAR_REPLICATED );
+ConVar sk_xen_tree_attack_rad( "sk_xen_tree_attack_rad", "128", FCVAR_REPLICATED );	// 256 shipped
+ConVar sk_xen_tree_attack_delay( "sk_xen_tree_attack_delay", "0.5", FCVAR_REPLICATED );	// Seconds, at least, between swings
+ConVar sk_xen_tree_sleep_time( "sk_xen_tree_sleep_time", "10.0", FCVAR_REPLICATED );	// No effect, see TASK_HACKTREE_WAIT_RETRACT
 ConVar sk_xen_tree_hp( "sk_xen_tree_hp", "25", FCVAR_REPLICATED );
 
 Activity ACT_HACKER_IDLE_1;
@@ -73,7 +77,7 @@ enum
 	TASK_HACKTREE_PLAY_RETRACT_TO_IDLE,
 	TASK_HACKTREE_PLAY_RETRACT,
 	TASK_HACKTREE_PLAY_ANNOYED,
-	TASK_HACKTREE_WAIT_RETRACT,
+	TASK_HACKTREE_WAIT_RETRACT,							// In no schedule, so a retracted tree never comes back out
 	TASK_HACKTREE_COME_OUT_OF_RETRACT,
 };
 
@@ -166,6 +170,7 @@ private:
 	HACKTREE_ACTIVITY( RETRACT_IDLE )
 	HACKTREE_ACTIVITY( ANNOYED )
 
+	// 0 to 2, random per tree: picks one of three animation sets
 	int				m_iActivityVariation;
 	int				m_iPoseAim;
 	float			m_flWakeTime;
@@ -213,6 +218,7 @@ void CNPCXenTree::Spawn( void )
 	CapabilitiesAdd( bits_CAP_INNATE_MELEE_ATTACK1 );
 
 	SetHealth( sk_xen_tree_hp.GetFloat() );
+	// No effect, NPCInit below turns damage on again
 	m_takedamage = DAMAGE_NO;
 
 #ifdef _MSC_VER
@@ -296,6 +302,7 @@ bool CNPCXenTree::IsAimedAtTarget( void )
 {
 	float flCur = GetPoseParameter( m_iPoseAim );
 	float flPose = Studio_GetPoseParameter( GetModelPtr(), m_iPoseAim, flCur );
+	// Compares the pose parameter's index instead of m_flAttackYaw, so the test means nothing
 	if ( fabs( m_iPoseAim - flPose ) <= 0.006f )
 		return true;
 
@@ -372,6 +379,7 @@ int CNPCXenTree::MeleeAttack1Conditions( float flDot, float flDist )
 		if ( flDist > sk_xen_tree_attack_rad.GetFloat() )
 		{
 		}
+		// Nearly the whole front half
 		else if ( flDot < 0.1f )
 		{
 		}
@@ -465,6 +473,7 @@ void CNPCXenTree::StartTask( const Task_t *pTask )
 
 			Vector vecFacing = BodyDirection2D();
 			float flDot = DotProduct( vecToEnemy, vecFacing );
+			// Leftover debug text, printed to the console on every attack
 			Msg( "flDot is %f\n", flDot );
 
 			m_flAttackYaw = RAD2DEG( acos( fabs( flDot ) ) );
@@ -629,6 +638,7 @@ void CNPCXenTree::HandleAnimEvent( animevent_t *pEvent )
 //-----------------------------------------------------------------------------
 int CNPCXenTree::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 {
+	// Invulnerable once it has pulled in
 	if ( m_iRetractState == HACKTREE_STATE_RETRACTED )
 		return 0;
 
@@ -638,6 +648,7 @@ int CNPCXenTree::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 //-----------------------------------------------------------------------------
 void CNPCXenTree::Event_Killed( const CTakeDamageInfo &info )
 {
+	// The blast must have no other damage type. Shock needs more than half the damage of a charged tau shot.
 	if ( info.GetDamageType() == DMG_BLAST || ( ( info.GetDamageType() & DMG_SHOCK ) && info.GetDamage() > sk_weapon_tau_beam_charged_dmg.GetInt() / 2 ) )
 	{
 		Break( this );

@@ -17,20 +17,21 @@
 class CNPC_Barnacle;
 
 
-#define BARNACLE_PULL_SPEED			96
+#define BARNACLE_PULL_SPEED			96					// top speed in units/s; the pull comes in waves that average about 60
 #define BARNACLE_KILL_VICTIM_DELAY	5 // how many seconds after pulling prey in to gib them. 
 
 // Tongue
 #define BARNACLE_TONGUE_POINTS	8
 
-#define BARNACLE_MIN_PULL_TIME	3.0f
+#define BARNACLE_MIN_PULL_TIME	3.0f					// seconds; players and props close to the mouth are pulled slower
 
 #define NUM_BARNACLE_GIBS	4
 
+// Map spawnflags 65536, 131072, 262144 and 524288
 #define	SF_BARNACLE_CHEAP_DEATH	(1<<16)	// Don't spawn as many gibs
 #define	SF_BARNACLE_AMBUSH	(1<<17)	// Start with tongue retracted and wait for input.
-#define	SF_BARNACLE_TONGUE_HITS_WATER	(1<<18)
-#define	SF_BARNACLE_NO_HEAD_GIB	(1<<19)
+#define	SF_BARNACLE_TONGUE_HITS_WATER	(1<<18)			// the tongue stops at the water surface
+#define	SF_BARNACLE_NO_HEAD_GIB	(1<<19)					// no human skull among the death gibs
 
 // when true, causes the barnacle's visible tongue to offset
 // from the physical one when pulling the player.

@@ -1,6 +1,9 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
 // Purpose: Snark, thrown by the player or by grunts.
+//			1 health, lives 15 seconds, bites its enemy for 8 (player's snark) or 4 (all others) at most twice a
+//			second (skill.cfg). It leaps at enemies within 256 units and drowns in water.
+//			It isn't loyal: the player who threw it is an enemy too, only NPCs come first when it can see both.
 //
 //=============================================================================//
 
@@ -19,13 +22,15 @@
 
 #define SNARK_MODEL		"models/xenians/snark.mdl"
 
+// plr = thrown by a player, npc = any other. skill.cfg sets the first four; the rest keep these defaults.
 ConVar sk_weapon_snark_plr_dmg_bite( "sk_weapon_snark_plr_dmg_bite", "8", FCVAR_NOTIFY | FCVAR_REPLICATED );
+// The pop's radius is 2.5 times its damage in units. With 1 damage that reaches 2.5 units, so it hits nearly nothing.
 ConVar sk_weapon_snark_plr_dmg_pop( "sk_weapon_snark_plr_dmg_pop", "1", FCVAR_NOTIFY | FCVAR_REPLICATED );
 ConVar sk_weapon_snark_npc_dmg_bite( "sk_weapon_snark_npc_dmg_bite", "4", FCVAR_NOTIFY | FCVAR_REPLICATED );
 ConVar sk_weapon_snark_npc_dmg_pop( "sk_weapon_snark_npc_dmg_pop", "1", FCVAR_NOTIFY | FCVAR_REPLICATED );
-ConVar sk_weapon_snark_lifetime( "sk_weapon_snark_lifetime", "14.5", FCVAR_NOTIFY | FCVAR_REPLICATED );
-ConVar sk_weapon_snark_jumpspeed( "sk_weapon_snark_jumpspeed", "320", FCVAR_NOTIFY | FCVAR_REPLICATED );
-ConVar sk_weapon_snark_jumprange( "sk_weapon_snark_jumprange", "256", FCVAR_NOTIFY | FCVAR_REPLICATED );
+ConVar sk_weapon_snark_lifetime( "sk_weapon_snark_lifetime", "14.5", FCVAR_NOTIFY | FCVAR_REPLICATED );	// seconds until the warning squeak; it pops 0.5 s later
+ConVar sk_weapon_snark_jumpspeed( "sk_weapon_snark_jumpspeed", "320", FCVAR_NOTIFY | FCVAR_REPLICATED );	// units/s
+ConVar sk_weapon_snark_jumprange( "sk_weapon_snark_jumprange", "256", FCVAR_NOTIFY | FCVAR_REPLICATED );	// units
 
 //=============================================================================
 class CNPC_Snark : public CAI_BehaviorHost<CAI_BaseNPC>
@@ -187,6 +192,7 @@ void CNPC_Snark::Touch( CBaseEntity *pOther )
 	if ( pOther->IsSolidFlagSet( FSOLID_TRIGGER | FSOLID_VOLUME_CONTENTS ) && pOther->m_takedamage == DAMAGE_NO )
 		return;
 
+	// The AI only starts at the first thing it touches after being thrown. Until then it is a plain projectile.
 	if ( !( GetFlags() & FL_NPC ) )
 	{
 		QAngle angles;
@@ -206,6 +212,7 @@ void CNPC_Snark::Touch( CBaseEntity *pOther )
 	{
 		if ( GetShotRegulator()->ShouldShoot() )
 		{
+			// Time between two bites
 			GetShotRegulator()->FireNoEarlierThan( gpGlobals->curtime + 0.5f );
 
 			float flDamage = sk_weapon_snark_npc_dmg_bite.GetFloat();

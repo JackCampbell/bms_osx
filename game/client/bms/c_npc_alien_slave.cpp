@@ -15,6 +15,7 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
+// Only for npc_alien_slave_dummy. The vortigaunts in the maps are npc_xortEB and don't use this class.
 class C_NPC_AlienSlave : public C_AI_BaseNPC
 {
 	DECLARE_CLASS( C_NPC_AlienSlave, C_AI_BaseNPC );
@@ -43,8 +44,8 @@ IMPLEMENT_CLIENTCLASS_DT( C_NPC_AlienSlave, DT_NPC_AlienSlave, CNPC_AlienSlave )
 	RecvPropEHandle( RECVINFO( m_hAlienControllerOwner ) ),
 END_RECV_TABLE()
 
-#define ALIENSLAVEFX_ARMBEAM	0
-#define ALIENSLAVEFX_ZAPBEAM	1
+#define ALIENSLAVEFX_ARMBEAM	0						// Arm to the ground, while charging
+#define ALIENSLAVEFX_ZAPBEAM	1						// Both hands to the target
 
 //-----------------------------------------------------------------------------
 // Purpose: 
@@ -170,11 +171,13 @@ inline void C_NPC_AlienSlave::ReceiveMessage( int classID, bf_read &msg )
 
 					if ( tr.DidHit() && !( tr.surface.flags & SURF_SKY ) && tr.fraction <= flDist )
 					{
+						// Points at tr, which the next try overwrites, so the last of the four traces is drawn, not the closest
 						pBestTrace = &tr;
 						flDist = tr.fraction;
 					}
 				}
 
+				// Also skips the other hand
 				if ( !pBestTrace || !pBestTrace->DidHit() )
 					break;
 
@@ -233,6 +236,7 @@ inline void C_NPC_AlienSlave::ReceiveMessage( int classID, bf_read &msg )
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
+// Green shock wave on the floor. Also used by the vortigaunts in npc_xort.cpp and npc_xortEB.cpp.
 void DispelCallback( const CEffectData &data )
 {
 	// Kaboom!
