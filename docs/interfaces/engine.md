@@ -88,7 +88,7 @@ This is the interface exported by the engine.dll to allow a dedicated server fro
 
 - **Version name:** `DownloadSystem001`
 - **Declared in:** [common/engine/idownloadsystem.h](../../common/engine/idownloadsystem.h#L32)
-- **Provided by:** `CDownloadSystem` in [engine/download.cpp](../../engine/download.cpp#L1090)
+- **Provided by:** `CDownloadSystem` in [engine/download.cpp](../../engine/download.cpp#L1117)
 
 | Linux | Windows | Function | Notes |
 |--:|--:|---|---|
@@ -157,7 +157,7 @@ This is the interface exported by the engine.dll to allow a dedicated server fro
 
 - **Version name:** `IEngineMixerClient001`
 - **Declared in:** [public/engine/IEngineMixer.h](../../public/engine/IEngineMixer.h#L35)
-- **Provided by:** `CEngineMixerClient` in [engine/EngineMixerClient.cpp](../../engine/EngineMixerClient.cpp#L98)
+- **Provided by:** `CEngineMixerClient` in [engine/EngineMixerClient.cpp](../../engine/EngineMixerClient.cpp#L104)
 - **New in Black Mesa**
 
 | Linux | Windows | Function | Notes |
@@ -623,7 +623,7 @@ The engine's interface to the shadow manager
 
 - **Version name:** `VEngineShadowMgr002`
 - **Declared in:** [public/engine/ishadowmgr.h](../../public/engine/ishadowmgr.h#L103)
-- **Provided by:** `CShadowMgr` in [engine/shadowmgr.cpp](../../engine/shadowmgr.cpp#L505)
+- **Provided by:** `CShadowMgr` in [engine/shadowmgr.cpp](../../engine/shadowmgr.cpp#L507)
 
 | # | Function | Notes |
 |--:|---|---|
@@ -862,170 +862,170 @@ Exposes effects api to client .dll
 
 - **Version name:** `VEngineEffects001`
 - **Declared in:** [public/iefx.h](../../public/iefx.h#L27)
-- **Provided by:** `CVEfx` in [engine/r_efx.cpp](../../engine/r_efx.cpp#L170)
+- **Provided by:** `CVEfx` in [engine/r_efx.cpp](../../engine/r_efx.cpp#L146)
 
-| Linux | Windows | Function | Notes |
-|--:|--:|---|---|
-| 0 | 0 | `int Draw_DecalIndexFromName ( char *name )` |  |
-| 1 | 1 | `void DecalShoot ( int textureIndex, int entity, const model_t *model, const Vector& model_origin, const QAngle& model_angles, const Vector& position, const Vector *saxis, int flags )` | Apply decal |
-| 2 | 2 | `void DecalColorShoot ( int textureIndex, int entity, const model_t *model, const Vector& model_origin, const QAngle& model_angles, const Vector& position, const Vector *saxis, int flags, const color32 &rgbaColor )` | Apply colored decal |
-| 3 | 3 | `void PlayerDecalShoot( IMaterial *material, void *userdata, int entity, const model_t *model, const Vector& model_origin, const QAngle& model_angles, const Vector& position, const Vector *saxis, int flags, const color32 &rgbaColor )` |  |
-| 4 | 4 | `int CL_GetActiveDLights( dlight_t *pList[MAX_DLIGHTS] )` | Get a list of the currently-active dynamic lights. |
-| 5 | 5 | `const char *Draw_DecalNameFromIndex( int nIndex )` | Retrieve decal texture name from decal by index |
-| 6 | 6 | `dlight_t *GetElightByKey( int key )` | Given an elight key, find it. Does not search ordinary dlights. May return NULL. |
-| 7 | – | `dlight_t *CL_AllocDlight ( int key )` | The Black Mesa Win32 effects interface ends at GetElightByKey. Allocate a dynamic world light ( key is the entity to whom it is associated ) |
-| 8 | – | `dlight_t *CL_AllocElight ( int key )` | Allocate a dynamic entity light ( key is the entity to whom it is associated ) |
+| # | Function | Notes |
+|--:|---|---|
+| 0 | `int Draw_DecalIndexFromName ( char *name )` |  |
+| 1 | `void DecalShoot ( int textureIndex, int entity, const model_t *model, const Vector& model_origin, const QAngle& model_angles, const Vector& position, const Vector *saxis, int flags )` | Apply decal |
+| 2 | `void DecalColorShoot ( int textureIndex, int entity, const model_t *model, const Vector& model_origin, const QAngle& model_angles, const Vector& position, const Vector *saxis, int flags, const color32 &rgbaColor )` | Apply colored decal |
+| 3 | `void PlayerDecalShoot( IMaterial *material, void *userdata, int entity, const model_t *model, const Vector& model_origin, const QAngle& model_angles, const Vector& position, const Vector *saxis, int flags, const color32 &rgbaColor )` |  |
+| 4 | `int CL_GetActiveDLights( dlight_t *pList[MAX_DLIGHTS] )` | Get a list of the currently-active dynamic lights. |
+| 5 | `const char *Draw_DecalNameFromIndex( int nIndex )` | Retrieve decal texture name from decal by index |
+| 6 | `dlight_t *GetElightByKey( int key )` | Given an elight key, find it. Does not search ordinary dlights. May return NULL. |
 
 ## IVEngineClient
 
+Interface exposed from the engine to the client .dll
+
 - **Version name:** `VEngineClient015`
-- **Declared in:** [public/cdll_int.h](../../public/cdll_int.h#L579)
-- **Provided by:** `CEngineClient` in [engine/cdll_engine_int.cpp](../../engine/cdll_engine_int.cpp#L614)
+- **Declared in:** [public/cdll_int.h](../../public/cdll_int.h#L199)
+- **Provided by:** `CEngineClient` in [engine/cdll_engine_int.cpp](../../engine/cdll_engine_int.cpp#L613)
 
 | Linux | Windows | Function | Notes |
 |--:|--:|---|---|
-| 0 | 0 | `int GetIntersectingSurfaces( const model_t *model, const Vector &vCenter, const float radius, const bool bOnlyVisibleSurfaces, SurfInfo *pInfos, const int nMaxInfos)` | From `IVEngineClient013`. |
-| 1 | 1 | `Vector GetLightForPoint(const Vector &pos, bool bClamp)` | From `IVEngineClient013`. Get the lighting intensivty for a specified point If bClamp is specified, the resulting Vector is restricted to the 0.0 to 1.0 for each element |
-| 2 | 2 | `IMaterial *TraceLineMaterialAndLighting( const Vector &start, const Vector &end, Vector &diffuseLightColor, Vector& baseColor )` | From `IVEngineClient013`. Traces the line and reports the material impacted as well as the lighting information for the impact point |
-| 3 | 3 | `const char *ParseFile( const char *data, char *token, int maxlen )` | From `IVEngineClient013`. Given an input text buffer data pointer, parses a single token into the variable token and returns the new reading position |
-| 4 | 4 | `bool CopyLocalFile( const char *source, const char *destination )` | From `IVEngineClient013`. |
-| 5 | 5 | `void GetScreenSize( int& width, int& height )` | From `IVEngineClient013`. Gets the dimensions of the game window |
-| 6 | 6 | `void ServerCmd( const char *szCmdString, bool bReliable = true )` | From `IVEngineClient013`. Forwards szCmdString to the server, sent reliably if bReliable is set |
-| 7 | 7 | `void ClientCmd( const char *szCmdString )` | From `IVEngineClient013`. Inserts szCmdString into the command buffer as if it was typed by the client to his/her console. Note: Calls to this are checked against FCVAR_CLIENTCMD_CAN_EXECUTE (if that bit is not set, then this function can't change it). Call ClientCmd_Unrestricted to have access to FCVAR_CLIENTCMD_CAN_EXECUTE vars. |
-| 8 | 8 | `bool GetPlayerInfo( int ent_num, player_info_t *pinfo )` | From `IVEngineClient013`. Fill in the player info structure for the specified player index (name, model, etc.) |
-| 9 | 9 | `int GetPlayerForUserID( int userID )` | From `IVEngineClient013`. Retrieve the player entity number for a specified userID |
-| 10 | 10 | `client_textmessage_t *TextMessageGet( const char *pName )` | From `IVEngineClient013`. Retrieves text message system information for the specified message by name |
-| 11 | 11 | `bool Con_IsVisible( void )` | From `IVEngineClient013`. Returns true if the console is visible |
-| 12 | 12 | `int GetLocalPlayer( void )` | From `IVEngineClient013`. Get the entity index of the local player |
-| 13 | 13 | `const model_t *LoadModel( const char *pName, bool bProp = false )` | From `IVEngineClient013`. Client DLL is hooking a model, loads the model into memory and returns pointer to the model_t |
-| 14 | 14 | `float Time( void )` | From `IVEngineClient013`. Get accurate, sub-frame clock ( profiling use ) |
-| 15 | 15 | `float GetLastTimeStamp( void )` | From `IVEngineClient013`. Get the exact server timesstamp ( server time ) from the last message received from the server |
-| 16 | 16 | `CSentence *GetSentence( CAudioSource *pAudioSource )` | From `IVEngineClient013`. Given a CAudioSource (opaque pointer), retrieve the underlying CSentence object ( stores the words, phonemes, and close captioning data ) |
-| 17 | 17 | `float GetSentenceLength( CAudioSource *pAudioSource )` | From `IVEngineClient013`. Given a CAudioSource, determines the length of the underlying audio file (.wav, .mp3, etc.) |
-| 18 | 18 | `bool IsStreaming( CAudioSource *pAudioSource ) const` | From `IVEngineClient013`. Returns true if the sound is streaming off of the hard disk (instead of being memory resident) |
-| 19 | 19 | `void GetViewAngles( QAngle& va )` | From `IVEngineClient013`. Copy current view orientation into va |
-| 20 | 20 | `void SetViewAngles( QAngle& va )` | From `IVEngineClient013`. Set current view orientation from va |
-| 21 | 21 | `int GetMaxClients( void )` | From `IVEngineClient013`. Retrieve the current game's maxclients setting |
-| 22 | 22 | `const char *Key_LookupBinding( const char *pBinding )` | From `IVEngineClient013`. Given the string pBinding which may be bound to a key, returns the string name of the key to which this string is bound. Returns NULL if no such binding exists |
-| 23 | 23 | `void Key_LookupBindingList( const char *pBinding, char *pszOut, int nOutLen )` | **Added for Black Mesa.** From `IVEngineClient013`. Writes every key bound to the command into pszOut |
-| 24 | 24 | `const char *Key_BindingForKey( ButtonCode_t code )` | From `IVEngineClient013`. Given the name of the key "mouse1", "e", "tab", etc., return the string it is bound to "+jump", "impulse 50", etc. |
-| 25 | 25 | `void StartKeyTrapMode( void )` | From `IVEngineClient013`. key trapping (for binding keys) |
-| 26 | 26 | `bool CheckDoneKeyTrapping( ButtonCode_t &code )` | From `IVEngineClient013`. |
-| 27 | 27 | `bool IsInGame( void )` | From `IVEngineClient013`. Returns true if the player is fully connected and active in game (i.e, not still loading) |
-| 28 | 28 | `bool IsConnected( void )` | From `IVEngineClient013`. Returns true if the player is connected, but not necessarily active in game (could still be loading) |
-| 29 | 29 | `bool IsDrawingLoadingImage( void )` | From `IVEngineClient013`. Returns true if the loading plaque should be drawn |
-| 30 | 30 | `void Con_NPrintf( int pos, PRINTF_FORMAT_STRING const char *fmt, ... )` | From `IVEngineClient013`. Prints the formatted string to the notification area of the screen ( down the right hand edge numbered lines starting at position 0 |
-| 31 | 31 | `void Con_NXPrintf( const struct con_nprint_s *info, PRINTF_FORMAT_STRING const char *fmt, ... )` | From `IVEngineClient013`. Similar to Con_NPrintf, but allows specifying custom text color and duration information |
-| 32 | 32 | `int IsBoxVisible( const Vector& mins, const Vector& maxs )` | From `IVEngineClient013`. Is the specified world-space bounding box inside the view frustum? |
-| 33 | 33 | `int IsBoxInViewCluster( const Vector& mins, const Vector& maxs )` | From `IVEngineClient013`. Is the specified world-space boudning box in the same PVS cluster as the view origin? |
-| 34 | 34 | `bool CullBox( const Vector& mins, const Vector& maxs )` | From `IVEngineClient013`. Returns true if the specified box is outside of the view frustum and should be culled |
-| 35 | 35 | `void Sound_ExtraUpdate( void )` | From `IVEngineClient013`. Allow the sound system to paint additional data (during lengthy rendering operations) to prevent stuttering sound. |
-| 36 | 36 | `const char *GetGameDirectory( void )` | From `IVEngineClient013`. Get the current game directory ( e.g., hl2, tf2, cstrike, hl1 ) |
-| 37 | 37 | `const VMatrix& WorldToScreenMatrix()` | From `IVEngineClient013`. Get access to the world to screen transformation matrix |
-| 38 | 38 | `const VMatrix& WorldToViewMatrix()` | From `IVEngineClient013`. Get the matrix to move a point from world space into view space (translate and rotate so the camera is at the origin looking down X). |
-| 39 | 39 | `int GameLumpVersion( int lumpId ) const` | From `IVEngineClient013`. Get mod-specified lump version id for the specified game data lump |
-| 40 | 40 | `int GameLumpSize( int lumpId ) const` | From `IVEngineClient013`. Get the raw size of the specified game data lump. |
-| 41 | 41 | `bool LoadGameLump( int lumpId, void* pBuffer, int size )` | From `IVEngineClient013`. Loads a game lump off disk, writing the data into the buffer pointed to bye pBuffer Returns false if the data can't be read or the destination buffer is too small |
-| 42 | 42 | `int LevelLeafCount() const` | From `IVEngineClient013`. Returns the number of leaves in the level |
-| 43 | 43 | `ISpatialQuery* GetBSPTreeQuery()` | From `IVEngineClient013`. Gets a way to perform spatial queries on the BSP tree |
-| 44 | 44 | `void LinearToGamma( float* linear, float* gamma )` | From `IVEngineClient013`. Convert texlight to gamma... |
-| 45 | 45 | `float LightStyleValue( int style )` | From `IVEngineClient013`. Get the lightstyle value |
-| 46 | 46 | `void ComputeDynamicLighting( const Vector& pt, const Vector* pNormal, Vector& color )` | From `IVEngineClient013`. Computes light due to dynamic lighting at a point If the normal isn't specified, then it'll return the maximum lighting |
-| 47 | 47 | `void GetAmbientLightColor( Vector& color )` | From `IVEngineClient013`. Returns the color of the ambient light |
-| 48 | 48 | `int GetDXSupportLevel()` | From `IVEngineClient013`. Returns the dx support level |
-| 49 | 49 | `bool SupportsHDR()` | From `IVEngineClient013`. GR - returns the HDR support status |
-| 50 | 50 | `void Mat_Stub( IMaterialSystem *pMatSys )` | From `IVEngineClient013`. Replace the engine's material system pointer. |
-| 51 | 51 | `void GetChapterName( char *pchBuff, int iMaxLength )` | From `IVEngineClient013`. Get the name of the current map |
-| 52 | 52 | `char const *GetLevelName( void )` | From `IVEngineClient013`. |
-| 53 | 53 | `char const *GetLevelNameShort( void )` | **Added for Black Mesa.** From `IVEngineClient013`. "dedicated" on a dedicated server, else the map name without path and extension |
-| 54 | 54 | `int GetLevelVersion( void )` | From `IVEngineClient013`. |
-| 55 | 55 | `struct IVoiceTweak_s *GetVoiceTweakAPI( void )` | From `IVEngineClient013`. Obtain access to the voice tweaking API |
-| 56 | 56 | `void EngineStats_BeginFrame( void )` | From `IVEngineClient013`. Tell engine stats gathering system that the rendering frame is beginning/ending |
-| 57 | 57 | `void EngineStats_EndFrame( void )` | From `IVEngineClient013`. |
-| 58 | 58 | `void FireEvents()` | From `IVEngineClient013`. This tells the engine to fire any events (temp entity messages) that it has queued up this frame. It should only be called once per frame. |
-| 59 | 59 | `int GetLeavesArea( int *pLeaves, int nLeaves )` | From `IVEngineClient013`. Returns an area index if all the leaves are in the same area. If they span multple areas, then it returns -1. |
-| 60 | 60 | `bool DoesBoxTouchAreaFrustum( const Vector &mins, const Vector &maxs, int iArea )` | From `IVEngineClient013`. Returns true if the box touches the specified area's frustum. |
-| 61 | 61 | `void SetAudioState( const AudioState_t& state )` | From `IVEngineClient013`. Sets the hearing origin (i.e., the origin and orientation of the listener so that the sound system can spatialize sound appropriately ). |
-| 62 | 62 | `int SentenceGroupPick( int groupIndex, char *name, int nameBufLen )` | From `IVEngineClient013`. Sentences / sentence groups |
-| 63 | 63 | `int SentenceGroupPickSequential( int groupIndex, char *name, int nameBufLen, int sentenceIndex, int reset )` | From `IVEngineClient013`. |
-| 64 | 64 | `int SentenceIndexFromName( const char *pSentenceName )` | From `IVEngineClient013`. |
-| 65 | 65 | `const char *SentenceNameFromIndex( int sentenceIndex )` | From `IVEngineClient013`. |
-| 66 | 66 | `int SentenceGroupIndexFromName( const char *pGroupName )` | From `IVEngineClient013`. |
-| 67 | 67 | `const char *SentenceGroupNameFromIndex( int groupIndex )` | From `IVEngineClient013`. |
-| 68 | 68 | `float SentenceLength( int sentenceIndex )` | From `IVEngineClient013`. |
-| 69 | 69 | `void ComputeLighting( const Vector& pt, const Vector* pNormal, bool bClamp, Vector& color, Vector *pBoxColors=NULL )` | From `IVEngineClient013`. Computes light due to dynamic lighting at a point If the normal isn't specified, then it'll return the maximum lighting If pBoxColors is specified (it's an array of 6), then it'll copy the light contribution at each box side. |
-| 70 | 70 | `void ActivateOccluder( int nOccluderIndex, bool bActive )` | From `IVEngineClient013`. Activates/deactivates an occluder... |
-| 71 | 71 | `bool IsOccluded( const Vector &vecAbsMins, const Vector &vecAbsMaxs )` | From `IVEngineClient013`. |
-| 72 | 72 | `void *SaveAllocMemory( size_t num, size_t size )` | From `IVEngineClient013`. The save restore system allocates memory from a shared memory pool, use this allocator to allocate/free saverestore memory. |
-| 73 | 73 | `void SaveFreeMemory( void *pSaveMem )` | From `IVEngineClient013`. |
-| 74 | 74 | `INetChannelInfo *GetNetChannelInfo( void )` | From `IVEngineClient013`. returns info interface for client netchannel |
-| 75 | 75 | `void DebugDrawPhysCollide( const CPhysCollide *pCollide, IMaterial *pMaterial, matrix3x4_t& transform, const color32 &color )` | From `IVEngineClient013`. Debugging functionality: Very slow routine to draw a physics model |
-| 76 | 76 | `void CheckPoint( const char *pName )` | From `IVEngineClient013`. This can be used to notify test scripts that we're at a particular spot in the code. |
-| 77 | 77 | `void DrawPortals()` | From `IVEngineClient013`. Draw portals if r_DrawPortals is set (Debugging only) |
-| 78 | 78 | `bool IsPlayingDemo( void )` | From `IVEngineClient013`. Determine whether the client is playing back or recording a demo |
-| 79 | 79 | `bool IsRecordingDemo( void )` | From `IVEngineClient013`. |
-| 80 | 80 | `bool IsPlayingTimeDemo( void )` | From `IVEngineClient013`. |
-| 81 | 81 | `int GetDemoRecordingTick( void )` | From `IVEngineClient013`. |
-| 82 | 82 | `int GetDemoPlaybackTick( void )` | From `IVEngineClient013`. |
-| 83 | 83 | `int GetDemoPlaybackStartTick( void )` | From `IVEngineClient013`. |
-| 84 | 84 | `float GetDemoPlaybackTimeScale( void )` | From `IVEngineClient013`. |
-| 85 | 85 | `int GetDemoPlaybackTotalTicks( void )` | From `IVEngineClient013`. |
-| 86 | 86 | `bool IsPaused( void )` | From `IVEngineClient013`. Is the game paused? |
-| 87 | 87 | `bool IsTakingScreenshot( void )` | From `IVEngineClient013`. Is the game currently taking a screenshot? |
-| 88 | 88 | `bool IsHLTV( void )` | From `IVEngineClient013`. Is this a HLTV broadcast ? |
-| 89 | 89 | `bool IsLevelMainMenuBackground( void )` | From `IVEngineClient013`. is this level loaded as just the background to the main menu? (active, but unplayable) |
-| 90 | 90 | `void GetMainMenuBackgroundName( char *dest, int destlen )` | From `IVEngineClient013`. returns the name of the background level |
-| 91 | 91 | `void GetVideoModes( int &nCount, vmode_s *&pModes )` | From `IVEngineClient013`. Get video modes |
-| 92 | 92 | `void SetOcclusionParameters( const OcclusionParams_t &params )` | From `IVEngineClient013`. Occlusion system control |
-| 93 | 93 | `void GetUILanguage( char *dest, int destlen )` | From `IVEngineClient013`. What language is the user expecting to hear .wavs in, "english" or another... |
-| 94 | 94 | `SkyboxVisibility_t IsSkyboxVisibleFromPoint( const Vector &vecPoint )` | From `IVEngineClient013`. Can skybox be seen from a particular point? |
-| 95 | 95 | `const char* GetMapEntitiesString()` | From `IVEngineClient013`. Get the pristine map entity lump string. (e.g., used by CS to reload the map entities when restarting a round.) |
-| 96 | 96 | `bool IsInEditMode( void )` | From `IVEngineClient013`. Is the engine in map edit mode ? |
-| 97 | 97 | `float GetScreenAspectRatio()` | From `IVEngineClient013`. current screen aspect ratio (eg. 4.0f/3.0f, 16.0f/9.0f) |
-| 98 | 98 | `bool REMOVED_SteamRefreshLogin( const char *password, bool isSecure )` | From `IVEngineClient013`. allow the game UI to login a user |
-| 99 | 99 | `bool REMOVED_SteamProcessCall( bool & finished )` | From `IVEngineClient013`. |
-| 100 | 100 | `unsigned int GetEngineBuildNumber()` | From `IVEngineClient013`. engines build |
-| 101 | 101 | `const char * GetProductVersionString()` | From `IVEngineClient013`. mods version number (steam.inf) |
-| 102 | 102 | `void GrabPreColorCorrectedFrame( int x, int y, int width, int height )` | From `IVEngineClient013`. Communicates to the color correction editor that it's time to grab the pre-color corrected frame Passes in the actual size of the viewport |
-| 103 | 103 | `bool IsHammerRunning( ) const` | From `IVEngineClient013`. |
-| 104 | 104 | `void ExecuteClientCmd( const char *szCmdString )` | From `IVEngineClient013`. Inserts szCmdString into the command buffer as if it was typed by the client to his/her console. And then executes the command string immediately (vs ClientCmd() which executes in the next frame) Note: this is NOT checked against the FCVAR_CLIENTCMD_CAN_EXECUTE vars. |
-| 105 | 105 | `bool MapHasHDRLighting(void)` | From `IVEngineClient013`. returns if the loaded map was processed with HDR info. This will be set regardless of what HDR mode the player is in. |
-| 106 | 106 | `bool MapHasLightMapAlphaData(void)` | **Added for Black Mesa.** From `IVEngineClient013`. |
-| 107 | 107 | `int GetAppID()` | From `IVEngineClient013`. |
-| 108 | 108 | `Vector GetLightForPointFast(const Vector &pos, bool bClamp)` | From `IVEngineClient013`. Just get the leaf ambient light - no caching, no samples |
-| 109 | 109 | `void ClientCmd_Unrestricted( const char *szCmdString )` | From `IVEngineClient013`. This version does NOT check against FCVAR_CLIENTCMD_CAN_EXECUTE. |
-| 110 | 110 | `void SetRestrictServerCommands( bool bRestrict )` | From `IVEngineClient013`. This used to be accessible through the cl_restrict_server_commands cvar. By default, Valve games restrict the server to only being able to execute commands marked with FCVAR_SERVER_CAN_EXECUTE. By default, mods are allowed to execute any server commands, and they can restrict the server's ability to execute client commands with this function. |
-| 111 | 111 | `void SetRestrictClientCommands( bool bRestrict )` | From `IVEngineClient013`. If set to true (defaults to true for Valve games and false for others), then IVEngineClient::ClientCmd can only execute things marked with FCVAR_CLIENTCMD_CAN_EXECUTE. |
-| 112 | 112 | `void SetOverlayBindProxy( int iOverlayID, void *pBindProxy )` | From `IVEngineClient013`. Sets the client renderable for an overlay's material proxy to bind to |
-| 113 | 113 | `bool CopyFrameBufferToMaterial( const char *pMaterialName )` | From `IVEngineClient013`. |
-| 114 | 114 | `void ChangeTeam( const char *pTeamName )` | From `IVEngineClient013`. Matchmaking |
-| 115 | 115 | `void ReadConfiguration( const bool readDefault = false )` | From `IVEngineClient013`. Causes the engine to read in the user's configuration on disk |
-| 116 | 116 | `void SetAchievementMgr( IAchievementMgr *pAchievementMgr )` | From `IVEngineClient013`. |
-| 117 | 117 | `IAchievementMgr *GetAchievementMgr()` | From `IVEngineClient013`. |
-| 118 | 118 | `bool MapLoadFailed( void )` | From `IVEngineClient013`. |
-| 119 | 119 | `void SetMapLoadFailed( bool bState )` | From `IVEngineClient013`. |
-| 120 | 120 | `bool IsLowViolence()` | From `IVEngineClient013`. |
-| 121 | 121 | `const char *GetMostRecentSaveGame( void )` | From `IVEngineClient013`. |
-| 122 | 122 | `void SetMostRecentSaveGame( const char *lpszFilename )` | From `IVEngineClient013`. |
-| 123 | 123 | `void StartXboxExitingProcess()` | From `IVEngineClient013`. |
-| 124 | 124 | `bool IsSaveInProgress()` | From `IVEngineClient013`. |
-| 125 | 125 | `uint OnStorageDeviceAttached( void )` | From `IVEngineClient013`. |
-| 126 | 126 | `void OnStorageDeviceDetached( void )` | From `IVEngineClient013`. |
-| 127 | 127 | `void ResetDemoInterpolation( void )` | From `IVEngineClient013`. |
-| 128 | 128 | `void SetGamestatsData( CGamestatsData *pGamestatsData )` | From `IVEngineClient013`. Methods to set/get a gamestats data container so client & server running in same process can send combined data |
-| 129 | 129 | `CGamestatsData *GetGamestatsData()` | From `IVEngineClient013`. |
-| 130 | – | `void GetMouseDelta( int &x, int &y, bool bIgnoreNextMouseDelta = false )` | From `IVEngineClient013`. we need to pull delta's from the cocoa mgr, the engine vectors this for us |
-| 131 | 130 | `void ServerCmdKeyValues( KeyValues *pKeyValues )` | From `IVEngineClient013`. Sends a key values server command, not allowed from scripts execution Params: pKeyValues - key values to be serialized and sent to server the pointer is deleted inside the function: pKeyValues->deleteThis() |
-| 132 | 131 | `bool IsSkippingPlayback( void )` | From `IVEngineClient013`. |
-| 133 | 132 | `bool IsLoadingDemo( void )` | From `IVEngineClient013`. |
-| 134 | 133 | `bool IsPlayingDemoALocallyRecordedDemo()` | From `IVEngineClient013`. Returns true if the engine is playing back a "locally recorded" demo, which includes both SourceTV and replay demos, since they're recorded locally (on servers), as opposed to a client recording a demo while connected to a remote server. |
-| 135 | 134 | `const char *Key_LookupBindingExact( const char *pBinding )` | From `IVEngineClient013`. Given the string pBinding which may be bound to a key, returns the string name of the key to which this string is bound. Returns NULL if no such binding exists Unlike Key_LookupBinding, leading '+' characters are not stripped from bindings. |
-| 136 | 135 | `void Key_LookupBindingListExact( const char *pBinding, char *pszOut, int nOutLen )` | **Added for Black Mesa.** From `IVEngineClient013`. |
-| 137 | 136 | `void AddPhonemeFile( const char *pszPhonemeFile )` | From `IVEngineClient013`. |
-| 138 | 137 | `float GetPausedExpireTime( void )` | From `IVEngineClient013`. |
-| 139 | 138 | `bool StartDemoRecording( const char *pszFilename, const char *pszFolder = NULL )` | From `IVEngineClient013`. |
-| 140 | 139 | `void StopDemoRecording( void )` | From `IVEngineClient013`. |
-| 141 | 140 | `void TakeScreenshot( const char *pszFilename, const char *pszFolder = NULL )` | From `IVEngineClient013`. |
+| 0 | 0 | `int GetIntersectingSurfaces( const model_t *model, const Vector &vCenter, const float radius, const bool bOnlyVisibleSurfaces, SurfInfo *pInfos, const int nMaxInfos)` |  |
+| 1 | 1 | `Vector GetLightForPoint(const Vector &pos, bool bClamp)` | Get the lighting intensivty for a specified point If bClamp is specified, the resulting Vector is restricted to the 0.0 to 1.0 for each element |
+| 2 | 2 | `IMaterial *TraceLineMaterialAndLighting( const Vector &start, const Vector &end, Vector &diffuseLightColor, Vector& baseColor )` | Traces the line and reports the material impacted as well as the lighting information for the impact point |
+| 3 | 3 | `const char *ParseFile( const char *data, char *token, int maxlen )` | Given an input text buffer data pointer, parses a single token into the variable token and returns the new reading position |
+| 4 | 4 | `bool CopyLocalFile( const char *source, const char *destination )` |  |
+| 5 | 5 | `void GetScreenSize( int& width, int& height )` | Gets the dimensions of the game window |
+| 6 | 6 | `void ServerCmd( const char *szCmdString, bool bReliable = true )` | Forwards szCmdString to the server, sent reliably if bReliable is set |
+| 7 | 7 | `void ClientCmd( const char *szCmdString )` | Inserts szCmdString into the command buffer as if it was typed by the client to his/her console. Note: Calls to this are checked against FCVAR_CLIENTCMD_CAN_EXECUTE (if that bit is not set, then this function can't change it). Call ClientCmd_Unrestricted to have access to FCVAR_CLIENTCMD_CAN_EXECUTE vars. |
+| 8 | 8 | `bool GetPlayerInfo( int ent_num, player_info_t *pinfo )` | Fill in the player info structure for the specified player index (name, model, etc.) |
+| 9 | 9 | `int GetPlayerForUserID( int userID )` | Retrieve the player entity number for a specified userID |
+| 10 | 10 | `client_textmessage_t *TextMessageGet( const char *pName )` | Retrieves text message system information for the specified message by name |
+| 11 | 11 | `bool Con_IsVisible( void )` | Returns true if the console is visible |
+| 12 | 12 | `int GetLocalPlayer( void )` | Get the entity index of the local player |
+| 13 | 13 | `const model_t *LoadModel( const char *pName, bool bProp = false )` | Client DLL is hooking a model, loads the model into memory and returns pointer to the model_t |
+| 14 | 14 | `float Time( void )` | Get accurate, sub-frame clock ( profiling use ) |
+| 15 | 15 | `float GetLastTimeStamp( void )` | Get the exact server timesstamp ( server time ) from the last message received from the server |
+| 16 | 16 | `CSentence *GetSentence( CAudioSource *pAudioSource )` | Given a CAudioSource (opaque pointer), retrieve the underlying CSentence object ( stores the words, phonemes, and close captioning data ) |
+| 17 | 17 | `float GetSentenceLength( CAudioSource *pAudioSource )` | Given a CAudioSource, determines the length of the underlying audio file (.wav, .mp3, etc.) |
+| 18 | 18 | `bool IsStreaming( CAudioSource *pAudioSource ) const` | Returns true if the sound is streaming off of the hard disk (instead of being memory resident) |
+| 19 | 19 | `void GetViewAngles( QAngle& va )` | Copy current view orientation into va |
+| 20 | 20 | `void SetViewAngles( QAngle& va )` | Set current view orientation from va |
+| 21 | 21 | `int GetMaxClients( void )` | Retrieve the current game's maxclients setting |
+| 22 | 22 | `const char *Key_LookupBinding( const char *pBinding )` | Given the string pBinding which may be bound to a key, returns the string name of the key to which this string is bound. Returns NULL if no such binding exists |
+| 23 | 23 | `void Key_LookupBindingList( const char *pBinding, char *pszOut, int nOutLen )` | **Added for Black Mesa.** Writes every key bound to the command into pszOut |
+| 24 | 24 | `const char *Key_BindingForKey( ButtonCode_t code )` | Given the name of the key "mouse1", "e", "tab", etc., return the string it is bound to "+jump", "impulse 50", etc. |
+| 25 | 25 | `void StartKeyTrapMode( void )` | key trapping (for binding keys) |
+| 26 | 26 | `bool CheckDoneKeyTrapping( ButtonCode_t &code )` |  |
+| 27 | 27 | `bool IsInGame( void )` | Returns true if the player is fully connected and active in game (i.e, not still loading) |
+| 28 | 28 | `bool IsConnected( void )` | Returns true if the player is connected, but not necessarily active in game (could still be loading) |
+| 29 | 29 | `bool IsDrawingLoadingImage( void )` | Returns true if the loading plaque should be drawn |
+| 30 | 30 | `void Con_NPrintf( int pos, PRINTF_FORMAT_STRING const char *fmt, ... )` | Prints the formatted string to the notification area of the screen ( down the right hand edge numbered lines starting at position 0 |
+| 31 | 31 | `void Con_NXPrintf( const struct con_nprint_s *info, PRINTF_FORMAT_STRING const char *fmt, ... )` | Similar to Con_NPrintf, but allows specifying custom text color and duration information |
+| 32 | 32 | `int IsBoxVisible( const Vector& mins, const Vector& maxs )` | Is the specified world-space bounding box inside the view frustum? |
+| 33 | 33 | `int IsBoxInViewCluster( const Vector& mins, const Vector& maxs )` | Is the specified world-space boudning box in the same PVS cluster as the view origin? |
+| 34 | 34 | `bool CullBox( const Vector& mins, const Vector& maxs )` | Returns true if the specified box is outside of the view frustum and should be culled |
+| 35 | 35 | `void Sound_ExtraUpdate( void )` | Allow the sound system to paint additional data (during lengthy rendering operations) to prevent stuttering sound. |
+| 36 | 36 | `const char *GetGameDirectory( void )` | Get the current game directory ( e.g., hl2, tf2, cstrike, hl1 ) |
+| 37 | 37 | `const VMatrix& WorldToScreenMatrix()` | Get access to the world to screen transformation matrix |
+| 38 | 38 | `const VMatrix& WorldToViewMatrix()` | Get the matrix to move a point from world space into view space (translate and rotate so the camera is at the origin looking down X). |
+| 39 | 39 | `int GameLumpVersion( int lumpId ) const` | Get mod-specified lump version id for the specified game data lump |
+| 40 | 40 | `int GameLumpSize( int lumpId ) const` | Get the raw size of the specified game data lump. |
+| 41 | 41 | `bool LoadGameLump( int lumpId, void* pBuffer, int size )` | Loads a game lump off disk, writing the data into the buffer pointed to bye pBuffer Returns false if the data can't be read or the destination buffer is too small |
+| 42 | 42 | `int LevelLeafCount() const` | Returns the number of leaves in the level |
+| 43 | 43 | `ISpatialQuery* GetBSPTreeQuery()` | Gets a way to perform spatial queries on the BSP tree |
+| 44 | 44 | `void LinearToGamma( float* linear, float* gamma )` | Convert texlight to gamma... |
+| 45 | 45 | `float LightStyleValue( int style )` | Get the lightstyle value |
+| 46 | 46 | `void ComputeDynamicLighting( const Vector& pt, const Vector* pNormal, Vector& color )` | Computes light due to dynamic lighting at a point If the normal isn't specified, then it'll return the maximum lighting |
+| 47 | 47 | `void GetAmbientLightColor( Vector& color )` | Returns the color of the ambient light |
+| 48 | 48 | `int GetDXSupportLevel()` | Returns the dx support level |
+| 49 | 49 | `bool SupportsHDR()` | GR - returns the HDR support status |
+| 50 | 50 | `void Mat_Stub( IMaterialSystem *pMatSys )` | Replace the engine's material system pointer. |
+| 51 | 51 | `void GetChapterName( char *pchBuff, int iMaxLength )` | Get the name of the current map |
+| 52 | 52 | `char const *GetLevelName( void )` |  |
+| 53 | 53 | `char const *GetLevelNameShort( void )` | **Added for Black Mesa.** "dedicated" on a dedicated server, else the map name without path and extension |
+| 54 | 54 | `int GetLevelVersion( void )` |  |
+| 55 | 55 | `struct IVoiceTweak_s *GetVoiceTweakAPI( void )` | Obtain access to the voice tweaking API |
+| 56 | 56 | `void EngineStats_BeginFrame( void )` | Tell engine stats gathering system that the rendering frame is beginning/ending |
+| 57 | 57 | `void EngineStats_EndFrame( void )` |  |
+| 58 | 58 | `void FireEvents()` | This tells the engine to fire any events (temp entity messages) that it has queued up this frame. It should only be called once per frame. |
+| 59 | 59 | `int GetLeavesArea( int *pLeaves, int nLeaves )` | Returns an area index if all the leaves are in the same area. If they span multple areas, then it returns -1. |
+| 60 | 60 | `bool DoesBoxTouchAreaFrustum( const Vector &mins, const Vector &maxs, int iArea )` | Returns true if the box touches the specified area's frustum. |
+| 61 | 61 | `void SetAudioState( const AudioState_t& state )` | Sets the hearing origin (i.e., the origin and orientation of the listener so that the sound system can spatialize sound appropriately ). |
+| 62 | 62 | `int SentenceGroupPick( int groupIndex, char *name, int nameBufLen )` | Sentences / sentence groups |
+| 63 | 63 | `int SentenceGroupPickSequential( int groupIndex, char *name, int nameBufLen, int sentenceIndex, int reset )` |  |
+| 64 | 64 | `int SentenceIndexFromName( const char *pSentenceName )` |  |
+| 65 | 65 | `const char *SentenceNameFromIndex( int sentenceIndex )` |  |
+| 66 | 66 | `int SentenceGroupIndexFromName( const char *pGroupName )` |  |
+| 67 | 67 | `const char *SentenceGroupNameFromIndex( int groupIndex )` |  |
+| 68 | 68 | `float SentenceLength( int sentenceIndex )` |  |
+| 69 | 69 | `void ComputeLighting( const Vector& pt, const Vector* pNormal, bool bClamp, Vector& color, Vector *pBoxColors=NULL )` | Computes light due to dynamic lighting at a point If the normal isn't specified, then it'll return the maximum lighting If pBoxColors is specified (it's an array of 6), then it'll copy the light contribution at each box side. |
+| 70 | 70 | `void ActivateOccluder( int nOccluderIndex, bool bActive )` | Activates/deactivates an occluder... |
+| 71 | 71 | `bool IsOccluded( const Vector &vecAbsMins, const Vector &vecAbsMaxs )` |  |
+| 72 | 72 | `void *SaveAllocMemory( size_t num, size_t size )` | The save restore system allocates memory from a shared memory pool, use this allocator to allocate/free saverestore memory. |
+| 73 | 73 | `void SaveFreeMemory( void *pSaveMem )` |  |
+| 74 | 74 | `INetChannelInfo *GetNetChannelInfo( void )` | returns info interface for client netchannel |
+| 75 | 75 | `void DebugDrawPhysCollide( const CPhysCollide *pCollide, IMaterial *pMaterial, matrix3x4_t& transform, const color32 &color )` | Debugging functionality: Very slow routine to draw a physics model |
+| 76 | 76 | `void CheckPoint( const char *pName )` | This can be used to notify test scripts that we're at a particular spot in the code. |
+| 77 | 77 | `void DrawPortals()` | Draw portals if r_DrawPortals is set (Debugging only) |
+| 78 | 78 | `bool IsPlayingDemo( void )` | Determine whether the client is playing back or recording a demo |
+| 79 | 79 | `bool IsRecordingDemo( void )` |  |
+| 80 | 80 | `bool IsPlayingTimeDemo( void )` |  |
+| 81 | 81 | `int GetDemoRecordingTick( void )` |  |
+| 82 | 82 | `int GetDemoPlaybackTick( void )` |  |
+| 83 | 83 | `int GetDemoPlaybackStartTick( void )` |  |
+| 84 | 84 | `float GetDemoPlaybackTimeScale( void )` |  |
+| 85 | 85 | `int GetDemoPlaybackTotalTicks( void )` |  |
+| 86 | 86 | `bool IsPaused( void )` | Is the game paused? |
+| 87 | 87 | `bool IsTakingScreenshot( void )` | Is the game currently taking a screenshot? |
+| 88 | 88 | `bool IsHLTV( void )` | Is this a HLTV broadcast ? |
+| 89 | 89 | `bool IsLevelMainMenuBackground( void )` | is this level loaded as just the background to the main menu? (active, but unplayable) |
+| 90 | 90 | `void GetMainMenuBackgroundName( char *dest, int destlen )` | returns the name of the background level |
+| 91 | 91 | `void GetVideoModes( int &nCount, vmode_s *&pModes )` | Get video modes |
+| 92 | 92 | `void SetOcclusionParameters( const OcclusionParams_t &params )` | Occlusion system control |
+| 93 | 93 | `void GetUILanguage( char *dest, int destlen )` | What language is the user expecting to hear .wavs in, "english" or another... |
+| 94 | 94 | `SkyboxVisibility_t IsSkyboxVisibleFromPoint( const Vector &vecPoint )` | Can skybox be seen from a particular point? |
+| 95 | 95 | `const char* GetMapEntitiesString()` | Get the pristine map entity lump string. (e.g., used by CS to reload the map entities when restarting a round.) |
+| 96 | 96 | `bool IsInEditMode( void )` | Is the engine in map edit mode ? |
+| 97 | 97 | `float GetScreenAspectRatio()` | current screen aspect ratio (eg. 4.0f/3.0f, 16.0f/9.0f) |
+| 98 | 98 | `bool REMOVED_SteamRefreshLogin( const char *password, bool isSecure )` | allow the game UI to login a user |
+| 99 | 99 | `bool REMOVED_SteamProcessCall( bool & finished )` |  |
+| 100 | 100 | `unsigned int GetEngineBuildNumber()` | engines build |
+| 101 | 101 | `const char * GetProductVersionString()` | mods version number (steam.inf) |
+| 102 | 102 | `void GrabPreColorCorrectedFrame( int x, int y, int width, int height )` | Communicates to the color correction editor that it's time to grab the pre-color corrected frame Passes in the actual size of the viewport |
+| 103 | 103 | `bool IsHammerRunning( ) const` |  |
+| 104 | 104 | `void ExecuteClientCmd( const char *szCmdString )` | Inserts szCmdString into the command buffer as if it was typed by the client to his/her console. And then executes the command string immediately (vs ClientCmd() which executes in the next frame) Note: this is NOT checked against the FCVAR_CLIENTCMD_CAN_EXECUTE vars. |
+| 105 | 105 | `bool MapHasHDRLighting(void)` | returns if the loaded map was processed with HDR info. This will be set regardless of what HDR mode the player is in. |
+| 106 | 106 | `bool MapHasLightMapAlphaData(void)` | **Added for Black Mesa.** |
+| 107 | 107 | `int GetAppID()` |  |
+| 108 | 108 | `Vector GetLightForPointFast(const Vector &pos, bool bClamp)` | Just get the leaf ambient light - no caching, no samples |
+| 109 | 109 | `void ClientCmd_Unrestricted( const char *szCmdString )` | This version does NOT check against FCVAR_CLIENTCMD_CAN_EXECUTE. |
+| 110 | 110 | `void SetRestrictServerCommands( bool bRestrict )` | This used to be accessible through the cl_restrict_server_commands cvar. By default, Valve games restrict the server to only being able to execute commands marked with FCVAR_SERVER_CAN_EXECUTE. By default, mods are allowed to execute any server commands, and they can restrict the server's ability to execute client commands with this function. |
+| 111 | 111 | `void SetRestrictClientCommands( bool bRestrict )` | If set to true (defaults to true for Valve games and false for others), then IVEngineClient::ClientCmd can only execute things marked with FCVAR_CLIENTCMD_CAN_EXECUTE. |
+| 112 | 112 | `void SetOverlayBindProxy( int iOverlayID, void *pBindProxy )` | Sets the client renderable for an overlay's material proxy to bind to |
+| 113 | 113 | `bool CopyFrameBufferToMaterial( const char *pMaterialName )` |  |
+| 114 | 114 | `void ChangeTeam( const char *pTeamName )` | Matchmaking |
+| 115 | 115 | `void ReadConfiguration( const bool readDefault = false )` | Causes the engine to read in the user's configuration on disk |
+| 116 | 116 | `void SetAchievementMgr( IAchievementMgr *pAchievementMgr )` |  |
+| 117 | 117 | `IAchievementMgr *GetAchievementMgr()` |  |
+| 118 | 118 | `bool MapLoadFailed( void )` |  |
+| 119 | 119 | `void SetMapLoadFailed( bool bState )` |  |
+| 120 | 120 | `bool IsLowViolence()` |  |
+| 121 | 121 | `const char *GetMostRecentSaveGame( void )` |  |
+| 122 | 122 | `void SetMostRecentSaveGame( const char *lpszFilename )` |  |
+| 123 | 123 | `void StartXboxExitingProcess()` |  |
+| 124 | 124 | `bool IsSaveInProgress()` |  |
+| 125 | 125 | `uint OnStorageDeviceAttached( void )` |  |
+| 126 | 126 | `void OnStorageDeviceDetached( void )` |  |
+| 127 | 127 | `void ResetDemoInterpolation( void )` |  |
+| 128 | 128 | `void SetGamestatsData( CGamestatsData *pGamestatsData )` | Methods to set/get a gamestats data container so client & server running in same process can send combined data |
+| 129 | 129 | `CGamestatsData *GetGamestatsData()` |  |
+| 130 | – | `void GetMouseDelta( int &x, int &y, bool bIgnoreNextMouseDelta = false )` | we need to pull delta's from the cocoa mgr, the engine vectors this for us |
+| 131 | 130 | `void ServerCmdKeyValues( KeyValues *pKeyValues )` | Sends a key values server command, not allowed from scripts execution Params: pKeyValues - key values to be serialized and sent to server the pointer is deleted inside the function: pKeyValues->deleteThis() |
+| 132 | 131 | `bool IsSkippingPlayback( void )` |  |
+| 133 | 132 | `bool IsLoadingDemo( void )` |  |
+| 134 | 133 | `bool IsPlayingDemoALocallyRecordedDemo()` | Returns true if the engine is playing back a "locally recorded" demo, which includes both SourceTV and replay demos, since they're recorded locally (on servers), as opposed to a client recording a demo while connected to a remote server. |
+| 135 | 134 | `const char *Key_LookupBindingExact( const char *pBinding )` | Given the string pBinding which may be bound to a key, returns the string name of the key to which this string is bound. Returns NULL if no such binding exists Unlike Key_LookupBinding, leading '+' characters are not stripped from bindings. |
+| 136 | 135 | `void Key_LookupBindingListExact( const char *pBinding, char *pszOut, int nOutLen )` | **Added for Black Mesa.** |
+| 137 | 136 | `void AddPhonemeFile( const char *pszPhonemeFile )` |  |
+| 138 | 137 | `float GetPausedExpireTime( void )` |  |
+| 139 | 138 | `bool StartDemoRecording( const char *pszFilename, const char *pszFolder = NULL )` |  |
+| 140 | 139 | `void StopDemoRecording( void )` |  |
+| 141 | 140 | `void TakeScreenshot( const char *pszFilename, const char *pszFolder = NULL )` |  |
 | 142 | 141 | `uint GetProtocolVersion()` |  |
 | 143 | 142 | `bool IsWindowedMode()` |  |
 | 144 | 143 | `void FlashWindow()` | Flash the window (os specific) |
@@ -1035,8 +1035,7 @@ Exposes effects api to client .dll
 | 148 | 147 | `int GetInstancesRunningCount( )` |  |
 | 149 | 148 | `void SolidMoved( IClientEntity *pSolidEnt, ICollideable *pSolidCollide, const Vector *pPrevAbsOrigin, bool accurateBboxTriggerChecks )` | **Added for Black Mesa.** VEngineClient015 (Black Mesa). Names in brackets are the engine functions the slot wraps; UnknownNNN are slots whose purpose is not recovered yet (NNN = vtable slot). |
 | 150 | 149 | `void TriggerMoved( IClientEntity *pTriggerEnt, bool accurateBboxTriggerChecks )` | **Added for Black Mesa.** |
-| – | 150 | `CSteam3Client &GetSteam3Client()` | **Added for Black Mesa.** VC12 sorts these bodies by name. Keep the VEngineClient015 slots in place. |
-| 151 | – | `bool IsConnectedToVACSecureServer()` | **Added for Black Mesa.** [Steam3Client()] |
+| 151 | 150 | `CSteam3Client &GetSteam3Client()` | **Added for Black Mesa.** |
 | – | 151 | `void M_Unknown152( unsigned, unsigned, unsigned )` | **Added for Black Mesa.** Purpose not known yet. The empty Win32 slot pops 12 bytes. Its parameter types are unknown. |
 | 152 | – | `void Unknown152()` | **Added for Black Mesa.** Purpose not known yet. empty |
 | – | 152 | `void UpdateLights()` | **Added for Black Mesa.** |

@@ -131,8 +131,8 @@ Two pages cover the rest: [objects](objects.md) that you get by calling an inter
 | [IUniformRandomStream](engine.md#iuniformrandomstream) | `VEngineRandom001` | 4 |  |
 | [IUploadGameStats](engine.md#iuploadgamestats) | `ServerUploadGameStats001` | 7 |  |
 | [IVDebugOverlay](engine.md#ivdebugoverlay) | `VDebugOverlay003` | 20 | 1 added or changed |
-| [IVEfx](engine.md#ivefx) | `VEngineEffects001` | 9 Linux, 7 Windows |  |
-| [IVEngineClient](engine.md#ivengineclient) | `VEngineClient015` | 163 Linux, 162 Windows | 23 added or changed |
+| [IVEfx](engine.md#ivefx) | `VEngineEffects001` | 7 |  |
+| [IVEngineClient](engine.md#ivengineclient) | `VEngineClient015` | 163 Linux, 162 Windows | 22 added or changed |
 | [IVEngineServer](engine.md#ivengineserver) | `VEngineServer023` | 126 | 2 added or changed |
 | [IVEngineServer021](engine.md#ivengineserver021) | `VEngineServer021` | 126 | 2 added or changed |
 | [IVEngineServer022](engine.md#ivengineserver022) | `VEngineServer022` | 126 | 2 added or changed |

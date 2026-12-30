@@ -325,10 +325,10 @@ IDataCacheSection Implements a sub-section of the global cache. Subsections are 
 | 0 | 0 | `~IEngineMixerChannel()` |  |
 | – | 1 | `int GetPosition()` | The client scales position / sample count by the duration in seconds. |
 | 2 | – | `int GetSamplePosition()` |  |
-| 3 | 4 | `int GetSampleRate()` |  |
+| 3 | 2 | `int GetSampleCount()` |  |
 | – | 3 | `float GetDuration()` |  |
 | 4 | – | `float GetPlaybackRate()` |  |
-| 5 | 2 | `int GetSampleCount()` |  |
+| 5 | 4 | `int GetSampleRate()` |  |
 | 6 | 5 | `bool IsValid()` |  |
 
 ## IGameEvent
@@ -1714,7 +1714,6 @@ Holds all panel rendering data This functionality is all wrapped in the Panel::G
 | 32 | 32 | `void BroadcastMessage( INetMessage &msg, bool onlyActive = false, bool reliable = false)` |  |
 | 33 | 31 | `void BroadcastMessage( INetMessage &msg, IRecipientFilter &filter )` |  |
 | 34 | 33 | `void DisconnectClient( IClient *client, const char *reason )` |  |
-| 35 | 34 | `int GetNumHumanPlayers() const` | **Added for Black Mesa.** connected clients that are neither bots nor HLTV |
 
 ## IServerReplayContext
 

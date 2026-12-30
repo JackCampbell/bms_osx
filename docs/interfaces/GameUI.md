@@ -30,8 +30,8 @@ contains all the functions that the GameUI dll exports
 
 | Linux | Windows | Function | Notes |
 |--:|--:|---|---|
-| 0 | 0 | `~IBaseInterface()` | From `IBaseInterface`. |
-| 2 | 1 | `void Initialize( CreateInterfaceFn appFactory )` |  |
+| 0 | 0 | `~IGameUI()` |  |
+| 2 | 1 | `void Initialize( CreateInterfaceFn appFactory )` | initialization/shutdown |
 | 3 | 2 | `void PostInit()` |  |
 | 4 | 3 | `void Connect( CreateInterfaceFn gameFactory )` | connect to other interfaces at the same level (gameui.dll/server.dll/client.dll) |
 | 5 | 4 | `void Start()` |  |

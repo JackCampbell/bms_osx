@@ -6,7 +6,7 @@ Interfaces provided by `vaudio_vorbis.dll` on Windows and `vaudio_vorbis.so` on 
 
 - **Version name:** `VAudio002`
 - **Declared in:** [public/vaudio/ivaudio.h](../../public/vaudio/ivaudio.h#L54)
-- **Provided by:** `CVAudio` in [vaudio_vorbis/VorbisStream.cpp](../../vaudio_vorbis/VorbisStream.cpp#L379)
+- **Provided by:** `CVAudio` in [vaudio_vorbis/VorbisStream.cpp](../../vaudio_vorbis/VorbisStream.cpp#L432)
 
 | Linux | Windows | Function | Notes |
 |--:|--:|---|---|

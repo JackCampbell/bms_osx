@@ -16,7 +16,7 @@ Interfaces provided by `BlackMesaUI.dll` on Windows and `BlackMesaUI.so` on Linu
 | 3 | 2 | `void reload()` |  |
 | 4 | 3 | `void shutdown()` |  |
 | 5 | 4 | `bool isInitialized() const` |  |
-| 6 | 5 | `bool requestImageData()` |  |
+| 6 | 5 | `const void *requestImageData()` |  |
 | 7 | 6 | `bool requiresImageDataUpdate() const` |  |
 | 8 | 7 | `void onCursorMoved( int x, int y )` |  |
 | 9 | 8 | `void onMousePressed( int code )` |  |

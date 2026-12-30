@@ -7,7 +7,7 @@ Interfaces provided by `client.dll` on Windows and `client.so` on Linux. [Back t
 Interface exposed from the client .dll back to the engine
 
 - **Version name:** `VClient018`
-- **Declared in:** [public/cdll_int.h](../../public/cdll_int.h#L647)
+- **Declared in:** [public/cdll_int.h](../../public/cdll_int.h#L629)
 - **Provided by:** `CHLClient` in [game/client/cdll_client_int.cpp](../../game/client/cdll_client_int.cpp#L765)
 
 | Linux | Windows | Function | Notes |
@@ -117,7 +117,7 @@ Engine Center Print Interface
 Interface exposed from the client .dll back to the engine for specifying shared .dll IAppSystems (e.g., ISoundEmitterSystem)
 
 - **Version name:** `VClientDllSharedAppSystems001`
-- **Declared in:** [public/cdll_int.h](../../public/cdll_int.h#L872)
+- **Declared in:** [public/cdll_int.h](../../public/cdll_int.h#L854)
 - **Provided by:** `CClientDLLSharedAppSystems` in [game/client/cdll_client_int.cpp](../../game/client/cdll_client_int.cpp#L483)
 
 | # | Function | Notes |
@@ -368,8 +368,8 @@ contains all the functions that the GameUI dll exports
 
 | Linux | Windows | Function | Notes |
 |--:|--:|---|---|
-| 0 | 0 | `~IBaseInterface()` | From `IBaseInterface`. |
-| 2 | 1 | `void Initialize( CreateInterfaceFn appFactory )` |  |
+| 0 | 0 | `~IGameUI()` |  |
+| 2 | 1 | `void Initialize( CreateInterfaceFn appFactory )` | initialization/shutdown |
 | 3 | 2 | `void PostInit()` |  |
 | 4 | 3 | `void Connect( CreateInterfaceFn gameFactory )` | connect to other interfaces at the same level (gameui.dll/server.dll/client.dll) |
 | 5 | 4 | `void Start()` |  |
