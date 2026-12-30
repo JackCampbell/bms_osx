@@ -156,6 +156,7 @@ void CNihiAnimeBeam::UpdateDirectionFromTarget( CBaseEntity *pTarget, bool bSmoo
 			m_pBeamTracker->RelinkBeam();
 		}
 	}
+#ifndef PLATFORM_64BITS	// reads the missing target; without one the beam keeps its end point
 	else if ( m_pBeamTracker )
 	{
 		if ( GetOwnerEntity() )
@@ -169,6 +170,7 @@ void CNihiAnimeBeam::UpdateDirectionFromTarget( CBaseEntity *pTarget, bool bSmoo
 		m_pBeamTracker->SetEndPos( pTarget->EyePosition() - Vector( 0, 0, 20 ) );
 		m_pBeamTracker->RelinkBeam();
 	}
+#endif
 }
 
 //-----------------------------------------------------------------------------

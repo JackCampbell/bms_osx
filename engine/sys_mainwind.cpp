@@ -1338,8 +1338,11 @@ void CGame::InputDetachFromGameWindow()
 
 void CGame::InputReattachToGameWindow()
 {
+	// The Mac keeps its window across mode changes; reattaching would drop the release of a held key.
+#ifndef OSX
 	DetachFromWindow();
 	AttachToWindow();
+#endif
 }
 
 void CGame::PlayStartupVideos( void )
