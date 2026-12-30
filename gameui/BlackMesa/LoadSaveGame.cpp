@@ -6,6 +6,7 @@
 
 #include <time.h>
 #include "LoadSaveGame.h"
+#include "HybridButton.h"
 #include "BlackMesaBasePanel.h"
 #include "GenericPanelList.h"
 #include "EngineInterface.h"
@@ -636,7 +637,7 @@ void LoadSaveGame::ScreenshotLoaded( const FileAsyncRequest_t &asyncRequest, int
 //=============================================================================
 void ScreenshotLoaded( const FileAsyncRequest_t &asyncRequest, int numReadBytes, FSAsyncStatus_t err )
 {
-#ifdef OSX
+#ifdef PLATFORM_64BITS
 	WINDOW_TYPE wt = (int)(intptr_t)asyncRequest.pContext ? WT_SAVEGAME : WT_LOADGAME;
 #else
 	WINDOW_TYPE wt = (int)asyncRequest.pContext ? WT_SAVEGAME : WT_LOADGAME;
@@ -964,8 +965,8 @@ void LoadSaveGame::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
 	BaseClass::ApplySchemeSettings( pScheme );
 
-	m_pBtnLoad = dynamic_cast< vgui::Button * >( FindChildByName( "BtnLoad" ) );
-	m_pBtnDelete = dynamic_cast< vgui::Button * >( FindChildByName( "BtnDelete" ) );
+	m_pBtnLoad = dynamic_cast< HybridButton * >( FindChildByName( "BtnLoad" ) );
+	m_pBtnDelete = dynamic_cast< HybridButton * >( FindChildByName( "BtnDelete" ) );
 
 	SetSaveGameImage( INVALID_SAVE_GAME_INDEX );
 

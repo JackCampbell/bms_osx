@@ -275,19 +275,34 @@ float CNPC_XenGrunt::MaxYawSpeed()
 		break;
 
 	case ACT_RUN:
+		flYawSpeed = 15.0f;
+		break;
+
 	case ACT_RUN_HURT:
+		flYawSpeed = 15.0f;
+		break;
+
 	case ACT_MELEE_ATTACK1:
 	case ACT_MELEE_ATTACK2:
 		flYawSpeed = 15.0f;
 		break;
 
 	case ACT_WALK:
+		flYawSpeed = 20.0f;
+		break;
+
 	case ACT_WALK_CROUCH:
 		flYawSpeed = 20.0f;
 		break;
 
 	case ACT_WALK_AIM:
+		flYawSpeed = 25.0f;
+		break;
+
 	case ACT_RUN_AIM:
+		flYawSpeed = 25.0f;
+		break;
+
 	case ACT_RANGE_ATTACK1:
 	case ACT_RANGE_ATTACK2:
 		flYawSpeed = 25.0f;
@@ -756,35 +771,35 @@ void CNPC_XenGrunt::MeleeAttack( bool bRight )
 void CNPC_XenGrunt::LocalNavigatorCheckForObstacles( float flInterval )
 {
 	float flCurTime = gpGlobals->curtime;
-	if ( m_flNextObstacleCheckTime >= flCurTime )
-		return;
-
-	m_flNextObstacleCheckTime = flCurTime + RandomFloat( 0.125f, 0.5f );
-
-	if ( GetSquad() )
+	if ( flCurTime > m_flNextObstacleCheckTime )
 	{
-		AISquadIter_t iter;
-		for ( CAI_BaseNPC *pMember = GetSquad()->GetFirstMember( &iter ); pMember; pMember = GetSquad()->GetNextMember( &iter ) )
+		m_flNextObstacleCheckTime = flCurTime + RandomFloat( 0.125f, 0.5f );
+
+		if ( GetSquad() )
 		{
-			if ( !pMember->IsAlive() || pMember == this )
+			AISquadIter_t iter;
+			for ( CAI_BaseNPC *pMember = GetSquad()->GetFirstMember( &iter ); pMember; pMember = GetSquad()->GetNextMember( &iter ) )
+			{
+				if ( !pMember || !pMember->IsAlive() || pMember == this )
+					continue;
+
+				float flRadius = pMember->CollisionProp()->BoundingRadius() * 1.125f;
+				Vector vecPos = pMember->GetAbsOrigin() + pMember->GetAbsVelocity() * flInterval;
+				GetLocalNavigator()->AddObstacle( vecPos, flRadius, AIMST_AVOID_NPC );
+			}
+		}
+
+		CBaseEntity *pEntity;
+		for ( CEntitySphereQuery sphere( GetAbsOrigin(), 256.0f, FL_CLIENT | FL_FAKECLIENT | FL_NPC, PARTITION_ENGINE_SOLID_EDICTS ); ( pEntity = sphere.GetCurrentEntity() ) != NULL; sphere.NextEntity() )
+		{
+			CBaseCombatCharacter *pBCC = dynamic_cast<CBaseCombatCharacter *>( pEntity );
+			if ( !pBCC || pBCC == this || pBCC->IsMarkedForDeletion() || IRelationType( pBCC ) == D_HT )
 				continue;
 
-			float flRadius = pMember->CollisionProp()->BoundingRadius() * 1.125f;
-			Vector vecPos = pMember->GetAbsOrigin() + pMember->GetAbsVelocity() * flInterval;
-			GetLocalNavigator()->AddObstacle( vecPos, flRadius, AIMST_AVOID_NPC );
+			float flRadius = pBCC->CollisionProp()->BoundingRadius() * 1.125f;
+			Vector vecPos = pBCC->GetAbsOrigin() + pBCC->GetAbsVelocity() * flInterval;
+			GetLocalNavigator()->AddObstacle( vecPos, flRadius, AIMST_AVOID_DANGER );
 		}
-	}
-
-	CBaseEntity *pEntity;
-	for ( CEntitySphereQuery sphere( GetAbsOrigin(), 256.0f, FL_CLIENT | FL_FAKECLIENT | FL_NPC, PARTITION_ENGINE_SOLID_EDICTS ); ( pEntity = sphere.GetCurrentEntity() ) != NULL; sphere.NextEntity() )
-	{
-		CBaseCombatCharacter *pBCC = dynamic_cast<CBaseCombatCharacter *>( pEntity );
-		if ( !pBCC || pBCC == this || pBCC->IsMarkedForDeletion() || IRelationType( pBCC ) == D_HT )
-			continue;
-
-		float flRadius = pBCC->CollisionProp()->BoundingRadius() * 1.125f;
-		Vector vecPos = pBCC->GetAbsOrigin() + pBCC->GetAbsVelocity() * flInterval;
-		GetLocalNavigator()->AddObstacle( vecPos, flRadius, AIMST_AVOID_DANGER );
 	}
 }
 
@@ -834,28 +849,20 @@ void CNPC_XenGrunt::GatherAvoidanceConditions( const Vector &vecThreatDir )
 	Vector vecForward, vecRight, vecUp;
 	AngleVectors( GetAbsAngles(), &vecForward, &vecRight, &vecUp );
 
-	Vector vecThreatFlat( vecThreatDir.x, vecThreatDir.y, 0 );
-	vecThreatFlat.NormalizeInPlace();
-#ifdef BMS_WIN32_SERVER
+	Vector vecThreatFlat = Vector( vecThreatDir.x, vecThreatDir.y, 0 ).Normalized();
 	Vector vecForwardFlat = Vector( vecForward.x, vecForward.y, 0 ).Normalized();
-#else
-	Vector vecForwardFlat( vecForward.x, vecForward.y, 0 );
-	vecForwardFlat.NormalizeInPlace();
-#endif
 
 	if ( abs( DotProduct( vecThreatFlat, vecForwardFlat ) ) < 0.5f )
 		return;
 
 	CAI_MoveProbe *pMoveProbe = GetMoveProbe();
 
-	Vector vecTestPos = GetAbsOrigin() + vecUp * 16.0f - vecRight * flLedgeDist;
-	if ( pMoveProbe->TestGroundMove( GetAbsOrigin(), vecTestPos, MASK_NPCWORLDSTATIC, 100.0f, AITGM_IGNORE_INITIAL_STAND_POS, NULL ) )
+	if ( pMoveProbe->TestGroundMove( GetAbsOrigin(), GetAbsOrigin() - vecRight * flLedgeDist + vecUp * 16.0f, MASK_NPCWORLDSTATIC, 100.0f, AITGM_IGNORE_INITIAL_STAND_POS, NULL ) )
 	{
 		SetCondition( COND_XEN_GRUNT_WANT_DODGE_LEFT );
 	}
 
-	vecTestPos = GetAbsOrigin() + vecUp * 16.0f + vecRight * flLedgeDist;
-	if ( pMoveProbe->TestGroundMove( GetAbsOrigin(), vecTestPos, MASK_NPCWORLDSTATIC, 100.0f, AITGM_IGNORE_INITIAL_STAND_POS, NULL ) )
+	if ( pMoveProbe->TestGroundMove( GetAbsOrigin(), GetAbsOrigin() + vecRight * flLedgeDist + vecUp * 16.0f, MASK_NPCWORLDSTATIC, 100.0f, AITGM_IGNORE_INITIAL_STAND_POS, NULL ) )
 	{
 		SetCondition( COND_XEN_GRUNT_WANT_DODGE_RIGHT );
 	}

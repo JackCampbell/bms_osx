@@ -194,15 +194,17 @@ void CAI_BaseSwimmer::ApplyVelocity( Vector &vecVelocity )
 		{
 			// Bounce off whatever we're about to swim into
 			Vector vecRemaining = vecVelocity * 0.1f * ( 1.0f - tr.fraction );
-			Vector vecPush = tr.plane.normal * 10.0f * vecRemaining.Length();
+			Vector vecPush = tr.plane.normal * vecRemaining.Length() * 10.0f;
 
 			Vector vecUp;
 			GetVectors( NULL, NULL, &vecUp );
 
 			VectorNormalize( vecPush );
-			float flDot = DotProduct( -vecPush, tr.plane.normal );
+			Vector vecDir = -vecPush;
+			Vector vecReflect = tr.plane.normal * -2.0f * DotProduct( vecDir, tr.plane.normal );
+			vecReflect += vecDir;
 			float flSpeed = clamp( vecVelocity.Length(), 100.0f, 400.0f );
-			vecVelocity += ( tr.plane.normal * -2.0f * flDot - vecPush ) * flSpeed;
+			vecVelocity += vecReflect * flSpeed;
 		}
 
 		if ( GetEnemy() )
@@ -212,7 +214,7 @@ void CAI_BaseSwimmer::ApplyVelocity( Vector &vecVelocity )
 				if ( GetNavigator()->IsGoalActive() && !( GetNavigator()->GetPath()->CurWaypointFlags() & bits_WP_TO_PATHCORNER ) )
 				{
 					AIMoveTrace_t moveTrace;
-					GetMoveProbe()->MoveLimit( NAV_GROUND, GetAbsOrigin(), GetNavigator()->GetCurWaypointPos(), MASK_NPCSOLID, GetEnemy(), 100, 0, &moveTrace );
+					GetMoveProbe()->MoveLimit( NAV_GROUND, GetAbsOrigin(), GetNavigator()->GetCurWaypointPos(), MASK_NPCSOLID, GetEnemy(), &moveTrace );
 					if ( IsMoveBlocked( moveTrace.fStatus ) && moveTrace.pObstruction != GetEnemy() )
 					{
 						m_flNextAttack = gpGlobals->curtime + 1.0f;

@@ -42,7 +42,7 @@ LINK_ENTITY_TO_CLASS( rope_anchor, CRopeAnchor );
 //---------------------------------------------------------
 //---------------------------------------------------------
 #define RAPPEL_ROPE_WIDTH 1
-void CRopeAnchor::Spawn()
+inline void CRopeAnchor::Spawn()
 {
 	BaseClass::Spawn();
 
@@ -64,7 +64,7 @@ void CRopeAnchor::Spawn()
 
 //---------------------------------------------------------
 //---------------------------------------------------------
-void CRopeAnchor::FallThink()
+inline void CRopeAnchor::FallThink()
 {
 	SetMoveType( MOVETYPE_FLYGRAVITY );
 
@@ -81,7 +81,7 @@ void CRopeAnchor::FallThink()
 
 //---------------------------------------------------------
 //---------------------------------------------------------
-void CRopeAnchor::RemoveThink()
+inline void CRopeAnchor::RemoveThink()
 {
 	UTIL_Remove( m_hRope );	
 	SetThink( &CRopeAnchor::SUB_Remove );

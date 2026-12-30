@@ -719,7 +719,7 @@ template<class Data, class HashFuncs> inline Data const &CUtlHashFast<Data,HashF
 // Number of buckets must be a power of 2.
 // Key must be 32-bits (unsigned int).
 //
-#ifdef OSX
+#ifdef PLATFORM_64BITS
 typedef intptr_t UtlHashFixedHandle_t;
 #else
 typedef int UtlHashFixedHandle_t;

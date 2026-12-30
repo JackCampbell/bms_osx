@@ -14,40 +14,104 @@
 
 struct RGBA
 {
+	RGBA &operator=( const RGBA &src )
+	{
+		r = src.r;
+		g = src.g;
+		b = src.b;
+		a = src.a;
+		return *this;
+	}
 	unsigned char r, g, b, a;
 };
 
-#ifdef _MSC_VER
-__declspec(noinline)
-#endif
+static void ShrinkColumns( int nDestWide, int nSrcWide, int nDestTall, int nSrcTall, RGBA *pTemp, RGBA *pDest )
+{
+	int nRatio = nSrcWide / nDestWide;
+	for ( int x = 0; x < nDestWide; x++ )
+	{
+		for ( int y = 0; y < nDestTall; y++ )
+		{
+			int nSrcX = (int)( ( (float)x / (float)nDestWide ) * nSrcWide );
+			RGBA *pIn = &pTemp[ y * nSrcWide + nSrcX ];
+			int r, g, b, a;
+			r = g = b = a = 0;
+			for ( int i = 0; i < nRatio; i++ )
+			{
+				r += pIn[ i ].r;
+				g += pIn[ i ].g;
+				b += pIn[ i ].b;
+				a += pIn[ i ].a;
+			}
+			RGBA pixel;
+			pixel.r = r / nRatio;
+			pixel.g = g / nRatio;
+			pixel.b = b / nRatio;
+			pixel.a = a / nRatio;
+			pDest[ y * nDestWide + x ] = pixel;
+		}
+	}
+}
+
 static void ShrinkRows( int nDestWide, int nSrcWide, int nDestTall, int nSrcTall, RGBA *pSrc, RGBA *pTemp )
 {
 	int nRatio = nSrcTall / nDestTall;
 	for ( int y = 0; y < nDestTall; y++ )
 	{
 		int nSrcY = (int)( ( (float)y / (float)nDestTall ) * nSrcTall );
-		RGBA *pRow = &pSrc[ nSrcY * nSrcWide ];
+		int nOffset = nSrcY * nSrcWide;
 		for ( int x = 0; x < nSrcWide; x++ )
 		{
-			int r = 0, g = 0, b = 0, a = 0;
+			RGBA *pIn = &pSrc[ nOffset + x ];
+			int r, g, b, a;
+			r = g = b = a = 0;
 			for ( int i = 0; i < nRatio; i++ )
 			{
-				r += pRow[ i * nSrcWide + x ].r;
-				g += pRow[ i * nSrcWide + x ].g;
-				b += pRow[ i * nSrcWide + x ].b;
-				a += pRow[ i * nSrcWide + x ].a;
+				r += pIn[ i * nSrcWide ].r;
+				g += pIn[ i * nSrcWide ].g;
+				b += pIn[ i * nSrcWide ].b;
+				a += pIn[ i * nSrcWide ].a;
 			}
-			pTemp[ y * nSrcWide + x ].r = r / nRatio;
-			pTemp[ y * nSrcWide + x ].g = g / nRatio;
-			pTemp[ y * nSrcWide + x ].b = b / nRatio;
-			pTemp[ y * nSrcWide + x ].a = a / nRatio;
+			RGBA pixel;
+			pixel.r = r / nRatio;
+			pixel.g = g / nRatio;
+			pixel.b = b / nRatio;
+			pixel.a = a / nRatio;
+			pTemp[ y * nSrcWide + x ] = pixel;
 		}
 	}
 }
 
-#ifdef _MSC_VER
-__declspec(noinline)
-#endif
+static void GrowColumns( int nDestWide, int nSrcWide, int nDestTall, int nSrcTall, RGBA *pTemp, RGBA *pDest )
+{
+	// the last column has no right neighbour
+	for ( int y = 0; y < nDestTall; y++ )
+	{
+		pDest[ y * nDestWide + nDestWide - 1 ].r = pTemp[ y * nSrcWide + nSrcWide - 1 ].r;
+		pDest[ y * nDestWide + nDestWide - 1 ].g = pTemp[ y * nSrcWide + nSrcWide - 1 ].g;
+		pDest[ y * nDestWide + nDestWide - 1 ].b = pTemp[ y * nSrcWide + nSrcWide - 1 ].b;
+		pDest[ y * nDestWide + nDestWide - 1 ].a = pTemp[ y * nSrcWide + nSrcWide - 1 ].a;
+	}
+
+	for ( int x = nDestWide - 2; x >= 0; x-- )
+	{
+		float flSrc = ( (float)x / (float)nDestWide ) * nSrcWide;
+		int nSrc = (int)flSrc;
+		float flFrac = flSrc - nSrc;
+		float flInv = 1.0f - flFrac;
+		for ( int y = 0; y < nDestTall; y++ )
+		{
+			RGBA *pIn0 = &pTemp[ y * nSrcWide + nSrc ];
+			RGBA *pIn1 = &pTemp[ y * nSrcWide + nSrc + 1 ];
+			RGBA *pOut = &pDest[ y * nDestWide + x ];
+			pOut->r = (unsigned char)( pIn1->r * flFrac + pIn0->r * flInv );
+			pOut->g = (unsigned char)( pIn1->g * flFrac + pIn0->g * flInv );
+			pOut->b = (unsigned char)( pIn1->b * flFrac + pIn0->b * flInv );
+			pOut->a = (unsigned char)( pIn1->a * flFrac + pIn0->a * flInv );
+		}
+	}
+}
+
 static void GrowRows( int nDestWide, int nSrcWide, int nDestTall, int nSrcTall, RGBA *pSrc, RGBA *pTemp )
 {
 	int y = 0;
@@ -84,66 +148,6 @@ static void GrowRows( int nDestWide, int nSrcWide, int nDestTall, int nSrcTall, 
 			pTemp[ y * nSrcWide + x ].b = pIn->b;
 			pTemp[ y * nSrcWide + x ].a = pIn->a;
 			pIn++;
-		}
-	}
-}
-
-#ifdef _MSC_VER
-__declspec(noinline)
-#endif
-static void ShrinkColumns( int nDestWide, int nSrcWide, int nDestTall, int nSrcTall, RGBA *pTemp, RGBA *pDest )
-{
-	int nRatio = nSrcWide / nDestWide;
-	for ( int x = 0; x < nDestWide; x++ )
-	{
-		for ( int y = 0; y < nDestTall; y++ )
-		{
-			int nSrcX = (int)( ( (float)x / (float)nDestWide ) * nSrcWide );
-			int r = 0, g = 0, b = 0, a = 0;
-			for ( int i = 0; i < nRatio; i++ )
-			{
-				r += pTemp[ y * nSrcWide + nSrcX + i ].r;
-				g += pTemp[ y * nSrcWide + nSrcX + i ].g;
-				b += pTemp[ y * nSrcWide + nSrcX + i ].b;
-				a += pTemp[ y * nSrcWide + nSrcX + i ].a;
-			}
-			pDest[ y * nDestWide + x ].r = r / nRatio;
-			pDest[ y * nDestWide + x ].g = g / nRatio;
-			pDest[ y * nDestWide + x ].b = b / nRatio;
-			pDest[ y * nDestWide + x ].a = a / nRatio;
-		}
-	}
-}
-
-#ifdef _MSC_VER
-__declspec(noinline)
-#endif
-static void GrowColumns( int nDestWide, int nSrcWide, int nDestTall, int nSrcTall, RGBA *pTemp, RGBA *pDest )
-{
-	// the last column has no right neighbour
-	for ( int y = 0; y < nDestTall; y++ )
-	{
-		pDest[ y * nDestWide + nDestWide - 1 ].r = pTemp[ y * nSrcWide + nSrcWide - 1 ].r;
-		pDest[ y * nDestWide + nDestWide - 1 ].g = pTemp[ y * nSrcWide + nSrcWide - 1 ].g;
-		pDest[ y * nDestWide + nDestWide - 1 ].b = pTemp[ y * nSrcWide + nSrcWide - 1 ].b;
-		pDest[ y * nDestWide + nDestWide - 1 ].a = pTemp[ y * nSrcWide + nSrcWide - 1 ].a;
-	}
-
-	for ( int x = nDestWide - 2; x >= 0; x-- )
-	{
-		float flSrc = ( (float)x / (float)nDestWide ) * nSrcWide;
-		int nSrc = (int)flSrc;
-		float flFrac = flSrc - nSrc;
-		float flInv = 1.0f - flFrac;
-		for ( int y = 0; y < nDestTall; y++ )
-		{
-			RGBA *pIn0 = &pTemp[ y * nSrcWide + nSrc ];
-			RGBA *pIn1 = &pTemp[ y * nSrcWide + nSrc + 1 ];
-			RGBA *pOut = &pDest[ y * nDestWide + x ];
-			pOut->r = (unsigned char)( pIn1->r * flFrac + pIn0->r * flInv );
-			pOut->g = (unsigned char)( pIn1->g * flFrac + pIn0->g * flInv );
-			pOut->b = (unsigned char)( pIn1->b * flFrac + pIn0->b * flInv );
-			pOut->a = (unsigned char)( pIn1->a * flFrac + pIn0->a * flInv );
 		}
 	}
 }

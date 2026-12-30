@@ -14,25 +14,22 @@
 
 class HybridButton;
 
-class IConfirmationCallback
+struct IConfirmationCallback
 {
-public:
 	virtual void OnConfirm() = 0;
 	virtual void OnCancel() = 0;
 };
 
-class HybridButtonListener
+struct HybridButtonListener
 {
-public:
 	virtual void OnHybridButtonPressed( HybridButton *pButton ) = 0;
 };
 
-template < class T > class IEventHandler;
+template < class T > struct IEventHandler;
 
 template < class T >
-class IEventDispatcher
+struct IEventDispatcher
 {
-public:
 	virtual ~IEventDispatcher()
 	{
 		RemoveAllHandlers();
@@ -58,32 +55,17 @@ public:
 		m_Handlers.RemoveAll();
 	}
 
-	template < typename F >
-	void Dispatch( F fn )
+	template < typename... Args >
+	void Dispatch( void ( T::*fn )( Args... ), Args... args )
 	{
 		int nCount = m_Handlers.Count();
 		for ( int i = 0; i < nCount; i++ )
 		{
-			T *pTarget = m_Handlers[i]->m_pTarget;
-			if ( pTarget )
+			IEventHandler< T > *pHandler = m_Handlers[i];
+			if ( pHandler->GetTarget() )
 			{
-				std::function< void() > callback = std::bind( fn, pTarget );
-				callback();
-			}
-		}
-	}
-
-	template < typename F, typename A >
-	void Dispatch( F fn, A arg )
-	{
-		int nCount = m_Handlers.Count();
-		for ( int i = 0; i < nCount; i++ )
-		{
-			T *pTarget = m_Handlers[i]->m_pTarget;
-			if ( pTarget )
-			{
-				std::function< void() > callback = std::bind( fn, pTarget, arg );
-				callback();
+				std::function< void( Args... ) > callback = std::bind( fn, pHandler->GetTarget(), args... );
+				callback( args... );
 			}
 		}
 	}
@@ -92,10 +74,11 @@ public:
 };
 
 template < class T >
-class IEventHandler
+struct IEventHandler
 {
-public:
 	IEventHandler() : m_pTarget( NULL ) {}
+
+	T *GetTarget() const { return m_pTarget; }
 
 	virtual ~IEventHandler()
 	{

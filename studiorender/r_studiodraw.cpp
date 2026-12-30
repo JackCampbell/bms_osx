@@ -672,7 +672,7 @@ static matrix3x4_t *ComputeSkinMatrix( mstudioboneweight_t &boneweights, matrix3
 static matrix3x4_t *ComputeSkinMatrixSSE( mstudioboneweight_t &boneweights, matrix3x4_t *pPoseToWorld, matrix3x4_t &result )
 {
 	// NOTE: pPoseToWorld, being cache aligned, doesn't need explicit initialization
-#if defined( _WIN32 ) && !defined( _X360 )
+#if defined( _WIN32 ) && !defined( _X360 ) && !defined( _WIN64 )
 	switch( boneweights.numbones )
 	{
 	default:
@@ -884,7 +884,7 @@ static matrix3x4_t *ComputeSkinMatrixSSE( mstudioboneweight_t &boneweights, matr
 #elif POSIX
 #warning "ComputeSkinMatrixSSE C implementation only"
 	return ComputeSkinMatrix( boneweights, pPoseToWorld, result );
-#elif defined( _X360 )
+#elif defined( _X360 ) || defined( _WIN64 )
 	return ComputeSkinMatrix( boneweights, pPoseToWorld, result );
 #else
 	#error
@@ -924,7 +924,7 @@ inline void CStudioRender::R_ComputeLightAtPoint3( const Vector &pos, const Vect
 
 // define SPECIAL_SSE_MESH_PROCESSOR to enable code which contains a special optimized SSE lighting loop, significantly
 // improving software vertex processing performace.
-#if defined( _WIN32 ) && !defined( _X360 )
+#if defined( _WIN32 ) && !defined( _X360 ) && !defined( _WIN64 )
 #define SPECIAL_SSE_MESH_PROCESSOR
 #endif
 
@@ -1153,7 +1153,7 @@ public:
 		if ( nHasSIMD )
 		{
 			// Precaches the data
-			_mm_prefetch( (char*)((int)pGroupToMesh & (~0x1F)), _MM_HINT_NTA );
+			_mm_prefetch( (char*)((intp)pGroupToMesh & (~0x1F)), _MM_HINT_NTA );
 		}
 #endif
 		for ( int i = 0; i < PREFETCH_VERT_COUNT; ++i )
@@ -1180,7 +1180,7 @@ public:
 			if ( nHasSIMD )
 			{
 				char *pMem = (char*)&pGroupToMesh[j + PREFETCH_VERT_COUNT + 1];
-				_mm_prefetch( (char*)((int)pMem & (~0x1F)), _MM_HINT_NTA );
+				_mm_prefetch( (char*)((intp)pMem & (~0x1F)), _MM_HINT_NTA );
 			}
 #endif
 			idx = j & (PREFETCH_VERT_COUNT-1);
@@ -1909,7 +1909,7 @@ void CStudioRender::R_StudioProcessFlexedMesh_StreamOffset( mstudiomesh_t* pmesh
 			}
 		}
 
-#ifdef PLATFORM_WINDOWS
+#ifdef PLATFORM_WINDOWS_PC32
 		if ( pflex[i].vertanimtype == STUDIO_VERT_ANIM_NORMAL )
 		{
 			mstudiovertanim_t *pvanim = pflex[i].pVertanim( 0 );

@@ -37,9 +37,9 @@ enum
 };
 
 #define CHARGER_NUM_PARTICLES	6
+#define CHARGER_NUM_ATTACHMENTS	1
 
 class C_PropChargerBase;
-static void CreateColorCorrection( C_PropChargerBase *pCharger );
 
 class C_PropChargerBase : public C_BaseAnimating
 {
@@ -88,7 +88,6 @@ public:
 	virtual void AddChargingPlayer( EHANDLE &hPlayer );
 	virtual void RemoveChargingPlayer( EHANDLE &hPlayer );
 
-	friend void CreateColorCorrection( C_PropChargerBase *pCharger );
 
 private:
 	newCodeLight_Point_t *m_pLight;
@@ -117,6 +116,7 @@ private:
 	float				m_flCCWeight;
 
 	void ColorToLinear( const color32 &clr, Vector &vecOut );
+	bool SetupAttachments();
 };
 
 void C_PropChargerBase::ColorToLinear( const color32 &clr, Vector &vecOut )
@@ -173,15 +173,33 @@ public:
 IMPLEMENT_CLIENTCLASS_DT( C_PropRadiationCharger, DT_PropRadiationCharger, CPropRadiationCharger )
 END_RECV_TABLE()
 
-static const char *s_pszRadiationChargerParticles[CHARGER_NUM_PARTICLES] =
+#ifdef LINUX
+namespace EChargerSounds
 {
-	"uranium_crystal_charge",
-	"uranium_crystal_glow",
-	"uranium_crystal_idle",
-	"uranium_crystal_idle_glow",
-	"uranium_crystal_spark",
-	"uranium_crystal_spark_b",
-};
+	enum
+	{
+		CHARGER_SOUND_HUM = 0,
+		CHARGER_SOUND_CHARGING,
+		CHARGER_SOUND_CHARGED,
+
+		NUM_CHARGER_SOUNDS
+	};
+
+	const char *CHARGING_SOUNDS_HEV[NUM_CHARGER_SOUNDS] =
+	{
+		"sfx.xen.crystal.hev_hum01",
+		"sfx.xen.crystal.hev_charging01",
+		"sfx.xen.crystal.hev_charged01",
+	};
+
+	const char *CHARGING_SOUNDS_RADIATION[NUM_CHARGER_SOUNDS] =
+	{
+		"sfx.xen.crystal.radiation_hum01",
+		"sfx.xen.crystal.radiation_charging01",
+		"sfx.xen.crystal.radiation_charged01",
+	};
+}
+#endif
 
 static const char *s_pszHevChargerParticles[CHARGER_NUM_PARTICLES] =
 {
@@ -191,6 +209,16 @@ static const char *s_pszHevChargerParticles[CHARGER_NUM_PARTICLES] =
 	"hev_crystal_idle_glow",
 	"hev_crystal_spark",
 	"hev_crystal_spark_b",
+};
+
+static const char *s_pszRadiationChargerParticles[CHARGER_NUM_PARTICLES] =
+{
+	"uranium_crystal_charge",
+	"uranium_crystal_glow",
+	"uranium_crystal_idle",
+	"uranium_crystal_idle_glow",
+	"uranium_crystal_spark",
+	"uranium_crystal_spark_b",
 };
 
 const char **C_PropHevCharger::GetParticleEffects()
@@ -203,18 +231,6 @@ const char **C_PropRadiationCharger::GetParticleEffects()
 	return s_pszRadiationChargerParticles;
 }
 
-static void CreateColorCorrection( C_PropChargerBase *pCharger )
-{
-	const char *pszFile = pCharger->GetColorCorrectionFile();
-	if ( pszFile )
-	{
-		char filename[MAX_PATH];
-		Q_strncpy( filename, pszFile, MAX_PATH );
-
-		pCharger->m_CCHandle = g_pColorCorrectionMgr->AddColorCorrection( filename );
-		pCharger->SetNextClientThink( ( pCharger->m_CCHandle != INVALID_CLIENT_CCHANDLE ) ? CLIENT_THINK_ALWAYS : CLIENT_THINK_NEVER );
-	}
-}
 
 bool C_PropChargerBase::DestroyDynamicLight()
 {
@@ -476,22 +492,31 @@ void C_PropChargerBase::RemoveChargingPlayer( EHANDLE &hPlayer )
 	}
 }
 
-void C_PropChargerBase::Initialize()
+bool C_PropChargerBase::SetupAttachments()
 {
-	static const char *s_pszAttachments[] = { "beam" };
-	for ( int i = 0; i < ARRAYSIZE( s_pszAttachments ); i++ )
+	static const char *s_pszAttachments[CHARGER_NUM_ATTACHMENTS] = { "beam" };
+	for ( int i = 0; i < CHARGER_NUM_ATTACHMENTS; i++ )
 	{
-		int iAttachment = LookupAttachment( s_pszAttachments[i] );
-		if ( iAttachment != -1 )
+		const char *pszAttachment = s_pszAttachments[i];
+		if ( !pszAttachment )
+			continue;
+
+		int iAttachment = LookupAttachment( pszAttachment );
+		if ( iAttachment == -1 )
 		{
-			m_Attachments.Insert( i, iAttachment );
+			Warning( "Could not find attachment %s for charger.\n", pszAttachment );
+			return false;
 		}
-		else
-		{
-			Warning( "Could not find attachment %s for charger.\n", s_pszAttachments[i] );
-		}
+
+		m_Attachments.Insert( i, iAttachment );
 	}
 
+	return true;
+}
+
+void C_PropChargerBase::Initialize()
+{
+	SetupAttachments();
 	CreateDynamicLight();
 	CreateParticles();
 
@@ -504,7 +529,15 @@ void C_PropChargerBase::Initialize()
 
 		if ( !m_CCHandle )
 		{
-			CreateColorCorrection( this );
+			const char *pszFile = GetColorCorrectionFile();
+			if ( pszFile )
+			{
+				char filename[MAX_PATH];
+				Q_strncpy( filename, pszFile, MAX_PATH );
+
+				m_CCHandle = g_pColorCorrectionMgr->AddColorCorrection( filename );
+				SetNextClientThink( ( m_CCHandle != INVALID_CLIENT_CCHANDLE ) ? CLIENT_THINK_ALWAYS : CLIENT_THINK_NEVER );
+			}
 		}
 	}
 }

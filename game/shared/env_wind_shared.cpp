@@ -82,7 +82,7 @@
 #ifdef CLIENT_DLL
 CON_COMMAND( cl_tree_sway_dir, "sets tree sway wind direction and strength" )
 {
-	CMatRenderContextPtr pRenderContext( materials );
+	CMatRenderContextPtr pRenderContext( g_pMaterialSystem );
 	if ( args.ArgC() == 3 )
 	{
 		Vector vWind;
@@ -198,7 +198,7 @@ void CEnvWindShared::UpdateTreeSway( float flTime )
 	}
 
 	float flLerp = 1.0f - ( ( m_flSwayTime - flTime ) / TREE_SWAY_UPDATE_TIME );
-	CMatRenderContextPtr pRenderContext( materials );
+	CMatRenderContextPtr pRenderContext( g_pMaterialSystem );
 	Vector vSway = Lerp( flLerp, m_PrevSwayVector, m_CurrentSwayVector ) * 0.5f;
 	pRenderContext->SetVectorRenderingParameter( VECTOR_RENDERPARM_WIND_DIRECTION, vSway );
 #endif

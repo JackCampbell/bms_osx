@@ -760,7 +760,7 @@ typedef void * HINSTANCE;
 #define _wtoi(arg) wcstol(arg, NULL, 10)
 #define _wtoi64(arg) wcstoll(arg, NULL, 10)
 
-#ifdef OSX
+#ifdef PLATFORM_64BITS
 typedef uintptr_t HMODULE;
 #else
 typedef uint32 HMODULE;
@@ -1015,7 +1015,7 @@ inline T QWordSwapC( T dw )
 // The typically used methods.
 //-------------------------------------
 
-#if (defined(__i386__) || defined(OSX)) && !defined(VALVE_LITTLE_ENDIAN)
+#if (defined(__i386__) || defined(PLATFORM_64BITS)) && !defined(VALVE_LITTLE_ENDIAN)
 #define VALVE_LITTLE_ENDIAN 1
 #endif
 
@@ -1106,7 +1106,7 @@ FORCEINLINE void StoreLittleDWord( unsigned long *base, unsigned int dwordIndex,
 			__storewordbytereverse( dword, dwordIndex<<2, base );
 		}
 #else
-#ifdef OSX
+#ifdef PLATFORM_64BITS
 FORCEINLINE uint32 LoadLittleDWord( const uint32 *base, unsigned int dwordIndex )
 {
 	return LittleDWord( base[dwordIndex] );

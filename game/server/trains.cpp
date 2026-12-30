@@ -1446,40 +1446,45 @@ void CFuncTrackTrain::Use( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TY
 	// player +USE
 	if ( useType == USE_SET )
 	{
-		float flSpeed = 0;
-
-		switch ( TrainSpeed( m_flSpeed, m_maxSpeed ) )
+		int speed = TrainSpeed( m_flSpeed, m_maxSpeed );
+		switch ( speed )
 		{
-		case TRAIN_NEUTRAL:
+		case TRAIN_FAST:
 			if ( value > 0 )
-				flSpeed = m_maxSpeed * 0.33f;
-			else if ( !HasSpawnFlags( SF_TRACKTRAIN_FORWARDONLY ) )
-				flSpeed = -m_maxSpeed * 0.33f;
-			break;
-		case TRAIN_SLOW:
-			if ( value > 0 )
-				flSpeed = m_maxSpeed * 0.66f;
+				value = m_maxSpeed;
+			else
+				value = m_maxSpeed * 0.66f;
 			break;
 		case TRAIN_MEDIUM:
 			if ( value > 0 )
-				flSpeed = m_maxSpeed;
+				value = m_maxSpeed;
 			else
-				flSpeed = m_maxSpeed * 0.33f;
+				value = m_maxSpeed * 0.33f;
 			break;
-		case TRAIN_FAST:
+		case TRAIN_SLOW:
 			if ( value > 0 )
-				flSpeed = m_maxSpeed;
+				value = m_maxSpeed * 0.66f;
 			else
-				flSpeed = m_maxSpeed * 0.66f;
+				value = 0;
+			break;
+		case TRAIN_NEUTRAL:
+			if ( value > 0 )
+				value = m_maxSpeed * 0.33f;
+			else if ( m_spawnflags & SF_TRACKTRAIN_FORWARDONLY )
+				value = 0;
+			else
+				value = -m_maxSpeed * 0.33f;
 			break;
 		case TRAIN_BACK:
-			if ( value <= 0 )
-				flSpeed = -m_maxSpeed * 0.33f;
+			value = ( value > 0 ) ? 0 : -m_maxSpeed * 0.33f;
+			break;
+		default:
+			value = 0;
 			break;
 		}
 
-		SetDirForward( flSpeed >= 0 );
-		SetSpeed( fabs( flSpeed ), m_eVelocityType == TrainVelocity_LinearBlend );
+		SetDirForward( value >= 0 );
+		SetSpeed( fabs( value ), m_eVelocityType == TrainVelocity_LinearBlend );
 		m_pDriver = pActivator;
 	}
 }

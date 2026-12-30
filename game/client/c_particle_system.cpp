@@ -142,15 +142,6 @@ void C_ParticleSystem::PostDataUpdate( DataUpdateType_t updateType )
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
-void C_ParticleSystem::OnDataChanged( DataUpdateType_t updateType )
-{
-	BaseClass::OnDataChanged( updateType );
-	SetNextClientThink( CLIENT_THINK_ALWAYS );
-}
-
-//-----------------------------------------------------------------------------
-// Purpose: 
-//-----------------------------------------------------------------------------
 void C_ParticleSystem::ClientThink( void )
 {
 	BaseClass::ClientThink();
@@ -169,6 +160,15 @@ void C_ParticleSystem::ClientThink( void )
 		VectorAngles( -vecRight, -vecUp, ang );
 		SetLocalAngles( ang );
 	}
+}
+
+//-----------------------------------------------------------------------------
+// Purpose:
+//-----------------------------------------------------------------------------
+void C_ParticleSystem::OnDataChanged( DataUpdateType_t updateType )
+{
+	BaseClass::OnDataChanged( updateType );
+	SetNextClientThink( CLIENT_THINK_ALWAYS );
 }
 
 //-----------------------------------------------------------------------------
@@ -257,10 +257,11 @@ void ParticleEffectCallback( const CEffectData &data )
 					pEnt->ParticleProp()->StopEmission();
 				}
 
-				CUtlReference<CNewParticleEffect> pEffect = pEnt->ParticleProp()->CreatePrecached( data.m_nHitBox, (ParticleAttachment_t)data.m_nDamageType, data.m_nAttachmentIndex );
+				ParticleAttachment_t iAttachType = (ParticleAttachment_t)data.m_nDamageType;
+				CUtlReference<CNewParticleEffect> pEffect = pEnt->ParticleProp()->CreatePrecached( data.m_nHitBox, iAttachType, data.m_nAttachmentIndex );
 				if ( pEffect && pEffect->IsValid() )
 				{
-					if ( (ParticleAttachment_t)data.m_nDamageType == PATTACH_CUSTOMORIGIN )
+					if ( iAttachType == PATTACH_CUSTOMORIGIN )
 					{
 						pEffect->SetSortOrigin( data.m_vOrigin );
 						pEffect->SetControlPoint( 0, data.m_vOrigin );

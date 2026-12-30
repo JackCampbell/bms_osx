@@ -204,39 +204,28 @@ void CNPC_AlienSlave::Touch( CBaseEntity* a0 )
 bool CNPC_AlienSlave::CBreakGlassFilter::ShouldHitEntity( IHandleEntity *pHandleEntity, int contentsMask )
 {
 	CBaseEntity *pEntity = gEntList.GetBaseEntity( pHandleEntity->GetRefEHandle() );
-	if ( !pEntity )
+	if ( !pEntity || pEntity == m_hOwner.Get() || ( m_bDamageGlass && pEntity->Classify() == CLASS_ALIEN_MILITARY ) )
 		return false;
 
-	if ( pEntity == m_hOwner.Get() )
-		return false;
+	if ( pEntity->m_takedamage != DAMAGE_YES || pEntity->IsPlayer() )
+		return true;
 
-	if ( m_bDamageGlass && pEntity->Classify() == CLASS_ALIEN_MILITARY )
-		return false;
+	if ( ( !pEntity->IsNPC() || pEntity->Classify() != CLASS_BULLSEYE ) && !FClassnameIs( pEntity, "func_breakable_surf" ) )
+		return true;
 
-	if ( pEntity->m_takedamage == DAMAGE_YES && !pEntity->IsPlayer() )
+	if ( m_bDamageGlass )
 	{
-		if ( ( pEntity->IsNPC() && pEntity->Classify() == CLASS_BULLSEYE ) || FClassnameIs( pEntity, "func_breakable_surf" ) )
+		trace_t tr;
+		UTIL_TraceLine( m_pRay->m_Start, m_pRay->m_Start + m_pRay->m_Delta, MASK_SHOT, m_hOwner, COLLISION_GROUP_NONE, &tr );
+
+		if ( tr.DidHit() && tr.m_pEnt == pEntity )
 		{
-			if ( m_bDamageGlass )
-			{
-				trace_t tr;
-				UTIL_TraceLine( m_pRay->m_Start, m_pRay->m_Start + m_pRay->m_Delta, MASK_SHOT, m_hOwner, COLLISION_GROUP_NONE, &tr );
-
-				if ( !tr.DidHit() )
-					return false;
-
-				if ( tr.m_pEnt != pEntity )
-					return false;
-
-				CTakeDamageInfo info( m_hOwner, m_hOwner, sk_alien_slave_dmg_zap.GetInt(), DMG_SHOCK | DMG_BULLET );
-				RadiusDamage( info, tr.endpos, info.GetDamage() * 2.5f, CLASS_SNARK, m_hOwner );
-			}
-
-			return false;
+			CTakeDamageInfo info( m_hOwner, m_hOwner, sk_alien_slave_dmg_zap.GetInt(), DMG_SHOCK | DMG_BULLET );
+			RadiusDamage( info, tr.endpos, info.GetDamage() * 2.5f, CLASS_SNARK, m_hOwner );
 		}
 	}
 
-	return true;
+	return false;
 }
 
 void CNPC_AlienSlave::StopLoopingSounds()
@@ -459,22 +448,26 @@ Disposition_t CNPC_AlienSlave::IRelationType( CBaseEntity *pTarget )
 {
 	if ( !m_bIsPossessed )
 	{
-		if ( pTarget && m_bIsInFearOfClass[ pTarget->Classify() ] )
+		if ( pTarget )
 		{
-			bool bAngry;
-			if ( m_nAngryMessagePoints >= sk_alien_slave_angry_points_limit.GetInt() )
+			Class_T targetClass = pTarget->Classify();
+			if ( m_bIsInFearOfClass[ targetClass ] )
 			{
-				int nHealth = GetHealth();
-				if ( nHealth > sk_alien_slave_health.GetInt() * sk_alien_slave_angry_become_coward_on_health_value_of.GetFloat() )
-					bAngry = true;
+				bool bAngry;
+				if ( m_nAngryMessagePoints >= sk_alien_slave_angry_points_limit.GetInt() )
+				{
+					int nHealth = GetHealth();
+					if ( nHealth > sk_alien_slave_health.GetInt() * sk_alien_slave_angry_become_coward_on_health_value_of.GetFloat() )
+						bAngry = true;
+					else
+						bAngry = false;
+				}
 				else
+				{
 					bAngry = false;
+				}
+				return bAngry ? D_HT : D_FR;
 			}
-			else
-			{
-				bAngry = false;
-			}
-			return bAngry ? D_HT : D_FR;
 		}
 
 		return D_LI;

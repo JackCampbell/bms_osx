@@ -45,7 +45,7 @@ ConceptInfo_t g_ConceptInfos[] =
 	{ 	TLK_IDLE,			SPEECH_IDLE, 		-1,		-1,		-1,		-1,		-1,		-1,		AICF_DEFAULT | AICF_TARGET_PLAYER, },
 	{ 	TLK_STARE,			SPEECH_IDLE, 		-1,		-1,		-1,		-1,		180,	 0,		AICF_DEFAULT | AICF_TARGET_PLAYER, },
 	{ 	TLK_LOOK,			SPEECH_PRIORITY, 	-1,		-1,		-1,		-1,		-1,		-1,		AICF_DEFAULT | AICF_TARGET_PLAYER, },
-	{ 	TLK_HELLO,			SPEECH_IDLE, 		5,		10,		-1,		-1,		-1,		-1,		AICF_DEFAULT | AICF_SPEAK_ONCE | AICF_PROPAGATE_SPOKEN | AICF_TARGET_PLAYER,	},
+	{ 	TLK_HELLO,			SPEECH_IMPORTANT,	-1,		-1,		-1,		-1,		-1,		-1,		AICF_DEFAULT | AICF_PROPAGATE_SPOKEN | AICF_TARGET_PLAYER,	},
 	{ 	TLK_VITALIDLE,		SPEECH_IDLE, 		-1,		-1,		-1,		-1,		-1,		-1,		AICF_DEFAULT | AICF_TARGET_PLAYER,	},
 	{ 	TLK_PHELLO,			SPEECH_IDLE, 		-1,		-1,		-1,		-1,		-1,		-1,		AICF_DEFAULT | AICF_SPEAK_ONCE | AICF_PROPAGATE_SPOKEN | AICF_TARGET_PLAYER,	},
 	{ 	TLK_HELLO_NPC,		SPEECH_IDLE, 		5,		10,		-1,		-1,		-1,		-1,		AICF_DEFAULT | AICF_QUESTION | AICF_SPEAK_ONCE,	},
@@ -53,8 +53,8 @@ ConceptInfo_t g_ConceptInfos[] =
 	{ 	TLK_PQUESTION,		SPEECH_IDLE, 		-1,		-1,		-1,		-1,		-1,		-1,		AICF_DEFAULT,	},
 	{ 	TLK_SMELL,			SPEECH_IDLE, 		-1,		-1,		-1,		-1,		-1,		-1,		AICF_DEFAULT,	},
 	{	TLK_USE,			SPEECH_IMPORTANT,	-1,		-1,		-1,		-1,		-1,		-1,		AICF_DEFAULT,	},
-	{ 	TLK_STARTFOLLOW,	SPEECH_IMPORTANT,	-1,		-1,		-1,		-1,		-1,		-1,		AICF_DEFAULT,	},
-	{ 	TLK_STOPFOLLOW,		SPEECH_IMPORTANT,	-1,		-1,		-1,		-1,		-1,		-1,		AICF_DEFAULT,	},
+	{ 	TLK_STARTFOLLOW,	SPEECH_PRIORITY,	-1,		-1,		-1,		-1,		-1,		-1,		AICF_DEFAULT,	},
+	{ 	TLK_STOPFOLLOW,		SPEECH_PRIORITY,	-1,		-1,		-1,		-1,		-1,		-1,		AICF_DEFAULT,	},
 	{ 	TLK_JOINPLAYER,		SPEECH_IMPORTANT,	-1,		-1,		-1,		-1,		-1,		-1,		AICF_DEFAULT,	},	
 	{ 	TLK_STOP,			SPEECH_IMPORTANT,	-1,		-1,		-1,		-1,		-1,		-1,		AICF_DEFAULT,	},
 	{ 	TLK_NOSHOOT,		SPEECH_IMPORTANT,	-1,		-1,		-1,		-1,		-1,		-1,		AICF_DEFAULT,	},
@@ -825,14 +825,10 @@ bool CAI_PlayerAlly::SelectQuestionFriend( CBaseEntity *pFriend, AISpeechSelecti
 	if ( !pFriend->IsNPC() )
 		return false;
 
-#ifdef BMS_WIN32_SERVER
 	if ( !ShouldSpeakRandom( TLK_QUESTION, 2 ) || static_cast<CAI_BaseNPC *>( pFriend )->HasMemory( bits_MEMORY_PROVOKED ) || !FVisible( pFriend ) || !FInViewCone( pFriend ) )
 		return false;
 
 	if ( pFriend->GetAbsOrigin().DistToSqr( GetAbsOrigin() ) > Square( sv_npc_friend_talk_maxdist.GetFloat() ) )
-#else
-	if ( !ShouldSpeakRandom( TLK_QUESTION, 2 ) || static_cast<CAI_BaseNPC *>( pFriend )->HasMemory( bits_MEMORY_PROVOKED ) || !FVisible( pFriend ) || !FInViewCone( pFriend ) || pFriend->GetAbsOrigin().DistToSqr( GetAbsOrigin() ) > Square( sv_npc_friend_talk_maxdist.GetFloat() ) )
-#endif
 		return false;
 
 	// Tell the response rules who we're trying to question

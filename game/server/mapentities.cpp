@@ -18,7 +18,7 @@
 #include "datacache/imdlcache.h"
 #include "world.h"
 #include "toolframework/iserverenginetools.h"
-#if defined( _MSC_VER ) || ( ( defined( LINUX ) || ( defined( OSX ) && defined( PLATFORM_64BITS ) ) ) && !defined( DEDICATED ) )
+#if defined( _MSC_VER ) || ( ( defined( LINUX ) || defined( PLATFORM_64BITS ) ) && !defined( DEDICATED ) )
 #define PARALLAX_CUBEMAP_VOLUME_TOOLS
 #include "materialsystem/imaterialsystem.h"
 #endif

@@ -41,7 +41,7 @@
 // If you're compiling big endian, just comment out the following line
 #define SHA1_LITTLE_ENDIAN
 
-#ifdef OSX
+#ifdef PLATFORM_64BITS
 #include <stdint.h>
 typedef uint32_t SHA1Word_t;
 #else

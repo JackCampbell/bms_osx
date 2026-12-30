@@ -373,7 +373,7 @@ struct RenderTargetState_t
 
 	static inline bool LessFunc( const RenderTargetState_t &lhs, const RenderTargetState_t &rhs ) 
 	{
-#ifdef OSX
+#ifdef PLATFORM_64BITS
 		for ( int i = 0; i < ARRAYSIZE( lhs.m_pRenderTargets ); ++i )
 		{
 			const uintptr_t a = reinterpret_cast<uintptr_t>( lhs.m_pRenderTargets[i] );

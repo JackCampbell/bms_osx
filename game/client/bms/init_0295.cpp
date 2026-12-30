@@ -57,7 +57,12 @@ public:
 		virtual void OnThink()
 		{
 			BaseClass::OnThink();
-			float flPulse = cos( gpGlobals->curtime * 2.0f * M_PI ) * 0.20588231f + 0.7941177f;
+#ifdef _MSC_VER
+			const double flMidpoint = ( 1.0 + 150.0 / 255.0 ) * 0.5;
+#else
+			const float flMidpoint = ( 1.0f + 150.0f / 255.0f ) * 0.5f;
+#endif
+			float flPulse = cos( gpGlobals->curtime * 2.0f * M_PI ) * ( 1.0f - flMidpoint ) + flMidpoint;
 			SetAlpha( flPulse * m_flAlphaMax );
 		}
 

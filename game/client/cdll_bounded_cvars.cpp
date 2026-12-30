@@ -128,12 +128,12 @@ CON_COMMAND_F( reset_network_cvars, "Resets the network cvars", FCVAR_DONTRECORD
 	cl_interp_ratio_var.SetValue( cl_interp_ratio_var.GetDefault() );
 	cl_predict_var.SetValue( cl_predict_var.GetDefault() );
 	cl_interp_var.SetValue( cl_interp_var.GetDefault() );
-	if ( g_pCVar->FindVar( "cl_updaterate" ) )
-		g_pCVar->FindVar( "cl_updaterate" )->SetValue( g_pCVar->FindVar( "cl_updaterate" )->GetDefault() );
-	if ( g_pCVar->FindVar( "cl_cmdrate" ) )
-		g_pCVar->FindVar( "cl_cmdrate" )->SetValue( g_pCVar->FindVar( "cl_cmdrate" )->GetDefault() );
-	if ( g_pCVar->FindVar( "rate" ) )
-		g_pCVar->FindVar( "rate" )->SetValue( g_pCVar->FindVar( "rate" )->GetDefault() );
+	if ( cvar->FindVar( "cl_updaterate" ) )
+		cvar->FindVar( "cl_updaterate" )->SetValue( cvar->FindVar( "cl_updaterate" )->GetDefault() );
+	if ( cvar->FindVar( "cl_cmdrate" ) )
+		cvar->FindVar( "cl_cmdrate" )->SetValue( cvar->FindVar( "cl_cmdrate" )->GetDefault() );
+	if ( cvar->FindVar( "rate" ) )
+		cvar->FindVar( "rate" )->SetValue( cvar->FindVar( "rate" )->GetDefault() );
 }
 #line 125
 float GetClientInterpAmount()

@@ -1155,25 +1155,19 @@ void AnimationController::CancelAnimation( Panel *panel, const char *variable )
 		return;
 	int i = 0;
 	do
-#else
-	for ( int i = 0; i < m_ActiveAnimations.Count(); i++ )
-#endif
 	{
-#ifdef BMS_SCOUT_ANIMATION
 		// Inlining the predicate keeps the saved symbol on the left of Scout's comparison.
 		if ( m_ActiveAnimations[i].panel == panel &&
 			 std::equal_to<UtlSymId_t>()( var, m_ActiveAnimations[i].variable ) &&
 			 m_ActiveAnimations[i].seqName != UTL_INVAL_SYMBOL )
-#else
-		if ( m_ActiveAnimations[i].panel == panel && m_ActiveAnimations[i].variable == var && m_ActiveAnimations[i].seqName != UTL_INVAL_SYMBOL )
-#endif
 		{
 			m_ActiveAnimations.Remove( i );
 			break;
 		}
 	}
-#ifdef BMS_SCOUT_ANIMATION
 	while ( ++i < m_ActiveAnimations.Count() );
+#else
+	RemoveQueuedAnimationByType( panel, var, UTL_INVAL_SYMBOL );
 #endif
 }
 

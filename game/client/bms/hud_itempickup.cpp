@@ -38,7 +38,7 @@ class CHudItemPickup : public CHudElement, public vgui::EditablePanel
 	DECLARE_CLASS_SIMPLE( CHudItemPickup, vgui::EditablePanel );
 
 public:
-	CHudItemPickup( const char *pElementName ) : CHudElement( pElementName ), BaseClass( GetClientModeNormal()->GetViewport(), pElementName )
+	CHudItemPickup( const char *pElementName ) : CHudElement( pElementName ), BaseClass( GetClientModeBlackMesaNormal()->GetViewport(), pElementName )
 	{
 		m_nContentTall = 0;
 		SetHiddenBits( HIDEHUD_HEALTH | HIDEHUD_PLAYERDEAD | HIDEHUD_NEEDSUIT );
@@ -265,8 +265,12 @@ private:
 			const wchar_t *pwszAmmo = g_pVGuiLocalize->Find( CFmtStr( "#ammo_%s", AmmoIDToAmmoName( item.m_iID ) ) );
 			if ( pwszAmmo && pwszAmmo[0] )
 			{
+#ifdef PLATFORM_64BITS
+				wchar_t wszCount[12];
+#else
 				wchar_t wszCount[4];
-				swprintf( wszCount, ARRAYSIZE( wszCount ), L"%d", item.m_iCount );
+#endif
+				_snwprintf( wszCount, ARRAYSIZE( wszCount ), L"%i", item.m_iCount );
 				m_nContentTall += surface()->GetFontTall( m_hFont );
 				g_pVGuiLocalize->ConstructString( item.m_wszText, sizeof( item.m_wszText ), g_pVGuiLocalize->Find( "#ammo_display_pickup" ), 2, wszCount, pwszAmmo );
 			}

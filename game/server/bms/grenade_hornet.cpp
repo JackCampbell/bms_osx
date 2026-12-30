@@ -168,12 +168,12 @@ void CGrenade_Hornet::InputDisableSeeking( inputdata_t &inputdata )
 	m_bShouldSeekTarget = false;
 }
 
-bool CGrenade_Hornet::ShouldMakeDangerSound( void ) const
+inline bool CGrenade_Hornet::ShouldMakeDangerSound( void ) const
 {
 	return RandomFloat( 0.0f, 1.0f ) < 0.5625f;
 }
 
-void CGrenade_Hornet::InputSetSwarmingWithRadiusScale( inputdata_t &inputdata )
+inline void CGrenade_Hornet::InputSetSwarmingWithRadiusScale( inputdata_t &inputdata )
 {
 	m_flSwarmingRadiusScale = inputdata.value.Float();
 	m_bIsSwarming = true;
@@ -189,7 +189,7 @@ void CGrenade_Hornet::InputSetSwarmingWithRadiusScale( inputdata_t &inputdata )
 #endif
 }
 
-void CGrenade_Hornet::InputSetSwarmingWithNoiseFactor( inputdata_t &inputdata )
+inline void CGrenade_Hornet::InputSetSwarmingWithNoiseFactor( inputdata_t &inputdata )
 {
 	m_flSwarmingNoiseFactor = inputdata.value.Float();
 	m_bIsSwarming = true;
@@ -205,7 +205,7 @@ void CGrenade_Hornet::InputSetSwarmingWithNoiseFactor( inputdata_t &inputdata )
 #endif
 }
 
-void CGrenade_Hornet::InputSetSwarmingWithStartingAngle( inputdata_t &inputdata )
+inline void CGrenade_Hornet::InputSetSwarmingWithStartingAngle( inputdata_t &inputdata )
 {
 	m_flSwarmingStartingAngle = inputdata.value.Float();
 	m_bIsSwarming = true;
@@ -221,24 +221,24 @@ void CGrenade_Hornet::InputSetSwarmingWithStartingAngle( inputdata_t &inputdata 
 #endif
 }
 
-void CGrenade_Hornet::DispatchExplosionFx( const Vector &vecOrigin, const Vector &vecNormal )
+inline void CGrenade_Hornet::DispatchExplosionFx( const Vector &vecOrigin, const Vector &vecNormal )
 {
 	QAngle angAngles;
 	VectorAngles( vecNormal, angAngles );
 	DispatchParticleEffect( "grenade_hornet_detonate", GetAbsOrigin(), angAngles );
 }
 
-void CGrenade_Hornet::DispatchExplodeDecal( trace_t *pTrace )
+inline void CGrenade_Hornet::DispatchExplodeDecal( trace_t *pTrace )
 {
 	UTIL_DecalTrace( pTrace, "YellowBlood" );
 }
 
-void CGrenade_Hornet::DispatchExplodeSound( void )
+inline void CGrenade_Hornet::DispatchExplodeSound( void )
 {
 	EmitSound( "weapon_hivehand.Burst" );
 }
 
-void CGrenade_Hornet::CalculateTrackTargetPosition( Vector &vecTarget )
+inline void CGrenade_Hornet::CalculateTrackTargetPosition( Vector &vecTarget )
 {
 	if ( m_bShouldSeekTarget && !m_hHomingTarget.Get() )
 	{
@@ -265,7 +265,7 @@ void CGrenade_Hornet::CalculateTrackTargetPosition( Vector &vecTarget )
 	}
 }
 
-void CGrenade_Hornet::HornetSeekThink( void )
+inline void CGrenade_Hornet::HornetSeekThink( void )
 {
 	if ( !IsInWorld() )
 	{
@@ -287,22 +287,21 @@ void CGrenade_Hornet::HornetSeekThink( void )
 		float flPhase = ( flCurTime - m_flCreationTime ) * M_PI_F * flScale;
 		float flDragFactor = sk_hornet_swarm_forward_speed_dragging_factor.GetFloat();
 		float flBaseForwardSpeed = sk_hornet_swarm_forward_speed.GetFloat();
-		float flForwardSpeed = ( cos( m_flSwarmingStartingAngle + flPhase ) * flDragFactor + 1.0f ) * flBaseForwardSpeed;
+		float flForwardSpeed = ( cos( flPhase + m_flSwarmingStartingAngle ) * flDragFactor + 1.0f ) * flBaseForwardSpeed;
 		float flSideSpeed = sk_hornet_swarm_side_speed.GetFloat() * m_flSwarmingRadiusScale;
 
 		Vector vecForwardVel = m_vecInitialDirectionForward * flForwardSpeed;
-		float flAngle = m_flSwarmingStartingAngle + flPhase;
+		float flAngle = flPhase + m_flSwarmingStartingAngle;
 		float flSin = sinf( flAngle );
 		float flCos = cosf( flAngle );
-		Vector vecSwirl = ( m_vecInitialDirectionUp * flSin + m_vecInitialDirectionRight * flCos ) * flSideSpeed + vecForwardVel;
+		Vector vecSwirl = vecForwardVel + m_vecInitialDirectionUp * flSin * flSideSpeed + m_vecInitialDirectionRight * flCos * flSideSpeed;
 
-		float flNoise = MAX( 0.0f, MIN( 1.0f, m_flSwarmingNoiseFactor ) );
 		float flNoiseSin = sin( cos( flAngle ) * M_PI_F );
 		float flNoiseCos = cos( sin( flAngle ) * M_PI_F ) + 0.3125f;
-		Vector vecNoise = ( m_vecInitialDirectionUp * 2.0f * flNoiseCos + m_vecInitialDirectionRight * 2.0f * flNoiseSin ) * flSideSpeed + vecForwardVel * 0.75f;
+		Vector vecNoise = vecForwardVel * 0.75f + m_vecInitialDirectionRight * flNoiseSin * flSideSpeed * 2.0f + m_vecInitialDirectionUp * flNoiseCos * flSideSpeed * 2.0f;
 
 		Vector vecVelocity;
-		VectorLerp( vecSwirl, vecNoise, flNoise, vecVelocity );
+		VectorLerp( vecSwirl, vecNoise, ( m_flSwarmingNoiseFactor < 0.0f ) ? 0.0f : ( ( m_flSwarmingNoiseFactor > 1.0f ) ? 1.0f : m_flSwarmingNoiseFactor ), vecVelocity );
 		SetAbsVelocity( vecVelocity );
 		SetNextThink( flCurTime + 0.03125f );
 
@@ -313,12 +312,9 @@ void CGrenade_Hornet::HornetSeekThink( void )
 	}
 	else
 	{
-		QAngle angAngles;
-		Vector vecTarget;
-		Vector vecVelocity;
 		if ( m_bShouldSeekTarget )
 		{
-			if ( !m_hHomingTarget.Get() )
+			if ( m_hHomingTarget == NULL )
 			{
 				if ( flCurTime >= m_flNextDrunkTime )
 				{
@@ -329,11 +325,18 @@ void CGrenade_Hornet::HornetSeekThink( void )
 
 		if ( m_hHomingTarget.Get() )
 		{
+			Vector vecTarget;
+			Vector vecVelocity;
 			CalculateTrackTargetPosition( vecTarget );
 
 			Vector vecDir = vecTarget - GetAbsOrigin();
 			float flDist = VectorNormalize( vecDir );
 			CalculateHornetVelocity( vecDir, flDist, vecVelocity );
+
+			QAngle angVelocity;
+			VectorAngles( vecVelocity, angVelocity );
+			SetAbsAngles( angVelocity );
+			SetAbsVelocity( vecVelocity );
 		}
 		else
 		{
@@ -347,22 +350,22 @@ void CGrenade_Hornet::HornetSeekThink( void )
 			}
 
 			float flDeltaTime = flCurTime - GetLastThink();
-			angAngles = GetAbsAngles();
+			QAngle angAngles = GetAbsAngles();
 			float flTurnRate = flDeltaTime * 360.0f;
 			angAngles.x = ApproachAngle( m_vDrunkAngles.x, angAngles.x, flTurnRate );
 			angAngles.y = ApproachAngle( m_vDrunkAngles.y, angAngles.y, flTurnRate );
 			angAngles.z = ApproachAngle( m_vDrunkAngles.z, angAngles.z, flTurnRate );
 
-			AngleVectors( angAngles, &vecTarget );
-			CalculateHornetVelocity( vecTarget, 0.0f, vecVelocity );
-		}
+			Vector vecForward;
+			Vector vecVelocity;
+			AngleVectors( angAngles, &vecForward );
+			CalculateHornetVelocity( vecForward, 0.0f, vecVelocity );
 
-		{
 			QAngle angVelocity;
 			VectorAngles( vecVelocity, angVelocity );
 			SetAbsAngles( angVelocity );
+			SetAbsVelocity( vecVelocity );
 		}
-		SetAbsVelocity( vecVelocity );
 
 		if ( GetWaterLevel() == 3 )
 		{
@@ -373,12 +376,14 @@ void CGrenade_Hornet::HornetSeekThink( void )
 	}
 }
 
-void CGrenade_Hornet::HornetTouch( CBaseEntity *pOther )
+inline void CGrenade_Hornet::HornetTouch( CBaseEntity *pOther )
 {
 	if ( pOther == GetThrower() )
 		return;
 
-	if ( !pOther->IsSolid() || pOther->IsSolidFlagSet( FSOLID_TRIGGER | FSOLID_VOLUME_CONTENTS ) )
+	if ( !pOther->IsSolid() )
+		return;
+	if ( pOther->IsSolidFlagSet( FSOLID_TRIGGER | FSOLID_VOLUME_CONTENTS ) )
 		return;
 
 	if ( pOther->GetCollisionGroup() == BMSCOLLISION_GROUP_GRENADE || pOther->GetCollisionGroup() == BMSCOLLISION_GROUP_PROJECTILE )
@@ -396,27 +401,35 @@ void CGrenade_Hornet::HornetTouch( CBaseEntity *pOther )
 		Detonate();
 	}
 
-	if ( m_bShouldSeekTarget && GetThrower() && !pOther->IsPlayer() )
+	if ( m_bShouldSeekTarget )
 	{
-		Disposition_t nRelation = GetThrower()->IRelationType( pOther );
-		if ( nRelation == D_FR || nRelation == D_NU || nRelation == D_LI )
+		if ( GetThrower() )
 		{
-			Vector vecVelocity = GetAbsVelocity();
-			float flSpeed = VectorNormalize( vecVelocity );
+			if ( !pOther->IsPlayer() )
+			{
+				Disposition_t nRelation = GetThrower()->IRelationType( pOther );
+				if ( nRelation == D_FR || nRelation == D_NU || nRelation == D_LI )
+				{
+					Vector vecVelocity = GetAbsVelocity();
+					float flSpeed = VectorNormalize( vecVelocity );
 
-			Vector vecNormal = pTrace->plane.normal;
-			float flBounce = -( ( random->RandomFloat( -0.2f, 1.0f ) + 1.0f ) * DotProduct( vecVelocity, vecNormal ) );
-			Vector vecDir;
-			VectorMA( vecVelocity, flBounce, vecNormal, vecDir );
+					Vector vecNormal = pTrace->plane.normal;
+					float flDot = DotProduct( vecVelocity, vecNormal );
+					float flScale = random->RandomFloat( -0.2f, 1.0f ) + 1.0f;
+					float flBounce = -flDot * flScale;
+					Vector vecDir;
+					VectorMA( vecVelocity, flBounce, vecNormal, vecDir );
 
-			vecDir += RandomVector( -0.2f, 0.2f );
-			VectorNormalize( vecDir );
+					VectorAdd( RandomVector( -0.2f, 0.2f ), vecDir, vecDir );
+					VectorNormalize( vecDir );
 
-			SetAbsOrigin( GetAbsOrigin() + vecNormal * 4.0f );
-			SetAbsVelocity( vecDir * flSpeed );
-			VectorAngles( vecDir, m_vDrunkAngles );
-			SetAbsAngles( m_vDrunkAngles );
-			return;
+					SetAbsOrigin( GetAbsOrigin() + vecNormal * 4.0f );
+					SetAbsVelocity( vecDir * flSpeed );
+					VectorAngles( vecDir, m_vDrunkAngles );
+					SetAbsAngles( m_vDrunkAngles );
+					return;
+				}
+			}
 		}
 	}
 
@@ -434,7 +447,7 @@ bool CGrenade_Hornet::IsThrownByPlayer( void ) const
 	return pThrower->IsPlayer();
 }
 
-CBaseEntity *CGrenade_Hornet::FindPotentialTarget( void ) const
+inline CBaseEntity *CGrenade_Hornet::FindPotentialTarget( void ) const
 {
 	CBaseCombatCharacter *pThrower = GetThrower();
 	if ( pThrower && pThrower->IsNPC() && pThrower->GetEnemy() && pThrower->FInViewCone( pThrower->GetEnemy() ) && pThrower->FVisible( pThrower->GetEnemy(), MASK_BLOCKLOS ) )
@@ -447,12 +460,12 @@ CBaseEntity *CGrenade_Hornet::FindPotentialTarget( void ) const
 	if ( candidates.Count() )
 	{
 		CBaseEntity *pBestTarget = NULL;
+		float flBestScore = -1.0f;
 		CTraceFilterSkipTwoEntities filter( this, pThrower, COLLISION_GROUP_NONE );
 
 		Vector vecForward;
 		GetVectors( &vecForward, NULL, NULL );
 
-		float flBestScore = -1.0f;
 		for ( int i = 0; i < candidates.Count(); i++ )
 		{
 			CBaseEntity *pCandidate = candidates[i];
@@ -485,15 +498,11 @@ CBaseEntity *CGrenade_Hornet::FindPotentialTarget( void ) const
 			if ( skill.GetInt() > 1 && FClassnameIs( pCandidate, "npc_human_assassin" ) )
 				continue;
 
-			if ( GetWaterLevel() == 3 )
-			{
-				if ( pCandidate->GetWaterLevel() == 0 )
-					continue;
-			}
-			else if ( pCandidate->GetWaterLevel() == 3 )
-			{
+			if ( GetWaterLevel() != 3 && pCandidate->GetWaterLevel() == 3 )
 				continue;
-			}
+
+			if ( GetWaterLevel() == 3 && pCandidate->GetWaterLevel() == 0 )
+				continue;
 
 			const Vector &vecOrigin = GetAbsOrigin();
 			Vector vecTarget = pCandidate->BodyTarget( vecOrigin, true );
@@ -507,7 +516,12 @@ CBaseEntity *CGrenade_Hornet::FindPotentialTarget( void ) const
 			float flRadius = pCandidate->GetAutoAimRadius();
 			float flDistSqr = vecDelta.LengthSqr();
 			float flMaxDistSqr = Square( flRadius * sk_detenator_hornet_autoaim_scale.GetFloat() );
-			float flScore = ( flDistSqr > flMaxDistSqr ) ? 0.0f : 1.0f - flDistSqr / flMaxDistSqr;
+			float flScore = 0.0f;
+			if ( flDistSqr <= flMaxDistSqr )
+			{
+				flScore = 1.0f - flDistSqr / flMaxDistSqr;
+			}
+
 			if ( flScore <= flBestScore )
 				continue;
 
@@ -526,7 +540,7 @@ CBaseEntity *CGrenade_Hornet::FindPotentialTarget( void ) const
 	return NULL;
 }
 
-void CGrenade_Hornet::Precache( void )
+inline void CGrenade_Hornet::Precache( void )
 {
 	PrecacheModel( "sprites/hornettrail.vmt" );
 	PrecacheParticleSystem( "grenade_hornet_trail" );
@@ -539,7 +553,7 @@ void CGrenade_Hornet::Precache( void )
 	BaseClass::Precache();
 }
 
-void CGrenade_Hornet::Init( const Vector &vecVelocity, const Vector &vecAngVelocity, CBaseCombatCharacter *pThrower )
+inline void CGrenade_Hornet::Init( const Vector &vecVelocity, const Vector &vecAngVelocity, CBaseCombatCharacter *pThrower )
 {
 	BaseClass::Init( vecVelocity, vecAngVelocity, pThrower );
 
@@ -587,7 +601,7 @@ void CGrenade_Hornet::Init( const Vector &vecVelocity, const Vector &vecAngVeloc
 	AngleVectors( angDirection, &m_vecInitialDirectionForward, &m_vecInitialDirectionRight, &m_vecInitialDirectionUp );
 }
 
-int CGrenade_Hornet::GetDangerSoundFlags( void ) const
+inline int CGrenade_Hornet::GetDangerSoundFlags( void ) const
 {
 	return BaseClass::GetDangerSoundFlags() | SOUND_CONTEXT_EXCLUDE_COMBINE;
 }

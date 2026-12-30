@@ -77,13 +77,13 @@ public:
 		return ITERATION_STOP;
 	}
 
-	void PerformTrace( Ray_t &ray, const Vector &vecDir, unsigned int nMask, ITraceFilter *pFilter )
+	int PerformTrace( Ray_t &ray, const Vector &vecDir, unsigned int nMask, ITraceFilter *pFilter )
 	{
 		BulletTrace_t trWorld;
 		CTraceFilterWorldOnly worldFilter;
 		enginetrace->TraceRay( ray, MASK_SOLID & ~CONTENTS_GRATE, &worldFilter, &trWorld.trace );
 		if ( trWorld.trace.startsolid )
-			return;
+			return 0;
 
 		trWorld.hEntity = trWorld.trace.m_pEnt;
 		m_WorldTrace = trWorld;
@@ -109,7 +109,7 @@ public:
 
 			enginetrace->ClipRayToCollideable( ray, nMask, trWorld.pCollideable, &trWorld.trace );
 			if ( trWorld.trace.allsolid )
-				return;
+				return 0;
 
 			if ( !( trWorld.trace.fraction >= 1.0f ) )
 			{
@@ -122,6 +122,8 @@ public:
 		{
 			m_Traces.Insert( 1.0f, m_WorldTrace );
 		}
+
+		return m_Traces.Count();
 	}
 
 	BulletTrace_t m_WorldTrace;
@@ -162,6 +164,13 @@ struct WeaponBulletPath_t
 	bool		bInWater;
 	bool		bHitCharacter;
 };
+
+static bool IsFriendlyTeam( int iTeamA, int iTeamB )
+{
+	return iTeamA == iTeamB &&
+		( iTeamA >= FIRST_GAME_TEAM && iTeamA <= FIRST_GAME_TEAM + 1 ) &&
+		( iTeamB >= FIRST_GAME_TEAM && iTeamB <= FIRST_GAME_TEAM + 1 );
+}
 
 static void GetMaterialParameters( int iMaterial, float &flPenetrationModifier, float &flDamageModifier )
 {
@@ -233,13 +242,6 @@ static bool ImpactEffectsUnderLimit( int iType )
 
 	int n = ++s_nImpacts[iType];
 	return n <= s_pImpactLimit[iType]->GetInt();
-}
-
-static bool IsFriendlyTeam( int iTeamA, int iTeamB )
-{
-	return iTeamA == iTeamB &&
-		( iTeamA >= FIRST_GAME_TEAM && iTeamA <= FIRST_GAME_TEAM + 1 ) &&
-		( iTeamB >= FIRST_GAME_TEAM && iTeamB <= FIRST_GAME_TEAM + 1 );
 }
 
 class CGroupedSound
@@ -345,9 +347,12 @@ void WeaponBulletImpactEffects( WeaponBulletInfo_t &info, WeaponBulletPath_t &pa
 
 	trace_t &tr = path.tr.trace;
 
-	bool bValidSurface = ( tr.surface.flags & ( SURF_SKY | SURF_HINT | SURF_SKIP ) ) == 0;
 	// Don't decal nodraw surfaces, except windows
-	if ( ( ( tr.surface.flags & SURF_NODRAW ) && !( tr.contents & CONTENTS_WINDOW ) ) || !bValidSurface )
+	bool bDraw = !( tr.surface.flags & ( SURF_SKY | SURF_HINT | SURF_SKIP ) );
+	if ( ( tr.surface.flags & SURF_NODRAW ) && !( tr.contents & CONTENTS_WINDOW ) )
+		bDraw = false;
+
+	if ( !bDraw )
 		return;
 
 	if ( path.bHitWater && path.bInWater == info.bStartInWater &&
@@ -367,11 +372,8 @@ void WeaponBulletImpactEffects( WeaponBulletInfo_t &info, WeaponBulletPath_t &pa
 	else
 	{
 		C_BaseEntity *pEntity = tr.m_pEnt;
-		if ( !friendlyfire.GetBool() && pEntity )
-		{
-			if ( IsFriendlyTeam( pEntity->GetTeamNumber(), info.pShooter->GetTeamNumber() ) )
-				return;
-		}
+		if ( !friendlyfire.GetBool() && pEntity && IsFriendlyTeam( pEntity->GetTeamNumber(), info.pShooter->GetTeamNumber() ) )
+			return;
 
 		UTIL_ImpactTrace( &tr, info.pBullet->m_flDamage, info.iDamageType );
 	}
@@ -488,16 +490,11 @@ void FireWeaponBullets( CBaseCombatCharacter *pShooter, const Vector &vOrigin, c
 
 	TE_FireWeaponBullets( pShooter, vOrigin, vAngles, iWeaponID, iMode, iSeed );
 
-	CBlackMesaPlayer *pPlayer;
-	if ( pShooter->IsPlayer() )
+	CBlackMesaPlayer *pPlayer = ToBlackMesaPlayer( pShooter );
+	if ( pPlayer )
 	{
-		pPlayer = static_cast< CBlackMesaPlayer * >( pShooter );
 		pPlayer->NoteWeaponFired();
 		lagcompensation->StartLagCompensation( pPlayer, LAG_COMPENSATE_HITBOXES_ALONG_RAY );
-	}
-	else
-	{
-		pPlayer = NULL;
 	}
 
 	pShooter->FireWeaponBullets( vOrigin, vAngles, iWeaponID, iMode, iSeed );
@@ -516,21 +513,18 @@ static float CalculateBulletDamage( const bulletParams_t *pBullet, float flDista
 	if ( flDistance != 0.0f )
 	{
 		float flRangeModifier = powf( pBullet->m_flRangeModifier, flDistance * 0.002f );
-		if ( flDistance > pBullet->m_flRangeMin && pBullet->m_flRangeMin > 0.0f )
+		float flRangeMin = pBullet->m_flRangeMin;
+		float flRangeMax = pBullet->m_flRangeMax;
+		if ( flRangeMin > 0.0f && flDistance > flRangeMin )
 		{
-			if ( flDistance <= pBullet->m_flRangeMax )
-			{
-				flDamage *= flRangeModifier * Gain( 1.0f - ( flDistance - pBullet->m_flRangeMin ) / ( pBullet->m_flRangeMax - pBullet->m_flRangeMin ), 0.8f );
-			}
+			if ( flDistance > flRangeMax )
+				flRangeModifier = 0.0f;
 			else
 			{
-				flDamage = 0.0f;
+				flRangeModifier *= Gain( 1.0f - ( flDistance - flRangeMin ) / ( flRangeMax - flRangeMin ), 0.8f );
 			}
 		}
-		else
-		{
-			flDamage *= flRangeModifier;
-		}
+		flDamage *= flRangeModifier;
 	}
 	return flDamage;
 }
@@ -610,28 +604,35 @@ static void WeaponBulletPostEffects( const WeaponBulletInfo_t &info, const Weapo
 #endif
 }
 
+static bool TraceToExit( const Vector &vecStart, const Vector &vecDir, Vector &vecEnd, float flStepSize, float flMaxDistance )
+{
+	float flDistance = 0.0f;
+	Vector vecStep = vecDir * flStepSize;
+	vecEnd = vecStart;
+
+	while ( flDistance <= flMaxDistance )
+	{
+		flDistance += flStepSize;
+		vecEnd += vecStep;
+
+		if ( !( enginetrace->GetPointContents_WorldOnly( vecEnd, MASK_ALL ) & MASK_SOLID ) )
+			return true;
+	}
+
+	return false;
+}
+
 static bool HandleBulletImpact( WeaponBulletInfo_t &info, WeaponBulletPath_t &path, bool bLastLayer, Vector &vecStart )
 {
-	if ( path.tr.trace.m_pEnt )
+	if ( path.tr.trace.m_pEnt && path.tr.trace.m_pEnt != path.tr.hEntity.Get() )
 	{
-		if ( path.tr.hEntity.Get() != path.tr.trace.m_pEnt )
-		{
-			DevWarning( "Multi-trace error: encountered a recycled entity %p (%s)!\n", path.tr.trace.m_pEnt, path.tr.trace.m_pEnt->GetClassname() );
-			return false;
-		}
+		DevWarning( "Multi-trace error: encountered a recycled entity %p (%s)!\n", path.tr.trace.m_pEnt, path.tr.trace.m_pEnt->GetClassname() );
+		return false;
 	}
 
 	if ( path.tr.trace.m_pEnt && path.tr.trace.m_pEnt->IsPlayer() )
 	{
-#ifdef CLIENT_DLL
 		if ( IsFriendlyTeam( info.pShooter->GetTeamNumber(), path.tr.trace.m_pEnt->GetTeamNumber() ) )
-#else
-		int iHitTeam = path.tr.trace.m_pEnt->GetTeamNumber();
-		int iShooterTeam = info.pShooter->GetTeamNumber();
-		if ( iShooterTeam == iHitTeam &&
-			 ( iShooterTeam >= FIRST_GAME_TEAM && iShooterTeam <= FIRST_GAME_TEAM + 1 ) &&
-			 ( iHitTeam >= FIRST_GAME_TEAM && iHitTeam <= FIRST_GAME_TEAM + 1 ) )
-#endif
 		{
 			if ( ( !path.bFirstHit && !BulletFFThroughWalls.GetBool() ) || path.bHitCharacter )
 			{
@@ -694,15 +695,15 @@ static bool HandleBulletImpact( WeaponBulletInfo_t &info, WeaponBulletPath_t &pa
 	WeaponBulletImpactEffects( info, path );
 #else
 	// This just keeps track of sounds for AIs (it doesn't play anything).
-	Vector vecSoundOrigin = path.tr.trace.endpos;
+	const Vector &vecEndPos = path.tr.trace.endpos;
+	Vector vecSoundOrigin = vecEndPos;
 	if ( path.tr.trace.fraction != 1.0f )
 		vecSoundOrigin = vecSoundOrigin + path.tr.trace.plane.normal * 4.6f;
 	CSoundEnt::InsertSound( SOUND_BULLET_IMPACT, vecSoundOrigin, 320, 0.5f, info.pShooter );
 #endif
 
-	float flDistanceSqr = ( path.tr.trace.endpos - info.vecSrc ).LengthSqr();
-
 	bool bCharacterPenetration = false;
+	float flDistanceSqr = ( path.tr.trace.endpos - info.vecSrc ).LengthSqr();
 	if ( bHitCharacter )
 	{
 		path.bHitCharacter = true;
@@ -732,7 +733,7 @@ static bool HandleBulletImpact( WeaponBulletInfo_t &info, WeaponBulletPath_t &pa
 
 		if ( sv_showdamage.GetInt() == 2 || ( sv_showdamage.GetInt() == 1 && path.tr.trace.m_pEnt->IsPlayer() ) )
 		{
-			Vector vecTextPos( path.tr.trace.endpos.x, path.tr.trace.endpos.y, path.tr.trace.endpos.z - 3.0f );
+			Vector vecTextPos( vecEndPos.x, vecEndPos.y, vecEndPos.z - 3.0f );
 			char szText[20];
 			V_snprintf( szText, sizeof( szText ), "%f", dmgInfo.GetDamage() );
 			NDebugOverlay::Text( vecTextPos, szText, false, 4.0f );
@@ -768,24 +769,14 @@ static bool HandleBulletImpact( WeaponBulletInfo_t &info, WeaponBulletPath_t &pa
 	else
 	{
 		// step out of the world brush
-		Vector vecStep = path.vecDir * 12.0f;
-		trExit.startpos = path.tr.trace.endpos;
-		float flDist = 0.0f;
-		while ( true )
+		if ( !TraceToExit( path.tr.trace.endpos, path.vecDir, trExit.startpos, 12.0f, 24.0f ) )
 		{
-			flDist += 12.0f;
-			trExit.startpos += vecStep;
-			if ( !( enginetrace->GetPointContents_WorldOnly( trExit.startpos, MASK_ALL ) & MASK_SOLID ) )
-				break;
-			if ( flDist > 24.0f )
-			{
-				path.flDistance = FLT_MAX;
-				return true;
-			}
+			path.flDistance = FLT_MAX;
+			return true;
 		}
 
-		rayExit.Init( trExit.startpos, path.tr.trace.endpos );
 		CTraceFilterWorldOnly exitFilter;
+		rayExit.Init( trExit.startpos, path.tr.trace.endpos );
 		enginetrace->TraceRay( rayExit, MASK_SOLID, &exitFilter, &trExit );
 		if ( trExit.startsolid )
 		{
@@ -823,7 +814,7 @@ static bool HandleBulletImpact( WeaponBulletInfo_t &info, WeaponBulletPath_t &pa
 	}
 
 	// check if bullet has enough power to penetrate this distance for this material
-	if ( info.flPenetrationPowerSqr * flPenetrationModifier * flPenetrationModifier < ( trExit.endpos - path.tr.trace.endpos ).LengthSqr() )
+	if ( ( trExit.endpos - path.tr.trace.endpos ).LengthSqr() > info.flPenetrationPowerSqr * flPenetrationModifier * flPenetrationModifier )
 	{
 		path.flDistance = FLT_MAX;
 		return true;
@@ -839,59 +830,6 @@ static bool HandleBulletImpact( WeaponBulletInfo_t &info, WeaponBulletPath_t &pa
 #endif
 	return true;
 }
-
-#if !defined( CLIENT_DLL ) && !defined( BMS_WIN32_SERVER )
-static bool ProcessTraceList( WeaponBulletInfo_t &info, WeaponBulletPath_t &path, CTraceBulletEntityEnumerator &enumerator,
-	CTraceFilterSimpleList &filterEntities, Vector &vecStart, int &nLayers, trace_t &trFirst, trace_t &trLast, float flRange )
-{
-	int nTraces = enumerator.m_Traces.Count();
-	if ( nTraces == 0 )
-		return false;
-
-	for ( unsigned short i = enumerator.m_Traces.FirstInorder(); nTraces > 0 && i != enumerator.m_Traces.InvalidIndex(); i = enumerator.m_Traces.NextInorder( i ), nTraces-- )
-	{
-		path.tr = enumerator.m_Traces[i];
-
-		if ( path.tr.trace.m_pEnt )
-		{
-			CBaseCombatCharacter *pBCC = path.tr.trace.m_pEnt->MyCombatCharacterPointer();
-			if ( pBCC )
-				filterEntities.AddEntityToIgnore( pBCC );
-		}
-
-		if ( HandleBulletImpact( info, path, nLayers == 1, vecStart ) )
-		{
-			trLast = path.tr.trace;
-			if ( path.bFirstHit )
-			{
-				path.bFirstHit = false;
-				trFirst = path.tr.trace;
-			}
-
-			if ( --nLayers == 0 )
-				return false;
-		}
-
-		if ( path.flDistance >= flRange )
-			return false;
-	}
-	return true;
-}
-#endif
-
-#ifndef CLIENT_DLL
-static void FinishBulletShot( WeaponBulletInfo_t &info, WeaponBulletPath_t &path, const trace_t &trFirst, const trace_t &trLast )
-{
-	ClearMultiDamage();
-	CTakeDamageInfo triggerInfo( info.pShooter, info.pShooter, info.pBullet->m_flDamage, info.iDamageType );
-	CalculateBulletDamageForce( &triggerInfo, info.pWeaponInfo->m_nPrimaryAmmoType, path.vecDir, trLast.endpos );
-	triggerInfo.SetAmmoType( info.pWeaponInfo->m_nPrimaryAmmoType );
-	info.pShooter->TraceAttackToTriggers( triggerInfo, info.vecSrc, trLast.endpos, path.vecDir );
-	ApplyMultiDamage();
-
-	WeaponBulletPostEffects( info, path, trFirst, trLast, path.bFirstHit );
-}
-#endif
 
 static void FireWeaponBullet( WeaponBulletInfo_t &info, const Vector &vecDir, ITraceFilter *pFilterShooter )
 {
@@ -909,11 +847,7 @@ static void FireWeaponBullet( WeaponBulletInfo_t &info, const Vector &vecDir, IT
 	{
 		trace_t waterTrace;
 		CTraceFilterHitAll waterFilter;
-#ifdef BMS_WIN32_SERVER
 		UTIL_TraceLine( vecStart, vecEnd, CONTENTS_WATER | CONTENTS_SLIME, &waterFilter, &waterTrace );
-#else
-		UTIL_TraceLine( info.vecSrc, vecEnd, CONTENTS_WATER | CONTENTS_SLIME, &waterFilter, &waterTrace );
-#endif
 		path.bHitWater = ( waterTrace.fraction != 1.0f );
 		path.waterPlane = waterTrace.plane;
 		path.waterContents = waterTrace.contents;
@@ -934,14 +868,14 @@ static void FireWeaponBullet( WeaponBulletInfo_t &info, const Vector &vecDir, IT
 	trFirst.fraction = 1.0f;
 	trFirst.allsolid = false;
 	trFirst.startsolid = false;
-	trFirst.fractionleftsolid = 0;
 	trFirst.m_pEnt = NULL;
+	trFirst.fractionleftsolid = 0;
 	trace_t trLast;
 	trLast = trFirst;
 
 	CTraceBulletEntityEnumerator enumerator;
 
-	int nLayers = (int)MAX( 1.0f, info.pBullet->m_flPenetrationNumLayers );
+	int nLayers = (int)max( 1.0f, info.pBullet->m_flPenetrationNumLayers );
 	int iTrace = MAX_BULLET_TRACES + 1;
 #ifdef CLIENT_DLL
 	ClientEntityList().SetDeferDeletion( true );
@@ -958,15 +892,11 @@ static void FireWeaponBullet( WeaponBulletInfo_t &info, const Vector &vecDir, IT
 		if ( enumerator.m_WorldTrace.trace.startsolid )
 			break;
 
-#if !defined( CLIENT_DLL ) && !defined( BMS_WIN32_SERVER )
-		if ( !ProcessTraceList( info, path, enumerator, filterEntities, vecStart, nLayers, trFirst, trLast, flRange ) )
-			break;
-#else
 		int nTraces = enumerator.m_Traces.Count();
-		if ( nTraces == 0 )
+		if ( nTraces <= 0 )
 			break;
 
-		for ( unsigned short i = enumerator.m_Traces.FirstInorder(); nTraces > 0 && i != enumerator.m_Traces.InvalidIndex(); i = enumerator.m_Traces.NextInorder( i ), nTraces-- )
+		for ( int i = enumerator.m_Traces.FirstInorder(); i != enumerator.m_Traces.InvalidIndex() && --nTraces >= 0; i = enumerator.m_Traces.NextInorder( i ) )
 		{
 			path.tr = enumerator.m_Traces[i];
 
@@ -979,32 +909,39 @@ static void FireWeaponBullet( WeaponBulletInfo_t &info, const Vector &vecDir, IT
 
 			if ( HandleBulletImpact( info, path, nLayers == 1, vecStart ) )
 			{
-				trLast = path.tr.trace;
 				if ( path.bFirstHit )
 				{
-					path.bFirstHit = false;
 					trFirst = path.tr.trace;
+					path.bFirstHit = false;
 				}
+				trLast = path.tr.trace;
 
-				if ( --nLayers == 0 )
-					goto done;
+				if ( --nLayers <= 0 )
+					break;
 			}
 
 			if ( path.flDistance >= flRange )
-				goto done;
+			{
+				nLayers = 0;
+				break;
+			}
 		}
-#endif
 	}
 
-#if defined( CLIENT_DLL ) || defined( BMS_WIN32_SERVER )
-done:
-#endif
-#ifndef CLIENT_DLL
-	FinishBulletShot( info, path, trFirst, trLast );
-#else
+#ifdef CLIENT_DLL
 	ClientEntityList().SetDeferDeletion( false );
-	WeaponBulletPostEffects( info, path, trFirst, trLast, path.bFirstHit );
+#else
+	{
+		ClearMultiDamage();
+		CTakeDamageInfo triggerInfo( info.pShooter, info.pShooter, info.pBullet->m_flDamage, info.iDamageType );
+		CalculateBulletDamageForce( &triggerInfo, info.pWeaponInfo->m_nPrimaryAmmoType, path.vecDir, trLast.endpos );
+		triggerInfo.SetAmmoType( info.pWeaponInfo->m_nPrimaryAmmoType );
+		info.pShooter->TraceAttackToTriggers( triggerInfo, info.vecSrc, trLast.endpos, path.vecDir );
+		ApplyMultiDamage();
+	}
 #endif
+
+	WeaponBulletPostEffects( info, path, trFirst, trLast, path.bFirstHit );
 }
 
 //-----------------------------------------------------------------------------
@@ -1041,7 +978,6 @@ void CBaseCombatCharacter::FireWeaponBullets( const Vector &vecOrigin, const QAn
 	filterShooter.AddEntityToIgnore( this );
 
 	WeaponBulletInfo_t info;
-	info.pShooter = this;
 	info.pWeaponInfo = pWeaponInfo;
 	if ( pPlayer )
 		info.pBullet = &pWeaponInfo->m_Attacks[iMode].m_Bullet;
@@ -1069,17 +1005,17 @@ void CBaseCombatCharacter::FireWeaponBullets( const Vector &vecOrigin, const QAn
 	}
 	else
 	{
-		bool bHaveMuzzle = false;
 		CBaseCombatWeapon *pWeapon = GetActiveWeapon();
 		if ( pWeapon && pWeapon->IsBaseCombatWeapon() )
 		{
 			int iAttachment = static_cast< CBlackMesaBaseWeapon * >( pWeapon )->GetMuzzleAttachmentIndex();
-			if ( iAttachment != -1 && pWeapon->GetAttachment( iAttachment, info.vecTracerSrc ) )
-				bHaveMuzzle = true;
+			if ( iAttachment == -1 || !pWeapon->GetAttachment( iAttachment, info.vecTracerSrc ) )
+				info.vecTracerSrc = vecOrigin;
 		}
-
-		if ( !bHaveMuzzle )
+		else
+		{
 			info.vecTracerSrc = vecOrigin;
+		}
 	}
 
 	info.iDamageType = iDamageType;
@@ -1105,6 +1041,7 @@ void CBaseCombatCharacter::FireWeaponBullets( const Vector &vecOrigin, const QAn
 	Vector vecForward, vecRight, vecUp;
 	AngleVectors( vecAngles, &vecForward, &vecRight, &vecUp );
 
+	const bulletParams_t *pBullet = info.pBullet;
 	float flMoveScale = 1.0f;
 #ifndef CLIENT_DLL
 	CBaseCombatCharacter *pShooter = this;
@@ -1120,8 +1057,8 @@ void CBaseCombatCharacter::FireWeaponBullets( const Vector &vecOrigin, const QAn
 #endif
 
 	ConVarRef skill( "skill" );
-	float flSkillPenalty = ( skill.GetFloat() - 2.0f ) * info.pBullet->m_flSkillInaccuracyPenaltyDelta;
-	flSkillPenalty = ( flSkillPenalty < 0.0f ) ? 0.0f : ( ( flSkillPenalty > 1.0f ) ? 1.0f : flSkillPenalty );
+	float flSkillDelta = info.pBullet->m_flSkillInaccuracyPenaltyDelta * ( skill.GetFloat() - 2.0f );
+	float flSkillPenalty = ( flSkillDelta < 0.0f ) ? 0.0f : ( ( flSkillDelta > 1.0f ) ? 1.0f : flSkillDelta );
 	float flSpreadScale = ( 1.0f - flSkillPenalty ) * flMoveScale;
 
 	for ( int iShot = 0; iShot < nShots; iShot++ )
@@ -1133,17 +1070,10 @@ void CBaseCombatCharacter::FireWeaponBullets( const Vector &vecOrigin, const QAn
 		float flRadiusSqrt = sqrtf( flRadius );
 		float flBias = IsPlayer() ? 1.0f : RandomFloat( 0.0f, 0.5f );
 
-#ifdef _MSC_VER
-		float flSin, flCos;
-		SinCos( flAngle, &flSin, &flCos );
-#else
-		float flSin = sinf( flAngle );
-		float flCos = cosf( flAngle );
-#endif
-
 		float flScale = Lerp( flBias, flRadiusSqrt, flRadius );
-		float x = flCos * flScale * flSpreadScale * info.pBullet->m_vecSpread.x;
-		float y = flSin * flScale * flSpreadScale * info.pBullet->m_vecSpread.y;
+		Vector2D vecCircle( cosf( flAngle ), sinf( flAngle ) );
+		float x = vecCircle.x * flScale * flSpreadScale * pBullet->m_vecSpread.x;
+		float y = vecCircle.y * flScale * flSpreadScale * pBullet->m_vecSpread.y;
 
 		Vector vecDir = vecForward + x * vecRight + y * vecUp;
 		VectorNormalizeFast( vecDir );

@@ -1669,10 +1669,13 @@ void CBaseEntity::InvalidatePhysicsRecursive( int nChangeFlags )
 #ifdef CLIENT_DLL
 	if ( nChangeFlags & SEQUENCE_CHANGED )
 	{
-		if ( !bDirtyBounds && CollisionProp()->GetSurroundingBoundsType() == USE_ROTATION_EXPANDED_SEQUENCE_BOUNDS )
+		if ( !bDirtyBounds )
 		{
-			CollisionProp()->MarkSurroundingBoundsDirty();
-			bDirtyBounds = true;
+			if ( CollisionProp()->GetSurroundingBoundsType() == USE_ROTATION_EXPANDED_SEQUENCE_BOUNDS )
+			{
+				CollisionProp()->MarkSurroundingBoundsDirty();
+				bDirtyBounds = true;
+			}
 		}
 		nChangeFlags &= ~SEQUENCE_CHANGED;
 		g_pClientShadowMgr->MarkRenderToTextureShadowDirty( GetShadowHandle() );
@@ -4246,9 +4249,12 @@ void CBaseEntity::VPhysicsSetObject( IPhysicsObject *pPhysics )
 	m_pPhysicsObject = pPhysics;
 #ifndef CLIENT_DLL
 	RemoveSolidFlags( FSOLID_NOT_MOVEABLE );
-	if ( m_pPhysicsObject && m_pPhysicsObject->IsStatic() )
+	if ( m_pPhysicsObject )
 	{
-		AddSolidFlags( FSOLID_NOT_MOVEABLE );
+		if ( m_pPhysicsObject->IsStatic() )
+		{
+			AddSolidFlags( FSOLID_NOT_MOVEABLE );
+		}
 	}
 #endif
 	if ( bNew )
@@ -4500,7 +4506,7 @@ void CBaseEntity::InvalidatePhysicsRecursive( int nChangeFlags )
 	// 1) Marking the surrounding bounds dirty will automatically mark KD tree + PVS dirty.
 	
 	int nDirtyFlags = 0;
-#if defined( _MSC_VER ) || defined( BMS_SCOUT_GAME_SERVER )
+#if defined( _MSC_VER ) || defined( BMS_SCOUT_GAME_SERVER ) || ( defined( GAME_DLL ) && defined( PLATFORM_64BITS ) )
 	bool bMarkedSurroundingBoundsDirty = false;
 #endif
 
@@ -4531,7 +4537,7 @@ void CBaseEntity::InvalidatePhysicsRecursive( int nChangeFlags )
 			// NOTE: This will handle the KD-tree, surrounding bounds, PVS
 			// render-to-texture shadow, shadow projection, and client leaf dirty
 			CollisionProp()->MarkSurroundingBoundsDirty();
-#if defined( _MSC_VER ) || defined( BMS_SCOUT_GAME_SERVER )
+#if defined( _MSC_VER ) || defined( BMS_SCOUT_GAME_SERVER ) || ( defined( GAME_DLL ) && defined( PLATFORM_64BITS ) )
 			bMarkedSurroundingBoundsDirty = true;
 #endif
 		}
@@ -4554,7 +4560,7 @@ void CBaseEntity::InvalidatePhysicsRecursive( int nChangeFlags )
 #ifdef BMS_SCOUT_GAME_SERVER
 		if ( !bMarkedSurroundingBoundsDirty &&
 			__builtin_expect( CollisionProp()->GetSurroundingBoundsType() == USE_ROTATION_EXPANDED_SEQUENCE_BOUNDS, false ) )
-#elif defined( _MSC_VER )
+#elif defined( _MSC_VER ) || ( defined( GAME_DLL ) && defined( PLATFORM_64BITS ) )
 		if ( !bMarkedSurroundingBoundsDirty && CollisionProp()->GetSurroundingBoundsType() == USE_ROTATION_EXPANDED_SEQUENCE_BOUNDS )
 #else
 		if ( CollisionProp()->GetSurroundingBoundsType() == USE_ROTATION_EXPANDED_SEQUENCE_BOUNDS )
@@ -4972,7 +4978,7 @@ void CBaseEntity::FireBullets( const FireBulletsInfo_t &info )
 			Vector vecSoundPos = tr.endpos;
 			if ( tr.fraction != 1.0 )
 			{
-				vecSoundPos = tr.endpos + tr.plane.normal * 4.6f;
+				vecSoundPos = vecSoundPos + tr.plane.normal * 4.6f;
 			}
 
 			CSoundEnt::InsertSound( SOUND_BULLET_IMPACT, vecSoundPos, info.m_flImpactSoundVolume, 0.5, this, soundEntChannel );

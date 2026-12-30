@@ -53,8 +53,7 @@ public:
 		// The arrow at the bottom of the panel, rotated about the panel's centre.
 		void SetDirection( const float &flAngle, const int &index )
 		{
-			float flCenterX = GetWide() * 0.5f;
-			float flCenterY = GetTall() * 0.5f;
+			Vector2D vecCenter( GetWide() * 0.5f, GetTall() * 0.5f );
 			float s, c;
 			SinCos( flAngle, &s, &c );
 			float flHalfHeight = GetTall() * 0.025f;
@@ -64,14 +63,14 @@ public:
 			float flY = GetTall() - ( flHalfHeight + flHalfHeight );
 
 			DamageQuad_t quad;
-			quad.verts[3] = Vector( ( ( flX - flOuterHalfWidth - flCenterX ) * c - ( flY - flHalfHeight - flCenterY ) * s ) + flCenterX,
-				( ( flX - flOuterHalfWidth - flCenterX ) * s + ( flY - flHalfHeight - flCenterY ) * c ) + flCenterY, 0.0f );
-			quad.verts[2] = Vector( ( ( flX - flInnerHalfWidth - flCenterX ) * c - ( flY + flHalfHeight - flCenterY ) * s ) + flCenterX,
-				( ( flX - flInnerHalfWidth - flCenterX ) * s + ( flY + flHalfHeight - flCenterY ) * c ) + flCenterY, 0.0f );
-			quad.verts[1] = Vector( ( ( flX + flInnerHalfWidth - flCenterX ) * c - ( flY + flHalfHeight - flCenterY ) * s ) + flCenterX,
-				( ( flX + flInnerHalfWidth - flCenterX ) * s + ( flY + flHalfHeight - flCenterY ) * c ) + flCenterY, 0.0f );
-			quad.verts[0] = Vector( ( ( flX + flOuterHalfWidth - flCenterX ) * c - ( flY - flHalfHeight - flCenterY ) * s ) + flCenterX,
-				( ( flX + flOuterHalfWidth - flCenterX ) * s + ( flY - flHalfHeight - flCenterY ) * c ) + flCenterY, 0.0f );
+			quad.verts[3] = Vector( ( ( flX - flOuterHalfWidth - vecCenter.x ) * c - ( flY - flHalfHeight - vecCenter.y ) * s ) + vecCenter.x,
+				( ( flX - flOuterHalfWidth - vecCenter.x ) * s + ( flY - flHalfHeight - vecCenter.y ) * c ) + vecCenter.y, 0.0f );
+			quad.verts[2] = Vector( ( ( flX - flInnerHalfWidth - vecCenter.x ) * c - ( flY + flHalfHeight - vecCenter.y ) * s ) + vecCenter.x,
+				( ( flX - flInnerHalfWidth - vecCenter.x ) * s + ( flY + flHalfHeight - vecCenter.y ) * c ) + vecCenter.y, 0.0f );
+			quad.verts[1] = Vector( ( ( flX + flInnerHalfWidth - vecCenter.x ) * c - ( flY + flHalfHeight - vecCenter.y ) * s ) + vecCenter.x,
+				( ( flX + flInnerHalfWidth - vecCenter.x ) * s + ( flY + flHalfHeight - vecCenter.y ) * c ) + vecCenter.y, 0.0f );
+			quad.verts[0] = Vector( ( ( flX + flOuterHalfWidth - vecCenter.x ) * c - ( flY - flHalfHeight - vecCenter.y ) * s ) + vecCenter.x,
+				( ( flX + flOuterHalfWidth - vecCenter.x ) * s + ( flY - flHalfHeight - vecCenter.y ) * c ) + vecCenter.y, 0.0f );
 			m_Quads.InsertOrReplace( index, quad );
 			Flash();
 		}
@@ -94,7 +93,7 @@ public:
 				if ( !stricmp( pChild->GetName(), GetName() ) )
 				{
 					pChild->SetAlpha( 255 );
-					GetClientModeNormal()->GetViewportAnimationController()->RunAnimationCommand( pChild, "alpha", 0.0f, 0.75f, 0.5f, AnimationController::INTERPOLATOR_LINEAR );
+					GetClientModeBlackMesaNormal()->GetViewportAnimationController()->RunAnimationCommand( pChild, "alpha", 0.0f, 0.75f, 0.5f, AnimationController::INTERPOLATOR_LINEAR );
 				}
 			}
 		}
@@ -104,7 +103,7 @@ public:
 		CMaterialReference m_Material;
 	};
 
-	CHudDamageDirection( const char *pElementName ) : CHudElement( pElementName ), BaseClass( GetClientModeNormal()->GetViewport(), pElementName )
+	CHudDamageDirection( const char *pElementName ) : CHudElement( pElementName ), BaseClass( GetClientModeBlackMesaNormal()->GetViewport(), pElementName )
 	{
 		HOOK_HUD_MESSAGE( CHudDamageDirection, TakeDamage );
 		SetHiddenBits( HIDEHUD_HEALTH | HIDEHUD_PLAYERDEAD | HIDEHUD_NEEDSUIT );
@@ -176,7 +175,7 @@ public:
 			}
 		}
 
-		static_cast< ClientModeBlackMesaNormal * >( GetClientModeNormal() )->OnPlayerDamaged();
+		GetClientModeBlackMesaNormal()->OnPlayerDamaged();
 	}
 
 #ifdef _MSC_VER

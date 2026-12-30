@@ -18,6 +18,12 @@ class QOpenGLShaderProgram;
 class QMutexLocker;
 class IProxyUIEngineClient;
 
+#ifdef _WIN64
+typedef quintptr ExternalTexture_t;	// full-width D3D share handle
+#else
+typedef GLuint ExternalTexture_t;
+#endif
+
 // Runs the Qt Quick scene graph's sync and render phases on the render thread, then blits the
 // result into the engine's shareable texture (see Qt's examples/quick/rendercontrol).
 class BlackMesaUIRenderer : public QObject
@@ -38,7 +44,7 @@ public:
 
 	int width() const { return m_width; }
 	int height() const { return m_height; }
-	void setExternalTexture( GLuint texture, int width, int height )
+	void setExternalTexture( ExternalTexture_t texture, int width, int height )
 	{
 		m_externalTexture = texture;
 		m_width = width;
@@ -76,7 +82,7 @@ private:
 #if defined( Q_OS_WIN ) && !defined( _WIN64 )
 	GLuint m_sharedTexture = 0;
 #else
-	GLuint m_externalTexture = 0;
+	ExternalTexture_t m_externalTexture = 0;
 #endif
 	GLuint m_internalRenderbuffer = 0;
 	GLuint m_externalRenderbuffer = 0;
@@ -98,7 +104,7 @@ private:
 	void *m_eglSurface = nullptr;
 #endif
 #endif
-	GLuint m_lastExternalTexture = 0;
+	ExternalTexture_t m_lastExternalTexture = 0;
 	int m_internalWidth = 0;
 	int m_internalHeight = 0;
 	QMutex m_quitMutex;

@@ -735,8 +735,8 @@ CBehaviorTreeNodeBase *CBehaviorTreeNodeNPCRootBase< HOST >::TraverseKeyValuesNo
 			pszCheckAgainst = engine->ParseFile( pszCheckAgainst, token, sizeof( token ) );
 			while ( token[0] )
 			{
-				int iGlobal = CAI_BaseNPC::GetConditionID( token );
-				int iCondition = AI_IdIsLocal( iGlobal ) ? iGlobal : ( pIdSpace ? pIdSpace->ConditionGlobalToLocal( iGlobal ) : AI_RemapFromGlobal( iGlobal ) );
+				const int iGlobal = CAI_BaseNPC::GetConditionID( token );
+				const int iCondition = AI_IdIsLocal( iGlobal ) ? iGlobal : ( pIdSpace ? pIdSpace->ConditionGlobalToLocal( iGlobal ) : AI_RemapFromGlobal( iGlobal ) );
 				if ( iCondition == -1 )
 					DevMsg( "CBehaviorTreeNodeNPCRoot::TraverseKeyValuesNode - Interrupter (Check Against, Condition Not Found): %s\n", token );
 
@@ -747,8 +747,8 @@ CBehaviorTreeNodeBase *CBehaviorTreeNodeNPCRootBase< HOST >::TraverseKeyValuesNo
 			pszClearOnInterrupted = engine->ParseFile( pszClearOnInterrupted, token, sizeof( token ) );
 			while ( token[0] )
 			{
-				int iGlobal = CAI_BaseNPC::GetConditionID( token );
-				int iCondition = AI_IdIsLocal( iGlobal ) ? iGlobal : ( pIdSpace ? pIdSpace->ConditionGlobalToLocal( iGlobal ) : AI_RemapFromGlobal( iGlobal ) );
+				const int iGlobal = CAI_BaseNPC::GetConditionID( token );
+				const int iCondition = AI_IdIsLocal( iGlobal ) ? iGlobal : ( pIdSpace ? pIdSpace->ConditionGlobalToLocal( iGlobal ) : AI_RemapFromGlobal( iGlobal ) );
 				if ( iCondition == -1 )
 					DevMsg( "CBehaviorTreeNodeNPCRoot::TraverseKeyValuesNode - Interrupter (Clear On Interrupted, Condition Not Found): %s\n", token );
 
@@ -768,13 +768,13 @@ CBehaviorTreeNodeBase *CBehaviorTreeNodeNPCRootBase< HOST >::TraverseKeyValuesNo
 		}
 		else if ( !V_stricmp( pszNodeType, "Succeeder" ) )
 		{
-			CBehaviorTreeNodeSucceeder *pSucceeder = new CBehaviorTreeNodeSucceeder;
+			CBehaviorTreeNodeSucceeder *pSucceeder = new CBehaviorTreeNodeSucceeder();
 			pSucceeder->SetChildNode( TraverseKeyValuesNode( pKeyValues->GetFirstTrueSubKey() ) );
 			return pSucceeder;
 		}
 		else if ( !V_stricmp( pszNodeType, "Inverter" ) )
 		{
-			CBehaviorTreeNodeInverter *pInverter = new CBehaviorTreeNodeInverter;
+			CBehaviorTreeNodeInverter *pInverter = new CBehaviorTreeNodeInverter();
 			pInverter->SetChildNode( TraverseKeyValuesNode( pKeyValues->GetFirstTrueSubKey() ) );
 			return pInverter;
 		}
@@ -787,7 +787,7 @@ CBehaviorTreeNodeBase *CBehaviorTreeNodeNPCRootBase< HOST >::TraverseKeyValuesNo
 		}
 		else if ( !V_stricmp( pszNodeType, "RepeatUntilFail" ) )
 		{
-			CBehaviorTreeNodeRepeatUntilFail *pRepeatUntilFail = new CBehaviorTreeNodeRepeatUntilFail;
+			CBehaviorTreeNodeRepeatUntilFail *pRepeatUntilFail = new CBehaviorTreeNodeRepeatUntilFail();
 			pRepeatUntilFail->SetChildNode( TraverseKeyValuesNode( pKeyValues->GetFirstTrueSubKey() ) );
 			return pRepeatUntilFail;
 		}
@@ -804,9 +804,8 @@ CBehaviorTreeNodeBase *CBehaviorTreeNodeNPCRootBase< HOST >::TraverseKeyValuesNo
 			const char *pszTaskData = pKeyValues->GetString( "Data" );
 			CAI_ClassScheduleIdSpace *pIdSpace = m_pOuter->GetClassScheduleIdSpace();
 
-			int iTaskId = HOST::GetTaskID( pszTaskName );
-			if ( !AI_IdIsLocal( iTaskId ) )
-				iTaskId = pIdSpace ? pIdSpace->TaskGlobalToLocal( iTaskId ) : AI_RemapFromGlobal( iTaskId );
+			const int iGlobalTask = HOST::GetTaskID( pszTaskName );
+			const int iTaskId = AI_IdIsLocal( iGlobalTask ) ? iGlobalTask : ( pIdSpace ? pIdSpace->TaskGlobalToLocal( iGlobalTask ) : AI_RemapFromGlobal( iGlobalTask ) );
 			if ( iTaskId == -1 )
 				DevMsg( "CBehaviorTreeNodeNPCRoot::TraverseKeyValuesNode - Task (Not Found): %s\n", pszTaskName );
 
@@ -1063,7 +1062,7 @@ void CAI_BehaviorTreeHost<BASE_NPC>::SwitchToSecondaryBehaviorTreeScript( KeyVal
 	if ( m_pScriptBehaviorTreeNode )
 	{
 		m_pScriptBehaviorTreeNode->Terminate();
-#ifdef OSX
+#ifdef PLATFORM_64BITS
 		m_pScriptBehaviorTreeNode.SafeRelease();
 #else
 		m_pScriptBehaviorTreeNode->Release();
@@ -1217,7 +1216,7 @@ void CAI_BehaviorTreeHost<BASE_NPC>::RunAI( void )
 		if ( m_pScriptBehaviorTreeNode )
 		{
 			m_pScriptBehaviorTreeNode->Terminate();
-#ifdef OSX
+#ifdef PLATFORM_64BITS
 			m_pScriptBehaviorTreeNode.SafeRelease();
 #else
 			m_pScriptBehaviorTreeNode->Release();

@@ -258,7 +258,7 @@ public:
 	void	CallForHelp( CBaseEntity *pAttacker, bool bDamage, bool bEveryone, float flRadius );
 	void	AliveDeadXortsInRadius( int &nAlive, int &nDead );
 
-	class CBreakGlassFilter : public CTraceFilter
+	class CBreakGlassFilter : public ITraceFilter
 	{
 	public:
 		CBreakGlassFilter( Ray_t &ray, CBaseEntity *pOwner, bool bDamageGlass );
@@ -2835,14 +2835,10 @@ int CNPC_XortEB::TranslateSchedule( int scheduleType )
 		return SCHED_XORTEB_RANGE_ATTACK;
 
 	case SCHED_CHASE_ENEMY:
-		if ( m_pSquad && GetEnemy() && FVisible( GetEnemy(), MASK_BLOCKLOS ) )
+		if ( m_pSquad && GetEnemy() && FVisible( GetEnemy(), MASK_BLOCKLOS ) && ( GetEnemy()->GetAbsOrigin() - GetAbsOrigin() ).Length() > 256 )
 		{
-			float flDist = ( GetEnemy()->GetAbsOrigin() - GetAbsOrigin() ).Length();
-			if ( flDist > 256 )
-			{
-				if ( !OccupyStrategySlotRange( SQUAD_SLOT_ATTACK1, ( m_pSquad->GetVisibleSquadMembers( this ) > 2 ) ) )
-					return SCHED_TAKE_COVER_FROM_ENEMY;
-			}
+			if ( !OccupyStrategySlotRange( SQUAD_SLOT_ATTACK1, ( m_pSquad->GetVisibleSquadMembers( this ) > 2 ) ) )
+				return SCHED_TAKE_COVER_FROM_ENEMY;
 		}
 		return SCHED_XORTEB_CHASE_ENEMY;
 
@@ -2901,10 +2897,8 @@ void CNPC_XortEB::GatherConditions( void )
 	{
 		m_flDistToEnemy = EnemyDistance( GetEnemy() );
 
-		if ( m_DodgeMain_bCanDo && sk_xorteb_dodge_main_enabled.GetBool() )
+		if ( m_DodgeMain_bCanDo && sk_xorteb_dodge_main_enabled.GetBool() && ( GetEnemy()->IsPlayer() || sk_xorteb_dodge_main_enabled_npc.GetBool() ) )
 		{
-			if ( GetEnemy()->IsPlayer() || sk_xorteb_dodge_main_enabled_npc.GetBool() )
-			{
 				float flCurTime = gpGlobals->curtime;
 				int i = 0;
 				for ( ; i < m_DodgeMain_Slots.Count(); i++ )
@@ -2939,7 +2933,6 @@ void CNPC_XortEB::GatherConditions( void )
 						}
 					}
 				}
-			}
 		}
 
 		if ( !HasCondition( COND_CAN_MELEE_ATTACK2 ) )
@@ -2959,14 +2952,7 @@ void CNPC_XortEB::GatherConditions( void )
 			if ( nEnemies >= sk_xorteb_dispel_evil_forced_num_enemy_threshold.GetInt() )
 			{
 				int nHalf = nEnemies / 2;
-				if ( IsCurSchedule( SCHED_MELEE_ATTACK2 ) || IsCurSchedule( SCHED_XORTEB_DISPEL_ATTACK ) || IsCurSchedule( SCHED_XORTEB_DISPEL_ATTACK_NOFACING ) )
-				{
-					if ( nHalf >= sk_xorteb_dispel_evil_forced_num_enemy_threshold.GetInt() )
-					{
-						SetCondition( COND_XORTEB_FORCE_DISPEL );
-					}
-				}
-				else
+				if ( !( IsCurSchedule( SCHED_MELEE_ATTACK2 ) || IsCurSchedule( SCHED_XORTEB_DISPEL_ATTACK ) || IsCurSchedule( SCHED_XORTEB_DISPEL_ATTACK_NOFACING ) ) || nHalf >= sk_xorteb_dispel_evil_forced_num_enemy_threshold.GetInt() )
 				{
 					SetCondition( COND_XORTEB_FORCE_DISPEL );
 				}
@@ -3104,7 +3090,7 @@ bool CNPC_XortEB::CanFlinch( void )
 	return BaseClass::CanFlinch();
 }
 
-bool CNPC_XortEB::FValidateHintType( CAI_Hint *pHint )
+inline bool CNPC_XortEB::FValidateHintType( CAI_Hint *pHint )
 {
 	if ( pHint->HintType() == HINT_XORT_FEAR_NODE || pHint->HintType() == HINT_XORT_HEAL_NODE )
 		return true;

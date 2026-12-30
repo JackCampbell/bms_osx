@@ -92,16 +92,20 @@ void C_EnvGargantuaFlame::ClientThink( void )
 	if ( m_pSpotLight )
 	{
 		Vector vecOffset;
-		UTIL_StringToFloatArray( vecOffset.Base(), 3, cl_gargflame_spotL_offset.GetString() );
-		Vector vecSpotOffset = vecOffset;
-		CodeSpotLightSetOriginAngles( m_pSpotLight, GetAbsOrigin() + vecForward * vecSpotOffset, GetAbsAngles() );
+		float flOffset[3];
+		UTIL_StringToFloatArray( flOffset, 3, cl_gargflame_spotL_offset.GetString() );
+		vecOffset.x = flOffset[0];
+		vecOffset.y = flOffset[1];
+		vecOffset.z = flOffset[2];
+		CodeSpotLightSetOriginAngles( m_pSpotLight, GetAbsOrigin() + vecForward * vecOffset, GetAbsAngles() );
 	}
 
 	if ( m_pPointLight )
 	{
-		Vector vecOffset;
-		UTIL_StringToFloatArray( vecOffset.Base(), 3, cl_gargflame_pointL_offset.GetString() );
-		CodeLightSetOrigin( m_pPointLight, GetAbsOrigin() + vecOffset * vecForward );
+		float flOffset[3];
+		UTIL_StringToFloatArray( flOffset, 3, cl_gargflame_pointL_offset.GetString() );
+		Vector vecOffset( flOffset[0], flOffset[1], flOffset[2] );
+		CodeLightSetOrigin( m_pPointLight, GetAbsOrigin() + vecForward * vecOffset );
 	}
 
 	if ( !m_pFlame )

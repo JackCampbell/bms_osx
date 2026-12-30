@@ -21,7 +21,7 @@
 
 #include "tier1/utllinkedlist.h"
 #include "shaderapi/ishaderapi.h"
-#ifdef OSX
+#ifdef PLATFORM_64BITS
 #include "tier1/utlvector.h"
 #else
 #line 23
@@ -104,7 +104,7 @@ private:
 	// Flushes an outstanding query
 	void FlushQuery( OcclusionQueryObjectHandle_t hOcclusionQuery, int nIndex );
 
-#ifdef OSX
+#ifdef PLATFORM_64BITS
 	// The object for a handle, looked up under m_Mutex; NULL for an invalid handle. See occlusionquerymgr.cpp.
 	OcclusionQueryObject_t *FindObject( OcclusionQueryObjectHandle_t hOcclusionQuery );
 	// Every object, collected under m_Mutex.

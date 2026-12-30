@@ -166,7 +166,7 @@ void C_AmmoBox::CreateLightEffects( void )
 	SetNextClientThink( CLIENT_THINK_ALWAYS );
 }
 
-class C_AmmoCanister : public C_AmmoBox
+class C_AmmoCanister final : public C_AmmoBox
 {
 public:
 	DECLARE_CLASS( C_AmmoCanister, C_BasePickup );

@@ -70,6 +70,8 @@ void RecvProxy_TeamplayRoundState( const CRecvProxyData *pData, void *pStruct, v
 	pGamerules->SetRoundState( iRoundState );
 }
 
+extern RecvProp RecvPropBool( const char *pVarName, int offset, int sizeofVar, int flags, RecvVarProxyFn proxyFn );
+
 void RecvProxy_StopWatch( const CRecvProxyData *pData, void *pStruct, void *pOut )
 {
 	*(bool*)(pOut) = ( pData->m_Value.m_Int > 0 );
@@ -98,7 +100,7 @@ BEGIN_NETWORK_TABLE_NOBASE( CTeamplayRoundBasedRules, DT_TeamplayRoundBasedRules
 	RecvPropArray3( RECVINFO_ARRAY(m_flNextRespawnWave), RecvPropTime( RECVINFO(m_flNextRespawnWave[0]) ) ),
 	RecvPropArray3( RECVINFO_ARRAY(m_TeamRespawnWaveTimes), RecvPropFloat( RECVINFO(m_TeamRespawnWaveTimes[0]) ) ),
 	RecvPropArray3( RECVINFO_ARRAY(m_bTeamReady), RecvPropBool( RECVINFO(m_bTeamReady[0]) ) ),
-	RecvPropInt( RECVINFO( m_bStopWatch ), 0, RecvProxy_StopWatch ),
+	RecvPropBool( RECVINFO( m_bStopWatch ), 0, RecvProxy_StopWatch ),
 	RecvPropBool( RECVINFO( m_bMultipleTrains ) ),
 	RecvPropArray3( RECVINFO_ARRAY(m_bPlayerReady), RecvPropBool( RECVINFO(m_bPlayerReady[0]) ) ),
 	RecvPropBool( RECVINFO( m_bCheatsEnabledDuringLevel ) ),

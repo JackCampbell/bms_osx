@@ -240,11 +240,8 @@ void CAI_BaseColleague::Precache()
 //-----------------------------------------------------------------------------
 void CAI_BaseColleague::PrecacheModelComponents()
 {
-	if ( IsDynamicModelLoading() )
-		return;
-
 	CStudioHdr *pStudioHdr = GetModelPtr();
-	if ( !pStudioHdr || !pStudioHdr->IsValid() )
+	if ( !pStudioHdr )
 		return;
 
 	VerifySequenceIndex( pStudioHdr );
@@ -255,9 +252,12 @@ void CAI_BaseColleague::PrecacheModelComponents()
 		for ( int j = 0; j < seqdesc.numevents; j++ )
 		{
 			mstudioevent_t *pEvent = seqdesc.pEvent( j );
-			if ( ( pEvent->type & AE_TYPE_NEWEVENTSYSTEM ) && StudioEventIndex( pEvent ) == AE_NPC_ITEM_ATTACH )
+			if ( pEvent->type & AE_TYPE_NEWEVENTSYSTEM )
 			{
-				UTIL_PrecacheOther( pEvent->pszOptions() );
+				if ( StudioEventIndex( pEvent ) == AE_NPC_ITEM_ATTACH )
+				{
+					UTIL_PrecacheOther( pEvent->pszOptions() );
+				}
 			}
 		}
 	}
@@ -714,23 +714,24 @@ void CAI_BaseColleague::ToggleFollow( CBaseEntity *pActivator )
 	{
 		if ( IsOkToSpeakInResponseToPlayer() )
 		{
-#ifdef BMS_WIN32_SERVER
-			bool bStop = !PreventFollowPlayer();
-			if ( !bStop )
-				bStop = ( GetExpresser()->SpokeConcept( TLK_HELLO ) || !Speak( TLK_HELLO ) ) && !Speak( "TLK_VITALIDLE" ) && !Speak( TLK_USE );
-
-			if ( bStop )
-#else
 			if ( !PreventFollowPlayer() )
 			{
 				SetSpeechTarget( pActivator );
 				Speak( TLK_STOPFOLLOW );
 			}
-			else if ( ( GetExpresser()->SpokeConcept( TLK_HELLO ) || !Speak( TLK_HELLO ) ) && !Speak( "TLK_VITALIDLE" ) && !Speak( TLK_USE ) )
-#endif
+			else
 			{
-				SetSpeechTarget( pActivator );
-				Speak( TLK_STOPFOLLOW );
+				if ( GetExpresser()->SpokeConcept( TLK_HELLO ) || !Speak( TLK_HELLO ) )
+				{
+					if ( !Speak( "TLK_VITALIDLE" ) )
+					{
+						if ( !Speak( TLK_USE ) )
+						{
+							SetSpeechTarget( pActivator );
+							Speak( TLK_STOPFOLLOW );
+						}
+					}
+				}
 			}
 
 			DeferAllIdleSpeech();
@@ -881,10 +882,13 @@ void CAI_BaseColleague::Event_Killed( const CTakeDamageInfo &info )
 			if ( ( info.GetAttacker()->GetAbsOrigin() - pColleague->GetAbsOrigin() ).LengthSqr() > Square( 500.0 ) )
 				continue;
 
-			if ( ( pColleague->GetActiveWeapon() || FClassnameIs( pColleague, "npc_human_security" ) ) && !pColleague->IsGameEndAlly() )
+			if ( pColleague->GetActiveWeapon() || FClassnameIs( pColleague, "npc_human_security" ) )
 			{
-				pColleague->BecomeProvoked( info.GetAttacker(), -1 );
-				pColleague->SetSpeechTarget( info.GetAttacker() );
+				if ( !pColleague->IsGameEndAlly() )
+				{
+					pColleague->BecomeProvoked( info.GetAttacker(), -1 );
+					pColleague->SetSpeechTarget( info.GetAttacker() );
+				}
 			}
 
 			if ( pColleague->IsOkToSpeak( SPEECH_PRIORITY ) )

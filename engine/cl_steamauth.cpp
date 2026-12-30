@@ -24,6 +24,7 @@
 #ifndef SWDS
 #include "vgui_baseui_interface.h"
 #endif
+#include "CBlackMesaWorkshopBase.h"
 
 #pragma warning( disable: 4355 ) // disables ' 'this' : used in base member initializer list'
 

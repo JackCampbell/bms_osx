@@ -1029,53 +1029,52 @@ inline void COM_FixSlashes( char *pname )
  */
 bool CNavMesh::TestFilesWritable( void ) const
 {
-	if ( !m_isWritable )
+	if ( m_isWritable )
+		return true;
+
+	const char *filename = GetFilename();
+	COM_FixSlashes( const_cast<char *>(filename) );
+
+	char dumpFilename[ MAX_PATH ];
+	int len = V_strlen( filename );
+	if ( len < 5 )
 	{
-		const char *filename = GetFilename();
-		COM_FixSlashes( const_cast<char *>(filename) );
-
-		char dumpFilename[ MAX_PATH ];
-		int len = V_strlen( filename );
-		if ( len < 5 )
-		{
-			Warning( "Couldn't test if nav file was writable, file name too short!" );
-			return false;
-		}
-
-		V_strcpy( dumpFilename, filename );
-		V_strcpy( dumpFilename + len - 4, "_nav.txt" );
-
-		if ( filesystem->FileExists( filename ) )
-		{
-			if ( !filesystem->IsFileWritable( filename ) )
-			{
-				Warning( "*******************************************\n" );
-				Warning( "*******************************************\n" );
-				Warning( "** ERROR: .NAV FILE NOT WRITABLE!!!      **\n" );
-				Warning( "** YOU MUST CHECK IT OUT FROM PERFORCE!  **\n" );
-				Warning( "*******************************************\n" );
-				Warning( "*******************************************\n" );
-				return false;
-			}
-		}
-
-		if ( filesystem->FileExists( dumpFilename ) )
-		{
-			if ( !filesystem->IsFileWritable( dumpFilename ) )
-			{
-				Warning( "*******************************************\n" );
-				Warning( "*******************************************\n" );
-				Warning( "** ERROR: _NAV.TXT FILE NOT WRITABLE!!!  **\n" );
-				Warning( "** YOU MUST CHECK IT OUT FROM PERFORCE!  **\n" );
-				Warning( "*******************************************\n" );
-				Warning( "*******************************************\n" );
-				return false;
-			}
-		}
-
-		m_isWritable = true;
+		Warning( "Couldn't test if nav file was writable, file name too short!" );
+		return false;
 	}
 
+	V_strcpy( dumpFilename, filename );
+	V_strcpy( dumpFilename + len - 4, "_nav.txt" );
+
+	if ( filesystem->FileExists( filename ) )
+	{
+		if ( !filesystem->IsFileWritable( filename ) )
+		{
+			Warning( "*******************************************\n" );
+			Warning( "*******************************************\n" );
+			Warning( "** ERROR: .NAV FILE NOT WRITABLE!!!      **\n" );
+			Warning( "** YOU MUST CHECK IT OUT FROM PERFORCE!  **\n" );
+			Warning( "*******************************************\n" );
+			Warning( "*******************************************\n" );
+			return false;
+		}
+	}
+
+	if ( filesystem->FileExists( dumpFilename ) )
+	{
+		if ( !filesystem->IsFileWritable( dumpFilename ) )
+		{
+			Warning( "*******************************************\n" );
+			Warning( "*******************************************\n" );
+			Warning( "** ERROR: _NAV.TXT FILE NOT WRITABLE!!!  **\n" );
+			Warning( "** YOU MUST CHECK IT OUT FROM PERFORCE!  **\n" );
+			Warning( "*******************************************\n" );
+			Warning( "*******************************************\n" );
+			return false;
+		}
+	}
+
+	m_isWritable = true;
 	return true;
 }
 
@@ -1362,12 +1361,7 @@ bool CNavMesh::Dump( void ) const
 
 	char dumpFilename[ MAX_PATH ];
 	int len = V_strlen( filename );
-#ifdef BMS_SCOUT_NAV_FILE
-	// GetFilename normally supplies a path with a map name and a .nav suffix.
-	if ( __builtin_expect( len < 5, 0 ) )
-#else
 	if ( len < 5 )
-#endif
 	{
 		Warning( "Nav file name too short." );
 		return false;

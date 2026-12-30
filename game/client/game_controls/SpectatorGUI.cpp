@@ -454,14 +454,6 @@ CSpectatorGUI::~CSpectatorGUI()
 	g_pSpectatorGUI = NULL;
 }
 
-//-----------------------------------------------------------------------------
-// Purpose: Sets the colour of the top and bottom bars
-//-----------------------------------------------------------------------------
-const char *CSpectatorGUI::GetResFile( void )
-{
-	return ::input->IsSteamControllerActive() ? "Resource/UI/Spectator_SC.res" : "Resource/UI/Spectator.res";
-}
-
 void CSpectatorGUI::ApplySchemeSettings(IScheme *pScheme)
 {
 	KeyValues *pConditions = NULL;
@@ -601,6 +593,14 @@ void CSpectatorGUI::ShowPanel(bool bShow)
 bool CSpectatorGUI::ShouldShowPlayerLabel( int specmode )
 {
 	return ( (specmode == OBS_MODE_IN_EYE) ||	(specmode == OBS_MODE_CHASE) );
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Sets the colour of the top and bottom bars
+//-----------------------------------------------------------------------------
+const char *CSpectatorGUI::GetResFile( void )
+{
+	return ::input->IsSteamControllerActive() ? "Resource/UI/Spectator_SC.res" : "Resource/UI/Spectator.res";
 }
 //-----------------------------------------------------------------------------
 // Purpose: Updates the gui, rearranges elements

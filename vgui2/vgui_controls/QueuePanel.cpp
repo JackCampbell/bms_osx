@@ -177,7 +177,7 @@ bool QueuePanel::ShouldFadePanel( Panel *pPanel )
 	pPanel->GetPos( x, y );
 
 	if ( m_bFadeOnlyTop )
-		return pPanel == GetChild( 0 );
+		return GetChild( 0 ) == pPanel;
 
 	if ( !m_bFadeOnlyVisible )
 		return true;
@@ -235,8 +235,8 @@ void QueuePanel::LayoutPanels()
 			int nDiff = abs( nTall - m_iTall );
 			if ( nDiff < nBestDiff )
 			{
-				SetTall( nTall );
 				nBestDiff = nDiff;
+				SetTall( nTall );
 			}
 		}
 		else
@@ -245,8 +245,8 @@ void QueuePanel::LayoutPanels()
 			int nDiff = abs( nWide - m_iWide );
 			if ( nDiff < nBestDiff )
 			{
-				SetWide( nWide );
 				nBestDiff = nDiff;
+				SetWide( nWide );
 			}
 		}
 	}

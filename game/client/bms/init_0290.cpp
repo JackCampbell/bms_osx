@@ -30,7 +30,7 @@ using namespace vgui;
 // ClientModeBlackMesaNormal (init_0200) flag: the HUD draws unlit '0' digits behind the numbers
 static inline bool HudDrawsDigitBackground()
 {
-	return static_cast< ClientModeBlackMesaNormal * >( GetClientModeNormal() )->IsFading();
+	return GetClientModeBlackMesaNormal()->IsFading();
 }
 
 class CHudArmor : public CHudElement, public vgui::EditablePanel
@@ -38,7 +38,7 @@ class CHudArmor : public CHudElement, public vgui::EditablePanel
 	DECLARE_CLASS_SIMPLE( CHudArmor, vgui::EditablePanel );
 public:
 	CHudArmor( const char *pElementName ) :
-		CHudElement( pElementName ), BaseClass( GetClientModeNormal()->GetViewport(), pElementName )
+		CHudElement( pElementName ), BaseClass( GetClientModeBlackMesaNormal()->GetViewport(), pElementName )
 	{
 		SetHiddenBits( HIDEHUD_HEALTH | HIDEHUD_PLAYERDEAD | HIDEHUD_NEEDSUIT | HIDEHUD_BOOTUP );
 		m_iArmor = 0;
@@ -145,41 +145,6 @@ void CHudArmor::BootUp()
 	pController->RunAnimationCommand( this, "digits", nDigits, 1.0f, 1.0f, AnimationController::INTERPOLATOR_LINEAR );
 }
 
-void HudArmorBootUp()
-{
-	CHudArmor *pArmor = GET_HUDELEMENT( CHudArmor );
-	if ( !pArmor )
-		return;
-
-	hidehud.SetValue( hidehud.GetInt() & ~HIDEHUD_BOOTUP );
-	pArmor->BootUp();
-}
-
-void CHudArmor::Reset()
-{
-	if ( g_pGameRules && g_pGameRules->IsTeamplay() )
-		UpdateTeamColors();
-	else if ( gHUD.m_pHudLayout && gHUD.m_pHudLayout->FindKey( "CHudArmor" ) )
-		ApplySettings( gHUD.m_pHudLayout->FindKey( "CHudArmor" ) );
-
-#ifdef _MSC_VER
-	if ( g_pGameRules && g_pGameRules->IsMultiplayer() )
-		return;
-
-	C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
-	if ( pPlayer )
-		UpdateArmor( pPlayer->GetArmorValue(), true );
-	else
-		UpdateArmor( m_iArmor, true );
-#else
-	if ( !g_pGameRules || !g_pGameRules->IsMultiplayer() )
-	{
-		C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
-		UpdateArmor( pPlayer ? pPlayer->GetArmorValue() : m_iArmor, true );
-	}
-#endif
-}
-
 void CHudArmor::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
 	BaseClass::ApplySchemeSettings( pScheme );
@@ -196,6 +161,16 @@ void CHudArmor::OnThink()
 
 	int nArmor = pPlayer ? pPlayer->GetArmorValue() : 0;
 	UpdateArmor( nArmor, false );
+}
+
+void HudArmorBootUp()
+{
+	CHudArmor *pArmor = GET_HUDELEMENT( CHudArmor );
+	if ( !pArmor )
+		return;
+
+	hidehud.SetValue( hidehud.GetInt() & ~HIDEHUD_BOOTUP );
+	pArmor->BootUp();
 }
 
 void CHudArmor::Paint()
@@ -228,7 +203,7 @@ void CHudArmor::Paint()
 
 	surface()->DrawSetTextColor( GetFgColor() );
 	wchar_t wszValue[16];
-	_snwprintf( wszValue, ARRAYSIZE( wszValue ), L"%d", m_iArmor );
+	_snwprintf( wszValue, ARRAYSIZE( wszValue ), L"%i", m_iArmor );
 #ifdef _MSC_VER
 	int nTall, nWide;
 #else
@@ -251,4 +226,29 @@ void CHudArmor::Paint()
 		surface()->DrawSetColor( m_cTextFGColor );
 		surface()->DrawTexturedRect( x, y, x + m_iSuitSize, y + m_iSuitSize );
 	}
+}
+
+void CHudArmor::Reset()
+{
+	if ( g_pGameRules && g_pGameRules->IsTeamplay() )
+		UpdateTeamColors();
+	else if ( gHUD.m_pHudLayout && gHUD.m_pHudLayout->FindKey( "CHudArmor" ) )
+		ApplySettings( gHUD.m_pHudLayout->FindKey( "CHudArmor" ) );
+
+#ifdef _MSC_VER
+	if ( g_pGameRules && g_pGameRules->IsMultiplayer() )
+		return;
+
+	C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
+	if ( pPlayer )
+		UpdateArmor( pPlayer->GetArmorValue(), true );
+	else
+		UpdateArmor( m_iArmor, true );
+#else
+	if ( !g_pGameRules || !g_pGameRules->IsMultiplayer() )
+	{
+		C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
+		UpdateArmor( pPlayer ? pPlayer->GetArmorValue() : m_iArmor, true );
+	}
+#endif
 }

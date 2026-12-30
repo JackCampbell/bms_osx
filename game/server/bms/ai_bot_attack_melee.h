@@ -41,8 +41,8 @@ public:
 	virtual EventDesiredResult< CBotAI > OnKilled( CBotAI *me, const CTakeDamageInfo &info );
 	virtual EventDesiredResult< CBotAI > OnInjured( CBotAI *me, const CTakeDamageInfo &info );
 
-	virtual QueryResultType ShouldAttack( const INextBot *me, const CKnownEntity *them ) const;
 	virtual const CKnownEntity *SelectMoreDangerousThreat( const INextBot *me, const CBaseCombatCharacter *subject, const CKnownEntity *threat1, const CKnownEntity *threat2 ) const;
+	virtual QueryResultType ShouldAttack( const INextBot *me, const CKnownEntity *them ) const;
 
 #ifdef BMS_WIN32_SERVER
 	virtual const char *GetName( void ) const { return "MainAction"; }

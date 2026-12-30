@@ -122,11 +122,6 @@ void C_FuncSimpleLadder::Spawn( void )
 {
 }
 
-void C_FuncSimpleLadder::Activate( void )
-{
-	BaseClass::Activate();
-}
-
 void C_FuncSimpleLadder::DrawDebugGeometryOverlays( void )
 {
 }
@@ -145,6 +140,11 @@ int C_FuncSimpleLadder::DrawModel( int flags )
 		return 0;
 
 	return BaseClass::DrawModel( flags );
+}
+
+void C_FuncSimpleLadder::Activate( void )
+{
+	BaseClass::Activate();
 }
 
 #endif // !CLIENT_DLL

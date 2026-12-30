@@ -1239,23 +1239,6 @@ void CGameMovement::Reset( void )
 	player = NULL;
 }
 
-bool CGameMovement::IsMovingPlayerStuck( void ) const
-{
-	return m_bProcessingMovement && !m_bInStuckTest && player && player->m_StuckLast > 0;
-}
-
-CBasePlayer *CGameMovement::GetMovingPlayer( void ) const
-{
-	if ( m_bProcessingMovement )
-		return player;
-
-	return NULL;
-}
-
-void CGameMovement::UnblockPusher( CBasePlayer *pPlayer, CBaseEntity *pPusher )
-{
-}
-
 void CGameMovement::SetupMovementBounds( CMoveData *pMove )
 {
 	if ( m_pTraceListData )
@@ -1282,11 +1265,7 @@ void CGameMovement::SetupMovementBounds( CMoveData *pMove )
 	// bloat by traveling the max velocity in all directions, plus the stepsize up/down
 	Vector bloat;
 	bloat.Init(radius, radius, radius);
-#ifdef CLIENT_DLL
 	bloat.z += pPlayer->m_Local.m_flStepSize;
-#else
-	bloat += Vector( 0, 0, pPlayer->m_Local.m_flStepSize );
-#endif
 	AddPointToBounds( start + boxMaxs + bloat, moveMins, moveMaxs );
 	AddPointToBounds( start + boxMins - bloat, moveMins, moveMaxs );
 	// now build an optimized trace within these bounds
@@ -1348,14 +1327,7 @@ void CGameMovement::DecayPunchAngle( void )
 		{
 			damping = 0;
 		}
-#ifdef BMS_WIN32_SERVER
-		player->m_Local.m_vecPunchAngleVel.Init(
-			player->m_Local.m_vecPunchAngleVel->x * damping,
-			player->m_Local.m_vecPunchAngleVel->y * damping,
-			player->m_Local.m_vecPunchAngleVel->z * damping );
-#else
 		player->m_Local.m_vecPunchAngleVel *= damping;
-#endif
 		 
 		// torsional spring
 		// UNDONE: Per-axis spring constant?
@@ -3083,12 +3055,8 @@ bool CGameMovement::LadderMove( void )
 	// If I'm already moving on a ladder, use the previous ladder direction
 	if ( player->GetMoveType() == MOVETYPE_LADDER )
 	{
-#if defined( CLIENT_DLL ) || defined( _MSC_VER )
 		wishdir = -static_cast< const Vector & >( player->m_vecLadderNormal );
 		wishdir = -wishdir;
-#else
-		wishdir = player->m_vecLadderNormal;
-#endif
 	}
 	else
 	{
@@ -3118,16 +3086,9 @@ bool CGameMovement::LadderMove( void )
 	// no ladder in that direction, return
 	if ( pm.fraction == 1.0f || !OnLadder( pm ) )
 	{
-		if ( !player->m_bHasWalkMovedSinceLastJump )
+		if ( !player->m_bHasWalkMovedSinceLastJump || player->GetMoveType() == MOVETYPE_LADDER || player->GetGroundEntity() != NULL )
 			return false;
 
-		if ( player->GetMoveType() == MOVETYPE_LADDER )
-			return false;
-
-		if ( player->GetGroundEntity() != NULL )
-			return false;
-
-#if defined( CLIENT_DLL ) || defined( _MSC_VER )
 		if ( mv->m_vecVelocity.z <= 0.0f && mv->m_vecVelocity.z > -50.0f && fabsf( mv->m_vecVelocity.x ) > 0.0f && fabsf( mv->m_vecVelocity.y ) > 0.0f )
 		{
 			Vector vecStart = mv->GetAbsOrigin();
@@ -3151,30 +3112,6 @@ bool CGameMovement::LadderMove( void )
 		{
 			return false;
 		}
-#else
-		if ( mv->m_vecVelocity.z > 0.0f || mv->m_vecVelocity.z <= -50.0f )
-			return false;
-
-		if ( fabsf( mv->m_vecVelocity.x ) <= 0.0f || fabsf( mv->m_vecVelocity.y ) <= 0.0f )
-			return false;
-
-		Vector vecStart = mv->GetAbsOrigin();
-		vecStart.z -= 6.0f;
-		Vector vecEnd = mv->GetAbsOrigin() - ( mv->m_vecVelocity.Normalized() * 24.0f );
-
-		TracePlayerBBox( vecStart, vecEnd, PlayerSolidMask() & ~CONTENTS_PLAYERCLIP, COLLISION_GROUP_PLAYER_MOVEMENT, pm );
-
-		if ( pm.fraction == 1.0f || !OnLadder( pm ) || pm.plane.normal.z == 1.0f )
-			return false;
-
-		player->SetMoveType( MOVETYPE_LADDER );
-		player->SetMoveCollide( MOVECOLLIDE_DEFAULT );
-		player->m_vecLadderNormal = pm.plane.normal;
-		mv->m_vecVelocity.Init();
-
-		TracePlayerBBox( vecStart, vecEnd, PlayerSolidMask(), COLLISION_GROUP_PLAYER_MOVEMENT, pm );
-		mv->SetAbsOrigin( pm.endpos );
-#endif
 	}
 
 	player->SetMoveType( MOVETYPE_LADDER );
@@ -3469,6 +3406,23 @@ int CGameMovement::ClipVelocity( Vector& in, Vector& normal, Vector& out, float 
 
 	// Return blocking flags.
 	return blocked;
+}
+
+bool CGameMovement::IsMovingPlayerStuck( void ) const
+{
+	return m_bProcessingMovement && !m_bInStuckTest && player && player->m_StuckLast > 0;
+}
+
+CBasePlayer *CGameMovement::GetMovingPlayer( void ) const
+{
+	if ( m_bProcessingMovement )
+		return player;
+
+	return NULL;
+}
+
+void CGameMovement::UnblockPusher( CBasePlayer *pPlayer, CBaseEntity *pPusher )
+{
 }
 
 //-----------------------------------------------------------------------------

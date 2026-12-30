@@ -72,6 +72,9 @@ public:
 	int		m_nPriority;
 	CNetworkVar( int, m_nOrder );
 
+	void	SetCycle( float flCycle ) { m_flCycle = flCycle; }
+	void	SetWeight( float flWeight ) { m_flWeight = flWeight; }
+
 	bool	IsActive( void ) { return ((m_fFlags & ANIM_LAYER_ACTIVE) != 0); }
 	bool	IsAutokill( void ) { return ((m_fFlags & ANIM_LAYER_AUTOKILL) != 0); }
 	bool	IsKillMe( void ) { return ((m_fFlags & ANIM_LAYER_KILLME) != 0); }

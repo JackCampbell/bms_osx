@@ -147,6 +147,8 @@ public:
 
 	C_NewLightDir();
 
+	virtual ~C_NewLightDir() {}
+
 	virtual void	Spawn( void );
 	virtual void	Release( void );
 	virtual void	ClientThink( void );
@@ -350,6 +352,8 @@ public:
 
 	C_NewLightSpawner();
 
+	virtual ~C_NewLightSpawner() {}
+
 	virtual void	Spawn( void );
 	virtual void	Release( void );
 	virtual void	ClientThink( void );
@@ -377,6 +381,8 @@ public:
 	DECLARE_CLIENTCLASS();
 
 	C_NewRendererSettings();
+
+	virtual ~C_NewRendererSettings() {}
 
 	virtual void	Spawn( void );
 	virtual void	OnDataChanged( DataUpdateType_t type );

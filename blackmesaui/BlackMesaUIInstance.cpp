@@ -68,8 +68,10 @@
 #include <GL/glx.h>
 #endif
 
+#ifdef PLATFORM_64BITS
 #include <QVector>
 #include <locale.h>
+#endif
 
 #undef KeyPress
 #undef KeyRelease
@@ -78,9 +80,11 @@
 static const QEvent::Type UPDATE = QEvent::Type( QEvent::User + 4 );
 
 static QGuiApplication *s_guiApplicationReference;
+#ifdef PLATFORM_64BITS
 static int s_qtArgc = 0;
 static QVector<QByteArray> s_qtArgStorage;
 static QVector<char *> s_qtArgv;
+#endif
 #ifdef Q_OS_MAC
 
 // QML sees input and hover only after the deferred deletes (OSX).
@@ -198,7 +202,7 @@ void BlackMesaUIInstance::requestUpdate()
 	}
 }
 
-bool BlackMesaUIInstance::requestImageData()
+const void *BlackMesaUIInstance::requestImageData()
 {
 #ifdef Q_OS_MAC
 	// Saved and restored, so a nested call (a handler that paints the UI) doesn't open the gate early.
@@ -220,14 +224,14 @@ bool BlackMesaUIInstance::requestImageData()
 	QCoreApplication::processEvents();
 	QCoreApplication::sendPostedEvents( 0, QEvent::DeferredDelete );
 	s_bDeliveringFrame = bWasDeliveringFrame;
-	return false;
+	return nullptr;
 #else
 #line 77
 	QCoreApplication::sendPostedEvents( 0, QEvent::DeferredDelete );
 	requestUpdate();
 	QCoreApplication::processEvents();
 	QCoreApplication::sendPostedEvents( 0, QEvent::DeferredDelete );
-	return false;
+	return nullptr;
 #endif
 #line 82
 }
@@ -406,11 +410,7 @@ void BlackMesaUIInstance::onKeyCodeReleased( int code )
 	int key = translateSourceEngineKeyCode( code );
 	Qt::KeyboardModifier modifier = translateQtKeyToKeyboardModifier( key );
 	m_keyboardModifiers &= ~modifier;
-#if defined( _WIN32 ) && defined( _M_IX86 )
 	if ( !modifier && m_nRepeatKey == key )
-#else
-	if ( !modifier && key == m_nRepeatKey )
-#endif
 	{
 		m_nRepeatKey = Qt::Key_unknown;
 		m_pKeyRepeatTimer->stop();
@@ -609,11 +609,7 @@ void BlackMesaUIInstance::createQmlEngine()
 	if ( !m_pQmlEngine->incubationController() )
 		m_pQmlEngine->setIncubationController( m_pQuickWindow->incubationController() );
 
-#if defined( _WIN32 ) && defined( _M_IX86 )
 	m_pImageProvider = new BlackMesaQuickImageProvider( QQmlImageProviderBase::Image, QQmlImageProviderBase::Flags() );
-#else
-	m_pImageProvider = new BlackMesaQuickImageProvider( QQmlImageProviderBase::Image );
-#endif
 	m_pImageProvider->setParentInstance( this );
 	m_pQmlEngine->addImageProvider( "game", m_pImageProvider );
 }
@@ -688,7 +684,6 @@ static QObject *BlackMesaEngineSingletonTypeProvider( QQmlEngine *pEngine, QJSEn
 	Q_UNUSED( pScriptEngine );
 
 	BlackMesaUIInstance *pInstance = static_cast<BlackMesaUIInstance *>( pEngine->parent() );
-#if defined( _WIN32 ) && defined( _M_IX86 )
 	if ( pInstance )
 	{
 		BlackMesaUIEngineClient *pEngineClient = pInstance->publicEngineUIClient();
@@ -696,14 +691,6 @@ static QObject *BlackMesaEngineSingletonTypeProvider( QQmlEngine *pEngine, QJSEn
 		return pEngineClient;
 	}
 	return nullptr;
-#else
-	if ( !pInstance )
-		return nullptr;
-
-	BlackMesaUIEngineClient *pEngineClient = pInstance->publicEngineUIClient();
-	QQmlEngine::setObjectOwnership( pEngineClient, QQmlEngine::CppOwnership );
-	return pEngineClient;
-#endif
 }
 
 BlackMesaUIInstance *BlackMesaUIInstance::lastCreatedInstance()
@@ -789,6 +776,16 @@ void BlackMesaUIInstance::onMessageReceived( const char *pszMessage )
 	emit m_pPublicEngineClient->messageReceived( document.object().toVariantMap() );
 }
 
+void BlackMesaUIInstance::startQuickScene( const QString &fileName )
+{
+	m_sceneFileName = fileName;
+	m_pQmlComponent = new QQmlComponent( m_pQmlEngine, QUrl( m_sceneFileName ) );
+	if ( m_pQmlComponent->isLoading() )
+		connect( m_pQmlComponent, &QQmlComponent::statusChanged, this, &BlackMesaUIInstance::startInstance );
+	else
+		startInstance();
+}
+
 bool BlackMesaUIInstance::constructInstance( int argc, const char **argv )
 {
 #ifdef Q_OS_MAC
@@ -801,7 +798,17 @@ bool BlackMesaUIInstance::constructInstance( int argc, const char **argv )
 
 		for ( int i = 0; i < argc; i++ )
 		{
-			if ( !qstricmp( argv[i], "-verbose" ) || !qstricmp( argv[i], "-developer" ) || !qstricmp( argv[i], "-dev" ) )
+			if ( !qstricmp( argv[i], "-verbose" ) )
+			{
+				qInstallMessageHandler( uiMessageHandler );
+				break;
+			}
+			else if ( !qstricmp( argv[i], "-developer" ) )
+			{
+				qInstallMessageHandler( uiMessageHandler );
+				break;
+			}
+			else if ( !qstricmp( argv[i], "-dev" ) )
 			{
 				qInstallMessageHandler( uiMessageHandler );
 				break;
@@ -823,6 +830,7 @@ bool BlackMesaUIInstance::constructInstance( int argc, const char **argv )
 #else
 		QCoreApplication::setAttribute( Qt::AA_UseDesktopOpenGL );
 #endif
+#ifdef PLATFORM_64BITS
 		s_qtArgStorage.clear();
 		s_qtArgv.clear();
 		s_qtArgStorage.reserve( argc > 0 ? argc : 1 );
@@ -839,6 +847,9 @@ bool BlackMesaUIInstance::constructInstance( int argc, const char **argv )
 		s_qtArgc = s_qtArgStorage.size();
 		s_guiApplicationReference = new QGuiApplication( s_qtArgc, s_qtArgv.data() );
 		setlocale( LC_NUMERIC, "C" );
+#else
+		s_guiApplicationReference = new QGuiApplication( argc, const_cast<char **>( argv ) );
+#endif
 #if defined( Q_OS_WIN ) && !defined( _WIN64 )
 		QWindowsWindowFunctions::setWindowActivationBehavior( QWindowsWindowFunctions::AlwaysActivateWindow );
 #endif
@@ -938,16 +949,6 @@ bool BlackMesaUIInstance::constructInstance( int argc, const char **argv )
 	qInfo() << "BlackMesaUI GL+offscreen" << uiStartup.elapsed() << "ms";
 #endif
 	return true;
-}
-
-void BlackMesaUIInstance::startQuickScene( const QString &fileName )
-{
-	m_sceneFileName = fileName;
-	m_pQmlComponent = new QQmlComponent( m_pQmlEngine, QUrl( m_sceneFileName ) );
-	if ( m_pQmlComponent->isLoading() )
-		connect( m_pQmlComponent, &QQmlComponent::statusChanged, this, &BlackMesaUIInstance::startInstance );
-	else
-		startInstance();
 }
 
 void BlackMesaUIInstance::initialize( IProxyUIEngineClient *pEngineClient, int argc, const char **argv )

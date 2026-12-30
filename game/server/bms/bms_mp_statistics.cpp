@@ -87,16 +87,16 @@ void CBM_MP_statistics::LevelShutdownPostEntity( void )
 
 void CBM_MP_statistics::FireGameEvent( IGameEvent *event )
 {
-	if ( !strcmp( event->GetName(), "player_death" ) )
+	if ( !V_strcmp( event->GetName(), "player_death" ) )
 		HandleDeathEvent( event );
 
-	if ( !strcmp( event->GetName(), "player_say" ) )
+	if ( !V_strcmp( event->GetName(), "player_say" ) )
 		HandleChatEvent( event );
 
-	if ( !strcmp( event->GetName(), "player_changename" ) )
+	if ( !V_strcmp( event->GetName(), "player_changename" ) )
 		HandleNameChange( event );
 
-	if ( !strcmp( event->GetName(), "player_team" ) )
+	if ( !V_strcmp( event->GetName(), "player_team" ) )
 		HandleTeamChange( event );
 }
 
@@ -361,13 +361,13 @@ void CBM_MP_statistics::HandleTeamChange( IGameEvent *event )
 
 void CBM_MP_statistics::HandleChatEvent( IGameEvent *event )
 {
-	if ( !strcmp( event->GetString( "text" ), "!stats" ) )
+	if ( !V_strcmp( event->GetString( "text" ), "!stats" ) )
 		StatsRequest( event->GetInt( "userid" ) );
 
-	if ( !strcmp( event->GetString( "text" ), "!top" ) )
+	if ( !V_strcmp( event->GetString( "text" ), "!top" ) )
 		TopRequest();
 
-	if ( !strcmp( event->GetString( "text" ), "!top10" ) )
+	if ( !V_strcmp( event->GetString( "text" ), "!top10" ) )
 		TopRequest();
 }
 

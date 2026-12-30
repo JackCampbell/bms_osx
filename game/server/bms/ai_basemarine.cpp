@@ -473,21 +473,21 @@ bool CAI_BaseMarine::MovementCost( int moveType, const Vector &vecStart, const V
 		AISquadIter_t iter;
 		for ( CAI_BaseNPC *pSquadmate = m_pSquad->GetFirstMember( &iter ); pSquadmate; pSquadmate = m_pSquad->GetNextMember( &iter ) )
 		{
-			if ( !pSquadmate->IsAlive() || pSquadmate == this )
+			if ( !pSquadmate || !pSquadmate->IsAlive() || pSquadmate == this )
 				continue;
 
 			int iEntry = GameSystemTacticalAwareness()->FindTacticalAwarenessEntryIndex( pSquadmate );
 			const TacticalAwarenessEntry_t *pEntry = GameSystemTacticalAwareness()->GetTacticalAwarenessEntryByIndex( iDestNode, iEntry );
 			if ( pEntry )
 			{
-				float flDistance = pEntry->m_flDistance;
-				float flPenalty = 0.0f;
+				float flDistance = Clamp( pEntry->m_flDistance, 0.0f, 512.0f );
+				float flFacing = 0.0f;
 				if ( IsFinite( pEntry->m_flDot ) )
-				{
-					flDistance = Clamp( flDistance, 0.0f, 512.0f );
-					flPenalty = ( pEntry->m_flDot + 1.0f ) * 0.5f * ( 512.0f - flDistance );
-				}
-				flCost += flPenalty;
+					flFacing = ( pEntry->m_flDot + 1.0f ) * 0.5f;
+
+				float flPenalty = ( 512.0f - flDistance ) / 512.0f * flFacing;
+				float flVisible = IsFinite( pEntry->m_flDot ) ? 1.0 : 0.0;
+				flCost += flVisible * flPenalty * 512.0f;
 			}
 		}
 	}
@@ -504,22 +504,21 @@ bool CAI_BaseMarine::MovementCost( int moveType, const Vector &vecStart, const V
 		if ( !pEntry )
 			continue;
 
-		float flDistance = pEntry->m_flDistance;
-		float flPenalty = 0.0f;
-		if ( IsFinite( pEntry->m_flDot ) )
-		{
-			flDistance = Clamp( flDistance, 0.0f, 4096.0f );
-			float flDot = MAX( pEntry->m_flDot, 0.0f );
-			flPenalty = sqrtf( flDot ) * ( 4096.0f - flDistance );
-		}
+		float flDistance = Clamp( pEntry->m_flDistance, 0.0f, 4096.0f );
+		float flFacing = IsFinite( pEntry->m_flDot ) ? powf( MAX( 0.0f, pEntry->m_flDot ), 0.5f ) : 0.0f;
 
+		float flWeight = ( 4096.0f - flDistance ) / 4096.0f * flFacing;
+		float flVisible = IsFinite( pEntry->m_flDot ) ? 1.0 : 0.0;
+		float flPenalty = flVisible * flWeight * 4096.0f;
 		flCost += ( pEnemy == GetEnemy() ? 1.0f : 0.375f ) * flPenalty;
 
 		if ( flPenalty > 3072.0f )
-		if ( RandomFloat( 0.0f, 1.0f ) < ( flPenalty - 4097.0f ) * ( 3.5f / 4096.0f ) + 1.0f )
 		{
-			flCost = FLT_MAX;
-			break;
+			if ( RandomFloat( 0.0f, 1.0f ) < 1.0f - ( 4096.0f - flPenalty + 1.0f ) / 1024.0f * 0.875f )
+			{
+				flCost = FLT_MAX;
+				break;
+			}
 		}
 	}
 
@@ -1064,7 +1063,7 @@ bool CAI_BaseMarine::PickTacticalLookTarget( AILookTargetArgs_t *pArgs )
 {
 	CBaseEntity *pEnemy = GetEnemy();
 	Vector vecSuppressionPoint = GetSuppressionPoint();
-	bool bEnemyIsValidHeadTarget = ( pEnemy && ValidHeadTarget( pEnemy->EyePosition() ) );
+	unsigned char bEnemyIsValidHeadTarget = ( pEnemy && ValidHeadTarget( pEnemy->EyePosition() ) );
 
 	if ( bEnemyIsValidHeadTarget && FVisible( pEnemy ) )
 	{
@@ -1318,28 +1317,30 @@ void CAI_BaseMarine::Event_Killed( const CTakeDamageInfo &info )
 	// if I was killed before I could finish throwing my grenade, drop
 	// a grenade item that the player can retrieve.
 	if ( GetActivity() == ACT_RANGE_ATTACK2 )
-	if ( m_iLastAnimEventHandled != COMBINE_AE_GREN_TOSS )
 	{
-		// Drop the grenade as an item.
-		Vector vecStart;
-		GetAttachment( "anim_attachment_LH", vecStart );
-
-		CBaseEntity *pItem = DropItem( "weapon_frag", vecStart, RandomAngle(0,360) );
-
-		if ( pItem )
+		if ( m_iLastAnimEventHandled != COMBINE_AE_GREN_TOSS )
 		{
-			IPhysicsObject *pObj = pItem->VPhysicsGetObject();
+			// Drop the grenade as an item.
+			Vector vecStart;
+			GetAttachment( "anim_attachment_LH", vecStart );
 
-			if ( pObj )
+			CBaseEntity *pItem = DropItem( "weapon_frag", vecStart, RandomAngle(0,360) );
+
+			if ( pItem )
 			{
-				Vector			vel;
-				vel.x = random->RandomFloat( -100.0f, 100.0f );
-				vel.y = random->RandomFloat( -100.0f, 100.0f );
-				vel.z = random->RandomFloat( 800.0f, 1200.0f );
-				AngularImpulse	angImp	= RandomAngularImpulse( -300.0f, 300.0f );
+				IPhysicsObject *pObj = pItem->VPhysicsGetObject();
 
-				vel[2] = 0.0f;
-				pObj->AddVelocity( &vel, &angImp );
+				if ( pObj )
+				{
+					Vector			vel;
+					vel.x = random->RandomFloat( -100.0f, 100.0f );
+					vel.y = random->RandomFloat( -100.0f, 100.0f );
+					vel.z = random->RandomFloat( 800.0f, 1200.0f );
+					AngularImpulse	angImp	= RandomAngularImpulse( -300.0f, 300.0f );
+
+					vel[2] = 0.0f;
+					pObj->AddVelocity( &vel, &angImp );
+				}
 			}
 		}
 	}
@@ -1990,14 +1991,16 @@ bool CAI_BaseMarine::CheckCanAltFireTarget( const Vector &vecTarget )
 	}
 
 	if ( m_pSquad )
-	if ( m_pSquad->SquadMemberInRange( vecTarget, 320 ) )
 	{
-		// Don't check again for a while.
-		m_flNextGrenadeCheck = gpGlobals->curtime + 1;
+		if ( m_pSquad->SquadMemberInRange( vecTarget, 320 ) )
+		{
+			// Don't check again for a while.
+			m_flNextGrenadeCheck = gpGlobals->curtime + 1;
 
-		// Tell my squad members to clear out so I can get a grenade in
-		CSoundEnt::InsertSound( SOUND_MOVE_AWAY | SOUND_CONTEXT_COMBINE_ONLY, vecTarget, 320, 0.125 );
-		return false;
+			// Tell my squad members to clear out so I can get a grenade in
+			CSoundEnt::InsertSound( SOUND_MOVE_AWAY | SOUND_CONTEXT_COMBINE_ONLY, vecTarget, 320, 0.125 );
+			return false;
+		}
 	}
 
 	Vector vecSrc = EyePosition();
@@ -2066,17 +2069,17 @@ int CAI_BaseMarine::TranslateSchedule( int scheduleType )
 {
 	switch( scheduleType )
 	{
-	case SCHED_TAKE_COVER_FROM_ENEMY:
-	case SCHED_STANDOFF:
-		{
-			return SCHED_MARINE_PLAY_CAT_AND_MOUSE;
-		}
 	case SCHED_MELEE_ATTACK1:
 		{
 			if ( RandomFloat( 0.0f, 1.0f ) < 0.5f )
 				return SCHED_MARINE_PLAY_CAT_AND_MOUSE;
 		}
 		break;
+	case SCHED_TAKE_COVER_FROM_ENEMY:
+	case SCHED_STANDOFF:
+		{
+			return SCHED_MARINE_PLAY_CAT_AND_MOUSE;
+		}
 	case SCHED_TAKE_COVER_FROM_BEST_SOUND:
 		{
 			return SCHED_MARINE_TAKE_COVER_FROM_BEST_SOUND;
@@ -2138,35 +2141,35 @@ int CAI_BaseMarine::TranslateSchedule( int scheduleType )
 			}
 
 			CBaseEntity *pEnemy = GetEnemy();
-			float flDist = pEnemy ? ( EyePosition() - pEnemy->EyePosition() ).Length() : MAX_TRACE_LENGTH;
-			int nCloseBonus = ( flDist < 192.0f ) ? g_pGameRules->GetSkillLevel() * 9 : 0;
-			int nRoll = RandomInt( 0, 100 );
-			int nSkill = g_pGameRules->GetSkillLevel();
+			float flDist = pEnemy ? EyePosition().DistTo( pEnemy->EyePosition() ) : MAX_TRACE_LENGTH;
+			int nCloseBonus = ( pEnemy && flDist < 192.0f ) ? g_pGameRules->GetSkillLevel() * 9 : 0;
+			bool bThrowGrenade = RandomInt( 0, 100 ) < 35 + ( g_pGameRules->GetSkillLevel() - 1 ) * 7 + nCloseBonus;
 
-			if ( IsGrenadier() && CanGrenadeEnemy() && OccupyStrategySlot( SQUAD_SLOT_GRENADE1 ) && nRoll < nCloseBonus + 35 + ( nSkill - 1 ) * 7 )
+			if ( IsGrenadier() && CanGrenadeEnemy() && OccupyStrategySlot( SQUAD_SLOT_GRENADE1 ) && bThrowGrenade )
 				return SCHED_MARINE_RANGE_ATTACK2;
 
-			float flRange = RandomFloat( 256.0f, 768.0f );
-			float flVisibility = ( pEnemy && FVisible( pEnemy ) ) ? 1.0f : 0.25f;
-			float flFraction = Clamp( flDist / ( flVisibility * flRange ), 0.0f, 1.0f );
+			float flRange = RandomFloat( 256.0f, 768.0f ) * ( ( pEnemy && FVisible( pEnemy ) ) ? 1.0f : 0.25f );
+			float flCloseness = 1.0f - Clamp( flDist / flRange, 0.0f, 1.0f );
 
-			if ( RandomFloat( 0.0f, 1.0f ) < 1.0f - flFraction )
+			if ( RandomFloat( 0.0f, 1.0f ) < flCloseness )
 				return SCHED_MARINE_PLAY_CAT_AND_MOUSE;
 
-			if ( RandomFloat( 0.0f, 1.0f ) < flFraction * 0.25f )
+			if ( RandomFloat( 0.0f, 1.0f ) < ( 1.0f - flCloseness ) * 0.25f )
 				return SCHED_MARINE_SUPPRESSION_PROTOCOL_ELOF_ENEMY;
 
-			return ( RandomFloat( 0.0f, 1.0f ) < 0.5f ) ? SCHED_MARINE_SUPPRESSION_PROTOCOL_ELOF_FLANK_ARC_TO_ENEMY_LOS : SCHED_MARINE_SUPPRESSION_PROTOCOL_ELOF_FLANK_RADIUS_TO_ENEMY_LOS;
+			if ( RandomFloat( 0.0f, 1.0f ) < 0.5f )
+				return SCHED_MARINE_SUPPRESSION_PROTOCOL_ELOF_FLANK_ARC_TO_ENEMY_LOS;
+
+			return SCHED_MARINE_SUPPRESSION_PROTOCOL_ELOF_FLANK_RADIUS_TO_ENEMY_LOS;
 		}
 		break;
 	case SCHED_HIDE_AND_RELOAD:
 		{
 			CBaseEntity *pEnemy = GetEnemy();
-			int nCloseBonus = ( pEnemy && ( EyePosition() - pEnemy->EyePosition() ).LengthSqr() < Square( 192.0f ) ) ? g_pGameRules->GetSkillLevel() * 9 : 0;
-			int nRoll = RandomInt( 0, 100 );
-			int nSkill = g_pGameRules->GetSkillLevel();
+			int nCloseBonus = ( pEnemy && EyePosition().DistToSqr( pEnemy->EyePosition() ) < Square( 192.0f ) ) ? g_pGameRules->GetSkillLevel() * 9 : 0;
+			bool bThrowGrenade = RandomInt( 0, 100 ) < 35 + ( g_pGameRules->GetSkillLevel() - 1 ) * 7 + nCloseBonus;
 
-			if( CanGrenadeEnemy() && OccupyStrategySlot( SQUAD_SLOT_GRENADE1 ) && nRoll < nCloseBonus + 35 + ( nSkill - 1 ) * 7 )
+			if( CanGrenadeEnemy() && OccupyStrategySlot( SQUAD_SLOT_GRENADE1 ) && bThrowGrenade )
 			{
 				// If I COULD throw a grenade and I need to reload, I might throw a grenade before I hide to reload.
 				return SCHED_MARINE_GRENADE_AND_RELOAD;
@@ -2193,12 +2196,11 @@ int CAI_BaseMarine::TranslateSchedule( int scheduleType )
 			}
 
 			CBaseEntity *pEnemy = GetEnemy();
-			float flDist = pEnemy ? ( EyePosition() - pEnemy->EyePosition() ).Length() : MAX_TRACE_LENGTH;
-			int nCloseBonus = ( flDist < 192.0f ) ? g_pGameRules->GetSkillLevel() * 9 : 0;
-			int nRoll = RandomInt( 0, 100 );
-			int nSkill = g_pGameRules->GetSkillLevel();
+			float flDist = pEnemy ? EyePosition().DistTo( pEnemy->EyePosition() ) : MAX_TRACE_LENGTH;
+			int nCloseBonus = ( pEnemy && flDist < 192.0f ) ? g_pGameRules->GetSkillLevel() * 9 : 0;
+			bool bThrowGrenade = RandomInt( 0, 100 ) < 35 + ( g_pGameRules->GetSkillLevel() - 1 ) * 7 + nCloseBonus;
 
-			if ( IsGrenadier() && CanGrenadeEnemy() && OccupyStrategySlot( SQUAD_SLOT_GRENADE1 ) && nRoll < nCloseBonus + 35 + ( nSkill - 1 ) * 7 )
+			if ( IsGrenadier() && CanGrenadeEnemy() && OccupyStrategySlot( SQUAD_SLOT_GRENADE1 ) && bThrowGrenade )
 				return SCHED_MARINE_RANGE_ATTACK2;
 
 			if ( IsCrouching() || ( CrouchIsDesired() && !HasCondition( COND_HEAVY_DAMAGE ) ) )
@@ -2230,17 +2232,17 @@ int CAI_BaseMarine::TranslateSchedule( int scheduleType )
 				Stand();
 			}
 
-			float flRange = RandomFloat( 256.0f, 768.0f );
-			float flVisibility = ( pEnemy && FVisible( pEnemy ) ) ? 1.0f : 0.25f;
-			float flFraction = Clamp( flDist / ( flVisibility * flRange ), 0.0f, 1.0f );
-
-			if ( RandomFloat( 0.0f, 1.0f ) < 1.0f - flFraction )
+			float flRange = RandomFloat( 256.0f, 768.0f ) * ( ( pEnemy && FVisible( pEnemy ) ) ? 1.0f : 0.25f );
+			if ( RandomFloat( 0.0f, 1.0f ) < 1.0f - Clamp( flDist / flRange, 0.0f, 1.0f ) )
 				return SCHED_MARINE_PLAY_CAT_AND_MOUSE;
 
 			if ( ( CapabilitiesGet() & bits_CAP_MOVE_SHOOT ) && RandomFloat( 0.0f, 1.0f ) < ( ( g_pGameRules->GetSkillLevel() - 1 ) + 1.0f ) * 0.15625f )
 				return TranslateSchedule( SCHED_ESTABLISH_LINE_OF_FIRE );
 
-			return ( RandomFloat( 0.0f, 1.0f ) < 0.5f ) ? SCHED_MARINE_RANGE_ATTACK1_MOVE_RANDOM_NODE : SCHED_MARINE_RANGE_ATTACK1_MOVE_COVER_FROM_ORIGIN;
+			if ( RandomFloat( 0.0f, 1.0f ) < 0.5f )
+				return SCHED_MARINE_RANGE_ATTACK1_MOVE_RANDOM_NODE;
+
+			return SCHED_MARINE_RANGE_ATTACK1_MOVE_COVER_FROM_ORIGIN;
 		}
 	case SCHED_RANGE_ATTACK2:
 		{
@@ -2319,23 +2321,27 @@ float CAI_BaseMarine::GetMovementSpeedScale() const
 	Activity activity = const_cast<CAI_BaseMarine *>( this )->GetActivity();
 	bool bWalk = ( activity == ACT_WALK || activity == ACT_WALK_AIM || activity == ACT_WALK_CROUCH || activity == ACT_WALK_CROUCH_AIM );
 	bool bRun = ( activity == ACT_RUN || activity == ACT_RUN_AIM || activity == ACT_RUN_CROUCH || activity == ACT_RUN_CROUCH_AIM || activity == ACT_RUN_PROTECTED );
-	if ( m_NPCState == NPC_STATE_SCRIPT || ( !bWalk && !bRun ) )
-		return 1.0f;
+	float flScale = 1.0f;
 
-	float flCurTime = gpGlobals->curtime;
-	float flRecoveryTime = bWalk ? 1.25f : 0.625f;
-	float flTimeSinceTag = flCurTime - m_flLastMovementTagTime;
-	if ( flTimeSinceTag >= flRecoveryTime )
-		return 1.0f;
+	if ( m_NPCState != NPC_STATE_SCRIPT && ( bWalk || bRun ) )
+	{
+		float flCurTime = gpGlobals->curtime;
+		float flRecoveryTime = bWalk ? 1.25f : 0.625f;
+		float flTimeSinceTag = flCurTime - m_flLastMovementTagTime;
+		if ( flTimeSinceTag >= flRecoveryTime )
+			return 1.0f;
 
-	float flSkill = Clamp( g_pGameRules ? (float)g_pGameRules->GetSkillLevel() : 1.0f, 1.0f, 3.0f );
+		float flSkill = Clamp( g_pGameRules ? (float)g_pGameRules->GetSkillLevel() : 1.0f, 1.0f, 3.0f );
 
-	float flFraction = ( sqrtf( flSkill ) * flTimeSinceTag ) / flRecoveryTime;
-	if ( flFraction >= 1.0f )
-		return 1.0f;
+		float flFraction = ( sqrtf( flSkill ) * flTimeSinceTag ) / flRecoveryTime;
+		if ( flFraction >= 1.0f )
+			return 1.0f;
 
-	flFraction = Clamp( flFraction, 1.0f / 256.0f, 1.0f );
-	return ( ( flFraction + 1.0f ) * flFraction * 0.5f - sqrtf( flFraction ) ) / flSkill + sqrtf( flFraction );
+		flFraction = Clamp( flFraction, 1.0f / 256.0f, 1.0f );
+		flScale = ( ( flFraction * flFraction + flFraction ) * 0.5f - sqrtf( flFraction ) ) / flSkill + sqrtf( flFraction );
+	}
+
+	return flScale;
 }
 
 //-----------------------------------------------------------------------------
@@ -2729,6 +2735,213 @@ void CAI_BaseMarine::StartTask( const Task_t *pTask )
 
 	switch ( pTask->iTask )
 	{
+	case TASK_GET_PATH_TO_ENEMY:
+	case TASK_GET_PATH_TO_ENEMY_LKP:
+	case TASK_GET_CHASE_PATH_TO_ENEMY:
+	case TASK_GET_PATH_TO_ENEMY_LKP_LOS:
+	case TASK_GET_PATH_TO_ENEMY_CORPSE:
+	case TASK_GET_PATH_TO_PLAYER:
+	case TASK_GET_PATH_TO_ENEMY_LOS:
+	case TASK_GET_FLANK_RADIUS_PATH_TO_ENEMY_LOS:
+	case TASK_GET_FLANK_ARC_PATH_TO_ENEMY_LOS:
+	case TASK_GET_PATH_TO_RANGE_ENEMY_LKP_LOS:
+	case TASK_FIND_COVER_FROM_BEST_SOUND:
+	case TASK_FIND_LATERAL_COVER_FROM_ENEMY:
+	case TASK_FIND_NODE_COVER_FROM_ENEMY:
+	case TASK_FIND_NEAR_NODE_COVER_FROM_ENEMY:
+	case TASK_FIND_FAR_NODE_COVER_FROM_ENEMY:
+	case TASK_FIND_COVER_FROM_ORIGIN:
+		{
+			CBaseEntity *pEnemy = GetEnemy();
+			m_vSavePosition = pEnemy ? pEnemy->GetAbsOrigin() : GetAbsOrigin();
+			GetNavigator()->ClearGoal();
+			BaseClass::StartTask( pTask );
+		}
+		break;
+
+	case TASK_MARINE_FACE_TOSS_DIR:
+		break;
+
+	case TASK_MARINE_PLAY_CAT_AND_MOUSE:
+		{
+			GetNavigator()->ClearGoal();
+			Remember( bits_MEMORY_INCOVER );
+
+			m_bForceHidingUpdate = true;
+			m_bSavedIsVisibleByEnemyWhileHiding = true;
+
+			SetWait( pTask->flTaskData < 0.0625f ? RandomFloat( 2.25f, 3.375f ) : pTask->flTaskData );
+		}
+		break;
+
+	case TASK_RELOAD:
+		{
+			if ( IsPlayingReloadingGesture() )
+				return;
+
+			CheckAmmo();
+
+			if ( HasCondition( COND_NO_PRIMARY_AMMO ) || HasCondition( COND_LOW_PRIMARY_AMMO ) )
+			{
+				Activity reloadGesture = TranslateActivity( ACT_GESTURE_RELOAD );
+				if ( reloadGesture != ACT_INVALID && HaveSequenceForActivity( reloadGesture ) )
+				{
+					Stand();
+
+					int iLayer = AddGesture( reloadGesture );
+					SetLayerPriority( iLayer, 250 );
+
+					float flDuration = GetLayerDuration( iLayer );
+					m_MoveAndShootOverlay.SuspendMoveAndShoot( flDuration );
+					GetShotRegulator()->FireNoEarlierThan( m_flWaitFinished );
+
+					ChainStartTask( TASK_MARINE_PLAY_CAT_AND_MOUSE, flDuration );
+					return;
+				}
+
+				TaskFail( FAIL_BAD_ACTIVITY );
+				break;
+			}
+
+			TaskComplete();
+		}
+		break;
+
+	case TASK_MARINE_RESTRAINED_ADVANCE:
+		{
+			float flRunChance = RandomFloat( 0.0f, 1.0f ) < ( ( g_pGameRules->GetSkillLevel() - 1 ) * 0.125f + 0.375f ) * ( HasShotgun() ? 0.5f : 1.0f ) ? 1 : 0;
+			m_bShouldRunWhileAdvancing = RandomFloat( 0.0f, 1.0f ) < flRunChance;
+			m_flRestrainedAdvancePeriod = RandomFloat( 2.25f, 3.375f ) * ( m_bShouldRunWhileAdvancing ? 1.0f : 1.375f );
+
+			ChainStartTask( m_bShouldRunWhileAdvancing ? TASK_RUN_PATH_TIMED : TASK_WALK_PATH_TIMED, m_flRestrainedAdvancePeriod );
+		}
+		break;
+
+	case TASK_MARINE_TRY_COURAGEOUS_FAILURE:
+		{
+			float flHealthFraction = (float)GetHealth() / (float)GetMaxHealth();
+			if ( RandomFloat( 0.0f, 1.0f ) < ( 1.0f + ( 1.0f - flHealthFraction ) ) * 0.4375f )
+			{
+				TaskComplete();
+			}
+			else
+			{
+				TaskFail( "Courageous Failure!" );
+			}
+		}
+		break;
+
+	case TASK_MARINE_STORE_REASONABLE_SUPPRESSION_POINT_IN_SAVEPOSITION:
+		{
+			Vector vecSuppressionPoint = m_vecLastReasonableSuppressionPoint;
+			if ( IsValidPoint( vecSuppressionPoint ) )
+			{
+				m_vSavePosition = vecSuppressionPoint;
+				TaskComplete();
+			}
+			else
+			{
+				TaskFail( FAIL_NO_SHOOT );
+			}
+		}
+		break;
+
+	case TASK_MARINE_SUPPRESSION_PROTOCOL:
+		{
+			Vector vecSuppressionPoint = GetSuppressionPoint();
+			if ( IsValidPoint( vecSuppressionPoint ) && CanThrowGrenade( vecSuppressionPoint ) )
+			{
+				AlertNearbyBuddies();
+				SpeakIfAllowed( "TLK_HG_THROW" );
+				ChainStartTask( TASK_PLAY_SEQUENCE, ACT_RANGE_ATTACK2 );
+				return;
+			}
+
+			TaskComplete();
+		}
+		break;
+
+	case TASK_MOVE_AWAY_PATH:
+		CAI_BaseHumanoid::StartTask( pTask );
+		break;
+
+	case TASK_MARINE_SPEAK_GREN_SENTENCE:
+		AlertNearbyBuddies();
+		SpeakIfAllowed( "TLK_HG_GREN" );
+		TaskComplete();
+		break;
+
+	case TASK_MARINE_SPEAK_ALERT_SENTENCE:
+		AlertNearbyBuddies();
+		SpeakIfAllowed( "TLK_HG_ALERT" );
+		TaskComplete();
+		break;
+
+	case TASK_MARINE_SPEAK_THROW_SENTENCE:
+		AlertNearbyBuddies();
+		DeferSquadGrenades();
+		DeferSquadAlternativeFire();
+		SpeakIfAllowed( "TLK_HG_THROW" );
+		TaskComplete();
+		break;
+
+	case TASK_MARINE_SPEAK_TAUNT_SENTENCE:
+		AlertNearbyBuddies();
+		SpeakIfAllowed( "TLK_HG_TAUNT" );
+		TaskComplete();
+		break;
+
+	case TASK_MARINE_SPEAK_IDLE_SENTENCE:
+		SpeakIfAllowed( "TLK_HG_IDLE" );
+		TaskComplete();
+		break;
+
+	case TASK_MARINE_SPEAK_ANSWER_SENTENCE:
+		SpeakIfAllowed( "TLK_HG_ANSWER" );
+		TaskComplete();
+		break;
+
+	case TASK_MARINE_SPEAK_HURTARM_SENTENCE:
+		AlertNearbyBuddies();
+		SpeakIfAllowed( "TLK_HG_HURTARM" );
+		TaskComplete();
+		break;
+
+	case TASK_MARINE_SPEAK_HURTLEG_SENTENCE:
+		AlertNearbyBuddies();
+		SpeakIfAllowed( "TLK_HG_HURTLEG" );
+		TaskComplete();
+		break;
+
+	case TASK_MARINE_SPEAK_MEDIC_SENTENCE:
+		AlertNearbyBuddies();
+		SpeakIfAllowed( "TLK_HG_MEDIC" );
+		TaskComplete();
+		break;
+
+	case TASK_MARINE_SPEAK_CHARGE_SENTENCE:
+		AlertNearbyBuddies();
+		SpeakIfAllowed( "TLK_HG_CHARGE" );
+		TaskComplete();
+		break;
+
+	case TASK_MARINE_SPEAK_QUEST_SENTENCE:
+		SpeakIfAllowed( "TLK_HG_QUEST" );
+		TaskComplete();
+		break;
+
+	case TASK_MARINE_SPEAK_COVER_SENTENCE:
+		AlertNearbyBuddies();
+		SpeakIfAllowed( "TLK_HG_COVER" );
+		TaskComplete();
+		break;
+
+	case TASK_MARINE_SPEAK_HEAR_COMBAT_SENTENCE:
+		AlertNearbyBuddies();
+		SpeakIfAllowed( "TLK_HG_HEAR_COMBAT" );
+		TaskComplete();
+		break;
+
 	case TASK_MARINE_SET_STANDING:
 		{
 			if ( pTask->flTaskData == 1.0f)
@@ -2849,30 +3062,6 @@ void CAI_BaseMarine::StartTask( const Task_t *pTask )
 			break;
 		}	
 
-	case TASK_GET_PATH_TO_ENEMY:
-	case TASK_GET_PATH_TO_ENEMY_LKP:
-	case TASK_GET_CHASE_PATH_TO_ENEMY:
-	case TASK_GET_PATH_TO_ENEMY_LKP_LOS:
-	case TASK_GET_PATH_TO_ENEMY_CORPSE:
-	case TASK_GET_PATH_TO_PLAYER:
-	case TASK_GET_PATH_TO_ENEMY_LOS:
-	case TASK_GET_FLANK_RADIUS_PATH_TO_ENEMY_LOS:
-	case TASK_GET_FLANK_ARC_PATH_TO_ENEMY_LOS:
-	case TASK_GET_PATH_TO_RANGE_ENEMY_LKP_LOS:
-	case TASK_FIND_COVER_FROM_BEST_SOUND:
-	case TASK_FIND_LATERAL_COVER_FROM_ENEMY:
-	case TASK_FIND_NODE_COVER_FROM_ENEMY:
-	case TASK_FIND_NEAR_NODE_COVER_FROM_ENEMY:
-	case TASK_FIND_FAR_NODE_COVER_FROM_ENEMY:
-	case TASK_FIND_COVER_FROM_ORIGIN:
-		{
-			CBaseEntity *pEnemy = GetEnemy();
-			m_vSavePosition = pEnemy ? pEnemy->GetAbsOrigin() : GetAbsOrigin();
-			GetNavigator()->ClearGoal();
-			BaseClass::StartTask( pTask );
-		}
-		break;
-
 	case TASK_RUN_PATH:
 	case TASK_WALK_PATH:
 	case TASK_WALK_PATH_TIMED:
@@ -2887,40 +3076,17 @@ void CAI_BaseMarine::StartTask( const Task_t *pTask )
 		Forget( bits_MEMORY_INCOVER );
 		BaseClass::StartTask( pTask );
 
-		if ( !IsCurSchedule( SCHED_TAKE_COVER_FROM_ENEMY ) )
+		if ( IsCurSchedule( SCHED_TAKE_COVER_FROM_ENEMY ) )
 		{
-			if ( GetHintNode() )
-			{
-				GetHintNode()->Unlock();
-			}
-		}
-		else if ( TaskIsComplete() )
-		{
-			if ( GetHintNode() )
+			if ( TaskIsComplete() && GetHintNode() )
 			{
 				GetHintNode()->Lock( this );
 			}
 		}
-		break;
-
-	case TASK_SMALL_FLINCH:
+		else if ( GetHintNode() )
 		{
-			Remember(bits_MEMORY_FLINCHED);
-			SetIdealActivity( GetFlinchActivity( false, false ) );
-			float flDuration = ( GetSequence() > 0 ) ? SequenceDuration() : 1.25f;
-			m_flNextFlinchTime = gpGlobals->curtime + ( flDuration + random->RandomFloat( 0.25f, 0.5f ) );
+			GetHintNode()->Unlock();
 		}
-		break;
-
-	case TASK_BIG_FLINCH:
-		{
-			SetIdealActivity( GetFlinchActivity( true, false ) );
-			float flDuration = ( GetSequence() > 0 ) ? SequenceDuration() : 1.5f;
-			m_flNextFlinchTime = gpGlobals->curtime + ( flDuration + random->RandomFloat( 0.375f, 0.75f ) );
-		}
-		break;
-
-	case TASK_MARINE_FACE_TOSS_DIR:
 		break;
 
 	case TASK_MARINE_GET_PATH_TO_FORCED_GREN_LOS:
@@ -2947,9 +3113,12 @@ void CAI_BaseMarine::StartTask( const Task_t *pTask )
 					found = true;
 			}
 
-			if ( !found && GetTacticalServices()->FindLos( vecEnemy, vecEnemyEye, flMinRange, flMaxRange, 1.0, &posLos ) )
+			if ( !found )
 			{
-				found = true;
+				if ( GetTacticalServices()->FindLos( vecEnemy, vecEnemyEye, flMinRange, flMaxRange, 1.0, &posLos ) )
+				{
+					found = true;
+				}
 			}
 
 			if ( !found )
@@ -2971,7 +3140,7 @@ void CAI_BaseMarine::StartTask( const Task_t *pTask )
 			// the enemy must be far enough away
 			if (GetEnemy() && (GetEnemy()->WorldSpaceCenter() - WorldSpaceCenter()).Length() > 512.0 )
 			{
-				m_flNextAttack = MAX( m_flNextAttack, gpGlobals->curtime + pTask->flTaskData );
+				m_flNextAttack = Max( gpGlobals->curtime + pTask->flTaskData, m_flNextAttack.Get() );
 			}
 		}
 		TaskComplete( );
@@ -3053,43 +3222,10 @@ void CAI_BaseMarine::StartTask( const Task_t *pTask )
 			m_nShots = 0;
 			if ( pWeapon )
 			{
-				m_nShots = Max( pWeapon->GetRandomBurst(), 1 );
-				m_flShotDelay = Max( pWeapon->GetFireRate( WEAPON_ATTACK_PRIMARY ), 0.03125f );
-				m_flStopAttackingTime = gpGlobals->curtime + RandomFloat( 0.125f, 0.375f ) + m_nShots * m_flShotDelay;
+				m_nShots = Max( 1, pWeapon->GetRandomBurst() );
+				m_flShotDelay = Max( 0.03125f, pWeapon->GetFireRate( WEAPON_ATTACK_PRIMARY ) );
+				m_flStopAttackingTime = gpGlobals->curtime + m_nShots * m_flShotDelay + RandomFloat( 0.125f, 0.375f );
 			}
-		}
-		break;
-
-	case TASK_RELOAD:
-		{
-			if ( IsPlayingReloadingGesture() )
-				return;
-
-			CheckAmmo();
-
-			if ( HasCondition( COND_NO_PRIMARY_AMMO ) || HasCondition( COND_LOW_PRIMARY_AMMO ) )
-			{
-				Activity reloadGesture = TranslateActivity( ACT_GESTURE_RELOAD );
-				if ( reloadGesture != ACT_INVALID && HaveSequenceForActivity( reloadGesture ) )
-				{
-					Stand();
-
-					int iLayer = AddGesture( reloadGesture );
-					SetLayerPriority( iLayer, 250 );
-
-					float flDuration = GetLayerDuration( iLayer );
-					m_MoveAndShootOverlay.SuspendMoveAndShoot( flDuration );
-					GetShotRegulator()->FireNoEarlierThan( m_flWaitFinished );
-
-					ChainStartTask( TASK_MARINE_PLAY_CAT_AND_MOUSE, flDuration );
-					break;
-				}
-
-				TaskFail( FAIL_BAD_ACTIVITY );
-				break;
-			}
-
-			TaskComplete();
 		}
 		break;
 
@@ -3109,161 +3245,25 @@ void CAI_BaseMarine::StartTask( const Task_t *pTask )
 		}
 		break;
 
-	case TASK_MARINE_SPEAK_GREN_SENTENCE:
-		AlertNearbyBuddies();
-		SpeakIfAllowed( "TLK_HG_GREN" );
-		TaskComplete();
-		break;
-
-	case TASK_MARINE_SPEAK_ALERT_SENTENCE:
-		AlertNearbyBuddies();
-		SpeakIfAllowed( "TLK_HG_ALERT" );
-		TaskComplete();
-		break;
-
-	case TASK_MARINE_SPEAK_THROW_SENTENCE:
-		AlertNearbyBuddies();
-		DeferSquadGrenades();
-		DeferSquadAlternativeFire();
-		SpeakIfAllowed( "TLK_HG_THROW" );
-		TaskComplete();
-		break;
-
-	case TASK_MARINE_SPEAK_TAUNT_SENTENCE:
-		AlertNearbyBuddies();
-		SpeakIfAllowed( "TLK_HG_TAUNT" );
-		TaskComplete();
-		break;
-
-	case TASK_MARINE_SPEAK_IDLE_SENTENCE:
-		SpeakIfAllowed( "TLK_HG_IDLE" );
-		TaskComplete();
-		break;
-
-	case TASK_MARINE_SPEAK_ANSWER_SENTENCE:
-		SpeakIfAllowed( "TLK_HG_ANSWER" );
-		TaskComplete();
-		break;
-
-	case TASK_MARINE_SPEAK_HURTARM_SENTENCE:
-		AlertNearbyBuddies();
-		SpeakIfAllowed( "TLK_HG_HURTARM" );
-		TaskComplete();
-		break;
-
-	case TASK_MARINE_SPEAK_HURTLEG_SENTENCE:
-		AlertNearbyBuddies();
-		SpeakIfAllowed( "TLK_HG_HURTLEG" );
-		TaskComplete();
-		break;
-
-	case TASK_MARINE_SPEAK_MEDIC_SENTENCE:
-		AlertNearbyBuddies();
-		SpeakIfAllowed( "TLK_HG_MEDIC" );
-		TaskComplete();
-		break;
-
-	case TASK_MARINE_SPEAK_CHARGE_SENTENCE:
-		AlertNearbyBuddies();
-		SpeakIfAllowed( "TLK_HG_CHARGE" );
-		TaskComplete();
-		break;
-
-	case TASK_MARINE_SPEAK_QUEST_SENTENCE:
-		SpeakIfAllowed( "TLK_HG_QUEST" );
-		TaskComplete();
-		break;
-
-	case TASK_MARINE_SPEAK_COVER_SENTENCE:
-		AlertNearbyBuddies();
-		SpeakIfAllowed( "TLK_HG_COVER" );
-		TaskComplete();
-		break;
-
-	case TASK_MARINE_SPEAK_HEAR_COMBAT_SENTENCE:
-		AlertNearbyBuddies();
-		SpeakIfAllowed( "TLK_HG_HEAR_COMBAT" );
-		TaskComplete();
-		break;
-
-	case TASK_MARINE_SUPPRESSION_PROTOCOL:
+	case TASK_SMALL_FLINCH:
 		{
-			Vector vecSuppressionPoint = GetSuppressionPoint();
-			if ( IsValidPoint( vecSuppressionPoint ) && CanThrowGrenade( vecSuppressionPoint ) )
-			{
-				AlertNearbyBuddies();
-				SpeakIfAllowed( "TLK_HG_THROW" );
-				ChainStartTask( TASK_PLAY_SEQUENCE, ACT_RANGE_ATTACK2 );
-				return;
-			}
-
-			TaskComplete();
+			Remember(bits_MEMORY_FLINCHED);
+			SetIdealActivity( GetFlinchActivity( false, false ) );
+			float flDuration = ( GetSequence() > 0 ) ? SequenceDuration() : 1.25f;
+			m_flNextFlinchTime = gpGlobals->curtime + flDuration + random->RandomFloat( 0.25f, 0.5f );
 		}
 		break;
 
-	case TASK_MARINE_STORE_REASONABLE_SUPPRESSION_POINT_IN_SAVEPOSITION:
+	case TASK_BIG_FLINCH:
 		{
-			if ( !IsValidPoint( m_vecLastReasonableSuppressionPoint ) )
-			{
-				TaskFail( FAIL_NO_SHOOT );
-				return;
-			}
-
-			m_vSavePosition = m_vecLastReasonableSuppressionPoint;
-			TaskComplete();
+			SetIdealActivity( GetFlinchActivity( true, false ) );
+			float flDuration = ( GetSequence() > 0 ) ? SequenceDuration() : 1.5f;
+			m_flNextFlinchTime = gpGlobals->curtime + flDuration + random->RandomFloat( 0.375f, 0.75f );
 		}
 		break;
 
-	case TASK_MARINE_TRY_COURAGEOUS_FAILURE:
-		{
-			float flHealthFraction = (float)m_iHealth / GetMaxHealth();
-			if ( RandomFloat( 0.0f, 1.0f ) >= ( 2.0f - flHealthFraction ) * 0.4375f )
-			{
-				TaskFail( "Courageous Failure!" );
-				return;
-			}
-
-			TaskComplete();
-		}
-		break;
-
-	case TASK_MARINE_RESTRAINED_ADVANCE:
-		{
-			float flRunChance = ( RandomFloat( 0.0f, 1.0f ) < ( ( g_pGameRules->GetSkillLevel() - 1 ) * 0.125f + 0.375f ) * ( HasShotgun() ? 0.5f : 1.0f ) ) ? 1.0f : 0.0f;
-			m_bShouldRunWhileAdvancing = RandomFloat( 0.0f, 1.0f ) < flRunChance;
-
-			float flPeriod = RandomFloat( 2.25f, 3.375f );
-			if ( m_bShouldRunWhileAdvancing )
-			{
-				m_flRestrainedAdvancePeriod = flPeriod;
-				ChainStartTask( TASK_RUN_PATH_TIMED, flPeriod );
-			}
-			else
-			{
-				m_flRestrainedAdvancePeriod = flPeriod * 1.375f;
-				ChainStartTask( TASK_WALK_PATH_TIMED, m_flRestrainedAdvancePeriod );
-			}
-		}
-		break;
-
-	case TASK_MARINE_PLAY_CAT_AND_MOUSE:
-		{
-			GetNavigator()->ClearGoal();
-			Remember( bits_MEMORY_INCOVER );
-
-			m_bForceHidingUpdate = true;
-			m_bSavedIsVisibleByEnemyWhileHiding = true;
-
-			SetWait( pTask->flTaskData >= 0.0625f ? pTask->flTaskData : RandomFloat( 2.25f, 3.375f ) );
-		}
-		break;
-
-	case TASK_MOVE_AWAY_PATH:
-		CAI_BaseHumanoid::StartTask( pTask );
-		break;
-
-	default: 
-		BaseClass:: StartTask( pTask );
+	default:
+		BaseClass::StartTask( pTask );
 		break;
 	}
 }
@@ -3275,6 +3275,166 @@ void CAI_BaseMarine::RunTask( const Task_t *pTask )
 {
 	switch ( pTask->iTask )
 	{
+	case TASK_RELOAD:
+	case TASK_MARINE_PLAY_CAT_AND_MOUSE:
+		{
+			CBaseEntity *pEnemy = GetEnemy();
+			Vector vecSuppressionPoint = GetSuppressionPoint();
+
+			bool bVisible;
+			if ( pEnemy && pEnemy->FVisible( this ) )
+			{
+				bVisible = true;
+				m_flLastTimeVisibleByEnemyWhileHiding = gpGlobals->curtime;
+			}
+			else
+			{
+				bVisible = false;
+			}
+
+			if ( m_bSavedIsVisibleByEnemyWhileHiding != bVisible || m_bForceHidingUpdate )
+			{
+				m_bForceHidingUpdate = false;
+
+				if ( bVisible )
+				{
+					float flRunChance = RandomFloat( 0.0f, 1.0f ) < ( ( g_pGameRules->GetSkillLevel() - 1 ) * 0.125f + 0.375f ) * ( HasShotgun() ? 0.5f : 1.0f ) ? 1 : 0;
+					m_bShouldRunWhileAdvancing = RandomFloat( 0.0f, 1.0f ) < flRunChance;
+
+					GetNavigator()->ClearGoal();
+					Forget( bits_MEMORY_INCOVER );
+					GetNavigator()->SetMovementActivity( m_bShouldRunWhileAdvancing ? ACT_RUN : ACT_WALK );
+
+					Vector vecCoverPos;
+					if ( !GetTacticalServices()->FindCoverPos( pEnemy->GetAbsOrigin(), pEnemy->EyePosition(), 64, 256, &vecCoverPos ) && !FindCoverPos( pEnemy, &vecCoverPos ) )
+					{
+						vecCoverPos.Invalidate();
+					}
+
+					bool bGoalSet = false;
+					if ( IsValidPoint( vecCoverPos ) )
+					{
+						const AI_NavGoal_t &goal = AI_NavGoal_t( vecCoverPos );
+						bGoalSet = GetNavigator()->SetGoal( goal, AIN_CLEAR_PREVIOUS_STATE );
+					}
+
+					if ( !bGoalSet )
+					{
+						if ( !GetNavigator()->SetRandomGoal( 384.0f ) )
+						{
+							Vector vecDir;
+							QAngle angles = GetLocalAngles();
+							angles.y = GetMotor()->GetIdealYaw() + 271.0f;
+							AngleVectors( angles, &vecDir );
+							if ( !GetNavigator()->SetVectorGoal( vecDir, 256, 64, true ) )
+							{
+								float flYaw = (float)( ( (int)( GetMotor()->GetIdealYaw() + 180.0f ) % 360 + 360 ) % 360 );
+								if ( flYaw < 45.0f || flYaw >= 315.0f )
+									angles.y = 0.0f;
+								else if ( flYaw < 135.0f )
+									angles.y = 90.0f;
+								else if ( flYaw < 225.0f )
+									angles.y = 180.0f;
+								else
+									angles.y = 270.0f;
+
+								AngleVectors( angles, &vecDir );
+								GetNavigator()->SetVectorGoal( vecDir, 128, 16, false );
+							}
+						}
+					}
+
+					GetNavigator()->SetArrivalDirection( pEnemy );
+					GetNavigator()->SetArrivalDistance( 32.0f );
+					m_bSavedIsVisibleByEnemyWhileHiding = bVisible;
+				}
+				else if ( gpGlobals->curtime > m_flLastTimeVisibleByEnemyWhileHiding + 0.375f )
+				{
+					GetNavigator()->ClearGoal();
+					Remember( bits_MEMORY_INCOVER );
+
+					if ( pTask->iTask == TASK_MARINE_PLAY_CAT_AND_MOUSE )
+					{
+						m_flNextAttack = gpGlobals->curtime;
+
+						if ( IsValidPoint( vecSuppressionPoint ) && CanThrowGrenade( vecSuppressionPoint ) )
+						{
+							AlertNearbyBuddies();
+							SpeakIfAllowed( "TLK_HG_THROW" );
+							SetIdealActivity( ACT_RANGE_ATTACK2 );
+							DeferSquadGrenades();
+							m_flNextAttack += 1.5f;
+						}
+
+						CBaseCombatWeapon *pWeapon = GetActiveWeapon();
+						m_nShots = 0;
+						if ( pWeapon )
+						{
+							m_nShots = Max( 1, pWeapon->m_iClip1.Get() );
+							m_flShotDelay = Max( 0.03125f, pWeapon->GetFireRate( WEAPON_ATTACK_PRIMARY ) );
+							AlertNearbyBuddies();
+							SpeakIfAllowed( "TLK_HG_TAUNT" );
+						}
+					}
+
+					m_bSavedIsVisibleByEnemyWhileHiding = false;
+				}
+			}
+
+			if ( pEnemy )
+			{
+				Vector vecTarget = GetEnemyLKP();
+				if ( ValidHeadTarget( pEnemy->EyePosition() ) && FVisible( pEnemy ) )
+				{
+					vecTarget = pEnemy->GetAbsOrigin();
+				}
+				else if ( IsValidPoint( vecSuppressionPoint ) )
+				{
+					vecTarget = vecSuppressionPoint;
+				}
+
+				GetMotor()->AddFacingTarget( vecTarget, 1.0f, 0.25f );
+
+				if ( pTask->iTask == TASK_MARINE_PLAY_CAT_AND_MOUSE && !GetNavigator()->IsGoalActive() && gpGlobals->curtime >= m_flNextAttack )
+				{
+					Vector los = vecTarget - GetAbsOrigin();
+					los.z = 0;
+					if ( BodyDirection2D().Dot( los.Normalized() ) > 0.9659258f )
+					{
+						if ( WeaponLOSCondition( EyePosition(), vecTarget + ( EyePosition() - GetAbsOrigin() ), false ) && m_nShots-- > 0 )
+						{
+							ResetIdealActivity( ACT_RANGE_ATTACK1 );
+							m_flNextAttack = gpGlobals->curtime + m_flShotDelay + ( RandomFloat( 0.0f, 1.0f ) < 0.125f ? 0.25f : 0.0f );
+						}
+					}
+				}
+			}
+
+			if ( GetNavigator()->GetGoalType() == GOALTYPE_NONE )
+			{
+				m_bSavedIsVisibleByEnemyWhileHiding = false;
+			}
+
+			if ( IsWaitFinished() )
+			{
+				GetNavigator()->ClearGoal();
+				TaskComplete();
+			}
+		}
+		break;
+
+	case TASK_MARINE_RESTRAINED_ADVANCE:
+		ChainRunTask( m_bShouldRunWhileAdvancing ? TASK_RUN_PATH_TIMED : TASK_WALK_PATH_TIMED, m_flRestrainedAdvancePeriod );
+		break;
+
+	case TASK_MARINE_SUPPRESSION_PROTOCOL:
+		ChainRunTask( TASK_PLAY_SEQUENCE, ACT_RANGE_ATTACK2 );
+		break;
+
+	case TASK_MOVE_AWAY_PATH:
+		CAI_BaseHumanoid::RunTask( pTask );
+		break;
+
 	case TASK_MARINE_CHASE_ENEMY_CONTINUOUSLY:
 		RunTaskChaseEnemyContinuously( pTask );
 		break;
@@ -3349,14 +3509,6 @@ void CAI_BaseMarine::RunTask( const Task_t *pTask )
 		}
 		break;
 
-	case TASK_MARINE_RESTRAINED_ADVANCE:
-		ChainRunTask( m_bShouldRunWhileAdvancing ? TASK_RUN_PATH_TIMED : TASK_WALK_PATH_TIMED, m_flRestrainedAdvancePeriod );
-		break;
-
-	case TASK_MARINE_SUPPRESSION_PROTOCOL:
-		ChainRunTask( TASK_PLAY_SEQUENCE, ACT_RANGE_ATTACK2 );
-		break;
-
 	case TASK_RANGE_ATTACK1:
 		{
 			AutoMovement( );
@@ -3386,11 +3538,9 @@ void CAI_BaseMarine::RunTask( const Task_t *pTask )
 			{
 				Vector los = vecTarget - GetAbsOrigin();
 				los.z = 0;
-				VectorNormalize( los );
-				Vector vecBodyDir = BodyDirection2D();
-				if ( DotProduct( los, vecBodyDir ) > 0.9659258f )
+				if ( BodyDirection2D().Dot( los.Normalized() ) > 0.9659258f )
 				{
-					if ( WeaponLOSCondition( EyePosition(), vecTarget + EyePosition() - GetAbsOrigin(), false ) && m_nShots-- > 0 )
+					if ( WeaponLOSCondition( EyePosition(), vecTarget + ( EyePosition() - GetAbsOrigin() ), false ) && m_nShots-- > 0 )
 					{
 						ResetIdealActivity( ACT_RANGE_ATTACK1 );
 						m_flNextAttack = gpGlobals->curtime + m_flShotDelay;
@@ -3401,153 +3551,8 @@ void CAI_BaseMarine::RunTask( const Task_t *pTask )
 		}
 		break;
 
-	case TASK_RELOAD:
-	case TASK_MARINE_PLAY_CAT_AND_MOUSE:
-		{
-			CBaseEntity *pEnemy = GetEnemy();
-			Vector vecSuppressionPoint = GetSuppressionPoint();
-
-			bool bVisible = false;
-			if ( pEnemy && pEnemy->FVisible( this ) )
-			{
-				bVisible = true;
-				m_flLastTimeVisibleByEnemyWhileHiding = gpGlobals->curtime;
-			}
-
-			if ( bVisible != m_bSavedIsVisibleByEnemyWhileHiding || m_bForceHidingUpdate )
-			{
-				m_bForceHidingUpdate = false;
-
-				if ( !bVisible )
-				{
-					if ( gpGlobals->curtime > m_flLastTimeVisibleByEnemyWhileHiding + 0.375f )
-					{
-						GetNavigator()->ClearGoal();
-						Remember( bits_MEMORY_INCOVER );
-
-						if ( pTask->iTask == TASK_MARINE_PLAY_CAT_AND_MOUSE )
-						{
-							m_flNextAttack = gpGlobals->curtime;
-
-							if ( IsValidPoint( vecSuppressionPoint ) && CanThrowGrenade( vecSuppressionPoint ) )
-							{
-								AlertNearbyBuddies();
-								SpeakIfAllowed( "TLK_HG_THROW" );
-								SetIdealActivity( ACT_RANGE_ATTACK2 );
-								DeferSquadGrenades();
-								m_flNextAttack += 1.5f;
-							}
-
-							CBaseCombatWeapon *pWeapon = GetActiveWeapon();
-							m_nShots = 0;
-							if ( pWeapon )
-							{
-								m_nShots = MAX( pWeapon->m_iClip1, 1 );
-								m_flShotDelay = Max( pWeapon->GetFireRate( WEAPON_ATTACK_PRIMARY ), 0.03125f );
-								AlertNearbyBuddies();
-								SpeakIfAllowed( "TLK_HG_TAUNT" );
-							}
-						}
-
-						m_bSavedIsVisibleByEnemyWhileHiding = false;
-					}
-				}
-				else
-				{
-					float flRunChance = ( RandomFloat( 0.0f, 1.0f ) < ( ( g_pGameRules->GetSkillLevel() - 1 ) * 0.125f + 0.375f ) * ( HasShotgun() ? 0.5f : 1.0f ) ) ? 1.0f : 0.0f;
-					m_bShouldRunWhileAdvancing = RandomFloat( 0.0f, 1.0f ) < flRunChance;
-
-					GetNavigator()->ClearGoal();
-					Forget( bits_MEMORY_INCOVER );
-					GetNavigator()->SetMovementActivity( m_bShouldRunWhileAdvancing ? ACT_RUN : ACT_WALK );
-
-					Vector vecEnemyEye = pEnemy->EyePosition();
-					Vector vecCoverPos;
-					if ( !GetTacticalServices()->FindCoverPos( pEnemy->GetAbsOrigin(), vecEnemyEye, 64, 256, &vecCoverPos ) && !FindCoverPos( pEnemy, &vecCoverPos ) )
-					{
-						vecCoverPos.Invalidate();
-					}
-
-					if ( !IsValidPoint( vecCoverPos ) || !GetNavigator()->SetGoal( AI_NavGoal_t( vecCoverPos ), AIN_CLEAR_PREVIOUS_STATE ) )
-					{
-						if ( !GetNavigator()->SetRandomGoal( 384.0f ) )
-						{
-							Vector vecDir;
-							QAngle angles( GetLocalAngles().x, GetMotor()->GetIdealYaw() + 271.0f, GetLocalAngles().z );
-							AngleVectors( angles, &vecDir );
-							if ( !GetNavigator()->SetVectorGoal( vecDir, 256, 64, true ) )
-							{
-								float flYaw = (float)( ( (int)( GetMotor()->GetIdealYaw() + 180.0f ) % 360 + 360 ) % 360 );
-								if ( flYaw >= 45.0f && flYaw < 135.0f )
-									angles.y = 90.0f;
-								else if ( flYaw >= 135.0f && flYaw < 225.0f )
-									angles.y = 180.0f;
-								else if ( flYaw >= 225.0f && flYaw < 315.0f )
-									angles.y = 270.0f;
-								else
-									angles.y = 0.0f;
-
-								AngleVectors( angles, &vecDir );
-								GetNavigator()->SetVectorGoal( vecDir, 128, 16, false );
-							}
-						}
-					}
-
-					GetNavigator()->SetArrivalDirection( pEnemy );
-					GetNavigator()->SetArrivalDistance( 32.0f );
-					m_bSavedIsVisibleByEnemyWhileHiding = true;
-				}
-			}
-
-			if ( pEnemy )
-			{
-				Vector vecTarget = GetEnemyLKP();
-				if ( ValidHeadTarget( pEnemy->EyePosition() ) && FVisible( pEnemy ) )
-				{
-					vecTarget = pEnemy->GetAbsOrigin();
-				}
-				else if ( IsValidPoint( vecSuppressionPoint ) )
-				{
-					vecTarget = vecSuppressionPoint;
-				}
-
-				GetMotor()->AddFacingTarget( vecTarget, 1.0f, 0.25f );
-
-				if ( pTask->iTask == TASK_MARINE_PLAY_CAT_AND_MOUSE && !GetNavigator()->IsGoalActive() && gpGlobals->curtime >= m_flNextAttack )
-				{
-					Vector los = vecTarget - GetAbsOrigin();
-					los.z = 0;
-					VectorNormalize( los );
-					if ( DotProduct( los, BodyDirection2D() ) > 0.9659258f )
-					{
-						if ( WeaponLOSCondition( EyePosition(), vecTarget + EyePosition() - GetAbsOrigin(), false ) && m_nShots-- > 0 )
-						{
-							ResetIdealActivity( ACT_RANGE_ATTACK1 );
-							m_flNextAttack = gpGlobals->curtime + m_flShotDelay + ( RandomFloat( 0.0f, 1.0f ) < 0.125f ? 0.25f : 0.0f );
-						}
-					}
-				}
-			}
-
-			if ( GetNavigator()->GetGoalType() == GOALTYPE_NONE )
-			{
-				m_bSavedIsVisibleByEnemyWhileHiding = false;
-			}
-
-			if ( IsWaitFinished() )
-			{
-				GetNavigator()->ClearGoal();
-				TaskComplete();
-			}
-		}
-		break;
-
 	case TASK_FIND_COVER_FROM_ENEMY:
 		BaseClass::RunTask( pTask );
-		break;
-
-	case TASK_MOVE_AWAY_PATH:
-		CAI_BaseHumanoid::RunTask( pTask );
 		break;
 
 	default:
@@ -3785,13 +3790,17 @@ int CAI_BaseMarine::SelectFailSchedule( int failedSchedule, int failedTask, AI_T
 //=========================================================
 void CAI_BaseMarine::HandleAnimEvent( animevent_t *pEvent )
 {
+	bool bHandledEvent = false;
+
 	if (pEvent->type & AE_TYPE_NEWEVENTSYSTEM)
 	{
-		if ( pEvent->Event() == COMBINE_AE_BEGIN_ALTFIRE )
+		int nEvent = pEvent->Event();
+		if ( nEvent == COMBINE_AE_BEGIN_ALTFIRE )
 		{
 			EmitSound( "Weapon_CombineGuard.Special1" );
+			bHandledEvent = true;
 		}
-		else if ( pEvent->Event() == COMBINE_AE_ALTFIRE )
+		else if ( nEvent == COMBINE_AE_ALTFIRE )
 		{
 			if ( IsCommander() )
 			{
@@ -3804,16 +3813,17 @@ void CAI_BaseMarine::HandleAnimEvent( animevent_t *pEvent )
 				// Stop other squad members from firing alternative grenades for a while.
 				DeferSquadAlternativeFire();
 			}
+			bHandledEvent = true;
 		}
 		else
 		{
 			BaseClass::HandleAnimEvent( pEvent );
-			return;
 		}
 	}
 	else
 	{
-		switch( pEvent->event )
+		int nEvent = pEvent->Event();
+		switch( nEvent )
 		{
 		case COMBINE_AE_AIM:	
 			{
@@ -3836,18 +3846,18 @@ void CAI_BaseMarine::HandleAnimEvent( animevent_t *pEvent )
 					Vector vecMaxs = Vector( 16, 16, 16 );
 
 					Vector vecVelocity = VecCheckThrow( this, vecSrc, m_vecAlternativeFireTarget, flSpeed, flGravity, &vecMins, &vecMaxs );
-					if ( !vecVelocity.IsZero() )
+					Vector vecThrow = vecVelocity;
+					if ( vecVelocity.IsZero() )
 					{
-						CBlackMesaBaseDetonator::Create( DETENATOR_MP5_CONTACT, vecSrc, vec3_angle, vecVelocity, Vector( 512, RandomFloat( -256, 256 ), 0 ), this );
+						Vector vecDir = ( m_vecAlternativeFireTarget - vecSrc ).Normalized() * flSpeed;
+						vecDir.z += 96.0f;
+						vecThrow = vecDir;
 					}
-					else
-					{
-						Vector vecDir = m_vecAlternativeFireTarget - vecSrc;
-						VectorNormalize( vecDir );
-						vecVelocity = vecDir * flSpeed;
-						vecVelocity.z += 96.0f;
 
-						CBlackMesaBaseDetonator *pGrenade = CBlackMesaBaseDetonator::Create( DETENATOR_MP5_CONTACT, vecSrc, vec3_angle, vecVelocity, Vector( 512, RandomFloat( -256, 256 ), 0 ), this );
+					Vector vecSpin( 512, RandomFloat( -256, 256 ), 0 );
+					CBlackMesaBaseDetonator *pGrenade = CBlackMesaBaseDetonator::Create( DETENATOR_MP5_CONTACT, vecSrc, vec3_angle, vecThrow, vecSpin, this );
+					if ( vecVelocity.IsZero() )
+					{
 						DevMsg( "It was at this moment that Commander knew he screwed up\n" );
 						pGrenade->SetDamage( pGrenade->GetDamage() * 0.125f );
 						pGrenade->SetDamageRadius( pGrenade->GetDamageRadius() * 0.125f );
@@ -3855,6 +3865,7 @@ void CAI_BaseMarine::HandleAnimEvent( animevent_t *pEvent )
 
 					DeferSquadAlternativeFire();
 				}
+				bHandledEvent = true;
 				break;
 			}
 		case COMBINE_AE_RELOAD:
@@ -3868,6 +3879,7 @@ void CAI_BaseMarine::HandleAnimEvent( animevent_t *pEvent )
 			ClearCondition(COND_LOW_PRIMARY_AMMO);
 			ClearCondition(COND_NO_PRIMARY_AMMO);
 			ClearCondition(COND_NO_SECONDARY_AMMO);
+			bHandledEvent = true;
 			break;
 
 		case COMBINE_AE_GREN_TOSS:
@@ -3902,6 +3914,7 @@ void CAI_BaseMarine::HandleAnimEvent( animevent_t *pEvent )
 				// wait a random amount of time before even looking again to see if a grenade can be thrown.
 				m_flNextGrenadeCheck = gpGlobals->curtime + RandomFloat( 2, 5 ) - ( g_pGameRules->GetSkillLevel() - 1 ) * 0.75f;
 			}
+			bHandledEvent = true;
 			break;
 
 		case COMBINE_AE_GREN_LAUNCH:
@@ -3915,6 +3928,7 @@ void CAI_BaseMarine::HandleAnimEvent( animevent_t *pEvent )
 				// wait a random amount of time before shooting again
 				m_flNextGrenadeCheck = gpGlobals->curtime + RandomFloat( 2, 5 ) - ( g_pGameRules->GetSkillLevel() - 1 ) * 0.75f;
 			}
+			bHandledEvent = true;
 			break;
 
 		case COMBINE_AE_GREN_DROP:
@@ -3926,6 +3940,7 @@ void CAI_BaseMarine::HandleAnimEvent( animevent_t *pEvent )
 				pGrenade->SetDetonateTimer( npc_marines_grenade_throw_timer.GetFloat() );
 				m_iNumGrenades--;
 			}
+			bHandledEvent = true;
 			break;
 
 		case COMBINE_AE_KICK:
@@ -3955,19 +3970,25 @@ void CAI_BaseMarine::HandleAnimEvent( animevent_t *pEvent )
 				}			
 
 				SpeakIfAllowed( "TLK_HG_TAUNT" );
+				bHandledEvent = true;
 				break;
 			}
 
 		case COMBINE_AE_CAUGHT_ENEMY:
+			bHandledEvent = true;
 			break;
 
 		default:
 			BaseClass::HandleAnimEvent( pEvent );
-			return;
+			break;
+
 		}
 	}
 
-	m_iLastAnimEventHandled = pEvent->Event();
+	if ( bHandledEvent )
+	{
+		m_iLastAnimEventHandled = pEvent->Event();
+	}
 }
 
 //-----------------------------------------------------------------------------

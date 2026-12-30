@@ -187,9 +187,10 @@ public:
 				pent->SetAbsOrigin( vecSpawnPos );
 			}
 
-			if ( HasSpawnFlags( SF_NPCMAKER_ALWAYSUSERADIUS ) && !HasSpawnFlags( SF_XENPORTAL_RADIUS_SPAWN ) )
+			if ( HasSpawnFlags( SF_NPCMAKER_ALWAYSUSERADIUS ) )
 			{
-				PlaceNPCInRadius( pent );
+				if ( !HasSpawnFlags( SF_XENPORTAL_RADIUS_SPAWN ) )
+					PlaceNPCInRadius( pent );
 			}
 
 			if ( HasSpawnFlags( SF_NPCMAKER_FADE ) )
@@ -437,13 +438,11 @@ public:
 	{
 		if ( this->HasSpawnFlags( SF_NPCMAKER_ALWAYSUSERADIUS ) && this->HasSpawnFlags( SF_XENPORTAL_RADIUS_SPAWN ) )
 		{
-			CBaseEntity *pDestination = inputdata.pCaller ? ( inputdata.pCaller->GetOwnerEntity() ? inputdata.pCaller->GetOwnerEntity() : inputdata.pCaller ) : this;
-			this->MakePortalNPC( pDestination, true, m_vecSpawnPos );
+			this->MakePortalNPC( inputdata.pCaller ? ( inputdata.pCaller->GetOwnerEntity() ? inputdata.pCaller->GetOwnerEntity() : inputdata.pCaller ) : this, true, m_vecSpawnPos );
 		}
 		else
 		{
-			CBaseEntity *pDestination = inputdata.pCaller ? ( inputdata.pCaller->GetOwnerEntity() ? inputdata.pCaller->GetOwnerEntity() : inputdata.pCaller ) : this;
-			this->MakePortalNPC( pDestination, false, Vector( 0, 0, 0 ) );
+			this->MakePortalNPC( inputdata.pCaller ? ( inputdata.pCaller->GetOwnerEntity() ? inputdata.pCaller->GetOwnerEntity() : inputdata.pCaller ) : this, false, Vector( 0, 0, 0 ) );
 		}
 
 		m_nPendingChildren--;
@@ -512,12 +511,12 @@ END_DATADESC()
 
 LINK_ENTITY_TO_CLASS( env_xen_portal_template, CEnv_XenPortalTemplate );
 
-#ifdef LINUX
+#if defined( LINUX ) && !defined( PLATFORM_64BITS )
 COMPILE_TIME_ASSERT( sizeof( CEnv_XenPortalEffect ) == 904 );
 #endif
-#ifdef LINUX
+#if defined( LINUX ) && !defined( PLATFORM_64BITS )
 COMPILE_TIME_ASSERT( sizeof( CEnv_XenPortalMaker ) == 1116 );
 #endif
-#ifdef LINUX
+#if defined( LINUX ) && !defined( PLATFORM_64BITS )
 COMPILE_TIME_ASSERT( sizeof( CEnv_XenPortalTemplate ) == 1124 );
 #endif

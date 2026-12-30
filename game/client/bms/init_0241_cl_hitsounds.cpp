@@ -51,16 +51,28 @@ void CBlackMesaHitSounds::FireGameEvent( IGameEvent *event )
 	}
 
 	CGameRules *pRules = GameRules();
-	if ( !pRules || !pRules->IsMultiplayer() )
+	if ( !pRules )
+		return;
+
+	if ( !pRules->IsMultiplayer() )
 		return;
 
 	int iUserID = event->GetInt( "userid" );
 	int iAttackerID = event->GetInt( "attacker" );
 
-	if ( !V_strcmp( event->GetName(), "player_hurt" ) && event->GetInt( "health" ) <= 0 )
+	if ( !V_strcmp( event->GetName(), "player_hurt" ) )
+	{
+		if ( event->GetInt( "health" ) <= 0 )
+			return;
+	}
+
+	if ( iUserID == iAttackerID )
 		return;
 
-	if ( iUserID == iAttackerID || !iUserID || !iAttackerID )
+	if ( iUserID == 0 )
+		return;
+
+	if ( iAttackerID == 0 )
 		return;
 
 	C_BasePlayer *pLocalPlayer = C_BasePlayer::GetLocalPlayer();

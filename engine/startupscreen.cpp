@@ -9,12 +9,7 @@
 #include "mathlib/mathlib.h"
 #include "KeyValues.h"
 #include "filesystem.h"
-#ifdef BMS_WIN32
 #include "filesystem_engine.h"
-#define STARTUP_FILESYSTEM g_pFileSystem
-#else
-#define STARTUP_FILESYSTEM g_pFullFileSystem
-#endif
 #include "common.h"
 #include "tier1/strtools.h"
 #include "tier1/utlvector.h"
@@ -166,12 +161,12 @@ static FORCEINLINE bool IsPathInGameDirectory( char *szFullPath )
 static bool IsFileInGameDirectory( const char *pszFile )
 {
 #ifdef _MSC_VER
-	if ( !STARTUP_FILESYSTEM->FileExists( pszFile, "GAME" ) )
+	if ( !g_pFileSystem->FileExists( pszFile, "GAME" ) )
 		return false;
 #endif
 
 	char szFullPath[MAX_PATH];
-	if ( !STARTUP_FILESYSTEM->RelativePathToFullPath( pszFile, "GAME", szFullPath, sizeof( szFullPath ) ) )
+	if ( !g_pFileSystem->RelativePathToFullPath( pszFile, "GAME", szFullPath, sizeof( szFullPath ) ) )
 		return false;
 
 #ifdef BMS_WIN32
@@ -223,7 +218,7 @@ static void DrawImageLayer( KeyValues *pLayer, int nScreenWide, int nScreenTall,
 	{
 		char szMaterial[MAX_PATH];
 		V_snprintf( szMaterial, sizeof( szMaterial ), "materials/%s.vmt", pszImage );
-		if ( !STARTUP_FILESYSTEM->FileExists( szMaterial, "GAME" ) )
+		if ( !g_pFileSystem->FileExists( szMaterial, "GAME" ) )
 		{
 			Warning( "%s: no material %s for layer \"%s\"\n", STARTUP_SCREEN_FILE, szMaterial, pLayer->GetName() );
 			nTextureID = -1;
@@ -325,7 +320,9 @@ static void DrawTextLayer( KeyValues *pLayer, vgui::HFont hFont, int nScreenWide
 	g_pMatSystemSurface->DrawSetTextColor( GetLayerColor( pLayer ) );
 	for ( int i = 0; i < nLines; i++ )
 	{
-		g_pMatSystemSurface->DrawSetTextPos( x + RoundFloatToInt( ( nMaxWide - lines[i].m_nWide ) * flAlign ), y + RoundFloatToInt( i * flLineHeight ) );
+		int nLineX = x + RoundFloatToInt( ( nMaxWide - lines[i].m_nWide ) * flAlign );
+		int nLineY = y + RoundFloatToInt( i * flLineHeight );
+		g_pMatSystemSurface->DrawSetTextPos( nLineX, nLineY );
 		g_pMatSystemSurface->DrawPrintText( &szText[lines[i].m_nStart], lines[i].m_nLength );
 	}
 	g_pMatSystemSurface->DrawFlushText();
@@ -389,7 +386,7 @@ static void DrawStartupScreenLayers( KeyValues *pKV, const CUtlVector< vgui::HFo
 #ifndef _MSC_VER
 static bool IsLooseFileInGameDir( const char *pszFile )
 {
-	return STARTUP_FILESYSTEM->FileExists( pszFile, "GAME" ) && IsFileInGameDirectory( pszFile );
+	return g_pFileSystem->FileExists( pszFile, "GAME" ) && IsFileInGameDirectory( pszFile );
 }
 #endif
 
@@ -415,8 +412,8 @@ static bool StartupScreen_HasLooseFiles( KeyValues *pKV )
 
 #if defined( BMS_WIN32 )
 		char szFullPath[MAX_PATH];
-		if ( STARTUP_FILESYSTEM->FileExists( szMaterial, "GAME" ) &&
-			STARTUP_FILESYSTEM->RelativePathToFullPath( szMaterial, "GAME", szFullPath, sizeof( szFullPath ) ) &&
+		if ( g_pFileSystem->FileExists( szMaterial, "GAME" ) &&
+			g_pFileSystem->RelativePathToFullPath( szMaterial, "GAME", szFullPath, sizeof( szFullPath ) ) &&
 			IsPathInGameDirectory( szFullPath ) )
 			return false;
 		if ( IsFileInGameDirectory( szTexture ) )
@@ -448,7 +445,7 @@ static bool StartupScreen_HasLooseFiles( KeyValues *pKV )
 		return true;
 	if ( IsLooseFileInGameDir( "materials/console/startup_widescreen.vtf" ) )
 		return true;
-	if ( STARTUP_FILESYSTEM->FileExists( "materials/console/startup_widescreen_16_10.vtf", "GAME" ) )
+	if ( g_pFileSystem->FileExists( "materials/console/startup_widescreen_16_10.vtf", "GAME" ) )
 		return IsFileInGameDirectory( "materials/console/startup_widescreen_16_10.vtf" );
 #endif
 	return false;
@@ -464,7 +461,7 @@ bool StartupScreen_Draw( int nWidth, int nHeight )
 
 	KeyValues *pKV = new KeyValues( "StartupScreen" );
 	pKV->UsesEscapeSequences( true );
-	if ( !pKV->LoadFromFile( STARTUP_FILESYSTEM, STARTUP_SCREEN_FILE, "GAME" ) || pKV->GetBool( "startupimage" ) || StartupScreen_HasLooseFiles( pKV ) )
+	if ( !pKV->LoadFromFile( g_pFileSystem, STARTUP_SCREEN_FILE, "GAME" ) || pKV->GetBool( "startupimage" ) || StartupScreen_HasLooseFiles( pKV ) )
 	{
 		pKV->deleteThis();
 		return false;
@@ -490,12 +487,7 @@ bool StartupScreen_Draw( int nWidth, int nHeight )
 	CUtlVector< vgui::HFont > fonts;
 	for ( KeyValues *pLayer = pKV->GetFirstTrueSubKey(); pLayer; pLayer = pLayer->GetNextTrueSubKey() )
 	{
-		vgui::HFont hFont;
-		if ( !V_stricmp( pLayer->GetString( "type", "" ), "text" ) )
-			hFont = CreateLayerFont( pLayer, flScale );
-		else
-			hFont = 0;
-		fonts.AddToTail( hFont );
+		fonts.AddToTail( !V_stricmp( pLayer->GetString( "type", "" ), "text" ) ? CreateLayerFont( pLayer, flScale ) : 0 );
 	}
 
 	CMatRenderContextPtr pRenderContext( g_pMaterialSystem );
@@ -514,9 +506,9 @@ bool StartupScreen_Draw( int nWidth, int nHeight )
 		g_pMaterialSystem->SwapBuffers();
 	}
 
-	for ( int i = 0; i < s_StartupScreenTextures.MaxElement(); i++ )
+	FOR_EACH_DICT_FAST( s_StartupScreenTextures, i )
 	{
-		if ( s_StartupScreenTextures.IsValidIndex( i ) && s_StartupScreenTextures[i] != -1 )
+		if ( s_StartupScreenTextures[i] != -1 )
 		{
 			g_pMatSystemSurface->DestroyTextureID( s_StartupScreenTextures[i] );
 		}

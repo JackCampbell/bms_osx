@@ -278,13 +278,7 @@ void CNPC_Xentacle::UpdateIdealPosition( void )
 
 	Vector vecDelta = m_vecIdealPosition - GetAbsOrigin();
 	float flSpeed = MAX( vecDelta.Length() * 4.0f, 16.0f );
-#ifdef BMS_WIN32_SERVER
-	vecDelta.NormalizeInPlace();
-	vecDelta *= flSpeed;
-	SetAbsVelocity( vecDelta );
-#else
 	SetAbsVelocity( vecDelta.Normalized() * flSpeed );
-#endif
 }
 
 void CNPC_Xentacle::RunTask( const Task_t *pTask )
@@ -441,6 +435,74 @@ void CNPC_Xentacle::StartTask( const Task_t *pTask )
 {
 	switch ( pTask->iTask )
 	{
+	case TASK_XENTACLE_EVALUATE_NOISE_POSITION:
+		{
+			m_vSavePosition.Invalidate();
+			CSound *pSound = GetBestSound();
+			if ( !pSound )
+			{
+				TaskFail( FAIL_BAD_POSITION );
+				break;
+			}
+
+			if ( pSound->IsSoundType( SOUND_PLAYER ) || pSound->IsSoundType( SOUND_COMBAT ) )
+			{
+				m_vSavePosition = EvaluateNoisePosition( pSound->GetSoundReactOrigin() );
+			}
+			else
+			{
+				Vector vecClosest( VEC_T_NAN, VEC_T_NAN, VEC_T_NAN );
+				float flClosest = FLT_MAX;
+				for ( int i = 0; i < m_targetsList.Count(); i++ )
+				{
+					CBaseEntity *pTarget = m_targetsList[i];
+					if ( pTarget )
+					{
+						Vector vecTarget = pTarget->GetAbsOrigin();
+						float flDist = ( pSound->GetSoundReactOrigin() - vecTarget ).Length();
+						if ( flDist < flClosest )
+						{
+							flClosest = flDist;
+							vecClosest = vecTarget;
+						}
+					}
+				}
+				m_vSavePosition = EvaluateNoisePosition( vecClosest );
+			}
+
+			if ( !m_vSavePosition.IsValid() )
+				TaskFail( FAIL_BAD_POSITION );
+			else
+				TaskComplete();
+		}
+		break;
+
+	case TASK_XENTACLE_SELECT_RANDOM_TARGET:
+		{
+			m_vSavePosition.Invalidate();
+			if ( m_targetsList.Count() )
+			{
+				CBaseEntity *pTarget = m_targetsList[ RandomInt( 0, m_targetsList.Count() - 1 ) ];
+				if ( pTarget )
+				{
+					m_vSavePosition = EvaluateNoisePosition( pTarget->GetAbsOrigin() );
+					if ( !m_vSavePosition.IsValid() )
+						TaskFail( FAIL_BAD_POSITION );
+					else
+						TaskComplete();
+				}
+				else
+				{
+					TaskFail( FAIL_BAD_POSITION );
+				}
+			}
+			else
+			{
+				TaskFail( FAIL_BAD_POSITION );
+			}
+		}
+		break;
+
 	case TASK_XENTACLE_FACE_TARGET:
 	case TASK_XENTACLE_STRIKE_TARGET:
 	case TASK_XENTACLE_TAP_TARGET:
@@ -480,55 +542,6 @@ void CNPC_Xentacle::StartTask( const Task_t *pTask )
 		}
 		break;
 
-	case TASK_XENTACLE_EVALUATE_NOISE_POSITION:
-		{
-			m_vSavePosition.Invalidate();
-			CSound *pSound = GetBestSound();
-			if ( !pSound )
-			{
-				TaskFail( FAIL_BAD_POSITION );
-				return;
-			}
-#ifdef BMS_WIN32_SERVER
-				if ( pSound->IsSoundType( SOUND_COMBAT | SOUND_PLAYER ) )
-#else
-				if ( pSound->IsSoundType( SOUND_COMBAT ) || pSound->IsSoundType( SOUND_PLAYER ) )
-#endif
-				{
-					m_vSavePosition = EvaluateNoisePosition( pSound->GetSoundReactOrigin() );
-				}
-				else
-				{
-					Vector vecClosest( VEC_T_NAN, VEC_T_NAN, VEC_T_NAN );
-					float flClosest = FLT_MAX;
-					for ( int i = 0; i < m_targetsList.Count(); i++ )
-					{
-						CBaseEntity *pTarget = m_targetsList[i];
-						if ( pTarget )
-						{
-							Vector vecTarget = pTarget->GetAbsOrigin();
-							float flDist = ( pSound->GetSoundReactOrigin() - vecTarget ).Length();
-							if ( flDist < flClosest )
-							{
-								flClosest = flDist;
-								vecClosest = vecTarget;
-							}
-						}
-					}
-					m_vSavePosition = EvaluateNoisePosition( vecClosest );
-				}
-
-				if ( m_vSavePosition.IsValid() )
-				{
-					TaskComplete();
-				}
-				else
-				{
-					TaskFail( FAIL_BAD_POSITION );
-				}
-		}
-		break;
-
 	case TASK_XENTACLE_HIDE:
 	case TASK_XENTACLE_SHOW:
 		{
@@ -544,36 +557,6 @@ void CNPC_Xentacle::StartTask( const Task_t *pTask )
 
 			m_iLevel = 3;
 			m_vecIdealPosition = m_vecInitialOrigin;
-		}
-		break;
-
-	case TASK_XENTACLE_SELECT_RANDOM_TARGET:
-		{
-			m_vSavePosition.Invalidate();
-			if ( m_targetsList.Count() )
-			{
-				CBaseEntity *pTarget = m_targetsList[ RandomInt( 0, m_targetsList.Count() - 1 ) ];
-				if ( pTarget )
-				{
-					m_vSavePosition = EvaluateNoisePosition( pTarget->GetAbsOrigin() );
-					if ( m_vSavePosition.IsValid() )
-					{
-						TaskComplete();
-					}
-					else
-					{
-						TaskFail( FAIL_BAD_POSITION );
-					}
-				}
-				else
-				{
-					TaskFail( FAIL_BAD_POSITION );
-				}
-			}
-			else
-			{
-				TaskFail( FAIL_BAD_POSITION );
-			}
 		}
 		break;
 

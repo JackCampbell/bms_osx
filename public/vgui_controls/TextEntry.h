@@ -87,7 +87,7 @@ class TextEntry : public Panel
 	DECLARE_CLASS_SIMPLE( TextEntry, Panel );
 
 public:
-#if defined( LINUX ) || ( defined( _MSC_VER ) && defined( _M_IX86 ) )
+#if defined( LINUX ) || defined( _MSC_VER )
 	void GetSizerMinimumSize( int &wide, int &tall ) override;
 #endif
 #line 90

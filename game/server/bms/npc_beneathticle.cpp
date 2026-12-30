@@ -750,13 +750,13 @@ AI_END_CUSTOM_NPC()
 
 CNPC_Beneathticle::CNPC_Beneathticle()
 {
-#ifdef LINUX
+#if defined( LINUX ) && !defined( PLATFORM_64BITS )
 	COMPILE_TIME_ASSERT( offsetof( CNPC_Beneathticle, m_nStrikeAttachment ) == 0xe38 );
 #endif
-#ifdef LINUX
+#if defined( LINUX ) && !defined( PLATFORM_64BITS )
 	COMPILE_TIME_ASSERT( offsetof( CNPC_Beneathticle, m_bIsGlowing ) == 0xe48 );
 #endif
-#ifdef LINUX
+#if defined( LINUX ) && !defined( PLATFORM_64BITS )
 	COMPILE_TIME_ASSERT( offsetof( CNPC_Beneathticle, m_flInterpDuration ) == 0xea0 );
 #endif
 

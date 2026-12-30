@@ -1253,9 +1253,13 @@ void IVP_Mindist_Event_Solver::next_event_default_poly_poly(IVP_Mindist_Event_So
 
 
 
-void IVP_Mindist_Event_Solver::next_event_illegal(IVP_Mindist_Event_Solver *){
-    // error: inconsistency between IVP_Mindist_Event_Solver and IVP_Mindist_Minimize_Solver
-    ;
+void IVP_Mindist_Event_Solver::next_event_illegal(IVP_Mindist_Event_Solver *)
+{
+#if defined( _MSC_VER ) && defined( _M_IX86 )
+    // The minimization solver should never pass this pair of synapse types
+    // to the event solver.
+    CORE;
+#endif
 }
 
 void (*IVP_Mindist_Event_Solver::mim_function_table[IVP_ST_MAX_LEGAL][IVP_ST_MAX_LEGAL])(IVP_Mindist_Event_Solver *mim);

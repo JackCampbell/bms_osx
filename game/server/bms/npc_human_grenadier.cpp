@@ -46,7 +46,7 @@ public:
 	DEFINE_CUSTOM_AI;
 
 private:
-	#ifdef LINUX
+	#if defined( LINUX ) && !defined( PLATFORM_64BITS )
 	char	m_pad_lead[5285 - sizeof( CAI_BaseMarine ) - 1];
 #endif
 	bool	m_bForceFireRPG;	// 0x14a5

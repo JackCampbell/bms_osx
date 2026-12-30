@@ -721,15 +721,15 @@ void C_BaseExplosionEffect::CreateDynamicLight( void )
 		pLight->m_vecColor.y = GammaToLinearFullRange( ( 1.0f - RandomFloat( 0.0f, 1.0f ) * 0.175f ) * 0.625f );
 		pLight->m_vecColor.z = GammaToLinearFullRange( ( 1.0f - RandomFloat( 0.0f, 1.0f ) * 0.175f ) * 0.25f );
 		pLight->m_flMaxDist = 8192.0f;
-		pLight->m_Fades[1].m_bActive = true;
-		pLight->m_Fades[1].m_flValue = -16384.0f;
-		pLight->m_Fades[1].m_flMax = 0.0f;
-		pLight->m_Fades[1].m_flMin = 8192.0f;
+		pLight->m_IntensityFade.m_bActive = true;
+		pLight->m_IntensityFade.m_flValue = -16384.0f;
+		pLight->m_IntensityFade.m_flMax = 0.0f;
+		pLight->m_IntensityFade.m_flMin = 8192.0f;
 		pLight->m_flRange = 384.0f;
-		pLight->m_Fades[0].m_bActive = true;
-		pLight->m_Fades[0].m_flValue = 1280.0f;
-		pLight->m_Fades[0].m_flMax = 384.0f;
-		pLight->m_Fades[0].m_flMin = 1024.0f;
+		pLight->m_RangeFade.m_bActive = true;
+		pLight->m_RangeFade.m_flValue = 1280.0f;
+		pLight->m_RangeFade.m_flMax = 384.0f;
+		pLight->m_RangeFade.m_flMin = 1024.0f;
 		CodeLightDieTime( pLight ) = gpGlobals->curtime + 0.5f;
 		g_NewRenderer.AddCodeLight( pLight );
 	}

@@ -16,6 +16,9 @@
 #define PYLON_MODEL			"models/props_xen/nil_pylon.mdl"
 #define PYLON_HEALTH		50
 
+Activity ACT_RETRACT;
+Activity ACT_EXPLODE;
+
 LINK_ENTITY_TO_CLASS( nihilanth_pylon, CNPC_NihilanthPylon );
 
 BEGIN_DATADESC( CNPC_NihilanthPylon )
@@ -160,8 +163,12 @@ int CNPC_NihilanthPylon::OnTakeDamage( const CTakeDamageInfo &info )
 	if ( m_isDead )
 		return 0;
 
+#ifdef PLATFORM_64BITS
 	CBaseEntity *pAttacker = info.GetAttacker();
 	if ( pAttacker && ( pAttacker == m_pMyNihi || pAttacker->GetOwnerEntity() == m_pMyNihi ) )
+#else
+	if ( info.GetAttacker() == m_pMyNihi || info.GetAttacker()->GetOwnerEntity() == m_pMyNihi )
+#endif
 	{
 		DevMsg( "xxxx NIHI Cant destroy his own crystals \n" );
 		return 0;

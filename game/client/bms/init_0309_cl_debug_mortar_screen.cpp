@@ -322,6 +322,6 @@ void CMortarControlScreen::OnCommand( const char *command )
 	BaseClass::OnCommand( command );
 }
 
-#ifdef LINUX
+#if defined( LINUX ) && !defined( PLATFORM_64BITS )
 static_assert( sizeof( CMortarControlScreen ) == 0x1bc, "retail operator new size" );
 #endif

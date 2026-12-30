@@ -361,14 +361,7 @@ void CBlackMesaGameMovement::DecayPunchAngle( void )
 		{
 			damping = 0;
 		}
-#ifdef BMS_WIN32_SERVER
-		player->m_Local.m_vecPunchAngleVel.Init(
-			player->m_Local.m_vecPunchAngleVel->x * damping,
-			player->m_Local.m_vecPunchAngleVel->y * damping,
-			player->m_Local.m_vecPunchAngleVel->z * damping );
-#else
 		player->m_Local.m_vecPunchAngleVel *= damping;
-#endif
 
 		float springForceMagnitude = debug_viewpunch_spring_constant.GetFloat() * gpGlobals->frametime;
 		springForceMagnitude = clamp( springForceMagnitude, 0.f, 2.f );
@@ -476,7 +469,7 @@ bool CBlackMesaGameMovement::DidNormalJump( float flGroundFactor, bool bDucked )
 
 bool CBlackMesaGameMovement::DidAirBoostJump( float flGroundFactor, bool bDucked )
 {
-#ifdef BMS_WIN32_SERVER
+#ifdef _MSC_VER
 	if ( !m_pBlackMesaPlayer->m_JumpData.m_bCanAirBoost )
 		return false;
 	if ( !bDucked )

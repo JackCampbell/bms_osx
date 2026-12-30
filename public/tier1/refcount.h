@@ -134,7 +134,7 @@ public:
 	operator T *()											{ return m_pObject; }
 
 	int			operator=( int i )							{ AssertMsg( i == 0, "Only NULL allowed on integer assign" ); m_pObject = 0; return 0; }
-#ifdef OSX
+#ifdef PLATFORM_64BITS
 	int			operator=( long i )							{ return operator=( (int)i ); }
 #endif
 	T *			operator=( T *p )							{ m_pObject = p; return p; }
@@ -178,7 +178,7 @@ public:
 	void operator=( const CRefPtr<T> &from )				{ BaseClass::operator=( from ); }
 
 	int operator=( int i )									{ return BaseClass::operator=( i ); }
-#ifdef OSX
+#ifdef PLATFORM_64BITS
 	int operator=( long i )									{ return BaseClass::operator=( i ); }
 #endif
 	T *operator=( T *p )									{ return BaseClass::operator=( p ); }

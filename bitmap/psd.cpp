@@ -505,7 +505,7 @@ PSDImageResources::ResElement PSDImageResources::FindElement( Resource eType ) c
 		// 2 : length
 		// bytes[ length ]
 
-#ifdef OSX
+#ifdef PLATFORM_64BITS
 		uint32 signature;
 		if ( pvBufferEnd - pvBuffer < sizeof(signature) )
 			break;

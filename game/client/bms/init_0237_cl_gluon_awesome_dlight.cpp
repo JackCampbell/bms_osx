@@ -197,14 +197,17 @@ void C_Weapon_Gluon::OnDataChanged( DataUpdateType_t updateType )
 inline Vector GluonBeamPoint( const Vector &vecStart, const Vector &vecControl, const Vector &vecEnd, float t )
 {
 	float u = 1.0f - t;
-	return vecEnd * ( u * u ) + vecControl * ( 2.0f * t * u ) + vecStart * ( t * t );
+	return vecStart * ( t * t ) + vecControl * ( 2.0f * u * t ) + vecEnd * ( u * u );
 }
 
-inline void AddGluonBeamNoise( Vector &vecPoint, float t, float flLength, const Vector &vecRight, const Vector &vecUp )
+inline void C_GluonBeamFx::AddGlobalNoise( const Vector &vecForward, const Vector &vecRight, const Vector &vecUp, float flLength, float t, Vector &vecPoint )
 {
-	float flNoise = GluonNoise( RoundFloatToInt( ( gpGlobals->curtime * cl_gluon_global_noise_scroll.GetFloat() - t * flLength / cl_gluon_global_noise_scroll_distance.GetFloat() ) * 65536.0f ) ) * M_PI;
+	float flScroll = gpGlobals->curtime * cl_gluon_global_noise_scroll.GetFloat();
+	float flDist = flLength * t;
+	float flNoise = GluonNoise( RoundFloatToInt( ( flScroll - flDist / cl_gluon_global_noise_scroll_distance.GetFloat() ) * 65536.0f ) ) * M_PI;
 	float flRadius = cl_gluon_global_noise_radius.GetFloat() * TableSin( t * M_PI );
-	vecPoint += ( vecRight * TableCos( flNoise ) + vecUp * TableSin( flNoise ) ) * flRadius;
+	Vector vecOffset = vecRight * TableCos( flNoise ) + vecUp * TableSin( flNoise );
+	VectorMA( vecPoint, flRadius, vecOffset, vecPoint );
 }
 
 int C_GluonBeamFx::DrawModel( int flags )
@@ -240,14 +243,14 @@ int C_GluonBeamFx::DrawModel( int flags )
 	{
 		float t = (float)i / (float)nSegs;
 		seg.m_vPos = GluonBeamPoint( m_vecStart, m_vecControl, m_vecEnd, t );
-		AddGluonBeamNoise( seg.m_vPos, t, flLength, vecRight, vecUp );
+		AddGlobalNoise( vecDir, vecRight, vecUp, flLength, t, seg.m_vPos );
 		beamDraw.NextSeg( &seg );
 	}
 
 	beamDraw.End();
 
 	int nSpiralSegs = MAX( 3, RoundFloatToInt( flLength / cl_gluon_spiral_beam_point_per_distance.GetFloat() ) + 1 ) * cl_gluon_spiral_beam_point_per_spiral.GetInt();
-	flScroll = gpGlobals->curtime * cl_gluon_spiral_beam_scroll.GetFloat();
+	float flSpiralScroll = gpGlobals->curtime * cl_gluon_spiral_beam_scroll.GetFloat();
 
 	CBeamSegDraw spiralDraw;
 	spiralDraw.Start( pRenderContext, nSpiralSegs, m_SpiralBeamMaterial[m_nMaterialSet] );
@@ -256,27 +259,27 @@ int C_GluonBeamFx::DrawModel( int flags )
 	spiralSeg.m_flWidth = cl_gluon_spiral_beam_size.GetFloat();
 	spiralSeg.m_vColor.Init( 1.0f, 1.0f, 1.0f );
 	spiralSeg.m_flAlpha = cl_gluon_spiral_beam_alpha.GetFloat();
-	spiralSeg.m_flTexCoord = fmod( flScroll, 1.0f );
+	spiralSeg.m_flTexCoord = fmod( flSpiralScroll, 1.0f );
 
 	Vector vecPrev = m_vecEnd - vecDir;
-	float flTheta = fmod( flScroll, 2.0f * M_PI_F );
+	float flTheta = fmod( flSpiralScroll, 2.0f * M_PI_F );
 
 	for ( int i = 0; i < nSpiralSegs; i++ )
 	{
 		float t = (float)i / (float)nSpiralSegs;
 		spiralSeg.m_vPos = GluonBeamPoint( m_vecStart, m_vecControl, m_vecEnd, t );
-		AddGluonBeamNoise( spiralSeg.m_vPos, t, flLength, vecRight, vecUp );
+		AddGlobalNoise( vecDir, vecRight, vecUp, flLength, t, spiralSeg.m_vPos );
 
 		float flRadius = cl_gluon_spiral_beam_spiral_radius.GetFloat() * Bias( t, 0.85f );
 		flTheta += cl_gluon_spiral_beam_spiral_theta_step.GetFloat();
 
 		Vector vecDelta = spiralSeg.m_vPos - vecPrev;
-		vecPrev = spiralSeg.m_vPos;
 		VectorNormalize( vecDelta );
+		vecPrev = spiralSeg.m_vPos;
 		Vector vecSpiralRight, vecSpiralUp;
 		VectorVectors( vecDelta, vecSpiralRight, vecSpiralUp );
 
-		spiralSeg.m_vPos += ( vecSpiralRight * TableCos( flTheta ) + vecSpiralUp * TableSin( flTheta ) ) * flRadius;
+		spiralSeg.m_vPos = spiralSeg.m_vPos + ( vecSpiralRight * TableCos( flTheta ) + vecSpiralUp * TableSin( flTheta ) ) * flRadius;
 		spiralDraw.NextSeg( &spiralSeg );
 	}
 
@@ -289,7 +292,7 @@ int C_GluonBeamFx::DrawModel( int flags )
 	{
 		float t = (float)i / (float)nGlows;
 		Vector vecPos = GluonBeamPoint( m_vecStart, m_vecControl, m_vecEnd, t );
-		AddGluonBeamNoise( vecPos, t, flLength, vecRight, vecUp );
+		AddGlobalNoise( vecDir, vecRight, vecUp, flLength, t, vecPos );
 
 		float flSize = RandomFloat( cl_gluon_glow_size_min.GetFloat(), cl_gluon_glow_size_max.GetFloat() );
 		color32 color = { 0, 128, 245, (byte)RandomInt( cl_gluon_glow_alpha_min.GetInt(), cl_gluon_glow_alpha_max.GetInt() ) };
@@ -353,7 +356,7 @@ void C_Weapon_Gluon::DispatchGluonEffect( const char *pszName, ParticleAttachmen
 	DispatchParticleEffect( strName.Get(), iAttachType, pEntity, iAttachment );
 }
 
-void C_Weapon_Gluon::StartupEffects( C_BaseAnimating *pEntity, int iAttachment, int nUnused )
+void C_Weapon_Gluon::StartupEffects( C_BaseAnimating *pEntity, int iAttachment, const Vector &vecStart )
 {
 	m_bSuperchargeEffects = m_bIsChargedByRadiation;
 	DispatchGluonEffect( "gluon_beam_burst", PATTACH_POINT_FOLLOW, pEntity, iAttachment );
@@ -401,8 +404,8 @@ void C_Weapon_Gluon::ClientThink( void )
 	}
 	else
 	{
-		iAttachment = LookupAttachment( "muzzle" );
 		pEntity = this;
+		iAttachment = pEntity->LookupAttachment( "muzzle" );
 	}
 
 	C_BlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
@@ -425,8 +428,7 @@ void C_Weapon_Gluon::ClientThink( void )
 	QAngle angStart;
 	pEntity->GetAttachment( iAttachment, vecStart, angStart );
 
-	Vector vecDir = tr.endpos - vecStart;
-	vecDir.NormalizeInPlace();
+	Vector vecDir = ( tr.endpos - vecStart ).Normalized();
 	vecStart += vecDir;
 
 	Vector vecControl = vecStart + ( tr.endpos - vecStart ) * 0.5f;
@@ -437,15 +439,17 @@ void C_Weapon_Gluon::ClientThink( void )
 	pPlayer->GetAimAngles( angAim );
 	Vector vecRight, vecUp;
 	AngleVectors( angAim, NULL, &vecRight, &vecUp );
-	vecControl += vecRight * ( flNoiseX * cl_gluon_noise_middle_amplitude.GetFloat() );
-	vecControl += vecUp * ( flNoiseY * cl_gluon_noise_middle_amplitude.GetFloat() );
+	float flAmplitudeX = cl_gluon_noise_middle_amplitude.GetFloat();
+	VectorMA( vecControl, flNoiseX * flAmplitudeX, vecRight, vecControl );
+	float flAmplitudeY = cl_gluon_noise_middle_amplitude.GetFloat();
+	VectorMA( vecControl, flNoiseY * flAmplitudeY, vecUp, vecControl );
 
 	if ( m_bFiringStateChanged )
 	{
 		switch ( m_iFiringState )
 		{
 		case GLUON_FIRE_STARTUP:
-			StartupEffects( pEntity, iAttachment );
+			StartupEffects( pEntity, iAttachment, vecStart );
 			break;
 		case GLUON_FIRE_CHARGING:
 			CreateBeamEndEffect( pEntity, iAttachment, vecStart, tr.endpos );
@@ -462,7 +466,8 @@ void C_Weapon_Gluon::ClientThink( void )
 
 		if ( cl_gluon_awesome_dlight.GetBool() )
 		{
-			Vector vecLight = tr.endpos + tr.plane.normal * 8.0f;
+			Vector vecLight = tr.endpos;
+			vecLight += tr.plane.normal * 8.0f;
 			newCodeLight_Point_t *pLight = g_NewRenderer.CreateCodePointLight( 1 );
 			if ( pLight )
 			{

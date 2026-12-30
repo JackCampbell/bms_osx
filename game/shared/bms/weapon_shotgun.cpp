@@ -103,6 +103,8 @@ public:
 #endif
 
 #ifdef CLIENT_DLL
+	virtual bool	ShouldDrawCrosshair( void ) { return true; }
+
 	virtual void	DrawCrosshair( void )
 	{
 		C_BlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
@@ -316,17 +318,20 @@ public:
 		if ( m_bInReload )
 		{
 			int nAttack = pPlayer->m_nButtons & ( IN_ATTACK | IN_ATTACK2 );
-			if ( nAttack && m_iClip1 != 0 )
+			if ( nAttack )
 			{
-				m_nButtons |= nAttack;
-				if ( g_pGameRules && g_pGameRules->IsMultiplayer() )
+				if ( m_iClip1 != 0 )
 				{
-					SetNextPrimaryAttack( gpGlobals->curtime, false );
-					m_bInReload = false;
+					m_nButtons |= nAttack;
+					if ( g_pGameRules && g_pGameRules->IsMultiplayer() )
+					{
+						SetNextPrimaryAttack( gpGlobals->curtime, false );
+						m_bInReload = false;
+						return;
+					}
+					FinishReload();
 					return;
 				}
-				FinishReload();
-				return;
 			}
 		}
 

@@ -154,7 +154,7 @@ void CCharacterDialog::UpdateSubTabs( int nUpdate )
 		m_pSubModel->UpdateFromCharacter();
 	}
 
-	m_StudioHdr.Init( g_pMDLCache->GetStudioHdr( m_pModelPreview->m_RootMDL.m_MDL.GetMDL() ) );
+	m_StudioHdr.Init( g_pMDLCache->GetStudioHdr( GetModelPreview()->m_RootMDL.m_MDL.GetMDL() ) );
 
 	if ( nUpdate != UPDATE_MODEL )
 	{
@@ -197,7 +197,8 @@ void CCharacterDialog::SaveCharacters()
 	int nCount = m_pPresetList->GetItemCount();
 	for ( int i = 0; i < nCount; i++ )
 	{
-		CCharacter character( m_pPresetList->GetItemUserData( m_pPresetList->GetItemIDFromRow( i ) ) );
+		int itemID = m_pPresetList->GetItemIDFromRow( i );
+		CCharacter character( m_pPresetList->GetItemUserData( itemID ) );
 		m_pCharacterFile->Add( character );
 	}
 

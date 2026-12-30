@@ -380,7 +380,12 @@ void VGui_RecursivePrintTree(
 
 	char str[1024];
 	if ( vgui_drawtree_panelptr.GetInt() )
+#ifdef PLATFORM_64BITS
+		Q_snprintf( str, sizeof( str ), "%s - [0x%llx]", name, current );
+#else
 		Q_snprintf( str, sizeof( str ), "%s - [0x%x]", name, current );
+#endif
+#line 384
 	else if (vgui_drawtree_panelalpha.GetInt() )
 	{
 		KeyValues *kv = new KeyValues("alpha");

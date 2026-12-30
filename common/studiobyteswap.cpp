@@ -3077,7 +3077,7 @@ BEGIN_BYTESWAP_DATADESC( mstudiomodel_t )
 END_BYTESWAP_DATADESC()
 
 BEGIN_BYTESWAP_DATADESC( mstudio_modelvertexdata_t )
-	#ifdef OSX
+	#ifdef PLATFORM_64BITS
 	// On disk the two pointers and two spare words occupy these four DWORDs.
 	DEFINE_ARRAY( pVertexData, FIELD_INTEGER, 4 ),
 #else

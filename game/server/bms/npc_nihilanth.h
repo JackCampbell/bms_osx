@@ -254,7 +254,8 @@ struct NIHIParams_t
 // One kind of prop the Nihilanth teleports in
 struct NIHI_TELEPROP_PROP_VARIANT_t
 {
-	NIHI_TELEPROP_PROP_VARIANT_t() {}
+	NIHI_TELEPROP_PROP_VARIANT_t() { fWeight = 0.0f; }
+	NIHI_TELEPROP_PROP_VARIANT_t( float flWeight, string_t iszModelName, string_t iszPortalModelName, float flPortalScale ) { fWeight = flWeight; iszModel = iszModelName; iszPortalModel = iszPortalModelName; fPortalScale = flPortalScale; }
 	NIHI_TELEPROP_PROP_VARIANT_t( const NIHI_TELEPROP_PROP_VARIANT_t &src ) { fWeight = src.fWeight; iszModel = src.iszModel; iszPortalModel = src.iszPortalModel; fPortalScale = src.fPortalScale; }
 
 	float		fWeight;
@@ -275,9 +276,6 @@ struct NIHI_TELEPROP_SPAWN_t
 
 struct NIHI_TELEPROP_DATA_t
 {
-#ifdef _MSC_VER
-	void		Reset( void );
-#else
 	inline void	Reset( void )
 	{
 		bNodesGathered = false;
@@ -293,7 +291,6 @@ struct NIHI_TELEPROP_DATA_t
 		fNextSpawnTime = 0;
 		fCountOnFaceRatio = 0;
 	}
-#endif
 
 	bool		bNodesGathered;
 	float		fRadius;
@@ -327,7 +324,17 @@ struct NIHI_SUMMON_NPC_TYPE_t
 		nMax = 0;
 		nPerNode = 0;
 	}
-	NIHI_SUMMON_NPC_TYPE_t( const NIHI_SUMMON_NPC_TYPE_t &src ) { *this = src; }
+	NIHI_SUMMON_NPC_TYPE_t( const NIHI_SUMMON_NPC_TYPE_t &src )
+	{
+		listClasses = src.listClasses;
+		fMultiPushDist = src.fMultiPushDist;
+		bAir = src.bAir;
+		fRadMin = src.fRadMin;
+		fRadMax = src.fRadMax;
+		nMin = src.nMin;
+		nMax = src.nMax;
+		nPerNode = src.nPerNode;
+	}
 
 	CUtlVectorFixed<NIHI_SUMMON_NPC_CLASS_t, 5> listClasses;
 	float		fMultiPushDist;
@@ -596,10 +603,6 @@ public:
 			m_nSummonQueued = 0;
 		}
 
-#ifdef _MSC_VER
-		__declspec(noinline) void Reset( void );
-		__declspec(noinline) void ResetAll( void );
-#else
 		void Reset( void )
 		{
 			m_listSummonNodes.RemoveAll();
@@ -612,13 +615,21 @@ public:
 		void ResetAll( void )
 		{
 			m_listSummonTypes.RemoveAll();
+#ifdef _MSC_VER
+			m_listSummonNodes.RemoveAll();
+			m_listSummonNodesAir.RemoveAll();
+			m_fSummonNextSpawnTime = 0;
+			m_nSummonPerSpawn = 0;
+			m_nSummonSpawnSteps = 0;
+			m_listSummonSpawnQueue.RemoveAll();
+#else
 			Reset();
+#endif
 			m_nSummonQueued = 0;
 			m_nSummonMaxBeforeNextAttack = 0;
 			m_fSummonTimeDelayToIgnoreNPCCount = 0;
 			m_fSummonIgnoreCountTime = 0;
 		}
-#endif
 	} m_SummonData;
 
 	IPhysicsMotionController *m_pPhysicsMotionController;

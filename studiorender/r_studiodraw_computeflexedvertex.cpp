@@ -2,7 +2,7 @@
 
 #include "tier0/platform.h"
 
-#ifdef PLATFORM_WINDOWS
+#ifdef PLATFORM_WINDOWS_PC32
 
 #include "studiorender.h"
 #include "studio.h"

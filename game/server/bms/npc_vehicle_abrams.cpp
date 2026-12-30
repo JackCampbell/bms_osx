@@ -41,11 +41,7 @@ ConVar sk_abrams_miniturret_turn_speed( "sk_abrams_miniturret_turn_speed", "0", 
 ConVar sk_abrams_miniturret_burst_shots( "sk_abrams_miniturret_burst_shots", "0", 0 );
 ConVar sk_abrams_miniturret_burst_interval( "sk_abrams_miniturret_burst_interval", "0", 0 );
 ConVar sk_abrams_miniturret_rest_interval( "sk_abrams_miniturret_rest_interval", "0", 0 );
-#ifdef BMS_WIN32_SERVER
 ConVar sk_abrams_miniturret_damage( "sk_abrams_miniturret_damage", NULL, 0 );
-#else
-ConVar sk_abrams_miniturret_damage( "sk_abrams_miniturret_damage", "", 0 );
-#endif
 ConVar sk_abrams_health_stages( "sk_abrams_health_stages", "0", 0 );
 ConVar sk_abrams_body_ground_speed( "sk_abrams_body_ground_speed", "0", 0 );
 ConVar sk_abrams_body_turn_speed( "sk_abrams_body_turn_speed", "0", 0 );
@@ -112,9 +108,7 @@ public:
 	virtual Vector GetAttackSpread( CBaseCombatWeapon *pWeapon, CBaseEntity *pTarget );
 	virtual CAI_Motor *CreateMotor();
 	virtual void RunAI();
-#ifdef _MSC_VER
 	void UpdateMiniguns();
-#endif
 	virtual int SelectSchedule();
 	virtual void StartTask( const Task_t *pTask );
 	virtual void RunTask( const Task_t *pTask );
@@ -179,10 +173,6 @@ BEGIN_DATADESC( CNPC_Abrams )
 	DEFINE_KEYFIELD( m_bEnableMiniguns, FIELD_BOOLEAN, "enableminiguns" ),
 END_DATADESC()
 
-#ifndef BMS_WIN32_SERVER
-LINK_ENTITY_TO_CLASS( npc_abrams, CNPC_Abrams );
-#endif
-
 AI_BEGIN_CUSTOM_NPC( npc_abrams, CNPC_Abrams )
 
 	DECLARE_INTERACTION( g_interactionPlayerLaunchedRPG )
@@ -227,48 +217,46 @@ AI_BEGIN_CUSTOM_NPC( npc_abrams, CNPC_Abrams )
 
 AI_END_CUSTOM_NPC()
 
-#ifdef BMS_WIN32_SERVER
 LINK_ENTITY_TO_CLASS( npc_abrams, CNPC_Abrams );
-#endif
 
 //-----------------------------------------------------------------------------
-float CNPC_Abrams::GetIdealSpeed() const
+inline float CNPC_Abrams::GetIdealSpeed() const
 {
 	return sk_abrams_body_ground_speed.GetFloat();
 }
 
 //-----------------------------------------------------------------------------
-float CNPC_Abrams::MaxYawSpeed()
+inline float CNPC_Abrams::MaxYawSpeed()
 {
 	return sk_abrams_body_turn_speed.GetFloat();
 }
 
 //-----------------------------------------------------------------------------
-void CNPC_Abrams::InputDisableBodyRotation( inputdata_t &inputdata )
+inline void CNPC_Abrams::InputDisableBodyRotation( inputdata_t &inputdata )
 {
 	m_bEnableBodyRotation = false;
 }
 
 //-----------------------------------------------------------------------------
-void CNPC_Abrams::InputEnableBodyRotation( inputdata_t &inputdata )
+inline void CNPC_Abrams::InputEnableBodyRotation( inputdata_t &inputdata )
 {
 	m_bEnableBodyRotation = true;
 }
 
 //-----------------------------------------------------------------------------
-void CNPC_Abrams::InputEnableMiniGuns( inputdata_t &inputdata )
+inline void CNPC_Abrams::InputEnableMiniGuns( inputdata_t &inputdata )
 {
 	m_bEnableMiniguns = true;
 }
 
 //-----------------------------------------------------------------------------
-void CNPC_Abrams::InputDisableMiniGuns( inputdata_t &inputdata )
+inline void CNPC_Abrams::InputDisableMiniGuns( inputdata_t &inputdata )
 {
 	m_bEnableMiniguns = false;
 }
 
 //-----------------------------------------------------------------------------
-void CAI_MotorAbramsTracks::StopMovingSounds()
+inline void CAI_MotorAbramsTracks::StopMovingSounds()
 {
 	if ( m_pTreadsSP )
 	{
@@ -278,7 +266,7 @@ void CAI_MotorAbramsTracks::StopMovingSounds()
 }
 
 //-----------------------------------------------------------------------------
-void CNPC_Abrams::Precache()
+inline void CNPC_Abrams::Precache()
 {
 	UTIL_PrecacheOther( DetenatorIDToClassname( DETENATOR_TANK_SHELL ) );
 
@@ -300,7 +288,7 @@ void CNPC_Abrams::Precache()
 }
 
 //-----------------------------------------------------------------------------
-Vector CNPC_Abrams::EyePosition()
+inline Vector CNPC_Abrams::EyePosition()
 {
 	matrix3x4_t gunMatrix;
 	GetAttachment( LookupAttachment( "gun" ), gunMatrix );
@@ -311,7 +299,7 @@ Vector CNPC_Abrams::EyePosition()
 }
 
 //-----------------------------------------------------------------------------
-void CNPC_Abrams::UpdateOnRemove()
+inline void CNPC_Abrams::UpdateOnRemove()
 {
 	if ( m_pTurretSP )
 	{
@@ -331,7 +319,7 @@ void CNPC_Abrams::UpdateOnRemove()
 }
 
 //-----------------------------------------------------------------------------
-Vector CNPC_Abrams::GetAttackSpread( CBaseCombatWeapon *pWeapon, CBaseEntity *pTarget )
+inline Vector CNPC_Abrams::GetAttackSpread( CBaseCombatWeapon *pWeapon, CBaseEntity *pTarget )
 {
 	if ( pTarget && pTarget->Classify() == CLASS_MISSILE )
 		return VECTOR_CONE_2DEGREES;
@@ -340,13 +328,13 @@ Vector CNPC_Abrams::GetAttackSpread( CBaseCombatWeapon *pWeapon, CBaseEntity *pT
 }
 
 //-----------------------------------------------------------------------------
-float CNPC_Abrams::GetGunSpeed() const
+inline float CNPC_Abrams::GetGunSpeed() const
 {
 	return GetEnemy() ? sk_abrams_maingun_turn_speed_combat.GetFloat() : sk_abrams_maingun_turn_speed_idle.GetFloat();
 }
 
 //-----------------------------------------------------------------------------
-bool CNPC_Abrams::CreateVPhysics()
+inline bool CNPC_Abrams::CreateVPhysics()
 {
 	if ( !m_BoneFollowerManager.GetNumBoneFollowers() )
 	{
@@ -364,7 +352,7 @@ bool CNPC_Abrams::CreateVPhysics()
 }
 
 //-----------------------------------------------------------------------------
-void CNPC_Abrams::StartTask( const Task_t *pTask )
+inline void CNPC_Abrams::StartTask( const Task_t *pTask )
 {
 	switch ( pTask->iTask )
 	{
@@ -405,7 +393,7 @@ void CNPC_Abrams::StartTask( const Task_t *pTask )
 }
 
 //-----------------------------------------------------------------------------
-int CNPC_Abrams::SelectSchedule()
+inline int CNPC_Abrams::SelectSchedule()
 {
 	if ( HasCondition( COND_FLOATING_OFF_GROUND ) )
 	{
@@ -426,7 +414,7 @@ int CNPC_Abrams::SelectSchedule()
 }
 
 //-----------------------------------------------------------------------------
-bool CNPC_Abrams::IsValidEnemy( CBaseEntity *pEnemy )
+inline bool CNPC_Abrams::IsValidEnemy( CBaseEntity *pEnemy )
 {
 	if ( pEnemy->IsAlive() && FClassnameIs( pEnemy, "grenade_rpg" ) )
 		return true;
@@ -435,17 +423,10 @@ bool CNPC_Abrams::IsValidEnemy( CBaseEntity *pEnemy )
 }
 
 //-----------------------------------------------------------------------------
-void CNPC_Abrams::RunTask( const Task_t *pTask )
+inline void CNPC_Abrams::RunTask( const Task_t *pTask )
 {
 	switch ( pTask->iTask )
 	{
-	case TASK_ABRAMS_TURRET_FACE_RANDOM:
-		if ( !m_angAimLocal.IsValid() || m_angAimLocal.Length() <= 0.25f )
-		{
-			TaskComplete();
-		}
-		break;
-
 	case TASK_ABRAMS_TURRET_FACE_ENEMY:
 		{
 			if ( !GetEnemy() || !GetEnemy()->IsAlive() )
@@ -482,9 +463,9 @@ void CNPC_Abrams::RunTask( const Task_t *pTask )
 
 			Vector vecMuzzle = EyePosition();
 			float flDistSqr = ( vecTarget - vecMuzzle ).LengthSqr();
-			float flRadiusSqr = sk_abrams_maingun_muzzle_radius.GetFloat() * sk_abrams_maingun_muzzle_radius.GetFloat();
+			float flMinDistSqr = sk_abrams_maingun_muzzle_radius.GetFloat() * sk_abrams_maingun_muzzle_radius.GetFloat() * 0.5f;
 
-			if ( m_angAimDelta.IsValid() && ( m_angAimDelta.Length() <= 0.001f || flDistSqr <= flRadiusSqr * 0.5f ) && FInViewCone( vecTarget ) )
+			if ( m_angAimDelta.IsValid() && ( m_angAimDelta.Length() <= 0.001f || flDistSqr <= flMinDistSqr ) && FInViewCone( vecTarget ) )
 			{
 				GetMotor()->SetIdealYaw( GetLocalAngles().y );
 				GetMotor()->SetIdealYawAndUpdate( GetMotor()->GetIdealYaw(), AI_KEEP_YAW_SPEED );
@@ -506,6 +487,13 @@ void CNPC_Abrams::RunTask( const Task_t *pTask )
 		}
 		break;
 
+	case TASK_ABRAMS_TURRET_FACE_RANDOM:
+		if ( !m_angAimLocal.IsValid() || m_angAimLocal.Length() <= 0.25f )
+		{
+			TaskComplete();
+		}
+		break;
+
 	case TASK_ABRAMS_TURRET_RELOAD:
 	case TASK_ABRAMS_TURRET_RESET:
 		if ( IsWaitFinished() )
@@ -521,7 +509,7 @@ void CNPC_Abrams::RunTask( const Task_t *pTask )
 }
 
 //-----------------------------------------------------------------------------
-bool CNPC_Abrams::HandleInteraction( int interactionType, void *data, CBaseCombatCharacter *sourceEnt )
+inline bool CNPC_Abrams::HandleInteraction( int interactionType, void *data, CBaseCombatCharacter *sourceEnt )
 {
 	if ( interactionType == g_interactionPlayerLaunchedRPG )
 	{
@@ -533,13 +521,13 @@ bool CNPC_Abrams::HandleInteraction( int interactionType, void *data, CBaseComba
 }
 
 //-----------------------------------------------------------------------------
-CAI_Motor *CNPC_Abrams::CreateMotor()
+inline CAI_Motor *CNPC_Abrams::CreateMotor()
 {
 	return new CAI_MotorAbramsTracks( this );
 }
 
 //-----------------------------------------------------------------------------
-int CNPC_Abrams::OnTakeDamage( const CTakeDamageInfo &info )
+inline int CNPC_Abrams::OnTakeDamage( const CTakeDamageInfo &info )
 {
 	if ( info.GetDamage() <= 0 || !( info.GetDamageType() & ( DMG_BLAST | DMG_ENERGYBEAM ) ) )
 		return 0;
@@ -575,7 +563,7 @@ int CNPC_Abrams::OnTakeDamage( const CTakeDamageInfo &info )
 }
 
 //-----------------------------------------------------------------------------
-void CNPC_Abrams::HandleAnimEvent( animevent_t *pEvent )
+inline void CNPC_Abrams::HandleAnimEvent( animevent_t *pEvent )
 {
 	if ( pEvent->Event() == AE_ABRAMS_FIRE )
 	{
@@ -592,7 +580,8 @@ void CNPC_Abrams::HandleAnimEvent( animevent_t *pEvent )
 		CBaseEntity *pEnemy = GetEnemy();
 		if ( pEnemy )
 		{
-			Vector vecToEnemy = pEnemy->EyePosition() - vecMuzzle;
+			Vector vecToEnemy = pEnemy->EyePosition();
+			vecToEnemy -= vecMuzzle;
 			float flDist = vecToEnemy.Length();
 			if ( flDist > 0 )
 			{
@@ -611,8 +600,8 @@ void CNPC_Abrams::HandleAnimEvent( animevent_t *pEvent )
 		}
 
 		AngularImpulse angVelocity = RandomAngularImpulse( -720, 720 );
-		Vector vecVelocity = vecForward * sk_abrams_shell_speed.GetFloat();
-		CBlackMesaBaseDetonator::Create( DETENATOR_TANK_SHELL, vecMuzzle, angMuzzle, vecVelocity, angVelocity, this );
+		float flSpeed = sk_abrams_shell_speed.GetFloat();
+		CBlackMesaBaseDetonator::Create( DETENATOR_TANK_SHELL, vecMuzzle, angMuzzle, vecForward * flSpeed, angVelocity, this );
 
 		EmitSound( "npc_sounds_abrams.Fire" );
 		DispatchParticleEffect( "npc_abrams_turret_muzzleflash", PATTACH_POINT_FOLLOW, this, "muzzle" );
@@ -626,7 +615,7 @@ void CNPC_Abrams::HandleAnimEvent( animevent_t *pEvent )
 }
 
 //-----------------------------------------------------------------------------
-void CAI_MotorAbramsTracks::PlayMovingSounds()
+inline void CAI_MotorAbramsTracks::PlayMovingSounds()
 {
 	if ( !m_pTreadsSP )
 	{
@@ -637,7 +626,7 @@ void CAI_MotorAbramsTracks::PlayMovingSounds()
 }
 
 //-----------------------------------------------------------------------------
-void CNPC_Abrams::OnUpdateTurret( float flVolume )
+inline void CNPC_Abrams::OnUpdateTurret( float flVolume )
 {
 	if ( !m_pTurretSP )
 	{
@@ -652,7 +641,7 @@ void CNPC_Abrams::OnUpdateTurret( float flVolume )
 }
 
 //-----------------------------------------------------------------------------
-void CNPC_Abrams::Spawn()
+inline void CNPC_Abrams::Spawn()
 {
 	Precache();
 	SetModel( ABRAMS_MODEL );
@@ -689,7 +678,7 @@ float CNPC_Abrams::AimTurretPose( int iYawPose, int iPitchPose, int iAttachment,
 	matrix3x4_t attachMatrix;
 	GetAttachment( iAttachment, attachMatrix );
 
-	Vector vecLocal, vecForward;
+	Vector vecForward, vecLocal;
 	AngleVectors( angTarget, &vecForward );
 	VectorIRotate( vecForward, attachMatrix, vecLocal );
 
@@ -747,7 +736,7 @@ void CNPC_Abrams::FireMiniTurret( const Vector &vecTarget, int iAttachment )
 }
 
 //-----------------------------------------------------------------------------
-void CNPC_Abrams::AimMiniTurret1()
+inline void CNPC_Abrams::AimMiniTurret1()
 {
 	matrix3x4_t gunMatrix;
 	GetAttachment( LookupAttachment( "minigun1" ), gunMatrix );
@@ -763,14 +752,16 @@ void CNPC_Abrams::AimMiniTurret1()
 	VectorAngles( vecToTarget, angToTarget );
 
 	float flTurnSpeed = sk_abrams_miniturret_turn_speed.GetFloat();
-	int iPose = LookupPoseParameter( "gun1_yaw" );
-	float flDiff = AimTurretPose( iPose, -1, LookupAttachment( "minigun1" ), angToTarget, flTurnSpeed, 1.0f );
+	float flDiff = AimTurretPose( LookupPoseParameter( "gun1_yaw" ), -1, LookupAttachment( "minigun1" ), angToTarget, flTurnSpeed, 1.0f );
 
 	if ( m_MiniTurret1Regulator.IsInRestInterval() )
 		return;
 
-	if ( flDiff <= 5.0f && m_MiniTurret1Regulator.ShouldShoot() )
+	if ( flDiff <= 5.0f )
 	{
+		if ( !m_MiniTurret1Regulator.ShouldShoot() )
+			return;
+
 		DispatchParticleEffect( "npc_abrams_sentry_muzzleflash", PATTACH_POINT_FOLLOW, this, "minigun1_muzzle" );
 
 		FireMiniTurret( vecTarget, LookupAttachment( "minigun1_muzzle" ) );
@@ -780,7 +771,7 @@ void CNPC_Abrams::AimMiniTurret1()
 }
 
 //-----------------------------------------------------------------------------
-void CNPC_Abrams::AimMiniTurret2()
+inline void CNPC_Abrams::AimMiniTurret2()
 {
 	matrix3x4_t gunMatrix;
 	GetAttachment( LookupAttachment( "minigun2" ), gunMatrix );
@@ -796,14 +787,16 @@ void CNPC_Abrams::AimMiniTurret2()
 	VectorAngles( vecToTarget, angToTarget );
 
 	float flTurnSpeed = sk_abrams_miniturret_turn_speed.GetFloat();
-	int iPose = LookupPoseParameter( "gun2_yaw" );
-	float flDiff = AimTurretPose( iPose, -1, LookupAttachment( "minigun2" ), angToTarget, flTurnSpeed, 1.0f );
+	float flDiff = AimTurretPose( LookupPoseParameter( "gun2_yaw" ), -1, LookupAttachment( "minigun2" ), angToTarget, flTurnSpeed, 1.0f );
 
 	if ( m_MiniTurret2Regulator.IsInRestInterval() )
 		return;
 
-	if ( flDiff <= 5.0f && m_MiniTurret2Regulator.ShouldShoot() )
+	if ( flDiff <= 5.0f )
 	{
+		if ( !m_MiniTurret2Regulator.ShouldShoot() )
+			return;
+
 		DispatchParticleEffect( "npc_abrams_sentry_muzzleflash", PATTACH_POINT_FOLLOW, this, "minigun2_muzzle" );
 
 		FireMiniTurret( vecTarget, LookupAttachment( "minigun2_muzzle" ) );
@@ -813,67 +806,56 @@ void CNPC_Abrams::AimMiniTurret2()
 }
 
 //-----------------------------------------------------------------------------
-#ifdef _MSC_VER
-void CNPC_Abrams::UpdateMiniguns()
-#else
-void CNPC_Abrams::RunAI()
-#endif
+inline void CNPC_Abrams::UpdateMiniguns()
 {
-#ifndef _MSC_VER
-	if ( m_pEngineSP )
+	if ( !m_bEnableMiniguns )
+		return;
+
+	if ( !IsAlive() )
+		return;
+
+	if ( !GetEnemy() )
+		return;
+
+	if ( !GetEnemy()->IsAlive() )
+		return;
+
+	GetEnemyLKP();
+	CBaseEntity *pEnemy = GetEnemy();
+
+	if ( m_hPlayersMissile != NULL )
 	{
-		const Vector &vecVel = GetAbsVelocity();
-		float flVelSqr = vecVel.Length2DSqr() + vecVel.z * vecVel.z;
-		float flS1 = GetIdealSpeed();
-		float flS2 = GetIdealSpeed();
-		CSoundEnvelopeController::GetController().SoundChangeVolume( m_pEngineSP, fpmax( flVelSqr / ( flS1 * flS2 ), 0.5f ), 0 );
+		SetEnemy( m_hPlayersMissile );
 	}
-#endif
-
-	if ( m_bEnableMiniguns && IsAlive() && GetEnemy() && GetEnemy()->IsAlive() )
+	else if ( gpGlobals->curtime - GetEnemyLastTimeSeen() > 1.0f )
 	{
-		GetEnemyLKP();
-		CBaseEntity *pEnemy = GetEnemy();
-
-		if ( m_hPlayersMissile != NULL )
-		{
-			SetEnemy( m_hPlayersMissile );
-		}
-		else if ( gpGlobals->curtime - GetEnemyLastTimeSeen() > 1.0f )
-		{
-#ifndef _MSC_VER
-			m_BoneFollowerManager.UpdateBoneFollowers( this );
-			BaseClass::RunAI();
-#endif
-			return;
-		}
-
-		switch ( m_nDamageState )
-		{
-		case 0:
-			AimMiniTurret1();
-			AimMiniTurret2();
-			break;
-
-		case 1:
-			AimMiniTurret2();
-			break;
-		}
-
-		if ( m_hPlayersMissile != NULL )
-		{
-			SetEnemy( pEnemy );
-		}
+		return;
 	}
-#ifdef _MSC_VER
+
+	switch ( m_nDamageState )
+	{
+	case 0:
+		AimMiniTurret1();
+		AimMiniTurret2();
+		break;
+
+	case 1:
+		AimMiniTurret2();
+		break;
+	}
+
+	if ( m_hPlayersMissile != NULL )
+	{
+		SetEnemy( pEnemy );
+	}
 }
 
-void CNPC_Abrams::RunAI()
+inline void CNPC_Abrams::RunAI()
 {
 	if ( m_pEngineSP )
 	{
 		const Vector &vecVel = GetAbsVelocity();
-		float flVelSqr = vecVel.Length2DSqr() + vecVel.z * vecVel.z;
+		float flVelSqr = vecVel.LengthSqr();
 		float flS1 = GetIdealSpeed();
 		float flS2 = GetIdealSpeed();
 		float flVol = std::max( 0.5f, flVelSqr / ( flS1 * flS2 ) );
@@ -881,7 +863,6 @@ void CNPC_Abrams::RunAI()
 	}
 
 	UpdateMiniguns();
-#endif
 
 	m_BoneFollowerManager.UpdateBoneFollowers( this );
 

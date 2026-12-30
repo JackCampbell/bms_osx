@@ -22,12 +22,17 @@ public:
 	DECLARE_CLASS( CFuncTOW, CFuncTank );
 	DECLARE_DATADESC();
 
+	CFuncTOW() { m_hDynamicProp = NULL; }
+
 	virtual void OnStopControlled()
 	{
-#ifndef _MSC_VER
 		EmitSound( "func_tow.Retire" );
-#endif
+		RemoveLaserDot();
+	}
 
+private:
+	void RemoveLaserDot()
+	{
 		if ( m_hLaserDot )
 		{
 			UTIL_Remove( m_hLaserDot );
@@ -35,6 +40,9 @@ public:
 		}
 	}
 
+	void CreateLaserDot();
+
+public:
 	virtual bool AcceptInput( const char *szInputName, CBaseEntity *pActivator, CBaseEntity *pCaller, variant_t Value, int outputID );
 	virtual void OnStartControlled();
 	virtual void Fire( int bulletCount, const Vector &barrelEnd, const Vector &forward, CBaseEntity *pAttacker, bool bIgnoreSpread );
@@ -71,24 +79,27 @@ private:
 
 	void UpdateLaserDot()
 	{
-		if ( m_hDynamicProp && m_hLaserDot )
+		if ( m_hDynamicProp )
 		{
-			Vector vecOrigin, vecForward;
-			if ( m_hDynamicProp->GetAttachment( m_hDynamicProp->LookupAttachment( "laser" ), vecOrigin, &vecForward, NULL, NULL ) )
+			if ( m_hLaserDot )
 			{
-				trace_t tr;
-				CTraceFilterSkipTwoEntities filter( m_hDynamicProp, this, COLLISION_GROUP_NONE );
-				UTIL_TraceLine( vecOrigin, vecOrigin + vecForward * MAX_TRACE_LENGTH, MASK_SOLID, &filter, &tr );
-
-				CBaseEntity *pTarget = NULL;
-				if ( tr.DidHitNonWorldEntity() )
+				Vector vecOrigin, vecForward;
+				if ( m_hDynamicProp->GetAttachment( m_hDynamicProp->LookupAttachment( "laser" ), vecOrigin, &vecForward, NULL, NULL ) )
 				{
-					pTarget = tr.m_pEnt;
-					if ( !pTarget || pTarget->m_takedamage == DAMAGE_NO )
-						pTarget = NULL;
-				}
+					trace_t tr;
+					CTraceFilterSkipTwoEntities filter( m_hDynamicProp, this, COLLISION_GROUP_NONE );
+					UTIL_TraceLine( vecOrigin, vecOrigin + vecForward * MAX_TRACE_LENGTH, MASK_SOLID, &filter, &tr );
 
-				m_hLaserDot->Update( pTarget, tr.endpos, tr.plane.normal );
+					CBaseEntity *pTarget = NULL;
+					if ( tr.DidHitNonWorldEntity() )
+					{
+						pTarget = tr.m_pEnt;
+						if ( !pTarget || pTarget->m_takedamage == DAMAGE_NO )
+							pTarget = NULL;
+					}
+
+					m_hLaserDot->Update( pTarget, tr.endpos, tr.plane.normal );
+				}
 			}
 		}
 	}
@@ -122,15 +133,15 @@ bool CFuncTOW::AcceptInput( const char *szInputName, CBaseEntity *pActivator, CB
 
 void CFuncTOW::OnStartControlled()
 {
-#ifdef _MSC_VER
+	EmitSound( "func_tow.Deploy" );
+	if ( HasMissile() )
+		CreateLaserDot();
+}
+
+inline void CFuncTOW::CreateLaserDot()
+{
 	if ( !m_hDynamicProp )
 		return;
-#else
-	EmitSound( "func_tow.Deploy" );
-
-	if ( !HasMissile() || !m_hDynamicProp )
-		return;
-#endif
 
 	if ( !m_hLaserDot )
 	{
@@ -205,15 +216,6 @@ void CFuncTOW::Think()
 
 void CFuncTOW::UpdateOnRemove()
 {
-#ifdef BMS_WIN32_SERVER
-	CFuncTOW::OnStopControlled();
-#else
-	if ( m_hLaserDot )
-	{
-		UTIL_Remove( m_hLaserDot );
-		m_hLaserDot = NULL;
-	}
-#endif
-
+	RemoveLaserDot();
 	BaseClass::UpdateOnRemove();
 }

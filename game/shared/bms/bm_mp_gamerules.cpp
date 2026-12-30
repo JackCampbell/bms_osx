@@ -67,7 +67,8 @@ int CBM_MP_GameRules::GetFragLimit( void ) const
 
 float CBM_MP_GameRules::CalcMaxSafeFallSpeed( void )
 {
-	return MAX( bm_multiplayer_fall_protection.GetFloat(), 0.0f ) * PLAYER_MAX_SAFE_FALL_SPEED;
+	float flProtection = MAX( bm_multiplayer_fall_protection.GetFloat(), 0.0f );
+	return flProtection * PLAYER_MAX_SAFE_FALL_SPEED;
 }
 
 bool CBM_MP_GameRules::IsConnectedUserInfoChangeAllowed( CBasePlayer *pPlayer )
@@ -431,25 +432,16 @@ void CBM_MP_GameRules::RespawnPlayers( void ) const
 bool CBM_MP_GameRules::ClientCommand( CBaseEntity *pEdict, const CCommand &args )
 {
 	bool bHandled = false;
-#ifdef _MSC_VER
-	if ( BaseClass::ClientCommand( pEdict, args ) )
-		return true;
-
-	CBlackMesaPlayer *pPlayer = static_cast< CBlackMesaPlayer * >( pEdict );
-	if ( pPlayer && pPlayer->ClientCommand( args ) )
-		return true;
-#else
-	if ( BaseClass::ClientCommand( pEdict, args ) )
-	{
-		bHandled = true;
-	}
-	else
+	if ( !BaseClass::ClientCommand( pEdict, args ) )
 	{
 		CBlackMesaPlayer *pPlayer = static_cast< CBlackMesaPlayer * >( pEdict );
 		if ( pPlayer && pPlayer->ClientCommand( args ) )
 			bHandled = true;
 	}
-#endif
+	else
+	{
+		bHandled = true;
+	}
 
 	return bHandled;
 #line 440
@@ -679,14 +671,9 @@ bool CBM_MP_GameRules::ArePlayersInSpawnPointPVS( CBaseEntity *pSpot )
 			AngleVectors( angEye, &vecForward );
 
 			Vector vecToSpot = pSpot->GetAbsOrigin() - pPlayer->GetAbsOrigin();
-			VectorNormalize( vecToSpot );
-#ifdef BMS_WIN32_SERVER
-			vecForward = vecForward.Normalized();
-#else
-			VectorNormalize( vecForward );
-#endif
-
-			if ( DotProduct( vecToSpot, vecForward ) <= 0.0f )
+			vecToSpot.NormalizeInPlace();
+			vecForward.NormalizeInPlace();
+			if ( vecToSpot.Dot( vecForward ) <= 0.0f )
 				return true;
 		}
 #line 678
@@ -929,9 +916,9 @@ void CBM_MP_GameRules::GetPlayerPlacements( PlayerPlacements_t &placements )
 	if ( !placements.Count() )
 		return;
 
-	placements[0].m_iPlacement = 0;
-
 	int iPlacement = 0;
+	placements[0].m_iPlacement = iPlacement;
+
 	for ( int i = 1; i < placements.Count(); i++ )
 	{
 		if ( placements[i].m_iScore == placements[i - 1].m_iScore )
@@ -1022,7 +1009,6 @@ void CBM_MP_GameRules::CreateDefaultTeams( void )
 
 void CBM_MP_GameRules::SetupPreservedEntList( void )
 {
-#ifdef BMS_WIN32_SERVER
 	for ( int i = 0; i < (int)ARRAYSIZE( s_szPreserveEnts ); ++i )
 	{
 		const char *pszName = s_szPreserveEnts[i];
@@ -1031,17 +1017,6 @@ void CBM_MP_GameRules::SetupPreservedEntList( void )
 
 		m_PreservedEntities.Insert( CUtlConstString( pszName ) );
 	}
-#else
-	int i = 0;
-	do
-	{
-		if ( !s_szPreserveEnts[i][0] )
-			break;
-
-		m_PreservedEntities.Insert( CUtlConstString( s_szPreserveEnts[i] ) );
-		i++;
-	} while ( i < ARRAYSIZE( s_szPreserveEnts ) );
-#endif
 #line 1026
 }
 
@@ -1247,7 +1222,8 @@ REGISTER_GAMERULES_CLASS( CBM_MP_GameRules );
 
 float CBM_MP_GameRules::CalcMaxSafeFallSpeed( void )
 {
-	return MAX( bm_multiplayer_fall_protection.GetFloat(), 0.0f ) * PLAYER_MAX_SAFE_FALL_SPEED;
+	float flProtection = MAX( bm_multiplayer_fall_protection.GetFloat(), 0.0f );
+	return flProtection * PLAYER_MAX_SAFE_FALL_SPEED;
 }
 
 bool CBM_MP_GameRules::IsConnectedUserInfoChangeAllowed( CBasePlayer *pPlayer )

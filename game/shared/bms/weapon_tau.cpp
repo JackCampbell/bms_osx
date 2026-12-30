@@ -633,7 +633,7 @@ public:
 	{
 		if ( !pEffect )
 			return;
-		if ( UseViewModelEffects() )
+		if ( C_BasePlayer::IsLocalPlayer( GetOwner() ) && !input->CAM_IsThirdPerson() )
 		{
 			C_BlackMesaViewModel *pViewModel = GetBlackMesaViewModel( 0 );
 			if ( pViewModel )
@@ -694,14 +694,9 @@ public:
 		}
 	}
 
-	bool	UseViewModelEffects( void )
-	{
-		return C_BasePlayer::IsLocalPlayer( GetOwner() ) && !input->CAM_IsThirdPerson();
-	}
-
 	void	StopTauEffect( CNewParticleEffect *&pEffect )
 	{
-		if ( UseViewModelEffects() )
+		if ( C_BasePlayer::IsLocalPlayer( GetOwner() ) && !input->CAM_IsThirdPerson() )
 		{
 			C_BlackMesaViewModel *pViewModel = GetBlackMesaViewModel( 0 );
 			if ( pViewModel )
@@ -717,7 +712,7 @@ public:
 
 	void	StartTauEffect( CNewParticleEffect *&pEffect, const char *pszName )
 	{
-		if ( UseViewModelEffects() )
+		if ( C_BasePlayer::IsLocalPlayer( GetOwner() ) && !input->CAM_IsThirdPerson() )
 		{
 			C_BlackMesaViewModel *pViewModel = GetBlackMesaViewModel( 0 );
 			if ( pViewModel )

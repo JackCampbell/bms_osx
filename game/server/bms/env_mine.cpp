@@ -78,12 +78,12 @@ BEGIN_DATADESC( CEnv_Mine )
 	DEFINE_INPUTFUNC( FIELD_VOID, "Detonate", InputDetonate ),
 END_DATADESC()
 
-void CEnv_Mine::InputDetonate( inputdata_t &inputdata )
+inline void CEnv_Mine::InputDetonate( inputdata_t &inputdata )
 {
 	Detonate();
 }
 
-int CEnv_Mine::OnTakeDamage( const CTakeDamageInfo &info )
+inline int CEnv_Mine::OnTakeDamage( const CTakeDamageInfo &info )
 {
 	if ( info.GetInflictor() && info.GetInflictor()->GetCollisionGroup() == COLLISION_GROUP_PROJECTILE && info.GetInflictor()->ClassMatches( GetClassname() ) )
 		return 0;
@@ -96,7 +96,7 @@ int CEnv_Mine::OnTakeDamage( const CTakeDamageInfo &info )
 	return 1;
 }
 
-void CEnv_Mine::Event_Killed( const CTakeDamageInfo &info )
+inline void CEnv_Mine::Event_Killed( const CTakeDamageInfo &info )
 {
 	m_iHealth = 0;
 	SetTouch( NULL );
@@ -107,7 +107,7 @@ void CEnv_Mine::Event_Killed( const CTakeDamageInfo &info )
 	g_EventQueue.AddEvent( this, "Detonate", variant_t(), flDelay, this, this );
 }
 
-void CEnv_Mine::Spawn()
+inline void CEnv_Mine::Spawn()
 {
 	Precache();
 	SetModel( MINE_MODEL );
@@ -130,7 +130,7 @@ void CEnv_Mine::Spawn()
 	SetTouch( &CEnv_Mine::ExplodeTouch );
 }
 
-void CEnv_Mine::ExplodeTouch( CBaseEntity *pOther )
+inline void CEnv_Mine::ExplodeTouch( CBaseEntity *pOther )
 {
 	if ( !pOther->IsSolid() )
 		return;
@@ -150,7 +150,7 @@ void CEnv_Mine::ExplodeTouch( CBaseEntity *pOther )
 	Detonate();
 }
 
-void CEnv_Mine::Precache()
+inline void CEnv_Mine::Precache()
 {
 	PrecacheParticleSystem( "env_mine_explode" );
 	PrecacheModel( MINE_MODEL );

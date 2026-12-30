@@ -209,11 +209,7 @@ int CInputSystem::GetNumSteamControllersConnected()
 	return m_nNumControllers;
 }
 
-#ifdef BMS_WIN32_INPUT
-bool CInputSystem::InitSteamInput()
-#else
 bool CInputSystem::InitializeSteamInput()
-#endif
 {
 	if ( !m_pSteamInput )
 	{
@@ -329,11 +325,7 @@ void CInputSystem::PollSteamInput()
 
 	if ( !m_bSteamInputInitialized )
 	{
-#ifdef BMS_WIN32_INPUT
-		m_bSteamInputInitialized = InitSteamInput();
-#else
 		m_bSteamInputInitialized = InitializeSteamInput();
-#endif
 		if ( !m_bSteamInputInitialized )
 			return;
 	}

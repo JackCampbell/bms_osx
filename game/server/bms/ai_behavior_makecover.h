@@ -19,6 +19,7 @@ class CAI_MakeCover : public CAI_SimpleBehavior
 
 public:
 	CAI_MakeCover();
+	virtual ~CAI_MakeCover();
 
 	virtual const char *GetName() { return "MakeCover"; }
 

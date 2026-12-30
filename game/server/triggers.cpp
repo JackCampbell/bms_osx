@@ -789,11 +789,7 @@ bool CTriggerHurt::HurtEntity( CBaseEntity *pOther, float damage )
 		}
 		else
 		{
-#ifdef BMS_SCOUT_GAME_SERVER
-			info.ClearDamageForce();
-#else
 			info.SetDamageForce( vec3_origin );
-#endif
 		}
 		
 		pOther->TakeDamage( info );
@@ -1144,15 +1140,8 @@ void CTriggerLook::Activate( void )
 {
 	BaseClass::Activate();
 
-#ifdef BMS_WIN32_SERVER
-	CBaseEntity *pTarget = gEntList.FindEntityByName( NULL, STRING( m_target ) );
-	const EHANDLE hTarget = pTarget ? EHANDLE( pTarget ) : EHANDLE();
-	m_hLookTarget = hTarget;
-	if ( !hTarget )
-#else
 	m_hLookTarget = gEntList.FindEntityByName( NULL, STRING( m_target ) );
 	if ( m_hLookTarget == NULL )
-#endif
 	{
 		Warning( "CTriggerLook '%s' has a bad look target (%s)\n", GetDebugName(), STRING( m_target ) );
 	}

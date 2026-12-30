@@ -20,7 +20,7 @@
 #include "steam/isteamcontroller.h"
 #include "steam/isteaminput.h"
 
-#if defined( _MSC_VER ) && defined( _M_IX86 )
+#if defined( _MSC_VER )
 #define BMS_WIN32_INPUT
 #endif
 

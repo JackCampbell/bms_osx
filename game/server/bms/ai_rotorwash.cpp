@@ -236,7 +236,8 @@ void CAI_RotorWash::PhysicsPush( void )
 		if ( fabs( vecSpot.z - vecPhysicsOrigin.z ) > 96 )
 			continue;
 
-		Vector vecToSpot = ( vecSpot - vecPhysicsOrigin );
+		Vector vecToSpot;
+		VectorSubtract( vecSpot, vecPhysicsOrigin, vecToSpot );
 		vecToSpot.z = 0;
 		float flDist = VectorNormalize( vecToSpot );
 		if ( flDist > m_flRadius )

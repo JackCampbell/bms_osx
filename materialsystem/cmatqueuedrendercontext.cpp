@@ -40,6 +40,12 @@ void FastCopy( byte *pDest, const byte *pSrc, size_t nBytes )
 		for ( byte *pLimit = pDest + nBytesFull; pDest < pLimit; pDest += BYTES_PER_FULL, pSrc += BYTES_PER_FULL )
 		{
 			// memcpy( pDest, pSrc, BYTES_PER_FULL);
+#ifdef _WIN64
+			for ( int i = 0; i < BYTES_PER_FULL; i += 16 )
+			{
+				_mm_stream_ps( (float *)( pDest + i ), _mm_load_ps( (const float *)( pSrc + i ) ) );
+			}
+#else
 			__asm
 			{
 				mov esi, pSrc
@@ -63,6 +69,7 @@ void FastCopy( byte *pDest, const byte *pSrc, size_t nBytes )
 				movntps [edi + 96], xmm6
 				movntps [edi + 112], xmm7
 			}
+#endif
 		}
 		nBytes -= nBytesFull;
 	}

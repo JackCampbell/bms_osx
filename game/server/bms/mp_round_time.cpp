@@ -10,22 +10,9 @@
 #endif
 #include "GameEventListener.h"
 #include "bm_mp_gamerules.h"
-#include "mp_round_time.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
-
-bool CTraceFilterTargetName::ShouldHitEntity( IHandleEntity *pHandleEntity, int contentsMask )
-{
-	CBaseEntity *pEntity = EntityFromEntityHandle( pHandleEntity );
-	if ( !pEntity )
-		return false;
-
-	if ( pEntity->NameMatches( m_pszTargetName ) )
-		return false;
-
-	return CTraceFilterSimple::ShouldHitEntity( pHandleEntity, contentsMask );
-}
 
 class CRoundTime : public CPointEntity, private IGameEventListener2
 {
@@ -70,7 +57,7 @@ void CRoundTime::InputRemoveRoundTime( inputdata_t &inputdata )
 		return;
 
 #ifdef BMS_WIN32_SERVER
-	int nSeconds = std::max( inputdata.value.Int(), 0 );
+	int nSeconds = std::max( 0, inputdata.value.Int() );
 #else
 	int nSeconds = MAX( inputdata.value.Int(), 0 );
 #endif
@@ -83,7 +70,7 @@ void CRoundTime::InputRemoveWarmupTime( inputdata_t &inputdata )
 		return;
 
 #ifdef BMS_WIN32_SERVER
-	int nSeconds = std::max( inputdata.value.Int(), 0 );
+	int nSeconds = std::max( 0, inputdata.value.Int() );
 #else
 	int nSeconds = MAX( inputdata.value.Int(), 0 );
 #endif
@@ -96,7 +83,7 @@ void CRoundTime::InputAddWarmupTime( inputdata_t &inputdata )
 		return;
 
 #ifdef BMS_WIN32_SERVER
-	int nSeconds = std::max( inputdata.value.Int(), 0 );
+	int nSeconds = std::max( 0, inputdata.value.Int() );
 #else
 	int nSeconds = MAX( inputdata.value.Int(), 0 );
 #endif
@@ -118,7 +105,7 @@ void CRoundTime::InputAddRoundTime( inputdata_t &inputdata )
 		return;
 
 #ifdef BMS_WIN32_SERVER
-	int nSeconds = std::max( inputdata.value.Int(), 0 );
+	int nSeconds = std::max( 0, inputdata.value.Int() );
 #else
 	int nSeconds = MAX( inputdata.value.Int(), 0 );
 #endif

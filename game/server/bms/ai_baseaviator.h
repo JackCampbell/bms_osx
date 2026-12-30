@@ -14,6 +14,16 @@
 #include "ai_basenpc.h"
 #include "ai_navigator.h"
 
+#ifdef _MSC_VER
+// clamp() for operands evaluated from right to left
+FORCEINLINE float ClampRange( float const &val, float const &minVal, float const &maxVal )
+{
+	return clamp( val, minVal, maxVal );
+}
+#else
+#define ClampRange clamp
+#endif
+
 //-----------------------------------------------------------------------------
 // Retail layout: 0x2c bytes after BASE_NPC (0xe38-0xe64 on CAI_BaseNPC,
 // 0xed8-0xf04 on CAI_TrackPather). New virtuals in retail vtable order.
@@ -37,6 +47,9 @@ public:
 	virtual float	GetCeilingDistance( void )							{ return 64.0f; }
 	virtual float	GetGroundDistance( void )							{ return 128.0f; }
 	virtual void	ValidateGoalPosition( Vector &vecGoal );
+#ifdef _MSC_VER
+	void			OffsetGoal( Vector &vecGoal, const Vector &vecDir, float flDistance );
+#endif
 	virtual void	ComputeIdealPosition( Vector &vecIdeal );
 	virtual void	ComputeDirection( Vector &vecIdeal );
 	virtual void	ComputeIdealAcceleration( Vector &vecAccel );
@@ -132,12 +145,34 @@ inline bool CAI_BaseAviator<BASE_NPC>::OverrideMove( float flInterval )
 	return true;
 }
 
+#ifdef _MSC_VER
+template < class BASE_NPC >
+inline void CAI_BaseAviator<BASE_NPC>::OffsetGoal( Vector &vecGoal, const Vector &vecDir, float flDistance )
+{
+	trace_t tr;
+	UTIL_TraceHull( vecGoal, vecGoal + vecDir * flDistance, this->GetHullMins(), this->GetHullMaxs(), MASK_NPCSOLID, this, COLLISION_GROUP_NONE, &tr );
+	if ( tr.DidHit() )
+	{
+		vecGoal = tr.endpos + vecDir * flDistance * ( 1.0f - tr.fraction );
+	}
+}
+#endif
+
 //-----------------------------------------------------------------------------
 // Purpose: Keep the goal away from ceilings, floors and the walls between us
 //-----------------------------------------------------------------------------
 template < class BASE_NPC >
 void CAI_BaseAviator<BASE_NPC>::ValidateGoalPosition( Vector &vecGoal )
 {
+#ifdef _MSC_VER
+	float flDistance = GetCeilingDistance() + this->GetHullMaxs().z;
+	OffsetGoal( vecGoal, Vector( 0, 0, 1 ), flDistance );
+
+	flDistance = GetGroundDistance() + fabs( this->GetHullMins().z );
+	OffsetGoal( vecGoal, Vector( 0, 0, -1 ), flDistance );
+
+	trace_t tr;
+#else
 	trace_t tr;
 	auto checkOffset = [&]( const Vector &vecDir, float flDistance )
 	{
@@ -153,6 +188,7 @@ void CAI_BaseAviator<BASE_NPC>::ValidateGoalPosition( Vector &vecGoal )
 
 	float flGround = GetGroundDistance() + fabs( NAI_Hull::Mins( this->GetHullType() ).z );
 	checkOffset( Vector( 0, 0, -1 ), flGround );
+#endif
 
 	UTIL_TraceHull( this->GetAbsOrigin(), vecGoal, this->GetHullMins(), this->GetHullMaxs(), MASK_NPCSOLID, this, COLLISION_GROUP_NONE, &tr );
 	if ( tr.DidHit() )
@@ -230,9 +266,9 @@ inline void CAI_BaseAviator<BASE_NPC>::ComputeLinearAcceleration( Vector &vecAcc
 	Vector vecForward, vecRight, vecUp;
 	this->GetVectors( &vecForward, &vecRight, &vecUp );
 
-	vecAccel.x = clamp( DotProduct( vecIdealAccel, vecForward ), -GetLinearAccel().x, GetLinearAccel().x );
-	vecAccel.y = clamp( DotProduct( vecIdealAccel, vecRight ), -GetLinearAccel().y, GetLinearAccel().y );
-	vecAccel.z = clamp( DotProduct( vecIdealAccel, vecUp ), -GetLinearAccel().z, GetLinearAccel().z );
+	vecAccel.x = ClampRange( DotProduct( vecIdealAccel, vecForward ), -GetLinearAccel().x, GetLinearAccel().x );
+	vecAccel.y = ClampRange( DotProduct( vecIdealAccel, vecRight ), -GetLinearAccel().y, GetLinearAccel().y );
+	vecAccel.z = ClampRange( DotProduct( vecIdealAccel, vecUp ), -GetLinearAccel().z, GetLinearAccel().z );
 }
 
 //-----------------------------------------------------------------------------
@@ -279,7 +315,7 @@ void CAI_BaseAviator<BASE_NPC>::ApplyVelocity( Vector &vecVelocity )
 
 	if ( tr.fraction < 1.0f )
 	{
-		if ( tr.DidHitWorld() || ( tr.m_pEnt && ( tr.m_pEnt != this->GetEnemy() || this->m_flNextAttack >= gpGlobals->curtime ) ) )
+		if ( tr.DidHitWorld() || ( tr.m_pEnt && !( tr.m_pEnt == this->GetEnemy() && gpGlobals->curtime > this->m_flNextAttack ) ) )
 		{
 			Vector vecNormal;
 			if ( !tr.DidHitWorld() )
@@ -293,7 +329,7 @@ void CAI_BaseAviator<BASE_NPC>::ApplyVelocity( Vector &vecVelocity )
 			}
 
 			float flFraction = clamp( tr.fraction, 0.1f, 1.0f );
-			vecVelocity += vecNormal * GetLinearAccel() * ( 1.0f - flFraction );
+			VectorAdd( vecVelocity, vecNormal * GetLinearAccel() * ( 1.0f - flFraction ), vecVelocity );
 		}
 	}
 
@@ -376,6 +412,20 @@ void CAI_BaseAviator<BASE_NPC>::ComputeAngularVelocity( const float &flInterval 
 	GetAngleLimits( flPitch, flYaw, flRoll );
 
 	Vector vecJerk;
+#ifdef _MSC_VER
+	Vector vecAccel;
+	vecAccel.x = ( AngleDiff( flPitch, AngleNormalize( this->GetLocalAngles().x ) ) - this->GetLocalAngularVelocity().x * ( flInterval + 0.5f ) )
+		* 2.0f / ( ( flInterval + 0.5f ) * ( flInterval + 0.5f ) );
+	vecJerk.x = clamp( ( ClampRange( vecAccel.x, -GetMaxAngularAccel().x, GetMaxAngularAccel().x ) - m_vecUnknown18.x ) / flInterval, -1000.0f, 1000.0f );
+
+	vecAccel.y = ( AngleDiff( flYaw, AngleNormalize( this->GetLocalAngles().y ) ) - this->GetLocalAngularVelocity().y * ( flInterval + 0.5f ) )
+		* 2.0f / ( ( flInterval + 0.5f ) * ( flInterval + 0.5f ) );
+	vecJerk.y = clamp( ( ClampRange( vecAccel.y, -GetMaxAngularAccel().y, GetMaxAngularAccel().y ) - m_vecUnknown18.y ) / flInterval, -1000.0f, 1000.0f );
+
+	vecAccel.z = ( AngleDiff( flRoll, AngleNormalize( this->GetLocalAngles().z ) ) - this->GetLocalAngularVelocity().z * ( flInterval + 0.5f ) )
+		* 2.0f / ( ( flInterval + 0.5f ) * ( flInterval + 0.5f ) );
+	vecJerk.z = clamp( ( ClampRange( vecAccel.z, -GetMaxAngularAccel().z, GetMaxAngularAccel().z ) - m_vecUnknown18.z ) / flInterval, -1000.0f, 1000.0f );
+#else
 	float flDelta = AngleDiff( flPitch, AngleNormalize( this->GetLocalAngles().x ) );
 	float flTime = flInterval + 0.5f;
 	float flAccel = ( 2.0f / ( flTime * flTime ) ) * ( flDelta - flTime * this->GetLocalAngularVelocity().x );
@@ -393,6 +443,7 @@ void CAI_BaseAviator<BASE_NPC>::ComputeAngularVelocity( const float &flInterval 
 	flAccel = ( 2.0f / ( flTime * flTime ) ) * ( flDelta - flTime * this->GetLocalAngularVelocity().z );
 	flAccel = clamp( flAccel, -GetMaxAngularAccel().z, GetMaxAngularAccel().z );
 	vecJerk.z = clamp( ( flAccel - m_vecUnknown18.z ) / flInterval, -1000.0f, 1000.0f );
+#endif
 
 	m_vecUnknown18 += vecJerk * flInterval;
 
@@ -400,9 +451,9 @@ void CAI_BaseAviator<BASE_NPC>::ComputeAngularVelocity( const float &flInterval 
 	angVelocity.x = m_vecUnknown18.x * flInterval + this->GetLocalAngularVelocity().x;
 	angVelocity.y = m_vecUnknown18.y * flInterval + this->GetLocalAngularVelocity().y;
 	angVelocity.z = m_vecUnknown18.z * flInterval + this->GetLocalAngularVelocity().z;
-	angVelocity.x = clamp( angVelocity.x, GetVelPitchLimit().x, GetVelPitchLimit().y );
-	angVelocity.y = clamp( angVelocity.y, GetVelYawLimit().x, GetVelYawLimit().y );
-	angVelocity.z = clamp( angVelocity.z, GetVelRollLimit().x, GetVelRollLimit().y );
+	angVelocity.x = ClampRange( angVelocity.x, GetVelPitchLimit().x, GetVelPitchLimit().y );
+	angVelocity.y = ClampRange( angVelocity.y, GetVelYawLimit().x, GetVelYawLimit().y );
+	angVelocity.z = ClampRange( angVelocity.z, GetVelRollLimit().x, GetVelRollLimit().y );
 
 	this->SetLocalAngularVelocity( angVelocity );
 }

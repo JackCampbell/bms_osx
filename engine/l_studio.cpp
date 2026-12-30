@@ -3917,14 +3917,16 @@ void CModelRender::StaticPropColorMeshCallback( void *pContext, const void *pDat
 		meshBuilder.Begin( pStaticPropContext->m_pColorMeshData->m_pMeshInfos[ nID ].m_pMesh, MATERIAL_HETEROGENOUS, numVertexes, 0 );
 		switch ( numLightingComponents )
 		{
+		case 1:
+			pOut = meshBuilder.Specular();
+			break;
 		case 3:
 			pOut = reinterpret_cast< unsigned char * >( const_cast< float * >( meshBuilder.Normal() ) );
 			break;
 		case 4:
 			pOut = reinterpret_cast< unsigned char * >( const_cast< float * >( meshBuilder.TexCoord( 0 ) ) );
 			break;
-		case 1:
-			pOut = meshBuilder.Specular();
+		default:
 			break;
 		}
 
@@ -3953,17 +3955,10 @@ void CModelRender::StaticPropColorMeshCallback( void *pContext, const void *pDat
 					int nAvg = 0;
 					for ( int c = 0; c < numLightingComponents; c++ )
 					{
-#ifdef BMS_WIN32
 						nAvg += pIn[3];
 						pIn += 4;
-#else
-						nAvg += pIn[( c << 2 ) + 3];
-#endif
 					}
 					nCSMNonZero += nAvg / numLightingComponents;
-#ifndef BMS_WIN32
-					pIn += numLightingComponents << 2;
-#endif
 				}
 			}
 			else

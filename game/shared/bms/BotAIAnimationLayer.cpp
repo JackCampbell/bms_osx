@@ -101,26 +101,25 @@ void CBotAIAnimationLayer::RecvProxy_Order( const CRecvProxyData *pData, void *p
 	if ( pLayer->m_nOrder == pData->m_Value.m_Int )
 		return;
 
-	if ( pData->m_Value.m_Int < BOTAI_ANIMLAYER_NO_ORDER )
+	if ( pData->m_Value.m_Int >= BOTAI_ANIMLAYER_NO_ORDER )
 	{
+		C_AnimationLayer *pAnimLayer = pLayer->m_pOwner->GetAnimOverlay( pLayer->m_iLayer );
+		if ( pLayer->m_nOrder < BOTAI_ANIMLAYER_NO_ORDER )
+		{
+			if ( pAnimLayer && pAnimLayer->m_flLayerFadeOuttime == 0.0f )
+			{
+				pAnimLayer->m_flLayerAnimtime = gpGlobals->curtime;
+				pAnimLayer->m_flLayerFadeOuttime = 0.5f;
+			}
+			return;
+		}
 		RecvProxy_Int32ToInt32( pData, pStruct, pOut );
 		pLayer->m_bChanged = true;
 		return;
 	}
 
-	C_AnimationLayer *pAnimLayer = pLayer->m_pOwner->GetAnimOverlay( pLayer->m_iLayer );
-	if ( pLayer->m_nOrder >= BOTAI_ANIMLAYER_NO_ORDER )
-	{
-		RecvProxy_Int32ToInt32( pData, pStruct, pOut );
-		pLayer->m_bChanged = true;
-		return;
-	}
-
-	if ( pAnimLayer && pAnimLayer->m_flLayerFadeOuttime == 0.0f )
-	{
-		pAnimLayer->m_flLayerAnimtime = gpGlobals->curtime;
-		pAnimLayer->m_flLayerFadeOuttime = 0.5f;
-	}
+	RecvProxy_Int32ToInt32( pData, pStruct, pOut );
+	pLayer->m_bChanged = true;
 }
 
 void CBotAIAnimationLayer::RecvProxy_StartTime( const CRecvProxyData *pData, void *pStruct, void *pOut )

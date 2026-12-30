@@ -8,8 +8,11 @@
 #include "basemodel_panel.h"
 #include "activitylist.h"
 #include "animation.h"
+#include "bone_setup.h"
 #include "vgui/IInput.h"
 #include "matsys_controls/manipulator.h"
+
+extern float GetAutoPlayTime( void );
 
 using namespace vgui;
 DECLARE_BUILD_FACTORY( CBaseModelPanel );
@@ -33,6 +36,21 @@ CBaseModelPanel::CBaseModelPanel( vgui::Panel *pParent, const char *pName ): Bas
 //-----------------------------------------------------------------------------
 CBaseModelPanel::~CBaseModelPanel()
 {
+}
+
+void CBaseModelPanel::OnTick()
+{
+	if ( m_iOverrideSequence != -1 )
+	{
+		if ( GetAutoPlayTime() - m_RootMDL.m_flCycleStartTime >= m_flOverrideSequenceDuration )
+		{
+			m_iOverrideSequence = -1;
+			m_flOverrideSequenceDuration = 0.0f;
+			SetupModelAnimDefaults();
+		}
+	}
+
+	BaseClass::OnTick();
 }
 
 //-----------------------------------------------------------------------------
@@ -568,6 +586,18 @@ void CBaseModelPanel::OnMouseWheeled( int delta )
 	}
 }
 
+void CBaseModelPanel::SetOverrideSequence( const char *pszSequence )
+{
+	CStudioHdr studioHdr( GetStudioHdr(), g_pMDLCache );
+	int iSequence = LookupSequence( &studioHdr, pszSequence );
+	if ( iSequence != ACT_INVALID )
+	{
+		m_iOverrideSequence = iSequence;
+		m_flOverrideSequenceDuration = Studio_Duration( &studioHdr, iSequence, NULL );
+		SetSequence( m_iOverrideSequence, true );
+	}
+}
+
 //-----------------------------------------------------------------------------
 // Purpose: Set the camera to a distance that allows the object to fill the model panel.
 //-----------------------------------------------------------------------------
@@ -839,4 +869,3 @@ void CBaseModelPanel::PostPaint3D( IMatRenderContext *pRenderContext )
 	pRenderContext->MatrixMode( MATERIAL_MODEL );
 	pRenderContext->PopMatrix();
 }
-

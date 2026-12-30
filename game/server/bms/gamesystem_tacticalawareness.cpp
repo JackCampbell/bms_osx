@@ -17,7 +17,7 @@
 // Retail layout (server_srv.so 26713286: constructor, ResetAwarenessData, CancelPendingUpdates)
 class CTacticalAwarenessLayoutCheck
 {
-#ifdef LINUX
+#if defined( LINUX ) && !defined( PLATFORM_64BITS )
 	static_assert( offsetof( CGameSystemTacticalAwareness, m_nEntities ) == 0xc, "" );
 	static_assert( offsetof( CGameSystemTacticalAwareness, m_hEntities ) == 0x10, "" );
 	static_assert( offsetof( CGameSystemTacticalAwareness, m_Entities ) == 0x810, "" );
@@ -83,7 +83,10 @@ void CGameSystemTacticalAwareness::UpdateTacticalAwareness( int iFirstNode, int 
 //-----------------------------------------------------------------------------
 void CGameSystemTacticalAwareness::FrameUpdatePostEntityThink()
 {
-	if ( !ai_tactical_awareness_enable.GetBool() || !g_pBigAINet )
+	if ( !ai_tactical_awareness_enable.GetBool() )
+		return;
+
+	if ( !g_pBigAINet )
 		return;
 
 	int nNodes = g_pBigAINet->NumNodes();
@@ -192,7 +195,8 @@ int CGameSystemTacticalAwareness::FindTacticalAwarenessEntryIndex( const CBaseEn
 //-----------------------------------------------------------------------------
 const TacticalAwarenessEntry_t *CGameSystemTacticalAwareness::GetTacticalAwarenessEntryByIndex( int iNode, int iEntry ) const
 {
-	if ( iNode < 0 || iNode >= g_pBigAINet->NumNodes() )
+	const int nNodes = g_pBigAINet->NumNodes();
+	if ( iNode < 0 || iNode >= nNodes )
 		return NULL;
 
 	if ( iEntry < 0 || iEntry >= TACTICAL_AWARENESS_MAX_ENTITIES )

@@ -84,26 +84,9 @@ void CBlackMesaSpectatorGUI::DrawHints( int x, int y )
 	}
 }
 
-static bool IsValidSpectatorMode( int iMode )
-{
-	switch ( iMode )
-	{
-	case OBS_MODE_FIXED:
-		return true;
-	case OBS_MODE_IN_EYE:
-		return true;
-	case OBS_MODE_CHASE:
-		return true;
-	case OBS_MODE_ROAMING:
-		return true;
-	default:
-		return false;
-	}
-}
-
 void CBlackMesaSpectatorGUI::Paint()
 {
-	if ( !IsValidSpectatorMode( GetSpectatorMode() ) )
+	if ( !GetSpectatorModeToken( GetSpectatorMode() ) )
 		return;
 
 	if ( BmsUI_IsGameUIVisible() )

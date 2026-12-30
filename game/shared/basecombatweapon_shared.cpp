@@ -361,17 +361,17 @@ const char *CBaseCombatWeapon::GetPrintName( void ) const
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
-int CBaseCombatWeapon::GetMaxClip1( void ) const
+const char *CBaseCombatWeapon::GetName( void ) const
 {
-	return GetWpnData().m_nClipSize;
+	return GetWpnData().m_szClassName;
 }
 
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
-int CBaseCombatWeapon::GetMaxClip2( void ) const
+const char *CBaseCombatWeapon::GetShootSound( int iIndex ) const
 {
-	return GetWpnData().m_nClip2Size;
+	return GetWpnData().m_Sounds.aShootSounds[ iIndex ];
 }
 
 //-----------------------------------------------------------------------------
@@ -380,14 +380,6 @@ int CBaseCombatWeapon::GetMaxClip2( void ) const
 int CBaseCombatWeapon::GetDefaultClip1( void ) const
 {
 	return GetWpnData().m_nDefaultClip;
-}
-
-//-----------------------------------------------------------------------------
-// Purpose: 
-//-----------------------------------------------------------------------------
-int CBaseCombatWeapon::GetDefaultClip2( void ) const
-{
-	return GetWpnData().m_nDefaultClip2;
 }
 
 //-----------------------------------------------------------------------------
@@ -409,23 +401,6 @@ bool CBaseCombatWeapon::IsMeleeWeapon() const
 bool CBaseCombatWeapon::UsesClipsForAmmo2( void ) const
 {
 	return ( GetMaxClip2() != WEAPON_NOCLIP );
-}
-
-//-----------------------------------------------------------------------------
-// Purpose: 
-//-----------------------------------------------------------------------------
-int CBaseCombatWeapon::GetWeight( void ) const
-{
-	return GetWpnData().m_nWeight;
-}
-
-//-----------------------------------------------------------------------------
-// Purpose: Whether this weapon can be autoswitched to when the player runs out
-//			of ammo in their current weapon or they pick this weapon up.
-//-----------------------------------------------------------------------------
-bool CBaseCombatWeapon::AllowsAutoSwitchTo( void ) const
-{
-	return GetWpnData().m_bAutoSwitchTo;
 }
 
 //-----------------------------------------------------------------------------
@@ -462,6 +437,52 @@ int CBaseCombatWeapon::GetPosition( void ) const
 }
 
 //-----------------------------------------------------------------------------
+// Purpose:
+//-----------------------------------------------------------------------------
+int CBaseCombatWeapon::GetMaxClip1( void ) const
+{
+	return GetWpnData().m_nClipSize;
+}
+
+//-----------------------------------------------------------------------------
+// Purpose:
+//-----------------------------------------------------------------------------
+int CBaseCombatWeapon::GetMaxClip2( void ) const
+{
+	return GetWpnData().m_nClip2Size;
+}
+
+//-----------------------------------------------------------------------------
+// Purpose:
+//-----------------------------------------------------------------------------
+int CBaseCombatWeapon::GetDefaultClip2( void ) const
+{
+	return GetWpnData().m_nDefaultClip2;
+}
+
+//-----------------------------------------------------------------------------
+// Purpose:
+//-----------------------------------------------------------------------------
+int CBaseCombatWeapon::GetWeight( void ) const
+{
+	return GetWpnData().m_nWeight;
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Whether this weapon can be autoswitched to when the player runs out
+//			of ammo in their current weapon or they pick this weapon up.
+//-----------------------------------------------------------------------------
+bool CBaseCombatWeapon::AllowsAutoSwitchTo( void ) const
+{
+	return GetWpnData().m_bAutoSwitchTo;
+}
+
+float CBaseCombatWeapon::GetWeaponFov( void ) const
+{
+	return GetWpnData().m_flFovViewmodel;
+}
+
+//-----------------------------------------------------------------------------
 // Purpose: Bucket and position used by the controller weapon selection
 //-----------------------------------------------------------------------------
 int CBaseCombatWeapon::GetSlot_controller( void ) const
@@ -472,19 +493,6 @@ int CBaseCombatWeapon::GetSlot_controller( void ) const
 int CBaseCombatWeapon::GetPosition_controller( void ) const
 {
 	return GetWpnData().m_nBucketPositionController;
-}
-
-float CBaseCombatWeapon::GetWeaponFov( void ) const
-{
-	return GetWpnData().m_flFovViewmodel;
-}
-
-//-----------------------------------------------------------------------------
-// Purpose: 
-//-----------------------------------------------------------------------------
-const char *CBaseCombatWeapon::GetName( void ) const
-{
-	return GetWpnData().m_szClassName;
 }
 
 CHudTexture const *CBaseCombatWeapon::GetSpriteActive( void ) const
@@ -525,14 +533,6 @@ CHudTexture const *CBaseCombatWeapon::GetSpriteZoomedCrosshair( void ) const
 CHudTexture const *CBaseCombatWeapon::GetSpriteZoomedAutoaim( void ) const
 {
 	return NULL;
-}
-
-//-----------------------------------------------------------------------------
-// Purpose: 
-//-----------------------------------------------------------------------------
-const char *CBaseCombatWeapon::GetShootSound( int iIndex ) const
-{
-	return GetWpnData().m_Sounds.aShootSounds[ iIndex ];
 }
 
 int CBaseCombatWeapon::GetRumbleEffect() const

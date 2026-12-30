@@ -418,10 +418,14 @@ void CNPC_HazardousEnvironmentCombatUnit::PainSound( const CTakeDamageInfo &info
 
 bool CNPC_HazardousEnvironmentCombatUnit::MovementCost( int moveType, const Vector &vecStart, const Vector &vecEnd, int iSrcNode, int iDestNode, float *pCost )
 {
+#ifdef _MSC_VER
+	float flCost = ( vecEnd - vecStart ).Length();
+#else
 	float dx = vecEnd.x - vecStart.x;
 	float dy = vecEnd.y - vecStart.y;
 	float dz = vecEnd.z - vecStart.z;
 	float flCost = sqrtf( dz * dz + dx * dx + dy * dy );
+#endif
 	CAI_Enemies *pEnemies = GetEnemies();
 	AIEnemiesIter_t iter;
 	for ( AI_EnemyInfo_t *pEMemory = pEnemies->GetFirst( &iter ); pEMemory; pEMemory = pEnemies->GetNext( &iter ) )
@@ -435,12 +439,22 @@ bool CNPC_HazardousEnvironmentCombatUnit::MovementCost( int moveType, const Vect
 		if ( !pEntry )
 			continue;
 
+#ifdef _MSC_VER
+		float flDistance = Clamp( pEntry->m_flDistance, 0.0f, 4096.0f );
+		float flFacing = IsFinite( pEntry->m_flDot ) ? Max( 0.0f, pEntry->m_flDot ) : 0.0f;
+
+		float flWeight = ( 4096.0f - flDistance ) / 4096.0f * flFacing;
+		float flVisible = IsFinite( pEntry->m_flDot ) ? 1.0 : 0.0;
+		float flPenalty = flVisible * flWeight * 4096.0f;
+		flCost += ( pBCC == GetEnemy() ? 1.0f : 0.375f ) * flPenalty;
+#else
 		float flDistance = pEntry->m_flDistance;
 		float flDot = pEntry->m_flDot;
 		float flThreat = 0.0f;
 		if ( IsFinite( flDot ) )
 			flThreat = ( 4096.0f - Max( Min( flDistance, 4096.0f ), 0.0f ) ) * Max( flDot, 0.0f );
 		flCost += flThreat * ( pBCC == GetEnemy() ? 1.0f : 0.375f );
+#endif
 	}
 
 	*pCost = flCost;
@@ -460,19 +474,34 @@ float CNPC_HazardousEnvironmentCombatUnit::MaxYawSpeed()
 		break;
 
 	case ACT_RUN:
+		flSpeed = 15.0f;
+		break;
+
 	case ACT_RUN_HURT:
+		flSpeed = 15.0f;
+		break;
+
 	case ACT_MELEE_ATTACK1:
 	case ACT_MELEE_ATTACK2:
 		flSpeed = 15.0f;
 		break;
 
 	case ACT_WALK:
+		flSpeed = 20.0f;
+		break;
+
 	case ACT_WALK_CROUCH:
 		flSpeed = 20.0f;
 		break;
 
 	case ACT_WALK_AIM:
+		flSpeed = 25.0f;
+		break;
+
 	case ACT_RUN_AIM:
+		flSpeed = 25.0f;
+		break;
+
 	case ACT_RANGE_ATTACK1:
 	case ACT_RANGE_ATTACK2:
 		flSpeed = 25.0f;
@@ -508,103 +537,6 @@ float CNPC_HazardousEnvironmentCombatUnit::GetJumpGravity() const
 	return sk_hecu_marine_jump_gravity.GetFloat();
 }
 
-bool CNPC_HazardousEnvironmentCombatUnit::OverrideMove( float flInterval )
-{
-	LocalNavigatorCheckForObstacles( flInterval );
-	return BaseClass::OverrideMove( flInterval );
-}
-
-void CNPC_HazardousEnvironmentCombatUnit::LocalNavigatorCheckForObstacles( float flInterval )
-{
-	float flCurTime = gpGlobals->curtime;
-	if ( m_flNextObstacleCheckTime >= flCurTime )
-		return;
-
-	m_flNextObstacleCheckTime = flCurTime + RandomFloat( 0.125f, 0.5f );
-
-	if ( GetSquad() )
-	{
-		AISquadIter_t iter;
-		for ( CAI_BaseNPC *pMember = GetSquad()->GetFirstMember( &iter ); pMember; pMember = GetSquad()->GetNextMember( &iter ) )
-		{
-			if ( !pMember->IsAlive() || pMember == this )
-				continue;
-
-			float flRadius = pMember->CollisionProp()->BoundingRadius() * 1.25f;
-			GetLocalNavigator()->AddObstacle( pMember->GetAbsOrigin() + pMember->GetAbsVelocity() * flInterval, flRadius, AIMST_AVOID_NPC );
-		}
-	}
-
-	CBaseEntity *pEntity;
-	for ( CEntitySphereQuery sphere( GetAbsOrigin(), 256.0f, FL_CLIENT | FL_FAKECLIENT | FL_NPC, PARTITION_ENGINE_SOLID_EDICTS ); ( pEntity = sphere.GetCurrentEntity() ) != NULL; sphere.NextEntity() )
-	{
-		CBaseCombatCharacter *pBCC = dynamic_cast<CBaseCombatCharacter *>( pEntity );
-		if ( !pBCC || pBCC == this || pBCC->IsMarkedForDeletion() || IRelationType( pBCC ) == D_HT )
-			continue;
-
-		float flRadius = pBCC->CollisionProp()->BoundingRadius() * 1.25f;
-		Vector vecPos = pBCC->GetAbsOrigin() + pBCC->GetAbsVelocity() * flInterval;
-		GetLocalNavigator()->AddObstacle( vecPos, flRadius, AIMST_AVOID_NPC );
-	}
-}
-
-void CNPC_HazardousEnvironmentCombatUnit::GatherAvoidanceConditions( const Vector &vecPos )
-{
-}
-
-void CNPC_HazardousEnvironmentCombatUnit::UpdateEnemyGunDirectionAvoidance()
-{
-	float flCurTime = gpGlobals->curtime;
-	if ( flCurTime < m_flNextDodgeCheckTime )
-		return;
-
-	float flMinSpan = sk_hecu_marine_dodge_span_randomization_minimum.GetFloat();
-	float flMaxSpan = sk_hecu_marine_dodge_span_randomization_maximum.GetFloat();
-	m_flNextDodgeCheckTime = flCurTime + RandomFloat( flMinSpan, flMaxSpan );
-
-	float flChance = sk_hecu_marine_dodge_chance.GetFloat();
-	if ( RandomFloat( 0.0f, 1.0f ) > flChance )
-		return;
-
-	CBaseCombatCharacter *pEnemy = GetEnemyCombatCharacterPointer();
-	if ( !pEnemy )
-		pEnemy = UTIL_GetLocalPlayer();
-
-	if ( !pEnemy )
-		return;
-
-	Vector vecToMe = ( EyePosition() - pEnemy->EyePosition() ).Normalized();
-
-	Vector vecAim;
-	AngleVectors( pEnemy->EyeAngles(), &vecAim, NULL, NULL );
-
-	if ( DotProduct( vecAim, vecToMe ) >= 0.9659258f && pEnemy->FVisible( this ) )
-	{
-		GatherAvoidanceConditions( vecAim );
-	}
-}
-
-void CNPC_HazardousEnvironmentCombatUnit::AddJumpCooldown( bool bForce )
-{
-	float flCurTime = gpGlobals->curtime;
-	if ( bForce || flCurTime > m_flNextJumpAvailableTime )
-	{
-		float flMinCooldown = sk_hecu_marine_jump_cooldown_minimum.GetFloat();
-		float flMaxCooldown = sk_hecu_marine_jump_cooldown_maximum.GetFloat();
-		m_flNextJumpAvailableTime = flCurTime + RandomFloat( flMinCooldown, flMaxCooldown );
-	}
-}
-
-bool CNPC_HazardousEnvironmentCombatUnit::IsInJumpCooldown() const
-{
-	return m_flNextJumpAvailableTime > gpGlobals->curtime;
-}
-
-CAI_HazardousEnvironmentCombatUnitMotor::CAI_HazardousEnvironmentCombatUnitMotor( CNPC_HazardousEnvironmentCombatUnit *pOuter )
- :	BaseClass( pOuter )
-{
-}
-
 bool CNPC_HazardousEnvironmentCombatUnit::OverrideMoveFacing( const AILocalMoveGoal_t &move, float flInterval )
 {
 	CBaseCombatCharacter *pEnemy = GetEnemyCombatCharacterPointer();
@@ -626,55 +558,10 @@ bool CNPC_HazardousEnvironmentCombatUnit::OverrideMoveFacing( const AILocalMoveG
 	return BaseClass::OverrideMoveFacing( move, flInterval );
 }
 
-bool CNPC_HazardousEnvironmentCombatUnit::ValidEyeTarget( const Vector &lookTargetPos )
+bool CNPC_HazardousEnvironmentCombatUnit::OverrideMove( float flInterval )
 {
-	return ValidHeadTarget( lookTargetPos );
-}
-
-int CNPC_HazardousEnvironmentCombatUnit::MeleeAttack1Conditions( float flDot, float flDist )
-{
-	CBaseEntity *pEnemy = GetEnemy();
-	if ( !pEnemy )
-		return COND_NONE;
-
-	float flMaxDeltaZ = sk_hecu_marine_melee_delta_z_maximum.GetFloat();
-	if ( abs( EyePosition().z - pEnemy->EyePosition().z ) > flMaxDeltaZ )
-		return COND_NONE;
-
-	float flMinDist = sk_hecu_marine_melee1_distance_minimum.GetFloat();
-	float flMaxDist = sk_hecu_marine_melee1_distance_maximum.GetFloat();
-	float flConeAngle = sk_hecu_marine_melee1_cone_angle.GetFloat();
-	if ( flMinDist > flDist )
-		return COND_NONE;
-	if ( flDist > flMaxDist )
-		return COND_NONE;
-	if ( flConeAngle > flDot )
-		return COND_NONE;
-
-	return COND_CAN_MELEE_ATTACK1;
-}
-
-int CNPC_HazardousEnvironmentCombatUnit::MeleeAttack2Conditions( float flDot, float flDist )
-{
-	CBaseEntity *pEnemy = GetEnemy();
-	if ( !pEnemy )
-		return COND_NONE;
-
-	float flMaxDeltaZ = sk_hecu_marine_melee_delta_z_maximum.GetFloat();
-	if ( abs( EyePosition().z - pEnemy->EyePosition().z ) > flMaxDeltaZ )
-		return COND_NONE;
-
-	float flMinDist = sk_hecu_marine_melee2_distance_minimum.GetFloat();
-	float flMaxDist = sk_hecu_marine_melee2_distance_maximum.GetFloat();
-	float flConeAngle = sk_hecu_marine_melee2_cone_angle.GetFloat();
-	if ( flMinDist > flDist )
-		return COND_NONE;
-	if ( flDist > flMaxDist )
-		return COND_NONE;
-	if ( flConeAngle > flDot )
-		return COND_NONE;
-
-	return COND_CAN_MELEE_ATTACK2;
+	LocalNavigatorCheckForObstacles( flInterval );
+	return BaseClass::OverrideMove( flInterval );
 }
 
 void CNPC_HazardousEnvironmentCombatUnit::MeleeAttack( bool bRight )
@@ -747,6 +634,148 @@ void CNPC_HazardousEnvironmentCombatUnit::MeleeAttack( bool bRight )
 	}
 }
 
+void CNPC_HazardousEnvironmentCombatUnit::LocalNavigatorCheckForObstacles( float flInterval )
+{
+	float flCurTime = gpGlobals->curtime;
+	if ( flCurTime > m_flNextObstacleCheckTime )
+	{
+		m_flNextObstacleCheckTime = flCurTime + RandomFloat( 0.125f, 0.5f );
+
+		if ( GetSquad() )
+		{
+			AISquadIter_t iter;
+			for ( CAI_BaseNPC *pMember = GetSquad()->GetFirstMember( &iter ); pMember; pMember = GetSquad()->GetNextMember( &iter ) )
+			{
+				if ( !pMember || !pMember->IsAlive() || pMember == this )
+					continue;
+
+				float flRadius = pMember->CollisionProp()->BoundingRadius() * 1.25f;
+				GetLocalNavigator()->AddObstacle( pMember->GetAbsOrigin() + pMember->GetAbsVelocity() * flInterval, flRadius, AIMST_AVOID_NPC );
+			}
+		}
+
+		CBaseEntity *pEntity;
+		for ( CEntitySphereQuery sphere( GetAbsOrigin(), 256.0f, FL_CLIENT | FL_FAKECLIENT | FL_NPC, PARTITION_ENGINE_SOLID_EDICTS ); ( pEntity = sphere.GetCurrentEntity() ) != NULL; sphere.NextEntity() )
+		{
+			CBaseCombatCharacter *pBCC = dynamic_cast<CBaseCombatCharacter *>( pEntity );
+			if ( !pBCC || pBCC == this || pBCC->IsMarkedForDeletion() || IRelationType( pBCC ) == D_HT )
+				continue;
+
+			float flRadius = pBCC->CollisionProp()->BoundingRadius() * 1.25f;
+			Vector vecPos = pBCC->GetAbsOrigin() + pBCC->GetAbsVelocity() * flInterval;
+			GetLocalNavigator()->AddObstacle( vecPos, flRadius, AIMST_AVOID_NPC );
+		}
+	}
+}
+
+void CNPC_HazardousEnvironmentCombatUnit::GatherAvoidanceConditions( const Vector &vecPos )
+{
+}
+
+void CNPC_HazardousEnvironmentCombatUnit::UpdateEnemyGunDirectionAvoidance()
+{
+	float flCurTime = gpGlobals->curtime;
+	if ( flCurTime < m_flNextDodgeCheckTime )
+		return;
+
+	float flMinSpan = sk_hecu_marine_dodge_span_randomization_minimum.GetFloat();
+	float flMaxSpan = sk_hecu_marine_dodge_span_randomization_maximum.GetFloat();
+	m_flNextDodgeCheckTime = flCurTime + RandomFloat( flMinSpan, flMaxSpan );
+
+	float flChance = sk_hecu_marine_dodge_chance.GetFloat();
+	if ( RandomFloat( 0.0f, 1.0f ) > flChance )
+		return;
+
+	CBaseCombatCharacter *pEnemy = GetEnemyCombatCharacterPointer();
+	if ( !pEnemy )
+		pEnemy = UTIL_GetLocalPlayer();
+
+	if ( !pEnemy )
+		return;
+
+	Vector vecToMe = ( EyePosition() - pEnemy->EyePosition() ).Normalized();
+
+	Vector vecAim;
+	AngleVectors( pEnemy->EyeAngles(), &vecAim, NULL, NULL );
+
+	if ( DotProduct( vecAim, vecToMe ) >= 0.9659258f && pEnemy->FVisible( this ) )
+	{
+		GatherAvoidanceConditions( vecAim );
+	}
+}
+
+void CNPC_HazardousEnvironmentCombatUnit::AddJumpCooldown( bool bForce )
+{
+	float flCurTime = gpGlobals->curtime;
+	if ( bForce || flCurTime > m_flNextJumpAvailableTime )
+	{
+		float flMinCooldown = sk_hecu_marine_jump_cooldown_minimum.GetFloat();
+		float flMaxCooldown = sk_hecu_marine_jump_cooldown_maximum.GetFloat();
+		m_flNextJumpAvailableTime = flCurTime + RandomFloat( flMinCooldown, flMaxCooldown );
+	}
+}
+
+bool CNPC_HazardousEnvironmentCombatUnit::IsInJumpCooldown() const
+{
+	return m_flNextJumpAvailableTime > gpGlobals->curtime;
+}
+
+CAI_HazardousEnvironmentCombatUnitMotor::CAI_HazardousEnvironmentCombatUnitMotor( CNPC_HazardousEnvironmentCombatUnit *pOuter )
+ :	BaseClass( pOuter )
+{
+}
+
+bool CNPC_HazardousEnvironmentCombatUnit::ValidEyeTarget( const Vector &lookTargetPos )
+{
+	return ValidHeadTarget( lookTargetPos );
+}
+
+int CNPC_HazardousEnvironmentCombatUnit::MeleeAttack1Conditions( float flDot, float flDist )
+{
+	CBaseEntity *pEnemy = GetEnemy();
+	if ( !pEnemy )
+		return COND_NONE;
+
+	float flMaxDeltaZ = sk_hecu_marine_melee_delta_z_maximum.GetFloat();
+	if ( abs( EyePosition().z - pEnemy->EyePosition().z ) > flMaxDeltaZ )
+		return COND_NONE;
+
+	float flMinDist = sk_hecu_marine_melee1_distance_minimum.GetFloat();
+	float flMaxDist = sk_hecu_marine_melee1_distance_maximum.GetFloat();
+	float flConeAngle = sk_hecu_marine_melee1_cone_angle.GetFloat();
+	if ( flMinDist > flDist )
+		return COND_NONE;
+	if ( flDist > flMaxDist )
+		return COND_NONE;
+	if ( flConeAngle > flDot )
+		return COND_NONE;
+
+	return COND_CAN_MELEE_ATTACK1;
+}
+
+int CNPC_HazardousEnvironmentCombatUnit::MeleeAttack2Conditions( float flDot, float flDist )
+{
+	CBaseEntity *pEnemy = GetEnemy();
+	if ( !pEnemy )
+		return COND_NONE;
+
+	float flMaxDeltaZ = sk_hecu_marine_melee_delta_z_maximum.GetFloat();
+	if ( abs( EyePosition().z - pEnemy->EyePosition().z ) > flMaxDeltaZ )
+		return COND_NONE;
+
+	float flMinDist = sk_hecu_marine_melee2_distance_minimum.GetFloat();
+	float flMaxDist = sk_hecu_marine_melee2_distance_maximum.GetFloat();
+	float flConeAngle = sk_hecu_marine_melee2_cone_angle.GetFloat();
+	if ( flMinDist > flDist )
+		return COND_NONE;
+	if ( flDist > flMaxDist )
+		return COND_NONE;
+	if ( flConeAngle > flDot )
+		return COND_NONE;
+
+	return COND_CAN_MELEE_ATTACK2;
+}
+
 bool CNPC_HazardousEnvironmentCombatUnit::IsHeavyDamage( const CTakeDamageInfo &info )
 {
 	return m_flAccumulatedDamage > sk_hecu_marine_health.GetFloat() * 0.3955078125f;
@@ -811,7 +840,7 @@ static struct CBehaviorTreeNodeHECUFactoryInstaller
 
 LINK_ENTITY_TO_CLASS( npc_hecu_marine, CNPC_HazardousEnvironmentCombatUnit );	// sizeof 4292
 
-#ifdef LINUX
+#if defined( LINUX ) && !defined( PLATFORM_64BITS )
 COMPILE_TIME_ASSERT( sizeof( CNPC_HazardousEnvironmentCombatUnit ) == 0x10c4 );
 #endif
 

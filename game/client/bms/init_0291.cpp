@@ -19,6 +19,7 @@
 #include "vgui/ILocalize.h"
 #include "filesystem.h"
 #include "vgui_controls/QueuePanel.h"
+#include "clientmode_bmsnormal.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -230,7 +231,7 @@ class CHudBootUpSequence : public CHudElement, public vgui::EditablePanel
 	DECLARE_CLASS_SIMPLE( CHudBootUpSequence, EditablePanel );
 public:
 	CHudBootUpSequence( const char *pElementName ) :
-		CHudElement( pElementName ), BaseClass( GetClientModeNormal()->GetViewport(), pElementName )
+		CHudElement( pElementName ), BaseClass( GetClientModeBlackMesaNormal()->GetViewport(), pElementName )
 	{
 		UnregisterForRenderGroup( "nopostprocess" );
 		m_pPhase = NULL;
@@ -487,7 +488,7 @@ void CHudBootUpSequence::Start()
 
 #ifdef _MSC_VER
 	KeyValues *pKV = new KeyValues( "BootupSeqDataFile" );
-	if ( pKV->LoadFromFile( g_pFullFileSystem, "scripts/HudLayout.res" ) )
+	if ( pKV->LoadFromFile( filesystem, "scripts/HudLayout.res" ) )
 	{
 		KeyValues *pActivation = pKV->FindKey( "CBootUpSequenceActivation" );
 		if ( pActivation )
@@ -535,7 +536,7 @@ inline void CHudBootUpSequence::CreateSmallTextPanels()
 inline void CHudBootUpSequence::LoadActivationPhases()
 {
 	KeyValues *pKV = new KeyValues( "BootupSeqDataFile" );
-	if ( pKV->LoadFromFile( g_pFullFileSystem, "scripts/HudLayout.res" ) )
+	if ( pKV->LoadFromFile( filesystem, "scripts/HudLayout.res" ) )
 	{
 		KeyValues *pActivation = pKV->FindKey( "CBootUpSequenceActivation" );
 		if ( pActivation )
@@ -590,6 +591,6 @@ void CHudBootUpSequence::OnThink()
 	}
 }
 
-#ifdef LINUX
+#if defined( LINUX ) && !defined( PLATFORM_64BITS )
 static_assert( offsetof( CBootUpSequenceFiles, m_flCurrentAddDelay ) == 0x190, "retail offset" );
 #endif

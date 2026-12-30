@@ -1074,7 +1074,7 @@ void CShaderManager::DestroyVertexShader( VertexShaderHandle_t hShader )
 	if ( hShader == VERTEX_SHADER_HANDLE_INVALID )
 		return;
 
-#ifdef OSX
+#ifdef PLATFORM_64BITS
 	VertexShaderIndex_t i = static_cast<VertexShaderIndex_t>( reinterpret_cast<uintptr_t>( hShader ) );
 #else
 	VertexShaderIndex_t i = (VertexShaderIndex_t)hShader;
@@ -1114,7 +1114,7 @@ void CShaderManager::DestroyPixelShader( PixelShaderHandle_t hShader )
 	if ( hShader == PIXEL_SHADER_HANDLE_INVALID )
 		return;
 
-#ifdef OSX
+#ifdef PLATFORM_64BITS
 	PixelShaderIndex_t i = static_cast<PixelShaderIndex_t>( reinterpret_cast<uintptr_t>( hShader ) );
 #else
 	PixelShaderIndex_t i = (PixelShaderIndex_t)hShader;
@@ -3802,7 +3802,7 @@ void CShaderManager::SetVertexShaderState( HardwareShader_t shader, DataCacheHan
 
 void CShaderManager::BindVertexShader( VertexShaderHandle_t hVertexShader )
 {
-#ifdef OSX
+#ifdef PLATFORM_64BITS
 	HardwareShader_t hHardwareShader = m_RawVertexShaderDict[ static_cast<VertexShaderIndex_t>( reinterpret_cast<uintptr_t>( hVertexShader ) )] ;
 #else
 	HardwareShader_t hHardwareShader = m_RawVertexShaderDict[ (VertexShaderIndex_t)hVertexShader] ;
@@ -3931,7 +3931,7 @@ void CShaderManager::SetPixelShaderState( HardwareShader_t shader, DataCacheHand
 
 void CShaderManager::BindPixelShader( PixelShaderHandle_t hPixelShader )
 {
-#ifdef OSX
+#ifdef PLATFORM_64BITS
 	HardwareShader_t hHardwareShader = m_RawPixelShaderDict[ static_cast<PixelShaderIndex_t>( reinterpret_cast<uintptr_t>( hPixelShader ) ) ];
 #else
 	HardwareShader_t hHardwareShader = m_RawPixelShaderDict[ (PixelShaderIndex_t)hPixelShader ];

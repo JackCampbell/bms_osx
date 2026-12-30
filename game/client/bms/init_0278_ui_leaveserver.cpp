@@ -274,12 +274,20 @@ void ProxyGameUI::Initialize( CreateInterfaceFn appFactory )
 	m_pData->m_pExternalUI = (IProxyExternalUI *)m_pData->m_ExternalUIFactory( "ProxyExternalUI", NULL );
 
 	int argc = CommandLine()->ParmCount();
+#ifdef PLATFORM_64BITS
 	const char **argv = new const char *[ argc + 1 ];
 	for ( int i = 0; i < argc; ++i )
 	{
 		argv[ i ] = CommandLine()->GetParm( i );
 	}
 	argv[ argc ] = NULL;
+#else
+	const char **argv = new const char *[ argc ];
+	for ( int i = 0; i < argc; ++i )
+	{
+		argv[ i ] = CommandLine()->GetParm( i );
+	}
+#endif
 	IProxyUIEngineClient *pEngineClient = GetProxyUIEngineClient();
 	m_pData->m_pExternalUI->initialize( pEngineClient, argc, argv );
 	delete[] argv;
@@ -416,9 +424,9 @@ static void CopySanitizedString( const char *pIn, char *pOut, size_t nOutSize )
 		return;
 
 	size_t nMax = nOutSize - 1;
-	bool bStarted = false;
 	char *pDest = pOut;
 	size_t nLen = 0;
+	bool bStarted = false;
 
 	while ( *pIn )
 	{
@@ -434,13 +442,7 @@ static void CopySanitizedString( const char *pIn, char *pOut, size_t nOutSize )
 
 		unsigned char c = (unsigned char)*pIn;
 		nSeqLen = 0;
-		if ( !GetUtf8CharLength( c, &nSeqLen ) )
-		{
-			++pIn;
-			continue;
-		}
-
-		if ( nSeqLen > nMax - nLen )
+		if ( !GetUtf8CharLength( c, &nSeqLen ) || nSeqLen > nMax - nLen )
 		{
 			++pIn;
 			continue;
@@ -489,10 +491,9 @@ static void CopySanitizedString( const char *pIn, char *pOut, size_t nOutSize )
 	*pDest = 0;
 	while ( nLen > 0 )
 	{
-		char ch = pOut[nLen - 1];
+		char ch = pOut[--nLen];
 		if ( ch != ' ' && ch != '\n' && ch != '\t' )
 			break;
-		--nLen;
 		pOut[nLen] = 0;
 	}
 }
@@ -504,7 +505,7 @@ ProxyGameUI::~ProxyGameUI()
 
 CON_COMMAND( ui_leaveserver, "Disconnects, resets maxplayers to 1 once the local server has shut down, then runs the given commands (one quoted argument)." )
 {
-	BMSGameUI()->LeaveServer( args.Arg( 1 ) );
+	BMSGameUI()->LeaveServer( args.ArgC() > 1 ? args[1] : "" );
 }
 
 #ifdef _MSC_VER

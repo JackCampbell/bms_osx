@@ -724,8 +724,11 @@ BEGIN_VS_SHADER( Water_DX90,
 	SHADER_DRAW
 	{
 		bool bUsingGBuffer = UsingGBuffer( params );
-		bool bForward = g_pConfig->bEditMode || CanUseEditorMaterials() || g_pHardwareConfig->GetDXSupportLevel() < 95;
-		if ( !bForward && bUsingGBuffer )
+		if ( g_pConfig->bEditMode || CanUseEditorMaterials() || g_pHardwareConfig->GetDXSupportLevel() < 95 )
+		{
+			bUsingGBuffer = false;
+		}
+		if ( bUsingGBuffer )
 		{
 			DrawGBuffer( params, pShaderShadow, pShaderAPI, false, false );
 			return;

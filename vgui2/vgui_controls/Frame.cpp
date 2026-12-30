@@ -1652,7 +1652,7 @@ void Frame::GetUserConfigSettings(KeyValues *userConfig)
 	BaseClass::GetUserConfigSettings(userConfig);
 }
 
-#if defined( LINUX ) || ( defined( _MSC_VER ) && defined( _M_IX86 ) )
+#if defined( LINUX ) || defined( _MSC_VER )
 void Frame::GetSizerClientArea( int &x, int &y, int &wide, int &tall )
 {
 	GetClientArea( x, y, wide, tall );

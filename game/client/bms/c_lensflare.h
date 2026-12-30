@@ -36,12 +36,35 @@ struct LensflareData_t
 	const char			*m_pszParams;
 	color32				m_Color;
 	bool				m_bEnabled;
-	float				m_flParams[3];
 	union
 	{
-		float			m_flParam3;
-		bool			m_bRotate;
-	};
+		struct
+		{
+			float		m_flPosition;
+			float		m_flWidth;
+			float		m_flHeight;
+			bool		m_bRotate;
+		} m_Disk;
+
+		struct
+		{
+			float		m_flPosition;
+			float		m_flWidth;
+			float		m_flHeight;
+			float		m_flOffset;
+		} m_DiskH;
+
+		struct
+		{
+			float		m_flWidth;
+		} m_Bow;
+
+		struct
+		{
+			float		m_flWidth;
+			float		m_flHeight;
+		} m_Ray;
+	} m_Params;
 };
 
 class C_Lensflare : public C_BaseEntity

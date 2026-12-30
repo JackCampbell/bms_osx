@@ -183,14 +183,14 @@ END_NETWORK_TABLE()
 LINK_ENTITY_TO_CLASS( weapon_crossbow, CWeapon_Crossbow );
 
 #ifdef CLIENT_DLL
-bool CWeapon_Crossbow::Has3DScope( void ) const
-{
-	return true;
-}
-
 bool CWeapon_Crossbow::Using3DScope( void ) const
 {
 	return InIronsights();
+}
+
+bool CWeapon_Crossbow::Has3DScope( void ) const
+{
+	return true;
 }
 #endif
 
@@ -658,7 +658,7 @@ void CWeapon_Crossbow::WeaponIdle( void )
 #ifdef CLIENT_DLL
 void CWeapon_Crossbow::UpdateBoltAdvance( void )
 {
-	if ( m_bBoltAdvancing && m_nBoltAdvancePoseParam >= 0 )
+	if ( m_bBoltAdvancing && m_nBoltAdvancePoseParam > -1 )
 	{
 		UpdateBoltAdvancePoseParam();
 	}

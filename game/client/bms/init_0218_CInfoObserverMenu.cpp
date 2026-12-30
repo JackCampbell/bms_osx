@@ -220,7 +220,7 @@ void C_LoadingScreenGenerator::GenerateImage( int nAspect )
 	unsigned char *pResized = ResizeImageRGBA( nPow2Wide, nPow2Tall, viewSetup.width, viewSetup.height, pImage );
 
 	CUtlString strTGAPath = strSrcDir + "\\" + strTGA;
-	g_pFullFileSystem->CreateDirHierarchy( strSrcDir.Get() );
+	filesystem->CreateDirHierarchy( strSrcDir.Get() );
 	TGAWriter::WriteTGAFile( strTGAPath.Get(), nPow2Wide, nPow2Tall, IMAGE_FORMAT_RGBA8888, pResized, nPow2Wide * 4 );
 
 	CUtlString strMaterialDir = CUtlString( "" ) + "vgui\\multiplayer\\map_backgrounds";
@@ -228,17 +228,17 @@ void C_LoadingScreenGenerator::GenerateImage( int nAspect )
 
 	CUtlString strTXTPath = strSrcDir + "\\" + strTXT;
 	const char *pszTXT = strTXTPath.Get();
-	FileHandle_t hTXT = g_pFullFileSystem->Open( pszTXT, "w" );
+	FileHandle_t hTXT = filesystem->Open( pszTXT, "w" );
 	if ( hTXT )
 	{
-		g_pFullFileSystem->Write( "\"nonice\" \"1\"\n\"nolod\" \"1\"\n\"nomip\" \"1\"\n\"clamps\" \"1\"\n\"clampt\" \"1\"", 62, hTXT );
-		g_pFullFileSystem->Close( hTXT );
+		filesystem->Write( "\"nonice\" \"1\"\n\"nolod\" \"1\"\n\"nomip\" \"1\"\n\"clamps\" \"1\"\n\"clampt\" \"1\"", 62, hTXT );
+		filesystem->Close( hTXT );
 	}
 
 	m_VTexModule.RunVTex( strTXTPath.Get() );
 
-	g_pFullFileSystem->RemoveFile( strTGAPath.Get() );
-	g_pFullFileSystem->RemoveFile( strTXTPath.Get() );
+	filesystem->RemoveFile( strTGAPath.Get() );
+	filesystem->RemoveFile( strTXTPath.Get() );
 
 	delete[] pImage;
 	delete[] pResized;
@@ -247,19 +247,19 @@ void C_LoadingScreenGenerator::GenerateImage( int nAspect )
 inline void C_LoadingScreenGenerator::WriteVMT( const CUtlString &strMaterialDir, const CUtlString &strBaseName )
 {
 	CUtlString strMaterialPath = CUtlString( "" ) + "materials\\" + strMaterialDir;
-	g_pFullFileSystem->CreateDirHierarchy( strMaterialPath.Get() );
+	filesystem->CreateDirHierarchy( strMaterialPath.Get() );
 	CUtlString strVMTPath = strMaterialPath + "\\" + strBaseName + ".vmt";
 	CUtlString strOldVMTPath = strMaterialPath + "\\" + strBaseName + ".vmt";
-	g_pFullFileSystem->RemoveFile( strOldVMTPath.Get() );
+	filesystem->RemoveFile( strOldVMTPath.Get() );
 
-	FileHandle_t hVMT = g_pFullFileSystem->Open( strVMTPath.Get(), "w" );
+	FileHandle_t hVMT = filesystem->Open( strVMTPath.Get(), "w" );
 	if ( hVMT )
 	{
 		CUtlString strBaseTexture = CUtlString( "" ) + "\"$basetexture\" \"" + strMaterialDir + "\\" + strBaseName + "\"\n";
-		g_pFullFileSystem->Write( "\"UnlitGeneric\"\n{", 16, hVMT );
-		g_pFullFileSystem->Write( strBaseTexture.Get(), strBaseTexture.Length(), hVMT );
-		g_pFullFileSystem->Write( "\"$vertexalpha\" 1\n\"$gammaColorRead\" \"1\"\n\"$linearWrite\" \"1\"\n\"$ignorez\" \"1\"\n}", 74, hVMT );
-		g_pFullFileSystem->Close( hVMT );
+		filesystem->Write( "\"UnlitGeneric\"\n{", 16, hVMT );
+		filesystem->Write( strBaseTexture.Get(), strBaseTexture.Length(), hVMT );
+		filesystem->Write( "\"$vertexalpha\" 1\n\"$gammaColorRead\" \"1\"\n\"$linearWrite\" \"1\"\n\"$ignorez\" \"1\"\n}", 74, hVMT );
+		filesystem->Close( hVMT );
 	}
 }
 
@@ -283,9 +283,9 @@ inline void CVTexModule::RunVTex( const char *pszTXTPath )
 	}
 }
 
-#ifdef LINUX
+#if defined( LINUX ) && !defined( PLATFORM_64BITS )
 static_assert( sizeof( C_InfoObserverMenu ) == 0x68c, "retail entity factory size" );
 #endif
-#ifdef LINUX
+#if defined( LINUX ) && !defined( PLATFORM_64BITS )
 static_assert( sizeof( C_LoadingScreenGenerator ) == 0x6b4, "retail entity factory size" );
 #endif

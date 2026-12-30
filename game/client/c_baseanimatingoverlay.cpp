@@ -261,6 +261,24 @@ void C_BaseAnimatingOverlay::SetNumAnimOverlays( int num )
 
 #line 168
 
+#ifdef _MSC_VER
+bool C_BaseAnimatingOverlay::Interpolate( float currentTime )
+{
+	bool bResult = BaseClass::Interpolate( currentTime );
+	int nFlags = 0;
+	FOR_EACH_VEC( m_AnimOverlay, i )
+	{
+		const C_AnimationLayer *pLayer = GetAnimOverlay( i );
+		if ( pLayer->m_nInvalidatePhysicsBits )
+			nFlags |= pLayer->m_nInvalidatePhysicsBits;
+	}
+	if ( nFlags )
+		InvalidatePhysicsRecursive( nFlags );
+
+	return bResult;
+}
+#endif
+
 int C_BaseAnimatingOverlay::GetNumAnimOverlays() const
 {
 	return m_AnimOverlay.Count();
@@ -387,6 +405,29 @@ void C_BaseAnimatingOverlay::CheckForLayerChanges( CStudioHdr *hdr, float curren
 }
 
 
+
+#ifndef _MSC_VER
+void C_BaseAnimatingOverlay::CheckForLayerPhysicsChanges()
+{
+	int nFlags = 0;
+	for ( int i = 0; i < m_AnimOverlay.Count(); ++i )
+	{
+		nFlags |= m_AnimOverlay[i].m_nInvalidatePhysicsBits;
+	}
+
+	if ( nFlags )
+	{
+		InvalidatePhysicsRecursive( nFlags );
+	}
+}
+
+bool C_BaseAnimatingOverlay::Interpolate( float currentTime )
+{
+	bool bResult = BaseClass::Interpolate( currentTime );
+	CheckForLayerPhysicsChanges();
+	return bResult;
+}
+#endif
 
 void C_BaseAnimatingOverlay::AccumulateLayers( IBoneSetup &boneSetup, Vector pos[], Quaternion q[], float currentTime )
 {

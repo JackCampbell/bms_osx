@@ -270,10 +270,10 @@ bool CAttackComponentPsychokinesis::ForgetSharedPsychokinesisObject( CBaseEntity
 
 bool CAttackComponentPsychokinesis::IsPsychokinesisObjectValid( const CBaseEntity *pObject )
 {
-	if ( pObject && !const_cast< CBaseEntity * >( pObject )->IsMarkedForDeletion() && pObject->VPhysicsGetObject() )
-		return true;
+	if ( !pObject || const_cast< CBaseEntity * >( pObject )->IsMarkedForDeletion() || !pObject->VPhysicsGetObject() )
+		return false;
 
-	return false;
+	return true;
 }
 
 bool CAttackComponentPsychokinesis::ContainsSharedPsychokinesisObject( const CBaseEntity *pObject )
@@ -316,17 +316,15 @@ bool CAttackComponentPsychokinesis::IsMassCenterOfPhysicsObjectVisibleAtOffset( 
 	pPhysicsObject->LocalToWorld( &vecMassCenter, pPhysicsObject->GetMassCenterLocalSpace() );
 
 	Vector vecDirection = vecMassCenter - vecEyePosition;
-	VectorNormalize( vecDirection );
 
 	trace_t tr;
-	UTIL_TraceLine( vecEyePosition, vecEyePosition + vecDirection * 65536.0f, MASK_VISIBLE_AND_NPCS, pParent, COLLISION_GROUP_NONE, &tr );
+	UTIL_TraceLine( vecEyePosition, vecEyePosition + vecDirection.Normalized() * 65536.0f, MASK_VISIBLE_AND_NPCS, pParent, COLLISION_GROUP_NONE, &tr );
 	if ( tr.m_pEnt == pObject )
 	{
 		tr.endpos += vecOffset;
 		trace_t trBack;
 		UTIL_TraceLine( tr.endpos, tr.startpos, MASK_VISIBLE_AND_NPCS, pObject, COLLISION_GROUP_NONE, &trBack );
-		if ( trBack.m_pEnt == pParent )
-			return true;
+		return trBack.m_pEnt == pParent;
 	}
 
 	return false;
@@ -730,7 +728,8 @@ bool CAttackComponentPsychokinesis::FindAndSelectPsychokinesisObjectsByName( con
 					{
 						if ( bRequireVisibility )
 						{
-							if ( !IsMassCenterOfPhysicsObjectVisibleAtOffset( pEntity, Vector( 0, 0, 0 ) ) )
+							Vector vecOffset( 0, 0, 0 );
+							if ( !IsMassCenterOfPhysicsObjectVisibleAtOffset( pEntity, vecOffset ) )
 								continue;
 						}
 
@@ -808,21 +807,33 @@ void CPsychokinesisObjectController::Tick( float flFrameTime )
 		break;
 
 	case STATE_LAUNCH:
-		if ( !bTimeUp )
 		{
-			CBaseEntity *pObject = m_hPsychokinesisObject.Get();
-			if ( pObject && !pObject->IsMarkedForDeletion() )
+			if ( bTimeUp )
 			{
-				IPhysicsObject *pPhysicsObject = pObject->VPhysicsGetObject();
-				if ( pPhysicsObject )
-				{
-					Vector vecContactPoint;
-					if ( !pPhysicsObject->GetContactPoint( &vecContactPoint, NULL ) )
-						break;
-				}
+				GotoState( STATE_FINISHED );
+				break;
+			}
+
+			CBaseEntity *pObject = m_hPsychokinesisObject.Get();
+			if ( !pObject || pObject->IsMarkedForDeletion() )
+			{
+				GotoState( STATE_FINISHED );
+				break;
+			}
+
+			IPhysicsObject *pPhysicsObject = pObject->VPhysicsGetObject();
+			if ( !pPhysicsObject )
+			{
+				GotoState( STATE_FINISHED );
+				break;
+			}
+
+			Vector vecContactPoint;
+			if ( pPhysicsObject->GetContactPoint( &vecContactPoint, NULL ) )
+			{
+				GotoState( STATE_FINISHED );
 			}
 		}
-		GotoState( STATE_FINISHED );
 		break;
 
 	default:
@@ -839,9 +850,7 @@ void CAttackComponentPsychokinesis::Tick( float flFrameTime )
 		if ( controller.IsFinished() )
 		{
 			CBaseEntity *pObject = controller.GetPsychokinesisObject();
-			int iLaunched = m_LaunchedPsychokinesisObjectsList.Find( pObject );
-			if ( iLaunched != -1 )
-				m_LaunchedPsychokinesisObjectsList.Remove( iLaunched );
+			m_LaunchedPsychokinesisObjectsList.FindAndRemove( pObject );
 			int iShared = s_SharedQueuedPsychokinesisObjectsList.Find( pObject );
 			if ( iShared != -1 )
 				s_SharedQueuedPsychokinesisObjectsList.Remove( iShared );

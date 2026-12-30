@@ -264,8 +264,11 @@ void COptionsSubMouse::OnTextChanged(Panel *panel)
 			PostActionSignal(new KeyValues("ApplyButtonEnable"));
 		}
 	}
-	else if ( panel == m_pGyroPitchSensitivityLabel )
+	else
 	{
+		if ( panel != m_pGyroPitchSensitivityLabel )
+			return;
+
 		char buf[64];
 		m_pGyroPitchSensitivityLabel->GetText(buf, 64);
 

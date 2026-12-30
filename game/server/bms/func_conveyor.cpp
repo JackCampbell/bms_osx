@@ -89,27 +89,32 @@ void CFuncConveyor::Spawn( void )
 	CreateVPhysics();
 
 	m_pController = physenv->CreateMotionController( this );
-	if ( !m_pController )
+	if ( m_pController )
+	{
+		m_pController->SetPriority( IPhysicsMotionController::HIGH_PRIORITY );
+
+		IPhysicsObject *pPhysics = VPhysicsGetObject();
+		if ( pPhysics )
+		{
+			pPhysics->SetMaterialIndex( physprops->GetSurfaceIndex( HasSpawnFlags( SF_CONVEYOR_ACTIVE ) ? "conveyor_on" : "conveyor_off" ) );
+		}
+	}
+	else
 	{
 		RemoveDeferred();
-		return;
-	}
-
-	m_pController->SetPriority( IPhysicsMotionController::HIGH_PRIORITY );
-
-	IPhysicsObject *pPhysics = VPhysicsGetObject();
-	if ( pPhysics )
-	{
-		pPhysics->SetMaterialIndex( physprops->GetSurfaceIndex( HasSpawnFlags( SF_CONVEYOR_ACTIVE ) ? "conveyor_on" : "conveyor_off" ) );
 	}
 }
 
 void CFuncConveyor::StartTouch( CBaseEntity *pOther )
 {
+#ifdef PLATFORM_64BITS
 	if ( !pOther )
 		return;
 
 	if ( !pOther->IsPlayer() )
+#else
+	if ( !pOther || !pOther->IsPlayer() )
+#endif
 	{
 		IPhysicsObject *pPhysics = pOther->VPhysicsGetObject();
 		if ( pPhysics )

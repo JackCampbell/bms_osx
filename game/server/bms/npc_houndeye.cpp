@@ -97,7 +97,7 @@ private:
 	// sizeof 3800 (0xed8)
 };
 
-void CNPC_Houndeye::Spawn()
+inline void CNPC_Houndeye::Spawn()
 {
 	Precache();
 
@@ -164,7 +164,7 @@ void CNPC_Houndeye::Spawn()
 	m_bEnableMemoryUpdateEveryFrame = false;
 }
 
-void CNPC_Houndeye::Precache()
+inline void CNPC_Houndeye::Precache()
 {
 	PrecacheScriptSound( "npc_houndeye.Blast" );
 	PrecacheScriptSound( "npc_houndeye.Charge" );
@@ -184,12 +184,12 @@ void CNPC_Houndeye::Precache()
 	BaseClass::Precache();
 }
 
-Class_T CNPC_Houndeye::Classify()
+inline Class_T CNPC_Houndeye::Classify()
 {
 	return CLASS_HOUNDEYE;
 }
 
-void CNPC_Houndeye::Event_Killed( CTakeDamageInfo const& a0 )
+inline void CNPC_Houndeye::Event_Killed( CTakeDamageInfo const& a0 )
 {
 	StopParticleEffects( this );
 
@@ -206,7 +206,7 @@ void CNPC_Houndeye::Event_Killed( CTakeDamageInfo const& a0 )
 	}
 }
 
-void CNPC_Houndeye::StartTouch( CBaseEntity* a0 )
+inline void CNPC_Houndeye::StartTouch( CBaseEntity* a0 )
 {
 	BaseClass::StartTouch( a0 );
 
@@ -222,7 +222,7 @@ void CNPC_Houndeye::HoundeyeSuicide()
 	TakeDamage( info );
 }
 
-void CNPC_Houndeye::HandleAnimEvent( animevent_t* a0 )
+inline void CNPC_Houndeye::HandleAnimEvent( animevent_t* a0 )
 {
 	int nEvent = a0->Event();
 	if ( nEvent == AE_HOUND_PRE_RANGE_ATTACK1 )
@@ -264,7 +264,7 @@ void CNPC_Houndeye::HandleAnimEvent( animevent_t* a0 )
 	}
 }
 
-int CNPC_Houndeye::OnTakeDamage_Alive( CTakeDamageInfo const& a0 )
+inline int CNPC_Houndeye::OnTakeDamage_Alive( CTakeDamageInfo const& a0 )
 {
 	CTakeDamageInfo info = a0;
 
@@ -296,7 +296,7 @@ int CNPC_Houndeye::OnTakeDamage_Alive( CTakeDamageInfo const& a0 )
 	return BaseClass::OnTakeDamage_Alive( info );
 }
 
-bool CNPC_Houndeye::ShouldGib( CTakeDamageInfo const& a0 )
+inline bool CNPC_Houndeye::ShouldGib( CTakeDamageInfo const& a0 )
 {
 	if ( m_eHoundeyeType == HOUNDEYE_SUICIDE )
 		return true;
@@ -304,7 +304,7 @@ bool CNPC_Houndeye::ShouldGib( CTakeDamageInfo const& a0 )
 	return CBaseCombatCharacter::ShouldGib( a0 );
 }
 
-bool CNPC_Houndeye::BecomeRagdoll( CTakeDamageInfo const& a0, Vector const& a1 )
+inline bool CNPC_Houndeye::BecomeRagdoll( CTakeDamageInfo const& a0, Vector const& a1 )
 {
 	if ( m_eHoundeyeType == HOUNDEYE_SUICIDE )
 	{
@@ -315,7 +315,7 @@ bool CNPC_Houndeye::BecomeRagdoll( CTakeDamageInfo const& a0, Vector const& a1 )
 	return BaseClass::BecomeRagdoll( a0, a1 );
 }
 
-void CNPC_Houndeye::NPCThink()
+inline void CNPC_Houndeye::NPCThink()
 {
 	if ( m_bEnableMemoryUpdateEveryFrame )
 	{
@@ -334,7 +334,7 @@ void CNPC_Houndeye::NPCThink()
 	BaseClass::NPCThink();
 }
 
-int CNPC_Houndeye::SelectSchedule()
+inline int CNPC_Houndeye::SelectSchedule()
 {
 	if ( BehaviorSelectSchedule() )
 		return BaseClass::SelectSchedule();
@@ -342,7 +342,7 @@ int CNPC_Houndeye::SelectSchedule()
 	return BaseClass::SelectSchedule();
 }
 
-int CNPC_Houndeye::SelectFailSchedule( int a0, int a1, int a2 )
+inline int CNPC_Houndeye::SelectFailSchedule( int a0, int a1, int a2 )
 {
 	if ( m_hBlocker && IsPathTaskFailure( (AI_TaskFailureCode_t)a2 ) )
 	{
@@ -353,7 +353,7 @@ int CNPC_Houndeye::SelectFailSchedule( int a0, int a1, int a2 )
 	return BaseClass::SelectFailSchedule( a0, a1, a2 );
 }
 
-void CNPC_Houndeye::StartTask( Task_t const* a0 )
+inline void CNPC_Houndeye::StartTask( Task_t const* a0 )
 {
 	switch ( a0->iTask )
 	{
@@ -373,7 +373,7 @@ void CNPC_Houndeye::StartTask( Task_t const* a0 )
 	BaseClass::StartTask( a0 );
 }
 
-void CNPC_Houndeye::BuildScheduleTestBits()
+inline void CNPC_Houndeye::BuildScheduleTestBits()
 {
 	if ( IsCurSchedule( SCHED_RANGE_ATTACK1 ) )
 	{
@@ -383,24 +383,24 @@ void CNPC_Houndeye::BuildScheduleTestBits()
 	BaseClass::BuildScheduleTestBits();
 }
 
-bool CNPC_Houndeye::OnBehaviorChangeStatus( CAI_BehaviorBase* a0, bool a1 )
+inline bool CNPC_Houndeye::OnBehaviorChangeStatus( CAI_BehaviorBase* a0, bool a1 )
 {
 	if ( dynamic_cast<CAI_DrowningBehavior *>( a0 ) )
 		return true;
 	return false;
 }
 
-void CNPC_Houndeye::DeathSound( CTakeDamageInfo const& a0 )
+inline void CNPC_Houndeye::DeathSound( CTakeDamageInfo const& a0 )
 {
 	EmitSound( "npc_houndeye.Die" );
 }
 
-void CNPC_Houndeye::AlertSound()
+inline void CNPC_Houndeye::AlertSound()
 {
 	EmitSound( "npc_houndeye.Alert" );
 }
 
-void CNPC_Houndeye::IdleSound()
+inline void CNPC_Houndeye::IdleSound()
 {
 	if ( m_NPCState == NPC_STATE_IDLE )
 	{
@@ -414,12 +414,12 @@ void CNPC_Houndeye::IdleSound()
 	m_flNextIdleSound = gpGlobals->curtime + 0.2f;
 }
 
-void CNPC_Houndeye::PainSound( CTakeDamageInfo const& a0 )
+inline void CNPC_Houndeye::PainSound( CTakeDamageInfo const& a0 )
 {
 	EmitSound( "npc_houndeye.Pain" );
 }
 
-bool CNPC_Houndeye::ShouldPlayIdleSound()
+inline bool CNPC_Houndeye::ShouldPlayIdleSound()
 {
 	if ( GetSpawnFlags() & SF_NPC_GAG )
 		return false;
@@ -430,7 +430,7 @@ bool CNPC_Houndeye::ShouldPlayIdleSound()
 	return random->RandomInt( 0, 20 ) == 0;
 }
 
-bool CNPC_Houndeye::OnObstructionPreSteer( AILocalMoveGoal_t* a0, float a1, AIMoveResult_t* a2 )
+inline bool CNPC_Houndeye::OnObstructionPreSteer( AILocalMoveGoal_t* a0, float a1, AIMoveResult_t* a2 )
 {
 	if ( a0->directTrace.pObstruction )
 	{
@@ -444,7 +444,7 @@ bool CNPC_Houndeye::OnObstructionPreSteer( AILocalMoveGoal_t* a0, float a1, AIMo
 	return BaseClass::OnObstructionPreSteer( a0, a1, a2 );
 }
 
-int CNPC_Houndeye::RangeAttack1Conditions( float a0, float a1 )
+inline int CNPC_Houndeye::RangeAttack1Conditions( float a0, float a1 )
 {
 	if ( m_fLastBlastAttack + sk_houndeye_blast_delay.GetFloat() > gpGlobals->curtime )
 		return COND_NONE;
@@ -463,7 +463,7 @@ int CNPC_Houndeye::RangeAttack1Conditions( float a0, float a1 )
 	return COND_CAN_RANGE_ATTACK1;
 }
 
-float CNPC_Houndeye::InnateRange1MaxRange()
+inline float CNPC_Houndeye::InnateRange1MaxRange()
 {
 	if ( m_eHoundeyeType == HOUNDEYE_SUICIDE )
 		return 50.0f;
@@ -471,12 +471,12 @@ float CNPC_Houndeye::InnateRange1MaxRange()
 	return sk_houndeye_blast_radius.GetFloat();
 }
 
-bool CNPC_Houndeye::UseAttackSquadSlots()
+inline bool CNPC_Houndeye::UseAttackSquadSlots()
 {
 	return true;
 }
 
-bool CNPC_Houndeye::CreateBehaviors()
+inline bool CNPC_Houndeye::CreateBehaviors()
 {
 	AddBehavior( &m_ForceLeapBehavior );
 	AddBehavior( &m_DrowningBehavior );
@@ -485,7 +485,7 @@ bool CNPC_Houndeye::CreateBehaviors()
 	return true;
 }
 
-bool CNPC_Houndeye::OnInsufficientStopDist( AILocalMoveGoal_t* a0, float a1, AIMoveResult_t* a2 )
+inline bool CNPC_Houndeye::OnInsufficientStopDist( AILocalMoveGoal_t* a0, float a1, AIMoveResult_t* a2 )
 {
 	if ( a0->directTrace.fStatus == AIMR_BLOCKED_ENTITY && a0->directTrace.pObstruction )
 	{
@@ -499,12 +499,12 @@ bool CNPC_Houndeye::OnInsufficientStopDist( AILocalMoveGoal_t* a0, float a1, AIM
 	return false;
 }
 
-void CNPC_Houndeye::InputAssault( inputdata_t &inputdata )
+inline void CNPC_Houndeye::InputAssault( inputdata_t &inputdata )
 {
 	m_AssaultBehavior.SetParameters( AllocPooledString( inputdata.value.String() ), CUE_DONT_WAIT, RALLY_POINT_SELECT_DEFAULT );
 }
 
-void CNPC_Houndeye::DoSonicBlast( float flScale )
+inline void CNPC_Houndeye::DoSonicBlast( float flScale )
 {
 	CTakeDamageInfo info;
 	info.SetAttacker( this );
@@ -569,7 +569,7 @@ void CNPC_Houndeye::DoSonicBlast( float flScale )
 	DispatchParticleEffect( "houndeye_sonic_attack", PATTACH_ABSORIGIN, this );
 }
 
-void CNPC_Houndeye::Explode()
+inline void CNPC_Houndeye::Explode()
 {
 	EmitSound( "npc_houndeye.Blast" );
 
@@ -586,7 +586,7 @@ void CNPC_Houndeye::Explode()
 	DispatchParticleEffect( "houndeye_explosion", tr.endpos, GetAbsAngles() );
 }
 
-void CNPC_Houndeye::Knockback()
+inline void CNPC_Houndeye::Knockback()
 {
 	CTakeDamageInfo info;
 	info.SetAttacker( this );
@@ -649,12 +649,12 @@ void CNPC_Houndeye::Knockback()
 	DispatchParticleEffect( "houndeye_knockback_attack", PATTACH_ABSORIGIN, this );
 }
 
-void CNPC_Houndeye::InputEnableMemUpdatePerFrame( inputdata_t &inputdata )
+inline void CNPC_Houndeye::InputEnableMemUpdatePerFrame( inputdata_t &inputdata )
 {
 	m_bEnableMemoryUpdateEveryFrame = true;
 }
 
-void CNPC_Houndeye::InputDisableMemUpdatePerFrame( inputdata_t &inputdata )
+inline void CNPC_Houndeye::InputDisableMemUpdatePerFrame( inputdata_t &inputdata )
 {
 	m_bEnableMemoryUpdateEveryFrame = false;
 }

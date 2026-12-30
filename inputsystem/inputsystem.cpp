@@ -278,11 +278,7 @@ InitReturnVal_t CInputSystem::Init()
 
 	if ( !m_bSkipControllerInitialization && SteamAPI_InitSafe() )
 	{
-#ifdef BMS_WIN32_INPUT
-		m_bSteamInputInitialized = InitSteamInput();
-#else
 		m_bSteamInputInitialized = InitializeSteamInput();
-#endif
 	}
 
 	ButtonCode_InitKeyTranslationTable();
@@ -881,11 +877,7 @@ void CInputSystem::PollInputState_Platform()
 //-----------------------------------------------------------------------------
 // Prints the input state with the engine's notify overlay (-inputdebug)
 //-----------------------------------------------------------------------------
-#ifdef BMS_WIN32_INPUT
-void CInputSystem::PrintDebugOverlay()
-#else
 void CInputSystem::DrawDebugOverlay()
-#endif
 {
 #ifdef BMS_SCOUT_INPUT
 	const char *pszInputSource;
@@ -1011,11 +1003,7 @@ void CInputSystem::PollInputState()
 
 	if ( m_bInputDebug )
 	{
-#ifdef BMS_WIN32_INPUT
-		PrintDebugOverlay();
-#else
 		DrawDebugOverlay();
-#endif
 	}
 }
 

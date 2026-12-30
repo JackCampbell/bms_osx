@@ -1,0 +1,17 @@
+; extern "C" void SpinALot( int spinCount );
+; The 64-bit version of the loop in cpumonitoring.cpp: 50 dependent adds per spin.
+PUBLIC SpinALot
+.CODE
+
+SpinALot	PROC FRAME
+        .endprolog
+start:
+REPT 50
+		add eax, eax
+ENDM
+		sub ecx, 1
+		jne start
+		ret
+SpinALot ENDP
+_TEXT ENDS
+END

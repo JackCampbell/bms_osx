@@ -28,7 +28,7 @@ using namespace vgui;
 // ClientModeBlackMesaNormal (init_0200) flag: the HUD draws unlit '0' digits behind the numbers
 static inline bool HudDrawsDigitBackground()
 {
-	return static_cast< ClientModeBlackMesaNormal * >( GetClientModeNormal() )->IsFading();
+	return GetClientModeBlackMesaNormal()->IsFading();
 }
 
 class CHudBaseAmmo : public CHudElement, public vgui::EditablePanel
@@ -36,7 +36,7 @@ class CHudBaseAmmo : public CHudElement, public vgui::EditablePanel
 	DECLARE_CLASS_SIMPLE( CHudBaseAmmo, vgui::EditablePanel );
 public:
 	CHudBaseAmmo( const char *pElementName ) :
-		CHudElement( pElementName ), BaseClass( GetClientModeNormal()->GetViewport(), pElementName )
+		CHudElement( pElementName ), BaseClass( GetClientModeBlackMesaNormal()->GetViewport(), pElementName )
 	{
 		SetHiddenBits( HIDEHUD_HEALTH | HIDEHUD_PLAYERDEAD | HIDEHUD_NEEDSUIT );
 		UnregisterForRenderGroup( "nopostprocess" );
@@ -236,7 +236,7 @@ void CHudBaseAmmo::Paint()
 {
 	int x = GetWide() - m_iAmmoIconSize;
 
-	if ( (unsigned)( m_nAmmoID - 1 ) < 16 )
+	if ( (unsigned)( m_nAmmoID - 1 ) <= 15 )
 	{
 		int nTexture = GetHudImageTextureID( HUDIMAGE_AMMO, m_nAmmoID );
 		if ( nTexture >= 0 )
@@ -258,19 +258,19 @@ void CHudBaseAmmo::Paint()
 
 	if ( m_nReserveAmmo >= 0 && m_nReserveMaxAmmo > 0 )
 	{
-		int nMinDigits = m_nDigits > 0 ? m_nDigits : 1;
-		int nDigits = MAX( (int)( log10( (double)m_nReserveAmmo ) + 1 ), nMinDigits );
+		int nMinDigits = (int)( log10( (double)m_nReserveAmmo ) + 1 );
+		int nDigits = MAX( m_nDigits, MAX( nMinDigits, 1 ) );
 		int nCharWide = surface()->GetCharacterWidth( m_hReserveFont, '0' );
 		int nTotalWide = nDigits * nCharWide;
 		surface()->DrawSetTextFont( m_hReserveFont );
-		int xStart = x - nTotalWide;
+		x -= nTotalWide;
 
 		if ( HudDrawsDigitBackground() )
 		{
 			surface()->DrawSetTextColor( m_cReserveBGColor );
 			int nFontTall = surface()->GetFontTall( m_hReserveFont );
+			int xDigit = x;
 			int y = ( GetTall() - nFontTall ) / 2;
-			int xDigit = xStart;
 			for ( int i = 0; i < nDigits; i++ )
 			{
 				surface()->DrawSetTextPos( xDigit, y );
@@ -281,33 +281,33 @@ void CHudBaseAmmo::Paint()
 
 		surface()->DrawSetTextColor( GetFgColor() );
 		wchar_t wszValue[16];
-		_snwprintf( wszValue, ARRAYSIZE( wszValue ), L"%d", m_nReserveAmmo );
+		_snwprintf( wszValue, ARRAYSIZE( wszValue ), L"%i", m_nReserveAmmo );
 		int nWide, nTall;
 		surface()->GetTextSize( m_hReserveFont, wszValue, nWide, nTall );
-		int xText = nTotalWide - nWide + xStart;
+		int xText = nTotalWide - nWide + x;
 		int yText = ( GetTall() - nTall ) / 2;
 		surface()->DrawSetTextColor( m_cReserveFGColor );
 		surface()->DrawSetTextPos( xText, yText );
 		surface()->DrawUnicodeString( wszValue );
 
-		x = xStart - m_iXGap;
+		x -= m_iXGap;
 	}
 
 	if ( m_nClipAmmo >= 0 && m_nClipMaxAmmo > 0 )
 	{
-		int nMinDigits = m_nDigits > 0 ? m_nDigits : 1;
-		int nDigits = MAX( (int)( log10( (double)m_nClipAmmo ) + 1 ), nMinDigits );
+		int nMinDigits = (int)( log10( (double)m_nClipAmmo ) + 1 );
+		int nDigits = MAX( m_nDigits, MAX( nMinDigits, 1 ) );
 		int nCharWide = surface()->GetCharacterWidth( m_hClipFont, '0' );
 		int nTotalWide = nDigits * nCharWide;
 		surface()->DrawSetTextFont( m_hClipFont );
-		int xStart = x - nTotalWide;
+		x -= nTotalWide;
 
 		if ( HudDrawsDigitBackground() )
 		{
 			surface()->DrawSetTextColor( m_cClipBGColor );
 			int nFontTall = surface()->GetFontTall( m_hClipFont );
+			int xDigit = x;
 			int y = ( GetTall() - nFontTall ) / 2;
-			int xDigit = xStart;
 			for ( int i = 0; i < nDigits; i++ )
 			{
 				surface()->DrawSetTextPos( xDigit, y );
@@ -318,16 +318,16 @@ void CHudBaseAmmo::Paint()
 
 		surface()->DrawSetTextColor( GetFgColor() );
 		wchar_t wszValue[16];
-		_snwprintf( wszValue, ARRAYSIZE( wszValue ), L"%d", m_nClipAmmo );
+		_snwprintf( wszValue, ARRAYSIZE( wszValue ), L"%i", m_nClipAmmo );
 		int nWide, nTall;
 		surface()->GetTextSize( m_hClipFont, wszValue, nWide, nTall );
-		int xText = nTotalWide - nWide + xStart;
+		int xText = nTotalWide - nWide + x;
 		int yText = ( GetTall() - nTall ) / 2;
 		surface()->DrawSetTextColor( m_cClipFGColor );
 		surface()->DrawSetTextPos( xText, yText );
 		surface()->DrawUnicodeString( wszValue );
 
-		x = xStart - m_iXGap;
+		x -= m_iXGap;
 	}
 
 	if ( IsPrimary() && m_nDotTextureID >= 0 && m_nClipAmmo >= 0 && m_nClipMaxAmmo > 0 )

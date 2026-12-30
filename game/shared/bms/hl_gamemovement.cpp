@@ -770,7 +770,8 @@ void CHL2GameMovement::FullLadderMove()
 	// Perform the move accounting for any base velocity.
 	VectorAdd (mv->m_vecVelocity, player->GetBaseVelocity(), mv->m_vecVelocity);
 	TryPlayerMove();
-	VectorSubtract (mv->m_vecVelocity, player->GetBaseVelocity(), mv->m_vecVelocity);
+	const Vector &vecBaseVelocity = player->GetBaseVelocity();
+	VectorSubtract (mv->m_vecVelocity, vecBaseVelocity, mv->m_vecVelocity);
 
 	// Pressed buttons are "changed(xor)" and'ed with the mask of currently held buttons
 	int buttonsChanged	= ( mv->m_nOldButtons ^ mv->m_nButtons );	// These buttons have changed this frame

@@ -220,27 +220,30 @@ int CBM_MP_Teamplay_GameRules::PlayerRelationship( CBaseEntity *pPlayer, CBaseEn
 
 const char *CBM_MP_Teamplay_GameRules::GetChatPrefix( bool bTeamOnly, CBasePlayer *pPlayer )
 {
+	const char *pszPrefix = NULL;
 	if ( !pPlayer )
-		return "";
-
-	if ( bTeamOnly )
+	{
+		pszPrefix = "";
+	}
+	else if ( bTeamOnly == true )
 	{
 		if ( pPlayer->GetTeamNumber() == TEAM_MARINES )
-			return ( pPlayer->m_lifeState == LIFE_ALIVE ) ? "(Marine)" : "*DEAD*(Marine)";
-
-		if ( pPlayer->GetTeamNumber() == TEAM_SCIENTISTS )
-			return ( pPlayer->m_lifeState == LIFE_ALIVE ) ? "(Scientist)" : "*DEAD*(Scientist)";
-
-		if ( pPlayer->GetTeamNumber() == TEAM_SPECTATOR )
-			return "(Spectator)";
-
-		return NULL;
+			pszPrefix = ( pPlayer->m_lifeState == LIFE_ALIVE ) ? "(Marine)" : "*DEAD*(Marine)";
+		else if ( pPlayer->GetTeamNumber() == TEAM_SCIENTISTS )
+			pszPrefix = ( pPlayer->m_lifeState == LIFE_ALIVE ) ? "(Scientist)" : "*DEAD*(Scientist)";
+		else if ( pPlayer->GetTeamNumber() == TEAM_SPECTATOR )
+			pszPrefix = "(Spectator)";
+	}
+	else if ( pPlayer->m_lifeState == LIFE_ALIVE )
+	{
+		pszPrefix = "";
+	}
+	else
+	{
+		pszPrefix = ( pPlayer->GetTeamNumber() != TEAM_SPECTATOR ) ? "*DEAD*" : "*SPEC*";
 	}
 
-	if ( pPlayer->m_lifeState != LIFE_ALIVE )
-		return ( pPlayer->GetTeamNumber() != TEAM_SPECTATOR ) ? "*DEAD*" : "*SPEC*";
-
-	return "";
+	return pszPrefix;
 }
 
 void *SendProxy_BM_MP_Teamplay_GameRules( const SendProp *pProp, const void *pStructBase, const void *pData, CSendProxyRecipients *pRecipients, int objectID )
@@ -272,17 +275,11 @@ bool CBM_MP_Teamplay_GameRules::ArePlayersInSpawnPointPVS( CBaseEntity *pSpot )
 				Vector vecForward;
 				AngleVectors( angEye, &vecForward );
 
-				Vector vecToSpot;
-				VectorSubtract( pSpot->GetAbsOrigin(), pPlayer->GetAbsOrigin(), vecToSpot );
-#ifdef BMS_WIN32_SERVER
-				VectorNormalize( vecForward );
-				VectorNormalize( vecToSpot );
-#else
-				VectorNormalize( vecToSpot );
-				VectorNormalize( vecForward );
-#endif
+				Vector vecToSpot = pSpot->GetAbsOrigin() - pPlayer->GetAbsOrigin();
+				vecToSpot.NormalizeInPlace();
+				vecForward.NormalizeInPlace();
 
-				if ( DotProduct( vecToSpot, vecForward ) <= 0.0f )
+				if ( vecToSpot.Dot( vecForward ) <= 0.0f )
 					return true;
 			}
 		}

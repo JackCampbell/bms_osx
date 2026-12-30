@@ -52,6 +52,12 @@ CTeamMarker::CTeamMarker()
 {
 }
 
+CTeamMarker::~CTeamMarker()
+{
+}
+
+static float g_flHeadOffset = 42.0f;
+
 void CTeamMarker::Draw()
 {
 	if ( !bm_team_markers_enable.GetBool() )
@@ -89,12 +95,12 @@ void CTeamMarker::Draw()
 
 		if ( pPlayer->GetTeamNumber() == iTeam )
 		{
-			byte r = clrTeam.r();
-			byte g = clrTeam.g();
-			byte b = clrTeam.b();
+			float r = clrTeam.r() / 255.0;
+			float g = clrTeam.g() / 255.0;
+			float b = clrTeam.b() / 255.0;
 
 			Vector vOrigin = pPlayer->WorldSpaceCenter();
-			vOrigin.z += 42.0f;
+			vOrigin.z += g_flHeadOffset;
 
 			Vector vUp( 0, 0, 1 );
 			Vector vRight = CurrentViewRight();
@@ -111,22 +117,22 @@ void CTeamMarker::Draw()
 			CMeshBuilder meshBuilder;
 			meshBuilder.Begin( pMesh, MATERIAL_QUADS, 1 );
 
-			meshBuilder.Color3f( r / 255.0, g / 255.0, b / 255.0 );
+			meshBuilder.Color3f( r, g, b );
 			meshBuilder.TexCoord2f( 0, 0, 0 );
 			meshBuilder.Position3fv( ( vOrigin + ( vRight * -flSize ) + ( vUp * flSize ) ).Base() );
 			meshBuilder.AdvanceVertex();
 
-			meshBuilder.Color3f( r / 255.0, g / 255.0, b / 255.0 );
+			meshBuilder.Color3f( r, g, b );
 			meshBuilder.TexCoord2f( 0, 1, 0 );
 			meshBuilder.Position3fv( ( vOrigin + ( vRight * flSize ) + ( vUp * flSize ) ).Base() );
 			meshBuilder.AdvanceVertex();
 
-			meshBuilder.Color3f( r / 255.0, g / 255.0, b / 255.0 );
+			meshBuilder.Color3f( r, g, b );
 			meshBuilder.TexCoord2f( 0, 1, 1 );
 			meshBuilder.Position3fv( ( vOrigin + ( vRight * flSize ) + ( vUp * -flSize ) ).Base() );
 			meshBuilder.AdvanceVertex();
 
-			meshBuilder.Color3f( r / 255.0, g / 255.0, b / 255.0 );
+			meshBuilder.Color3f( r, g, b );
 			meshBuilder.TexCoord2f( 0, 0, 1 );
 			meshBuilder.Position3fv( ( vOrigin + ( vRight * -flSize ) + ( vUp * -flSize ) ).Base() );
 			meshBuilder.AdvanceVertex();

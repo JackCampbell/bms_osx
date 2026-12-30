@@ -1847,7 +1847,7 @@ void CNPC_PlayerCompanion::StopAiming( char *pszReason )
 	SetAimTarget(NULL);
 
 	Activity NewActivity = NPC_TranslateActivity(GetActivity());
-	if (GetActivity() != NewActivity)
+	if (NewActivity != GetActivity())
 	{
 		SetIdealActivity( NewActivity );
 	}

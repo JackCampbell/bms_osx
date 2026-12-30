@@ -11,6 +11,9 @@
 #include <windows.h>
 #elif defined(_LINUX)
 #include <stdlib.h>
+#if defined(__x86_64__)
+#include <cpuid.h>
+#endif
 #elif defined(OSX)
 #include <sys/sysctl.h>
 #if defined(__x86_64__)
@@ -27,7 +30,7 @@ static bool cpuid(unsigned long function, unsigned long& out_eax, unsigned long&
 {
 #if defined(PLATFORM_ARM64)
 	return false;
-#elif defined(OSX) && defined(__x86_64__)
+#elif defined(GNUC) && defined(__x86_64__)
 	unsigned int eax, ebx, ecx, edx;
 	if ( !__get_cpuid( function, &eax, &ebx, &ecx, &edx ) )
 		return false;
@@ -341,7 +344,7 @@ const tchar* GetProcessorVendorId()
 	unsigned long unused, VendorIDRegisters[3];
 
 	static tchar VendorID[13];
-#ifdef OSX
+#ifdef PLATFORM_64BITS
 	const size_t registerSize = sizeof(uint32);
 #else
 	const size_t registerSize = sizeof( VendorIDRegisters[0] );

@@ -619,7 +619,11 @@ bool UTIL_IsFacingWithinTolerance( CBaseEntity *pViewer, CBaseEntity *pTarget, f
 void UTIL_GetDebugColorForRelationship( int nRelationship, int &r, int &g, int &b );
 
 struct datamap_t;
+#ifdef PLATFORM_64BITS
 extern const char	*UTIL_FunctionToName( datamap_t *pMap, inputfunc_t function );
+#else
+extern const char	*UTIL_FunctionToName( datamap_t *pMap, inputfunc_t *function );
+#endif
 
 int UTIL_GetCommandClientIndex( void );
 CBasePlayer *UTIL_GetCommandClient( void );

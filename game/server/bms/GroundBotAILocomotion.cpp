@@ -433,7 +433,12 @@ void CGroundBotAILocomotion::ApplyAccumulatedApproach( void )
 		// limit maximum forward speed from self-acceleration
 		float forwardSpeed = DotProduct( m_velocity, m_moveVector );
 		
-		float maxSpeed = MIN( m_desiredSpeed, GetSpeedLimit() );
+#ifdef BMS_WIN32_SERVER
+		float desiredSpeed = CGroundBotAILocomotion::GetDesiredSpeed();
+		float maxSpeed = MIN( desiredSpeed, GetSpeedLimit() );
+#else
+		float maxSpeed = MIN( CGroundBotAILocomotion::GetDesiredSpeed(), GetSpeedLimit() );
+#endif
 		
 		if ( forwardSpeed < maxSpeed )
 		{
@@ -442,7 +447,7 @@ void CGroundBotAILocomotion::ApplyAccumulatedApproach( void )
 			
 			// accelerate towards goal
 			float flAccel = governor * GetGroundAcceleration();
-			if ( forwardSpeed + deltaT * flAccel > maxSpeed )
+			if ( deltaT > 0.0f && forwardSpeed + deltaT * flAccel > maxSpeed )
 			{
 				flAccel = ( maxSpeed - forwardSpeed ) / deltaT;
 			}
@@ -1419,7 +1424,7 @@ Vector CGroundBotAILocomotion::ResolveBotAICollisions( const Vector &pos )
 					// move out of contact
 					float penetration = hullWidth - range;
 
-					float weight = 1.0f + 2.0f * ( penetration / hullWidth );
+					float weight = 1.0f + ( 2.0f * penetration / hullWidth );
 					avoid += -weight * toThem;
 					avoidWeight += weight;
 				}
@@ -1428,7 +1433,7 @@ Vector CGroundBotAILocomotion::ResolveBotAICollisions( const Vector &pos )
 
 		if ( avoidWeight > 0.0f )
 		{
-			adjustedNewPos += 3.0f * avoid / avoidWeight;
+			adjustedNewPos += 3.0f * ( avoid / avoidWeight );
 		}
 #ifdef BMS_WIN32_SERVER
 	}

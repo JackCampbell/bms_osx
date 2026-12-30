@@ -41,9 +41,11 @@ enum ESystemNotify
 //-----------------------------------------------------------------------------
 // Purpose: contains all the functions that the GameUI dll exports
 //-----------------------------------------------------------------------------
-abstract_class IGameUI : public IBaseInterface
+class NO_VTABLE IGameUI
 {
 public:
+	virtual ~IGameUI() {}
+
 	// initialization/shutdown
 	virtual void Initialize( CreateInterfaceFn appFactory ) = 0;
 	virtual void PostInit() = 0;

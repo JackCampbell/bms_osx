@@ -275,9 +275,9 @@ float CBlackMesaMusicTrackManager::ComputeTimeToNextMeasure( ActiveMusicTrack_t 
 		int nPosition = abs( pActiveTrack->m_pChannel->GetPosition() );
 		float flSecondsPlayed = ( (float)nPosition / (float)nSampleCount ) * pActiveTrack->m_pChannel->GetDuration();
 #else
-		int nSampleRate = pActiveTrack->m_pChannel->GetSampleRate();
+		int nSampleCount = pActiveTrack->m_pChannel->GetSampleCount();
 		int nPosition = abs( pActiveTrack->m_pChannel->GetSamplePosition() );
-		float flSecondsPlayed = ( (float)nPosition / (float)nSampleRate ) * pActiveTrack->m_pChannel->GetPlaybackRate();
+		float flSecondsPlayed = ( (float)nPosition / (float)nSampleCount ) * pActiveTrack->m_pChannel->GetPlaybackRate();
 #endif
 		float flMeasures = ceil( flSecondsPlayed / track.m_flMeasureLength );
 		return ( flMeasures * track.m_flMeasureLength ) - flSecondsPlayed;
@@ -292,10 +292,10 @@ float CBlackMesaMusicTrackManager::ComputeTimeToNextMeasure( ActiveMusicTrack_t 
 
 	if ( pActiveTrack->m_pChannel && pActiveTrack->m_pChannel->IsValid() )
 	{
-		int nSampleRate = pActiveTrack->m_pChannel->GetSampleRate();
+		int nSampleCount = pActiveTrack->m_pChannel->GetSampleCount();
 		int nPosition = pActiveTrack->m_pChannel->GetSamplePosition();
 		float flPlaybackRate = pActiveTrack->m_pChannel->GetPlaybackRate();
-		float flSecondsPlayed = ( (float)abs( nPosition ) / (float)nSampleRate ) * flPlaybackRate;
+		float flSecondsPlayed = ( (float)abs( nPosition ) / (float)nSampleCount ) * flPlaybackRate;
 		float flMeasures = ceil( flSecondsPlayed / track.m_flMeasureLength );
 		flTimeToNextMeasure = ( flMeasures * track.m_flMeasureLength ) - flSecondsPlayed;
 	}
@@ -609,7 +609,12 @@ void CBlackMesaMusicTrackManager::FadeOutTrack( const char *pszTrack )
 
 	if ( cl_dbg_music_tracks.GetBool() )
 	{
+#ifdef PLATFORM_64BITS
+		ConColorMsg( Color( 255, 255, 255, 255 ), "Fading out track %s over %f seconds", pszTrack, flFadeTime );
+#else
 		ConColorMsg( Color( 255, 255, 255, 255 ), "Fading out track %s over %f seconds" );
+#endif
+#line 613
 	}
 
 	m_Operators.AddToTail( new CMusicTrackOperator_FadeOut( &m_Tracks[iTrack], &m_ActiveTracks[iActive], flFadeTime ) );

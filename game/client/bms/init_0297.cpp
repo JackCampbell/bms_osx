@@ -17,13 +17,13 @@
 #include "bms_ui_draw.h"
 #include "hud_imagecache.h"
 #include "hud_bms_player.h"
+#include "clientmode_bmsnormal.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
 using namespace vgui;
 
-extern IClientMode *GetClientModeNormal();
 
 class CHudFreezePanel : public vgui::EditablePanel, public CHudElement
 {
@@ -113,7 +113,7 @@ void CHudFreezePanel::Paint()
 	BmsUI_DrawCounter( m_Style, armorRight, centerY, m_iArmor, m_iTexHEV, iTeam );
 }
 
-CHudFreezePanel::CHudFreezePanel( const char *pElementName ) : EditablePanel( GetClientModeNormal()->GetViewport(), pElementName ), CHudElement( pElementName )
+CHudFreezePanel::CHudFreezePanel( const char *pElementName ) : EditablePanel( GetClientModeBlackMesaNormal()->GetViewport(), pElementName ), CHudElement( pElementName )
 {
 	UnregisterForRenderGroup( "nopostprocess" );
 	SetHiddenBits( 0 );
@@ -225,6 +225,6 @@ bool CHudFreezePanel::IsWorldDeath( const char *pszWeapon )
 		!Q_strcmp( pszWeapon, "prop_physics" ) || !Q_strcmp( pszWeapon, "prop_physics_override" );
 }
 
-#ifdef LINUX
+#if defined( LINUX ) && !defined( PLATFORM_64BITS )
 static_assert( sizeof( CHudFreezePanel ) == 0x20c, "retail operator new size" );
 #endif

@@ -30,7 +30,7 @@ using namespace vgui;
 // ClientModeBlackMesaNormal (init_0200) flag: the HUD draws unlit '0' digits behind the numbers
 static inline bool HudDrawsDigitBackground()
 {
-	return static_cast< ClientModeBlackMesaNormal * >( GetClientModeNormal() )->IsFading();
+	return GetClientModeBlackMesaNormal()->IsFading();
 }
 
 class CHudHealth : public CHudElement, public vgui::EditablePanel
@@ -38,7 +38,7 @@ class CHudHealth : public CHudElement, public vgui::EditablePanel
 	DECLARE_CLASS_SIMPLE( CHudHealth, vgui::EditablePanel );
 public:
 	CHudHealth( const char *pElementName ) :
-		CHudElement( pElementName ), BaseClass( GetClientModeNormal()->GetViewport(), pElementName )
+		CHudElement( pElementName ), BaseClass( GetClientModeBlackMesaNormal()->GetViewport(), pElementName )
 	{
 		SetHiddenBits( HIDEHUD_HEALTH | HIDEHUD_PLAYERDEAD | HIDEHUD_NEEDSUIT | HIDEHUD_BOOTUP_HEALTH );
 		m_iHealth = 0;
@@ -129,7 +129,7 @@ protected:
 		}
 
 		wchar_t wszValue[16];
-		_snwprintf( wszValue, ARRAYSIZE( wszValue ), L"%d", m_iHealth );
+		_snwprintf( wszValue, ARRAYSIZE( wszValue ), L"%i", m_iHealth );
 #ifdef _MSC_VER
 		int nTall, nWide;
 #else
@@ -174,6 +174,14 @@ private:
 		m_cNormalTextFGColor.SetColor( clr.r(), clr.g(), clr.b(), m_cNormalTextFGColor.a() );
 		m_cNormalBrightTextFGColor.SetColor( clr.r(), clr.g(), clr.b(), m_cNormalBrightTextFGColor.a() );
 		m_cNormalTextBGColor.SetColor( clr.r(), clr.g(), clr.b(), m_cNormalTextBGColor.a() );
+	}
+
+	int GetPlayerHealth()
+	{
+		C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
+		if ( !pPlayer )
+			return m_iHealth;
+		return pPlayer->GetHealth();
 	}
 
 	void UpdateHealth( int nHealth, bool bForce = false )
@@ -242,11 +250,7 @@ void CHudHealth::Reset()
 	if ( g_pGameRules && g_pGameRules->IsMultiplayer() )
 		return;
 
-	C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
-	if ( pPlayer )
-		UpdateHealth( pPlayer->GetHealth(), true );
-	else
-		UpdateHealth( m_iHealth, true );
+	UpdateHealth( GetPlayerHealth(), true );
 }
 
 void CHudHealth::BootUp()

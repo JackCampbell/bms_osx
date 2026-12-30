@@ -1796,7 +1796,7 @@ FORCEINLINE fltx4 LoadUnalignedSIMD( const void *pSIMD )
 
 FORCEINLINE fltx4 LoadUnaligned3SIMD( const void *pSIMD )
 {
-#ifdef OSX
+#ifdef PLATFORM_64BITS
 	// Vector is 12 bytes. _mm_loadu_ps / sse2neon vld1q_f32 reads 16 and
 	// faults when the Vector sits on a page boundary (ASan: CIntersectRay).
 	const float *v = reinterpret_cast<const float *>( pSIMD );

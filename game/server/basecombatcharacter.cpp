@@ -2474,10 +2474,15 @@ int CBaseCombatCharacter::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 		if ( pProp )
 		{
 			subinfo.ScaleDamage( pProp->m_flPhysicsDamageScale );
+#ifdef _MSC_VER
+			if ( pProp->m_flPhysicsDamageLimit > 0 && !( subinfo.GetDamage() < pProp->m_flPhysicsDamageLimit ) )
+				subinfo.SetDamage( pProp->m_flPhysicsDamageLimit );
+#else
 			if ( pProp->m_flPhysicsDamageLimit > 0 )
 			{
 				subinfo.SetDamage( MIN( subinfo.GetDamage(), pProp->m_flPhysicsDamageLimit ) );
 			}
+#endif
 		}
 	}
 
@@ -3121,8 +3126,11 @@ void CBaseCombatCharacter::VPhysicsShadowCollision( int index, gamevcollisioneve
 	if ( this == pOther->HasPhysicsAttacker( 0.0f ) )
 		return;
 
-	if ( pOther->BloodColor() != DONT_BLEED && pOther->GetBaseAnimating() && pOther->GetBaseAnimating()->IsRagdoll() )
-		return;
+	if ( pOther->BloodColor() != DONT_BLEED )
+	{
+		if ( pOther->GetBaseAnimating() && pOther->GetBaseAnimating()->IsRagdoll() )
+			return;
+	}
 
 	int damageType = 0;
 	float damage = 0;

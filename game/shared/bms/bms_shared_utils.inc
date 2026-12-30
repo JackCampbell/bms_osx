@@ -93,12 +93,7 @@ bool GetBoneMergePosition( CBaseAnimating *pEntity, Vector *pOrigin, QAngle *pAn
 		pFollow = pEntity->GetFollowedEntity()->GetBaseAnimating();
 	}
 
-#ifdef BMS_WIN32_SERVER
-	if ( !pFollow )
-		return false;
-#else
 	if ( pFollow )
-#endif
 	{
 		CStudioHdr *pFollowHdr = pFollow->GetModelPtr();
 		CStudioHdr *pHdr = pEntity->GetModelPtr();
@@ -147,12 +142,7 @@ bool GenerateBoneMergePosition( CBaseAnimating *pEntity, Vector &vecOrigin, QAng
 
 	if ( pOwner->IsPlayer() )
 	{
-#if defined( BMS_WIN32_SERVER ) && !defined( _DEBUG )
-		// IsPlayer() above already checked the owner.
-		CBaseViewModel *pViewModel = static_cast<CBasePlayer *>( pOwner )->GetViewModel( 0, true );
-#else
 		CBaseViewModel *pViewModel = ToBasePlayer( pOwner )->GetViewModel( 0, true );
-#endif
 		pViewModel->SetAbsOrigin( pOwner->EyePosition() );
 		pViewModel->SetAbsAngles( pOwner->EyeAngles() );
 
@@ -210,19 +200,21 @@ bool GenerateBoneMergePosition( CBaseAnimating *pEntity, Vector &vecOrigin, QAng
 
 bool GenerateWeaponTracedBoneMergePosition( CBaseAnimating *pEntity, Vector &vecOrigin, QAngle &angAngles, CBaseAnimating *pOwner )
 {
-	if ( !pOwner )
-		return false;
+	if ( pOwner )
+	{
+		vecOrigin = pOwner->EyePosition();
+		angAngles = pOwner->EyeAngles();
 
-	vecOrigin = pOwner->EyePosition();
-	angAngles = pOwner->EyeAngles();
+		Vector vecForward;
+		AngleVectors( angAngles, &vecForward );
 
-	Vector vecForward;
-	AngleVectors( angAngles, &vecForward );
+		vecOrigin = pOwner->EyePosition() - Vector( 0, 0, 10.0f );
+		angAngles = pOwner->EyeAngles();
 
-	vecOrigin = pOwner->EyePosition() - Vector( 0, 0, 10.0f );
-	angAngles = pOwner->EyeAngles();
+		return true;
+	}
 
-	return true;
+	return false;
 }
 
 bool GenerateWeaponTracedBoneMergePositionDentenatorVersion( CBaseAnimating *pEntity, Vector &vecOrigin, QAngle &angAngles, CBaseAnimating *pOwner )
@@ -272,44 +264,44 @@ bool GenerateWeaponTracedBoneMergePositionDentenatorVersion( CBaseAnimating *pEn
 
 CBaseAnimating *CreateWeaponTracedBoneMergeEntity( const char *pszClassname, CBaseAnimating *pOwner )
 {
-	if ( pOwner )
-	{
-		CBaseEntity *pEntity = CreateEntityByName( pszClassname );
-		if ( pEntity )
-		{
-			CBaseAnimating *pAnimating = pEntity->GetBaseAnimating();
-			if ( pAnimating )
-			{
-				pAnimating->SetOwnerEntity( pOwner );
-				pAnimating->SetAbsOrigin( pOwner->GetAbsOrigin() );
-				pAnimating->SetAbsAngles( pOwner->GetAbsAngles() );
-				DispatchSpawn( pAnimating );
+	if ( !pOwner )
+		return NULL;
 
-				QAngle angAngles;
-				Vector vecOrigin;
-				if ( GenerateWeaponTracedBoneMergePosition( pAnimating, vecOrigin, angAngles, pOwner ) )
-				{
-					if ( pAnimating->VPhysicsGetObject() )
-					{
-						pAnimating->VPhysicsGetObject()->SetPosition( vecOrigin, angAngles, true );
-					}
-					else
-					{
-						pAnimating->SetAbsOrigin( vecOrigin );
-						pAnimating->SetAbsAngles( angAngles );
-					}
-				}
-				else
-				{
-					UTIL_RemoveImmediate( pAnimating );
-					pAnimating = NULL;
-				}
-				return pAnimating;
+	CBaseEntity *pEntity = CreateEntityByName( pszClassname );
+	CBaseAnimating *pAnimating = pEntity ? pEntity->GetBaseAnimating() : NULL;
+	if ( pAnimating )
+	{
+		pAnimating->SetOwnerEntity( pOwner );
+		pAnimating->SetAbsOrigin( pOwner->GetAbsOrigin() );
+		pAnimating->SetAbsAngles( pOwner->GetAbsAngles() );
+		DispatchSpawn( pAnimating );
+
+		QAngle angAngles;
+		Vector vecOrigin;
+		if ( GenerateWeaponTracedBoneMergePosition( pAnimating, vecOrigin, angAngles, pOwner ) )
+		{
+			if ( pAnimating->VPhysicsGetObject() )
+			{
+				pAnimating->VPhysicsGetObject()->SetPosition( vecOrigin, angAngles, true );
 			}
-			UTIL_RemoveImmediate( pEntity );
+			else
+			{
+				pAnimating->SetAbsOrigin( vecOrigin );
+				pAnimating->SetAbsAngles( angAngles );
+			}
+		}
+		else
+		{
+			UTIL_RemoveImmediate( pAnimating );
+			pAnimating = NULL;
 		}
 	}
-	return NULL;
+	else if ( pEntity )
+	{
+		UTIL_RemoveImmediate( pEntity );
+	}
+
+	return pAnimating;
 #line 690
 }
 #endif // !CLIENT_DLL

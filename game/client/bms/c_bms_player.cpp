@@ -112,9 +112,6 @@ public:
 		return SHADOWS_NONE;
 	}
 
-#ifdef _MSC_VER
-	__declspec(noinline)
-#endif
 	void CreateClientRagdoll( void )
 	{
 		C_BaseEntity *pPlayer = m_hPlayer.Get();
@@ -125,7 +122,7 @@ public:
 				C_BaseAnimating *pAnimating = static_cast< C_BaseAnimating * >( pPlayer );
 
 				SClientRagdollParams params( 2, 2, pPlayer->GetMaxHealth(), m_nDeathFlags, m_ModulationColors );
-				m_hClientRagdoll = pAnimating->C_BaseAnimating::BecomeRagdollOnClient( params );
+				m_hClientRagdoll.Set( pAnimating->C_BaseAnimating::BecomeRagdollOnClient( params ) );
 				CopyRagdollAnimationLayers( pAnimating );
 			}
 		}
@@ -179,12 +176,10 @@ static void cl_charactertype_changed( IConVar *pConVar, const char *pOldValue, f
 
 static void RecvProxy_RagdollForce( const CRecvProxyData *pData, void *pStruct, void *pOut )
 {
-	float flMultiplier = cl_ragdoll_force_multiplier.GetFloat();
 	CRecvProxyData *pScaled = const_cast< CRecvProxyData * >( pData );
-	pScaled->m_Value.m_Vector[0] *= flMultiplier;
-	pScaled->m_Value.m_Vector[1] *= flMultiplier;
-	pScaled->m_Value.m_Vector[2] *= flMultiplier;
-	RecvProxy_VectorToVector( pData, pStruct, pOut );
+	Vector &vecForce = *reinterpret_cast< Vector * >( pScaled->m_Value.m_Vector );
+	vecForce *= cl_ragdoll_force_multiplier.GetFloat();
+	RecvProxy_VectorToVector( pScaled, pStruct, pOut );
 }
 
 IMPLEMENT_CLIENTCLASS_DT_NOBASE( C_BlackMesaRagdoll, DT_BlackMesaRagdoll, CBlackMesaRagdoll )
@@ -212,12 +207,9 @@ C_BlackMesaPlayer *C_BlackMesaPlayer::GetLocalBlackMesaPlayer( void )
 	return ToBlackMesaPlayer( C_BasePlayer::GetLocalPlayer() );
 }
 
-//-----------------------------------------------------------------------------
-// Purpose: The local player, or the player it is spectating in first person.
-//-----------------------------------------------------------------------------
-C_BasePlayer *GetLocalOrObservedPlayer( void )
+#ifndef _MSC_VER
+FORCEINLINE C_BasePlayer *GetPlayerOrObserved( C_BasePlayer *pPlayer )
 {
-	C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
 	if ( pPlayer && pPlayer->GetObserverMode() == OBS_MODE_IN_EYE )
 	{
 		C_BaseEntity *pTarget = pPlayer->GetObserverTarget();
@@ -228,12 +220,8 @@ C_BasePlayer *GetLocalOrObservedPlayer( void )
 	return pPlayer;
 }
 
-//-----------------------------------------------------------------------------
-// Purpose: The local player, or the player it is spectating in first person or chase mode.
-//-----------------------------------------------------------------------------
-C_BasePlayer *GetLocalOrObservedOrChasedPlayer( void )
+FORCEINLINE C_BasePlayer *GetPlayerOrObservedOrChased( C_BasePlayer *pPlayer )
 {
-	C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
 	if ( pPlayer && ( pPlayer->GetObserverMode() == OBS_MODE_IN_EYE || pPlayer->GetObserverMode() == OBS_MODE_CHASE ) )
 	{
 		C_BaseEntity *pTarget = pPlayer->GetObserverTarget();
@@ -243,22 +231,72 @@ C_BasePlayer *GetLocalOrObservedOrChasedPlayer( void )
 
 	return pPlayer;
 }
+#endif
 
-C_BaseEntity *GetLocalPlayerIfObserved( C_BaseEntity *pEntity )
+FORCEINLINE C_BasePlayer *GetPlayerIfObserving( C_BasePlayer *pPlayer, C_BasePlayer *pTarget )
 {
-	C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
 	if ( pPlayer && ( pPlayer->GetObserverMode() == OBS_MODE_IN_EYE || pPlayer->GetObserverMode() == OBS_MODE_CHASE ) )
 	{
-		if ( pEntity == ToBasePlayer( pPlayer->GetObserverTarget() ) )
+		C_BaseEntity *pObserved = pPlayer->GetObserverTarget();
+		if ( !pObserved || !pObserved->IsPlayer() )
+			pObserved = NULL;
+
+		if ( pTarget == pObserved )
 			return pPlayer;
 	}
 
-	return pEntity;
+	return pTarget;
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: The local player, or the player it is spectating in first person.
+//-----------------------------------------------------------------------------
+C_BasePlayer *GetLocalOrObservedPlayer( void )
+{
+#ifdef _MSC_VER
+	C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
+	if ( pPlayer && pPlayer->GetObserverMode() == OBS_MODE_IN_EYE )
+	{
+		C_BaseEntity *pTarget = pPlayer->GetObserverTarget();
+		if ( pTarget && pTarget->IsPlayer() )
+			return ToBasePlayer( pTarget );
+	}
+
+	return pPlayer;
+#else
+	return GetPlayerOrObserved( C_BasePlayer::GetLocalPlayer() );
+#endif
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: The local player, or the player it is spectating in first person or chase mode.
+//-----------------------------------------------------------------------------
+C_BasePlayer *GetLocalOrObservedOrChasedPlayer( void )
+{
+#ifdef _MSC_VER
+	C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
+	if ( pPlayer && ( pPlayer->GetObserverMode() == OBS_MODE_IN_EYE || pPlayer->GetObserverMode() == OBS_MODE_CHASE ) )
+	{
+		C_BaseEntity *pTarget = pPlayer->GetObserverTarget();
+		if ( pTarget && pTarget->IsPlayer() )
+			return ToBasePlayer( pTarget );
+	}
+
+	return pPlayer;
+#else
+	return GetPlayerOrObservedOrChased( C_BasePlayer::GetLocalPlayer() );
+#endif
+}
+
+C_BaseEntity *GetLocalPlayerIfObserved( C_BaseEntity *pEntity )
+{
+	return GetPlayerIfObserving( C_BasePlayer::GetLocalPlayer(), static_cast< C_BasePlayer * >( pEntity ) );
 }
 
 bool IsLocalPlayerEntity( const C_BaseEntity *pEntity )
 {
-	return pEntity == C_BasePlayer::GetLocalPlayer();
+	const C_BasePlayer *pPlayer = static_cast< const C_BasePlayer * >( pEntity );
+	return C_BasePlayer::GetLocalPlayer() == pPlayer;
 }
 
 bool IsLocalOrObservedPlayer( const C_BaseEntity *pEntity )
@@ -1377,7 +1415,11 @@ static void CC_RandomizeCharacterFlexes( const CCommand &args )
 
 	for ( int i = 0; i < 36; i++ )
 	{
+#ifdef _MSC_VER
+		IConVar *pConVar = GetCharacterFlexConVar( i );
+#else
 		IConVar *pConVar = GetCharacterFlexConVarInline( i );
+#endif
 		if ( pConVar )
 		{
 			float flValue = RandomFloat( 0.0f, 1.0f );
@@ -1385,6 +1427,9 @@ static void CC_RandomizeCharacterFlexes( const CCommand &args )
 		}
 	}
 
+#ifdef _MSC_VER
+	pPlayer->UpdateCharacterFlexes( false );
+#else
 	pPlayer->m_iv_flexWeight.Reset();
 	for ( int i = 0; i < 36; i++ )
 	{
@@ -1400,6 +1445,7 @@ static void CC_RandomizeCharacterFlexes( const CCommand &args )
 
 		pPlayer->SetFlexWeight( pPlayer->m_CharacterFlexControllers[i], pPlayer->m_flCharacterFlexData[i] );
 	}
+#endif
 }
 
 //-----------------------------------------------------------------------------
@@ -1542,7 +1588,8 @@ void C_BlackMesaPlayer::PerformClientSideObstacleAvoidance( CUserCmd *pCmd )
 		{
 			// This NPC is moving. First try deflecting the player left or right relative to the NPC's velocity.
 			// Start with whatever side they're on relative to the NPC's velocity.
-			Vector vecNPCTrajectoryRight = CrossProduct( vecNPCVelocity, Vector( 0, 0, 1) );
+			Vector vecNPCTrajectoryRight;
+			vecNPCTrajectoryRight = CrossProduct( vecNPCVelocity, Vector( 0, 0, 1 ) );
 			int iDirection = ( vecNPCTrajectoryRight.Dot( dirToObject ) > 0 ) ? 1 : -1;
 			for ( int nTries = 0; nTries < 2; nTries++ )
 			{
@@ -1775,6 +1822,16 @@ void C_BlackMesaPlayer::AddEntity( void )
 	BaseClass::AddEntity();
 }
 
+void C_BlackMesaPlayer::Spawn( void )
+{
+	BaseClass::Spawn();
+
+	if ( g_pGameRules && g_pGameRules->IsMultiplayer() && engine->GetLocalPlayer() == index )
+	{
+		ApplyCharacterPreset();
+	}
+}
+
 void C_BlackMesaPlayer::ApplyCharacterPreset( void )
 {
 	CCharacterFile *pCharacterFile = CCharacterFile::LoadCharacterFile();
@@ -1815,16 +1872,6 @@ void C_BlackMesaPlayer::ApplyCharacterPreset( void )
 	pCharacterFile->DeleteThis();
 }
 
-void C_BlackMesaPlayer::Spawn( void )
-{
-	BaseClass::Spawn();
-
-	if ( g_pGameRules && g_pGameRules->IsMultiplayer() && engine->GetLocalPlayer() == index )
-	{
-		ApplyCharacterPreset();
-	}
-}
-
 void C_BlackMesaPlayer::ClientPlayerRespawn( void )
 {
 	if ( IsLocalPlayer() )
@@ -1856,7 +1903,7 @@ void C_BlackMesaPlayer::PreThink( void )
 {
 	BaseClass::PreThink();
 
-	if ( m_lifeState <= LIFE_ALIVE )
+	if ( m_lifeState < LIFE_DYING )
 	{
 		SimulateSprint();
 		SimulateRecoil();
@@ -1932,10 +1979,10 @@ void C_BlackMesaPlayer::BuildTransformations( CStudioHdr *pStudioHdr, Vector *po
 
 	if ( !GetGroundEntity() )
 	{
-		Vector vecHullMin = VEC_HULL_MIN_SCALED( this );
-		Vector vecHullMax = VEC_HULL_MAX_SCALED( this );
-		Vector vecDuckHullMin = VEC_DUCK_HULL_MIN_SCALED( this );
-		Vector vecDuckHullMax = VEC_DUCK_HULL_MAX_SCALED( this );
+		Vector vecHullSize, vecDuckHullSize;
+		vecHullSize = VEC_HULL_MAX_SCALED( this ) - VEC_HULL_MIN_SCALED( this );
+		vecDuckHullSize = VEC_DUCK_HULL_MAX_SCALED( this ) - VEC_DUCK_HULL_MIN_SCALED( this );
+		Vector vecSizeDelta = vecHullSize - vecDuckHullSize;
 
 		if ( GetFlags() & FL_DUCKING )
 		{
@@ -1946,11 +1993,11 @@ void C_BlackMesaPlayer::BuildTransformations( CStudioHdr *pStudioHdr, Vector *po
 
 			m_bDuckJumping = true;
 			m_flDuckJumpTime = gpGlobals->curtime;
-			m_flDuckJumpFraction = 1.0f - MIN( gpGlobals->curtime - m_flDuckJumpStartTime, 0.15f ) / 0.15f;
+			m_flDuckJumpFraction = 1.0f - MIN( 0.15f, gpGlobals->curtime - m_flDuckJumpStartTime ) / 0.15f;
 		}
 		else if ( m_bDuckJumping )
 		{
-			m_flDuckJumpFraction = MIN( gpGlobals->curtime - m_flDuckJumpTime, 0.15f ) / 0.15f - 1.0f;
+			m_flDuckJumpFraction = -( 1.0f - MIN( 0.15f, gpGlobals->curtime - m_flDuckJumpTime ) / 0.15f );
 			if ( m_flDuckJumpFraction == 0.0f )
 			{
 				m_bDuckJumping = false;
@@ -1959,7 +2006,7 @@ void C_BlackMesaPlayer::BuildTransformations( CStudioHdr *pStudioHdr, Vector *po
 
 		if ( m_bDuckJumping && m_flDuckJumpFraction != 0.0f )
 		{
-			Vector vecOffset = ( ( vecHullMax - vecHullMin ) - ( vecDuckHullMax - vecDuckHullMin ) ) * m_flDuckJumpFraction;
+			vecSizeDelta *= m_flDuckJumpFraction;
 			for ( int i = 0; i < pStudioHdr->numbones(); i++ )
 			{
 				if ( !( pStudioHdr->boneFlags( i ) & boneMask ) )
@@ -1968,7 +2015,7 @@ void C_BlackMesaPlayer::BuildTransformations( CStudioHdr *pStudioHdr, Vector *po
 				matrix3x4_t &bone = GetBoneForWrite( i );
 				Vector vecBonePos;
 				MatrixGetColumn( bone, 3, vecBonePos );
-				MatrixSetColumn( vecBonePos - vecOffset, 3, bone );
+				MatrixSetColumn( vecBonePos - vecSizeDelta, 3, bone );
 			}
 		}
 	}

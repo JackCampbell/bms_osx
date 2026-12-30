@@ -17,6 +17,7 @@
 #include "debugoverlay_shared.h"
 #include "c_playerresource.h"
 #include "hud_bms_player.h"
+#include "clientmode_bmsnormal.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -33,7 +34,7 @@ class CHudPlayerInformation : public CHudElement, public vgui::Label
 	DECLARE_CLASS_SIMPLE( CHudPlayerInformation, Label );
 public:
 	CHudPlayerInformation( const char *pElementName ) :
-		CHudElement( pElementName ), BaseClass( GetClientModeNormal()->GetViewport(), pElementName, "" )
+		CHudElement( pElementName ), BaseClass( GetClientModeBlackMesaNormal()->GetViewport(), pElementName, "" )
 	{
 	}
 

@@ -85,12 +85,6 @@ C_NewLightDir::C_NewLightDir()
 	m_GodRays.m_pOwner = this;
 }
 
-void C_NewLightDir::Spawn( void )
-{
-	BaseClass::Spawn();
-	SetSolid( SOLID_NONE );
-}
-
 inline void C_NewLightDir::UpdateGodRaysInline( void )
 {
 	m_GodRays.m_bActive = m_bEnableGodRays;
@@ -134,17 +128,6 @@ void C_NewLightDir::ClientThink( void )
 {
 	UpdateGodRaysInline();
 	BaseClass::ClientThink();
-}
-
-void C_NewLightDir::OnDataChanged( DataUpdateType_t type )
-{
-	BaseClass::OnDataChanged( type );
-	if ( type != DATA_UPDATE_CREATED )
-		return;
-
-	UpdateGodRaysInline();
-	g_NewPostProcess.AddGodRaysDir( &m_GodRays );
-	SetNextClientThink( CLIENT_THINK_ALWAYS );
 }
 
 void C_NewLightDir::Release( void )
@@ -281,27 +264,16 @@ C_NewLightPoint::C_NewLightPoint() :
 	m_bSRO_Trans = true;
 }
 
-void C_NewLightPoint::Spawn( void )
-{
-	BaseClass::Spawn();
-	SetSolid( SOLID_NONE );
-	SetRenderMode( kRenderNone );
-}
-
-void C_NewLightPoint::Activate( void )
-{
-	BaseClass::Activate();
-}
-
 inline void C_NewLightPoint::SetupCookieTextureInline( void )
 {
-	m_Light.m_nUnknown34[1] = m_tLightType;
-	m_Light.m_bFaceEnabled[0] = m_bShadowFaceX;
-	m_Light.m_bFaceEnabled[1] = m_bShadowFaceX_Minus;
-	m_Light.m_bFaceEnabled[2] = m_bShadowFaceY;
-	m_Light.m_bFaceEnabled[3] = m_bShadowFaceY_Minus;
-	m_Light.m_bFaceEnabled[4] = m_bShadowFaceZ;
-	m_Light.m_bFaceEnabled[5] = m_bShadowFaceZ_Minus;
+	newLightPoint_t &light = m_Light;
+	light.m_nUnknown34[1] = m_tLightType;
+	light.m_bFaceEnabled[0] = m_bShadowFaceX;
+	light.m_bFaceEnabled[1] = m_bShadowFaceX_Minus;
+	light.m_bFaceEnabled[2] = m_bShadowFaceY;
+	light.m_bFaceEnabled[3] = m_bShadowFaceY_Minus;
+	light.m_bFaceEnabled[4] = m_bShadowFaceZ;
+	light.m_bFaceEnabled[5] = m_bShadowFaceZ_Minus;
 
 	int nShadowType = m_bHasShadow ? m_tLightType + 1 : 0;
 	if ( nr_debug_force_dynamic_on_all_stationary_lights.GetBool() && nShadowType == 2 )
@@ -314,15 +286,15 @@ inline void C_NewLightPoint::SetupCookieTextureInline( void )
 	{
 		m_Light.m_Faces[i].m_nShadowType = m_Light.m_bFaceEnabled[i] ? nShadowType : 0;
 		m_Light.m_Faces[i].m_nShadowRes = nr_debug_force_shadowmap_res.GetInt() >= 0 ? nr_debug_force_shadowmap_res.GetInt() : m_tShadowLod;
-		m_Light.m_Faces[i].m_flParams[1] = m_fDepthBias;
-		m_Light.m_Faces[i].m_flParams[2] = m_fSlopeDepthBias;
-		m_Light.m_Faces[i].m_flParams[3] = m_fNormalBias;
-		m_Light.m_Faces[i].m_flParams[4] = m_fNearZ;
-		m_Light.m_Faces[i].m_flParams[6] = 90.0f;
-		m_Light.m_Faces[i].m_bFlags[0] = m_bSRO_Brush;
-		m_Light.m_Faces[i].m_bFlags[1] = m_bSRO_StaticProp;
-		m_Light.m_Faces[i].m_bFlags[2] = m_bSRO_DynProps;
-		m_Light.m_Faces[i].m_bFlags[3] = m_bSRO_Trans;
+		m_Light.m_Faces[i].m_flDepthBias = m_fDepthBias;
+		m_Light.m_Faces[i].m_flSlopeBias = m_fSlopeDepthBias;
+		m_Light.m_Faces[i].m_flNormalBias = m_fNormalBias;
+		m_Light.m_Faces[i].m_flNearZ = m_fNearZ;
+		m_Light.m_Faces[i].m_flFOV = 90.0f;
+		m_Light.m_Faces[i].m_bSRO_Brush = m_bSRO_Brush;
+		m_Light.m_Faces[i].m_bSRO_StaticProp = m_bSRO_StaticProp;
+		m_Light.m_Faces[i].m_bSRO_DynProps = m_bSRO_DynProps;
+		m_Light.m_Faces[i].m_bSRO_Trans = m_bSRO_Trans;
 	}
 
 	m_Light.m_bHasCookie = bTexLight;
@@ -330,54 +302,6 @@ inline void C_NewLightPoint::SetupCookieTextureInline( void )
 	{
 		m_Light.m_CookieTexture.Init( materials->FindTexture( texName, TEXTURE_GROUP_CLIENT_EFFECTS, true, 0 ) );
 	}
-}
-
-void C_NewLightPoint::SetupCookieTexture( void )
-{
-	SetupCookieTextureInline();
-}
-
-void C_NewLightPoint::UpdateLight( void )
-{
-	float flStyle = CNewRenderer::GetLightStyleValue( m_iStyle );
-	if ( nr_debug_force_lightstyle.GetInt() > 0 )
-	{
-		flStyle = CNewRenderer::GetDebugLightStyleValue( nr_debug_force_lightstyle.GetInt() );
-	}
-
-	m_Light.m_bActive = m_bEnabled;
-	m_Light.m_vecOrigin = GetAbsOrigin();
-	m_Light.m_flRange = m_fRange;
-	m_Light.m_vecUnknown498 = m_Light.m_vecOrigin + Vector( -m_fRange, -m_fRange, -m_fRange );
-	m_Light.m_vecUnknown4a4 = m_Light.m_vecOrigin + Vector( m_Light.m_flRange, m_Light.m_flRange, m_Light.m_flRange );
-	m_Light.m_vecColor.x = GammaToLinearFullRange( m_tColor.r * ( 1.0f / 255.0f ) );
-	m_Light.m_vecColor.y = GammaToLinearFullRange( m_tColor.g * ( 1.0f / 255.0f ) );
-	m_Light.m_vecColor.z = GammaToLinearFullRange( m_tColor.b * ( 1.0f / 255.0f ) );
-	m_Light.m_vecUnknown18.x = GammaToLinearFullRange( m_tColorAmbient.r * ( 1.0f / 255.0f ) );
-	m_Light.m_vecUnknown18.y = GammaToLinearFullRange( m_tColorAmbient.g * ( 1.0f / 255.0f ) );
-	m_Light.m_vecUnknown18.z = GammaToLinearFullRange( m_tColorAmbient.b * ( 1.0f / 255.0f ) );
-#ifdef _MSC_VER
-	float flIntensity = m_fIntensity * flStyle;
-	*(float *)&m_Light.m_nUnknown34[0] = m_fSpecMultiplier;
-	m_Light.m_flMaxDist = flIntensity;
-#else
-	m_Light.m_flMaxDist = flStyle * m_fIntensity;
-	*(float *)&m_Light.m_nUnknown34[0] = m_fSpecMultiplier;
-#endif
-
-	for ( int i = 0; i < 6; i++ )
-	{
-		m_Light.m_Faces[i].m_vecOrigin = m_Light.m_vecOrigin;
-		m_Light.m_Faces[i].m_flParams[5] = m_fRange;
-	}
-
-	if ( bTexLight )
-	{
-		VMatrix matLight = SetupMatrixOrgAngles( GetAbsOrigin(), GetAbsAngles() );
-		matLight.InverseGeneral( m_Light.m_matCookie );
-	}
-
-	m_Light.m_bEditorSelected = m_bLEditorSelected;
 }
 
 void C_NewLightPoint::UpdateGodRays( void )
@@ -426,6 +350,54 @@ void C_NewLightPoint::UpdateGodRays( void )
 	m_GodRays.m_bUseToneMapDisk = m_bUseToneMapDisk;
 }
 
+void C_NewLightPoint::SetupCookieTexture( void )
+{
+	SetupCookieTextureInline();
+}
+
+void C_NewLightPoint::UpdateLight( void )
+{
+	float flStyle = CNewRenderer::GetLightStyleValue( m_iStyle );
+	if ( nr_debug_force_lightstyle.GetInt() > 0 )
+	{
+		flStyle = CNewRenderer::GetDebugLightStyleValue( nr_debug_force_lightstyle.GetInt() );
+	}
+
+	m_Light.m_bActive = m_bEnabled;
+	m_Light.m_vecOrigin = GetAbsOrigin();
+	m_Light.m_flRange = m_fRange;
+	m_Light.m_vecUnknown498 = m_Light.m_vecOrigin + Vector( -m_fRange, -m_fRange, -m_fRange );
+	m_Light.m_vecUnknown4a4 = m_Light.m_vecOrigin + Vector( m_Light.m_flRange, m_Light.m_flRange, m_Light.m_flRange );
+	m_Light.m_vecColor.x = GammaToLinearFullRange( m_tColor.r * ( 1.0f / 255.0f ) );
+	m_Light.m_vecColor.y = GammaToLinearFullRange( m_tColor.g * ( 1.0f / 255.0f ) );
+	m_Light.m_vecColor.z = GammaToLinearFullRange( m_tColor.b * ( 1.0f / 255.0f ) );
+	m_Light.m_vecUnknown18.x = GammaToLinearFullRange( m_tColorAmbient.r * ( 1.0f / 255.0f ) );
+	m_Light.m_vecUnknown18.y = GammaToLinearFullRange( m_tColorAmbient.g * ( 1.0f / 255.0f ) );
+	m_Light.m_vecUnknown18.z = GammaToLinearFullRange( m_tColorAmbient.b * ( 1.0f / 255.0f ) );
+#ifdef _MSC_VER
+	float flIntensity = m_fIntensity * flStyle;
+	*(float *)&m_Light.m_nUnknown34[0] = m_fSpecMultiplier;
+	m_Light.m_flMaxDist = flIntensity;
+#else
+	m_Light.m_flMaxDist = flStyle * m_fIntensity;
+	*(float *)&m_Light.m_nUnknown34[0] = m_fSpecMultiplier;
+#endif
+
+	for ( int i = 0; i < 6; i++ )
+	{
+		m_Light.m_Faces[i].m_vecOrigin = m_Light.m_vecOrigin;
+		m_Light.m_Faces[i].m_flFarZ = m_fRange;
+	}
+
+	if ( bTexLight )
+	{
+		VMatrix matLight = SetupMatrixOrgAngles( GetAbsOrigin(), GetAbsAngles() );
+		matLight.InverseGeneral( m_Light.m_matCookie );
+	}
+
+	m_Light.m_bEditorSelected = m_bLEditorSelected;
+}
+
 void C_NewLightPoint::ClientThink( void )
 {
 	switch ( m_nUnknown68c )
@@ -461,64 +433,6 @@ void C_NewLightPoint::ClientThink( void )
 	BaseClass::ClientThink();
 }
 
-void C_NewLightPoint::OnDataChanged( DataUpdateType_t type )
-{
-	BaseClass::OnDataChanged( type );
-	if ( type == DATA_UPDATE_CREATED )
-	{
-		if ( m_bLightnGodRayMode == 0 || m_bLightnGodRayMode == 2 )
-		{
-			SetupCookieTextureInline();
-			UpdateLight();
-			for ( int i = 0; i < 6; i++ )
-			{
-				m_Light.m_Faces[i].m_flShadowRadius = m_fShadowRadius;
-			}
-			g_NewRenderer.AddPointLight( &m_Light );
-		}
-
-		if ( m_bLightnGodRayMode == 1 || m_bLightnGodRayMode == 2 )
-		{
-			UpdateGodRays();
-			g_NewPostProcess.AddGodRaysPoint( &m_GodRays );
-		}
-
-		m_nUnknown68c = 0;
-		if ( m_tLightType == 2 || nr_debug_force_light_entity_updates.GetBool() )
-		{
-			if ( m_bLightnGodRayMode == 2 )
-				m_nUnknown68c = 4;
-			else if ( m_bLightnGodRayMode == 0 )
-				m_nUnknown68c = 2;
-			else if ( m_bLightnGodRayMode == 1 )
-				m_nUnknown68c = 3;
-			else
-				Msg( "NewLightPoint:: WTF ?? Dynamic Light Unknown Update Type." );
-		}
-		else if ( m_iStyle > 0 )
-		{
-			m_nUnknown68c = 1;
-		}
-
-		if ( m_nUnknown68c != 0 )
-		{
-			SetNextClientThink( CLIENT_THINK_ALWAYS );
-		}
-	}
-	else
-	{
-		UpdateLight();
-		UpdateGodRays();
-	}
-}
-
-void C_NewLightPoint::Release( void )
-{
-	g_NewRenderer.RemovePointLight( &m_Light );
-	g_NewPostProcess.RemoveGodRaysPoint( &m_GodRays );
-	BaseClass::Release();
-}
-
 void C_NewLightPoint::UpdateVisibility()
 {
 	if ( ShouldDraw() && !IsDormant() && ( !ToolsEnabled() || IsEnabledInToolView() ) )
@@ -534,14 +448,15 @@ void C_NewLightPoint::UpdateVisibility()
 int C_NewLightPoint::DrawModel( int flags )
 {
 	m_Light.m_bDrawnThisFrame = true;
-	newLightShadowFace_t *pFaces = m_Light.m_Faces;
 	for ( int i = 0; i < 6; i++ )
 	{
-		newLightShadowFace_t &face = pFaces[i];
-		if ( face.m_nShadowType > 0 && ( face.m_nShadowType != 1 || !face.m_bRendered ) )
+		newLightShadowFace_t &face = m_Light.m_Faces[i];
+		if ( m_Light.m_Faces[i].HasShadow() )
 		{
-			face.m_nUpdateCount++;
+			if ( face.m_nShadowType == NEWLIGHT_SHADOW_STATIC && face.m_bRendered )
+				continue;
 			face.m_bNeedsUpdate = true;
+			face.m_nUpdateCount++;
 		}
 	}
 	return 0;
@@ -637,13 +552,6 @@ C_NewLightSpot::C_NewLightSpot() :
 	m_bSRO_Trans = true;
 }
 
-void C_NewLightSpot::Spawn( void )
-{
-	BaseClass::Spawn();
-	SetSolid( SOLID_NONE );
-	SetRenderMode( kRenderNone );
-}
-
 void C_NewLightSpot::ClientThink( void )
 {
 #ifdef _MSC_VER
@@ -684,6 +592,24 @@ void C_NewLightSpot::ClientThink( void )
 	BaseClass::ClientThink();
 }
 
+void C_NewLightSpot::UpdateGodRays( void )
+{
+	m_GodRays.m_bActive = ( m_bEnabled && m_bEnableGodRays ) ? 1 : 0;
+	m_GodRays.m_vecOrigin = GetAbsOrigin();
+	m_GodRays.m_flDensity = m_fDensity;
+	m_GodRays.m_flWeight = m_fWeight;
+	m_GodRays.m_flDecay = m_fDecay;
+	m_GodRays.m_flExposure = m_fExposure;
+	m_GodRays.m_flDistFactor = m_fDistFactor;
+	m_GodRays.m_flDiskRadius = m_fDiskRadius;
+	m_GodRays.m_vecColorInner.x = m_tColorInner.r * ( 1.0f / 255.0f );
+	m_GodRays.m_vecColorInner.y = m_tColorInner.g * ( 1.0f / 255.0f );
+	m_GodRays.m_vecColorInner.z = m_tColorInner.b * ( 1.0f / 255.0f );
+	m_GodRays.m_vecColorRays.x = m_tColorRays.r * ( 1.0f / 255.0f );
+	m_GodRays.m_vecColorRays.y = m_tColorRays.g * ( 1.0f / 255.0f );
+	m_GodRays.m_vecColorRays.z = m_tColorRays.b * ( 1.0f / 255.0f );
+}
+
 void C_NewLightSpot::SetupCookieTexture( void )
 {
 	m_Light.m_nUnknown60 = m_tLightType;
@@ -695,18 +621,17 @@ void C_NewLightSpot::SetupCookieTexture( void )
 		nShadowType = 3;
 	}
 
-	newLightShadowFace_t &face = m_Light.m_Face;
-	face.m_nShadowType = nShadowType;
-	face.m_nShadowRes = nr_debug_force_shadowmap_res.GetInt() < 0 ? m_tShadowLod : nr_debug_force_shadowmap_res.GetInt();
-	face.m_bFlags[0] = m_bSRO_Brush;
-	face.m_flParams[1] = m_fDepthBias;
-	face.m_bFlags[1] = m_bSRO_StaticProp;
-	face.m_flParams[2] = m_fSlopeDepthBias;
-	face.m_bFlags[2] = m_bSRO_DynProps;
-	face.m_flParams[3] = m_fNormalBias;
-	face.m_bFlags[3] = m_bSRO_Trans;
-	face.m_flParams[4] = m_fNearZ;
-	face.m_flShadowRadius = m_fShadowRadius;
+	m_Light.m_Face.m_nShadowType = nShadowType;
+	m_Light.m_Face.m_nShadowRes = nr_debug_force_shadowmap_res.GetInt() >= 0 ? nr_debug_force_shadowmap_res.GetInt() : m_tShadowLod;
+	m_Light.m_Face.m_flDepthBias = m_fDepthBias;
+	m_Light.m_Face.m_flSlopeBias = m_fSlopeDepthBias;
+	m_Light.m_Face.m_flNormalBias = m_fNormalBias;
+	m_Light.m_Face.m_flNearZ = m_fNearZ;
+	m_Light.m_Face.m_bSRO_Brush = m_bSRO_Brush;
+	m_Light.m_Face.m_bSRO_StaticProp = m_bSRO_StaticProp;
+	m_Light.m_Face.m_bSRO_DynProps = m_bSRO_DynProps;
+	m_Light.m_Face.m_bSRO_Trans = m_bSRO_Trans;
+	m_Light.m_Face.m_flShadowRadius = m_fShadowRadius;
 
 	m_Light.m_bHasCookie = bTexLight;
 	if ( bTexLight )
@@ -719,6 +644,17 @@ void C_NewLightSpot::SetupCookieTexture( void )
 			m_Light.m_CookieTexture.Init( materials->FindTexture( texName, TEXTURE_GROUP_CLIENT_EFFECTS, true, nFlags ) );
 		}
 	}
+}
+
+#ifdef _MSC_VER
+static inline Vector DirectionFromAngles( const QAngle &angles )
+#else
+static inline Vector DirectionFromAngles( QAngle angles )
+#endif
+{
+	Vector vecForward;
+	AngleVectors( angles, &vecForward );
+	return vecForward.Normalized();
 }
 
 void C_NewLightSpot::UpdateLight( void )
@@ -748,55 +684,17 @@ void C_NewLightSpot::UpdateLight( void )
 		angWork.x *= -1.0f;
 	}
 	angWork.z = 0.0f;
-	QAngle angTemp( angWork.x, angWork.y, angWork.z );
-	{
-		Vector vecForward;
-		AngleVectors( angTemp, &vecForward );
-		m_Light.m_vecDirection = vecForward.Normalized();
-	}
+	m_Light.m_vecDirection = DirectionFromAngles( angWork );
 	m_Light.m_Face.m_angAngles.Init( angWork.x, angWork.y, 0.0f );
 	m_Light.m_Face.m_vecOrigin = m_Light.m_vecOrigin;
 	m_Light.m_flOuterAngle = DEG2RAD( phi );
 	m_Light.m_flInnerAngle = DEG2RAD( theta );
 	m_Light.m_flUnknown4c = angularFallOff;
 
-	float flRange = m_Light.m_flRange;
-	float flRadius = flRange;
-	if ( !nr_debug_light_mesh_volumesize_large.GetBool() )
-	{
-		float flHalfAngle = m_Light.m_flOuterAngle * 0.5f;
-		if ( flHalfAngle <= DEG2RAD( 88.0f ) || flHalfAngle >= DEG2RAD( 92.0f ) )
-		{
-			float flAngle = flHalfAngle + DEG2RAD( 1.0f );
-			flRadius = ( flRange / ( fabsf( cosf( flAngle ) ) + FLT_MIN ) ) * fabsf( sinf( flAngle ) ) + 1.0f;
-		}
-	}
+	m_Light.ComputeBounds();
 
-	m_Light.m_vecUnknown188 = m_Light.m_vecOrigin;
-	m_Light.m_vecUnknown194 = m_Light.m_vecOrigin;
-
-	Vector vecDir = m_Light.m_vecDirection;
-	vecDir.NormalizeInPlace();
-	Vector vecRight( -vecDir.y, vecDir.x, 0.0f );
-	VectorNormalize( vecRight );
-	VectorNormalize( vecRight );
-	Vector vecUp = CrossProduct( vecDir, vecRight );
-	Vector vecEnd = m_Light.m_vecOrigin + vecDir * flRange;
-
-	AddPointToBounds( vecEnd + m_Light.m_vecOrigin, m_Light.m_vecUnknown188, m_Light.m_vecUnknown194 );
-	vecRight *= flRadius;
-	vecUp *= flRadius;
-	AddPointToBounds( m_Light.m_vecOrigin + vecRight + vecUp, m_Light.m_vecUnknown188, m_Light.m_vecUnknown194 );
-	AddPointToBounds( m_Light.m_vecOrigin + vecRight - vecUp, m_Light.m_vecUnknown188, m_Light.m_vecUnknown194 );
-	AddPointToBounds( m_Light.m_vecOrigin - vecRight + vecUp, m_Light.m_vecUnknown188, m_Light.m_vecUnknown194 );
-	AddPointToBounds( m_Light.m_vecOrigin - vecRight - vecUp, m_Light.m_vecUnknown188, m_Light.m_vecUnknown194 );
-	AddPointToBounds( vecEnd + vecRight + vecUp, m_Light.m_vecUnknown188, m_Light.m_vecUnknown194 );
-	AddPointToBounds( vecEnd + vecRight - vecUp, m_Light.m_vecUnknown188, m_Light.m_vecUnknown194 );
-	AddPointToBounds( vecEnd - vecRight + vecUp, m_Light.m_vecUnknown188, m_Light.m_vecUnknown194 );
-	AddPointToBounds( vecEnd - vecRight - vecUp, m_Light.m_vecUnknown188, m_Light.m_vecUnknown194 );
-
-	m_Light.m_Face.m_flParams[5] = m_fRange;
-	m_Light.m_Face.m_flParams[6] = ( m_fShadowFOV > 0.001f ) ? m_fShadowFOV : phi;
+	m_Light.m_Face.m_flFarZ = m_fRange;
+	m_Light.m_Face.m_flFOV = ( m_fShadowFOV > 0.001f ) ? m_fShadowFOV : phi;
 
 	if ( m_Light.m_bHasCookie )
 	{
@@ -814,24 +712,6 @@ void C_NewLightSpot::UpdateLight( void )
 	m_Light.m_bEditorSelected = m_bLEditorSelected;
 }
 
-void C_NewLightSpot::UpdateGodRays( void )
-{
-	m_GodRays.m_bActive = ( m_bEnabled && m_bEnableGodRays ) ? 1 : 0;
-	m_GodRays.m_vecOrigin = GetAbsOrigin();
-	m_GodRays.m_flDensity = m_fDensity;
-	m_GodRays.m_flWeight = m_fWeight;
-	m_GodRays.m_flDecay = m_fDecay;
-	m_GodRays.m_flExposure = m_fExposure;
-	m_GodRays.m_flDistFactor = m_fDistFactor;
-	m_GodRays.m_flDiskRadius = m_fDiskRadius;
-	m_GodRays.m_vecColorInner.x = m_tColorInner.r * ( 1.0f / 255.0f );
-	m_GodRays.m_vecColorInner.y = m_tColorInner.g * ( 1.0f / 255.0f );
-	m_GodRays.m_vecColorInner.z = m_tColorInner.b * ( 1.0f / 255.0f );
-	m_GodRays.m_vecColorRays.x = m_tColorRays.r * ( 1.0f / 255.0f );
-	m_GodRays.m_vecColorRays.y = m_tColorRays.g * ( 1.0f / 255.0f );
-	m_GodRays.m_vecColorRays.z = m_tColorRays.b * ( 1.0f / 255.0f );
-}
-
 static VMatrix s_matSpotLightRotate;
 static bool s_bSpotLightRotateReady = false;
 
@@ -840,12 +720,232 @@ static FORCEINLINE void SetSpotCookieParams( newLightSpot_t &light, int nFramesX
 	light.m_bCookieScrollMode = bScrollMode;
 	light.m_flCookieScrollSpeedU = flScrollU;
 	light.m_flCookieScrollSpeedV = flScrollV;
+	light.m_nCookieFrames = MAX( 1, nFramesX * nFramesY );
 	light.m_nCookieFramesX = nFramesX;
 	light.m_nCookieFramesY = nFramesY;
-	light.m_nCookieFrames = MAX( 1, nFramesX * nFramesY );
 	light.m_flCookieFrameU = 1.0f / nFramesX;
 	light.m_flCookieFrameV = 1.0f / nFramesY;
 	light.m_flCookieFps = flFps;
+}
+
+void C_NewLightPoint::Activate( void )
+{
+	BaseClass::Activate();
+}
+
+void C_NewLightPoint::Release( void )
+{
+	g_NewRenderer.RemovePointLight( &m_Light );
+	g_NewPostProcess.RemoveGodRaysPoint( &m_GodRays );
+	BaseClass::Release();
+}
+
+void C_NewLightSpot::Release( void )
+{
+	g_NewRenderer.RemoveSpotLight( &m_Light );
+	g_NewPostProcess.RemoveGodRaysSpot( &m_GodRays );
+	BaseClass::Release();
+}
+
+void C_NewLightSpot::UpdateVisibility()
+{
+	if ( ShouldDraw() && !IsDormant() && ( !ToolsEnabled() || IsEnabledInToolView() ) )
+	{
+		AddToLeafSystem();
+	}
+	else
+	{
+		RemoveFromLeafSystem();
+	}
+}
+
+int C_NewLightSpot::DrawModel( int flags )
+{
+	m_Light.m_bDrawnThisFrame = true;
+	newLightShadowFace_t &face = m_Light.m_Face;
+	if ( m_Light.m_Face.m_nShadowType > 0 && ( face.m_nShadowType != 1 || !face.m_bRendered ) )
+	{
+		face.m_nUpdateCount++;
+		face.m_bNeedsUpdate = true;
+	}
+	return 0;
+}
+
+
+IMPLEMENT_CLIENTCLASS_DT( C_NewLightSpawner, DT_NewLightSpawner, CNewLightsSpawner )
+	RecvPropInt( RECVINFO( m_nLightType ) ),
+	RecvPropInt( RECVINFO( m_nNumLights ) ),
+	RecvPropInt( RECVINFO( m_nNumLightsInRow ) ),
+	RecvPropFloat( RECVINFO( m_fLightRange ) ),
+	RecvPropFloat( RECVINFO( m_fLightIntensity ) ),
+	RecvPropFloat( RECVINFO( m_fRowSpacing ) ),
+	RecvPropFloat( RECVINFO( m_fColSpacing ) ),
+	RecvPropBool( RECVINFO( m_bRandomColor ) ),
+	RecvPropInt( RECVINFO( m_tColor ), 0, RecvProxy_Int32ToColor32 ),
+	RecvPropVector( RECVINFO( m_vecSpawnDir_Forward ) ),
+	RecvPropVector( RECVINFO( m_vecSpawnDir_Right ) ),
+END_RECV_TABLE()
+
+C_NewLightSpawner::C_NewLightSpawner()
+{
+	m_nLightType = 0;
+	m_nNumLights = 0;
+	m_nNumLightsInRow = 0;
+	m_fLightRange = 100.0f;
+	m_fLightIntensity = 1000.0f;
+	m_fRowSpacing = 100.0f;
+	m_fColSpacing = 100.0f;
+	m_bRandomColor = true;
+	m_tColor.a = 255;
+	m_tColor.r = 255;
+	m_tColor.g = 255;
+	m_tColor.b = 255;
+	m_vecSpawnDir_Forward.Init( 1.0f, 0.0f, 0.0f );
+	m_vecSpawnDir_Right.Init( 1.0f, 0.0f, 0.0f );
+	m_nLightsCreated = 0;
+}
+
+void C_NewLightSpawner::Release( void )
+{
+	Msg( "NewLightsSpawner >>>> Removing %d Lights.... \n", m_nNumLights );
+	for ( int i = 0; i < m_nLightsCreated; i++ )
+	{
+		g_NewRenderer.RemoveCodeLight( m_pLights[i] );
+		m_pLights[i] = NULL;
+	}
+	Msg( "NewLightsSpawner >>>> %d Lights REMOVED!! \n", m_nNumLights );
+
+	BaseClass::Release();
+}
+
+void C_NewLightSpawner::ClientThink( void )
+{
+	static int s_nMaxLightsPerThink = 100;
+	int nToCreate = MIN( s_nMaxLightsPerThink, m_nNumLights - m_nLightsCreated );
+	Vector vecForward = m_vecSpawnDir_Forward;
+	vecForward.NormalizeInPlace();
+	Vector vecRight = m_vecSpawnDir_Right;
+	vecRight.NormalizeInPlace();
+	Vector vecOrigin = GetAbsOrigin();
+
+	Msg( "NewLightsSpawner >>>> Creating %d Lights out of %d ....\n", nToCreate, m_nNumLights );
+	for ( int i = 0; i < nToCreate; i++ )
+	{
+		int n = i + m_nLightsCreated;
+		int nCol = n % m_nNumLightsInRow;
+		int nRow = n / m_nNumLightsInRow;
+		m_pLights[n] = g_NewRenderer.CreateCodePointLight( 0 );
+		if ( !m_pLights[n] )
+			continue;
+
+		m_pLights[n]->m_bActive = true;
+		m_pLights[n]->m_vecOrigin = vecForward * m_fColSpacing * nRow + vecOrigin + vecRight * m_fRowSpacing * nCol;
+		m_pLights[n]->m_flRange = m_fLightRange;
+		if ( m_bRandomColor )
+		{
+			m_pLights[n]->m_vecColor = Vector( random->RandomFloat( 0.0f, 1.0f ), random->RandomFloat( 0.0f, 1.0f ), random->RandomFloat( 0.0f, 1.0f ) );
+		}
+		else
+		{
+			m_pLights[n]->m_vecColor.x = GammaToLinearFullRange( m_tColor.r / 255.0f );
+			m_pLights[n]->m_vecColor.y = GammaToLinearFullRange( m_tColor.g / 255.0f );
+			m_pLights[n]->m_vecColor.z = GammaToLinearFullRange( m_tColor.b / 255.0f );
+		}
+		m_pLights[n]->m_flMaxDist = m_fLightIntensity;
+		m_pLights[n]->m_nUnknown34[1] = 0;
+		m_pLights[n]->m_bHasCookie = false;
+		{
+			newLightPoint_t *pL = m_pLights[n];
+			pL->m_vecUnknown498 = pL->m_vecOrigin + Vector( -pL->m_flRange, -pL->m_flRange, -pL->m_flRange );
+			pL->m_vecUnknown4a4 = pL->m_vecOrigin + Vector( pL->m_flRange, pL->m_flRange, pL->m_flRange );
+		}
+		g_NewRenderer.AddCodeLight( m_pLights[n] );
+	}
+	Msg( "NewLightsSpawner >>>> %d Lights Created!! \n", m_nNumLights );
+
+	m_nLightsCreated = nToCreate;
+	if ( m_nLightsCreated >= m_nNumLights )
+		SetNextClientThink( CLIENT_THINK_NEVER );
+	else
+		SetNextClientThink( CLIENT_THINK_ALWAYS );
+}
+
+
+IMPLEMENT_CLIENTCLASS_DT( C_NewRendererSettings, DT_NewLightRendererSettings, CNewRendererSettings )
+	RecvPropInt( RECVINFO( m_nNerf4Ways ) ),
+	RecvPropInt( RECVINFO( m_nDisableGbufferOnSecondaryCams ) ),
+	RecvPropInt( RECVINFO( m_nDisableGbufferOnRefractions ) ),
+	RecvPropInt( RECVINFO( m_nDisableGbufferOnReflections ) ),
+END_RECV_TABLE()
+
+C_NewRendererSettings::C_NewRendererSettings()
+{
+	m_nNerf4Ways = 1;
+	m_nDisableGbufferOnSecondaryCams = 0;
+	m_nDisableGbufferOnRefractions = 0;
+	m_nDisableGbufferOnReflections = 0;
+}
+
+void C_NewLightDir::OnDataChanged( DataUpdateType_t type )
+{
+	BaseClass::OnDataChanged( type );
+	if ( type != DATA_UPDATE_CREATED )
+		return;
+
+	UpdateGodRaysInline();
+	g_NewPostProcess.AddGodRaysDir( &m_GodRays );
+	SetNextClientThink( CLIENT_THINK_ALWAYS );
+}
+
+void C_NewLightPoint::OnDataChanged( DataUpdateType_t type )
+{
+	BaseClass::OnDataChanged( type );
+	if ( type == DATA_UPDATE_CREATED )
+	{
+		if ( m_bLightnGodRayMode == 0 || m_bLightnGodRayMode == 2 )
+		{
+			SetupCookieTextureInline();
+			UpdateLight();
+			for ( int i = 0; i < 6; i++ )
+			{
+				m_Light.m_Faces[i].m_flShadowRadius = m_fShadowRadius;
+			}
+			g_NewRenderer.AddPointLight( &m_Light );
+		}
+
+		if ( m_bLightnGodRayMode == 1 || m_bLightnGodRayMode == 2 )
+		{
+			UpdateGodRays();
+			g_NewPostProcess.AddGodRaysPoint( &m_GodRays );
+		}
+
+		m_nUnknown68c = 0;
+		if ( m_tLightType == 2 || nr_debug_force_light_entity_updates.GetBool() )
+		{
+			if ( m_bLightnGodRayMode == 2 )
+				m_nUnknown68c = 4;
+			else if ( m_bLightnGodRayMode == 0 )
+				m_nUnknown68c = 2;
+			else if ( m_bLightnGodRayMode == 1 )
+				m_nUnknown68c = 3;
+			else
+				Msg( "NewLightPoint:: WTF ?? Dynamic Light Unknown Update Type." );
+		}
+		else if ( m_iStyle > 0 )
+		{
+			m_nUnknown68c = 1;
+		}
+
+		if ( m_nUnknown68c != 0 )
+		{
+			SetNextClientThink( CLIENT_THINK_ALWAYS );
+		}
+	}
+	else
+	{
+		UpdateLight();
+		UpdateGodRays();
+	}
 }
 
 void C_NewLightSpot::OnDataChanged( DataUpdateType_t type )
@@ -922,69 +1022,39 @@ void C_NewLightSpot::OnDataChanged( DataUpdateType_t type )
 	}
 }
 
-void C_NewLightSpot::Release( void )
+void C_NewLightSpawner::OnDataChanged( DataUpdateType_t type )
 {
-	g_NewRenderer.RemoveSpotLight( &m_Light );
-	g_NewPostProcess.RemoveGodRaysSpot( &m_GodRays );
-	BaseClass::Release();
+	BaseClass::OnDataChanged( type );
 }
 
-void C_NewLightSpot::UpdateVisibility()
+void C_NewRendererSettings::OnDataChanged( DataUpdateType_t type )
 {
-	if ( ShouldDraw() && !IsDormant() && ( !ToolsEnabled() || IsEnabledInToolView() ) )
-	{
-		AddToLeafSystem();
-	}
-	else
-	{
-		RemoveFromLeafSystem();
-	}
+	BaseClass::OnDataChanged( type );
+
+	g_NewRenderer.SetNerf4Ways( m_nNerf4Ways != 0 );
+	g_NewRenderer.SetDisableGbufferOnSecondaryCams( m_nDisableGbufferOnSecondaryCams != 0 );
+	g_NewRenderer.SetDisableGbufferOnRefractions( m_nDisableGbufferOnRefractions != 0 );
+	g_NewRenderer.SetDisableGbufferOnReflections( m_nDisableGbufferOnReflections != 0 );
 }
 
-int C_NewLightSpot::DrawModel( int flags )
+void C_NewLightDir::Spawn( void )
 {
-	m_Light.m_bDrawnThisFrame = true;
-	newLightShadowFace_t &face = m_Light.m_Face;
-	if ( face.m_nShadowType > 0 && ( face.m_nShadowType != 1 || !face.m_bRendered ) )
-	{
-		face.m_nUpdateCount++;
-		face.m_bNeedsUpdate = true;
-	}
-	return 0;
+	BaseClass::Spawn();
+	SetSolid( SOLID_NONE );
 }
 
-
-IMPLEMENT_CLIENTCLASS_DT( C_NewLightSpawner, DT_NewLightSpawner, CNewLightsSpawner )
-	RecvPropInt( RECVINFO( m_nLightType ) ),
-	RecvPropInt( RECVINFO( m_nNumLights ) ),
-	RecvPropInt( RECVINFO( m_nNumLightsInRow ) ),
-	RecvPropFloat( RECVINFO( m_fLightRange ) ),
-	RecvPropFloat( RECVINFO( m_fLightIntensity ) ),
-	RecvPropFloat( RECVINFO( m_fRowSpacing ) ),
-	RecvPropFloat( RECVINFO( m_fColSpacing ) ),
-	RecvPropBool( RECVINFO( m_bRandomColor ) ),
-	RecvPropInt( RECVINFO( m_tColor ), 0, RecvProxy_Int32ToColor32 ),
-	RecvPropVector( RECVINFO( m_vecSpawnDir_Forward ) ),
-	RecvPropVector( RECVINFO( m_vecSpawnDir_Right ) ),
-END_RECV_TABLE()
-
-C_NewLightSpawner::C_NewLightSpawner()
+void C_NewLightPoint::Spawn( void )
 {
-	m_nLightType = 0;
-	m_nNumLights = 0;
-	m_nNumLightsInRow = 0;
-	m_fLightRange = 100.0f;
-	m_fLightIntensity = 1000.0f;
-	m_fRowSpacing = 100.0f;
-	m_fColSpacing = 100.0f;
-	m_bRandomColor = true;
-	m_tColor.a = 255;
-	m_tColor.r = 255;
-	m_tColor.g = 255;
-	m_tColor.b = 255;
-	m_vecSpawnDir_Forward.Init( 1.0f, 0.0f, 0.0f );
-	m_vecSpawnDir_Right.Init( 1.0f, 0.0f, 0.0f );
-	m_nLightsCreated = 0;
+	BaseClass::Spawn();
+	SetSolid( SOLID_NONE );
+	SetRenderMode( kRenderNone );
+}
+
+void C_NewLightSpot::Spawn( void )
+{
+	BaseClass::Spawn();
+	SetSolid( SOLID_NONE );
+	SetRenderMode( kRenderNone );
 }
 
 void C_NewLightSpawner::Spawn( void )
@@ -997,102 +1067,6 @@ void C_NewLightSpawner::Spawn( void )
 	{
 		m_pLights[i] = NULL;
 	}
-}
-
-void C_NewLightSpawner::Release( void )
-{
-	Msg( "NewLightsSpawner >>>> Removing %d Lights.... \n", m_nNumLights );
-	for ( int i = 0; i < m_nLightsCreated; i++ )
-	{
-		g_NewRenderer.RemoveCodeLight( m_pLights[i] );
-		m_pLights[i] = NULL;
-	}
-	Msg( "NewLightsSpawner >>>> %d Lights REMOVED!! \n", m_nNumLights );
-
-	BaseClass::Release();
-}
-
-void C_NewLightSpawner::ClientThink( void )
-{
-	static int s_nMaxLightsPerThink = 100;
-	int nToCreate = MIN( s_nMaxLightsPerThink, m_nNumLights - m_nLightsCreated );
-	Vector vecForward = m_vecSpawnDir_Forward;
-	vecForward.NormalizeInPlace();
-	Vector vecRight = m_vecSpawnDir_Right;
-	vecRight.NormalizeInPlace();
-	Vector vecOrigin = GetAbsOrigin();
-
-	Msg( "NewLightsSpawner >>>> Creating %d Lights out of %d ....\n", nToCreate, m_nNumLights );
-	for ( int i = 0; i < nToCreate; i++ )
-	{
-		int n = i + m_nLightsCreated;
-		int nCol = n % m_nNumLightsInRow;
-		int nRow = n / m_nNumLightsInRow;
-		m_pLights[n] = g_NewRenderer.CreateCodePointLight( 0 );
-		if ( !m_pLights[n] )
-			continue;
-
-		m_pLights[n]->m_bActive = true;
-		m_pLights[n]->m_vecOrigin = vecForward * m_fColSpacing * nRow + vecOrigin + vecRight * m_fRowSpacing * nCol;
-		m_pLights[n]->m_flRange = m_fLightRange;
-		if ( m_bRandomColor )
-		{
-			m_pLights[n]->m_vecColor = Vector( random->RandomFloat( 0.0f, 1.0f ), random->RandomFloat( 0.0f, 1.0f ), random->RandomFloat( 0.0f, 1.0f ) );
-		}
-		else
-		{
-			m_pLights[n]->m_vecColor.x = GammaToLinearFullRange( m_tColor.r / 255.0f );
-			m_pLights[n]->m_vecColor.y = GammaToLinearFullRange( m_tColor.g / 255.0f );
-			m_pLights[n]->m_vecColor.z = GammaToLinearFullRange( m_tColor.b / 255.0f );
-		}
-		m_pLights[n]->m_flMaxDist = m_fLightIntensity;
-		m_pLights[n]->m_nUnknown34[1] = 0;
-		m_pLights[n]->m_bHasCookie = false;
-		{
-			newLightPoint_t *pL = m_pLights[n];
-			pL->m_vecUnknown498 = pL->m_vecOrigin + Vector( -pL->m_flRange, -pL->m_flRange, -pL->m_flRange );
-			pL->m_vecUnknown4a4 = pL->m_vecOrigin + Vector( pL->m_flRange, pL->m_flRange, pL->m_flRange );
-		}
-		g_NewRenderer.AddCodeLight( m_pLights[n] );
-	}
-	Msg( "NewLightsSpawner >>>> %d Lights Created!! \n", m_nNumLights );
-
-	m_nLightsCreated = nToCreate;
-	if ( m_nLightsCreated >= m_nNumLights )
-		SetNextClientThink( CLIENT_THINK_NEVER );
-	else
-		SetNextClientThink( CLIENT_THINK_ALWAYS );
-}
-
-void C_NewLightSpawner::OnDataChanged( DataUpdateType_t type )
-{
-	BaseClass::OnDataChanged( type );
-}
-
-
-IMPLEMENT_CLIENTCLASS_DT( C_NewRendererSettings, DT_NewLightRendererSettings, CNewRendererSettings )
-	RecvPropInt( RECVINFO( m_nNerf4Ways ) ),
-	RecvPropInt( RECVINFO( m_nDisableGbufferOnSecondaryCams ) ),
-	RecvPropInt( RECVINFO( m_nDisableGbufferOnRefractions ) ),
-	RecvPropInt( RECVINFO( m_nDisableGbufferOnReflections ) ),
-END_RECV_TABLE()
-
-C_NewRendererSettings::C_NewRendererSettings()
-{
-	m_nNerf4Ways = 1;
-	m_nDisableGbufferOnSecondaryCams = 0;
-	m_nDisableGbufferOnRefractions = 0;
-	m_nDisableGbufferOnReflections = 0;
-}
-
-void C_NewRendererSettings::OnDataChanged( DataUpdateType_t type )
-{
-	BaseClass::OnDataChanged( type );
-
-	g_NewRenderer.SetNerf4Ways( m_nNerf4Ways != 0 );
-	g_NewRenderer.SetDisableGbufferOnSecondaryCams( m_nDisableGbufferOnSecondaryCams != 0 );
-	g_NewRenderer.SetDisableGbufferOnRefractions( m_nDisableGbufferOnRefractions != 0 );
-	g_NewRenderer.SetDisableGbufferOnReflections( m_nDisableGbufferOnReflections != 0 );
 }
 
 void C_NewRendererSettings::Spawn( void )

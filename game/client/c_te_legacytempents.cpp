@@ -2817,11 +2817,7 @@ void CTempEnts::MuzzleFlash_Combine_NPC( ClientEntityHandle_t hEntity, int attac
 				pLight->m_vecColor.z = GammaToLinearFullRange( 255 / 255.0f );
 				pLight->m_flMaxDist = 512.0f;
 				pLight->m_flRange = random->RandomInt( 32, 128 );
-				CodeLightDieTime( pLight ) = gpGlobals->curtime + 0.05f;
-				pLight->m_Fades[1].m_bActive = true;
-				pLight->m_Fades[1].m_flValue = -pLight->m_flMaxDist / 0.05f;
-				pLight->m_Fades[1].m_flMax = 0.0f;
-				pLight->m_Fades[1].m_flMin = pLight->m_flMaxDist;
+				pLight->FadeOut( gpGlobals->curtime, 0.05f );
 				g_NewRenderer.AddCodeLight( pLight );
 			}
 #line 2796

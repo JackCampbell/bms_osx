@@ -55,14 +55,14 @@ void CBM_GameRulesStateBase::GoToIntermission( void )
 }
 #endif
 
-void CBM_GameRulesStateBase::RemoveTime( int nSeconds )
-{
-	m_flStateDoneTime -= nSeconds;
-}
-
 void CBM_GameRulesStateBase::AddTime( int nSeconds )
 {
 	m_flStateDoneTime += nSeconds;
+}
+
+void CBM_GameRulesStateBase::RemoveTime( int nSeconds )
+{
+	m_flStateDoneTime -= nSeconds;
 }
 
 void CBM_GameRulesStateBase::SetTimeLeft( int nSeconds )

@@ -792,8 +792,13 @@ void CBlackMesaPlayer::GetCharacterModelData( const char *pszCharacter, const ch
 	{
 		if ( !strcmp( STRING( models[i].m_iszName ), pszCharacter ) )
 		{
-			*ppData = &models[i];
-			*ppszModel = STRING( models[i].m_iszModel );
+			if ( models.IsValidIndex( i ) )
+			{
+				*ppData = &models[i];
+				if ( models.IsValidIndex( i ) )
+					*ppszModel = STRING( ( *ppData )->m_iszModel );
+			}
+
 			break;
 		}
 	}
@@ -1632,7 +1637,7 @@ bool CBlackMesaPlayer::WantsLagCompensationOnEntity( const CBaseEntity *pEntity,
 
 	// get max distance player could have moved within max lag compensation time, 
 	// multiply by 1.5 to to avoid "dead zones"  (sqrt(2) would be the exact value)
-	float flMaxSpeed = pEntity->IsPlayer() ? ToBasePlayer( const_cast< CBaseEntity * >( pEntity ) )->MaxSpeed() : bm_lagcompensation_default_maxspeed.GetFloat();
+	float flMaxSpeed = ToBasePlayer( const_cast< CBaseEntity * >( pEntity ) ) ? ToBasePlayer( const_cast< CBaseEntity * >( pEntity ) )->MaxSpeed() : bm_lagcompensation_default_maxspeed.GetFloat();
 
 	float flMaxDistance = bm_lagcompensation_speedmult.GetFloat() * flMaxSpeed * sv_maxunlag.GetFloat();
 	if ( bm_lagcompensation_playerdist.GetFloat() > 0.0f )
@@ -1641,7 +1646,7 @@ bool CBlackMesaPlayer::WantsLagCompensationOnEntity( const CBaseEntity *pEntity,
 	}
 
 	// If the player is within this distance, lag compensate them in case they're running past us.
-	if ( VectorLength( vHisOrigin - vMyOrigin ) < flMaxDistance )
+	if ( ( vHisOrigin - vMyOrigin ).Length() < flMaxDistance )
 		return true;
 
 	// If their origin is not within a 45 degree cone in front of us, no need to lag compensate.
@@ -1652,7 +1657,7 @@ bool CBlackMesaPlayer::WantsLagCompensationOnEntity( const CBaseEntity *pEntity,
 	VectorNormalize( vDiff );
 
 	float flCosAngle = 0.707107f;	// 45 degree angle
-	if ( DotProduct( vDiff, vForward ) < flCosAngle )
+	if ( vForward.Dot( vDiff ) < flCosAngle )
 		return false;
 
 	return true;
@@ -3392,7 +3397,7 @@ void CBlackMesaPlayer::UpdateWeaponPosture(  )
 		Vector vecAim = GetAutoaimVector( AUTOAIM_SCALE_DIRECT_ONLY );
 
 		trace_t	tr;
-		UTIL_TraceLine( EyePosition(), EyePosition() + vecAim * sk_player_friendly_check_range.GetFloat(), MASK_SHOT, this, COLLISION_GROUP_NONE, &tr );
+		UTIL_TraceLine( EyePosition(), EyePosition() + sk_player_friendly_check_range.GetFloat() * vecAim, MASK_SHOT, this, COLLISION_GROUP_NONE, &tr );
 
 		CBaseEntity *aimTarget = tr.m_pEnt;
 
@@ -4874,7 +4879,7 @@ void CBlackMesaPlayer::GiveNamedItemPreSpawn( CBaseEntity *pItem, bool bForce )
 }
 
 //-----------------------------------------------------------------------------
-CBlackMesaRagdoll::~CBlackMesaRagdoll()
+inline CBlackMesaRagdoll::~CBlackMesaRagdoll()
 {
 }
 
@@ -4882,7 +4887,7 @@ CBlackMesaRagdoll::~CBlackMesaRagdoll()
 extern ConVar sv_ragdoll_discard_range;
 extern ConVar sv_ragdoll_discard_interval;
 
-void CBlackMesaRagdoll::PruneThink( void )
+inline void CBlackMesaRagdoll::PruneThink( void )
 {
 	float flDistToClosest;
 	if ( UTIL_GetClosestPlayer( GetAbsOrigin(), &flDistToClosest ) && flDistToClosest > sv_ragdoll_discard_range.GetFloat() )

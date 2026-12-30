@@ -40,6 +40,7 @@ public:
 	DECLARE_DATADESC();
 
 	C_BlackMesaBaseGrenade();
+	virtual ~C_BlackMesaBaseGrenade() {}
 
 	virtual void	OnDataChanged( DataUpdateType_t updateType );
 

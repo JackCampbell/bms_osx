@@ -446,9 +446,8 @@ void CPropBreakableRagdoll::InitRagdoll( const Vector &forceVector, int forceBon
 	mstudiohitboxset_t *set = pStudioHdr->pHitboxSet( m_nHitboxSet );
 	for ( int i = 0; i < set->numhitboxes; i++ )
 	{
-		mstudiobbox_t *pBox = set->pHitbox( i );
-		int iPhysicsBone = pStudioHdr->pBone( pBox->bone )->physicsbone;
-		int iHitGroup = pBox->group;
+		int iPhysicsBone = pStudioHdr->pBone( set->pHitbox( i )->bone )->physicsbone;
+		int iHitGroup = set->pHitbox( i )->group;
 		m_HitGroupMap.InsertOrReplace( iPhysicsBone, iHitGroup );
 	}
 }

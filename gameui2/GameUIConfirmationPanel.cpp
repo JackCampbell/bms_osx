@@ -45,7 +45,8 @@ void CGameUIConfirmationPanel::OnLayoutReloaded()
 	m_pCancelButton->SetVisible( pszCancel[0] != '\0' );
 	m_pCancelButton->SetText( pszCancel );
 
-	SetTitle( m_pData->GetString( "Confirmation/Title", "" ), true );
+	const char *pszTitle = m_pData->GetString( "Confirmation/Title", "" );
+	SetTitle( pszTitle, true );
 
 	int screenWide, screenTall;
 	CGameUIRootPanel::Get()->GetSize( screenWide, screenTall );
@@ -101,20 +102,21 @@ void CGameUIConfirmationPanel::OnLayoutReloaded()
 		nButtons++;
 	}
 
-	int nButtonsWide = nButtonWide + MAX( nButtons - 1, 0 ) * nPadding;
-	nContentWide = MAX( nContentWide, nButtonsWide );
-	nContentTall = MAX( nContentTall, nButtonTall + nSpacing );
+	int nButtonGaps = nButtons > 0 ? nButtons - 1 : 0;
+	int nButtonsWide = nButtonWide + nButtonGaps * nPadding;
+	nContentWide = max( nContentWide, nButtonsWide );
+	nContentTall = max( nContentTall, nButtonTall + nSpacing );
 
 	// size and centre the dialog
 	int wide, tall;
 	GetSize( wide, tall );
-	wide = MAX( nContentWide + nPadding * 2, wide );
-	tall = MAX( nContentTall, tall + tall );
-	SetSize( wide, tall );
-	SetPos( ( screenWide - wide ) / 2, ( screenTall - tall ) / 2 );
+	int nWide = max( wide, nContentWide + nPadding * 2 );
+	int nTall = max( tall + tall, nContentTall );
+	SetSize( nWide, nTall );
+	SetPos( ( screenWide - nWide ) / 2, ( screenTall - nTall ) / 2 );
 
 	// lay out the contents
-	int y = tall;
+	int y = nTall;
 	if ( m_pTitleLabel->IsVisible() )
 	{
 		int titleX, titleY;
@@ -129,20 +131,20 @@ void CGameUIConfirmationPanel::OnLayoutReloaded()
 		int messageWide, messageTall;
 		m_pMessage->GetContentSize( messageWide, messageTall );
 		m_pMessage->SetSize( messageWide, messageTall );
-		m_pMessage->SetPos( ( wide - messageWide ) / 2, y );
+		m_pMessage->SetPos( ( nWide - messageWide ) / 2, y );
 		y += nSpacing + messageTall;
 	}
 
 	int nButton = 0;
 	if ( m_pOkButton->IsVisible() )
 	{
-		m_pOkButton->SetPos( ( ( 1 - nButtons ) * nPadding + ( wide - nButtonWide * nButtons ) ) / 2 + ( nButtonWide + nPadding ) * nButton, y );
+		m_pOkButton->SetPos( nButton * ( nButtonWide + nPadding ) + ( nWide - nButtonWide * nButtons - ( nButtons - 1 ) * nPadding ) / 2, y );
 		m_pOkButton->SetSize( nButtonWide, nButtonTall );
 		nButton++;
 	}
 	if ( m_pCancelButton->IsVisible() )
 	{
-		m_pCancelButton->SetPos( ( ( 1 - nButtons ) * nPadding + ( wide - nButtonWide * nButtons ) ) / 2 + ( nButtonWide + nPadding ) * nButton, y );
+		m_pCancelButton->SetPos( nButton * ( nButtonWide + nPadding ) + ( nWide - nButtonWide * nButtons - ( nButtons - 1 ) * nPadding ) / 2, y );
 		m_pCancelButton->SetSize( nButtonWide, nButtonTall );
 	}
 }
@@ -186,8 +188,9 @@ CGameUIConfirmationPanel::~CGameUIConfirmationPanel()
 
 void CGameUIConfirmationPanel::OnKeyCodePressed( KeyCode code )
 {
-	if ( code == KEY_XBUTTON_A )
+	switch ( code )
 	{
+	case KEY_XBUTTON_A:
 		if ( m_pOkButton->IsVisible() )
 		{
 			m_Callbacks.Dispatch( &IConfirmationCallback::OnConfirm );
@@ -196,9 +199,8 @@ void CGameUIConfirmationPanel::OnKeyCodePressed( KeyCode code )
 				Close();
 			}
 		}
-	}
-	else if ( code == KEY_XBUTTON_B )
-	{
+		break;
+	case KEY_XBUTTON_B:
 		if ( m_pCancelButton->IsVisible() )
 		{
 			m_Callbacks.Dispatch( &IConfirmationCallback::OnCancel );
@@ -207,6 +209,7 @@ void CGameUIConfirmationPanel::OnKeyCodePressed( KeyCode code )
 				Close();
 			}
 		}
+		break;
 	}
 
 	BaseClass::OnKeyCodePressed( code );
@@ -237,20 +240,14 @@ void CGameUIConfirmationPanel::SetData( KeyValues *pData )
 		m_pData->deleteThis();
 	}
 
-	if ( pData )
+	m_pData = pData ? pData->MakeCopy() : NULL;
+
+	if ( m_pData )
 	{
-		m_pData = pData->MakeCopy();
-		if ( m_pData )
+		IEventHandler< IConfirmationCallback > *pHandler = (IEventHandler< IConfirmationCallback > *)pData->GetPtr( "Confirmation/ConfirmationCallback" );
+		if ( pHandler )
 		{
-			IEventHandler< IConfirmationCallback > *pHandler = (IEventHandler< IConfirmationCallback > *)pData->GetPtr( "Confirmation/ConfirmationCallback" );
-			if ( pHandler )
-			{
-				m_Callbacks.AddHandler( pHandler );
-			}
+			m_Callbacks.AddHandler( pHandler );
 		}
-	}
-	else
-	{
-		m_pData = NULL;
 	}
 }

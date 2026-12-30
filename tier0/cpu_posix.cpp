@@ -14,8 +14,13 @@
 #include <errno.h>
 
 #ifndef OSX
+#if defined( __x86_64__ )
+#define rdtsc(x) \
+	do { uint32 lo_, hi_; __asm__ __volatile__ ("rdtsc" : "=a" (lo_), "=d" (hi_)); (x) = ( (uint64)hi_ << 32 ) | lo_; } while ( 0 )
+#else
 #define rdtsc(x) \
 	__asm__ __volatile__ ("rdtsc" : "=A" (x))
+#endif
 
 class TimeVal
 {

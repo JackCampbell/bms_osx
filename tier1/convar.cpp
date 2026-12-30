@@ -1140,16 +1140,23 @@ void ConVar::InternalSetIntValue( int nValue )
 void ConVar::InternalSetValue( const char *value )
 {
 #ifdef BMS_LINUX_LEGACY_TOOLS
-	if ( __builtin_expect( ShouldQueueMaterialThreadSet( this ), 0 ) )
+	if ( IsFlagSet( FCVAR_MATERIAL_THREAD_MASK ) )
+	{
+		if ( g_pCVar && !g_pCVar->IsMaterialThreadSetAllowed() )
+		{
+			g_pCVar->QueueMaterialThreadSetValue( this, value );
+			return;
+		}
+	}
 #else
 #line 1089
 	if ( ShouldQueueMaterialThreadSet( this ) )
-#endif
-#line 1090
 	{
 		g_pCVar->QueueMaterialThreadSetValue( this, value );
 		return;
 	}
+#endif
+#line 1094
 
 	char  tempVal[ 32 ];
 	char  *val;

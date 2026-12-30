@@ -1220,11 +1220,7 @@ void CPhysImpact::InputImpact( inputdata_t &inputdata )
 			info.SetAttacker( this);
 			info.SetInflictor( this );
 			info.SetDamage( 0 );
-#ifdef BMS_SCOUT_GAME_SERVER
-			info.ClearDamageForce();
-#else
 			info.SetDamageForce( vec3_origin );
-#endif
 			info.SetDamageType( DMG_GENERIC );
 
 			pEnt->DispatchTraceAttack( info, dir, &trace );
@@ -1799,7 +1795,8 @@ void CPhysMagnet::DoMagnetSuck( CBaseEntity *pOther )
 			// Do we have line of sight to it?
 			trace_t tr;
 			UTIL_TraceLine( GetAbsOrigin(), pEntity->GetAbsOrigin(), MASK_SHOT, this, 0, &tr );
-			if ( tr.fraction == 1.0 || tr.m_pEnt == pEntity )
+			bool bVisible = tr.fraction == 1.0 || tr.m_pEnt == pEntity;
+			if ( bVisible )
 			{
 				// Pull it towards the magnet
 				Vector vecVelocity = (vecSuckPoint - pEntity->GetAbsOrigin());

@@ -21,6 +21,7 @@
 #include "vgui/IScheme.h"
 #include "vgui/ILocalize.h"
 #include "filesystem.h"
+#include "clientmode_bmsnormal.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -149,7 +150,7 @@ class CLJHudBootUpSequence : public CHudElement, public vgui::EditablePanel
 	DECLARE_CLASS_SIMPLE( CLJHudBootUpSequence, EditablePanel );
 public:
 	CLJHudBootUpSequence( const char *pElementName ) :
-		CHudElement( pElementName ), BaseClass( GetClientModeNormal()->GetViewport(), pElementName ),
+		CHudElement( pElementName ), BaseClass( GetClientModeBlackMesaNormal()->GetViewport(), pElementName ),
 		m_bCompleteSoundPlayed( false ), m_bTextOffSoundPlayed( false )
 	{
 		UnregisterForRenderGroup( "nopostprocess" );
@@ -463,7 +464,7 @@ void CLJHudBootUpSequence::Start()
 	pPlayer->EmitSound( "LongJump.Bootup.Text_On" );
 
 	KeyValues *pLayout = new KeyValues( "LongJumpSeqDataFile" );
-	if ( pLayout->LoadFromFile( g_pFullFileSystem, "scripts/HudLayout.res" ) )
+	if ( pLayout->LoadFromFile( filesystem, "scripts/HudLayout.res" ) )
 	{
 		KeyValues *pActivation = pLayout->FindKey( "CLongJumpSequenceActivation" );
 		if ( pActivation )
@@ -524,7 +525,7 @@ void CLJHudBootUpSequence::FireGameEvent( IGameEvent *event )
 	pPlayer->EmitSound( "LongJump.Bootup.Text_On" );
 
 	KeyValues *pLayout = new KeyValues( "LongJumpSeqDataFile" );
-	if ( pLayout->LoadFromFile( g_pFullFileSystem, "scripts/HudLayout.res" ) )
+	if ( pLayout->LoadFromFile( filesystem, "scripts/HudLayout.res" ) )
 	{
 		KeyValues *pActivation = pLayout->FindKey( "CLongJumpSequenceActivation" );
 		if ( pActivation )

@@ -25,6 +25,7 @@ class CCharacterSubFace : public CCharacterSubTab
 
 public:
 	CCharacterSubFace( vgui::Panel *parent );
+	virtual ~CCharacterSubFace() {}
 
 	virtual void UpdateFromCharacter();
 	virtual void OnPageShow();
@@ -35,12 +36,12 @@ public:
 	MESSAGE_FUNC_PARAMS( OnSliderMoved, "SliderMoved", data );
 
 private:
-	void SetFlexValue( int nIndex, float flValue );
+	void SetFlexValue( LocalFlexController_t nIndex, float flValue );
 	void UpdateSliders();
 	void CreateSliders();
 
 	vgui::PanelListPanel *m_pFlexList;
-	CUtlMap< CUtlString, int, unsigned short > m_Sliders;
+	CUtlMap< CUtlString, LocalFlexController_t, unsigned short > m_Sliders;
 };
 
 #endif // CHARACTERSUBFACE_H

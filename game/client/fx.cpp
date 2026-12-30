@@ -1235,11 +1235,7 @@ void FX_BuildTeslaHitbox(
 			pLight->m_vecColor.z = GammaToLinearFullRange( 235 / 255.0f );
 			pLight->m_flMaxDist = 256.0f;
 			pLight->m_flRange = random->RandomInt( 32, 128 );
-			CodeLightDieTime( pLight ) = gpGlobals->curtime + 0.1f;
-			pLight->m_Fades[1].m_bActive = true;
-			pLight->m_Fades[1].m_flValue = -pLight->m_flMaxDist / 0.1f;
-			pLight->m_Fades[1].m_flMax = 0.0f;
-			pLight->m_Fades[1].m_flMin = pLight->m_flMaxDist;
+			pLight->FadeOut( gpGlobals->curtime, 0.1f );
 			g_NewRenderer.AddCodeLight( pLight );
 		}
 #line 1248

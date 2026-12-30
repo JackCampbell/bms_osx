@@ -1261,7 +1261,7 @@ int CPackedStore::ReadData( CPackedStoreFileHandle &handle, void *pOutData, int 
 			if ( handle.m_nFileNumber == VPKFILENUMBER_EMBEDDED_IN_DIR_FILE )
 			{
 				// for file data in the directory header, all offsets are relative to the size of the dir header.
-#ifdef OSX
+#ifdef PLATFORM_64BITS
 				// VPK v1 headers are 12 bytes; v2 headers are 28. Using the v2 size on a
 				// v1 file seeks 16 bytes into the embedded payload (Workshop add-on VPKs).
 				int nHeaderSize = sizeof( VPKDirHeader_t );

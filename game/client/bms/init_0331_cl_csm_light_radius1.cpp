@@ -144,11 +144,19 @@ const CCSMParallelSplit &CCSMParallelSplit::operator==( const CCSMParallelSplit 
 
 void CCSMParallelSplit::Init( uint nMaxShadowBufferSize, uint nMaxCascadeSize, bool bStatic )
 {
-	m_lightState.m_bStaticCascade = bStatic;
 	m_nShadowBufferSize = nMaxShadowBufferSize;
 	m_nShadowCascadeMaxSize = nMaxCascadeSize;
-	m_nShadowAtlasWidth = m_nShadowBufferSize * 2;
-	m_nShadowAtlasHeight = m_nShadowBufferSize * 2;
+	m_lightState.m_bStaticCascade = bStatic;
+	if ( bStatic )
+	{
+		m_nShadowAtlasWidth = m_nShadowBufferSize;
+		m_nShadowAtlasHeight = m_nShadowBufferSize;
+	}
+	else
+	{
+		m_nShadowAtlasWidth = m_nShadowBufferSize * 2;
+		m_nShadowAtlasHeight = m_nShadowBufferSize * 2;
+	}
 }
 
 ConVar cl_csm_parallel_split_log_lin_lerp( "cl_csm_parallel_split_log_lin_lerp", ".94", FCVAR_CHEAT, "" );
@@ -242,7 +250,7 @@ uint CCSMParallelSplit::ComputeCullingVolumePlanes( VPlane *pOutPlanes, Vector v
 
 		Assert( lowerPlane.DistTo( vFrustumCenter ) >= 0.0f );
 
-		const bool bFacingFlag = ( lowerPlane.m_Normal.Dot( vLightDir ) ) < 0.0f;
+		const bool bFacingFlag = DotProduct( lowerPlane.m_Normal, vLightDir ) < 0.0f;
 
 		bFacingFlags[nQuadIndex] = bFacingFlag;
 
@@ -481,7 +489,7 @@ void CCSMParallelSplit::CalculateShadowFrustaParallelSplits(
 	shadowWorldToViewRight.NormalizeInPlace();
 
 	Vector shadowWorldToViewUp( CrossProduct( shadowWorldToViewAt, shadowWorldToViewRight ) );
-	shadowWorldToViewUp.NormalizeInPlace();
+	VectorNormalize( shadowWorldToViewUp );
 
 	VMatrix shadowWorldToViewRot;
 	
@@ -530,16 +538,16 @@ void CCSMParallelSplit::CalculateShadowFrustaParallelSplits(
 
 		// 0=[left,bottom],1=[right,bottom],2=[left,top],3=[right,top]
 		Vector vSubfrustumWorldPoints[ NUM_WORLD_FOCUS_POINTS ];
-		if ( !m_lightState.m_bStaticCascade )
-		{
-			ComputeFarPlaneCameraRelativePoints( vSubfrustumWorldPoints, flSceneSplitZNear, flSceneSplitZFar, sceneFrustum );
-		}
-		else
+		if ( m_lightState.m_bStaticCascade )
 		{
 			for ( uint i = 0; i < NUM_WORLD_FOCUS_POINTS; ++i )
 			{
 				vSubfrustumWorldPoints[i] = vWorldFrustumVertsAtMaxShadowDist[i];
 			}
+		}
+		else
+		{
+			ComputeFarPlaneCameraRelativePoints( vSubfrustumWorldPoints, flSceneSplitZNear, flSceneSplitZFar, sceneFrustum );
 		}
 					
 		// Determine bounds of orthographic projection of this subfrustum's cornerpoints.
@@ -597,17 +605,17 @@ void CCSMParallelSplit::CalculateShadowFrustaParallelSplits(
 		// 0=[left,bottom],1=[right,bottom],2=[left,top],3=[right,top]
 		Vector vSubfrustumWorldPoints[ NUM_WORLD_FOCUS_POINTS ];
 		float flSubfrustumDiagonalLength;
-		if ( !m_lightState.m_bStaticCascade )
-		{
-			flSubfrustumDiagonalLength = ComputeFarPlaneCameraRelativePoints( vSubfrustumWorldPoints, flSceneSplitZNear, flSceneSplitZFar, sceneFrustum );
-		}
-		else
+		if ( m_lightState.m_bStaticCascade )
 		{
 			for ( uint i = 0; i < NUM_WORLD_FOCUS_POINTS; ++i )
 			{
 				vSubfrustumWorldPoints[i] = vWorldFrustumVertsAtMaxShadowDist[i];
 			}
 			flSubfrustumDiagonalLength = flMaxSubfrustumDiagonalLength;
+		}
+		else
+		{
+			flSubfrustumDiagonalLength = ComputeFarPlaneCameraRelativePoints( vSubfrustumWorldPoints, flSceneSplitZNear, flSceneSplitZFar, sceneFrustum );
 		}
 		
 		flSubfrustumDiagonalLength = ceil( flSubfrustumDiagonalLength * 100.0f ) / 100.0f;

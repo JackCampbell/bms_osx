@@ -23,7 +23,7 @@
 #include "fmtstr.h"
 #include "multiplay_gamerules.h"
 
-#if defined( BMS_WIN32_SERVER ) || defined( OSX )
+#if !defined( DEDICATED ) || defined( PLATFORM_64BITS ) || defined( BMS_WIN32_SERVER )
 #include "steam/isteamugc.h"
 
 // Match the engine interface returned by IVEngineServer::GetWorkshop().
@@ -2914,18 +2914,17 @@ public:
 
 	IResponseSystem *PrecacheCustomResponseSystem( const char *scriptfile )
 	{
-#if defined( BMS_WIN32_SERVER ) || defined( OSX )
+#if !defined( DEDICATED ) || defined( PLATFORM_64BITS ) || defined( BMS_WIN32_SERVER )
 		bool bHasWorkshopAddons = false;
 		if ( engine )
 		{
 			IWorkshop *pWorkshop = engine->GetWorkshop();
 			CUtlVector< SteamUGCDetails_t > addons;
 			if ( pWorkshop )
-			{
 				pWorkshop->GetSubscribedAddons( addons );
-				if ( addons.Count() > 0 )
-					bHasWorkshopAddons = true;
-			}
+
+			if ( addons.Count() > 0 )
+				bHasWorkshopAddons = true;
 		}
 
 		if ( m_bHasWorkshopAddons != bHasWorkshopAddons )

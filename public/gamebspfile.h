@@ -211,7 +211,7 @@ struct StaticPropLumpV6_t
 };
 
 #if ( defined( BSPPACK_EXPORTS ) && defined( LINUX ) && defined( __i386__ ) ) || \
-	( defined( _MSC_VER ) && defined( _M_IX86 ) )
+	defined( _MSC_VER )
 // Black Mesa stores the flags and lightmap dimensions at the end of V7.
 #define BMS_BSPPACK_V7_LIGHTMAP
 #endif

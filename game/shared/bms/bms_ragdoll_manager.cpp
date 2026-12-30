@@ -54,19 +54,12 @@ ConVar *g_pRagdolMaxByType[] =
 	&g_ragdoll_maxcount,
 };
 
-static const char *s_szDebugRagdollNames[] =
+const char *s_szDebugRagdollNames[BLACKMESA_RAGDOLL_TYPE_COUNT] =
 {
 	"generic",
 	"npc",
 	"player",
-	NULL,
-	NULL,
 };
-
-#ifdef BMS_WIN32_SERVER
-// Keep the local player vector cleanup out of line in UpdateList.
-template __declspec(noinline) void CUtlVector< CBasePlayer * >::Purge();
-#endif
 
 class CBlackMesaRagdollManager : public IBlackMesaRagdollManager, public CAutoGameSystemPerFrame
 {
@@ -133,6 +126,11 @@ public:
 	virtual void	LevelInitPreEntity( void );
 	virtual void	FrameUpdatePostEntityThink( void )
 	{
+		Update( 0.0f );
+	}
+
+	void Update( float frametime )
+	{
 		VPROF( "CRagdollLRURetirement::Update" );
 
 		if ( sv_ragdoll_delete_all_server.GetBool() )
@@ -142,7 +140,7 @@ public:
 				RagdollList_t &list = m_Ragdolls[i];
 
 				int next;
-				for ( int j = list.Head(); j != list.InvalidIndex(); j = next )
+				for ( int j = list.Head(); j < list.InvalidIndex(); j = next )
 				{
 					next = list.Next( j );
 
@@ -393,13 +391,11 @@ static ConVar *g_pRagdolMaxByType[] =
 	&g_ragdoll_maxcount,
 };
 
-static const char *s_szDebugRagdollNames[] =
+const char *s_szDebugRagdollNames[BLACKMESA_RAGDOLL_TYPE_COUNT] =
 {
 	"generic",
 	"npc",
 	"player",
-	NULL,
-	NULL,
 };
 
 class CBlackMesaRagdollManager : public IBlackMesaRagdollManager, public CAutoGameSystemPerFrame
@@ -441,7 +437,7 @@ public:
 				RagdollList_t &list = m_Ragdolls[i];
 
 				int next;
-				for ( int j = list.Head(); j != list.InvalidIndex(); j = next )
+				for ( int j = list.Head(); j < list.InvalidIndex(); j = next )
 				{
 					next = list.Next( j );
 
@@ -472,7 +468,7 @@ public:
 			flFPS = 60.0f;
 		m_flLastUpdateTime = flCurTime;
 
-		if ( m_flFPS > 23.0f && flFPS < 15.0f )
+		if ( m_flFPS > 23.0f && flFPS < 15.0 )
 		{
 			m_flFramerateMultiplier = 1.0f;
 			m_flFPS = flFPS;
@@ -486,7 +482,7 @@ public:
 			float flClampedFPS = clamp( m_flFPS, flMinFPS, flMaxFPS );
 			if ( flClampedFPS != flMaxFPS )
 			{
-				float flMultiplier = ( flMaxFPS - flClampedFPS ) / ( flMinFPS - flMaxFPS ) + 1.0f;
+				float flMultiplier = 1.0f - ( flMaxFPS - flClampedFPS ) / ( flMaxFPS - flMinFPS );
 				if ( m_flFramerateMultiplier < flMultiplier )
 					m_flFramerateMultiplier = flMultiplier;
 				else

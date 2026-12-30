@@ -59,6 +59,9 @@ void CGrenade_ApacheRPG::CalculateTrackTargetPosition( Vector &vecTarget )
 
 CBaseEntity *CGrenade_ApacheRPG::FindPotentialTarget( void ) const
 {
+	if ( !GetOwnerEntity() )
+		return UTIL_GetLocalPlayer();
+
 	CAI_BaseNPC *pOwner = dynamic_cast< CAI_BaseNPC * >( GetOwnerEntity() );
 	if ( pOwner )
 	{
@@ -141,7 +144,7 @@ void CGrenade_ApacheRPG::OnRestore( void )
 	{
 		Vector vecForward;
 		AngleVectors( GetAbsAngles(), &vecForward );
-		m_vecLastKnownTargetPosition = GetAbsOrigin() + vecForward * 65536.0f;
+		m_vecLastKnownTargetPosition = GetAbsOrigin() + 65536.0f * vecForward;
 	}
 
 	DispatchParticleEffect( "grenade_apache_rpg_trail", PATTACH_ABSORIGIN_FOLLOW, this );

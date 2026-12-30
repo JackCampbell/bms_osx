@@ -44,7 +44,7 @@ $Configuration
 		$PreprocessorDefinitions	"$BASE;FILESYSTEM_MSVC2015_STAT_BUG_WORKAROUND" [$VS2015]
 
 		// Add VPK support
-		$PreprocessorDefinitions	"$BASE;SUPPORT_PACKED_STORE" [!$WIN64]
+		$PreprocessorDefinitions	"$BASE;SUPPORT_PACKED_STORE"
 	}
 	$Linker
 	{

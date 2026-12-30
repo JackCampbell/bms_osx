@@ -6,7 +6,7 @@
 // $NoKeywords: $
 //=============================================================================//
 
-#if defined( OSX )
+#if defined( PLATFORM_64BITS )
 #include "tier0/platform.h"
 #include "tier1/processor_detect.h"
 

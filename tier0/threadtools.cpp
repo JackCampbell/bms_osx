@@ -451,7 +451,7 @@ void ThreadSetDebugName( ThreadId_t id, const char *pszName )
 
 		__try
 		{
-			RaiseException(MS_VC_EXCEPTION, 0, sizeof(info) / sizeof(DWORD), (ULONG_PTR *)&info);
+			RaiseException(MS_VC_EXCEPTION, 0, sizeof(info) / sizeof(ULONG_PTR), (ULONG_PTR *)&info);
 		}
 		__except (EXCEPTION_CONTINUE_EXECUTION)
 		{
@@ -464,7 +464,7 @@ void ThreadSetDebugName( ThreadId_t id, const char *pszName )
 
 	if ( s_pthread_setname_np_func )
 	{
-		if ( id == (uint32)-1 )
+		if ( id == (ThreadId_t)-1 )
 			id = pthread_self();
 
 		/* 
@@ -1145,7 +1145,7 @@ int64 ThreadInterlockedExchange64( int64 volatile *pDest, int64 value )
 }
 
 
-#if defined(OSX)
+#if defined(PLATFORM_64BITS)
 int64 ThreadInterlockedIncrement64( int64 volatile *pDest )
 {
 	return __atomic_add_fetch( pDest, 1, __ATOMIC_SEQ_CST );
@@ -1164,8 +1164,18 @@ int64 ThreadInterlockedExchangeAdd64( int64 volatile *pDest, int64 value )
 bool ThreadInterlockedAssignIf128( volatile int128 *pDest, const int128 &value, const int128 &comperand )
 {
 	Assert( (size_t)pDest % 16 == 0 );
+#if defined( LINUX ) && defined( __x86_64__ )
+	// GCC calls libatomic here unless the whole file is built with -mcx16.
+	bool bAssigned;
+	uint64 nLow = (uint64)comperand, nHigh = (uint64)( comperand >> 64 );
+	__asm__ __volatile__( "lock; cmpxchg16b %0; setz %1"
+		: "+m" ( *pDest ), "=q" ( bAssigned ), "+a" ( nLow ), "+d" ( nHigh )
+		: "b" ( (uint64)value ), "c" ( (uint64)( value >> 64 ) ) : "cc", "memory" );
+	return bAssigned;
+#else
 	int128 expected = comperand;
 	return __atomic_compare_exchange_n( pDest, &expected, value, false, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST );
+#endif
 }
 #endif
 
@@ -1715,7 +1725,7 @@ const char *CThread::GetName()
 	{
 #ifdef _WIN32
 		_snprintf( m_szName, sizeof(m_szName) - 1, "Thread(%p/%p)", this, m_hThread );
-#elif defined(OSX)
+#elif defined(PLATFORM_64BITS)
 		_snprintf( m_szName, sizeof(m_szName) - 1, "Thread(%p/%p)", (void *)this, (void *)m_threadId );
 #elif defined(POSIX)
 		_snprintf( m_szName, sizeof(m_szName) - 1, "Thread(0x%x/0x%x)", (uint)this, (uint)m_threadId );
@@ -1953,7 +1963,7 @@ bool CThread::SetPriority(int priority)
 
 void CThread::SuspendCooperative()
 {
-	#ifdef OSX
+#if defined( PLATFORM_64BITS ) && defined( POSIX )
 	if ( pthread_equal( pthread_self(), m_threadId ) )
 #else
 	if ( ThreadGetCurrentId() == (ThreadId_t)m_threadId )

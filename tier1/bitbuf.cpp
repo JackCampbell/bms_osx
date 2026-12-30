@@ -1451,7 +1451,7 @@ void bf_read::ExciseBits( int startbit, int bitstoremove )
 
 int bf_read::CompareBitsAt( int offset, bf_read * RESTRICT other, int otherOffset, int numbits ) RESTRICT
 {
-#ifdef OSX
+#ifdef PLATFORM_64BITS
 	if ( numbits == 0 )
 		return 0;
 	if ( offset < 0 || otherOffset < 0 || numbits < 0 ||

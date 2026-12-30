@@ -24,9 +24,9 @@
 
 using namespace vgui;
 
-inline Color ParseSchemeColor( IScheme *pScheme, const char *pszName )
+inline Color ParseSchemeColor( IScheme *pScheme, const char *pszName, Color defaultColor = Color( 0, 0, 0, 255 ) )
 {
-	Color color( 0, 0, 0, 255 );
+	Color color = defaultColor;
 	const char *pszColor = pScheme->GetResourceString( pszName );
 	if ( pszColor && pszColor[0] )
 	{
@@ -37,7 +37,7 @@ inline Color ParseSchemeColor( IScheme *pScheme, const char *pszName )
 		}
 		else
 		{
-			color = pScheme->GetColor( pszColor, Color( 0, 0, 0, 255 ) );
+			color = pScheme->GetColor( pszColor, defaultColor );
 		}
 	}
 	return color;
@@ -71,7 +71,7 @@ CGameUIBasePanel::CGameUIBasePanel( Panel *pParent, const char *pszName ) : Base
 
 	m_pTitleLabel = new Label( this, "LblTitle", "" );
 
-	V_snprintf( m_szResourceFile, sizeof( m_szResourceFile ), "resource/gameui/%s.res", pszName );
+	V_snprintf( m_szResourceFile, sizeof( m_szResourceFile ), "resource" CORRECT_PATH_SEPARATOR_S "gameui" CORRECT_PATH_SEPARATOR_S "%s.res", pszName );
 	SetScheme( "gameui_scheme" );
 }
 
@@ -110,24 +110,22 @@ void CGameUIBasePanel::LoadControlSettings( const char *dialogResourceName, cons
 {
 	m_pDefaultFocus = NULL;
 
-	if ( pPreloadedKeyValues )
+	KeyValues *pResourceData = pPreloadedKeyValues;
+	if ( !pResourceData )
 	{
-		BaseClass::LoadControlSettings( dialogResourceName, pathID, pPreloadedKeyValues, pConditions );
-		return;
-	}
-
-	KeyValues *pResourceData = new KeyValues( dialogResourceName );
-	if ( pResourceData->LoadFromFile( g_pFullFileSystem, dialogResourceName, pathID ) )
-	{
-		if ( pConditions && pConditions->GetFirstSubKey() )
+		pResourceData = new KeyValues( dialogResourceName );
+		if ( pResourceData->LoadFromFile( g_pFullFileSystem, dialogResourceName, pathID ) )
 		{
-			GetBuildGroup()->ProcessConditionalKeys( pResourceData, pConditions );
+			if ( pConditions && pConditions->GetFirstSubKey() )
+			{
+				GetBuildGroup()->ProcessConditionalKeys( pResourceData, pConditions );
+			}
 		}
 	}
 
 	BaseClass::LoadControlSettings( dialogResourceName, pathID, pResourceData, pConditions );
 
-	if ( pResourceData )
+	if ( pResourceData != pPreloadedKeyValues )
 	{
 		pResourceData->deleteThis();
 	}
@@ -253,9 +251,9 @@ void CGameUIBasePanel::PopModal()
 		return;
 
 	VPANEL modal = input()->GetAppModalSurface();
-	VPANEL self = GetVPanel();
+	bool bWasModal = ( modal == GetVPanel() );
 	m_PreviousModals.FindAndRemove( ivgui()->PanelToHandle( GetVPanel() ) );
-	if ( modal == self )
+	if ( bWasModal )
 	{
 		while ( m_PreviousModals.Count() > 0 )
 		{
@@ -266,11 +264,11 @@ void CGameUIBasePanel::PopModal()
 			if ( !panel )
 				continue;
 
-			if ( ipanel()->IsVisible( panel ) )
-			{
-				input()->SetAppModalSurface( panel );
-				break;
-			}
+			if ( !ipanel()->IsVisible( panel ) )
+				continue;
+
+			input()->SetAppModalSurface( panel );
+			break;
 		}
 
 		if ( m_PreviousModals.Count() == 0 )
@@ -367,7 +365,8 @@ void CGameUIBasePanel::ApplySchemeSettings( IScheme *pScheme )
 
 	for ( int i = 0; i < GetChildCount(); i++ )
 	{
-		HybridButton *pButton = dynamic_cast< HybridButton * >( GetChild( i ) );
+		Panel *pChild = GetChild( i );
+		HybridButton *pButton = dynamic_cast< HybridButton * >( pChild );
 		if ( pButton && pButton->IsEnabled() && pButton->IsVisible() )
 		{
 			if ( m_pDefaultFocus )
@@ -404,10 +403,7 @@ void CGameUIBasePanel::OnLayoutReloaded()
 
 CBasePanelFactoryDictionary::CBasePanelFactoryDictionary()
 {
-	for ( int i = 0; i < ARRAYSIZE( m_pFactories ); i++ )
-	{
-		m_pFactories[i] = NULL;
-	}
+	memset( m_pFactories, 0, sizeof( m_pFactories ) );
 }
 
 CBasePanelFactoryDictionary::~CBasePanelFactoryDictionary()
@@ -427,8 +423,8 @@ void CBasePanelFactoryDictionary::Set( IBasePanelFactory *pFactory, int ePanel )
 CGameUIBasePanel *CBasePanelFactoryDictionary::Create( int ePanel, Panel *pParent, const char *pszName )
 {
 	IBasePanelFactory *pFactory = m_pFactories[ePanel];
-	if ( !pFactory )
-		return NULL;
+	if ( pFactory )
+		return pFactory->Create( pParent, pszName );
 
-	return pFactory->Create( pParent, pszName );
+	return NULL;
 }

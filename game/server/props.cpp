@@ -3482,7 +3482,10 @@ CBaseEntity *BreakModelCreateSingle( CBaseEntity *pOwner, breakmodel_t *pModel, 
 			return NULL;
 
 		CBaseAnimating *pOwnerAnimating = pOwner->GetBaseAnimating();
-		if ( !pOwnerAnimating || BlackMesaGibManager()->ShouldSuppressGib( pOwnerAnimating, params.nGibType ) )
+		if ( !pOwnerAnimating )
+			return NULL;
+
+		if ( BlackMesaGibManager()->ShouldSuppressGib( pOwnerAnimating, params.nGibType ) )
 			return NULL;
 #line 3332
 	}
@@ -6037,7 +6040,7 @@ void CC_Prop_Dynamic_Create( const CCommand &args )
 		VectorNormalize( yaxis );
 	}
 	CrossProduct( yaxis, tr.plane.normal, xaxis );
-	xaxis.NormalizeInPlace();
+	VectorNormalize( xaxis );
 
 	VMatrix entToWorld;
 	entToWorld.SetBasisVectors( xaxis, yaxis, tr.plane.normal );

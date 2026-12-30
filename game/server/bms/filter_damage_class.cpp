@@ -25,11 +25,17 @@ public:
 	{
 		if ( m_iszClass != NULL_STRING )
 		{
-			if ( info.GetAttacker() && HasSpawnFlags( SF_FILTER_DAMAGE_CLASS_ATTACKER ) && info.GetAttacker()->ClassMatches( STRING( m_iszClass ) ) )
-				return true;
+			if ( info.GetAttacker() && HasSpawnFlags( SF_FILTER_DAMAGE_CLASS_ATTACKER ) )
+			{
+				if ( info.GetAttacker()->ClassMatches( STRING( m_iszClass ) ) )
+					return true;
+			}
 
-			if ( info.GetInflictor() && HasSpawnFlags( SF_FILTER_DAMAGE_CLASS_INFLICTOR ) && info.GetInflictor()->ClassMatches( STRING( m_iszClass ) ) )
-				return true;
+			if ( info.GetInflictor() && HasSpawnFlags( SF_FILTER_DAMAGE_CLASS_INFLICTOR ) )
+			{
+				if ( info.GetInflictor()->ClassMatches( STRING( m_iszClass ) ) )
+					return true;
+			}
 		}
 
 		return false;

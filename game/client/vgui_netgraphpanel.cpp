@@ -207,21 +207,7 @@ public:
 		return g_pMatSystemSurface->DrawTextLen(font, "%s", sz);
 	}
 
-	color GetColorFromVariance( float fValue, float fBase, float fVariance1, float fVariance2, float fVariance3 )
-	{
-		if ( fBase == 0.0f )
-			return textColorDefault;
-
-		float fDelta = fabsf(fBase - fValue);
-		float fDeltaFraction = fDelta / fBase;
-		if ( fDeltaFraction > fVariance3 )
-			return textColorWarn3;
-		if ( fDeltaFraction > fVariance2 )
-			return textColorWarn2;
-		if ( fDeltaFraction > fVariance1 )
-			return textColorWarn1;
-		return textColorDefault;
-	}
+	color GetColorFromVariance( float fValue, float fBase, float fVariance1, float fVariance2, float fVariance3 );
 
 private:
 
@@ -349,6 +335,22 @@ void NetgraphFontChangeCallback( IConVar *var, const char *pOldValue, float flOl
 	{
 		g_pNetGraphPanel->OnFontChanged();
 	}
+}
+
+CNetGraphPanel::color CNetGraphPanel::GetColorFromVariance( float fValue, float fBase, float fVariance1, float fVariance2, float fVariance3 )
+{
+	if ( fBase == 0.0f )
+		return textColorDefault;
+
+	float fDelta = fabsf(fBase - fValue);
+	float fDeltaFraction = fDelta / fBase;
+	if ( fDeltaFraction > fVariance3 )
+		return textColorWarn3;
+	if ( fDeltaFraction > fVariance2 )
+		return textColorWarn2;
+	if ( fDeltaFraction > fVariance1 )
+		return textColorWarn1;
+	return textColorDefault;
 }
 
 void CNetGraphPanel::OnFontChanged()
@@ -1590,7 +1592,7 @@ void CNetGraphPanel::DrawLine2( vrect_t *rect, unsigned char *color, unsigned ch
 	}
 }
 
-inline void CNetGraphPanel::UpdateEstimatedServerFramerate( INetChannelInfo *netchannel )
+void CNetGraphPanel::UpdateEstimatedServerFramerate( INetChannelInfo *netchannel )
 {
 	float flFrameTime;
 	netchannel->GetRemoteFramerate( &flFrameTime, &m_flServerFramerateStdDeviation );

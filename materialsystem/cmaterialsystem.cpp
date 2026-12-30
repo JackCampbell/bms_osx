@@ -944,7 +944,7 @@ void CMaterialSystem::Shutdown( )
 {
 	DestroyMatQueueThreadPool();
 
-#ifdef OSX
+#ifdef PLATFORM_64BITS
 	// Stop rendering with cached materials before the dictionary destroys them.
 	// The render context's current material can differ from the shader API's.
 	if ( g_pShaderAPI )

@@ -20,7 +20,7 @@ ConVar nav_show_attribute_flags( "nav_show_attribute_flags", "0", FCVAR_CHEAT );
 ConVar nav_combat_build_rate( "nav_combat_build_rate", "0.05", FCVAR_CHEAT, "Gunfire/second increase (combat caps at 1.0)" );
 ConVar nav_combat_decay_rate( "nav_combat_decay_rate", "0.022", FCVAR_CHEAT, "Decay/second toward zero" );
 
-unsigned int CBlackMesaNavArea::m_nNextGameVistedIndex = 0;
+unsigned int CBlackMesaNavArea::m_nNextGameVistedIndex = 1;
 
 //------------------------------------------------------------------------------------------------
 CBlackMesaNavArea::CBlackMesaNavArea( void ) : m_nGameVisitedIndex( 0 ), m_nGameAttributeFlags( 0 ), m_combatIntensity( 0.0f )

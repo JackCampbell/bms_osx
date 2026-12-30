@@ -241,7 +241,7 @@ CTraceFilterChopper::CTraceFilterChopper( const IHandleEntity *passentity, int c
 {
 }
 
-bool CTraceFilterChopper::ShouldHitEntity( IHandleEntity *pServerEntity, int contentsMask )
+inline bool CTraceFilterChopper::ShouldHitEntity( IHandleEntity *pServerEntity, int contentsMask )
 {
 	CBaseEntity *pEnt = static_cast<IServerUnknown*>(pServerEntity)->GetBaseEntity();
 	if ( pEnt )
@@ -261,7 +261,7 @@ bool CTraceFilterChopper::ShouldHitEntity( IHandleEntity *pServerEntity, int con
 	return BaseClass::ShouldHitEntity( pServerEntity, contentsMask );
 }
 
-void CNPC_Apache::Spawn()
+inline void CNPC_Apache::Spawn()
 {
 	Precache();
 	SetModel( "models/props_vehicles/apache.mdl" );
@@ -313,7 +313,7 @@ void CNPC_Apache::Spawn()
 	CreateWarningLight( 1, "lightpodr" );
 }
 
-void CNPC_Apache::Precache()
+inline void CNPC_Apache::Precache()
 {
 	UTIL_PrecacheOther( DetenatorIDToClassname( 5 ) );
 
@@ -334,7 +334,7 @@ void CNPC_Apache::Precache()
 	BaseClass::Precache();
 }
 
-void CNPC_Apache::Activate()
+inline void CNPC_Apache::Activate()
 {
 	if ( m_iDamageLevel >= 1 )
 	{
@@ -349,7 +349,7 @@ void CNPC_Apache::Activate()
 	BaseClass::Activate();
 }
 
-void CNPC_Apache::OnRestore()
+inline void CNPC_Apache::OnRestore()
 {
 	if ( gpGlobals->eLoadType == MapLoad_LoadGame )
 	{
@@ -383,7 +383,7 @@ void CNPC_Apache::PlayDangerCrashSound()
 	}
 }
 
-void CNPC_Apache::Event_Killed( const CTakeDamageInfo &info )
+inline void CNPC_Apache::Event_Killed( const CTakeDamageInfo &info )
 {
 	if ( m_pGunFiringSound )
 	{
@@ -399,7 +399,7 @@ void CNPC_Apache::Event_Killed( const CTakeDamageInfo &info )
 	BaseClass::Event_Killed( info );
 }
 
-void CNPC_Apache::StopLoopingSounds()
+inline void CNPC_Apache::StopLoopingSounds()
 {
 	if ( m_pGunFiringSound )
 	{
@@ -417,12 +417,12 @@ void CNPC_Apache::StopLoopingSounds()
 	UTIL_Remove( m_hRocketWarningLight[1] );
 }
 
-void CNPC_Apache::MakeTracer( Vector const& a0, CGameTrace const& a1, int a2 )
+inline void CNPC_Apache::MakeTracer( Vector const& a0, CGameTrace const& a1, int a2 )
 {
 	CBaseEntity::MakeTracer( a0, a1, a2 );
 }
 
-bool CNPC_Apache::FVisible( CBaseEntity *pEntity, int traceMask, CBaseEntity **ppBlocker )
+inline bool CNPC_Apache::FVisible( CBaseEntity *pEntity, int traceMask, CBaseEntity **ppBlocker )
 {
 	bool bVisible = false;
 	if ( !( pEntity->GetFlags() & FL_NOTARGET ) )
@@ -430,7 +430,12 @@ bool CNPC_Apache::FVisible( CBaseEntity *pEntity, int traceMask, CBaseEntity **p
 		CTraceFilterChopper chopperFilter( this, COLLISION_GROUP_NONE );
 
 		trace_t tr;
+#ifdef _MSC_VER
 		UTIL_TraceLine( GetAbsOrigin(), pEntity->EyePosition(), traceMask, &chopperFilter, &tr );
+#else
+		Vector vecEnd = pEntity->EyePosition();
+		UTIL_TraceLine( GetAbsOrigin(), vecEnd, traceMask, &chopperFilter, &tr );
+#endif
 		bVisible = true;
 		if ( tr.fraction != 1.0f && tr.m_pEnt != pEntity )
 		{
@@ -459,7 +464,7 @@ bool CNPC_Apache::FVisible( CBaseEntity *pEntity, int traceMask, CBaseEntity **p
 	return bVisible;
 }
 
-void CNPC_Apache::PopulatePoseParameters()
+inline void CNPC_Apache::PopulatePoseParameters()
 {
 	m_iAttachmentRocketPodLeft = LookupAttachment( "rocketpodl" );
 	m_iAttachmentRocketPodRight = LookupAttachment( "rocketpodr" );
@@ -469,7 +474,7 @@ void CNPC_Apache::PopulatePoseParameters()
 	BaseClass::PopulatePoseParameters();
 }
 
-int CNPC_Apache::OnTakeDamage_Alive( const CTakeDamageInfo &info )
+inline int CNPC_Apache::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 {
 	CTakeDamageInfo dmgInfo = info;
 
@@ -486,8 +491,7 @@ int CNPC_Apache::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 		Vector vecRight;
 		GetVectors( NULL, &vecRight, NULL );
 
-		Vector vecForce = dmgInfo.GetDamageForce();
-		VectorNormalize( vecForce );
+		Vector vecForce = dmgInfo.GetDamageForce().Normalized();
 		m_flGoalRollDmg = random->RandomFloat( 10, 30 );
 	}
 
@@ -544,7 +548,7 @@ int CNPC_Apache::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 	return BaseClass::OnTakeDamage_Alive( dmgInfo );
 }
 
-Vector CNPC_Apache::GetAttackSpread( CBaseCombatWeapon *pWeapon, CBaseEntity *pTarget )
+inline Vector CNPC_Apache::GetAttackSpread( CBaseCombatWeapon *pWeapon, CBaseEntity *pTarget )
 {
 	if ( pTarget && pTarget->GetWaterLevel() == WL_Eyes )
 		return VECTOR_CONE_15DEGREES;
@@ -552,7 +556,7 @@ Vector CNPC_Apache::GetAttackSpread( CBaseCombatWeapon *pWeapon, CBaseEntity *pT
 	return VECTOR_CONE_6DEGREES;
 }
 
-void CNPC_Apache::RunAI()
+inline void CNPC_Apache::RunAI()
 {
 	BaseClass::RunAI();
 
@@ -732,7 +736,7 @@ int CNPC_Apache::SelectSchedule()
 	return SCHED_IDLE_STAND;
 }
 
-CBaseEntity *CNPC_Apache::BestEnemy()
+inline CBaseEntity *CNPC_Apache::BestEnemy()
 {
 	if ( m_hForcedRocketTarget )
 		return m_hForcedRocketTarget;
@@ -740,7 +744,7 @@ CBaseEntity *CNPC_Apache::BestEnemy()
 	return BaseClass::BestEnemy();
 }
 
-bool CNPC_Apache::IsValidEnemy( CBaseEntity *pEnemy )
+inline bool CNPC_Apache::IsValidEnemy( CBaseEntity *pEnemy )
 {
 	if ( !GetEnemy() || GetEnemy() != pEnemy )
 	{
@@ -751,7 +755,7 @@ bool CNPC_Apache::IsValidEnemy( CBaseEntity *pEnemy )
 	return BaseClass::IsValidEnemy( pEnemy );
 }
 
-bool CNPC_Apache::ShouldChooseNewEnemy()
+inline bool CNPC_Apache::ShouldChooseNewEnemy()
 {
 	if ( m_hForcedRocketTarget )
 		return GetEnemy() != m_hForcedRocketTarget;
@@ -764,7 +768,7 @@ bool CNPC_Apache::IsCurTaskContinuousMove()
 	return true;
 }
 
-bool CNPC_Apache::FValidateHintType( CAI_Hint *pHint )
+inline bool CNPC_Apache::FValidateHintType( CAI_Hint *pHint )
 {
 	return ( !pHint->IsDisabled() && pHint->HintType() == 1200 ) | BaseClass::FValidateHintType( pHint );
 }
@@ -798,7 +802,7 @@ inline CAI_Hint *CNPC_Apache::FindRocketHint()
 	return pHint;
 }
 
-Vector CNPC_Apache::GetActualShootPosition( const Vector &shootOrigin )
+inline Vector CNPC_Apache::GetActualShootPosition( const Vector &shootOrigin )
 {
 	if ( GetEnemy() && ( !HasCondition( COND_SEE_ENEMY ) || HasCondition( COND_ENEMY_OCCLUDED ) || !FVisible( GetEnemy() ) ) )
 	{
@@ -815,7 +819,7 @@ Vector CNPC_Apache::GetActualShootPosition( const Vector &shootOrigin )
 	return BaseClass::GetActualShootPosition( shootOrigin );
 }
 
-CBaseEntity *CNPC_Apache::FindTrackBlocker( const Vector &vecViewPoint, const Vector &vecTargetPos )
+inline CBaseEntity *CNPC_Apache::FindTrackBlocker( const Vector &vecViewPoint, const Vector &vecTargetPos )
 {
 	CTraceFilterChopper chopperFilter( this, COLLISION_GROUP_NONE );
 
@@ -830,7 +834,7 @@ bool CNPC_Apache::ShouldUseFixedPatrolLogic()
 	return true;
 }
 
-void CNPC_Apache::ComputeLinearAcceleration( Vector &vecAccel )
+inline void CNPC_Apache::ComputeLinearAcceleration( Vector &vecAccel )
 {
 	BaseClass::ComputeLinearAcceleration( vecAccel );
 	m_vLinearAcceleration = vecAccel;
@@ -880,7 +884,7 @@ void CNPC_Apache::UpdateFacingDirection()
 	}
 }
 
-void CNPC_Apache::GetAngleLimits( float &flPitch, float &flYaw, float &flRoll )
+inline void CNPC_Apache::GetAngleLimits( float &flPitch, float &flYaw, float &flRoll )
 {
 	Vector vecForward, vecRight, vecUp;
 
@@ -951,12 +955,12 @@ Vector CNPC_Apache::GetMaxAngularAccel()
 	return Vector( 300, 128, 300 );
 }
 
-void CNPC_Apache::IntializeBoneController()
+inline void CNPC_Apache::IntializeBoneController()
 {
 	m_BoneFollowerManager.InitBoneFollowers( this, ARRAYSIZE( pFollowerBoneNames ), pFollowerBoneNames );
 }
 
-void CNPC_Apache::CreateWarningLight( int iLight, const char *pszAttachment )
+inline void CNPC_Apache::CreateWarningLight( int iLight, const char *pszAttachment )
 {
 	if ( m_hRocketWarningLight[iLight] || !pszAttachment || iLight < 0 || iLight > 1 )
 		return;
@@ -995,7 +999,7 @@ inline void CNPC_Apache::UpdateWarningLights( int iLevel )
 	}
 }
 
-void CNPC_Apache::ShootAtPlayer( const Vector &vBasePos, const Vector &vGunDir )
+inline void CNPC_Apache::ShootAtPlayer( const Vector &vBasePos, const Vector &vGunDir )
 {
 	// Fire one shots per round right at the player, using usual rules
 	FireBulletsInfo_t info;
@@ -1258,7 +1262,7 @@ void CNPC_Apache::DoGunIdle( const Vector &vGunDir, const Vector &vTargetDir )
 	m_nGunState = GUN_STATE_CHARGING;
 }
 
-void CNPC_Apache::AttemptToFire9mm()
+inline void CNPC_Apache::AttemptToFire9mm()
 {
 	if ( !IsAlive() || !m_bAllowMiniGun )
 	{
@@ -1325,7 +1329,7 @@ void CNPC_Apache::AttemptToFire9mm()
 	DoGunIdle( vGunDir, vTargetDir );
 }
 
-void CNPC_Apache::InputSetRocketTarget( inputdata_t &inputdata )
+inline void CNPC_Apache::InputSetRocketTarget( inputdata_t &inputdata )
 {
 	SetTarget( gEntList.FindEntityByName( NULL, inputdata.value.String(), this, inputdata.pActivator, inputdata.pCaller ) );
 	m_hForcedRocketTarget = GetTarget();
@@ -1374,7 +1378,7 @@ void CNPC_Apache::InputDisableRocketBarrage( inputdata_t &inputdata )
 	m_bAllowRocketBarrage = false;
 }
 
-void CNPC_Apache::InputForceIncrementDamageEffectLevel( inputdata_t &inputdata )
+inline void CNPC_Apache::InputForceIncrementDamageEffectLevel( inputdata_t &inputdata )
 {
 	if ( inputdata.value.Int() )
 	{

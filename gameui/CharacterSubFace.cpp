@@ -55,17 +55,18 @@ void CCharacterSubFace::OnSliderMoved( KeyValues *data )
 {
 	Panel *pPanel = (Panel *)data->GetPtr( "panel" );
 	Slider *pSlider = dynamic_cast< Slider * >( pPanel );
-	if ( !GetCharacterDialog() || !pSlider )
+	CCharacterDialog *pDialog = GetCharacterDialog();
+	if ( !pDialog || !pSlider )
 		return;
 
 	int idx = m_Sliders.Find( pSlider->GetName() );
 	if ( idx != m_Sliders.InvalidIndex() )
 	{
-		int nIndex = m_Sliders[idx];
+		LocalFlexController_t nIndex = m_Sliders[idx];
 		float flValue = pSlider->GetValue() * 0.01f;
 
 		GetModelPreview()->SetFlexControl( nIndex, flValue );
-		GetActiveCharacter().SetFlexControl( (LocalFlexController_t)nIndex, flValue );
+		GetActiveCharacter().SetFlexControl( nIndex, flValue );
 	}
 
 	PostActionSignal( new KeyValues( "ApplyButtonEnable" ) );
@@ -143,15 +144,15 @@ int GetFaceFlexIndex( const char *pszName )
 //-----------------------------------------------------------------------------
 // Purpose: Sets one flex on the preview, the character and its slider
 //-----------------------------------------------------------------------------
-void CCharacterSubFace::SetFlexValue( int nIndex, float flValue )
+void CCharacterSubFace::SetFlexValue( LocalFlexController_t nIndex, float flValue )
 {
 	studiohdr_t *pStudioHdr = GetStudioHdr();
-	const char *pszName = pStudioHdr->pFlexcontroller( (LocalFlexController_t)nIndex )->pszName();
+	const char *pszName = pStudioHdr->pFlexcontroller( nIndex )->pszName();
 	if ( GetFaceFlexIndex( pszName ) == -1 )
 		return;
 
 	GetModelPreview()->SetFlexControl( nIndex, flValue );
-	GetActiveCharacter().SetFlexControl( (LocalFlexController_t)nIndex, flValue );
+	GetActiveCharacter().SetFlexControl( nIndex, flValue );
 
 	Slider *pSlider = (Slider *)FindChildByName( pszName, true );
 	if ( pSlider )
@@ -166,7 +167,7 @@ void CCharacterSubFace::OnCommand( const char *command )
 
 	if ( !V_strcmp( command, "Zero" ) )
 	{
-		for ( int i = 0; i < pStudioHdr->numflexcontrollers; i++ )
+		for ( LocalFlexController_t i = (LocalFlexController_t)0; i < pStudioHdr->numflexcontrollers; ++i )
 		{
 			SetFlexValue( i, 0.0f );
 		}
@@ -175,7 +176,7 @@ void CCharacterSubFace::OnCommand( const char *command )
 	}
 	else if ( !V_strcmp( command, "One" ) )
 	{
-		for ( int i = 0; i < pStudioHdr->numflexcontrollers; i++ )
+		for ( LocalFlexController_t i = (LocalFlexController_t)0; i < pStudioHdr->numflexcontrollers; ++i )
 		{
 			SetFlexValue( i, 1.0f );
 		}
@@ -184,7 +185,7 @@ void CCharacterSubFace::OnCommand( const char *command )
 	}
 	else if ( !V_strcmp( command, "Random" ) )
 	{
-		for ( int i = 0; i < pStudioHdr->numflexcontrollers; i++ )
+		for ( LocalFlexController_t i = (LocalFlexController_t)0; i < pStudioHdr->numflexcontrollers; ++i )
 		{
 			Vector vecRandom;
 			vecRandom.Random( 0.0f, 1.0f );
@@ -204,9 +205,9 @@ void CCharacterSubFace::UpdateSliders()
 	CCharacter character = GetActiveCharacter();
 	studiohdr_t *pStudioHdr = GetStudioHdr();
 
-	for ( int i = 0; i < pStudioHdr->numflexcontrollers; i++ )
+	for ( LocalFlexController_t i = (LocalFlexController_t)0; i < pStudioHdr->numflexcontrollers; ++i )
 	{
-		SetFlexValue( i, character.GetFlexControl( (LocalFlexController_t)i ) );
+		SetFlexValue( i, character.GetFlexControl( i ) );
 	}
 }
 
@@ -219,9 +220,9 @@ void CCharacterSubFace::CreateSliders()
 	CStudioHdr *pStudioHdr = pDialog->GetStudioHdr();
 
 	int nCount = pStudioHdr->numflexcontrollers();
-	for ( int i = 0; i < nCount; i++ )
+	for ( LocalFlexController_t i = (LocalFlexController_t)0; i < nCount; ++i )
 	{
-		const char *pszName = pStudioHdr->pFlexcontroller( (LocalFlexController_t)i )->pszName();
+		const char *pszName = pStudioHdr->pFlexcontroller( i )->pszName();
 		if ( GetFaceFlexIndex( pszName ) == -1 )
 			continue;
 

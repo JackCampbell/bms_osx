@@ -555,7 +555,7 @@ void BloodImpactCallback( const CEffectData & data )
 	C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
 	if ( pPlayer && pPlayer->GetViewModel() )
 	{
-		if ( data.m_nColor != BLOOD_COLOR_MECH )
+		if ( data.m_nColor != DONT_BLEED && data.m_nColor != BLOOD_COLOR_MECH )
 		{
 			C_BaseEntity *pEntity = data.GetEntity();
 			if ( !pEntity || !pEntity->IsPlayer() )
@@ -564,14 +564,13 @@ void BloodImpactCallback( const CEffectData & data )
 				pPlayer->EyePositionAndVectors( &vEyePos, &vForward, NULL, NULL );
 				VectorSubtract( data.m_vOrigin, vEyePos, vDir );
 				float flDist = VectorNormalize( vDir );
-				if ( flDist > 96.0f )
-					return;
-
-				if ( DotProduct( vForward, vDir ) >= 0.25f )
+				bool bFacing = DotProduct( vForward, vDir ) >= 0.25f;
+				bool bClose = flDist <= 96.0f;
+				if ( bFacing && bClose )
 				{
 					if ( pPlayer->GetViewModel() )
 					{
-						ViewModelDetailFx( data.m_nColor != BLOOD_COLOR_RED );
+						ViewModelDetailFx( data.m_nColor == BLOOD_COLOR_RED ? 0 : 1 );
 					}
 				}
 			}

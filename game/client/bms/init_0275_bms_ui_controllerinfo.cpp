@@ -550,7 +550,12 @@ void ProxyUIEngineClient::HideCharacterPreview()
 
 unsigned int ProxyUIEngineClient::CompareExchangeShareableTextureLock( unsigned int nExchange, unsigned int nComparand )
 {
+#ifdef _MSC_VER
+	ProxyUIRootPanel *pPanel = GetProxyUIRootPanel();
+	return pPanel->CompareExchangeShareableTextureLock( nExchange, nComparand );
+#else
 	return GetProxyUIRootPanel()->CompareExchangeShareableTextureLock( nExchange, nComparand );
+#endif
 }
 
 unsigned int ProxyUIEngineClient::LoadShareableTextureLock()
@@ -641,14 +646,9 @@ void ProxyUI_SendTeamState()
 	}
 }
 
-struct ProxyUICurrentServer_t
-{
-	uint16 m_usQueryPort;
-	uint16 m_usConnectionPort;
-	uint32 m_unIP;
-};
-
-static ProxyUICurrentServer_t s_CurrentServer;
+static uint32 s_unServerIP;
+static uint16 s_usServerConnectionPort;
+static uint16 s_usServerQueryPort;
 
 static AppId_t GetSteamAppID()
 {
@@ -662,23 +662,23 @@ void ProxyUI_OnConnectToServer( uint32 unIP, int nConnectionPort, int nQueryPort
 	if ( !unIP || !nQueryPort || !pNetChannel || pNetChannel->IsLoopback() )
 		return;
 
-	s_CurrentServer.m_unIP = DWordSwap( unIP );
-	s_CurrentServer.m_usConnectionPort = nConnectionPort;
-	s_CurrentServer.m_usQueryPort = nQueryPort;
+	s_unServerIP = DWordSwap( unIP );
+	s_usServerConnectionPort = nConnectionPort;
+	s_usServerQueryPort = nQueryPort;
 #ifdef _MSC_VER
 	ISteamMatchmaking *pMatchmaking = steamapicontext ? steamapicontext->SteamMatchmaking() : NULL;
 	if ( pMatchmaking )
 	{
 		int64 tNow = _time64( NULL );
 		pMatchmaking->AddFavoriteGame( GetSteamAppID(),
-			s_CurrentServer.m_unIP, s_CurrentServer.m_usConnectionPort, s_CurrentServer.m_usQueryPort, k_unFavoriteFlagHistory, tNow );
+			s_unServerIP, s_usServerConnectionPort, s_usServerQueryPort, k_unFavoriteFlagHistory, tNow );
 	}
 #else
 	if ( steamapicontext )
 	{
 		if ( steamapicontext->SteamMatchmaking() )
 			steamapicontext->SteamMatchmaking()->AddFavoriteGame( GetSteamAppID(),
-				s_CurrentServer.m_unIP, s_CurrentServer.m_usConnectionPort, s_CurrentServer.m_usQueryPort, k_unFavoriteFlagHistory, time( NULL ) );
+				s_unServerIP, s_usServerConnectionPort, s_usServerQueryPort, k_unFavoriteFlagHistory, time( NULL ) );
 	}
 #endif
 	s_bServerHistoryChanged = true;
@@ -686,11 +686,11 @@ void ProxyUI_OnConnectToServer( uint32 unIP, int nConnectionPort, int nQueryPort
 
 void ProxyUI_OnDisconnectFromServer()
 {
-	if ( s_CurrentServer.m_unIP )
+	if ( s_unServerIP )
 	{
-		s_CurrentServer.m_unIP = 0;
-		s_CurrentServer.m_usConnectionPort = 0;
-		s_CurrentServer.m_usQueryPort = 0;
+		s_unServerIP = 0;
+		s_usServerConnectionPort = 0;
+		s_usServerQueryPort = 0;
 		s_bServerHistoryChanged = true;
 	}
 }
@@ -709,32 +709,32 @@ __declspec(noinline)
 EInputActionOrigin GetActionOrigin( ISteamInput *pSteamInput, InputHandle_t hController, const char *pszActionSet, const char *pszAction, bool bAnalog )
 {
 	InputActionSetHandle_t hActionSet = pSteamInput->GetActionSetHandle( pszActionSet );
-	if ( hActionSet )
+	if ( !hActionSet )
+		return k_EInputActionOrigin_None;
+
+	EInputActionOrigin origins[STEAM_INPUT_MAX_ORIGINS];
+	int nCount = 0;
+	if ( bAnalog )
 	{
-		EInputActionOrigin origins[STEAM_INPUT_MAX_ORIGINS];
-		int nCount;
-		if ( bAnalog )
-		{
-			InputAnalogActionHandle_t hAction = pSteamInput->GetAnalogActionHandle( pszAction );
-			if ( !hAction )
-				return k_EInputActionOrigin_None;
+		InputAnalogActionHandle_t hAction = pSteamInput->GetAnalogActionHandle( pszAction );
+		if ( hAction )
 			nCount = pSteamInput->GetAnalogActionOrigins( hController, hActionSet, hAction, origins );
-		}
-		else
-		{
-			InputDigitalActionHandle_t hAction = pSteamInput->GetDigitalActionHandle( pszAction );
-			if ( !hAction )
-				return k_EInputActionOrigin_None;
-			nCount = pSteamInput->GetDigitalActionOrigins( hController, hActionSet, hAction, origins );
-		}
-		if ( nCount > 0 )
-			return origins[0];
 	}
+	else
+	{
+		InputDigitalActionHandle_t hAction = pSteamInput->GetDigitalActionHandle( pszAction );
+		if ( hAction )
+			nCount = pSteamInput->GetDigitalActionOrigins( hController, hActionSet, hAction, origins );
+	}
+	if ( nCount > 0 )
+		return origins[0];
+
 	return k_EInputActionOrigin_None;
 }
 
 static FORCEINLINE EInputActionOrigin GetDigitalActionOriginInline( ISteamInput *pSteamInput, InputHandle_t hController, const char *pszActionSet, const char *pszAction )
 {
+#ifdef _MSC_VER
 	InputActionSetHandle_t hActionSet = pSteamInput->GetActionSetHandle( pszActionSet );
 	if ( hActionSet )
 	{
@@ -747,6 +747,9 @@ static FORCEINLINE EInputActionOrigin GetDigitalActionOriginInline( ISteamInput 
 		}
 	}
 	return k_EInputActionOrigin_None;
+#else
+	return GetActionOrigin( pSteamInput, hController, pszActionSet, pszAction, false );
+#endif
 }
 
 
@@ -776,41 +779,41 @@ void ProxyUI_UpdateControllerBindings()
 	for ( int i = 0; i < s_ControllerBindingCommands.Count(); i++ )
 	{
 		const char *pszCommand = s_ControllerBindingCommands[i].Get();
-		if ( !hController )
-			continue;
-
-		EInputActionOrigin origin = k_EInputActionOrigin_None;
-		const char *pszAction = SteamInput_GetDigitalActionForCommand( pszCommand );
-		if ( pszAction )
+		if ( hController )
 		{
-			origin = GetDigitalActionOriginInline( pSteamInput, hController, "FPSControls", pszAction );
-			if ( origin == k_EInputActionOrigin_None && !V_strcmp( pszAction, "chooseteam" ) )
-				origin = GetActionOrigin( pSteamInput, hController, "SpectatorControls", pszAction, false );
-		}
-		else
-		{
-			pszAction = SteamInput_GetAnalogActionForCommand( pszCommand );
+			EInputActionOrigin origin = k_EInputActionOrigin_None;
+			const char *pszAction = SteamInput_GetDigitalActionForCommand( pszCommand );
 			if ( pszAction )
-				origin = GetActionOrigin( pSteamInput, hController, "FPSControls", pszAction, true );
-		}
+			{
+				origin = GetDigitalActionOriginInline( pSteamInput, hController, "FPSControls", pszAction );
+				if ( origin == k_EInputActionOrigin_None && !V_strcmp( pszAction, "chooseteam" ) )
+					origin = GetActionOrigin( pSteamInput, hController, "SpectatorControls", pszAction, false );
+			}
+			else
+			{
+				pszAction = SteamInput_GetAnalogActionForCommand( pszCommand );
+				if ( pszAction )
+					origin = GetActionOrigin( pSteamInput, hController, "FPSControls", pszAction, true );
+			}
 
-		if ( origin == k_EInputActionOrigin_None )
-			continue;
+			if ( origin == k_EInputActionOrigin_None )
+				continue;
 
-		wchar_t wszGlyph[] = { BmsUI_GetControllerGlyph( origin ), 0 };
-		char szGlyph[8] = "";
-		if ( wszGlyph[0] )
-			#ifdef WIN32
-			Q_UnicodeToUTF8( wszGlyph, szGlyph, sizeof( szGlyph ) );
+			wchar_t wszGlyph[] = { BmsUI_GetControllerGlyph( origin ), 0 };
+			char szGlyph[8] = "";
+			if ( wszGlyph[0] )
+				#ifdef WIN32
+				Q_UnicodeToUTF8( wszGlyph, szGlyph, sizeof( szGlyph ) );
 #else
-			Q_UTF32ToUTF8( wszGlyph, szGlyph, sizeof( szGlyph ) );
+				Q_UTF32ToUTF8( wszGlyph, szGlyph, sizeof( szGlyph ) );
 #endif
-		const char *pszDescription = pSteamInput->GetStringForActionOrigin( origin );
+			const char *pszDescription = pSteamInput->GetStringForActionOrigin( origin );
 
-		message.BeginObject( pszCommand );
-		message.AddString( "glyph", szGlyph );
-		message.AddString( "description", pszDescription ? pszDescription : "" );
-		message.EndObject();
+			message.BeginObject( pszCommand );
+			message.AddString( "glyph", szGlyph );
+			message.AddString( "description", pszDescription ? pszDescription : "" );
+			message.EndObject();
+		}
 	}
 	message.EndObject();
 
@@ -872,11 +875,11 @@ void ProxyUI_UpdateServerHistory()
 	}
 	message.EndArray();
 
-	if ( s_CurrentServer.m_unIP )
+	if ( s_unServerIP )
 	{
 		message.BeginObject( "currentServer" );
-		message.AddString( "address", FormatServerAddress( s_CurrentServer.m_unIP, s_CurrentServer.m_usConnectionPort ).Get() );
-		message.AddInt( "queryPort", s_CurrentServer.m_usQueryPort );
+		message.AddString( "address", FormatServerAddress( s_unServerIP, s_usServerConnectionPort ).Get() );
+		message.AddInt( "queryPort", s_usServerQueryPort );
 		message.EndObject();
 	}
 
@@ -1261,31 +1264,8 @@ static bool GetHTTPResponseBody( HTTPRequestCompleted_t *pResult, bool bIOFailur
 	return bSuccess;
 }
 
-static bool GetHeaderImageURL( const char *pszJSON, CUtlString &url )
+static bool IsHeaderImageURL( const char *pszURL )
 {
-	const char *pKey = strstr( pszJSON, "\"header_image\"" );
-	if ( !pKey )
-		return false;
-
-	const char *pch = strchr( pKey + 14, '"' );
-	if ( !pch )
-		return false;
-
-	CUtlBuffer buf;
-	for ( ++pch; *pch != '"' && *pch; ++pch )
-	{
-		if ( *pch == '\\' )
-		{
-			if ( pch[1] != '/' )
-				return false;
-			++pch;
-		}
-		buf.PutChar( *pch );
-	}
-	buf.PutChar( 0 );
-	url = (const char *)buf.Base();
-
-	const char *pszURL = url.Get();
 	if ( V_strnicmp( pszURL, "https://", 8 ) )
 		return false;
 
@@ -1298,6 +1278,33 @@ static bool GetHeaderImageURL( const char *pszJSON, CUtlString &url )
 	V_strncpy( szHost, pszURL, pSlash - pszURL + 1 );
 	int nLen = strlen( szHost );
 	return ( nLen > 16 && !V_stricmp( szHost + nLen - 16, ".steamstatic.com" ) ) || !V_stricmp( szHost, "steamcdn-a.akamaihd.net" );
+}
+
+static bool GetHeaderImageURL( const char *pszJSON, CUtlString &url )
+{
+	const char *pKey = strstr( pszJSON, "\"header_image\"" );
+	if ( !pKey )
+		return false;
+
+	const char *pch = strchr( pKey + 14, '"' );
+	if ( !pch )
+		return false;
+
+	CUtlBuffer buf;
+	for ( ++pch; *pch && *pch != '"'; ++pch )
+	{
+		if ( *pch == '\\' )
+		{
+			if ( pch[1] != '/' )
+				return false;
+			++pch;
+		}
+		buf.PutChar( *pch );
+	}
+	buf.PutChar( 0 );
+	url = (const char *)buf.Base();
+
+	return IsHeaderImageURL( url.Get() );
 }
 
 void CDlcImageDownload::OnImageDownloaded( HTTPRequestCompleted_t *pResult, bool bIOFailure )
@@ -1559,9 +1566,14 @@ void ProxyUIEngineClient::ListSaveEntries( int *pCount, ProxyUISaveEntry *pEntri
 			continue;
 
 		SaveFileHeader_t header;
+#ifdef PLATFORM_64BITS
 		if ( pFileSystem->Read( &header, sizeof( header ), hFile ) == (int)sizeof( header ) &&
 			header.version == 0x766 && !V_strncmp( header.id, "JSAV", 4 ) &&
 			header.nBytesSymbols > 0 && header.nBytesData > 0 && header.nSymbols > 0 )
+#else
+		pFileSystem->Read( &header, sizeof( header ), hFile );
+		if ( header.version == 0x766 && !V_strncmp( header.id, "JSAV", 4 ) )
+#endif
 		{
 			CUtlBuffer symbols;
 			symbols.EnsureCapacity( header.nBytesSymbols );
@@ -1572,11 +1584,8 @@ void ProxyUIEngineClient::ListSaveEntries( int *pCount, ProxyUISaveEntry *pEntri
 			data.SeekPut( CUtlBuffer::SEEK_HEAD, pFileSystem->Read( data.Base(), header.nBytesData, hFile ) );
 
 			CUtlVector< const char * > tokens;
-#ifdef _MSC_VER
 			tokens.SetCount( header.nSymbols );
-#else
-			tokens.AddMultipleToTail( header.nSymbols );
-#endif
+#ifdef PLATFORM_64BITS
 			int nBytesSymbolsRead = symbols.TellPut();
 			int nOffset = 0;
 			bool bSymbolsValid = true;
@@ -1605,6 +1614,18 @@ void ProxyUIEngineClient::ListSaveEntries( int *pCount, ProxyUISaveEntry *pEntri
 				nHeaderToken = data.GetShort();
 			}
 			if ( nHeaderToken >= 0 && nHeaderToken < tokens.Count() && !V_stricmp( tokens[nHeaderToken], "GameHeader" ) && data.GetBytesRemaining() >= 4 )
+#else
+			int nOffset = 0;
+			for ( int i = 0; i < tokens.Count(); i++ )
+			{
+				const char *pToken = (const char *)symbols.Base() + nOffset;
+				nOffset += strlen( pToken ) + 1;
+				tokens[i] = pToken;
+			}
+
+			data.GetShort();
+			if ( !V_stricmp( tokens[data.GetShort()], "GameHeader" ) )
+#endif
 			{
 				ProxyUISaveEntry save = {};
 				V_strncpy( save.fileName, pFileName, sizeof( save.fileName ) );
@@ -1612,6 +1633,7 @@ void ProxyUIEngineClient::ListSaveEntries( int *pCount, ProxyUISaveEntry *pEntri
 				save.fileSize = pFileSystem->Size( hFile );
 
 				int nFields = data.GetInt();
+#ifdef PLATFORM_64BITS
 				for ( int i = 0; i < nFields && data.GetBytesRemaining() >= 4; i++ )
 				{
 					short nFieldSize = data.GetShort();
@@ -1638,6 +1660,27 @@ void ProxyUIEngineClient::ListSaveEntries( int *pCount, ProxyUISaveEntry *pEntri
 						int nFieldEnd = data.TellGet() + nFieldSize;
 						data.GetStringManualCharCount( szValue, Min( (size_t)nFieldSize, sizeof( szValue ) ) );
 						data.SeekGet( CUtlBuffer::SEEK_HEAD, nFieldEnd );
+#else
+				for ( int i = 0; i < nFields; i++ )
+				{
+					short nFieldSize = data.GetShort();
+					const char *pFieldName = tokens[data.GetShort()];
+					if ( !V_stricmp( pFieldName, "comment" ) )
+					{
+						char szValue[4096];
+						data.GetStringManualCharCount( szValue, nFieldSize );
+						data.SeekGet( CUtlBuffer::SEEK_CURRENT, nFieldSize - V_strlen( szValue ) - 1 );
+						V_strncpy( save.comment, szValue, sizeof( save.comment ) );
+						int nMinutes, nSeconds;
+						sscanf( szValue, "%s %d:%d", save.chapter, &nMinutes, &nSeconds );
+						save.elapsedSeconds = nMinutes * 60 + nSeconds;
+					}
+					else if ( !V_stricmp( pFieldName, "mapName" ) )
+					{
+						char szValue[4096];
+						data.GetStringManualCharCount( szValue, nFieldSize );
+						data.SeekGet( CUtlBuffer::SEEK_CURRENT, nFieldSize - V_strlen( szValue ) - 1 );
+#endif
 						V_strncpy( save.map, szValue, sizeof( save.map ) );
 					}
 					else if ( !V_stricmp( pFieldName, "skillLevel" ) && nFieldSize == 4 )
@@ -1666,16 +1709,20 @@ void ProxyUIEngineClient::ListSaveEntries( int *pCount, ProxyUISaveEntry *pEntri
 	if ( hFind != FILESYSTEM_INVALID_FIND_HANDLE )
 		pFileSystem->FindClose( hFind );
 
-	int nCount = saves.Count();
 	if ( pEntries )
 	{
-		nCount = Min( Max( *pCount, 0 ), saves.Count() );
+#ifndef PLATFORM_64BITS
+		memcpy( pEntries, saves.Base(), saves.Count() * sizeof( ProxyUISaveEntry ) );
+#endif
+		int nCount = Min( Max( *pCount, 0 ), saves.Count() );
 		if ( nCount > 0 )
 			memcpy( pEntries, saves.Base(), nCount * sizeof( ProxyUISaveEntry ) );
 		*pCount = nCount;
 	}
 	else
-		*pCount = nCount;
+	{
+		*pCount = saves.Count();
+	}
 }
 
 class IWorkshop
@@ -1817,9 +1864,9 @@ static bool IsWorkshopItemMounted( PublishedFileId_t nPublishedFileId )
 			return HasVPKFiles( pFileSystem, szFolder );
 		}
 	}
-	else if ( bIsBaseGame && ( nState & k_EItemStateLegacyItem ) )
+	else if ( bIsBaseGame )
 	{
-		if ( pFileSystem->FileExists( szFolder ) )
+		if ( ( nState & k_EItemStateLegacyItem ) && pFileSystem->FileExists( szFolder ) )
 			return true;
 	}
 #endif
@@ -2283,14 +2330,10 @@ void ProxyUIEngineClient::ListModEntries( int *pCount, ProxyUIModEntry *pEntries
 	if ( pSteamUGC )
 	{
 		uint32 nItems = pSteamUGC->GetNumSubscribedItems();
-		if ( nItems )
+		if ( nItems > 0 )
 		{
 			CUtlVector< PublishedFileId_t > items;
-#ifdef _MSC_VER
-			items.SetCountNonDestructively( nItems );
-#else
 			items.SetCount( nItems );
-#endif
 			nItems = pSteamUGC->GetSubscribedItems( items.Base(), nItems );
 			for ( uint32 i = 0; i < nItems; i++ )
 			{

@@ -18,68 +18,73 @@ void CTargetMotionEvent::SetMotionTarget( CBaseEntity *pTarget )
 
 IMotionEvent::simresult_e CTargetMotionEvent::Simulate( IPhysicsMotionController *pController, IPhysicsObject *pObject, float deltaTime, Vector &linear, AngularImpulse &angular )
 {
-	if ( !pObject )
-		return SIM_NOTHING;
-
-	CBaseEntity *pTarget = GetMotionTarget();
-
-	Vector vecVelocity, vecPosition;
-	QAngle angAngles;
-	AngularImpulse angVelocity;
-	pObject->GetVelocity( &vecVelocity, &angVelocity );
-	pObject->GetPosition( &vecPosition, &angAngles );
-
-	float flInvDeltaTime = 1.0f / deltaTime;
-
-	if ( pTarget == NULL )
+	if ( pObject )
 	{
-		AngleVectors( angAngles, &linear );
-	}
-	else
-	{
-		Vector vecTarget = pTarget->BodyTarget( vecPosition );
-		Vector vecDir = vecVelocity;
-		vecDir.NormalizeInPlace();
-		Vector vecDelta = vecTarget - vecPosition;
+		CBaseEntity *pTarget = GetMotionTarget();
 
-		if ( m_flAngularPrecision != 0.0f )
+		Vector vecVelocity, vecPosition;
+		QAngle angAngles;
+		AngularImpulse angVelocity;
+		pObject->GetVelocity( &vecVelocity, &angVelocity );
+		pObject->GetPosition( &vecPosition, &angAngles );
+
+		float flInvDeltaTime = 1.0f / deltaTime;
+
+		if ( pTarget == NULL )
 		{
-			QAngle angDelta;
-			VectorAngles( vecDelta, angDelta );
-			angular.x = AngleDiff( angDelta.z, angAngles.z + angVelocity.x * m_flAngularPrecision ) * flInvDeltaTime;
-			angular.y = AngleDiff( angDelta.x, angAngles.x + angVelocity.y * m_flAngularPrecision ) * flInvDeltaTime;
-			angular.z = AngleDiff( angDelta.y, angAngles.y + angVelocity.z * m_flAngularPrecision ) * flInvDeltaTime;
+			AngleVectors( angAngles, &linear );
+		}
+		else
+		{
+			Vector vecTarget = pTarget->BodyTarget( vecPosition );
+			Vector vecDir = vecVelocity;
+			vecDir.NormalizeInPlace();
+			Vector vecDelta = vecTarget - vecPosition;
+
+			if ( m_flAngularPrecision != 0.0f )
+			{
+				QAngle angDelta;
+				VectorAngles( vecDelta, angDelta );
+				float flRoll = angVelocity.x * m_flAngularPrecision + angAngles.z;
+				angular.x = AngleDiff( angDelta.z, flRoll ) * flInvDeltaTime;
+				float flPitch = angVelocity.y * m_flAngularPrecision + angAngles.x;
+				angular.y = AngleDiff( angDelta.x, flPitch ) * flInvDeltaTime;
+				float flYaw = angVelocity.z * m_flAngularPrecision + angAngles.y;
+				angular.z = AngleDiff( angDelta.y, flYaw ) * flInvDeltaTime;
+			}
+
+			vecDelta = vecDelta * m_flLinearPrecision + vecDir * ( 1.0f - m_flLinearPrecision );
+			VectorNormalize( vecDelta );
+			linear = vecDelta;
 		}
 
-		linear = vecDelta * m_flLinearPrecision + vecDir * ( 1.0f - m_flLinearPrecision );
-		VectorNormalize( linear );
-	}
+		float flAirSpeed = m_flAirSpeed;
+		linear.x = linear.x * flAirSpeed - vecVelocity.x;
+		linear.y = linear.y * flAirSpeed - vecVelocity.y;
+		linear.z = linear.z * flAirSpeed - vecVelocity.z;
 
-	linear = linear * m_flAirSpeed - vecVelocity;
-
-	if ( m_bEnableNoise )
-	{
-		if ( m_flGaussianNoise != 0.0f )
+		if ( m_bEnableNoise )
 		{
-			Vector vecNoise;
-			vecNoise.Random( -m_flGaussianNoise, m_flGaussianNoise );
-			linear += vecNoise;
+			if ( m_flGaussianNoise != 0.0f )
+			{
+				linear += RandomVector( -m_flGaussianNoise, m_flGaussianNoise );
+			}
+
+			if ( m_flSpiralNoise_Mag != 0.0f && m_flSpiralNoise_Amp != 0.0f )
+			{
+				linear.x += m_flSpiralNoise_Mag * sin( m_flSpiralNoise_Amp * gpGlobals->curtime + m_flSpiralNoise_Offset );
+				linear.y += m_flSpiralNoise_Mag * cos( m_flSpiralNoise_Amp * gpGlobals->curtime + m_flSpiralNoise_Offset );
+				linear.z -= m_flSpiralNoise_Mag * cos( m_flSpiralNoise_Amp * gpGlobals->curtime + m_flSpiralNoise_Offset );
+			}
 		}
 
-		if ( m_flSpiralNoise_Mag != 0.0f && m_flSpiralNoise_Amp != 0.0f )
-		{
-			linear.x += m_flSpiralNoise_Mag * sin( m_flSpiralNoise_Amp * gpGlobals->curtime + m_flSpiralNoise_Offset );
-			linear.y += m_flSpiralNoise_Mag * cos( m_flSpiralNoise_Amp * gpGlobals->curtime + m_flSpiralNoise_Offset );
-			linear.z -= m_flSpiralNoise_Mag * cos( m_flSpiralNoise_Amp * gpGlobals->curtime + m_flSpiralNoise_Offset );
-		}
+		float flSpeed = VectorNormalize( linear );
+		linear = linear * min( m_flAirSpeed, flSpeed ) * flInvDeltaTime;
+
+		return SIM_GLOBAL_ACCELERATION;
 	}
 
-	float flSpeed = VectorNormalize( linear );
-	flSpeed = Min( flSpeed, m_flAirSpeed );
-	linear *= flInvDeltaTime;
-	linear *= flSpeed;
-
-	return SIM_GLOBAL_ACCELERATION;
+	return SIM_NOTHING;
 }
 
 CTargetMotionEvent::CTargetMotionEvent()

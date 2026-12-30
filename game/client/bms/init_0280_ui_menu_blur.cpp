@@ -413,9 +413,9 @@ void ProxyUIRootPanel::Reload()
 	m_pExternalUI->reload();
 }
 
-#ifdef LINUX
+#if defined( LINUX ) && !defined( PLATFORM_64BITS )
 static_assert( sizeof( ProxyUIRootPanel ) == 0x184, "retail operator new size" );
 #endif
-#ifdef LINUX
+#if defined( LINUX ) && !defined( PLATFORM_64BITS )
 static_assert( sizeof( ProxyUICharacterPreview ) == 0xcbc, "retail operator new size" );
 #endif

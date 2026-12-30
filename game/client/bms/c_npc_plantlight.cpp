@@ -12,7 +12,7 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-class C_NPC_PlantLight : public C_AI_BaseNPC
+class C_NPC_PlantLight final : public C_AI_BaseNPC
 {
 public:
 	DECLARE_CLASS( C_NPC_PlantLight, C_AI_BaseNPC );
@@ -122,7 +122,7 @@ int C_NPC_PlantLight::DrawModel( int flags )
 
 		if ( m_intensityCurrent > 0 )
 		{
-			CMatRenderContextPtr pRenderContext( materials );
+			CMatRenderContextPtr pRenderContext( g_pMaterialSystem );
 			pRenderContext->Bind( m_GlowMaterial, this );
 
 			color32 color;

@@ -133,6 +133,10 @@ void CPropNihilanthShield::PopulatePoseParameters( void )
 }
 
 //-----------------------------------------------------------------------------
+CPropNihilanthShield::~CPropNihilanthShield()
+{
+}
+
 void CPropNihilanthShield::Event_Killed( const CTakeDamageInfo &info )
 {
 	if ( m_pGuardedEntity )
@@ -144,6 +148,10 @@ void CPropNihilanthShield::Event_Killed( const CTakeDamageInfo &info )
 }
 
 //-----------------------------------------------------------------------------
+CNihilanth_Shield_Front::~CNihilanth_Shield_Front()
+{
+}
+
 void CNihilanth_Shield_Front::Event_Killed( const CTakeDamageInfo &info )
 {
 	if ( m_pGaurdedEntity )
@@ -230,7 +238,8 @@ int CNihilanth_Shield_Front::OnTakeDamage( const CTakeDamageInfo &info )
 	if ( m_tMyState != 0 )
 		return 0;
 
-	bool bIsShock = ( info.GetDamageType() & DMG_SHOCK ) || ( info.GetDamageType() & DMG_SONIC ) || ( info.GetDamageType() & DMG_ENERGYBEAM ) || ( info.GetDamageType() & DMG_PLASMA );
+	int bitsDamageType = info.GetDamageType();
+	bool bIsShock = ( bitsDamageType & DMG_SHOCK ) || ( bitsDamageType & DMG_SONIC ) || ( bitsDamageType & DMG_ENERGYBEAM ) || ( bitsDamageType & DMG_PLASMA );
 
 	Vector vecPos = info.GetDamagePosition();
 	Vector vecOrigin = GetAbsOrigin();
@@ -243,7 +252,7 @@ int CNihilanth_Shield_Front::OnTakeDamage( const CTakeDamageInfo &info )
 	}
 	VectorTransform( vecPos.Base(), matInv.As3x4(), vecLocal.Base() );
 	Vector vecDir = vecLocal;
-	VectorNormalize( vecDir );
+	vecDir.NormalizeInPlace();
 
 	float flClosest = FLT_MAX;
 	int iClosest = -1;
@@ -283,7 +292,7 @@ int CNihilanth_Shield_Front::OnTakeDamage( const CTakeDamageInfo &info )
 			m_nImpactCount = m_nImpactCount + 1;
 			m_arrImpactPoints.Set( iNew, vecLocal );
 			m_arrImpactFactor.Set( iNew, 1.0f );
-			m_arrImpactDmgType.Set( iNew, bIsShock ? 1 : 0 );
+			m_arrImpactDmgType.Set( iNew, !bIsShock ? 0 : 1 );
 			m_arrImpactDmg.Set( iNew, info.GetDamage() );
 		}
 		else
@@ -402,31 +411,32 @@ int CPropNihilanthShield::OnTakeDamage( const CTakeDamageInfo &info )
 	for ( int i = 0; i < m_nImpactCount; i++ )
 	{
 		float flDot = DotProduct( m_arrImpactPoints[i], vecDir );
-		if ( flDot > flCosThreshold && ( flDot < flBest || iBest == -1 ) )
+		if ( flDot > flCosThreshold && ( iBest == -1 || flDot < flBest ) )
 		{
-			flBest = flDot;
 			iBest = i;
+			flBest = flDot;
 		}
 	}
 
-	float flFactor = Max( Min( newInfo.GetDamage() * sk_nihi_shield_impact_factor_per_dmg.GetFloat(), 1.32f ), 0.0f );
+	float flFactor = newInfo.GetDamage() * sk_nihi_shield_impact_factor_per_dmg.GetFloat();
+	flFactor = Clamp( flFactor, 0.0f, 1.32f );
 
 	if ( iBest >= 0 )
 	{
-		float flDot = DotProduct( vecDir, m_arrImpactPoints[iBest] );
+		float flDot = DotProduct( m_arrImpactPoints[iBest], vecDir );
 		float flWeakSpot = RemapValClamped( flDot, 1.0f, flCosThreshold, 1.0f, 0.0f );
 		flWeakSpot *= m_arrImpactFactor[iBest];
-		newInfo.ScaleDamage( ( sk_nihi_shield_impact_weakspot_dmg_scale.GetFloat() - 0.1f ) * clamp( flWeakSpot, 0.0f, 1.0f ) + 1.1f );
+		newInfo.ScaleDamage( RemapValClamped( flWeakSpot, 0.0f, 1.0f, 0.1f, sk_nihi_shield_impact_weakspot_dmg_scale.GetFloat() ) + 1.0f );
 
 		float flNewFactor = m_arrImpactFactor[iBest];
 		if ( info.GetDamageType() & DMG_ENERGYBEAM )
 		{
 			flFactor *= 0.8f;
-			flNewFactor = Max( Min( flNewFactor + flFactor, 1.32f ), 0.0f );
+			flNewFactor = Clamp( flNewFactor + flFactor, 0.0f, 1.32f );
 		}
 		else
 		{
-			flNewFactor = Max( Min( flFactor + flNewFactor, 1.32f ), 0.0f );
+			flNewFactor = Clamp( flFactor + flNewFactor, 0.0f, 1.32f );
 		}
 		m_arrImpactFactor.Set( iBest, flNewFactor );
 	}
@@ -464,7 +474,9 @@ void CPropNihilanthShield::MahThink( void )
 	int nNewCount = 0;
 	for ( int i = 0; i < nCount; i++ )
 	{
-		float flFactor = Max( Min( m_arrImpactFactor[i] - sk_nihi_shield_impact_recovery_rate.GetFloat() * ( 0.1f * m_fHealingBoost ), 1.32f ), 0.0f );
+		float flFactor = m_arrImpactFactor[i];
+		flFactor -= sk_nihi_shield_impact_recovery_rate.GetFloat() * 0.1f * m_fHealingBoost;
+		flFactor = Clamp( flFactor, 0.0f, 1.32f );
 		if ( flFactor > 0.0f )
 		{
 			arrPoints[nNewCount] = m_arrImpactPoints[i];

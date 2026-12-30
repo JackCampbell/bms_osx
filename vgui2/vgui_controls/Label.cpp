@@ -107,7 +107,7 @@ void Label::SetTextColorState(EColorState state)
 	}
 }
 
-#if defined( LINUX ) || ( defined( _MSC_VER ) && defined( _M_IX86 ) )
+#if defined( LINUX ) || defined( _MSC_VER )
 void Label::GetSizerMinimumSize( int &wide, int &tall )
 {
 	GetContentSize( wide, tall );

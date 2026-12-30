@@ -1161,7 +1161,11 @@ bool CMaterial::ParseMaterialFlag( KeyValues* pParseValue, IMaterialVar* pFlagVa
 
 
 ConVar mat_reduceparticles( "mat_reduceparticles",  "0", FCVAR_ALLOWED_IN_COMPETITIVE );
+#ifdef _MSC_VER
+ConVar mat_forcebumpmap( "mat_forcebumpmap", "0", FCVAR_INTERNAL_USE );
+#else
 ConVar mat_forcebumpmap( "mat_forcebumpmap", "1", FCVAR_INTERNAL_USE );
+#endif
 ConVar mat_lateenvmapvalidation( "mat_lateenvmapvalidation", "0", FCVAR_INTERNAL_USE );
 ConVar mat_forcebumpmap_lightmapped( "mat_forcebumpmap_lightmapped", "0", FCVAR_INTERNAL_USE );
 ConVar mat_forcebumpmap_vertexlit( "mat_forcebumpmap_vertexlit", "1", FCVAR_INTERNAL_USE );

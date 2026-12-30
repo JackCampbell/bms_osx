@@ -111,17 +111,29 @@ static void Matrix3x4Offset( matrix3x4_t& dest, const matrix3x4_t& matrixIn, con
 	MatrixSetColumn( out, 3, dest );
 }
 
+#ifndef PLATFORM_64BITS
+// This does the necessary casting / extract to grab a pointer to a member function as a void *
+// UNDONE: Cast to BASEPTR or something else here?
+#define EXTRACT_INPUTFUNC_FUNCTIONPTR(x)		(*(inputfunc_t **)(&(x)))
+#endif
+
 //-----------------------------------------------------------------------------
 // Purpose: Search this datamap for the name of this member function
 //			This is used to save/restore function pointers (convert pointer to text)
 // Input  : function - pointer to member function
 // Output : const char * - function name
 //-----------------------------------------------------------------------------
+#ifdef PLATFORM_64BITS
 const char *UTIL_FunctionToName( datamap_t *pMap, inputfunc_t function )
+#else
+const char *UTIL_FunctionToName( datamap_t *pMap, inputfunc_t *function )
+#endif
 {
+#ifdef PLATFORM_64BITS
 	if ( !function )
 		return NULL;
 
+#endif
 	while ( pMap )
 	{
 		for ( int i = 0; i < pMap->dataNumFields; i++ )
@@ -139,7 +151,13 @@ const char *UTIL_FunctionToName( datamap_t *pMap, inputfunc_t function )
 #else
 #error
 #endif
+#ifdef PLATFORM_64BITS
 				if ( pMap->dataDesc[i].inputFunc == function )
+#else
+				inputfunc_t *pTest = EXTRACT_INPUTFUNC_FUNCTIONPTR(pMap->dataDesc[i].inputFunc);
+
+				if ( pTest == function )
+#endif
 					return pMap->dataDesc[i].fieldName;
 			}
 		}
@@ -154,7 +172,11 @@ const char *UTIL_FunctionToName( datamap_t *pMap, inputfunc_t function )
 //			This is used to save/restore function pointers (convert text back to pointer)
 // Input  : *pName - name of the member function
 //-----------------------------------------------------------------------------
+#ifdef PLATFORM_64BITS
 inputfunc_t UTIL_FunctionFromName( datamap_t *pMap, const char *pName )
+#else
+inputfunc_t *UTIL_FunctionFromName( datamap_t *pMap, const char *pName )
+#endif
 {
 	while ( pMap )
 	{
@@ -176,7 +198,11 @@ inputfunc_t UTIL_FunctionFromName( datamap_t *pMap, const char *pName )
 			{
 				if ( FStrEq( pName, pMap->dataDesc[i].fieldName ) )
 				{
+#ifdef PLATFORM_64BITS
 					return pMap->dataDesc[i].inputFunc;
+#else
+					return EXTRACT_INPUTFUNC_FUNCTIONPTR(pMap->dataDesc[i].inputFunc);
+#endif
 				}
 			}
 		}
@@ -1148,6 +1174,7 @@ void CSave::WritePositionVector( const Vector *value, int count )
 void CSave::WriteFunction( datamap_t *pRootMap, const char *pname, inputfunc_t **data, int count )
 {
 	AssertMsg( count == 1, "Arrays of functions not presently supported" );
+#ifdef PLATFORM_64BITS
 	inputfunc_t fn = NULL;
 	if ( data )
 	{
@@ -1159,6 +1186,9 @@ void CSave::WriteFunction( datamap_t *pRootMap, const char *pname, inputfunc_t *
 		return;
 	}
 	const char *functionName = UTIL_FunctionToName( pRootMap, fn );
+#else
+	const char *functionName = UTIL_FunctionToName( pRootMap, *data );
+#endif
 	if ( !functionName )
 	{
 		Warning( "Invalid function pointer in entity!\n" );
@@ -2256,16 +2286,24 @@ int CRestore::ReadFunction( datamap_t *pMap, inputfunc_t **pValue, int count, in
 	AssertMsg( count == 1, "Arrays of functions not presently supported" );
 	
 	if ( *pszFunctionName == 0 )
+#ifdef PLATFORM_64BITS
 	{
 		memset( pValue, 0, sizeof( inputfunc_t ) );
 	}
+#else
+		*pValue = NULL;
+#endif
 	else
 	{
+#ifdef PLATFORM_64BITS
 		// pValue addresses an inputfunc_t, not an inputfunc_t*. Copy the full
 		// member function pointer (both words on 64-bit POSIX / ARM64) so the
 		// virtual bit and this-adjustment are preserved.
 		inputfunc_t fn = UTIL_FunctionFromName( pMap, pszFunctionName );
 		memcpy( pValue, &fn, sizeof( fn ) );
+#else
+		*pValue = UTIL_FunctionFromName( pMap, pszFunctionName );
+#endif
 	}
 
 	return 0;

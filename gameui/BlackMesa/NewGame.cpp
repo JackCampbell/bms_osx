@@ -280,6 +280,7 @@ void ChapterSelection::PaintBackground()
 			}
 			else
 			{
+				m_nTargetChapter = m_nCurrentChapter;
 				m_flSlideStartTime = 0;
 				flFraction = 1.0f;
 			}
@@ -290,6 +291,7 @@ void ChapterSelection::PaintBackground()
 	bool bSlideRight = bSliding && m_bSlideRight;
 	bool bSlideLeft = bSliding && !m_bSlideRight;
 
+	int nBaseX = 0;
 	int nTileWide = RoundFloatToInt( wide / 3.0f );
 	int nTileTall = tall;
 
@@ -301,20 +303,23 @@ void ChapterSelection::PaintBackground()
 	int nUnlocked = sv_unlockedchapters.GetInt();
 
 	int nStart = bSlideLeft ? -1 : 0;
-	int nEnd = ( bSliding ? 4 : 3 ) + nStart;
-	int nBaseX = 0;
-	for ( int i = nStart; i < nEnd; i++ )
+	int nEnd = nStart + ( bSliding ? 4 : 3 ) - 1;
+	for ( int i = nStart; i <= nEnd; i++ )
 	{
 		int nChapter = ( nCount + ( m_nCurrentChapter + i ) % nCount ) % nCount;
 		int x = nBaseX;
 		if ( bSliding )
 		{
-			int nFrom = bSlideRight ? x : ( x - nTileWide );
-			int nTo = bSlideLeft ? x : ( x - nTileWide );
+			int nFrom = x;
+			if ( !bSlideRight )
+				nFrom -= nTileWide;
+			int nTo = x;
+			if ( !bSlideLeft )
+				nTo -= nTileWide;
 			x = RoundFloatToInt( nFrom + ( nTo - nFrom ) * flFraction );
 		}
 
-		bool bLocked = nUnlocked < nChapter;
+		bool bLocked = nChapter > nUnlocked;
 		bool bMouseOver = my >= 0 && my <= nTileTall && mx >= x && mx <= x + nTileWide;
 
 		DrawChapter( m_Chapters[nChapter], x, 0, nTileWide, nTileTall, i == nStart, bLocked, bMouseOver );

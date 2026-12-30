@@ -82,17 +82,17 @@ void CGrenade_Bolt::InputSetToExplodeg( inputdata_t &inputdata )
 	m_nDamageType = DMG_BLAST;
 }
 
-void CGrenade_Bolt::DispatchExplodeDecal( trace_t *pTrace )
+inline void CGrenade_Bolt::DispatchExplodeDecal( trace_t *pTrace )
 {
 	UTIL_DecalTrace( pTrace, "Bullet" );
 }
 
-bool CGrenade_Bolt::IsInWorld( bool bCheckVelocity ) const
+inline bool CGrenade_Bolt::IsInWorld( bool bCheckVelocity ) const
 {
 	return BaseClass::IsInWorld( false );
 }
 
-void CGrenade_Bolt::Spawn( void )
+inline void CGrenade_Bolt::Spawn( void )
 {
 	Precache();
 
@@ -108,7 +108,7 @@ void CGrenade_Bolt::Spawn( void )
 	AddFlag( FL_GRENADE );
 }
 
-void CGrenade_Bolt::DispatchExplosionFx( const Vector &vecOrigin, const Vector &vecNormal )
+inline void CGrenade_Bolt::DispatchExplosionFx( const Vector &vecOrigin, const Vector &vecNormal )
 {
 	if ( !m_bExplodingBolt )
 		return;
@@ -134,6 +134,9 @@ void CGrenade_Bolt::DispatchExplosionFx( const Vector &vecOrigin, const Vector &
 	}
 }
 
+#ifndef _MSC_VER
+inline
+#endif
 void CGrenade_Bolt::RemoveBolt( void )
 {
 	SetModelName( NULL_STRING );
@@ -148,12 +151,15 @@ void CGrenade_Bolt::RemoveBolt( void )
 	SetNextThink( gpGlobals->curtime + 0.1f );
 }
 
-void CGrenade_Bolt::BoltTouch( CBaseEntity *pOther )
+inline void CGrenade_Bolt::BoltTouch( CBaseEntity *pOther )
 {
 	if ( pOther == GetThrower() )
 		return;
 
-	if ( !pOther->IsSolid() || pOther->IsSolidFlagSet( FSOLID_VOLUME_CONTENTS | FSOLID_TRIGGER ) )
+	if ( !pOther->IsSolid() )
+		return;
+
+	if ( pOther->IsSolidFlagSet( FSOLID_VOLUME_CONTENTS | FSOLID_TRIGGER ) )
 		return;
 
 	if ( pOther->GetCollisionGroup() == BMSCOLLISION_GROUP_GRENADE || pOther->GetCollisionGroup() == BMSCOLLISION_GROUP_PROJECTILE )
@@ -252,7 +258,6 @@ void CGrenade_Bolt::BoltTouch( CBaseEntity *pOther )
 	}
 
 	RemoveBolt();
-	return;
 }
 
 #ifndef _MSC_VER
@@ -265,7 +270,10 @@ void CGrenade_Bolt::StickToEntity( CBaseEntity *pOther )
 		return;
 
 	CStudioHdr *pStudioHdr = pAnimOther->GetModelPtr();
-	if ( !pStudioHdr || !pStudioHdr->IsValid() || pStudioHdr->numbones() <= 0 )
+	if ( !pStudioHdr || !pStudioHdr->IsValid() )
+		return;
+
+	if ( pStudioHdr->numbones() <= 0 )
 		return;
 
 	mstudiohitboxset_t *set = pStudioHdr->pHitboxSet( m_nHitboxSet );
@@ -283,11 +291,12 @@ void CGrenade_Bolt::StickToEntity( CBaseEntity *pOther )
 	UTIL_TraceLine( vecStart, GetAbsOrigin() + GetAbsVelocity() * gpGlobals->frametime, CONTENTS_HITBOX|CONTENTS_MONSTER|CONTENTS_SOLID, &filter, &trHit );
 
 	mstudiobbox_t *pBox = NULL;
-	Ray_t ray;
-	trace_t trBox;
 	if ( trHit.m_pEnt )
 	{
 		pBox = set->pHitbox( trHit.hitbox );
+
+		if ( !pBox )
+			return;
 	}
 	else
 	{
@@ -304,7 +313,9 @@ void CGrenade_Bolt::StickToEntity( CBaseEntity *pOther )
 
 			pAnimOther->GetBonePosition( pbox->bone, position, angles );
 
+			Ray_t ray;
 			ray.Init( start, position );
+			trace_t trBox;
 			IntersectRayWithBox( ray, position + pbox->bbmin, position + pbox->bbmax, 0.0f, &trBox );
 			float dist = trBox.endpos.DistTo( start );
 
@@ -314,56 +325,56 @@ void CGrenade_Bolt::StickToEntity( CBaseEntity *pOther )
 				pBox = pbox;
 			}
 		}
+
+		if ( !pBox )
+			return;
 	}
 
-	if ( pBox )
+	int iBone = pBox->bone;
+
+	matrix3x4_t *pBones[MAXSTUDIOBONES];
+	memset( pBones, 0, sizeof( pBones ) );
+	pCache->ReadCachedBonePointers( pBones, pStudioHdr->numbones() );
+
+	if ( pBones[iBone] )
 	{
-		int iBone = pBox->bone;
+		Vector vecMins, vecMaxs;
+		TransformAABB( *pBones[iBone], pBox->bbmin * 0.5f, pBox->bbmax * 0.5f, vecMins, vecMaxs );
 
-		matrix3x4_t *pBones[MAXSTUDIOBONES];
-		memset( pBones, 0, sizeof( pBones ) );
-		pCache->ReadCachedBonePointers( pBones, pStudioHdr->numbones() );
+		Vector vecClosest;
+		CalcClosestPointOnAABB( vecMins, vecMaxs, GetAbsOrigin(), vecClosest );
+		SetAbsOrigin( vecClosest );
 
-		if ( pBones[iBone] )
-		{
-			Vector vecMins, vecMaxs;
-			TransformAABB( *pBones[iBone], pBox->bbmin * 0.5f, pBox->bbmax * 0.5f, vecMins, vecMaxs );
+		// Find a bone to stick to.
+		matrix3x4_t boltWorldSpace;
+		MatrixCopy( EntityToWorldTransform(), boltWorldSpace );
 
-			Vector vecClosest;
-			CalcClosestPointOnAABB( vecMins, vecMaxs, GetAbsOrigin(), vecClosest );
-			SetAbsOrigin( vecClosest );
+		matrix3x4_t boneToWorld;
+		pAnimOther->GetBoneTransform( iBone, boneToWorld );
 
-			// Find a bone to stick to.
-			matrix3x4_t boltWorldSpace;
-			MatrixCopy( EntityToWorldTransform(), boltWorldSpace );
+		Vector attachedBonePos;
+		QAngle attachedBoneAngles;
+		pAnimOther->GetBonePosition( iBone, attachedBonePos, attachedBoneAngles );
 
-			matrix3x4_t boneToWorld;
-			pAnimOther->GetBoneTransform( iBone, boneToWorld );
+		// Transform my current position/orientation into the hit bone's space.
+		matrix3x4_t worldToBone, localMatrix;
+		MatrixInvert( boneToWorld, worldToBone );
+		ConcatTransforms( worldToBone, boltWorldSpace, localMatrix );
 
-			Vector attachedBonePos;
-			QAngle attachedBoneAngles;
-			pAnimOther->GetBonePosition( iBone, attachedBonePos, attachedBoneAngles );
+		Vector bonePosition;
+		QAngle boneAngles;
+		MatrixAngles( localMatrix, boneAngles, bonePosition );
 
-			// Transform my current position/orientation into the hit bone's space.
-			matrix3x4_t worldToBone, localMatrix;
-			MatrixInvert( boneToWorld, worldToBone );
-			ConcatTransforms( worldToBone, boltWorldSpace, localMatrix );
-
-			Vector bonePosition;
-			QAngle boneAngles;
-			MatrixAngles( localMatrix, boneAngles, bonePosition );
-
-			CEffectData data;
-			data.m_vOrigin = bonePosition;
-			data.m_vAngles = boneAngles;
-			data.m_nHitBox = iBone;
-			data.m_nMaterial = pOther->entindex();
-			DispatchEffect( "BoltDynamicImpact", data );
-		}
+		CEffectData data;
+		data.m_vOrigin = bonePosition;
+		data.m_vAngles = boneAngles;
+		data.m_nHitBox = iBone;
+		data.m_nMaterial = pOther->entindex();
+		DispatchEffect( "BoltDynamicImpact", data );
 	}
 }
 
-void CGrenade_Bolt::Precache( void )
+inline void CGrenade_Bolt::Precache( void )
 {
 	PrecacheModel( BOLT_TRAIL );
 	PrecacheModel( BOLT_MODEL );
@@ -371,7 +382,7 @@ void CGrenade_Bolt::Precache( void )
 	BaseClass::Precache();
 }
 
-void CGrenade_Bolt::Init( const Vector &vecVelocity, const Vector &vecAngVelocity, CBaseCombatCharacter *pThrower )
+inline void CGrenade_Bolt::Init( const Vector &vecVelocity, const Vector &vecAngVelocity, CBaseCombatCharacter *pThrower )
 {
 	BaseClass::Init( vecVelocity, vecAngVelocity, pThrower );
 

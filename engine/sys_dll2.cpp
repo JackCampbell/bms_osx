@@ -1172,7 +1172,7 @@ InitReturnVal_t CEngineAPI::Init()
 	m_bRunningSimulation = false;
 
 	// Initialize the FPU control word
-#if defined(WIN32) && !defined( SWDS ) && !defined( _X360 )
+#if defined(WIN32) && !defined( SWDS ) && !defined( _X360 ) && !defined( _WIN64 )
 	_asm
 	{
 		fninit
@@ -2265,12 +2265,12 @@ bool EnableLongTickWatcher()
 		g_bQuitLongTickWatcherThread = false;
 		g_bLongTickWatcherThreadEnabled = true;
 
-		DWORD nThreadID;
+		unsigned long nThreadID;
 		VCRHook_CreateThread(NULL, 0,
 #ifdef POSIX
 			(void*)
 #endif
-			LongTickWatcherThread, NULL, 0, (unsigned long int *)&nThreadID );
+			LongTickWatcherThread, NULL, 0, &nThreadID );
 
 		bRet = true;
 	}

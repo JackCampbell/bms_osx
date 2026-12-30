@@ -154,6 +154,7 @@ $Project "Client (BMS)"
 			$File	"bms\init_0199.cpp"
 			$File	"bms\hl2_clientmode.cpp"
 			$File	"bms\c_bms_clientragdoll.cpp"
+			$File	"bms\bms_in_main.cpp"
 			$File	"bms\init_0203_VClientPrediction002.cpp"
 			$File	"bms\init_0204_ClientRenderTargets001.cpp"
 			$File	"bms\init_0205.cpp"
@@ -291,7 +292,6 @@ $Project "Client (BMS)"
 			$File	"newpostprocess.cpp"
 			$File	"newrenderer.cpp"
 			$File	"bms\init_0547_le_config_selected_sphere_size.cpp"
-			$File	"bms\client_link_standins.cpp"
 		}
 	}
 

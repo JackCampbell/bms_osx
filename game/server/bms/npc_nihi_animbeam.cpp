@@ -13,6 +13,9 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
+static float s_flTrackingInterval = 0.01f;
+static float s_flDamageBeamInterval = 0.01f;
+
 #define ANIMBEAM_MODEL	"models/props_xen/c4a4/nihilanth_ff_damage_Beam.mdl"
 
 LINK_ENTITY_TO_CLASS( nihianimbeam, CNihiAnimeBeam );
@@ -122,9 +125,9 @@ void CNihiAnimeBeam::UpdateDirectionFromTarget( CBaseEntity *pTarget, bool bSmoo
 		QAngle angles = GetAbsAngles();
 		Vector vecForward, vecUp, vecRight;
 		AngleVectors( angles, &vecForward, &vecRight, &vecUp );
-		VectorNormalize( vecForward );
-		VectorNormalize( vecRight );
-		VectorNormalize( vecUp );
+		vecForward.NormalizeInPlace();
+		vecRight.NormalizeInPlace();
+		vecUp.NormalizeInPlace();
 
 		Vector vecTarget = pTarget->GetAbsOrigin();
 		if ( pTarget->IsPlayer() )
@@ -138,14 +141,9 @@ void CNihiAnimeBeam::UpdateDirectionFromTarget( CBaseEntity *pTarget, bool bSmoo
 		if ( bSmooth )
 		{
 			Vector vecDelta = vecDir - vecForward;
-			float flDist = vecDelta.Length();
-			float flStep = sk_nihi_ff_tracking_speed.GetFloat() * 0.01f;
-			if ( flDist <= flStep )
-				flStep = flDist;
-
-			VectorNormalize( vecDelta );
-			vecDir = vecForward + vecDelta * flStep;
-			VectorNormalize( vecDir );
+			float flStep = std::min( sk_nihi_ff_tracking_speed.GetFloat() * s_flTrackingInterval, vecDelta.Length() );
+			Vector vecNewDir = vecForward + vecDelta.Normalized() * flStep;
+			vecDir = vecNewDir.Normalized();
 		}
 
 		QAngle angDir;
@@ -165,11 +163,10 @@ void CNihiAnimeBeam::UpdateDirectionFromTarget( CBaseEntity *pTarget, bool bSmoo
 			QAngle angles = GetAbsAngles();
 			Vector vecForward, vecUp, vecRight;
 			AngleVectors( angles, &vecForward, &vecRight, &vecUp );
-			VectorNormalize( vecForward );
+			vecForward.NormalizeInPlace();
 		}
 
-		Vector vecEyes = pTarget->EyePosition();
-		m_pBeamTracker->SetEndPos( vecEyes - Vector( 0, 0, 20 ) );
+		m_pBeamTracker->SetEndPos( pTarget->EyePosition() - Vector( 0, 0, 20 ) );
 		m_pBeamTracker->RelinkBeam();
 	}
 }
@@ -194,11 +191,7 @@ void CNihiAnimeBeam::MyThink( void )
 
 			if ( m_pLight )
 			{
-#ifdef _MSC_VER
-				m_pLight->m_bEnabled = true;
-#else
-				if ( !m_pLight->m_bEnabled ) m_pLight->m_bEnabled.GetForModify() = true;
-#endif
+				m_pLight->m_bEnabled.Set( true );
 				DispatchParticleEffect( "nihilanth_attack_final_flash", GetAbsOrigin(), GetAbsAngles(), NULL );
 			}
 		}
@@ -219,7 +212,7 @@ void CNihiAnimeBeam::MyThink( void )
 			m_pBeamTracker = NULL;
 		}
 
-		m_fChargeUpFactor = ( gpGlobals->curtime - m_fTimeToSpawnDmgBeam ) / m_fTTLChargeUp + 1.0f;
+		m_fChargeUpFactor = 1.0f - ( m_fTimeToSpawnDmgBeam - gpGlobals->curtime ) / m_fTTLChargeUp;
 		float flFactor = m_fChargeUpFactor;
 
 		if ( flFactor < sk_nihi_ff_chargeup_delay_2.GetFloat() )
@@ -250,11 +243,7 @@ void CNihiAnimeBeam::MyThink( void )
 			{
 				m_GodRaysDamage.ChangePoint( m_pLight, &m_GodRaysDamage, 1.0f );
 				m_LightDamage.Change( m_pLight, &m_LightDamage, 1.0f );
-#ifdef _MSC_VER
-				m_pLight->m_bEnabled = true;
-#else
-				if ( !m_pLight->m_bEnabled ) m_pLight->m_bEnabled.GetForModify() = true;
-#endif
+				m_pLight->m_bEnabled.Set( true );
 			}
 		}
 		SetNextThink( gpGlobals->curtime + 0.01f );
@@ -285,38 +274,36 @@ void CNihiAnimeBeam::MyThink( void )
 				return;
 			}
 
-			m_fDamageLength = m_fDamageLength + sk_nihi_ff_damagebeam_speed.GetFloat() * 0.01f;
-			m_fRadiusMdlZ = m_fDamageLength * 0.01f;
+			float flLength = m_fDamageLength + sk_nihi_ff_damagebeam_speed.GetFloat() * s_flDamageBeamInterval;
+			m_fDamageLength = flLength;
+			m_fRadiusMdlZ = flLength * 0.01f;
 
-#ifdef BMS_WIN32_SERVER
-			Vector vecForward;
-			AngleVectors( GetAbsAngles(), &vecForward, NULL, NULL );
-			VectorNormalize( vecForward );
-#else
 			QAngle angles = GetAbsAngles();
 			Vector vecForward, vecUp, vecRight;
 			AngleVectors( angles, &vecForward, &vecRight, &vecUp );
-			VectorNormalize( vecForward );
-			VectorNormalize( vecRight );
-			VectorNormalize( vecUp );
-#endif
+			vecForward.NormalizeInPlace();
+			vecRight.NormalizeInPlace();
+			vecUp.NormalizeInPlace();
 
 			Vector vecOrigin = GetAbsOrigin();
 			Vector vecEnd = vecOrigin + vecForward * m_fDamageLength;
 			float flRadius = sk_nihi_ff_damagebeam_rad.GetFloat();
 
+			Vector vecMins( 0, -flRadius, -flRadius );
+			Vector vecMaxs( m_fDamageLength, flRadius, flRadius );
 			Ray_t ray;
-			ray.Init( vecOrigin, vecEnd, Vector( 0, -flRadius, -flRadius ), Vector( m_fDamageLength, flRadius, flRadius ) );
+			ray.Init( vecOrigin, vecEnd, vecMins, vecMaxs );
 
 			CBaseEntity *pList[256];
 			int nCount = UTIL_EntitiesAlongRay( pList, 256, ray, FL_CLIENT );
+			flRadius *= flRadius;
 			for ( int i = 0; i < nCount; i++ )
 			{
 				if ( !pList[i] )
 					continue;
 
 				Vector vecDelta = pList[i]->GetAbsOrigin() - GetAbsOrigin();
-				if ( vecDelta.Length2DSqr() < flRadius * flRadius )
+				if ( vecDelta.Length2DSqr() < flRadius )
 					continue;
 
 				CTakeDamageInfo info( this, this, sk_nihi_ff_damagebeam_dmg.GetFloat(), DMG_BURN );
@@ -389,11 +376,7 @@ void CNihiAnimeBeam::Spawn( void )
 	m_pLight->m_fRange = 99999.0f;
 	m_pLight->m_fIntensity = 99999.0f;
 	m_pLight->m_tLightType = 2;
-#ifdef _MSC_VER
-	m_pLight->m_bHasShadow = true;
-#else
-	if ( !m_pLight->m_bHasShadow ) m_pLight->m_bHasShadow.GetForModify() = true;
-#endif
+	m_pLight->m_bHasShadow.Set( true );
 	m_pLight->m_tShadowLod = 2;
 	m_pLight->m_fShadowRadius = -1.0f;
 	m_pLight->m_fNearZ = 1.0f;
@@ -401,11 +384,7 @@ void CNihiAnimeBeam::Spawn( void )
 	m_pLight->m_fSlopeDepthBias = 2.0f;
 	m_pLight->m_fNormalBias = 1.0f;
 	m_pLight->m_bLightnGodRayMode = 2;
-#ifdef _MSC_VER
-	m_pLight->m_bEnableGodRays = true;
-#else
-	if ( !m_pLight->m_bEnableGodRays ) m_pLight->m_bEnableGodRays.GetForModify() = true;
-#endif
+	m_pLight->m_bEnableGodRays.Set( true );
 	m_pLight->m_fDensity = 1.0f;
 	m_pLight->m_fWeight = 1.0f;
 	m_pLight->m_fDecay = 1.0f;
@@ -437,7 +416,7 @@ void CNihiAnimeBeam::Spawn( void )
 #ifdef _MSC_VER
 	m_pLight->m_bEnableWorldSpace = true;
 #else
-	if ( !m_pLight->m_bEnableWorldSpace ) m_pLight->m_bEnableWorldSpace.GetForModify() = true;
+	m_pLight->m_bEnableWorldSpace.Set( true );
 #endif
 
 	if ( m_pLight )

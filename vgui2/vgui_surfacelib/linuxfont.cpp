@@ -220,7 +220,7 @@ static FcPattern* FontMatch(const char* type, FcType vtype, const void* value,
                 fcvalue.u.s = (FcChar8*) value;
                 break;
             case FcTypeInteger:
-#ifdef OSX
+#ifdef PLATFORM_64BITS
                 fcvalue.u.i = (int)(intptr_t)value;
 #else
                 fcvalue.u.i = (int) value;

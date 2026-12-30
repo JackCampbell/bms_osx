@@ -200,13 +200,8 @@ void CCreateMultiplayerGameServerPage::LoadMaps( const char *pszPathID )
 			*ext = 0;
 		}
 
-		if ( !Q_stricmp( mapname, "credits" ) )
+		if ( !Q_stricmp( mapname, "credits" ) || !Q_strncmp( "map", "bm_c", 3 ) )
 			goto nextFile;
-
-		if ( !Q_strncmp( "map", "bm_c", 3 ) )
-			goto nextFile;
-
-
 
 		// strip out maps that shouldn't be displayed
 		if ( hiddenMaps )

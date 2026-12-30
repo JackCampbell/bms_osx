@@ -571,12 +571,11 @@ public:
 	virtual bool	MapHasLightMapAlphaData( void );
 	virtual void	SolidMoved( IClientEntity *pSolidEnt, ICollideable *pSolidCollide, const Vector *pPrevAbsOrigin, bool accurateBboxTriggerChecks );
 	virtual void	TriggerMoved( IClientEntity *pTriggerEnt, bool accurateBboxTriggerChecks );
-#ifdef BMS_WIN32
 	virtual CSteam3Client &GetSteam3Client();
+#ifdef BMS_WIN32
 	virtual void M_Unknown152( unsigned, unsigned, unsigned ) {}
 	virtual void UpdateLights();
 #else
-	virtual bool	IsConnectedToVACSecureServer();
 	virtual void	Unknown152() {}
 	virtual void	DecayLights();
 #endif
@@ -2172,19 +2171,14 @@ void CEngineClient::TriggerMoved( IClientEntity *pTriggerEnt, bool accurateBboxT
 	CL_TriggerMoved( pTriggerEnt, accurateBboxTriggerChecks );
 }
 
-#ifdef BMS_WIN32
 CSteam3Client &CEngineClient::GetSteam3Client()
 {
 	return Steam3Client();
 }
 
+#ifdef BMS_WIN32
 void CEngineClient::UpdateLights()
 #else
-bool CEngineClient::IsConnectedToVACSecureServer()
-{
-	return Steam3Client().BGSSecure();
-}
-
 void CEngineClient::DecayLights()
 #endif
 {

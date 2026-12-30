@@ -56,6 +56,9 @@ const int nMaxCPUs = 32;
 // since the latency of integer add is almost always one cycle.
 // The Xbox 360 and PS3 CPUs are the one known exception but this code will
 // never run on them.
+#ifdef _WIN64
+extern "C" void SpinALot( int spinCount ); // SpinALot64.masm
+#else
 static void SpinALot( int spinCount )
 {
 	__asm
@@ -121,6 +124,7 @@ start:
 		jne start
 	}
 }
+#endif
 
 static LARGE_INTEGER s_QPCfrequency;
 static LARGE_INTEGER s_QPCbase;

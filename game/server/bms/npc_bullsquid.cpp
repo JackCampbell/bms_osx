@@ -133,7 +133,7 @@ private:
 	// sizeof 3784 (0xec8)
 };
 
-void CNPC_Bullsquid::Spawn()
+inline void CNPC_Bullsquid::Spawn()
 {
 	Precache();
 
@@ -171,7 +171,7 @@ void CNPC_Bullsquid::Spawn()
 	NPCInit();
 }
 
-void CNPC_Bullsquid::Precache()
+inline void CNPC_Bullsquid::Precache()
 {
 	UTIL_PrecacheOther( DetenatorIDToClassname( 7 ) );
 
@@ -188,12 +188,12 @@ void CNPC_Bullsquid::Precache()
 	BaseClass::Precache();
 }
 
-Class_T CNPC_Bullsquid::Classify()
+inline Class_T CNPC_Bullsquid::Classify()
 {
 	return CLASS_ALIEN_PREDATOR;
 }
 
-bool CNPC_Bullsquid::PassesDamageFilter( CTakeDamageInfo const& a0 )
+inline bool CNPC_Bullsquid::PassesDamageFilter( CTakeDamageInfo const& a0 )
 {
 	if ( a0.GetAttacker() == this )
 		return false;
@@ -201,12 +201,12 @@ bool CNPC_Bullsquid::PassesDamageFilter( CTakeDamageInfo const& a0 )
 	return BaseClass::PassesDamageFilter( a0 );
 }
 
-float CNPC_Bullsquid::GetIdealAccel() const
+inline float CNPC_Bullsquid::GetIdealAccel() const
 {
 	return GetIdealSpeed();
 }
 
-void CNPC_Bullsquid::HandleAnimEvent( animevent_t* pEvent )
+inline void CNPC_Bullsquid::HandleAnimEvent( animevent_t* pEvent )
 {
 	int nEvent = pEvent->Event();
 	if ( nEvent == AE_SQUID_RANGE_ATTACK1 )
@@ -219,12 +219,7 @@ void CNPC_Bullsquid::HandleAnimEvent( animevent_t* pEvent )
 
 			for ( int i = 0; i < sk_bullsquid_spit_amount.GetInt(); i++ )
 			{
-				float flLargeCount = sk_bullsquid_spit_amount.GetFloat() * 0.25f;
-				const char *pszModel = ( i > flLargeCount ) ? "models/spitball_small.mdl" : "models/spitball_large.mdl";
-				const Vector &vecSpread = sk_bullsquid_spit_cone.GetVector();
-				Vector vecVelocity = manipulator.ApplySpread( vecSpread ) * flVelocity;
-
-				FireSpit( pszModel, vecVelocity );
+				FireSpit( ( i > sk_bullsquid_spit_amount.GetFloat() * 0.25f ) ? "models/spitball_small.mdl" : "models/spitball_large.mdl", manipulator.ApplySpread( sk_bullsquid_spit_cone.GetVector() ) * flVelocity );
 			}
 		}
 	}
@@ -300,7 +295,7 @@ void CNPC_Bullsquid::FireSpit( const char *pszModel, const Vector &vecVelocity )
 #undef FireSpit
 #endif
 
-int CNPC_Bullsquid::OnTakeDamage_Alive( CTakeDamageInfo const& a0 )
+inline int CNPC_Bullsquid::OnTakeDamage_Alive( CTakeDamageInfo const& a0 )
 {
 	CTakeDamageInfo info = a0;
 
@@ -322,19 +317,19 @@ int CNPC_Bullsquid::OnTakeDamage_Alive( CTakeDamageInfo const& a0 )
 	return BaseClass::OnTakeDamage_Alive( info );
 }
 
-bool CNPC_Bullsquid::ShouldKnowOfVictimsDeath( CBaseEntity* a0 )
+inline bool CNPC_Bullsquid::ShouldKnowOfVictimsDeath( CBaseEntity* a0 )
 {
 	return IRelationType( a0 ) == D_HT;
 }
 
-int CNPC_Bullsquid::SelectSchedule()
+inline int CNPC_Bullsquid::SelectSchedule()
 {
 	BehaviorSelectSchedule();
 
 	return BaseClass::SelectSchedule();
 }
 
-int CNPC_Bullsquid::SelectFailSchedule( int a0, int a1, int a2 )
+inline int CNPC_Bullsquid::SelectFailSchedule( int a0, int a1, int a2 )
 {
 	if ( m_hBlocker && IsPathTaskFailure( (AI_TaskFailureCode_t)a2 ) )
 	{
@@ -357,7 +352,7 @@ int CNPC_Bullsquid::SelectFailSchedule( int a0, int a1, int a2 )
 	return BaseClass::SelectFailSchedule( a0, a1, a2 );
 }
 
-int CNPC_Bullsquid::TranslateSchedule( int a0 )
+inline int CNPC_Bullsquid::TranslateSchedule( int a0 )
 {
 	switch ( a0 )
 	{
@@ -374,14 +369,14 @@ int CNPC_Bullsquid::TranslateSchedule( int a0 )
 	return BaseClass::TranslateSchedule( a0 );
 }
 
-bool CNPC_Bullsquid::OnBehaviorChangeStatus( CAI_BehaviorBase* a0, bool a1 )
+inline bool CNPC_Bullsquid::OnBehaviorChangeStatus( CAI_BehaviorBase* a0, bool a1 )
 {
 	if ( dynamic_cast<CAI_DrowningBehavior *>( a0 ) )
 		return true;
 	return false;
 }
 
-void CNPC_Bullsquid::RemoveIgnoredConditions()
+inline void CNPC_Bullsquid::RemoveIgnoredConditions()
 {
 	if ( m_NPCState == NPC_STATE_COMBAT )
 	{
@@ -391,42 +386,42 @@ void CNPC_Bullsquid::RemoveIgnoredConditions()
 	BaseClass::RemoveIgnoredConditions();
 }
 
-int CNPC_Bullsquid::GetSoundInterests()
+inline int CNPC_Bullsquid::GetSoundInterests()
 {
 	return BaseClass::GetSoundInterests() | SOUND_CARCASS | SOUND_MEAT | SOUND_GARBAGE;
 }
 
-float CNPC_Bullsquid::HearingSensitivity()
+inline float CNPC_Bullsquid::HearingSensitivity()
 {
 	return 2.0f;
 }
 
-void CNPC_Bullsquid::DeathSound( CTakeDamageInfo const& a0 )
+inline void CNPC_Bullsquid::DeathSound( CTakeDamageInfo const& a0 )
 {
 	EmitSound( "npc_bullsquid.Die" );
 }
 
-void CNPC_Bullsquid::AlertSound()
+inline void CNPC_Bullsquid::AlertSound()
 {
 	EmitSound( "npc_bullsquid.Alert" );
 }
 
-void CNPC_Bullsquid::IdleSound()
+inline void CNPC_Bullsquid::IdleSound()
 {
 	EmitSound( "npc_bullsquid.Idle" );
 }
 
-void CNPC_Bullsquid::PainSound( CTakeDamageInfo const& a0 )
+inline void CNPC_Bullsquid::PainSound( CTakeDamageInfo const& a0 )
 {
 	EmitSound( "npc_bullsquid.Pain" );
 }
 
-float CNPC_Bullsquid::MaxYawSpeed()
+inline float CNPC_Bullsquid::MaxYawSpeed()
 {
 	return sk_bullsquid_turn_rate.GetFloat() * ( m_NPCState == NPC_STATE_COMBAT ? 2.0f : 1.0f );
 }
 
-bool CNPC_Bullsquid::OnObstructionPreSteer( AILocalMoveGoal_t* a0, float a1, AIMoveResult_t* a2 )
+inline bool CNPC_Bullsquid::OnObstructionPreSteer( AILocalMoveGoal_t* a0, float a1, AIMoveResult_t* a2 )
 {
 	if ( a0->directTrace.pObstruction )
 	{
@@ -440,7 +435,7 @@ bool CNPC_Bullsquid::OnObstructionPreSteer( AILocalMoveGoal_t* a0, float a1, AIM
 	return BaseClass::OnObstructionPreSteer( a0, a1, a2 );
 }
 
-int CNPC_Bullsquid::RangeAttack1Conditions( float a0, float a1 )
+inline int CNPC_Bullsquid::RangeAttack1Conditions( float a0, float a1 )
 {
 #ifdef _MSC_VER
 	if ( GetEnemy() && GetEnemy()->Classify() == CLASS_ALIEN_PREY )
@@ -473,7 +468,7 @@ int CNPC_Bullsquid::RangeAttack1Conditions( float a0, float a1 )
 #endif
 }
 
-int CNPC_Bullsquid::MeleeAttack1Conditions( float a0, float a1 )
+inline int CNPC_Bullsquid::MeleeAttack1Conditions( float a0, float a1 )
 {
 	if ( GetEnemy() && GetEnemy()->Classify() == CLASS_ALIEN_PREY )
 		return COND_NONE;
@@ -495,7 +490,7 @@ int CNPC_Bullsquid::MeleeAttack1Conditions( float a0, float a1 )
 	return COND_NONE;
 }
 
-int CNPC_Bullsquid::MeleeAttack2Conditions( float a0, float a1 )
+inline int CNPC_Bullsquid::MeleeAttack2Conditions( float a0, float a1 )
 {
 #ifdef _MSC_VER
 	if ( !( a1 > sk_bullsquid_bite_range.GetFloat() ) && !( a0 < 0.3 ) )
@@ -513,7 +508,7 @@ int CNPC_Bullsquid::MeleeAttack2Conditions( float a0, float a1 )
 #endif
 }
 
-float CNPC_Bullsquid::InnateRange1MinRange()
+inline float CNPC_Bullsquid::InnateRange1MinRange()
 {
 	if ( m_eBullsquidType == 1 )
 		return 1;
@@ -521,7 +516,7 @@ float CNPC_Bullsquid::InnateRange1MinRange()
 	return sk_bullsquid_whip_range.GetFloat();
 }
 
-float CNPC_Bullsquid::InnateRange1MaxRange()
+inline float CNPC_Bullsquid::InnateRange1MaxRange()
 {
 	if ( m_eBullsquidType == 1 )
 		return 5.0f;
@@ -529,11 +524,11 @@ float CNPC_Bullsquid::InnateRange1MaxRange()
 	return sk_bullsquid_spit_range.GetFloat();
 }
 
-void CNPC_Bullsquid::SetTurnActivity()
+inline void CNPC_Bullsquid::SetTurnActivity()
 {
 }
 
-bool CNPC_Bullsquid::UpdateTurnGesture()
+inline bool CNPC_Bullsquid::UpdateTurnGesture()
 {
 	if ( GetMotor()->DeltaIdealYaw() < 0 )
 	{
@@ -558,7 +553,7 @@ bool CNPC_Bullsquid::UpdateTurnGesture()
 	return true;
 }
 
-bool CNPC_Bullsquid::InnateWeaponLOSCondition( Vector const& ownerPos, Vector const& targetPos, bool bSetConditions )
+inline bool CNPC_Bullsquid::InnateWeaponLOSCondition( Vector const& ownerPos, Vector const& targetPos, bool bSetConditions )
 {
 	if ( !IsCurSchedule( SCHED_SQUID_BASH ) )
 	{
@@ -607,7 +602,7 @@ bool CNPC_Bullsquid::InnateWeaponLOSCondition( Vector const& ownerPos, Vector co
 	return false;
 }
 
-bool CNPC_Bullsquid::CreateBehaviors()
+inline bool CNPC_Bullsquid::CreateBehaviors()
 {
 	AddBehavior( &m_DrowningBehavior );
 	AddBehavior( &m_EatBehavior );
@@ -616,7 +611,7 @@ bool CNPC_Bullsquid::CreateBehaviors()
 	return BaseClass::CreateBehaviors();
 }
 
-bool CNPC_Bullsquid::OnInsufficientStopDist( AILocalMoveGoal_t* a0, float a1, AIMoveResult_t* a2 )
+inline bool CNPC_Bullsquid::OnInsufficientStopDist( AILocalMoveGoal_t* a0, float a1, AIMoveResult_t* a2 )
 {
 	if ( a0->directTrace.fStatus == AIMR_BLOCKED_ENTITY && a0->directTrace.pObstruction )
 	{
@@ -630,7 +625,7 @@ bool CNPC_Bullsquid::OnInsufficientStopDist( AILocalMoveGoal_t* a0, float a1, AI
 	return false;
 }
 
-void CNPC_Bullsquid::InputAssault( inputdata_t &inputdata )
+inline void CNPC_Bullsquid::InputAssault( inputdata_t &inputdata )
 {
 	m_AssaultBehavior.SetParameters( AllocPooledString( inputdata.value.String() ), CUE_DONT_WAIT, RALLY_POINT_SELECT_DEFAULT );
 }

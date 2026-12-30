@@ -2297,7 +2297,6 @@ int RichText::GetStartDrawIndex(int &lineBreakIndexIndex)
 	{
 #ifdef _MSC_VER
 		startLine = m_LineBreaks.Count() - 1;
-		lineBreakIndexIndex = startLine;
 		if ( startLine < 0 )
 		{
 			lineBreakIndexIndex = 0;
@@ -2621,7 +2620,7 @@ int RichText::ParseTextStringForUrls( const char *text, int startPos, char *pchU
 			// get the url
 			i += Q_strlen( "<a href=" );
 			const char *pchURLEnd = Q_strstr( text + i, ">" );
-#ifdef OSX
+#ifdef PLATFORM_64BITS
 			Q_strncpy( pchURL, text + i, min( (int)( pchURLEnd - text - i + 1 ), cchURL ) );
 #else
 			Q_strncpy( pchURL, text + i, min( pchURLEnd - text - i + 1, cchURL ) );
@@ -2630,7 +2629,7 @@ int RichText::ParseTextStringForUrls( const char *text, int startPos, char *pchU
             
 			// get the url text
 			pchURLEnd = Q_strstr( text, "</a>" );
-#ifdef OSX
+#ifdef PLATFORM_64BITS
 			Q_strncpy( pchURLText, text + i, min( (int)( pchURLEnd - text - i + 1 ), cchURLText ) );
 #else
 			Q_strncpy( pchURLText, text + i, min( pchURLEnd - text - i + 1, cchURLText ) );

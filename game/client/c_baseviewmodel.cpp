@@ -45,6 +45,11 @@
 
 void PostToolMessage( HTOOLHANDLE hEntity, KeyValues *msg );
 
+bool C_BaseViewModel::IsViewModel() const
+{
+	return true;
+}
+
 void FormatViewModelAttachment( Vector &vOrigin, bool bInverse )
 {
 	// Presumably, SetUpView has been called so we know our FOV and render origin.
@@ -100,11 +105,6 @@ void C_BaseViewModel::FormatViewModelAttachment( int nAttachment, matrix3x4_t &a
 	PositionMatrix( vecOrigin, attachmentToWorld );
 }
 
-
-bool C_BaseViewModel::IsViewModel() const
-{
-	return true;
-}
 
 void C_BaseViewModel::UncorrectViewModelAttachment( Vector &vOrigin )
 {
@@ -473,6 +473,11 @@ void C_BaseViewModel::PostDataUpdate( DataUpdateType_t updateType )
 	OnLatchInterpolatedVariables( LATCH_ANIMATION_VAR );
 }
 
+
+C_BasePlayer *C_BaseViewModel::GetPredictionOwner()
+{
+	return ToBasePlayer( GetOwner() );
+}
 
 //-----------------------------------------------------------------------------
 // Purpose: Add entity to visible view models list

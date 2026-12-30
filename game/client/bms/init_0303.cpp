@@ -19,13 +19,13 @@
 #include "vgui/IScheme.h"
 #include "vgui/ILocalize.h"
 #include "mathlib/vector4d.h"
+#include "clientmode_bmsnormal.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
 using namespace vgui;
 
-extern IClientMode *GetClientModeNormal();
 
 // Layout stand-in for C_BlackMesaPlayer's embedded CBlackMesaJumpData (+0x1700) until the client
 // player class exists
@@ -47,7 +47,7 @@ class CHudLongJumpImpactCompensation : public CHudElement, public vgui::Panel
 	DECLARE_CLASS_SIMPLE( CHudLongJumpImpactCompensation, CHudElement );
 
 public:
-	CHudLongJumpImpactCompensation( const char *pElementName ) : CHudElement( pElementName ), vgui::Panel( GetClientModeNormal()->GetViewport(), pElementName )
+	CHudLongJumpImpactCompensation( const char *pElementName ) : CHudElement( pElementName ), vgui::Panel( GetClientModeBlackMesaNormal()->GetViewport(), pElementName )
 	{
 		m_bTriggered = false;
 		m_flDuration = 1.5f;
@@ -62,6 +62,15 @@ public:
 		m_bTriggered = false;
 	}
 
+	virtual void ApplySchemeSettings( IScheme *pScheme )
+	{
+		vgui::Panel::ApplySchemeSettings( pScheme );
+		HScheme hClientScheme = scheme()->GetScheme( "ClientScheme" );
+	IScheme *pClientScheme = scheme()->GetIScheme( hClientScheme );
+		m_hFont = pClientScheme->GetFont( "Default" );
+		m_clrText = GetSchemeColor( "OrangeBright", m_clrText, pClientScheme );
+	}
+
 	virtual void Paint()
 	{
 		int alpha = RemapVal( gpGlobals->curtime, m_flStartTime + m_flDuration, m_flStartTime, 0.0f, 255.0f );
@@ -71,15 +80,6 @@ public:
 		const wchar_t *pwszHint = g_pVGuiLocalize->Find( "#BMS_Hint_LandingJets" );
 		if ( pwszHint )
 			surface()->DrawUnicodeString( pwszHint );
-	}
-
-	virtual void ApplySchemeSettings( IScheme *pScheme )
-	{
-		vgui::Panel::ApplySchemeSettings( pScheme );
-		HScheme hClientScheme = scheme()->GetScheme( "ClientScheme" );
-	IScheme *pClientScheme = scheme()->GetIScheme( hClientScheme );
-		m_hFont = pClientScheme->GetFont( "Default" );
-		m_clrText = GetSchemeColor( "OrangeBright", m_clrText, pClientScheme );
 	}
 
 	virtual bool ShouldDraw()
@@ -114,8 +114,6 @@ public:
 	float		m_flDuration;
 };
 
-DECLARE_HUDELEMENT( CHudLongJumpImpactCompensation );
-
 class CHudLongJump : public CHudElement, public vgui::Panel
 {
 	DECLARE_CLASS_SIMPLE( CHudLongJump, CHudElement );
@@ -141,6 +139,7 @@ private:
 };
 
 DECLARE_HUDELEMENT( CHudLongJump );
+DECLARE_HUDELEMENT( CHudLongJumpImpactCompensation );
 
 void CHudLongJump::ApplySchemeSettings( IScheme *pScheme )
 {
@@ -210,11 +209,7 @@ void CHudLongJump::Paint()
 	const float flThird = 100.0f / 3.0f;
 	const float flFull = flThird - 0.01f;
 	float flCharge3 = ( flCharge > 2.0f * flThird ) ? ( flCharge - 2.0f * flThird ) : 0.0f;
-	float flCharge2 = 0.0f;
-	if ( flCharge > flThird )
-	{
-		flCharge2 = ( flCharge < 2.0f * flThird ) ? ( flCharge - flThird ) : flThird;
-	}
+	float flCharge2 = ( flCharge > flThird ) ? ( ( flCharge < 2.0f * flThird ) ? ( flCharge - flThird ) : flThird ) : 0.0f;
 	flCharge = MIN( flCharge, flThird );
 
 	Color clr3 = flCharge3 >= flFull ? clrTeam : m_clrDim;
@@ -262,7 +257,7 @@ void HudLongJumpBootUp()
 		pElement->BootUp();
 }
 
-CHudLongJump::CHudLongJump( const char *pElementName ) : CHudElement( pElementName ), vgui::Panel( GetClientModeNormal()->GetViewport(), pElementName )
+CHudLongJump::CHudLongJump( const char *pElementName ) : CHudElement( pElementName ), vgui::Panel( GetClientModeBlackMesaNormal()->GetViewport(), pElementName )
 {
 	m_bDenied = false;
 	UnregisterForRenderGroup( "nopostprocess" );

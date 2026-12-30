@@ -90,38 +90,8 @@ public:
 		return true;
 	}
 
-#ifndef CLIENT_DLL
 	void			UpdatePlacement( void )
 	{
-		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
-		if ( pPlayer )
-		{
-			trace_t tr;
-			tr.startpos = pPlayer->Weapon_ShootPosition();
-			tr.endpos = tr.startpos + pPlayer->GetAutoaimVector( 1.0f ) * 64;
-			UTIL_TraceLine( tr.startpos, tr.endpos, MASK_SHOT, pPlayer, COLLISION_GROUP_NONE, &tr );
-
-			if ( !CanPlaceOnEntity( tr.m_pEnt ) )
-			{
-				Lower();
-				pPlayer->m_nButtons &= ~IN_ATTACK;
-			}
-			else
-			{
-				Ready();
-				m_vecPlacementOrigin = tr.endpos;
-				VectorAngles( tr.plane.normal, m_vecPlacementAngles );
-			}
-#line 95
-		}
-	}
-#endif
-#endif
-
-	virtual void	ItemPostFrame( void )
-	{
-#ifdef _MSC_VER
-#ifdef CLIENT_DLL
 		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
 		if ( pPlayer )
 		{
@@ -135,19 +105,22 @@ public:
 				Ready();
 				m_vecPlacementOrigin = tr.endpos;
 				VectorAngles( tr.plane.normal, m_vecPlacementAngles );
-				return;
 			}
 			else
 			{
 				Lower();
 				pPlayer->m_nButtons &= ~IN_ATTACK;
-				return;
 			}
+#line 95
 		}
-#else
+	}
+#endif
+
+	virtual void	ItemPostFrame( void )
+	{
+#ifdef _MSC_VER
 		UpdatePlacement();
 		BaseClass::ItemPostFrame();
-#endif
 #else
 		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
 		if ( pPlayer )

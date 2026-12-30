@@ -149,7 +149,12 @@ private:
 	void OnLevelCommand( int nLevel );
 	FORCEINLINE void UpdateButtons()
 	{
+#ifdef PLATFORM_64BITS
+		for ( int i = TRAM_LEVEL_NEUTRAL; i < TRAM_LEVEL_COUNT; i++ )
+#else
 		for ( int i = TRAM_LEVEL_NEUTRAL; i <= TRAM_LEVEL_COUNT; i++ )
+#endif
+#line 153
 		{
 			if ( m_pLevelButtons[i - 1] )
 				m_pLevelButtons[i - 1]->m_bSelected = ( i == m_nLevel );
@@ -357,12 +362,12 @@ inline void CTramControlScreen::OnLevelCommand( int nLevel )
 	}
 }
 
-#ifdef LINUX
+#if defined( LINUX ) && !defined( PLATFORM_64BITS )
 static_assert( offsetof( C_BMS_FuncTrackTrain, m_flSpeed ) == 0x698, "DT_BMS_FuncTrackTrain" );
 #endif
-#ifdef LINUX
+#if defined( LINUX ) && !defined( PLATFORM_64BITS )
 static_assert( sizeof( C_TramScreen ) == 0x724, "retail C_BaseEntity::operator new size" );
 #endif
-#ifdef LINUX
+#if defined( LINUX ) && !defined( PLATFORM_64BITS )
 static_assert( sizeof( CTramControlScreen ) == 0x204, "retail operator new size" );
 #endif

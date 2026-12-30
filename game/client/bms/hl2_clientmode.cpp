@@ -16,7 +16,9 @@
 #include "spectatorgui.h"
 #include "viewport_panel_names.h"
 #include "c_bms_player.h"
+#ifdef PLATFORM_64BITS
 #include "bms_weapon_base.h"
+#endif
 #include "cdll_bounded_cvars.h"
 #include "materialsystem/imaterialsystemhardwareconfig.h"
 #include <vgui/IInput.h>
@@ -74,6 +76,20 @@ private:
 };
 #endif
 
+#ifndef PLATFORM_64BITS
+// C_BaseCombatWeapon::GetWeaponFov() by its retail vtable slot; including bms_weapon_base.h changes this file's code
+FORCEINLINE float BmsGetWeaponFov( C_BlackMesaBaseWeapon *pWeapon )
+{
+#ifdef _MSC_VER
+	typedef float ( __thiscall *GetWeaponFovFn_t )( C_BlackMesaBaseWeapon * );
+	return ( *(GetWeaponFovFn_t **)pWeapon )[348]( pWeapon );
+#else
+	typedef float ( *GetWeaponFovFn_t )( C_BlackMesaBaseWeapon * );
+	return ( *(GetWeaponFovFn_t **)pWeapon )[413]( pWeapon );
+#endif
+}
+#endif
+
 //-----------------------------------------------------------------------------
 // Purpose: this is the viewport that contains all the hud elements
 //-----------------------------------------------------------------------------
@@ -119,6 +135,32 @@ protected:
 	}
 };
 
+inline void ClientModeBlackMesaNormal::PostProcessMgr_t::Update( float flFrameTime )
+{
+	for ( int i = BMS_POSTPROCESS_COUNT - 1; i >= 0; i-- )
+	{
+		PostProcessChannel_t &channel = m_Channels[i];
+
+		channel.m_flValue = 0.0f;
+		for ( int j = channel.m_Values.Count() - 1; j >= 0; j-- )
+		{
+			channel.m_flValue += channel.m_Values[j];
+		}
+
+		for ( int j = channel.m_Fades.Count() - 1; j >= 0; j-- )
+		{
+			channel.m_Fades[j].m_flTimeLeft -= flFrameTime;
+
+			channel.m_flValue = fpmax( channel.m_flValue, RemapValClamped( channel.m_Fades[j].m_flTimeLeft, 0.0f, channel.m_Fades[j].m_flDuration, channel.m_Fades[j].m_flEnd, channel.m_Fades[j].m_flStart ) );
+
+			if ( channel.m_Fades[j].m_flTimeLeft <= 0.0f )
+			{
+				channel.m_Fades.FastRemove( j );
+			}
+		}
+	}
+}
+
 int ClientModeBlackMesaNormal::HudElementKeyInput( int down, ButtonCode_t keynum, const char *pszCurrentBinding )
 {
 	return 1;
@@ -140,7 +182,11 @@ void ClientModeBlackMesaNormal::SetMapName( wchar_t *name )
 
 void ClientModeBlackMesaNormal::InitViewport()
 {
+#ifdef PLATFORM_64BITS
 	m_pViewport = new CHudViewport();
+#else
+	m_pViewport = new CHudViewport;
+#endif
 	m_pViewport->Start( gameuifuncs, gameeventmanager );
 }
 
@@ -157,7 +203,11 @@ ConVar mat_dof_blur_cutoff_depth( "mat_dof_blur_cutoff_depth", "0.9", FCVAR_CHEA
 
 IClientMode *g_pClientMode = NULL;
 
+#ifdef BMS_WIN32
+static CDllDemandLoader g_GameUI( "GameUI" );
+#else
 static CDllDemandLoader g_GameUI( "gameui" );
+#endif
 
 ConVar cl_viewmodelfov( "cl_viewmodelfov", "50", FCVAR_DEVELOPMENTONLY );
 
@@ -173,7 +223,11 @@ float ClientModeBlackMesaNormal::GetViewModelFOV( void )
 	{
 		C_BlackMesaBaseWeapon *pWeapon = pPlayer->GetActiveBlackMesaWeapon();
 		if ( pWeapon )
+#ifdef PLATFORM_64BITS
 			return pWeapon->GetWeaponFov();
+#else
+			return BmsGetWeaponFov( pWeapon );
+#endif
 	}
 
 	return 75.0f;
@@ -184,12 +238,12 @@ void __MsgFunc_Geiger( bf_read &msg )
 	g_ClientModeNormal.m_flGeigerRange = msg.ReadByte() << 2;
 }
 
-IClientMode *GetClientModeNormal()
+ClientModeBlackMesaNormal *GetClientModeBlackMesaNormal()
 {
 	return &g_ClientModeNormal;
 }
 
-ClientModeBlackMesaNormal *GetClientModeBlackMesaNormal()
+IClientMode *GetClientModeNormal()
 {
 	return &g_ClientModeNormal;
 }
@@ -283,39 +337,9 @@ void ClientModeBlackMesaNormal::UpdateGeiger( float flFrameTime )
 		m_flGeigerRangeCurrent += ( flDelta > 0.0f ? flRate : -flRate );
 	}
 
-	float flAmount = clamp( ( m_flGeigerRangeCurrent - 1000.0f ) * -0.001f, 0.0f, 1.0f );
+	float flAmount = RemapValClamped( m_flGeigerRangeCurrent, 1000.0f, 0.0f, 0.0f, 1.0f );
 	m_PostProcess[BMS_POSTPROCESS_GEIGER_NOISE].SetValue( 1, flAmount * 2.0f );
 	m_PostProcess[BMS_POSTPROCESS_GEIGER_GRAIN].SetValue( 1, Lerp( flAmount, 0.2f, 0.6f ) );
-}
-
-#ifdef _MSC_VER
-void ClientModeBlackMesaNormal::PostProcessMgr_t::Update( float flFrameTime )
-{
-	for ( int i = BMS_POSTPROCESS_COUNT - 1; i >= 0; i-- )
-	{
-		PostProcessChannel_t &channel = m_Channels[i];
-
-		channel.m_flValue = 0.0f;
-		for ( int j = channel.m_Values.Count() - 1; j >= 0; j-- )
-		{
-			channel.m_flValue += channel.m_Values[j];
-		}
-
-		for ( int j = channel.m_Fades.Count() - 1; j >= 0; j-- )
-		{
-			channel.m_Fades[j].m_flTimeLeft -= flFrameTime;
-
-			if ( !( channel.m_flValue > RemapValClamped( channel.m_Fades[j].m_flTimeLeft, 0.0f, channel.m_Fades[j].m_flDuration, channel.m_Fades[j].m_flEnd, channel.m_Fades[j].m_flStart ) ) )
-			{
-				channel.m_flValue = RemapValClamped( channel.m_Fades[j].m_flTimeLeft, 0.0f, channel.m_Fades[j].m_flDuration, channel.m_Fades[j].m_flEnd, channel.m_Fades[j].m_flStart );
-			}
-
-			if ( channel.m_Fades[j].m_flTimeLeft <= 0.0f )
-			{
-				channel.m_Fades.FastRemove( j );
-			}
-		}
-	}
 }
 
 void ClientModeBlackMesaNormal::UpdatePostProcess( void )
@@ -336,58 +360,6 @@ void ClientModeBlackMesaNormal::UpdatePostProcess( void )
 	UpdateGeiger( flFrameTime );
 	m_PostProcess.Update( flFrameTime );
 }
-#else
-void ClientModeBlackMesaNormal::UpdatePostProcess( void )
-{
-	if ( g_pMaterialSystemHardwareConfig->GetDXSupportLevel() < 90 )
-	{
-		for ( int i = BMS_POSTPROCESS_COUNT - 1; i >= 0; i-- )
-		{
-			m_PostProcess[i].m_Fades.RemoveAll();
-			m_PostProcess[i].m_Values.RemoveAll();
-		}
-		return;
-	}
-
-	if ( !GetLocalOrObservedPlayer() )
-	{
-		for ( int i = BMS_POSTPROCESS_COUNT - 1; i >= 0; i-- )
-		{
-			m_PostProcess[i].m_Fades.RemoveAll();
-			m_PostProcess[i].m_Values.RemoveAll();
-		}
-		return;
-	}
-
-	float flFrameTime = MAX( gpGlobals->frametime, 1e-6f );
-	UpdateGeiger( flFrameTime );
-
-	for ( int i = BMS_POSTPROCESS_COUNT - 1; i >= 0; i-- )
-	{
-		PostProcessChannel_t &channel = m_PostProcess[i];
-
-		channel.m_flValue = 0.0f;
-		for ( int j = channel.m_Values.Count() - 1; j >= 0; j-- )
-		{
-			channel.m_flValue += channel.m_Values[j];
-		}
-
-		for ( int j = channel.m_Fades.Count() - 1; j >= 0; j-- )
-		{
-			channel.m_Fades[j].m_flTimeLeft -= flFrameTime;
-
-			float flCur = channel.m_flValue;
-			float flFade = RemapValClamped( channel.m_Fades[j].m_flTimeLeft, 0.0f, channel.m_Fades[j].m_flDuration, channel.m_Fades[j].m_flEnd, channel.m_Fades[j].m_flStart );
-			channel.m_flValue = MAX( flFade, flCur );
-
-			if ( channel.m_Fades[j].m_flTimeLeft <= 0.0f )
-			{
-				channel.m_Fades.FastRemove( j );
-			}
-		}
-	}
-}
-#endif
 
 void ClientModeBlackMesaNormal::Init()
 {

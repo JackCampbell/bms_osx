@@ -1945,10 +1945,9 @@ void CVPC::SetMacrosAndConditionals()
 		SetMacro( "POSIX", "1", true );
 		SetMacro( "_POSIX", "1", true );
 
-		const char *str3264 = IsLinux32 ? "" : "64";
 		const char *strSrv = m_bAppendSrvToDedicated ? "_srv" : "";
-		CFmtStrN<128> strDso( "%s%s.so", strSrv, str3264 );
-		CFmtStrN<128> strLib( "%s%s.a", strSrv, str3264 );
+		CFmtStrN<128> strDso( "%s.so", strSrv );
+		CFmtStrN<128> strLib( "%s.a", strSrv );
 
 		SetMacro( "_DLL_EXT", strDso.Access(), true );
 		SetMacro( "_IMPLIB_EXT", strDso.Access(), false );

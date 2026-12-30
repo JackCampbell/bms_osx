@@ -24,10 +24,13 @@ public:
 
 ConVar bm_sheen_framerate( "bm_sheen_framerate", "25", FCVAR_HIDDEN, "Set Sheen Frame Rate" );
 
-class CProxyAnimatedWeaponSheen : public CBaseAnimatedTextureProxy, public CAutoGameSystem
+class CProxyAnimatedWeaponSheen : public CBaseAnimatedTextureProxy, private CAutoGameSystem
 {
 public:
 	CProxyAnimatedWeaponSheen() : CAutoGameSystem( "CProxyAnimatedWeaponSheen" ) {}
+#ifdef _MSC_VER
+	virtual ~CProxyAnimatedWeaponSheen() {}
+#endif
 
 	virtual bool Init( IMaterial *pMaterial, KeyValues *pKeyValues );
 	virtual void OnBind( void *pC_BaseEntity );
@@ -67,7 +70,8 @@ void CProxyAnimatedWeaponSheen::OnBind( void *pC_BaseEntity )
 
 	IClientRenderable *pRenderable = (IClientRenderable *)pC_BaseEntity;
 	C_BaseEntity *pEntity = pRenderable->GetIClientUnknown()->GetBaseEntity();
-	if ( !dynamic_cast< C_BasePickup * >( pEntity ) || gpGlobals->curtime < m_flSheenStartTime )
+	C_BasePickup *pPickup = dynamic_cast< C_BasePickup * >( pEntity );
+	if ( !pPickup || gpGlobals->curtime < m_flSheenStartTime )
 	{
 		ClearSheen();
 		return;
@@ -81,11 +85,11 @@ void CProxyAnimatedWeaponSheen::OnBind( void *pC_BaseEntity )
 		float flSizeZ = maxs.z - mins.z;
 		float flSizeY = maxs.y - mins.y;
 
-		m_flMaskOffsetX = mins.x;
 		m_flMaskScaleX = flSizeX;
+		m_flMaskOffsetX = mins.x;
+		m_flMaskScaleY = flSizeZ;
 		m_flMaskOffsetY = mins.z;
 		m_nMaskDirection = 0;
-		m_flMaskScaleY = flSizeZ;
 		if ( flSizeY > m_flMaskScaleX )
 		{
 			m_flMaskScaleX = flSizeY;

@@ -4,7 +4,13 @@
 //
 //=============================================================================//
 
-#include "audio_pch.h"
+#include "mathlib/mathlib.h"
+#include "tier1/strtools.h"
+#include "sound.h"
+#include "sound_private.h"
+#include "snd_audio_source.h"
+#include "snd_channels.h"
+#include "snd_sfx.h"
 #include "engine/IEngineMixer.h"
 #include "tier1/interface.h"
 
@@ -26,9 +32,9 @@ public:
 	virtual int GetSampleRate();
 #else
 	virtual int GetSamplePosition();
-	virtual int GetSampleRate();
-	virtual float GetPlaybackRate();
 	virtual int GetSampleCount();
+	virtual float GetPlaybackRate();
+	virtual int GetSampleRate();
 #endif
 	virtual bool IsValid();
 

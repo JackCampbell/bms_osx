@@ -39,7 +39,7 @@ TimeBasedDamage_t g_timedBasedDamage[CDMG_TIMEBASED] =
 };
 #endif
 #line 28
-static const char *s_szWeaponClassNames[WEAPON_MAX] =
+const char *s_szWeaponClassNames[WEAPON_MAX] =
 {
 	"weapon_357",
 	"weapon_crossbow",
@@ -59,7 +59,7 @@ static const char *s_szWeaponClassNames[WEAPON_MAX] =
 	"weapon_assassin_glock",
 };
 
-static const char *s_szItemClassNames[ITEM_MAX] =
+const char *s_szItemClassNames[ITEM_MAX] =
 {
 	"item_ammo_glock",
 	"item_ammo_mp5",
@@ -93,7 +93,7 @@ static const char *s_szItemClassNames[ITEM_MAX] =
 	NULL,
 };
 
-static const char *s_szAmmoNames[AMMO_MAX] =
+const char *s_szAmmoNames[AMMO_MAX] =
 {
 	"default",
 	"9mm",
@@ -114,7 +114,7 @@ static const char *s_szAmmoNames[AMMO_MAX] =
 	"SniperPenetratedRound",
 };
 
-static const char *s_szDetenatorClassNames[DETENATOR_MAX] =
+const char *s_szDetenatorClassNames[DETENATOR_MAX] =
 {
 	"grenade_mp5_contact",
 	"grenade_frag",
@@ -229,7 +229,9 @@ bool BlackMesaGlobalShouldCollide( int collisionGroup0, int collisionGroup1 )
 	if ( collisionGroup0 > collisionGroup1 )
 	{
 		// swap so that lowest is always first
-		::V_swap( collisionGroup0, collisionGroup1 );
+		int tmp = collisionGroup0;
+		collisionGroup0 = collisionGroup1;
+		collisionGroup1 = tmp;
 	}
 
 	if ( ( collisionGroup0 == BMSCOLLISION_GROUP_GONARCH || collisionGroup0 == BMSCOLLISION_GROUP_21 ) &&
@@ -429,8 +431,8 @@ static const tokenset_t< unsigned int > s_damageClassNames[] =
 	{ "REMOVENORAGDOLL",		(1 << 23) },
 	{ "PLASMA",					DMG_PLASMA },
 	{ NULL,						DMG_AIRBOAT },
-#ifdef BMS_SCOUT_GAME_SERVER
-	// Scout retains the high bits after the null name. Both lookups stop at AIRBOAT.
+#if defined( BMS_SCOUT_GAME_SERVER ) || defined( OSX ) || ( defined( LINUX ) && defined( PLATFORM_64BITS ) ) || ( defined( CLIENT_DLL ) && ( defined( _MSC_VER ) || defined( LINUX ) ) )
+	// The high damage bits follow the unnamed AIRBOAT entry.
 	{ "DISSOLVE",				DMG_DISSOLVE },
 	{ "BLAST_SURFACE",			DMG_BLAST_SURFACE },
 	{ "DIRECT",					DMG_DIRECT },

@@ -1160,13 +1160,6 @@ void UTIL_StringToVector( float *pVector, const char *pString )
 	UTIL_StringToFloatArray( pVector, 3, pString );
 }
 
-QAngle UTIL_QAngleFromConVar( ConVar &conVar )
-{
-	float fl[3];
-	UTIL_StringToFloatArray( fl, 3, conVar.GetString() );
-	return QAngle( fl[0], fl[1], fl[2] );
-}
-
 void UTIL_StringToIntArray( int *pVector, int count, const char *pString )
 {
 	char *pstr, *pfront, tempString[128];
@@ -1201,6 +1194,13 @@ void UTIL_StringToColor32( color32 *color, const char *pString )
 	color->g = tmp[1];
 	color->b = tmp[2];
 	color->a = tmp[3];
+}
+
+QAngle UTIL_QAngleFromConVar( ConVar &conVar )
+{
+	float fl[3];
+	UTIL_StringToFloatArray( fl, 3, conVar.GetString() );
+	return QAngle( fl[0], fl[1], fl[2] );
 }
 
 #ifndef _XBOX

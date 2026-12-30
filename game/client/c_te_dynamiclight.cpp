@@ -101,19 +101,19 @@ void TE_DynamicLight( IRecipientFilter& filter, float delay,
 #ifdef _MSC_VER
 	if ( decay != 0.0f && radius != 0.0f )
 	{
-		pLight->m_Fades[1].m_bActive = true;
-		pLight->m_Fades[1].m_flMax = 0.0f;
-		pLight->m_Fades[1].m_flMin = flIntensity;
-		pLight->m_Fades[1].m_flValue = -flIntensity / ( ( 1.0 / decay ) * radius );
+		pLight->m_IntensityFade.m_bActive = true;
+		pLight->m_IntensityFade.m_flMax = 0.0f;
+		pLight->m_IntensityFade.m_flMin = flIntensity;
+		pLight->m_IntensityFade.m_flValue = -flIntensity / ( ( 1.0 / decay ) * radius );
 	}
 #else
 	if ( radius != 0.0f && decay != 0.0f )
 	{
 		double flFadeTime = (double)radius / (double)decay;
-		pLight->m_Fades[1].m_bActive = true;
-		pLight->m_Fades[1].m_flValue = -flIntensity / flFadeTime;
-		pLight->m_Fades[1].m_flMax = 0.0f;
-		pLight->m_Fades[1].m_flMin = flIntensity;
+		pLight->m_IntensityFade.m_bActive = true;
+		pLight->m_IntensityFade.m_flValue = -flIntensity / flFadeTime;
+		pLight->m_IntensityFade.m_flMax = 0.0f;
+		pLight->m_IntensityFade.m_flMin = flIntensity;
 	}
 #endif
 	g_NewRenderer.AddCodeLight( pLight );

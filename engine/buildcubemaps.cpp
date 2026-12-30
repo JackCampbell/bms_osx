@@ -1154,7 +1154,7 @@ CON_COMMAND( buildcubemaps, "Rebuild cubemaps." )
 
 	if ( bFastNormals )
 	{
-		r_4way_use_fast_normals.SetValue( 1 );
+		r_4way_use_fast_normals.SetValue( bFastNormals );
 	}
 	r_gbuffer_disable.SetValue( bGBufferDisable );
 	r_occlusion_tracker_enabled.SetValue( bOcclusionTracker );

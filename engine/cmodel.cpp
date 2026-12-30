@@ -894,11 +894,6 @@ const int32 ALIGN16 g_CubeFaceIndex0[4] = {0,1,2,-1};
 const int32 ALIGN16 g_CubeFaceIndex1[4] = {3,4,5,-1};
 bool IntersectRayWithBoxBrush( TraceInfo_t *pTraceInfo, const cbrush_t *pBrush, cboxbrush_t *pBox )
 {
-	// Suppress floating-point exceptions in this function because invDelta's
-	// components can get arbitrarily large -- up to FLT_MAX -- and overflow
-	// when multiplied. Only applicable when FP_EXCEPTIONS_ENABLED is defined.
-	FPExceptionDisabler hideExceptions;
-
 	// Load the unaligned ray/box parameters into SIMD registers
 	fltx4 start = LoadUnaligned3SIMD(pTraceInfo->m_start.Base());
 	fltx4 extents = LoadUnaligned3SIMD(pTraceInfo->m_extents.Base());

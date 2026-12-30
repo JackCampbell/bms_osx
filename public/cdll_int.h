@@ -63,9 +63,7 @@ class IClientEntity;
 class ICollideable;
 class IClientNetworkable;
 class IWorkshop;
-#ifdef BMS_WIN32
 class CSteam3Client;
-#endif
 
 //-----------------------------------------------------------------------------
 // Purpose: This data structure is filled in by the engine when the client .dll requests information about
@@ -198,12 +196,7 @@ struct OcclusionParams_t
 //-----------------------------------------------------------------------------
 // Purpose: Interface exposed from the engine to the client .dll
 //-----------------------------------------------------------------------------
-#ifdef BMS_WIN32
-// VEngineClient015 has one interface in its Win32 RTTI hierarchy.
 abstract_class IVEngineClient
-#else
-abstract_class IVEngineClient013
-#endif
 {
 public:
 	// Find the model's surfaces that intersect the given sphere.
@@ -573,13 +566,6 @@ public:
 	virtual bool			StartDemoRecording( const char *pszFilename, const char *pszFolder = NULL ) = 0;
 	virtual void			StopDemoRecording( void ) = 0;
 	virtual void			TakeScreenshot( const char *pszFilename, const char *pszFolder = NULL ) = 0;
-#ifndef BMS_WIN32
-};
-
-abstract_class IVEngineClient : public IVEngineClient013
-{
-public:
-#endif
 	virtual uint GetProtocolVersion() = 0;
 	virtual bool IsWindowedMode() = 0;
 
@@ -600,14 +586,12 @@ public:
 	// UnknownNNN are slots whose purpose is not recovered yet (NNN = vtable slot).
 	virtual void SolidMoved( IClientEntity *pSolidEnt, ICollideable *pSolidCollide, const Vector *pPrevAbsOrigin, bool accurateBboxTriggerChecks ) = 0;
 	virtual void TriggerMoved( IClientEntity *pTriggerEnt, bool accurateBboxTriggerChecks ) = 0;
-#ifdef BMS_WIN32
-	// VC12 sorts these bodies by name. Keep the VEngineClient015 slots in place.
 	virtual CSteam3Client &GetSteam3Client() = 0;
+#ifdef BMS_WIN32
 	// The empty Win32 slot pops 12 bytes. Its parameter types are unknown.
 	virtual void M_Unknown152( unsigned, unsigned, unsigned ) = 0;
 	virtual void UpdateLights() = 0;
 #else
-	virtual bool IsConnectedToVACSecureServer() = 0;	// [Steam3Client()]
 	virtual void Unknown152() = 0;						// empty
 	virtual void DecayLights() = 0;						// [CL_DecayLights]
 #endif
@@ -636,9 +620,7 @@ public:
 	bool IsWindowedBorderlessMode() { return NoWindowBorder(); }
 #endif
 };
-#ifdef BMS_WIN32
 typedef IVEngineClient IVEngineClient013;
-#endif
 
 
 //-----------------------------------------------------------------------------

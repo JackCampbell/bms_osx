@@ -6995,7 +6995,9 @@ inline bool CShaderAPIDx8::WouldBeOverTextureLimit( ShaderAPITextureHandle_t hTe
 
 static FORCEINLINE void ShareableTextureLockBackoff( uint32 &nSpin )
 {
-	uint32 nPeriod = std::max( 1u, ( 1u << ( 31 ^ __builtin_clz( 0x10000 - std::min( 0xffffu, nSpin ) ) ) ) >> 1 );
+	uint32 nLeft = 0x10000 - std::min( 0xffffu, nSpin );
+	uint32 nPeriod = ( 1u << ( 31 ^ __builtin_clz( nLeft ) ) ) >> 1;
+	nPeriod = std::max( 1u, uint32( nPeriod ) );
 	ThreadPause();
 #ifdef BMS_SCOUT_SHADERAPI
 	// The first spin always yields. This hint lets GCC 4.8 inline DiscardVertexBuffers
@@ -13098,7 +13100,7 @@ void CShaderAPIDx8::GetDX9LightState( LightState_t *state ) const
 		Assert( m_DynamicState.m_NumLights <= (MAX_LIGHTS-2) );	// 2.0 hardware gets two less
 	}
 
-#ifdef OSX
+#ifdef PLATFORM_64BITS
 	state->m_nNumLights = MIN(MAX_NUM_LIGHTS,m_DynamicState.m_NumLights);
 #else
 	state->m_nNumLights = m_DynamicState.m_NumLights;

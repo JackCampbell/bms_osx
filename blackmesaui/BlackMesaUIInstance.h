@@ -38,7 +38,7 @@ public:
 	virtual void reload();
 	virtual void shutdown();
 	virtual bool isInitialized() const;
-	virtual bool requestImageData();
+	virtual const void *requestImageData();
 	virtual bool requiresImageDataUpdate() const;
 	virtual void onCursorMoved( int x, int y );
 	virtual void onMousePressed( int code );

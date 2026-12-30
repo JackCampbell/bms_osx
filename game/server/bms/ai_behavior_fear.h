@@ -27,7 +27,7 @@ class CAI_FearBehavior : public CAI_SimpleBehavior
 public:
 	CAI_FearBehavior();
 	
-#ifdef BMS_WIN32_SERVER
+#if defined( BMS_WIN32_SERVER ) || defined( BMS_SCOUT_GAME_SERVER )
 	using BaseClass::Precache;
 #else
 	void Precache( void );
@@ -39,7 +39,7 @@ public:
 	Activity NPC_TranslateActivity( Activity activity );
 	
 	virtual void BeginScheduleSelection();
-#ifndef BMS_WIN32_SERVER
+#if !defined( BMS_WIN32_SERVER ) && !defined( BMS_SCOUT_GAME_SERVER )
 	virtual void EndScheduleSelection();
 #endif
 
