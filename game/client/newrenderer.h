@@ -163,7 +163,7 @@ struct newLightShadowFace_t
 
 	int			m_nShadowType;				// NEWLIGHT_SHADOW_*
 	int			m_nShadowRes;				// NEWLIGHT_SHADOWRES_*: shadow atlas slot size
-	float		m_flDepthBias;							// this and the slope bias are ignored while nr_shadow_biasoverwrite is 1
+	float		m_flDepthBias;							// this and the slope bias are ignored while nr_shadow_biasoverwrite_generic is 1
 	float		m_flSlopeBias;
 	float		m_flNormalBias;
 	float		m_flNearZ;
