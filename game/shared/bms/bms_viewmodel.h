@@ -38,7 +38,7 @@ public:
 
 	CBlackMesaBaseWeapon	*GetBlackMesaWeapon( void );
 #ifndef CLIENT_DLL
-	void			AddBodygroupOverride( string_t iszBodygroup, int iValue );
+	void			AddBodygroupOverride( string_t iszBodygroup, int iValue );	// from the player model's settings; multiplayer only
 
 private:
 	CCopyableUtlVector< SBodygroupOverride >	m_BodygroupOverrides;
@@ -48,7 +48,7 @@ private:
 	virtual CStudioHdr	*OnNewModel( void );
 	virtual bool	ShouldPredict( void );
 	virtual void	ProcessMuzzleFlashEvent( void );
-	virtual bool	UnknownVirtual42( VarMapEntry_t *pEntry = NULL );
+	virtual bool	UnknownVirtual42( VarMapEntry_t *pEntry = NULL );	// false = leave this variable alone when restoring networked values
 
 	void			ResetGunLowering( void );
 	void			CalcGunLowering( CBlackMesaPlayer *pPlayer, CBlackMesaBaseWeapon *pWeapon, QAngle &angles );

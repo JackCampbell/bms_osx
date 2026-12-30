@@ -43,6 +43,7 @@ bool CBlackMesaBaseWeaponThrown::CanLower( void )
 	return false;
 }
 
+// After a throw: take out the next one, or switch weapon if that was the last
 void CBlackMesaBaseWeaponThrown::ItemPostFrame( void )
 {
 	if ( m_flNextReload <= gpGlobals->curtime )
@@ -61,6 +62,7 @@ void CBlackMesaBaseWeaponThrown::ItemPostFrame( void )
 	BaseClass::ItemPostFrame();
 }
 
+// No idle animation while the hand is empty after a throw
 void CBlackMesaBaseWeaponThrown::WeaponIdle( void )
 {
 	if ( m_flNextReload >= FLT_MAX )

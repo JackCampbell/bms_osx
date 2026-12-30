@@ -1,6 +1,11 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
-// Purpose: Weapon bullet temp entity and shared bullet firing
+// Purpose: Every gun bullet in the game, fired by players and NPCs alike. The numbers come from the
+//			weapon's .dmx file (bulletParams_t in bm_params_weapons.h).
+//
+//			The server does the damage. Clients run the same code for decals, sounds and tracers: the
+//			WeaponBullets temp entity sends them the shot and its random seed, so the spread matches.
+//
 //
 //=============================================================================//
 
@@ -172,6 +177,8 @@ static bool IsFriendlyTeam( int iTeamA, int iTeamB )
 		( iTeamB >= FIRST_GAME_TEAM && iTeamB <= FIRST_GAME_TEAM + 1 );
 }
 
+// flPenetrationModifier scales how thick a wall the bullet goes through. flDamageModifier is never used:
+// a bullet keeps its full damage after going through something.
 static void GetMaterialParameters( int iMaterial, float &flPenetrationModifier, float &flDamageModifier )
 {
 	switch ( iMaterial )
@@ -254,6 +261,7 @@ public:
 CUtlVector<CGroupedSound> g_GroupedSounds;
 
 // Called by the ImpactSound function.
+// One shotgun blast plays each impact sound once per 300 units instead of once per pellet
 static void ShotgunImpactSoundGroup( const char *pSoundName, const Vector &vEndPos )
 {
 	if ( !cl_impacteffects.GetBool() )
@@ -454,7 +462,7 @@ IMPLEMENT_SERVERCLASS_ST_NOBASE( CTEWeaponBullets, DT_TEWeaponBullets )
 	SendPropVector( SENDINFO( origin ), -1, SPROP_COORD_MP_LOWPRECISION ),
 	SendPropAngle( SENDINFO_VECTORELEM( angles, 0 ), 10 ),
 	SendPropAngle( SENDINFO_VECTORELEM( angles, 1 ), 10 ),
-	SendPropInt( SENDINFO( weaponId ), 5, SPROP_UNSIGNED ),
+	SendPropInt( SENDINFO( weaponId ), 5, SPROP_UNSIGNED ),	// 5 bits: weapon IDs above 31 won't fit
 	SendPropInt( SENDINFO( seed ), 0, SPROP_UNSIGNED ),
 	SendPropInt( SENDINFO( attackMode ), 2, SPROP_UNSIGNED ),
 END_SEND_TABLE()
@@ -507,6 +515,8 @@ void FireWeaponBullets( CBaseCombatCharacter *pShooter, const Vector &vOrigin, c
 #endif // !CLIENT_DLL
 
 #ifndef CLIENT_DLL
+// Damage = damage * range_modifier ^ ( distance / 500 ). If range_min is set, it also fades from full
+// at range_min to zero at range_max along an S-curve.
 static float CalculateBulletDamage( const bulletParams_t *pBullet, float flDistance )
 {
 	float flDamage = pBullet->m_flDamage;
@@ -604,6 +614,7 @@ static void WeaponBulletPostEffects( const WeaponBulletInfo_t &info, const Weapo
 #endif
 }
 
+// Steps through a world brush until it finds open space on the other side
 static bool TraceToExit( const Vector &vecStart, const Vector &vecDir, Vector &vecEnd, float flStepSize, float flMaxDistance )
 {
 	float flDistance = 0.0f;
@@ -622,6 +633,8 @@ static bool TraceToExit( const Vector &vecStart, const Vector &vecDir, Vector &v
 	return false;
 }
 
+// One thing the bullet hit. Returns true if it used up a penetration layer. The bullet goes on from vecStart
+// unless path.flDistance was set to FLT_MAX, which ends it.
 static bool HandleBulletImpact( WeaponBulletInfo_t &info, WeaponBulletPath_t &path, bool bLastLayer, Vector &vecStart )
 {
 	if ( path.tr.trace.m_pEnt && path.tr.trace.m_pEnt != path.tr.hEntity.Get() )
@@ -634,6 +647,7 @@ static bool HandleBulletImpact( WeaponBulletInfo_t &info, WeaponBulletPath_t &pa
 	{
 		if ( IsFriendlyTeam( info.pShooter->GetTeamNumber(), path.tr.trace.m_pEnt->GetTeamNumber() ) )
 		{
+			// A teammate behind a wall or behind another character stops the bullet unharmed
 			if ( ( !path.bFirstHit && !BulletFFThroughWalls.GetBool() ) || path.bHitCharacter )
 			{
 				path.flDistance = FLT_MAX;
@@ -699,6 +713,7 @@ static bool HandleBulletImpact( WeaponBulletInfo_t &info, WeaponBulletPath_t &pa
 	Vector vecSoundOrigin = vecEndPos;
 	if ( path.tr.trace.fraction != 1.0f )
 		vecSoundOrigin = vecSoundOrigin + path.tr.trace.plane.normal * 4.6f;
+	// 320 units
 	CSoundEnt::InsertSound( SOUND_BULLET_IMPACT, vecSoundOrigin, 320, 0.5f, info.pShooter );
 #endif
 
@@ -729,7 +744,7 @@ static bool HandleBulletImpact( WeaponBulletInfo_t &info, WeaponBulletPath_t &pa
 		CalculateBulletDamageForce( &dmgInfo, info.pWeaponInfo->m_nPrimaryAmmoType, path.vecDir, path.tr.trace.endpos, 0.4f );
 		dmgInfo.SetAmmoType( info.pWeaponInfo->m_nPrimaryAmmoType );
 		if ( !path.bFirstHit )
-			dmgInfo.SetDamageCustom( 1 );
+			dmgInfo.SetDamageCustom( 1 );				// marks a hit after penetrating something
 
 		if ( sv_showdamage.GetInt() == 2 || ( sv_showdamage.GetInt() == 1 && path.tr.trace.m_pEnt->IsPlayer() ) )
 		{
@@ -744,6 +759,7 @@ static bool HandleBulletImpact( WeaponBulletInfo_t &info, WeaponBulletPath_t &pa
 	}
 #endif
 
+	// None of the shipped weapons sets penetration_num_layers, so their bullets end here at the first hit
 	if ( ( bLastLayer && !bHitGrate && !bCharacterPenetration ) ||
 		 ( info.flPenetrationMaxDistanceSqr > 0.0f && info.flPenetrationMaxDistanceSqr < flDistanceSqr ) )
 	{
@@ -759,6 +775,7 @@ static bool HandleBulletImpact( WeaponBulletInfo_t &info, WeaponBulletPath_t &pa
 		enginetrace->ClipRayToCollideable( rayExit, info.nMask, path.tr.pCollideable, &trExit );
 		if ( !bHitCharacter && !bHitGrate )
 		{
+			// Props and brush entities 24 units thick or more always stop a bullet, whatever its penetration power
 			if ( trExit.startsolid || ( trExit.endpos - path.tr.trace.endpos ).LengthSqr() >= 24.0f * 24.0f )
 			{
 				path.flDistance = FLT_MAX;
@@ -769,6 +786,7 @@ static bool HandleBulletImpact( WeaponBulletInfo_t &info, WeaponBulletPath_t &pa
 	else
 	{
 		// step out of the world brush
+		// Same idea for the world: checks 12, 24 and 36 units in, and stops the bullet if all are solid
 		if ( !TraceToExit( path.tr.trace.endpos, path.vecDir, trExit.startpos, 12.0f, 24.0f ) )
 		{
 			path.flDistance = FLT_MAX;
@@ -988,11 +1006,14 @@ void CBaseCombatCharacter::FireWeaponBullets( const Vector &vecOrigin, const QAn
 	if ( iDamageType <= 0 )
 	{
 		iDamageType = DMG_BULLET | DMG_NEVERGIB;
+		// 4 = buckshot, by its place in bms_ammodef.cpp
 		if ( pWeaponInfo->m_nPrimaryAmmoType == 4 )
 			iDamageType |= DMG_BUCKSHOT;
 	}
 
-	// only the shotgun's secondary attack can gib
+	// Of the guns fired here, only the shotgun's secondary attack can gib a living target. Without this test its
+	// primary could too; other guns also need DMG_BULLET added to BM_DMG_GIBCORPSE in the game rules.
+	// Corpses ignore DMG_NEVERGIB, so any shotgun blast can gib them (bms_gib_manager_client.cpp).
 	if ( !( iWeaponID == WEAPON_SHOTGUN && iMode == 1 ) )
 		iDamageType |= DMG_NEVERGIB;
 
@@ -1049,6 +1070,7 @@ void CBaseCombatCharacter::FireWeaponBullets( const Vector &vecOrigin, const QAn
 	{
 		Vector vecVelocity;
 		pShooter->GetVelocity( &vecVelocity, NULL );
+		// NPCs shoot worse while moving: up to m_flNPCMovementInaccuracyPenaltyMultiplier times the spread at 120 units/s
 		float flSpeed = vecVelocity.Length() * ( 1.0f / 120.0f );
 		if ( flSpeed > 1.0f )
 			flSpeed = 1.0f;
@@ -1057,6 +1079,7 @@ void CBaseCombatCharacter::FireWeaponBullets( const Vector &vecOrigin, const QAn
 #endif
 
 	ConVarRef skill( "skill" );
+	// skill: 1 easy, 2 normal, 3 hard
 	float flSkillDelta = info.pBullet->m_flSkillInaccuracyPenaltyDelta * ( skill.GetFloat() - 2.0f );
 	float flSkillPenalty = ( flSkillDelta < 0.0f ) ? 0.0f : ( ( flSkillDelta > 1.0f ) ? 1.0f : flSkillDelta );
 	float flSpreadScale = ( 1.0f - flSkillPenalty ) * flMoveScale;
@@ -1065,6 +1088,7 @@ void CBaseCombatCharacter::FireWeaponBullets( const Vector &vecOrigin, const QAn
 	{
 		RandomSeed( ++iSeed );
 
+		// Player bullets land evenly across the spread circle. NPC bullets lean towards its edge.
 		float flAngle = RandomFloat( -M_PI_F, M_PI_F );
 		float flRadius = sqrtf( RandomFloat( 0.0f, 1.0f ) );
 		float flRadiusSqrt = sqrtf( flRadius );

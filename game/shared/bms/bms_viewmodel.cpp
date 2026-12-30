@@ -104,6 +104,7 @@ void CBlackMesaViewModel::SetWeaponModel( const char *pszModelname, CBaseCombatW
 #endif
 }
 
+// Loading a save puts every bodygroup back to 0; animation events set them again
 void CBlackMesaViewModel::OnRestore( void )
 {
 	BaseClass::OnRestore();
@@ -116,8 +117,8 @@ void CBlackMesaViewModel::OnRestore( void )
 }
 
 #ifdef CLIENT_DLL
-ConVar cl_gun_lower_angle( "cl_gun_lower_angle", "30", FCVAR_CLIENTDLL );
-ConVar cl_gun_lower_speed( "cl_gun_lower_speed", "0.8", FCVAR_CLIENTDLL );
+ConVar cl_gun_lower_angle( "cl_gun_lower_angle", "30", FCVAR_CLIENTDLL );	// no effect: IsWeaponLowered() is always false
+ConVar cl_gun_lower_speed( "cl_gun_lower_speed", "0.8", FCVAR_CLIENTDLL );	// degrees per frame, not per second; no effect either
 
 C_BlackMesaViewModel::C_BlackMesaViewModel()
 {
@@ -230,6 +231,7 @@ CStudioHdr *C_BlackMesaViewModel::OnNewModel( void )
 	return hdr;
 }
 
+// Keeps the viewmodel's pose parameters out of the restore, so they aren't reset to the server's values
 bool C_BlackMesaViewModel::UnknownVirtual42( VarMapEntry_t *pEntry )
 {
 	if ( pEntry->watcher == &m_iv_flPoseParameter )

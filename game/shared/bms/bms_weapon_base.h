@@ -75,9 +75,12 @@ public:
 	virtual bool	Ready( void );
 	virtual bool	Lower( void );
 
+	// Overridable by each weapon. Most numbers (damage, spread, fire rate...) are not in code at all; they
+	// come from the weapon's .dmx file, see bm_params_weapons.h.
+
 	// CBlackMesaBaseWeapon
 	virtual bool	ShouldResetLower( void ) const;
-	virtual void	FireBullet( WeaponAttackMode_t mode );
+	virtual void	FireBullet( WeaponAttackMode_t mode );	// fires, plays the animations, takes the ammo and kicks the view
 	virtual void	AddViewKick( WeaponAttackMode_t mode, float flScale );
 	virtual bool	Using3DScope( void ) const;
 	virtual bool	Has3DScope( void ) const;
@@ -90,7 +93,7 @@ public:
 	virtual float	GetMeleeRange( WeaponAttackMode_t mode ) const;
 	virtual float	GetMeleeForce( WeaponAttackMode_t mode ) const;
 #ifndef CLIENT_DLL
-	virtual bool	CanPlayPickupAnimation( void ) const;
+	virtual bool	CanPlayPickupAnimation( void ) const;	// true when the long first-time pickup animation should play
 #endif
 #ifdef CLIENT_DLL
 	bool			CanPlayPickupAnimation( void ) const	{ return false; }
@@ -98,8 +101,8 @@ public:
 #ifndef CLIENT_DLL
 	virtual void	PrimaryAttackNPC( void );
 	virtual void	SecondaryAttackNPC( void );
-	virtual float	GetShotSoundRadius( void );
-	virtual float	GetImpactSoundRadius( void );
+	virtual float	GetShotSoundRadius( void );			// how far NPCs hear a shot; only the hivehand and RPG use it
+	virtual float	GetImpactSoundRadius( void );		// nothing calls this
 #endif
 #ifdef CLIENT_DLL
 	virtual void	OnDataChanged( DataUpdateType_t updateType );
@@ -131,10 +134,10 @@ public:
 
 	CBlackMesaPlayer	*GetBlackMesaPlayer( void ) const;
 	CBlackMesaViewModel	*GetBlackMesaViewModel( int iViewModel ) const;
-	void			SetViewmodelVisible( int iViewModel, bool bVisible );
+	void			SetViewmodelVisible( int iViewModel, bool bVisible );	// hides the model only, not the weapon
 	void			SetNextPrimaryAttack( float flTime, bool bResetBurst );
 	void			SetNextSecondaryAttack( float flTime, bool bResetBurst );
-	void			WeaponPerformShotTrace( trace_t &tr, int iMask, int iCollisionGroup );
+	void			WeaponPerformShotTrace( trace_t &tr, int iMask, int iCollisionGroup );	// from the eyes along the real aim, recoil included
 	void			WeaponPerformShotTraceHull( trace_t &tr, const Vector &vecMins, const Vector &vecMaxs, int iMask, int iCollisionGroup );
 	bool			ToggleLowered( void );
 	bool			IsLowered( void ) const;
@@ -162,15 +165,15 @@ protected:
 	float			m_flMuzzleLightIntensity;
 	int				m_nMuzzleLightStyle;
 #endif
-	CNetworkVar( bool, m_bReleasedAttack1Button );
+	CNetworkVar( bool, m_bReleasedAttack1Button );		// tracked, but no weapon reads it
 	CNetworkVar( bool, m_bReleasedAttack2Button );
-	CNetworkVar( bool, m_bHoldingAttack1Button );
+	CNetworkVar( bool, m_bHoldingAttack1Button );		// held down since it last fired
 	CNetworkVar( bool, m_bHoldingAttack2Button );
 	CNetworkVar( float, m_flNextFidget );
-	CNetworkVar( bool, m_bIsLowered );
+	CNetworkVar( bool, m_bIsLowered );					// gun held down out of the way, ACT_VM_IDLE_LOWERED
 	int				m_iMuzzleAttachment;
 #ifndef CLIENT_DLL
-	bool			m_bFirstDeploy;
+	bool			m_bFirstDeploy;						// this weapon entity has not been drawn yet
 #endif
 };
 

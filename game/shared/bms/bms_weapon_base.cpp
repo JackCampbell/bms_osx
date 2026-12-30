@@ -45,7 +45,7 @@ extern void *SendProxy_SendActiveLocalWeaponDataTable( const SendProp *pProp, co
 
 #ifdef CLIENT_DLL
 ConVar cl_weapon_shellbrass_enable( "cl_weapon_shellbrass_enable", "1", FCVAR_ARCHIVE );
-ConVar cl_weapon_shellbrass_life( "cl_weapon_shellbrass_life", "1", FCVAR_ARCHIVE );
+ConVar cl_weapon_shellbrass_life( "cl_weapon_shellbrass_life", "1", FCVAR_ARCHIVE );	// seconds an EjectShell() casing stays
 ConVar cl_bobcycle( "cl_bobcycle", "0.05", FCVAR_ARCHIVE, "How much is the cycle incremented" );
 ConVar cl_bobup( "cl_bobup", "1.0", FCVAR_ARCHIVE, "Up/down movement for the weapon bob" );
 ConVar cl_bobside( "cl_bobside", "0.5", FCVAR_ARCHIVE, "Left/right movement for the weapon bob" );
@@ -110,7 +110,7 @@ BEGIN_PREDICTION_DATA( CBlackMesaBaseWeapon )
 END_PREDICTION_DATA()
 
 #ifndef CLIENT_DLL
-ConVar sv_reload_point_enabled( "sv_reload_point_enabled", "1", FCVAR_CHEAT, "" );
+ConVar sv_reload_point_enabled( "sv_reload_point_enabled", "1", FCVAR_CHEAT, "" );	// see event 3110 below
 #endif
 
 bool CBlackMesaBaseWeapon::ForceWeaponSwitch( void ) const
@@ -175,6 +175,7 @@ void CBlackMesaBaseWeapon::SecondaryAttackNPC( void )
 }
 #endif
 
+// Clients only predict weapons in multiplayer. In singleplayer the shared firing code runs on the server alone.
 bool CBlackMesaBaseWeapon::IsPredicted( void ) const
 {
 	return g_pGameRules && g_pGameRules->IsMultiplayer();
@@ -190,6 +191,7 @@ Activity CBlackMesaBaseWeapon::GetIdleActivity( void ) const
 	return ShouldPlaySprintAnim() ? ACT_VM_SPRINT_IDLE : ACT_VM_IDLE;
 }
 
+// BOUNCE_SHELL. The shotgun returns its own shell sound.
 int CBlackMesaBaseWeapon::GetShellCasingSound( void )
 {
 	return 32;
@@ -240,6 +242,8 @@ void C_BlackMesaBaseWeapon::AddViewmodelBob( C_BaseViewModel *viewmodel, Vector 
 	VectorMA( origin, g_lateralBob, right, origin );
 }
 
+// Throws the casings described by effect pszEffect in scripts/animevents/<weapon classname>.txt.
+// The file's "skin" and "gravity" are read but not used here.
 void C_BlackMesaBaseWeapon::EjectBrass( const Vector &vecOrigin, const QAngle &angAngles, const char *pszEffect )
 {
 	const char *pszClassname = GetClassname();
@@ -339,6 +343,7 @@ void C_BlackMesaBaseWeapon::DoViewModelMuzzleEffects( C_BlackMesaViewModel *pVie
 	}
 }
 
+// A 0.05 second light in front of the muzzle. Spawn() reads its colour from "WeaponFlash.*" in cfg/dynlightscript.txt.
 void C_BlackMesaBaseWeapon::CreateMuzzleFlashLight( C_BaseAnimating *pEntity, int iAttachment )
 {
 	if ( !pEntity || m_iMuzzleAttachment < 0 )
@@ -368,6 +373,8 @@ void C_BlackMesaBaseWeapon::CreateMuzzleFlashLight( C_BaseAnimating *pEntity, in
 	g_NewRenderer.AddCodeLight( pLight );
 }
 
+// Walking bob: full strength at 320 units/s, none in multiplayer, and it restarts whenever the player
+// stops, sprints or fires. One swing every 2*pi / ( cl_bobcycle * 100 ) seconds, about 1.26 by default.
 float C_BlackMesaBaseWeapon::CalcViewmodelBob( void )
 {
 	static float bobtime;
@@ -399,6 +406,7 @@ float C_BlackMesaBaseWeapon::CalcViewmodelBob( void )
 	return 0.0f;
 }
 
+// The older way to throw casings: always the .dmx "brass_ejection_model" and always these speeds
 void C_BlackMesaBaseWeapon::EjectShell( const Vector &vecOrigin, const QAngle &angAngles, int nCount )
 {
 	if ( !GetBlackMesaWpnData().m_szBrassEjectionModel[0] )
@@ -461,6 +469,7 @@ void CBlackMesaBaseWeapon::Operator_ForceNPCFire( CBaseCombatCharacter *pOperato
 #endif
 
 #ifndef CLIENT_DLL
+// One NPC shot. The NPC's AI decides when to call this, using GetFireRate() and the burst and rest values.
 void CBlackMesaBaseWeapon::PrimaryAttackNPC( void )
 {
 #ifndef CLIENT_DLL
@@ -479,7 +488,7 @@ void CBlackMesaBaseWeapon::PrimaryAttackNPC( void )
 
 	pNPC->DoMuzzleFlash();
 
-	CSoundEnt::InsertSound( SOUND_COMBAT | SOUND_CONTEXT_GUNFIRE, pNPC->GetAbsOrigin(), SOUNDENT_VOLUME_MACHINEGUN, 0.2f, pNPC, SOUNDENT_CHANNEL_WEAPON, pNPC->GetEnemy() );
+	CSoundEnt::InsertSound( SOUND_COMBAT | SOUND_CONTEXT_GUNFIRE, pNPC->GetAbsOrigin(), SOUNDENT_VOLUME_MACHINEGUN, 0.2f, pNPC, SOUNDENT_CHANNEL_WEAPON, pNPC->GetEnemy() );	// lets other NPCs hear it
 
 	m_iClip1 -= 1;
 #endif
@@ -542,6 +551,8 @@ static inline bool HasPlayedWeaponPickup( PlayerPersistentData_t &data, int iWea
 	return false;
 }
 
+// The special pickup animation plays once per weapon type, only in singleplayer and not after impulse 101.
+// The hivehand only does it on maps whose name starts with bm_c2a5e.
 bool CBlackMesaBaseWeapon::CanPlayPickupAnimation( void ) const
 {
 	CBlackMesaPlayer *pPlayer = ToBlackMesaPlayer( GetOwner() );
@@ -597,6 +608,7 @@ bool CBlackMesaBaseWeapon::Lower( void )
 	return false;
 }
 
+// Shared random, so the client's prediction and the server pick the same kick
 static inline float RandomKick( float flMax, float flMin, const char *pszName )
 {
 	return SharedRandomFloat( pszName, flMin, flMax );
@@ -608,6 +620,7 @@ void CBlackMesaBaseWeapon::AddViewKick( WeaponAttackMode_t mode, float flScale )
 	if ( !pPlayer )
 		return;
 
+	// Each min is followed by its max in recoilParams_t, so [0] is the min and [1] the max
 	const Vector *pSnap = &GetBlackMesaWpnData().m_Attacks[mode].m_Recoil.m_vecMinSnapAngles;
 	const Vector *pOffset = &GetBlackMesaWpnData().m_Attacks[mode].m_Recoil.m_vecMinPunchOffset;
 	const Vector *pPunch = &GetBlackMesaWpnData().m_Attacks[mode].m_Recoil.m_vecMinPunchAngles;
@@ -638,6 +651,7 @@ void C_BlackMesaBaseWeapon::ProcessMuzzleFlashEvent( void )
 	if ( !GetOwner() )
 		return;
 
+	// Spawnflag 0x80000 on an NPC turns off its muzzle flash light
 	bool bDynamicLight = muzzleflash_light.GetBool() && ( !GetOwner()->IsNPC() || !GetOwner()->HasSpawnFlags( 0x80000 ) );
 
 	if ( GetOwner() != GetLocalOrObservedOrChasedPlayer() || C_BasePlayer::ShouldDrawLocalPlayer() )
@@ -662,6 +676,7 @@ void C_BlackMesaBaseWeapon::ProcessMuzzleFlashEvent( void )
 	}
 }
 
+// Four ticks whose gap is the real spread, so they widen by themselves if the .dmx spread changes
 void C_BlackMesaBaseWeapon::DrawCrosshair( void )
 {
 	C_BlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
@@ -762,6 +777,7 @@ int CBlackMesaBaseWeapon::GetMuzzleAttachmentIndex( void ) const
 #endif
 }
 
+// Any button press also restarts this wait (ItemPostFrame)
 void CBlackMesaBaseWeapon::ResetFidgetTime( void )
 {
 	m_flNextFidget = gpGlobals->curtime + RandomFloat( 10.0f, 25.0f );
@@ -1141,12 +1157,14 @@ void CBlackMesaBaseWeapon::UpdateButtons( void )
 	if ( !pPlayer )
 		return;
 
+	// "Holding" is switched on by firing (SetHoldingAttackButton) and off here when the button is let go
 	m_bReleasedAttack1Button = m_bReleasedAttack1Button || !( pPlayer->m_nButtons & IN_ATTACK );
 	m_bReleasedAttack2Button = m_bReleasedAttack2Button || !( pPlayer->m_nButtons & IN_ATTACK2 );
 	m_bHoldingAttack1Button = m_bHoldingAttack1Button && ( pPlayer->m_nButtons & IN_ATTACK );
 	m_bHoldingAttack2Button = m_bHoldingAttack2Button && ( pPlayer->m_nButtons & IN_ATTACK2 );
 }
 
+// Plays an animation and blocks both attacks for flRate seconds, or until the animation ends if flRate is 0
 void CBlackMesaBaseWeapon::SendWeaponAnimResetAttack( Activity activity, float flRate )
 {
 	if ( !BaseClass::SendWeaponAnim( activity ) )
@@ -1170,6 +1188,7 @@ void CBlackMesaBaseWeapon::ItemPreFrame( void )
 		{
 			if ( IsWeaponVisible() )
 			{
+				// No firing while using the suit zoom. Attack2 still works in iron sights, so the player can leave them.
 				pPlayer->m_nButtons &= ( InIronsights() && !InIronsightTransition() ) ? ~IN_ATTACK : ~( IN_ATTACK | IN_ATTACK2 );
 			}
 		}
@@ -1194,6 +1213,7 @@ void CBlackMesaBaseWeapon::ItemPostFrame( void )
 	BaseClass::ItemPostFrame();
 }
 
+// Counts per 0.07 seconds, not per frame as the cvar's help says
 static bool TracerEffectsUnderLimit( int iType )
 {
 	if ( fabs( gpGlobals->curtime - s_flEffectsFrameTime[iType] ) > 0.07 )
@@ -1275,6 +1295,7 @@ void C_BlackMesaBaseWeapon::OnDataChanged( DataUpdateType_t type )
 }
 #endif
 
+// The normal bullet attack. If the weapon fires faster than the frame rate, one call fires several shots.
 void CBlackMesaBaseWeapon::FireBullet( WeaponAttackMode_t mode )
 {
 	if ( UsesClipsForAmmo1() && !m_iClip1 )
@@ -1302,6 +1323,7 @@ void CBlackMesaBaseWeapon::FireBullet( WeaponAttackMode_t mode )
 	int nShots = 0;
 	if ( flFireRate > 0.0f )
 	{
+		// Never catch up on more than one frame of missed shots
 		if ( gpGlobals->curtime - m_flNextPrimaryAttack > gpGlobals->frametime )
 			m_flNextPrimaryAttack = gpGlobals->curtime - gpGlobals->frametime;
 

@@ -1,6 +1,7 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
-// Purpose: 
+// Purpose: The names and defaults of the settings in scripts/gameplay/weapons/*.dmx.
+//			What each one does is described in bm_params_weapons.h.
 //
 //=============================================================================//
 
@@ -81,6 +82,7 @@ BEGIN_DMXELEMENT_UNPACK( npcAttackParams_t )
 	DMXELEMENT_UNPACK_STRUCT( "bullet", "", m_Bullet, s_bulletParams )
 END_DMXELEMENT_UNPACK( npcAttackParams_t, s_npcAttackParams )
 
+// A file is only loaded as a weapon if its "paramDef" is this name
 REGISTER_PARAMS_DEFINITION( weaponParams_t, "WeaponParamDef" );
 
 BEGIN_DMXELEMENT_UNPACK( weaponParams_t )
@@ -190,6 +192,7 @@ bool weaponParams_t::ValidateParams( void )
 	setShotCount( m_Attacks[WEAPON_ATTACK_SECONDARY].m_Bullet.m_nShotCount );
 	setShotCount( m_NPCAttack.m_Bullet.m_nShotCount );
 
+	// Spread goes from full cone width in degrees to the offset the bullet code adds to the aim direction
 	m_Attacks[WEAPON_ATTACK_PRIMARY].m_Bullet.m_vecSpread.x = sinf( DEG2RAD( m_Attacks[WEAPON_ATTACK_PRIMARY].m_Bullet.m_vecSpread.x * 0.5f ) );
 	m_Attacks[WEAPON_ATTACK_PRIMARY].m_Bullet.m_vecSpread.y = sinf( DEG2RAD( m_Attacks[WEAPON_ATTACK_PRIMARY].m_Bullet.m_vecSpread.y * 0.5f ) );
 	m_Attacks[WEAPON_ATTACK_PRIMARY].m_Bullet.m_vecSpread.z = 0.0f;
@@ -214,6 +217,8 @@ bool weaponParams_t::ValidateParams( void )
 
 weaponParams_t *weaponParams_t::GetWeaponInfo( int iWeaponID )
 {
+	// Looked up once and kept, so a weapon whose .dmx is missing the first time stays missing until a restart.
+	// A new weapon also needs a BlackMesaWeaponID_t and a line in WeaponIDToClassname().
 	static ParamsHandle_t s_weaponHandles[WEAPON_MAX];
 	static bool s_init = false;
 	if ( !s_init )

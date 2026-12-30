@@ -1,6 +1,7 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
-// Purpose: 
+// Purpose: Loads every .dmx file under scripts/gameplay, subfolders included. The file name without
+//			its extension is the name the game looks the settings up by.
 //
 //=============================================================================//
 
@@ -26,6 +27,7 @@ public:
 
 #define PARAMS_PATH		"scripts/gameplay"
 
+// Indexed by m_nGameMode: 0 = singleplayer, 1 = more than one player slot
 static const char *s_suffix[] =
 {
 	// DMX uses the base attribute unless a multiplayer override exists.
@@ -102,6 +104,7 @@ void CParamsManager::DestoryInstances( void )
 	m_Instances.RemoveAll();
 }
 
+// A reload refills the existing objects in place, so pointers to them stay valid. A full init deletes them first.
 void CParamsManager::InitInstances( const char *pszPath, bool bReload )
 {
 	if ( bReload )
@@ -174,6 +177,8 @@ void CParamsManager::Reload( void )
 	m_bVerbose = false;
 }
 
+// Re-reads the files when the game switches between singleplayer and multiplayer, or when Workshop addons
+// go from none to some (or back), because an addon can replace them
 void CParamsManager::LevelInitPreEntity( void )
 {
 	int nGameMode = gpGlobals->maxClients > 1;
@@ -216,6 +221,7 @@ IParamsManager *GetParamsManager( void )
 	return &s_paramsManager;
 }
 
+// params_reload on the client also asks the server to reload, so one command updates both
 static void ParamsReload_f( void )
 {
 	GetParamsManager()->Reload();
@@ -280,6 +286,7 @@ ParamsHandle_t CParamsManager::LoadParamsInstance( const char *pszName, CUtlBuff
 		pInstance = m_Definitions[hDefinition]->CreateInstance();
 	}
 
+	// Start from the defaults, so a line deleted from the file goes back to its default on a reload
 	pInstance->InitParams( pszName );
 	pRoot->UnpackIntoStructure( pInstance, pInstance->m_pDefinition->GetDMXStructure(), s_suffix[m_nGameMode] );
 	CleanupDMX( pRoot );

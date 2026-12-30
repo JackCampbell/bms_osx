@@ -48,12 +48,12 @@ public:
 	virtual bool	IronSightsEnabled( void ) const;
 	virtual bool	SkipAnimations( void ) const;
 
-	bool			ToggleIronSights( void );
+	bool			ToggleIronSights( void );			// enters or leaves; returns false if it isn't allowed right now
 
 protected:
 	CNetworkVar( bool, m_bIronSights );
-	CNetworkVar( bool, m_bIronSightsScopePostprocess );
-	CNetworkVarEmbedded( CountdownTimer, m_IronsightTransitionTimer );
+	CNetworkVar( bool, m_bIronSightsScopePostprocess );	// the crossbow's scope effect is on; other weapons never draw one
+	CNetworkVarEmbedded( CountdownTimer, m_IronsightTransitionTimer );	// runs while the gun moves to or from the eye
 };
 
 #endif // BMS_WEAPON_BASE_IRONSIGHTS_H

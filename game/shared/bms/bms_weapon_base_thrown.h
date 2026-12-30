@@ -32,10 +32,10 @@ public:
 	virtual bool	Reload( void );
 	virtual bool	CanLower( void );
 
-	void			SetNextReload( float flTime );
+	void			SetNextReload( float flTime );		// call after throwing; the next one is drawn at this time
 
 protected:
-	CNetworkVar( float, m_flNextReload );
+	CNetworkVar( float, m_flNextReload );				// FLT_MAX = nothing to draw
 };
 
 #endif // BMS_WEAPON_BASE_THROWN_H

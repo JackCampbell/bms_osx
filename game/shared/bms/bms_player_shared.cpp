@@ -210,6 +210,7 @@ int CBlackMesaPlayer::FlashlightIsOn( void )
 
 #endif // !CLIENT_DLL
 #line 190
+// Where bullets go: the view angles plus the current recoil kick, which is also the centre of the screen
 void CBlackMesaPlayer::GetAimAngles( QAngle &angles )
 {
 	angles = EyeAngles();
@@ -560,6 +561,8 @@ CBlackMesaViewModel *CBlackMesaPlayer::GetBlackMesaViewModel( int iViewModel )
 
 
 
+// Always false, so the view model never tips down and cl_gun_lower_* do nothing.
+// Lowering with ACT_VM_IDLE_LOWERED is separate and does work, see CBlackMesaBaseWeapon::Lower().
 bool CBlackMesaPlayer::IsWeaponLowered( void ) const
 {
 	CBaseCombatWeapon *pWeapon = BaseClass::GetActiveWeapon();
@@ -815,6 +818,8 @@ bool CBlackMesaPlayer::GetTeamColor( Color &color )
 	return false;
 }
 
+// Adds one shot's kick. The punch and offset pile up to these limits and SimulateRecoil() removes them again.
+// The snap turns the player's real view angles, so it stays until they aim back.
 void CBlackMesaPlayer::IncrementRecoil( const QAngle &angPunch, const QAngle &angSnap, const Vector &vecOffset )
 {
 	static const float s_maxPunchAngles[3] = { 89.0f, 179.0f, 8.0f };
@@ -865,6 +870,7 @@ void CBlackMesaPlayer::SimulateRecoil( void )
 
 #endif
 #line 684
+	// 0.1 s after the last shot, return to centre at 16 degrees (or units) per second, 160 for roll and height
 	if ( gpGlobals->curtime - m_recoilStartTime >= 0.1f )
 	{
 		float flDecayRates[3] = { 16.0f, 16.0f, 160.0f };

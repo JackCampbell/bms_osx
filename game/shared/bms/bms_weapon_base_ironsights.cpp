@@ -46,7 +46,7 @@ BEGIN_PREDICTION_DATA( CBlackMesaBaseWeaponIronSights )
 #endif
 END_PREDICTION_DATA()
 
-ConVar mp_weapon_zoom_time( "mp_weapon_zoom_time", "0", FCVAR_NOTIFY | FCVAR_REPLICATED );
+ConVar mp_weapon_zoom_time( "mp_weapon_zoom_time", "0", FCVAR_NOTIFY | FCVAR_REPLICATED );	// multiplayer zoom time in seconds, 0 = instant
 
 Activity CBlackMesaBaseWeaponIronSights::GetISToggleActivity( void ) const
 {
@@ -139,6 +139,7 @@ bool CBlackMesaBaseWeaponIronSights::ShouldFidget( void )
 	return BaseClass::ShouldFidget();
 }
 
+// While aiming, single shots play the .dmx "double_shot" sound instead
 void CBlackMesaBaseWeaponIronSights::WeaponSound( WeaponSound_t sound_type, float soundtime )
 {
 	if ( InIronsights() )
@@ -159,6 +160,8 @@ CBlackMesaBaseWeaponIronSights::CBlackMesaBaseWeaponIronSights()
 	m_IronsightTransitionTimer.Invalidate();
 }
 
+// Two ways to aim: "classic" zooms the camera and leaves the gun where it is (cl_ironsight_classic 1, and
+// always in multiplayer), the other raises the gun to the eye with ACT_VM_IDLE_TO_IS. The server sets the FOV.
 bool CBlackMesaBaseWeaponIronSights::ToggleIronSights( void )
 {
 	CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
@@ -212,6 +215,7 @@ bool CBlackMesaBaseWeaponIronSights::ToggleIronSights( void )
 		if ( !SkipAnimations() )
 		{
 			SendWeaponAnim( GetISToggleActivity() );
+			// Sized for a 1 second animation: at that length it ends together with the zoom
 			m_flPlaybackRate = 1.0f / flZoomTime;
 
 			CBaseViewModel *pViewModel = pPlayer->GetViewModel( m_nViewModelIndex );
@@ -226,6 +230,7 @@ bool CBlackMesaBaseWeaponIronSights::ToggleIronSights( void )
 		}
 
 #ifndef CLIENT_DLL
+		// The crossbow changes FOV halfway through the move instead, in ItemPostFrame
 		if ( bMultiplayer || GetWeaponID() != WEAPON_CROSSBOW )
 		{
 			pPlayer->SetFOV( this, !m_bIronSights ? 0.0f : GetBlackMesaWpnData().m_flFovZoomIronsight, flZoomTime );
@@ -267,6 +272,7 @@ bool CBlackMesaBaseWeaponIronSights::Holster( CBaseCombatWeapon *pSwitchingTo )
 	return BaseClass::Holster( pSwitchingTo );
 }
 
+// Leaves the sights first. ItemPostFrame() calls this again after the move if reload is still held.
 bool CBlackMesaBaseWeaponIronSights::Reload( void )
 {
 	if ( InIronsights() )
@@ -283,6 +289,7 @@ void CBlackMesaBaseWeaponIronSights::ItemPostFrame( void )
 	CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
 	if ( pPlayer )
 	{
+		// Out of ammo: lower the sights so the weapon can reload
 		if ( InIronsights() && gpGlobals->curtime >= m_flNextPrimaryAttack && GetWeaponID() != WEAPON_CROSSBOW )
 		{
 			if ( UsesClipsForAmmo1() )
@@ -300,6 +307,7 @@ void CBlackMesaBaseWeaponIronSights::ItemPostFrame( void )
 
 		if ( IsActivityAvailable( ACT_VM_IDLE_TO_IS ) )
 		{
+			// Sticky = press to toggle, otherwise hold to aim
 			bool bSticky = pPlayer->m_bIronSightsSticky;
 			if ( pPlayer->m_afButtonPressed & IN_ATTACK2 )
 			{
@@ -326,6 +334,7 @@ void CBlackMesaBaseWeaponIronSights::ItemPostFrame( void )
 		}
 
 #ifndef CLIENT_DLL
+		// Crossbow scope: zoom and overlay switch on when the gun is halfway up, and off at once when lowering it
 		if ( GetWeaponID() == WEAPON_CROSSBOW && !pPlayer->m_bIronSightsClassicZoom && InIronsightTransition() && g_pGameRules && !g_pGameRules->IsMultiplayer() )
 		{
 			float flRemaining = GetIronsightTransitionRemainingTime();
@@ -348,6 +357,7 @@ void CBlackMesaBaseWeaponIronSights::ItemPostFrame( void )
 	BaseClass::ItemPostFrame();
 }
 
+// true = switch instantly and hide the gun instead of playing the raise animation
 bool CBlackMesaBaseWeaponIronSights::SkipAnimations( void ) const
 {
 	return false;

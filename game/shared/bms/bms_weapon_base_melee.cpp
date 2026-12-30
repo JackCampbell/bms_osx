@@ -89,6 +89,7 @@ CBlackMesaBaseWeaponMelee::CBlackMesaBaseWeaponMelee()
 	m_bMeleeHit = false;
 }
 
+// After the swing's box touches the world, finds the exact point to put the decal on by tracing at its corners
 void FindHullIntersection( const Vector &vecSrc, trace_t &tr, const Vector &mins, const Vector &maxs, CBaseEntity *pEntity )
 {
 	int			i, j, k;
@@ -151,6 +152,7 @@ void CBlackMesaBaseWeaponMelee::Swing( WeaponAttackMode_t mode )
 
 	m_bMeleeHit = false;
 
+	// A thin line is tried first. If it misses, a 32-unit box makes near misses count.
 	static Vector vecMeleeMins( -16, -16, -16 );
 	static Vector vecMeleeMaxs( 16, 16, 16 );
 
@@ -192,6 +194,7 @@ void CBlackMesaBaseWeaponMelee::Swing( WeaponAttackMode_t mode )
 			CTakeDamageInfo info( this, pPlayer, this, flDamage, DMG_CLUB );
 			if ( fabs( flDamage ) >= 1.0f )
 			{
+				// Divided by the damage, so changing the damage doesn't change how far things fly
 				CalculateMeleeDamageForce( &info, vecForward, vecEnd, GetMeleeForce( mode ) * ( 1.0f / flDamage ) );
 			}
 			else
@@ -207,11 +210,13 @@ void CBlackMesaBaseWeaponMelee::Swing( WeaponAttackMode_t mode )
 
 		if ( tr.DidHit() )
 		{
+			// NPCs within 128 units hear a hit. A miss makes no sound for them.
 			CSoundEnt::InsertSound( SOUND_COMBAT, pPlayer->GetAbsOrigin(), 128, 0.1f, GetOwner() );
 		}
 #endif
 
 		m_bMeleeHit = true;
+		// Decal and particles. On the client this is also what damages corpses, see c_bms_clientragdoll.cpp.
 		UTIL_ImpactTrace( &tr, flDamage, DMG_CLUB );
 	}
 	else

@@ -36,6 +36,7 @@ public:
 	virtual float	GetMeleeRange( WeaponAttackMode_t mode ) const;
 	virtual float	GetMeleeForce( WeaponAttackMode_t mode ) const;
 
+	// The whole attack: trace, damage, sound, view kick and the time of the next swing
 	virtual void	Swing( WeaponAttackMode_t mode );
 
 protected:
