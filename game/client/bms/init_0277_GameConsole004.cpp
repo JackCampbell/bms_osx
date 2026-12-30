@@ -1,6 +1,6 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: IGameConsole for the engine; the console itself lives in Black Mesa's UI.
+// Purpose: IGameConsole for the engine; the console itself is a QML page (component-devconsole.qml in the theme).
 //
 //=============================================================================//
 

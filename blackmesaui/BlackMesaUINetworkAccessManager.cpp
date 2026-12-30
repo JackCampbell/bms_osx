@@ -337,6 +337,8 @@ qint64 BlackMesaUINetworkReply::bytesAvailable() const
 	return ( m_nSize - pEngineClient->TellFile( m_hFile ) ) + QIODevice::bytesAvailable();
 }
 
+// vfs:///<path> reads <path> from the game's search paths. Works wherever QML takes a URL: Loader, FontLoader, imports,
+// XMLHttpRequest. Read only. Other schemes, https included, go to Qt as usual.
 QNetworkReply *BlackMesaUINetworkAccessManager::createRequest( Operation op, const QNetworkRequest &request, QIODevice *outgoingData )
 {
 #ifdef Q_OS_MAC

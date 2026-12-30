@@ -366,7 +366,7 @@ contains all the functions that the GameUI dll exports
 
 - **Version name:** `GameUI011`
 - **Declared in:** [common/GameUI/IGameUI.h](../../common/GameUI/IGameUI.h#L44)
-- **Provided by:** `ProxyGameUI` in [game/client/bms/init_0278_ui_leaveserver.cpp](../../game/client/bms/init_0278_ui_leaveserver.cpp#L33)
+- **Provided by:** `ProxyGameUI` in [game/client/bms/init_0278_ui_leaveserver.cpp](../../game/client/bms/init_0278_ui_leaveserver.cpp#L36)
 
 | Linux | Windows | Function | Notes |
 |--:|--:|---|---|

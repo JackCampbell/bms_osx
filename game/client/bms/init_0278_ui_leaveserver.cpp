@@ -1,7 +1,10 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: GameUI011 for the engine; forwards everything to BlackMesaUI's
-//			ProxyExternalUI interface.
+// Purpose: the engine's IGameUI. Loads BlackMesaUI and passes everything on to it.
+//
+//			The IGameUI calls with an empty body here do nothing in Black Mesa, among them SetMainMenuOverride,
+//			SetLoadingBackgroundDialog and SendMainMenuCommand: a VGUI main menu or loading screen set that way
+//			never shows. Change the QML theme instead.
 //
 //=============================================================================//
 
@@ -89,6 +92,7 @@ void ProxyGameUI::OnDisconnectFromServer_OLD( uint8 eSteamLoginFailure, const ch
 {
 }
 
+// Returning true makes the engine redraw the screen during the load. QML decides, through shouldUpdateProgressBar.
 bool ProxyGameUI::UpdateProgressBar( float progress, const char *statusText )
 {
 	m_pData->m_pExternalUI->onUpdateProgressValue( progress, statusText );
@@ -201,6 +205,8 @@ static void RunCommand( ICvar *pCvar, const char *pszCommand )
 	pCommand->Dispatch( args );
 }
 
+// Multiplayer: the menu stays up to 0.5 s longer in case the server asks for the team page, which then opens
+// without the game showing in between. RunFrame finishes the load.
 void ProxyGameUI::OnLevelLoadingFinished( bool bError, const char *failureReason, const char *extendedReason )
 {
 	m_pData->m_bLevelLoading = false;
@@ -752,7 +758,7 @@ void ProxyGameUI::LeaveServer( const char *pszCommands )
 	}
 
 	RunCommand( m_pData->m_pCvar, "disconnect" );
-	m_pData->m_nLeaveServerFrames = 2;
+	m_pData->m_nLeaveServerFrames = 2;					// frames to wait before "maxplayers 1" and the commands run
 	m_pData->m_LeaveServerCommands = pszCommands ? pszCommands : "";
 }
 

@@ -42,7 +42,7 @@ static const QEvent::Type INITIALIZE = QEvent::Type( QEvent::User + 1 );
 static const QEvent::Type RENDER = QEvent::Type( QEvent::User + 2 );
 static const QEvent::Type CLEANUP = QEvent::Type( QEvent::User + 3 );
 
-static const unsigned int SHAREABLE_TEXTURE_LOCK_UI = 0x21d;
+static const unsigned int SHAREABLE_TEXTURE_LOCK_UI = 0x21d;	// 0 is free, 0x4c7 the material system
 
 static const GLfloat g_attributeUVArray[] =
 {
@@ -386,6 +386,9 @@ static inline void spinWait( unsigned int &spinCount )
 	++spinCount;
 }
 
+// Draws the QML scene into a texture of our own, then copies it to the texture the game paints the menu with. Both are
+// the screen size rounded up to powers of two. If the material system holds the game's texture for 200 ms, the copy is
+// skipped and the previous menu picture stays up for this frame.
 void BlackMesaUIRenderer::render( QMutexLocker *lock )
 {
 	QOpenGLFunctions *f = m_context->functions();

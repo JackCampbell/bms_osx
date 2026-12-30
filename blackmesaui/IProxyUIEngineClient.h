@@ -1,9 +1,9 @@
 #ifndef IPROXYUIENGINECLIENT_H
 #define IPROXYUIENGINECLIENT_H
 
-// Engine side of the external UI, implemented by client.so (ProxyUIEngineClient, 94 slots). Names
-// come from the BlackMesaUI.so callers and the engine/filesystem calls each client.so slot wraps;
-// UnknownNN are slots not identified yet (NN = vtable slot).
+// What the menu can ask of the game. The client implements it (game/client/bms/init_0275_bms_ui_controllerinfo.cpp) and
+// QML reaches it through BlackMesaUIEngineClient. Slot order is shared by both libraries: only add at the end.
+// Functions with a pCount are called twice: with a null array to get the count, then with an array of that size.
 
 #ifndef MAX_PATH
 #define MAX_PATH 260
@@ -39,8 +39,8 @@ struct ProxyUIVideoModeDescription
 struct ProxyUIMultiplayerModel
 {
 	char name[64];
-	char model[64];
-	int skins = 1;
+	char model[64];										// key in scripts/playermodel_manifest.txt, not a .mdl path
+	int skins = 1;										// number of skins in the available list; the chosen skin in GetCurrentMultiplayerModel
 };
 
 struct ProxyUISaveEntry
@@ -48,7 +48,7 @@ struct ProxyUISaveEntry
 	char fileName[128];
 	char comment[128];
 	char map[128];
-	char chapter[128];
+	char chapter[128];									// first word of comment
 	int elapsedSeconds;
 	unsigned int dateCreated;
 	unsigned int fileSize;
@@ -124,7 +124,7 @@ public:
 	// Returns the previous lock value: the exchange happened if it equals nComparand
 	virtual unsigned int CompareExchangeShareableTextureLock( unsigned int nExchange, unsigned int nComparand ) = 0;
 	virtual unsigned int LoadShareableTextureLock() = 0;
-	virtual void WriteHostMultiplayerSettings() = 0;
+	virtual void WriteHostMultiplayerSettings() = 0;	// replaces cfg/server.cfg
 	virtual void GetAvailableMultiplayerModels( int *pCount, ProxyUIMultiplayerModel *pModels ) = 0;
 	virtual void GetCurrentMultiplayerModel( ProxyUIMultiplayerModel *pModel ) = 0;
 	virtual int GetMultiplayerModelSkins( const char *pModel ) = 0;
@@ -150,7 +150,7 @@ public:
 	virtual bool IsWindowedMode() = 0;
 	virtual bool IsWindowedBorderlessMode() = 0;
 	virtual void ListVideoModes( int *pCount, ProxyUIVideoModeDescription *pModes ) = 0;
-	virtual void PlaySoundEffect( const char *pSoundName ) = 0;
+	virtual void PlaySoundEffect( const char *pSoundName ) = 0;	// a .wav path under sound/, not a sound script name
 	virtual int PlayAmbientSound( const char *pSoundName, float flVolume ) = 0;
 	virtual bool IsSoundStillPlaying( int nSoundId ) = 0;
 	virtual void StopSoundById( int nSoundId ) = 0;

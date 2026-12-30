@@ -167,6 +167,7 @@ ProxyUIRootPanel *GetProxyUIRootPanel()
 void ProxyUIRootPanel::Update( float flFrameTime )
 {
 	IVEngineClient *pEngine = BMSGameUI()->GetEngine();
+	// Fades in over 0.15 s and goes at once. Only over a real level, not over the main menu's background map.
 	if ( m_bBackgroundBlur && ui_menu_blur.GetBool() && pEngine->IsInGame() && !pEngine->IsDrawingLoadingImage() && !pEngine->IsLevelMainMenuBackground() )
 	{
 		float flBlur = m_flBackgroundBlur + flFrameTime / 0.15f;
@@ -239,6 +240,7 @@ static ITexture *s_pFullFrameFB = NULL;
 static ITexture *s_pSmallFB0 = NULL;
 static ITexture *s_pSmallFB1 = NULL;
 
+// Shrinks the frame to _rt_SmallFB0 and blurs it twice with the bloom materials, then draws it back over the game.
 void ProxyUIRootPanel::PaintBackgroundBlur()
 {
 	if ( m_flBackgroundBlur < 1.0f / 16384.0f )

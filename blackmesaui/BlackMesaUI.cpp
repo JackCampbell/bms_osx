@@ -15,6 +15,8 @@
 #include <qt_windows.h>
 #endif
 
+// Prints Qt and QML messages (console.log, QML errors) to the game console. Installed only when the game was started
+// with -dev, -developer or -verbose; without one of those a QML error shows nothing in the console.
 void uiMessageHandler( QtMsgType type, const QMessageLogContext &context, const QString &message )
 {
 	Qt::HANDLE threadId = QThread::currentThreadId();

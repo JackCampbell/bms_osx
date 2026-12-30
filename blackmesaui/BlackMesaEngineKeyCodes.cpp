@@ -48,6 +48,11 @@ Qt::KeyboardModifier translateQtKeyToKeyboardModifier( int qtKey )
 #endif
 }
 
+// What QML Keys handlers receive. Points that surprise theme authors:
+//   Enter is Key_Enter, never Key_Return, so Keys.onReturnPressed doesn't fire.
+//   The ` key is Key_AsciiTilde. Keypad digits are the same as the number row.
+//   Controller buttons arrive as keys: A Enter, B Backspace, X X, Y Y, bumpers A and D, Back R, stick clicks F (left)
+//   and C (right), pad directions as arrows. Start, triggers and sticks aren't mapped and arrive as Key_unknown.
 void initializeSourceEngineKeyCodesMapping()
 {
 	if ( !s_sourceEngineKeyCodesMapping.isEmpty() )

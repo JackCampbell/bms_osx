@@ -1,6 +1,7 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: engine side of the external UI (IProxyUIEngineClient for BlackMesaUI).
+// Purpose: what the menu asks the game for (IProxyUIEngineClient): cvars, commands, files, saves, servers, Workshop
+//			items, controller type, and the messages listed in bms_proxyui.h.
 //
 //=============================================================================//
 
@@ -526,6 +527,7 @@ static inline CCharacter GetCurrentCharacter( CCharacterFile *pFile )
 	return character;
 }
 
+// Saved in the player's character file, not only in a cvar.
 void ProxyUIEngineClient::SetCurrentMultiplayerModel( const char *pModel, int nSkin )
 {
 	CCharacterFile *pFile = CCharacterFile::LoadCharacterFile();
@@ -588,6 +590,7 @@ IProxyUIEngineClient *GetProxyUIEngineClient()
 	return g_pProxyUIEngineClient;
 }
 
+// -oldgameui on the command line brings back the VGUI team and deathmatch menus; the main menu stays QML.
 bool ProxyUI_IsOldGameUI()
 {
 	return CommandLine()->FindParm( "-oldgameui" ) != 0;
@@ -604,6 +607,7 @@ void ProxyUI_SendMessage( ProxyUIMessage &message )
 	BMSGameUI()->SendMessage( pszMessage );
 }
 
+// Runs every frame, but sends only when something in the message changed.
 void ProxyUI_SendTeamState()
 {
 	ProxyUIMessage message( "teamStateChanged" );
@@ -753,6 +757,7 @@ static FORCEINLINE EInputActionOrigin GetDigitalActionOriginInline( ISteamInput 
 }
 
 
+// Checked every 0.5 s while the menu has asked for bindings (its key binding page).
 void ProxyUI_UpdateControllerBindings()
 {
 	if ( s_ControllerBindingCommands.Count() == 0 )
@@ -892,6 +897,8 @@ ProxyUIEngineClient::~ProxyUIEngineClient()
 {
 }
 
+// The server browser lists only servers with this game folder name and exactly this game version, so a mod with its own
+// folder sees only its own servers. The LAN list isn't filtered.
 int ProxyUI_GetServerFilters( MatchMakingKeyValuePair_t **ppFilters )
 {
 	static CUtlVector< MatchMakingKeyValuePair_t > s_Filters;
@@ -1091,6 +1098,7 @@ void ProxyUIEngineClient::ListDirectoryEntries( const char *pWildCard, char *pBu
 	}
 }
 
+// Commands and cvars starting with the text, cvars with their value. Skips FCVAR_HIDDEN and FCVAR_DEVELOPMENTONLY.
 void ProxyUIEngineClient::ListConsoleAutocompleteEntries( const char *pPartialCommand, char *pBuffer, int nBufferSize )
 {
 	ICvar *pCvar = BMSGameUI()->GetCvar();
@@ -1338,6 +1346,7 @@ void CDlcImageDownload::OnHTTPRequestCompleted( HTTPRequestCompleted_t *pResult,
 	SendRequest( url.Get(), &CDlcImageDownload::OnImageDownloaded );
 }
 
+// Downloads the DLC's store picture to cache/dlc/<appid>.jpg, once per run and only if it isn't there yet.
 static void RequestDlcImage( AppId_t nAppId )
 {
 	for ( int i = s_DlcImageDownloads.Count() - 1; i >= 0; i-- )
@@ -1387,6 +1396,8 @@ void ProxyUIEngineClient::ListDlcEntries( int *pCount, ProxyUIDlcEntry *pEntries
 	}
 }
 
+// The last used controller, for the menu's button pictures: "xbox", "playstation4", "playstation5", "nintendo",
+// "nintendo-positional" (select is the bottom button), "steamdeck", "steamcontroller", "generic", or "" for none.
 const char *ProxyUIEngineClient::GetControllerType()
 {
 	ISteamUtils *pSteamUtils = BMSGameUI()->GetSteamUtils();
@@ -1473,6 +1484,7 @@ struct SaveFileHeader_t
 	int nBytesSymbols;
 };
 
+// From scripts/playermodel_manifest.txt. The skin count comes from the model file.
 void ProxyUIEngineClient::GetAvailableMultiplayerModels( int *pCount, ProxyUIMultiplayerModel *pModels )
 {
 	CUtlVector< ProxyUIMultiplayerModel > models;
@@ -1532,6 +1544,8 @@ static void ListSaveEntriesRemember_OSX( const ProxyUISaveEntry &save )
 }
 #endif
 #line 1487
+// The .sav files in save/, except names starting with "__" or "HLSave". Reads each file's header for the map, the skill
+// levels and the comment, read as "<chapter> <minutes>:<seconds>".
 void ProxyUIEngineClient::ListSaveEntries( int *pCount, ProxyUISaveEntry *pEntries )
 {
 	if ( !pCount )
@@ -1742,6 +1756,10 @@ static bool HasVPKFiles( IFileSystem *pFileSystem, const char *pszDirectory )
 	return pFileName != NULL;
 }
 
+// Whether an installed Workshop item adds content to this game (<game> is the game folder's name, "bms" normally):
+//   has addoninfo.txt    a block in it has "<game>" "<subfolder>", and that subfolder holds .vpk files
+//   has a <game> folder  it holds .vpk files and has no gameinfo.txt (with one it is a separate game, see ListModEntries)
+//   otherwise            .vpk files at the top, or a single-file legacy item; both only for bms itself
 static bool IsWorkshopItemMounted( PublishedFileId_t nPublishedFileId )
 {
 	ISteamUGC *pSteamUGC = SteamUGC();
@@ -2169,6 +2187,8 @@ static void HandleOnScreenKeyboardRequested( KeyValues *pMessageKV )
 	}
 }
 
+// Replaces the whole of cfg/server.cfg with these five cvars; anything else in the file is lost. Called when hosting
+// from the menu. Make the file read-only to keep your own.
 void ProxyUIEngineClient::WriteHostMultiplayerSettings()
 {
 	CUtlVector< char * > cvars;
@@ -2211,6 +2231,7 @@ static bool AreSamePaths( const char *pszPathA, const char *pszPathB )
 }
 #endif
 
+// Every folder directly inside pszDirectory that has a gameinfo.txt: title from its "game" key, author from "developer".
 static void AddModEntries( IFileSystem *pFileSystem, const char *pszDirectory, PublishedFileId_t nWorkshopId, const char *pszGameDirectory, CUtlVector< ProxyUIModEntry > &mods )
 {
 	if ( !pFileSystem->IsDirectory( pszDirectory ) )
@@ -2311,6 +2332,7 @@ static void AddModEntries( IFileSystem *pFileSystem, const char *pszDirectory, P
 		pFileSystem->FindClose( hFind );
 }
 
+// Total conversions: folders next to bms, and folders inside installed Workshop items. The running game is one of them.
 void ProxyUIEngineClient::ListModEntries( int *pCount, ProxyUIModEntry *pEntries )
 {
 	if ( !pCount )

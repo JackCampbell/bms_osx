@@ -1,7 +1,10 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: client side of Black Mesa's external (BlackMesaUI) menus: the GameUI011
-//			replacement, the UI message builder and the root panel that hosts the UI.
+// Purpose: client side of the menus, which are QML run by the BlackMesaUI library:
+//
+//			ProxyGameUI       the engine's IGameUI; passes loading, console and menu events on
+//			ProxyUIRootPanel  the VGUI panel the menu is drawn on; sends it mouse and keys
+//			ProxyUIMessage    JSON messages to the menu
 //
 //=============================================================================//
 
@@ -172,6 +175,26 @@ private:
 
 ProxyGameUI *BMSGameUI();
 
+// Messages between the game and the menu, one JSON object each, told apart by "id". A mod can add its own without changing
+// BlackMesaUI: build a ProxyUIMessage and send it with ProxyUI_SendMessage; QML gets it in BlackMesaEngine's
+// onMessageReceived. The other way, QML calls BlackMesaEngine.sendMessage({ id: ... }) and ProxyUIEngineClient::SendMessage
+// handles it. Messages sent before the menu has loaded are lost.
+//
+// Game to menu:
+//   teamStateChanged          isTeamplay, allowSpectators, localTeam, isLocalPlayerPlaying, teamPlayerCounts[4]
+//   teamSelectionRequested    open the team page
+//   favoriteServersChanged    servers[] { address, queryPort, isFavorite, isHistory, lastPlayed }, currentServer
+//   controllerBindingsChanged isControllerConnected, bindings { <command>: { glyph, description } }
+// Menu to game:
+//   joinTeam                  team
+//   teamStateRequested, favoriteServersRequested    send the matching ...Changed message again
+//   setServerFavorite         address, queryPort, isFavorite
+//   removeServerHistory       address
+//   controllerBindingsRequested    commands[]: which console commands to report buttons for; empty stops it
+//   onScreenKeyboardRequested x, y, width, height, mode, isControllerUsed (Steam's on-screen keyboard)
+//   setBackgroundBlur         isEnabled
+//   setCharacterPreviewOpacity     opacity, 0 to 1
+//
 // A JSON object sent to the external UI ({ "id": ..., members... }). Members of arrays pass a NULL name.
 class ProxyUIMessage
 {

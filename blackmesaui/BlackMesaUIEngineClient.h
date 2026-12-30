@@ -1,7 +1,11 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: The engine as seen from QML: properties mirrored from IProxyUIEngineClient on timers,
-//			commands, cvars, sounds, files, bindings and the list models of the menus
+// Purpose: BlackMesaEngine in QML ("import CrowbarCollective 1.0"): everything the menus can read from the
+//			game or tell it to do. Each Q_PROPERTY is a value QML can bind to, each signal an on<Name> handler,
+//			each Q_INVOKABLE a function QML can call.
+//
+//			A Workshop theme uses only this, so it needs no C++. A menu page needing something new from the
+//			game can do it without a new function here: see sendMessage and messageReceived.
 //
 //===========================================================================//
 
@@ -48,6 +52,8 @@ class BlackMesaUIEngineClient : public QObject
 
 
 public:
+	// The engine's ButtonCode_t values (public/inputsystem/ButtonCode.h). keyCaptured and the key... functions use these;
+	// QML Keys handlers get Qt's own key codes instead (BlackMesaEngineKeyCodes.cpp).
 	enum KeyCode
 	{
 		BUTTON_CODE_INVALID = -1,
@@ -317,6 +323,7 @@ signals:
 	void controllerTypeChanged( const QString &value );
 	void shouldUpdateProgressBarChanged( const bool &value );
 	void rootPanelVisibilityChanged( const bool &value );
+	// levelName is empty for a saved game, and for a server until its map is known
 	void levelLoadingStarted( const QString &levelName, bool isBackgroundLevel, bool showProgressDialog );
 	void levelLoadingFinished( bool isError, const QString &failureReason, const QString &extendedReason );
 	void disconnectedFromServer();
@@ -330,8 +337,8 @@ signals:
 	void gameConsoleMessagesReceived( const QVariantList &messagesList );
 	void matchmakingServerResponded( const QVariantMap &serverEntry, const QString &queryHandle );
 	void matchmakingQueryCompleted( const QString &queryHandle );
-	void navigationSourceChanged( unsigned int type );
-	void messageReceived( const QVariantMap &message );
+	void navigationSourceChanged( unsigned int type );	// sent on every key press: 0 keyboard, 1 controller
+	void messageReceived( const QVariantMap &message );	// message.id names it; the ids are listed in game/client/bms/bms_proxyui.h
 
 protected slots:
 	void setIsInGame( const bool &value ) { if ( m_isInGame == value ) return; m_isInGame = value; emit isInGameChanged( value ); }
@@ -371,16 +378,16 @@ private slots:
 
 public:
 	Q_INVOKABLE void executeServerCommand( const QString &commandString );
-	Q_INVOKABLE void executeClientCommand( const QString &commandString );
-	Q_INVOKABLE void executeClientCommandUnrestricted( const QString &commandString );
-	Q_INVOKABLE void writeHostMultiplayerSettings();
+	Q_INVOKABLE void executeClientCommand( const QString &commandString );	// on a server that restricts client commands, only the allowed ones run
+	Q_INVOKABLE void executeClientCommandUnrestricted( const QString &commandString );	// any console command, as if typed
+	Q_INVOKABLE void writeHostMultiplayerSettings();	// replaces cfg/server.cfg with 5 cvars
 	Q_INVOKABLE QVariantList getAvailableMultiplayerModels();
 	Q_INVOKABLE QVariantMap getCurrentMultiplayerModel();
 	Q_INVOKABLE int getCurrentMultiplayerModelSkins( const QString &model );
 	Q_INVOKABLE void setCurrentMultiplayerModel( const QString &model, int skin );
 	Q_INVOKABLE void showCharacterPreview( const QString &model, int skin, double yaw, const QRectF &rectangle );
 	Q_INVOKABLE void hideCharacterPreview();
-	Q_INVOKABLE void sendMessage( const QVariantMap &message );
+	Q_INVOKABLE void sendMessage( const QVariantMap &message );	// needs an "id"; handled in ProxyUIEngineClient::SendMessage
 	Q_INVOKABLE QString keyLookupBinding( const QString &bindingString );
 	Q_INVOKABLE QStringList keyLookupBindingList( const QString &bindingString );
 	Q_INVOKABLE QString keyLookupBindingExact( const QString &bindingString );
@@ -388,10 +395,10 @@ public:
 	Q_INVOKABLE QString keyBindingForKey( KeyCode keyButtonCode );
 	Q_INVOKABLE QString keyButtonCodeToString( KeyCode keyButtonCode );
 	Q_INVOKABLE KeyCode keyButtonStringToCode( const QString &keyButtonString );
-	Q_INVOKABLE void requestKeyCapture();
+	Q_INVOKABLE void requestKeyCapture();				// the next key pressed arrives in keyCaptured
 	Q_INVOKABLE QVariantList listVideoModes();
 	Q_INVOKABLE void playSoundEffect( const QString &soundName );
-	Q_INVOKABLE int playAmbientSound( const QString &soundName, float volume );
+	Q_INVOKABLE int playAmbientSound( const QString &soundName, float volume );	// returns the id the other sound functions take
 	Q_INVOKABLE bool isSoundStillPlaying( int soundId ) const;
 	Q_INVOKABLE void stopSoundById( int soundId );
 	Q_INVOKABLE void setVolumeById( int soundId, float volume );

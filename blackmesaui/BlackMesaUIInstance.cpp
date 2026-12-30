@@ -202,6 +202,8 @@ void BlackMesaUIInstance::requestUpdate()
 	}
 }
 
+// Called each time the client paints the menu panel. Pending QML code, timers and animations run in here, on the game's
+// main thread.
 const void *BlackMesaUIInstance::requestImageData()
 {
 #ifdef Q_OS_MAC
@@ -365,7 +367,7 @@ void BlackMesaUIInstance::performKeyboardAutoRepeatFinisher()
 {
 	QKeyEvent *pKeyEvent = new QKeyEvent( QEvent::KeyRelease, m_nRepeatKey, m_keyboardModifiers );
 	QCoreApplication::postEvent( m_pQuickWindow, pKeyEvent );
-	m_pKeyRepeatTimer->setInterval( 40 );
+	m_pKeyRepeatTimer->setInterval( 40 );				// ms between repeats: 25 a second
 	pKeyEvent = new QKeyEvent( QEvent::KeyPress, m_nRepeatKey, m_keyboardModifiers );
 	QCoreApplication::postEvent( m_pQuickWindow, pKeyEvent );
 }
@@ -381,7 +383,7 @@ void BlackMesaUIInstance::onKeyCodePressed( int code )
 	if ( !modifier )
 	{
 		m_nRepeatKey = key;
-		m_pKeyRepeatTimer->setInterval( 240 );
+		m_pKeyRepeatTimer->setInterval( 240 );			// ms before a held key repeats
 		m_pKeyRepeatTimer->start();
 	}
 
@@ -434,6 +436,8 @@ void BlackMesaUIInstance::releaseHeldKeys()
 	m_nRepeatKey = Qt::Key_unknown;
 }
 
+// Typed text comes as separate events with Key_unknown and the character in event.text; onKeyCodePressed sends the
+// key code with no text.
 void BlackMesaUIInstance::onKeyTyped( wchar_t unichar )
 {
 	if ( Q_UNLIKELY( !m_bInitialized ) )
@@ -549,6 +553,8 @@ void BlackMesaUIInstance::polishSyncAndRender()
 	QCoreApplication::sendPostedEvents( 0, QEvent::DeferredDelete );
 #endif
 #line 387
+	// The game waits here for the whole menu frame: the render thread keeps the mutex until render() has drawn and copied it.
+	// Slow QML costs the game the same time.
 	m_pRenderControl->polishItems();
 
 	QMutexLocker lock( m_pRenderer->mutex() );
@@ -776,6 +782,8 @@ void BlackMesaUIInstance::onMessageReceived( const char *pszMessage )
 	emit m_pPublicEngineClient->messageReceived( document.object().toVariantMap() );
 }
 
+// vfs:///ui/main.qml, which loads the theme's main.qml. Both come from the game's search paths, so a mod or a Workshop item
+// can replace any QML file by shipping its own at the same path. ui_reload picks up edits without a restart.
 void BlackMesaUIInstance::startQuickScene( const QString &fileName )
 {
 	m_sceneFileName = fileName;

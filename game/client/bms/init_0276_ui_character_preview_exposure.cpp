@@ -1,6 +1,13 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: player model preview drawn over BlackMesaUI's multiplayer menus
+// Purpose: player model preview on the multiplayer character page
+//
+//			Characters come from scripts/playermodel_manifest.txt. Keys used here, per character:
+//				label                 name in the menu
+//				model                 the .mdl
+//				preview               body_activity (default ACT_BMMP_IDLE_CROWBAR), weapon (.mdl put in the hands)
+//				bodygroup_overrides   "<skin>" { "<bodygroup>" "<value>" }
+//			The file is read once; ui_reload reads it again.
 //
 //=============================================================================//
 
@@ -19,7 +26,7 @@
 
 struct CharacterPreviewLight_t
 {
-	Vector m_vecDirection;
+	Vector m_vecDirection;								// where the light goes, relative to the camera: forward, left, up
 	Vector m_vecColor;
 };
 
@@ -338,6 +345,7 @@ void ProxyUICharacterPreview::SetModel( const char *pName, int nSkin )
 		}
 	}
 
+	// Hard-coded: the guard always shows chest bodygroup 1, over any override.
 	if ( strstr( pModel, "mp_guard.mdl" ) )
 	{
 		int iGroup = FindBodygroupByName( "chest" );

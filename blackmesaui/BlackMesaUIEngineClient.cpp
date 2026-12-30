@@ -54,6 +54,8 @@ inline void swap( QJsonValueRef left, QJsonValueRef right )
 #endif
 #endif
 
+// Called every 50 ms and does nothing. isInGame, levelName, maxClients and the other session values change only when a level
+// starts or finishes loading, on disconnect, and when a message from the game arrives (updateSessionProperties).
 void BlackMesaUIEngineClient::updateSimpleProperties()
 {
 }
@@ -110,6 +112,8 @@ QString BlackMesaUIEngineClient::keyLookupBinding( const QString &bindingString 
 	return QString::fromLatin1( m_pEngineClient->KeyLookupBinding( bindingString.toLatin1().constData() ) );
 }
 
+// Splits on ':', but the engine joins the key names with spaces, so all the keys come back as one string.
+// keyLookupBindingListExact has the same problem. The shipped menu calls neither.
 QStringList BlackMesaUIEngineClient::keyLookupBindingList( const QString &bindingString )
 {
 	char szBuffer[16384];
@@ -179,6 +183,7 @@ void BlackMesaUIEngineClient::stopAllAmbientSounds()
 	m_pEngineClient->StopAllAmbientSounds();
 }
 
+// Text without a leading '#' is returned as it is, so campaign and theme files may hold plain titles.
 QString BlackMesaUIEngineClient::getLocalizedString( const QString &stringId ) const
 {
 	return stringId.startsWith( "#" ) ? QString::fromUtf8( m_pEngineClient->GetLocalizedString( stringId.toLatin1().constData() ) ) : stringId;
@@ -199,6 +204,8 @@ bool BlackMesaUIEngineClient::fileExists( const QString &fileName, const QString
 	return true;
 }
 
+// Paths from the game root, sorted, folders included. Path id "GAME" sees every search path: loose files, VPKs and
+// Workshop items.
 QStringList BlackMesaUIEngineClient::listDirectoryEntries( const QString &wildCard, const QString &pathId )
 {
 	char *pBuffer = new char[1048576];
@@ -448,6 +455,7 @@ void BlackMesaUIEngineClient::updateInputProperties()
 	setControllerType( QString::fromLatin1( m_pEngineClient->GetControllerType() ).trimmed() );
 }
 
+// ui_theme is read again every 500 ms, so changing it in the console switches the theme without a restart.
 void BlackMesaUIEngineClient::updateConfigurationProperties()
 {
 	setCurrentSceneName( getConsoleVariableAsString( "ui_theme" ) );
@@ -466,6 +474,7 @@ void BlackMesaUIEngineClient::updateComplexProperties()
 	updateVideoProperties();
 }
 
+// The Workshop item's preview picture, which the game keeps in addons/preview; empty until it is there.
 QString BlackMesaUIEngineClient::workshopPreviewSource( unsigned long long publishedFileId )
 {
 	const QStringList entries = listDirectoryEntries( QString( "addons/preview/previewfile_%1.*" ).arg( publishedFileId ), "MOD" );
@@ -522,6 +531,7 @@ BlackMesaUIEngineClient::BlackMesaUIEngineClient( IProxyUIEngineClient *pEngineC
 		m_pEngineClient->SetRootPanelVisibility( value );
 	} );
 
+	// A theme is ui/themes/<ui_theme>/main.qml. A name without that file gets the default theme.
 	CONNECT_PROPERTY( currentSceneNameChanged, [this]( const QString &sceneName )
 	{
 		QString scenePath = QString( "ui/themes/%1/main.qml" ).arg( sceneName );
@@ -596,6 +606,7 @@ QVariantList BlackMesaUIEngineClient::getAvailableMultiplayerModels()
 	return list;
 }
 
+// The key is "skin" here (the chosen one) and "skins" (how many) in getAvailableMultiplayerModels.
 QVariantMap BlackMesaUIEngineClient::getCurrentMultiplayerModel()
 {
 	ProxyUIMultiplayerModel model;
@@ -708,6 +719,7 @@ QVariantList BlackMesaUIEngineClient::listDlcEntries()
 	return list;
 }
 
+// Lines collect here and reach QML together every 100 ms (spewConsoleMessages).
 void BlackMesaUIEngineClient::printConsoleMessage( const QColor &color, const QString &text )
 {
 	QMutexLocker locker( &m_ConsoleMutex );
@@ -721,6 +733,11 @@ void BlackMesaUIEngineClient::printConsoleMessage( const QColor &color, const QS
 	}
 }
 
+// Every campaigns/*.json in the search paths, as parsed: extra keys pass through to QML untouched. This is how a Workshop
+// campaign gets on the menu. See campaigns/blackmesa.json for the format. Added or changed here:
+//   isOfficial   true only for the file named campaigns/blackmesa.json; that one sorts first
+//   imageSource  one chapter with a picture: that picture; no picture that exists: the Workshop item's preview
+// A file that isn't valid JSON is skipped without a message.
 QJsonArray BlackMesaUIEngineClient::listCampaignEntries()
 {
 	QJsonArray campaigns;
@@ -794,6 +811,7 @@ QJsonArray BlackMesaUIEngineClient::listCampaignEntries()
 #endif
 }
 
+// Subscribed items, without those that provide a campaign: they are already in listCampaignEntries.
 QVariantList BlackMesaUIEngineClient::listWorkshopItems()
 {
 	int nCount = 0;
@@ -839,6 +857,8 @@ QVariantList BlackMesaUIEngineClient::listWorkshopItems()
 	return list;
 }
 
+// Multiplayer maps from Workshop items. Only names starting with dm_ or tdm_ are listed. The picture is
+// materials/vgui/multiplayer/map_backgrounds/<map>_0_widescreen_16_10.vtf, else the item's preview.
 QVariantList BlackMesaUIEngineClient::listWorkshopMaps()
 {
 	QVariantList list;

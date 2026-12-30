@@ -101,6 +101,9 @@ void BlackMesaQuickImageProvider::setParentInstance( BlackMesaUIInstance *pParen
 	m_pParentInstance = pParentInstance;
 }
 
+// For Image { source: "image://game/<path>" }. The extension decides the format, so it must be there and be right; any other
+// extension gives an empty image. A .vtf shows its first frame at full size. Set sourceSize to scale; with only a width or
+// only a height the shape is kept.
 QImage BlackMesaQuickImageProvider::requestImage( const QString &id, QSize *size, const QSize &requestedSize )
 {
 	if ( !m_pParentInstance )
