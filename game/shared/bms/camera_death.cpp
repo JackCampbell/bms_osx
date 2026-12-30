@@ -1,6 +1,7 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
-// Purpose: Physics-driven camera the dead player's view follows.
+// Purpose: Physics-driven camera the dead player's view follows: an invisible ball that rolls and falls from where
+//			the player died. Made by CBlackMesaPlayer::DeathCamEntity (bms_player.cpp).
 //
 //=============================================================================//
 
@@ -28,6 +29,7 @@ public:
 	{
 		objectparams_t params = { NULL, 9.0f, 1.0f, 0.3f, 25.0f, 0.05f, "death_camera", this, 0.0f, 1.0f, true };
 
+		// Radius 12 units, 9 kg. The high spin damping (25) keeps the view from tumbling.
 		IPhysicsObject *pPhysics = physenv->CreateSphereObject( 12.0f, physprops->GetSurfaceIndex( "flesh" ), GetAbsOrigin(), GetAbsAngles(), &params, false );
 		if ( pPhysics )
 		{

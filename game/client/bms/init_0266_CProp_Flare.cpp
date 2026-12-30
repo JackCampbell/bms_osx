@@ -1,7 +1,8 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
 // Purpose: Client side of the road flare prop: smoke and fire particles at the fuse, a burning
-//			sound loop and a code light that follows the flare.
+//			sound loop and a code light that follows the flare. The smoke only shows under water. Light color
+//			and brightness come from the preset "Flare" in cfg/dynlightscript.txt; the range is 96 units.
 //
 //=============================================================================//
 

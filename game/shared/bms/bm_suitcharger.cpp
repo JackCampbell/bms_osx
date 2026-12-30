@@ -1,6 +1,6 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Wall-mounted HEV suit charger
+// Purpose: Wall-mounted HEV suit charger (item_suitcharger). Speed, refill and keyvalues are in bm_basecharger.cpp.
 //
 //=============================================================================//
 
@@ -21,8 +21,9 @@
 
 #ifndef CLIENT_DLL
 
+// Speed multiplier, 1 shipped (skill.cfg). A higher rate also empties it faster, so the total stays the same.
 ConVar sk_charger_suit_rate( "sk_charger_suit_rate", "1", 0 );
-ConVar sk_charger_suit_maxarmor( "sk_charger_suit_maxarmor", "100", 0 );
+ConVar sk_charger_suit_maxarmor( "sk_charger_suit_maxarmor", "100", 0 );	// stops at this much armor; not in skill.cfg
 
 class CItem_SuitCharger : public CBaseCharger
 {
@@ -119,6 +120,7 @@ void CItem_SuitCharger::SelectModel( void )
 
 #else // !CLIENT_DLL
 
+// The glow at the "dlight" attachment. Read when the light is made, so changes show after a map load.
 ConVar cl_suitcharg_light_on( "cl_suitcharg_light_on", "1", 0, "" );
 ConVar cl_suitcharg_light_col_R( "cl_suitcharg_light_col_R", "0", 0, "" );
 ConVar cl_suitcharg_light_col_G( "cl_suitcharg_light_col_G", "225", 0, "" );

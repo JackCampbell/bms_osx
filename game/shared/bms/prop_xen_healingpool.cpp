@@ -1,6 +1,6 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Xen healing pool and healing shower
+// Purpose: Xen healing pool (env_xen_healpool) and healing shower (env_xen_healshower, broken: don't use it)
 //
 //=============================================================================//
 
@@ -82,6 +82,7 @@ void CPropXenHealPool::Touch( CBaseEntity *pOther )
 	{
 		if ( m_flLastTouchTime > 0 && !engine->IsPaused() )
 		{
+			// "healRate" is health per second, 1 if the map doesn't set it. Players in the same pool share it.
 			m_flHealAccumulator += ( gpGlobals->realtime - m_flLastTouchTime ) * m_fHealRate;
 			if ( m_flHealAccumulator > 1.0f )
 			{
@@ -114,6 +115,8 @@ END_DATADESC()
 
 LINK_ENTITY_TO_CLASS( env_xen_healshower, CPropXenHealShower );
 
+// Bug: this calls the pool's Spawn, which calls Precache again, without end. A shower crashes the game when it
+// spawns. It also could not heal players: Touch and EndTouch below call the pool's StartTouch.
 void CPropXenHealShower::Precache( void )
 {
 	BaseClass::Spawn();
@@ -230,6 +233,7 @@ void CPropXenHealPool::StartTouch( CBaseEntity *pOther )
 
 	CSingleUserRecipientFilter filter( pPlayer );
 	filter.MakeReliable();
+	// Shows the healing effect on the HUD (CHudHealPool on the client).
 	UserMessageBegin( filter, "StartTouchPool" );
 	MessageEnd();
 
@@ -402,6 +406,7 @@ void C_PropXenHealPool::ClientThink( void )
 		return;
 
 	Vector vecPlayer = pPlayer->GetAbsOrigin();
+	// Color correction: full within 10 units of the middle, gone at 100.
 	float flDist = ( vecPlayer - GetAbsOrigin() ).Length();
 #ifdef _MSC_VER
 	float flWeight = ( flDist - 10.0f ) / 90.0f;

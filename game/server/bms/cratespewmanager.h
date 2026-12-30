@@ -10,7 +10,7 @@
 #pragma once
 #endif
 
-#define MAX_CRATE_SPEW_PROPS	16
+#define MAX_CRATE_SPEW_PROPS	16						// further props in a section are ignored
 
 struct SPropSpew
 {

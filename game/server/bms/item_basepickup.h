@@ -12,10 +12,10 @@
 
 #include "baseanimating.h"
 
-#define SF_PICKUP_START_ASLEEP			0x00000001
-#define SF_PICKUP_MOTION_DISABLED		0x00000002
-#define SF_PICKUP_TIMED_RESPAWN			0x00000004
-#define SF_PICKUP_SILENT				0x00000008
+#define SF_PICKUP_START_ASLEEP			0x00000001		// physics object doesn't move until touched, single player only
+#define SF_PICKUP_MOTION_DISABLED		0x00000002		// frozen in place, single player only
+#define SF_PICKUP_TIMED_RESPAWN			0x00000004		// multiplayer: comes back on a fixed clock, whenever it was taken
+#define SF_PICKUP_SILENT				0x00000008		// no pickup sound and no icon on the HUD
 
 extern ConVar item_respawn_delay;
 
@@ -33,7 +33,9 @@ public:
 	virtual int		ObjectCaps( void );
 	virtual void	Use( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value );
 
+	// Row in s_szItemClassNames (bms_shareddefs.cpp). Only used to pick the HUD's pickup icon.
 	virtual int		GetItemID( void ) const = 0;
+	// Give the item here. Return true if it was used up: the item is then removed, or hidden until it respawns.
 	virtual bool	OnTryPickUp( CBaseEntity *pOther ) = 0;
 	virtual void	SendItemEvent( CBaseEntity *pPlayer );
 	virtual void	DoRespawn( void );

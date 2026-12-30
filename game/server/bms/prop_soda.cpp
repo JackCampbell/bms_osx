@@ -1,6 +1,7 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Soda can the player picks up for a little health
+// Purpose: Soda can the player picks up for a little health. Unlike other items it never respawns, not even in
+//			multiplayer, and OnPlayerPickup and OnPlayerDenied don't fire.
 //
 //=============================================================================//
 

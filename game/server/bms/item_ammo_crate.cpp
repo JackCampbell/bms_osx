@@ -1,6 +1,8 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
 // Purpose: Ammo crate which will supply infinite ammo of the specified type
+//			Keys: AmmoType is an ammo name from bms_ammodef.cpp (a wrong name deletes the crate), AmmoCount is
+//			the rounds given each time it opens. Won't open while something solid stands on it.
 //
 //=============================================================================//
 
@@ -15,7 +17,7 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-#define	AMMO_CRATE_CLOSE_DELAY	1.5f
+#define	AMMO_CRATE_CLOSE_DELAY	1.5f					// seconds after the last use
 
 // ==================================================================
 // Ammo crate which will supply infinite ammo of the specified type
@@ -128,6 +130,7 @@ public:
 		if ( pPlayer == NULL )
 			return;
 
+		// Fires on every use, also when the lid is already open or blocked.
 		m_OnUsed.FireOutput( pActivator, this );
 
 		int iSequence = LookupSequence( "Open" );
@@ -165,7 +168,7 @@ public:
 			SetNextThink( gpGlobals->curtime + TICK_INTERVAL );
 		}
 
-		// Don't close again for two seconds
+		// Using it again keeps it open but gives no more ammo: that needs a fresh opening.
 		m_flCloseTime = gpGlobals->curtime + AMMO_CRATE_CLOSE_DELAY;
 	}
 
@@ -211,6 +214,7 @@ public:
 	//-----------------------------------------------------------------------------
 	virtual void HandleAnimEvent( animevent_t *pEvent )
 	{
+		// Event in the "Open" animation: this is when the ammo is given.
 		if ( pEvent->Event() == AE_AMMOCRATE_PICKUP_AMMO )
 		{
 			if ( m_hActivator )

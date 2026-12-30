@@ -29,5 +29,7 @@ END_DATADESC()
 
 bool FilterActivatorFlag::PassesFilterImpl( CBaseEntity *pCaller, CBaseEntity *pEntity )
 {
+	// FL_ values are in public/const.h: 1 on ground, 2 ducking, 2097152 grenade, 268435456 on fire.
+	// Crashes when tested without an activator.
 	return ( pEntity->GetFlags() & m_nFlag ) != 0;
 }

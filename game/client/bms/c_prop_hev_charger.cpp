@@ -1,6 +1,6 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Xen HEV and radiation charger crystals: idle/charging light fade, crystal particles,
+// Purpose: Xen HEV and radiation charger crystals (prop_hev_charger.cpp on the server): idle particles,
 //			one charge beam per player being charged, screen overlay and color correction.
 //
 //=============================================================================//
@@ -316,6 +316,8 @@ void C_PropChargerBase::ClientThink()
 	}
 }
 
+// Bug: only sets up a light that already exists, and nothing ever makes one. So the crystals give no light, and the
+// keys lightintensity, lightrange, lightpos, warmlightcolor and coollightcolor do nothing.
 bool C_PropChargerBase::CreateDynamicLight()
 {
 	if ( m_pLight )
@@ -522,6 +524,7 @@ void C_PropChargerBase::Initialize()
 
 	if ( m_Effects.Count() )
 	{
+		// This is "idle_glow": the charge beam isn't in the list. The glow, idle and spark effects are made but never started.
 		if ( m_Effects[2] )
 		{
 			m_Effects[2]->StartEmission();

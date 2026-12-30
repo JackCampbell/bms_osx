@@ -1,6 +1,7 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Trigger that sets the gravity of players inside it
+// Purpose: Trigger that sets the gravity of players inside it, and only players. The key "gravity" multiplies
+//			sv_gravity: 0.5 is half. 0 counts as normal gravity, use a tiny number such as 0.01 for almost none.
 //
 //=============================================================================//
 

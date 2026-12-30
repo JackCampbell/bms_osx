@@ -1,6 +1,8 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Box of ammo and weapons dropped by dead players (and placed by mappers)
+// Purpose: Box of ammo and weapons dropped by dead players in multiplayer (and placed by mappers)
+//			Contents are keyvalues: an ammo name or index (bms_ammodef.cpp) with the count as value, or a weapon
+//			classname with any value. Counts are cut to what a player can carry.
 //
 //=============================================================================//
 
@@ -14,6 +16,7 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
+// Seconds a dead player's box stays; 0 or less means players drop none. Boxes placed in a map stay for good.
 ConVar item_ammo_box_lifetime( "item_ammo_box_lifetime", "30", FCVAR_NOTIFY );
 
 struct SAmmoData
@@ -167,6 +170,7 @@ bool CAmmoBox::OnTryPickUp( CBaseEntity *pOther )
 	if ( !pPlayer )
 		return false;
 
+	// Always false: the constructor makes 17 entries.
 	bool bPickedUp = ( m_ammoList.Count() == 0 );
 
 	for ( int i = 0; i < m_weaponList.Count(); i++ )
@@ -182,6 +186,8 @@ bool CAmmoBox::OnTryPickUp( CBaseEntity *pOther )
 			bPickedUp = true;
 			// Only the weapon is given here, the box's ammo is handed out below
 			pPlayer->RemoveAmmo( pPlayer->GetAmmoCount( iPrimaryAmmo ) - nPrimaryBefore, iPrimaryAmmo );
+			// Bug: looks up ammo number nSecondaryBefore instead of iSecondaryAmmo, so the wrong number of MP5 grenades
+			// is taken back.
 			pPlayer->RemoveAmmo( pPlayer->GetAmmoCount( nSecondaryBefore ) - nSecondaryBefore, iSecondaryAmmo );
 		}
 	}

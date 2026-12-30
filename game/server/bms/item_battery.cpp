@@ -1,6 +1,6 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
-// Purpose: HEV battery pickup.
+// Purpose: HEV battery pickup. Needs the suit and less than 100 armor, otherwise OnPlayerDenied fires.
 //
 //=============================================================================//
 
@@ -11,7 +11,7 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-ConVar sk_item_battery_value( "sk_item_battery_value", "25" );
+ConVar sk_item_battery_value( "sk_item_battery_value", "25" );	// armor points, 15 shipped (skill.cfg)
 
 class CItem_Battery : public CBasePickup
 {

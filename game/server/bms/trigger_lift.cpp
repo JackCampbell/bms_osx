@@ -1,6 +1,7 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Trigger that pushes touching entities upwards
+// Purpose: Trigger that pushes touching entities upwards. Lifts players and physics objects.
+//			Use Enable and Disable. Toggle doesn't start the lifting on one that began disabled.
 //
 //=============================================================================//
 
@@ -38,10 +39,12 @@ public:
 
 	void LiftThink()
 	{
+		// Trap: "liftaccel" is speed added every tick, not per second, so the lift is stronger at a higher tick rate.
 		Vector vecImpulse( 0, 0, m_flLiftAcceleration );
 
 		for ( int i = 0; i < m_hTouchingEntities.Count(); i++ )
 		{
+			// "clampspeed" is the upward speed where it stops pushing.
 			if ( !m_hTouchingEntities[i] || m_hTouchingEntities[i]->GetAbsVelocity().z > m_flClampSpeed )
 				continue;
 

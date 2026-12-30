@@ -1,6 +1,7 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Pickups with a small code light (battery, ammo box, ammo canister)
+// Purpose: Pickups with a small code light (battery, ammo box, ammo canister). Color, brightness and flicker come from
+//			the presets "ItemBattery" and "ItemAmmoBox" in cfg/dynlightscript.txt; the range is 48 units.
 //
 //=============================================================================//
 
@@ -30,7 +31,7 @@ C_BasePickup::C_BasePickup()
 {
 }
 
-ConVar cl_battery_dlights( "cl_battery_dlights", "1", FCVAR_ARCHIVE );
+ConVar cl_battery_dlights( "cl_battery_dlights", "1", FCVAR_ARCHIVE );	// single player only, no light in multiplayer
 
 class C_Item_Battery : public C_BasePickup
 {
@@ -99,7 +100,7 @@ void C_Item_Battery::CreateLightEffects( void )
 	SetNextClientThink( CLIENT_THINK_ALWAYS );
 }
 
-ConVar cl_ammo_box_dlights( "cl_ammo_box_dlights", "1", FCVAR_ARCHIVE );
+ConVar cl_ammo_box_dlights( "cl_ammo_box_dlights", "1", FCVAR_ARCHIVE );	// ammo canisters too
 
 class C_AmmoBox : public C_BasePickup
 {

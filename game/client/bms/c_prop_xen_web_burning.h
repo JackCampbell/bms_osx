@@ -28,6 +28,7 @@ private:
 	float			m_fBurnFactor;
 };
 
+// "WebBurnFactorProxy" in a .vmt: writes how far the web has burnt, 0 to 1, to the proxy's resultVar.
 class CMaterialProxyWebBurnFactor : public CResultProxy
 {
 public:

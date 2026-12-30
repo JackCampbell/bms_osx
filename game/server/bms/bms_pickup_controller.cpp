@@ -402,6 +402,7 @@ float CGrabController::ComputeError()
 		}
 	}
 	
+	// Caught by a barnacle: the lag counts three times, so the object leaves the player's hands sooner.
 	if ( pAttached->IsEFlagSet( EFL_IS_BEING_LIFTED_BY_BARNACLE ) )
 	{
 		m_error *= 3.0f;

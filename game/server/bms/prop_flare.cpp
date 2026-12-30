@@ -1,6 +1,7 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Road flare the player can light, carry and set things on fire with
+// Purpose: Road flare the player can light, carry and set things on fire with. Use lights and lifts it.
+//			Burns 30 s and can't be lit again. Water doesn't put it out.
 //
 //=============================================================================//
 
@@ -12,11 +13,12 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
+// Angles it is held at while carried, degrees
 static ConVar prop_flare_pitch( "prop_flare_pitch", "45", FCVAR_CHEAT );
 static ConVar prop_flare_yaw( "prop_flare_yaw", "55", FCVAR_CHEAT );
 static ConVar prop_flare_roll( "prop_flare_roll", "45", FCVAR_CHEAT );
 
-#define SF_FLARE_INFINITE	0x00080000
+#define SF_FLARE_INFINITE	0x00080000					// never burns out
 
 class CProp_Flare : public CPhysicsProp
 {
@@ -88,10 +90,12 @@ public:
 		if ( !pAnimating || pAnimating->m_takedamage == DAMAGE_NO )
 			return;
 
+		// 30 s of fire. The second argument means NPCs only, so props and players don't catch fire.
 		pAnimating->Ignite( 30.0f, true, 0.0f, false );
 
 		if ( m_hActivator.Get() )
 		{
+			// Read by the BMS_KILL_IT_WITH_FIRE achievement (bms_achievements.cpp).
 			pAnimating->AddContext( UTIL_VarArgs( "ignitedby:%s", m_hActivator->GetClassname() ) );
 		}
 	}
@@ -142,7 +146,7 @@ public:
 	{
 		RemoveFlag( FL_ONFIRE );
 		m_bActive = false;
-		m_nSkin = 1;
+		m_nSkin = 1;									// burnt out look
 
 		SetTouch( NULL );
 		SetThink( NULL );

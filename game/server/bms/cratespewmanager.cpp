@@ -1,6 +1,7 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
 // Purpose: Lists of props that breakable crates spew (scripts/proplist.txt)
+//			One section per preset, each value in it a model path. Used by item_crate's "scriptpreset" key.
 //
 //=============================================================================//
 
@@ -22,6 +23,7 @@ public:
 
 	virtual const SPropSpew *GetCrateSpew( const char *pszName ) const;
 
+	// Read once when the game starts: restart it after changing the file.
 	virtual bool Init()
 	{
 		KeyValues *pKV = new KeyValues( "proplist.txt" );
@@ -72,6 +74,7 @@ const SPropSpew *CBlackMesaCrateSpewManager::GetCrateSpew( const char *pszName )
 {
 	for ( int i = 0; i < m_PropSpews.Count(); i++ )
 	{
+		// Upper and lower case have to match the section name exactly.
 		if ( !strcmp( pszName, m_PropSpews[i].m_szName ) )
 			return &m_PropSpews[i];
 	}

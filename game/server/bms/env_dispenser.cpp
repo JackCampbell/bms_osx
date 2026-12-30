@@ -1,6 +1,7 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Dispenses props (soda cans) on activation
+// Purpose: Dispenses one prop per Activate input (soda machines). "capacity" is how many it holds, 15 unless the
+//			map says otherwise; a negative number never runs out. Without a "spawnmodel" the entity removes itself.
 //
 //=============================================================================//
 
@@ -46,6 +47,7 @@ public:
 		PrecacheModel( STRING( m_iszSpawnModel ) );
 		BaseClass::Spawn();
 
+		// Soda cans become prop_soda, which heals. Everything else is a plain prop_physics_override.
 		m_bIsSoda = m_bIsSoda || FStrEq( STRING( m_iszSpawnModel ), "models/props_junk/popcan01a.mdl" );
 	}
 
@@ -53,12 +55,14 @@ public:
 	{
 		if ( !m_iCapacity )
 		{
+			// Fires on the next Activate after the last prop came out, not together with it.
 			m_OnEmpty.FireOutput( this, this );
 			return;
 		}
 
 		if ( inputdata.pActivator && inputdata.pActivator->IsPlayer() )
 		{
+			// Counted by the BMS_CAFFEINE_FREAK achievement (bms_achievements.cpp).
 			IGameEvent *event = gameeventmanager->CreateEvent( "player_soda_machine" );
 			if ( event )
 			{
@@ -96,6 +100,7 @@ public:
 
 		for ( int i = m_iCapacity; i > 0; i-- )
 		{
+			// Throws out everything that is left, one every 0.05 s.
 			g_EventQueue.AddEvent( this, "Activate", variant_t(), i * 0.05, this, this );
 		}
 	}

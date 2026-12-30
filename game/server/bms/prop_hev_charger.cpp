@@ -1,7 +1,8 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
 // Purpose: Xen crystals that recharge the HEV suit or give uranium ammo to
-//			players standing near them
+//			players standing near them. prop_hev_charger gives armor, prop_radiation_charger uranium.
+//			Single player only: they look for the one local player, which doesn't exist in multiplayer.
 //
 //=============================================================================//
 
@@ -20,6 +21,8 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
+// Read when a charger is created. Each has a keyvalue that beats it: radius, chargeamount, chargerate.
+// Trap: amount and rate do almost nothing, see ApplyEffect. Only the range is worth changing.
 static ConVar xen_hev_charger_range( "xen_hev_charger_range", "128", 0, "Range that the player needs to be within to start charging.", true, 0.0f, true, 512.0f );
 static ConVar xen_hev_charger_amt( "xen_hev_charger_amt", "10", 0, "How much to charge the HEV every interval.", true, 1.0f, false, 0.0f );
 static ConVar xen_hev_charger_rate( "xen_hev_charger_rate", "1", 0, "Default time interval to deliver the charge amount." );
@@ -84,6 +87,7 @@ namespace EChargerEffects
 #define AMMO_URANIUM	5
 
 //-----------------------------------------------------------------------------
+// Not used: the chargers never create one and measure the distance in ChargerThink instead.
 // Purpose: Trigger that forwards touches to the charger that owns it
 //-----------------------------------------------------------------------------
 class CPropChargerTouchTrigger : public CBaseTrigger
@@ -186,6 +190,7 @@ public:
 		BaseClass::Precache();
 	}
 
+	// Runs every 0.1 s.
 	virtual void ChargerThink()
 	{
 		CBasePlayer *pLocalPlayer = UTIL_GetLocalPlayer();
@@ -211,6 +216,7 @@ public:
 
 					if ( ShouldApplyEffect( pPlayer ) )
 					{
+						// Only on walking into range. Armor lost while already inside is refilled without this output or its sound.
 						OnStartCharging( pPlayer );
 					}
 				}
@@ -369,6 +375,7 @@ public:
 
 	virtual void ApplyEffect( CBlackMesaPlayer *pPlayer )
 	{
+		// Rounds up to 1 for any sensible rate and amount, so it is always 1 armor every 0.1 s: about 10 a second.
 		int nArmor = max( Ceil2Int( m_flChargerRate / m_flChargerAmt * gpGlobals->frametime ), 1 );
 		pPlayer->IncrementArmorValue( nArmor );
 	}
@@ -399,6 +406,7 @@ public:
 
 		CBlackMesaBaseWeapon *pWeapon = pPlayer->GetActiveBlackMesaWeapon();
 #ifdef _MSC_VER
+		// Also counts as charging at full ammo while firing the tau or gluon gun.
 		if ( pWeapon && pWeapon->GetPrimaryAmmoType() == AMMO_URANIUM && ( pPlayer->m_nButtons & IN_ATTACK ) )
 			return true;
 #else
@@ -414,6 +422,7 @@ public:
 
 	virtual void ApplyEffect( CBlackMesaPlayer *pPlayer )
 	{
+		// Same rounding as the armor crystal: 1 uranium every 0.1 s.
 		pPlayer->GiveAmmo( Ceil2Int( m_flChargerRate / m_flChargerAmt * gpGlobals->frametime ), AMMO_URANIUM, true );
 	}
 

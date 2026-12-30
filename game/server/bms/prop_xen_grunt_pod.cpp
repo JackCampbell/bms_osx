@@ -1,6 +1,8 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Xen alien grunt pods: break open and release an alien grunt
+// Purpose: Xen alien grunt pods: break open and release an alien grunt, or any entity named in "SpawnEntityName".
+//			prop_xen_grunt_pod is a physics object, prop_xen_grunt_pod_dynamic stays where it is.
+//			"PodLightColor" has to be set: without it the pod's light is black.
 //
 //=============================================================================//
 
@@ -106,6 +108,7 @@ BEGIN_DATADESC( CXenGruntPod )
 	DEFINE_KEYFIELD( m_bEnablePodLight, FIELD_BOOLEAN, "EnablePodLight" ),
 	DEFINE_KEYFIELD( m_bEnableShadows, FIELD_BOOLEAN, "EnablePodShadows" ),
 	DEFINE_KEYFIELD( m_PodLightColor32, FIELD_COLOR32, "PodLightColor" ),
+	// Turns itself upright while it moves. This and the entities to ignore only exist on the physics pod.
 	DEFINE_KEYFIELD( m_bShouldKeepUpright, FIELD_BOOLEAN, "ShouldKeepUpright" ),
 	DEFINE_PHYSPTR( m_pPhysicsMotionController ),
 	DEFINE_INPUTFUNC( FIELD_BOOLEAN, "SetShouldKeepUpright", InputSetShouldKeepUpright ),
@@ -128,6 +131,8 @@ BEGIN_DATADESC( CXenGruntPod )
 	DEFINE_UTLVECTOR( m_IgnoreCollisionWithTargetEntityNamesList, FIELD_STRING ),
 	DEFINE_INPUTFUNC( FIELD_STRING, "AddTargetEntityToIgnore", InputAddTargetEntityToIgnore ),
 	DEFINE_INPUTFUNC( FIELD_STRING, "RemoveTargetEntityToIgnore", InputRemoveTargetEntityToIgnore ),
+	// Unlike breaking it with damage: no burst effect or sound, and no default grunt. With an empty
+	// "SpawnEntityName" nothing comes out. The three inputs below really start with "Input".
 	DEFINE_INPUTFUNC( FIELD_VOID, "BreakNSpawn", InputBreakNSpawn ),
 	DEFINE_INPUTFUNC( FIELD_VOID, "InputForceInvisON", InputForceInvisON ),
 	DEFINE_INPUTFUNC( FIELD_VOID, "InputForceInvisOFF", InputForceInvisOFF ),
@@ -172,6 +177,7 @@ void CXenGruntPod::Event_Killed( const CTakeDamageInfo &info )
 	if ( pEntity )
 	{
 		Vector vecOrigin = GetAbsOrigin();
+		// 100 units above the pod's origin; there is no check for free space.
 		pEntity->SetAbsOrigin( vecOrigin + Vector( 0, 0, 100 ) );
 		DispatchSpawn( pEntity );
 	}
@@ -463,6 +469,8 @@ void CXenGruntPod::UpdateEntityCollisionsWith( const char *pszEntityName, bool b
 	}
 #endif
 
+	// Bug: the list is kept the wrong way round. Names are added when collision is turned back on and removed when it
+	// is turned off, so after loading a save the pod collides with the entities it should ignore.
 	int nIndex = m_IgnoreCollisionWithTargetEntityNamesList.FindPredicate( [pszEntityName]( const string_t &iszName )
 	{
 		return !V_stricmp( STRING( iszName ), pszEntityName );

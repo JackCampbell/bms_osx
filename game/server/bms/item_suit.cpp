@@ -1,6 +1,6 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
-// Purpose: HEV suit pickup.
+// Purpose: HEV suit pickup. Touch only, Use does nothing.
 //
 //=============================================================================//
 
@@ -30,6 +30,7 @@ public:
 
 		if ( !pPlayer->IsSuitEquipped() )
 		{
+			// The silent flag also skips the animation of Gordon looking at the gloves.
 			pPlayer->EquipSuit( !HasSpawnFlags( SF_PICKUP_SILENT ) );
 			OnPlayerPickup( pPlayer );
 			return true;

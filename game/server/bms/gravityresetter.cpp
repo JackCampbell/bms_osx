@@ -1,6 +1,8 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
 // Purpose: Restores the physics convars a map may have changed on level start
+//			Trap: this runs after skill.cfg was loaded and uses the defaults in the code, so changing sv_gravity in
+//			skill.cfg does nothing. Change DEFAULT_GRAVITY_STRING (movevars_shared.cpp) or use env_gravity.
 //
 //=============================================================================//
 

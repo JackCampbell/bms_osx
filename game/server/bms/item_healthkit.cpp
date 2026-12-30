@@ -2,6 +2,7 @@
 //
 // Purpose: Health kit and health vial pickups. In single player the pickup
 //			hides itself and spawns a physics ragdoll clone of its model.
+//			item_healthkit and item_healthvial are the same class with the same model; only the amount differs.
 //
 //=============================================================================//
 
@@ -14,8 +15,8 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-ConVar sk_item_healthkit_value( "sk_item_healthkit_value", "25", 0 );
-ConVar sk_item_healthvial_value( "sk_item_healthvial_value", "10", 0 );
+ConVar sk_item_healthkit_value( "sk_item_healthkit_value", "25", 0 );	// 25 shipped (skill.cfg)
+ConVar sk_item_healthvial_value( "sk_item_healthvial_value", "10", 0 );	// 10 shipped (skill.cfg)
 
 class CItem_HealthKitRagdoll : public CRagdollProp
 {
@@ -96,6 +97,8 @@ public:
 		Precache();
 		SetModel( STRING( GetModelName() ) );
 
+		// What the player sees and touches is this clone. The Disable input stops the kit being taken but the clone
+		// stays visible, and a later Enable makes the hidden original show up at the spawn point as well.
 		m_pRagdollMimic = CBaseEntity::CreateNoSpawn( "item_healthkit_ragdoll_clone", GetAbsOrigin(), GetAbsAngles() );
 		if ( m_pRagdollMimic )
 		{

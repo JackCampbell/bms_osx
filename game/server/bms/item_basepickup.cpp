@@ -1,6 +1,9 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
-// Purpose: Base class for Black Mesa items the player picks up by touch or use.
+// Purpose: Base class for Black Mesa items. Touching one takes it (from 24 units away), Use lifts it in the hands.
+//			Single player: a loose physics object, removed when taken. It never comes back.
+//			Multiplayer: fixed in place, uses <model>_mp.mdl if that file exists, and comes back after "respawntime".
+//			To add an item: derive from this, give the model in the constructor, write GetItemID and OnTryPickUp.
 //
 //=============================================================================//
 
@@ -18,6 +21,7 @@
 
 extern void SendProxy_Angles( const SendProp *pProp, const void *pStruct, const void *pData, DVariant *pOut, int iElement, int objectID );
 
+// Seconds. Read when an item is created, so a change only affects items created later. The key "respawntime" beats it.
 ConVar item_respawn_delay( "sk_item_respawn_delay", "15", FCVAR_NOTIFY );
 
 BEGIN_DATADESC( CBasePickup )
@@ -26,6 +30,8 @@ BEGIN_DATADESC( CBasePickup )
 	DEFINE_KEYFIELD( m_fRespawnTime, FIELD_FLOAT, "respawntime" ),
 	DEFINE_OUTPUT( m_OnPlayerDenied, "OnPlayerDenied" ),
 	DEFINE_OUTPUT( m_OnPlayerPickup, "OnPlayerPickup" ),
+	// AttachTo: sticks to the !activator and can't be taken by touch until Fall. Respawn: only works in multiplayer.
+	// Disable: hides the item and stops it being taken.
 	DEFINE_INPUTFUNC( FIELD_VOID, "AttachTo", InputAttachTo ),
 	DEFINE_INPUTFUNC( FIELD_VOID, "Fall", InputFall ),
 	DEFINE_INPUTFUNC( FIELD_VOID, "Respawn", InputRespawn ),
@@ -46,6 +52,7 @@ CBasePickup::CBasePickup( const char *pszModelName )
 	SetModelName( AllocPooledString( pszModelName ) );
 	UseClientSideAnimation();
 	m_fRespawnTime = item_respawn_delay.GetFloat();
+	// Not saved: an item that was disabled is still invisible after loading a save, but can be taken again.
 	m_bEnabled = true;
 }
 
@@ -95,6 +102,7 @@ void CBasePickup::Spawn( void )
 
 	CollisionProp()->UseTriggerBounds( true, 24.0f );
 
+	// The clock starts at spawn and restarts in DoRespawn, not when somebody takes the item.
 	if ( HasSpawnFlags( SF_PICKUP_TIMED_RESPAWN ) )
 	{
 		g_EventQueue.AddEvent( this, "Respawn", m_fRespawnTime, this, this );

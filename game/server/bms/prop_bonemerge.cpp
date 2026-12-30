@@ -1,7 +1,8 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
 // Purpose: Props bone-merged onto characters (helmets, glasses, ...) that
-//			fall off when their owner dies
+//			fall off when their owner dies. Which character gets what is set in the
+//			"bonemerge_data" blocks of the character manifest script.
 //
 //=============================================================================//
 
@@ -62,6 +63,7 @@ public:
 
 	void PropTouch( CBaseEntity *pOther )
 	{
+		// Walking over a fallen one heals 5 health and removes it. At full health it stays.
 		if ( pOther && pOther->IsPlayer() && pOther->TakeHealth( 5.0f, DMG_GENERIC ) )
 		{
 			UTIL_Remove( this );

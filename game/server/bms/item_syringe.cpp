@@ -1,6 +1,6 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
-// Purpose: Health syringe pickup.
+// Purpose: Health syringe pickup. Makes no pickup sound.
 //
 //=============================================================================//
 
@@ -11,7 +11,7 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-ConVar sk_syringe( "sk_syringe", "10" );
+ConVar sk_syringe( "sk_syringe", "10" );				// health given; not in skill.cfg, so this default counts
 
 class CItem_Syringe : public CBasePickup
 {

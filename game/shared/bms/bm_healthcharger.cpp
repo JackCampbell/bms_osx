@@ -1,6 +1,6 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Wall-mounted health charger
+// Purpose: Wall-mounted health charger (item_healthcharger). Speed, refill and keyvalues are in bm_basecharger.cpp.
 //
 //=============================================================================//
 
@@ -18,6 +18,7 @@
 
 #ifndef CLIENT_DLL
 
+// Speed multiplier, 1 shipped (skill.cfg). A higher rate also empties it faster, so the total stays the same.
 ConVar sk_charger_health_rate( "sk_charger_health_rate", "1", 0 );
 
 class CItem_HealthCharger : public CBaseCharger
@@ -109,6 +110,7 @@ void CItem_HealthCharger::SelectModel( void )
 
 #else // !CLIENT_DLL
 
+// The glow at the "dlight" attachment. Read when the light is made, so changes show after a map load.
 ConVar cl_hpcharg_light_on( "cl_hpcharg_light_on", "1", FCVAR_CLIENTDLL, "" );
 ConVar cl_hpcharg_light_col_R( "cl_hpcharg_light_col_R", "225", FCVAR_CLIENTDLL, "" );
 ConVar cl_hpcharg_light_col_G( "cl_hpcharg_light_col_G", "0", FCVAR_CLIENTDLL, "" );

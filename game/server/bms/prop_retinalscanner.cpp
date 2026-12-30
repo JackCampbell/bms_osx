@@ -1,7 +1,7 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
 // Purpose: Retinal scanner that plays locked/unlocked sounds and vox lines
-//			when the player uses it
+//			when the player uses it. It opens nothing itself: hook OnUseUnlocked to the door.
 //
 //=============================================================================//
 
@@ -58,6 +58,7 @@ public:
 
 	virtual void Spawn( void )
 	{
+		// The classname changes here, so target it by name; a filter or input for "prop_retinalscanner" won't find it.
 		SetClassname( "prop_dynamic_override" );
 		BaseClass::Spawn();
 	}
@@ -172,6 +173,7 @@ BEGIN_DATADESC( CProp_RetinalScanner )
 	DEFINE_INPUTFUNC( FIELD_VOID, "LockSilent", InputLockSilent ),
 	DEFINE_INPUTFUNC( FIELD_VOID, "UnlockSilent", InputUnlockSilent ),
 	DEFINE_INPUTFUNC( FIELD_STRING, "PlayVoxSound", InputPlayVoxSound ),
+	// Press acts like a player's use but ignores the waiting time.
 	DEFINE_INPUTFUNC( FIELD_VOID, "Press", InputPress ),
 
 	DEFINE_OUTPUT( m_OnLocked, "OnLocked" ),
@@ -180,6 +182,7 @@ BEGIN_DATADESC( CProp_RetinalScanner )
 	DEFINE_OUTPUT( m_OnUseUnlocked, "OnUseUnlocked" ),
 
 	DEFINE_KEYFIELD( m_bLocked, FIELD_BOOLEAN, "locked" ),
+	// Seconds before a player can use it again; the delay keys are seconds between the beep and the vox line.
 	DEFINE_KEYFIELD( m_flNextLockedUse, FIELD_FLOAT, "nextlockeduse" ),
 	DEFINE_KEYFIELD( m_flNextUnlockedUse, FIELD_FLOAT, "nextunlockeduse" ),
 	DEFINE_KEYFIELD( m_flDelayVoxLockedSound, FIELD_FLOAT, "delaylockedvox" ),

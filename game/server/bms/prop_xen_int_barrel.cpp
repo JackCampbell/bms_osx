@@ -1,6 +1,7 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Interloper barrel with a networked pod light
+// Purpose: Interloper barrel, a physics prop with a light of its own (c_prop_xen_int_barrel.cpp on the client).
+//			"PodLightColor" has to be set: without it the light is black and nothing shows.
 //
 //=============================================================================//
 
@@ -46,6 +47,7 @@ BEGIN_DATADESC( CXenIntBarrel )
 	DEFINE_KEYFIELD( m_bEnablePodLight, FIELD_BOOLEAN, "EnablePodLight" ),
 	DEFINE_KEYFIELD( m_bEnableShadows, FIELD_BOOLEAN, "EnablePodShadows" ),
 	DEFINE_KEYFIELD( m_PodLightColor32, FIELD_COLOR32, "PodLightColor" ),
+	// The word "Input" really is part of these names, in Hammer and with ent_fire.
 	DEFINE_INPUTFUNC( FIELD_VOID, "InputForceInvisON", InputForceInvisON ),
 	DEFINE_INPUTFUNC( FIELD_VOID, "InputForceInvisOFF", InputForceInvisOFF ),
 	DEFINE_INPUTFUNC( FIELD_COLOR32, "InputSetPodLightColor", InputSetPodLightColor ),

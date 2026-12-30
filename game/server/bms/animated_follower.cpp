@@ -32,6 +32,7 @@ public:
 
 		if ( !AttachAnimatedFollower( dynamic_cast<CBaseAnimating *>( CBaseEntity::Instance( m_nParentEntIndex ) ) ) )
 		{
+			// No valid "followentindex" (an entity index, not a name)
 			RemoveDeferred();
 		}
 	}
@@ -83,6 +84,7 @@ public:
 
 		Vector vecForward;
 		AngleVectors( GetAbsAngles(), &vecForward );
+		// Looks for the nearest hitbox from a point 16 units ahead of itself.
 		Vector vecStart = GetAbsOrigin() + vecForward * 16.0f;
 
 		mstudiobbox_t *pBestBox = FindClosestHitbox( vecStart, pParent );
@@ -169,6 +171,7 @@ BEGIN_DATADESC( CAnimatedFollower )
 	DEFINE_FIELD( m_nBone, FIELD_INTEGER ),
 	DEFINE_KEYFIELD( m_nParentEntIndex, FIELD_INTEGER, "followentindex" ),
 	DEFINE_KEYFIELD( m_flHitBoxScale, FIELD_FLOAT, "hitboxscale" ),
+	// Sent when the parent becomes a ragdoll (physics_prop_ragdoll.cpp), so the follower stays on the corpse.
 	DEFINE_INPUTFUNC( FIELD_EHANDLE, "changeparent", InputChangeParent ),
 END_DATADESC()
 

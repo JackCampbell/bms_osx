@@ -13,7 +13,7 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-ConVar sk_dead_hev_battery_value( "sk_dead_hev_battery_value", "25", 0 );
+ConVar sk_dead_hev_battery_value( "sk_dead_hev_battery_value", "25", 0 );	// armor given once; not in skill.cfg
 
 //-----------------------------------------------------------------------------
 // Purpose: 
@@ -50,6 +50,7 @@ BEGIN_DATADESC( CMiscDeadHEV )
 	DEFINE_THINKFUNC( DeferredInitializationThink ),
 	DEFINE_FIELD( m_hLightSprite, FIELD_EHANDLE ),
 	DEFINE_KEYFIELD( m_spriteColor, FIELD_COLOR32, "spritecolor" ),
+	// "lightcolor" does nothing, only the sprite is drawn. "lightradius" is the sprite's glow proxy size.
 	DEFINE_KEYFIELD( m_lightColor, FIELD_COLOR32, "lightcolor" ),
 	DEFINE_KEYFIELD( m_iLightRadius, FIELD_INTEGER, "lightradius" ),
 	DEFINE_KEYFIELD( m_iszAttachmentName, FIELD_STRING, "attachmentname" ),

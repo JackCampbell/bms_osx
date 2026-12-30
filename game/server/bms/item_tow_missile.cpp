@@ -1,6 +1,7 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: TOW missile the player carries to a TOW launcher to reload it
+// Purpose: TOW missile the player carries to a TOW launcher (func_tow) to reload it. Endless: it comes back at its
+//			start point 1 s after use, later if something is standing in that spot.
 //
 //=============================================================================//
 
@@ -47,6 +48,7 @@ public:
 		if ( !pPhysics )
 			return;
 
+		// Only reloads while held in the hands; a thrown missile does nothing. A TOW that is still loaded refuses it.
 		if ( pPhysics->GetGameFlags() & FVPHYSICS_PLAYER_HELD )
 		{
 			CUtlVector< CBaseEntity * > list;

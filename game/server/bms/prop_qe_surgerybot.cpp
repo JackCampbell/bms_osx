@@ -1,7 +1,8 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
 // Purpose: Questionable Ethics surgery robot: spins its arms, slices whoever
-//			touches it and throws sparks, smoke, arcs and blood around
+//			touches it and throws sparks, smoke, arcs and blood around.
+//			The entity is prop_surgerybot. Harmless while off. It can't be destroyed.
 //
 //=============================================================================//
 
@@ -17,8 +18,8 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-ConVar sk_prop_surgerybot_force( "sk_prop_surgerybot_force", "500", 0 );
-ConVar sk_prop_plr_damage( "sk_prop_plr_damage", "10", 0 );
+ConVar sk_prop_surgerybot_force( "sk_prop_surgerybot_force", "500", 0 );	// push on the player, 400 shipped (skill.cfg)
+ConVar sk_prop_plr_damage( "sk_prop_plr_damage", "10", 0 );	// per touch, 55 shipped (skill.cfg)
 
 static const char *pFollowerBoneNames[] =
 {
@@ -204,10 +205,13 @@ public:
 		}
 		else
 		{
+			// Anything that isn't a player takes as much damage as it has health.
 			info.SetDamage( pOther->GetHealth() );
 		}
 
 		info.SetDamageForce( vecDir );
+		// Bug: replaces the force with the victim's map position, so the body flies off in a direction that has
+		// nothing to do with the robot.
 		info.SetDamageForce( pOther->GetAbsOrigin() );
 
 		pOther->TakeDamage( info );
@@ -413,6 +417,7 @@ void CProp_Qe_SurgeryBot::UpdateSmoke( void )
 
 	int iRand = RandomInt( 2, 8 );
 	DispatchParticleEffect( "surgerybot_smoke", PATTACH_POINT_FOLLOW, this, m_nAttachSpark[iRand], false );
+	// Bug: sets the blood timer, not m_flNextSmoke, so with effects on and the robot off it smokes every tick.
 	m_flNextBlood = gpGlobals->curtime + RandomFloat( 1.0f, 5.0f );
 }
 
@@ -425,6 +430,7 @@ void CProp_Qe_SurgeryBot::UpdateBlood( void )
 		return;
 
 	int iArm = RandomInt( 0, 3 );
+	// Bug: this is 0 or 1 but the cases are 1 and 2, so the saw blood never shows and half the tries do nothing.
 	int iType = RandomInt( 0, 1 );
 	switch ( iType )
 	{

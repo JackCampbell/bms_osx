@@ -1,6 +1,7 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Damage filter that passes damage from attackers or inflictors of a class
+// Purpose: Damage filter that passes damage from attackers or inflictors of a class. With neither spawnflag set
+//			nothing passes. Only for damage: used as a trigger's filter it lets everything through.
 //
 //=============================================================================//
 
@@ -10,8 +11,8 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-#define SF_FILTER_DAMAGE_CLASS_ATTACKER		1
-#define SF_FILTER_DAMAGE_CLASS_INFLICTOR	2
+#define SF_FILTER_DAMAGE_CLASS_ATTACKER		1			// who did it, such as npc_human_grunt
+#define SF_FILTER_DAMAGE_CLASS_INFLICTOR	2			// what hit, such as the grenade itself
 
 class FilterDamageClass : public CBaseFilter
 {

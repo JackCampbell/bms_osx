@@ -1,6 +1,8 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
 // Purpose: Breakable crate that spews entities or props (from scripts/proplist.txt presets)
+//			Keys: "spawnonbreak" is a list of entity classnames split by spaces or commas, "scriptpreset" is a
+//			section of proplist.txt. Both can be used together. How much it takes to break comes from the model's propdata.
 //
 //=============================================================================//
 
@@ -151,6 +153,7 @@ void CItem_Crate::OnBreak( const Vector &vecVelocity, const AngularImpulse &angV
 				continue;
 
 			CPASFilter filter( WorldSpaceCenter() );
+			// Preset props exist on the clients only, for looks, and take the crate's skin number.
 			te->PhysicsProp( filter, -1, nModelIndex, m_nSkin, vecOrigin, vecAngles, vecVelocity, 2, GetEffects() );
 		}
 	}

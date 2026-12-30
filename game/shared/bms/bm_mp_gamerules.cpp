@@ -1,7 +1,7 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
 // Purpose: Deathmatch rules, and the base for team deathmatch and co-op: warmup, rounds and map change, spawn
-//			points, scores and announcements. Gravity is forced to 800 here, singleplayer has 600 (skill.cfg).
+//			points, scores and announcements. Gravity is forced to 800 here, singleplayer has 600 (gravityresetter.cpp).
 //
 //=============================================================================//
 

@@ -1,7 +1,8 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Xen barrel cactus and interloper cysts: swell when hurt, regrow,
-//			and explode when they die
+// Purpose: Xen barrel cactus and interloper cysts: swell when hurt
+//			and explode when they die. The key "cactustype" decides the kind, not the classname:
+//			all prop_barrel_* names are the same class. Only the exploder regrows, right after its blast.
 //
 //=============================================================================//
 
@@ -16,11 +17,12 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-ConVar sk_xen_barrel_hp( "sk_xen_barrel_hp", "44", FCVAR_CHEAT, "HP " );
-ConVar sk_xen_barrel_hp_explosion_threshold( "sk_xen_barrel_hp_explosion_threshold", "4", FCVAR_CHEAT, "HP " );
-ConVar sk_xen_barrel_hp_regenrate( "sk_xen_barrel_hp_regenrate", "0.1", FCVAR_CHEAT, "HP regen rate per sec" );
-ConVar sk_xen_barrel_flinch_delay_min( "sk_xen_barrel_flinch_delay_min", "1", FCVAR_CHEAT, "delay between flinch anims" );
+ConVar sk_xen_barrel_hp( "sk_xen_barrel_hp", "44", FCVAR_CHEAT, "HP " );	// 5 shipped (skill.cfg)
+ConVar sk_xen_barrel_hp_explosion_threshold( "sk_xen_barrel_hp_explosion_threshold", "4", FCVAR_CHEAT, "HP " );	// below this it stops flinching, that is all
+ConVar sk_xen_barrel_hp_regenrate( "sk_xen_barrel_hp_regenrate", "0.1", FCVAR_CHEAT, "HP regen rate per sec" );	// does nothing, see Spawn
+ConVar sk_xen_barrel_flinch_delay_min( "sk_xen_barrel_flinch_delay_min", "1", FCVAR_CHEAT, "delay between flinch anims" );	// whole seconds only
 ConVar sk_xen_barrel_flinch_delay_max( "sk_xen_barrel_flinch_delay_max", "4", FCVAR_CHEAT, "delay between flinch anims" );
+// The blast and light settings are not in skill.cfg, so these defaults count.
 ConVar sk_xen_barrel_explosion_radius( "sk_xen_barrel_explosion_radius", "256", FCVAR_CHEAT, " " );
 ConVar sk_xen_barrel_explosion_dmg( "sk_xen_barrel_explosion_dmg", "120", FCVAR_CHEAT, " " );
 ConVar sk_xen_barrel_explosion_force( "sk_xen_barrel_explosion_force", "10", FCVAR_CHEAT, " " );
@@ -102,6 +104,7 @@ public:
 		const char *szModel = STRING( GetModelName() );
 #endif
 
+		// Type 5 becomes the exploder, so nothing below that asks for the regenerator ever runs.
 		if ( m_nVariantType == XEN_BARREL_CACTUS_REGENERATOR )
 		{
 			m_nVariantType = XEN_BARREL_CACTUS_EXPLODER;
@@ -401,6 +404,7 @@ public:
 		if ( m_nIamDead == 0 )
 		{
 			SetHealth( info.GetDamage() );
+			// Dying only starts the "explode" animation. The blast comes at its AE_BCACTUS_EXPLODE event.
 			m_nIamDead = 1;
 			SetState( XEN_BARREL_STATE_EXPLODE );
 			if ( m_nVariantType == XEN_BARREL_CACTUS_EXPLODER )
@@ -445,6 +449,7 @@ public:
 			Explode();
 		}
 
+		// The exploder is never destroyed: at the end of the animation it is whole again and can go off once more.
 		if ( nEvent == m_nAEBackToIdle && m_nVariantType == XEN_BARREL_CACTUS_EXPLODER )
 		{
 			m_nIamDead = 0;
@@ -453,6 +458,7 @@ public:
 		}
 	}
 
+	// Blast and gone at once, without the animation. The only way to get rid of an exploder.
 	void InputBreakNExplode( inputdata_t &inputdata )
 	{
 		Explode();

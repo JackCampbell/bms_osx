@@ -1,6 +1,7 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Ammo canister: gives a fixed amount of every ammo type
+// Purpose: Ammo canister: gives a fixed amount of each ammo type, set by the mapper with the keys AmmoMp5,
+//			Ammo357, AmmoRPG and so on. Gives ammo only, no weapons. Left in place if the player has no room for any.
 //
 //=============================================================================//
 
@@ -46,6 +47,7 @@ public:
 		if ( !pPlayer )
 			return false;
 
+		// Trap: ammo index 0 is not an ammo type, so the key AmmoGlock gives nothing. Use AmmoMp5: both guns share 9mm.
 		iAmmoGiven += pPlayer->GiveAmmo( m_iAmmoGlock, 0, HasSpawnFlags( SF_PICKUP_SILENT ) );
 		iAmmoGiven += pPlayer->GiveAmmo( m_iAmmoMp5, 1, HasSpawnFlags( SF_PICKUP_SILENT ) );
 		iAmmoGiven += pPlayer->GiveAmmo( m_iAmmo357, 2, HasSpawnFlags( SF_PICKUP_SILENT ) );
@@ -72,6 +74,7 @@ public:
 
 	virtual void	SendItemEvent( CBaseEntity *pPlayer )
 	{
+		// The HUD gets the amounts set in the map, not what the player had room for.
 		SendAmmoEvent( m_iAmmoGlock, 0, pPlayer );
 		SendAmmoEvent( m_iAmmoMp5, 1, pPlayer );
 		SendAmmoEvent( m_iAmmo357, 2, pPlayer );

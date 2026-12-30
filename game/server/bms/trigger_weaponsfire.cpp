@@ -1,6 +1,7 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Trigger touched by grenades and ragdolls
+// Purpose: Trigger touched by grenades and ragdolls. The entity is called trigger_weaponfire. The usual spawnflags and
+//			the filter key are ignored.
 //
 //=============================================================================//
 
@@ -18,6 +19,7 @@ public:
 
 	virtual bool PassesTriggerFilters( CBaseEntity *pOther )
 	{
+		// Thrown grenades and projectiles. Bullets never touch triggers.
 		if ( pOther->GetFlags() & FL_GRENADE )
 			return true;
 

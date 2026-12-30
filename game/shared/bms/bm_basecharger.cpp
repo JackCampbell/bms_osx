@@ -1,6 +1,8 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Base class of the wall-mounted health and HEV chargers
+// Purpose: Base class of the wall-mounted health and HEV chargers. Holds up to 100 points (key "charge", 0 to 100).
+//			Each step gives half a point and steps are at least 0.051 s apart: about 8 points a second, 16 in
+//			multiplayer. In single player an empty charger stays empty unless the map sends Fill.
 //
 //=============================================================================//
 
@@ -21,11 +23,13 @@
 
 #ifndef CLIENT_DLL
 
-ConVar sk_charger_refill_delay( "sk_charger_refill_delay", "15", 0 );
+ConVar sk_charger_refill_delay( "sk_charger_refill_delay", "15", 0 );	// seconds from empty to refilled, multiplayer only; not in skill.cfg
 
 BEGIN_DATADESC( CBaseCharger )
 	DEFINE_FIELD( m_flCharge, FIELD_FLOAT ),
 	DEFINE_FIELD( m_flInitialCharge, FIELD_FLOAT ),
+	// skintype: 0 clean while the global "predisaster" is on, otherwise dirty; 1 clean; 2 dirty.
+	// mprate: speed multiplier. Despite its name it only works in single player, multiplayer always uses 2 (Spawn).
 	DEFINE_KEYFIELD( m_iModel, FIELD_INTEGER, "skintype" ),
 	DEFINE_KEYFIELD( m_flChargeRate, FIELD_FLOAT, "mprate" ),
 	DEFINE_OUTPUT( m_OnEmpty, "OnEmpty" ),
@@ -34,6 +38,8 @@ BEGIN_DATADESC( CBaseCharger )
 	DEFINE_OUTPUT( m_OnTurnOff, "OnTurnOff" ),
 	DEFINE_INPUTFUNC( FIELD_VOID, "Disable", InputDisable ),
 	DEFINE_INPUTFUNC( FIELD_VOID, "Enable", InputEnable ),
+	// Trap: values up to 1 are a fraction, above 1 a percentage. Fill 1 is completely full, Fill 2 is 2 percent.
+	// It can only add: a value below the present charge changes nothing.
 	DEFINE_INPUTFUNC( FIELD_FLOAT, "Fill", InputFill ),
 	DEFINE_FIELD( m_flNextUse, FIELD_TIME ),
 	DEFINE_FIELD( m_bOn, FIELD_BOOLEAN ),
@@ -124,7 +130,7 @@ bool CBaseCharger::UseCleanSkin( void ) const
 
 bool CBaseCharger::HasCharge( void ) const
 {
-	return m_flCharge > 0.005f;
+	return m_flCharge > 0.005f;							// 1 is full, so this is half a point
 }
 
 void CBaseCharger::ChargeDecrement( float flAmount )
@@ -168,6 +174,7 @@ void CBaseCharger::Use( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE 
 	{
 		SetImpuseUse();
 		DenySound();
+		// Refused (off, empty, or nothing to heal): wait a second before the next try.
 		m_flNextUse = gpGlobals->curtime + 1.0f;
 		return;
 	}
@@ -185,6 +192,7 @@ void CBaseCharger::Use( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE 
 		if ( g_pGameRules && g_pGameRules->IsMultiplayer() )
 		{
 			variant_t value;
+			// Refills to what the map gave it at the start, which may be less than full.
 			value.SetFloat( m_flInitialCharge );
 			g_EventQueue.CancelEventOn( this, "Fill" );
 			g_EventQueue.AddEvent( this, "Fill", value, sk_charger_refill_delay.GetFloat(), this, this );
@@ -225,7 +233,7 @@ void CBaseCharger::Spawn( void )
 	IncrementResetCounter();
 	SetImpuseUse();
 
-	if ( !HasCharge() || HasSpawnFlags( 8 ) )
+	if ( !HasCharge() || HasSpawnFlags( 8 ) )			// 8: starts turned off
 	{
 		TurnOff();
 	}

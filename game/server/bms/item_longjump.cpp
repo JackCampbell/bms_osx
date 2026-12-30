@@ -1,6 +1,6 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
-// Purpose: Long jump module pickup.
+// Purpose: Long jump module pickup. Stays in place for a player who already has the module.
 //
 //=============================================================================//
 
@@ -38,6 +38,7 @@ public:
 			return true;
 		}
 
+		// Also fires for things that aren't players, with no activator.
 		OnPlayerDenied( pPlayer );
 		return false;
 	}

@@ -12,7 +12,8 @@
 #include "tier0/memdbgon.h"
 
 //-----------------------------------------------------------------------------
-// Weapon-strip trigger; can't pick up weapons while in the field
+// Weapon-strip trigger. "KillWeapons" 0: drops all weapons, and none can be picked up while inside.
+// "KillWeapons" 1: deletes the weapons, but new ones can be picked up while inside.
 //-----------------------------------------------------------------------------
 class CTriggerWeaponStrip : public CTriggerMultiple
 {
@@ -32,6 +33,7 @@ public:
 
 		CBaseCombatCharacter *pCharacter = pOther->MyCombatCharacterPointer();
 
+		// Crashes if the spawnflags let in something that isn't a character, such as a physics object.
 		if ( m_bKillWeapons )
 		{
 			for ( int i = 0 ; i < pCharacter->WeaponCount(); ++i )
@@ -82,7 +84,7 @@ BEGIN_DATADESC( CTriggerWeaponStrip )
 END_DATADESC()
 
 //-----------------------------------------------------------------------------
-// Dissolves whatever touches it
+// Dissolves whatever model touches it, players and NPCs too if the spawnflags let them in
 //-----------------------------------------------------------------------------
 class CTriggerPhysicsTrap : public CTriggerMultiple
 {

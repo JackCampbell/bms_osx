@@ -1,6 +1,7 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
-// Purpose: Big pulsating ball inside the core of the citadel
+// Purpose: Prop that can be stretched while the map runs. For looks only: the collision keeps its size.
+//			The stretching is done in game/client/episodic/c_prop_scalable.cpp.
 //
 //=============================================================================//
 
@@ -42,6 +43,7 @@ LINK_ENTITY_TO_CLASS( prop_coreball, CPropScalable );
 LINK_ENTITY_TO_CLASS( prop_scalable, CPropScalable );
 
 BEGIN_DATADESC( CPropScalable )
+	// The value is "scale seconds 0": the wanted scale (1 is normal) and how long the change takes.
 	DEFINE_INPUTFUNC( FIELD_VECTOR, "SetScaleX", InputSetScaleX ),
 	DEFINE_INPUTFUNC( FIELD_VECTOR, "SetScaleY", InputSetScaleY ),
 	DEFINE_INPUTFUNC( FIELD_VECTOR, "SetScaleZ", InputSetScaleZ ),

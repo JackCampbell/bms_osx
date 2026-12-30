@@ -1,6 +1,7 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Xen grunt pods (pod light with cookie and shadows)
+// Purpose: Xen grunt pods (pod light with cookie and shadows). Color is the map's "PodLightColor"; brightness and
+//			flicker come from the preset "PropXenGruntPod" in cfg/dynlightscript.txt.
 //
 //=============================================================================//
 

@@ -1,6 +1,7 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Xen interactive barrel (pod light with cookie and shadows)
+// Purpose: Interloper barrel (pod light with cookie and shadows). Color is the map's "PodLightColor"; brightness and
+//			flicker come from the preset "PropXenIntBarrel" in cfg/dynlightscript.txt.
 //
 //=============================================================================//
 
@@ -134,6 +135,7 @@ void C_XenIntBarrel::CreateLightEffects( void )
 	m_pLight->m_bActive = true;
 	m_pLight->m_nUnknown34[1] = 2;
 	UpdateLightColor();
+	// m_flMaxDist is the brightness, whatever its name says. The distance is m_flRange below.
 	m_pLight->m_flMaxDist = m_flLightIntensity;
 	CodeLightStyle( m_pLight ) = m_nLightStyle;
 

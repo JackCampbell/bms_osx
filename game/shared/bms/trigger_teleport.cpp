@@ -1,6 +1,9 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
 // Purpose: Networked teleport trigger (predicted in multiplayer)
+//			With "landmark": keeps the offset from the landmark, the view angles and the speed.
+//			Without: lands on the target, takes its angles and stops dead.
+//			The target has to exist when the map starts. In multiplayer whoever stands there is killed.
 //
 //=============================================================================//
 
@@ -18,6 +21,8 @@
 
 #ifndef CLIENT_DLL
 
+// Trap: the same bit is SF_TRIGGER_ONLY_CLIENTS_IN_VEHICLES (triggers.h), so with this flag players on foot are
+// not teleported at all.
 const int SF_TELEPORT_PRESERVE_ANGLES = 0x20;	// Preserve angles even when a local landmark is not specified
 
 class CTriggerTeleport : public CBaseTrigger
@@ -50,6 +55,8 @@ END_SEND_TABLE()
 
 BEGIN_DATADESC( CTriggerTeleport )
 	DEFINE_KEYFIELD( m_iLandmark, FIELD_STRING, "landmark" ),
+	// Trap: this only changes the stored name. The target is looked up at map start and when a save is loaded,
+	// so until then the old destination stays in use.
 	DEFINE_INPUTFUNC( FIELD_STRING, "SetRemoteDestination", InputSetTarget ),
 END_DATADESC()
 
@@ -84,6 +91,7 @@ void CTriggerTeleport::OnRestore( void )
 		CBaseEntity *pLandmark = gEntList.FindEntityByName( NULL, m_iLandmark );
 		if ( pLandmark )
 		{
+			// A landmark at exactly 0 0 0 counts as no landmark.
 			m_vecLandmarkOrigin = pLandmark->GetAbsOrigin();
 		}
 	}

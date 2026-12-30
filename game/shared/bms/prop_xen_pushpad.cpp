@@ -1,6 +1,8 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Xen jump pad
+// Purpose: Xen jump pad (env_xen_pushpad). Throws players, physics objects and frag grenades.
+//			With "target" it throws them at that entity and ignores "height". Without, they go up "height" units
+//			and keep their sideways speed. In multiplayer an info_target needs "Transmit to client" ticked.
 //
 //=============================================================================//
 
@@ -66,6 +68,7 @@ BEGIN_DATADESC( CPropXenPushPad )
 	DEFINE_FIELD( m_flNextJump, FIELD_FLOAT ),
 	DEFINE_FIELD( m_pPhysExplosion, FIELD_EHANDLE ),
 	DEFINE_KEYFIELD( m_bMuteME, FIELD_BOOLEAN, "m_bMuteME" ),
+	// Seconds before the pad works again, for anybody. 0.5 if not set.
 	DEFINE_KEYFIELD( m_flNextJumpDelta, FIELD_FLOAT, "nextjumpdelta" ),
 	DEFINE_FUNCTION( AnimateThink ),
 END_DATADESC()
@@ -144,6 +147,7 @@ void CPropXenPushPad::Spawn( void )
 	m_pPhysExplosion = CBaseEntity::CreateNoSpawn( "env_physexplosion", GetAbsOrigin() + Vector( 0, 0, 24 ), GetAbsAngles(), this );
 	if ( m_pPhysExplosion )
 	{
+		// Each launch also shoves loose physics objects within 600 units. No damage.
 		m_pPhysExplosion->KeyValue( "magnitude", "60" );
 		m_pPhysExplosion->KeyValue( "radius", "600" );
 		m_pPhysExplosion->AddSpawnFlags( 5 );
@@ -203,6 +207,8 @@ void CPropXenPushPad::StartTouch( CBaseEntity *pOther )
 	{
 		vecVelocity = pTarget->GetAbsOrigin() - pOther->GetAbsOrigin();
 		float flDist = vecVelocity.NormalizeInPlace();
+		// Aims straight at the target, but gravity pulls them down on the way: they pass under it by a quarter of the
+		// distance. Place the target higher than where they should arrive.
 		vecVelocity *= FastSqrt( flGravity * 2.0f * flDist );
 	}
 	else

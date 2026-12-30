@@ -1,6 +1,8 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Physics prop that the psychokinesis attack component can make glow
+// Purpose: Physics prop that the psychokinesis attack component (attackcomponent_psychokinesis.cpp) can make glow.
+//			Otherwise a normal prop_physics. The glow itself is up to the material: the "PsychokinesisCharge"
+//			proxy (c_prop_physics_psychokinesis.cpp) reads m_bIsGlowing.
 //
 //=============================================================================//
 

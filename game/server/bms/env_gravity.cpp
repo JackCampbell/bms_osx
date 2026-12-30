@@ -1,6 +1,8 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Changes gravity, friction and fall damage for the level
+// Purpose: Changes gravity, friction and fall damage for the whole level by setting sv_gravity, sv_friction and
+//			sv_falldamagescale. Kept in saves; gravityresetter.cpp undoes it at the next level start.
+//			For one area only and players only, use trigger_gravity.
 //
 //=============================================================================//
 
@@ -36,6 +38,7 @@ private:
 };
 
 BEGIN_DATADESC( CEnvGravity )
+	// Gravity and friction are whole numbers here: SetFriction 0.5 becomes 0.
 	DEFINE_INPUTFUNC( FIELD_INTEGER, "SetGravity", InputSetGravity ),
 	DEFINE_INPUTFUNC( FIELD_INTEGER, "SetFriction", InputSetFriction ),
 	DEFINE_INPUTFUNC( FIELD_FLOAT, "SetFallDamageScale", InputSetFallDamageScale ),

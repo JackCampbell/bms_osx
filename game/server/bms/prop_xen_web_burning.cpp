@@ -1,6 +1,6 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Gonarch web that burns away when lit
+// Purpose: Gonarch web that burns away on the StartBurning input. Fire and damage don't start it.
 //
 //=============================================================================//
 
@@ -98,6 +98,7 @@ private:
 BEGIN_DATADESC( CPropWebBurnable )
 	DEFINE_FIELD( m_fBurnFactor, FIELD_FLOAT ),
 	DEFINE_FIELD( m_fBurnTimeToDie, FIELD_FLOAT ),
+	// Seconds to burn away, 2 if not set. OnBurningComplete fires then and the web is removed 0.1 s later.
 	DEFINE_KEYFIELD( m_fBurnTime, FIELD_FLOAT, "m_fBurnTime" ),
 	DEFINE_INPUTFUNC( FIELD_VOID, "StartBurning", InputStartBurning ),
 	DEFINE_OUTPUT( m_OnBurningComplete, "OnBurningComplete" ),
