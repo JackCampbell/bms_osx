@@ -1,6 +1,7 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
-// Purpose: HEV suit armor display
+// Purpose: HEV suit armor display. Layout, fonts and colours: "CHudArmor" in scripts/hudlayout.res. The colour
+//			flashes are coded here, scripts/hudanimations.txt has no event for them.
 //
 //=============================================================================//
 
@@ -27,7 +28,8 @@ extern ConVar hidehud;
 
 using namespace vgui;
 
-// ClientModeBlackMesaNormal (init_0200) flag: the HUD draws unlit '0' digits behind the numbers
+// true in the glow pass of the HUD (hud_post). The unlit '0' digits behind the numbers are drawn there only,
+// so they reach the screen blurred.
 static inline bool HudDrawsDigitBackground()
 {
 	return GetClientModeBlackMesaNormal()->IsFading();
@@ -42,6 +44,7 @@ public:
 	{
 		SetHiddenBits( HIDEHUD_HEALTH | HIDEHUD_PLAYERDEAD | HIDEHUD_NEEDSUIT | HIDEHUD_BOOTUP );
 		m_iArmor = 0;
+		// Elements in this group are left out of the HUD glow pass. Every element starts in it.
 		UnregisterForRenderGroup( "nopostprocess" );
 	}
 
@@ -56,6 +59,7 @@ protected:
 private:
 	friend void HudArmorBootUp();
 
+	// Team games replace the normal colours of hudlayout.res with the team colour. The warning colours stay.
 	void UpdateTeamColors()
 	{
 		C_BlackMesaPlayer *pPlayer = C_BlackMesaPlayer::GetLocalBlackMesaPlayer();
@@ -91,6 +95,7 @@ private:
 		{
 			if ( nArmor <= 0 )
 			{
+				// No armor: number and icon fade out completely
 				Color clrNone( 0, 0, 0, 0 );
 				pController->QueueAnimationCommand( this, "TextFGColor", clrNone, 0.0f, 1.0f, AnimationController::INTERPOLATOR_BOUNCE );
 				pController->QueueAnimationCommand( this, "TextBGColor", clrNone, 0.0f, 1.0f, AnimationController::INTERPOLATOR_BOUNCE );
@@ -104,6 +109,7 @@ private:
 		}
 		else
 		{
+			// The last two numbers are the start delay and the duration, in seconds
 			pController->QueueAnimationCommand( this, "TextFGColor", m_cNormalBrightTextFGColor, 0.0f, 0.25f, AnimationController::INTERPOLATOR_LINEAR );
 			pController->QueueAnimationCommand( this, "TextFGColor", m_cNormalTextFGColor, 0.3f, 0.75f, AnimationController::INTERPOLATOR_LINEAR );
 			pController->QueueAnimationCommand( this, "TextBGColor", m_cNormalTextBGColor, 0.0f, 0.25f, AnimationController::INTERPOLATOR_LINEAR );
@@ -115,7 +121,7 @@ private:
 	int		m_iArmor;
 
 	CPanelAnimationVar( int, m_nDigits, "digits", "3" );
-	CPanelAnimationVar( int, m_nWarnIfLessThan, "warnIfLessThan", "25" );
+	CPanelAnimationVar( int, m_nWarnIfLessThan, "warnIfLessThan", "25" );	// armor points
 	CPanelAnimationVar( vgui::HFont, m_hFont, "font", "Default" );
 	CPanelAnimationVar( Color, m_cTextFGColor, "TextFGColor", "Orange" );
 	CPanelAnimationVar( Color, m_cTextBGColor, "TextBGColor", "OrangeDark" );

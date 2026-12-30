@@ -16,7 +16,10 @@
 
 using namespace vgui;
 
+// Seconds the map picture takes to fade into the team or deathmatch menu after joining
 ConVar bm_load_fade_time( "bm_load_fade_time", "1.25" );
+// Name of the key in the "Images" block of maps/<map>.txt. The server reads it too, to
+// show a player who just joined the info_observer_menu that matches the picture (bms_player.cpp).
 ConVar bm_loading_screen_index( "bm_loading_screen_index", "0", FCVAR_HIDDEN | FCVAR_USERINFO );
 ConVar bm_loading_screen_hint_title( "bm_loading_screen_hint_title", "", FCVAR_HIDDEN );
 ConVar bm_loading_screen_hint_body( "bm_loading_screen_hint_body", "", FCVAR_HIDDEN );
@@ -96,6 +99,7 @@ void CBlackMesaLoadFadePanel::PerformLayout()
 	BaseClass::PerformLayout();
 }
 
+// Not called: LoadMapInfo() uses its own copy, GetAspectSuffix()
 const char *GetLoadingScreenImageSuffix()
 {
 	int wide, tall;
@@ -180,9 +184,12 @@ const char *CBlackMesaLoadFadePanel::GetRandomKeyName( KeyValues *pKV )
 	for ( KeyValues *pSub = pKV->GetFirstSubKey(); pSub; pSub = pSub->GetNextKey() )
 		names.AddToTail( pSub->GetName() );
 
+	// Reads out of bounds if the block is empty
 	return names[ RandomInt( 0, names.Count() - 1 ) ];
 }
 
+// 16:9 screens load <image>_widescreen, 16:10 ones <image>_widescreen_16_10, everything else (4:3, ultrawide)
+// the plain name
 static inline const char *GetAspectSuffix()
 {
 	int wide, tall;
@@ -204,6 +211,8 @@ void CBlackMesaLoadFadePanel::LoadMapInfo( const char *pszMapName )
 	KeyValues *pKV = new KeyValues( "LoadingScreenData" );
 	InvalidateLayout( true, true );
 
+	// Optional file next to the map. Keys: "name", "players", "Images" (index -> material) and "Descriptions" (one
+	// is picked at random). Without the file only the progress bar is shown.
 	CUtlString strFile = CUtlString( "" ) + "maps/" + pszMapName + ".txt";
 	if ( pKV && pKV->LoadFromFile( g_pFullFileSystem, strFile.Get(), NULL, true ) )
 	{
@@ -234,6 +243,7 @@ void CBlackMesaLoadFadePanel::LoadMapInfo( const char *pszMapName )
 				}
 			}
 
+			// Descriptions are only read when the file has an "Images" block
 			KeyValues *pDescriptions = pKV->FindKey( "Descriptions" );
 			if ( pDescriptions )
 			{

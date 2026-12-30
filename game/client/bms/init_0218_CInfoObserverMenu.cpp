@@ -1,6 +1,9 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: info_observer_menu, and the generator for the multiplayer map background images
+// Purpose: info_observer_menu, and the generator for the multiplayer map background images. The server command
+//			bm_generate_menu_images (info_observer_menu.cpp) moves every player through the map's
+//			info_observer_menu entities, and this file writes one picture for each of them to
+//			materials/vgui/multiplayer/map_backgrounds/<map>_<observerid><suffix>.
 //
 //=============================================================================//
 
@@ -22,6 +25,7 @@
 
 unsigned char *ResizeImageRGBA( int nDestWide, int nDestTall, int nSrcWide, int nSrcTall, unsigned char *pSrc );
 
+// 1 while the generator exists. Turns off the dynamic light manager (init_0238).
 ConVar bm_generating_menu_images( "bm_generating_menu_images", "0", FCVAR_HIDDEN );
 
 class C_InfoObserverMenu : public C_BaseEntity
@@ -41,6 +45,7 @@ END_RECV_TABLE()
 
 LINK_ENTITY_TO_CLASS( info_observer_menu, C_InfoObserverMenu );
 
+// Only the picture for the current screen's shape is made: run the command once at 4:3, 16:9 and 16:10
 static const char *s_pszAspectSuffix[] =
 {
 	"",
@@ -237,6 +242,7 @@ void C_LoadingScreenGenerator::GenerateImage( int nAspect )
 
 	m_VTexModule.RunVTex( strTXTPath.Get() );
 
+	// The source files are only needed by vtex
 	filesystem->RemoveFile( strTGAPath.Get() );
 	filesystem->RemoveFile( strTXTPath.Get() );
 

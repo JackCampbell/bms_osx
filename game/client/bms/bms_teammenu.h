@@ -1,7 +1,7 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
 // Purpose: Black Mesa team selection menus (deathmatch: init_0286.cpp, team deathmatch:
-//			init_0289_chooseteam.cpp).
+//			init_0289_chooseteam.cpp). Only used when the game is started with -oldgameui.
 //
 //=============================================================================//
 

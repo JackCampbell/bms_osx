@@ -48,7 +48,8 @@ struct ControllerDigitalActionToCommand
 	int handle;
 };
 
-// Map action names to commands; the handles are filled in by InitializeSteamControllerGameActionSets.
+// Map action names to commands; the handles are filled in by InitializeSteamControllerGameActionSets. Every name
+// must also be in the Steam Input action manifest: if one gets no handle, no controller input works at all.
 static ControllerDigitalActionToCommand g_ControllerDigitalGameActions[] =
 {
 	{ "attack", "+attack", -1 },
@@ -78,7 +79,7 @@ static ControllerDigitalActionToCommand g_ControllerDigitalGameActions[] =
 struct ControllerDigitalActionState
 {
 	bool bState;
-	int nUnknown;
+	int nUnknown;										// not used
 };
 
 static ControllerDigitalActionState g_ControllerDigitalActionState[ARRAYSIZE( g_ControllerDigitalGameActions )];
@@ -232,6 +233,7 @@ void CInput::SteamControllerJoystickLook( float frametime, QAngle &viewangles, C
 		engine->Con_NPrintf( m_nInputDebugLine++, "Joystick input: %f, %f", lookDir.x, lookDir.y );
 	}
 
+	// A full stick turns at cl_yawspeed and cl_pitchspeed degrees per second, times the sensitivity
 	lookDir *= Vector2D( cl_yawspeed.GetFloat(), cl_pitchspeed.GetFloat() );
 	lookDir *= Vector2D( in_joy_look_yaw_sensitivity.GetFloat(), in_joy_look_pitch_sensitivity.GetFloat() );
 
@@ -239,6 +241,7 @@ void CInput::SteamControllerJoystickLook( float frametime, QAngle &viewangles, C
 	if ( pPlayer )
 	{
 		C_BlackMesaBaseWeapon *pWeapon = pPlayer->GetActiveBlackMesaWeapon();
+		// Only the crossbow's scope slows the stick down
 		if ( pWeapon && pWeapon->InIronsights() && pWeapon->GetWeaponID() == WEAPON_CROSSBOW )
 		{
 			lookDir *= sensitivity_IronSightMultiplier.GetFloat() * 0.78f;
@@ -289,6 +292,7 @@ void CInput::SteamControllerJoystickLook( float frametime, QAngle &viewangles, C
 		viewangles[PITCH] -= pitch;
 
 		// Check pitch bounds
+		// The two limits are swapped (down is positive), which only shows if they are set to different values
 		viewangles[PITCH] = clamp ( viewangles[PITCH], -cl_pitchdown.GetFloat(), cl_pitchup.GetFloat() );
 	}
 }

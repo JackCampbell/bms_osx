@@ -29,6 +29,7 @@ const Color g_clrBmsUIOrange( 255, 176, 0, 255 );
 const Color g_clrBmsUIWhite( 255, 255, 255, 255 );
 const Color g_clrBmsUIBackground( 0, 0, 0, 110 );
 
+// Officers of this Steam group get the developer icon in the scoreboard and in chat
 #define BMS_DEVELOPER_GROUP		CSteamID( (uint64)0x017000000000365cULL )
 
 // Steam SDK 1.53's k_EInputActionOrigin_SteamDeck_A; our isteaminput.h ends at the PS5 origins
@@ -41,6 +42,8 @@ struct BmsGlyph_t
 	wchar_t		m_nGlyph;
 };
 
+// Key and button names, and the character that draws each one in the "BmsSpectatorGlyph" font of
+// clientscheme.res. A button missing from a controller's table falls back to the Xbox table.
 static const BmsGlyph_t s_SteamDeckGlyphs[] =
 {
 	{ "L_SHOULDER", 0x21b0 },
@@ -259,6 +262,7 @@ bool CBmsPlayerAvatar::Draw( int iPlayerIndex, int x, int y, int size )
 		m_SteamID = steamID;
 	}
 
+	// The 184 pixel avatar is fetched above 96 pixels. Until it has arrived the 64 pixel one is stretched.
 	bool bLarge = size > 96;
 
 	CAvatarImage *pImage;
@@ -370,6 +374,7 @@ bool BmsUI_IsDeveloper( int iPlayerIndex )
 	return false;
 }
 
+// Keeps the HUD glow behind this colour weak: 30% alpha in the glow pass, unchanged in the normal one
 Color BmsUI_FadeColor( const Color &clr )
 {
 	if ( BmsUI_IsFading() )
@@ -516,6 +521,7 @@ int BmsUI_GetCounterWide( const BmsUIStyle_t &style, int nValue )
 #endif
 }
 
+// Number with an icon to its right, y is the vertical middle. Returns the width it used.
 int BmsUI_DrawCounter( const BmsUIStyle_t &style, int right, int y, int nValue, int iTexture, int iTeam )
 {
 	Color clr = BmsUI_GetTeamColorKeepAlpha( style.m_clrOrange, iTeam );
@@ -607,7 +613,7 @@ wchar_t BmsUI_GetKeyGlyph( const char *pszKey )
 	{
 		char c = toupper( *pszKey );
 		if ( ( c >= '0' && c <= '9' ) || ( c >= 'A' && c <= 'Z' ) )
-			return c + 0xfee0;
+			return c + 0xfee0;							// full-width form of the letter or digit
 	}
 
 	return 0;
@@ -674,9 +680,9 @@ __declspec(noinline)
 int GetControllerFamily( EInputActionOrigin origin )
 {
 	if ( origin >= BMS_INPUT_ORIGIN_STEAMDECK_FIRST )
-		return 4;
+		return 4;										// Steam Deck
 	if ( origin >= k_EInputActionOrigin_PS5_X )
-		return 2;
+		return 2;										// PS5
 	if ( origin >= k_EInputActionOrigin_Switch_A )
 		return 3;
 	if ( origin >= k_EInputActionOrigin_XBoxOne_A )

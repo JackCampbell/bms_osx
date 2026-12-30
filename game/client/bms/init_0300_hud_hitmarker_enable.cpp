@@ -1,6 +1,8 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
-// Purpose: Multiplayer hit marker, drawn around the crosshair after hitting an enemy player
+// Purpose: Multiplayer hit marker, drawn around the crosshair after hitting an enemy player.
+//			Never appears as shipped: no server code sets m_flLastTimeHitEnemyPlayer. Set it to
+//			gpGlobals->curtime when a player damages an enemy to make it work.
 //
 //=============================================================================//
 
@@ -21,7 +23,7 @@
 #include "tier0/memdbgon.h"
 
 ConVar hud_hitmarker_enable( "hud_hitmarker_enable", "1", FCVAR_ARCHIVE );
-ConVar hud_hitmarker_fadetime( "hud_hitmarker_fadetime", "0.2", FCVAR_ARCHIVE );
+ConVar hud_hitmarker_fadetime( "hud_hitmarker_fadetime", "0.2", FCVAR_ARCHIVE );	// seconds
 
 using namespace vgui;
 

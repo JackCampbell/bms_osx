@@ -1,6 +1,7 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Multiplayer hit and kill feedback sounds for the local player.
+// Purpose: Multiplayer hit and kill feedback sounds for the local player, also heard while spectating the
+//			attacker. The sounds are in scripts/game_sounds_player.txt.
 //
 //=============================================================================//
 
@@ -62,6 +63,7 @@ void CBlackMesaHitSounds::FireGameEvent( IGameEvent *event )
 
 	if ( !V_strcmp( event->GetName(), "player_hurt" ) )
 	{
+		// A hit that kills plays only the kill sound
 		if ( event->GetInt( "health" ) <= 0 )
 			return;
 	}

@@ -24,7 +24,7 @@
 #ifndef CLIENT_DLL
 
 static ConVar bm_killstreaks_enabled( "bm_killstreaks_enabled", "1", FCVAR_REPLICATED );
-// Kills less than this many seconds apart count as a multikill
+// Kills less than this many seconds apart count as a multikill. The console name is bm_killstreak_time_spacing.
 static ConVar bm_killstreaks_time_spacing( "bm_killstreak_time_spacing", "5.0", 0 );
 
 static CBlackMesaKillStreaks s_BlackMesaKillStreaks;
@@ -526,11 +526,13 @@ void CBlackMesaKillStreaks::LevelShutdownPreEntity( void )
 
 static void VoicePackChangedCallback( IConVar *var, const char *pOldValue, float flOldValue )
 {
+	// In team games the pack comes from the player's team, see LoadTeamVoicePack() in SoundEmitterSystem.cpp
 	if ( BlackMesaMPTeamplayGameRules() )
 		return;
 
 	C_BaseEntity::SetAllowPrecache( true );
 
+	// Going back to the default pack loads nothing here: the old voice stays until the next map
 	if ( strcmp( static_cast<ConVar *>( var )->GetString(), bm_killstreaks_voice_pack_file.GetDefault() ) && !s_BlackMesaKillStreaks.LoadVoicePack( bm_killstreaks_voice_pack_file.GetString() ) )
 	{
 		static_cast<ConVar *>( var )->SetValue( pOldValue );
@@ -578,6 +580,7 @@ void CBlackMesaKillStreaks::FireGameEvent( IGameEvent *event )
 			if ( pLocalPlayer )
 			{
 				int iTeam = event->GetInt( "teamid" );
+				// -2 = TEAM_ANY, everyone. Team and player sounds play whatever bm_announcer is set to.
 				if ( iTeam == -2 || pLocalPlayer->GetTeamNumber() == iTeam )
 					m_SoundQueue.Insert( event->GetInt( "soundid" ) );
 			}

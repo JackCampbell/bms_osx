@@ -1,7 +1,9 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: long jump module HUD: three charge bars with the module icon, its boot-up fill, and
-//			the "landing jets" hint shown when the module cancels fall damage.
+// Purpose: long jump module HUD, both blocks in scripts/hudlayout.res. CHudLongJump: three charge bars and the
+//			module icon, shown while the player has the module. CHudLongJumpImpactCompensation: the
+//			"landing jets" hint (#BMS_Hint_LandingJets) shown when the module cancels fall damage. Colours are
+//			"Red" and "OrangeBright" of the client scheme, or the team colour in team games.
 //
 //=============================================================================//
 
@@ -27,8 +29,8 @@
 using namespace vgui;
 
 
-// Layout stand-in for C_BlackMesaPlayer's embedded CBlackMesaJumpData (+0x1700) until the client
-// player class exists
+// Not used: the code below reads C_BlackMesaPlayer::m_JumpData.
+// m_flLongJumpMana is the charge, 0 to 100.
 struct BlackMesaPlayerJumpData_t
 {
 	byte	m_pad[0x1700];
@@ -50,7 +52,7 @@ public:
 	CHudLongJumpImpactCompensation( const char *pElementName ) : CHudElement( pElementName ), vgui::Panel( GetClientModeBlackMesaNormal()->GetViewport(), pElementName )
 	{
 		m_bTriggered = false;
-		m_flDuration = 1.5f;
+		m_flDuration = 1.5f;							// seconds the hint takes to fade out
 		UnregisterForRenderGroup( "nopostprocess" );
 		SetHiddenBits( HIDEHUD_PLAYERDEAD | HIDEHUD_NEEDSUIT | HIDEHUD_INVEHICLE );
 		usermessages->HookMessage( "TakeNoFallDamage", __MsgFunc_TakeNoFallDamage );
@@ -157,7 +159,7 @@ void CHudLongJump::BootUp()
 {
 	if ( C_BlackMesaPlayer::GetLocalBlackMesaPlayer() )
 	{
-		m_flBootUpTime = gpGlobals->curtime + 0.7f;
+		m_flBootUpTime = gpGlobals->curtime + 0.7f;		// the fill starts then and takes 2.5 s
 		m_nBootUpStage = 1;
 	}
 }
@@ -206,6 +208,8 @@ void CHudLongJump::Paint()
 		}
 	}
 
+	// Each bar holds a third of the charge and stays red until it is full. The bar next to the icon is the first
+	// to fill and the last to empty.
 	const float flThird = 100.0f / 3.0f;
 	const float flFull = flThird - 0.01f;
 	float flCharge3 = ( flCharge > 2.0f * flThird ) ? ( flCharge - 2.0f * flThird ) : 0.0f;
@@ -216,6 +220,7 @@ void CHudLongJump::Paint()
 	Color clr2 = flCharge2 >= flFull ? clrTeam : m_clrDim;
 	bool bReady = flCharge >= flFull;
 	Color clr1 = bReady ? clrTeam : m_clrDim;
+	// The sounds mark the first third filling up and running out
 	if ( m_bDenied && bReady )
 	{
 		pPlayer->EmitSound( "Player.LongJump.Ready" );
@@ -232,6 +237,7 @@ void CHudLongJump::Paint()
 	flCharge = ( flCharge / flThird ) * ( tall - m_iPadding );
 
 	surface()->DrawSetColor( clr3 );
+	// Bar widths and gaps are in pixels, so they do not grow with the resolution. Only the height does.
 	surface()->DrawOutlinedRect( 0, 0, 15, tall );
 	surface()->DrawFilledRect( m_iPadding, tall - (int)flCharge3, 15 - m_iPadding, tall - m_iPadding );
 
@@ -291,6 +297,7 @@ bool CHudLongJump::ShouldDraw()
 static void __MsgFunc_TakeNoFallDamage( bf_read &msg )
 {
 	CHudElement *pLongJump = gHUD.FindElement( "CHudLongJump" );
+	// No hint and no landing sound while the charge bars are hidden
 	if ( pLongJump->ShouldDraw() )
 	{
 		CHudLongJumpImpactCompensation *pElement = (CHudLongJumpImpactCompensation *)gHUD.FindElement( "CHudLongJumpImpactCompensation" );

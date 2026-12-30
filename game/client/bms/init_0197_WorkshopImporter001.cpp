@@ -3,9 +3,6 @@
 // Purpose: workshop importer interface: reloads the particle manifests, close captions and
 //			localization files after workshop content was mounted.
 //
-//			Retail's TU sorts between basepresence.cpp and beamdraw.cpp (baseworkshopimporter.cpp);
-//			beamdraw.cpp's code follows it in client.so.
-//
 //=============================================================================//
 
 #include "cbase.h"

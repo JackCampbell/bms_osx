@@ -1,7 +1,8 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
 // Purpose: Xen heal pool overlay: while the player stands in a healing pool the screen gets
-//			the heal pool overlay material and a "World" panel with four corner quads.
+//			the material effects/xen_healpool_overlay. That material is the only thing to edit: the "World" panel
+//			with four corner quads (vgui/hud/hud_healpool) is created but never drawn.
 //
 //=============================================================================//
 
@@ -51,7 +52,7 @@ public:
 			m_bEnding = false;
 		}
 
-		virtual void Paint() {}
+		virtual void Paint() {}							// empty, so m_Quads and m_Material are unused
 
 		// One quad per screen corner, each 40% of the panel, texture mirrored towards the corner.
 		void SetupQuads()
@@ -171,7 +172,7 @@ public:
 			pPanel->SetupQuads();
 		}
 
-		GetClientModeBlackMesaNormal()->OnPlayerDamaged();
+		GetClientModeBlackMesaNormal()->OnPlayerDamaged();	// same colour split as taking damage
 	}
 
 #ifdef _MSC_VER
@@ -187,6 +188,7 @@ public:
 		IMaterial *pMaterial = materials->FindMaterial( "effects/xen_healpool_overlay", TEXTURE_GROUP_CLIENT_EFFECTS, false );
 		if ( !IsErrorMaterial( pMaterial ) )
 		{
+			// There is one overlay for the whole game: this replaces that of an env_screenoverlay
 			view->SetScreenOverlayMaterial( pMaterial );
 		}
 	}
@@ -206,7 +208,7 @@ public:
 			{
 				pPanel->m_bEnding = true;
 			}
-			view->SetScreenOverlayMaterial( NULL );
+			view->SetScreenOverlayMaterial( NULL );		// also ends any other overlay
 		}
 	}
 };

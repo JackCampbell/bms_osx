@@ -1,6 +1,9 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Black Mesa spectator panel: spectated player, health and button hints.
+// Purpose: Black Mesa spectator panel: spectated player, health and button hints, at the bottom centre of the
+//			screen. Drawn in Paint(), not laid out by a .res file. Sizes are pixels at a screen height of 1080.
+//			Labels are the #BMS_Spec_* lines of resource/bms_<language>.txt, fonts BmsSpectator* in
+//			clientscheme.res.
 //
 //=============================================================================//
 
@@ -86,6 +89,7 @@ void CBlackMesaSpectatorGUI::DrawHints( int x, int y )
 
 void CBlackMesaSpectatorGUI::Paint()
 {
+	// Only fixed, first person, chase and free cameras have a panel. Death and freeze cameras have none.
 	if ( !GetSpectatorModeToken( GetSpectatorMode() ) )
 		return;
 
@@ -160,6 +164,7 @@ void CBlackMesaSpectatorGUI::UpdateHints()
 	else if ( bTeamplay )
 		pszTeamLabel = "#BMS_Spec_ChangeTeam";
 
+	// Console command for the keyboard, Steam Input action for a controller, label. No key bound = no hint.
 	SpectatorHintDef_t hints[] =
 	{
 		{ "+attack", "spec_next", "#BMS_Spec_NextPlayer" },
@@ -168,7 +173,7 @@ void CBlackMesaSpectatorGUI::UpdateHints()
 		{ "chooseteam", "chooseteam", pszTeamLabel },
 	};
 
-	bool bController = g_pInputSystem->GetLastInputSource() == 2;
+	bool bController = g_pInputSystem->GetLastInputSource() == 2;	// 2 = controller
 	for ( int i = 0; i < ARRAYSIZE( hints ); i++ )
 	{
 		if ( !hints[i].m_pszLabel )

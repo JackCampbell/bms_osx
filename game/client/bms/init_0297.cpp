@@ -1,6 +1,9 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
-// Purpose: Multiplayer freeze panel: who killed you, with what, and their health and armor
+// Purpose: Multiplayer freeze panel: who killed you, with what, and their health and armor. On screen while the
+//			camera is frozen on the killer (OBS_MODE_FREEZECAM). Drawn in Paint(): 760 x 100 pixels at a screen
+//			height of 1080, bottom centre. CHudFreezePanel in scripts/hudlayout.res only gives the full screen
+//			area.
 //
 //=============================================================================//
 
@@ -144,7 +147,7 @@ int CHudFreezePanel::DrawWeaponIcon( int right, int centerY, int iTeam )
 
 	int maxTall = BmsUI_YRes( 52 );
 	int tall = Min( RoundFloatToInt( maxTall * m_flIconScaleY ), maxTall );
-	int wide = ( m_iWeaponTexture == m_iTexDamageFall ) ? tall : RoundFloatToInt( 2.857143f * m_flIconScaleX * tall );
+	int wide = ( m_iWeaponTexture == m_iTexDamageFall ) ? tall : RoundFloatToInt( 2.857143f * m_flIconScaleX * tall );	// weapon icons are 20:7
 
 	if ( right != -1 )
 	{
@@ -158,6 +161,8 @@ int CHudFreezePanel::DrawWeaponIcon( int right, int centerY, int iTeam )
 	return wide;
 }
 
+// From the "weapon" text of player_death to a weapon class. A new weapon whose projectile has a name of its own
+// needs a line here, otherwise its kills show no icon.
 CUtlString CHudFreezePanel::GetWeaponClassname( const char *pszWeapon )
 {
 	if ( !Q_strcmp( pszWeapon, "bolt" ) )
@@ -193,6 +198,7 @@ void CHudFreezePanel::FireGameEvent( IGameEvent *event )
 	const char *pszType = event->GetName();
 	if ( !Q_strcmp( "player_death", pszType ) )
 	{
+		// Not limited to the local player's death: another kill before the panel appears replaces the icon
 		m_iWeaponTexture = GetWeaponIconTexture( event->GetString( "weapon", "" ) );
 		BmsUI_RequestAvatar( engine->GetPlayerForUserID( event->GetInt( "attacker" ) ) );
 	}

@@ -1,7 +1,9 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
 // Purpose: multiplayer match HUD: round timer, team / player scores with frag-limit bars and
-//			placement icons, match state text, and the co-op survival wave status.
+//			placement icons, match state text, and the co-op survival wave status. Sizes are
+//			fixed in the code below. In the CHudMultiplayer block of scripts/hudlayout.res BodyFont is the
+//			font of the state text, HeaderFont and TextYOffset are only used in co-op.
 //
 //=============================================================================//
 
@@ -179,6 +181,7 @@ bool CHudMultiplayer::ShouldDraw()
 		if ( g_pGameRules && g_pGameRules->IsTeamplay() )
 			return pPlayer->GetTeamNumber() > TEAM_SPECTATOR;
 
+		// Deathmatch players have no team, so this hides it from spectators
 		return pPlayer->GetTeamNumber() == TEAM_UNASSIGNED;
 	}
 
@@ -219,6 +222,7 @@ bool CHudMultiplayer::GetTimerText( wchar_t *pszOut, int &nSeconds )
 
 	if ( pRules->IsInIntermission() )
 	{
+		// Beeps on each of the last 4 seconds of an intermission
 		if ( pPlayer && nSeconds <= 4 && m_nLastBeepSecond != nSeconds )
 		{
 			CSingleUserRecipientFilter filter( pPlayer );
@@ -533,6 +537,7 @@ void CHudMultiplayer::DrawScore( bool bRightAlign, int x, int y, int iTeam, int 
 	if ( flBar < 0.0f )
 		flBar = flFraction;
 	else if ( !bFading )
+		// The bar slides to the new score at 1.5 bar lengths per second
 		flBar = Approach( flFraction, flBar, gpGlobals->frametime * 1.5f );
 
 	const int boxWide = boxRight - boxLeft;
@@ -637,6 +642,7 @@ void CHudMultiplayer::PaintDeathmatchScores( int xLeft, int xRight, int y )
 			continue;
 		}
 
+		// The best of the other players. On equal frags the one with fewer deaths.
 		if ( !iLeader || gr->GetFrags( i ) > gr->GetFrags( iLeader ) ||
 			( gr->GetFrags( i ) == gr->GetFrags( iLeader ) && gr->GetDeaths( i ) < gr->GetDeaths( iLeader ) ) )
 		{
@@ -647,6 +653,7 @@ void CHudMultiplayer::PaintDeathmatchScores( int xLeft, int xRight, int y )
 	if ( !iLocal )
 		return;
 
+	// Always the local player on the left and the best other player, dimmed, on the right
 	DrawPlayerScore( iLocal, true, xLeft, y, 1.0f, 0 );
 
 	if ( !iLeader )
@@ -793,6 +800,8 @@ void CHudMultiplayer::PaintCoop()
 		}
 	}
 
+	// Stages: 1 = countdown to the next wave, 2 = wave running (EDirectorStage). Nothing calls SetStage() on the
+	// server, so neither text shows. Stage 1 with a restart reason other than 1 or 2 crashes in wcslen() below.
 	if ( g_pDirectorResource->m_nStage == 1 )
 	{
 		const wchar_t *pwszResult = NULL;

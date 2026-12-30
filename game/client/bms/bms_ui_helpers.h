@@ -1,8 +1,6 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
-// Purpose: Black Mesa vgui drawing helpers. Defined in the TU after the scoreboard
-//			(init_0283.cpp: retail 0x41ead0, 0x41eb40, 0x41eb80, 0x41ebd0,
-//			0x41edb0, 0x41f060, 0x41f0f0); names are ours.
+// Purpose: Black Mesa vgui drawing helpers. Defined in init_0283.cpp.
 //
 //=============================================================================//
 
@@ -16,11 +14,12 @@
 
 class Color;
 
-// ScreenHeight() * value / 480, rounded up
+// ScreenHeight() * value / 1080, rounded up. Not the 480 line units of .res files and YRES().
 int BmsUI_YRes( int value );
-// true while the client mode's fade flag (+0x824) is set
+// true during the extra pass that draws the HUD into _rt_Hud for its glow and scanlines (hud_post), see
+// CBlackMesaViewRender::RenderHudPostProcessing(). The normal pass follows in the same frame.
 bool BmsUI_IsFading();
-// the color with its alpha scaled while BmsUI_IsFading()
+// the colour with 30% of its alpha while BmsUI_IsFading()
 Color BmsUI_FadeColor( const Color &clr );
 // the team's colour from the teamplay game rules, else clrDefault
 Color BmsUI_GetTeamColor( int iTeam, const Color &clrDefault );

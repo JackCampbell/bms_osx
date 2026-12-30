@@ -1,6 +1,7 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: HEV suit ammo displays (primary and secondary ammo of the active weapon)
+// Purpose: HEV suit ammo displays: CHudWeaponPrimaryAmmo and CHudSecondaryPrimaryAmmo in
+//			scripts/hudlayout.res. A weapon without a clip shows its whole ammo in the clip's place.
 //
 //=============================================================================//
 
@@ -25,7 +26,7 @@
 
 using namespace vgui;
 
-// ClientModeBlackMesaNormal (init_0200) flag: the HUD draws unlit '0' digits behind the numbers
+// True only in the extra pass that draws the HUD's glow: the unlit '0' digits are drawn there
 static inline bool HudDrawsDigitBackground()
 {
 	return GetClientModeBlackMesaNormal()->IsFading();
@@ -74,6 +75,7 @@ public:
 		if ( !pController )
 			return;
 
+		// Counts from 99 down to 0 in 3 seconds. Until bootingup reaches 0, after 5, a weapon change is not noticed.
 		m_nClipAmmo = 99;
 		m_nClipMaxAmmo = 99;
 		m_nReserveMaxAmmo = 99;
@@ -129,6 +131,9 @@ private:
 		pController->CancelAnimation( this, pszFGVar );
 		pController->CancelAnimation( this, pszBGVar );
 
+		// Both callers pass the same variable twice, so this is never below 1: the warning colours never show and
+		// "warnIfLessThan" in hudlayout.res does nothing. For a red low-ammo display, pass the new count and the
+		// maximum.
 		float flAmmoFraction = (float)nAmmo / (float)nMaxAmmo;
 		if ( flAmmoFraction < m_flWarnIfLessThan * 0.01f )
 		{
@@ -173,6 +178,7 @@ private:
 	CPanelAnimationVar( int, m_nClipAmmo, "clipammo", "-1" );
 	CPanelAnimationVar( int, m_nClipMaxAmmo, "clipmaxammo", "-1" );
 	CPanelAnimationVar( int, m_nReserveAmmo, "reserveammo", "-1" );
+	// Same name as the line above, so the "reservemaxammo" animation in BootUp() finds no variable
 	CPanelAnimationVar( int, m_nReserveMaxAmmo, "reserveammo", "-1" );
 
 	CHandle< C_BaseCombatWeapon > m_hWeapon;

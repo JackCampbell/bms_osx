@@ -1,6 +1,9 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
-// Purpose: Black Mesa multiplayer scoreboard
+// Purpose: Black Mesa multiplayer scoreboard. All of it is drawn in Paint(), so there is no .res file to edit:
+//			fonts are the BmsScoreboard* entries of resource/clientscheme.res, colours are the s_clr* values
+//			below, sizes are BmsUI_YRes() units (pixels at a screen height of 1080). Team rows and names use
+//			the team colour from the game rules.
 //
 //=============================================================================//
 
@@ -34,6 +37,7 @@ enum
 	TEAM_HEV,
 };
 
+// Red, green, blue, alpha
 static Color s_clrBackground( 0, 0, 0, 170 );			// 0xc82a14
 static Color s_clrSeparator( 255, 255, 255, 40 );		// 0xc82a10
 static Color s_clrRowShade( 0, 0, 0, 70 );				// 0xc82a0c
@@ -205,7 +209,7 @@ static int ScoreboardPlayerSortFunc( const ScoreboardPlayer_t *p1, const Scorebo
 }
 
 //-----------------------------------------------------------------------------
-// Purpose: 
+// Purpose: the key that opened the scoreboard. OnThink() closes the scoreboard once it is released.
 //-----------------------------------------------------------------------------
 void CBlackMesaScoreboardDialog::OnPollHideCode( int code )
 {
@@ -319,6 +323,7 @@ void CBlackMesaScoreboardDialog::GetColumns( int wide, ScoreboardColumns_t &cols
 	cols.m_iPing = right - BmsUI_YRes( 40 );
 	cols.m_iDeaths = cols.m_iPing - BmsUI_YRes( 100 );
 	cols.m_iScore = cols.m_iDeaths - BmsUI_YRes( 100 );
+	// Columns are laid out from the right edge. Names get whatever is left over.
 	int nameEnd = cols.m_iScore - BmsUI_YRes( 100 ) + BmsUI_YRes( 20 );
 	cols.m_iRank = x;
 	cols.m_iNameEnd = nameEnd;
@@ -556,6 +561,7 @@ void CBlackMesaScoreboardDialog::Paint()
 #endif
 
 	char szMap[96];
+	// The map's file name, there is no display name
 	V_FileBase( engine->GetLevelName(), szMap, sizeof( szMap ) );
 
 	if ( szMap[0] )
@@ -1064,6 +1070,7 @@ void CBlackMesaScoreboardDialog::UpdatePlayerInfo()
 		player.m_bAlive = gr->IsAlive( i );
 		player.m_bLocalPlayer = gr->IsLocalPlayer( i );
 		player.m_bDeveloper = BmsUI_IsDeveloper( i );
+		// Dominated: the local player dominates this one. Nemesis: this one dominates the local player.
 		player.m_iStatusIcon = -1;
 		if ( pLocalPlayer && pLocalPlayer->IsPlayerDominated( i ) )
 			player.m_iStatusIcon = m_iTexDominated;
@@ -1090,6 +1097,7 @@ void CBlackMesaScoreboardDialog::UpdatePlayerInfo()
 		int iLocalTeam = pLocalPlayer ? pLocalPlayer->GetTeamNumber() : 0;
 		int iHEVScore = gr->GetTeamScore( TEAM_HEV );
 		int iHECUScore = gr->GetTeamScore( TEAM_HECU );
+		// The leading team is on top. On a draw a marine sees the marines first, everyone else the scientists.
 		bool bHECUFirst = ( iHECUScore > iHEVScore ) || ( iHECUScore == iHEVScore && iLocalTeam == TEAM_HECU );
 		m_iTeamOrder[0] = bHECUFirst ? TEAM_HECU : TEAM_HEV;
 		m_iTeamOrder[1] = bHECUFirst ? TEAM_HEV : TEAM_HECU;
@@ -1127,6 +1135,7 @@ void CBlackMesaScoreboardDialog::DrawAvatar( int iPlayerIndex, int x, int y, int
 	if ( !pImage )
 		return;
 
+	// Avatars are left out of the HUD glow
 	if ( BmsUI_IsFading() )
 		return;
 
@@ -1169,6 +1178,7 @@ int CBlackMesaScoreboardDialog::PaintPlayerRow( bool bPaint, ScoreboardPlayer_t 
 		DrawScoreboardRect( s_clrRowShade, left, y, right, y + rowTall );
 	}
 
+	// Dead players are drawn at half strength
 	float flAlpha = ( pPlayer->m_bAlive || m_bIntermission ) ? 1.0f : 0.5f;
 	int textY = y + ( rowTall - surface()->GetFontTall( m_hRowFont ) ) / 2;
 
@@ -1176,6 +1186,7 @@ int CBlackMesaScoreboardDialog::PaintPlayerRow( bool bPaint, ScoreboardPlayer_t 
 	{
 		int rankSize = BmsUI_YRes( 24 );
 		int rankRight = cols.m_iAvatar - BmsUI_YRes( 12 );
+		// The medals only appear once the match is over, and never in team games
 		if ( m_bIntermission && (unsigned)pPlayer->m_iRank <= 3 )
 		{
 			DrawScoreboardIcon( m_iTexPlacement[pPlayer->m_iRank - 1], Color( 255, 255, 255, 255 ), rankRight - rankSize, y + ( rowTall - rankSize ) / 2, rankSize );
@@ -1262,6 +1273,7 @@ int CBlackMesaScoreboardDialog::PaintRows( bool bPaint, int wide )
 
 	int scroll = bPaint ? m_iScrollOffset : 0;
 	int y = BmsUI_YRes( 6 ) - scroll;
+	// bPaint false only measures: it finds the content height and the local player's row for scrolling
 	if ( !bPaint )
 		m_iLocalPlayerY = -1;
 

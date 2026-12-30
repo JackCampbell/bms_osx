@@ -1,6 +1,8 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
-// Purpose: Build number, Steam name and SteamID overlay (bms_show_build_info)
+// Purpose: Build number, Steam name and SteamID in three lines at the bottom of the screen
+//			(bms_show_build_info 1). The build number is the compile date of this file in hex digits: year,
+//			month, day.
 //
 //=============================================================================//
 
@@ -122,6 +124,7 @@ int CHudBuildInfo::GetBuildDate()
 	return ( (uint16)nYear << 16 ) | ( (uint8)nMonth << 8 ) | (uint8)nDay;
 }
 
+// Not called
 int CHudBuildInfo::GetBuildTime()
 {
 	char szTime[16];

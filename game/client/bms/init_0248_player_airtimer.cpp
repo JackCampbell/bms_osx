@@ -1,6 +1,6 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
-// Purpose: Remaining air while under water
+// Purpose: Remaining air in percent, shown while the eyes are under water. CHudAir in scripts/hudlayout.res.
 //
 //=============================================================================//
 
@@ -18,6 +18,7 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
+// Seconds of air. The server uses it as the drowning time (AIRTIME in server/player.cpp).
 ConVar player_airtimer( "player_airtimer", "15", FCVAR_REPLICATED );
 
 using namespace vgui;
@@ -74,6 +75,7 @@ void CHudAir::UpdateTeamColors()
 		return;
 
 	Color clr;
+	// clr is never set to the team's colour, so in team games the display is black at full air
 	m_ColorFullAir.SetColor( clr.r(), clr.g(), clr.b(), m_ColorFullAir.a() );
 
 	if ( m_pImage )

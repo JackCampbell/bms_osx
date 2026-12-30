@@ -1,6 +1,7 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
-// Purpose: Multiplayer: name of the player under the crosshair
+// Purpose: Multiplayer: name of the player under the crosshair. CHudPlayerInformation in
+//			scripts/hudlayout.res sets its place and font.
 //
 //=============================================================================//
 
@@ -22,7 +23,7 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-ConVar hud_playerinfo_distance( "hud_playerinfo_distance", "4096", FCVAR_ARCHIVE );
+ConVar hud_playerinfo_distance( "hud_playerinfo_distance", "4096", FCVAR_ARCHIVE );	// units
 
 extern ConVar r_visualizetraces;
 extern ConVar sv_show_enemy_hp;
@@ -121,6 +122,7 @@ void CHudPlayerInformation::OnThink()
 	{
 		C_BasePlayer *pTarget = static_cast< C_BasePlayer * >( tr.m_pEnt );
 
+		// These words are not localized
 		char szRelation[32] = "ENEMY";
 		char szText[256];
 		szText[sizeof( szText ) - 1] = '\0';
@@ -129,6 +131,7 @@ void CHudPlayerInformation::OnThink()
 			V_strcpy( szRelation, "FRIEND" );
 		}
 
+		// Despite its name the server's cvar also shows the health of teammates
 		if ( sv_show_enemy_hp.GetBool() )
 			V_snprintf( szText, sizeof( szText ) - 1, "%s: %s\nHEALTH: %d", szRelation, pTarget->GetPlayerName(), pTarget->GetHealth() );
 		else

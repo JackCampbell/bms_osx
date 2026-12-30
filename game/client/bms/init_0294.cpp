@@ -1,7 +1,8 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
 // Purpose: damage direction indicator: one red pulsing arrow per attacker (or "World"), rotated
-//			towards where the damage came from, fading out after each hit.
+//			towards where the damage came from, fading out after each hit. Colour, size and timing are fixed
+//			here: CHudDamageDirection in scripts/hudlayout.res cannot change them.
 //
 //=============================================================================//
 
@@ -50,6 +51,7 @@ public:
 
 		virtual void Paint();
 
+		// Sizes are fractions of the screen: 5% high, 20% wide at the inner and 10% at the outer edge
 		// The arrow at the bottom of the panel, rotated about the panel's centre.
 		void SetDirection( const float &flAngle, const int &index )
 		{
@@ -93,6 +95,7 @@ public:
 				if ( !stricmp( pChild->GetName(), GetName() ) )
 				{
 					pChild->SetAlpha( 255 );
+					// Stays 0.75 seconds, then fades out in 0.5
 					GetClientModeBlackMesaNormal()->GetViewportAnimationController()->RunAnimationCommand( pChild, "alpha", 0.0f, 0.75f, 0.5f, AnimationController::INTERPOLATOR_LINEAR );
 				}
 			}
@@ -130,6 +133,8 @@ public:
 #endif
 	void AddDamageDirection( const Vector &vecOrigin, const short &index )
 	{
+		// index is the inflictor, so a grenade's arrow points at the grenade and not at the thrower. Damage from the
+		// world and from brush entities lights up all four sides.
 		C_BaseEntity *pEntity = cl_entitylist->GetBaseEntityFromHandle( ClientEntityList().EntIndexToHandle( index ) );
 
 		const char *pszName;
@@ -175,6 +180,7 @@ public:
 			}
 		}
 
+		// Starts the colour split effect on the whole screen (mat_chromatic_damage_enable)
 		GetClientModeBlackMesaNormal()->OnPlayerDamaged();
 	}
 
@@ -211,6 +217,7 @@ void CHudDamageDirection::CDamagePanel::Paint()
 
 	BaseClass::Paint();
 
+	// Three pulses a second, between half and full strength
 	int nAlpha = GetAlpha() * 0.5f * ( fabs( sinf( gpGlobals->curtime * M_PI * 3.0 ) ) + 1.0f );
 	for ( unsigned int i = 0; i < m_Quads.Count(); i++ )
 	{

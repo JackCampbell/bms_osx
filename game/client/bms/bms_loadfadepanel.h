@@ -1,6 +1,7 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
-// Purpose: Black Mesa map loading panel, base of the deathmatch and team menus
+// Purpose: Black Mesa map loading panel, base of the deathmatch and team menus. bm_load_fade_time sets how long
+//			the map picture takes to fade into the menu.
 //
 //=============================================================================//
 

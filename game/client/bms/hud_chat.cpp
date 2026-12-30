@@ -1,6 +1,8 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
-// Purpose:
+// Purpose: Black Mesa's chat box. Reads resource/UI/BaseChat.res like Valve's, but LayoutChat() and
+//			UpdateChatColors() set the places and most colours inside the box again on every tick, so change
+//			those here. Text font: "ChatFont" of the chat scheme.
 //
 //=============================================================================//
 
@@ -28,7 +30,7 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-// TU 283 (init_0283.cpp)
+// init_0283.cpp
 extern const Color g_clrBmsUIOrange;
 extern const Color g_clrBmsUIBackground;
 Color BmsUI_GetTeamColorKeepAlpha( const Color &clrDefault, int iTeam );
@@ -152,10 +154,7 @@ Color CHudChat::GetClientColor( int clientIndex )
 }
 
 //-----------------------------------------------------------------------------
-// Purpose: 
-// Input  : *pszName - 
-//			iSize - 
-//			*pbuf - 
+// Purpose: Plain text from the server, printed as it is
 //-----------------------------------------------------------------------------
 void CHudChat::MsgFunc_SayText( bf_read &msg )
 {
@@ -216,6 +215,7 @@ void CHudChat::MsgFunc_TextMsg( bf_read &msg )
 	StripEndNewlineFromString( sstr4 );
 	char *psz = szBuf[5];
 
+	// cl_showtextmsg 0 hides all of these, the centre messages too
 	if ( !cl_showtextmsg.GetInt() )
 		return;
 
@@ -651,6 +651,7 @@ void CHudChat::MsgFunc_SayText2( bf_read &msg )
 	g_pVGuiLocalize->ConvertUnicodeToANSI( ConvertCRtoNL( szBuf[5] ), ansiString, sizeof( ansiString ) );
 
 	const char *pszToken = untranslated_msg_text[0] == '#' ? &untranslated_msg_text[1] : untranslated_msg_text;
+	// Only messages whose token starts with BMS_Chat_ get an avatar and a developer icon
 	bool bBmsChat = ( client > 0 && !V_strnicmp( pszToken, "BMS_Chat_", 9 ) );
 	if ( bBmsChat )
 	{

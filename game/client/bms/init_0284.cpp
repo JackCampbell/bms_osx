@@ -18,6 +18,8 @@
 
 using namespace vgui;
 
+// The controls of the stock spectator panel are kept but never shown. Called again on every update because the
+// base class turns some of them back on.
 void CBlackMesaSpectatorGUI::HideDefaultElements()
 {
 	m_pTopBar->SetVisible( false );
@@ -57,6 +59,7 @@ void CBlackMesaSpectatorGUI::Update()
 	HideDefaultElements();
 }
 
+// UpdateHints() has its own static copies of the hint functions: change both
 bool CBlackMesaSpectatorGUI::GetKeyboardHint( const SpectatorHintDef_t &def, SpectatorHint_t &hint )
 {
 	const char *pszKey = engine->Key_LookupBinding( def.m_pszBinding );
@@ -105,6 +108,7 @@ void CBlackMesaSpectatorGUI::DrawSpectatedPlayer( int x, int y, int wide, int ta
 		Color clrTitle = BmsUI_GetTeamColor( gr->GetTeam( iTarget ), g_clrBmsUIOrange );
 		Color clrName = BmsUI_GetTeamColor( gr->GetTeam( iTarget ), g_clrBmsUIWhite );
 		int right = x + wide - BmsUI_YRes( 26 );
+		// Health is drawn for a living target only
 		int iHealth = gr->GetHealth( iTarget );
 		bool bShowHealth = gr->IsAlive( iTarget ) && iHealth > 0;
 		int nameRight = bShowHealth ? right - BmsUI_GetCounterWide( m_Style, iHealth ) : right;

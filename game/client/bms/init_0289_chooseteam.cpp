@@ -1,6 +1,7 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Black Mesa team deathmatch team selection menu
+// Purpose: The chooseteam and spawnchooseteam commands, and the team selection menu that -oldgameui brings back
+//			(resource/ui/teammenu.res). The normal game shows the team selection of its new interface.
 //
 //=============================================================================//
 
@@ -56,7 +57,7 @@ void CBlackMesaTeamMenu::OnKeyCodePressed( KeyCode code )
 	{
 		gViewPortInterface->ShowPanel( PANEL_SCOREBOARD, true );
 		gViewPortInterface->PostMessageToPanel( PANEL_SCOREBOARD, new KeyValues( "PollHideCode", "code", code ) );
-		m_bFadeStarted = false;
+		m_bFadeStarted = false;							// skips what is left of the fade, see UpdateButtons()
 	}
 	else
 	{
@@ -102,6 +103,7 @@ CON_COMMAND( chooseteam, "Choose a new team" )
 	ShowTeamMenu( false );
 }
 
+// Sent by the server to a player who joins without a team. Starts with the map picture, which fades out.
 CON_COMMAND( spawnchooseteam, "Choose a new team" )
 {
 	ShowTeamMenu( true );
@@ -131,6 +133,7 @@ void CBlackMesaTeamMenu::UpdateButtons()
 
 	if ( !m_bFadeStarted )
 	{
+		// Puts the start far enough back for the fade to be over
 		m_flStartTime = -gpGlobals->curtime - GetLoadFadeTime() - 1.0f;
 		m_bFadeStarted = true;
 	}
@@ -143,6 +146,7 @@ void CBlackMesaTeamMenu::UpdateButtons()
 	else
 		m_pSpectateButton->SetVisible( false );
 
+	// This and the spectate button above only stay hidden during the fade: OnThink() shows both again afterwards
 	if ( pPlayer->GetTeamNumber() == TEAM_UNASSIGNED )
 		m_pCancelTeamButton->SetVisible( false );
 	else
@@ -172,7 +176,7 @@ void CBlackMesaTeamMenu::OnThink()
 	UpdateButtons();
 	UpdatePlayerCount( m_pSciPlayerCount, TEAM_HEV );
 	UpdatePlayerCount( m_pMarinePlayerCount, TEAM_HECU );
-	m_pGametypeLabel->SetText( "TEAM DEATHMATCH" );
+	m_pGametypeLabel->SetText( "TEAM DEATHMATCH" );		// not localized
 
 	const float flTime = gpGlobals->curtime;
 	if ( flTime - m_flStartTime < GetLoadFadeTime() )

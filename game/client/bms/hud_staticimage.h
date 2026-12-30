@@ -1,7 +1,6 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
-// Purpose: StaticImage, the ref-counted material image Black Mesa's HUD uses (retail client.so
-//			link 731, library tail). Declared by vgui_controls.
+// Purpose: StaticImage, the material image the HUD uses. The class is in vgui_controls/StaticImage.h.
 //
 //=============================================================================//
 

@@ -89,6 +89,7 @@ void CDominationMarker::Draw()
 			continue;
 
 		IMaterial *pMaterial = NULL;
+		// Dominating wins if both are true
 		if ( pLocalPlayer->IsPlayerDominated( i + 1 ) )
 			pMaterial = m_pDominatedMaterial;
 		else if ( pLocalPlayer->IsPlayerDominatingMe( i + 1 ) )
@@ -98,7 +99,7 @@ void CDominationMarker::Draw()
 			continue;
 
 		Vector vOrigin = pPlayer->WorldSpaceCenter();
-		vOrigin.z += 42.0f;
+		vOrigin.z += 42.0f;								// units above the middle of the body
 
 		Vector vUp( 0, 0, 1 );
 		Vector vRight = CurrentViewRight();
@@ -140,6 +141,7 @@ void CDominationMarker::Draw()
 	}
 }
 
+// Not called. The colour is set at each vertex above.
 color32 GetDominationMarkerColor()
 {
 	color32 color = { 255, 0, 0, 255 };

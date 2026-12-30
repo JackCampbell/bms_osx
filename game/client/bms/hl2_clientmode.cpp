@@ -1,6 +1,7 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
-// Purpose: Black Mesa's client mode and mode manager.
+// Purpose: Black Mesa's client mode and mode manager: field of view, the full screen damage and radiation
+//			effects, the colour flash on pickups, and the choice of the Steam Input action set.
 //
 //=============================================================================//
 #include "cbase.h"
@@ -30,7 +31,7 @@
 
 #define SCREEN_FILE		"scripts/vgui_screens.txt"
 
-// TU 282 (scoreboard) and TU 285 (spectator panel): only what this file uses
+// init_0282.cpp (scoreboard) and init_0285.cpp (spectator panel): only what this file uses
 class CBlackMesaScoreboardDialog : public vgui::EditablePanel, public IViewPortPanel, public CGameEventListener
 {
 public:
@@ -192,10 +193,12 @@ void ClientModeBlackMesaNormal::InitViewport()
 
 ConVar default_fov( "default_fov", "75", FCVAR_DEVELOPMENTONLY|FCVAR_CHEAT );
 ConVar fov_desired( "fov_desired", "90", FCVAR_ARCHIVE|FCVAR_USERINFO, "Sets the base field-of-view.", true, 20.0f, true, 120.0f );
+// -1 = the weapon's own fov, "fov_viewmodel" in its parameters
 ConVar v_viewmodel_fov( "viewmodel_fov_override", "-1", FCVAR_DEVELOPMENTONLY|FCVAR_CHEAT );
 ConVar cl_pickup_colorcorrection( "cl_pickup_colorcorrection", "1", FCVAR_ARCHIVE, "If enabled, performs color correction effects on item pickup." );
 ConVar mat_geiger_noise_enable( "mat_geiger_noise_enable", "1", FCVAR_ARCHIVE );
 ConVar mat_chromatic_damage_enable( "mat_chromatic_damage_enable", "1", FCVAR_ARCHIVE );
+// Nothing reads these four, and nothing reads cl_viewmodelfov below
 ConVar mat_dof_near_blur_depth( "mat_dof_near_blur_depth", "0.1", FCVAR_CHEAT );
 ConVar mat_dof_focal_plane_depth( "mat_dof_focal_plane_depth", "0.2", FCVAR_CHEAT );
 ConVar mat_dof_far_blur_depth( "mat_dof_far_blur_depth", "0.5", FCVAR_CHEAT );
@@ -235,6 +238,7 @@ float ClientModeBlackMesaNormal::GetViewModelFOV( void )
 
 void __MsgFunc_Geiger( bf_read &msg )
 {
+	// Distance to the nearest radiation in units. The server sends a quarter of it.
 	g_ClientModeNormal.m_flGeigerRange = msg.ReadByte() << 2;
 }
 
@@ -295,6 +299,7 @@ bool ClientModeBlackMesaNormal::IsPostProcessActive( void )
 
 void ClientModeBlackMesaNormal::OnPlayerDamaged( void )
 {
+	// { time left, duration, start, end }, in seconds: each hit splits the colours for 0.3 s in a random direction
 	m_PostProcess[BMS_POSTPROCESS_DAMAGE_FLASH].m_Fades.AddToTail( { 0.3f, 0.3f, 1.0f, 0.0f } );
 	float flX = RandomFloat( -0.15f, 0.15f );
 	m_PostProcess[BMS_POSTPROCESS_DAMAGE_SHIFT_X].m_Fades.AddToTail( { 0.3f, 0.3f, flX, 0.0f } );
@@ -326,6 +331,7 @@ ClientModeBlackMesaNormal::~ClientModeBlackMesaNormal()
 
 void ClientModeBlackMesaNormal::UpdateGeiger( float flFrameTime )
 {
+	// Units per second: the noise comes up faster than it goes away
 	float flRate = ( m_flGeigerRange < m_flGeigerRangeCurrent ? 2000.0f : 800.0f ) * flFrameTime;
 	float flDelta = m_flGeigerRange - m_flGeigerRangeCurrent;
 	if ( flRate >= fabs( flDelta ) )
@@ -337,6 +343,8 @@ void ClientModeBlackMesaNormal::UpdateGeiger( float flFrameTime )
 		m_flGeigerRangeCurrent += ( flDelta > 0.0f ? flRate : -flRate );
 	}
 
+	// Starts within 1000 units. The grain is never below 0.2, so IsPostProcessActive() is true for as long as
+	// there is a player.
 	float flAmount = RemapValClamped( m_flGeigerRangeCurrent, 1000.0f, 0.0f, 0.0f, 1.0f );
 	m_PostProcess[BMS_POSTPROCESS_GEIGER_NOISE].SetValue( 1, flAmount * 2.0f );
 	m_PostProcess[BMS_POSTPROCESS_GEIGER_GRAIN].SetValue( 1, Lerp( flAmount, 0.2f, 0.6f ) );
@@ -540,10 +548,12 @@ void ClientModeBlackMesaNormal::FireGameEvent( IGameEvent *event )
 		C_BasePlayer *pPlayer = ToBasePlayer( UTIL_PlayerByUserId( iUserID ) );
 		if ( pPlayer && pPlayer == GetLocalOrObservedPlayer() )
 		{
+			// 22 = item_healthkit, 26 = item_syringe
 			if ( iItemID == 22 || iItemID == 26 )
 			{
 				m_MedkitCCInterp.Init( 1.0f, 0.0f, 0.5f, INTERP_SPLINE );
 			}
+			// 23 = item_battery
 			else if ( iItemID == 23 )
 			{
 				m_BatteryCCInterp.Init( 1.0f, 0.0f, 0.5f, INTERP_SPLINE );
@@ -563,6 +573,7 @@ int ClientModeBlackMesaNormal::KeyInput( int down, ButtonCode_t keynum, const ch
 {
 	if ( down && ( keynum == MOUSE_WHEEL_UP || keynum == MOUSE_WHEEL_DOWN ) && gViewPortInterface )
 	{
+		// The open scoreboard gets the mouse wheel before the weapon selection
 		CBlackMesaScoreboardDialog *pScoreboard = dynamic_cast< CBlackMesaScoreboardDialog * >( gViewPortInterface->FindPanelByName( PANEL_SCOREBOARD ) );
 		if ( pScoreboard && pScoreboard->OnMouseWheel( keynum == MOUSE_WHEEL_UP ? 1 : -1 ) )
 			return 0;

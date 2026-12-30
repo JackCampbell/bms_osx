@@ -3,8 +3,7 @@
 // Purpose: Arabic text support for close captions: contextual letter shaping (presentation
 //			forms, lam-alef ligatures) and right-to-left reordering of words.
 //
-//			Retail's TU follows beamdraw.cpp in client.so (its own code is the three exported
-//			functions below; CHudCloseCaption calls them).
+//			CHudCloseCaption calls the three exported functions below.
 //
 //=============================================================================//
 

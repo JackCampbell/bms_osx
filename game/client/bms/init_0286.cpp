@@ -1,6 +1,8 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Black Mesa deathmatch spawn menu
+// Purpose: Black Mesa deathmatch spawn menu, laid out by resource/ui/deathmatch.res. Only exists when the game
+//			is started with -oldgameui. The normal game asks the main menu's own interface instead, see
+//			ShowTeamMenu() in init_0289_chooseteam.cpp.
 //
 //=============================================================================//
 
@@ -18,6 +20,7 @@
 using namespace vgui;
 
 //-----------------------------------------------------------------------------
+// The corner shape of the two rounded box functions, in pixels: the corners are 10 pixels at any resolution
 const int NumSegments = 7;
 static int coord[NumSegments+1] = {
 	0,
@@ -271,6 +274,7 @@ void CBlackMesaDeathmatchMenu::OnCommand( const char *command )
 	else
 		bCancel = true;
 
+	// Every other command of a button goes to the console as it is. Team 1 = spectators.
 	if ( !V_stricmp( command, "jointeam 1" ) || ( bCancel && GetSpectatorMode() != OBS_MODE_NONE && GetSpectatorMode() != OBS_MODE_DEATHCAM ) )
 		gViewPortInterface->ShowPanel( PANEL_SPECGUI, true );
 
@@ -293,7 +297,7 @@ void CBlackMesaDeathmatchMenu::OnKeyCodePressed( KeyCode code )
 	{
 		gViewPortInterface->ShowPanel( PANEL_SCOREBOARD, true );
 		gViewPortInterface->PostMessageToPanel( PANEL_SCOREBOARD, new KeyValues( "PollHideCode", "code", code ) );
-		m_bFadeStarted = false;
+		m_bFadeStarted = false;							// skips what is left of the fade, see UpdateButtons()
 	}
 	else
 	{
@@ -323,6 +327,7 @@ void CBlackMesaDeathmatchMenu::UpdateButtons()
 
 	if ( !m_bFadeStarted )
 	{
+		// Puts the start far enough back for the fade to be over
 		m_flStartTime = -gpGlobals->curtime - GetLoadFadeTime() - 1.0f;
 		m_bFadeStarted = true;
 	}
@@ -331,6 +336,7 @@ void CBlackMesaDeathmatchMenu::UpdateButtons()
 		return;
 
 	const int nAllowSpectators = pAllowSpectators ? pAllowSpectators->GetInt() : 0;
+	// mp_allowspectators 0 only hides the button during the fade: OnThink() shows it again afterwards
 	if ( nAllowSpectators )
 		m_pSpectateButton->SetVisible( true );
 	else
@@ -342,7 +348,7 @@ void CBlackMesaDeathmatchMenu::OnThink()
 	BaseClass::OnThink();
 
 	UpdateButtons();
-	m_pGametypeLabel->SetText( "DEATHMATCH" );
+	m_pGametypeLabel->SetText( "DEATHMATCH" );			// not localized
 
 	const float flTime = gpGlobals->curtime;
 	if ( flTime - m_flStartTime < GetLoadFadeTime() )

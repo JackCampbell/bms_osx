@@ -17,13 +17,14 @@
 
 class CHudViewport;
 
+// The BMSPostProcessProxy material proxy (init_0261) copies these into dev/bms_postprocess
 enum BmsPostProcessChannel_t
 {
-	BMS_POSTPROCESS_GEIGER_NOISE = 0,
-	BMS_POSTPROCESS_GEIGER_GRAIN,
-	BMS_POSTPROCESS_DAMAGE_FLASH,
-	BMS_POSTPROCESS_DAMAGE_SHIFT_Y,
-	BMS_POSTPROCESS_DAMAGE_SHIFT_X,
+	BMS_POSTPROCESS_GEIGER_NOISE = 0,					// $NOISE_STRENGTH
+	BMS_POSTPROCESS_GEIGER_GRAIN,						// $NOISE_LUMINANCE_WEIGHT
+	BMS_POSTPROCESS_DAMAGE_FLASH,						// $CHROMATIC_STRENGTH
+	BMS_POSTPROCESS_DAMAGE_SHIFT_Y,						// $CHROMATIC_LENS_DISTORTION
+	BMS_POSTPROCESS_DAMAGE_SHIFT_X,						// $CHROMATIC_CUBIC_DISTORTION
 
 	BMS_POSTPROCESS_COUNT
 };
@@ -68,6 +69,7 @@ public:
 	bool			IsPostProcessActive( void );
 	void			OnPlayerDamaged( void );
 	float			GetPostProcessValue( int iChannel ) const { return m_PostProcess[iChannel].m_flValue; }
+	// True only in the extra pass that draws the HUD's glow (CBlackMesaViewRender::RenderHudPostProcessing())
 	bool			IsFading( void ) const { return m_bFading; }
 #if defined( PLATFORM_64BITS ) || ( defined( BMS_WIN32 ) && defined( CLIENT_DLL ) && defined( _M_IX86 ) )
 	void			SetFading( bool bFading ) { m_bFading = bFading; }

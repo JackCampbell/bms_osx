@@ -1,7 +1,9 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
 // Purpose: long jump module boot-up sequence (scrolling text and activation lists shown when the
-//			player picks up the long jump module).
+//			player picks up the long jump module). Single player only, and only on the two maps named in
+//			FireGameEvent(). Laid out by the CLongJumpSequence* blocks of scripts/hudlayout.res, text from
+//			resource/longjump_seq_<language>.txt.
 //
 //=============================================================================//
 
@@ -38,6 +40,7 @@ void HudLongJumpBootUp();
 
 using namespace vgui;
 
+// A label that types its text one letter at a time, or shows it at once with bShowFullText. Times in seconds.
 class ScrollTextLabelLJ : public vgui::Label
 {
 	DECLARE_CLASS_SIMPLE( ScrollTextLabelLJ, Label );
@@ -120,6 +123,7 @@ private:
 	CPanelAnimationVar( bool, m_bSelfFade, "selffade", "0" );
 };
 
+// A list whose rows turn red one after the other, then change to their "ready" text in yellow
 class CLJBootUpSequenceActivation : public vgui::SectionedListPanel
 {
 	DECLARE_CLASS_SIMPLE( CLJBootUpSequenceActivation, SectionedListPanel );
@@ -226,6 +230,7 @@ void CLJHudBootUpSequence::Init()
 	SetWide( ScreenWidth() );
 	SetPos( 0, 0 );
 
+	// Never drawn: Paint() only calls the base class. The SuitColor animations below have no effect either.
 	m_nTextureId = surface()->CreateNewTextureID();
 	surface()->DrawSetTextureFile( m_nTextureId, "vgui/hud/hud_widget_long_jump_seq", true, false );
 }
@@ -328,6 +333,7 @@ void CLJHudBootUpSequence::OnThink()
 	if ( !m_bStarted )
 		return;
 
+	// The whole sequence lasts 8.5 seconds, whatever the start times in hudlayout.res say
 	if ( m_flStartTime + 8.5 < gpGlobals->curtime )
 	{
 		if ( !m_bTextOffSoundPlayed )
@@ -367,6 +373,7 @@ void CLJHudBootUpSequence::CreateActivationPanels()
 
 	AnimationController *pController = GetAnimationController();
 
+	// One list per key under "ActivationPhases": starttime and panelduration in seconds, "SubPhases" are the rows
 	for ( m_pPhase = m_pPhase->GetFirstSubKey(); m_pPhase; m_pPhase = m_pPhase->GetNextKey() )
 	{
 		float flStartTime = m_pPhase->GetFloat( "starttime" );
@@ -425,6 +432,7 @@ void CLJHudBootUpSequence::CreateTextPanels()
 			pTitle->ApplyLayout( gHUD.m_pHudLayout->FindKey( "CLongJumpSequenceTitle" ), 0.0f );
 		if ( gHUD.m_pHudLayout->FindKey( "CLongJumpSequenceStandby" ) )
 			pStandby->ApplyLayout( gHUD.m_pHudLayout->FindKey( "CLongJumpSequenceStandby" ), 0.0f );
+		// This and the next one test for the Standby block, not for their own
 		if ( gHUD.m_pHudLayout->FindKey( "CLongJumpSequenceStandby" ) )
 			pSysCheck->ApplyLayout( gHUD.m_pHudLayout->FindKey( "CLongJumpSequenceSysCheck" ), 6.42f );
 		if ( gHUD.m_pHudLayout->FindKey( "CLongJumpSequenceStandby" ) )
@@ -485,6 +493,7 @@ void CLJHudBootUpSequence::Start()
 
 void CLJHudBootUpSequence::FireGameEvent( IGameEvent *event )
 {
+	// 24 = item_longjump
 	if ( event->GetInt( "itemid" ) == 24 &&
 		!g_pGameRules->IsMultiplayer() &&
 		( !V_strcmp( engine->GetLevelName(), "maps/test_map_portal_light.bsp" ) || !V_strcmp( engine->GetLevelName(), "maps/bm_c3a2h.bsp" ) ) )
@@ -499,6 +508,7 @@ void CLJHudBootUpSequence::FireGameEvent( IGameEvent *event )
 #else
 void CLJHudBootUpSequence::FireGameEvent( IGameEvent *event )
 {
+	// 24 = item_longjump
 	if ( event->GetInt( "itemid" ) != 24 )
 		return;
 
@@ -557,6 +567,7 @@ void CLJHudBootUpSequence::LevelShutdown()
 
 	AnimationController *pController = GetAnimationController();
 	if ( pController )
+		// Stops the animations of every HUD element, not only this one's
 		pController->CancelAllAnimations();
 
 	m_cSuitColor = Color( 0, 0, 0, 0 );

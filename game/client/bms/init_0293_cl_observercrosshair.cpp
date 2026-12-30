@@ -1,6 +1,8 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
-// Purpose: Black Mesa crosshair (tints when aiming at an enemy)
+// Purpose: Black Mesa crosshair. The colour is "CrosshairColor" of CHudCrosshair in scripts/hudlayout.res (the
+//			team colour in team games). The shape is drawn by the active weapon in its Redraw().
+//			In multiplayer it turns red over an enemy player. Single player has no such colour change.
 //
 //=============================================================================//
 
@@ -25,7 +27,9 @@
 #include "tier0/memdbgon.h"
 
 ConVar hud_crosshair_enable( "hud_crosshair_enable", "1", FCVAR_ARCHIVE );
+// Units. Beyond this distance the crosshair does not turn red over an enemy.
 ConVar hud_crosshair_enemy_detect_range( "hud_crosshair_enemy_detect_range", "4096", FCVAR_ARCHIVE );
+// 0 hides the crosshair for spectators with the free camera
 ConVar cl_observercrosshair( "cl_observercrosshair", "1", FCVAR_ARCHIVE );
 
 extern ConVar r_visualizetraces;

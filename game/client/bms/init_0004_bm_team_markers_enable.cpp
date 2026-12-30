@@ -1,7 +1,7 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
 // Purpose: team markers: an arrow in the local player's team colour above every living
-//			teammate.
+//			teammate the client knows about. Team games only.
 //
 //=============================================================================//
 
@@ -56,13 +56,14 @@ CTeamMarker::~CTeamMarker()
 {
 }
 
-static float g_flHeadOffset = 42.0f;
+static float g_flHeadOffset = 42.0f;					// units above the middle of the body
 
 void CTeamMarker::Draw()
 {
 	if ( !bm_team_markers_enable.GetBool() )
 		return;
 
+	// mp_show_voice_icons 0 hides the arrows too, through ShouldDrawHeadLabels()
 	if ( g_pGameRules && !( g_pGameRules->IsTeamplay() && g_pGameRules->ShouldDrawHeadLabels() ) )
 		return;
 

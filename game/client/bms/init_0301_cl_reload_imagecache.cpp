@@ -1,6 +1,8 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
-// Purpose: Cache of the weapon, ammo and item icons used by the HUD (vgui/hud/*)
+// Purpose: Cache of the weapon, ammo and item icons used by the HUD. The icon is the material
+//			vgui/hud/<weapon or item class> or vgui/hud/ammo_<ammo name>. Its .vmt may set $horizontal_scale
+//			and $vertical_scale to stretch the icon on the HUD.
 //
 //=============================================================================//
 
@@ -18,6 +20,7 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
+// 1 prints the material name of each icon as it is loaded
 ConVar hud_image_cache_debug( "hud_image_cache_debug", "0", 0 );
 
 static const int s_nHudImageCount[HUDIMAGE_TYPE_COUNT] = { WEAPON_MAX, AMMO_MAX, ITEM_MAX };
@@ -39,10 +42,12 @@ public:
 		}
 		else if ( nType == HUDIMAGE_AMMO )
 		{
+			// 9mm to snark. A new ammo type needs a higher limit here and in GetImageName().
 			return nID >= 1 && nID <= 12;
 		}
 		else if ( nType == HUDIMAGE_ITEM )
 		{
+			// item_syringe and prop_soda have no icon
 			if ( nID == 26 || nID == 28 )
 				return false;
 			return nID >= 0 && nID <= ITEM_MAX - 1;
@@ -123,6 +128,7 @@ public:
 
 CCommonHudImageCache g_HudImageCache;
 
+// Needed after adding a missing icon while the game runs: a material that was not found is not tried again
 CON_COMMAND_F( cl_reload_imagecache, "", FCVAR_CHEAT )
 {
 	g_HudImageCache.Reload();

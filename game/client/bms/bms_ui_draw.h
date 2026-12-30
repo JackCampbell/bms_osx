@@ -1,7 +1,7 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
 // Purpose: Black Mesa multiplayer panel drawing helpers (spectator, target ID, scoreboard).
-//			Defined in init_0283.cpp; names are ours.
+//			Defined in init_0283.cpp.
 //
 //=============================================================================//
 

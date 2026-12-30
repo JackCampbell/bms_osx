@@ -1,7 +1,8 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
 // Purpose: damage type / pickup indicator: a queue of pulsing icons, one per damage type taken
-//			(vgui/hud/damage_<type>) and for health, armor and radiation ammo pickups.
+//			(vgui/hud/damage_<type>) and for health and armor pickups. A damage type without such a material
+//			has no icon. Position, "fadedelay" and "fadetime" are in CHudDamageType in scripts/hudlayout.res.
 //
 //=============================================================================//
 
@@ -62,6 +63,7 @@ public:
 #else
 			const float flMidpoint = ( 1.0f + 150.0f / 255.0f ) * 0.5f;
 #endif
+			// One pulse a second, between 59% and 100% of the alpha
 			float flPulse = cos( gpGlobals->curtime * 2.0f * M_PI ) * ( 1.0f - flMidpoint ) + flMidpoint;
 			SetAlpha( flPulse * m_flAlphaMax );
 		}
@@ -175,6 +177,7 @@ static void __MsgFunc_CHudDamageType_TakeHealth( bf_read &msg )
 	pElement->ShowIcon( "vgui/hud/hud_health", "TakeHealth" );
 }
 
+// The server never sends this message
 static void __MsgFunc_CHudDamageType_TakeRadiationAmmo( bf_read &msg )
 {
 	CHudDamageType *pElement = GET_HUDELEMENT( CHudDamageType );

@@ -1,6 +1,9 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: HEV suit boot-up sequence (scrolling text, file list and activation lists)
+// Purpose: HEV suit boot-up sequence (scrolling text, file list and activation lists). Plays when the player
+//			picks up the suit in single player, but only on the map bm_c1a0a (FireGameEvent at the end).
+//			Layout and timing: the CBootUpSequence* blocks and CHudBootUpSequencePathLine in
+//			scripts/hudlayout.res. Text: resource/bootup_<language>.txt.
 //
 //=============================================================================//
 
@@ -60,6 +63,7 @@ public:
 		m_pCurChar = m_szFullText;
 		m_nLength = wcslen( pszText );
 		m_flStartTime = gpGlobals->curtime + flScrollStartDelay;
+		// So no label starts typing during its first second, whatever its start delay
 		m_flNextCharTime = gpGlobals->curtime + 1.0f;
 		for ( int i = 0; i < 1024; i++ )
 			m_szText[i] = 0;
@@ -114,7 +118,7 @@ private:
 	int m_nLength;
 
 	CPanelAnimationVar( float, m_flScrollStartTime, "scrollstartdelay", "0" );
-	CPanelAnimationVar( float, m_flCharPeriod, "scrollspeed", "0.02" );
+	CPanelAnimationVar( float, m_flCharPeriod, "scrollspeed", "0.02" );	// seconds per character, at most one character per frame
 	CPanelAnimationVar( float, m_flFadeDelay, "fadeDelay", "-1" );
 	CPanelAnimationVar( float, m_flFadeDuration, "fadeDuration", "-1" );
 	CPanelAnimationVar( bool, m_bSelfFade, "selffade", "0" );
@@ -156,6 +160,7 @@ public:
 
 private:
 	CPanelAnimationVar( int, m_iFilesToShow, "filestoshow", "10" );
+	// hudlayout.res spells this key "addelay", so its value is ignored and the default is used (both are 0.35)
 	CPanelAnimationVar( float, m_flAddDelay, "adddelay", "0.35" );
 	CPanelAnimationVar( float, m_flDelayStart, "delaystart", "5.0" );
 
@@ -193,6 +198,8 @@ public:
 			if ( !m_bActivated )
 			{
 				m_bActivated = true;
+				// The phase number is the position in the "ActivationPhases" block of hudlayout.res. The first five phases
+				// each switch on one HUD element, so reordering the block changes what comes on when.
 				switch ( m_nPhase )
 				{
 				case 0:
@@ -408,6 +415,7 @@ void CHudBootUpSequence::CreateActivationPanels()
 		}
 
 		pPanel->SetAlpha( 0 );
+		// "starttime" is in seconds after the pickup
 		pController->QueueAnimationCommand( pPanel, "Alpha", 255.0f, flStartTime, 1.0f, AnimationController::INTERPOLATOR_DEACCEL );
 		pController->QueueAnimationCommand( pPanel, "Alpha", 0.0f, flStartTime + flDuration, 0.25f, AnimationController::INTERPOLATOR_DEACCEL );
 		m_Panels.AddToTail( pPanel );
@@ -430,7 +438,7 @@ void CBootUpSequenceFiles::Start()
 
 	for ( int i = 0; i < m_iFilesToShow; i++ )
 	{
-		char szPath[8];
+		char szPath[8];									// "#PATH0" up to "#PATH99"
 		V_snprintf( szPath, sizeof( szPath ), "#PATH%1i", i );
 		if ( g_pVGuiLocalize->Find( szPath ) )
 			AddPanel( new ScrollTextLabel( NULL, "", g_pVGuiLocalize->Find( szPath ), 0, 0.0f, 0.02f, false, 10.0f, 1.0f ) );
@@ -478,6 +486,8 @@ void CHudBootUpSequence::Start()
 
 	m_flStartTime = gpGlobals->curtime;
 	m_bStarted = true;
+	// Bit 12 hides the health and bit 13 the armor, until phases 2 and 0 clear them. No element uses bit 14.
+	// While hidehud is not 0 it replaces the hide flags the server sent (CHud::IsHidden).
 	hidehud.SetValue( hidehud.GetInt() | ( HIDEHUD_BOOTUP_TEXT | HIDEHUD_BOOTUP | HIDEHUD_BOOTUP_DONE ) );
 
 	CreateTextPanels();
@@ -554,7 +564,7 @@ inline void CHudBootUpSequence::LoadActivationPhases()
 
 void CHudBootUpSequence::FireGameEvent( IGameEvent *event )
 {
-	if ( event->GetInt( "itemid" ) != 25 ||
+	if ( event->GetInt( "itemid" ) != 25 ||				// item_suit in s_szItemClassNames
 		g_pGameRules->IsMultiplayer() ||
 		V_strcmp( engine->GetLevelName(), "maps/bm_c1a0a.bsp" ) )
 		return;
@@ -576,13 +586,14 @@ void CHudBootUpSequence::LevelShutdown()
 
 	AnimationController *pController = GetAnimationController();
 	if ( pController )
-		pController->CancelAllAnimations();
+		pController->CancelAllAnimations();				// those of every HUD element, not just this one
 
 	m_cSuitColor = Color( 0, 0, 0, 0 );
 }
 
 void CHudBootUpSequence::OnThink()
 {
+	// Fixed length in seconds. Phases that start later than this in hudlayout.res are never seen.
 	if ( m_bStarted && m_flStartTime + 45.0 < gpGlobals->curtime )
 	{
 		m_bFinished = true;

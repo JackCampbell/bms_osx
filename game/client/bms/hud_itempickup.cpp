@@ -1,6 +1,8 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Weapon, ammo and item pickup notices (icon plus localized name).
+// Purpose: Weapon, ammo and item pickup notices (icon plus localized name). CHudItemPickup in
+//			scripts/hudlayout.res. Driven by the "item_pickup" event, unless it has "silent" set. The name
+//			comes from the token #<classname>, or #ammo_<name> for ammo.
 //
 //=============================================================================//
 
@@ -21,6 +23,8 @@
 
 using namespace vgui;
 
+// The life of a notice in seconds: from bright to normal, normal, fading out. The last one is the time it takes
+// to slide in from the right.
 ConVar hud_item_bright_time( "hud_item_bright_time", "1", FCVAR_DEVELOPMENTONLY );
 ConVar hud_item_idle_time( "hud_item_idle_time", "3", FCVAR_DEVELOPMENTONLY );
 ConVar hud_item_fade_time( "hud_item_fade_time", "1", FCVAR_DEVELOPMENTONLY );
@@ -115,6 +119,7 @@ public:
 			{
 				if ( !bSilent )
 				{
+					// These limits have to grow with the weapon, ammo and item lists in bms_shareddefs.h
 					if ( iWeaponID >= 0 && iWeaponID < 16 )
 					{
 						AddPickup( iWeaponID, PICKUP_WEAPON, iCount );
@@ -144,6 +149,8 @@ protected:
 		{
 			if ( gpGlobals->curtime > m_Items[i].m_flFadeTime )
 			{
+				// Takes off the icon only, not the text and gap that AddPickup() added. The total grows until Reset(), and
+				// notices are dropped too early after a while.
 				m_nContentTall -= m_Items[i].m_iTall;
 				m_nContentTall = MAX( m_nContentTall, 0 );
 				m_Items.Remove( i );
@@ -229,6 +236,7 @@ private:
 		item.m_flMoveTime = item.m_flStartTime + hud_item_move_finish_time.GetFloat();
 
 		item.m_iTexture = GetHudImageTextureID( item.m_iType, item.m_iID );
+		// No icon, no notice
 		if ( item.m_iTexture == -1 )
 			return;
 
