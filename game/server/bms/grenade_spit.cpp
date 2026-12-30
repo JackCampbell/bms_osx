@@ -1,6 +1,6 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Acid spit thrown by bullsquids and the gonarch
+// Purpose: Acid spit of bullsquids and the gonarch. Explodes on touch, also on water.
 //
 //=============================================================================//
 
@@ -11,7 +11,9 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
+// Shipped: gravity 400 units/s2, 4 damage within 96 units (skill.cfg)
 ConVar sk_detenator_spit_gravity( "sk_detenator_spit_gravity", "400", FCVAR_NOTIFY );
+// No effect. Bullsquids use sk_bullsquid_spit_speed.
 ConVar sk_detenator_spit_airspeed( "sk_detenator_spit_airspeed", "1000", FCVAR_NOTIFY );
 ConVar sk_detenator_spit_plr_dmg( "sk_detenator_spit_plr_dmg", "4", FCVAR_NOTIFY );
 ConVar sk_detenator_spit_plr_dmg_radius( "sk_detenator_spit_plr_dmg_radius", "96", FCVAR_NOTIFY );
@@ -84,6 +86,7 @@ void CGrenade_Spit::Init( const Vector &vecVelocity, const Vector &vecAngVelocit
 	m_flDamageRadius = sk_detenator_spit_plr_dmg_radius.GetFloat();
 	m_nDamageType = DMG_ACID;
 
+	// Only the effects differ. Trap: crashes without a thrower.
 	if ( FStrEq( pThrower->GetClassname(), "npc_gonarch" ) )
 	{
 		m_bGonarch = true;

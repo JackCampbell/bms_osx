@@ -1,6 +1,9 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
-// Purpose: Tau cannon
+// Purpose: Tau cannon. Charge is a number from 0 to 1 that te_tau_beam.cpp turns into damage:
+//			attack 1: 2 ammo, charge 0.2, 20 damage (10 damage if only 1 ammo is left)
+//			attack 2: charges to full in 1.5 s for about 12 ammo, 120 damage, and pushes the player back
+//			Holding a charge for 7.5 s overcharges: a shock around the player that also hurts the player.
 //
 //=============================================================================//
 
@@ -30,20 +33,27 @@
 #define CWeapon_Tau C_Weapon_Tau
 #endif
 
+// Never read
 ConVar sk_weapon_tau_overcharge_bais( "sk_weapon_tau_overcharge_bais", "0.9", FCVAR_NOTIFY | FCVAR_REPLICATED, "", true, 0.01f, true, 0.99999f );
-ConVar sk_weapon_tau_overcharge_damage( "sk_weapon_tau_overcharge_damage", "75", FCVAR_NOTIFY | FCVAR_REPLICATED );
+ConVar sk_weapon_tau_overcharge_damage( "sk_weapon_tau_overcharge_damage", "75", FCVAR_NOTIFY | FCVAR_REPLICATED );	// shipped: 25 (skill.cfg)
 ConVar sk_weapon_tau_overcharge_radius( "sk_weapon_tau_overcharge_radius", "200", FCVAR_NOTIFY | FCVAR_REPLICATED );
+// Damage at charge 0.2 and at charge 1.0, with a straight line between them. Below 0.2 it is half the first value.
 ConVar sk_weapon_tau_beam_undercharged_dmg( "sk_weapon_tau_beam_undercharged_dmg", "20", FCVAR_NOTIFY | FCVAR_REPLICATED );
 ConVar sk_weapon_tau_beam_charged_dmg( "sk_weapon_tau_beam_charged_dmg", "120", FCVAR_NOTIFY | FCVAR_REPLICATED );
 ConVar sk_weapon_tau_beam_dmg_radius( "sk_weapon_tau_beam_dmg_radius", "64", FCVAR_NOTIFY | FCVAR_REPLICATED );
+// Never read
 ConVar sk_weapon_tau_beam_penetration_bias( "sk_weapon_tau_beam_penetration_bias", "0.9", FCVAR_NOTIFY | FCVAR_REPLICATED );
+// Thickest wall the beam goes through, in units
 ConVar sk_weapon_tau_beam_penetration_depth( "sk_weapon_tau_beam_penetration_depth", "48", FCVAR_NOTIFY | FCVAR_REPLICATED );
+// Push back at full charge, units per second; shipped: 650 (skill.cfg)
 ConVar sk_weapon_tau_charge_max_velocity( "sk_weapon_tau_charge_max_velocity", "500", FCVAR_NOTIFY | FCVAR_REPLICATED );
 ConVar sk_weapon_tau_primary_attack_delay( "sk_weapon_tau_primary_attack_delay", "0.3", FCVAR_NOTIFY | FCVAR_REPLICATED | FCVAR_CHEAT );
+// Ammo and seconds for a full charge, so 1 ammo per 0.125 s
 ConVar sk_weapon_tau_full_charge_required_ammo( "sk_weapon_tau_full_charge_required_ammo", "12.0", FCVAR_NOTIFY | FCVAR_REPLICATED );
 ConVar sk_weapon_tau_full_charge_time( "sk_weapon_tau_full_charge_time", "1.5", FCVAR_NOTIFY | FCVAR_REPLICATED, "", true, 0.1f, true, 10.0f );
-ConVar sk_weapon_tau_min_charge_time( "sk_weapon_tau_min_charge_time", "0.3", FCVAR_NOTIFY | FCVAR_REPLICATED );
+ConVar sk_weapon_tau_min_charge_time( "sk_weapon_tau_min_charge_time", "0.3", FCVAR_NOTIFY | FCVAR_REPLICATED );	// letting go earlier still charges this long
 ConVar sk_weapon_tau_overcharge_time( "sk_weapon_tau_overcharge_time", "7.5", FCVAR_NOTIFY | FCVAR_REPLICATED );
+// Coil spin of the view model in degrees per second: while charging, and the kick from the idle animation
 ConVar sk_weapon_tau_max_coil_speed( "sk_weapon_tau_max_coil_speed", "1200", FCVAR_NOTIFY | FCVAR_REPLICATED );
 ConVar sk_weapon_tau_idle_spin_speed( "sk_weapon_tau_idle_spin_speed", "1700", FCVAR_NOTIFY | FCVAR_REPLICATED );
 ConVar sk_weapon_tau_beam_spread_min( "sk_weapon_tau_beam_spread_min", "32", FCVAR_NOTIFY | FCVAR_REPLICATED );
@@ -144,6 +154,8 @@ public:
 		StopWeaponSound( RELOAD );
 	}
 
+	// 0 = stop everything, 1 = charge glow, 2 = stop charge glow, 3 = normal shot, 4 = charged shot.
+	// Not sent when the owner predicts weapons, as the client then starts the effects itself.
 	FORCEINLINE void	SendEffectMessage( int iEffect )
 	{
 #ifndef CLIENT_DLL
@@ -318,6 +330,7 @@ public:
 
 		if ( pPlayer->GetAmmoCount( m_iPrimaryAmmoType ) <= 0 )
 		{
+			// Out of ammo: move the start along with the clock, which freezes the charge. It then never overcharges either.
 			m_flChargeStartTime += sk_weapon_tau_full_charge_time.GetFloat() / sk_weapon_tau_full_charge_required_ammo.GetFloat();
 		}
 
@@ -481,6 +494,7 @@ public:
 		if ( !pPlayer )
 			return;
 
+		// 0.1 is the least charge te_tau_beam.cpp will fire with
 		m_flIntialCharge = Max( 0.1f, flCharge );
 
 		SendFireEffectMessages( bChargedShot );
@@ -495,12 +509,14 @@ public:
 			if ( g_pGameRules->IsMultiplayer() )
 			{
 				float flMaxVelocity = sk_weapon_tau_charge_max_velocity.GetFloat();
+				// Multiplayer: full push from 75% charge, also upwards, so tau jumping works
 				vecImpulse = -pPlayer->GetAutoaimVector( 0.0f ) * RemapValClamped( flCharge, 0.0f, 0.75f, 0.0f, 1.0f ) * flMaxVelocity;
 			}
 			else
 			{
 				float flMaxVelocity = sk_weapon_tau_charge_max_velocity.GetFloat();
 				vecImpulse = -pPlayer->GetAutoaimVector( 0.0f ) * flCharge * flMaxVelocity;
+				// Single player: push along the ground only
 				vecImpulse.z = 0.0f;
 			}
 
@@ -510,6 +526,7 @@ public:
 #endif
 		}
 
+		// Does nothing as shipped: weapon_tau.dmx has no recoil block. Add one to get a kick that grows with charge.
 		AddViewKick( bChargedShot ? WEAPON_ATTACK_SECONDARY : WEAPON_ATTACK_PRIMARY, flCharge * 5.0f );
 
 		StopCharge();
@@ -592,6 +609,7 @@ public:
 		case ACT_GAUSS_SPINCYCLE:
 		case ACT_GAUSS_SPINCYCLE_NOAMMO:
 		{
+			// Read by the TauCharge material proxy. It reaches 1 at the overcharge, not at full charge.
 			m_flChargeLevel = Approach( 1.0f, m_flChargeLevel, ( 1.0f / sk_weapon_tau_overcharge_time.GetFloat() ) * gpGlobals->frametime );
 			m_flCoilVelocity = Approach( sk_weapon_tau_max_coil_speed.GetFloat(), m_flCoilVelocity, ( sk_weapon_tau_max_coil_speed.GetFloat() / sk_weapon_tau_full_charge_time.GetFloat() ) * gpGlobals->frametime );
 			break;
@@ -620,6 +638,7 @@ public:
 
 	virtual bool	OnFireEvent( C_BaseViewModel *pViewModel, const Vector &origin, const QAngle &angles, int event, const char *options )
 	{
+		// Numerically CL_EVENT_NPC_MUZZLEFLASH0, but on this view model it spins the coil
 		if ( event == 5003 )
 		{
 			m_flCoilVelocity -= sk_weapon_tau_idle_spin_speed.GetFloat();

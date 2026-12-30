@@ -1,6 +1,7 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Homing energy balls (alien controller, Nihilanth)
+// Purpose: Homing energy balls of npc_alien_controller, npc_xontroller and the Nihilanth. There is a normal and
+//			a large kind. The target comes from the input SetTarget; without one they fly straight.
 //
 //=============================================================================//
 
@@ -12,12 +13,15 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
+// No effect, nothing reads it
 ConVar sk_detenator_energy_track_max_distance( "sk_detenator_energy_track_max_distance", "1024", FCVAR_NOTIFY );
+// Shipped: acceleration 650, 3 damage within 128 units, commit radius 400 (skill.cfg)
 ConVar sk_detenator_energy_track_acceleration( "sk_detenator_energy_track_acceleration", "3500", FCVAR_NOTIFY );
 ConVar sk_detenator_energy_track_drag( "sk_detenator_energy_track_drag", "0.2", FCVAR_NOTIFY );
 ConVar sk_detenator_energy_max_speed( "sk_detenator_energy_max_speed", "3200", FCVAR_NOTIFY );
 ConVar sk_detenator_energy_plr_dmg( "sk_detenator_energy_plr_dmg", "10", FCVAR_NOTIFY );
 ConVar sk_detenator_energy_plr_dmg_radius( "sk_detenator_energy_plr_dmg_radius", "50", FCVAR_NOTIFY );
+// Within this distance of the target it stops steering, which is what lets you sidestep it
 ConVar sk_detenator_energy_plr_commit_radius( "sk_detenator_energy_plr_commit_radius", "0", FCVAR_NOTIFY );
 
 #define ENERGY_BALL_MODEL	"models/effects/combineball.mdl"
@@ -145,6 +149,7 @@ inline void CGrenade_Energy::Init( const Vector &vecVelocity, const Vector &vecA
 {
 	ConVarRef sk_nihi_ballz2_activation_delay( "sk_nihi_ballz2_activation_delay" );
 
+	// Waits before it starts to move. No NPC launches this kind.
 	if ( GetDetenatorID() == DETENATOR_ELECTRIC_BALL_2 )
 	{
 		DevMsg( "CGrenade_Energy::Init  NIHI BALL Init >> Holding \n" );
@@ -165,6 +170,8 @@ inline void CGrenade_Energy::Init( const Vector &vecVelocity, const Vector &vecA
 
 	if ( GetDetenatorID() == DETENATOR_ELECTRIC_BALL_LARGE || GetDetenatorID() == DETENATOR_ELECTRIC_BALL_LARGE_2 )
 	{
+		// Large ball, shipped: 12 damage within 256 units, a quarter of the top speed but turns much harder.
+		// CNPC_Nihilanth lowers the turning to 0.4 after launch.
 		SetDamage( sk_detenator_energy_plr_dmg.GetFloat() * 4.0f );
 		m_flDamageRadius = sk_detenator_energy_plr_dmg_radius.GetFloat() * 2.0f;
 		m_flTrackAcceleration = sk_detenator_energy_track_acceleration.GetFloat() * 0.5f;

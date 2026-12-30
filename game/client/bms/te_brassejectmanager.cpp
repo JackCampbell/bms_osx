@@ -1,6 +1,8 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Per-weapon brass ejection data (scripts/animevents/weapon_*.txt)
+// Purpose: Shell casing effects, one file per weapon: scripts/animevents/<weapon classname>.txt.
+//			A view model asks for an effect by name with the AE_CLIENT_EJECT_CUSTOM event in its QC.
+//			Shipped files: glock, mp5 and shotgun. bm_reload_weapon_ejects reads them again while playing.
 //
 //=============================================================================//
 
@@ -75,6 +77,7 @@ bool CTE_BrassEjectManager::ParseEjectFile( const char *pszWeapon, const char *p
 		ConColorMsg( 1, Color( 255, 178, 0, 255 ), "\t\tParsing effect %s.\n", pEffect->GetName() );
 
 		BrassEjectData_t data;
+		// Used for a key the file leaves out. Speeds are units per second and lifetime is seconds.
 		data.casing_count = pEffect->GetInt( "casing_count", 1 );
 		data.forward_speed_min = pEffect->GetFloat( "forward_speed_min", -30.0f );
 		data.forward_speed_max = pEffect->GetFloat( "forward_speed_max", 30.0f );

@@ -1,6 +1,6 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Per-weapon brass ejection data (scripts/animevents/weapon_*.txt)
+// Purpose: Shell casing effects loaded from scripts/animevents/<weapon classname>.txt
 //
 //=============================================================================//
 
@@ -24,8 +24,8 @@ struct BrassEjectData_t
 	float	up_speed_min;
 	float	up_speed_max;
 	float	lifetime;
-	int		skin;
-	float	gravity;
+	int		skin;										// read from the file, but never used
+	float	gravity;									// read from the file, but never used
 	char	fps_eject_model[128];
 };
 

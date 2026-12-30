@@ -1,6 +1,6 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
-// Purpose: Snark
+// Purpose: Snark. Throws a live npc_snark; its bite and lifetime are in game/server/bms/npc_snark.cpp.
 //
 //=============================================================================//
 
@@ -25,6 +25,7 @@
 #endif
 
 #ifndef CLIENT_DLL
+// Units per second forward and up, for attack 1 (throw) and attack 2 (lob). Not in skill.cfg, so these are used.
 static ConVar sk_weapon_snark_throw_fspeed( "sk_weapon_snark_throw_fspeed", "750", 0 );
 static ConVar sk_weapon_snark_throw_uspeed( "sk_weapon_snark_throw_uspeed", "225", 0 );
 static ConVar sk_weapon_snark_lob_fspeed( "sk_weapon_snark_lob_fspeed", "500", 0 );
@@ -67,7 +68,7 @@ public:
 #endif
 
 		SendWeaponAnim( ACT_VM_THROW );
-		SetNextPrimaryAttack( gpGlobals->curtime + 0.25f, false );
+		SetNextPrimaryAttack( gpGlobals->curtime + 0.25f, false );	// seconds, fixed; no .dmx value changes it
 		SetNextReload( gpGlobals->curtime + SequenceDuration() );
 		WeaponSound( SINGLE );
 
@@ -115,6 +116,7 @@ public:
 			AngleVectors( angAim, &vecForward, NULL, &vecUp );
 
 			vecVelocity = vecForward * flForwardSpeed + vecUp * flUpSpeed;
+			// Running adds slightly more than the thrower's real speed
 			vecVelocity += pOperator->GetAbsVelocity() * 1.2f;
 			angImpulse = AngularImpulse( 750, RandomFloat( -750, 750 ), 0 );
 
@@ -132,6 +134,7 @@ public:
 					if ( pNPC && g_pGameRules->IsTeamplay() )
 					{
 						pNPC->ChangeTeam( pOperator->GetTeamNumber() );
+						// Team games: the snark joins the thrower's team but still hates the thrower
 						pNPC->AddEntityRelationship( pOperator, D_HT, 99 );
 					}
 				}

@@ -1,6 +1,7 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
-// Purpose: Crowbar
+// Purpose: Crowbar. The swing itself is in bms_weapon_base_melee.cpp.
+//			shipped: 10 damage, 56 units reach, next swing 0.25 s after a hit or 0.5 s after a miss (weapon_crowbar.dmx)
 //
 //=============================================================================//
 

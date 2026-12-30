@@ -1,7 +1,9 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
-// Purpose: Tau cannon beam: temp entity plus the server-side beam simulation
-//			(damage, reflection off shallow surfaces, wall penetration).
+// Purpose: Tau cannon beam. The server traces it for damage and sends one temp entity; the client runs the same
+//			trace again for the effects. A beam reflects off surfaces hit at a shallow angle, and only the
+//			first segment can go through a wall.
+//			Splinter directions are random on both sides, so the drawn ones differ from the real ones.
 //
 //=============================================================================//
 
@@ -92,6 +94,7 @@ void TE_TauBeam( int iPlayerIndex, const Vector &vecOrigin, const QAngle &angAng
 void CTauBeam::ApplyRadiusDamage( const Vector &vecOrigin, const Vector &vecDir, float flCharge )
 {
 	int iDamageType = DMG_ENERGYBEAM | DMG_SHOCK;
+	// Only shots above 45% charge can gib
 	if ( flCharge < 0.45f ) iDamageType |= DMG_NEVERGIB;
 
 	float flDamage;
@@ -166,6 +169,8 @@ void CTauBeam::ProgressBeam( trace_t &tr, const Vector &vecDir, float flCharge, 
 	{
 		DevMsg( 2, "CTauBeam::ProgressBeam: Perform penetration and split tau beam..\n" );
 
+		// Behind a wall the beam splits into 2 to 6 splinters (the loop uses <=) with full damage each. They reach 148
+		// units from the FRONT of the wall, so less far behind a thick one.
 		int iBeams = RandomInt( 1, 5 );
 		float flSpreadMin = sk_weapon_tau_beam_spread_min.GetFloat();
 		float flSpreadMax = sk_weapon_tau_beam_spread_max.GetFloat();
@@ -257,6 +262,8 @@ bool CTauBeam::ShouldReflect( const trace_t &tr, const Vector &vecDir, float flC
 {
 	if ( tr.DidHitWorld() || tr.m_pEnt->m_takedamage == DAMAGE_NO )
 	{
+		// Below 0.5 = less than 30 degrees to the surface. Each reflection keeps 80% of the charge, and it ends below
+		// 0.1: up to 10 bounces from a full charge, 3 from attack 1. Reflected beams cannot hit the shooter.
 		float flDot = -DotProduct( tr.plane.normal, vecDir );
 		if ( flDot < 0.5f )
 		{
@@ -297,6 +304,8 @@ bool CTauBeam::ShouldPenetrate( const trace_t &tr, const Vector &vecDir, float f
 				debugoverlay->AddLineOverlay( trExit.startpos, trExit.endpos, 255, 255, 0, true, 5.0f );
 			}
 
+			// Trace 2 starts inside the wall, and the engine then moves startpos to where the ray leaves it: the exit point.
+			// So this really is the wall's thickness.
 			float flMaxDepth = sk_weapon_tau_beam_penetration_depth.GetFloat();
 #ifdef _MSC_VER
 			const Vector &vecExit = trExit.startpos;
@@ -306,6 +315,7 @@ bool CTauBeam::ShouldPenetrate( const trace_t &tr, const Vector &vecDir, float f
 #endif
 			if ( flDepth <= flMaxDepth )
 			{
+				// tr.startpos is the gun end of the beam: this splash is around the shooter (who is immune), not the wall
 				ApplyRadiusDamage( tr.startpos, tr.plane.normal, flCharge );
 				ApplyRadiusDamage( trExit.startpos, trExit.plane.normal, flCharge );
 

@@ -1,6 +1,8 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
-// Purpose: Headcrab latched onto the player's head
+// Purpose: Headcrab latched onto the player's head. It is coded as a weapon: "firing" is the player trying to
+//			pull it off. Every try has a chance to work that grows with time, and it always works after 6 seconds.
+//			"impulse 101" skips it. The client half also holds the blur overlay and its material proxy.
 //
 //=============================================================================//
 
@@ -47,6 +49,7 @@ public:
 	virtual void	PrimaryAttack( void )
 	{
 		WeaponSound( SPECIAL2 );
+		// Chance is 1 in 7 in the first second, 1 in 6 in the next and so on. ACT_VM_HOLSTER is the pull-off animation.
 		SendWeaponAnim( RandomInt( 0, (int)( 6.0f - clamp( gpGlobals->curtime - m_flPickupTime, 0.0f, 6.0f ) ) ) == 0 ? ACT_VM_HOLSTER : ACT_VM_PRIMARYATTACK );
 #ifdef _MSC_VER
 		SetNextPrimaryAttack( SequenceDuration() + gpGlobals->curtime + 0.15f, false );
@@ -63,6 +66,7 @@ public:
 		if ( !pPlayer )
 			return;
 
+		// Diving always gets rid of it
 		if ( pPlayer->GetWaterLevel() >= WL_Eyes && GetActivity() != ACT_VM_HOLSTER )
 		{
 			SendWeaponAnim( ACT_VM_HOLSTER );
@@ -75,6 +79,7 @@ public:
 			WeaponSound( SPECIAL1 );
 
 #ifndef CLIENT_DLL
+			// 2 damage every 0.5 to 1.25 seconds. If the player takes none (god mode), it tries again every frame.
 			if ( pPlayer->OnTakeDamage( CTakeDamageInfo( this, this, 2.0f, DMG_SLASH ) ) > 0 )
 			{
 				m_flNextDamage = gpGlobals->curtime + RandomFloat( 0.5f, 1.25f );
@@ -127,6 +132,7 @@ public:
 
 	virtual void	Operator_HandleAnimEvent( animevent_t *pEvent, CBaseCombatCharacter *pOperator )
 	{
+		// Event 3005 in the pull-off animation: remove this weapon, go back to the old one and throw a dead headcrab
 		if ( pEvent->Event() == EVENT_WEAPON_THROW )
 		{
 			UTIL_Remove( this );
@@ -193,6 +199,7 @@ bool CWeapon_Headcrab::VisibleInWeaponSelection( void )
 
 bool CWeapon_Headcrab::Holster( CBaseCombatWeapon *pSwitchingTo )
 {
+	// Refuses to be put away, so the player cannot switch weapons while wearing it
 	return IsMarkedForDeletion();
 }
 

@@ -1,6 +1,7 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Hand grenade
+// Purpose: Hand grenade in flight. The weapon is weapon_frag.cpp.
+//			Single player: a physics object. Multiplayer: simple movement and the bounce code below.
 //
 //=============================================================================//
 
@@ -16,9 +17,11 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
+// Gravity (units/s2) and friction only matter in multiplayer. In single player physics decides both.
 ConVar sk_detenator_frag_gravity( "sk_detenator_frag_gravity", "400", FCVAR_NOTIFY );
 ConVar sk_detenator_frag_friction( "sk_detenator_frag_friction", "0.2", FCVAR_NOTIFY );
 ConVar sk_detenator_frag_elasticity( "sk_detenator_frag_elasticity", "0.45", FCVAR_NOTIFY );
+// Shipped: player 100 within 250 units, NPC 60 within 200 (skill.cfg)
 ConVar sk_detenator_frag_plr_dmg( "sk_detenator_frag_plr_dmg", "100", FCVAR_NOTIFY );
 ConVar sk_detenator_frag_plr_dmg_radius( "sk_detenator_frag_plr_dmg_radius", "250", FCVAR_NOTIFY );
 ConVar sk_detenator_frag_npc_dmg( "sk_detenator_frag_npc_dmg", "30", FCVAR_NOTIFY );
@@ -88,6 +91,8 @@ void CGrenade_Frag::SelectModel( void )
 	SetModel( FRAG_GRENADE_MODEL );
 }
 
+// First pickup with +use: restarts the fuse from full and makes it the player's grenade, with player damage.
+// Trap: a frag placed in a map never explodes. Only Init() starts the think function that checks the fuse.
 void CGrenade_Frag::OnPhysGunPickup( CBasePlayer *pPhysGunUser, PhysGunPickup_t reason )
 {
 	if ( reason != PICKED_UP_BY_PLAYER || !m_bCanBePickedUp )
@@ -100,6 +105,7 @@ void CGrenade_Frag::OnPhysGunPickup( CBasePlayer *pPhysGunUser, PhysGunPickup_t 
 	m_flDamageRadius = sk_detenator_frag_plr_dmg_radius.GetFloat();
 }
 
+// Multiplayer bounces. Breakables take 10 damage, and if that breaks them the grenade flies on.
 void CGrenade_Frag::ResolveFlyCollisionCustom( trace_t &trace, Vector &vecVelocity )
 {
 	//Assume all surfaces have the same elasticity
@@ -276,6 +282,7 @@ int CGrenade_Frag::GetDangerSoundFlags( void ) const
 	int nFlags = BaseClass::GetDangerSoundFlags();
 
 	CBaseCombatCharacter *pThrower = GetThrower();
+	// Soldiers do not run from grenades thrown by soldiers
 	if ( pThrower && pThrower->Classify() == CLASS_HUMAN_MILITARY )
 	{
 		nFlags |= SOUND_CONTEXT_EXCLUDE_COMBINE;

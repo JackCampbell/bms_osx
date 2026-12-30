@@ -1,6 +1,7 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
-// Purpose: MP5 with grenade launcher
+// Purpose: MP5 with grenade launcher. Attack 2 fires a grenade_mp5_contact that explodes on touch.
+//			shipped: clip 30 (45 in multiplayer), 8 damage per 0.1 s, NPC 4 damage (weapon_mp5.dmx)
 //
 //=============================================================================//
 
@@ -44,6 +45,7 @@ public:
 	{
 		m_bFiresUnderwater = false;
 		m_bAltFiresUnderwater = false;
+		// NPC firing range in units
 		m_fMaxRange1 = 2048.0f;
 	}
 
@@ -136,6 +138,7 @@ public:
 	{
 		switch ( pEvent->Event() )
 		{
+		// 3103, sent by NPC animations and by ai_basemarine.cpp. Players launch from SecondaryAttack() instead.
 		case EVENT_WEAPON_AR2_ALTFIRE:
 			LaunchGrenade( pOperator );
 			break;
@@ -173,6 +176,8 @@ public:
 				Vector vecMaxs( 1.0f, 1.0f, 1.0f );
 
 				Vector vecThrow;
+				// Trap: 1.0 plans the arc with full world gravity (600), but the grenade falls with sk_detenator_mp5_gravity
+				// (400), so NPC grenades fly farther than planned.
 				vecThrow = VecCheckThrow( this, pOwner->EyePosition(), vecTarget, sk_detenator_mp5_airspeed.GetFloat(), 1.0f, &vecMins, &vecMaxs );
 				if ( vecThrow != vec3_origin )
 				{
@@ -181,6 +186,7 @@ public:
 			}
 		}
 
+		// Also spent when an NPC found no arc and launched nothing
 		pOwner->RemoveAmmo( 1, GetSecondaryAmmoType() );
 	}
 #endif

@@ -73,9 +73,11 @@ public:
 protected:
 	CNetworkVector( m_vInitialVelocity );
 	bool			m_bInSolid;
+	// Speed kept when it is stuck inside something and thrown back: 0.2 of it
 	float			m_flCoefficientOfRestitution;
 };
 
+// Flies in an arc without physics and explodes on the first touch (MP5 grenade, mortar shell, spit)
 class CBlackMesaBaseContactGrenade : public CBlackMesaBaseGrenade
 {
 public:

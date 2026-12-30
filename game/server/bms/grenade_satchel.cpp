@@ -1,6 +1,6 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Satchel charge
+// Purpose: Satchel charge once thrown. weapon_satchel.cpp sets it off and picks it up again.
 //
 //=============================================================================//
 
@@ -12,9 +12,11 @@
 #include "tier0/memdbgon.h"
 
 ConVar sk_detenator_satchel_airspeed( "sk_detenator_satchel_airspeed", "420", FCVAR_NOTIFY );
+// No effect, like friction: the satchel is a physics object and those only apply to other movement
 ConVar sk_detenator_satchel_gravity( "sk_detenator_satchel_gravity", "400", FCVAR_NOTIFY );
 ConVar sk_detenator_satchel_friction( "sk_detenator_satchel_friction", "0.2", FCVAR_NOTIFY );
 ConVar sk_detenator_satchel_elasticity( "sk_detenator_satchel_elasticity", "0.45", FCVAR_NOTIFY );
+// Shipped: 150 damage within 300 units (skill.cfg)
 ConVar sk_detenator_satchel_plr_dmg( "sk_detenator_satchel_plr_dmg", "100", FCVAR_NOTIFY );
 ConVar sk_detenator_satchel_plr_dmg_radius( "sk_detenator_satchel_plr_dmg_radius", "250", FCVAR_NOTIFY );
 

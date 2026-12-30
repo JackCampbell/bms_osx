@@ -1,6 +1,7 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
-// Purpose: Hivehand
+// Purpose: Hivehand. Attack 1 fires homing hornets, attack 2 a fast unguided swarm (grenade_hornet.cpp).
+//			Ammo refills by itself, also while another weapon is out.
 //
 //=============================================================================//
 
@@ -34,8 +35,10 @@
 extern ConVar sk_detenator_hornet_intial_speed;
 #endif
 
+// Seconds after a shot before refilling starts, then seconds per hornet. An empty gun (8) is full after 2 seconds.
 ConVar sk_weapon_hivehand_plr_regen_attack_delay( "sk_weapon_hivehand_plr_regen_attack_delay", "0.5", FCVAR_NOTIFY | FCVAR_REPLICATED );
 ConVar sk_weapon_hivehand_plr_regen_tick( "sk_weapon_hivehand_plr_regen_tick", "0.2", FCVAR_NOTIFY | FCVAR_REPLICATED );
+// Attack 2 walks around a circle about 1.4 degrees off the aim point, one full turn per "phase" shots
 ConVar sk_weapon_hivehand_plr_secondary_radius( "sk_weapon_hivehand_plr_secondary_radius", "0.025", FCVAR_NOTIFY | FCVAR_REPLICATED );
 ConVar sk_weapon_hivehand_plr_secondary_phase( "sk_weapon_hivehand_plr_secondary_phase", "8", FCVAR_NOTIFY | FCVAR_REPLICATED, "", true, 1.0f, false, 0.0f );
 
@@ -118,7 +121,7 @@ public:
 	virtual float	GetWeaponFov( void ) const
 	{
 		if ( GetActivity() == ACT_VM_PICKUP )
-			return 75.0f;
+			return 75.0f;								// wider view while the pickup animation plays
 
 		return BaseClass::GetWeaponFov();
 	}
@@ -163,6 +166,7 @@ public:
 	{
 		switch ( pEvent->Event() )
 		{
+		// Event 3005 in the pickup animation. Story hook: the living NPC a map names "GRD02_HiveHand" gets to comment.
 		case EVENT_WEAPON_THROW:
 			{
 				CBaseEntity *pGrunt = gEntList.FindEntityByName( NULL, "GRD02_HiveHand" );
@@ -305,6 +309,7 @@ public:
 				variant_t noiseVariant;
 				noiseVariant.SetFloat( RandomFloat( 0.0f, 0.4375f ) );
 
+				// The swarm inputs replace the launch speed with the sk_hornet_swarm_* speeds
 				pHornet->AcceptInput( "DisableSeeking", this, this, variant_t(), 0 );
 				pHornet->AcceptInput( "SetSwarmingWithStartingAngle", this, this, angleVariant, 0 );
 				pHornet->AcceptInput( "SetSwarmingWithNoiseFactor", this, this, noiseVariant, 0 );
@@ -315,7 +320,7 @@ public:
 		}
 #endif
 
-		m_flRegenAmmoTimer = gpGlobals->curtime + sk_weapon_hivehand_plr_regen_attack_delay.GetFloat();
+		m_flRegenAmmoTimer = gpGlobals->curtime + sk_weapon_hivehand_plr_regen_attack_delay.GetFloat();	// every shot restarts the wait
 
 		WeaponSound( SINGLE );
 		AddViewKick( mode, 1.0f );
@@ -363,7 +368,7 @@ public:
 
 #ifndef CLIENT_DLL
 private:
-	int				m_iPhase;
+	int				m_iPhase;							// next position on the attack 2 circle
 	float			m_flRegenAmmoTimer;
 #endif
 };

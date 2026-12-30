@@ -1,6 +1,6 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Hivehand hornet (trail particle, beam and buzz)
+// Purpose: Hornet on the client: trail, beam and buzz. Flight and damage are in the server's grenade_hornet.cpp.
 //
 //=============================================================================//
 
@@ -36,6 +36,7 @@ public:
 private:
 	const Vector &GetTrailColor( void ) const
 	{
+		// The server picks one of the two at random for each hornet. It has no other meaning.
 		static Vector s_vecRedColor( 255.0f, 95.625f, 47.8125f );
 		static Vector s_vecColor( 255.0f, 127.5f, 63.75f );
 		return m_bRedHornet ? s_vecRedColor : s_vecColor;
@@ -81,6 +82,7 @@ END_RECV_TABLE()
 
 void C_Grenade_Hornet::ClientThink( void )
 {
+	// The server does not send its angles, so it is turned to face the way it moved
 	Vector vecDir = GetAbsOrigin() - m_vecLastOrigin;
 	if ( vecDir.NormalizeInPlace() > 0.01f )
 	{

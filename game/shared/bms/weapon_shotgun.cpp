@@ -1,6 +1,9 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
-// Purpose: SPAS-12 shotgun
+// Purpose: SPAS-12 shotgun with its own firing loop: shoot, then pump, then ready. Shells load one at a time.
+//			shipped: 8 pellets of 7 damage, attack 2 uses two shells for 16 pellets (weapon_shotgun.dmx)
+//			A player's fire rate is the length of the fire and pump animations. The .dmx "cycle" is only used
+//			for NPCs (npc_attack/cycle).
 //
 //=============================================================================//
 
@@ -39,6 +42,7 @@ public:
 
 	CWeapon_Shotgun()
 	{
+		// NPC firing range in units. The range 2 values do nothing, as NPCs have no second attack with this gun.
 		m_fMinRange1 = 24.0f;
 		m_fMaxRange1 = 512.0f;
 		m_fMinRange2 = 64.0f;
@@ -72,6 +76,7 @@ public:
 		{
 			pPlayer->RemoveAmmo( 1, GetPrimaryAmmoType() );
 			SendWeaponAnimResetAttack( ACT_VM_RELOAD, 0.0f );
+			// The shell counts from the START of each insert animation
 			m_iClip1 += 1;
 			pPlayer->DoAnimationEvent( PLAYERANIMEVENT_ATTACK_SECONDARY );
 			return true;
@@ -147,6 +152,7 @@ public:
 
 			m_iClip1 -= nShells;
 			if ( m_iClip1 > 0 )
+				// IN_WEAPON1 is used as "must pump before the next shot". Not set for the last shell; StartReload() does that.
 				m_nButtons |= IN_WEAPON1;
 
 			AddViewKick( mode, 1.0f );
@@ -244,6 +250,7 @@ public:
 			if ( nAttack && m_iClip1 != 0 )
 			{
 				m_nButtons |= nAttack;
+				// Multiplayer: attacking stops the reload and fires at once. Single player finishes the closing animation first.
 				if ( g_pGameRules && g_pGameRules->IsMultiplayer() )
 				{
 					SetNextPrimaryAttack( gpGlobals->curtime, false );
@@ -276,6 +283,7 @@ public:
 			return;
 		}
 
+		// Clicks are remembered until they can be acted on
 		m_nButtons |= pPlayer->m_nButtons;
 
 		if ( ( m_nButtons & IN_RELOAD ) || m_iClip1 < 1 )
@@ -287,6 +295,7 @@ public:
 		if ( m_nButtons & ( IN_ATTACK | IN_ATTACK2 ) )
 		{
 			void ( CWeapon_Shotgun::*pfnAttack )( void ) = &CWeapon_Shotgun::PrimaryAttack;
+			// With one shell left, attack 2 fires a normal single shot
 			if ( ( m_nButtons & IN_ATTACK2 ) && m_iClip1 >= 2 )
 				pfnAttack = &CWeapon_Shotgun::SecondaryAttack;
 
@@ -415,7 +424,7 @@ public:
 #endif
 
 private:
-	CNetworkVar( int, m_nButtons );
+	CNetworkVar( int, m_nButtons );						// remembered IN_* clicks plus IN_WEAPON1 = needs pump
 };
 
 acttable_t	CWeapon_Shotgun::m_acttable[] = 
@@ -506,5 +515,5 @@ int CWeapon_Shotgun::CapabilitiesGet( void )
 
 int CWeapon_Shotgun::GetShellCasingSound( void )
 {
-	return 0x80;
+	return 0x80;										// BOUNCE_SHOTSHELL
 }

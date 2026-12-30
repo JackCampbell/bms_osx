@@ -1,6 +1,10 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
-// Purpose: Crossbow
+// Purpose: Crossbow. What it fires depends on the game mode:
+//			single player: a "tracerbullet", a fast straight bolt (bms_tracerbullet.cpp)
+//			single player with sk_crossbow_tracer_enabled 0: a real grenade_bolt that drops and can bounce
+//			multiplayer, no scope: a grenade_bolt that explodes
+//			multiplayer, scoped: an instant hit for the secondary damage in weapon_crossbow.dmx (shipped: 125)
 //
 //=============================================================================//
 
@@ -38,9 +42,10 @@ public:
 #endif
 
 #ifndef CLIENT_DLL
-ConVar sk_crossbow_tracer_speed( "sk_crossbow_tracer_speed", "8000", 0 );
+ConVar sk_crossbow_tracer_speed( "sk_crossbow_tracer_speed", "8000", 0 );	// units per second, single player only
 ConVar sk_crossbow_tracer_enabled( "sk_crossbow_tracer_enabled", "1", 0, "Use the faster tracer bullet type in Single-player." );
 #else
+// How fast the bolts slide forward in the view model's magazine, in bolts per second
 ConVar sk_weapon_crossbow_bolt_advance_speed( "sk_weapon_crossbow_bolt_advance_speed", "2", FCVAR_CHEAT );
 #endif
 
@@ -89,7 +94,7 @@ public:
 #endif
 	virtual bool	SkipAnimations( void ) const;
 #ifdef CLIENT_DLL
-	// Retail overrides these in the client only; the server keeps CBlackMesaBaseWeapon's.
+	// Only the client overrides these; the server keeps CBlackMesaBaseWeapon's.
 	virtual bool	Has3DScope( void ) const;
 	virtual bool	Using3DScope( void ) const;
 #endif
@@ -118,8 +123,8 @@ private:
 	bool			m_bBoltAdvanceSnap;
 #endif
 	CNetworkVar( int, m_nBoltAdvancePoseParam );
-	CNetworkVar( int, m_nDartLiveBodyGroup );
-	CNetworkVar( bool, m_bNeedsToRearm );
+	CNetworkVar( int, m_nDartLiveBodyGroup );			// looked up in Deploy(), then never used
+	CNetworkVar( bool, m_bNeedsToRearm );				// single player: string not pulled back yet, see CheckRearmActivityState()
 };
 
 int CWeapon_Crossbow::GetWeaponID( void ) const
@@ -426,6 +431,7 @@ bool CWeapon_Crossbow::Reload( void )
 #ifdef CLIENT_DLL
 bool CWeapon_Crossbow::OnFireEvent( C_BaseViewModel *pViewModel, const Vector &origin, const QAngle &angles, int event, const char *options )
 {
+	// AE_CL_CROSSBOW_BOLT_ADVANCE
 	if ( event == 50 )
 	{
 		m_bBoltAdvancing = true;
@@ -469,6 +475,7 @@ void CWeapon_Crossbow::ClientThink( void )
 }
 #endif
 
+// bHitscan is ignored; this always launches a projectile
 bool CWeapon_Crossbow::FireBolt( bool bHitscan )
 {
 	CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
@@ -491,6 +498,7 @@ bool CWeapon_Crossbow::FireBolt( bool bHitscan )
 	bFired = true;
 #else
 	ConVarRef sk_detenator_bolt_airspeed( "sk_detenator_bolt_airspeed" );
+	// Only for grenade_bolt. The tracer uses sk_crossbow_tracer_speed.
 	float flSpeed = sk_detenator_bolt_airspeed.IsValid() ? sk_detenator_bolt_airspeed.GetFloat() : 50.0f;
 
 	CTraceFilterSkipTwoEntities filter( pPlayer, this, COLLISION_GROUP_NONE );
@@ -556,6 +564,7 @@ void CWeapon_Crossbow::PrimaryAttack( void )
 		WeaponSound( sound, 0.0f );
 		SendWeaponAnim( activity );
 
+		// The .dmx "cycle" only matters if it is longer than the firing animation
 		float flNextAttack = MAX( GetFireRate( mode ), SequenceDuration() ) + gpGlobals->curtime;
 		if ( mode == WEAPON_ATTACK_PRIMARY )
 		{
@@ -573,6 +582,7 @@ void CWeapon_Crossbow::PrimaryAttack( void )
 
 	if ( g_pGameRules->IsMultiplayer() )
 	{
+		// Multiplayer leaves the scope after every shot
 		if ( InIronsights() && Clip1() > 0 )
 		{
 			ToggleIronSights();
@@ -607,6 +617,7 @@ bool CWeapon_Crossbow::Deploy( void )
 	}
 
 #ifdef _MSC_VER
+	// Skin 1 of the view model is the multiplayer look
 	pViewModel->m_nSkin = g_pGameRules->IsMultiplayer() ? 1 : 0;
 #else
 	bool bMP = g_pGameRules->IsMultiplayer();
@@ -738,6 +749,8 @@ inline void CWeapon_Crossbow::CheckRearmActivityStateInline( void )
 	}
 }
 
+// The bow counts as cocked once the view model has played the "bolt back" animation to its end.
+// Drawing the bow before that starts the animation again, so switching weapons does not skip it.
 void CWeapon_Crossbow::CheckRearmActivityState( void )
 {
 	if ( !m_bNeedsToRearm )
@@ -793,6 +806,7 @@ void CWeapon_Crossbow::UpdateBoltAdvancePoseParam( void )
 
 void CWeapon_Crossbow::UpdateBoltAdvanceTarget( void )
 {
+	// The "bolt_advance" pose parameter counts empty slots in the magazine
 	m_flBoltAdvanceTarget = GetWpnData().m_nClipSize - m_iClip1;
 }
 #endif

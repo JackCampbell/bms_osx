@@ -1,6 +1,10 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Base class of the Black Mesa grenades and projectiles ("detenators")
+// Purpose: Base class of the Black Mesa grenades and projectiles ("detenators").
+//			To add one: derive from a class below, add an ID to BMDetenatorID and its entity name at the same
+//			place in the name list in bms_shareddefs.cpp, then launch it with one of the Create() functions.
+//			CBlackMesaBaseProjectile: flies straight, no gravity, zero size, hits hitboxes.
+//			bms_basegrenade.h has the physics grenade and the one that explodes on contact.
 //
 //=============================================================================//
 
@@ -94,6 +98,7 @@ public:
 
 	enum DETONATOR_THROW_ORIGIN_T
 	{
+		// DEFAULT = the thrower's eyes, EYES = halfway between eyes and hand, WEAPON = the hand itself
 		DETONATOR_THROW_ORIGIN_DEFAULT = 0,
 		DETONATOR_THROW_ORIGIN_EYES,
 		DETONATOR_THROW_ORIGIN_WEAPON,
@@ -102,8 +107,11 @@ public:
 	CBlackMesaBaseDetonator();
 	virtual ~CBlackMesaBaseDetonator();
 
+	// Careful: in this one and the next, the first vector is the point to fly TOWARDS. Here the second is the start.
 	static CBlackMesaBaseDetonator *Create( BMDetenatorID iID, const Vector &vecOrigin, const Vector &vecDirection, float flSpeed, CBaseCombatCharacter *pOwner, CBaseAnimating *pLauncher );
+	// This one and the next start at the weapon in the launcher's hand (the owner's if pLauncher is NULL).
 	static CBlackMesaBaseDetonator *Create( BMDetenatorID iID, const Vector &vecOrigin, float flSpeed, CBaseCombatCharacter *pOwner, CBaseAnimating *pLauncher );
+	// vecDirection is really the spin. It flies where the weapon points.
 	static CBlackMesaBaseDetonator *Create( BMDetenatorID iID, float flSpeed, const Vector &vecDirection, CBaseCombatCharacter *pOwner, CBaseAnimating *pLauncher );
 	static CBlackMesaBaseDetonator *Create( BMDetenatorID iID, const Vector &vecVelocity, const Vector &vecAngVelocity, CBaseCombatCharacter *pOwner, CBaseAnimating *pLauncher, DETONATOR_THROW_ORIGIN_T eOrigin );
 	static CBlackMesaBaseDetonator *Create( BMDetenatorID iID, const Vector &vecOrigin, const QAngle &angAngles, const Vector &vecVelocity, const Vector &vecAngVelocity, CBaseCombatCharacter *pOwner );
@@ -141,6 +149,7 @@ public:
 
 	CBaseCombatCharacter *GetThrower( void ) const;
 	void			SetThrower( CBaseCombatCharacter *pThrower );
+	// Seconds from now, 0 = at the next think, negative = never. Only fuses that think look at it: tripmines do not.
 	void			SetDetonateTimer( float flTime );
 	float			GetDamageRadius( void ) const { return m_flDamageRadius; }
 	void			SetDamageRadius( float flRadius ) { m_flDamageRadius = flRadius; }
@@ -157,6 +166,7 @@ public:
 
 protected:
 	CNetworkHandle( CBaseEntity, m_hThrower );
+	// First owner. Nothing reads it.
 	CNetworkHandle( CBaseEntity, m_hOriginalThrower );
 	CNetworkVar( bool, m_bShouldAttempNearMiss );
 	float			m_flDamage;
@@ -164,12 +174,16 @@ protected:
 	int				m_nDamageType;
 	float			m_flShakeAmplitude;
 	float			m_flShakeRadius;
+	// Danger sound at the explosion itself. Either one at 0 = no sound.
 	float			m_flAIWarnRadius;
 	float			m_flAIWarnTime;
+	// Game time of the explosion, -1 = never
 	float			m_flDetonateTimer;
 	int				m_nDetenatorID;
+	// Used only while DetonateTrackThink() steers: speed = initial + acceleration * age, up to the maximum
 	float			m_flTrackAcceleration;
 public:		// written by CNPC_Nihilanth
+	// Not drag but how hard it turns, per think (16 a second): 0 = never turns, 1 = faces the target at once
 	float			m_flTrackDrag;
 protected:
 	float			m_flTrackInitialSpeed;
@@ -177,7 +191,9 @@ protected:
 	float			m_flCreationTime;
 	Vector			m_vecTargetPos;
 	CUtlVector< CHandle< CBaseEntity > > m_DetenatorDeathNoticeList;
+	// Closer to the target than this, it stops steering and flies on straight
 	float			m_flTrackMinDistance;
+	// Closer to the target than this, it explodes
 	float			m_flTrackLeadDistance;
 };
 

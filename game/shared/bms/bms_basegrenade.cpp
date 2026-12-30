@@ -81,6 +81,8 @@ void CBlackMesaBaseGrenade::VPhysicsUpdate( IPhysicsObject *pPhysics )
 
 		// reflect velocity around normal
 		vel = -2.0f * tr.plane.normal * DotProduct( vel, tr.plane.normal ) + vel;
+		// The elasticity cvars only matter here, for bounces off entities the physics collision passes through.
+		// Bounces off the world come from the model's surface properties.
 		vel *= GetElasticity();
 
 		if ( bHitDamageable )
@@ -99,6 +101,7 @@ int CBlackMesaBaseGrenade::OnTakeDamage( const CTakeDamageInfo &info )
 	CTakeDamageInfo newInfo = info;
 	if ( info.GetDamageType() & DMG_BLAST )
 	{
+		// Other explosions barely push grenades around
 		newInfo.SetDamageForce( newInfo.GetDamageForce() * 0.05f );
 	}
 
@@ -173,6 +176,7 @@ void CBlackMesaBaseGrenade::Spawn( void )
 	UTIL_SetSize( this, Vector( -2, -2, -2 ), Vector( 2, 2, 2 ) );
 	SetCollisionGroup( BMSCOLLISION_GROUP_GRENADE );
 	VPhysicsInitNormal( SOLID_BBOX, 0, false );
+	// Can be pushed by damage but never dies from it, so it cannot be shot down
 	m_takedamage = DAMAGE_EVENTS_ONLY;
 
 	ChangeTeam( GetThrower() ? GetThrower()->GetTeamNumber() : TEAM_UNASSIGNED );

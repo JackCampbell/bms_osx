@@ -1,6 +1,8 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Gluon gun (shared)
+// Purpose: Gluon gun code shared by both sides: firing states and the beam trace.
+//			Damage and ammo are in game/server/bms/weapon_gluon.cpp, the beam drawing in
+//			game/client/bms/init_0237_cl_gluon_awesome_dlight.cpp.
 //
 //=============================================================================//
 
@@ -22,8 +24,9 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-ConVar sk_weapon_gluon_plr_dmg_per_tick( "sk_weapon_gluon_plr_dmg_per_tick", "15", FCVAR_NOTIFY | FCVAR_REPLICATED );
-ConVar sk_weapon_gluon_plr_dmg_tick( "sk_weapon_gluon_plr_dmg_tick", "0.2", FCVAR_NOTIFY | FCVAR_REPLICATED );
+ConVar sk_weapon_gluon_plr_dmg_per_tick( "sk_weapon_gluon_plr_dmg_per_tick", "15", FCVAR_NOTIFY | FCVAR_REPLICATED );	// shipped: 23 (skill.cfg)
+ConVar sk_weapon_gluon_plr_dmg_tick( "sk_weapon_gluon_plr_dmg_tick", "0.2", FCVAR_NOTIFY | FCVAR_REPLICATED );	// seconds; shipped: 0.1, so 230 damage per second
+// Degrees. Only moves the drawn beam end and sizes the crosshair; the damage beam goes exactly where you aim.
 ConVar sk_weapon_gluon_plr_spread( "sk_weapon_gluon_plr_spread", "1.5 1.5", FCVAR_NOTIFY | FCVAR_REPLICATED | FCVAR_VECTOR_ANGLES );
 
 int CWeapon_Gluon::GetWeaponID( void ) const
@@ -77,6 +80,7 @@ LINK_ENTITY_TO_CLASS( weapon_gluon, CWeapon_Gluon );
 
 const Vector &CWeapon_Gluon::GetBulletSpread( WeaponAttackMode_t mode ) const
 {
+	// Read once on the first call, so changing the cvar needs a game restart
 	static Vector vecBulletSpread = sk_weapon_gluon_plr_spread.GetVector();
 	return vecBulletSpread;
 }
@@ -109,7 +113,7 @@ void CWeapon_Gluon::PrimaryAttack( void )
 		break;
 
 	case GLUON_FIRE_STARTUP:
-		if ( m_flStartFireTime + 0.1f <= gpGlobals->curtime )
+		if ( m_flStartFireTime + 0.1f <= gpGlobals->curtime )	// spin-up before the beam starts
 		{
 			Vector vecSrc = pPlayer->EyePosition();
 			QAngle angAim;
@@ -199,6 +203,7 @@ void CWeapon_Gluon::ItemPostFrame( void )
 	}
 
 #ifndef CLIENT_DLL
+	// The radiation charge only changes the particle effects. It adds no damage.
 	SetRadiationChargeState( pPlayer->GetRadiationChargeState() );
 #endif
 
@@ -260,6 +265,7 @@ void CWeapon_Gluon::WeaponPerformGluonTrace( CBlackMesaPlayer *pPlayer, trace_t 
 
 	WeaponPerformGluonTrace_DLL( vecForward, vecRight, vecUp );
 
+	// Dead code: this spread is never applied to the trace
 	Vector vecSpread = sk_weapon_gluon_plr_spread.GetVector();
 	vecSpread *= 0.5f;
 

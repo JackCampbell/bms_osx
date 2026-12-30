@@ -1,6 +1,6 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: TOW missile
+// Purpose: TOW missile of func_tow and func_tow_mp. Not guided: it flies straight to where it was aimed.
 //
 //=============================================================================//
 
@@ -13,8 +13,10 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
+// Shipped (skill.cfg): starts at 1500 units/s, plus 300 per second, up to 3000. 150 damage within 375 units.
 ConVar sk_detenator_tow_track_acceleration( "sk_detenator_tow_track_acceleration", "300", FCVAR_NOTIFY );
 ConVar sk_detenator_tow_max_speed( "sk_detenator_tow_max_speed", "1500", FCVAR_NOTIFY );
+// Only func_tow. func_tow_mp launches with sk_detenator_rpg_intial_speed (shipped: 192).
 ConVar sk_detenator_tow_intial_speed( "sk_detenator_tow_intial_speed", "150", FCVAR_NOTIFY );
 ConVar sk_detenator_tow_plr_dmg( "sk_detenator_tow_plr_dmg", "150", FCVAR_NOTIFY );
 ConVar sk_detenator_tow_plr_dmg_radius( "sk_detenator_tow_plr_dmg_radius", "375", FCVAR_NOTIFY );
@@ -49,6 +51,7 @@ void CGrenade_Tow::SelectModel( void )
 	SetModel( TOW_MODEL );
 }
 
+// Unfolds the fins. Init() sends this input itself, 0.05 s after launch.
 void CGrenade_Tow::InputDeploy( inputdata_t &inputdata )
 {
 	ResetSequence( LookupSequence( "open" ) );

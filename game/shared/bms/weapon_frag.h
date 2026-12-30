@@ -1,6 +1,10 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
-// Purpose: Frag grenade
+// Purpose: Frag grenade weapon. Order of a throw:
+//			1. an attack plays the pin animation, whose event 3900 starts the fuse (m_flPrimeTime)
+//			2. holding the button cooks the grenade; letting go plays the throw animation
+//			3. that animation's event 3005 or 3013 calls ThrowGrenade() with what is left of the fuse
+//			Cooking for the whole fuse throws it with 0 seconds left.
 //
 //=============================================================================//
 
@@ -173,6 +177,7 @@ public:
 
 	virtual bool	OnFireEvent( C_BaseViewModel *pViewModel, const Vector &origin, const QAngle &angles, int event, const char *options )
 	{
+		// AE_CL_DISABLE_BODYGROUP: the animation hides a view model part here, and the player model plays its throw
 		if ( event == 35 )
 		{
 			CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
@@ -214,6 +219,7 @@ public:
 #ifndef CLIENT_DLL
 		pPlayer->m_PainSoundTimer.Invalidate();
 #endif
+		// Fallback if the pin animation has no event 3900: the fuse then starts 5 seconds after the click
 		m_flPrimeTime = gpGlobals->curtime + 5.0f;
 		m_bIsThrowing = true;
 
@@ -274,7 +280,7 @@ public:
 						CAchievementMgr *pMgr = dynamic_cast< CAchievementMgr * >( engine->GetAchievementMgr() );
 						if ( pMgr )
 						{
-							pMgr->OnAchievementEvent( 51, 1 );
+							pMgr->OnAchievementEvent( 51, 1 );	// BMS_WELL_DONE, for cooking it too long
 						}
 					}
 #endif
@@ -310,6 +316,7 @@ public:
 			if ( m_flPrimeTime <= gpGlobals->curtime )
 			{
 				m_flFuseTime = MAX( 0.0f, GetFuseTime() - ( gpGlobals->curtime - m_flPrimeTime ) );
+				// The weapon was removed while the fuse was burning: toss the grenade a short way
 				ThrowGrenade( pPlayer, 75.0f, 225.0f );
 			}
 		}
@@ -340,6 +347,7 @@ public:
 			AngleVectors( angAim, &vecForward, NULL, &vecUp );
 
 			vecVelocity = vecForward * flForwardSpeed + vecUp * flUpSpeed;
+			// Running or falling adds slightly more than the thrower's real speed
 			vecVelocity += pOwner->GetAbsVelocity() * 1.2;
 			angImpulse = AngularImpulse( 750.0f, RandomFloat( -750.0f, 750.0f ), 0.0f );
 
@@ -365,6 +373,8 @@ public:
 	float			GetFuseTime( void ) const;
 
 #ifndef CLIENT_DLL
+	// Called when the player dies during the pin animation. If event 3900 has not come yet, m_flPrimeTime is
+	// still in the future and the dropped grenade burns for longer than the normal fuse.
 	void			DropLiveGrenade( CBaseCombatCharacter *pOwner )
 	{
 		Vector vecVelocity( 0, 0, 0 );
@@ -384,10 +394,10 @@ public:
 
 private:
 #ifndef CLIENT_DLL
-	float			m_flFuseTime;
+	float			m_flFuseTime;						// seconds left when it is thrown, not a time stamp
 #endif
 	CNetworkVar( bool, m_bIsThrowing );
-	CNetworkVar( float, m_flPrimeTime );
+	CNetworkVar( float, m_flPrimeTime );				// when the fuse started; FLT_MAX = not lit
 };
 
 #endif // WEAPON_FRAG_H

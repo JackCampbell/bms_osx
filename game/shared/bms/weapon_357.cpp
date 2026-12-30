@@ -1,6 +1,7 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
-// Purpose: .357 Magnum
+// Purpose: .357 Magnum. Ironsights only add zoom (FOV 55, or 40 with cl_ironsight_classic).
+//			shipped: player 45 damage (50 in multiplayer), NPC 34, one shot per 0.75 s (weapon_357.dmx)
 //
 //=============================================================================//
 
@@ -33,6 +34,7 @@ public:
 
 	CWeapon_357()
 	{
+		// NPC firing range in units. Players can hit at any distance.
 		m_fMinRange1 = 0.0f;
 		m_fMaxRange1 = 2048.0f;
 	}

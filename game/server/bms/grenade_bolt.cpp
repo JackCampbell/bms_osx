@@ -1,6 +1,7 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Crossbow bolt
+// Purpose: Crossbow bolt that really flies: used in multiplayer without the scope, and in single player only
+//			when sk_crossbow_tracer_enabled is 0 (otherwise see bms_tracerbullet.cpp).
 //
 //=============================================================================//
 
@@ -24,10 +25,14 @@
 
 extern short g_sModelIndexWExplosion;
 
+// Shipped: gravity 40 units/s2, speed 2000, 115 damage, explosion 50 within 128 units (skill.cfg).
+// 0 gravity does not make it fly straight: 0 means "not set" and gives full sv_gravity.
 ConVar sk_detenator_bolt_gravity( "sk_detenator_bolt_gravity", "40", FCVAR_NOTIFY );
 ConVar sk_detenator_bolt_airspeed( "sk_detenator_bolt_airspeed", "5000", FCVAR_NOTIFY );
+// Cosine between flight and wall normal. -0.5 = bounces when it hits within 30 degrees of the surface.
 ConVar sk_detenator_bolt_dot_bounce( "sk_detenator_bolt_dot_bounce", "-0.5", FCVAR_NOTIFY );
 ConVar sk_detenator_bolt_plr_dmg( "sk_detenator_bolt_plr_dmg", "100", FCVAR_NOTIFY );
+// Replaces the explosion damage, for everyone in the radius, when the bolt hits something that takes damage
 ConVar sk_detenator_bolt_plr_xplode_direct_hit_dmg( "sk_detenator_bolt_plr_xplode_direct_hit_dmg", "75", FCVAR_NOTIFY );
 ConVar sk_detenator_bolt_plr_xplode_dmg( "sk_detenator_bolt_plr_xplode_dmg", "10", FCVAR_NOTIFY );
 ConVar sk_detenator_bolt_plr_xplode_radius( "sk_detenator_bolt_plr_xplode_radius", "30", FCVAR_NOTIFY );
@@ -74,6 +79,7 @@ void CGrenade_Bolt::SelectModel( void )
 	SetModel( BOLT_MODEL );
 }
 
+// Input SetToExplode: explodes on touch and no longer bounces or sticks
 void CGrenade_Bolt::InputSetToExplodeg( inputdata_t &inputdata )
 {
 	m_bExplodingBolt = true;
@@ -200,6 +206,7 @@ inline void CGrenade_Bolt::BoltTouch( CBaseEntity *pOther )
 
 				SetAbsOrigin( GetAbsOrigin() + tr.plane.normal * 4.0f );
 				SetAbsVelocity( vReflection * flSpeed * 0.75f );
+				// After a bounce: 75% of the speed and full gravity
 				SetGravity( 1.0f );
 
 				EmitSound( "Weapon_Crossbow.BoltHitWorld" );

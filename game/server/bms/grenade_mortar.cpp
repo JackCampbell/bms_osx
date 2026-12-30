@@ -1,6 +1,7 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Mortar shells
+// Purpose: Mortar shells of env_mortar_launcher. Small and large do the same damage; only the particle differs.
+//			The shell itself never warns NPCs, the launcher does that at the target.
 //
 //=============================================================================//
 
@@ -15,13 +16,17 @@
 
 extern const char *g_pModelNameLaser;
 
+// Shipped: 15 damage within 400 units (skill.cfg). A launcher can override both.
 ConVar sk_grenade_mortar_dmg( "sk_grenade_mortar_dmg", "60", 0 );
 ConVar sk_grenade_mortar_range( "sk_grenade_mortar_range", "60", 0 );
+// No effect, and neither does shakeradius: shells explode on touch, which never shakes the screen
 ConVar sk_grenade_mortar_shakeduration( "sk_grenade_mortar_shakeduration", "60", 0 );
 ConVar sk_grenade_mortar_shakeradius( "sk_grenade_mortar_shakeradius", "60", 0 );
+// No effect, like track_drag and max_speed: shells do not steer
 ConVar sk_grenade_mortar_track_acceleration( "sk_grenade_mortar_track_acceleration", "400", FCVAR_NOTIFY );
 ConVar sk_grenade_mortar_track_drag( "sk_grenade_mortar_track_drag", "0.8", FCVAR_NOTIFY );
 ConVar sk_grenade_mortar_max_speed( "sk_grenade_mortar_max_speed", "2000", FCVAR_NOTIFY );
+// The launcher also aims with this, so changing it keeps the shells on target
 ConVar sk_grenade_mortar_gravity( "sk_grenade_mortar_gravity", "400", FCVAR_NOTIFY );
 
 class CGrenade_BaseMortar : public CBlackMesaBaseContactGrenade
@@ -220,6 +225,7 @@ void CGrenade_BaseMortar::DispatchExplodeDecal( trace_t *pTrace )
 
 void CGrenade_BaseMortar::MortarTouch( CBaseEntity *pOther )
 {
+	// Other projectiles vanish when they touch the sky. A mortar shell keeps going and comes down again.
 	if ( GetTouchTrace().surface.flags & SURF_SKY )
 		return;
 

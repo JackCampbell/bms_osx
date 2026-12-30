@@ -1,6 +1,8 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
-// Purpose: RPG with laser guidance
+// Purpose: RPG with laser guidance. Attack 2 toggles the laser.
+//			With the laser on, reloading waits until the rocket is gone. With it off, the reload key works while it flies.
+//			Launching another rocket blows up the one still in the air.
 //
 //=============================================================================//
 
@@ -58,6 +60,7 @@ public:
 		PrecacheMaterial( "sprites/redglow1.vmt" );
 		UTIL_PrecacheOther( "env_laser_dot" );
 		UTIL_PrecacheOther( DetenatorIDToClassname( DETENATOR_RPG ) );
+		// Only loaded here. No weapon launches it.
 		UTIL_PrecacheOther( DetenatorIDToClassname( DETENATOR_NUKE ) );
 		BaseClass::Precache();
 	}
@@ -69,6 +72,7 @@ public:
 
 	virtual bool	HasAnyAmmo( void )
 	{
+		// Stay selected with 0 rockets while one is flying, so the player can still steer it
 		return m_hHomingGrenade.Get() || BaseClass::HasAnyAmmo();
 	}
 
@@ -79,6 +83,7 @@ public:
 
 	virtual void	UpdateOnRemove( void )
 	{
+		// Always removes the dot entity, otherwise it would stay behind in the world
 		StopLaser();
 		BaseClass::UpdateOnRemove();
 	}
@@ -99,6 +104,7 @@ public:
 	{
 		if ( BaseClass::Holster( pSwitchingTo ) )
 		{
+			// StopLaser() clears m_bLaserOn; remember it so the laser comes back on the next draw
 			bool bLaserOn = m_bLaserOn;
 			StopLaser();
 			m_bLaserOn = bLaserOn;
@@ -359,6 +365,7 @@ public:
 		if ( !pPlayer )
 			return;
 
+		// The dot is hidden during the reload animation and comes back after it
 		if ( m_hLaserDot && GetActivity() == ACT_VM_RELOAD )
 		{
 			bool bLaserOn = m_bLaserOn;
@@ -380,6 +387,7 @@ public:
 		if ( m_hLaserDot )
 		{
 			trace_t tr;
+			// An 8 unit wide box instead of a line, so the dot catches on targets slightly off the aim point
 			WeaponPerformShotTraceHull( tr, Vector( -4, -4, -4 ), Vector( 4, 4, 4 ), MASK_SHOT & ~CONTENTS_WINDOW, COLLISION_GROUP_NONE );
 
 			CBaseEntity *pTarget = NULL;

@@ -1,6 +1,6 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Crossbow hitscan tracer effect
+// Purpose: Smoke line of the scoped multiplayer crossbow shot. It fades out and drifts sideways.
 //
 //=============================================================================//
 
@@ -11,11 +11,15 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 #line 14
+// Seconds. The server also removes the entity after this time.
 static ConVar bm_crossbow_tracer_fade_duration( "bm_crossbow_tracer_fade_duration", "0.66", FCVAR_REPLICATED );
 #ifdef CLIENT_DLL
+// Sideways drift, units per second
 static ConVar bm_crossbow_tracer_wind_scalar( "bm_crossbow_tracer_wind_scalar", "1.5", 0 );
+// No effect: ClientThink() uses the end width for both ends
 static ConVar bm_crossbow_tracer_start_width( "bm_crossbow_tracer_start_width", "0.75", 0 );
 static ConVar bm_crossbow_tracer_end_width( "bm_crossbow_tracer_end_width", "2.0", 0 );
+// Out of 255
 static ConVar bm_crossbow_tracer_alpha( "bm_crossbow_tracer_alpha", "40", 0 );
 
 IMPLEMENT_CLIENTCLASS( C_EnvCrossbowTracerEffect, DT_EnvCrossbowTracerEffect, CEnvCrossbowTracerEffect )

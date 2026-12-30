@@ -25,6 +25,7 @@ ConVar cl_gluon_global_noise_radius( "cl_gluon_global_noise_radius", "10", FCVAR
 ConVar cl_gluon_global_noise_scroll_distance( "cl_gluon_global_noise_scroll_distance", "400", FCVAR_CHEAT );
 ConVar cl_gluon_main_beam_alpha( "cl_gluon_main_beam_alpha", "0.6", FCVAR_CHEAT );
 ConVar cl_gluon_main_beam_scroll( "cl_gluon_main_beam_scroll", "16", FCVAR_CHEAT );
+// The "point_per_distance" settings are units between two points, so a LOWER number makes a smoother beam
 ConVar cl_gluon_main_beam_point_per_distance( "cl_gluon_main_beam_point_per_distance", "12", FCVAR_CHEAT );
 ConVar cl_gluon_main_beam_size( "cl_gluon_main_beam_size", "12", FCVAR_CHEAT );
 ConVar cl_gluon_spiral_beam_alpha( "cl_gluon_spiral_beam_alpha", "0.8", FCVAR_CHEAT );
@@ -42,6 +43,7 @@ ConVar cl_gluon_glow_alpha_max( "cl_gluon_glow_alpha_max", "20", FCVAR_CHEAT );
 ConVar cl_gluon_noise_end_frequency( "cl_gluon_noise_end_frequency", "3", FCVAR_CHEAT );
 ConVar cl_gluon_noise_middle_frequency( "cl_gluon_noise_middle_frequency", "3", FCVAR_CHEAT );
 ConVar cl_gluon_noise_middle_amplitude( "cl_gluon_noise_middle_amplitude", "20", FCVAR_CHEAT );
+// 1 = light up the spot the beam hits, using the "GluonRay" light preset
 ConVar cl_gluon_awesome_dlight( "cl_gluon_awesome_dlight", "1", FCVAR_CHEAT );
 
 const Vector &C_GluonBeamFx::GetRenderOrigin( void )
@@ -197,6 +199,7 @@ void C_Weapon_Gluon::OnDataChanged( DataUpdateType_t updateType )
 inline Vector GluonBeamPoint( const Vector &vecStart, const Vector &vecControl, const Vector &vecEnd, float t )
 {
 	float u = 1.0f - t;
+	// t runs backwards: 0 is where the beam hits, 1 is the gun
 	return vecStart * ( t * t ) + vecControl * ( 2.0f * u * t ) + vecEnd * ( u * u );
 }
 
@@ -224,6 +227,7 @@ int C_GluonBeamFx::DrawModel( int flags )
 
 	if ( m_nMaterialSet == 0 )
 	{
+		// Own beam in first person: squeeze it into the front of the depth range so walls cannot cut it off
 		pRenderContext->DepthRange( 0.0f, 0.1f );
 	}
 
@@ -270,6 +274,7 @@ int C_GluonBeamFx::DrawModel( int flags )
 		spiralSeg.m_vPos = GluonBeamPoint( m_vecStart, m_vecControl, m_vecEnd, t );
 		AddGlobalNoise( vecDir, vecRight, vecUp, flLength, t, spiralSeg.m_vPos );
 
+		// The spiral is tight at the hit point and widens towards the gun
 		float flRadius = cl_gluon_spiral_beam_spiral_radius.GetFloat() * Bias( t, 0.85f );
 		flTheta += cl_gluon_spiral_beam_spiral_theta_step.GetFloat();
 
@@ -400,6 +405,7 @@ void C_Weapon_Gluon::ClientThink( void )
 	if ( C_BasePlayer::IsLocalPlayer( GetOwner() ) && !input->CAM_IsThirdPerson() && GetBlackMesaViewModel( 0 ) )
 	{
 		pEntity = GetBlackMesaViewModel( 0 );
+		// Attachment names the models must have: "Fire01" on the view model, "muzzle" on the world model
 		iAttachment = pEntity->LookupAttachment( "Fire01" );
 	}
 	else
@@ -451,6 +457,7 @@ void C_Weapon_Gluon::ClientThink( void )
 		case GLUON_FIRE_STARTUP:
 			StartupEffects( pEntity, iAttachment, vecStart );
 			break;
+		// The end effect is kept in m_hBeamEnd and follows the hit point below; without it there is no light either
 		case GLUON_FIRE_CHARGING:
 			CreateBeamEndEffect( pEntity, iAttachment, vecStart, tr.endpos );
 			break;
@@ -480,7 +487,7 @@ void C_Weapon_Gluon::ClientThink( void )
 				pLight->m_flMaxDist = m_flLightIntensity;
 				CodeLightStyle( pLight ) = m_nLightStyle;
 				pLight->m_flRange = 256.0f;
-				CodeLightDieTime( pLight ) = gpGlobals->curtime + 0.1f;
+				CodeLightDieTime( pLight ) = gpGlobals->curtime + 0.1f;	// renewed every frame
 				g_NewRenderer.AddCodeLight( pLight );
 			}
 		}

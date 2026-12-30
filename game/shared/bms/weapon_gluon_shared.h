@@ -1,6 +1,6 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Gluon gun
+// Purpose: Gluon gun class for both sides, plus the client-only beam renderer and its noise
 //
 //=============================================================================//
 
@@ -26,8 +26,8 @@
 enum GluonFireState_t
 {
 	GLUON_FIRE_OFF = 0,
-	GLUON_FIRE_STARTUP,
-	GLUON_FIRE_CHARGING,
+	GLUON_FIRE_STARTUP,									// 0.1 s wind-up, no damage yet
+	GLUON_FIRE_CHARGING,								// beam is on and doing damage
 };
 
 #ifdef CLIENT_DLL
@@ -104,6 +104,7 @@ public:
 	Vector m_vecStart;
 	Vector m_vecControl;
 	Vector m_vecEnd;
+	// 0 = your own beam in first person ("_noz" materials, drawn over walls), 1 = every other beam ("_z")
 	int m_nMaterialSet;		// 1 when supercharged
 	CMaterialReference m_MainBeamMaterial[2];
 	CMaterialReference m_GlowMaterial[2];
@@ -190,7 +191,7 @@ protected:
 	float			m_flNextDamageTime;
 #ifndef CLIENT_DLL
 	float			m_flNextAmmoTake;
-	int				m_iAmmoUsed;
+	int				m_iAmmoUsed;						// ammo spent in this burst, sent with the weapon_gluon_fired event
 #else
 	CGluonNoise		m_EndNoiseX;
 	CGluonNoise		m_EndNoiseY;

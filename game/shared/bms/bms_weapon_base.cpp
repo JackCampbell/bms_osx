@@ -1366,12 +1366,12 @@ void CBlackMesaBaseWeapon::FireBullet( WeaponAttackMode_t mode )
 #ifdef CLIENT_DLL
 bool C_BlackMesaBaseWeapon::OnFireEvent( C_BaseViewModel *pViewModel, const Vector &origin, const QAngle &angles, int event, const char *options )
 {
-	if ( event == 21 )
+	if ( event == 21 )									// AE_MUZZLEFLASH
 	{
 		ProcessMuzzleFlashEvent();
 		return true;
 	}
-	else if ( event == 44 )
+	else if ( event == 44 )								// AE_CLIENT_EJECT_BRASS, option = number of casings
 	{
 		C_BlackMesaViewModel *pBlackMesaViewModel = dynamic_cast< C_BlackMesaViewModel * >( pViewModel );
 		if ( pBlackMesaViewModel && GetBlackMesaWpnData().m_szBrassEjectionModel[0] && pBlackMesaViewModel->GetEjectBrassAttachment() >= 0 )
@@ -1396,7 +1396,7 @@ bool C_BlackMesaBaseWeapon::OnFireEvent( C_BaseViewModel *pViewModel, const Vect
 		}
 		return true;
 	}
-	else if ( event == 46 )
+	else if ( event == 46 )								// AE_CLIENT_EJECT_CUSTOM, option = effect name in scripts/animevents
 	{
 		C_BlackMesaViewModel *pBlackMesaViewModel = dynamic_cast< C_BlackMesaViewModel * >( pViewModel );
 		if ( pBlackMesaViewModel && GetBlackMesaWpnData().m_szBrassEjectionModel[0] && pBlackMesaViewModel->GetEjectBrassAttachment() >= 0 )
@@ -1459,6 +1459,8 @@ void CBlackMesaBaseWeapon::Operator_HandleAnimEvent( animevent_t *pEvent, CBaseC
 	{
 		switch ( pEvent->event )
 		{
+		// The frame in a reload animation where the rounds go in. The clip is filled here and the gun can fire at once,
+		// so the player may cut off the rest of the animation. Other weapons ignore this event.
 		case 3110:
 			if ( sv_reload_point_enabled.GetBool() )
 			{

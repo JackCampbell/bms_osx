@@ -1,6 +1,6 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Laser dot that rockets (RPG, TOW) home in on
+// Purpose: Laser dot of the RPG (rockets steer to it) and of the func_tow launcher (for show: TOWs fly straight)
 //
 //=============================================================================//
 
@@ -37,7 +37,7 @@ void CEnvLaserDot::Precache( void )
 }
 
 //-----------------------------------------------------------------------------
-// Purpose: 
+// Purpose: Moves the dot. Called by the weapon or launcher that owns it.
 //-----------------------------------------------------------------------------
 void CEnvLaserDot::Update( CBaseEntity *pTarget, const Vector &vecOrigin, const Vector &vecNormal )
 {
@@ -130,6 +130,8 @@ void C_EnvLaserDot::Update( C_BaseEntity *pTarget, const Vector &vecOrigin, cons
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
+// The dot is not drawn at its networked position: each client traces again from the owner's current view, so it
+// does not lag behind. Rockets still follow the server's position.
 int C_EnvLaserDot::DrawModel( int flags )
 {
 	if ( flags & ( STUDIO_SHADOWDEPTHTEXTURE | STUDIO_SSAODEPTHTEXTURE | 0x06000000 ) )

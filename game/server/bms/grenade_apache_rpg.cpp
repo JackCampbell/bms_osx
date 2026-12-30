@@ -1,6 +1,7 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Homing rocket fired by the Apache
+// Purpose: Rocket of the Apache. It does not follow its target: it curves onto the direction the target had at
+//			launch and keeps to it. It can be shot down.
 //
 //=============================================================================//
 
@@ -12,6 +13,8 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
+// None of these are in skill.cfg, so the defaults are what the game uses: 1 health, 30 damage within 75 units.
+// track_max_distance and intial_speed do nothing. The launch speed is sk_apache_rpg_speed (shipped: 500).
 ConVar sk_detenator_apache_rpg_health( "sk_detenator_apache_rpg_health", "1", FCVAR_NOTIFY );
 ConVar sk_detenator_apache_rpg_track_max_distance( "sk_detenator_apache_rpg_track_max_distance", "4048", FCVAR_NOTIFY );
 ConVar sk_detenator_apache_rpg_track_acceleration( "sk_detenator_apache_rpg_track_acceleration", "400", FCVAR_NOTIFY );
@@ -98,6 +101,7 @@ void CGrenade_ApacheRPG::Init( const Vector &vecVelocity, const Vector &vecAngVe
 	SetThink( &CBlackMesaBaseDetonator::DetonateTrackThink );
 	SetTouch( &CBlackMesaBaseDetonator::ExplodeTouch );
 
+	// Health 0 makes it impossible to shoot down
 	int iHealth = clamp( sk_detenator_apache_rpg_health.GetInt(), 0, 100 );
 	if ( iHealth > 0 )
 	{
@@ -130,6 +134,7 @@ void CGrenade_ApacheRPG::Init( const Vector &vecVelocity, const Vector &vecAngVe
 #endif
 	}
 
+	// Not the target's position but a point far behind it, set once
 	m_vecLastKnownTargetPosition = GetAbsOrigin() + vecDir * 65536.0f;
 }
 

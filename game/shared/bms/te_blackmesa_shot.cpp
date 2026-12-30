@@ -1,6 +1,8 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
-// Purpose: 
+// Purpose: Multiplayer only: draws the impacts and tracers of CBaseEntity::FireBullets() on the clients, for
+//			example mounted guns and turrets. Player weapons use te_bullet.cpp instead.
+//			Limits of the message: 31 ammo types, 31 pellets, 256 damage.
 //
 //=============================================================================//
 

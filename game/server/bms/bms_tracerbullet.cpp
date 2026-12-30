@@ -1,6 +1,6 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: A fast visible bullet (crossbow tracer), adapted from HL2's
+// Purpose: The bolt of the crossbow in single player: a fast visible bullet that never drops, adapted from HL2's
 //			sniper bullet.
 //
 //=============================================================================//
@@ -88,6 +88,7 @@ void CTracerBullet::BulletThink( void )
 	if( tr.fraction != 1.0 )
 	{
 		// This slice of bullet will hit something.
+		// This also does damage: one SniperRound (shipped: 20, skill.cfg) on top of the bolt damage below
 		GetOwnerEntity()->FireBullets( 1, vecStart, m_vecDir, vec3_origin, flDist, m_AmmoType, 0 );
 		m_iImpacts++;
 
@@ -147,6 +148,7 @@ bool CTracerBullet::Start( const Vector &vecOrigin, const Vector &vecTarget, CBa
 
 		// This is the bullet that is used for all subsequent FireBullets() calls after the first
 		// call penetrates a surface and keeps going.
+		// Never used: bolts do not go through things
 		m_PenetratedAmmoType = GetAmmoDef()->Index("SniperPenetratedRound");
 	}
 	
@@ -171,6 +173,7 @@ bool CTracerBullet::Start( const Vector &vecOrigin, const Vector &vecTarget, CBa
 	UTIL_TraceLine( GetAbsOrigin(), GetAbsOrigin() + m_vecDir * MAX_TRACE_LENGTH, MASK_SOLID_BRUSHONLY, this, COLLISION_GROUP_NONE, &tr );
 	UTIL_Tracer( vecOrigin, tr.endpos, 0, TRACER_DONT_USE_ATTACHMENT, m_Speed, true );
 
+	// The bolt you see. It stays in the wall for 30 s, or disappears at once if it hit an entity.
 	m_pBolt = CreateEntityByName( "prop_dynamic" );
 	m_pBolt->SetModel( "models/weapons/crossbow_bolt.mdl" );
 	m_pBolt->SetAbsOrigin( GetAbsOrigin() );

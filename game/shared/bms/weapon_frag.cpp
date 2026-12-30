@@ -1,6 +1,7 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
-// Purpose: Frag grenade
+// Purpose: Frag grenade: settings and the animation events that throw it. The attack logic is in weapon_frag.h,
+//			the thrown grenade in game/server/bms/grenade_frag.cpp.
 //
 //=============================================================================//
 
@@ -20,6 +21,8 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
+// Fuse in seconds, counted from the end of the pin animation, not from the throw. Speeds are units per second.
+// The thrower's own velocity is added on top. The throw speeds are not in skill.cfg, so these defaults are used.
 ConVar sk_detenator_frag_fuse_time( "sk_detenator_frag_fuse_time", "3", FCVAR_NOTIFY | FCVAR_REPLICATED );
 ConVar sk_detenator_frag_throw_forward_speed_primary( "sk_detenator_frag_throw_forward_speed_primary", "750.0", FCVAR_NOTIFY | FCVAR_REPLICATED );
 ConVar sk_detenator_frag_throw_up_speed_primary( "sk_detenator_frag_throw_up_speed_primary", "225.0", FCVAR_NOTIFY | FCVAR_REPLICATED );
@@ -102,15 +105,15 @@ void CWeapon_Frag::Operator_HandleAnimEvent( animevent_t *pEvent, CBaseCombatCha
 {
 	switch ( pEvent->Event() )
 	{
-	case EVENT_WEAPON_THROW:
+	case EVENT_WEAPON_THROW:							// 3005, overhand throw (attack 1)
 		ThrowGrenade( pOperator, sk_detenator_frag_throw_forward_speed_primary.GetFloat(), sk_detenator_frag_throw_up_speed_primary.GetFloat() );
 		break;
 
-	case EVENT_WEAPON_THROW2:
+	case EVENT_WEAPON_THROW2:							// 3013, underhand lob (attack 2)
 		ThrowGrenade( pOperator, sk_detenator_frag_throw_forward_speed_secondary.GetFloat(), sk_detenator_frag_throw_up_speed_secondary.GetFloat() );
 		break;
 
-	case EVENT_WEAPON_SEQUENCE_FINISHED:
+	case EVENT_WEAPON_SEQUENCE_FINISHED:				// 3900, pin is out: the fuse starts now
 		m_flPrimeTime = gpGlobals->curtime;
 		break;
 

@@ -1,6 +1,6 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Electro cluster projectiles: a parent ball that splits on impact
+// Purpose: Electro cluster of npc_xontroller: a parent ball that splits on impact
 //			into intermediates, which split again into chunks
 //
 //=============================================================================//
@@ -13,6 +13,7 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
+// skill.cfg only sets the two cluster sizes (5 and 4, so 20 chunks) and the chunk lifetime (4 to 7 s).
 ConVar sk_electrocluster_parent_collision_radius( "sk_electrocluster_parent_collision_radius", "16.0", FCVAR_NOTIFY );
 ConVar sk_electrocluster_parent_explosion_damage( "sk_electrocluster_parent_explosion_damage", "20.0", FCVAR_NOTIFY );
 ConVar sk_electrocluster_parent_explosion_radius( "sk_electrocluster_parent_explosion_radius", "64.0", FCVAR_NOTIFY );
@@ -24,13 +25,16 @@ ConVar sk_electrocluster_chunk_explosion_damage( "sk_electrocluster_chunk_explos
 ConVar sk_electrocluster_chunk_explosion_radius( "sk_electrocluster_chunk_explosion_radius", "32.0", FCVAR_NOTIFY );
 ConVar sk_electrocluster_parent_cluster_size( "sk_electrocluster_parent_cluster_size", "6.0", FCVAR_NOTIFY );
 ConVar sk_electrocluster_intermediate_cluster_size( "sk_electrocluster_intermediate_cluster_size", "6.0", FCVAR_NOTIFY );
+// Parent speed = scale * age^power, at least 16: it creeps at first and reaches the limit after about 2.4 s
 ConVar sk_electrocluster_parent_projectile_speed_power( "sk_electrocluster_parent_projectile_speed_power", "4.0", FCVAR_NOTIFY );
 ConVar sk_electrocluster_parent_projectile_speed_scale( "sk_electrocluster_parent_projectile_speed_scale", "128.0", FCVAR_NOTIFY );
 ConVar sk_electrocluster_parent_projectile_speed_limit( "sk_electrocluster_parent_projectile_speed_limit", "4096.0", FCVAR_NOTIFY );
 ConVar sk_electrocluster_intermediate_projectile_force_impulse( "sk_electrocluster_intermediate_projectile_force_impulse", "512.0", FCVAR_NOTIFY );
 ConVar sk_electrocluster_chunk_projectile_force_impulse( "sk_electrocluster_chunk_projectile_force_impulse", "512.0", FCVAR_NOTIFY );
+// Trap: the console name says "projectile", unlike the variable. Same for the intermediate one below.
 ConVar sk_electrocluster_parent_cluster_impact_randomization( "sk_electrocluster_parent_projectile_impact_randomization", "0.5", FCVAR_NOTIFY );
 ConVar sk_electrocluster_parent_cluster_impact_reflected_direction_factor( "sk_electrocluster_parent_cluster_impact_reflected_direction_factor", "0.375", FCVAR_NOTIFY );
+// How far the pieces are aimed at the thrower's enemy when it splits: 0 = not at all, 1 = straight at it
 ConVar sk_electrocluster_parent_cluster_impact_homing_direction_post_factor( "sk_electrocluster_parent_cluster_impact_homing_direction_post_factor", "0.375", FCVAR_NOTIFY );
 ConVar sk_electrocluster_intermediate_cluster_impact_randomization( "sk_electrocluster_intermediate_projectile_impact_randomization", "0.325", FCVAR_NOTIFY );
 ConVar sk_electrocluster_intermediate_cluster_impact_reflected_direction_factor( "sk_electrocluster_intermediate_cluster_impact_reflected_direction_factor", "0.375", FCVAR_NOTIFY );
@@ -121,6 +125,7 @@ END_DATADESC()
 
 bool CGrenade_ElectroClusterProjectile::PassesDamageFilter( const CTakeDamageInfo &info )
 {
+	// It has 1 health, but only crushing counts: bullets and explosions do nothing
 	return ( info.GetDamageType() & DMG_CRUSH ) ? true : false;
 }
 
@@ -247,6 +252,7 @@ void CGrenade_ElectroClusterProjectile::ElectroClusterProjectileTouch( CBaseEnti
 	if ( pOther->GetCollisionGroup() == BMSCOLLISION_GROUP_PROJECTILE )
 		return;
 
+	// Goes through others of the thrower's kind
 	if ( pThrower && pOther->ClassMatches( pThrower->GetClassname() ) )
 		return;
 
@@ -260,6 +266,7 @@ void CGrenade_ElectroClusterProjectile::ElectroClusterProjectileTouch( CBaseEnti
 		return;
 	}
 
+	// Chunks do not explode on walls or props, only on living characters or when their time is up
 	if ( m_iElectroClusterProjectileType == ELECTROCLUSTER_CHUNK )
 	{
 		if ( CollisionProp()->GetSolidFlags() & FSOLID_NOT_SOLID )
@@ -424,6 +431,7 @@ void CGrenade_ElectroClusterProjectile::Init( const Vector &vecVelocity, const V
 	SetRenderMode( kRenderEnvironmental );
 	m_nDamageType = DMG_SHOCK;
 	SetSolidFlags( FSOLID_NOT_SOLID | FSOLID_TRIGGER );
+	// Pieces fall with full gravity. The parent does not: its think function keeps setting its velocity.
 	SetMoveType( MOVETYPE_FLYGRAVITY, MOVECOLLIDE_FLY_BOUNCE );
 	SetSize( Vector( -m_flCollisionRadius ), Vector( m_flCollisionRadius ) );
 	SetDamage( m_flExplosionDamage );

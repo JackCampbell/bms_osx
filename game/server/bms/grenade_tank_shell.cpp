@@ -1,6 +1,6 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Abrams tank shell
+// Purpose: Shell of the Abrams tank. Flies straight without falling and explodes on touch, also on water.
 //
 //=============================================================================//
 
@@ -15,6 +15,7 @@
 
 extern const char *g_pModelNameLaser;
 
+// Shipped: 40 damage within 256 units (skill.cfg)
 ConVar sk_detenator_tank_shell_dmg( "sk_detenator_tank_shell_dmg", "20", 0 );
 ConVar sk_detenator_tank_shell_radius( "sk_detenator_tank_shell_radius", "256", 0 );
 
@@ -52,6 +53,7 @@ void CGrenade_TankShell::DispatchExplosionFx( const Vector &vecOrigin, const Vec
 	VectorAngles( vecNormal, angAngles );
 
 	DispatchParticleEffect( "grenade_abrams_shell_explode", WorldSpaceCenter(), angAngles );
+	// Plays a second time from DispatchExplodeSound()
 	EmitSound( "grenade_mortar.Detonate" );
 }
 

@@ -1,6 +1,6 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: MP5 contact grenade
+// Purpose: MP5 grenade, explodes on touch. Soldiers launch the same one with the same damage.
 //
 //=============================================================================//
 
@@ -12,6 +12,7 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
+// Shipped: gravity 400 units/s2, launch speed 1000, 115 damage within 250 units (skill.cfg)
 ConVar sk_detenator_mp5_gravity( "sk_detenator_mp5_gravity", "400", FCVAR_NOTIFY );
 ConVar sk_detenator_mp5_airspeed( "sk_detenator_mp5_airspeed", "1000", FCVAR_NOTIFY );
 ConVar sk_detenator_mp5_plr_dmg( "sk_detenator_mp5_plr_dmg", "100", FCVAR_NOTIFY );

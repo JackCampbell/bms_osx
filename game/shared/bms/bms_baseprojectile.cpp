@@ -26,6 +26,7 @@ IMPLEMENT_SERVERCLASS_ST( CBlackMesaBaseProjectile, DT_BlackMesaBaseProjectile )
 	SendPropExclude( "DT_BaseEntity", "m_angRotation" ),
 	SendPropVector( SENDINFO( m_vecOrigin ), -1, SPROP_CHANGES_OFTEN|SPROP_COORD_MP_INTEGRAL, 0.0f, HIGH_DEFAULT, SendProxy_Origin ),
 	SendPropQAngles( SENDINFO( m_angRotation ), 6, SPROP_CHANGES_OFTEN, SendProxy_Angles ),
+	// Clamped to 2000 units/s per axis. Clients only use it to smooth the first moments of the flight.
 	SendPropVector( SENDINFO( m_vInitialVelocity ), 12, 0, -2000.0f, 2000.0f ),
 END_SEND_TABLE()
 
@@ -62,6 +63,7 @@ C_BlackMesaBaseProjectile::C_BlackMesaBaseProjectile()
 #line 36
 unsigned int CBlackMesaBaseProjectile::PhysicsSolidMaskForEntity( void ) const
 {
+	// Hits the hitboxes of a character, not its bounding box
 	return BaseClass::PhysicsSolidMaskForEntity() | CONTENTS_HITBOX;
 }
 
@@ -78,6 +80,8 @@ void CBlackMesaBaseProjectile::Spawn( void )
 	SetCollisionGroup( BMSCOLLISION_GROUP_PROJECTILE );
 	UTIL_SetSize( this, -Vector( 0, 0, 0 ), Vector( 0, 0, 0 ) );
 	m_takedamage = DAMAGE_NO;
+	// Trap: 0 means "not set" to the movement code. It is weightless because of MOVETYPE_FLY. A child that
+	// switches to MOVETYPE_FLYGRAVITY without its own SetGravity() falls with full sv_gravity.
 	SetGravity( 0.0f );
 	AddFlag( FL_GRENADE );
 }

@@ -1,6 +1,7 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Laser tripmine
+// Purpose: Laser tripmine, placed by the player (weapon_tripmine.cpp) or in the map. Goes off when an NPC or
+//			player touches the beam, when the beam gets longer or shorter, when what it sticks to moves, or when shot.
 //
 //=============================================================================//
 
@@ -15,9 +16,11 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
+// Shipped: 1 health, 150 damage within 300 units, also for the npc values (skill.cfg). Health 0 = cannot be shot.
 ConVar sk_detenator_tripmine_health( "sk_detenator_tripmine_health", "1", FCVAR_NOTIFY );
 ConVar sk_detenator_tripmine_plr_dmg( "sk_detenator_tripmine_plr_dmg", "100", FCVAR_NOTIFY );
 ConVar sk_detenator_tripmine_plr_dmg_radius( "sk_detenator_tripmine_plr_dmg_radius", "250", FCVAR_NOTIFY );
+// The npc values are for mines placed in the map
 ConVar sk_detenator_tripmine_npc_dmg( "sk_detenator_tripmine_npc_dmg", "30", FCVAR_NOTIFY );
 ConVar sk_detenator_tripmine_npc_dmg_radius( "sk_detenator_tripmine_npc_dmg_radius", "75", FCVAR_NOTIFY );
 ConVar sk_detenator_tripmine_draw_bounds( "sk_detenator_tripmine_draw_bounds", "0", FCVAR_CHEAT );
@@ -125,6 +128,7 @@ private:
 		if ( !m_hAttachedTo )
 			return true;
 
+		// Moved 2 units. The angle check below is 2 degrees.
 		if ( ( m_hAttachedTo->GetAbsOrigin() - m_vAttachedOrigin ).LengthSqr() >= 4.0f )
 			return true;
 
@@ -258,6 +262,7 @@ inline void CGrenade_Tripmine::TripmineActiveThink( void )
 		return;
 	}
 
+	// Compares squared lengths, so long beams are far more sensitive: at 512 units a change of 0.004 is enough
 	if ( fabs( m_flOriginalBeamLengthSqr - ( tr.endpos - tr.startpos ).LengthSqr() ) > 4.0f )
 	{
 		Detonate();
@@ -314,6 +319,7 @@ inline void CGrenade_Tripmine::Init( const Vector &vecVelocity, const Vector &ve
 		pPlayer->AddTripmine( this );
 	}
 
+	// Unlike map mines, the damage type is never set to DMG_BLAST here
 	SetDamage( sk_detenator_tripmine_plr_dmg.GetFloat() );
 	m_flDamageRadius = sk_detenator_tripmine_plr_dmg_radius.GetFloat();
 
@@ -330,6 +336,7 @@ inline void CGrenade_Tripmine::Init( const Vector &vecVelocity, const Vector &ve
 
 	EmitSound( "grenade_tripmine.WarmUp" );
 
+	// Arming time in seconds, 1 for mines placed in the map. If the base moves before that, it explodes.
 	g_EventQueue.AddEvent( this, "TripmineActivate", 3.3995464f, this, this );
 
 	SetThink( &CGrenade_Tripmine::TripmineDormantThink );

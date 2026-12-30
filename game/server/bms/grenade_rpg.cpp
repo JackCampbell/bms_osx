@@ -1,6 +1,7 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Laser guided RPG rocket
+// Purpose: RPG rocket. Hops out of the tube, ignites after 0.3 s, then steers to the laser dot
+//			(env_laser_dot.cpp). It can be shot down. weapon_rpg.cpp has the launcher.
 //
 //=============================================================================//
 
@@ -13,10 +14,14 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
+// Shipped (skill.cfg): 1 health, player 175 damage within 300 units, NPC 30 within 75.
+// Speed 192 at launch, plus 960 per second, up to 1344 units/s.
 ConVar sk_detenator_rpg_health( "sk_detenator_rpg_health", "1", FCVAR_NOTIFY );
+// Shipped: -1, so it also turns around for a dot behind it. 0 = only dots in front.
 ConVar sk_detenator_rpg_track_min_dot( "sk_detenator_rpg_track_min_dot", "0", FCVAR_NOTIFY );
 ConVar sk_detenator_rpg_track_max_distance( "sk_detenator_rpg_track_max_distance", "4048", FCVAR_NOTIFY );
 ConVar sk_detenator_rpg_track_acceleration( "sk_detenator_rpg_track_acceleration", "400", FCVAR_NOTIFY );
+// How hard it turns, 0 to 1 (shipped: 0.375). Not air drag.
 ConVar sk_detenator_rpg_track_drag( "sk_detenator_rpg_track_drag", "0.8", FCVAR_NOTIFY );
 ConVar sk_detenator_rpg_max_speed( "sk_detenator_rpg_max_speed", "2000", FCVAR_NOTIFY );
 ConVar sk_detenator_rpg_intial_speed( "sk_detenator_rpg_intial_speed", "250", FCVAR_NOTIFY );
@@ -24,7 +29,9 @@ ConVar sk_detenator_rpg_plr_dmg( "sk_detenator_rpg_plr_dmg", "100", FCVAR_NOTIFY
 ConVar sk_detenator_rpg_plr_dmg_radius( "sk_detenator_rpg_plr_dmg_radius", "250", FCVAR_NOTIFY );
 ConVar sk_detenator_rpg_npc_dmg( "sk_detenator_rpg_npc_dmg", "30", FCVAR_NOTIFY );
 ConVar sk_detenator_rpg_npc_dmg_radius( "sk_detenator_rpg_npc_dmg_radius", "75", FCVAR_NOTIFY );
+// Stops steering this close to the dot. Shipped: 0, so it steers to the end.
 ConVar sk_detenator_rpg_commit_radius( "sk_detenator_rpg_commit_radius", "240", FCVAR_NOTIFY );
+// Explodes this close to the dot, even in mid air
 ConVar sk_detenator_rpg_suicide_radius( "sk_detenator_rpg_suicide_radius", "32", FCVAR_NOTIFY );
 
 #define RPG_MODEL	"models/weapons/w_rpg_projectile.mdl"
@@ -79,6 +86,7 @@ CBaseEntity *CGrenade_RPG::FindPotentialTarget( void ) const
 		if ( !pDot || !pDot->edict() )
 			continue;
 
+		// Multiplayer: only the shooter's own dot. In single player any dot will do, a TOW launcher's too.
 		if ( g_pGameRules && g_pGameRules->IsMultiplayer() && pDot->GetOwnerEntity() != GetOwnerEntity() )
 			continue;
 
@@ -100,6 +108,7 @@ CBaseEntity *CGrenade_RPG::FindPotentialTarget( void ) const
 		if ( flDot <= sk_detenator_rpg_track_min_dot.GetFloat() )
 			continue;
 
+		// Dots straight ahead count as close, whatever their distance. track_max_distance limits this weighted value.
 		float flWeightedDist = flDist * ( 1.0f - ( flDot + 1.0f ) * 0.5f );
 		if ( flWeightedDist <= flBestDist )
 		{
@@ -171,6 +180,7 @@ void CGrenade_RPG::Init( const Vector &vecVelocity, const Vector &vecAngVelocity
 
 	Vector vecForward;
 	AngleVectors( pThrower->GetAbsAngles(), &vecForward );
+	// The hop: 300 forward and 128 up, falling with full gravity until it ignites
 	SetAbsVelocity( vecForward * 300.0f + Vector( 0, 0, 128 ) );
 
 	SetThink( &CGrenade_RPG::IgniteThink );

@@ -1,6 +1,7 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
-// Purpose: Glock 17 and the HECU assassins' glock
+// Purpose: Glock 17, and weapon_assassin_glock, the copy that npc_human_assassin spawns with.
+//			shipped: 8 damage per 0.32 s, or 9 per 0.18 s with six times the spread on attack2 (weapon_glock.dmx)
 //
 //=============================================================================//
 
@@ -37,6 +38,7 @@ public:
 
 	CWeapon_Glock()
 	{
+		// NPC firing range in units
 		m_fMinRange1 = 96.0f;
 		m_fMaxRange1 = 2048.0f;
 		m_bFiresUnderwater = true;
@@ -54,6 +56,7 @@ public:
 		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
 		if ( pPlayer )
 		{
+			// Drop the kick left over from the last shot, so rapid fire does not climb
 			pPlayer->ViewPunchReset();
 		}
 
@@ -228,6 +231,7 @@ int CWeapon_Glock::CapabilitiesGet( void )
 
 Activity CWeapon_Glock::GetReloadActivity( void )
 {
+	// ACT_GLOCK_SHOOT_RELOAD is the reload with a round still in the gun, not a shot
 	return Clip1() > 0 ? ACT_GLOCK_SHOOT_RELOAD : ACT_VM_RELOAD;
 }
 

@@ -1,6 +1,7 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Crossbow hitscan tracer effect
+// Purpose: Smoke line of the scoped multiplayer crossbow shot. Effect only, the shot itself is in
+//			weapon_crossbow.cpp.
 //
 //=============================================================================//
 

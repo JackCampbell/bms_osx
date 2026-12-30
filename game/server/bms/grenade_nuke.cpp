@@ -1,6 +1,7 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Nuke rocket: a slow homing rocket whose explosion pulses radius damage
+// Purpose: Unused nuke rocket. weapon_rpg precaches it but nothing launches it. It flies straight, and its
+//			explosion deals damage again every 0.1 s for 4 seconds.
 //
 //=============================================================================//
 
@@ -15,10 +16,12 @@
 
 ConVar sk_detenator_nuke_health( "sk_detenator_nuke_health", "1", FCVAR_NOTIFY );
 ConVar sk_detenator_nuke_track_acceleration( "sk_detenator_nuke_track_acceleration", "100", FCVAR_NOTIFY );
+// How hard it turns: 0 = never
 ConVar sk_detenator_nuke_track_drag( "sk_detenator_nuke_track_drag", "0", FCVAR_NOTIFY );
 ConVar sk_detenator_nuke_max_speed( "sk_detenator_nuke_max_speed", "800", FCVAR_NOTIFY );
 ConVar sk_detenator_nuke_intial_speed( "sk_detenator_nuke_intial_speed", "100", FCVAR_NOTIFY );
 ConVar sk_detenator_nuke_lifetime( "sk_detenator_nuke_lifetime", "4", FCVAR_NOTIFY );
+// Per pulse, not in total
 ConVar sk_detenator_nuke_dmg( "sk_detenator_nuke_dmg", "10", FCVAR_NOTIFY );
 ConVar sk_detenator_nuke_dmg_radius( "sk_detenator_nuke_dmg_radius", "1024", FCVAR_NOTIFY );
 ConVar sk_detenator_nuke_sprite_radius( "sk_detenator_nuke_sprite_radius", "60", FCVAR_NOTIFY );
@@ -96,6 +99,7 @@ void CGrenade_Nuke::NukeDetonateThink( void )
 		m_bIsNukingGrowing = true;
 	}
 
+	// The radius grows from 0 to full at half time, then shrinks back to 0
 	float flFactor = ( 1.0f - cos( flProgress * M_PI * 2.0 ) ) * 0.5f;
 	float flRadius = flFactor * m_flDamageRadius;
 

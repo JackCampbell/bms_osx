@@ -1,6 +1,6 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Laser dot that rockets (RPG, TOW) home in on
+// Purpose: Laser dot of the RPG (rockets steer to it) and of the func_tow launcher (for show: TOWs fly straight)
 //
 //=============================================================================//
 
@@ -31,6 +31,7 @@ public:
 
 	virtual void Update( CBaseEntity *pTarget, const Vector &vecOrigin, const Vector &vecNormal );
 
+	// What the laser is pointing at. No Black Mesa code asks: rockets steer to the dot itself.
 	CBaseEntity *GetTargetEntity( void ) { return m_hTargetEnt; }
 
 protected:

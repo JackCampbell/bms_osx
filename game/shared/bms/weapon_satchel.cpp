@@ -1,6 +1,8 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
-// Purpose: Satchel charge and its radio detonator
+// Purpose: Satchel charge and its radio detonator. The radio is a second view model (index 1) shown together
+//			with the charge. Attack 1 throws, attack 2 blows up every charge this weapon has thrown.
+//			Removing the weapon also blows them up.
 //
 //=============================================================================//
 
@@ -31,9 +33,10 @@
 
 #define SATCHEL_RADIO_VIEWMODEL		"models/weapons/v_satchel_radio.mdl"
 
-// Black Mesa sound context bit that soundent.h does not name
+// Sound context bit that soundent.h does not name: a thrown or launched explosive. Tentacles ignore such sounds.
 #define SOUND_CONTEXT_BM_THROWN		0x40000000
 
+// Charges one player can have out. Throwing one more detonates the oldest.
 ConVar sk_weapon_satchel_max_active( "sk_weapon_satchel_max_active", "10", FCVAR_NOTIFY | FCVAR_REPLICATED );
 
 #ifndef CLIENT_DLL
@@ -89,8 +92,8 @@ public:
 #endif
 
 private:
-	CNetworkVar( bool, m_bRadio );
-	CNetworkVar( float, m_flNextTurnKey );
+	CNetworkVar( bool, m_bRadio );						// a charge is out and the radio is in hand
+	CNetworkVar( float, m_flNextTurnKey );				// when the radio is drawn; FLT_MAX = not waiting
 	CNetworkVar( float, m_flTimeRadioIdle );
 #ifndef CLIENT_DLL
 	CUtlVector< CHandle< CBlackMesaBaseDetonator > > m_SatchelList;
@@ -169,6 +172,7 @@ const char *CWeapon_Satchel::GetViewModel( int viewmodelindex ) const
 
 int CWeapon_Satchel::GetWeaponFlags( void ) const
 {
+	// With charges out the weapon can still be selected without ammo, or they could not be set off
 	return BaseClass::GetWeaponFlags() | ( m_bRadio ? ITEM_FLAG_SELECTONEMPTY : 0 );
 }
 
@@ -456,6 +460,7 @@ void CWeapon_Satchel::Operator_HandleAnimEvent( animevent_t *pEvent, CBaseCombat
 	{
 		switch ( pEvent->Event() )
 		{
+		// Event 3005 in the throw animation: only now is the charge created and the ammo taken
 		case EVENT_WEAPON_THROW:
 			{
 				float flSpeed = sk_detenator_satchel_airspeed.GetFloat();

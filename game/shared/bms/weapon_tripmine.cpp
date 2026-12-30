@@ -1,6 +1,8 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
-// Purpose: Tripmine
+// Purpose: Tripmine placement. The mine itself is in game/server/bms/grenade_tripmine.cpp.
+//			The weapon stays lowered until the player looks at something within 64 units it can stick to:
+//			not players, NPCs, weapons, projectiles or prop_physics.
 //
 //=============================================================================//
 
@@ -28,6 +30,7 @@
 #define CWeapon_Tripmine C_Weapon_Tripmine
 #endif
 
+// Mines one player can have out. AddTripmine() limits it to 1..10, so a higher number does nothing.
 ConVar sk_weapon_tripmine_max_active( "sk_weapon_tripmine_max_active", "10", FCVAR_NOTIFY | FCVAR_REPLICATED );
 
 class CWeapon_Tripmine : public CBlackMesaBaseWeaponThrown
@@ -187,6 +190,7 @@ public:
 			if ( pTripmine )
 			{
 				pTripmine->RemoveNotifier( this );
+				// Has no effect: the mine's think functions never look at the detonate timer, so the mines stay armed
 				pTripmine->SetDetonateTimer( 0 );
 			}
 
@@ -208,6 +212,7 @@ public:
 		int iIndex = m_TripmineList.Find( pDetonator );
 		if ( m_TripmineList.IsValidIndex( iIndex ) )
 		{
+			// Trap: this unhooks the first mine in the list instead of the one that is being removed
 			CBlackMesaBaseDetonator *pMine = m_TripmineList[0];
 			if ( pMine )
 			{

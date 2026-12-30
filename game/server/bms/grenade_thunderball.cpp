@@ -1,6 +1,7 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Thunderball: a slow energy ball that zaps lightning at nearby
+// Purpose: Unused: no NPC fires one (npc_alien_controller has the code for it, but never gets there).
+//			Thunderball: a slow energy ball that zaps lightning at nearby
 //			targets until it fully discharges and explodes
 //
 //=============================================================================//
@@ -15,13 +16,17 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
+// None of these are in skill.cfg
 ConVar sk_thunderball_collision_radius( "sk_thunderball_collision_radius", "64.0", FCVAR_NOTIFY );
+// Speed per unit of distance to the first wall ahead: fast at first, slower and slower as it gets there
 ConVar sk_thunderball_delta_speed_multiplier( "sk_thunderball_delta_speed_multiplier", "2.5", FCVAR_NOTIFY );
 ConVar sk_thunderball_explosion_damage( "sk_thunderball_explosion_damage", "25.0", FCVAR_NOTIFY );
 ConVar sk_thunderball_explosion_radius( "sk_thunderball_explosion_radius", "128.0", FCVAR_NOTIFY );
+// First pause between zaps = fully_discharge_time / this (1 s). It shrinks to 0.0625 s as time runs out.
 ConVar sk_thunderball_discharge_intervals( "sk_thunderball_discharge_intervals", "15.0", FCVAR_NOTIFY );
 ConVar sk_thunderball_lighting_damage( "sk_thunderball_lighting_damage", "3.0", FCVAR_NOTIFY );
 ConVar sk_thunderball_lighting_radius( "sk_thunderball_lighting_radius", "384.0", FCVAR_NOTIFY );
+// Trap: it works the other way round. 0.65 = aims at the enemy only 35% of the time, else in a random direction.
 ConVar sk_thunderball_lighting_enemy_priority_chance( "sk_thunderball_lighting_enemy_priority_chance", "0.65", FCVAR_NOTIFY );
 ConVar sk_thunderball_fully_discharge_time( "sk_thunderball_fully_discharge_time", "15.0", FCVAR_NOTIFY );
 
@@ -182,6 +187,7 @@ void CGrenade_Thunderball::Discharge( void )
 		float flDamage = sk_thunderball_lighting_damage.GetFloat();
 
 		ClearMultiDamage();
+		// Trap: swapped. The ball counts as the attacker and its owner as the inflictor.
 		CTakeDamageInfo info( GetOwnerEntity(), this, flDamage, DMG_ENERGYBEAM );
 		info.SetDamagePosition( tr.endpos );
 		info.SetDamageForce( vecDir * sqrt( flDamage ) );

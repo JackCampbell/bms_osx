@@ -1,6 +1,8 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
-// Purpose: Weapon pickups: give the weapon, or its ammo if the player has it.
+// Purpose: Weapon pickups (item_weapon_*): give the weapon, or its ammo if the player has it.
+//			To add one: a line in the list below, plus an entity in the .fgd. The order of the numbers there is
+//			item ID (sent in the item_pickup event), then ammo type (BMAmmoID, bms_shareddefs.h).
 //
 //=============================================================================//
 
@@ -30,6 +32,7 @@ extern ConVar sk_item_ammo_shotgun_pickup;
 extern ConVar sk_item_grenade_tripmine_pickup;
 extern ConVar sk_item_ammo_snark_pickup;
 
+// Multiplayer: Xen portal effect and sound when a weapon respawns
 static ConVar sv_mp_spawneffect_item( "sv_mp_spawneffect_item", "1", 0 );
 
 class CWeaponPickup : public CBasePickup
@@ -200,6 +203,7 @@ IMPLEMENT_WEAPON_PICKUP( CItem_weapon_assassin_glock, item_weapon_assassin_glock
 // Snark hive: can be shot, releasing live snarks
 //-----------------------------------------------------------------------------
 ConVar sk_item_weapon_snark_hive_health( "sk_item_weapon_snark_hive_health", "10", FCVAR_NOTIFY );
+// Trap: not the ammo you pick up (that is sk_item_ammo_snark_pickup) but the live snarks released when shot
 ConVar sk_item_weapon_snark_hive_pickup( "sk_item_weapon_snark_hive_pickup", "4", FCVAR_NOTIFY );
 
 class CItem_WeaponSnark : public CWeaponPickup

@@ -88,6 +88,7 @@ int CBlackMesaBaseDetonator::GetDangerSoundFlags( void ) const
 	return SOUND_DANGER | SOUND_CONTEXT_PLAYER_VEHICLE;
 }
 
+// Never called: Explode() uses GetDangerSoundFlags() too
 int CBlackMesaBaseDetonator::GetDangerSoundFlagsExplode( void ) const
 {
 	return SOUND_DANGER | SOUND_CONTEXT_EXPLOSION | SOUND_CONTEXT_PLAYER_VEHICLE;
@@ -128,6 +129,7 @@ void CBlackMesaBaseDetonator::DispatchExplosionFx( const Vector &vecOrigin, cons
 	te->Explosion( filter, -1.0, // don't apply cl_interp delay
 		&vecExplosionPos,
 		nModelIndex,
+		// scale of the fireball sprite
 		m_flDamageRadius * .03,
 		25,
 		TE_EXPLFLAG_NONE,
@@ -136,6 +138,7 @@ void CBlackMesaBaseDetonator::DispatchExplosionFx( const Vector &vecOrigin, cons
 		&vecNormal );
 }
 
+// Shot down = explodes. Only possible where the derived class sets DAMAGE_YES and a health value.
 void CBlackMesaBaseDetonator::Event_Killed( const CTakeDamageInfo &info )
 {
 	m_takedamage = DAMAGE_NO;
@@ -144,6 +147,7 @@ void CBlackMesaBaseDetonator::Event_Killed( const CTakeDamageInfo &info )
 	Detonate();
 }
 
+// Think function of everything that steers (rockets, energy balls). Runs 16 times a second.
 void CBlackMesaBaseDetonator::DetonateTrackThink( void )
 {
 	if ( !IsInWorld() )
@@ -208,6 +212,7 @@ void CBlackMesaBaseDetonator::DetonateTrackThink( void )
 #line 205
 }
 
+// Default think function, set by Init(): only the fuse, slowing down in water and warning NPCs
 void CBlackMesaBaseDetonator::DetonateThink( void )
 {
 	if ( !IsInWorld() )
@@ -234,6 +239,8 @@ void CBlackMesaBaseDetonator::DetonateThink( void )
 	if ( ShouldMakeDangerSound() )
 	{
 		int nSoundFlags = GetDangerSoundFlags();
+		// Placed half a second ahead. Its range is the current speed, so a resting grenade warns nobody.
+		// 0x40000000 has no name: npc_tentacle ignores sounds with it.
 		CSoundEnt::InsertSound( nSoundFlags | 0x40000000, GetAbsOrigin() + GetAbsVelocity() * 0.5, GetAbsVelocity().Length(), 0.0625f, this );
 	}
 
@@ -247,6 +254,7 @@ void CBlackMesaBaseDetonator::CalculateTrackVelocity( const Vector &vecDir, Vect
 	Vector vecCurDir = GetAbsVelocity().Normalized();
 #line 245
 
+	// Under water nothing that steers goes faster than 320 units/s
 	float flMaxSpeed = ( GetWaterLevel() == 3 ) ? 320.0f : m_flTrackMaxSpeed;
 
 	float flSpeed = MAX( 0.0f, gpGlobals->curtime - m_flCreationTime ) * m_flTrackAcceleration * flTickScale + m_flTrackInitialSpeed;
@@ -277,6 +285,7 @@ void CBlackMesaBaseDetonator::Detonate( void )
 
 	Explode( &tr );
 
+	// The screen only shakes on this path (fuse, shot down, triggered). Exploding on touch does not shake it.
 	if ( m_flShakeAmplitude )
 	{
 		float flRad = m_flShakeRadius;
@@ -285,6 +294,8 @@ void CBlackMesaBaseDetonator::Detonate( void )
 	}
 }
 
+// Where to steer: the entity from FindPotentialTarget(), else once the point given to Create() (only if
+// UseInitialTarget() says so), else straight ahead
 void CBlackMesaBaseDetonator::CalculateTrackTargetPosition( Vector &vecTarget )
 {
 	CBaseEntity *pTarget = FindPotentialTarget();
@@ -315,6 +326,7 @@ void CBlackMesaBaseDetonator::CalculateTrackTargetPosition( Vector &vecTarget )
 	}
 }
 
+// Passes through its thrower, triggers and other grenades. Touching the sky removes it without an explosion.
 void CBlackMesaBaseDetonator::ExplodeTouch( CBaseEntity *pOther )
 {
 	if ( pOther == GetThrower() )
@@ -451,6 +463,7 @@ void CBlackMesaBaseDetonator::Init( const Vector &vecVelocity, const Vector &vec
 		SetLocalAngularVelocity( QAngle( vecAngVelocity.x, vecAngVelocity.y, vecAngVelocity.z ) );
 	}
 
+	// The launch speed is also the start of the acceleration curve
 	m_flTrackInitialSpeed = vecVelocity.Length();
 
 	SetThrower( pThrower );
@@ -743,6 +756,7 @@ void CBlackMesaBaseDetonator::RemoveNotifier( CBaseEntity *pNotifier )
 CBlackMesaBaseDetonator::CBlackMesaBaseDetonator()
 {
 	m_bShouldAttempNearMiss = false;
+	// Defaults for a class that sets nothing itself
 	m_flDamage = 64.0f;
 	m_flDamageRadius = 128.0f;
 	m_nDamageType = 0;
@@ -771,6 +785,8 @@ void CBlackMesaBaseDetonator::AddNotifier( CBaseEntity *pNotifier )
 
 #else
 
+// Whoosh for the local player, once: when the next 200 units pass within 128 units of the player and the 400
+// units ahead are clear. Only mortar and tank shells switch it on (m_bShouldAttempNearMiss).
 void C_BlackMesaBaseDetonator::CheckNearMiss( void )
 {
 	C_BlackMesaPlayer *pPlayer = C_BlackMesaPlayer::GetLocalBlackMesaPlayer();

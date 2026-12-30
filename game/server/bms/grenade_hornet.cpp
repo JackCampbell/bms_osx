@@ -1,6 +1,7 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Hive hand / alien grunt hornets
+// Purpose: Hornets of the hive hand and the alien grunts. Three ways to fly: seeking a target, straight with some
+//			wobble (input DisableSeeking), or as a swarm that spirals forward (the SetSwarming... inputs).
 //
 //=============================================================================//
 
@@ -18,15 +19,19 @@
 
 extern ConVar skill;
 
+// Shipped (skill.cfg): lives 5 s, 10 damage within 30 units from the player, 9 within 25 from NPCs
 ConVar sk_detenator_hornet_fuse_time( "sk_detenator_hornet_fuse_time", "5", FCVAR_NOTIFY );
 ConVar sk_detenator_hornet_health( "sk_detenator_hornet_health", "1", FCVAR_NOTIFY );
 ConVar sk_detenator_hornet_track_max_distance( "sk_detenator_hornet_track_max_distance", "512", FCVAR_NOTIFY );
+// Does not speed it up (see CalculateHornetVelocity()): higher only means sharper turns
 ConVar sk_detenator_hornet_track_acceleration( "sk_detenator_hornet_track_acceleration", "300", FCVAR_NOTIFY );
 ConVar sk_detenator_hornet_track_drag( "sk_detenator_hornet_track_drag", "0.4", FCVAR_NOTIFY );
 ConVar sk_detenator_hornet_track_lock_dot( "sk_detenator_hornet_track_lock_dot", "0.2", FCVAR_NOTIFY );
 ConVar sk_detenator_hornet_track_lock_distance( "sk_detenator_hornet_track_lock_distance", "20", FCVAR_NOTIFY );
 ConVar sk_detenator_hornet_max_speed( "sk_detenator_hornet_max_speed", "800", FCVAR_NOTIFY );
+// Hardly matters: the first think already sets the maximum speed
 ConVar sk_detenator_hornet_intial_speed( "sk_detenator_hornet_intial_speed", "200", FCVAR_NOTIFY );
+// Wobble without a target: up to this many degrees per axis, every drunk_frequency seconds (shipped: 0.2)
 ConVar sk_detenator_hornet_drunk_degrees( "sk_detenator_hornet_drunk_degrees", "3", FCVAR_NOTIFY );
 ConVar sk_detenator_hornet_drunk_frequency( "sk_detenator_hornet_drunk_frequency", "0.05", FCVAR_NOTIFY );
 ConVar sk_detenator_hornet_autoaim_scale( "sk_detenator_hornet_autoaim_scale", "10", FCVAR_NOTIFY );
@@ -35,6 +40,7 @@ ConVar sk_detenator_hornet_plr_dmg_radius( "sk_detenator_hornet_plr_dmg_radius",
 ConVar sk_detenator_hornet_npc_dmg( "sk_detenator_hornet_npc_dmg", "4", FCVAR_NOTIFY );
 ConVar sk_detenator_hornet_npc_dmg_radius( "sk_detenator_hornet_npc_dmg_radius", "25", FCVAR_NOTIFY );
 ConVar sk_hornet_swarm_alive_period_trigonometrical_scale( "sk_hornet_swarm_alive_period_trigonometrical_scale", "2.0", 0 );
+// Swarm speeds in units/s, not in skill.cfg. The max_speed above does not limit a swarm.
 ConVar sk_hornet_swarm_forward_speed( "sk_hornet_swarm_forward_speed", "1280.0f", 0 );
 ConVar sk_hornet_swarm_side_speed( "sk_hornet_swarm_side_speed", "96.0", 0 );
 ConVar sk_hornet_swarm_forward_speed_dragging_factor( "sk_hornet_swarm_forward_speed_dragging_factor", "0.125", 0 );
@@ -107,6 +113,7 @@ private:
 
 		float flSpeed = vecVelocity.Length();
 		float flMaxSpeed = ( GetWaterLevel() == 3 ) ? 300.0f : m_flTrackMaxSpeed;
+		// Always flies at exactly the maximum speed, 300 under water
 		if ( flSpeed > 0.0f && ( flSpeed > flMaxSpeed || flSpeed < flMaxSpeed ) )
 		{
 			vecVelocity *= flMaxSpeed / flSpeed;
@@ -170,6 +177,7 @@ void CGrenade_Hornet::InputDisableSeeking( inputdata_t &inputdata )
 
 inline bool CGrenade_Hornet::ShouldMakeDangerSound( void ) const
 {
+	// Only about half of the bursting hornets make a sound that scares NPCs
 	return RandomFloat( 0.0f, 1.0f ) < 0.5625f;
 }
 
@@ -396,6 +404,8 @@ inline void CGrenade_Hornet::HornetTouch( CBaseEntity *pOther )
 		return;
 	}
 
+	// Trap: this explodes, and the code below then explodes it a second time. A hornet from an NPC deals its blast
+	// twice, unless it hit something its thrower does not hate while seeking.
 	if ( !IsThrownByPlayer() )
 	{
 		Detonate();
@@ -408,6 +418,7 @@ inline void CGrenade_Hornet::HornetTouch( CBaseEntity *pOther )
 			if ( !pOther->IsPlayer() )
 			{
 				Disposition_t nRelation = GetThrower()->IRelationType( pOther );
+				// Seeking hornets bounce off anything the thrower does not hate, walls included
 				if ( nRelation == D_FR || nRelation == D_NU || nRelation == D_LI )
 				{
 					Vector vecVelocity = GetAbsVelocity();
@@ -486,6 +497,8 @@ inline CBaseEntity *CGrenade_Hornet::FindPotentialTarget( void ) const
 				}
 			}
 
+			// Never seeks these. The checks below also rule out assassins on normal and hard, and targets on the other
+			// side of the water surface.
 			switch ( pCandidate->Classify() )
 			{
 			case CLASS_BARNACLE:
