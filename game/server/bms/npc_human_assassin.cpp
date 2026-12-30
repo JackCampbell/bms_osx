@@ -1,5 +1,15 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 
+// npc_human_assassin: black ops assassin with two pistols, who flips away when shot at and cloaks on hard.
+// Shipped values (skill.cfg):
+// - Health 42 (sk_human_assassin_health).
+// - Pistols: bursts of 8 shots 0.2 s apart, then 2 s rest, up to 512 units. Damage and spread come from npc_attack in
+//   weapon_assassin_glock.dmx (5 damage), not from sk_human_assassin_pistol_damage and _spread.
+// - Melee: within 75 units, 10 damage counted twice, see HandleAnimEvent().
+// - Flips up to 256 units aside or back when hurt by an enemy who faces the assassin, at most once a second.
+// - Takes cover when a player both is visible and faces the assassin, otherwise tries to flank.
+// - Cloak: only on hard (skill 3), or on any skill with sk_human_assassin_force_cloak 1.
+// - Drops one glock magazine on death (no weapon).
 #include "cbase.h"
 #include "particle_parse.h"
 #include "props.h"
@@ -23,6 +33,7 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
+// _damage and _spread are only read in FireBullets(), which the pistols never call. Edit weapon_assassin_glock.dmx.
 ConVar sk_human_assassin_pistol_damage( "sk_human_assassin_pistol_damage", "3", 0 );
 ConVar sk_human_assassin_pistol_spread( "sk_human_assassin_pistol_spread", "0.04362", 0 );
 ConVar sk_human_assassin_pistol_burstinterval( "sk_human_assassin_pistol_burstinterval", "0.15", 0 );
@@ -33,16 +44,18 @@ ConVar sk_human_assassin_melee_range( "sk_human_assassin_melee_range", "75", 0 )
 ConVar sk_human_assassin_melee_damage( "sk_human_assassin_melee_damage", "25", 0 );
 ConVar sk_human_assassin_melee_viewpunch( "sk_human_assassin_melee_viewpunch", "0", 0 );
 ConVar sk_human_assassin_health( "sk_human_assassin_health", "100", 0 );
-ConVar sk_human_assassin_flip_hratio( "sk_human_assassin_flip_hratio", "128", 0 );
+ConVar sk_human_assassin_flip_hratio( "sk_human_assassin_flip_hratio", "128", 0 );	// jump length per loop of the glide animation (looks only)
 ConVar sk_human_assassin_jump_rise( "sk_human_assassin_jump_rise", "300", 0 );
 ConVar sk_human_assassin_jump_distance( "sk_human_assassin_jump_distance", "756", 0 );
 ConVar sk_human_assassin_jump_drop( "sk_human_assassin_jump_drop", "756", 0 );
+// Time to fade back into the cloak after each of these. _damage and _shoot are seconds; _flip and _melee are multiples
+// of the jump or melee animation length.
 ConVar sk_human_assassin_decloak_damage( "sk_human_assassin_decloak_damage", "4", 0 );
 ConVar sk_human_assassin_decloak_flip( "sk_human_assassin_decloak_flip", "3", 0 );
 ConVar sk_human_assassin_decloak_melee( "sk_human_assassin_decloak_melee", "3", 0 );
 ConVar sk_human_assassin_decloak_shoot( "sk_human_assassin_decloak_shoot", "0.2", 0 );
 ConVar sk_human_assassin_force_cloak( "sk_human_assassin_force_cloak", "0", 0 );
-ConVar sk_human_assassin_use_voice( "sk_human_assassin_use_voice", "0", 0 );
+ConVar sk_human_assassin_use_voice( "sk_human_assassin_use_voice", "0", 0 );	// 0 = no spoken sentences, only pain and death sounds
 
 class CAI_AssassinMotor : public CAI_BlendedMotor
 {
@@ -85,6 +98,7 @@ enum
 
 enum
 {
+	// Set by CheckForceFlip() when there is room to flip away.
 	COND_ASSASSIN_FORCE_FLIP = LAST_SHARED_CONDITION,	// 0
 };
 
@@ -138,6 +152,8 @@ public:
 	void ShootDuringFlip();
 	bool IsFlipping() { return GetActivity() == ACT_ASSASSIN_FLIP_PISTOL_JUMP || GetActivity() == ACT_ASSASSIN_FLIP_PISTOL_GLIDE || GetActivity() == ACT_ASSASSIN_FLIP_PISTOL_LAND || GetActivity() == ACT_ASSASSIN_FLIP_PISTOL; }
 	bool CanFlipAlongPath();
+	// Shows the assassin and fades back to invisible over flDecloakTime seconds. bDecloak true caps repeated messages
+	// instead of restarting the time, see ReceiveMessage() in c_npc_human_assassin.cpp.
 	void Decloak( float flDecloakTime, bool bDecloak );
 	virtual int MeleeAttack1Conditions( float a0, float a1 );
 	virtual bool CreateBehaviors();
@@ -150,7 +166,7 @@ private:
 	CAI_StandoffBehavior	m_StandoffBehavior;	// 0x10b0
 	bool	m_bFireRight;	// 0x117c
 	char	m_pad_117d[3];
-	CHandle<CBaseCombatWeapon>	m_pSecondWeapon;	// 0x1180
+	CHandle<CBaseCombatWeapon>	m_pSecondWeapon;	// 0x1180	// left hand pistol, only for looks
 	float	m_flFlipTime;	// 0x1184
 	Vector	m_vFlipSpot;	// 0x1188
 	Vector	m_vFlipVelocity;	// 0x1194
@@ -222,6 +238,7 @@ inline int CAI_AssassinMotor::MoveJumpExecute()
 		float flGlideTime = m_flJumpTime - GetOuter()->SequenceDuration( GetOuter()->GetModelPtr(), GetOuter()->SelectWeightedSequence( (Activity)ACT_ASSASSIN_FLIP_PISTOL_JUMP ) );
 		float flGlideDuration = GetOuter()->SequenceDuration( GetOuter()->GetModelPtr(), GetOuter()->SelectWeightedSequence( (Activity)ACT_ASSASSIN_FLIP_PISTOL_GLIDE ) );
 #ifdef _MSC_VER
+		// Longer jumps spin more often: one glide loop per flip_hratio units, at least one.
 		float flLoops = std::max( floorf( fabsf( flGlideTime * m_vecJumpVelocity.z ) / sk_human_assassin_flip_hratio.GetFloat() ), 1.0f );
 #else
 		float flLoops = floorf( fabsf( flGlideTime * m_vecJumpVelocity.z ) / sk_human_assassin_flip_hratio.GetFloat() );
@@ -309,6 +326,7 @@ inline void CNPC_Human_Assassin::Spawn()
 
 	if ( GetActiveWeapon() )
 	{
+		// One weapon does all the shooting, so it holds the rounds of both pistols.
 		GetActiveWeapon()->m_iClip1 = GetActiveWeapon()->m_iClip1 * 2;
 		GetActiveWeapon()->m_fMaxRange1 = sk_human_assassin_pistol_range.GetFloat();
 
@@ -395,7 +413,7 @@ inline void CNPC_Human_Assassin::Event_Killed( const CTakeDamageInfo &info )
 		UTIL_Remove( m_pSecondWeapon );
 
 	Vector vecOrigin = GetAbsOrigin() + Vector( 0, 0, 48 );
-	CBaseEntity *pItem = CBaseEntity::CreateNoSpawn( ItemIDToClassname( 0 ), vecOrigin, GetAbsAngles(), NULL );
+	CBaseEntity *pItem = CBaseEntity::CreateNoSpawn( ItemIDToClassname( 0 ), vecOrigin, GetAbsAngles(), NULL );	// 0 = item_ammo_glock
 	if ( pItem )
 	{
 		pItem->AddSpawnFlags( SF_NORESPAWN );
@@ -412,6 +430,7 @@ inline void CNPC_Human_Assassin::Event_Killed( const CTakeDamageInfo &info )
 	BaseClass::Event_Killed( info );
 }
 
+// Not reached by the pistols: weapons shoot through FireWeaponBullets() (te_bullet.cpp).
 inline void CNPC_Human_Assassin::FireBullets( const FireBulletsInfo_t &info )
 {
 	FireBulletsInfo_t modinfo = info;
@@ -439,6 +458,7 @@ inline float CNPC_Human_Assassin::GetIdealSpeed() const
 #else
 	if ( activity == ACT_RUN_AIM_PISTOL || activity == ACT_RUN )
 #endif
+		// Runs at 75% of the speed built into the run animation.
 		return BaseClass::GetIdealSpeed() * 0.75f;
 
 	return BaseClass::GetIdealSpeed();
@@ -461,6 +481,7 @@ inline void CNPC_Human_Assassin::HandleAnimEvent( animevent_t *pEvent )
 		CBaseEntity *pHurt = CheckTraceHullAttack( sk_human_assassin_melee_range.GetFloat(), Vector( -20, -20, -20 ), Vector( 20, 20, 20 ), sk_human_assassin_melee_damage.GetFloat(), DMG_SLASH );
 		if ( pHurt )
 		{
+			// CheckTraceHullAttack() already dealt this damage, so every hit counts twice (2 x 10 shipped).
 			CTakeDamageInfo info( this, this, sk_human_assassin_melee_damage.GetFloat(), DMG_SLASH );
 			CalculateMeleeDamageForce( &info, GetAbsVelocity(), pHurt->GetAbsOrigin() );
 			pHurt->TakeDamage( info );
@@ -469,13 +490,14 @@ inline void CNPC_Human_Assassin::HandleAnimEvent( animevent_t *pEvent )
 			{
 				Vector vecForward;
 				GetVectors( &vecForward, NULL, NULL );
-				vecForward *= 400;
+				vecForward *= 400;						// pushes the player 400 units/s away
 
 				pHurt->ViewPunch( UTIL_QAngleFromConVar( sk_human_assassin_melee_viewpunch ) );
 				pHurt->VelocityPunch( vecForward + Vector( 0, 0, 32 ) );
 			}
 		}
 	}
+	// Picks the hand for the next shot's start point and muzzle flash; it doesn't fire.
 	else if ( nEvent == AE_PISTOL_FIRE_RIGHT || nEvent == AE_PISTOL_FIRE_LEFT )
 	{
 		m_bFireRight = ( nEvent == AE_PISTOL_FIRE_RIGHT );
@@ -553,6 +575,8 @@ inline void CNPC_Human_Assassin::GatherConditions()
 	CheckForceFlip();
 }
 
+// Hurt by an enemy who faces the assassin: look for a clear 256 unit jump, first back and to the side, then straight
+// sideways. The one second cooldown starts even when no direction is free.
 inline void CNPC_Human_Assassin::CheckForceFlip()
 {
 	ClearCondition( COND_ASSASSIN_FORCE_FLIP );
@@ -607,6 +631,8 @@ inline void CNPC_Human_Assassin::PrescheduleThink()
 	m_Sentences.UpdateSentenceQueue();
 }
 
+// In combat, in this order: melee, flip away, take cover if a visible player faces the assassin, then the engine
+// default, whose chase and find-a-shot schedules become a flank run (see TranslateSchedule()).
 inline int CNPC_Human_Assassin::SelectSchedule()
 {
 	if ( !BehaviorSelectSchedule() )
@@ -656,6 +682,7 @@ inline bool CNPC_Human_Assassin::CanFlipAlongPath()
 {
 	if ( !HasCondition( COND_ENEMY_FACING_ME ) )
 		return false;
+	// 1 in 6 chance, and only when 240 units or more of path are left and the next 172 are clear.
 	if ( RandomInt( 0, 5 ) != 5 )
 		return false;
 	if ( GetNavigator()->GetPathDistanceToGoal() < 240.0f )
@@ -685,6 +712,7 @@ inline void CNPC_Human_Assassin::StartTask( const Task_t *pTask )
 			ClearHintNode();
 			Vector coverPos = vec3_invalid;
 
+			// Runs far: cover at least 1024 units from here, then at least 512, then a spot to the side.
 			if ( !GetTacticalServices()->FindCoverPos( pEntity->GetAbsOrigin(), pEntity->EyePosition(), 1024, FLT_MAX, &coverPos ) )
 			{
 				if ( !GetTacticalServices()->FindCoverPos( pEntity->GetAbsOrigin(), pEntity->EyePosition(), 512, FLT_MAX, &coverPos ) )
@@ -784,6 +812,7 @@ inline void CNPC_Human_Assassin::RunTask( const Task_t *pTask )
 	ShootDuringFlip();
 }
 
+// Keeps firing in mid-flip, with the same burst timing and range as on the ground.
 inline void CNPC_Human_Assassin::ShootDuringFlip()
 {
 	if ( !IsFlipping() )
@@ -890,6 +919,7 @@ inline void CNPC_Human_Assassin::FoundEnemySound()
 inline bool CNPC_Human_Assassin::ShouldPlayIdleSound()
 {
 	if ( ( m_NPCState == NPC_STATE_IDLE || m_NPCState == NPC_STATE_ALERT || m_NPCState == NPC_STATE_COMBAT ) &&
+		// 1% chance per AI think.
 		random->RandomInt( 0, 99 ) == 0 && !HasSpawnFlags( SF_NPC_GAG ) )
 	{
 		return true;
@@ -914,6 +944,7 @@ inline float CNPC_Human_Assassin::GetMaxJumpSpeed() const
 
 inline float CNPC_Human_Assassin::GetJumpGravity() const
 {
+	// Double gravity makes the flips short and fast.
 	return 2.0f;
 }
 

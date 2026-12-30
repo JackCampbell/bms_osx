@@ -1,5 +1,7 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 
+// npc_human_grunt: the ordinary marine. All the fighting code is in ai_basemarine.cpp; this file only sets the
+// health (sk_human_grunt_health, 60 shipped, skill.cfg) and the head of shotgun marines.
 #include "cbase.h"
 #include "ai_basemarine.h"
 
@@ -38,6 +40,7 @@ void CNPC_Human_Grunt::PostNPCInit()
 {
 	if ( GetActiveWeapon() && GetActiveWeapon()->ClassMatches( "weapon_shotgun" ) )
 	{
+		// Marines with a shotgun always get head 2.
 		int iHead = FindBodygroupByName( "head" );
 		if ( iHead >= 0 )
 		{

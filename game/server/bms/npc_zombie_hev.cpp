@@ -1,6 +1,10 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Zombified HEV scientist with a helmet flashlight.
+// Purpose: Zombified HEV scientist with a helmet flashlight. The rest of the behaviour is in ai_basezombie.cpp.
+//			Shipped (skill.cfg): 120 health, all *_dmg_scale cvars 1 (no change).
+//			- Armor: hits to the body, arms and legs do 5% damage, hits to the head 250%.
+//			- The headcrab never comes off when the zombie is shot or blown up.
+//			- Keyvalues: flashlight_status 0/1, FlashLight_Shadows 0/1. Input: SetFlashLightState 0/1.
 //
 //=============================================================================//
 
@@ -18,6 +22,7 @@
 #define ZOMBIE_HEV_FLASHLIGHT	"effects/lensflare/interdimensional_4_ray.vmt"
 
 ConVar sk_zombie_hev_health( "sk_zombie_hev_health", "0" );
+// Not used: this zombie has no GetClawAttackRange() of its own, so its claws reach 55 units (ZOMBIE_MELEE_REACH).
 ConVar sk_zombie_hev_melee_range( "sk_zombie_hev_melee_range", "0" );
 ConVar sk_zombie_hev_bullet_dmg_scale( "sk_zombie_hev_bullet_dmg_scale", "0" );
 ConVar sk_zombie_hev_357_dmg_scale( "sk_zombie_hev_357_dmg_scale", "0" );
@@ -112,6 +117,7 @@ inline void CNPC_Zombie_Hev::Spawn( void )
 	SetHealth( sk_zombie_hev_health.GetInt() );
 	SetMaxHealth( sk_zombie_hev_health.GetInt() );
 
+	// Sees 78 degrees to each side.
 	m_flFieldOfView = 0.2f;
 
 	BaseClass::Spawn();
@@ -213,10 +219,12 @@ inline float CNPC_Zombie_Hev::GetHitgroupDamageMultiplier( int iHitGroup, const 
 {
 	if ( iHitGroup == HITGROUP_HEAD )
 	{
+		// The HEV suit effect (blood_HEV_01), only on head hits.
 		UTIL_BloodImpact( info.GetDamagePosition(), m_vecLastHitDir, BLOOD_COLOR_MECH, 50 );
 		return 2.5f;
 	}
 
+	// Body shots do 5%, and bullets are then halved again in ai_basezombie.cpp.
 	return 0.05f;
 }
 
@@ -233,6 +241,7 @@ inline void CNPC_Zombie_Hev::Event_Killed( const CTakeDamageInfo &info )
 //-----------------------------------------------------------------------------
 inline bool CNPC_Zombie_Hev::HandleInteraction( int interactionType, void *data, CBaseCombatCharacter *sourceEnt )
 {
+	// Being grabbed by a barnacle turns the flashlight off for good (until the input turns it on).
 	if ( interactionType == g_interactionBarnacleVictimGrab )
 	{
 		m_flashlightStatusNetwork = 0;
@@ -255,7 +264,7 @@ inline void CNPC_Zombie_Hev::IdleSound( void )
 //-----------------------------------------------------------------------------
 inline bool CNPC_Zombie_Hev::ShouldPlayIdleSound( void )
 {
-	return !HasSpawnFlags( SF_NPC_GAG ) && RandomInt( 0, 99 ) == 0;
+	return !HasSpawnFlags( SF_NPC_GAG ) && RandomInt( 0, 99 ) == 0;	// 1% chance per AI think
 }
 
 //-----------------------------------------------------------------------------

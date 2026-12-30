@@ -1,6 +1,12 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Base class of the deployable gun turrets
+// Purpose: Base class of the gun turrets, npc_sentry_ground and npc_sentry_ceiling
+//
+// "Deployed" means switched on. A deployed sentry waits folded up until it sees an enemy or is hurt, opens half a second
+// later and fires. Without an enemy it sweeps the area, folds up and waits again. A retired sentry does nothing.
+// Bullets do 4 damage (sk_dmg_sentry in skill.cfg). The fire rate is set in OnUpdateShotRegulator below.
+// The model needs attachments "muzzle", "laser" and "smoke" and pose parameters "aim_pitch" and "aim_yaw". The range of
+// these two is also the area the sentry can see.
 //
 //=============================================================================//
 
@@ -54,6 +60,7 @@ END_DATADESC()
 //-----------------------------------------------------------------------------
 Class_T CAI_BaseSentry::Classify()
 {
+	// Other NPCs ignore a retired sentry.
 	return IsDeployed() ? CLASS_MACHINE : CLASS_NONE;
 }
 
@@ -78,6 +85,7 @@ void CAI_BaseSentry::MakeTracer( const Vector &vecTracerSrc, const trace_t &tr, 
 
 void CAI_BaseSentry::OnUpdateShotRegulator()
 {
+	// Bursts of 8-16 shots, 10 shots a second, 0.15-0.3 seconds between bursts. Each shot is two bullets.
 	GetShotRegulator()->SetBurstInterval( 0.1, 0.1 );
 	GetShotRegulator()->SetBurstShotCountRange( 8, 16 );
 	GetShotRegulator()->SetRestInterval( 0.15, 0.3 );
@@ -85,6 +93,7 @@ void CAI_BaseSentry::OnUpdateShotRegulator()
 
 //-----------------------------------------------------------------------------
 //-----------------------------------------------------------------------------
+// REDEPLOY waits 0.5 seconds before the gun opens.
 int CAI_BaseSentry::SelectSchedule()
 {
 	if ( m_lifeState == LIFE_ALIVE && m_bDeployed )
@@ -153,6 +162,7 @@ void CAI_BaseSentry::Spawn()
 
 	SetActivity( ACT_SENTRY_CLOSED_IDLE );
 
+	// All around: FInViewCone limits the view to the range of the aim pose parameters instead.
 	m_flFieldOfView = -1.0f;
 
 	SetState( NPC_STATE_IDLE );
@@ -203,6 +213,7 @@ void CAI_BaseSentry::AimGun( float flInterval )
 
 	float flPitch = GetPoseParameter( m_iPitch );
 	float flYaw = GetPoseParameter( m_iYaw );
+	// GetMotorSpeed is in degrees per second.
 	float flSpeed = GetMotorSpeed() * flInterval;
 
 	m_angDelta.x = AngleDistance( clamp( m_angLocalTarget.x, m_flMinPitch, m_flMaxPitch ), flPitch );
@@ -292,6 +303,7 @@ bool CAI_BaseSentry::HandleInteraction( int interactionType, void *data, CBaseCo
 
 bool CAI_BaseSentry::IsValidEnemy( CBaseEntity *pEnemy )
 {
+	// Sees and shoots at enemies behind glass.
 	if ( !BaseClass::FInViewCone( pEnemy ) || !FVisible( pEnemy, MASK_SHOT & ~CONTENTS_WINDOW ) )
 		return false;
 
@@ -337,6 +349,7 @@ void CAI_BaseSentry::Activate()
 
 void CAI_BaseSentry::RemoveIgnoredConditions()
 {
+	// Can't notice enemies while it folds up.
 	if ( m_lifeState != LIFE_ALIVE || !m_bDeployed || GetActivity() == ACT_SENTRY_CLOSE )
 	{
 		ClearCondition( COND_NEW_ENEMY );
@@ -400,6 +413,7 @@ void CAI_BaseSentry::RunTask( const Task_t *pTask )
 			if ( pEnemy )
 			{
 				Vector vecPredicted;
+				// Aims where the enemy will be in 0.15 seconds.
 				UTIL_PredictedPosition( pEnemy, 0.15, &vecPredicted );
 
 				Vector vecOffset = pEnemy->BodyTarget( EyePosition(), false ) - pEnemy->GetAbsOrigin();
@@ -407,6 +421,7 @@ void CAI_BaseSentry::RunTask( const Task_t *pTask )
 				VectorAngles( vecTarget, m_angWorldTarget );
 				m_angLocalTarget = TransformAnglesToLocalSpace( m_angWorldTarget, EntityToWorldTransform() );
 
+				// Keeps firing at the last position for 1-2.5 seconds after the enemy is gone.
 				m_flTargetExpiry = gpGlobals->curtime + RandomFloat( 1.0, 2.5 );
 			}
 			else if ( gpGlobals->curtime > m_flTargetExpiry )
@@ -458,6 +473,7 @@ void CAI_BaseSentry::StartTask( const Task_t *pTask )
 
 	case TASK_SENTRY_SCAN:
 		m_angDelta.Invalidate();
+		// flTaskData is the yaw to turn to: the scan schedules use 90 and -90 degrees.
 		m_angLocalTarget.Init( GetScanPitch(), pTask->flTaskData, 0 );
 		break;
 
@@ -502,6 +518,8 @@ void CAI_BaseSentry::NPCThink()
 
 	if ( GetTask() && GetTask()->iTask == TASK_SENTRY_TARGET )
 	if ( !HasSpawnFlags( SF_SENTRY_NO_SHOOTING ) && GetShotRegulator()->ShouldShoot() )
+	// Fires once the barrel is within 8 degrees of the target. The bullets leave towards the target itself, not where the
+	// barrel points.
 	if ( m_angDelta.Length() < 8 )
 	{
 		DoMuzzleFlash();
@@ -521,6 +539,7 @@ void CAI_BaseSentry::NPCThink()
 		info.m_vecSpread = GetAttackSpread( NULL, NULL );
 		FireBullets( info );
 
+		// Only a hacked npc_sentry_ground can run out of ammo.
 		RemoveAmmo( 1, m_iAmmoType );
 		GetShotRegulator()->OnFiredWeapon();
 	}

@@ -1,6 +1,17 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Base class of the human military NPCs (HECU marines)
+// Purpose: Everything the HECU marines share: npc_human_grunt, _grenadier, _medic and _commander.
+//			Their own files hold little more than health. npc_hecu_marine.cpp is a different, unrelated NPC.
+//
+//			Gun		MP5 up to 2048 units, shotgun 24 to 512 (set in the weapon's constructor). Damage, spread
+//					and burst size are "npc_attack" in the weapon's .dmx. Reloading is free: ammo never runs out.
+//			Kick	within 56 units, up to 37.5 degrees off centre: npc_marines_melee_dmg, 20 shipped (skill.cfg)
+//			Frag	within 1536 units, if no squadmate is within 250 of the target. 60 damage, 200 radius
+//					(sk_detenator_frag_npc_*, skill.cfg)
+//			MP5 grenade	commander only, 256 to 2048 units. Same damage as the player's (sk_detenator_mp5_plr_*)
+//
+//			SelectSchedule() decides what to do and TranslateSchedule() picks the variant, with a lot of dice
+//			rolls. "Cat and mouse" is the usual fallback: step out of the enemy's sight, wait, shoot when lined up.
 //
 //=============================================================================//
 
@@ -59,25 +70,26 @@ FORCEINLINE bool IsValidPoint( const Vector &v ) { return v.IsValid(); }
 
 
 
+// cfg/skill.cfg sets the melee, crouch and movement values, so changing their defaults here does nothing
 ConVar npc_marines_melee_dmg( "npc_marines_melee_dmg", "0", 0 );
 ConVar npc_marines_melee_viewpunch( "npc_marines_melee_viewpunch", "0", 0 );
-ConVar npc_marines_crouch( "npc_marines_crouch", "1", 0 );
-ConVar npc_marines_crouch_delay( "npc_marines_crouch_delay", "5", 0 );
-ConVar npc_marines_crouch_min_dist( "npc_marines_crouch_min_dist", "360", 0 );
-ConVar npc_marines_crouch_min_health( "npc_marines_crouch_min_health", "15", 0 );
-ConVar npc_marines_movement_speed( "npc_marines_movement_speed", "1.0", 0 );
-ConVar npc_marines_grenade_throw_speed( "npc_marines_grenade_throw_speed", "650", 0 );
-ConVar npc_marines_grenade_throw_timer( "npc_marines_grenade_throw_timer", "3.5", 0 );
-ConVar npc_marines_grenade_flush_time( "npc_marines_grenade_flush_time", "3.0", 0 );
-ConVar npc_marines_grenade_throw_dist( "npc_marines_grenade_throw_dist", "256", 0 );
-ConVar npc_marines_min_grenade_clear_dist( "npc_marines_min_grenade_clear_dist", "250", 0 );
-ConVar npc_marines_detenator_mp5_airspeed( "npc_marines_detenator_mp5_airspeed", "650", 0 );
-ConVar npc_marines_limp_health( "npc_marines_limp_health", "20", 0 );
-ConVar npc_marines_max_concurrent_charges( "npc_marines_max_concurrent_charges", "2", 0 );
-ConVar npc_marines_time_between_charges( "npc_marines_time_between_charges", "5", 0 );
+ConVar npc_marines_crouch( "npc_marines_crouch", "1", 0 );	// not read by any code
+ConVar npc_marines_crouch_delay( "npc_marines_crouch_delay", "5", 0 );	// not read by any code
+ConVar npc_marines_crouch_min_dist( "npc_marines_crouch_min_dist", "360", 0 );	// only crouches to shoot if the enemy is further than this
+ConVar npc_marines_crouch_min_health( "npc_marines_crouch_min_health", "15", 0 );	// not read by any code
+ConVar npc_marines_movement_speed( "npc_marines_movement_speed", "1.0", 0 );	// multiplies walk and run speed; 1.25 shipped (skill.cfg)
+ConVar npc_marines_grenade_throw_speed( "npc_marines_grenade_throw_speed", "650", 0 );	// units/s; if that can't reach, a high toss is tried
+ConVar npc_marines_grenade_throw_timer( "npc_marines_grenade_throw_timer", "3.5", 0 );	// fuse, seconds from the throw
+ConVar npc_marines_grenade_flush_time( "npc_marines_grenade_flush_time", "3.0", 0 );	// flushes out an enemy lost from sight for at most this long...
+ConVar npc_marines_grenade_throw_dist( "npc_marines_grenade_throw_dist", "256", 0 );	// ...who is still this close to where they were last seen. Not the throwing range.
+ConVar npc_marines_min_grenade_clear_dist( "npc_marines_min_grenade_clear_dist", "250", 0 );	// no frag if a squadmate is this close to the target
+ConVar npc_marines_detenator_mp5_airspeed( "npc_marines_detenator_mp5_airspeed", "650", 0 );	// units/s of the commander's MP5 grenade
+ConVar npc_marines_limp_health( "npc_marines_limp_health", "20", 0 );	// not read by any code
+ConVar npc_marines_max_concurrent_charges( "npc_marines_max_concurrent_charges", "2", 0 );	// not read by any code
+ConVar npc_marines_time_between_charges( "npc_marines_time_between_charges", "5", 0 );	// not read by any code
 
 //-----------------------------------------------------------------------------
-// Marines that are currently charging their enemy
+// Meant to limit how many marines charge at once. Nothing ever adds a marine to the list, so it has no effect.
 //-----------------------------------------------------------------------------
 class CAI_MarineChargeManager : public CAutoGameSystem
 {
@@ -113,9 +125,9 @@ int	g_interactionCombineBash		= 0; // melee bash attack
 //=========================================================
 #define COMBINE_AE_RELOAD			( 2 )
 #define COMBINE_AE_KICK				( 3 )
-#define COMBINE_AE_AIM				( 4 )
+#define COMBINE_AE_AIM				( 4 )				// really the commander's MP5 grenade shot
 #define COMBINE_AE_GREN_TOSS		( 7 )
-#define COMBINE_AE_GREN_LAUNCH		( 8 )
+#define COMBINE_AE_GREN_LAUNCH		( 8 )				// needs a "weapon_grenadelauncher", which the game doesn't have
 #define COMBINE_AE_GREN_DROP		( 9 )
 #define COMBINE_AE_CAUGHT_ENEMY		( 10) // grunt established sight with an enemy (player only) that had previously eluded the squad.
 
@@ -137,12 +149,13 @@ Activity ACT_WALK_MARCH;
 // -----------------------------------------------
 enum SquadSlot_T
 {	
-	SQUAD_SLOT_GRENADE1 = LAST_SHARED_SQUADSLOT,
-	SQUAD_SLOT_GRENADE2,
-	SQUAD_SLOT_ATTACK_OCCLUDER,
-	SQUAD_SLOT_OVERWATCH,
+	SQUAD_SLOT_GRENADE1 = LAST_SHARED_SQUADSLOT,		// one frag thrower at a time per squad
+	SQUAD_SLOT_GRENADE2,								// never taken
+	SQUAD_SLOT_ATTACK_OCCLUDER,							// shooting at breakable cover
+	SQUAD_SLOT_OVERWATCH,								// waiting for a turn while others hold the attack slots
 };
 
+// These change nothing: no code picks a schedule by variant, and Spawn() overwrites the map's "tacticalvariant" value
 enum TacticalVariant_T
 {
 	TACTICAL_VARIANT_DEFAULT = 0,
@@ -154,11 +167,11 @@ enum TacticalVariant_T
 #define bits_MEMORY_PAIN_HEAVY_SOUND		bits_MEMORY_CUSTOM2
 #define bits_MEMORY_PLAYER_HURT				bits_MEMORY_CUSTOM3
 
-#define SF_MARINE_NO_LOOK				( 1 << 16 )
-#define SF_MARINE_KEEP_SPAWN_WEAPON		( 1 << 15 )
-#define SF_MARINE_NO_FREEMAN_LINES		( 1 << 18 )
+#define SF_MARINE_NO_LOOK				( 1 << 16 )		// 65536: takes no enemies from squadmates, loses one that eluded the squad; LookOff/LookOn inputs
+#define SF_MARINE_KEEP_SPAWN_WEAPON		( 1 << 15 )		// 32768: skips SelectWeapon(), which is what hands a grenadier the RPG
+#define SF_MARINE_NO_FREEMAN_LINES		( 1 << 18 )		// 262144: sets response criterion "freemanlines" to 0
 
-#define MARINE_EXPRESSIONS_PER_STATE	1
+#define MARINE_EXPRESSIONS_PER_STATE	1				// so every state uses the first scene, the idle one
 
 const char *MarineExpressions[] =
 {
@@ -167,6 +180,8 @@ const char *MarineExpressions[] =
 	"scenes/Expressions/colleague_angry_combat_01.vcd",
 };
 
+// Times are minimum/maximum seconds: for the category (all marines), the category (this marine), then the concept
+// (all marines). For the concept only the minimum is used. What is said is in scripts/talker/npc_human_*.txt.
 ConceptInfo_t HGRUNT_CONCEPT_INFO[] =
 {
 	{ "TLK_HG_GREN",		SPEECH_IMPORTANT,	-1, -1, -1, -1,  5,  7, AICF_DEFAULT,			},
@@ -202,11 +217,11 @@ BEGIN_DATADESC( CAI_BaseMarine )	// base CAI_PlayerAlly
 	DEFINE_FIELD( m_flShotDelay, FIELD_FLOAT ),	// +0x1178
 	DEFINE_FIELD( m_flStopMoveShootTime, FIELD_TIME ),	// +0x117c
 	DEFINE_FIELD( m_flStopAttackingTime, FIELD_TIME ),	// +0x1184
-	DEFINE_KEYFIELD( m_iNumGrenades, FIELD_INTEGER, "NumGrenades" ),	// +0x1180
+	DEFINE_KEYFIELD( m_iNumGrenades, FIELD_INTEGER, "NumGrenades" ),	// +0x1180	// below 0 = 32767; Spawn() may add 0 to 3
 	DEFINE_FIELD( m_iLastAnimEventHandled, FIELD_INTEGER ),	// +0x1488
 	DEFINE_FIELD( m_vecAlternativeFireTarget, FIELD_VECTOR ),	// +0x148c
-	DEFINE_KEYFIELD( m_iTacticalVariant, FIELD_INTEGER, "tacticalvariant" ),	// +0x1498
-	DEFINE_KEYFIELD( m_iPathfindingVariant, FIELD_INTEGER, "pathfindingvariant" ),	// +0x149c
+	DEFINE_KEYFIELD( m_iTacticalVariant, FIELD_INTEGER, "tacticalvariant" ),	// +0x1498	// ignored, Spawn() overwrites it
+	DEFINE_KEYFIELD( m_iPathfindingVariant, FIELD_INTEGER, "pathfindingvariant" ),	// +0x149c	// not used
 	DEFINE_FIELD( m_flLastMovementTagTime, FIELD_TIME ),	// +0x1484
 	DEFINE_INPUTFUNC( FIELD_VOID, "LookOff", InputLookOff ),
 	DEFINE_INPUTFUNC( FIELD_VOID, "LookOn", InputLookOn ),
@@ -341,6 +356,7 @@ float CAI_BaseMarine::GetIdealAccel() const
 	return GetIdealSpeed() * 2.0f;
 }
 
+// Seconds before reacting to an enemy: 0.375 to 0.75, half of that when already alert
 float CAI_BaseMarine::GetReactionDelay( CBaseEntity *pEnemy )
 {
 	float flScale = ( m_NPCState == NPC_STATE_ALERT || m_NPCState == NPC_STATE_COMBAT ) ? 0.5f : 1.0f;
@@ -462,6 +478,9 @@ bool CAI_BaseMarine::HandleInteraction(int interactionType, void *data, CBaseCom
 	return BaseClass::HandleInteraction( interactionType, data, sourceEnt );
 }
 
+// Makes paths avoid open ground. A node costs up to 4096 units extra if the enemy is close and looking at it
+// (0.375 of that for enemies other than the current one), and the worst nodes are often refused completely.
+// Nodes in front of a squadmate within 512 units cost up to 512 more, which keeps them out of each other's fire.
 bool CAI_BaseMarine::MovementCost( int moveType, const Vector &vecStart, const Vector &vecEnd, int iSrcNode, int iDestNode, float *pCost )
 {
 	BaseClass::MovementCost( moveType, vecStart, vecEnd, iSrcNode, iDestNode, pCost );
@@ -548,6 +567,7 @@ bool CAI_BaseMarine::AllowPathSimplification()
 
 void CAI_BaseMarine::SetCondition( int iCondition )
 {
+	// For 3 to 7.5 seconds after dodging one grenade, the marine doesn't notice another
 	if ( m_flNextCareAboutIncomingDangerTime > gpGlobals->curtime && iCondition == COND_HEAR_DANGER )
 		return;
 
@@ -779,6 +799,8 @@ void CAI_BaseMarine::OnEndMoveAndShoot()
 	VacateStrategySlot();
 }
 
+// Only "weapon_mp5" and "weapon_shotgun" are accepted as additionalequipment, plus "weapon_rpg" for a grenadier.
+// Anything else gives one of the first two at random. Commanders and medics always get the MP5.
 void CAI_BaseMarine::ChooseWeapon()
 {
 	m_iszWeaponChoice = AllocPooledString( RandomFloat( 0.0f, 1.0f ) < 0.5f ? "weapon_mp5" : "weapon_shotgun" );
@@ -820,6 +842,7 @@ int CAI_BaseMarine::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 	return nResult;
 }
 
+// Shotgun marines use the _sg version of the model. A custom model is left alone.
 void CAI_BaseMarine::SelectModel()
 {
 	bool bShotgun = !strcmp( STRING( m_iszWeaponChoice ), "weapon_shotgun" );
@@ -850,6 +873,7 @@ void CAI_BaseMarine::SelectModel()
 	}
 }
 
+// Replaces the weapon NPCInit() already gave. Overridden by the grenadier.
 void CAI_BaseMarine::SelectWeapon()
 {
 	CBaseCombatWeapon *pWeapon = GetActiveWeapon();
@@ -891,6 +915,7 @@ void CAI_BaseMarine::IdleSound( void )
 			switch (random->RandomInt(0, 2))
 			{
 			case 0: // check in
+				// scripts/talker has no TLK_HG_CHECK lines, so this case does nothing
 				if ( SpeakIfAllowed( "TLK_HG_CHECK" ) )
 				{
 					g_fCombineQuestion = 1;
@@ -966,6 +991,7 @@ bool CAI_BaseMarine::BecomeRagdoll( const CTakeDamageInfo &info, const Vector &f
 	if ( !CanBecomeRagdoll() )
 		return false;
 
+	// A marine who dies burning leaves this charred corpse, whatever its model was
 	if ( IsOnFire() )
 	{
 		SetModelName( AllocPooledString( "models/humans/charple01.mdl" ) );
@@ -979,6 +1005,8 @@ bool CAI_BaseMarine::BecomeRagdoll( const CTakeDamageInfo &info, const Vector &f
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
+// Works without any grenades left and at any distance, but not during a scripted sequence. A commander fires an
+// MP5 grenade instead. If the target can't be hit from here, the marine first runs to a place that can see it.
 void CAI_BaseMarine::InputThrowGrenadeAtTarget( inputdata_t &inputdata )
 {
 	// Ignore if we're inside a scripted sequence
@@ -1219,6 +1247,7 @@ void CAI_BaseMarine::Spawn( void )
 	if ( m_iNumGrenades < 0 )
 		m_iNumGrenades = 0x7fff;
 
+	// 37.5% chance on easy, 50% on normal, 62.5% on hard of 0 to 3 extra frags. Commanders count as grenadiers too.
 	if ( RandomFloat( 0.0f, 1.0f ) < ( g_pGameRules->GetSkillLevel() - 1 ) * 0.125f + 0.375f )
 		m_iNumGrenades += RandomInt( 0, 3 );
 
@@ -1256,8 +1285,8 @@ void CAI_BaseMarine::TaskFail( const char *pszGeneralFailText )
 
 //-----------------------------------------------------------------------------
 // Purpose: For innate melee attack
-// Input  :
-// Output :
+// Input  : flDot - 0.793 = 37.5 degrees off centre. The enemy's feet must also be within 64 units of height.
+// Output : COND_CAN_MELEE_ATTACK1; TranslateSchedule() then turns half the kicks into cat and mouse
 //-----------------------------------------------------------------------------
 int CAI_BaseMarine::MeleeAttack1Conditions ( float flDot, float flDist )
 {
@@ -1353,6 +1382,7 @@ void CAI_BaseMarine::Event_Killed( const CTakeDamageInfo &info )
 #endif
 
 	CTakeDamageInfo newInfo = info;
+	// Marine bodies fly 1 to 4 times further than the damage asked for
 	newInfo.SetDamageForce( newInfo.GetDamageForce() * RandomFloat( 1.0f, 4.0f ) );
 
 
@@ -1615,7 +1645,8 @@ void CAI_BaseMarine::AnnounceEnemyKill( CBaseEntity *pEnemy )
 }
 
 //-----------------------------------------------------------------------------
-// Select attack schedules
+// Kick if possible. Shoot if one of the squad's two attack slots is free, or else throw a frag, or else move.
+// If the enemy just went out of sight, flush them out with a frag or shoot at the thing they hide behind.
 //-----------------------------------------------------------------------------
 int CAI_BaseMarine::SelectScheduleAttack()
 {
@@ -1625,6 +1656,7 @@ int CAI_BaseMarine::SelectScheduleAttack()
 		return SCHED_MELEE_ATTACK1;
 	}
 
+	// Never true here: the ground sentry is npc_sentry_ground
 	// If I'm fighting a turret, I can't really hurt it with bullets, so become grenade happy.
 	if ( GetEnemy() && GetEnemy()->Classify() == CLASS_UNKNOWN_20 && FClassnameIs(GetEnemy(), "npc_turret_floor") )
 	{
@@ -1711,6 +1743,8 @@ int CAI_BaseMarine::SelectScheduleAttack()
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
+// In order: a new enemy (the first to see them shoots; others throw a frag if possible, or move), empty gun: reload,
+// light damage: 50% crouch if they can still shoot from there, else cover. Then SelectScheduleAttack().
 int CAI_BaseMarine::SelectCombatSchedule()
 {
 	// -----------
@@ -1883,6 +1917,7 @@ int CAI_BaseMarine::SelectCombatSchedule()
 // Purpose: Check the innate weapon LOS for an owner at an arbitrary position
 //			If bSetConditions is true, LOS related conditions will also be set
 //-----------------------------------------------------------------------------
+// Works out the throw and stores it in m_vecTossVelocity, slightly off on purpose. No count or range check here.
 bool CAI_BaseMarine::CheckCanThrowGrenade( const Vector &vecTarget )
 {
 	// ---------------------------------------------------------------------
@@ -1948,6 +1983,7 @@ bool CAI_BaseMarine::CanThrowGrenade( const Vector &vecTarget )
 	float flDist;
 	flDist = ( vecTarget - GetAbsOrigin() ).Length();
 
+	// There is no minimum distance
 	if( flDist > 1536 )
 	{
 		// Too far!
@@ -1975,6 +2011,7 @@ bool CAI_BaseMarine::CanThrowGrenade( const Vector &vecTarget )
 	return CheckCanThrowGrenade( vecTarget );
 }
 
+// The commander's MP5 grenade: 256 to 2048 units away, no squadmate within 320 of the target
 bool CAI_BaseMarine::CheckCanAltFireTarget( const Vector &vecTarget )
 {
 	if ( !IsValidPoint( vecTarget ) )
@@ -2065,6 +2102,9 @@ bool CAI_BaseMarine::CanAltFireEnemy( bool bUseFreeKnowledge )
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
+// "Closeness" below: 1 next to the enemy, 0 at a random 256 to 768 units (a quarter of that if the enemy is out
+// of sight). The closer, the more often the marine backs off into cat and mouse instead of attacking.
+// Frag chance when one could be thrown: 35 / 42 / 49 % on easy / normal / hard, plus 9 / 18 / 27 within 192 units.
 int CAI_BaseMarine::TranslateSchedule( int scheduleType ) 
 {
 	switch( scheduleType )
@@ -2169,6 +2209,7 @@ int CAI_BaseMarine::TranslateSchedule( int scheduleType )
 			int nCloseBonus = ( pEnemy && EyePosition().DistToSqr( pEnemy->EyePosition() ) < Square( 192.0f ) ) ? g_pGameRules->GetSkillLevel() * 9 : 0;
 			bool bThrowGrenade = RandomInt( 0, 100 ) < 35 + ( g_pGameRules->GetSkillLevel() - 1 ) * 7 + nCloseBonus;
 
+			// Any marine may throw here; in the two similar tests in this function only grenadiers and commanders do
 			if( CanGrenadeEnemy() && OccupyStrategySlot( SQUAD_SLOT_GRENADE1 ) && bThrowGrenade )
 			{
 				// If I COULD throw a grenade and I need to reload, I might throw a grenade before I hide to reload.
@@ -2236,6 +2277,7 @@ int CAI_BaseMarine::TranslateSchedule( int scheduleType )
 			if ( RandomFloat( 0.0f, 1.0f ) < 1.0f - Clamp( flDist / flRange, 0.0f, 1.0f ) )
 				return SCHED_MARINE_PLAY_CAT_AND_MOUSE;
 
+			// 16 / 31 / 47 % on easy / normal / hard: go flanking instead of standing still to shoot
 			if ( ( CapabilitiesGet() & bits_CAP_MOVE_SHOOT ) && RandomFloat( 0.0f, 1.0f ) < ( ( g_pGameRules->GetSkillLevel() - 1 ) + 1.0f ) * 0.15625f )
 				return TranslateSchedule( SCHED_ESTABLISH_LINE_OF_FIRE );
 
@@ -2290,6 +2332,7 @@ int CAI_BaseMarine::TranslateSchedule( int scheduleType )
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
+// Aims at the enemy if visible, or else at the suppression point near them. bUseFreeKnowledge is ignored.
 bool CAI_BaseMarine::CanGrenadeEnemy( bool bUseFreeKnowledge )
 {
 	if ( gpGlobals->curtime < m_flNextGrenadeCheck )
@@ -2316,6 +2359,8 @@ Vector CAI_BaseMarine::GetAltFireTarget()
 	return m_vecAlternativeFireTarget;
 }
 
+// A marine who was hit nearly stops and gets back to full speed in 1.25 s walking or 0.625 s running, divided by
+// the square root of the difficulty (1 easy, 3 hard). One hit per second at most restarts it.
 float CAI_BaseMarine::GetMovementSpeedScale() const
 {
 	Activity activity = const_cast<CAI_BaseMarine *>( this )->GetActivity();
@@ -2382,6 +2427,9 @@ bool CAI_BaseMarine::IsUsingTacticalVariant( int variant )
 //-----------------------------------------------------------------------------
 // Purpose:
 //-----------------------------------------------------------------------------
+// First match wins: rappelling, on fire (burns 2 to 5 s, then dies), flinch, ordered grenade, make room for a
+// grenade, thrown physics object, danger sound, then the behaviors (rappel, act busy, assault, standoff, follow,
+// func_tank). Only after all of those does the marine fight on its own (SelectCombatSchedule).
 int CAI_BaseMarine::SelectSchedule( void )
 {
 	if ( IsWaitingToRappel() && BehaviorSelectSchedule() )
@@ -2464,6 +2512,7 @@ int CAI_BaseMarine::SelectSchedule( void )
 			if ( HasCondition(COND_HEAR_DANGER) && gpGlobals->curtime > m_flNextCowardiceActTime )
 			{
 				m_flNextCareAboutIncomingDangerTime = m_flNextCowardiceActTime = gpGlobals->curtime + RandomFloat( 3.0f, 7.5f );
+				// Keeps shooting while running from the grenade: 37.5% on easy, 50% on normal, 62.5% on hard
 				m_bScaredButWillShoot = RandomFloat( 0.0f, 1.0f ) < ( g_pGameRules->GetSkillLevel() - 1 ) * 0.125f + 0.375f;
 
 				CSound *pSound;
@@ -2575,6 +2624,7 @@ int CAI_BaseMarine::SelectSchedule( void )
 	return BaseClass::SelectSchedule();
 }
 
+// Runs for this marine, all living squadmates at any distance, and every other marine within flRadius units
 void CAI_BaseMarine::ExecuteLambdaExpressionForEachMarine( std::function<void( CAI_BaseMarine * )> expression, float flRadius )
 {
 	CUtlVector<CAI_BaseMarine *> marines;
@@ -2623,6 +2673,7 @@ bool CAI_BaseMarine::IsSquadmateInSpread( const Vector &sourcePos, const Vector 
 	return bInSpread;
 }
 
+// Marines without an enemy get this one's enemy and position. Called when talking, shooting and dying.
 void CAI_BaseMarine::AlertNearbyBuddies()
 {
 	if ( gpGlobals->curtime < m_flLastBuddyAlertTime + 0.1875f )
@@ -2703,17 +2754,19 @@ void CAI_BaseMarine::DeathSound( const CTakeDamageInfo &info )
 	CSoundEnt::InsertSound( SOUND_DANGER | SOUND_MOVE_AWAY, GetAbsOrigin(), RandomFloat( 128.0f, 384.0f ), 0.25f, this, SOUNDENT_CHANNEL_INJURY );
 }
 
+// Nobody in the squad throws for 2 to 5 seconds, 0.75 less on normal and 1.5 less on hard
 void CAI_BaseMarine::DeferSquadGrenades()
 {
 	float flNextGrenadeCheck = gpGlobals->curtime + RandomFloat( 2.0f, 5.0f ) - ( g_pGameRules->GetSkillLevel() - 1 ) * 0.75f;
 
 	ExecuteLambdaExpressionForEachMarine( [flNextGrenadeCheck, this]( CAI_BaseMarine *pMarine )
 	{
-		if ( pMarine->m_flNextAltFireTime < flNextGrenadeCheck )
+		if ( pMarine->m_flNextAltFireTime < flNextGrenadeCheck )	// tests the MP5 grenade timer, not the frag one
 			pMarine->m_flNextGrenadeCheck = flNextGrenadeCheck - ( pMarine != this ? 0.25f : 0.0f );
 	}, 384.0f );
 }
 
+// The same for the MP5 grenade: 3 to 7.5 seconds
 void CAI_BaseMarine::DeferSquadAlternativeFire()
 {
 	float flNextAltFireTime = gpGlobals->curtime + RandomFloat( 3.0f, 7.5f ) - ( g_pGameRules->GetSkillLevel() - 1 ) * 0.75f;
@@ -2817,6 +2870,8 @@ void CAI_BaseMarine::StartTask( const Task_t *pTask )
 		}
 		break;
 
+	// Success = walk to where the suppression point is in sight and throw a frag, failure = the fail schedule (flank)
+	// 44% success at full health, rising to 87% near death.
 	case TASK_MARINE_TRY_COURAGEOUS_FAILURE:
 		{
 			float flHealthFraction = (float)GetHealth() / (float)GetMaxHealth();
@@ -3133,6 +3188,7 @@ void CAI_BaseMarine::StartTask( const Task_t *pTask )
 		}
 		break;
 
+	// Holds fire for the task's seconds, only in a squad of 3 or more and with the enemy over 512 units away
 	case TASK_MARINE_IGNORE_ATTACKS:
 		// must be in a squad
 		if (m_pSquad && m_pSquad->NumMembers() > 2)
@@ -3222,6 +3278,8 @@ void CAI_BaseMarine::StartTask( const Task_t *pTask )
 			m_nShots = 0;
 			if ( pWeapon )
 			{
+				// Burst size and speed are "npc_attack" in the .dmx: MP5 3 to 6 shots, shotgun 1 shipped.
+				// The rest times there only apply while shooting on the move or on a rope.
 				m_nShots = Max( 1, pWeapon->GetRandomBurst() );
 				m_flShotDelay = Max( 0.03125f, pWeapon->GetFireRate( WEAPON_ATTACK_PRIMARY ) );
 				m_flStopAttackingTime = gpGlobals->curtime + m_nShots * m_flShotDelay + RandomFloat( 0.125f, 0.375f );
@@ -3298,6 +3356,7 @@ void CAI_BaseMarine::RunTask( const Task_t *pTask )
 
 				if ( bVisible )
 				{
+					// Runs instead of walking: 37.5 / 50 / 62.5 % on easy / normal / hard, half of that with the shotgun
 					float flRunChance = RandomFloat( 0.0f, 1.0f ) < ( ( g_pGameRules->GetSkillLevel() - 1 ) * 0.125f + 0.375f ) * ( HasShotgun() ? 0.5f : 1.0f ) ? 1 : 0;
 					m_bShouldRunWhileAdvancing = RandomFloat( 0.0f, 1.0f ) < flRunChance;
 
@@ -3566,6 +3625,10 @@ void CAI_BaseMarine::RunTask( const Task_t *pTask )
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
+// Where to shoot or throw while the enemy is hidden: a point near an AI node that both the marine and the enemy
+// can see. It is built from the enemy's real position, not where they were last seen. Refreshed every
+// 0.375 to 0.75 seconds. Without such a node within 192 to 320 units of the enemy it is invalid, unless the enemy
+// was last seen within 192 units of the marine.
 Vector CAI_BaseMarine::GetSuppressionPoint()
 {	float flCurTime = gpGlobals->curtime;
 	if ( flCurTime > m_flNextSuppressionPointUpdate )
@@ -3633,6 +3696,8 @@ Vector CAI_BaseMarine::GetSuppressionPoint()
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
+// Earlier ones win. Each behavior is a member of the class, added here, and also takes keyvalues from the map
+// (for example "waitingtorappel" goes to the rappel behavior).
 bool CAI_BaseMarine::CreateBehaviors()
 {
 	AddBehavior( &m_RappelBehavior );
@@ -3768,6 +3833,7 @@ Activity CAI_BaseMarine::NPC_TranslateActivity( Activity eNewActivity )
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
+// Frags thrown by marines or assassins make an EXCLUDE_COMBINE sound (grenade_frag.cpp), which marines never react to
 bool CAI_BaseMarine::QueryHearSound( CSound *pSound )
 {
 	if ( pSound->SoundContext() & SOUND_CONTEXT_COMBINE_ONLY )
@@ -3825,6 +3891,8 @@ void CAI_BaseMarine::HandleAnimEvent( animevent_t *pEvent )
 		int nEvent = pEvent->Event();
 		switch( nEvent )
 		{
+		// Launches the MP5 grenade. If something moved into the way since the check, it still fires, straight at the
+		// target, but with 1/8 of the damage and radius.
 		case COMBINE_AE_AIM:	
 			{
 				if ( GetSequenceActivity( GetSequence() ) == ACT_RANGE_ATTACK_AR2_GRENADE )
@@ -3946,6 +4014,7 @@ void CAI_BaseMarine::HandleAnimEvent( animevent_t *pEvent )
 		case COMBINE_AE_KICK:
 			{
 				// Does no damage, because damage is applied based upon whether the target can handle the interaction
+				// Reaches 70 units, further than the 56 at which the kick starts
 				CBaseEntity *pHurt = CheckTraceHullAttack( 70, -Vector(16,16,18), Vector(16,16,18), 0, DMG_CLUB );
 				CBaseCombatCharacter* pBCC = ToBaseCombatCharacter( pHurt );
 				if (pBCC)

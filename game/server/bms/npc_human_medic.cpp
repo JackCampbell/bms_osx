@@ -1,5 +1,11 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 
+// npc_human_medic: a marine with an MP5 who heals wounded squadmates. The fighting is in ai_basemarine.cpp, the
+// healing in ai_behavior_heal.cpp. Shipped values (skill.cfg):
+// - Health 50 (sk_human_medic_health).
+// - Heals members of the same squad only, when they are at or below 85 health (sk_human_medic_min_target_health) and
+//   within 64 units (sk_human_medic_heal_distance), then waits 12 s (sk_human_medic_heal_recharge_time).
+// - In single player, drops a health kit on death if the player is below 50 health.
 #include "cbase.h"
 #include "ai_basemarine.h"
 #include "ai_behavior_heal.h"
@@ -8,7 +14,7 @@
 #include "tier0/memdbgon.h"
 
 ConVar sk_human_medic_health( "sk_human_medic_health", "0", 0 );
-ConVar sk_human_medic_heal_amount( "sk_human_medic_health_amount", "0", 0 );
+ConVar sk_human_medic_heal_amount( "sk_human_medic_health_amount", "0", 0 );	// not used, see Spawn()
 ConVar sk_human_medic_heal_recharge_time( "sk_human_medic_heal_recharge_time", "0", 0 );
 ConVar sk_human_medic_min_target_health( "sk_human_medic_min_target_health", "0", 0 );
 ConVar sk_human_medic_heal_distance( "sk_human_medic_heal_distance", "0", 0 );
@@ -29,6 +35,7 @@ public:
 		SetHealth( sk_human_medic_health.GetInt() );
 		SetMaxHealth( sk_human_medic_health.GetInt() );
 
+		// This passes the medic's own health, so each heal gives 50. sk_human_medic_health_amount (30 shipped) does nothing.
 		m_HealBehavior.SetHealAmount( sk_human_medic_health.GetInt() );
 		m_HealBehavior.SetHealthThreshold( sk_human_medic_min_target_health.GetFloat() );
 		m_HealBehavior.SetHealRearmTime( sk_human_medic_heal_recharge_time.GetFloat() );
@@ -64,7 +71,7 @@ public:
 	{
 		switch ( sentenceType )
 		{
-		case 2:
+		case 2:											// sent by CAI_BehaviorHeal when a heal starts
 			Speak( "TLK_HEAL" );
 			break;
 

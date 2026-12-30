@@ -23,11 +23,11 @@
 
 #define	ENVELOPE_CONTROLLER		(CSoundEnvelopeController::GetController())
 
-#define ZOMBIE_MELEE_REACH	55
+#define ZOMBIE_MELEE_REACH	55							// units; only npc_zombie_hev still uses it
 
 #define ZOMBIE_BODYGROUP_HEADCRAB	1	// The crab on our head
 
-#define SF_ZOMBIE_NO_HEADCRAB		( 1 << 16 )
+#define SF_ZOMBIE_NO_HEADCRAB		( 1 << 16 )			// 65536
 
 // Pass these to claw attack so we know where to draw the blood.
 #define ZOMBIE_BLOOD_LEFT_HAND		0
@@ -221,7 +221,7 @@ public:
 	// Returns whether we must be very near our enemy to attack them.
 	virtual bool MustCloseToAttack(void) { return true; }
 
-	virtual bool ShouldPlayFootstepMoan( void );
+	virtual bool ShouldPlayFootstepMoan( void );		// never called
 	virtual bool ShouldBecomeTorso( const CTakeDamageInfo &info, float flDamageThreshold );
 
 	virtual const char *GetMoanSound( int nSound ) { return UTIL_VarArgs( "npc_zombie.Moan%i", nSound % 5 ); }
@@ -267,6 +267,7 @@ protected:
 	bool	m_fIsTorso;			// is this is a half-zombie?
 	bool	m_fIsHeadless;		// is this zombie headless
 
+	// The next four are not used: Black Mesa zombies have no door bashing code.
 	EHANDLE		m_hBlockingDoor;
 	float		m_flDoorBashYaw;
 
@@ -289,7 +290,7 @@ protected:
 	float m_flNextMoanSound;
 	float m_flNextSwat;
 	float m_flNextSwatScan;
-	float m_crabHealth;
+	float m_crabHealth;									// not used
 	float m_flMoanPitch;
 
 	int m_iMoanSound; // each zombie picks one of the 4 and keeps it.

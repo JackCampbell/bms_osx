@@ -1,6 +1,7 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: 
+// Purpose: Unfinished: runs to a prop_physics within 512 units to tip it over as cover, but only puts its physics to
+//			sleep. No NPC in this code uses it.
 //
 //=============================================================================//
 

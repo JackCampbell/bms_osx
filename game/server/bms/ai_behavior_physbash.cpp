@@ -1,6 +1,7 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: 
+// Purpose: Hits a physics object that blocks the way so that it flies at the enemy. No NPC in this code uses it.
+//			Looks for one at most once a second. Objects heavier than 185 kg are ignored.
 //
 //=============================================================================//
 
@@ -57,6 +58,7 @@ void CAI_PhysicsBashBehavior::HandleAnimEvent( animevent_t *pEvent )
 				Vector vecDir = pEnemy->WorldSpaceCenter() - vecObjPos;
 				VectorNormalize( vecDir );
 
+				// The same force for every object, so light ones fly much faster.
 				Vector vecForce = vecDir * 250000.0f + Vector( 0, 0, 20000 );
 				AngularImpulse angImpulse( random->RandomFloat( -180, 180 ), 20, random->RandomFloat( -360, 360 ) );
 

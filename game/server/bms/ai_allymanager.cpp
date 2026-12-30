@@ -1,6 +1,9 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
-// Purpose: 
+// Purpose: ai_ally_manager, keeps up the number of allies around the player. Input Replenish fires SpawnAlly0, 1, 2...
+//			once for each missing ally; the map connects these to its spawners.
+//			Medics are never counted (CountAllies() leaves them at 0), so OnZeroMedicAllies never fires and Replenish
+//			always asks for "maxmedics" new medics, as long as that many allies are missing.
 //
 //=============================================================================//
 
@@ -14,9 +17,9 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-#define MAX_ALLIES	10
+#define MAX_ALLIES	10									// most allies one Replenish can ask for
 
-#define SF_CITIZEN_NOT_COMMANDABLE	( 1 << 20 )
+#define SF_CITIZEN_NOT_COMMANDABLE	( 1 << 20 )			// on staff NPCs the same bit means "no idle chatter"
 
 class CAI_AllyManager : public CBaseEntity
 {
@@ -154,6 +157,8 @@ void CAI_AllyManager::CountAllies( int *pTotal, int *pMedics )
 			if( ppAIs[i]->IRelationType( UTIL_GetLocalPlayer() ) != D_LI )
 				continue;
 
+			// The distance is squared but the 150 feet are not, so this really is about 42 units. Allies further away count only in
+			// the player's squad or when the player could see their part of the map.
 			// Skip distant NPCs
 			if ( !ppAIs[i]->IsInPlayerSquad() && 
 				!UTIL_FindClientInPVS( ppAIs[i]->edict() ) && 

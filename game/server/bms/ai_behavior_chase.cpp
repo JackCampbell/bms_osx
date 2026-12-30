@@ -1,6 +1,7 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: 
+// Purpose: Runs after the NPC's target (SetTarget) until it can attack. Does nothing until SetActive( true ).
+//			Used by npc_gargantua for its inputs ChasePlayer and EndChase.
 //
 //=============================================================================//
 

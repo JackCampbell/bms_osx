@@ -1,5 +1,15 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 
+// npc_human_security: security guard. Following and the shared rules are in ai_basecolleague.cpp.
+// Shipped values (skill.cfg):
+// - Health 40 (sk_human_security_health).
+// - Shooting: bursts of 3 to 6 shots with 0.5 to 1 s between shots, then 0.1 to 0.3 s rest (the glock's own .dmx file
+//   settings for bursts are replaced). Backs away from enemies within 128 units instead of standing still.
+// - A guard without a weapon in "additionalequipment" still has a holstered glock and draws it when an enemy shows up.
+//   Spawnflag 32768 stops the drawing.
+// - Turns on the player for 2 s (inf_provoked_time) when hit again after 30 damage (inf_max_continous_damage) in hits
+//   less than 2 s apart (inf_continous_time), or when all damage from the player reaches 50 (inf_max_total_damage).
+//   Turns on the player for good after seeing a colleague killed, see CAI_BaseColleague::Event_Killed().
 #include "cbase.h"
 #include "ai_basecolleague.h"
 #include "npcevent.h"
@@ -14,6 +24,7 @@ ConVar sk_human_security_inf_continous_time( "sk_human_security_inf_continous_ti
 ConVar sk_human_security_inf_max_total_damage( "sk_human_security_inf_max_total_damage", "25", 0 );
 ConVar sk_human_security_inf_max_continous_damage( "sk_human_security_inf_max_continous_damage", "10", 0 );
 ConVar sk_human_security_inf_provoked_time( "sk_human_security_inf_provoked_time", "2", 0 );
+// burst_interval = seconds between shots, burst_shot_count = shots per burst, shot_rest_interval = seconds between bursts.
 ConVar sk_human_security_burst_interval_min( "sk_human_security_burst_interval_min", "0", 0 );
 ConVar sk_human_security_burst_interval_max( "sk_human_security_burst_interval_max", "0", 0 );
 ConVar sk_human_security_burst_shot_count_min( "sk_human_security_burst_shot_count_min", "0", 0 );
@@ -50,6 +61,7 @@ public:
 
 			if ( GetActiveWeapon() )
 			{
+				// Kept in the inventory but not in the hands, until AE_METROPOLICE_DRAW_PISTOL.
 				GetActiveWeapon()->Holster();
 				SetActiveWeapon( NULL );
 				SetDesiredWeaponState( DESIREDWEAPONSTATE_HOLSTERED );
@@ -78,7 +90,7 @@ public:
 		int iHolster = FindBodygroupByName( "holster" );
 		if ( iHolster >= 0 )
 		{
-			SetBodygroup( iHolster, bNoWeapon ? 3 : 2 );
+			SetBodygroup( iHolster, bNoWeapon ? 3 : 2 );	// 3 = pistol in the holster, 2 = empty holster
 		}
 
 		BaseClass::Activate();
@@ -144,7 +156,7 @@ public:
 	{
 		BaseClass::GatherConditions();
 
-		if ( !HasSpawnFlags( 0x8000 ) )
+		if ( !HasSpawnFlags( 0x8000 ) )					// 32768: don't draw the weapon automatically
 		{
 			if ( HasCondition( COND_NEW_ENEMY ) || HasCondition( COND_SEE_ENEMY ) )
 			{
@@ -216,6 +228,7 @@ public:
 		float flRestMax = sk_human_security_shot_rest_interval_max.GetFloat();
 		pRegulator->SetRestInterval( flRestMin, flRestMax );
 	}
+	// Never called: only behaviors get this call. So m_flIgnoreNewEnemyTime has no effect.
 	virtual void BuildScheduleTestBitsNotActive()
 	{
 		if ( m_flIgnoreNewEnemyTime > gpGlobals->curtime )
@@ -256,6 +269,7 @@ public:
 		if ( info.GetDamageType() & DMG_BLAST )
 			return;
 
+		// The total is never reset, so once it reaches the limit every further hit makes the guard hostile.
 		m_flTotalDamage += info.GetDamage();
 		if ( m_flTotalDamage >= sk_human_security_inf_max_total_damage.GetFloat() )
 		{
@@ -263,6 +277,7 @@ public:
 		}
 		else if ( gpGlobals->curtime - m_flLastInfractionTime > sk_human_security_inf_continous_time.GetFloat() )
 		{
+			// First hit after a pause: starts a new count.
 			if ( info.GetDamage() < sk_human_security_inf_max_continous_damage.GetFloat() )
 			{
 				m_flContinuousDamage = info.GetDamage();
@@ -276,6 +291,7 @@ public:
 			BecomeProvoked( info.GetAttacker(), sk_human_security_inf_provoked_time.GetFloat() );
 		}
 
+		// Added after the test above, so the hit that crosses the limit is still forgiven.
 		m_flContinuousDamage += info.GetDamage();
 		m_flLastInfractionTime = gpGlobals->curtime;
 	}
@@ -348,6 +364,7 @@ bool CNPC_Human_Security::ShouldBackAwayFromEnemy()
 {
 	if ( GetEnemy() )
 	{
+		// Not when standing more than 16 units above the enemy.
 		if ( GetAbsOrigin().z - GetEnemy()->GetAbsOrigin().z <= 16.0f )
 			return ( GetAbsOrigin() - GetEnemy()->GetAbsOrigin() ).Length() <= 128.0f;
 	}

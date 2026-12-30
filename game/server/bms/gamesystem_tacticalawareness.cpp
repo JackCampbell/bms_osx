@@ -2,6 +2,8 @@
 //
 // Purpose: Game system that tracks, for every AI node, how far each nearby
 //			character is and whether it is looking towards the node.
+//			The marines use it in MovementCost to choose routes. The data covers players and NPCs within 4096 units
+//			of the first player and is renewed at most every 0.625 seconds, so it can be a little old.
 //
 //=============================================================================//
 
@@ -29,7 +31,7 @@ class CTacticalAwarenessLayoutCheck
 #endif
 };
 
-static ConVar ai_tactical_awareness_enable( "ai_tactical_awareness_enable", "1", FCVAR_CHEAT );
+static ConVar ai_tactical_awareness_enable( "ai_tactical_awareness_enable", "1", FCVAR_CHEAT );	// 0 stops the updates
 
 static CGameSystemTacticalAwareness g_gameSystemAttackProcessor( "GameSystemTacticalAwareness" );
 
@@ -64,6 +66,7 @@ void CGameSystemTacticalAwareness::UpdateTacticalAwareness( int iFirstNode, int 
 			entry.m_flDistance = vecToNode.NormalizeInPlace();
 			entry.m_flDot = DotProduct( vecToNode, vecEyeFwd );
 
+			// Only players get a line of sight test. The dot of an NPC ignores walls.
 			if ( fFlags & ( FL_CLIENT | FL_FAKECLIENT ) )
 			{
 				trace_t tr;
@@ -160,6 +163,7 @@ void CGameSystemTacticalAwareness::FrameUpdatePostEntityThink()
 		m_hEntities[i] = pList[i];
 	}
 
+	// The nodes are split into 8 parts, one part is worked out per frame.
 	int nJobs = ( nNodes < TACTICAL_AWARENESS_MAX_JOBS ) ? 1 : TACTICAL_AWARENESS_MAX_JOBS;
 	int nNodesPerJob = nNodes / nJobs;
 	for ( int i = 0; i < nJobs; i++ )

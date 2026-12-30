@@ -1,5 +1,12 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 
+// npc_hecu_marine: a second, separate marine that is not used by the other marine code (ai_basemarine.cpp).
+// - Its decisions come from a behaviour tree, not from schedules: "mainbehaviortreename" or ai/npc_hecu_marine.txt, and
+//   "assaultbehaviortreename" or ai/npc_hecu_marine_assault.txt. See ai_behaviortreehost.h.
+// - Fights on the side of the Xen aliens (CLASS_ALIEN_MILITARY) and uses alien grunt sounds.
+// - Always gets weapon_mp5. Model "models/humans/marine.mdl" unless the map sets one.
+// - skill.cfg has no sk_hecu_marine_* lines, so the defaults below are the real values: 60 health.
+// - Only half finished: the melee hit and the dodge code below never do anything.
 #include "cbase.h"
 #include "props.h"
 #include "ai_squad.h"
@@ -15,6 +22,7 @@
 #include "tier0/memdbgon.h"
 
 ConVar sk_hecu_marine_health( "sk_hecu_marine_health", "60.0", 0 );
+// Jump limits in units, speed in units/s, cooldown in seconds between jumps.
 ConVar sk_hecu_marine_jump_rise_maximum( "sk_hecu_marine_jump_rise_maximum", "56.0", 0 );
 ConVar sk_hecu_marine_jump_distance_maximum( "sk_hecu_marine_jump_distance_maximum", "160.0", 0 );
 ConVar sk_hecu_marine_jump_drop_maximum( "sk_hecu_marine_jump_drop_maximum", "176.0", 0 );
@@ -22,6 +30,8 @@ ConVar sk_hecu_marine_jump_horizontal_speed_maximum( "sk_hecu_marine_jump_horizo
 ConVar sk_hecu_marine_jump_gravity( "sk_hecu_marine_jump_gravity", "1.0", 0 );
 ConVar sk_hecu_marine_jump_cooldown_minimum( "sk_hecu_marine_jump_cooldown_minimum", "3.5", 0 );
 ConVar sk_hecu_marine_jump_cooldown_maximum( "sk_hecu_marine_jump_cooldown_maximum", "7.0", 0 );
+// Melee1 is the close attack, melee2 the lunge. cone_angle is a cosine: 0.866 = 30 degrees, 0.793 = 37.5 degrees each
+// side. These set the melee conditions; damage and below are only read by MeleeAttack(), which is never called.
 ConVar sk_hecu_marine_melee1_distance_minimum( "sk_hecu_marine_melee1_distance_minimum", "0.0", 0 );
 ConVar sk_hecu_marine_melee1_distance_maximum( "sk_hecu_marine_melee1_distance_maximum", "64.0", 0 );
 ConVar sk_hecu_marine_melee1_cone_angle( "sk_hecu_marine_melee1_cone_angle", "0.86602540378443864676372317075294", 0 );
@@ -34,6 +44,7 @@ ConVar sk_hecu_marine_melee_trace_distance( "sk_hecu_marine_melee_trace_distance
 ConVar sk_hecu_marine_melee_force( "sk_hecu_marine_melee_force", "512.0", 0 );
 ConVar sk_hecu_marine_melee_viewpunch_low( "sk_hecu_marine_melee_viewpunch_low", "0.0 0.0 0.0", 0 );
 ConVar sk_hecu_marine_melee_viewpunch_high( "sk_hecu_marine_melee_viewpunch_high", "0.0 0.0 0.0", 0 );
+// These change nothing: the dodge check ends in GatherAvoidanceConditions(), which is empty.
 ConVar sk_hecu_marine_dodge_chance( "sk_hecu_marine_dodge_chance", "1.0", 0 );
 ConVar sk_hecu_marine_dodge_span_abosolute_minimum( "sk_hecu_marine_dodge_span_abosolute_minimum", "0.5625", 0 );
 ConVar sk_hecu_marine_dodge_span_randomization_minimum( "sk_hecu_marine_dodge_span_randomization_minimum", "1.75", 0 );
@@ -80,8 +91,8 @@ enum
 
 enum
 {
-	COND_HECU_MARINE_HEALTH_MEDIUM = LAST_SHARED_CONDITION,	// 72
-	COND_HECU_MARINE_HEALTH_LOW,	// 73
+	COND_HECU_MARINE_HEALTH_MEDIUM = LAST_SHARED_CONDITION,	// 72	// health between 35% and 66%
+	COND_HECU_MARINE_HEALTH_LOW,	// 73				// health below 35%
 };
 
 class CNPC_HazardousEnvironmentCombatUnit : public CAI_BehaviorTreeHost<CAI_HazardousEnvironmentCombatUnitBase>
@@ -127,7 +138,7 @@ public:
 	bool IsInJumpCooldown() const;
 
 private:
-	void MeleeAttack( bool bRight );
+	void MeleeAttack( bool bRight );					// never called
 	void LocalNavigatorCheckForObstacles( float flInterval );
 	void GatherAvoidanceConditions( const Vector &vecPos );
 	void UpdateEnemyGunDirectionAvoidance();
@@ -135,14 +146,14 @@ private:
 	DEFINE_CUSTOM_AI;	// m_ScheduleLoader at 0x10a4
 
 private:
-	bool	m_bIsSwarmingEnabled = false;	// 0x10a5
+	bool	m_bIsSwarmingEnabled = false;	// 0x10a5	// never set to true
 	char	m_pad_10a6[2];
 	float	m_flNextObstacleCheckTime = 0.0f;	// 0x10a8
 	float	m_flNextJumpAvailableTime = 0.0f;	// 0x10ac
 	float	m_flLastTakeDamageTime = 0.0f;	// 0x10b0
 	float	m_flTakeDamageAccumulationDuration = 0.109375f;	// 0x10b4
 	float	m_flAccumulatedDamage = 0.0f;	// 0x10b8
-	float	m_flNextDodgeAvailableTime = 0.0f;	// 0x10bc
+	float	m_flNextDodgeAvailableTime = 0.0f;	// 0x10bc	// not used
 	float	m_flNextDodgeCheckTime = 0.0f;	// 0x10c0
 	// sizeof 4292 (0x10c4)
 };
@@ -187,12 +198,13 @@ void CNPC_HazardousEnvironmentCombatUnit::Spawn()
 	SetMoveType( MOVETYPE_STEP );
 	SetNavType( NAV_GROUND );
 	SetDefaultEyeOffset();
-	m_flFieldOfView = -0.7f;
+	m_flFieldOfView = -0.7f;							// a cosine: sees 134 degrees to each side
 	SetBloodColor( BLOOD_COLOR_RED );
 
 	SetMaxHealth( sk_hecu_marine_health.GetInt() );
 	SetHealth( GetMaxHealth() );
 	SetNextAttack( 0 );
+	// No limit on weapon range. The sight distance is set back to 4096 units after NPCInit().
 	AddSpawnFlags( SF_NPC_LONG_RANGE );
 
 	CapabilitiesClear();
@@ -234,6 +246,7 @@ Class_T CNPC_HazardousEnvironmentCombatUnit::Classify()
 int CNPC_HazardousEnvironmentCombatUnit::OnTakeDamage( const CTakeDamageInfo &info )
 {
 	float flCurTime = gpGlobals->curtime;
+	// Never true, the last hit can't be in the future. The sum is only reset together with COND_HEAVY_DAMAGE.
 	if ( m_flTakeDamageAccumulationDuration + flCurTime < m_flLastTakeDamageTime )
 	{
 		m_flAccumulatedDamage = 0;
@@ -269,6 +282,7 @@ void CNPC_HazardousEnvironmentCombatUnit::StartTouch( CBaseEntity *pOther )
 		Vector vecMyVelocity = GetAbsVelocity();
 		Vector vecOtherVelocity = pOther->GetAbsVelocity();
 		Vector vecForce = ( pOther->EyePosition() - EyePosition() ).Normalized() * ( vecMyVelocity.Length() + vecOtherVelocity.Length() );
+		// Bumping into any character hurts it: 2% of both speeds added up, at most 50, nothing below 500 units/s in total.
 		float flDamage = Min( vecForce.Length() * 0.02f, 50.0f );
 		if ( flDamage > 10.0f )
 		{
@@ -310,6 +324,7 @@ Activity CNPC_HazardousEnvironmentCombatUnit::NPC_TranslateActivity( Activity eN
 
 Disposition_t CNPC_HazardousEnvironmentCombatUnit::IRelationType( CBaseEntity *pTarget )
 {
+	// Hates every player and every npc_human_*, whatever relationships the map sets.
 	if ( strstr( pTarget->GetClassname(), "player" ) )
 		return D_HT;
 
@@ -350,7 +365,7 @@ void CNPC_HazardousEnvironmentCombatUnit::StartTask( const Task_t *pTask )
 {
 	switch ( pTask->iTask )
 	{
-	case TASK_HECU_MARINE_SET_STANDING:
+	case TASK_HECU_MARINE_SET_STANDING:					// 1 = stand, 0 = crouch
 		if ( pTask->flTaskData >= 0.5f )
 			Stand();
 		else
@@ -463,6 +478,7 @@ bool CNPC_HazardousEnvironmentCombatUnit::MovementCost( int moveType, const Vect
 
 float CNPC_HazardousEnvironmentCombatUnit::MaxYawSpeed()
 {
+	// Degrees per 0.1 s below, then halved.
 	float flScale = m_bIsSwarmingEnabled ? 0.125f : 0.5f;
 	float flSpeed;
 
@@ -776,6 +792,7 @@ int CNPC_HazardousEnvironmentCombatUnit::MeleeAttack2Conditions( float flDot, fl
 	return COND_CAN_MELEE_ATTACK2;
 }
 
+// Heavy damage: all hits since the last reset together took more than about 40% of the full health.
 bool CNPC_HazardousEnvironmentCombatUnit::IsHeavyDamage( const CTakeDamageInfo &info )
 {
 	return m_flAccumulatedDamage > sk_hecu_marine_health.GetFloat() * 0.3955078125f;

@@ -1,6 +1,11 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: 
+// Purpose: Runs into the enemy and knocks it over. No NPC in this code uses it.
+//			To use it, add a CAI_ChargeBehavior member and AddBehavior() it in the NPC's CreateBehaviors(). The model needs
+//			ACT_CHARGE, ACT_CHARGE_CRASH and ACT_GESTURE_CHARGE_ATTACK.
+//			A charge is tried at most every 4 seconds, at 128-512 units on level ground, and only by the squad member that is
+//			closest to the enemy.
+//			It does 30 damage to the player and as much as their full health to others.
 //
 //=============================================================================//
 
@@ -89,6 +94,7 @@ bool CAI_ChargeBehavior::IsValidPath( void )
 	if ( !IsMoveBlocked( moveTrace ) )
 		return true;
 
+	// Breakable or movable things in the way are fine, unless they are within 128 units.
 	if ( UTIL_DistApprox( GetOuter()->WorldSpaceCenter(), moveTrace.vEndPosition ) < 128 )
 		return false;
 
@@ -157,6 +163,7 @@ bool CAI_ChargeBehavior::CanSelectSchedule( void )
 			float flDist = VectorNormalize( vecDir );
 			if ( flDist > 128.0f && flDist < 512.0f )
 			{
+				// The enemy has to be within about 75 degrees of straight ahead.
 				if ( DotProduct( GetOuter()->BodyDirection2D(), vecDir ) < 0.25f )
 					return false;
 
@@ -227,6 +234,7 @@ void CAI_ChargeBehavior::RunTask( const Task_t *pTask )
 						CBaseEntity *pTarget = moveTrace.pObstruction;
 						if ( pTarget->IsWorld() )
 						{
+							// Ran into the world: stunned until ACT_CHARGE_CRASH ends.
 							UTIL_ScreenShake( GetAbsOrigin(), 5.0f, 4.0f, 1.0f, 600.0f, SHAKE_START );
 							ChainStartTask( TASK_CHARGE_CRASH );
 							return;
@@ -267,6 +275,7 @@ void CAI_ChargeBehavior::RunTask( const Task_t *pTask )
 									}
 								}
 
+								// Hard-coded, there is no skill cvar for it.
 								float flDamage = pTarget->IsPlayer() ? 30.0f : pTarget->GetHealth();
 
 								const Vector &vecCenter = pTarget->WorldSpaceCenter();

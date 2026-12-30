@@ -15,6 +15,8 @@
 #define ZOMBIE_HEV_FLASHLIGHT_INTENSITY	3500.0f
 #define ZOMBIE_HEV_FLASHLIGHT_RANGE		2350.0f
 
+// Only for zombies whose map keyvalue FlashLight_Shadows is on: 0 = no shadows, 1 = spot light shadows, 2 = also a
+// shadowed point light where the beam lands. The 2nd_ cvars are for that point light. Read when the light is created.
 ConVar sk_zombie_hev_flashlight_shadow( "sk_zombie_hev_flashlight_shadow", "1", FCVAR_CHEAT );
 ConVar sk_zombie_hev_flashlight_2nd_intensity_multiplier( "sk_zombie_hev_flashlight_2nd_intensity_multiplier", "0.75", FCVAR_CHEAT );
 ConVar sk_zombie_hev_flashlight_2nd_pos_offset( "sk_zombie_hev_flashlight_2nd_pos_offset", "2.0f", FCVAR_CHEAT );
@@ -80,6 +82,7 @@ void C_NPC_Zombie_Hev::ClientThink( void )
 
 	if ( m_pSpotLight )
 		m_pSpotLight->m_bActive = true;
+	// Both of these tests set the spot light again, so the point light (mode 2) stays on when the flashlight is off.
 	if ( m_pPointLight )
 		m_pSpotLight->m_bActive = true;
 
@@ -93,7 +96,7 @@ void C_NPC_Zombie_Hev::ClientThink( void )
 			m_pSpotLight->m_vecColor.x = GammaToLinearFullRange( 1.0f );
 			m_pSpotLight->m_vecColor.y = GammaToLinearFullRange( 1.0f );
 			m_pSpotLight->m_vecColor.z = GammaToLinearFullRange( 1.0f );
-			m_pSpotLight->m_flMaxDist = ZOMBIE_HEV_FLASHLIGHT_INTENSITY;
+			m_pSpotLight->m_flMaxDist = ZOMBIE_HEV_FLASHLIGHT_INTENSITY;	// despite its name, the brightness
 			m_pSpotLight->m_flRange = ZOMBIE_HEV_FLASHLIGHT_RANGE;
 			CodeSpotLightUnknown34( m_pSpotLight ) = 1.0f;
 			m_pSpotLight->m_flOuterAngle = DEG2RAD( 60.0f );

@@ -1,7 +1,9 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Ground sentry gun. Can be knocked over and picked up; players can
-//			hack it to fight for them until it runs out of ammo.
+// Purpose: npc_sentry_ground, a turret on a tripod. Shooting and scanning are in ai_basesentry.cpp.
+//			The use key picks it up, switches it on and hacks it: it then also attacks soldiers, but gets a limited
+//			amount of ammo (sk_max_sentry) that is never refilled. It stops working while it lies on its side.
+//			Shipped values (skill.cfg): health 40, turns 35 degrees per second, 50 shots after hacking.
 //
 //=============================================================================//
 
@@ -33,7 +35,7 @@ ConVar sk_sentry_ground_motorspeed( "sk_sentry_ground_motorspeed", "0", 0 );
 //=========================================================
 enum
 {
-	COND_SENTRY_KNOCKED_OVER = LAST_SHARED_CONDITION,
+	COND_SENTRY_KNOCKED_OVER = LAST_SHARED_CONDITION,	// tilted more than 60 degrees
 	COND_SENTRY_OUT_OF_AMMO,
 	COND_SENTRY_UPRIGHT,
 };
@@ -96,6 +98,7 @@ public:
 
 private:
 	void CreateBeam();
+	// Holds the sentry upright for 3 seconds, after spawning and when the player puts it down.
 	void KeepUpright()
 	{
 		if ( !m_hKeepUpright )
@@ -110,6 +113,7 @@ private:
 	bool IsHacked() const { return m_bHackedByPlayer; }
 	bool IsOutOfAmmo()
 	{
+		// Never true before it is hacked: then it has endless ammo.
 		return IsHacked() && GetAmmoCount( m_iAmmoType ) <= 0;
 	}
 	bool IsUpright()
@@ -118,6 +122,7 @@ private:
 		GetVectors( NULL, NULL, &vecUp );
 		return !( DotProduct( vecUp, Vector( 0, 0, 1 ) ) < 0.5f );
 	}
+	// Skins: 0 normal, 1 hacked, 2 out of ammo, 3 dead or knocked over.
 	int GetDesiredSkin()
 	{
 		if ( !IsAlive() || !IsUpright() )
@@ -331,6 +336,7 @@ int CNPC_Sentry_Ground::SelectSchedule()
 //-----------------------------------------------------------------------------
 float CNPC_Sentry_Ground::GetMotorSpeed()
 {
+	// Turns twice as fast while it has a target.
 	if ( IsCurSchedule( SCHED_SENTRY_TARGET ) )
 		return sk_sentry_ground_motorspeed.GetFloat() * 2;
 
@@ -351,17 +357,20 @@ void CNPC_Sentry_Ground::Use( CBaseEntity *pActivator, CBaseEntity *pCaller, USE
 		}
 
 		AddContext( "hackedby:player" );
+		// Its feelings about the player don't change here: machines hate the player by default (bm_relationships.inc).
 		AddClassRelationship( CLASS_HUMAN_MILITARY, D_HT, 0 );
 
 		if ( !m_bHackedByPlayer )
 		{
 			m_bHackedByPlayer = true;
+			// One round per shot of two bullets. Only filled the first time.
 			SetAmmoCount( GetAmmoDef()->MaxCarry( m_iAmmoType ), m_iAmmoType );
 		}
 	}
 }
 
 //-----------------------------------------------------------------------------
+// Damage switches a retired sentry on.
 int CNPC_Sentry_Ground::OnTakeDamage( const CTakeDamageInfo &info )
 {
 	if ( !IsDeployed() )
@@ -375,6 +384,7 @@ int CNPC_Sentry_Ground::OnTakeDamage( const CTakeDamageInfo &info )
 }
 
 //-----------------------------------------------------------------------------
+// Other NPCs ignore it while it is knocked over or out of ammo.
 Class_T CNPC_Sentry_Ground::Classify()
 {
 	if ( IsUpright() && !IsOutOfAmmo() )

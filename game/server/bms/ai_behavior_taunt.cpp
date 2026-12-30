@@ -1,6 +1,8 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: 
+// Purpose: When the enemy can't be reached, runs to the hint node of type HINT_MINI_BOSS_NODE (1200) closest to
+//			the enemy and plays the activity named in the node. The node must be in the NPC's hint group.
+//			Used by npc_gargantua.
 //
 //=============================================================================//
 
@@ -61,6 +63,7 @@ void CAI_TauntBehavior::StartTask( const Task_t *pTask )
 	case TASK_TAUNT_INDEFINITE:
 		{
 			CAI_Hint *pHint = GetHintNode();
+			// The hint node needs an activity name, without one the task fails.
 			if ( pHint && pHint->HintActivityName() != NULL_STRING )
 			{
 				GetOuter()->SetIdealActivity( (Activity)CAI_BaseNPC::GetOrCreateActivityID( STRING( pHint->HintActivityName() ) ) );
@@ -144,6 +147,7 @@ void CAI_TauntBehavior::GatherConditions( void )
 	{
 		if ( GetEnemy() )
 		{
+			// Stops a looping taunt as soon as there is a way to the enemy.
 			if ( GetOuter()->GetPathfinder()->BuildRoute( GetAbsOrigin(), GetEnemy()->GetAbsOrigin(), GetEnemy(), 0 ) )
 				SetCondition( COND_CANCEL_TAUNT );
 		}

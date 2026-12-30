@@ -1,6 +1,7 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: 
+// Purpose: An NPC on fire drops its weapon and plays ACT_BURN over and over. Used by the scientists and guards
+//			(ai_basecolleague). The fire does the damage, not this behavior.
 //
 //=============================================================================//
 
@@ -55,6 +56,7 @@ Activity CAI_BurningBehavior::NPC_TranslateActivity( Activity activity )
 {
 	if ( activity == ACT_BURN )
 	{
+		// Models without a burn animation use the bugbait one, then cowering.
 		if ( GetOuter()->SelectWeightedSequence( ACT_BURN ) != ACTIVITY_NOT_AVAILABLE )
 			return ACT_BURN;
 

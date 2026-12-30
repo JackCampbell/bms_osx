@@ -1,6 +1,10 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
-// Purpose: 
+// Purpose: Runs from enemies to a hint node of type HINT_PLAYER_ALLY_FEAR_DEST (951) and stays there. Used by
+//			npc_human_scientist. Safe places have to be placed by the mapper: without one in reach the NPC only runs away
+//			from the enemy and looks again after 3 seconds.
+//			A normal NPC picks nodes the player can see and leaves them when it loses the player. After it was provoked
+//			it does the opposite and picks nodes the player can't see.
 //
 //=============================================================================//
 
@@ -15,12 +19,12 @@
 #include "tier0/memdbgon.h"
 
 
-#define BEHAVIOR_FEAR_SAFETY_TIME		5
+#define BEHAVIOR_FEAR_SAFETY_TIME		5				// seconds without seeing the enemy
 #define FEAR_SAFE_PLACE_TOLERANCE		36.0f
 #define FEAR_ENEMY_TOLERANCE_CLOSE_DIST_SQR		Square(300.0f) // (25 feet)
 #define FEAR_ENEMY_TOLERANCE_TOO_CLOSE_DIST_SQR	Square( 60.0f ) // (5 Feet)
 
-#define FEAR_PLAYER_DIST		720.0f
+#define FEAR_PLAYER_DIST		720.0f					// safe places must be this close to the player (unless provoked)
 
 ConVar ai_fear_player_dist( "ai_fear_player_dist", "128" );
 
@@ -227,8 +231,8 @@ void CAI_FearBehavior::ReleaseAllHints()
 //-----------------------------------------------------------------------------
 // Purpose: 
 // Output : Returns true on success, false on failure.
-// Notes  : This behavior runs when I have an enemy that I fear, but who
-//			does NOT hate or fear me (meaning they aren't going to fight me)
+// Notes  : This behavior runs whenever I have an enemy. How the enemy feels
+//			about me isn't checked (nothing calls EnemyDislikesMe).
 //-----------------------------------------------------------------------------
 bool CAI_FearBehavior::CanSelectSchedule()
 {
@@ -285,7 +289,7 @@ void CAI_FearBehavior::GatherConditions()
 	ClearCondition(COND_FEAR_SEPARATED_FROM_PLAYER);
 
 	// Check for separation from the player
-	//	-The player is farther away than 60 feet
+	//	-The player is farther away than 1.5 * ai_fear_player_dist (192 units)
 	//  -I haven't seen the player in 2 seconds
 	//
 	// Here's the distance check:

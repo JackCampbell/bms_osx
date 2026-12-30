@@ -1,6 +1,9 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: 
+// Purpose: Lets an NPC walk to a hurt squad member and heal it. Used by npc_human_medic and npc_human_scientist, which
+//			set the amount, health limit, pause and distance with the Set functions below. The scientist's version only
+//			heals the player who pressed use.
+//			The health is given by the animation event AE_HEAL or AE_CITIZEN_HEAL: a model without one never heals.
 //
 //=============================================================================//
 
@@ -166,6 +169,7 @@ void CAI_BehaviorHeal::OnHealTarget( CBaseEntity *pTarget )
 		return;
 
 	int iMaxHealth = pTarget->GetMaxHealth();
+	// Never above the target's maximum.
 	float flNewHealth = floor( pTarget->GetHealth() + m_flAmount + 0.5f );
 	pTarget->SetHealth( std::min<int>( (int)flNewHealth, iMaxHealth ) );
 	pTarget->RemoveFlag( FL_ATCONTROLS );
@@ -179,6 +183,7 @@ void CAI_BehaviorHeal::Precache( void )
 }
 
 //-----------------------------------------------------------------------------
+// Takes the first squad member that qualifies, not the nearest or the most hurt. No squad, no healing.
 CBaseEntity *CAI_BehaviorHeal::FindHealTarget( void )
 {
 	if ( GetOuter()->GetSquad() )
@@ -209,6 +214,7 @@ void CAI_BehaviorHeal::HandleAnimEvent( animevent_t *pEvent )
 			OnHealTarget( GetOuter()->GetTarget() );
 		}
 
+		// The pause starts here, so an interrupted heal can be tried again at once.
 		m_flNextHealTime = gpGlobals->curtime + m_flHealRearmTime;
 		return;
 	}
@@ -217,6 +223,7 @@ void CAI_BehaviorHeal::HandleAnimEvent( animevent_t *pEvent )
 }
 
 //-----------------------------------------------------------------------------
+// Doesn't check for a target: npc_human_medic does that in ShouldBehaviorSelectSchedule.
 bool CAI_BehaviorHeal::CanSelectSchedule( void )
 {
 	if ( !( gpGlobals->curtime >= m_flNextHealTime ) )
@@ -253,6 +260,8 @@ void CAI_BehaviorHeal::RunTask( const Task_t *pTask )
 				return;
 			}
 
+			// Stops a player from moving, NPCs ignore this flag. Only removed by OnHealTarget and OnKilled, not when the heal is
+			// interrupted.
 			GetTarget()->AddFlag( FL_ATCONTROLS );
 			GetMotor()->SetIdealYawToTargetAndUpdate( GetTarget()->GetAbsOrigin() );
 		}

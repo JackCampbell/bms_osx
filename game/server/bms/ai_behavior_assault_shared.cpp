@@ -1,6 +1,10 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
-// Purpose: 
+// Purpose: Assault behavior (ai_goal_assault, assault_rallypoint, assault_assaultpoint). Used by many NPCs here.
+//			Built instead of game/server/ai_behavior_assault.cpp. Differences: the tolerance of an assault point is
+//			multiplied by a random 1-2, NPCs can ignore danger sounds with ShouldTakeCoverFromSound, and BeginAssault
+//			first sends the NPC the input "Assault" with the name of the rally point. The behavior only gets the cue
+//			when the NPC doesn't have that input.
 //
 //=============================================================================//
 #include "cbase.h"

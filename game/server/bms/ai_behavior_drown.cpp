@@ -1,6 +1,7 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: 
+// Purpose: Kills an NPC that stands in water deeper than its feet: it plays ACT_DROWN once and dies.
+//			Used by the zombies, npc_bullsquid, npc_houndeye and npc_snark.
 //
 //=============================================================================//
 
@@ -59,6 +60,7 @@ void CAI_DrowningBehavior::RunTask( const Task_t *pTask )
 			pOuter->AutoMovement();
 			if ( pOuter->IsSequenceFinished() )
 			{
+				// Twice its health, so it dies whatever its health is.
 				pOuter->OnTakeDamage( CTakeDamageInfo( pOuter, pOuter, pOuter->GetHealth() * 2, DMG_DROWN ) );
 			}
 		}

@@ -1,6 +1,7 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: 
+// Purpose: Jumps at an enemy that is visible and within the jump range. Used by npc_snark, which sets the range and speed.
+//			A range of 0 (the default) means it never jumps.
 //
 //=============================================================================//
 

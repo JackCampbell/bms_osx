@@ -1,5 +1,12 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 
+// npc_human_grenadier: a marine who fires one RPG rocket, then swaps to a normal gun for the rest of the fight.
+// Health: sk_human_grenadier_health (60 shipped, skill.cfg). The rest of the fighting is in ai_basemarine.cpp.
+// - Spawns with weapon_rpg whatever "additionalequipment" says, unless spawnflag 32768 (keep spawn weapon) is set.
+// - When the RPG is empty the marine takes the "additionalequipment" gun instead (random MP5 or shotgun if not set).
+// - With the RPG in hand: no shooting on the move and no hand grenades. Never crouches with any weapon.
+// - Rocket: sk_detenator_rpg_npc_dmg 30 damage in a radius of 75 units shipped, far weaker than the player's.
+// - Input "InputForceFireRPGAtEnemy": take out a new RPG if needed and fire it.
 #include "cbase.h"
 #include "ai_basemarine.h"
 
@@ -74,6 +81,7 @@ void CNPC_Human_Grenadier::Weapon_Drop( CBaseCombatWeapon *pWeapon, const Vector
 
 	if ( pWeapon && !strcmp( pWeapon->GetClassname(), "weapon_rpg" ) )
 	{
+		// The RPG is deleted when dropped, so players can't pick one up from a dead grenadier.
 		UTIL_Remove( pWeapon );
 	}
 }
@@ -81,12 +89,14 @@ void CNPC_Human_Grenadier::Weapon_Drop( CBaseCombatWeapon *pWeapon, const Vector
 int CNPC_Human_Grenadier::TranslateSchedule( int scheduleType )
 {
 	if ( m_bForceFireRPG )
+		// Every schedule picked is replaced by this one until TASK_SHOOT_RPG_AT_TARGET clears the flag.
 		return SCHED_FIRE_RPG;
 
 	if ( scheduleType == SCHED_HIDE_AND_RELOAD || scheduleType == SCHED_RELOAD ||
 		 scheduleType == SCHED_MARINE_HIDE_AND_RELOAD || scheduleType == SCHED_MARINE_BACK_AWAY_AND_RELOAD || scheduleType == SCHED_MARINE_MOVE_AWAY_AND_RELOAD )
 	{
 		if ( FClassnameIs( GetActiveWeapon(), "weapon_rpg" ) )
+			// The RPG is never reloaded: any reload order becomes a weapon swap.
 			return SCHED_SWITCH_WEAPON;
 	}
 
@@ -99,6 +109,7 @@ void CNPC_Human_Grenadier::StartTask( const Task_t *pTask )
 	{
 	case TASK_SWITCH_WEAPON:
 		{
+			// "additionalequipment" set to weapon_rpg would give another RPG here, so that case gets an MP5.
 			GiveWeapon( !strcmp( STRING( m_iszWeaponChoice ), "weapon_rpg" ) ? AllocPooledString( "weapon_mp5" ) : m_iszWeaponChoice );
 
 			GetActiveWeapon()->m_iClip1 = GetActiveWeapon()->GetMaxClip1();
@@ -119,6 +130,8 @@ void CNPC_Human_Grenadier::StartTask( const Task_t *pTask )
 		TaskComplete();
 		break;
 
+	// Fires nothing: TASK_RANGE_ATTACK1 before it did. This only ends the forced attack. RunTask() has no case for
+	// it, so the engine default prints "No RunTask entry" (developer 1) and completes it.
 	case TASK_SHOOT_RPG_AT_TARGET:
 		m_bForceFireRPG = false;
 		break;
@@ -140,6 +153,7 @@ bool CNPC_Human_Grenadier::ShouldBehaviorSelectSchedule( CAI_BehaviorBase *pBeha
 		return false;
 
 	CBaseCombatWeapon *pWeapon = GetActiveWeapon();
+	// Has no effect, both ways return true.
 	if ( pWeapon && !strcmp( pWeapon->GetClassname(), "weapon_rpg" ) )
 		return true;
 
@@ -174,6 +188,7 @@ void CNPC_Human_Grenadier::SelectWeapon()
 	pWeapon = GetActiveWeapon();
 	if ( pWeapon && !strcmp( pWeapon->GetClassname(), "weapon_rpg" ) )
 	{
+		// The RPG has no clip (clip_size -1), so this one round is the only rocket. Raise it to let grenadiers fire more.
 		SetAmmoCount( 1, GetActiveWeapon()->GetPrimaryAmmoType() );
 		CapabilitiesRemove( bits_CAP_MOVE_SHOOT | bits_CAP_USE_SHOT_REGULATOR );
 	}
@@ -224,6 +239,7 @@ AI_END_CUSTOM_NPC()
 
 BEGIN_DATADESC( CNPC_Human_Grenadier )	// base CAI_BaseMarine
 	DEFINE_FIELD( m_bForceFireRPG, FIELD_BOOLEAN ),	// +0x14a5
+	// Unlike other inputs, the name used in the map starts with "Input".
 	DEFINE_INPUTFUNC( FIELD_VOID, "InputForceFireRPGAtEnemy", InputForceFireRPGAtEnemy ),
 END_DATADESC()
 

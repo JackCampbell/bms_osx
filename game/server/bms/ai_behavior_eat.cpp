@@ -1,6 +1,7 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: 
+// Purpose: Walks to a ragdoll or a smell of food, eats and walks back. Used by npc_bullsquid.
+//			Only while calm: no enemy, and no damage or unknown enemy in the last 3 seconds. Rests 30 seconds after a meal.
 //
 //=============================================================================//
 
@@ -27,6 +28,7 @@ void CAI_EatBehavior::HandleAnimEvent( animevent_t *pEvent )
 	{
 		if ( GetOuter()->GetHealth() < GetOuter()->GetMaxHealth() )
 		{
+			// Trap: the amount is negative, so a hurt NPC loses up to 10 health per bite. Swap the sign to make eating heal.
 			GetOuter()->TakeHealth( max( -10, GetOuter()->GetHealth() - GetOuter()->GetMaxHealth() ), DMG_GENERIC );
 		}
 
@@ -44,6 +46,7 @@ void CAI_EatBehavior::HandleAnimEvent( animevent_t *pEvent )
 			VectorNormalize( vecDir );
 			Vector vecForce = vecDir * ImpulseScale( 10, 4 );
 
+			// Each bite does 10 damage to the ragdoll. It is removed when its health runs out.
 			CTakeDamageInfo info( GetOuter(), GetOuter(), 10.0f, DMG_ALWAYSGIB );
 			info.SetDamagePosition( vecMouth );
 			info.SetDamageForce( vecForce );
@@ -150,6 +153,7 @@ void CAI_EatBehavior::RunTask( const Task_t *pTask )
 			if ( GetOuter()->IsActivityFinished() || !m_hCorpse )
 			{
 				CBaseEntity *pEntity = NULL;
+				// Goes on with any other ragdoll within 64 units.
 				while ( ( pEntity = gEntList.FindEntityInSphere( pEntity, GetOuter()->GetAbsOrigin(), 64 ) ) != NULL )
 				{
 					if ( !GetOuter()->FVisible( pEntity ) || GetOuter()->IsUnreachable( pEntity ) )
@@ -216,6 +220,7 @@ void CAI_EatBehavior::CheckForCorpses( void )
 		m_hCorpse = NULL;
 
 		CBaseEntity *pEntity = NULL;
+		// Takes the first ragdoll within 512 units, not the nearest. Client side ragdolls can't be found.
 		while ( ( pEntity = gEntList.FindEntityInSphere( pEntity, GetAbsOrigin(), 512 ) ) != NULL )
 		{
 			if ( GetOuter()->IsUnreachable( pEntity ) )

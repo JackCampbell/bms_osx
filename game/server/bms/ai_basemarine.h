@@ -1,6 +1,6 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: 
+// Purpose: Base class of the HECU marines (npc_human_grunt, _grenadier, _medic, _commander)
 //
 //=============================================================================//
 
@@ -153,14 +153,14 @@ public:
 	//=========================================================
 	enum
 	{
-		SCHED_MARINE_SUPPRESS = BaseClass::NEXT_SCHEDULE,
+		SCHED_MARINE_SUPPRESS = BaseClass::NEXT_SCHEDULE,	// TranslateSchedule() turns it into SCHED_RANGE_ATTACK1
 		SCHED_MARINE_COMBAT_FAIL,
 		SCHED_MARINE_VICTORY_DANCE,
-		SCHED_MARINE_COMBAT_FACE,
+		SCHED_MARINE_COMBAT_FACE,						// never picked
 		SCHED_MARINE_HIDE_AND_RELOAD,
 		SCHED_MARINE_BACK_AWAY_AND_RELOAD,
 		SCHED_MARINE_MOVE_AWAY_AND_RELOAD,
-		SCHED_MARINE_SIGNAL_SUPPRESS,
+		SCHED_MARINE_SIGNAL_SUPPRESS,					// never picked
 		SCHED_MARINE_ASSAULT,
 		SCHED_MARINE_ESTABLISH_LINE_OF_FIRE_FLANK_ARC_TO_ENEMY_LOS,
 		SCHED_MARINE_ESTABLISH_LINE_OF_FIRE_FLANK_RADIUS_TO_ENEMY_LOS,
@@ -185,12 +185,12 @@ public:
 		SCHED_MARINE_BUGBAIT_DISTRACTION,
 		SCHED_MARINE_CHARGE_TURRET,
 		SCHED_MARINE_PATROL_ENEMY,
-		SCHED_MARINE_BURNING_STAND,
-		SCHED_MARINE_AR2_ALTFIRE,
+		SCHED_MARINE_BURNING_STAND,						// flail for 2 to 5 seconds, then die
+		SCHED_MARINE_AR2_ALTFIRE,						// the commander's MP5 grenade
 		SCHED_MARINE_FORCED_GRENADE_THROW,
 		SCHED_MARINE_MOVE_TO_FORCED_GREN_LOS,
 		SCHED_MARINE_FACE_IDEAL_YAW,
-		SCHED_MARINE_PLAY_CAT_AND_MOUSE,
+		SCHED_MARINE_PLAY_CAT_AND_MOUSE,				// dodge out of sight, then wait there and shoot when possible
 		NEXT_SCHEDULE,
 	};
 
@@ -221,10 +221,10 @@ public:
 		TASK_MARINE_SPEAK_QUEST_SENTENCE,
 		TASK_MARINE_SPEAK_COVER_SENTENCE,
 		TASK_MARINE_SPEAK_HEAR_COMBAT_SENTENCE,
-		TASK_MARINE_SUPPRESSION_PROTOCOL,
+		TASK_MARINE_SUPPRESSION_PROTOCOL,				// throw a frag at the suppression point if possible
 		TASK_MARINE_STORE_REASONABLE_SUPPRESSION_POINT_IN_SAVEPOSITION,
 		TASK_MARINE_TRY_COURAGEOUS_FAILURE,
-		TASK_MARINE_RESTRAINED_ADVANCE,
+		TASK_MARINE_RESTRAINED_ADVANCE,					// walk or run the path for 2.25 to 4.6 seconds, then stop
 		TASK_MARINE_PLAY_CAT_AND_MOUSE,
 		NEXT_TASK
 	};
@@ -234,12 +234,12 @@ public:
 	//=========================================================
 	enum Marine_Conds
 	{
-		COND_MARINE_NO_FIRE = BaseClass::NEXT_CONDITION,
-		COND_MARINE_DEAD_FRIEND,
+		COND_MARINE_NO_FIRE = BaseClass::NEXT_CONDITION,	// never set
+		COND_MARINE_DEAD_FRIEND,						// never set
 		COND_MARINE_SHOULD_PATROL,
 		COND_MARINE_HIT_BY_BUGBAIT,
 		COND_MARINE_ON_FIRE,
-		COND_MARINE_ATTACK_SLOT_AVAILABLE,
+		COND_MARINE_ATTACK_SLOT_AVAILABLE,				// set during cat and mouse, but no schedule stops for it
 		NEXT_CONDITION
 	};
 

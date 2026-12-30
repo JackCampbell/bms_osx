@@ -1,6 +1,8 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
-// Purpose: 
+// Purpose: Sliding down a rope, used by the marines (ai_basemarine). An NPC with keyvalue "waitingtorappel" 1 hangs in
+//			the air until input BeginRappel, slides down and then moves 128 units away to make room for the next.
+//			It shoots and reloads on the way down. Fires OnRappelTouchdown on landing.
 //
 //=============================================================================//
 
@@ -129,6 +131,7 @@ void CAI_RappelBehavior::Precache()
 #define RAPPEL_MAX_SPEED	600	// Go this fast if you're really high.
 #define RAPPEL_MIN_SPEED	60 // Go no slower than this.
 #define RAPPEL_DECEL_DIST	(20.0f * 12.0f)	// Start slowing down when you're this close to the ground.
+// Run every think: the speed falls with the distance to the ground or to the end of the rope.
 void CAI_RappelBehavior::SetDescentSpeed()
 {
 	CTraceFilterSkipTwoEntities traceFilter( GetOuter(), GetOuter()->GetOwnerEntity(), COLLISION_GROUP_NONE );

@@ -1,6 +1,8 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Zombified HECU marine.
+// Purpose: Zombified HECU marine. Behaviour, claw damage and headcrab rules are in ai_basezombie.cpp.
+//			Shipped (skill.cfg): 60 health, claws reach 65 units, all *_dmg_scale cvars 1 (no change).
+//			npc_zombie_grunt_torso starts as a crawling torso with the same full health.
 //
 //=============================================================================//
 
@@ -56,6 +58,7 @@ void CNPC_Zombie_Grunt::Spawn( void )
 	SetHealth( sk_zombie_grunt_health.GetInt() );
 	SetMaxHealth( sk_zombie_grunt_health.GetInt() );
 
+	// Sees 78 degrees to each side.
 	m_flFieldOfView = 0.2f;
 
 	BaseClass::Spawn();
@@ -96,6 +99,7 @@ int CNPC_Zombie_Grunt::OnTakeDamage_Alive( const CTakeDamageInfo &inputInfo )
 
 	if ( inputInfo.GetDamageType() & DMG_BULLET )
 	{
+		// The base class then halves non-head bullets, but not buckshot.
 		if ( inputInfo.GetAmmoType() != GetAmmoDef()->Index( "357" ) )
 		{
 			if ( inputInfo.GetDamageType() & DMG_BUCKSHOT )

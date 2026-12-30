@@ -1,6 +1,6 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Base class of the deployable gun turrets
+// Purpose: Base class of npc_sentry_ground and npc_sentry_ceiling. How they work is described in ai_basesentry.cpp.
 //
 //=============================================================================//
 
@@ -20,9 +20,9 @@ extern Activity ACT_SENTRY_FIRE;
 extern Activity ACT_SENTRY_OPEN;
 extern Activity ACT_SENTRY_OPEN_IDLE;
 
-#define SF_SENTRY_START_RETIRED		( 1 << 16 )
-#define SF_SENTRY_NEVER_RETIRE		( 1 << 17 )
-#define SF_SENTRY_NO_SHOOTING		( 1 << 18 )
+#define SF_SENTRY_START_RETIRED		( 1 << 16 )			// 65536, switched off until input Deploy or Toggle
+#define SF_SENTRY_NEVER_RETIRE		( 1 << 17 )			// 131072, keeps scanning instead of closing after one sweep
+#define SF_SENTRY_NO_SHOOTING		( 1 << 18 )			// 262144, aims but doesn't fire; inputs Enable/DisableShooting
 
 class CAI_BaseSentry : public CAI_BaseNPC
 {
@@ -115,21 +115,21 @@ protected:
 	COutputEvent	m_OnDeploy;	// 0xe38
 	COutputEvent	m_OnRetire;	// 0xe50
 	bool	m_bAimingGun;	// 0xe68
-	bool	m_bDeployed;	// 0xe69
+	bool	m_bDeployed;	// 0xe69					// = switched on; the gun can still be folded up
 	float	m_flMaxPitch;	// 0xe6c
 	float	m_flMinPitch;	// 0xe70
 	float	m_flMinYaw;	// 0xe74
 	float	m_flMaxYaw;	// 0xe78
-	float	m_flTargetExpiry;	// 0xe7c
+	float	m_flTargetExpiry;	// 0xe7c				// when to stop aiming after the enemy is gone
 	int	m_iMuzzle;	// 0xe80
 	int	m_iTargetingLaser;	// 0xe84
 	int	m_iPitch;	// 0xe88
 	int	m_iYaw;	// 0xe8c
 	int	m_iAmmoType;	// 0xe90
 	CHandle<SmokeTrail>	m_hSmoke;	// 0xe94
-	QAngle	m_angDelta;	// 0xe98
-	QAngle	m_angLocalTarget;	// 0xea4
-	QAngle	m_angWorldTarget;	// 0xeb0
+	QAngle	m_angDelta;	// 0xe98						// degrees the barrel still has to turn
+	QAngle	m_angLocalTarget;	// 0xea4				// wanted barrel angles, relative to the sentry
+	QAngle	m_angWorldTarget;	// 0xeb0				// direction the bullets are fired in
 	Vector	m_vecMuzzle;	// 0xebc
 };
 

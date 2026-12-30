@@ -1,6 +1,7 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: 
+// Purpose: Base class of the friendly Black Mesa staff: npc_human_security, npc_human_scientist and its variants.
+//			Following the player, getting angry at the player, faces, grenade dodging and item animations.
 //
 //=============================================================================//
 
@@ -71,6 +72,7 @@ public:
 	DEFINE_CUSTOM_AI;
 
 protected:
+	// Seconds to stay an enemy of the player.
 	float					m_flProvokedDuration;	// 0x14e4: <0 means provoked until death
 	COutputEvent			m_OnPlayerUse;			// 0x14e8
 	CAI_BurningBehavior		m_BurningBehavior;		// 0x1500
@@ -78,6 +80,7 @@ protected:
 	CAI_FragEvadeBehavior	m_FragEvadeBehavior;	// 0x1524
 
 public:
+	// Keyvalue "expressiontype": 1 scared, 2 normal, 3 angry face. 0 = scared or normal at random.
 	int						m_ExpressionType;		// 0x153c
 	// sizeof 0x1540: derived classes' schedule loaders sit at 0x1540, their members start at 0x1544
 };

@@ -1,6 +1,7 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: 
+// Purpose: Throws the NPC through the air with a given velocity until it lands. Started by code with Initiate().
+//			env_xen_portal uses it to throw NPCs out of a portal: an NPC without this behavior just appears there.
 //
 //=============================================================================//
 
@@ -54,6 +55,7 @@ void CAI_ForceLeapBehavior::RunTask( const Task_t *pTask )
 	case TASK_LEAP_PROCESS:
 		if ( GetOuter()->GetFlags() & FL_ONGROUND )
 		{
+			// Loses two thirds of its speed on landing.
 			GetOuter()->SetAbsVelocity( GetOuter()->GetAbsVelocity() * 0.33333f );
 			TaskComplete();
 		}
@@ -156,6 +158,7 @@ void CAI_ForceLeapBehavior::ApplyLeapVelocity( void )
 {
 	GetOuter()->SetGroundEntity( NULL );
 	GetOuter()->SetAbsVelocity( m_vecLeapVelocity );
+	// Cleared after use: an AE_BEGIN_LEAP event during the jump stops the NPC in the air.
 	m_vecLeapVelocity.Init();
 }
 

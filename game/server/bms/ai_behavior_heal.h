@@ -1,6 +1,6 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: 
+// Purpose: Lets an NPC heal others. Used by npc_human_medic and npc_human_scientist, see ai_behavior_heal.cpp.
 //
 //=============================================================================//
 
@@ -62,10 +62,10 @@ public:
 
 private:
 	float	m_flNextHealTime;
-	float	m_flHealRearmTime;
-	float	m_flAmount;
-	float	m_flHealthThreshold;
-	float	m_flMaxHealDistance;
+	float	m_flHealRearmTime;							// seconds between two heals
+	float	m_flAmount;									// health given per heal
+	float	m_flHealthThreshold;						// only heals targets with this much health or less
+	float	m_flMaxHealDistance;						// units, checked when the heal animation starts
 };
 
 #endif // AI_BEHAVIOR_HEAL_H

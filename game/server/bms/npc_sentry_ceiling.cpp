@@ -1,6 +1,8 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Ceiling sentry gun with a laser sight and an alarm light.
+// Purpose: npc_sentry_ceiling, a turret with a laser sight and a red alarm light. Shooting and scanning are in
+//			ai_basesentry.cpp. It can't be hacked and never runs out of ammo.
+//			Shipped values (skill.cfg): health 50, turns 35 degrees per second, scans at a pitch of 22.5 degrees.
 //
 //=============================================================================//
 
@@ -26,12 +28,13 @@ ConVar sk_sentry_ceiling_health( "sk_sentry_ceiling_health", "0", 0 );
 ConVar sk_sentry_ceiling_motorspeed( "sk_sentry_ceiling_motorspeed", "0", 0 );
 ConVar sk_sentry_ceiling_scan_pitch( "sk_sentry_ceiling_scan_pitch", "22.5", 0 );
 
-ConVar sk_sentry_light_enable( "sk_sentry_light_enable", "1", FCVAR_CHEAT, " " );
+ConVar sk_sentry_light_enable( "sk_sentry_light_enable", "1", FCVAR_CHEAT, " " );	// nothing reads this
 #if defined( BMS_SCOUT_SENTRY_CEILING ) || defined( BMS_WIN32_SERVER )
 ConVar sk_sentry_light_color( "sk_sentry_light_color", "196 24 0 255", FCVAR_CHEAT, "" );
 #else
 ConVar sk_sentry_light_color( "sk_sentry_light_color", "196 24 0 255", FCVAR_CHEAT );
 #endif
+// The alarm light's settings are only read when the sentry spawns.
 ConVar sk_sentry_light_intensity( "sk_sentry_light_intensity", "5000", FCVAR_CHEAT, " " );
 ConVar sk_sentry_light_rad( "sk_sentry_light_rad", "512", FCVAR_CHEAT, " " );
 ConVar sk_sentry_light_style( "sk_sentry_light_style", "0", FCVAR_CHEAT, " " );
@@ -211,6 +214,7 @@ inline void CNPC_Sentry_Ceiling::Event_Killed( const CTakeDamageInfo &info )
 //-----------------------------------------------------------------------------
 inline float CNPC_Sentry_Ceiling::GetMotorSpeed()
 {
+	// Turns twice as fast while it has a target.
 	if ( IsCurSchedule( SCHED_SENTRY_TARGET ) )
 		return sk_sentry_ceiling_motorspeed.GetFloat() * 2;
 
@@ -352,6 +356,7 @@ inline void CNPC_Sentry_Ceiling::Spawn()
 
 	m_MuzzleParticle.AttachTo( this, "muzzle" );
 
+	// Red spot light on the model's "alarm" attachment, on while the gun is open.
 	m_hLight = (CNewLightSpot *)CreateEntityByName( "newlight_spot" );
 	if ( m_hLight )
 	{

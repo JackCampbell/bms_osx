@@ -10,8 +10,14 @@
 // In Torso state, the zombie has been blasted or cut in half, and the Torso will
 // drag itself along the ground with its arms. It will try to claw the player.
 //
-// In either state, a severely injured Zombie will release its headcrab, which
-// will immediately go after the player. The Zombie will then die (ragdoll). 
+// The headcrab only comes off at death, see ShouldReleaseHeadcrab(): alive when a bullet to the body kills the zombie,
+// dead after a strong headshot or an explosion, and not at all after a melee or fire kill.
+//
+// Claw: 20 damage per swing (sk_zombie_dmg_one_slash shipped, skill.cfg), range set by each zombie's file (65 shipped).
+// Damage taken: non-head bullets do half. Buckshot does 62.5%, but triple to the head within 96 units.
+// Other rules: throws physics objects up to 60 kg, catches fire from 10% of its health in burn damage and burns to
+// death in 8 to 12 seconds, breaks in half when one explosion takes half its health or more.
+// Spawnflag 65536: no live headcrab at death. Input BecomeTorso: cut in half now.
 //
 //=============================================================================//
 
@@ -111,6 +117,7 @@ envelopePoint_t envZombieMoanIgnited[] =
 //
 // When the zombie has health < m_iMaxHealth * this value, it will
 // try to release its headcrab.
+// Not used: zombies never drop the crab while alive.
 #define ZOMBIE_RELEASE_HEALTH_FACTOR	0.5
 
 //
@@ -155,9 +162,13 @@ int CAI_BaseZombie::ACT_ZOM_FALL;
 int CAI_BaseZombie::ACT_ZOM_FAKE_DEAD;
 int CAI_BaseZombie::ACT_ZOM_EATING;
 
+// one_slash is used for all three swings, so both_slash does nothing. take_scale is for hits that are not to the head
+// and not explosions; it isn't in the shipped skill.cfg.
 ConVar	sk_zombie_dmg_one_slash( "sk_zombie_dmg_one_slash", "15" );
 ConVar	sk_zombie_dmg_both_slash( "sk_zombie_dmg_both_slash", "30" );
 ConVar	sk_zombie_dmg_take_scale( "sk_zombie_dmg_take_scale", "1" );
+// The shipped skill.cfg sets other names (sk_zombie_one_slash_left_viewpunch and so on), so these stay 0 and zombie
+// hits don't tilt the view. Set these names to turn it on: "pitch yaw roll" in degrees.
 ConVar	sk_zombie_viewpunch_slash_left( "sk_zombie_viewpunch_slash_left", "0" );
 ConVar	sk_zombie_viewpunch_slash_right( "sk_zombie_viewpunch_slash_right", "0" );
 ConVar	sk_zombie_viewpunch_slash_both( "sk_zombie_viewpunch_slash_both", "0" );
@@ -178,7 +189,7 @@ ConVar	sk_zombie_viewpunch_slash_both( "sk_zombie_viewpunch_slash_both", "0" );
 #define ZOMBIE_DECAYMIN		0.1
 #define ZOMBIE_DECAYMAX		0.4
 
-#define ZOMBIE_AMBUSHDIST	16000
+#define ZOMBIE_AMBUSHDIST	16000						// units, so far that ambushes practically never happen
 
 //=========================================================
 // For a couple of reasons, we keep a running count of how
@@ -278,6 +289,7 @@ void CAI_BaseZombie::Extinguish()
 //---------------------------------------------------------
 void CAI_BaseZombie::IdleSound( void )
 {
+	// A random fraction is almost never exactly 0, so idle zombies are as loud as angry ones.
 	if ( GetState() == NPC_STATE_IDLE && random->RandomFloat( 0, 1 ) == 0 )
 	{
 		// Moan infrequently in IDLE state.
@@ -329,6 +341,7 @@ bool CAI_BaseZombie::FindNearestPhysicsObject( int iMaxMass )
 		return false;
 	}
 
+	// So objects are only picked within 240 units.
 	float flNearestDist = std::min( dist, (float)( ZOMBIE_FARTHEST_PHYSICS_OBJECT * 0.5f ) );
 	Vector vecDelta( flNearestDist, flNearestDist, GetHullHeight() * 2.0 );
 
@@ -444,6 +457,7 @@ bool CAI_BaseZombie::FindNearestPhysicsObject( int iMaxMass )
 Class_T	CAI_BaseZombie::Classify( void )
 {
 	if ( IsSlumped() )
+		// Sleeping zombies are ignored by other NPCs.
 		return CLASS_NONE;
 
 	if ( IsInAScript() || GetState() == NPC_STATE_SCRIPT || IsCurSchedule( SCHED_SCENE_GENERIC, false ) )
@@ -789,6 +803,8 @@ bool CAI_BaseZombie::ShouldBecomeTorso( const CTakeDamageInfo &info, float flDam
 // Purpose: A zombie has taken damage. Determine whether he release his headcrab.
 // Output : YES, IMMEDIATE, or SCHEDULED (see HeadcrabRelease_t)
 //-----------------------------------------------------------------------------
+// flDamageThreshold is this hit's damage as a fraction of full health. A weaker headshot kill leaves the crab on.
+// RELEASE_SCHEDULED and RELEASE_VAPORIZE are never returned here.
 HeadcrabRelease_t CAI_BaseZombie::ShouldReleaseHeadcrab( const CTakeDamageInfo &info, float flDamageThreshold )
 {
 	if ( m_iHealth <= 0 )
@@ -859,6 +875,7 @@ int CAI_BaseZombie::OnTakeDamage_Alive( const CTakeDamageInfo &inputInfo )
 	// Take some percentage of damage from bullets (unless hit in the crab). Always take full buckshot damage
 	if ( !m_bHeadShot && (info.GetDamageType() & DMG_BULLET) && !(info.GetDamageType() & DMG_BUCKSHOT) )
 	{
+		// On top of the hit location multiplier.
 		info.ScaleDamage( ZOMBIE_BULLET_DAMAGE_SCALE );
 	}
 
@@ -922,6 +939,7 @@ int CAI_BaseZombie::OnTakeDamage_Alive( const CTakeDamageInfo &inputInfo )
 
 		if( ShouldBecomeTorso( info, flDamageThreshold ) )
 		{
+			// The torso only lives on if the zombie survived the hit. It gets half the full health back.
 			if ( CanBecomeLiveTorso() )
 			{
 				BecomeTorso( vec3_origin, inputInfo.GetDamageForce() * 0.50 );
@@ -1012,6 +1030,7 @@ void CAI_BaseZombie::MoanSound( envelopePoint_t *pEnvelope, int iEnvelopeSize )
 	float flPitch = random->RandomInt( m_flMoanPitch + ZOMBIE_CHANGEMIN, m_flMoanPitch + ZOMBIE_CHANGEMAX );
 	ENVELOPE_CONTROLLER.SoundChangePitch( m_pMoanSound, flPitch, 0.3 );
 
+	// Only getting up and catching fire use the moan loop. Everything else is IdleSound() from PrescheduleThink().
 	m_flNextMoanSound = gpGlobals->curtime + duration + 9999;
 }
 
@@ -1175,6 +1194,7 @@ bool CAI_BaseZombie::ShouldIgnite( const CTakeDamageInfo &info )
 		m_flBurnDamage += info.GetDamage();
 		m_flBurnDamageResetTime = gpGlobals->curtime + 5;
 
+		// The counter only goes back to 0 after 5 seconds without burn damage.
 		if ( m_flBurnDamage >= m_iMaxHealth * 0.1 )
 		{
 			return true;
@@ -1199,6 +1219,7 @@ void CAI_BaseZombie::Ignite( float flFlameLifetime, bool bNPCOnly, float flSize,
 		GetEffectEntity()->AddEffects( EF_DIMLIGHT );
 	}
 
+	// Health is cut to 40 to 60 at most and the fire takes 5 per second.
 	// Set the zombie up to burn to death in about ten seconds.
 #ifdef _MSC_VER
 	SetHealth( min( (float)m_iHealth, FLAME_DIRECT_DAMAGE_PER_SEC * (ZOMBIE_BURN_TIME + random->RandomFloat( -ZOMBIE_BURN_TIME_NOISE, ZOMBIE_BURN_TIME_NOISE)) ) );
@@ -1268,6 +1289,7 @@ void CAI_BaseZombie::CopyRenderColorTo( CBaseEntity *pOther )
 //-----------------------------------------------------------------------------
 CBaseEntity *CAI_BaseZombie::ClawAttack( float flDist, int iDamage, QAngle &qaViewPunch, Vector &vecVelocityPunch, int BloodOrigin  )
 {
+	// A wall between the two centers stops the hit, whatever else the claws would touch.
 	// Added test because claw attack anim sometimes used when for cases other than melee
 	if ( GetEnemy() )
 	{
@@ -1423,6 +1445,7 @@ void CAI_BaseZombie::HandleAnimEvent( animevent_t *pEvent )
 				// This animation is sometimes played by code that doesn't intend to attack the enemy
 				// (For instance, code that makes a zombie take a frustrated swipe at an obstacle). 
 				// Try not to trigger a reaction from our enemy unless we're really attacking. 
+				// No Black Mesa NPC reacts to this.
 				GetEnemy()->MyNPCPointer()->DispatchInteraction( g_interactionZombieMeleeWarning, NULL, this );
 			}
 		}
@@ -1581,6 +1604,7 @@ void CAI_BaseZombie::HandleAnimEvent( animevent_t *pEvent )
 		QAngle qaPunch = UTIL_QAngleFromConVar( sk_zombie_viewpunch_slash_both );
 		AngleVectors( GetLocalAngles(), &forward );
 		forward = forward * 200;
+		// Same damage as one claw. Use sk_zombie_dmg_both_slash here to make it matter.
 		ClawAttack( GetClawAttackRange(), sk_zombie_dmg_one_slash.GetInt(), qaPunch, forward, ZOMBIE_BLOOD_BOTH_HANDS );
 		return;
 	}
@@ -1604,6 +1628,8 @@ void CAI_BaseZombie::HandleAnimEvent( animevent_t *pEvent )
 
 		pString = nexttoken( token, pString, ' ' );
 
+		// This test is the wrong way round: with a speed given the event prints the warning and stops, and without one the
+		// crab comes off with speed 0.
 		if ( token[0] )
 		{
 			Warning( "AE_ZOMBIE_POPHEADCRAB event format missing velocity parameter! Usage: event AE_ZOMBIE_POPHEADCRAB \"<BoneName> <Speed>\" \n" );
@@ -1729,6 +1755,7 @@ void CAI_BaseZombie::StartTouch( CBaseEntity *pOther )
 {
 	BaseClass::StartTouch( pOther );
 
+	// hl2_episodic is 0 in Black Mesa, so hitting a sleeping zombie with a prop doesn't wake it.
 	if( IsSlumped() && hl2_episodic.GetBool() )
 	{
 		if( FClassnameIs( pOther, "prop_physics" ) )
@@ -1793,6 +1820,7 @@ int CAI_BaseZombie::TranslateSchedule( int scheduleType )
 void CAI_BaseZombie::BuildScheduleTestBits( void )
 {
 	// Ignore damage if we were recently damaged or we're attacking.
+	// No flinching during a swing, or for ZOMBIE_FLINCH_DELAY seconds after the last flinch.
 	if ( GetActivity() == ACT_MELEE_ATTACK1 )
 	{
 		ClearCustomInterruptCondition( COND_LIGHT_DAMAGE );
@@ -1839,6 +1867,7 @@ int	CAI_BaseZombie::SelectFailSchedule( int failedSchedule, int failedTask, AI_T
 		return SCHED_ZOMBIE_WANDER_FAIL;
 	}
 
+	// Something under 100 kg that blocks the way is hit with the claws.
 	// If we can swat physics objects, see if we can swat our obstructor
 	if ( CanSwatPhysicsObjects() )
 	{
@@ -2466,6 +2495,7 @@ void CAI_BaseZombie::ReleaseHeadcrab( const CTakeDamageInfo &info, const Vector 
 			pCrab->SetAbsAngles( angles );
 		}
 
+		// No crab at all if there is no room, for example with the head against a wall.
 		if( !HeadcrabFits(pCrab) )
 		{
 			UTIL_Remove(pCrab);
@@ -2481,6 +2511,7 @@ void CAI_BaseZombie::ReleaseHeadcrab( const CTakeDamageInfo &info, const Vector 
 		CBaseEntity *pEnemy;
 		pEnemy = GetEnemy();
 
+		// The freed crab can't jump at anyone for one second.
 		pCrab->m_flNextAttack = gpGlobals->curtime + 1.0f;
 
 		if( pEnemy )

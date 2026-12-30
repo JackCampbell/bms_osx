@@ -1,5 +1,12 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 
+// npc_human_scientist and its variants (female, Eli, Kleiner). Never use weapons. Following and the shared rules are in
+// ai_basecolleague.cpp, running from enemies in ai_behavior_fear.cpp. Shipped values (skill.cfg):
+// - Health 35 (sk_human_scientist_health).
+// - Pressing use heals the player when at or below 25 health (sk_human_scientist_min_target_health) and within 64 units,
+//   once per 60 s (sk_human_scientist_heal_recharge_time). Otherwise use starts or stops following.
+// - No healing during a fight or danger, before the accident (global "predisaster") or when angry at the player.
+// - Eli and Kleiner have neither the fear nor the heal behavior.
 #include "cbase.h"
 #include "ai_behavior_heal.h"
 #include "ai_behavior_fear.h"
@@ -12,7 +19,7 @@
 #include "tier0/memdbgon.h"
 
 ConVar sk_human_scientist_health( "sk_human_scientist_health", "0", 0 );
-ConVar sk_human_scientist_heal_amount( "sk_human_scientist_heal_amount", "0", 0 );
+ConVar sk_human_scientist_heal_amount( "sk_human_scientist_heal_amount", "0", 0 );	// not used, see Spawn()
 ConVar sk_human_scientist_heal_recharge_time( "sk_human_scientist_heal_recharge_time", "0", 0 );
 ConVar sk_human_scientist_min_target_health( "sk_human_scientist_min_target_health", "0", 0 );
 ConVar sk_human_scientist_heal_distance( "sk_human_scientist_heal_distance", "0", 0 );
@@ -43,7 +50,7 @@ public:
 		m_pHealTarget = NULL;
 	}
 
-	CBaseEntity *m_pHealTarget;
+	CBaseEntity *m_pHealTarget;							// the player who pressed use; scientists never heal on their own
 };
 
 static int AE_TOGGLE_SYRINGE;
@@ -66,6 +73,7 @@ public:
 
 		NPCInit();
 
+		// This passes the scientist's own health, so a heal gives 35. sk_human_scientist_heal_amount (30 shipped) does nothing.
 		m_HealBehavior.SetHealAmount( sk_human_scientist_health.GetInt() );
 		m_HealBehavior.SetHealthThreshold( sk_human_scientist_min_target_health.GetFloat() );
 		m_HealBehavior.SetHealRearmTime( sk_human_scientist_heal_recharge_time.GetFloat() );

@@ -1,6 +1,6 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: 
+// Purpose: Steps aside when it hears a SOUND_MOVE_AWAY sound. Used by the scientists and guards (ai_basecolleague).
 //
 //=============================================================================//
 
@@ -21,6 +21,7 @@ int CAI_MoveAwayBehavior::SelectSchedule( void )
 }
 
 //-----------------------------------------------------------------------------
+// Console command moveaway_test: makes such a sound where the player looks (512 units, half a second).
 void MoveAwayTestCallback( const CCommand &args )
 {
 	CBasePlayer *pPlayer = UTIL_GetCommandClient();
@@ -65,6 +66,7 @@ void CAI_MoveAwayBehavior::BuildScheduleTestBits( void )
 //-----------------------------------------------------------------------------
 void CAI_MoveAwayBehavior::BuildSharedScheduleTest( void )
 {
+	// Only these schedules are interrupted by the sound.
 	if ( IsCurSchedule( SCHED_HIDE_AND_RELOAD ) ||
 		 IsCurSchedule( SCHED_RELOAD ) ||
 		 IsCurSchedule( SCHED_STANDOFF ) ||

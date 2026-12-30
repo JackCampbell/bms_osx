@@ -22,8 +22,8 @@ class CJob;
 
 struct TacticalAwarenessEntry_t
 {
-	float	m_flDistance;
-	float	m_flDot;
+	float	m_flDistance;								// eyes to node, in units
+	float	m_flDot;									// 1 = looks at the node, -1 = away, NAN = a wall is between (players only)
 };
 
 struct TacticalAwarenessEntity_t

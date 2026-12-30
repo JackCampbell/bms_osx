@@ -2,6 +2,16 @@
 //
 // Purpose: Base class of the Black Mesa personnel (scientists and security guards)
 //
+// Turning on the player:
+// - Hurting a colleague makes it hostile for 6 seconds (security guards use their own rules, npc_human_security.cpp).
+//   Not if it follows the player, is in a script or a fight with an NPC, or if the damage was an explosion.
+// - Killing one makes every armed colleague (and every guard) who saw the victim hostile until death, if the player is
+//   within 500 units of it.
+// - Colleagues with keyvalue GameEndAlly 1 never turn hostile.
+// Following: started and stopped with the use key. Not possible while the global "predisaster" is on (the levels before
+// the accident), with spawnflag 65536 or after input DisableFollow. Followers regain about 3 health per second
+// (sk_ally_regen_time), half of that on hard and 1.5 times on easy.
+//
 //=============================================================================//
 
 #include "cbase.h"
@@ -25,9 +35,9 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-#define SF_COLLEAGUE_PREVENT_FOLLOW		( 1 << 16 )
-#define SF_COLLEAGUE_SKIP_HELLO			( 1 << 17 )
-#define SF_COLLEAGUE_NO_GENERAL_IDLES	( 1 << 20 )
+#define SF_COLLEAGUE_PREVENT_FOLLOW		( 1 << 16 )		// 65536, changed by EnableFollow/DisableFollow
+#define SF_COLLEAGUE_SKIP_HELLO			( 1 << 17 )		// 131072, doesn't greet the player
+#define SF_COLLEAGUE_NO_GENERAL_IDLES	( 1 << 20 )		// 1048576, no chatter; ai_ally_manager doesn't count these
 
 enum
 {
@@ -45,6 +55,7 @@ enum
 
 #define COLLEAGUE_EXPRESSIONS_PER_STATE	1
 
+// One face per state: idle, alert, combat.
 const char *ScaredExpressions[] =
 {
 	"scenes/Expressions/colleague_scared_idle_01.vcd",
@@ -121,6 +132,7 @@ Disposition_t CAI_BaseColleague::IRelationType( CBaseEntity *pTarget )
 
 #ifdef _MSC_VER
 	CNPC_AlienSlave *pSlave = dynamic_cast< CNPC_AlienSlave * >( pTarget );
+	// Friends with vortigaunts that are not under the Nihilanth's control.
 	if ( pSlave && !pSlave->IsPossessed() )
 		return D_LI;
 #else
@@ -296,6 +308,7 @@ void CAI_BaseColleague::Spawn()
 //-----------------------------------------------------------------------------
 void CAI_BaseColleague::Activate()
 {
+	// Also runs after a save is loaded, so every colleague is back at full health then.
 	m_iHealth = GetMaxHealth();
 
 	BaseClass::Activate();
@@ -318,6 +331,7 @@ void CAI_BaseColleague::DoCustomSpeechAI()
 			CBaseCombatWeapon *pWeapon = pPlayer->GetActiveWeapon();
 			if ( pWeapon )
 			{
+				// Reminds the player to reload when less than 75% of the clip is left.
 				if ( pWeapon->UsesClipsForAmmo1() &&
 					pWeapon->Clip1() < ( pWeapon->GetMaxClip1() * .75 ) &&
 					pWeapon->GetActivity() != ACT_RELOAD &&
@@ -400,6 +414,7 @@ void CAI_BaseColleague::GatherConditions()
 	BaseClass::GatherConditions();
 
 	AIEnemiesIter_t iter;
+	// Calls for help with three or more living enemies within 128 units, all seen in the last half second.
 	float flNumEnemies = 0;
 	for ( AI_EnemyInfo_t *pEMemory = GetEnemies()->GetFirst( &iter ); pEMemory != NULL; pEMemory = GetEnemies()->GetNext( &iter ) )
 	{
@@ -503,6 +518,7 @@ bool CAI_BaseColleague::IgnorePlayerPushing()
 	if ( IsScripting() || IsPredisaster() )
 		return true;
 
+	// Only colleagues who follow someone step aside for the player.
 	if ( !m_FollowBehavior.GetFollowTarget() )
 		return true;
 
@@ -540,6 +556,7 @@ bool CAI_BaseColleague::IsScripting()
 
 //-----------------------------------------------------------------------------
 //-----------------------------------------------------------------------------
+// Hates the player for flDuration seconds, or until death if it is negative, and stops following.
 void CAI_BaseColleague::BecomeProvoked( CBaseEntity *pEnemy, float flDuration )
 {
 	if ( !pEnemy || IsGameEndAlly() )
@@ -593,6 +610,7 @@ int CAI_BaseColleague::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 
 	if ( pAttacker && pAttacker->IsPlayer() )
 	{
+		// Only hits that don't kill. Deaths are handled in Event_Killed().
 		if ( m_iHealth - subInfo.GetDamage() > 0 )
 		{
 			PlayerInfractionAnyalizer( subInfo );
@@ -634,6 +652,7 @@ int CAI_BaseColleague::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 		if ( static_cast< CBlackMesaBaseDetonator * >( pInflictor )->GetDetenatorID() == DETENATOR_TRIPMINE )
 #endif
 		{
+			// A tripmine blast always kills colleagues.
 			subInfo.SetDamage( MAX( m_iHealth, subInfo.GetDamage() ) );
 		}
 	}
@@ -795,6 +814,7 @@ int CAI_BaseColleague::SelectScheduleDanger()
 
 	if ( m_MoveAwayBehavior.CanSelectSchedule() )
 	{
+		// This picks the frag behavior although the test above was for m_MoveAwayBehavior.
 		DeferSchedulingToBehavior( &m_FragEvadeBehavior );
 		return CAI_PlayerAlly::SelectSchedule();
 	}
@@ -813,6 +833,8 @@ int CAI_BaseColleague::SelectScheduleDanger()
 void CAI_BaseColleague::HandleAnimEvent( animevent_t *pEvent )
 {
 	int nEvent = pEvent->Event();
+	// The event option is an entity class name, for example an item_* prop. ATTACH spawns it in the hand (once), DROP lets
+	// it fall and REMOVE deletes it.
 	if ( nEvent == AE_NPC_ITEM_ATTACH )
 	{
 		for ( CBaseEntity *pChild = FirstMoveChild(); pChild; pChild = pChild->NextMovePeer() )

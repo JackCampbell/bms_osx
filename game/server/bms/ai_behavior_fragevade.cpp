@@ -1,6 +1,8 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: 
+// Purpose: Runs from grenades and other danger sounds. Used by the scientists and guards (ai_basecolleague) and by
+//			npc_human_assassin. From a grenade the NPC shouts a warning and runs to an AI node outside the radius of
+//			the danger sound, from other dangers it uses the normal cover schedule.
 //
 //=============================================================================//
 
@@ -21,7 +23,7 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-ConVar bm_debug_fragevade( "bm_debug_fragevade", "0", 0 );
+ConVar bm_debug_fragevade( "bm_debug_fragevade", "0", 0 );	// nothing reads this
 
 const char *CAI_FragEvadeBehavior::GetName()
 {
@@ -79,6 +81,7 @@ int CAI_FragEvadeBehavior::SelectSchedule( void )
 				CBlackMesaBaseGrenade *pGrenade = dynamic_cast< CBlackMesaBaseGrenade * >( (CBaseEntity *)pSound->m_hOwner );
 				if ( pGrenade )
 				{
+					// The shout depends on who threw it: a friend (or nobody) or anyone else.
 					if ( !pGrenade->GetOwnerEntity() || GetOuter()->IRelationType( pGrenade->GetOwnerEntity() ) == D_LI )
 					{
 						GetOuter()->SpeakSentence( FRAGEVADE_SENTENCE_FRIENDLY_GRENADE );
@@ -148,6 +151,7 @@ bool CAI_FragEvadeBehavior::FindGrenadeCover( CSound *pSound, Vector &vecCover )
 		vecGrenadeVel = pSound->m_hOwner->GetAbsVelocity();
 	}
 
+	// Good nodes are between "sound radius + two body widths" and 1.5 times that distance away from the grenade.
 	float flHullWidth = NAI_Hull::Width( GetOuter()->GetHullType() ) * 2;
 	float flMinDist = pSound->Volume() + flHullWidth;
 	float flMaxDist = flMinDist * 1.5f;
@@ -187,6 +191,7 @@ bool CAI_FragEvadeBehavior::FindGrenadeCover( CSound *pSound, Vector &vecCover )
 		{
 			Vector vecToNode = nodeOrigin - vecGrenadePos;
 			float flDist = VectorNormalize( vecToNode );
+			// The dot product rules out nodes the grenade is flying or rolling towards.
 			if ( flDist < flMaxDist && flDist > flMinDist && DotProduct( vecToNode, vecGrenadeVel ) <= 0.4 )
 			{
 				g_pBigAINet->GetNode( nodeIndex )->Lock( 1.0f );

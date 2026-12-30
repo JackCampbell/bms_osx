@@ -1,6 +1,6 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: Per-character models, skins, bodygroups and flexes for NPCs and ragdolls
+// Purpose: Looks (model, skin, bodygroups, face) of humans and ragdolls from scripts/character_manifest.txt
 //
 //=============================================================================//
 
@@ -46,7 +46,7 @@ public:
 	}
 
 #line 41
-	void LoadCharacterManifest()
+	void LoadCharacterManifest()						// also changes NPCs that already exist, see reload_character_manifest below
 	{
 		if ( m_pCharacterManifest )
 			m_pCharacterManifest->deleteThis();
@@ -214,7 +214,7 @@ public:
 					int iGroup = pAnimating->FindBodygroupByName( pGroup->GetName() );
 					if ( iGroup != -1 )
 					{
-						int nValue = ParseRandomValue( pGroup->GetString() );
+						int nValue = ParseRandomValue( pGroup->GetString() );	// "0,1,2" picks one at random
 
 						mstudiobodyparts_t *pBodypart = pAnimating->GetModelPtr()->pBodypart( iGroup );
 
@@ -232,7 +232,7 @@ public:
 			else if ( !stricmp( pKey->GetName(), "bonemerge_data" ) )
 			{
 				for ( KeyValues *pProp = pKey->GetFirstSubKey(); pProp; pProp = pProp->GetNextKey() )
-					PropBoneMergeCreate( pAnimating, pProp->GetName() );
+					PropBoneMergeCreate( pAnimating, pProp->GetName() );	// the key is the model to attach
 			}
 			else if ( !stricmp( pKey->GetName(), "skin" ) )
 			{
@@ -246,7 +246,7 @@ public:
 			}
 			else if ( pHumanoid )
 			{
-				pHumanoid->AddContext( UTIL_VarArgs( "%s:%s", pKey->GetName(), pKey->GetString() ) );
+				pHumanoid->AddContext( UTIL_VarArgs( "%s:%s", pKey->GetName(), pKey->GetString() ) );	// any other key becomes a speech response context
 			}
 		}
 
@@ -272,6 +272,8 @@ public:
 	}
 
 private:
+	// Picks one of the numbers in a list like "0,1,2". Trap: strtok() cuts the text inside the loaded manifest, so only the
+	// first NPC to use an entry picks from the whole list. After that its first number is always used, until a reload.
 	int ParseRandomValue( const char *pszValues )
 	{
 		if ( pszValues )
@@ -300,6 +302,8 @@ private:
 
 	// Weighted random pick among the manifest entries for this classname;
 	// templates remember their pick so every spawned copy gets the same character
+	// An entry with the entity's own targetname wins. Otherwise one of the entries with its class name is picked, by "weight"
+	// (1 if not set). A ragdoll uses the class name of the NPC it stands for.
 	KeyValues *ChooseCharacter( CBaseAnimating *pAnimating )
 	{
 		const char *pszClassname = pAnimating->GetClassname();
