@@ -533,14 +533,16 @@ int main( int argc, char *argv[] )
 			}
 		}
 	}
-	void *launcher = dlopen( "bin/launcher.dylib", RTLD_NOW );
+#define LAUNCHER_DLL_EXT2(x) #x
+#define LAUNCHER_DLL_EXT(x) LAUNCHER_DLL_EXT2(x)
+	void *launcher = dlopen( "bin/launcher" LAUNCHER_DLL_EXT( _DLL_EXT ), RTLD_NOW );
 #else
 	void *launcher = dlopen( "bin/launcher" DLL_EXT_STRING, RTLD_NOW );
 #endif
 	if ( !launcher )
 	{
 #if defined( OSX )
-		fprintf( stderr, "Failed to load bin/launcher.dylib: %s\n", dlerror() );
+		fprintf( stderr, "Failed to load bin/launcher" LAUNCHER_DLL_EXT( _DLL_EXT ) ": %s\n", dlerror() );
 		return 1;
 #else
 		fprintf( stderr, "Failed to load the launcher\n" );

@@ -191,7 +191,9 @@ static void WaitForDebuggerConnect( int argc, char *argv[], int time )
 int main( int argc, char *argv[] )
 {
 #if defined( OSX )
-	const char *pBinaryName = "bin/dedicated_srv.dylib";
+#define DEDICATED_DLL_EXT2(x) #x
+#define DEDICATED_DLL_EXT(x) DEDICATED_DLL_EXT2(x)
+	const char *pBinaryName = "bin/dedicated" DEDICATED_DLL_EXT( _DLL_EXT );
 #else
 	// Must add 'bin' to the path....
 	char* pPath = getenv("LD_LIBRARY_PATH");
