@@ -59,8 +59,10 @@
 #define BACKFACE_EPSILON	-0.01f
 
 #define BRUSHMODEL_DECAL_SORT_GROUP		MAX_MAT_SORT_GROUPS
-const int MAX_VERTEX_FORMAT_CHANGES = 128;
-int g_MaxLeavesVisible = 512;
+// const int MAX_VERTEX_FORMAT_CHANGES = 128;
+// int g_MaxLeavesVisible = 512;
+const int MAX_VERTEX_FORMAT_CHANGES = 512;
+int g_MaxLeavesVisible = 2048;
 
 //-----------------------------------------------------------------------------
 // forward declarations
@@ -5058,7 +5060,7 @@ void R_Surface_LevelInit()
 {
 	g_BrushBatchRenderer.LevelInit();
 	// reset this to the default at the start of each level
-	g_MaxLeavesVisible = 512;
+	g_MaxLeavesVisible = 2048;
 }
 
 

@@ -53,6 +53,7 @@ CBlackMesaViewModel::~CBlackMesaViewModel()
 #ifndef CLIENT_DLL
 CBlackMesaViewModel::CBlackMesaViewModel()
 {
+	m_nBody = 2; // FIX !!
 	m_bBodygroupOverridesApplied = false;
 }
 #endif
@@ -114,6 +115,9 @@ void CBlackMesaViewModel::OnRestore( void )
 	{
 		SetBodygroup( i, 0 );
 	}
+#ifndef CLIENT_DLL
+	m_nBody = 2; // as in the constructor; SetBodygroup above rewrites m_nBody, so set it last
+#endif
 }
 
 #ifdef CLIENT_DLL

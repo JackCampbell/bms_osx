@@ -150,12 +150,7 @@ private:
 	void OnLevelCommand( int nLevel );
 	FORCEINLINE void UpdateButtons()
 	{
-#ifdef PLATFORM_64BITS
-		for ( int i = TRAM_LEVEL_NEUTRAL; i < TRAM_LEVEL_COUNT; i++ )
-#else
-		for ( int i = TRAM_LEVEL_NEUTRAL; i <= TRAM_LEVEL_COUNT; i++ )
-#endif
-#line 153
+		for ( int i = TRAM_LEVEL_NEUTRAL; i < TRAM_LEVEL_COUNT; i++ ) // FIX problem
 		{
 			if ( m_pLevelButtons[i - 1] )
 				m_pLevelButtons[i - 1]->m_bSelected = ( i == m_nLevel );
